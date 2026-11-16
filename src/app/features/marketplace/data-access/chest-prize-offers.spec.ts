@@ -16,7 +16,7 @@ function offer(overrides: Partial<ChestPrizeOfferSource> = {}): ChestPrizeOfferS
     coinPrice: 50,
     availableStock: null,
     active: true,
-    configuration: { charges: 1, applicableChallenges: 'ALL' },
+    configuration: { charges: 1, applicableChallenges: 'ALL', usableInExams: false },
     ...overrides,
   };
 }

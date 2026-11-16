@@ -2,6 +2,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   ElementRef,
   inject,
@@ -21,15 +22,19 @@ import {
   GenericInput,
   GenericProgress,
   GenericSegmented,
+  GenericSelect,
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 import { MultipleChoiceScoringMode } from '../../data-access/theory-bank.models';
+import { formatWeight, roundWeight, weightChoices } from '../../data-access/weight-choices';
 import type { McKind } from './theory-item-form.component';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 /** What the right options of a weighted question add up to. */
 const FULL_WEIGHT = 100;
+
+let nextLegendId = 0;
 
 /** Multiple-choice editor view; scoring state and validation stay in the form. */
 @Component({
@@ -44,6 +49,7 @@ const FULL_WEIGHT = 100;
     GenericInput,
     GenericProgress,
     GenericSegmented,
+    GenericSelect,
     HelpHintComponent,
     TPipe,
   ],
@@ -52,6 +58,9 @@ const FULL_WEIGHT = 100;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryChoiceEditorComponent {
+  /** Names the answers group by its heading. */
+  protected readonly legendId = `choice-answers-legend-${nextLegendId++}`;
+
   readonly options = input.required<readonly string[]>();
   /** Client-only row ids of `options`, same order; they keep each input on its own row. */
   readonly optionIds = input.required<readonly string[]>();
@@ -87,6 +96,18 @@ export class TheoryChoiceEditorComponent {
   readonly optionRemoved = output<number>();
   readonly optionAdded = output<void>();
 
+  protected readonly formatWeight = formatWeight;
+
+  /** The values every weight select offers: the fixed Moodle list, the same for each row. */
+  private readonly weightValues = computed(() =>
+    weightChoices({ allowNegative: true, current: null }),
+  );
+  private readonly weightBaseOptions = computed(() => {
+    this.i18n.lang();
+    return this.weightValues().map(value => this.weightSelectOption(value));
+  });
+
+  private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   private readonly optionsList = viewChild<ElementRef<HTMLElement>>('optionsList');
   private readonly addOption = viewChild<ElementRef<HTMLElement>>('addOption');
@@ -144,5 +165,33 @@ export class TheoryChoiceEditorComponent {
 
   weight(index: number): string {
     return (this.weights()[index] ?? 0).toString();
+  }
+
+  /**
+   * The choices of one row's weight select: the shared list, plus the row's own weight when the
+   * list does not have it (a placeholder, or a share from an earlier split).
+   * @param index the option, zero-based
+   * @returns the options of the select
+   */
+  weightOptions(index: number): GenericSelectOption[] {
+    const current = this.weights()[index] ?? 0;
+    if (this.weightValues().includes(roundWeight(current))) return this.weightBaseOptions();
+    return weightChoices({
+      allowNegative: true,
+      current,
+    }).map(value => this.weightSelectOption(value));
+  }
+
+  /**
+   * A weight as a select option: the stored number is the value, the number with its unit the
+   * label; zero reads "Ninguno" instead of "0 %".
+   * @param value the weight in percent
+   * @returns the option
+   */
+  private weightSelectOption(value: number): GenericSelectOption {
+    return {
+      value: String(value),
+      label: value === 0 ? this.i18n.t('theoryForm.weightNone') : `${formatWeight(value)} %`,
+    };
   }
 }

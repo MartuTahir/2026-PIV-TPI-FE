@@ -4,7 +4,11 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { PlanPromptEntry } from '../../data-access/grading-plan.models';
 import { POLICY_ORIGINAL } from '../../data-access/llm-grading-prompt.policy';
-import { GradingPlanPromptComponent } from './grading-plan-prompt.component';
+import { LlmGradingInstructionSection } from '../../data-access/llm-grading-rubric.models';
+import {
+  GradingPlanPromptComponent,
+  PlanPromptCriterionChange,
+} from './grading-plan-prompt.component';
 
 describe('GradingPlanPromptComponent', () => {
   let fixture: ComponentFixture<GradingPlanPromptComponent>;
@@ -131,7 +135,7 @@ describe('GradingPlanPromptComponent', () => {
       expect(shown).toContain('Cada criterio se corrige por separado');
     });
 
-    it('approves only the prompts that wait, all at once, after the confirmation', () => {
+    it('approves only the prompts that wait, all at once, after the confirmation', async () => {
       const [names, tone] = pair();
       const done = { ...names, prompt: { ...names.prompt, approvalStatus: 'APPROVED' } };
       render([done, tone]);
@@ -142,8 +146,23 @@ describe('GradingPlanPromptComponent', () => {
       // Nothing is approved by the click alone: the teacher confirms first.
       expect(approved).toEqual([]);
       expect(fixture.componentInstance.confirmOpen()).toBe(true);
+      fixture.detectChanges();
+      // The confirmation is inline, inside the prompt: no second overlay opens on top of the drawer.
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-testid="prompt-approve-confirm"]',
+        ),
+      ).not.toBeNull();
+      expect(document.querySelector('generic-confirm-modal')).toBeNull();
 
-      fixture.componentInstance.approveNow();
+      // The safe answer takes the focus.
+      document.body.appendChild(root());
+      fixture.componentInstance.askApprove();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(button('prompt-approve-cancel'));
+      root().remove();
+      button('prompt-approve-yes').click();
       expect(approved).toEqual([[tone]]);
       expect(fixture.componentInstance.confirmOpen()).toBe(false);
       expect(fixture.componentInstance.approved()).toBe(false);
@@ -202,16 +221,20 @@ describe('GradingPlanPromptComponent', () => {
       expect(text()).toContain('Reglas propias');
       expect(text()).not.toContain('el modelo recibe el texto original en inglés');
 
+      // Editing never opens the rules: they stay read-only, with no way to restore or rewrite them.
       button('prompt-edit').click();
       fixture.detectChanges();
-      expect(root().querySelector<HTMLTextAreaElement>('.frame textarea')?.value).toBe(
-        'SAVED TEACHER RULES',
-      );
+      expect(root().querySelector('.frame .rules')?.textContent).toContain('SAVED TEACHER RULES');
+      expect(
+        Array.from(root().querySelectorAll('textarea')).some(field =>
+          field.value.includes('SAVED TEACHER RULES'),
+        ),
+      ).toBe(false);
       expect(
         Array.from(root().querySelectorAll('button')).some(candidate =>
           candidate.textContent?.includes('Restaurar texto de la plataforma'),
         ),
-      ).toBe(true);
+      ).toBe(false);
     });
 
     it('keeps the saved platform rules as the platform’s own', () => {
@@ -234,20 +257,6 @@ describe('GradingPlanPromptComponent', () => {
       expect(text()).not.toContain('Reglas propias');
     });
 
-    it('sends the rules normalized the way the backend stores them', () => {
-      renderOne(true);
-      const sent: (string | null)[] = [];
-      fixture.componentInstance.instructionsChange.subscribe(value => sent.push(value));
-      button('prompt-edit').click();
-      fixture.detectChanges();
-      const editor = root().querySelector<HTMLTextAreaElement>('.frame textarea')!;
-
-      editor.value = '  MY OWN RULES\r\nSecond line  ';
-      editor.dispatchEvent(new Event('input'));
-
-      expect(sent).toEqual(['MY OWN RULES\nSecond line']);
-    });
-
     it('shows the criteria the AI reads and states that private guidance travels too', () => {
       renderOne(false);
 
@@ -264,65 +273,144 @@ describe('GradingPlanPromptComponent', () => {
       expect(root().querySelector('.frame textarea')).toBeNull();
     });
 
-    it('opens only the rules for editing, with the text the model receives', () => {
+    it('shows the private guidance read-only to the teacher while not editing', () => {
       renderOne(false);
-
-      button('prompt-edit').click();
+      fixture.componentRef.setInput('sections', [
+        { sectionId: 'tone', title: 'Tono', content: 'Sé amable.' },
+      ]);
       fixture.detectChanges();
 
-      const editor = root().querySelector<HTMLTextAreaElement>('.frame textarea');
-      expect(editor?.value).toBe('PLATFORM RULES');
-      expect(root().querySelectorAll('.frame textarea').length).toBe(1);
-      // The criteria, the data and the format are still read-only text beside the editor.
-      expect(root().querySelector('.frame .locked textarea')).toBeNull();
-      expect(root().querySelector('.frame .locked')?.textContent).toContain('1. **Funcionalidad**');
+      const guidance = root().querySelector('[data-testid="prompt-guidance"]')?.textContent ?? '';
+      expect(guidance).toContain('# Guía privada de la rúbrica');
+      expect(guidance).toContain('## Tono');
+      expect(guidance).toContain('Sé amable.');
+      expect(root().querySelector('[data-testid="prompt-guidance-editor"]')).toBeNull();
     });
 
-    it('sends the rules as the teacher types them, and nothing when they match the platform text', () => {
+    const criterion = {
+      itemId: 'ai-1',
+      index: 2,
+      label: 'Comentarios útiles',
+      description: 'Explican el porqué.',
+      weight: 10,
+    };
+    const renderGuidance = (sections: readonly LlmGradingInstructionSection[]): void => {
       renderOne(true);
-      const sent: (string | null)[] = [];
-      fixture.componentInstance.instructionsChange.subscribe(value => sent.push(value));
+      fixture.componentRef.setInput('criteria', [criterion]);
+      fixture.componentRef.setInput('sections', sections);
+      fixture.detectChanges();
       button('prompt-edit').click();
       fixture.detectChanges();
-      const editor = root().querySelector<HTMLTextAreaElement>('.frame textarea')!;
+    };
+    const sent = (): (readonly LlmGradingInstructionSection[])[] => {
+      const values: (readonly LlmGradingInstructionSection[])[] = [];
+      fixture.componentInstance.sectionsChange.subscribe(value => values.push(value));
+      return values;
+    };
+    const criterionEditor = (): Element =>
+      root().querySelector('[data-testid="prompt-criteria-editor"]')!;
 
-      editor.value = 'MY OWN RULES';
-      editor.dispatchEvent(new Event('input'));
-      editor.value = 'PLATFORM RULES';
-      editor.dispatchEvent(new Event('input'));
-      editor.value = '   ';
-      editor.dispatchEvent(new Event('input'));
+    it('opens what is already written for editing in place, never the rules', () => {
+      renderGuidance([{ sectionId: 'tone', title: 'Tono', content: 'Sé amable.' }]);
 
-      expect(sent).toEqual(['MY OWN RULES', null, null]);
+      const criteria = criterionEditor();
+      expect(criteria.querySelector<HTMLInputElement>('input')?.value).toBe('Comentarios útiles');
+      expect(criteria.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe(
+        'Explican el porqué.',
+      );
+      const guidance = root().querySelector('[data-testid="prompt-guidance-editor"]');
+      expect(guidance?.querySelector<HTMLInputElement>('input')?.value).toBe('Tono');
+      expect(guidance?.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('Sé amable.');
+      // The rules stay read-only text, and nothing new can be added or removed here.
+      expect(root().querySelector('.frame .rules')?.textContent).toContain('PLATFORM RULES');
+      expect(root().querySelectorAll('.frame textarea').length).toBe(2);
+      expect(root().querySelector('[data-testid="prompt-guidance-add"]')).toBeNull();
+      expect(root().querySelector('[data-testid="prompt-guidance-remove"]')).toBeNull();
     });
 
-    it("restores the platform text and says when the rules are the teacher's own", () => {
+    it('opens no guidance editor when the rubric has no guidance', () => {
+      renderGuidance([]);
+
+      expect(criterionEditor()).not.toBeNull();
+      expect(root().querySelector('[data-testid="prompt-guidance-editor"]')).toBeNull();
+      expect(root().querySelector('[data-testid="prompt-guidance"]')).toBeNull();
+    });
+
+    it('sends the name and the description of a criterion as the teacher edits them', () => {
+      renderGuidance([]);
+      const values: PlanPromptCriterionChange[] = [];
+      fixture.componentInstance.criterionChange.subscribe(value => values.push(value));
+
+      const label = criterionEditor().querySelector<HTMLInputElement>('input')!;
+      label.value = 'Comentarios claros';
+      label.dispatchEvent(new Event('input'));
+      const description = criterionEditor().querySelector<HTMLTextAreaElement>('textarea')!;
+      description.value = 'Explican las partes difíciles.';
+      description.dispatchEvent(new Event('input'));
+
+      expect(values).toEqual([
+        { itemId: 'ai-1', label: 'Comentarios claros' },
+        { itemId: 'ai-1', description: 'Explican las partes difíciles.' },
+      ]);
+    });
+
+    it('sends the whole guidance as the teacher edits the title and the content', () => {
+      renderGuidance([{ sectionId: 'tone', title: 'Tono', content: 'Sé amable.' }]);
+      const values = sent();
+      const editor = root().querySelector('[data-testid="prompt-guidance-editor"]')!;
+
+      const title = editor.querySelector<HTMLInputElement>('input')!;
+      title.value = 'Tono de la devolución';
+      title.dispatchEvent(new Event('input'));
+      const content = editor.querySelector<HTMLTextAreaElement>('textarea')!;
+      content.value = 'Explicá cada descuento.';
+      content.dispatchEvent(new Event('input'));
+
+      expect(values).toEqual([
+        [{ sectionId: 'tone', title: 'Tono de la devolución', content: 'Sé amable.' }],
+        [{ sectionId: 'tone', title: 'Tono', content: 'Explicá cada descuento.' }],
+      ]);
+    });
+
+    it('shows each issue of the criteria and the guidance on its field', () => {
+      renderGuidance([{ sectionId: 'tone', title: '', content: '' }]);
+      fixture.componentRef.setInput('issues', [
+        { target: 'item', index: 2, field: 'description', key: 'descriptionTooLong' },
+        { target: 'item', index: 0, field: 'label', key: 'labelTooLong' },
+        { target: 'section', index: 0, field: 'title', key: 'sectionTitleRequired' },
+        { target: 'section', index: 0, field: 'content', key: 'sectionContentRequired' },
+      ]);
+      fixture.detectChanges();
+
+      const criteria = criterionEditor().textContent;
+      expect(criteria).toContain('La descripción puede tener hasta 8000 caracteres.');
+      // An issue of another item of the plan is not this criterion's.
+      expect(criteria).not.toContain('El nombre puede tener hasta 160 caracteres.');
+      const editor = root().querySelector('[data-testid="prompt-guidance-editor"]')?.textContent;
+      expect(editor).toContain('Falta el título de la sección.');
+      expect(editor).toContain('Falta el contenido de la sección.');
+    });
+
+    it("says when the rules are the plan's own, and never offers to restore them", () => {
       renderOne(true, 'MY OWN RULES');
       expect(text()).toContain('Reglas propias');
-      const sent: (string | null)[] = [];
-      fixture.componentInstance.instructionsChange.subscribe(value => sent.push(value));
+      expect(root().querySelector('.frame .rules')?.textContent).toContain('MY OWN RULES');
 
       button('prompt-edit').click();
       fixture.detectChanges();
-      expect(root().querySelector<HTMLTextAreaElement>('.frame textarea')?.value).toBe(
-        'MY OWN RULES',
-      );
-      const restore = Array.from(root().querySelectorAll('button')).find(candidate =>
-        candidate.textContent?.includes('Restaurar texto de la plataforma'),
-      );
-      restore?.click();
-      fixture.detectChanges();
 
-      expect(sent).toEqual([null]);
-      expect(root().querySelector<HTMLTextAreaElement>('.frame textarea')?.value).toBe(
-        'PLATFORM RULES',
-      );
+      expect(
+        Array.from(root().querySelectorAll('button')).some(candidate =>
+          candidate.textContent?.includes('Restaurar texto de la plataforma'),
+        ),
+      ).toBe(false);
+      expect(root().querySelector('.frame .rules')?.textContent).toContain('MY OWN RULES');
     });
 
     it('shows the draft criteria while the prompt is still being written', () => {
       renderOne(true);
       fixture.componentRef.setInput('criteria', [
-        { itemId: 'names', label: 'Nombres', description: 'Claros.', weight: 60 },
+        { itemId: 'names', index: 0, label: 'Nombres', description: 'Claros.', weight: 60 },
       ]);
       fixture.detectChanges();
 
@@ -383,31 +471,13 @@ describe('GradingPlanPromptComponent', () => {
     };
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-    it('opens the editor with the platform rules in the language of the screen, not in English', () => {
+    it('shows the platform rules in the language of the screen, not in English', () => {
       renderIn(null);
-      root().querySelector<HTMLButtonElement>('[data-testid="prompt-edit"] button')?.click();
-      fixture.detectChanges();
 
-      const editor = root().querySelector<HTMLTextAreaElement>('.frame textarea');
-      expect(editor?.value).toContain('Evaluás soluciones de programación en repositorios');
-      expect(editor?.value).not.toContain('You evaluate repository programming solutions');
-      expect(editor?.value).not.toContain('Devolvé solo el objeto JSON');
-    });
-
-    it('sends nothing while the text is still the platform rules, in either language', () => {
-      renderIn(null);
-      const sent: (string | null)[] = [];
-      fixture.componentInstance.instructionsChange.subscribe(value => sent.push(value));
-      root().querySelector<HTMLButtonElement>('[data-testid="prompt-edit"] button')?.click();
-      fixture.detectChanges();
-      const editor = root().querySelector<HTMLTextAreaElement>('.frame textarea')!;
-
-      editor.value = POLICY_ORIGINAL.editable;
-      editor.dispatchEvent(new Event('input'));
-      editor.value = 'Corregí con severidad y explicá cada descuento.';
-      editor.dispatchEvent(new Event('input'));
-
-      expect(sent).toEqual([null, 'Corregí con severidad y explicá cada descuento.']);
+      const rules = root().querySelector('.frame .rules')?.textContent ?? '';
+      expect(rules).toContain('Evaluás soluciones de programación en repositorios');
+      expect(rules).not.toContain('You evaluate repository programming solutions');
+      expect(rules).not.toContain('Devolvé solo el objeto JSON');
     });
 
     it("shows the teacher's own text as written, without the translation note", () => {

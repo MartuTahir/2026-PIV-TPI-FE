@@ -35,6 +35,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { studentProgressLink } from '../../../../../courses/data-access/student-progress-link';
 import { backofficeErrorText } from '../../../08-resilience-error-api';
@@ -71,7 +72,6 @@ import { TEACHER_PANEL_HELP_TOPICS } from '../../help-topics';
 import {
   DETAIL_ACTION,
   REMIND_ACTION,
-  STUDENT_PAGE_SIZE,
   buildStudentTableActions,
   StudentRowView,
   buildStudentTableColumns,
@@ -169,6 +169,18 @@ export class TeacherPanelPageComponent {
   private readonly locale = inject(LOCALE_ID);
   private readonly format = inject(RegionalFormatService);
   private readonly document = inject(DOCUMENT);
+
+  /**
+   * On a professor's tab of a course (`courses/:cohortId/teacher-panel`) the course is the cohort:
+   * the names are read through the cohort endpoint. Elsewhere the general profile lookup stays.
+   */
+  private readonly scopeLookupToCohort = effect(() => {
+    const cohortId = this.inCourse() ? this.courseId()?.trim() : undefined;
+    // Nullish, not logical or: an empty id would survive as '' instead of null. The lookup
+    // reads the cohort by truthiness, so both reach the general profile either way, and the
+    // linter asks for the safer operator.
+    this.userLookup.scopeToCohort(cohortId ?? null);
+  });
   private readonly permissions = inject(PermissionsService);
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
@@ -591,13 +603,19 @@ export class TeacherPanelPageComponent {
   }
 
   /**
-   * Users-service gives the legajo and the email only to an ADMIN, the role that may read the panel of
-   * the whole platform, so those two columns follow that permission (known from the start, so they
-   * do not flicker while the accounts load) and a PROFESSOR gets no column of dashes.
+   * The legajo and the email come from users-service for the students of the course the caller
+   * teaches (cohort endpoint, tpi-users#274), and for every student on the platform panel. So the
+   * two columns follow what the screen reads, not the role: a PROFESSOR in the course sees them too.
+   * Known from the start, so they do not flicker while the accounts load.
    */
   readonly columns = computed(() => {
     this.i18n.lang();
-    return buildStudentTableColumns(this.i18n, this.isPlatform(), this.canSeePlatform());
+    const onOneCourse = this.inCourse() || this.course() !== undefined;
+    return buildStudentTableColumns(
+      this.i18n,
+      this.isPlatform(),
+      this.canSeePlatform() || onOneCourse,
+    );
   });
 
   /** A sort on a column that is no longer offered (e.g. the email after losing the role) is dropped. */
@@ -611,12 +629,13 @@ export class TeacherPanelPageComponent {
     this.i18n.lang();
     return buildStudentTableActions(this.i18n, this.canSendNotices());
   });
-  readonly pageSize = STUDENT_PAGE_SIZE;
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   private readonly table = viewChild(GenericTable);
 
   /**
-   * Ids of the students on the page of the table on screen (ten at most). The rows of the table are
+   * Ids of the students on the page of the table on screen (one page at most). The rows of the table are
    * rebuilt every time a name arrives, but the ids on the page are the same: comparing them by
    * content keeps whatever reads this signal from running again for each answered lookup.
    */
@@ -763,7 +782,7 @@ export class TeacherPanelPageComponent {
   });
 
   /**
-   * Asks users-service only for the students on the page of the table on screen (ten at most), one
+   * Asks users-service only for the students on the page of the table on screen (one page at most), one
    * id each, instead of the whole users directory; the open detail is always one of them. The
    * lookup skips the ids it already asked for, so going back to a page, a filter or a refresh sends
    * nothing again. It depends on the ids of the page only, not on its rows, so a name that arrives

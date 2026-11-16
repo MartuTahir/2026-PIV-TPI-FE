@@ -1,6 +1,12 @@
 import { formatIsoDay } from '../../../core/format';
 
-import { StudentCourse, filterStudentCourses, toStudentCourse } from './student-courses.models';
+import {
+  StudentCourse,
+  courseCategoryOf,
+  filterStudentCourses,
+  freeLivesOf,
+  toStudentCourse,
+} from './student-courses.models';
 
 const dateFormatter = (
   locale = 'es-AR',
@@ -20,6 +26,21 @@ function course(partial: Partial<StudentCourse> & { id: string }): StudentCourse
     ...partial,
   };
 }
+
+describe('freeLivesOf (#2434)', () => {
+  it('takes the held lives out of the current ones', () => {
+    expect(freeLivesOf({ lives: 3, reservedLives: 1 })).toBe(2);
+    expect(freeLivesOf({ lives: 3, reservedLives: 3 })).toBe(0);
+  });
+
+  it('counts every life as free when none is held', () => {
+    expect(freeLivesOf({ lives: 2 })).toBe(2);
+  });
+
+  it('never goes below zero when the holds outnumber the current lives', () => {
+    expect(freeLivesOf({ lives: 1, reservedLives: 2 })).toBe(0);
+  });
+});
 
 describe('toStudentCourse', () => {
   it('writes the period with the formatter it is given', () => {
@@ -216,5 +237,18 @@ describe('filterStudentCourses', () => {
       'o',
       'b',
     ]);
+  });
+});
+
+describe('courseCategoryOf', () => {
+  it('gives a course the same kit category every time, from 1 to 8', () => {
+    const ids = ['c-1', 'c-2', '534177d8-ff5e-4701-889b-05a861596ea9', ''];
+    for (const id of ids) {
+      const category = courseCategoryOf(id);
+      expect(category).toBe(courseCategoryOf(id));
+      expect(category).toBeGreaterThanOrEqual(1);
+      expect(category).toBeLessThanOrEqual(8);
+    }
+    expect(new Set(['a', 'b', 'c', 'd', 'e'].map(courseCategoryOf)).size).toBeGreaterThan(1);
   });
 });

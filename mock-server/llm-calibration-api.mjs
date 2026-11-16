@@ -77,6 +77,18 @@ function baseCase(order, statement, scores) {
   };
 }
 
+/**
+ * A published template saved before prompt approval existed: its detailed prompt answers
+ * `USER_PROMPT`. The seeded `TEMPLATE` answers `APPROVED`; any other id (a draft made here)
+ * answers 404, like a template with no prompt.
+ */
+const LEGACY_TEMPLATE = {
+  ...TEMPLATE,
+  id: '10000000-0000-4000-8000-0000000000ac',
+  family_id: '10000000-0000-4000-8000-0000000000ad',
+  name: 'Rúbrica institucional anterior a la aprobación',
+};
+
 const BASE = {
   id: '20000000-0000-4000-8000-0000000000aa',
   family_id: '20000000-0000-4000-8000-0000000000ab',
@@ -94,6 +106,8 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   const scenario = process.env.LLM_CALIBRATION_MOCK_SCENARIO ?? 'ok';
   const delayMs = Number(process.env.AI_MOCK_DELAY_MS ?? 400);
   const courses = new Map();
+  /** The model each Idempotency-Key was first used with. */
+  const keyModels = new Map();
   const replies = new Map();
 
   const send = (res, status, body) =>
@@ -122,6 +136,7 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
         groups: [],
         runs: [],
         previews: new Map(),
+        retiredRubrics: new Set(),
         active: null,
         assignments: [],
         challenges: new Map(),
@@ -166,7 +181,8 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       stage: 'COURSE',
       rubric_version_id: run.rubricId,
       golden_set_version_id: run.goldenSetId,
-      model_deployment_id: MODEL,
+      // Like llm-service, a run always records the model it used: the first candidate by default.
+      model_deployment_id: run.deploymentId ?? candidateIds()?.[0] ?? MODEL,
       reason: 'MANUAL',
       created_at: run.createdAt,
     };
@@ -212,8 +228,50 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   const groupOf = (state, runId) => state.groups.find(group => group.runIds.includes(runId));
   const published = (list, id) => list.find(item => item.id === id && item.state === 'PUBLISHED');
 
-  function newRun(state, { rubricId, goldenSetId, seed, outOfTolerance, challengeId = null }) {
+  /** The evaluator candidates a calibration may run with (the keys mock publishes them). */
+  const candidateIds = () => app.locals.evaluatorCandidateIds?.() ?? null;
+  /**
+   * Like llm-service (OpenAPI 4.55): a `deployment_id` that is not a candidate answers 422 on the
+   * field, and a key that comes back with another model answers 409.
+   *
+   * @returns true when it answered
+   */
+  const refuseModel = (req, res, deploymentId) => {
+    const supplied = req.get('Idempotency-Key');
+    const scopeKey = JSON.stringify([
+      req.calibrationActor,
+      req.params.courseId ?? 'platform',
+      supplied,
+    ]);
+    if (supplied && keyModels.has(scopeKey) && keyModels.get(scopeKey) !== (deploymentId ?? null)) {
+      problem(
+        res,
+        409,
+        'LLM_IDEMPOTENCY_KEY_REUSED',
+        'La Idempotency-Key ya se usó con otro modelo.',
+      );
+      return true;
+    }
+    // A course accepts any model of its own list (B1); the platform, the evaluator candidates.
+    const ids =
+      (req.params.courseId && app.locals.calibrationModelIds?.(req.params.courseId)) ||
+      candidateIds();
+    if (deploymentId != null && ids && !ids.includes(deploymentId)) {
+      problem(res, 422, 'VALIDATION_ERROR', 'Hay campos inválidos.', {
+        errors: [{ field: 'deployment_id', code: 'VALIDATION_INVALID_VALUE' }],
+      });
+      return true;
+    }
+    if (supplied) keyModels.set(scopeKey, deploymentId ?? null);
+    return false;
+  };
+
+  function newRun(
+    state,
+    { rubricId, goldenSetId, seed, outOfTolerance, challengeId = null, deploymentId = null },
+  ) {
     const run = {
+      deploymentId,
       id: randomUUID(),
       courseId: state.id,
       rubricId,
@@ -235,8 +293,9 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   // Shared by every course. Like the real service: create and save need the name and the five
   // dimensions (422), saving needs If-Match with the current revision (409), only a draft is
   // saved or published (409) and only a published one starts the next version (409). No DELETE.
-  const templates = [TEMPLATE];
-  const findTemplate = id => templates.find(item => item.id === id);
+  const templates = [TEMPLATE, LEGACY_TEMPLATE];
+  // A retired template (DELETE) is logically gone: it leaves every list and every lookup.
+  const findTemplate = id => templates.find(item => item.id === id && !item.retired);
   const templateAdminRoute = handler => (req, res) => {
     const user = requireSession(req, res);
     if (!user) return;
@@ -265,7 +324,37 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
 
   app.get(
     '/api/llm/admin/rubric-templates',
-    templateAdminRoute((req, res) => send(res, 200, { items: templates.map(rubricBody) })),
+    templateAdminRoute((req, res) =>
+      send(res, 200, { items: templates.filter(item => !item.retired).map(rubricBody) }),
+    ),
+  );
+  // Prompt of a template (OpenAPI 4.59.0). APPROVED carries origin and approval; USER_PROMPT only
+  // the text. 404: the template has none, does not exist, or the flag is off.
+  app.get(
+    '/api/llm/admin/rubric-templates/:id/detailed-prompt',
+    templateAdminRoute((req, res) => {
+      const id = req.params.id;
+      const missing = () =>
+        problem(res, 404, 'LLM_RESOURCE_NOT_FOUND', 'La plantilla no tiene un prompt guardado.');
+      if (scenario === 'authoring-off' || !findTemplate(id)) return missing();
+      if (id === TEMPLATE.id)
+        return send(res, 200, {
+          rubric_version_id: id,
+          detailed_prompt:
+            'Quiero evaluar cuánto resuelve el estudiante por su cuenta.\nPuntuá cada criterio de 0 a 100.',
+          source: 'APPROVED',
+          origin: 'EDITED',
+          approved_by_user_id: '30000000-0000-4000-8000-000000000001',
+          approved_at: '2026-10-20T14:30:00Z',
+        });
+      if (id === LEGACY_TEMPLATE.id)
+        return send(res, 200, {
+          rubric_version_id: id,
+          detailed_prompt: 'Evaluá la autonomía del estudiante con ayuda del tutor.',
+          source: 'USER_PROMPT',
+        });
+      return missing();
+    }),
   );
   app.get(
     '/api/llm/admin/rubric-templates/:id',
@@ -354,11 +443,35 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     }),
   );
 
+  app.delete(
+    '/api/llm/admin/rubric-templates/:id',
+    templateAdminRoute((req, res) => {
+      const template = findTemplate(req.params.id);
+      if (!template) return problem(res, 404, 'LLM_RESOURCE_NOT_FOUND', 'La plantilla no existe.');
+      if (template.state === 'DRAFT')
+        return problem(res, 409, 'conflict', 'Solo se da de baja una plantilla publicada.');
+      const calibrating = institutional.runs.some(
+        run => run.rubricId === template.id && ['QUEUED', 'RUNNING'].includes(runView(run).state),
+      );
+      if (institutional.profile?.rubric_version_id === template.id || calibrating)
+        return problem(
+          res,
+          409,
+          'LLM_RESOURCE_IN_USE',
+          'La rúbrica está en uso: calibrándose, activa en el curso o asignada a un desafío',
+          { params: { resourceType: 'RUBRIC_TEMPLATE' } },
+        );
+      template.retired = true;
+      return send(res, 204);
+    }),
+  );
   app.get(
     '/api/llm/rubric-templates',
     route((req, res) =>
       send(res, 200, {
-        items: templates.filter(item => item.state === 'PUBLISHED').map(rubricBody),
+        items: templates
+          .filter(item => item.state === 'PUBLISHED' && !item.retired)
+          .map(rubricBody),
       }),
     ),
   );
@@ -369,7 +482,10 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   app.get(
     '/api/llm/courses/:courseId/rubrics/:versionId',
     route((req, res, state) => {
-      const rubric = state.rubrics.find(item => item.id === req.params.versionId);
+      // The rubrics made by the authoring flow are kept as packs: they are rubrics of the course too.
+      const rubric =
+        state.rubrics.find(item => item.id === req.params.versionId) ??
+        (state.packs ?? []).find(item => item.id === req.params.versionId && !item.retired);
       return rubric
         ? send(res, 200, rubricBody(rubric))
         : problem(res, 404, 'not_found', 'La rúbrica no existe en el curso.');
@@ -526,7 +642,13 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     validScores(scores) && Object.keys(scores ?? {}).every(key => DIMENSIONS.includes(key));
   app.get(
     '/api/llm/admin/golden-sets',
-    route((req, res) => send(res, 200, { items: platform.goldenSets.map(summary) })),
+    route((req, res) =>
+      send(res, 200, {
+        items: platform.goldenSets
+          .filter(set => !templates.find(t => t.id === set.prepared_for_rubric_version_id)?.retired)
+          .map(summary),
+      }),
+    ),
   );
   app.post(
     '/api/llm/admin/golden-sets',
@@ -784,10 +906,13 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     '/api/llm/admin/institutional-calibration/runs',
     templateAdminRoute((req, res) => {
       if (replay(req, res)) return;
+      const deploymentId = req.body?.deployment_id ?? null;
+      if (refuseModel(req, res, deploymentId)) return;
       const profile = institutional.profile;
       if (!profile)
         return problem(res, 409, 'CALIBRATION_PROFILE_MISSING', 'Falta el perfil institucional');
       const run = {
+        deploymentId,
         id: randomUUID(),
         courseId: null,
         rubricId: profile.rubric_version_id,
@@ -823,6 +948,25 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
           view.state === 'PASSED'
             ? { state: 'PROMOTED', reason_code: null, at: view.finished_at }
             : null,
+      });
+    }),
+  );
+
+  // The case by case numbers of an institutional run (llm-service B1), same schema as a course's.
+  // `MOCK_NO_INSTITUTIONAL_METRICS=1` leaves it out, like a back that does not have it yet (404).
+  app.get(
+    '/api/llm/admin/institutional-calibration/runs/:runId/metrics',
+    templateAdminRoute((req, res) => {
+      const run = institutional.runs.find(item => item.id === req.params.runId);
+      if (!run || process.env.MOCK_NO_INSTITUTIONAL_METRICS === '1')
+        return problem(res, 404, 'not-found', 'La corrida no existe');
+      const view = institutionalRun(run);
+      return send(res, 200, {
+        run_id: run.id,
+        metrics:
+          view.state === 'RUNNING' || view.state === 'QUEUED'
+            ? []
+            : metricsOf(run, findPlatformSet(run.goldenSetId)),
       });
     }),
   );
@@ -975,7 +1119,13 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
 
   app.get(
     '/api/llm/courses/:courseId/golden-sets',
-    route((req, res, state) => send(res, 200, { items: state.goldenSets.map(summary) })),
+    route((req, res, state) =>
+      send(res, 200, {
+        items: state.goldenSets
+          .filter(set => !state.retiredRubrics.has(set.prepared_for_rubric_version_id))
+          .map(summary),
+      }),
+    ),
   );
   app.get(
     '/api/llm/courses/:courseId/golden-sets/base-versions',
@@ -1268,7 +1418,12 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
           'CALIBRATION_MODEL_NOT_SELECTED',
           'El administrador debe seleccionar un modelo candidato para calibrar',
         );
-      const { rubric_version_id: rubricId, golden_set_version_id: goldenSetId } = req.body ?? {};
+      const {
+        rubric_version_id: rubricId,
+        golden_set_version_id: goldenSetId,
+        deployment_id: deploymentId,
+      } = req.body ?? {};
+      if (refuseModel(req, res, deploymentId)) return;
       const goldenSet = published(state.goldenSets, goldenSetId);
       const rubric = published(state.rubrics, rubricId) ?? published(state.packs ?? [], rubricId);
       if (!rubric || !goldenSet)
@@ -1292,6 +1447,7 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
           goldenSetId,
           seed,
           outOfTolerance: scenario === 'fail' && seed === 2,
+          deploymentId: deploymentId ?? null,
         });
         group.runIds.push(run.id);
       }
@@ -1310,37 +1466,42 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
         : problem(res, 404, 'not_found', 'La corrida no existe.');
     }),
   );
+  /** The case by case numbers of a run: the reference score, the model's and the gap. */
+  const metricsOf = (run, goldenSet) => {
+    const keys = goldenSet?.prepared_dimension_keys ?? DIMENSIONS;
+    return (goldenSet?.cases ?? []).flatMap((item, caseIndex) =>
+      keys.map((dimension, i) => {
+        const human = item.reference_scores[dimension] ?? 0;
+        const error = run.outOfTolerance
+          ? caseIndex === 0 && i === 0
+            ? 14
+            : 7
+          : (caseIndex + i + run.seed) % 6;
+        return {
+          run_id: run.id,
+          case_id: item.id,
+          subcriterion_id: null,
+          dimension,
+          human_score: human,
+          model_score: Math.min(100, human + error),
+          absolute_error: error,
+          threshold: 10,
+        };
+      }),
+    );
+  };
   app.get(
     '/api/llm/courses/:courseId/calibrations/:runId/metrics',
     route((req, res, state) => {
       const run = findRun(state, req.params.runId);
       if (!run) return problem(res, 404, 'not_found', 'La corrida no existe.');
-      const goldenSet = findSet(state, run.goldenSetId);
       const view = runView(run);
-      const keys = goldenSet?.prepared_dimension_keys ?? DIMENSIONS;
-      const metrics = (goldenSet?.cases ?? []).flatMap((item, caseIndex) =>
-        keys.map((dimension, i) => {
-          const human = item.reference_scores[dimension] ?? 0;
-          const error = run.outOfTolerance
-            ? caseIndex === 0 && i === 0
-              ? 14
-              : 7
-            : (caseIndex + i + run.seed) % 6;
-          return {
-            run_id: run.id,
-            case_id: item.id,
-            subcriterion_id: null,
-            dimension,
-            human_score: human,
-            model_score: Math.min(100, human + error),
-            absolute_error: error,
-            threshold: 10,
-          };
-        }),
-      );
       return send(res, 200, {
         run_id: run.id,
-        metrics: view.state === 'RUNNING' || view.state === 'QUEUED' ? [] : metrics,
+        metrics:
+          view.state === 'RUNNING' || view.state === 'QUEUED'
+            ? []
+            : metricsOf(run, findSet(state, run.goldenSetId)),
       });
     }),
   );
@@ -2116,7 +2277,7 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   );
 
   /** The confirmation of rubric authoring starts a group of 3 runs, like POST /calibrations. */
-  function startCalibration(state, rubricId, goldenSetId) {
+  function startCalibration(state, rubricId, goldenSetId, deploymentId = null) {
     const group = { id: randomUUID(), createdAt: now(), runIds: [] };
     for (let seed = 0; seed < 3; seed++) {
       const run = newRun(state, {
@@ -2124,6 +2285,7 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
         goldenSetId,
         seed,
         outOfTolerance: scenario === 'fail' && seed === 2,
+        deploymentId,
       });
       group.runIds.push(run.id);
     }

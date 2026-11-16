@@ -1,7 +1,9 @@
 import { type Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { NEVER, Observable, of } from 'rxjs';
+import { GenericPagination } from '@2026-p4-fe/ui';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -276,6 +278,58 @@ describe('ModerationAuditTableComponent', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('generic-pagination')).not.toBeNull();
+  });
+
+  describe('pager', () => {
+    function renderPager(page: number): void {
+      fixture.componentRef.setInput('items', [item()]);
+      fixture.componentRef.setInput('total', 25);
+      fixture.componentRef.setInput('pageSize', 20);
+      fixture.componentRef.setInput('page', page);
+      fixture.detectChanges();
+    }
+
+    // The page-size picker is a generic-select since kit 0.19: use the pager's own contract.
+    function pager(): GenericPagination {
+      return fixture.debugElement.query(By.directive(GenericPagination))
+        .componentInstance as GenericPagination;
+    }
+
+    it('offers the dense page sizes (20, 50, 100 and custom), with the current size selected', () => {
+      renderPager(0);
+
+      expect(
+        pager()
+          .sizeOptions()
+          .map(option => option.value),
+      ).toEqual(['20', '50', '100', 'custom']);
+      expect(pager().pageSize()).toBe(20);
+    });
+
+    it('emits pageSizeChange with the size picked in the select', () => {
+      renderPager(1);
+      const sizes: number[] = [];
+      const pages: number[] = [];
+      component.pageSizeChange.subscribe(size => sizes.push(size));
+      component.pageChange.subscribe(page => pages.push(page));
+
+      pager().pickPageSize('50');
+
+      expect(sizes).toEqual([50]);
+      expect(pages).toEqual([0]);
+    });
+
+    it('still emits pageChange when the moderator moves to another page', () => {
+      renderPager(0);
+      const pages: number[] = [];
+      component.pageChange.subscribe(page => pages.push(page));
+
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-pagination button'))
+        .find(button => button.textContent?.trim() === '2')
+        ?.click();
+
+      expect(pages).toEqual([1]);
+    });
   });
 
   it('computes correct target link for posts', () => {

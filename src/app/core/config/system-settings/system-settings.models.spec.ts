@@ -7,8 +7,10 @@ import {
   DEFAULT_SYSTEM_SETTINGS,
   MAX_ORGANIZATION_FAVICON_BYTES,
   MAX_ORGANIZATION_LOGO_BYTES,
+  SUPPORTED_CHART_TYPES,
   SUPPORTED_NUMBER_LOCALES,
   SystemSetting,
+  isDefaultChartType,
   isOrganizationFavicon,
   isOrganizationLogo,
   parseInstitutionalDomains,
@@ -52,6 +54,7 @@ describe('toSystemSettings', () => {
       entry('SYS-06', ['institucion.edu', 'frc.utn.edu.ar', 'gmail.com']),
       entry('SYS-07', 'data:image/png;base64,iVBORw0KGgo='),
       entry('SYS-08', 'data:image/x-icon;base64,AAABAA=='),
+      entry('SYS-09', 'bar'),
     ]);
 
     expect(settings).toEqual({
@@ -64,6 +67,7 @@ describe('toSystemSettings', () => {
       institutionalDomain: 'institucion.edu',
       organizationLogo: 'data:image/png;base64,iVBORw0KGgo=',
       organizationFavicon: 'data:image/x-icon;base64,AAABAA==',
+      defaultChartType: 'bar',
     });
   });
 
@@ -248,5 +252,17 @@ describe('toSystemSettings', () => {
     const oversized = `data:image/x-icon;base64,${'A'.repeat(Math.ceil(MAX_ORGANIZATION_FAVICON_BYTES / 3) * 4)}`;
     expect(isOrganizationFavicon(oversized)).toBe(false);
     expect(toSystemSettings([entry('SYS-08', oversized)]).organizationFavicon).toBeNull();
+  });
+
+  it('keeps every supported default chart type and falls back to donut for anything else', () => {
+    for (const chartType of SUPPORTED_CHART_TYPES) {
+      expect(isDefaultChartType(chartType)).toBe(true);
+      expect(toSystemSettings([entry('SYS-09', chartType)]).defaultChartType).toBe(chartType);
+    }
+
+    for (const invalid of ['line', 'pie', 'DONUT', '', null, 42]) {
+      expect(isDefaultChartType(invalid)).toBe(false);
+      expect(toSystemSettings([entry('SYS-09', invalid)]).defaultChartType).toBe('donut');
+    }
   });
 });

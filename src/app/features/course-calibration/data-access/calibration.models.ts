@@ -256,7 +256,8 @@ export function runFailureKey(run: Pick<CalibrationRun, 'failure_code'>): string
 /** A teacher's change to one human reference score, with the reason it is kept with. */
 export interface ScoreCorrection {
   case_id: string;
-  dimension: Dimension;
+  /** A dimension, or the key of the criterion of a rubric pack. */
+  dimension: string;
   from: number;
   to: number;
   reason: string;

@@ -32,6 +32,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       points: '1,00',
       justification: 'Menciona el orden pero no la búsqueda.',
       criteria: [],
+      penalties: null,
     });
 
     expect(text(fixture)).toContain('La IA, con tu rúbrica:');
@@ -58,6 +59,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
         },
         { key: 'ejemplo', name: 'Ejemplo', weight: '40', score: '0', justification: 'No da uno.' },
       ],
+      penalties: null,
     });
 
     it('shows one row per criterion with its name, weight, score and justification', () => {
@@ -91,6 +93,75 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       const host = render({ ...withCriteria(), criteria: [] }).nativeElement as HTMLElement;
 
       expect(host.querySelector('.criteria')).toBeNull();
+    });
+  });
+
+  describe('penalties', () => {
+    const withPenalties = (floored = false): Extract<SuggestionView, { kind: 'rubric' }> => ({
+      kind: 'rubric',
+      met: false,
+      points: floored ? '0,00' : '4,00',
+      justification: 'Explica bien, pero pega código.',
+      criteria: [],
+      penalties: {
+        rubricPoints: floored ? '2,00' : '7,00',
+        floored,
+        rows: [
+          {
+            key: 'sin_codigo',
+            name: 'Sin código',
+            weight: '30',
+            breach: '100',
+            points: '3,00',
+            applied: true,
+            justification: 'Pega un bloque de código.',
+          },
+          {
+            key: 'extension',
+            name: 'Extensión',
+            weight: '10',
+            breach: '0',
+            points: '0,00',
+            applied: false,
+            justification: 'Es breve.',
+          },
+        ],
+      },
+    });
+
+    it('shows what the rubric gave, each penalty and the final points', () => {
+      const host = render(withPenalties()).nativeElement as HTMLElement;
+      const section = host.querySelector('section.penalties');
+      const rows = Array.from(section?.querySelectorAll('.criterion') ?? []).map(
+        row => row.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      );
+
+      expect(section?.textContent).toContain('Por la rúbrica: 7,00 / 10');
+      expect(rows).toEqual([
+        'Sin código descuenta 3,00 (no cumple el 100 % · hasta 30 %) Pega un bloque de código.',
+        'Extensión cumple · no descuenta Es breve.',
+      ]);
+      expect(section?.textContent).toContain('Puntaje final: 4,00 / 10');
+      expect(section?.textContent).not.toContain('no baja de 0');
+    });
+
+    it('says the score does not go below 0 when the penalties take off more than the rubric gave', () => {
+      expect(text(render(withPenalties(true)))).toContain('el puntaje no baja de 0');
+    });
+
+    it('names the penalties by their title, for screen readers', () => {
+      const host = render(withPenalties()).nativeElement as HTMLElement;
+      const section = host.querySelector('section.penalties');
+      const title = section?.querySelector('.criteria-title');
+
+      expect(title?.textContent).toContain('Penalizaciones');
+      expect(section?.getAttribute('aria-labelledby')).toBe(title?.id);
+    });
+
+    it('shows no penalties when the question has none', () => {
+      const host = render({ ...withPenalties(), penalties: null }).nativeElement as HTMLElement;
+
+      expect(host.querySelector('.penalties')).toBeNull();
     });
   });
 

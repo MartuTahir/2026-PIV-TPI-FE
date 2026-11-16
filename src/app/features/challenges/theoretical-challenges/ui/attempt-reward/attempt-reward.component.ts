@@ -3,16 +3,16 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericIcon, GenericItemIcon, GenericProgress } from '@2026-p4-fe/ui';
 
 import {
-  ABSORB_FAILURE_EFFECT,
   AttemptItemsView,
-  ConsumedItem,
   LifeOutcome,
+  itemsPendingNoteKey,
+  itemsWaitExpired,
   lifeOutcomeWithItems,
 } from '../../data-access/attempt-summary';
 import { ResultSummaryComponent } from '../../../practical-review/ui/result-summary/result-summary.component';
 import { MotorExperienceBreakdown } from '../../../practical-review/data-access/attempt-feedback.models';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
-import { ITEM_RECAP_KINDS } from '../../../data-access/node-feedback.service';
+import { ItemRow, itemRowsOf } from '../../data-access/item-rows';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
@@ -24,6 +24,9 @@ let nextBreakdownId = 0;
 
 /** How long the XP bar takes to fill from end to end. */
 const XP_BAR_FILL_MS = 900;
+
+/** Most lives drawn one heart each; more than this is written as a number (100 hearts overflow the card). */
+const MAX_DRAWN_HEARTS = 8;
 
 /** One part of the XP bar: its share of the total, when it fills and what it stands for. */
 interface XpBarPart {
@@ -54,14 +57,6 @@ interface RewardView {
    * waiting, so the line says they could not be confirmed instead of "not confirmed yet".
    */
   coinsUnconfirmed: boolean;
-}
-
-/** One consumed item, with the key of the sentence that says what it did. */
-interface ItemRow {
-  item: ConsumedItem;
-  /** The name to translate when the inventory gives none: the one of its effect. */
-  nameKey: string;
-  hintKey: string;
 }
 
 /**
@@ -116,7 +111,7 @@ interface ItemRow {
                 </dt>
                 @if (v.livesNow !== null) {
                   <dd class="res-v">
-                    @if (v.maxLives !== null) {
+                    @if (v.maxLives !== null && v.maxLives <= MAX_DRAWN_HEARTS) {
                       <generic-progress
                         [hearts]="true"
                         [value]="v.livesNow"
@@ -124,6 +119,9 @@ interface ItemRow {
                         [label]="'attemptResult.reward.livesLabel' | t"
                         size="sm"
                       />
+                      <span class="res-num">{{ v.livesNow }}/{{ v.maxLives }}</span>
+                    } @else if (v.maxLives !== null) {
+                      <!-- Too many to draw one heart each: the number alone, so the row stays in its card. -->
                       <span class="res-num">{{ v.livesNow }}/{{ v.maxLives }}</span>
                     } @else {
                       <span class="res-num">{{ v.livesNow }}</span>
@@ -231,12 +229,7 @@ interface ItemRow {
                 <p class="status">{{ 'attemptResult.reward.items.unavailable' | t }}</p>
               } @else if (itemRows().length === 0) {
                 <p class="status items-none">
-                  {{
-                    (items()?.pending
-                      ? 'attemptResult.reward.items.pending'
-                      : 'attemptResult.reward.items.none'
-                    ) | t
-                  }}
+                  {{ pendingNote() ?? 'attemptResult.reward.items.none' | t }}
                 </p>
               } @else {
                 <ul class="lines items">
@@ -261,8 +254,8 @@ interface ItemRow {
                     </li>
                   }
                 </ul>
-                @if (items()?.pending) {
-                  <p class="status">{{ 'attemptResult.reward.items.pending' | t }}</p>
+                @if (pendingNote(); as note) {
+                  <p class="status">{{ note | t }}</p>
                 }
               }
             </div>
@@ -567,6 +560,7 @@ interface ItemRow {
 export class AttemptRewardComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
+  protected readonly MAX_DRAWN_HEARTS = MAX_DRAWN_HEARTS;
   readonly coinBoost = computed(() => {
     const step = this.step();
     const modifier =
@@ -619,6 +613,17 @@ export class AttemptRewardComponent {
     const kind = this.step()?.kind;
     return kind === 'correcting' || kind === 'settling';
   });
+
+  /** The wait for the items ran out: the note stops saying they are being confirmed. */
+  private readonly waitExpired = itemsWaitExpired(this.busy);
+
+  /**
+   * The note under the items while Accounting has not settled them: "still confirming" only while
+   * the attempt has no final result and for a short time; then a neutral line.
+   */
+  protected readonly pendingNote = computed(() =>
+    itemsPendingNoteKey(this.items()?.pending === true, this.busy(), this.waitExpired()),
+  );
 
   /**
    * The breakdown of a settled, unchanged or late attempt; null for the steps that only have a
@@ -740,23 +745,9 @@ export class AttemptRewardComponent {
   }
 
   /** The consumed items, each with its name to fall back on and the sentence of what it did. */
-  readonly itemRows = computed<ItemRow[]>(() => {
-    const shielded = this.view()?.lifeOutcome === 'shielded';
-    return (this.items()?.consumed ?? []).map(item => ({
-      item,
-      nameKey: Object.hasOwn(ITEM_RECAP_KINDS, item.effect)
-        ? `challengeItemRecap.itemNames.${item.effect}`
-        : 'challengeItemRecap.itemUsed',
-      hintKey:
-        shielded && item.effect === ABSORB_FAILURE_EFFECT
-          ? 'attemptResult.reward.lives.shielded'
-          : item.remainingUses === 0
-            ? 'attemptResult.reward.items.consumed'
-            : item.remainingUses !== null && item.maxCharges !== null
-              ? 'attemptResult.reward.items.charge'
-              : 'attemptResult.reward.items.used',
-    }));
-  });
+  readonly itemRows = computed<ItemRow[]>(() =>
+    itemRowsOf(this.items()?.consumed ?? [], this.view()?.lifeOutcome === 'shielded'),
+  );
 
   /**
    * Formats a gain with its sign, e.g. "+50".

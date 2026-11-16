@@ -76,8 +76,8 @@ export const JAVA_LANGUAGE: LanguageDescriptor = {
 };
 
 const javascript_source = 'export function solve() {\n  return 0;\n}\n';
-const javascript_test = (hidden: boolean): string =>
-  `import { expect, test } from 'vitest';\nimport { solve } from '${hidden ? '../../' : '../'}src/index.js';\n\ntest('solves the challenge', () => {\n  expect(solve()).toBe(0);\n});\n`;
+const javascript_test = (): string =>
+  `import { expect, test } from 'vitest';\nimport { solve } from '../src/index.js';\n\ntest('solves the challenge', () => {\n  expect(solve()).toBe(0);\n});\n`;
 
 /** Same runner configuration as the base template: visible and hidden suites, both name patterns. */
 const javascript_vitest_config =
@@ -176,9 +176,10 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
         return '# Challenge\n\nDescribe the task, inputs and expected outputs.\n';
       if (!/\.[cm]?js$/i.test(path)) return null;
       if (template === 'java') return javascript_source;
-      return javascript_test(template === 'private-test').replace(
-        template === 'private-test' ? '../../src/index.js' : '../src/index.js',
-        '../'.repeat(path.split('/').length - 1) + 'src/index.js',
+      const runner_path = template === 'private-test' ? path.replace(/^tests\//, '') : path;
+      return javascript_test().replace(
+        '../src/index.js',
+        '../'.repeat(runner_path.split('/').length - 1) + 'src/index.js',
       );
     },
     code: 'JAVASCRIPT',
@@ -220,7 +221,7 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
     setupContent: kind => {
       const definition = LANGUAGE_REGISTRY['JAVASCRIPT'];
       return kind === 'test-private' || kind === 'test-public'
-        ? javascript_test(kind === 'test-private')
+        ? javascript_test()
         : (definition.scaffolding.find(file => file.path === definition.setupPaths[kind])
             ?.content ?? '');
     },
@@ -247,8 +248,8 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
       },
       { path: 'vitest.config.js', content: javascript_vitest_config },
       { path: 'src/index.js', content: javascript_source },
-      { path: 'visible/index.test.js', content: javascript_test(false) },
-      { path: 'tests/hidden/index.spec.js', content: javascript_test(true) },
+      { path: 'visible/index.test.js', content: javascript_test() },
+      { path: 'tests/hidden/index.spec.js', content: javascript_test() },
     ],
   },
   TYPESCRIPT: {
@@ -505,6 +506,9 @@ export function monacoLanguageForPath(path: string): string {
  * derive which component a suite belongs to from where its classes live.
  */
 export const COMPONENT_TESTS_ROOT = 'tests/components/';
+
+/** Root of the backend project of a stack-backed challenge; mirrors the backend stack layout. */
+export const BACKEND_COMPONENT_ROOT = 'components/api';
 
 /**
  * Whether `path` is a hidden test of a composition component (`tests/components/<id>/...`).

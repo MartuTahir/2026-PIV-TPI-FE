@@ -9,19 +9,23 @@ import { SKIP_ERROR_TOAST, httpStatusOf } from '../../../core/interceptors/auth.
 
 import type { CreditBulkTopUpResult, CreditTopUpResult } from './course-ai-credit.models';
 
+/**
+ * A professor's top-up: credits added to what each chosen student already has. Replacing a
+ * student's total (`credit-allocation`) is deliberately not offered, so credits a student got
+ * elsewhere are never overwritten by the course.
+ */
 export interface CourseCreditCommand {
   subjectId: string;
   cohortId: string;
   studentIds: readonly string[];
-  mode: 'allocation' | 'topUp';
   credits: string;
   reason: string;
 }
 
 /**
- * Limits of the credit commands in the llm-service contract (OpenAPI 4.31.0, `CreditAllocationInput`,
- * `CreditBulkAllocationInput` and `CreditTopUpInput`): credits as a positive multiple of 10 of up
- * to 13 digits, a reason of up to 500 characters and up to 500 students in one atomic bulk operation.
+ * Limits of the credit commands in the llm-service contract (`CreditTopUpInput` and
+ * `CreditBulkTopUpInput`): credits as a positive multiple of 10 of up to 13 digits, a reason of up
+ * to 500 characters and up to 500 students in one atomic bulk operation.
  */
 export const CREDIT_COMMAND_LIMITS = { digits: 13, reason: 500, recipients: 500 } as const;
 
@@ -34,12 +38,12 @@ export function isValidCreditAllocation(value: string): boolean {
 }
 
 /**
- * Whether the comments fit the contract: optional (`null`) in an allocation, required in a top-up
- * (`CreditTopUpInput.reason`, minLength 1), and never over 500 characters.
+ * Whether the comments fit the contract: required in a top-up (`CreditTopUpInput.reason`,
+ * minLength 1) and never over 500 characters.
  */
-export function isValidCreditReason(value: string, mode: CourseCreditCommand['mode']): boolean {
+export function isValidCreditReason(value: string): boolean {
   const reason = value.trim();
-  return (mode === 'allocation' || !!reason) && reason.length <= CREDIT_COMMAND_LIMITS.reason;
+  return !!reason && reason.length <= CREDIT_COMMAND_LIMITS.reason;
 }
 
 /** Credit commands only. Their results never replace the authoritative credit GETs. */
@@ -57,7 +61,7 @@ export class CourseCreditCommandsService {
     this.revision();
     return this.operations.get(JSON.stringify([subjectId, cohortId]));
   }
-  execute(command: CourseCreditCommand): Observable<unknown> {
+  execute(command: CourseCreditCommand): Observable<CreditTopUpResult | CreditBulkTopUpResult> {
     const ids = [...new Set(command.studentIds)].sort();
     if (
       !command.subjectId ||
@@ -65,7 +69,7 @@ export class CourseCreditCommandsService {
       !ids.length ||
       ids.length > CREDIT_COMMAND_LIMITS.recipients ||
       !isValidCreditAllocation(command.credits) ||
-      !isValidCreditReason(command.reason, command.mode)
+      !isValidCreditReason(command.reason)
     )
       return throwError(() => new Error('Credit command unavailable or invalid'));
     command = Object.freeze({
@@ -84,28 +88,23 @@ export class CourseCreditCommandsService {
     const key = this.keys.get(fingerprint) ?? crypto.randomUUID();
     this.keys.set(fingerprint, key);
     const base = `/llm/courses/${encodeURIComponent(command.cohortId)}/ai-budget/students`;
-    // Empty comments of an allocation are sent as null, which its contract admits.
-    const body = { credits: command.credits, reason: command.reason.trim() || null };
+    const body = { credits: command.credits, reason: command.reason };
     const options = {
       headers: { 'Idempotency-Key': key },
       context: new HttpContext().set(SKIP_ERROR_TOAST, true),
     };
-    const request =
-      command.mode === 'topUp'
-        ? ids.length === 1
-          ? this.http.post<CreditTopUpResult>(
-              base + '/' + encodeURIComponent(ids[0]) + '/top-ups/credits',
-              body,
-              options,
-            )
-          : this.http.post<CreditBulkTopUpResult>(
-              base + '/bulk/top-ups/credits',
-              { ...body, studentIds: ids },
-              options,
-            )
-        : ids.length === 1
-          ? this.http.put(`${base}/${encodeURIComponent(ids[0])}/credit-allocation`, body, options)
-          : this.http.post(`${base}/bulk/credit-allocation`, { ...body, studentIds: ids }, options);
+    const request: Observable<CreditTopUpResult | CreditBulkTopUpResult> =
+      ids.length === 1
+        ? this.http.post<CreditTopUpResult>(
+            base + '/' + encodeURIComponent(ids[0]) + '/top-ups/credits',
+            body,
+            options,
+          )
+        : this.http.post<CreditBulkTopUpResult>(
+            base + '/bulk/top-ups/credits',
+            { ...body, studentIds: ids },
+            options,
+          );
     const clear = (): void => {
       this.keys.delete(fingerprint);
       this.operations.delete(scope);

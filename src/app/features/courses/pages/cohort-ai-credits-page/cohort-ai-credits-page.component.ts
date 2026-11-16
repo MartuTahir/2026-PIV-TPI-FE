@@ -27,6 +27,7 @@ import {
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import type {
   CourseCreditQuery,
@@ -41,7 +42,6 @@ import {
 import { CreditAmountComponent } from '../../../../shared/ai-credits/ui/credit-amount/credit-amount.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
-  COURSE_CREDIT_TABLE_PAGE_SIZE,
   canRetryCourseCredits,
   searchableCreditName,
   maintainCourseCreditPage,
@@ -49,9 +49,10 @@ import {
   courseCreditStudentAlert,
   createCourseCreditContext,
   loadAllCourseCreditStudents,
-  refreshCourseCreditsAutomatically,
   sameCreditQuery,
+  COURSE_CREDITS_POLL_MS,
 } from '../../data-access/course-ai-credit-context';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { CourseAiCreditCursorStore } from '../../data-access/course-ai-credit-cursor.store';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
@@ -204,7 +205,8 @@ export class CohortAiCreditsPageComponent {
   private readonly loadedStudents = computed(() =>
     this.studentsCurrent() ? this.cursor.studentItems() : [],
   );
-  readonly pageSize = COURSE_CREDIT_TABLE_PAGE_SIZE;
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly page = signal(0);
   readonly sort = signal<{ key: CreditSortKey; direction: 'asc' | 'desc' }>({
     key: 'name',
@@ -262,10 +264,10 @@ export class CohortAiCreditsPageComponent {
   });
   /** One page reaches the kit; the rank keeps its own column sort equal to the page order. */
   readonly rows = computed<GenericTableRow[]>(() => {
-    const start = this.page() * this.pageSize;
+    const start = this.page() * this.pageSize();
     const desc = this.sort().direction === 'desc';
     return this.filtered()
-      .slice(start, start + this.pageSize)
+      .slice(start, start + this.pageSize())
       .map((row, index, page) => {
         const rank = desc ? page.length - index : index;
         return {
@@ -365,7 +367,10 @@ export class CohortAiCreditsPageComponent {
         }
       }
     });
-    refreshCourseCreditsAutomatically(() => this.refreshSummary());
+    pollEvery(() => this.refreshSummary(), {
+      intervalMs: COURSE_CREDITS_POLL_MS,
+      isBusy: () => this.summary.isLoading(),
+    });
     // Angular 22 idles an undefined request without aborting its previous load.
     effect(() => {
       if (!this.context.query()) {

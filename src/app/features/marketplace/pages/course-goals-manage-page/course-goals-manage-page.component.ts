@@ -15,7 +15,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
@@ -48,6 +48,7 @@ import {
   GoalSummary,
 } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
+import { createMarketCelebration } from '../../data-access/market-celebration';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalCardComponent } from '../../ui/goal-card/goal-card.component';
@@ -59,12 +60,11 @@ import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 
 /** Benefit filter values: `ALL` or a goal benefit type. */
 const BENEFIT_VALUES = ['ALL', 'ITEM', 'EXTERNAL'] as const;
 
-/** Backoffice lists page short so the professor does not scroll: about 6 cards or 8 rows. */
-const PAGE_SIZE: Record<ViewMode, number> = { cards: 6, list: 8 };
 const CLOCK_TICK_MS = 30_000;
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.goals';
 const STATUS_TABS: (GoalStatus | 'ALL')[] = [
@@ -243,11 +243,14 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                   @for (goal of displayedGoals(); track goal.goalId) {
                     <li class="goal-item">
                       <app-goal-card
+                        [attr.data-celebrate]="celebration.active().has(goal.goalId) ? true : null"
                         [courseId]="courseId()"
                         [goal]="goal"
                         [readOnly]="readOnly()"
                         [now]="now()"
                         [busy]="actionInFlight() !== null"
+                        (viewDetail)="openGoal($event)"
+                        (edit)="openGoal($event, true)"
                         (publish)="openPublishModal($event)"
                         (cancelGoal)="openCancelModal($event)"
                         (discard)="openDiscardModal($event)"
@@ -275,7 +278,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
               }
             }
 
-            @if (!loadingFirstTime() && !errorMessage() && listTotal() > pageSize()) {
+            @if (!loadingFirstTime() && !errorMessage() && listTotal() > pageSizeOptions()[0]) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
@@ -287,11 +290,13 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                   [nextLabel]="'common.pagination.next' | t"
                   [pageLabel]="'common.pagination.page' | t"
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
-                  [pageSizeOptions]="noPageSizeChoices"
+                  [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
                   [total]="listTotal()"
                   [pageSize]="pageSize()"
                   [page]="shownPage()"
                   (pageChange)="onPageChange($event)"
+                  (pageSizeChange)="setPageSize($event)"
                 />
               </div>
             }
@@ -338,6 +343,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseGoalsManagePageComponent {
+  readonly celebration = createMarketCelebration<number>();
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
   /** The control that opened the current dialog, to return focus to it if the action fails. */
@@ -345,6 +351,7 @@ export class CourseGoalsManagePageComponent {
   /** The responses of a mutation may arrive after the user left the page: no focus work then. */
   private destroyed = false;
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
@@ -368,8 +375,11 @@ export class CourseGoalsManagePageComponent {
 
   readonly selectedStatus = signal<string>('ALL');
   readonly viewMode = signal<ViewMode>(readPersistedViewMode(VIEW_STORAGE_KEY, 'cards'));
-  /** The cards and the rows page by different sizes. */
-  readonly pageSize = computed(() => PAGE_SIZE[this.viewMode()]);
+  /** The shared options of the active view; the size goes back to its default when the view changes. */
+  readonly pageSizeOptions = computed(() =>
+    this.viewMode() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+  );
+  readonly pageSize = persistedViewPageSize(() => this.viewMode());
   /**
    * Another course, filter or view (whose page size differs) starts again from the first page in
    * the same request, so it never asks for a page past the end of the new result.
@@ -385,14 +395,17 @@ export class CourseGoalsManagePageComponent {
       ].join('|'),
     computation: () => 0,
   });
-  /** The page size is fixed by the backend query: the pager offers no size choice. */
-  readonly noPageSizeChoices: number[] = [];
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
   /** One skeleton per goal of a page, shaped like the view. */
   readonly loadingPlaceholders = computed(() =>
     Array.from({ length: this.pageSize() }, (_, i) => i),
   );
+
+  protected openGoal(id: number, edit = false): void {
+    const segments = edit ? [id, 'edit'] : [id];
+    void this.router.navigate(this.link(this.courseId(), 'goals', ...segments));
+  }
 
   onViewModeChange(mode: ViewMode): void {
     if (mode === this.viewMode()) return;
@@ -484,6 +497,11 @@ export class CourseGoalsManagePageComponent {
   private reloadGoals(): void {
     this.goalsResource.reload();
     this.benefitCounts.forEach(resource => resource.reload());
+  }
+
+  setPageSize(size: number): void {
+    // The page goes back to the first one by itself: the page size is part of its source.
+    this.pageSize.set(size);
   }
 
   onPageChange(page: number): void {
@@ -603,6 +621,7 @@ export class CourseGoalsManagePageComponent {
     this.focusStableTarget();
     this.goalsService.publish(this.courseId(), goalId).subscribe({
       next: () => {
+        this.celebration.play(goalId);
         this.actionInFlight.set(null);
         this.toast.success(this.i18n.t('marketplace.goals.manage.toasts.published'));
         this.reloadGoals();

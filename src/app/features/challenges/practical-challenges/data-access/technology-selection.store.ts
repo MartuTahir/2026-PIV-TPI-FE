@@ -2,7 +2,7 @@ import { HttpContext } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { map } from 'rxjs';
+import { Observable, catchError, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -13,7 +13,7 @@ import {
 } from './component-add.wire';
 import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
-import { ChallengeType } from './practical-challenges.models';
+import { ProgrammingLanguage } from './practical-challenges.models';
 import {
   CompatibilityInput,
   STANDALONE_LANGUAGE,
@@ -23,6 +23,7 @@ import {
   stackBlockCode,
   stackImpliedIds,
   stackPersistenceId,
+  stackUnsupportedForType,
   technologyBlockCode,
 } from './selection-compatibility';
 import {
@@ -33,7 +34,7 @@ import {
   SelectionResolution,
   TechnologyOption,
   WebStackOption,
-  compatibleTypeOf,
+  disabledReasonOf,
   isStandaloneLanguage,
   parseSelectionResolution,
   unavailableReasonOf,
@@ -65,11 +66,58 @@ export class TechnologySelectionStore {
   private readonly answer = signal<ExecutionFunction | null>(null);
   readonly h2RemovedWithJava = signal(false);
 
+  /**
+   * Set when ticking a technology moved the challenge type because the old one does not accept it;
+   * the screen says so instead of changing the modality silently. Cleared by the next toggle.
+   */
+  readonly typeMoved = signal<{ readonly from: string; readonly to: string } | null>(null);
+
   /** Challenge type the resolver judges the selection for; undefined asks for the language default. */
   readonly challengeType = signal<string | undefined>(undefined);
 
   /** Technologies the catalog lists, in backend order. */
   readonly options = this.catalog.options;
+
+  /**
+   * The technologies the chosen modality offers, which is what a screen draws: the modality comes first and the
+   * technologies follow from it. The catalog decides per modality (the pairs each entry publishes), so nothing here
+   * is a matrix of languages. What stays in the list:
+   * - what is ticked, so it can always be unticked;
+   * - an entry the platform cannot offer at all, drawn disabled with its reason;
+   * - the SQL entry when the modality publishes it (the query and the inline modalities), or, for a project
+   *   modality, once Java is ticked, where that entry stands for its H2 database;
+   * - the H2 entry only while Java is ticked;
+   * - a frontend framework (it publishes no pairs of its own) only when some language publishes a pair of this
+   *   modality with that frontend, so Angular never shows under a modality no backend serves it for.
+   * Without a chosen modality every entry is offered.
+   */
+  readonly offeredOptions = computed<readonly TechnologyOption[]>(() => {
+    const type = this.challengeType();
+    const options = this.options();
+    if (!type) return options;
+    const ticked = this.picked();
+    const javaTicked = options.some(option => option.language === 'JAVA' && ticked.has(option.id));
+    const hasH2 = options.some(option => option.kind === 'persistence');
+    const takesType = (option: TechnologyOption): boolean =>
+      disabledReasonOf(option, type) === null;
+    const pairs = options.flatMap(option => option.combinations);
+    // A framework has no pairs of its own: the languages say with which modalities they can host it. An old
+    // catalogue that publishes no pair for that frontend at all cannot say, so it is not hidden.
+    const hostedFor = (option: TechnologyOption): boolean => {
+      if (option.kind !== 'frontend' || option.combinations.length > 0) return true;
+      const forFrontend = pairs.filter(pair => pair.frontendKind === option.id.toLowerCase());
+      return (
+        forFrontend.length === 0 ||
+        forFrontend.some(pair => pair.challengeType === type && pair.available)
+      );
+    };
+    return options.filter(option => {
+      if (ticked.has(option.id)) return true;
+      if (option.kind === 'persistence') return javaTicked;
+      if (option.kind === 'neutral') return takesType(option) || (javaTicked && hasH2);
+      return !option.available || (takesType(option) && hostedFor(option));
+    });
+  });
 
   /** The pick in catalog order, whatever order it was made in. */
   readonly selection = computed<readonly string[]>(() => {
@@ -82,8 +130,14 @@ export class TechnologySelectionStore {
     ];
   });
 
-  /** The execution function the author chose for a standalone JavaScript pick. */
-  readonly chosenFunction = this.answer.asReadonly();
+  /**
+   * The execution function the author chose for a standalone JavaScript pick. A function kept from
+   * another pick (a draft saved while TypeScript alone still offered the control) is not an answer
+   * to the current one, so it reads as none and is never sent.
+   */
+  readonly chosenFunction = computed<ExecutionFunction | null>(() =>
+    this.asksExecutionFunction() ? this.answer() : null,
+  );
 
   private readonly stacksStarted = signal(false);
   private readonly stackChoice = signal<string | null>(null);
@@ -123,7 +177,13 @@ export class TechnologySelectionStore {
     const chosen = this.stackChoice();
     if (chosen == null || this.singleTechnology()) return null;
     const stack = this.stackOptions().find(option => option.id === chosen);
-    if (!stack || !this.selection().includes(stack.technologyId)) return null;
+    if (
+      !stack ||
+      stackUnsupportedForType(stack, this.challengeType()) ||
+      !this.selection().includes(stack.technologyId)
+    ) {
+      return null;
+    }
     return chosen;
   });
 
@@ -155,6 +215,7 @@ export class TechnologySelectionStore {
     selection: this.selection(),
     chosenStack: this.chosenStack(),
     standaloneFrontends: this.standaloneFrontends(),
+    challengeType: this.challengeType() ?? null,
   }));
 
   /**
@@ -165,6 +226,23 @@ export class TechnologySelectionStore {
     const input = this.compatibility();
     return Object.fromEntries(
       this.stackOptions().map(stack => [stack.id, stackBlockCode(stack, input)]),
+    );
+  });
+
+  /**
+   * The web stacks a screen draws: those of a technology the chosen modality offers, minus the ones whose
+   * technology is not ticked once something is (an ASP.NET stack next to Java). The stack already chosen stays so
+   * it can be changed. A stack the platform marks unavailable stays too, with its reason, as long as its technology
+   * is offered. Reading what the platform published at all, with or without a pick, is {@link stackOptions}.
+   */
+  readonly offeredStacks = computed<readonly WebStackOption[]>(() => {
+    const offered = new Set(this.offeredOptions().map(option => option.id));
+    const blocks = this.stackBlocks();
+    const chosen = this.chosenStackId();
+    return this.stackOptions().filter(
+      stack =>
+        stack.id === chosen ||
+        (offered.has(stack.technologyId) && blocks[stack.id] !== 'TECHNOLOGY_REQUIRED'),
     );
   });
 
@@ -206,15 +284,15 @@ export class TechnologySelectionStore {
 
   /**
    * Whether the execution function answers the current pick. The resolver only accepts it for a
-   * challenge written in that language alone: next to another technology it is refused, not
-   * ignored, so it is never sent.
+   * challenge written in JavaScript alone: next to another technology, or for any other language
+   * (TypeScript is also published as `dual`), it is refused, not ignored, so it is never sent.
    */
   private readonly asksExecutionFunction = computed(() => {
     if (this.singleTechnology()) return false;
     const selection = this.selection();
     if (selection.length !== 1) return false;
     const only = this.options().find(option => option.id === selection[0]);
-    return only?.kind === 'dual';
+    return only?.kind === 'dual' && only.language === ProgrammingLanguage.JavaScript;
   });
 
   private readonly droppedIds = signal<readonly string[]>([]);
@@ -264,7 +342,11 @@ export class TechnologySelectionStore {
       const chosen = this.stackChoice();
       if (chosen == null) return;
       const stack = this.stackOptions().find(option => option.id === chosen);
-      const implied = stack ? stackImpliedIds(stack, this.options()) : [];
+      if (!stack || stackUnsupportedForType(stack, this.challengeType())) {
+        untracked(() => this.stackChoice.set(null));
+        return;
+      }
+      const implied = stackImpliedIds(stack, this.options());
       const survives = implied.length > 0 && implied.every(id => this.selection().includes(id));
       if (survives) return;
       untracked(() => this.stackChoice.set(null));
@@ -305,6 +387,36 @@ export class TechnologySelectionStore {
         })
         .pipe(map(value => ({ request: params, result: parseSelectionResolution(value) }))),
   });
+
+  /**
+   * Asks the resolver once more for the pick on screen, now with the chosen stack, so creation
+   * does not start for a combination the backend would refuse. A failed request is a refusal:
+   * nothing is created on an answer that was not obtained.
+   * @returns whether the backend resolved exactly the pick, with no question left
+   */
+  revalidate(): Observable<boolean> {
+    const request = this.request();
+    if (!request) return of(false);
+    const stackId = this.chosenStackId();
+    const requested = this.requested();
+    return this.http
+      .post<unknown>(
+        COMPOSITION_ENDPOINT,
+        { ...request, ...(stackId ? { stackId } : {}) },
+        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      )
+      .pipe(
+        map(value => {
+          const answer = parseSelectionResolution(value);
+          return (
+            answer.status === 'RESOLVED' &&
+            answer.questions.length === 0 &&
+            answer.selection.join() === requested.join()
+          );
+        }),
+        catchError(() => of(false)),
+      );
+  }
 
   /** The backend's answer for the current request; undefined while it is asked or has failed. */
   readonly result = computed<SelectionResolution | undefined>(() => {
@@ -358,7 +470,8 @@ export class TechnologySelectionStore {
 
   /**
    * Why a technology cannot be ticked, or null when it can. The current challenge type never
-   * disables it: ticking a technology that needs another type moves the type (see `toggle`).
+   * disables it and ticking never moves the type: whether the pair is possible is the resolver's
+   * answer, and the author decides which of the two to change.
    */
   disabledReason(option: TechnologyOption): string | null {
     return unavailableReasonOf(option);
@@ -371,10 +484,10 @@ export class TechnologySelectionStore {
 
   /**
    * Ticks or unticks one technology; the answer to a function question never outlives its pick.
-   * Ticking one the current challenge type does not accept (SQL under algorithms) moves the type to
-   * one it does, so the pick and the type are chosen together instead of blocking each other. Under
-   * a type that takes a single language, ticking one replaces the pick, and a standalone language
-   * never moves the type: SQL there is the language of the file, not a SQL query challenge.
+   * It never writes the challenge type: ticking a technology the current type does not accept (SQL
+   * under algorithms) leaves the type as the author chose it, and the resolver says the pair does
+   * not work. Under a type that takes a single language, ticking one replaces the pick; SQL there is
+   * the language of the file, not a SQL query challenge.
    */
   toggle(id: string, checked: boolean): void {
     const next = new Set(this.picked());
@@ -391,14 +504,9 @@ export class TechnologySelectionStore {
     }
     if (checked && option?.kind === 'persistence' && !hasJava) return;
     this.h2RemovedWithJava.set(false);
+    this.typeMoved.set(null);
     if (checked) {
       next.add(id);
-      const target = this.options().find(entry => entry.id === id);
-      const current = this.challengeType();
-      const keepsInlineType =
-        target != null && this.singleTechnology() && isStandaloneLanguage(target);
-      const compatible = target && !keepsInlineType ? compatibleTypeOf(target, current) : null;
-      if (compatible && compatible !== current) this.challengeType.set(compatible);
       if (this.singleTechnology()) {
         next.clear();
         next.add(id);
@@ -406,14 +514,8 @@ export class TechnologySelectionStore {
     } else {
       next.delete(id);
       // The SQL row also stands for the H2 persistence of a Java project: unticking it drops both.
-      // Leaving a SQL-alone pick also leaves its modality, which only fits a query: the default
-      // one comes back so the other languages are never narrowed by a type nobody asked for.
-      if (sql?.id === id) {
-        if (h2) next.delete(h2.id);
-        if (this.challengeType() === ChallengeType.SqlQuery) {
-          this.challengeType.set(ChallengeType.AlgorithmsWithAutomaticTests);
-        }
-      }
+      // The modality is never touched: it belongs to the author, whatever is ticked or unticked.
+      if (sql?.id === id && h2) next.delete(h2.id);
       if (option?.language === 'JAVA' && h2 && next.delete(h2.id)) {
         this.h2RemovedWithJava.set(true);
       }
@@ -444,6 +546,7 @@ export class TechnologySelectionStore {
   replace(ids: readonly string[]): void {
     this.picked.set(new Set(ids));
     this.h2RemovedWithJava.set(false);
+    this.typeMoved.set(null);
     this.droppedIds.set([]);
     this.answer.set(null);
   }
@@ -480,6 +583,10 @@ export class TechnologySelectionStore {
    * @param id stack id as the platform publishes it, null for none
    */
   chooseStack(id: string | null): void {
+    if (id != null) {
+      const offered = this.stackOptions().find(option => option.id === id);
+      if (offered && stackUnsupportedForType(offered, this.challengeType())) return;
+    }
     this.stackChoice.set(id);
     if (id == null) return;
     const stack = this.stackOptions().find(option => option.id === id);

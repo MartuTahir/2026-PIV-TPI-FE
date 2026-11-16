@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   model,
   output,
   signal,
@@ -15,6 +16,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
@@ -33,7 +35,9 @@ import {
   RubricRef,
   RubricSuggestion,
 } from '../../data-access/open-answer-rubric.models';
+import { formatWeight, weightsSumHundredths } from '../../data-access/open-answer-criteria.rules';
 import { OpenAnswerRubricService } from '../../data-access/open-answer-rubric.service';
+import { OpenAnswerGradingCriterion } from '../../data-access/theory-bank.models';
 import {
   describeGeneratorError,
   GeneratorErrorView,
@@ -52,12 +56,15 @@ const RUBRIC_ERRORS_KEY = 'theoretical.rubric.errors';
  * is used from several pages; the form only owns the two values it saves, `text` and `rubricRef`.
  * The criterion is never shown to the student: it is written for the person who grades.
  *
- * The weighted criteria of D24 are projected at the end of the block; the assistant and the
- * predefined rubrics keep touching only the text, which then reads as the general instruction.
+ * The block opens with what the AI looks at (a status line) and the predefined rubric it starts
+ * from, then the text and the assistant. The weighted criteria of D24 are projected after them; the
+ * assistant and the predefined rubrics keep touching only the text, which then reads as the general
+ * instruction.
  */
 @Component({
   selector: 'app-open-answer-criterion',
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
@@ -92,6 +99,18 @@ export class OpenAnswerCriterionComponent {
    */
   readonly withCriteria = input(false);
 
+  /** The weighted criteria the host holds, only to sum them in the status line. */
+  readonly criteria = input<readonly OpenAnswerGradingCriterion[]>([]);
+
+  /** A message of the backend about the predefined rubric reference, shown under the select. */
+  readonly presetError = input('');
+
+  /**
+   * What the block shows: all of it, only what the AI looks at, or only the projected criteria. A
+   * form in steps shows each part on its own step; the hidden part stays rendered.
+   */
+  readonly view = input<'all' | 'instruction' | 'criteria'>('all');
+
   /** The criterion text, up to 4000 characters. Two-way with the form. */
   readonly text = model('');
 
@@ -119,10 +138,61 @@ export class OpenAnswerCriterionComponent {
     }));
   });
 
+  /** What the AI looks at, in words: the badge (if any) and the text beside it. */
+  protected readonly status = computed<{ badge: string; text: string }>(() => {
+    this.i18n.lang();
+    const rows = this.criteria();
+    if (rows.length > 0) {
+      const sum = formatWeight(weightsSumHundredths(rows) / 100, this.i18n.locale());
+      const key = rows.length === 1 ? 'criteriaOne' : 'criteria';
+      return {
+        badge: '',
+        text: this.i18n.t(`theoretical.rubric.status.${key}`, { count: rows.length, sum }),
+      };
+    }
+    const ref = this.rubricRef();
+    if (ref) {
+      const rubric = this.catalog().find(each => each.id === ref.id);
+      return {
+        badge: this.i18n.t('theoretical.rubric.status.predefined'),
+        text: !rubric
+          ? ''
+          : rubric.default
+            ? this.i18n.t('theoretical.rubric.defaultOption', { title: rubric.title })
+            : rubric.title,
+      };
+    }
+    return {
+      badge: '',
+      text: this.i18n.t(
+        this.text().trim() === ''
+          ? 'theoretical.rubric.status.none'
+          : 'theoretical.rubric.status.own',
+      ),
+    };
+  });
+
+  /**
+   * The width of the select, in characters: its longest option or the placeholder, so it takes only
+   * the room it needs and does not resize when the professor picks another rubric.
+   */
+  protected readonly presetChars = computed(() =>
+    Math.max(
+      this.i18n.t('theoretical.rubric.presetPlaceholder').length,
+      ...this.options().map(option => option.label.length),
+    ),
+  );
+
   /** The description of the chosen predefined rubric, as a hint. */
   protected readonly chosenDescription = computed(
     () => this.catalog().find(rubric => rubric.id === this.rubricRef()?.id)?.description ?? '',
   );
+
+  /**
+   * The option the select shows. It follows the applied rubric, and goes back to it when the
+   * professor cancels a replacement, so the select never shows a rubric that was not applied.
+   */
+  protected readonly selectedPreset = linkedSignal(() => this.rubricRef()?.id ?? '');
 
   /** The rubric waiting for the professor to confirm replacing what they wrote. */
   protected readonly pendingRubric = signal<OpenAnswerRubric | null>(null);
@@ -217,7 +287,8 @@ export class OpenAnswerCriterionComponent {
   }
 
   /**
-   * The professor picked a predefined rubric. Replacing text they wrote asks first.
+   * The professor picked a predefined rubric. Replacing text they wrote asks first; an empty field,
+   * or a predefined rubric they did not edit (it still has its reference), is replaced at once.
    * @param id the rubric picked; empty when they picked the placeholder
    */
   protected choose(id: string | undefined): void {
@@ -225,7 +296,11 @@ export class OpenAnswerCriterionComponent {
     if (!rubric || rubric.id === this.rubricRef()?.id) {
       return;
     }
-    if (this.text().trim() === '' || this.text() === rubric.gradingInstructions) {
+    if (
+      this.text().trim() === '' ||
+      this.rubricRef() !== null ||
+      this.text() === rubric.gradingInstructions
+    ) {
       this.apply(rubric);
       return;
     }
@@ -241,8 +316,10 @@ export class OpenAnswerCriterionComponent {
     this.pendingRubric.set(null);
   }
 
+  /** The professor kept what they wrote: the select goes back to the rubric still applied. */
   protected cancelReplace(): void {
     this.pendingRubric.set(null);
+    this.selectedPreset.set(this.rubricRef()?.id ?? '');
   }
 
   /** Asks the assistant. It takes around 15 seconds; "Cancel" gives up the wait. */

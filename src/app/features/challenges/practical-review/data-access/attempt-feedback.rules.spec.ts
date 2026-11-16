@@ -17,6 +17,7 @@ import {
   attemptsOfChallenge,
   BreakdownRow,
   correctionOfReview,
+  correctionErrorOf,
   countedAttemptView,
   dimensionRows,
   feedbackKind,
@@ -1201,5 +1202,24 @@ describe('components of a multi-component run', () => {
         }),
       ),
     ).toBe('noCompile');
+  });
+});
+
+describe('correctionErrorOf', () => {
+  it('anErrorCorrectionShowsItsReasonInsteadOfNoReview', () => {
+    expect(
+      correctionErrorOf(correction({ status: 'ERROR', reason: 'ENVIRONMENT_UNEXPECTED_EXIT' })),
+    ).toEqual({ reason: 'ENVIRONMENT_UNEXPECTED_EXIT' });
+  });
+
+  it('says a failed correction without a reason as failed anyway', () => {
+    expect(correctionErrorOf(correction({ status: 'ERROR', reason: ' ' }))).toEqual({
+      reason: null,
+    });
+  });
+
+  it('has nothing to say about a correction that did not fail or is missing', () => {
+    expect(correctionErrorOf(correction({ status: 'COMPLETED' }))).toBeUndefined();
+    expect(correctionErrorOf(undefined)).toBeUndefined();
   });
 });

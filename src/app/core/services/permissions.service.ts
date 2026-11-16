@@ -25,10 +25,26 @@ const RULES = {
    */
   managePersonalAiKeys: ['PROFESSOR', 'GESTOR'],
   /**
-   * Authoring and its catalogue: only PROFESSOR. The Motor shell also allows GESTOR and ADMIN, but
-   * the theoretical and practical payload services reject them, so the flow could not finish.
+   * "Mi key de IA": the student's own assistant key (llm-service `/me/assistant-key`,
+   * `llm.assistant-key.manage`, legacy role STUDENT). A teacher uses `managePersonalAiKeys` instead.
+   */
+  manageOwnAssistantKey: ['STUDENT'],
+  /**
+   * The course policy for student keys and the status of the students' keys
+   * (`/courses/{courseId}/student-key-policy` and `/student-keys`,
+   * `llm.student-key-policy.manage`): PROFESSOR, GESTOR and ADMIN.
+   */
+  manageStudentKeyPolicy: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
+   * Practical authoring and its catalogue: only PROFESSOR. The course question bank uses
+   * `readTheoreticalBank`, independently of the practical payload service's authoring rule.
    */
   authorChallenges: ['PROFESSOR'],
+  /**
+   * The course question bank (theoretical-challenge#204): `item.read`, PROFESSOR or GESTOR.
+   * Courses and the theoretical backend still check membership and write access per operation.
+   */
+  readTheoreticalBank: ['PROFESSOR', 'GESTOR'],
   /**
    * Generating a one-use local Git command (`git-local/authorizations`). It has its own
    * `practical-challenge.git-authorization.write` code: authoring the challenge is not enough.
@@ -125,6 +141,13 @@ const RULES = {
    * too, but develop gives that scope to ADMIN only, so the role must hold as well.
    */
   editGlobalConfig: ['ADMIN'],
+  /**
+   * The period report of the signed-in organization (Backoffice `POST /reports/exports` with
+   * `ORGANIZATION_SUMMARY`, `backoffice.org-reports.read`). The organization comes from the token,
+   * so a platform account never gets it. The GESTOR pack holds the code, but develop gives the
+   * organization-wide report scope to ADMIN only, so the role must hold as well.
+   */
+  exportOrganizationSummary: ['ADMIN'],
   /** Organization parameters (backend `backoffice.parameter.read`; PROFESSOR may read too). */
   readParameters: ['ADMIN'],
   /** Writing parameters and their definitions; the parameters page is read-only without it. */
@@ -149,6 +172,8 @@ const RULES = {
    * organization, so it never gets it.
    */
   manageOrganizationGitLinkSettings: ['ADMIN'],
+  /** The mascot of the signed-in organization (`users.organization.write`). */
+  manageOrganizationMascotSettings: ['ADMIN'],
   /** The maximum of trusted devices of the signed-in organization. */
   manageOrganizationTrustedDevices: ['ADMIN'],
   /**
@@ -268,13 +293,22 @@ const RULES = {
   /** The AI-governance console; the permission snapshot determines who currently receives alerts. */
   viewIaGovernanceAlerts: ['PROFESSOR', 'ADMIN'],
   /**
-   * The teacher panel of one course: Backoffice `GET /reports/courses/{id}/teacher` is
-   * `@RequirePermission(backoffice.reports.read, legacyRoles = {ADMIN, PROFESSOR})`, and the
-   * catalogue gives that code to the ADMIN and PROFESSOR packs. The front only opens the door: the
-   * Backoffice asks T02 whether the PROFESSOR teaches that course (403 when not) and its row-level
-   * security keeps the rest out. A GESTOR is left out, as in the endpoint's legacy roles.
+   * The teacher panel of one course in the Backoffice paths (`/admin/reports/teacher`): Backoffice
+   * `GET /reports/courses/{id}/teacher` is `@RequirePermission(backoffice.reports.read,
+   * legacyRoles = {ADMIN, PROFESSOR, GESTOR})`. The front only opens the door: the Backoffice asks
+   * T02 whether the caller is staff of that course (403 when not) and its row-level security keeps
+   * the rest out. The role table keeps develop's ADMIN and PROFESSOR; with the snapshot ready, any
+   * pack holding the code reads it.
    */
   viewTeacherPanel: ['ADMIN', 'PROFESSOR'],
+  /**
+   * The teacher panel as a tab of the course (`courses/:cohortId/teacher-panel`): the same endpoint
+   * and code as `viewTeacherPanel`, offered to the staff of the course. The route also asks the
+   * teaching membership of the cohort, and the Backoffice asks T02 again on every read. An ADMIN
+   * keeps the panel inside the Backoffice and is left out of the tab (`NOT_FOR_ADMIN_ROLE`): it
+   * enters any course of its organization as a read-only professor and holds the code too.
+   */
+  viewCourseTeacherPanel: ['PROFESSOR', 'GESTOR'],
   /**
    * The teacher panel of every course of the organization together (Backoffice
    * `GET /reports/platform/teacher`, `backoffice.org-reports.read`, legacy role ADMIN). A PROFESSOR
@@ -404,6 +438,11 @@ const RULES = {
   manageUserRoles: ['ADMIN', 'GESTOR'],
   managePlatformOrganizations: ['ADMIN'],
   readPlatformOrganizations: ['ADMIN'],
+  /**
+   * The period report of any organization from its platform detail (T12
+   * `POST /platform/organizations/{id}/summary-exports`, `backoffice.platform-org-reports.read`).
+   */
+  exportPlatformOrganizationSummary: ['ADMIN'],
   createPlatformOrganization: ['ADMIN'],
   suspendPlatformOrganization: ['ADMIN'],
   /** The pack, access and email-domain codes below are held by the ADMIN pack only. */
@@ -433,6 +472,17 @@ const RULES = {
   /** Editing the platform-wide base packs (`platform.base-packs.write`). */
   manageBasePacks: ['ADMIN'],
   managePlatformOrganizationDomains: ['ADMIN'],
+  /**
+   * The help chatbot manuals screen (`/platform/help-manuals`): a global catalog of one PDF per
+   * audience, managed only from the platform console. The manuals belong to no organization, so
+   * this is a platform capability.
+   */
+  manageHelpManuals: ['ADMIN'],
+  /**
+   * The help chatbot (`POST /llm/v1/help/chat`). llm-service answers every audience with its own
+   * manual, and 403s a person with none of the four `llm.help-*.read` grants.
+   */
+  useHelpChat: ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;
@@ -440,6 +490,7 @@ export type Capability = keyof typeof RULES;
 const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformOrganizations',
   'readPlatformOrganizations',
+  'exportPlatformOrganizationSummary',
   'createPlatformOrganization',
   'suspendPlatformOrganization',
   'readPlatformAccounts',
@@ -451,6 +502,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformOrganizationDomains',
   'viewPlatformUserStats',
   'manageTerms',
+  'manageHelpManuals',
 ];
 
 /**
@@ -460,6 +512,9 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
 const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'openSystemSettings',
   'managePersonalAiKeys',
+  // The student endpoints also ask for the STUDENT role in code; a teacher must not be offered them.
+  'manageOwnAssistantKey',
+  'manageStudentKeyPolicy',
   'manageAiProviders',
   'manageAiModels',
   'manageAiFunds',
@@ -470,6 +525,7 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'viewAlerts',
   'viewPlatformKpis',
   'viewPlatformTeacherPanel',
+  'exportOrganizationSummary',
   // Courses answers 403 to an ADMIN on `/course-cohorts/me` and `/{id}` (tpi-course#75, #139).
   'listOwnCohorts',
   'readCohortById',
@@ -501,6 +557,13 @@ const ADMIN_WHEN_LEGACY_ROLES: readonly Capability[] = [
   'manageInstitutionalGoldenSet',
 ];
 
+/**
+ * Capabilities closed to an account carrying the ADMIN role, whatever its codes: the screen is for
+ * the staff of a course, and an ADMIN reaches the same data from the Backoffice. A role-less account
+ * is decided by the permission snapshot, as everywhere else.
+ */
+const NOT_FOR_ADMIN_ROLE: readonly Capability[] = ['viewCourseTeacherPanel'];
+
 /** Write capabilities with no role fallback: they need the permission snapshot to be ready. */
 const WRITE_NEEDS_SNAPSHOT: readonly Capability[] = ['manageInstitutionalGoldenSet'];
 
@@ -521,6 +584,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
+  readTheoreticalBank: ['theoretical-challenge.item.read'],
   manageChallengeGitAuthorizations: ['practical-challenge.git-authorization.write'],
   viewPersonalGitCredentials: ['practical-challenge.git-authorization.read'],
   manageChallengeVariants: ['practical-challenge.challenge.write'],
@@ -539,6 +603,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
     'platform.organization.suspend',
   ],
   readPlatformOrganizations: ['platform.organization.read'],
+  exportPlatformOrganizationSummary: ['backoffice.platform-org-reports.read'],
   createPlatformOrganization: ['platform.organization.write'],
   suspendPlatformOrganization: ['platform.organization.suspend'],
   readOrganizationPacks: ['users.pack.read'],
@@ -551,7 +616,9 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageOrganizationEmailDomains: ['backoffice.settings.write'],
   viewIaGovernanceAlerts: ['notifications.ia-governance.read'],
   viewTeacherPanel: ['backoffice.reports.read'],
+  viewCourseTeacherPanel: ['backoffice.reports.read'],
   viewPlatformTeacherPanel: ['backoffice.org-reports.read'],
+  exportOrganizationSummary: ['backoffice.org-reports.read'],
   readCohortCommunityStats: ['community.audit.read'],
   readCohortRiskSummary: ['backoffice.reports.read'],
   readCohortSurveyKpis: ['backoffice.csat.read'],
@@ -572,8 +639,19 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   managePlatformPacks: ['platform.pack.write'],
   manageBasePacks: ['platform.base-packs.write'],
   managePlatformOrganizationDomains: ['platform.organization.write'],
+  /** Uploading and retiring help manuals: read to see the catalog, write to upload/retire. */
+  manageHelpManuals: ['llm.help-manual.read', 'llm.help-manual.write'],
+  // Any one of the four audiences' grants opens the chat (the permission check is "some").
+  useHelpChat: [
+    'llm.help-student.read',
+    'llm.help-professor.read',
+    'llm.help-gestor.read',
+    'llm.help-admin.read',
+  ],
   requestWhitelist: ['users.whitelist-requests.write'],
   managePersonalAiKeys: ['llm.personal-key.write'],
+  manageOwnAssistantKey: ['llm.assistant-key.manage'],
+  manageStudentKeyPolicy: ['llm.student-key-policy.manage'],
   correctAttempts: ['engine-challenge.attempt.grade'],
   annulAttempts: ['engine-challenge.attempt.annul'],
   readTheoreticalChallenges: [
@@ -608,6 +686,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   openSystemSettings: ['backoffice.settings.write', 'backoffice.git.write'],
   manageOrganizationGit: ['backoffice.git.write'],
   manageOrganizationGitLinkSettings: ['users.organization.write'],
+  manageOrganizationMascotSettings: ['users.organization.write'],
   manageOrganizationTrustedDevices: ['users.organization.write'],
   readAdministrativeAudit: ['backoffice.audit.read'],
   readUsersAudit: ['users.audit.read'],
@@ -686,6 +765,9 @@ export class PermissionsService {
       this.tokenStore.hasAnyRole(ASSIGNABLE_ROLES) &&
       !this.tokenStore.hasAnyRole(['ADMIN'])
     ) {
+      return false;
+    }
+    if (NOT_FOR_ADMIN_ROLE.includes(capability) && this.tokenStore.hasAnyRole(['ADMIN'])) {
       return false;
     }
     // Writes fail closed: until the snapshot is ready the role table would offer them to a

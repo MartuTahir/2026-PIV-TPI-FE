@@ -144,6 +144,35 @@ export interface RubricAssistInput {
   preflight_id?: string;
 }
 
+/**
+ * `DetailedPrompt` (`GET /courses/{id}/rubrics/{versionId}/detailed-prompt`): the prompt saved
+ * with a rubric version, exactly as the teacher sent it. Only courses can read it.
+ */
+export interface DetailedPrompt {
+  rubric_version_id: string;
+  detailed_prompt: string;
+  origin: 'GENERATED' | 'EDITED';
+  generator_version?: string | null;
+  approved_by_user_id?: string | null;
+  approved_at?: string | null;
+}
+
+/**
+ * `RubricTemplateDetailedPrompt` (`GET /admin/rubric-templates/{id}/detailed-prompt`, OpenAPI
+ * 4.59.0): the prompt of an institutional template. `APPROVED` is the one the admin approved at
+ * confirmation; `USER_PROMPT` is the text of a template saved before approval existed, with no
+ * origin nor date. It is not the course's `DetailedPrompt`: no `generator_version`, and
+ * `origin` and `approved_at` are optional.
+ */
+export interface RubricTemplateDetailedPrompt {
+  rubric_version_id: string;
+  detailed_prompt: string;
+  source: 'APPROVED' | 'USER_PROMPT';
+  origin?: 'GENERATED' | 'EDITED';
+  approved_by_user_id?: string;
+  approved_at?: string;
+}
+
 /** `RubricAuthoringLock`. */
 export interface RubricAuthoringLock {
   blocked: boolean;

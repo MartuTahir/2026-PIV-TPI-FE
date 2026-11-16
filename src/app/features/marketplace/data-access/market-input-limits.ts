@@ -9,6 +9,21 @@ import { MAX_OFFER_COIN_PRICE } from './offer-price';
 export const MAX_ITEM_CHARGES = 99;
 export const MAX_ITEM_LIVES = 10;
 export const MAX_ITEM_ATTEMPTS = 99;
+/** tpi-market sells AI credits in packages of a multiple of 10 (`ValidOfferConfigurationValidator`). */
+export const AI_CREDITS_STEP = 10;
+/** Front-end ceiling of one AI credits package; LLM still checks it against the pool's package. */
+export const MAX_AI_CREDITS_PACKAGE = 10000;
+
+/** The credits typed for one package when they are a valid amount, else `null`. */
+export function aiCreditsPackageOf(text: string): number | null {
+  const value = Number(text.trim() || NaN);
+  return Number.isInteger(value) &&
+    value > 0 &&
+    value % AI_CREDITS_STEP === 0 &&
+    value <= MAX_AI_CREDITS_PACKAGE
+    ? value
+    : null;
+}
 /** Same ceiling as an auction: 14 days. */
 export const MAX_BOOST_DURATION_MINUTES = 20160;
 export const MAX_BOOST_MULTIPLIER = 10;
@@ -28,13 +43,12 @@ export const DECIMAL_CHAR = /[0-9.,]/;
 export const MARKET_FIELD_LENGTH = {
   charges: String(MAX_ITEM_CHARGES).length,
   lives: String(MAX_ITEM_LIVES).length,
+  aiCredits: String(MAX_AI_CREDITS_PACKAGE).length,
   attempts: String(MAX_ITEM_ATTEMPTS).length,
   boostDuration: String(MAX_BOOST_DURATION_MINUTES).length,
   /** `10.00` */
   multiplier: 5,
   auctionAmount: String(MAX_AUCTION_AMOUNT).length,
-  auctionDays: 2,
-  auctionHours: 2,
   finalPhase: String(MAX_BOOST_DURATION_MINUTES).length,
   /** Whole digits of the tpi-market `NUMERIC(19,2)` bid column. */
   bid: 17,

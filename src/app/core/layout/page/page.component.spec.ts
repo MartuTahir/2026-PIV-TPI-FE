@@ -18,6 +18,11 @@ import { PageComponent } from './page.component';
       [backQueryParams]="backQueryParams()"
       [focusTitle]="focusTitle()"
       [titleLevel]="titleLevel()"
+      [backHidden]="backHidden()"
+      [titleInContent]="titleInContent()"
+      [viewport]="viewport()"
+      [backWaiting]="backWaiting()"
+      [titleHidden]="titleHidden()"
     >
       <div actions><button type="button" class="test-action">Crear</button></div>
       <span titleAside class="test-beside">i</span>
@@ -33,6 +38,11 @@ class TestHostComponent {
   readonly backQueryParams = signal<Params | null>(null);
   readonly focusTitle = signal(false);
   readonly titleLevel = signal<1 | 2>(1);
+  readonly backHidden = signal(false);
+  readonly titleInContent = signal(false);
+  readonly viewport = signal(false);
+  readonly backWaiting = signal(false);
+  readonly titleHidden = signal(false);
 }
 
 describe('PageComponent', () => {
@@ -64,6 +74,16 @@ describe('PageComponent', () => {
     element = fixture.nativeElement as HTMLElement;
   });
 
+  it('opts into a viewport with the title supplied by projected content', () => {
+    host.titleInContent.set(true);
+    host.viewport.set(true);
+    fixture.detectChanges();
+
+    expect(element.querySelector('app-page')?.classList.contains('viewport')).toBe(true);
+    expect(element.querySelector('generic-title')).toBeNull();
+    expect(element.querySelector('section')?.getAttribute('aria-label')).toBe('Página de prueba');
+  });
+
   it('renders exactly one h1 with the title text and matching aria-labelledby on the section', () => {
     host.title.set('Mis Cursos');
     fixture.detectChanges();
@@ -79,6 +99,22 @@ describe('PageComponent', () => {
     const section = element.querySelector('section.page');
     expect(section).not.toBeNull();
     expect(section?.getAttribute('aria-labelledby')).toBe(titles[0].getAttribute('id'));
+  });
+
+  it('leaves the back link out only when the page asks for it', () => {
+    host.backLink.set('/courses');
+    fixture.detectChanges();
+
+    expect(element.querySelector('app-back-link')).not.toBeNull();
+
+    host.backHidden.set(true);
+    fixture.detectChanges();
+
+    expect(element.querySelector('app-back-link')).toBeNull();
+    // The title keeps its place and level.
+    expect(
+      element.querySelector('generic-title [role="heading"]')?.getAttribute('aria-level'),
+    ).toBe('1');
   });
 
   it('renders the title as an h2 and no h1 when the level is lowered', () => {
@@ -184,5 +220,33 @@ describe('PageComponent', () => {
     const title = element.querySelector('generic-title');
     expect(title?.getAttribute('tabindex')).toBe('-1');
     expect(document.activeElement).toBe(title);
+  });
+
+  it('keeps the title only for screen readers when titleHidden is set', () => {
+    host.titleHidden.set(true);
+    fixture.detectChanges();
+
+    const title = element.querySelector('generic-title');
+    expect(title).not.toBeNull();
+    expect(title?.classList.contains('tpi-sr-only')).toBe(true);
+    // Heading remains accessible to assistive technology.
+    expect(title?.textContent?.trim()).toBe('Página de prueba');
+    expect(title?.querySelector('[role="heading"]')).not.toBeNull();
+  });
+
+  it('keeps the back link inert and hidden when backWaiting is set', () => {
+    host.backLink.set('/courses');
+    host.backWaiting.set(true);
+    fixture.detectChanges();
+
+    const link = element.querySelector('app-back-link');
+    expect(link).not.toBeNull();
+    expect(link?.classList.contains('waiting')).toBe(true);
+    expect(link?.hasAttribute('inert')).toBe(true);
+
+    host.backWaiting.set(false);
+    fixture.detectChanges();
+    expect(link?.classList.contains('waiting')).toBe(false);
+    expect(link?.hasAttribute('inert')).toBe(false);
   });
 });

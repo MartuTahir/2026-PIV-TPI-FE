@@ -136,6 +136,10 @@
             [rows]="metricRows()"
             rowKey="id"
             [searchable]="false"
+            [(pageSize)]="pageSize"
+            [pageSizeOptions]="pageSizeOptions"
+            allowCustomPageSize
+            [paginationLabels]="paginationLabels()"
             [emptyMessage]="'courses.calibration.run.metricsEmpty' | t"
           >
             <ng-template genericTableCell="status" let-row>
@@ -178,21 +182,24 @@
             </li>
           }
         </ul>
-        <p class="hint">{{ 'courses.calibration.runDetail.publishNote' | t }}</p>
+        <p class="hint">{{ 'calibrationFlow.scores.publishNote' | t }}</p>
         @if (publishProblem(); as problem) {
           <generic-callout tone="danger" [live]="true">{{ problem }}</generic-callout>
+        }
+        @if (!modelsReady()) {
+          <p class="hint">{{ 'calibrationFlow.scores.waitingModels' | t }}</p>
         }
         <div class="actions">
           <generic-button
             variant="primary"
             size="sm"
-            [disabled]="publishing() || !!newerVersion()"
+            [disabled]="publishing() || !modelsReady() || !!newerVersion()"
             (click)="publish()"
           >
             {{
               (publishing()
-                ? 'courses.calibration.runDetail.publishing'
-                : 'courses.calibration.runDetail.publish'
+                ? 'calibrationFlow.scores.publishing'
+                : 'calibrationFlow.scores.publish'
               ) | t
             }}
           </generic-button>

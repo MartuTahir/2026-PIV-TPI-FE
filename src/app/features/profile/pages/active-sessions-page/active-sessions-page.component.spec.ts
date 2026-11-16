@@ -140,14 +140,14 @@ describe('ActiveSessionsPageComponent', () => {
     ]);
   });
 
-  it('pages the other sessions 20 at a time', () => {
+  it('pages the other sessions 10 at a time', () => {
     resourceValue.set([
       sessions[0],
       ...Array.from({ length: 25 }, (_, i) => ({ ...sessions[1], id: `sid-${i}` })),
     ]);
     fixture.detectChanges();
 
-    expect(host.querySelectorAll('generic-table tbody tr')).toHaveLength(20);
+    expect(host.querySelectorAll('generic-table tbody tr')).toHaveLength(10);
   });
 
   it('does not show IP addresses', () => {

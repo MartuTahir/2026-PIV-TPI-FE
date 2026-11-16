@@ -21,6 +21,7 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
     | 'auctionType'
     | 'auctionInfo'
     | 'auctionRules'
+    | 'auctionRebid'
     | 'auctionLaunch'
     | 'goalInfo'
     | 'goalBenefit',
@@ -44,6 +45,7 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
       'marketplace.help.auctions.step2',
       'marketplace.help.auctions.step3',
     ],
+    staffKey: 'marketplace.help.auctions.staff',
   },
   communityGoals: {
     id: 'communityGoals',
@@ -71,6 +73,7 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
       'marketplace.help.manageOffers.step2',
       'marketplace.help.manageOffers.step3',
     ],
+    staffKey: 'marketplace.help.manageOffers.staff',
   },
   manageAuctions: {
     id: 'manageAuctions',
@@ -80,6 +83,7 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
       'marketplace.help.manageAuctions.step2',
       'marketplace.help.manageAuctions.step3',
     ],
+    staffKey: 'marketplace.help.manageAuctions.staff',
   },
   manageGoals: {
     id: 'manageGoals',
@@ -89,6 +93,7 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
       'marketplace.help.manageGoals.step2',
       'marketplace.help.manageGoals.step3',
     ],
+    staffKey: 'marketplace.help.manageGoals.staff',
   },
   offerPick: {
     id: 'offerPick',
@@ -124,6 +129,11 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
     id: 'auctionRules',
     titleKey: 'marketplace.help.auctionRules.title',
     stepKeys: ['marketplace.help.auctionRules.step1'],
+  },
+  auctionRebid: {
+    id: 'auctionRebid',
+    titleKey: 'marketplace.help.auctionRebid.title',
+    stepKeys: ['marketplace.help.auctionRebid.step1', 'marketplace.help.auctionRebid.step2'],
   },
   auctionLaunch: {
     id: 'auctionLaunch',

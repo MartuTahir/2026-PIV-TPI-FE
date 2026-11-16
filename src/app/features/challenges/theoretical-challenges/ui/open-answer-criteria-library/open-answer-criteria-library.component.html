@@ -1,22 +1,18 @@
 <app-open-answer-criteria-editor
   [(criteria)]="criteria"
+  [kind]="kind()"
+  [otherRows]="otherRows()"
   [errors]="errors()"
   [generalInstructions]="generalInstructions()"
   [library]="available()"
   [savingRow]="savingRow()"
   (saveRow)="saveRow($event)"
-/>
-
-@if (available()) {
-  <div class="library">
-    @if (savedRubricRef(); as origin) {
-      @if (criteria().length > 0) {
-        <p class="origin">
-          {{ 'theoretical.rubric.library.fromRubric' | t: { version: origin.version } }}
-        </p>
-      }
-    }
-    <div class="library-actions">
+>
+  <!-- The editor places these beside "Add criteria", or in the header of the criteria. -->
+  @if (available()) {
+    <!-- "Guardar como rúbrica" closes the toolbar on the right, the strongest action at the end. -->
+    <div criteriaActions class="library-actions">
+      <!-- The saved rubrics sit with the saved criteria: both bring something from the library. -->
       <button
         genericButton
         variant="ghost"
@@ -25,7 +21,7 @@
         class="load-rubric"
         (click)="openPicker('rubric')"
       >
-        {{ 'theoretical.rubric.library.loadRubric' | t }}
+        {{ labels() + '.loadRubric' | t }}
       </button>
       <button
         genericButton
@@ -36,27 +32,38 @@
         [disabled]="full()"
         (click)="openPicker('criterion')"
       >
-        {{ 'theoretical.rubric.library.addCriterion' | t }}
+        {{ labels() + '.addCriterion' | t }}
       </button>
       @if (criteria().length > 0) {
+        <!-- The only library action that creates something: one step above the others. -->
         <button
           genericButton
-          variant="ghost"
+          variant="secondary"
           size="sm"
           type="button"
           class="save-rubric"
           (click)="openSaveRubric()"
         >
-          {{ 'theoretical.rubric.library.saveRubric' | t }}
+          {{ labels() + '.saveRubric' | t }}
         </button>
       }
     </div>
-    @if (rowFailure()) {
-      <generic-callout tone="danger" density="compact">
-        <p>{{ rowFailure() }}</p>
-      </generic-callout>
+  }
+</app-open-answer-criteria-editor>
+
+@if (available()) {
+  @if (savedRubricRef(); as origin) {
+    @if (criteria().length > 0) {
+      <p class="origin">
+        {{ labels() + '.fromRubric' | t: { version: origin.version } }}
+      </p>
     }
-  </div>
+  }
+  @if (rowFailure()) {
+    <generic-callout tone="danger" density="compact">
+      <p>{{ rowFailure() }}</p>
+    </generic-callout>
+  }
 
   <app-saved-library-picker
     [(open)]="pickerOpen"
@@ -65,17 +72,19 @@
     [takenIds]="takenIds()"
     (pickedRubric)="pickRubric($event)"
     (pickedCriterion)="pickCriterion($event)"
+    (pickedPenaltySet)="pickRubric($event)"
+    (pickedPenalty)="pickCriterion($event)"
   />
 
   <generic-confirm-modal
     [(open)]="replaceOpen"
-    [title]="'theoretical.rubric.library.replaceTitle' | t"
+    [title]="labels() + '.replaceTitle' | t"
     [message]="
-      'theoretical.rubric.library.replaceMessage'
+      labels() + '.replaceMessage'
         | t: { name: pendingRubric()?.name ?? '', count: criteria().length }
     "
-    [confirmLabel]="'theoretical.rubric.library.replaceConfirm' | t"
-    [cancelLabel]="'theoretical.rubric.library.cancel' | t"
+    [confirmLabel]="labels() + '.replaceConfirm' | t"
+    [cancelLabel]="labels() + '.cancel' | t"
     (confirmed)="confirmReplace()"
     (cancelled)="pendingRubric.set(null)"
   />
@@ -83,15 +92,15 @@
   <generic-modal
     [(open)]="saveOpen"
     size="md"
-    [title]="'theoretical.rubric.library.saveTitle' | t"
-    [subtitle]="'theoretical.rubric.library.saveHint' | t"
-    [closeLabel]="'theoretical.rubric.library.close' | t"
+    [title]="labels() + '.saveTitle' | t"
+    [subtitle]="labels() + '.saveHint' | t"
+    [closeLabel]="labels() + '.close' | t"
     [dismissable]="!saving()"
   >
     <div class="save-form">
       <generic-input
         class="rubric-name"
-        [label]="'theoretical.rubric.library.nameLabel' | t"
+        [label]="labels() + '.nameLabel' | t"
         [required]="true"
         [maxlength]="maxName"
         [value]="rubricName()"
@@ -100,7 +109,7 @@
       />
       <generic-textarea
         class="rubric-description"
-        [label]="'theoretical.rubric.library.descriptionLabel' | t"
+        [label]="labels() + '.descriptionLabel' | t"
         [rows]="2"
         [maxLength]="maxDescription"
         [value]="rubricDescription()"
@@ -108,11 +117,7 @@
         (valueChange)="rubricDescription.set($event)"
       />
       @if (rubricProblems().length > 0) {
-        <generic-callout
-          tone="danger"
-          density="compact"
-          [title]="'theoretical.rubric.library.rubricFailed' | t"
-        >
+        <generic-callout tone="danger" density="compact" [title]="labels() + '.rubricFailed' | t">
           <ul class="problems">
             @for (problem of rubricProblems(); track problem.message) {
               <li class="problem">
@@ -143,7 +148,7 @@
           [disabled]="saving()"
           (click)="saveRubric('update')"
         >
-          {{ 'theoretical.rubric.library.update' | t: { name: originName() } }}
+          {{ labels() + '.update' | t: { name: originName() } }}
         </generic-button>
         <generic-button
           variant="primary"
@@ -151,10 +156,7 @@
           [disabled]="saving()"
           (click)="saveRubric('create')"
         >
-          {{
-            (saving() ? 'theoretical.rubric.library.saving' : 'theoretical.rubric.library.saveNew')
-              | t
-          }}
+          {{ (saving() ? labels() + '.saving' : labels() + '.saveNew') | t }}
         </generic-button>
       } @else {
         <generic-button
@@ -165,10 +167,10 @@
         >
           {{
             (saving()
-              ? 'theoretical.rubric.library.saving'
+              ? labels() + '.saving'
               : savedRubricRef()
-                ? 'theoretical.rubric.library.saveNew'
-                : 'theoretical.rubric.library.save'
+                ? labels() + '.saveNew'
+                : labels() + '.save'
             ) | t
           }}
         </generic-button>

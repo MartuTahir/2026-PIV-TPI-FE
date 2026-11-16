@@ -25,6 +25,12 @@ import {
   courseCreditDomain,
 } from '../../data-access/course-ai-credit-context';
 import type { ProfessorCreditMovement } from '../../data-access/course-ai-credit.models';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
+
+const VIEW_KEY = 'tpi.view.courses.creditHistory';
 
 @Component({
   selector: 'app-course-credit-history',
@@ -56,12 +62,18 @@ export class CourseCreditHistoryComponent {
   readonly view = input<CreditHistoryView>('MOVEMENTS');
   readonly more = output<void>();
   readonly retry = output<void>();
-  readonly mode = signal<ViewMode>('list');
+  readonly mode = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'list'));
   readonly i18n = inject(I18nPort);
   readonly labelKey = creditLabelKey;
   readonly errorMessage = (error: unknown): string => userErrorMessage(error, this.i18n);
   readonly canRetry = canRetryCourseCredits;
   readonly reservationKeys = ['original', 'currentHeld', 'releasedAmount'] as const;
+
+  setMode(mode: ViewMode): void {
+    this.mode.set(mode);
+    persistViewMode(VIEW_KEY, mode);
+  }
+
   domain(value: string | null): string {
     return courseCreditDomain(value, this.i18n);
   }

@@ -10,11 +10,18 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButtonStyle, GenericItemIcon, GenericStatusIcon } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericItemIcon,
+  GenericStatusIcon,
+} from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../../core/i18n';
 
+import { AiUsageVerdict } from '../../data-access/ai-usage-feedback.rules';
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
 import {
   MotorExperienceBreakdown,
@@ -75,6 +82,13 @@ interface ExperienceSegmentView {
   readonly color: string;
 }
 
+/** Badge tone of each AI usage verdict; the badge also says it in words. */
+const AI_VERDICT_TONES: Readonly<Record<AiUsageVerdict, 'success' | 'gold' | 'neutral'>> = {
+  good: 'success',
+  improve: 'gold',
+  none: 'neutral',
+};
+
 /** Tone of the glyph of each reason; the reason also says it in words. */
 const STATUS_TONES: Readonly<Record<CheckStatus, 'success' | 'danger' | 'warning' | 'neutral'>> = {
   pass: 'success',
@@ -90,7 +104,14 @@ const STATUS_TONES: Readonly<Record<CheckStatus, 'success' | 'danger' | 'warning
  */
 @Component({
   selector: 'app-result-summary',
-  imports: [GenericButtonStyle, GenericItemIcon, GenericStatusIcon, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericItemIcon,
+    GenericStatusIcon,
+    TPipe,
+  ],
   templateUrl: './result-summary.component.html',
   styleUrl: './result-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -118,6 +139,11 @@ export class ResultSummaryComponent {
   readonly criterionSelected = output<string>();
   readonly criterionHovered = output<string | null>();
   readonly reviewRequested = output<void>();
+  /** Verdict on how the student used the AI; null hides the line (no feedback available). */
+  readonly aiUsageVerdict = input<AiUsageVerdict | null>(null);
+  /** The student asked to jump to the AI usage section. */
+  readonly aiUsageRequested = output<void>();
+  readonly aiVerdictTone = computed(() => AI_VERDICT_TONES[this.aiUsageVerdict() ?? 'none']);
   readonly textAnimationActive = input(false);
   readonly textAnimationKey = input<string | null>(null);
   private readonly animationPlayedThisEntry = signal(false);
@@ -550,7 +576,7 @@ export class ResultSummaryComponent {
       this.runningAnimationKey() === this.textAnimationKey();
     if (targetCoins === null || targetCoins === 0) return null;
     const coins = isAnimating ? (this.animatedCoins() ?? 0) : targetCoins;
-    return this.t('coins', { value: this.regional.number(coins, '1.0-2') });
+    return this.t('coinsAmount', { value: this.regional.number(coins, '1.0-2') });
   });
   readonly displayedBoostXpText = computed(() => {
     const boost = this.xpBoostItem();
@@ -591,8 +617,25 @@ export class ResultSummaryComponent {
       return this.t('verdict.failedMinimum', { value, names });
     }
     if (names) return this.t('verdict.failedMinimumOnly', { names });
-    return threshold === null ? this.t('verdict.failed') : this.t('verdict.failedUnder', { value });
+    if (threshold === null) return this.t('verdict.failed');
+    // At exactly the mark a strict threshold still fails, so "did not reach" would be false:
+    // the result is there, it just does not clear the bar the mode requires.
+    return this.reachedThreshold(threshold)
+      ? this.t('verdict.failedAtThreshold', { value })
+      : this.t('verdict.failedUnder', { value });
   });
+
+  /**
+   * Whether the academic result stands at the pass mark or above it, under the same rounding the
+   * engine applies before comparing (`score_rounding`, `HALF_UP` by default), so the boundary and
+   * the verdict never disagree.
+   * @param threshold pass mark on the 0-100 academic scale
+   */
+  private reachedThreshold(threshold: number): boolean {
+    const score = this.academicScore();
+    if (score === null) return false;
+    return Math.round(score) >= threshold;
+  }
 
   /** Reasons of the verdict: the pass mark, then every minimum, then what added nothing. */
   readonly checks = computed<CheckView[]>(() => {

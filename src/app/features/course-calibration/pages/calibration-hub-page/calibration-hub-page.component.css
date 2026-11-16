@@ -21,11 +21,13 @@
   gap: 0.5rem;
 }
 
+h1,
 h2,
 h3 {
   margin: 0;
 }
 
+h1,
 h2 {
   font-size: var(--fs-h3);
 }
@@ -153,6 +155,21 @@ h3 {
 
 .option-off .option-icon {
   color: var(--tpi-text-secondary);
+}
+
+.published-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.published-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .loading {

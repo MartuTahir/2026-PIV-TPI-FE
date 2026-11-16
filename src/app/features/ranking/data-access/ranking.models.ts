@@ -85,6 +85,14 @@ export type RankingAnonRow = Omit<RankingRow, 'studentId' | 'name' | 'lastName' 
   pseudonym: string;
 };
 
+/** Position and threshold of a zone, independent of the student at that position. */
+export interface RankingCutoff {
+  position: number;
+  zone: Zone;
+  xpTotal: number | null;
+  avgScore?: number | null;
+}
+
 /**
  * How complete the ranking is (T-45.7): `DEGRADED` when a source was missing (lives, level or
  * profiles), `STALE` when the backend served its fallback cache.
@@ -124,8 +132,8 @@ export interface StudentRankingView extends RankingDataState {
   me: RankingRow | null;
   top3: RankingAnonRow[];
   bottom3: RankingAnonRow[];
-  /** Cutoff rows, anonymous. null if the cohort has < 10 enrolled (RF-RNK-09). */
-  cutoffs: { p90: RankingAnonRow; p10: RankingAnonRow } | null;
+  /** Zone thresholds, null if the cohort has < 10 enrolled (RF-RNK-09). */
+  cutoffs: { p90: RankingCutoff | null; p10: RankingCutoff } | null;
   /**
    * Full cohort, scrollable: each entry anonymized except the own row, which
    * comes identified and is highlighted inside the same list (RF-RNK-03).

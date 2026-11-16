@@ -2,17 +2,28 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   model,
   output,
+  untracked,
 } from '@angular/core';
 
-import { GenericBadge, GenericCard, GenericItemIcon, GenericModal } from '@2026-p4-fe/ui';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  GenericBadge,
+  GenericCard,
+  GenericItemIcon,
+  GenericModal,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
-import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
+import { MascotMood } from '../../../../core/mascot/mascot.models';
+import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { StorefrontOffer } from '../../data-access/offer-detail.models';
 import {
@@ -24,6 +35,12 @@ import {
 import { lackWords } from '../catalog-offer/catalog-offer-view';
 import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { ItemArtComponent } from '../item-art/item-art.component';
+import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
+
+function prefersReducedMotion(): boolean {
+  return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
 
 /**
  * Purchase confirmation modal of the student shop: shows the full detail of the item being bought
@@ -31,7 +48,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
  * current balance, and balance after purchase), with the mascot peeking above the modal box.
  * It stays open while the order processes, then changes to its success step (`success`) when the
  * purchase is confirmed, which has no footer and is announced politely because the page closes it
- * by itself once its check has drawn itself (`successAnimationDone`). Purely presentational: the
+ * by itself once its stamp has landed (`successAnimationDone`). Purely presentational: the
  * purchase itself lives in the projected `[footer]` content.
  */
 @Component({
@@ -43,86 +60,119 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     GenericCard,
     GenericItemIcon,
     GenericModal,
-    MascotComponent,
+    PlatformMascotComponent,
     TPipe,
+    ItemArtComponent,
+    ItemIcon3dComponent,
+    NgTemplateOutlet,
+    GenericSpinner,
   ],
   template: `
     <generic-modal
       [closeLabel]="'common.actions.close' | t"
       [(open)]="open"
       [title]="title()"
-      size="md"
+      size="lg"
     >
-      <!-- Inside the modal: it opens in the browser's top layer, which no outside z-index can beat. -->
-      @if (open() && success()) {
-        <div class="coin-rain" aria-hidden="true">
-          @for (coin of coins; track $index) {
-            <span
-              class="falling-coin"
-              [style.left.%]="coin.left"
-              [style.--coin-delay]="coin.delay + 'ms'"
-              [style.--coin-drift]="coin.drift + 'px'"
-            >
-              <generic-item-icon kind="coin" [size]="coin.size" />
-            </span>
-          }
-        </div>
-      }
       @if (open() && shop(); as current) {
-        <div class="detail">
+        <div class="detail" [class.busy]="processing()">
           <!-- The mascot is positioned relative to the dialog panel so it peeks over the modal's top edge. -->
           <div class="rig">
-            <app-mascot [mood]="mood()" />
+            @if (mascotKind() !== 'NONE') {
+              <app-platform-mascot [kind]="mascotKind()" [mood]="mood()" />
+            }
             <generic-card padding="md">
               @if (success(); as done) {
                 <div class="result" role="status" aria-live="polite" aria-atomic="true">
-                  <!-- The ring draws itself, then the tick; the short pop after it is the hold
-                       whose end tells the page to close. The text carries the meaning. The ring
-                       is a rect so its corners follow the appearance (square in arcade, round in
-                       sober) from CSS. -->
-                  <svg
-                    class="check"
-                    viewBox="0 0 52 52"
-                    aria-hidden="true"
-                    focusable="false"
-                    (animationend)="onCheckAnimationEnd($event)"
-                  >
-                    <rect class="check-ring" x="3" y="3" width="46" height="46" pathLength="1" />
-                    <path class="check-tick" d="M15 27 l7.5 7.5 L37 19" pathLength="1" />
-                  </svg>
-                  <h3 class="tpi-offer-name">{{ done.name }}</h3>
-                  <p>{{ 'marketplace.shop.purchaseSuccessDetail' | t: { name: done.name } }}</p>
-                </div>
-              } @else if (processing()) {
-                <div class="result" role="status" aria-live="polite" aria-atomic="true">
-                  <h3 class="tpi-offer-name">{{ current.offer.name }}</h3>
-                  <p>{{ 'marketplace.shop.processing' | t }}</p>
+                  <!-- The stamp slams onto the item, the art shakes and a wave of coins bursts out
+                       of it; the end of the stamp's own animation tells the page to close. The
+                       text carries the meaning, so the stamp is decorative. -->
+                  <div class="stage" [class]="'tone-' + current.view.tone" aria-hidden="true">
+                    <div class="art shake">
+                      <ng-container
+                        [ngTemplateOutlet]="itemArt"
+                        [ngTemplateOutletContext]="{ $implicit: current.view, size: 96 }"
+                      />
+                    </div>
+                    <!-- The wave starts the instant the stamp lands, after its delay. -->
+                    <span class="wave" (animationstart)="stampImpact.emit()"></span>
+                    @for (coin of coins; track $index) {
+                      <span
+                        class="coin"
+                        [style.--coin-x]="coin.x"
+                        [style.--coin-y]="coin.y"
+                        [style.--coin-delay]="coin.delay"
+                      >
+                        <generic-item-icon kind="coin" [size]="coin.size" />
+                      </span>
+                    }
+                    <span class="stamp" (animationend)="onStampAnimationEnd($event)">
+                      {{ 'marketplace.shop.purchaseStamp' | t }}
+                    </span>
+                  </div>
+                  <!-- A short receipt beside the item: what it is, where it went, what it cost. -->
+                  <div class="win-text">
+                    <generic-badge size="sm" appearance="soft" [tone]="current.view.tone">
+                      {{ badgeLabel() }}
+                    </generic-badge>
+                    <h3 class="tpi-offer-name">{{ done.name }}</h3>
+                    <p>{{ successDetailKey() | t: { name: done.name } }}</p>
+                    <dl class="receipt">
+                      <dt>{{ 'marketplace.shop.purchasePaid' | t }}</dt>
+                      <dd class="neg">{{ paid() }}</dd>
+                      @if (receiptEffect(); as effect) {
+                        <dt>{{ effect.label }}</dt>
+                        <dd>{{ effect.value }}</dd>
+                      }
+                    </dl>
+                  </div>
                 </div>
               } @else {
+                <!-- Processing keeps the item and its details in place (only the description
+                     turns into the status), so the dialog neither empties nor changes height. -->
                 <div class="item" [class]="'tone-' + current.view.tone">
-                  <div class="art">
-                    <generic-item-icon
-                      [kind]="current.view.kind"
-                      [tier]="current.view.tier"
-                      [variant]="current.view.variant"
-                      [size]="44"
-                    />
+                  <div class="art-slot">
+                    <div class="art">
+                      <ng-container
+                        [ngTemplateOutlet]="itemArt"
+                        [ngTemplateOutletContext]="{ $implicit: current.view }"
+                      />
+                    </div>
+                    <!-- While it processes, pixel sparkles twinkle around the tile; decorative. -->
+                    @if (processing()) {
+                      @for (twinkle of twinkles; track $index) {
+                        <span
+                          class="twinkle"
+                          aria-hidden="true"
+                          [style.--twinkle-x]="twinkle.x"
+                          [style.--twinkle-y]="twinkle.y"
+                          [style.--twinkle-delay]="twinkle.delay"
+                        ></span>
+                      }
+                    }
                   </div>
                   <div class="item-text">
                     <generic-badge size="sm" appearance="soft" [tone]="current.view.tone">
                       {{ badgeLabel() }}
                     </generic-badge>
                     <h3 class="tpi-offer-name">{{ current.offer.name }}</h3>
-                    <p>
-                      {{ current.offer.description || ('marketplace.shop.noDescription' | t) }}
-                    </p>
+                    @if (processing()) {
+                      <p class="processing" role="status" aria-live="polite" aria-atomic="true">
+                        <span aria-hidden="true"><generic-spinner size="sm" /></span>
+                        {{ 'marketplace.shop.processing' | t }}
+                      </p>
+                    } @else {
+                      <p>
+                        {{ current.offer.description || ('marketplace.shop.noDescription' | t) }}
+                      </p>
+                    }
                   </div>
                 </div>
               }
             </generic-card>
           </div>
 
-          @if (!success() && !processing()) {
+          @if (!success()) {
             @if (facts().length > 0) {
               <dl class="facts">
                 @for (row of facts(); track row.label) {
@@ -148,11 +198,37 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
                   {{ money.short ? money.words.verb : ('marketplace.shop.youHaveLeft' | t) }}
                 </dt>
                 <dd [class.neg]="money.short">{{ money.rest }}</dd>
+                <!-- While the order processes a coin keeps hopping from the balance to the price,
+                     as if it were being paid. Out of the grid flow; decorative. -->
+                @if (processing()) {
+                  <span class="pay-coin" aria-hidden="true">
+                    <generic-item-icon kind="coin" [size]="18" />
+                  </span>
+                }
               </dl>
             }
           }
         </div>
       }
+
+      <!-- The item turning in 3D as on its offer card, or the flat sprite when the market has 3D off. -->
+      <ng-template #itemArt let-view let-size="size">
+        @if (art3d) {
+          <app-item-icon-3d
+            [kind]="view.kind"
+            [tier]="view.tier"
+            [variant]="view.variant"
+            [size]="size ?? 64"
+          />
+        } @else {
+          <app-item-art
+            [kind]="view.kind"
+            [tier]="view.tier"
+            [color]="view.variant"
+            [size]="(size ?? 64) - 8"
+          />
+        }
+      </ng-template>
 
       <!-- Re-project the host's [footer] content into GenericModal's own footer slot. -->
       <ng-content select="[footer]" ngProjectAs="[footer]" />
@@ -164,14 +240,35 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 export class PurchaseConfirmModalComponent {
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
+  protected readonly mascotKind = inject(MascotVisibilityService).appMascot;
 
-  /** A bounded, repeatable shower that finishes before the success check closes the modal. */
-  protected readonly coins = Array.from({ length: 28 }, (_, index) => ({
-    left: 3 + ((index * 37) % 94),
-    delay: index * 45,
-    drift: ((index * 29) % 120) - 60,
-    size: [20, 28, 36][index % 3],
-  }));
+  /** Same switch as the offer cards: the item turns in 3D, or the flat sprite is drawn. */
+  protected readonly art3d = MARKET_ART_3D;
+
+  /**
+   * The ring of coins the stamp knocks out of the item: evenly around a wide ellipse (the modal
+   * is wider than tall), alternating near and far and slightly staggered so it reads as a wave.
+   */
+  protected readonly coins = Array.from({ length: 12 }, (_, index) => {
+    const angle = (index / 12) * 2 * Math.PI;
+    const reach = index % 2 === 0 ? 1 : 0.7;
+    return {
+      x: `${(Math.cos(angle) * 6 * reach).toFixed(2)}rem`,
+      y: `${(Math.sin(angle) * 3.5 * reach).toFixed(2)}rem`,
+      delay: `${(index % 3) * 40}ms`,
+      size: index % 2 === 0 ? 24 : 18,
+    };
+  });
+
+  /** Sparkles around the tile while the order processes: by its corners and edges, staggered. */
+  protected readonly twinkles = [
+    { x: '-6%', y: '8%', delay: '0ms' },
+    { x: '92%', y: '-6%', delay: '300ms' },
+    { x: '100%', y: '70%', delay: '600ms' },
+    { x: '12%', y: '96%', delay: '900ms' },
+    { x: '-8%', y: '55%', delay: '1200ms' },
+    { x: '55%', y: '-8%', delay: '1500ms' },
+  ];
 
   readonly offer = input<MarketplaceOffer | null>(null);
 
@@ -189,11 +286,24 @@ export class PurchaseConfirmModalComponent {
 
   readonly open = model(false);
 
-  /** The success check finished drawing itself and its hold; the page closes the dialog then. */
+  /** The stamp hit the item and the coins burst out; the page can play its sound. */
+  readonly stampImpact = output<void>();
+
+  /** The stamp landed and rested long enough to be read; the page closes the dialog then. */
   readonly successAnimationDone = output<void>();
 
-  /** Only the hold of the check itself counts: the ring and tick animations bubble up to it. */
-  protected onCheckAnimationEnd(event: AnimationEvent): void {
+  constructor() {
+    // With reduced motion the wave is not drawn, so its animationstart never fires; the stamp is
+    // already in place, so the impact (and its sound) happens as soon as the success step shows.
+    effect(() => {
+      if (this.success() && this.open() && prefersReducedMotion()) {
+        untracked(() => this.stampImpact.emit());
+      }
+    });
+  }
+
+  /** Only the stamp's own animation counts, not one bubbling up from inside it. */
+  protected onStampAnimationEnd(event: AnimationEvent): void {
     if (event.target === event.currentTarget) {
       this.successAnimationDone.emit();
     }
@@ -205,6 +315,13 @@ export class PurchaseConfirmModalComponent {
       this.success() ? 'marketplace.shop.purchaseSuccessTitle' : 'marketplace.shop.confirmPurchase',
     );
   });
+
+  /** AI credits do not go to the inventory: LLM adds them to the student's AI credits afterwards. */
+  protected readonly successDetailKey = computed(() =>
+    this.offer()?.itemType === 'AI_CREDITS'
+      ? 'marketplace.shop.purchaseSuccessAiCredits'
+      : 'marketplace.shop.purchaseSuccessDetail',
+  );
 
   protected readonly mood = computed<MascotMood>(() => {
     if (this.success()) {
@@ -279,6 +396,30 @@ export class PurchaseConfirmModalComponent {
     }
 
     return rows;
+  });
+
+  /**
+   * The effect row of the success receipt: the first fact that describes the item (each type labels
+   * its effect its own way: "Efecto", "Protecciones", "Vidas"...). Never availability, validity or
+   * price: an item without an effect would show its stock from before it was bought.
+   */
+  protected readonly receiptEffect = computed<OfferEffectLine | null>(() => {
+    this.i18n.lang();
+    const notEffect = new Set(
+      [
+        'marketplace.shop.rowAvailability',
+        'marketplace.shop.validityTerm',
+        'marketplace.shop.priceTerm',
+      ].map(key => this.i18n.t(key)),
+    );
+    return this.facts().find(row => !notEffect.has(row.label)) ?? null;
+  });
+
+  /** What the purchase cost, for the success receipt; it needs no balance, which may have moved. */
+  protected readonly paid = computed(() => {
+    this.i18n.lang();
+    const offer = this.offer();
+    return offer ? describePrice(this.i18n, offer.coinPrice) : '';
   });
 
   protected readonly money = computed(() => {

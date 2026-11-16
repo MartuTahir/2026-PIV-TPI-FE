@@ -278,7 +278,26 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       cohort.set({ id: 'cohort-1', courseBaseName: 'Bases de datos' });
       const fixture = render(approvedDraft());
 
-      expect(text(fixture)).toContain('Se añadirán 2 preguntas al banco de Bases de datos');
+      expect(text(fixture)).toContain('Se añadirán 2 preguntas a Bases de datos');
+      expect(text(fixture).split('Bases de datos')).toHaveLength(2);
+    });
+
+    it('H-50 - numbers the questions to add from 1, whatever their position in the draft', () => {
+      const fixture = render(
+        draftOf(
+          [
+            question({ reviewStatus: 'DISCARDED' }),
+            question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' }),
+            question({ id: 'q-3', position: 3, reviewStatus: 'APPROVED' }),
+          ],
+          { status: 'APPROVED' },
+        ),
+      );
+      const numbers = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll('.preview-statement strong'),
+      ].map(number => number.textContent?.trim());
+
+      expect(numbers).toEqual(['1.', '2.']);
     });
 
     it('leaves only the success once every question went in', () => {
@@ -410,6 +429,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
 
     cards(fixture)[0]?.action.emit({ kind: 'regenerate' });
     fixture.detectChanges();
+    answer(fixture, 'Regenerar');
 
     expect(text(fixture)).toContain('ya se regeneró 3 veces');
     expect(cards(fixture)[0]?.question().regenerationsLeft).toBe(3);
@@ -423,6 +443,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
 
     cards(fixture)[0]?.action.emit({ kind: 'regenerate' });
     fixture.detectChanges();
+    answer(fixture, 'Regenerar');
 
     expect(text(fixture)).toContain('no usa IA');
     expect(text(fixture)).not.toContain('cambió');
@@ -436,8 +457,69 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
 
     cards(fixture)[0]?.action.emit({ kind: 'regenerate' });
     fixture.detectChanges();
+    answer(fixture, 'Regenerar');
 
     expect(resource.reload).toHaveBeenCalled();
+  });
+
+  it('H-54 - asks before regenerating one question, and says how many attempts stay after it', () => {
+    generator['regenerateQuestion'].mockReturnValue(of(question({ regenerationsLeft: 2 })));
+    const fixture = render(draftOf([question()]));
+
+    cards(fixture)[0]?.action.emit({ kind: 'regenerate' });
+    fixture.detectChanges();
+
+    expect(dialog(fixture)?.textContent).toContain('¿Regenerar la pregunta 1?');
+    expect(dialog(fixture)?.textContent).toContain('después te quedan 2 de 3');
+    expect(generator['regenerateQuestion']).not.toHaveBeenCalled();
+
+    answer(fixture, 'Regenerar');
+
+    expect(generator['regenerateQuestion']).toHaveBeenCalledWith('cohort-1', 'req-1', 'q-1');
+  });
+
+  it('H-54 - cancelling the confirmation spends no attempt', () => {
+    const fixture = render(draftOf([question()]));
+
+    cards(fixture)[0]?.action.emit({ kind: 'regenerate' });
+    fixture.detectChanges();
+    answer(fixture, 'Cancelar');
+
+    expect(generator['regenerateQuestion']).not.toHaveBeenCalled();
+  });
+
+  it('H-55 - a batch makes busy only the questions it replaces, not the others', () => {
+    const pending = new Subject<DraftQuestion>();
+    generator['regenerateQuestion'].mockReturnValue(pending);
+    const fixture = render(draftOf([question(), question({ id: 'q-2', position: 2 })]));
+    click(fixture, 'Seleccionar varias');
+    cards(fixture)[0]?.selected.set(true);
+    fixture.detectChanges();
+
+    click(fixture, 'Regenerar seleccionadas (1)');
+    answer(fixture, 'Regenerar');
+
+    expect(cards(fixture).map(card => card.busy())).toEqual([true, false]);
+  });
+
+  it('H-55 - a batch does not keep the notice of an earlier regeneration', () => {
+    generator['regenerateQuestion'].mockReturnValueOnce(
+      of(question({ id: 'q-2', position: 2, statement: 'Nueva' })),
+    );
+    const fixture = render(draftOf([question(), question({ id: 'q-2', position: 2 })]));
+    cards(fixture)[1]?.action.emit({ kind: 'regenerate' });
+    fixture.detectChanges();
+    answer(fixture, 'Regenerar');
+    expect(text(fixture)).toContain('Pregunta 2 regenerada.');
+
+    generator['regenerateQuestion'].mockReturnValue(new Subject<DraftQuestion>());
+    click(fixture, 'Seleccionar varias');
+    cards(fixture)[0]?.selected.set(true);
+    fixture.detectChanges();
+    click(fixture, 'Regenerar seleccionadas (1)');
+    answer(fixture, 'Regenerar');
+
+    expect(text(fixture)).not.toContain('Pregunta 2 regenerada.');
   });
 
   it('CA4 - approving the set with pending questions highlights them and does not approve', () => {
@@ -588,14 +670,14 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     );
   });
 
-  it('HU120 - closes the summary of the import with its X, and the focus goes to the top', () => {
-    importItem.mockReturnValueOnce(of({ item: { itemId: 10 }, created: true }));
+  it('HU120 - closes the summary of an import with failures with its X, and the focus goes to the top', () => {
+    importItem.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
     const fixture = render(
       draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' }),
     );
     click(fixture, 'Añadir');
     answer(fixture, 'Añadir 1');
-    expect(text(fixture)).toContain('1 nueva');
+    expect(text(fixture)).toContain('Pregunta 1:');
 
     const close = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
       'button[aria-label="Cerrar el resumen"]',
@@ -603,10 +685,25 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     close?.click();
     fixture.detectChanges();
 
-    expect(text(fixture)).not.toContain('1 creada en tu banco.');
+    expect(text(fixture)).not.toContain('Pregunta 1:');
     expect(document.activeElement).toBe(
       (fixture.nativeElement as HTMLElement).querySelector('header.header'),
     );
+  });
+
+  it('keeps the way to the bank after a clean import, with no X that would offer to add them again', () => {
+    // Imported again: every question was already in the bank and nothing new was created.
+    importItem.mockReturnValue(of({ item: { itemId: 10 }, created: false }));
+    const fixture = render(
+      draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' }),
+    );
+    click(fixture, 'Añadir');
+    answer(fixture, 'Añadir 1');
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(text(fixture)).toContain('Ir al banco de preguntas');
+    expect(host.querySelector('button[aria-label="Cerrar el resumen"]')).toBeNull();
+    expect(host.querySelector('.add-to-bank')).toBeNull();
   });
 
   it('HU87 CA2, CA3 - importing again only creates what was missing', () => {
@@ -927,7 +1024,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       expect(bankLink(fixture)?.getAttribute('href')).toBe('/courses/cohort-1/question-bank');
     });
 
-    it('does not offer the bank when nothing was created', () => {
+    it('offers the bank also when nothing new was created: it is the way back after importing', () => {
       importItem.mockReturnValue(
         of({ item: { itemId: 10 }, created: false, outsideCourse: false }),
       );
@@ -935,7 +1032,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
 
       importAll(fixture);
 
-      expect(bankLink(fixture)).toBeUndefined();
+      expect(bankLink(fixture)).toBeDefined();
     });
   });
 
@@ -1087,6 +1184,34 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
         ]);
         expect(cards(fixture).some(card => card.selected())).toBe(false);
         expect(text(fixture)).toContain('Se regeneraron 2 preguntas.');
+      });
+
+      it('reserves every question of the batch while the first one is still waiting', () => {
+        const first = new Subject<DraftQuestion>();
+        generator['regenerateQuestion'].mockImplementation(
+          (_cohort: string, _request: string, id: string) =>
+            id === 'q-1' ? first : of(question({ id, statement: `Nueva ${id}` })),
+        );
+        const fixture = renderRegenerating([question(), question({ id: 'q-2', position: 2 })]);
+        const busy = (): string[] =>
+          [
+            ...(
+              fixture.componentInstance as unknown as { busyIds(): ReadonlySet<string> }
+            ).busyIds(),
+          ].sort();
+
+        click(fixture, 'Regenerar seleccionadas (2)');
+        answer(fixture, 'Regenerar');
+
+        expect(regenerated()).toEqual(['q-1']);
+        expect(busy()).toEqual(['q-1', 'q-2']);
+
+        first.next(question({ id: 'q-1', statement: 'Nueva q-1' }));
+        first.complete();
+        fixture.detectChanges();
+
+        expect(regenerated()).toEqual(['q-1', 'q-2']);
+        expect(busy()).toEqual([]);
       });
 
       it('a failure does not stop the others, and only that one stays picked', () => {

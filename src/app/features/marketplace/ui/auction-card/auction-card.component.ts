@@ -1,13 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import {
-  GenericBadge,
-  GenericCard,
-  GenericCountdownTimer,
-  GenericIcon,
-  GenericItemIcon,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCard, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
@@ -18,6 +12,9 @@ import {
   auctionIsOver,
 } from '../../data-access/auction-manage-view';
 import { AuctionActionsComponent } from '../auction-actions/auction-actions.component';
+import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
+
+import { AuctionCountdownComponent } from '../auction-countdown/auction-countdown.component';
 
 /**
  * One auction of the professor market: the lot, state and bidding badges, the best bid (or why it
@@ -29,50 +26,66 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
 @Component({
   selector: 'app-auction-card',
   imports: [
+    AuctionCountdownComponent,
     AuctionActionsComponent,
+    ItemIcon3dComponent,
     GenericBadge,
     GenericCard,
-    GenericCountdownTimer,
     GenericIcon,
     GenericItemIcon,
     RouterLink,
     TPipe,
   ],
   template: `
-    <generic-card [attr.data-status]="auction().status">
+    <generic-card [attr.data-status]="auction().status" [topAccent]="cardAccent()">
       <article class="auction-card" [class.is-inactive]="over()">
         <div class="lot">
           <span class="lot-art" aria-hidden="true">
-            <generic-item-icon
+            <!-- The lot turns on the arcade stage, as the store items do (MARKET_ART_3D). -->
+            <app-item-icon-3d
               [kind]="auction().itemKind"
               [tier]="auction().itemIcon.shape"
               [variant]="auction().itemIcon.variant"
-              [size]="40"
+              [size]="44"
+              [animated]="!over()"
             />
           </span>
           <div class="lot-text">
             @if (preview()) {
               <!-- The preview sits under its own "Vista previa" heading. -->
-              <h3 class="lot-name">{{ auction().name }}</h3>
+              <h3 class="lot-name is-preview">{{ auction().name }}</h3>
             } @else {
               <a class="lot-link" [routerLink]="detailLink()">
                 <h2 class="lot-name">{{ auction().name }}</h2>
               </a>
             }
-            <p class="lot-meta">
+            @if (auction().description; as desc) {
+              <p class="lot-desc" [attr.title]="desc">{{ desc }}</p>
+            }
+            <p class="lot-meta" [attr.title]="lotMetaTitle()">
               {{ auction().typeLabel }}
               @if (auction().lotSummary) {
                 · {{ auction().lotSummary }}
               }
             </p>
           </div>
+          @if (!preview()) {
+            <!-- The "more" menu in the top right corner, as on every card of the market. -->
+            <div class="card-menu">
+              <app-auction-actions
+                part="menu"
+                [auction]="auction()"
+                [detailLink]="detailLink()"
+                [readOnly]="readOnly()"
+                [busy]="busy()"
+                (action)="action.emit($event)"
+              />
+            </div>
+          }
         </div>
 
         <div class="badges">
           <generic-badge size="sm" [tone]="status().tone" [appearance]="status().appearance">
-            @if (status().icon; as icon) {
-              <generic-icon [name]="icon" [size]="14" />
-            }
             {{ auction().statusLabel }}
           </generic-badge>
           <generic-badge size="sm" tone="neutral" appearance="outline">
@@ -126,21 +139,20 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
                 {{ auction().incrementText }}
               </dd>
             }
+            @if (auction().rebidText) {
+              <dd class="rules-rebid">
+                {{ auction().rebidText }}
+              </dd>
+            }
           </div>
         </dl>
 
         <div class="when-row">
           @if (auction().endsAt; as endsAt) {
-            <generic-countdown-timer
-              [pauseLabel]="'kit.countdown.pause' | t"
-              [resumeLabel]="'kit.countdown.resume' | t"
-              format="compact"
+            <app-auction-countdown
+              compact
               [endsAt]="endsAt"
-              [label]="'marketplace.professor.auctions.countdown' | t"
-              [expiredLabel]="'marketplace.professor.auctions.countdownEnded' | t"
-              [dayUnit]="'marketplace.professor.time.dayUnit' | t"
-              [hourUnit]="'marketplace.professor.time.hourUnit' | t"
-              [minuteUnit]="'marketplace.professor.time.minuteUnit' | t"
+              [durationMinutes]="auction().durationMinutes ?? null"
             />
           } @else if (previewLeft()) {
             <span class="when">
@@ -161,6 +173,7 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
         @if (!preview()) {
           <div class="card-actions">
             <app-auction-actions
+              part="buttons"
               [auction]="auction()"
               [detailLink]="detailLink()"
               [readOnly]="readOnly()"
@@ -194,6 +207,20 @@ export class AuctionCardComponent {
 
   protected readonly status = computed(() => statusView(this.auction().family));
   protected readonly over = computed(() => auctionIsOver(this.auction().group));
+  /**
+   * Strip of colour on top of the card: green while it runs, red in its final phase, blue while
+   * it waits to open. Decorative: the status badges say the same in words.
+   */
+  protected readonly cardAccent = computed((): 'success' | 'danger' | 'primary' | null => {
+    const auction = this.auction();
+    if (auction.status === 'OPEN') return auction.inFinalPhase ? 'danger' : 'success';
+    return auction.status === 'SCHEDULED' ? 'primary' : null;
+  });
+  /** The kind line is cut to one line in the card: its title carries it whole. */
+  protected readonly lotMetaTitle = computed(() => {
+    const { typeLabel, lotSummary } = this.auction();
+    return lotSummary ? `${typeLabel} · ${lotSummary}` : typeLabel;
+  });
 
   protected coins(amount: number): string {
     return this.regionalFormat.number(amount);

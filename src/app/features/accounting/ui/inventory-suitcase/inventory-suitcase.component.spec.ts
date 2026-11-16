@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
+import { BAG_ROW_SECTIONS } from '../../data-access/accounting.models';
 import type { AccountingItem } from '../../data-access/accounting.models';
 import { EQUIPPABLE_EFFECTS, SLOTS_PER_ROW } from '../../data-access/equip-layout';
 import type { BagSlot } from '../../data-access/equip-layout';
@@ -22,7 +22,7 @@ const BOOK: AccountingItem = {
 const ROWS: SuitcaseRow[] = [
   {
     row: 'PRACTICAL',
-    section: ITEM_SCOPE_SECTIONS[0],
+    section: BAG_ROW_SECTIONS[0],
     filled: true,
     cells: [
       {
@@ -31,6 +31,7 @@ const ROWS: SuitcaseRow[] = [
         label: 'Libro',
         state: 'empty',
         chosen: false,
+        locked: false,
         picked: false,
       },
       {
@@ -39,6 +40,7 @@ const ROWS: SuitcaseRow[] = [
         label: 'Libre',
         state: 'ready',
         chosen: true,
+        locked: false,
         picked: false,
       },
     ],
@@ -56,7 +58,7 @@ describe('InventorySuitcaseComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(InventorySuitcaseComponent);
     host = fixture.nativeElement as HTMLElement;
-    fixture.componentRef.setInput('label', 'Maleta de Angular');
+    fixture.componentRef.setInput('label', 'Mochila de Angular');
     fixture.componentRef.setInput('backpack', { emblemText: 'AN' });
     fixture.componentRef.setInput('usedLabel', '1 de 2 espacios usados');
     fixture.componentRef.setInput('used', 1);
@@ -68,7 +70,7 @@ describe('InventorySuitcaseComponent', () => {
 
   it('is a region named after the backpack, with one mark per slot lit for the ones in use', () => {
     expect(host.getAttribute('role')).toBe('region');
-    expect(host.getAttribute('aria-label')).toBe('Maleta de Angular');
+    expect(host.getAttribute('aria-label')).toBe('Mochila de Angular');
     expect(host.querySelectorAll('.slot-meter i').length).toBe(2);
     expect(host.querySelectorAll('.slot-meter i.on').length).toBe(1);
   });
@@ -82,7 +84,7 @@ describe('InventorySuitcaseComponent', () => {
     expect(viewer.plateText()).toBe('1');
     expect(picture()).toBe('1');
     // A screen reader hears the count too: the picture is named with it.
-    expect(viewer.label()).toBe('Maleta de Angular: 1 de 2 espacios usados');
+    expect(viewer.label()).toBe('Mochila de Angular: 1 de 2 espacios usados');
 
     fixture.componentRef.setInput('used', 3);
     fixture.detectChanges();
@@ -111,9 +113,8 @@ describe('InventorySuitcaseComponent', () => {
       ?.click();
     fixture.detectChanges();
 
-    expect(document.body.textContent).toContain(
-      'La fila donde equipás un ítem decide en qué desafíos se usa',
-    );
+    expect(document.body.textContent).toContain('La fila decide en qué desafíos se usa el ítem');
+    expect(document.body.textContent).toContain('En un examen solo entran los ítems con E.');
     expect(document.body.textContent).toContain(
       'hasta el máximo que fije el profesor para el desafío.',
     );

@@ -43,9 +43,16 @@
 /* The points, their toggle and the actions share one line, centred on the row. */
 .points {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
   align-items: center;
   align-self: center;
+}
+
+/* The field of «Personalizado» takes a line of its own under the select and the lock. */
+.points-custom {
+  flex-basis: 100%;
+  min-width: 10rem;
 }
 
 /* The label stays for readers: the number, its lock and the row say the rest, and the row
@@ -61,6 +68,13 @@
 
 .points-input {
   width: 6.5rem;
+}
+
+/* The listbox opens as wide as its longest option, «Personalizado» included, not as the 6.5rem select. */
+.points-input ::ng-deep .tpi-select-listbox {
+  right: auto;
+  width: max-content;
+  min-width: 100%;
 }
 
 .row-actions {
@@ -148,4 +162,10 @@
   grid-column: 4;
   grid-row: 2;
   align-self: center;
+}
+
+/* A card without points (a generated question under review): its actions take that line. */
+:host(.is-compact) .question-content + .row-actions {
+  grid-column: 1 / -1;
+  justify-self: end;
 }

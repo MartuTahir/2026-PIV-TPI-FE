@@ -347,6 +347,30 @@ export interface MotorAttemptResult {
   reservedItems?: readonly MotorReservedItem[] | null;
   /** Item instances the closed attempt consumed; empty while open, absent on older backends. */
   consumedItemIds?: readonly string[] | null;
+  /**
+   * Newest Accounting liquidation confirmation (Motor #491): present after LIQUIDATION_APPLIED, even
+   * when no coins or lives moved; null otherwise. Absent on Motor versions that do not send it.
+   */
+  accountingSettlement?: MotorLiquidationConfirmation | null;
+  /**
+   * Newest Accounting liquidation rejection (Motor #491); null when there is none and while the
+   * result is hidden from the student. Absent on Motor versions that do not send it.
+   */
+  accountingRejection?: MotorLiquidationRejection | null;
+}
+
+/** Newest Accounting liquidation confirmation Motor keeps for an attempt (Motor #491). */
+export interface MotorLiquidationConfirmation {
+  /** When Motor received the confirmation. */
+  receivedAt: string;
+}
+
+/** Newest Accounting liquidation rejection Motor keeps for an attempt (Motor #491). */
+export interface MotorLiquidationRejection {
+  /** Accounting business reason for the rejection. */
+  reason: string;
+  /** When Motor received the rejection. */
+  receivedAt: string;
 }
 
 /** One item Accounting reserved for an attempt (Motor `ReservedItemResponse`). */
@@ -510,6 +534,8 @@ export interface NodeCountedAttempt {
   state: string;
   countedAttemptId?: string | null;
   countedScore?: number | string | null;
+  /** Top of the scale the counted score is on (`max_score`); 100 when absent. */
+  maxScore?: number | null;
   verdict?: string | null;
   /** `BEST`, `LAST` or `FIRST_PASSED`. */
   countedAttemptRule?: string | null;

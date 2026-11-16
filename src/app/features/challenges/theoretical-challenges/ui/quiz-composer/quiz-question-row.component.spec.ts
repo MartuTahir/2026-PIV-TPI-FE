@@ -2,6 +2,8 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { expect } from 'vitest';
 
+import type { GenericSelectOption } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { QuizQuestionRow } from './quiz-composer.models';
 import { QuizQuestionRowComponent } from './quiz-question-row.component';
@@ -24,6 +26,8 @@ const baseRow: QuizQuestionRow = {
       <li
         app-quiz-question-row
         [row]="row()"
+        [pointsOptions]="pointsOptions()"
+        [pointsMaxCents]="pointsMaxCents()"
         (pointsChange)="points.push($event)"
         (lockToggle)="toggles = toggles + 1"
         (edit)="edits = edits + 1"
@@ -37,6 +41,11 @@ const baseRow: QuizQuestionRow = {
 })
 class HostComponent {
   readonly row = signal<QuizQuestionRow>(baseRow);
+  readonly pointsOptions = signal<GenericSelectOption[]>([
+    { value: '40,00', label: '40,00' },
+    { value: '50,00', label: '50,00' },
+  ]);
+  readonly pointsMaxCents = signal<number | undefined>(4500);
   readonly points: string[] = [];
   toggles = 0;
   edits = 0;
@@ -47,6 +56,19 @@ describe('QuizQuestionRowComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HostComponent;
   let element: HTMLElement;
+
+  const trigger = (): HTMLElement => element.querySelector<HTMLElement>('.tpi-select-trigger')!;
+
+  /** Opens the points select and picks the option whose text is `label`. */
+  const pick = (label: string): void => {
+    trigger().click();
+    fixture.detectChanges();
+    const option = [...element.querySelectorAll<HTMLElement>('[role="option"]')].find(item =>
+      item.textContent?.replace(/\s+/g, '').includes(label),
+    );
+    option!.click();
+    fixture.detectChanges();
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -63,7 +85,7 @@ describe('QuizQuestionRowComponent', () => {
     expect(element.querySelector('.question-number')?.textContent?.trim()).toBe('2');
     expect(element.textContent).toContain(baseRow.statement);
     expect(element.textContent).toContain('Opción múltiple');
-    expect(element.querySelector('input')?.value).toBe('50,00');
+    expect(trigger().textContent).toContain('50,00');
   });
 
   it('projects the drag handle the page gives it', () => {
@@ -86,12 +108,146 @@ describe('QuizQuestionRowComponent', () => {
     expect(element.textContent).toContain('Se guarda en el banco');
   });
 
-  it('emits what the professor types in the points', () => {
-    const input = element.querySelector('input')!;
-    input.value = '40';
-    input.dispatchEvent(new Event('input'));
+  it('emits the points the professor picks', () => {
+    pick('40,00');
 
-    expect(host.points).toEqual(['40']);
+    expect(host.points).toEqual(['40,00']);
+  });
+
+  it('shows the value of the question even when it is typed without its decimals', () => {
+    host.row.set({ ...baseRow, pointsInput: '40' });
+    fixture.detectChanges();
+
+    expect(trigger().textContent).toContain('40,00');
+  });
+
+  describe('Personalizado', () => {
+    const typeValue = (text: string): void => {
+      const input = element.querySelector<HTMLInputElement>('.points-custom input')!;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const pressKey = (key: string): void => {
+      element
+        .querySelector('.points-custom generic-input')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      fixture.detectChanges();
+    };
+    const field = (): HTMLElement | null => element.querySelector<HTMLElement>('.points-custom');
+
+    it('is the last item of the select, with a pencil, after the values of the page', () => {
+      trigger().click();
+      fixture.detectChanges();
+      const labels = [...element.querySelectorAll('[role="option"]')].map(option =>
+        option.textContent?.replace(/\s+/g, ''),
+      );
+
+      expect(labels).toEqual(['40,00', '50,00', '✎Personalizado']);
+      expect(element.querySelector('.tpi-select-marker')?.textContent).toBe('✎');
+    });
+
+    it('opens a field in the row, prefilled with the value of the question, and keeps the select on it', () => {
+      expect(field()).toBeNull();
+
+      pick('Personalizado');
+
+      expect(field()).not.toBeNull();
+      expect(element.querySelector<HTMLInputElement>('.points-custom input')?.value).toBe('50,00');
+      expect(trigger().textContent).toContain('Personalizado');
+      expect(host.points).toEqual([]);
+    });
+
+    it('confirms a valid value with a comma and shows it written in the locale form', () => {
+      pick('Personalizado');
+      typeValue('12,25');
+      pressKey('Enter');
+
+      expect(host.points).toEqual(['12,25']);
+      expect(field()).toBeNull();
+    });
+
+    it('writes a value typed with a dot in the locale form', () => {
+      pick('Personalizado');
+      typeValue('12.5');
+      pressKey('Enter');
+
+      expect(host.points).toEqual(['12,50']);
+    });
+
+    it('refuses a negative, a text and a value above the most of the question, and keeps the field open', () => {
+      pick('Personalizado');
+
+      typeValue('-3');
+      pressKey('Enter');
+      expect(host.points).toEqual([]);
+      expect(field()?.textContent).toContain('Mayor a 0');
+
+      typeValue('doce');
+      pressKey('Enter');
+      expect(field()?.textContent).toContain('No válido');
+
+      typeValue('46');
+      pressKey('Enter');
+      expect(field()?.textContent).toContain('No puede pasar de 45,00');
+      expect(host.points).toEqual([]);
+    });
+
+    it('accepts the most of the question itself', () => {
+      pick('Personalizado');
+      typeValue('45');
+      pressKey('Enter');
+
+      expect(host.points).toEqual(['45,00']);
+    });
+
+    it('drops the typed value on Escape: the select goes back to the value of the question', () => {
+      pick('Personalizado');
+      typeValue('12,25');
+      pressKey('Escape');
+
+      expect(field()).toBeNull();
+      expect(host.points).toEqual([]);
+      expect(trigger().textContent).toContain('50,00');
+    });
+
+    it('confirms a valid value when the field loses focus, and drops an empty one', () => {
+      pick('Personalizado');
+      typeValue('20');
+      element
+        .querySelector('.points-custom input')!
+        .dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      fixture.detectChanges();
+      expect(host.points).toEqual(['20,00']);
+
+      pick('Personalizado');
+      typeValue('');
+      element
+        .querySelector('.points-custom input')!
+        .dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      fixture.detectChanges();
+      expect(field()).toBeNull();
+      expect(host.points).toEqual(['20,00']);
+    });
+
+    it('is available again once a value is confirmed, and the value is one of the options', () => {
+      host.pointsOptions.set([...host.pointsOptions(), { value: '12,25', label: '12,25' }]);
+      pick('Personalizado');
+      typeValue('12,25');
+      pressKey('Enter');
+      host.row.set({ ...baseRow, pointsInput: '12,25', locked: true });
+      fixture.detectChanges();
+
+      trigger().click();
+      fixture.detectChanges();
+      const labels = [...element.querySelectorAll('[role="option"]')].map(option =>
+        option.textContent?.replace(/\s+/g, ''),
+      );
+
+      expect(labels).toContain('12,25');
+      expect(labels.at(-1)).toBe('✎Personalizado');
+      expect(trigger().textContent).toContain('12,25');
+    });
   });
 
   it('shows the points as a lock, open while automatic and closed once fixed', () => {

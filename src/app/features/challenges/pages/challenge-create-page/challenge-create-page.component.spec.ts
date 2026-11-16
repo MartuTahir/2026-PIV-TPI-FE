@@ -74,7 +74,10 @@ import { TeachingOptionsService } from '../../data-access/teaching-options.servi
 import { TeachingOptions } from '../../data-access/teaching-options.models';
 import { ChallengeAuthoringService } from '../../practical-challenges/data-access/challenge-authoring.service';
 import { WriteHttpError } from '../../practical-challenges/data-access/write-http-error';
-import { ChallengeType as PracticalChallengeType } from '../../practical-challenges/data-access/practical-challenges.models';
+import {
+  ChallengeType as PracticalChallengeType,
+  FORM_PRACTICAL_TYPES,
+} from '../../practical-challenges/data-access/practical-challenges.models';
 
 const DESTINATION_COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
 
@@ -216,6 +219,9 @@ function refusal(...fields: string[]): ApiError {
   };
   return new ApiError(problem, 'validation-failed');
 }
+
+/** The select lists every modality the form has a flow for, always, whatever the catalog publishes. */
+const ALL_MODALITIES: readonly string[] = [...FORM_PRACTICAL_TYPES];
 
 describe('ChallengeCreatePageComponent', () => {
   let component: ChallengeCreatePageComponent;
@@ -553,7 +559,12 @@ describe('ChallengeCreatePageComponent', () => {
         // The dates have no controls any more: the edit resends the loaded ones untouched.
         dueDate: '2099-12-31T23:59:45',
         opensAt: null,
-        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 },
+        // The AI is on: the tutor type travels explicitly, the one the engine applies by default.
+        settings: {
+          ...CHALLENGE_SETTINGS_DEFAULTS,
+          coins: 50,
+          tutorMode: 'SOCRATIC_TUTOR',
+        },
         baseVersion: 1,
       });
     });
@@ -780,14 +791,7 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   it('offers the bug-fixing type, explains it and prepares the challenge with it', () => {
-    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
-      PracticalChallengeType.AlgorithmsWithAutomaticTests,
-      PracticalChallengeType.BugFixing,
-      PracticalChallengeType.Refactoring,
-      PracticalChallengeType.ArchitectureAndMicroservicesModeling,
-      PracticalChallengeType.BugHunting,
-      PracticalChallengeType.CodeCompletion,
-    ]);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
     expect(component.practicalTypeHint()).toBe('');
 
     fillRequired();
@@ -856,7 +860,7 @@ describe('ChallengeCreatePageComponent', () => {
     });
   });
 
-  it('offers only the types the catalog publishes for the resolved language', () => {
+  it('always offers every modality, whatever types the catalog publishes for the language', () => {
     fakeLanguageCatalog().options.set([
       publishingOption('JAVA', 'Java', [
         'BUG_HUNTING',
@@ -865,20 +869,17 @@ describe('ChallengeCreatePageComponent', () => {
       ]),
     ]);
     settle();
-    // The form's own order, without a type it has no flow for.
-    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
-      PracticalChallengeType.AlgorithmsWithAutomaticTests,
-      PracticalChallengeType.BugHunting,
-    ]);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
     fillRequired();
     component.practicalType.set(PracticalChallengeType.Refactoring);
     settle();
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
     expect(component.pendingType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
     expect(component.practicalConfigurationValid()).toBe(false);
 
     fakeLanguageCatalog().options.set([publishingOption('JAVA', 'Java', [])]);
     settle();
-    expect(component.practicalTypeOptions()).toEqual([]);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
     expect(component.pendingType()).toBeNull();
     expect(component.practicalConfigurationValid()).toBe(false);
     component.onSubmit();
@@ -893,9 +894,7 @@ describe('ChallengeCreatePageComponent', () => {
     );
     settle();
 
-    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
-      PracticalChallengeType.AlgorithmsWithAutomaticTests,
-    ]);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
     expect(component.practicalType()).toBe(PracticalChallengeType.BugHunting);
     expect(component.pendingType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
     expect(component.practicalConfigurationValid()).toBe(false);
@@ -1008,6 +1007,98 @@ describe('ChallengeCreatePageComponent', () => {
     component.practicalType.set('UNSUPPORTED');
     component.onSubmit();
     expect(serviceStub.callCount).toBe(0);
+  });
+
+  describe('the Motor draft of a practical challenge', () => {
+    const unprocessable = (): WriteHttpError =>
+      new WriteHttpError(422, 'Unprocessable', {
+        code: 'PRACTICAL_COMPOSITION_REFUSED',
+        type: undefined,
+        title: undefined,
+        detail: undefined,
+        retryAfter: undefined,
+      });
+    let archive: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      archive = vi.fn(() => of(mockCreatedChallenge));
+      (serviceStub as unknown as { updateChallengeStatus: unknown }).updateChallengeStatus =
+        archive;
+    });
+
+    it('is not created when the final check of the combination refuses it', () => {
+      fillRequired('Algoritmos');
+      fakeSelection().revalidation = of(false);
+
+      component.onSubmit();
+
+      expect(fakeSelection().revalidations).toBe(1);
+      expect(serviceStub.callCount).toBe(0);
+      expect(ensureFromMotor).not.toHaveBeenCalled();
+      expect(component.submitting()).toBe(false);
+      expect(component.errorMessage()).toBe(spanishI18n().t('technologySelector.notResolved'));
+    });
+
+    it('is created after the final check accepts the combination', () => {
+      fillRequired('Algoritmos');
+
+      component.onSubmit();
+
+      expect(fakeSelection().revalidations).toBe(1);
+      expect(serviceStub.callCount).toBe(1);
+    });
+
+    it('is archived when Practical refuses the combination for good', () => {
+      fillRequired('Algoritmos');
+      ensureFromMotor.mockReturnValueOnce(throwError(() => unprocessable()));
+
+      component.onSubmit();
+
+      expect(archive).toHaveBeenCalledExactlyOnceWith(mockCreatedChallenge.id, 'ARCHIVED');
+      expect(component.createdChallenge()).toBeNull();
+    });
+
+    it('ignores a failure of the archive itself', () => {
+      fillRequired('Algoritmos');
+      archive.mockReturnValueOnce(throwError(() => new Error('down')));
+      ensureFromMotor.mockReturnValueOnce(throwError(() => unprocessable()));
+
+      expect(() => component.onSubmit()).not.toThrow();
+      expect(component.submitting()).toBe(false);
+    });
+
+    it('is kept for the retry on a 503, and archived only when the author abandons', () => {
+      fillRequired('Algoritmos');
+      ensureFromMotor.mockReturnValueOnce(
+        throwError(
+          () =>
+            new WriteHttpError(503, 'Service unavailable', {
+              code: undefined,
+              type: undefined,
+              title: undefined,
+              detail: undefined,
+              retryAfter: undefined,
+            }),
+        ),
+      );
+
+      component.onSubmit();
+      expect(archive).not.toHaveBeenCalled();
+      expect(component.createdChallenge()).not.toBeNull();
+
+      component.onCancel();
+      expect(archive).toHaveBeenCalledExactlyOnceWith(mockCreatedChallenge.id, 'ARCHIVED');
+    });
+
+    it('is not archived when the preparation succeeded', async () => {
+      fillRequired('Algoritmos');
+      component.onSubmit();
+      await fixture.whenStable();
+
+      component.onCancel();
+
+      expect(archive).not.toHaveBeenCalled();
+    });
   });
 
   it('retries preparation with the same created id instead of creating another challenge', async () => {
@@ -1535,7 +1626,12 @@ describe('ChallengeCreatePageComponent', () => {
       retries: 2,
       approvalThreshold: 70,
       // Rewards are not authorable: the engine resolves XP (PAR-01) and coins (PAR-03).
-      settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: null, llmAllowed: false },
+      settings: {
+        ...CHALLENGE_SETTINGS_DEFAULTS,
+        coins: null,
+        llmAllowed: false,
+        tutorMode: null,
+      },
     });
     expect(navigate).toHaveBeenCalledWith(
       ['/challenges', 'practical', 'edit', mockCreatedChallenge.id],
@@ -1794,7 +1890,7 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(serviceStub.callCount).toBe(0);
       expect(component.errorMessage()).toBe('');
-      expect(blockedNote()).toContain('No pudimos verificar la comisión');
+      expect(blockedNote()).toContain('No pudimos verificar el contexto del curso');
       const root = fixture.nativeElement as HTMLElement;
       // No second, differently worded message on top of the notice.
       expect(root.textContent).not.toContain('No encontramos ninguna comisión disponible');
@@ -1812,7 +1908,7 @@ describe('ChallengeCreatePageComponent', () => {
       });
 
       expect(component.title()).toBe('Bucles');
-      expect(component.description()).toBe('<p>Practicar for</p>');
+      expect(component.description()).toBe('Practicar for');
       expect(component.difficulty()).toBe('ADVANCED');
     });
 
@@ -2393,9 +2489,7 @@ describe('ChallengeCreatePageComponent', () => {
     );
     settle();
     expect(component.programmingLanguage()).toBe('JAVASCRIPT');
-    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
-      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
-    ]);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
     fillRequired();
     component.onSubmit();
     expect(ensureFromMotor.mock.calls[0]).toEqual([
@@ -2573,11 +2667,17 @@ describe('ChallengeCreatePageComponent', () => {
     ]);
   });
 
-  it('turns the modality into the SQL query as soon as SQL resolves, without asking', () => {
+  it('keeps the chosen modality when SQL resolves and only proposes the query for the author to confirm', () => {
     catalogWith('SQL');
     fakeSelection().resolveAs(resolvedSelection(['sql-query'], { language: 'SQL' }));
     settle();
-    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(['SQL_QUERY']);
+    // Nothing rewrote the modality: it stays as chosen, still renderable, and submitting is refused.
+    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
+    expect(component.pendingType()).toBe(PracticalChallengeType.SqlQuery);
+    expect(component.practicalConfigurationValid()).toBe(false);
+    component.confirmTypeReplacement();
+    settle();
     expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
     expect(component.pendingType()).toBeNull();
     expect(component.practicalConfigurationValid()).toBe(true);
@@ -2606,10 +2706,10 @@ describe('ChallengeCreatePageComponent', () => {
       },
     ]);
 
+    // Leaving SQL never takes the query modality back by itself either.
     fakeSelection().resolveAs(resolvedSelection(['java']));
     settle();
-    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
-    expect(component.pendingType()).toBeNull();
+    expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
   });
 
   it('keeps an inline modality when SQL resolves: SQL is the language of the file', () => {
@@ -2626,11 +2726,7 @@ describe('ChallengeCreatePageComponent', () => {
     fakeSelection().resolveAs(resolvedSelection(['sql-query'], { language: 'SQL' }));
     settle();
 
-    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
-      'SQL_QUERY',
-      'BUG_HUNTING',
-      'CODE_COMPLETION',
-    ]);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
     expect(component.practicalType()).toBe(PracticalChallengeType.BugHunting);
     expect(component.pendingType()).toBeNull();
   });

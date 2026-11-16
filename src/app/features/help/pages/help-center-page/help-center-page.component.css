@@ -4,9 +4,7 @@
 
 .help-center {
   width: 100%;
-  max-width: 80rem;
-  margin-inline: auto;
-  padding: clamp(var(--space-4), 3vw, 3rem);
+  padding: clamp(var(--space-3), 1.5vw, var(--space-5));
   display: grid;
   gap: var(--space-6);
   color: var(--tpi-text);
@@ -17,41 +15,50 @@
   gap: var(--space-3);
 }
 
-h1,
-h2,
-h3,
-p {
+generic-filter.categories {
+  --control-height: 38px;
+  --control-padding-x: 12px;
+  --control-bg: var(--bg-app);
+}
+
+.help-center h1,
+.help-center h2,
+.help-center h3,
+.help-center p {
   margin: 0;
 }
 
-h1 {
+.help-center h1 {
   font-size: var(--fs-title-1);
   line-height: 1.2;
   text-wrap: balance;
 }
 
-h2 {
+.help-center h2 {
   font-size: var(--fs-title-2);
   line-height: 1.35;
 }
 
-h3 {
+.help-center h3 {
   font-size: var(--fs-title-3);
 }
 
-p {
+.help-center p {
   line-height: 1.6;
 }
 
 .lead {
   color: var(--tpi-text-secondary);
-  max-width: 70ch;
   font-size: var(--fs-title-3);
 }
 
 .section-label {
   color: var(--tpi-primary);
+  font-family: var(--font-display);
+  font-size: var(--fs-small);
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .muted {
@@ -59,7 +66,6 @@ p {
   margin-block: var(--space-2) var(--space-4);
 }
 
-.categories,
 .tasks,
 .steps {
   list-style: none;
@@ -67,41 +73,14 @@ p {
   padding: 0;
 }
 
-.categories {
+.results {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: var(--space-4);
+  gap: var(--space-6);
 }
 
-.categories li {
-  min-width: 0;
-}
-
-.categories generic-card {
-  display: block;
-  height: 100%;
-}
-
-.categories h3 {
-  margin-bottom: var(--space-2);
-}
-
-.categories button {
-  white-space: normal;
-  text-align: start;
-  padding-inline: 0;
-}
-
-.categories p {
-  color: var(--tpi-text-secondary);
-}
-
-.results-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-4);
+.task-group {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .tasks {
@@ -130,6 +109,24 @@ p {
 .guide {
   display: grid;
   gap: var(--space-6);
+}
+
+.screen-location {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  color: var(--tpi-text-secondary);
+}
+
+.screen-location strong {
+  color: var(--tpi-text);
+}
+
+.screen-areas,
+.screen-actions {
+  display: grid;
+  gap: var(--space-4);
 }
 
 .steps {
@@ -213,11 +210,6 @@ p {
   outline-offset: 4px;
 }
 
-button[aria-pressed='true'] {
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
-}
-
 @media (width <= 35rem) {
   .help-center {
     gap: var(--space-6);
@@ -226,4 +218,8 @@ button[aria-pressed='true'] {
   .steps > li {
     gap: var(--space-2);
   }
+}
+
+.help-center > a {
+  justify-self: start;
 }

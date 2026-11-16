@@ -9,10 +9,11 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Router, RouterLink } from '@angular/router';
+import { Observable, take } from 'rxjs';
 
 import {
   GenericButton,
@@ -28,11 +29,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { errorStatus } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseImportApi } from '../../data-access/course-import/course-import.api';
 import type { CourseImportElementKind } from '../../data-access/course-import/course-import.api.models';
 import { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
 import {
+  COURSE_IMPORT_GIT_LINK_COURSE,
+  COURSE_IMPORT_GIT_LINK_PROFESSOR,
   CourseImportElementState,
   CourseImportElementStatus,
   CourseImportOrchestrator,
@@ -60,6 +64,7 @@ const GROUP_OF: Readonly<Record<CourseImportElementKind, ElementGroupKey>> = {
   'theory-item': 'challenges',
   'theory-content': 'challenges',
   practical: 'challenges',
+  publish: 'challenges',
 };
 
 /**
@@ -99,10 +104,24 @@ type ActionKey =
   | 'githubRateLimited'
   | 'roadmap'
   | 'blocked'
+  | 'courseGit'
+  | 'professorGit'
   | 'retry';
 
 /** Code of a GitHub material that GitHub kept limiting after the retries: another run may work. */
 const GITHUB_RATE_LIMITED_CODE = 'COURSE_IMPORT_GITHUB_RATE_LIMITED';
+
+/** Code of a practical whose course has no GitHub organization linked: the professor links it. */
+const COURSE_GIT_MISSING_CODE = 'COURSE_IMPORT_COURSE_GIT_MISSING';
+
+/** Code of a practical whose professor's GitHub account is not linked: the professor links it. */
+const PROFESSOR_GIT_MISSING_CODE = 'COURSE_IMPORT_PROFESSOR_GIT_MISSING';
+
+/** Codes of the elements that wait for GitHub to be linked, shown in their own pending group. */
+const GIT_MISSING_CODES: ReadonlySet<string> = new Set([
+  COURSE_GIT_MISSING_CODE,
+  PROFESSOR_GIT_MISSING_CODE,
+]);
 
 /** One element of the report, with its texts already resolved. */
 interface ElementView {
@@ -120,6 +139,12 @@ interface ElementView {
   /** Untranslated backend detail, shown as plain text under the message; empty when none. */
   readonly detail: string;
   readonly action: string;
+  /** Link to the screen where the blocker is fixed; absent when the element has none. */
+  readonly link?: {
+    readonly commands: unknown[];
+    readonly queryParams?: Record<string, string>;
+    readonly label: string;
+  };
 }
 
 interface ElementGroupView {
@@ -174,6 +199,7 @@ export class CourseImportRunComponent implements OnInit {
   private readonly api = inject(CourseImportApi);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   /** The document and the reviewed form to create a new course from. */
   readonly submission = input<CourseImportSubmission | null>(null);
@@ -206,6 +232,27 @@ export class CourseImportRunComponent implements OnInit {
     () => this.elements().filter(element => element.status === 'done').length,
   );
   readonly cohortId = computed(() => this.state().cohortId ?? '');
+
+  /** Which GitHub link the run stopped for, when it did: the course's organization or the teacher's account. */
+  readonly gitPause = computed<'course' | 'professor' | null>(() => {
+    const state = this.state();
+    if (state.phase !== 'interrupted') return null;
+    if (state.fatalError?.code === COURSE_IMPORT_GIT_LINK_COURSE) return 'course';
+    if (state.fatalError?.code === COURSE_IMPORT_GIT_LINK_PROFESSOR) return 'professor';
+    return null;
+  });
+  readonly gitPauseOpen = signal(false);
+
+  /** Where and how to link it, in the words of the confirmation. */
+  readonly gitPauseMessage = computed(() => {
+    this.i18n.lang();
+    const pause = this.gitPause();
+    return pause ? this.i18n.t(`${RUN_KEYS}.gitPause.${pause}`) : '';
+  });
+
+  private readonly openGitPause = effect(() => {
+    if (this.gitPause()) untracked(() => this.gitPauseOpen.set(true));
+  });
 
   /** Progress text, also the polite live announcement while the run goes on. */
   readonly progressText = computed(() => {
@@ -272,6 +319,14 @@ export class CourseImportRunComponent implements OnInit {
     this.pendingElements().filter(element => element.kind === 'github'),
   );
 
+  /** Practicals waiting for GitHub to be linked, by the course or by the professor's account. */
+  readonly gitPending = computed(() =>
+    this.pendingElements().filter(element => GIT_MISSING_CODES.has(element.errorCode ?? '')),
+  );
+
+  /** Refs of the challenges waiting for GitHub: their practical is not a repository failure. */
+  readonly gitWaitingRefs = computed(() => new Set(this.gitPending().map(element => element.ref)));
+
   /** Every practical challenge needs its tests and starter, so all of them are listed. */
   readonly practicalElements = computed(() =>
     this.elements().filter(element => element.kind === 'practical'),
@@ -283,6 +338,7 @@ export class CourseImportRunComponent implements OnInit {
 
   /** The pending list of each kind, as report rows. */
   readonly githubViews = computed(() => this.githubPending().map(element => this.viewOf(element)));
+  readonly gitViews = computed(() => this.gitPending().map(element => this.viewOf(element)));
   readonly practicalViews = computed(() =>
     this.practicalElements().map(element => this.viewOf(element)),
   );
@@ -375,10 +431,55 @@ export class CourseImportRunComponent implements OnInit {
     }
   }
 
-  /** Runs the import again from what Courses recorded, with the same import id. */
+  /**
+   * Runs the import again. A creation refused by Courses left no import behind, so the only safe
+   * restart is the one confirmed by a missing import; anything else resumes the same id, where the
+   * replay is idempotent and never creates a second course or abandons recorded steps.
+   */
   retry(): void {
     if (this.running() || !this.importId) return;
-    this.run(this.orchestrator.resume(this.importId));
+    const submission = this.submission();
+    if (!submission) {
+      this.run(this.orchestrator.resume(this.importId));
+      return;
+    }
+    const importId = this.importId;
+    this.api
+      .get(importId)
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        // error-toast-exempt: resume uses quiet API calls and emits failures as state rendered by run().
+        next: () => this.run(this.orchestrator.resume(importId)),
+        error: (error: unknown) => {
+          if (errorStatus(error) === 404) {
+            this.start(submission);
+          } else {
+            this.run(this.orchestrator.resume(importId));
+          }
+        },
+      });
+  }
+
+  /**
+   * "Link GitHub": closes the report and goes to the screen where it is linked. The import stays
+   * open in Courses, so it is resumed from the course once GitHub is linked.
+   */
+  linkGit(): void {
+    const pause = this.gitPause();
+    this.gitPauseOpen.set(false);
+    this.close();
+    if (pause === 'course') {
+      void this.router.navigate(['/courses', this.cohortId(), 'settings']);
+    } else if (pause === 'professor') {
+      void this.router.navigate(['/profile'], { queryParams: { tab: 'account' } });
+    }
+  }
+
+  /** "Continue without the practicals": everything else is created; the practicals stay pending. */
+  continueWithoutPracticals(): void {
+    this.gitPauseOpen.set(false);
+    if (!this.importId) return;
+    this.run(this.orchestrator.resume(this.importId, { continueWithoutPracticals: true }));
   }
 
   /** Closing while the import runs asks first; once it stopped, it closes right away. */
@@ -412,7 +513,7 @@ export class CourseImportRunComponent implements OnInit {
       subject: submission.subject,
       cohort: submission.cohort,
     });
-    this.run(this.orchestrator.start(request));
+    this.run(this.orchestrator.start(request, { publish: submission.publishChallenges ?? true }));
   }
 
   private resume(importId: string): void {
@@ -453,6 +554,7 @@ export class CourseImportRunComponent implements OnInit {
 
   private viewOf(element: CourseImportElementState): ElementView {
     this.i18n.lang();
+    const link = this.linkOf(element);
     return {
       stepKey: element.stepKey,
       kindLabel: this.i18n.t(`${RUN_KEYS}.kinds.${element.kind}`),
@@ -465,7 +567,26 @@ export class CourseImportRunComponent implements OnInit {
       message: this.messageOfElement(element),
       detail: element.status === 'blocked' ? '' : (element.errorDetail ?? ''),
       action: this.actionOf(element),
+      ...(link ? { link } : {}),
     };
+  }
+
+  /** The screen that links GitHub for a practical waiting for it; none for any other element. */
+  private linkOf(element: CourseImportElementState): ElementView['link'] {
+    if (element.errorCode === COURSE_GIT_MISSING_CODE) {
+      return {
+        commands: ['/courses', this.cohortId(), 'settings'],
+        label: this.i18n.t(`${RUN_KEYS}.links.courseGit`),
+      };
+    }
+    if (element.errorCode === PROFESSOR_GIT_MISSING_CODE) {
+      return {
+        commands: ['/profile'],
+        queryParams: { tab: 'account' },
+        label: this.i18n.t(`${RUN_KEYS}.links.professorGit`),
+      };
+    }
+    return undefined;
   }
 
   /** The text of a `COURSE_IMPORT_*` code; a code without a text gets the generic one. */
@@ -510,6 +631,8 @@ export class CourseImportRunComponent implements OnInit {
 /** Suggested action of an element that is not done, by the kind of work it is. */
 function actionKeyOf(element: CourseImportElementState): ActionKey {
   if (element.status === 'blocked') return 'blocked';
+  if (element.errorCode === COURSE_GIT_MISSING_CODE) return 'courseGit';
+  if (element.errorCode === PROFESSOR_GIT_MISSING_CODE) return 'professorGit';
   if (element.errorCode === 'COURSE_IMPORT_PRACTICAL_INVALID') return 'practicalInvalid';
   if (element.kind === 'practical') return 'practical';
   if (element.errorCode === GITHUB_RATE_LIMITED_CODE) return 'githubRateLimited';

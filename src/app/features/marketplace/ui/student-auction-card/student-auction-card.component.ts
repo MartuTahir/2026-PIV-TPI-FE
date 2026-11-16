@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { I18nPort } from '../../../../core/i18n';
+import { auctionLotSummary } from '../../data-access/auction-manage-view';
 
 import {
   GenericBadge,
@@ -19,6 +21,7 @@ import { STAGE_BADGES, auctionStage } from '../../data-access/auction-stage';
 import { auctionView, isFinalPhase, myBidState } from '../../data-access/auction-bid-rules';
 import { StudentAuctionItem } from '../../data-access/course-auctions-student.models';
 import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
+import { ItemArtComponent } from '../item-art/item-art.component';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { TYPE_KINDS } from '../catalog-offer/catalog-offer-view';
 import { AuctionRulesComponent } from '../auction-rules/auction-rules.component';
@@ -47,6 +50,7 @@ import { AuctionTimeComponent } from '../auction-time/auction-time.component';
     OverlayFocusDirective,
     RouterLink,
     TPipe,
+    ItemArtComponent,
   ],
   host: { '[attr.data-stage]': 'stage().stage', '(click)': 'openDetail($event)' },
   template: `
@@ -62,10 +66,10 @@ import { AuctionTimeComponent } from '../auction-time/auction-time.component';
         [attr.aria-label]="lotName()"
       >
         <div class="art">
-          <generic-item-icon
+          <app-item-art
             [kind]="itemKind()"
             [tier]="itemIcon().shape"
-            [variant]="itemIcon().variant"
+            [color]="itemIcon().variant"
             [size]="layout() === 'row' ? 48 : 64"
           />
         </div>
@@ -93,6 +97,12 @@ import { AuctionTimeComponent } from '../auction-time/auction-time.component';
           </div>
 
           <h3 class="name" [title]="lotName()">{{ lotName() }}</h3>
+          @if (lotSummary(); as summary) {
+            <p class="lot-summary" [title]="summary">{{ summary }}</p>
+          }
+          @if (lotDescription(); as desc) {
+            <p class="lot-desc" [title]="desc">{{ desc }}</p>
+          }
 
           <app-auction-time class="time" [auction]="auction()" [now]="now()" />
 
@@ -172,6 +182,9 @@ import { AuctionTimeComponent } from '../auction-time/auction-time.component';
         (closed)="rulesOpen.set(false)"
       >
         <div class="rules-modal">
+          @if (lotSummary(); as summary) {
+            <p class="rules-summary">{{ summary }}</p>
+          }
           @if (lotDescription()) {
             <p class="rules-desc">{{ lotDescription() }}</p>
           }
@@ -209,6 +222,7 @@ import { AuctionTimeComponent } from '../auction-time/auction-time.component';
 export class StudentAuctionCardComponent {
   private readonly marketLink = injectStudentMarketLink();
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   readonly auction = input.required<StudentAuctionItem>();
   readonly courseId = input.required<string>();
@@ -224,6 +238,7 @@ export class StudentAuctionCardComponent {
     () => this.auction().lot?.name ?? this.auction().lot?.templateId ?? 'Item',
   );
   protected readonly lotDescription = computed(() => this.auction().lot?.description ?? '');
+  protected readonly lotSummary = computed(() => auctionLotSummary(this.i18n, this.auction().lot));
 
   protected readonly itemKind = computed((): ItemKind => {
     const itemType = this.auction().lot?.itemType;

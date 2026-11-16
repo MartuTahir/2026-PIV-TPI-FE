@@ -48,6 +48,7 @@ import {
   patchGradingRetiredIds,
   patchGradingSuites,
 } from '../../data-access/grading-yaml.util';
+import { selectorKindForLanguage } from '../../data-access/test-tree/class-methods-validation';
 import { errorsForTarget } from '../../data-access/validation/field-error-map';
 import {
   ExecutionServerErrorField,
@@ -55,7 +56,10 @@ import {
 } from '../../data-access/validation/grading-validation.models';
 import { serverErrorsText } from '../../data-access/validation/server-error-text';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
-import { TestsScope } from '../../data-access/execution-target/execution-target.models';
+import {
+  sameTestsScope,
+  TestsScope,
+} from '../../data-access/execution-target/execution-target.models';
 import { ExecutionTargetKind } from '../../data-access/execution-target/execution-target.models';
 import { ExecutionTargetStore } from '../../data-access/execution-target/execution-target.store';
 import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
@@ -104,7 +108,6 @@ interface LimitsSnapshot {
     TPipe,
     ValidationErrorsComponent,
   ],
-  providers: [ExecutionTargetStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './auto-grading-page.component.html',
   styleUrl: './auto-grading-page.component.css',
@@ -117,10 +120,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   readonly challengeId = input<string | null>(null);
   readonly languageCode = input('JAVA');
-  /** Class/method card selectors parse JUnit; other languages author file tests in the template. */
-  readonly javaTestSelectors = computed(
-    () => languageDefinition(this.languageCode()).javaTestSelectors,
-  );
   /** Language whose rules the card selectors validate: Java names, or the Vitest paths and titles. */
   readonly selectorLanguage = computed(() => languageDefinition(this.languageCode()));
   /**
@@ -130,8 +129,10 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly hasComposition = computed(() =>
     this.testFiles().some(file => file.path === COMPOSITION_PATH),
   );
-  /** The cards are offered for the Java selectors or for the components of a composition. */
-  readonly showsTestCards = computed(() => this.javaTestSelectors() || this.hasComposition());
+  /** The cards are offered for every language with a grading profile, or for a composition. */
+  readonly showsTestCards = computed(
+    () => this.selectorLanguage().gradingProfile !== null || this.hasComposition(),
+  );
   readonly gradingYaml = input<string | null>(null);
   /**
    * `tests/grading.yml` as the branch already has it committed, or null when the challenge
@@ -173,19 +174,21 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       disabled: locked || this.executionTarget.targetOfKind(kind) === null,
     }));
   });
-  /** Name of the target jobs go to now, for the summary; null until the assignment is loaded. */
+  /**
+   * CI the jobs go to, for the summary: the one picked in the form while it is open, else the
+   * effective one; null until the assignment is loaded. Shows the CI kind (Jenkins, GitHub Actions)
+   * and not the registered target's name, which the backend may decorate (e.g. "(default)").
+   */
   readonly targetSummary = computed(() => {
     this.i18n.lang();
     const effective = this.executionTarget.effectiveTarget();
     if (effective === null) {
       return null;
     }
-    const assigned = this.executionTarget.assignment()?.assignedTargetId != null;
-    return assigned
-      ? effective.name
-      : this.i18n.t('autoGrading.target.summaryDefault', {
-          name: effective.name,
-        });
+    const draft = this.draftTarget();
+    const picked =
+      draft === '' ? null : this.executionTarget.targetOfKind(draft as ExecutionTargetKind);
+    return this.i18n.t(`autoGrading.target.kind.${(picked ?? effective).kind}`);
   });
   readonly targetLockedReason = computed(() =>
     this.executionTarget.locked() ? this.i18n.t('autoGrading.target.locked') : '',
@@ -262,6 +265,21 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   });
 
   private lastEmittedYaml: string | null = null;
+
+  /** True when the store is already loading this scope, or holds its loaded assignment. */
+  /**
+   * True only while the targets are requested with nothing to show yet. A reload (of the challenge,
+   * or the one after a save) keeps the loaded targets on screen instead of flashing the spinner.
+   */
+  readonly targetsFirstLoad = computed(
+    () => this.executionTarget.status() === 'loading' && this.executionTarget.assignment() === null,
+  );
+
+  private targetsCover(scope: TestsScope): boolean {
+    const { status, assignment } = this.executionTarget;
+    if (status() === 'loading') return true;
+    return status() === 'loaded' && sameTestsScope(assignment(), scope);
+  }
   /**
    * Suites last read from or written to `gradingYaml`. A card change that leaves them equal (for
    * example collapsing a card) is not written back.
@@ -406,9 +424,10 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     );
     const lines = [line1];
     if (this.store.cards().length > 0) {
-      const line2 = this.javaTestSelectors()
-        ? this.i18n.t('autoGrading.saveBar.profileAvailableClasses')
-        : this.i18n.t('autoGrading.saveBar.profileAvailableFiles');
+      const line2 =
+        selectorKindForLanguage(this.selectorLanguage()) === 'java'
+          ? this.i18n.t('autoGrading.saveBar.profileAvailableClasses')
+          : this.i18n.t('autoGrading.saveBar.profileAvailableFiles');
       lines.push(line2);
     }
     return { lines };
@@ -537,9 +556,11 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
     effect(() => {
       const scope = this.testsScope();
-      untracked(() =>
-        scope === null ? this.executionTarget.reset() : this.executionTarget.load(scope),
-      );
+      // The host loads the targets early; this only reloads when the scope is not already covered.
+      untracked(() => {
+        if (scope === null) this.executionTarget.reset();
+        else if (!this.targetsCover(scope)) this.executionTarget.load(scope);
+      });
     });
 
     // The saved baseline is the canonical YAML the store compiles right after the profiles load.

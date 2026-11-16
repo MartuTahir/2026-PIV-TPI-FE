@@ -44,7 +44,11 @@ const OPEN_DETAIL = {
     item_type: 'SHIELD',
     name: 'Escudo del final',
     description: 'Absorbe 2 fallos en exámenes teóricos.',
-    configuration: { charges: 2, applicable_challenges: 'THEORETICAL_ONLY' },
+    configuration: {
+      charges: 2,
+      applicable_challenges: 'THEORETICAL_ONLY',
+      usable_in_exams: true,
+    },
   },
   starts_at: '2026-10-19T18:00:00',
   ends_at: '2026-10-22T18:00:00',
@@ -169,6 +173,18 @@ describe('AuctionDetailManagePageComponent', () => {
     expect(text()).toContain('Programación II');
   });
 
+  it('renders lot description and detailed configuration parameters', async () => {
+    await render();
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+
+    const element = elementOf(fixture);
+    expect(element.querySelector('.lot-info')?.textContent).toContain(
+      'Absorbe 2 fallos en exámenes teóricos.',
+    );
+    expect(element.querySelectorAll('.lot-config-dl .config-entry').length).toBe(3);
+  });
+
   it('lists who bid, how much and when, in the order the backend sends (newest first)', async () => {
     await render(false, {
       content: [
@@ -217,7 +233,7 @@ describe('AuctionDetailManagePageComponent', () => {
 
     expect(text()).toContain('En curso');
     expect(text()).toContain('Puja visible');
-    expect(text()).toContain('Escudo · Cargas: 2 · Solo teóricos');
+    expect(text()).toContain('Escudo · Cargas: 2 · Solo teóricos · También se permite en exámenes');
     expect(text()).toContain('Absorbe 2 fallos en exámenes teóricos.');
     const stats = Array.from(elementOf(fixture).querySelectorAll('dl.stats > div')).map(
       stat =>
@@ -251,6 +267,29 @@ describe('AuctionDetailManagePageComponent', () => {
 
     expect(textOf(elementOf(fixture).querySelector('dl.stats > div')!)).toContain('Oculta');
   });
+
+  for (const [allowRebid, stat] of [
+    [true, 'Retiro de la oferta Permite volver a ofertar'],
+    [false, 'Retiro de la oferta Definitivo'],
+  ] as const) {
+    it(`tells the withdrawal rule of a blind auction (re-bid allowed: ${allowRebid})`, async () => {
+      await render();
+      http.expectOne(DETAIL_URL).flush({
+        ...OPEN_DETAIL,
+        mode: 'BLIND',
+        min_increment: null,
+        final_phase_minutes: null,
+        allow_rebid_after_withdrawal: allowRebid,
+      });
+      await settle();
+
+      const stats = Array.from(elementOf(fixture).querySelectorAll('dl.stats > div')).map(
+        row =>
+          `${textOf(row.querySelector('dt')!).trim()} ${textOf(row.querySelector('dd')!).trim()}`,
+      );
+      expect(stats.at(-1)).toBe(stat);
+    });
+  }
 
   it('shows the winning bid of a blind auction once it has ended', async () => {
     await render();

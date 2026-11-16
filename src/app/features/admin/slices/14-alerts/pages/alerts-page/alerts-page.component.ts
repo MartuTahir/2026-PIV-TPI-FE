@@ -23,6 +23,7 @@ import {
   GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
+import { PAGE_SIZE, persistedPageSize } from '../../../../../../core/pagination';
 import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -40,6 +41,8 @@ import {
   AlertThreshold,
   AlertThresholdRequest,
   CourseStudent,
+  CARDS_DEFAULT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE,
   ManualAlert,
   ManualAlertRequest,
 } from '../../data-access/alerts.models';
@@ -89,6 +92,7 @@ export const ALERTS_POLL_INTERVAL_MS = 5 * 60 * 1000;
 export class AlertsPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly alertsList = viewChild(ActiveAlertsListComponent);
+  private readonly manualList = viewChild(ManualAlertsListComponent);
   readonly alertToDelete = signal<Alert | null>(null);
   readonly isDeleteAlertOpen = signal(false);
   readonly isDeletingAlert = signal(false);
@@ -172,7 +176,7 @@ export class AlertsPageComponent {
     computed(() => this.canManageThresholds && this.thresholdsOpened()),
   );
   readonly alertQuery = signal<AlertPageQuery>(
-    { page: 0, size: 6, status: 'ACTIVE' },
+    { page: 0, size: CARDS_DEFAULT_PAGE_SIZE, status: 'ACTIVE' },
     {
       equal: (a, b) =>
         a.page === b.page &&
@@ -188,23 +192,26 @@ export class AlertsPageComponent {
         (a.courses?.length ?? 0) === (b.courses?.length ?? 0),
     },
   );
+  readonly activeCardsPageSize = signal<number>(CARDS_DEFAULT_PAGE_SIZE);
+  readonly activeListPageSize = signal<number>(DEFAULT_PAGE_SIZE);
   readonly manualPage = signal(0);
-  readonly alertsResource = this.alertsService.alertsPage(
-    this.alertQuery,
-    computed(() => this.activeTab() === 'alerts'),
-  );
+  readonly manualPageSize = persistedPageSize(PAGE_SIZE.list, 'admin.alerts.manual');
   /**
-   * Order picked on a header of the manual alerts (`created_at,desc`); the backend's own when none.
-   * It starts over with the tab: the table is rebuilt when the tab comes back, and the kit cannot
-   * draw a sort it was not given.
+   * Backend order of the manual history picked with a column arrow; none is newest first. It
+   * starts over with the tab: the table is rebuilt when the tab comes back, and the kit cannot draw
+   * an arrow it was not given.
    */
   readonly manualSort = linkedSignal<string, string | undefined>({
     source: this.activeTab,
     computation: () => undefined,
   });
+  readonly alertsResource = this.alertsService.alertsPage(
+    this.alertQuery,
+    computed(() => this.activeTab() === 'alerts'),
+  );
   readonly manualQuery = computed<AlertPageQuery>(() => ({
     page: this.manualPage(),
-    size: 10,
+    size: this.manualPageSize(),
     sort: this.manualSort(),
   }));
   readonly manualAlertsResource = this.alertsService.manualAlertsPage(
@@ -222,8 +229,8 @@ export class AlertsPageComponent {
    */
   private readonly alertsScope = computed<string | undefined>(() => {
     if (this.activeTab() !== 'alerts') return undefined;
-    const { size, status, courseId, platform, q, indicator } = this.alertQuery();
-    return JSON.stringify([size, status, courseId, Boolean(platform), q ?? '', indicator]);
+    const { status, courseId, platform, q, indicator } = this.alertQuery();
+    return JSON.stringify([status, courseId, Boolean(platform), q ?? '', indicator]);
   });
 
   /**
@@ -319,6 +326,11 @@ export class AlertsPageComponent {
   /** Success feedback */
   readonly feedbackSuccess = signal<string | null>(null);
 
+  /** Manual alert deletion: the confirmation and the request in flight. */
+  readonly manualAlertToDelete = signal<ManualAlert | null>(null);
+  readonly isDeleteManualAlertOpen = signal(false);
+  readonly isDeletingManualAlert = signal(false);
+
   /** Manual alert drawer (#11865). */
   readonly isManualAlertOpen = signal(false);
   readonly isSendingManualAlert = signal(false);
@@ -395,7 +407,7 @@ export class AlertsPageComponent {
     });
     effect(() => {
       if (this.manualAlertsResource.hasValue()) {
-        const last = Math.max(0, Math.ceil(this.manualTotal() / 10) - 1);
+        const last = Math.max(0, Math.ceil(this.manualTotal() / this.manualPageSize()) - 1);
         if (this.manualPage() > last) this.manualPage.set(last);
       }
     });
@@ -405,6 +417,7 @@ export class AlertsPageComponent {
       intervalMs: ALERTS_POLL_INTERVAL_MS,
       isBusy: () =>
         this.isDeletingAlert() ||
+        this.isDeletingManualAlert() ||
         this.summaryResource.isLoading() ||
         this.alertsResource.isLoading() ||
         this.manualAlertsResource.isLoading(),
@@ -537,6 +550,79 @@ export class AlertsPageComponent {
     this.summaryResource.reload();
   }
 
+  /**
+   * A column arrow of the manual alerts: the backend sorts the whole history by it, so the list
+   * starts again on its first page.
+   */
+  setManualSort(sort: string): void {
+    this.manualSort.set(sort);
+    this.manualPage.set(0);
+  }
+
+  /**
+   * "Reintentar" of the manual alerts. The failed read replaced the table with a callout, so the
+   * table comes back without its sorted header: the order starts over with the new read.
+   */
+  retryManualAlerts(): void {
+    if (this.manualSort() !== undefined) {
+      // The query changes, so the resource reads again by itself.
+      this.manualSort.set(undefined);
+      return;
+    }
+    this.manualAlertsResource.reload();
+  }
+
+  requestDeleteManualAlert(alert: ManualAlert): void {
+    if (this.isDeletingManualAlert()) return;
+    this.feedbackError.set(null);
+    this.feedbackSuccess.set(null);
+    this.manualAlertToDelete.set(alert);
+    this.isDeleteManualAlertOpen.set(true);
+  }
+
+  cancelDeleteManualAlert(): void {
+    this.isDeleteManualAlertOpen.set(false);
+    this.manualAlertToDelete.set(null);
+  }
+
+  confirmDeleteManualAlert(): void {
+    const alert = this.manualAlertToDelete();
+    if (!alert || this.isDeletingManualAlert()) return;
+    this.cancelDeleteManualAlert();
+    this.isDeletingManualAlert.set(true);
+    this.feedbackError.set(null);
+    this.feedbackSuccess.set(null);
+    this.alertsService
+      .deleteManualAlert(alert.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.finishManualAlertDeletion(),
+        error: (error: unknown) => {
+          // Another administrator may have already removed the same alert.
+          if (backofficeErrorStatus(error) === 404) {
+            this.finishManualAlertDeletion();
+            return;
+          }
+          this.isDeletingManualAlert.set(false);
+          this.manualList()?.focusResults();
+          if (this.activeTab() === 'manual') {
+            this.feedbackError.set(this.i18n.t('admin.alerts.manual.feedback.deleteFailed'));
+          }
+        },
+      });
+  }
+
+  private finishManualAlertDeletion(): void {
+    this.isDeletingManualAlert.set(false);
+    this.manualList()?.focusResults();
+    if (this.activeTab() === 'manual') {
+      this.feedbackSuccess.set(this.i18n.t('admin.alerts.manual.feedback.deleted'));
+    }
+    // The page clamps itself when the removed alert was the only one of the last page.
+    this.manualAlertsResource.reload();
+    this.summaryResource.reload();
+  }
+
   cancelDeleteThreshold(): void {
     this.isDeleteModalOpen.set(false);
     this.thresholdToDelete.set(null);
@@ -648,25 +734,6 @@ export class AlertsPageComponent {
         );
       },
     });
-  }
-
-  /** Orders the whole manual history on the server and goes back to its first page. */
-  setManualSort(sort: string): void {
-    this.manualSort.set(sort);
-    this.manualPage.set(0);
-  }
-
-  /**
-   * "Reintentar" of the manual alerts. The failed read replaced the table with a callout, so the
-   * table comes back without its sorted header: the order starts over with the new read.
-   */
-  retryManualAlerts(): void {
-    if (this.manualSort() !== undefined) {
-      // The query changes, so the resource reads again by itself.
-      this.manualSort.set(undefined);
-      return;
-    }
-    this.manualAlertsResource.reload();
   }
 
   /** Poll counters and the visible window, never configuration or hidden histories. */

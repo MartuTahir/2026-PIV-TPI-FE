@@ -9,8 +9,10 @@ import {
   navigationFor,
   navigationForRole,
   NavItem,
-  primaryRole,
+  RoleNavigation,
+  navItemLink,
   platformNavigation,
+  primaryRole,
   ROLES_WITH_CHAT,
 } from './navigation';
 
@@ -40,13 +42,21 @@ describe('shell navigation', () => {
     expect(primaryRole([])).toBe('STUDENT');
   });
 
-  it('gives students only the home and their courses', () => {
-    expect(primaryPaths('STUDENT')).toEqual(['/dashboard', '/courses']);
-    // Challenges are no longer entered from the rail: students reach them from the roadmap.
+  it('gives students the courses, the store, the wallet and the backpack, in menu order', () => {
+    // Mis cursos is the student's home: the courses and the summary widgets.
+    expect(primaryPaths('STUDENT')).toEqual([
+      '/dashboard',
+      '/courses/market',
+      '/accounting',
+      '/accounting/inventory',
+    ]);
+    // A home under its own name: the trail says "Mis cursos", not the generic home crumb.
+    expect(NAVIGATION_BY_ROLE.STUDENT.primary[0].namedHome).toBe(true);
+    expect(NAVIGATION_BY_ROLE.PROFESSOR.primary[0].namedHome).toBeUndefined();
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
-  it('gives professors only the home and their courses', () => {
+  it('gives professors the home and the courses: the rest are tabs of each course', () => {
     expect(primaryPaths('PROFESSOR')).toEqual(['/dashboard', '/courses']);
     expect(NAVIGATION_BY_ROLE.PROFESSOR.secondary).toEqual([]);
   });
@@ -64,19 +74,31 @@ describe('shell navigation', () => {
     expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual(['/courses']);
   });
 
-  it('gives managers the ranking beside the courses, and not to admins', () => {
+  it('gives managers only the home, the users and the courses', () => {
     const all = (): boolean => true;
     const noBackoffice = (capability: string): boolean =>
       capability !== 'openBackoffice' && capability !== 'manageOrganizationGit';
-    const secondaryOf = (navigation: { secondary: readonly NavItem[] }): string[] =>
-      navigation.secondary.map(item => item.path);
+    const pathsOf = (navigation: RoleNavigation): string[][] => [
+      navigation.primary.map(item => item.path),
+      navigation.secondary.map(item => item.path),
+    ];
 
-    expect(secondaryOf(NAVIGATION_BY_ROLE.GESTOR)).toEqual(['/courses', '/ranking']);
-    expect(secondaryOf(navigationForRole('GESTOR', all))).toEqual(['/courses', '/ranking']);
-    expect(secondaryOf(navigationForRole('GESTOR', noBackoffice))).toEqual(['/ranking']);
-    expect(secondaryOf(navigationFor(['GESTOR'], all))).toContain('/ranking');
-    expect(secondaryOf(navigationForRole('ADMIN', all))).not.toContain('/ranking');
-    expect(secondaryOf(navigationFor(['ADMIN'], all))).not.toContain('/ranking');
+    expect(pathsOf(NAVIGATION_BY_ROLE.GESTOR)).toEqual([
+      ['/admin', '/admin/users', '/courses'],
+      [],
+    ]);
+    expect(pathsOf(navigationForRole('GESTOR', all))).toEqual([
+      ['/admin', '/admin/users', '/courses'],
+      [],
+    ]);
+    expect(pathsOf(navigationForRole('GESTOR', noBackoffice))).toEqual([
+      ['/dashboard', '/courses'],
+      [],
+    ]);
+    expect(
+      NAVIGATION_BY_ROLE.GESTOR.primary.find(item => item.path === '/admin/users')?.labelKey,
+    ).toBe('admin.backoffice.sections.users');
+    expect(pathsOf(navigationForRole('ADMIN', all))[1]).toEqual(['/courses']);
   });
 
   it('builds the session navigation as the rail does, also without Backoffice access', () => {
@@ -146,22 +168,15 @@ describe('shell navigation', () => {
     expect(paths([])).not.toContain('/admin/reports/teacher');
   });
 
-  it('offers a PROFESSOR the teacher panel on its own route, without the Backoffice', () => {
+  it('gives a PROFESSOR without the Backoffice no teacher panel item: it lives in the course tab', () => {
     // GIVEN: the course report code, and no Backoffice
     const professor = navigationForRole(
       'PROFESSOR',
       capability => capability === 'openTeacherPanel',
     );
 
-    // THEN: one item after the professor's own, with the panel's name
-    expect(professor.primary).toEqual(NAVIGATION_BY_ROLE.PROFESSOR.primary);
-    expect(professor.secondary).toEqual([
-      {
-        path: '/admin/reports/teacher',
-        labelKey: 'admin.backoffice.sections.teacherPanel',
-        icon: 'report',
-      },
-    ]);
+    // THEN: only the professor's own items
+    expect(professor).toEqual(NAVIGATION_BY_ROLE.PROFESSOR);
   });
 
   it('keeps the teacher panel out of the menu of whoever cannot open it', () => {
@@ -197,8 +212,9 @@ describe('shell navigation', () => {
       ['manageOrganizationGit', 'openSystemSettings'].includes(capability),
     );
 
-    expect(gestorGitOnly.primary.map(item => item.path)).toEqual(['/dashboard', '/admin/settings']);
-    expect(gestorGitOnly.secondary.map(item => item.path)).toEqual(['/courses', '/ranking']);
+    // The manager's rail is only its home, the users and the courses (redesign mock).
+    expect(gestorGitOnly.primary.map(item => item.path)).toEqual(['/dashboard', '/courses']);
+    expect(gestorGitOnly.secondary).toEqual([]);
   });
 
   it('hides Backoffice navigation from an ADMIN when a ready policy denies entry', () => {
@@ -257,7 +273,7 @@ describe('isNavItemActive', () => {
   const overview = byPath('ADMIN', '/admin');
   const accounts = byPath('ADMIN', '/admin/users');
   const monitoring = byPath('ADMIN', '/admin/alerts');
-  const courses = byPath('STUDENT', '/courses');
+  const courses = byPath('PROFESSOR', '/courses');
 
   it('matches the item route and its subpages, ignoring query and fragment', () => {
     expect(isNavItemActive(courses, '/courses')).toBe(true);
@@ -293,5 +309,43 @@ describe('isNavItemActive', () => {
         expect(active.map(item => item.path)).toEqual([path]);
       }
     }
+  });
+  const activeFor = (role: keyof typeof NAVIGATION_BY_ROLE, url: string): string[] =>
+    [...NAVIGATION_BY_ROLE[role].primary, ...NAVIGATION_BY_ROLE[role].secondary]
+      .filter(item => isNavItemActive(item, url))
+      .map(item => item.path);
+
+  it('lights the store inside any course, and splits the wallet from the backpack', () => {
+    expect(activeFor('STUDENT', '/courses/c-1/market/catalog')).toEqual(['/courses/market']);
+    expect(activeFor('STUDENT', '/marketplace')).toEqual(['/courses/market']);
+    expect(activeFor('STUDENT', '/accounting')).toEqual(['/accounting']);
+    expect(activeFor('STUDENT', '/accounting/movements')).toEqual(['/accounting']);
+    expect(activeFor('STUDENT', '/accounting/inventory')).toEqual(['/accounting/inventory']);
+  });
+
+  it('links a course section straight to the course on screen, and the rest to its own route', () => {
+    const market = NAVIGATION_BY_ROLE.STUDENT.primary.find(
+      item => item.path === '/courses/market',
+    )!;
+    const courses = NAVIGATION_BY_ROLE.STUDENT.primary.find(item => item.path === '/dashboard')!;
+
+    expect(navItemLink(market, 'c-1')).toBe('/courses/c-1/market');
+    expect(navItemLink(market, null)).toBe('/courses/market');
+    expect(navItemLink(courses, 'c-1')).toBe('/dashboard');
+  });
+
+  it('keeps the courses lit on every tab of a course, and on the review of an attempt', () => {
+    expect(activeFor('STUDENT', '/dashboard')).toEqual(['/dashboard']);
+    expect(activeFor('STUDENT', '/courses')).toEqual(['/dashboard']);
+    expect(activeFor('STUDENT', '/courses/c-1/general')).toEqual(['/dashboard']);
+    expect(activeFor('STUDENT', '/courses/c-1/progress/attempts')).toEqual(['/dashboard']);
+    expect(activeFor('STUDENT', '/courses/c-1/ranking')).toEqual(['/dashboard']);
+    expect(activeFor('STUDENT', '/o/tup/courses/c-1/community')).toEqual(['/dashboard']);
+    expect(activeFor('STUDENT', '/attempts/a-1/review')).toEqual(['/dashboard']);
+    expect(activeFor('PROFESSOR', '/courses/c-1/participants')).toEqual(['/courses']);
+    expect(activeFor('PROFESSOR', '/courses/c-1/grades/submissions')).toEqual(['/courses']);
+    expect(activeFor('PROFESSOR', '/courses/c-1/market/movements')).toEqual(['/courses']);
+    // The manager has no course-section items: the ranking of a course is a page of the course.
+    expect(activeFor('GESTOR', '/courses/c-1/ranking')).toEqual(['/courses']);
   });
 });

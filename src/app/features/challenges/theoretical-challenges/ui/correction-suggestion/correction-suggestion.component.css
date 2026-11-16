@@ -98,3 +98,8 @@
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
+
+/* The penalties: the rubric's points, each rule, and the final points, one line each. */
+.penalties-line {
+  margin: 0;
+}

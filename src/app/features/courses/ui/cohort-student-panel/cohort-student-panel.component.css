@@ -4,7 +4,7 @@
 
 .student-hud-panel {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 
   /* Top-aligned: the lives note is a row of its own, and a reservation must not move the other
      stats up or down. */
@@ -15,7 +15,6 @@
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--tpi-overlay) 10%, transparent);
-  overflow-x: auto;
 }
 
 .hud-item {
@@ -96,10 +95,11 @@
    with the panel on a narrow width. */
 .hud-actions {
   display: flex;
-  flex-flow: row nowrap;
+  flex-flow: row wrap;
   align-items: center;
   gap: 0.4rem;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .hud-actions > * {
@@ -115,6 +115,33 @@
 /* Keep both buttons compact so the actions share the stats row. */
 .hud-actions .hud-inventory-link {
   padding-inline: 0.65rem;
+}
+
+/* Takes its space even while empty (see the template); invisible and out of the tab order. */
+.hud-agent-slot.is-reserved {
+  visibility: hidden;
+}
+
+/* Just stored: one flash of light around the button, so the eye finds where the bubble went. */
+.hud-agent-slot.is-highlighted .hud-inventory-link {
+  animation: agent-slot-flash var(--agent-highlight-ms) ease-out 1;
+}
+
+@keyframes agent-slot-flash {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--tpi-primary) 70%, transparent);
+  }
+
+  100% {
+    box-shadow: 0 0 0 12px color-mix(in srgb, var(--tpi-primary) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-agent-slot.is-highlighted .hud-inventory-link {
+    animation: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--tpi-primary) 55%, transparent);
+  }
 }
 
 @media (width <= 64rem) {

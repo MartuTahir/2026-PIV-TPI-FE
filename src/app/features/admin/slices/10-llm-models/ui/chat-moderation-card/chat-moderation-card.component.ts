@@ -139,7 +139,8 @@ export class ChatModerationCardComponent {
       : { tone: 'success', text: this.i18n.t('admin.llm.functions.active') },
   );
   readonly canSave = computed(
-    () => !this.busy() && !this.saving() && !!this.principal() && !this.sameModel(),
+    () =>
+      !this.loading() && !this.busy() && !this.saving() && !!this.principal() && !this.sameModel(),
   );
 
   private readonly classifiers = computed(() =>

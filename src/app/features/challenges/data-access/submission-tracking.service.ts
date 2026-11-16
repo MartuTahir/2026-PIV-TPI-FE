@@ -11,6 +11,7 @@ import { EnrollmentResponse } from '../../courses/data-access/enrollment.models'
 import { COHORT_ROSTER_ENDPOINT, RosterStudent } from '../../courses/data-access/roster.models';
 import { ChallengeVariant } from '../practical-challenges/data-access/challenge-variants.models';
 import { variantsEndpoint } from '../practical-challenges/data-access/challenge-variants.service';
+import { EvidenceStudentService } from '../practical-challenges/evidence/data-access/evidence-student.service';
 import { paginateAll } from './paginate-all';
 import { ChallengeCatalog, ChallengeVersion } from '../types/challenge-response';
 import {
@@ -28,6 +29,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class SubmissionTrackingService {
   private readonly http = inject(HttpGenericService);
+  private readonly students = inject(EvidenceStudentService);
   private readonly challenges = '/engine-challenge/challenges';
 
   resource(context: () => TrackingContext | undefined): ResourceRef<TrackingSnapshot | undefined> {
@@ -53,6 +55,11 @@ export class SubmissionTrackingService {
         this.http,
         COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(context.cohortId)),
       ).pipe(catchError(() => of(null))),
+      // Enrollments rarely carry a legajo, so the roster cannot name most students: the participants
+      // list names them by user id. Like the roster, a failure only degrades the names.
+      names: this.students
+        .roster(context.cohortId)
+        .pipe(catchError(() => of(new Map<string, string>()))),
       students: paginateAll<EnrollmentResponse>(this.http, cohortPath + '/enrollments').pipe(
         switchMap(enrollments =>
           this.attempts(context, trackingStudentIds(enrollments, context.cohortId)).pipe(
@@ -65,12 +72,13 @@ export class SubmissionTrackingService {
         ),
       ),
     }).pipe(
-      map(({ challenge, cohort, roster, students }) => ({
+      map(({ challenge, cohort, roster, names, students }) => ({
         context,
         challenge,
         cohort,
         roster: roster ?? [],
         rosterUnavailable: roster === null,
+        names,
         ...students,
       })),
     );

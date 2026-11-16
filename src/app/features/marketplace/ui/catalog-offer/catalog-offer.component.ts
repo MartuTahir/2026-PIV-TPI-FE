@@ -13,7 +13,6 @@ import {
   GenericBadge,
   GenericButton,
   GenericIcon,
-  GenericIconName,
   GenericItemIcon,
   Tone,
   ViewMode,
@@ -22,16 +21,16 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OfferPublicationState } from '../../data-access/offer-publication';
 import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
+import { ShopCardComponent } from '../shop-card/shop-card.component';
 import { CatalogOfferView, lackWords } from './catalog-offer-view';
 import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
+import { ItemArtComponent } from '../item-art/item-art.component';
 
-/** Shape and tone of the status next to its text, so the state is not told by colour alone. */
-const STATUS_MARKERS: Readonly<
-  Record<OfferPublicationState, { readonly icon: GenericIconName; readonly tone: Tone }>
-> = {
-  ACTIVE: { icon: 'check', tone: 'success' },
-  INACTIVE: { icon: 'minus', tone: 'neutral' },
-  EXPIRED: { icon: 'clock', tone: 'neutral' },
+/** Tone of the status badge. Color is paired with the visible text of the state. */
+const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: Tone }>> = {
+  ACTIVE: { tone: 'success' },
+  INACTIVE: { tone: 'neutral' },
+  EXPIRED: { tone: 'neutral' },
 };
 
 /**
@@ -54,7 +53,9 @@ const STATUS_MARKERS: Readonly<
     GenericItemIcon,
     ItemIcon3dComponent,
     MarketItemCardComponent,
+    ShopCardComponent,
     TPipe,
+    ItemArtComponent,
   ],
   template: `
     <ng-template #art>
@@ -64,15 +65,15 @@ const STATUS_MARKERS: Readonly<
           [kind]="offer().kind"
           [tier]="offer().tier"
           [variant]="offer().variant"
-          [size]="artSize"
+          [size]="36"
         />
       } @else {
-        <generic-item-icon
+        <app-item-art
           class="art-icon"
           [kind]="offer().kind"
           [tier]="offer().tier"
-          [variant]="offer().variant"
-          [size]="artSize"
+          [color]="offer().variant"
+          [size]="36"
         />
       }
     </ng-template>
@@ -194,6 +195,12 @@ const STATUS_MARKERS: Readonly<
         </dl>
         <div class="actions"><ng-container [ngTemplateOutlet]="actions" /></div>
       </article>
+    } @else if (!shop()) {
+      <!-- The professor's card is the student's shop card, with the publication facts and the
+           manage actions where the buy button would be. -->
+      <app-shop-card [manage]="true" [shop]="manageCard()">
+        <ng-container actions [ngTemplateOutlet]="actions" />
+      </app-shop-card>
     } @else {
       <app-market-item-card
         [name]="offer().name"
@@ -206,7 +213,6 @@ const STATUS_MARKERS: Readonly<
         [paused]="offer().paused"
         [statusLabel]="shop() ? null : offer().statusLabel"
         [statusTone]="statusMarker().tone"
-        [statusIcon]="statusMarker().icon"
         [art3d]="art3d"
       >
         <dl facts class="info">
@@ -293,8 +299,13 @@ export class CatalogOfferComponent {
   /** Shop mode: the student wants to buy the offer. */
   readonly buy = output<number>();
 
-  /** The list row keeps its own icon size. */
-  protected readonly artSize = 36;
+  /** The professor's card: the offer as the student's shop card draws it, with nothing to buy. */
+  protected readonly manageCard = computed(() => ({
+    view: this.offer(),
+    lack: 0,
+    soldOut: false,
+    unavailable: false,
+  }));
   /** Whether the art is the 3D item on trial or the kit's sprite (see item-icon-3d.component.ts). */
   protected readonly art3d = MARKET_ART_3D;
   protected readonly statusMarker = computed(() => STATUS_MARKERS[this.offer().state]);

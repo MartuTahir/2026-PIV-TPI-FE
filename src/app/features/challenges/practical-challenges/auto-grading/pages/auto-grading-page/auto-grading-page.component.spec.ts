@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, input, output, signal } from '@angular/core';
+import { Component, DebugElement, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -11,8 +11,9 @@ import { WorkspaceFileDto } from '../../../data-access/practical-challenges.mode
 import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
 import { TestCard } from '../../data-access/cards/test-card.model';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { ExecutionTargetAssignment } from '../../data-access/execution-target/execution-target.models';
+import { ExecutionTargetStore } from '../../data-access/execution-target/execution-target.store';
 import { ExecutionTargetService } from '../../data-access/execution-target/execution-target.service';
 import {
   compileGradingYaml,
@@ -169,11 +170,14 @@ describe('AutoGradingPageComponent', () => {
       providers: [
         { provide: AutoGradingStore, useValue: storeMock },
         { provide: ExecutionTargetService, useValue: targetService },
+        ExecutionTargetStore,
         provideFakeI18n({
           'autoGrading.title': 'Ejecución y límites',
           'autoGrading.configure': 'Configurar',
           'autoGrading.target.label': 'Destino de ejecución',
           'autoGrading.target.summaryDefault': 'Por defecto: {{ name }}',
+          'autoGrading.target.kind.JENKINS': 'Jenkins',
+          'autoGrading.target.kind.GITHUB_ACTIONS': 'GitHub Actions',
           'autoGrading.target.saveFailed': 'No se pudo guardar el destino.',
           'autoGrading.target.unavailable': 'El destino elegido ya no está disponible.',
           'autoGrading.loading': 'Cargando perfiles...',
@@ -447,13 +451,31 @@ describe('AutoGradingPageComponent', () => {
       fixture.detectChanges();
     });
 
-    it('asksForTheAssignmentOfTheChallengeAndShowsTheDefaultTargetInTheSummary', () => {
+    it('asksForTheAssignmentOfTheChallengeAndShowsOnlyTheTargetNameInTheSummary', () => {
       expect(targetService.get).toHaveBeenCalledWith({ testsRepo: 'org/repo', testsPath: 'tests' });
       const items = (fixture.nativeElement as HTMLElement).querySelectorAll(
         '.auto-grading-summary-item',
       );
       expect(items.length).toBe(4);
-      expect(items[3].textContent).toContain('Por defecto: Jenkins UTN');
+      expect(items[3].textContent).toContain('Jenkins');
+      expect(items[3].textContent).not.toContain('Jenkins UTN');
+      expect(items[3].textContent).not.toContain('Por defecto');
+    });
+
+    it('showsTheTargetChosenInTheFormInTheSummaryAndTheSavedOneAfterCancelling', () => {
+      const summaryTarget = () =>
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.auto-grading-summary-item')[3]
+          .textContent;
+      component.openLimitsEditor();
+      component.onTargetChange('GITHUB_ACTIONS');
+      fixture.detectChanges();
+      expect(summaryTarget()).toContain('GitHub Actions');
+      expect(summaryTarget()).not.toContain('Actions org');
+
+      component.cancelLimitsEditing();
+      fixture.detectChanges();
+      expect(summaryTarget()).toContain('Jenkins');
+      expect(summaryTarget()).not.toContain('Jenkins UTN');
     });
 
     it('doesNotAskWithoutAScope', () => {
@@ -478,6 +500,22 @@ describe('AutoGradingPageComponent', () => {
         'JENKINS',
         'GITHUB_ACTIONS',
       ]);
+    });
+
+    it('keepsTheLoadedTargetsInTheFormWhileTheyAreRequestedAgain', () => {
+      component.openLimitsEditor();
+      fixture.detectChanges();
+      targetService.get.mockReturnValueOnce(new Subject<ExecutionTargetAssignment>());
+
+      // A reload, or the reload after a save, asks again while the old answer is still valid.
+      component.executionTarget.load({ testsRepo: 'org/repo', testsPath: 'tests' });
+      fixture.detectChanges();
+
+      const form = fixture.debugElement.query(By.directive(ExecutionLimitsFormComponent))
+        .componentInstance as ExecutionLimitsFormComponent;
+      expect(component.executionTarget.status()).toBe('loading');
+      expect(form.targetsLoading()).toBe(false);
+      expect(form.targetOptions().length).toBe(2);
     });
 
     it('countsAChangedTargetAsUnsavedChanges', () => {
@@ -1294,21 +1332,39 @@ suites: []
     expect(section).not.toBeNull();
   });
 
-  it('keeps the file-tests note of a challenge without a composition', () => {
-    statusSignal.set('loaded');
-    profilesSignal.set([SAMPLE_PROFILE]);
-    fixture.componentRef.setInput('languageCode', 'JAVASCRIPT');
-    fixture.componentRef.setInput('testFiles', [
-      { path: 'tests/hidden/index.spec.js', content: "it('adds numbers', () => {});" },
-    ]);
-    fixture.detectChanges();
-
-    const section = fixture.debugElement.query(
+  const cardsSection = (): DebugElement | null =>
+    fixture.debugElement.query(
       element => element.componentInstance instanceof TestCardsSectionStubComponent,
     );
-    expect(section).toBeNull();
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('autoGrading.languageFileTests');
+
+  it.each([
+    ['JAVASCRIPT', 'tests/hidden/index.spec.js'],
+    ['TYPESCRIPT', 'tests/hidden/index.spec.ts'],
+    ['CSHARP', 'tests/hidden/SumTests.cs'],
+  ])('offers the test cards of a %s challenge without a composition', (language, path) => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('languageCode', language);
+    fixture.componentRef.setInput('testFiles', [{ path, content: '' }]);
+    fixture.detectChanges();
+
+    expect(cardsSection()).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'autoGrading.languageFileTests',
+    );
+  });
+
+  it('keeps the file-tests note of a language without a grading profile', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('languageCode', 'SQL');
+    fixture.componentRef.setInput('testFiles', [{ path: 'tests/hidden/check.sql', content: '' }]);
+    fixture.detectChanges();
+
+    expect(cardsSection()).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'autoGrading.languageFileTests',
+    );
   });
 
   describe('yaml panel (HU-9.3-T3)', () => {
@@ -1707,6 +1763,43 @@ suites: []
       expect(component.profileNote()?.lines[0]).toBe(
         'Cambiaste el perfil a Python 3 + PyTest: los límites pasaron a 30 s y 512 MB.',
       );
+    });
+
+    it.each([
+      ['JAVA', 'autoGrading.saveBar.profileAvailableClasses'],
+      ['CSHARP', 'autoGrading.saveBar.profileAvailableClasses'],
+      ['JAVASCRIPT', 'autoGrading.saveBar.profileAvailableFiles'],
+    ])('names the %s tests by the selector dialect in the profile note', (language, key) => {
+      const otherProfile: GradingProfile = {
+        ...SAMPLE_PROFILE,
+        id: 'python3-pytest',
+        displayName: 'Python 3 + PyTest',
+      };
+      profilesSignal.set([SAMPLE_PROFILE, otherProfile]);
+      fixture.componentRef.setInput('languageCode', language);
+      cardsSignal.set([
+        {
+          uid: 'card-1',
+          typeId: 'methods',
+          name: 'Sum',
+          id: 'sum',
+          idEdited: false,
+          points: 100,
+          scoring: 'proportional',
+          visibility: 'tests',
+          className: 'SumTests',
+          methods: ['Sum'],
+          collapsed: false,
+        },
+      ]);
+      selectProfileMock.mockImplementation((id: string | null) => selectedProfileIdSignal.set(id));
+      component.openLimitsEditor();
+      fixture.detectChanges();
+
+      component.onProfileChange(otherProfile.id);
+      fixture.detectChanges();
+
+      expect(component.profileNote()?.lines[1]).toBe(key);
     });
 
     it('triggers preventDefault on beforeunload when isDirty is true', () => {

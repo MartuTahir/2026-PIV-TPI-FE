@@ -70,7 +70,7 @@
         <generic-callout tone="info" density="compact">
           {{ 'marketplace.chests.prizeOffers.noEligible' | t }}
           @if (createOfferLink(); as link) {
-            <a genericButton variant="link" size="sm" [routerLink]="link">
+            <a genericButton variant="ghost" size="sm" [routerLink]="link">
               {{ 'marketplace.chests.prizeOffers.createOffer' | t }}
             </a>
           }
@@ -102,9 +102,7 @@
           />
         </ng-container>
         <ng-container toolbar>
-          <!-- TODO(ui-kit#392): the toggle has a Tab stop per option and no arrow keys. -->
           <generic-view-toggle
-            appViewToggleKeys
             size="control"
             [mode]="viewMode()"
             [groupLabel]="'marketplace.chests.editor.prizes.viewToggleGroup' | t"
@@ -160,11 +158,11 @@
                   [factTerm]="'marketplace.shop.factTerm' | t"
                 >
                   <ng-container art>
-                    <generic-item-icon
+                    <app-item-art
                       class="art-icon"
                       [kind]="card.offer.view.kind"
                       [tier]="card.offer.view.tier"
-                      [variant]="card.offer.view.variant"
+                      [color]="card.offer.view.variant"
                       [size]="40"
                     />
                   </ng-container>

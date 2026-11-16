@@ -58,13 +58,11 @@ export function itemArt(
   return variant ? { kind, tier, variant } : { kind, tier };
 }
 
-/** Colour marker of an item tile, by scope; exercises-only items (`NO_EXAMS`) share the gold
- * of the general items so the backpack shows one colour for both. */
+/** Colour marker of an item tile, by scope. */
 const TILE_SCOPES: Readonly<Record<ItemScope, TileScope>> = {
   ALL: 'general',
   PRACTICAL_ONLY: 'practice',
   THEORETICAL_ONLY: 'theory',
-  NO_EXAMS: 'general',
 };
 
 /**

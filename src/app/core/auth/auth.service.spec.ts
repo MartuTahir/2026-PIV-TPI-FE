@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, inject, signal } from '@angular/core';
 import type { EnvironmentProviders, Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router, UrlTree } from '@angular/router';
 import { EMPTY, firstValueFrom, Observable } from 'rxjs';
 
 import { AppearanceService } from '@2026-p4-fe/ui';
@@ -14,6 +14,7 @@ import { PracticalLaunchHandoff } from '../../features/challenges/practical-chal
 import { API } from '../config/api.config';
 import { provideFakeI18n } from '../i18n/i18n-testing';
 import { authInterceptor } from '../interceptors/auth.interceptor';
+import { REQUEST_SESSION_NAMESPACE } from '../interceptors/auth-context.tokens';
 import {
   BOOT_SESSION_CHECK,
   SILENT_AUTH_CHECK,
@@ -24,6 +25,7 @@ import { ApiError } from '../models/problem-details.model';
 import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { ToastService } from '../services/toast.service';
+import { TokenStoreService } from '../services/token-store.service';
 import { AuthService } from './auth.service';
 import { SessionNoticeService } from './session-notice.service';
 
@@ -328,12 +330,15 @@ describe('AuthService.me', () => {
 });
 
 describe('AuthService.restoreSessionOnBoot', () => {
-  const HINT_KEY = 'fu-session-hint';
+  const PLATFORM_HINT_KEY = 'fu-session-hint:platform';
+  const ORGANIZATION_HINT_KEY = 'fu-session-hint:organization';
+  const LEGACY_HINT_KEY = 'fu-session-hint';
   let httpMock: HttpTestingController;
   let auth: AuthService;
 
   beforeEach(() => {
     localStorage.clear();
+    history.replaceState({}, '', '/');
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -343,13 +348,14 @@ describe('AuthService.restoreSessionOnBoot', () => {
 
   afterEach(() => {
     localStorage.clear();
+    history.replaceState({}, '', '/');
     TestBed.resetTestingModule();
   });
 
   const unauthorized = { status: 401, statusText: 'Unauthorized' };
 
   it('does not ask the server when it already said there is no session here', () => {
-    localStorage.setItem(HINT_KEY, '0');
+    localStorage.setItem(PLATFORM_HINT_KEY, '0');
     let completed = false;
 
     auth.restoreSessionOnBoot().subscribe({ complete: () => (completed = true) });
@@ -364,21 +370,21 @@ describe('AuthService.restoreSessionOnBoot', () => {
     auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
 
     httpMock.expectOne(API.me).flush(meFor('STUDENT'));
-    httpMock.expectOne(API.refresh);
+    httpMock.expectOne(API.platformRefresh);
     expect(auth.isAuthenticated()).toBe(true);
   });
 
   it('records the sign-in once the session is restored from an empty storage', () => {
-    expect(localStorage.getItem(HINT_KEY)).toBeNull();
+    expect(localStorage.getItem(PLATFORM_HINT_KEY)).toBeNull();
 
     auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
     httpMock.expectOne(API.me).flush(meFor('STUDENT'));
 
-    expect(localStorage.getItem(HINT_KEY)).toBe('1');
+    expect(localStorage.getItem(PLATFORM_HINT_KEY)).toBe('1');
   });
 
   it('asks the server when this browser signed in before', () => {
-    localStorage.setItem(HINT_KEY, '1');
+    localStorage.setItem(PLATFORM_HINT_KEY, '1');
 
     auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
 
@@ -389,20 +395,20 @@ describe('AuthService.restoreSessionOnBoot', () => {
   it('records "no session" when the server answers 401 to both /me and refresh', () => {
     auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
     httpMock.expectOne(API.me).flush({}, unauthorized);
-    httpMock.expectOne(API.refresh).flush({}, unauthorized);
+    httpMock.expectOne(API.platformRefresh).flush({}, unauthorized);
 
-    expect(localStorage.getItem(HINT_KEY)).toBe('0');
+    expect(localStorage.getItem(PLATFORM_HINT_KEY)).toBe('0');
     expect(auth.isAuthenticated()).toBe(false);
   });
 
   it('keeps the hint when the backend is down at boot, so the next load tries again', () => {
-    localStorage.setItem(HINT_KEY, '1');
+    localStorage.setItem(PLATFORM_HINT_KEY, '1');
 
     auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
     httpMock.expectOne(API.me).flush({}, { status: 503, statusText: 'Unavailable' });
-    httpMock.expectOne(API.refresh).flush({}, { status: 503, statusText: 'Unavailable' });
+    httpMock.expectOne(API.platformRefresh).flush({}, { status: 503, statusText: 'Unavailable' });
 
-    expect(localStorage.getItem(HINT_KEY)).toBe('1');
+    expect(localStorage.getItem(PLATFORM_HINT_KEY)).toBe('1');
     expect(auth.isAuthenticated()).toBe(false);
   });
 
@@ -411,7 +417,7 @@ describe('AuthService.restoreSessionOnBoot', () => {
     const me = httpMock.expectOne(API.me);
     expect(me.request.context.get(BOOT_SESSION_CHECK)).toBe(true);
     me.flush({}, unauthorized);
-    const refresh = httpMock.expectOne(API.refresh);
+    const refresh = httpMock.expectOne(API.platformRefresh);
     expect(refresh.request.context.get(BOOT_SESSION_CHECK)).toBe(true);
     refresh.flush({}, unauthorized);
   });
@@ -421,7 +427,7 @@ describe('AuthService.restoreSessionOnBoot', () => {
     const me = httpMock.expectOne(API.me);
     expect(me.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     me.flush({}, { status: 503, statusText: 'Unavailable' });
-    const refresh = httpMock.expectOne(API.refresh);
+    const refresh = httpMock.expectOne(API.platformRefresh);
     expect(refresh.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     refresh.flush({}, { status: 503, statusText: 'Unavailable' });
 
@@ -480,7 +486,7 @@ describe('AuthService.restoreSessionOnBoot', () => {
   });
 
   it('keeps restoreSession() asking the server even when the hint says signed-out (cookies set by a link)', () => {
-    localStorage.setItem(HINT_KEY, '0');
+    localStorage.setItem(PLATFORM_HINT_KEY, '0');
 
     auth.restoreSession().subscribe({ error: () => undefined });
 
@@ -488,9 +494,81 @@ describe('AuthService.restoreSessionOnBoot', () => {
     expect(auth.isAuthenticated()).toBe(true);
   });
 
+  it('does not let a platform sign-out skip the organization boot', () => {
+    history.replaceState({}, '', '/o/tup/dashboard');
+    localStorage.setItem(PLATFORM_HINT_KEY, '0');
+
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+
+    const me = httpMock.expectOne(API.me);
+    me.flush({ ...meFor('STUDENT'), organizationId: 'org-tup', organizationSlug: 'tup' });
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(TestBed.inject(TokenStoreService).organizationSlug()).toBe('tup');
+    expect(httpMock.expectOne(API.refresh).request.body).toEqual({ organizationSlug: 'tup' });
+  });
+
+  it('does not let an organization sign-out skip the platform boot', () => {
+    history.replaceState({}, '', '/platform/organizations');
+    localStorage.setItem(ORGANIZATION_HINT_KEY, '0');
+
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+
+    httpMock.expectOne(API.me).flush(meFor('ADMIN'));
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(TestBed.inject(TokenStoreService).organizationId()).toBeUndefined();
+    httpMock.expectOne(API.platformRefresh);
+  });
+
+  it('skips the boot when the platform namespace already said there is no session', () => {
+    history.replaceState({}, '', '/platform/organizations');
+    localStorage.setItem(PLATFORM_HINT_KEY, '0');
+
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+
+    httpMock.expectNone(API.me);
+  });
+
+  it('skips the boot when the organization namespace already said there is no session', () => {
+    history.replaceState({}, '', '/o/tup/dashboard');
+    localStorage.setItem(ORGANIZATION_HINT_KEY, '0');
+
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+
+    httpMock.expectNone(API.me);
+  });
+
+  it('asks the server when only the legacy shared hint says signed-out', () => {
+    history.replaceState({}, '', '/platform/organizations');
+    localStorage.setItem(LEGACY_HINT_KEY, '0');
+
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+
+    httpMock.expectOne(API.me).flush(meFor('ADMIN'));
+    expect(auth.isAuthenticated()).toBe(true);
+  });
+
+  it('decides the namespace from the browser URL, not from the router url that has not resolved', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Router, useValue: { url: '/o/tup/dashboard' } },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    auth = TestBed.inject(AuthService);
+    history.replaceState({}, '', '/platform/organizations');
+    localStorage.setItem(PLATFORM_HINT_KEY, '0');
+
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+
+    httpMock.expectNone(API.me);
+  });
+
   it('completes cleanly when a scope change cancels refresh while the browser lock is held', async () => {
     const cancelRefreshOnScopeChange: HttpInterceptorFn = (request, next) =>
-      request.url === API.refresh ? EMPTY : next(request);
+      request.url === API.platformRefresh ? EMPTY : next(request);
     const originalLocks = Object.getOwnPropertyDescriptor(navigator, 'locks');
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
@@ -515,6 +593,7 @@ describe('AuthService.restoreSessionOnBoot', () => {
 
       await expect(restored).resolves.toBeUndefined();
       httpMock.expectNone(API.refresh);
+      httpMock.expectNone(API.platformRefresh);
       httpMock.verify();
     } finally {
       if (originalLocks) {
@@ -527,7 +606,7 @@ describe('AuthService.restoreSessionOnBoot', () => {
 });
 
 describe('AuthService session warnings', () => {
-  const HINT_KEY = 'fu-session-hint';
+  const HINT_KEY = 'fu-session-hint:platform';
   const unauthorized = { status: 401, statusText: 'Unauthorized' };
   const unavailable = { status: 503, statusText: 'Unavailable' };
   const dictionary = {
@@ -551,25 +630,29 @@ describe('AuthService session warnings', () => {
     warning = vi.spyOn(TestBed.inject(ToastService), 'warning');
   }
 
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    history.replaceState({}, '', '/');
+  });
 
   afterEach(() => {
     vi.useRealTimers();
     localStorage.clear();
+    history.replaceState({}, '', '/');
     TestBed.resetTestingModule();
   });
 
   function failBootRestore(status: { status: number; statusText: string }): void {
     auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
     httpMock.expectOne(API.me).flush({}, status);
-    httpMock.expectOne(API.refresh).flush({}, status);
+    httpMock.expectOne(API.platformRefresh).flush({}, status);
   }
 
   /** Signs in through a refresh and leaves the background refresh timer armed. */
-  function armSilentRefresh(): void {
+  function armSilentRefresh(me: MeResponse = meFor('STUDENT')): void {
     auth.refresh({ silent: true }).subscribe({ error: () => undefined });
     httpMock.expectOne(API.refresh).flush({ expiresIn: 61 });
-    httpMock.expectOne(API.me).flush(meFor('STUDENT'));
+    httpMock.expectOne(API.me).flush(me);
   }
 
   describe('session lost at boot', () => {
@@ -643,7 +726,7 @@ describe('AuthService session warnings', () => {
 
       auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
       httpMock.expectOne(API.me).flush({}, unauthorized);
-      httpMock.expectOne(API.refresh).flush(
+      httpMock.expectOne(API.platformRefresh).flush(
         {
           type: 'https://tpi.utn.frc/errors/account-suspended',
           status: 403,
@@ -699,13 +782,75 @@ describe('AuthService session warnings', () => {
       vi.useFakeTimers();
     });
 
-    it('tells the person the session is no longer valid when the server rejects the renewal', () => {
+    it('clears the session and redirects to the organization login keeping the page when the server rejects the renewal', () => {
+      const router = TestBed.inject(Router);
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/o/tup/courses/c1?tab=nodes');
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      armSilentRefresh();
+      expect(auth.isAuthenticated()).toBe(true);
+
+      vi.advanceTimersByTime(5000);
+      httpMock.expectOne(API.refresh).flush({}, unauthorized);
+
+      expect(auth.isAuthenticated()).toBe(false);
+      expect(navigate).toHaveBeenCalledTimes(1);
+      const target = router.serializeUrl(navigate.mock.calls[0][0] as UrlTree);
+      expect(target).toContain('/o/tup/login');
+      expect(target).toContain('reason=session-expired');
+      expect(target).toContain('returnUrl=');
+      expect(decodeURIComponent(target)).toContain('/o/tup/courses/c1?tab=nodes');
+    });
+
+    it('does not redirect again when the person is already on the login', () => {
+      const router = TestBed.inject(Router);
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/o/tup/login');
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       armSilentRefresh();
 
       vi.advanceTimersByTime(5000);
       httpMock.expectOne(API.refresh).flush({}, unauthorized);
 
-      expect(warning).toHaveBeenCalledWith('expired');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('renews the organization session while a public platform recovery page is open', () => {
+      const router = TestBed.inject(Router);
+      const url = vi.spyOn(router, 'url', 'get').mockReturnValue('/o/academy/dashboard');
+      armSilentRefresh({
+        ...meFor('STUDENT'),
+        organizationId: 'org-a',
+        organizationSlug: 'academy',
+      });
+      url.mockReturnValue('/platform/forgot-password');
+      vi.advanceTimersByTime(5000);
+      const refresh = httpMock.expectOne(API.refresh);
+      expect(refresh.request.context.get(REQUEST_SESSION_NAMESPACE)).toBe('organization');
+      expect(refresh.request.body).toEqual({ organizationSlug: 'academy' });
+      refresh.flush({ expiresIn: 900 });
+      const me = httpMock.expectOne(API.me);
+      expect(me.request.context.get(REQUEST_SESSION_NAMESPACE)).toBe('organization');
+      me.flush({ ...meFor('STUDENT'), organizationId: 'org-a', organizationSlug: 'academy' });
+      expect(auth.isAuthenticated()).toBe(true);
+    });
+
+    it('keeps the organization login when another 401 already cleared the session', () => {
+      const router = TestBed.inject(Router);
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/profile');
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      armSilentRefresh({
+        ...meFor('STUDENT'),
+        organizationId: 'org-tup',
+        organizationSlug: 'tup',
+      });
+      TestBed.inject(TokenStoreService).clear();
+
+      vi.advanceTimersByTime(5000);
+      httpMock.expectOne(API.refresh).flush({}, unauthorized);
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      const target = router.serializeUrl(navigate.mock.calls[0][0] as UrlTree);
+      expect(target).toContain('/o/tup/login');
+      expect(decodeURIComponent(target)).toContain('returnUrl=/profile');
     });
 
     it('asks to check the connection when the renewal fails for another reason', () => {

@@ -3,10 +3,10 @@ import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   afterNextRender,
   computed,
   effect,
-  ElementRef,
   inject,
   Injector,
   input,
@@ -20,18 +20,18 @@ import {
 import {
   GenericBadge,
   GenericDisclosure,
-  GenericStatusLabel,
   GenericDropdown,
   GenericIcon,
   GenericMenuItem,
+  GenericStatusLabel,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 import {
+  DEFAULT_SECTION_SETTINGS,
   SectionBlockedBy,
   SectionResponse,
   VisibilityConfig,
@@ -71,7 +71,6 @@ export interface SectionCardAction {
     GenericIcon,
     GenericStatusLabel,
     NgTemplateOutlet,
-    HelpHintComponent,
     RichContentComponent,
     SectionMarkdownComponent,
     GeneralSubsectionCardComponent,
@@ -135,19 +134,13 @@ export class GeneralSectionCardComponent {
   private readonly disclosureRef = viewChild<ElementRef<HTMLDetailsElement>>('disclosure');
   /** Kit disclosure of the student view: it keeps its own open state. */
   private readonly studentDisclosure = viewChild(GenericDisclosure);
-
   constructor() {
     effect(() => {
       const state = this.bulkExpanded();
       if (state === null || state === undefined) return;
-      if (!this.section().settings.presentation.collapsible && state === false) return;
       untracked(() => {
         this.userOverrides.update(map => ({ ...map, [this.section().id]: state }));
         this.sectionExpanded.set(state);
-        const el = this.disclosureRef()?.nativeElement;
-        if (el && el.open !== state) {
-          el.open = state;
-        }
       });
     });
   }
@@ -177,6 +170,15 @@ export class GeneralSectionCardComponent {
   /** HTML or plain text body for the expanded section body. */
   readonly sectionContent = computed(() => sectionBodyContent(this.section()));
 
+  /** Chosen color; null when the professor removed it (the default), so it stays neutral. */
+  readonly accentColor = computed(() => {
+    const color = this.section().settings.presentation.accentColor;
+    return !color ||
+      color.toLowerCase() === DEFAULT_SECTION_SETTINGS.presentation.accentColor.toLowerCase()
+      ? null
+      : color;
+  });
+
   readonly sectionExpanded = linkedSignal({
     source: () => ({
       id: this.section().id,
@@ -192,13 +194,6 @@ export class GeneralSectionCardComponent {
       }
       return source.defaultExpanded;
     },
-  });
-
-  private readonly applyBulkExpansion = effect(() => {
-    const expanded = this.bulkExpanded();
-    if (expanded === null) return;
-    this.userOverrides.update(map => ({ ...map, [this.section().id]: expanded }));
-    this.sectionExpanded.set(expanded);
   });
 
   isLocked(section: SectionResponse): boolean {
@@ -353,45 +348,23 @@ export class GeneralSectionCardComponent {
   }
 
   onSummaryClick(event: MouseEvent): void {
-    if (!this.section().settings.presentation.collapsible) {
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    // Only the handle starts a drag, so a press that did not move is a plain toggle, however long.
     const moved = this.wasDragged;
     const dragging = this.isDragging();
 
     this.pointerDownTime = 0;
     this.wasDragged = false;
-
     if (moved || dragging) {
       event.preventDefault();
       event.stopPropagation();
     }
   }
 
-  setStudentExpanded(open: boolean): void {
-    if (!this.section().settings.presentation.collapsible) {
-      this.studentDisclosure()?.open.set(true);
-      return;
-    }
-    this.userOverrides.update(map => ({ ...map, [this.section().id]: open }));
-    this.sectionExpanded.set(open);
-  }
-
-  setSectionExpanded(event: Event): void {
-    if (!this.section().settings.presentation.collapsible) {
-      const target = event.currentTarget as HTMLDetailsElement;
-      if (!target.open) {
-        target.open = true;
-      }
-      this.sectionExpanded.set(true);
-      return;
-    }
-    const open = (event.currentTarget as HTMLDetailsElement).open;
-    this.userOverrides.update(map => ({ ...map, [this.section().id]: open }));
-    this.sectionExpanded.set(open);
+  setSectionExpanded(value: boolean | Event): void {
+    const open =
+      typeof value === 'boolean' ? value : (value.currentTarget as HTMLDetailsElement).open;
+    const next = this.section().settings.presentation.collapsible ? open : true;
+    this.userOverrides.update(map => ({ ...map, [this.section().id]: next }));
+    this.sectionExpanded.set(next);
   }
 
   private readonly i18n = inject(I18nPort);

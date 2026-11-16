@@ -42,6 +42,42 @@ export type AiRole = 'TUTOR' | 'CORRECTOR';
 /** Every assistant a node can ask for, in display order. */
 export const AI_ROLES: readonly AiRole[] = ['TUTOR', 'CORRECTOR'];
 
+/**
+ * How the AI helps on a node that uses it (backend `ai_mode`): the Socratic tutor, or the agent
+ * (AI assistant in the IDE) that works at one of the {@link AgentLevel}s.
+ */
+export type AiMode = 'TUTOR' | 'AGENT';
+
+/** Every AI mode a docent can choose, in display order. */
+export const AI_MODES: readonly AiMode[] = ['TUTOR', 'AGENT'];
+
+/**
+ * How far an agent goes (backend `agent_level`): `ASSISTED` answers questions with code (the IDE assistant
+ * chat), `AGENTIC` edits files.
+ */
+export type AgentLevel = 'ASSISTED' | 'AGENTIC';
+
+/** Every agent level a docent can choose, in display order. */
+export const AGENT_LEVELS: readonly AgentLevel[] = ['ASSISTED', 'AGENTIC'];
+
+/** Narrows an untrusted value to an {@link AiMode}. */
+export function isAiMode(value: unknown): value is AiMode {
+  return value === 'TUTOR' || value === 'AGENT';
+}
+
+/** Narrows an untrusted value to an {@link AgentLevel}. */
+export function isAgentLevel(value: unknown): value is AgentLevel {
+  return value === 'ASSISTED' || value === 'AGENTIC';
+}
+
+/** The mode half of the node AI setting, as `PATCH /nodes/{id}/ai` carries it. */
+export interface NodeAiMode {
+  /** `null` when the node does not use the AI or inherits the decision. */
+  readonly aiMode: AiMode | null;
+  /** Only with the `AGENT` mode; `null` otherwise. */
+  readonly agentLevel: AgentLevel | null;
+}
+
 /** Runtime values of {@link ItemEffect}, for validating untrusted data. */
 export const ITEM_EFFECTS = [
   'ABSORB_FAILURE',
@@ -186,7 +222,7 @@ export interface Activity {
   available?: boolean;
   // Effects of the items the challenge lets the student use. Absent means no override (the Motor
   // decides with the challenge's own settings); an empty list means none.
-  allowedItemEffects?: ItemEffect[];
+  allowedItemEffects?: ItemEffect[] | null;
   // The Motor archived its challenge (T-32.1, HU-01 CA8): the backend turned the node off and the
   // teacher has to pick another challenge and turn it on again (T-32.2). Absent means false.
   challengeUnavailable?: boolean;
@@ -203,9 +239,16 @@ export interface Activity {
   // Whether the node uses the platform AI (backend `uses_ai`). Absent means the node sets no
   // override: the challenge's own setting decides, and the course can still forbid it.
   usesAi?: boolean;
+  // How the AI helps when the node uses it (backend `ai_mode` / `agent_level`). A node that uses
+  // the AI and has no mode yet (saved before the levels existed) reads as the tutor.
+  aiMode?: AiMode;
+  agentLevel?: AgentLevel;
   // Assistants of the node (backend `ai_roles`). Absent means no override (the challenge's own);
   // an empty list means none.
   aiRoles?: AiRole[];
+  // Read only: a student already started an attempt, so the node's AI options can no longer
+  // change (backend `ai_locked`). Absent means unlocked.
+  aiLocked?: boolean;
   // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
   contentId?: string;
   // Start or end node the system creates per unit (HU-64), with no `type`. A boundary is read-only
@@ -268,27 +311,7 @@ export interface MaterialChoices {
  * course cannot.
  */
 export type SectionSyncState =
-  | { status: 'idle' | 'syncing' }
-  | {
-      status: 'error';
-      message: string;
-      retryable: boolean;
-      /**
-       * Courses sections whose title is too short for a unit: the whole sync was refused until
-       * they are renamed, so the editor lists them with a way to rename each one.
-       */
-      shortTitles?: ShortTitleSection[];
-    };
-
-/**
- * A Courses section the sync refused because its title is shorter than the roadmap accepts for a
- * unit (`ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT`). `position` counts from 1, as Materias shows it.
- */
-export interface ShortTitleSection {
-  courseSectionId: string;
-  title: string;
-  position: number;
-}
+  { status: 'idle' | 'syncing' } | { status: 'error'; message: string; retryable: boolean };
 
 /**
  * Unit a sync with Courses took out of the roadmap while it still had nodes (HU-37, T-37.3): its
@@ -380,7 +403,7 @@ export interface CourseOverview extends CourseSummary {
 /** Creation/edition of an activity from the teacher's editor (Phase 2). */
 export interface NewActivity {
   /** Item effects are persisted after creation through their dedicated endpoint. */
-  allowedItemEffects?: ItemEffect[];
+  allowedItemEffects?: ItemEffect[] | null;
   /** Assistants of the node; null gives the challenge's own back, [] allows none. */
   aiRoles?: AiRole[] | null;
   name: string;
@@ -424,6 +447,12 @@ export interface NewActivity {
    * in the node body: `null` gives the decision back to the challenge, absent leaves it as it is.
    */
   usesAi?: boolean | null;
+  /**
+   * How the AI helps (`ai_mode` / `agent_level`), saved together with `usesAi` on the same
+   * endpoint. Required with `usesAi: true`; `null` or absent otherwise.
+   */
+  aiMode?: AiMode | null;
+  agentLevel?: AgentLevel | null;
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
   contentId?: string | null;
 }

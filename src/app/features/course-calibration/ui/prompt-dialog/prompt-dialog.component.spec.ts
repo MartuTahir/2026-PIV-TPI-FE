@@ -28,11 +28,7 @@ describe('PromptDialogComponent', () => {
       providers: [provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(PromptDialogComponent);
-    show({
-      phase: 'edit',
-      promptHead: 'Armá una rúbrica',
-      attemptsUsed: 1,
-    });
+    show({ phase: 'edit', prompt: 'Armá una rúbrica', attemptsUsed: 1 });
   });
 
   it('edits the prompt with Cancel and Send on the right, Send last', () => {
@@ -46,43 +42,49 @@ describe('PromptDialogComponent', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the criteria block read only between two editable texts', () => {
-    show({
-      promptHead: 'Intro',
-      criteriaBlock: '- Claridad (clave claridad, peso 60 %)',
-      promptTail: 'Cierre',
-    });
-    const block = document.body.querySelector('[data-testid="prompt-criteria"]');
-    expect(block?.textContent).toBe('- Claridad (clave claridad, peso 60 %)');
-    expect(block?.closest('textarea')).toBeNull();
-    expect(document.body.querySelectorAll('textarea')).toHaveLength(2);
-    expect(text()).toContain('Se arma con tus criterios');
-    const heads: string[] = [];
-    const tails: string[] = [];
-    fixture.componentInstance.headChange.subscribe(value => heads.push(value));
-    fixture.componentInstance.tailChange.subscribe(value => tails.push(value));
-    const [head, tail] = Array.from(document.body.querySelectorAll('textarea'));
-    head.value = 'Intro nueva';
-    head.dispatchEvent(new Event('input'));
-    tail.value = 'Cierre nuevo';
-    tail.dispatchEvent(new Event('input'));
-    expect(heads).toEqual(['Intro nueva']);
-    expect(tails).toEqual(['Cierre nuevo']);
-  });
-
-  it('does not send the criteria block alone: the teacher has to write something', () => {
-    show({
-      promptHead: ' ',
-      criteriaBlock: '- Claridad (clave claridad, peso 60 %)',
-      promptTail: '',
-    });
-    const enviar = fixture.debugElement.queryAll(By.directive(GenericButton)).at(-1)!;
-    expect((enviar.nativeElement as HTMLElement).querySelector('button')!.disabled).toBe(true);
-  });
-
-  it('keeps one editable text when the prompt has no criteria block', () => {
-    expect(document.body.querySelector('[data-testid="prompt-criteria"]')).toBeNull();
+  it('keeps one editable text with the whole prompt', () => {
     expect(document.body.querySelectorAll('textarea')).toHaveLength(1);
+    const changes: string[] = [];
+    fixture.componentInstance.promptChange.subscribe(value => changes.push(value));
+    const area = document.body.querySelector('textarea')!;
+    area.value = 'Armá otra rúbrica';
+    area.dispatchEvent(new Event('input'));
+    expect(changes).toEqual(['Armá otra rúbrica']);
+  });
+
+  it('warns about other weights on send, with Regenerar and Enviar igual', () => {
+    show({ weightsWarning: 'send' });
+    expect(document.body.querySelector('[data-testid="prompt-weights-warning"]')).not.toBeNull();
+    expect(buttons()).toContain('Regenerar con los pesos actuales');
+    expect(buttons().at(-1)).toBe('Enviar igual');
+    const anyway = vi.fn();
+    const regenerate = vi.fn();
+    fixture.componentInstance.sendAnyway.subscribe(anyway);
+    fixture.componentInstance.regenerate.subscribe(regenerate);
+    const all = fixture.debugElement.queryAll(By.directive(GenericButton));
+    const click = (label: string): void =>
+      (
+        all.find(item => (item.nativeElement as HTMLElement).textContent?.trim() === label)!
+          .nativeElement as HTMLElement
+      )
+        .querySelector('button')!
+        .click();
+    click('Regenerar con los pesos actuales');
+    click('Enviar igual');
+    expect(regenerate).toHaveBeenCalledTimes(1);
+    expect(anyway).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before replacing a saved prompt made for other weights', () => {
+    show({ weightsWarning: 'loaded', preloaded: true });
+    expect(text()).toContain('último pedido que guardaste');
+    expect(buttons()).toContain('Mantener mi texto');
+    expect(buttons().at(-1)).toBe('Enviar');
+  });
+
+  it('says when the saved prompt could not be read and the text is a suggestion', () => {
+    show({ savedFailed: true });
+    expect(text()).toContain('No pudimos leer el prompt guardado');
   });
 
   it('cannot be closed while the AI works, and says how long it has been', () => {

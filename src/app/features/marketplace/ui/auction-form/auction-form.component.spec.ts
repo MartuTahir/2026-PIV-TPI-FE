@@ -1,7 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { expect } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { AuctionFormValue } from '../../data-access/auction-form';
 import { AuctionFormComponent, AuctionTemplateOption } from './auction-form.component';
@@ -47,12 +50,44 @@ describe('AuctionFormComponent', () => {
     fixture.detectChanges();
   }
 
+  it('asks for the credits of an AI credits package with the same texts as the offer form', () => {
+    fixture.componentRef.setInput('templates', [
+      ...TEMPLATES,
+      {
+        templateId: 'tpl-ai-credits',
+        itemType: 'AI_CREDITS',
+        name: 'Paquete de Créditos de IA',
+        defaultCreditsQuantity: 50,
+      },
+    ]);
+    fixture.detectChanges();
+    const option = Array.from(
+      elementOf(fixture).querySelectorAll<HTMLInputElement>('input[type=radio]'),
+    ).find(input => input.value === 'tpl-ai-credits');
+    option?.click();
+    fixture.detectChanges();
+    next();
+
+    expect(fixture.componentInstance.value().credits).toBe('50');
+    expect(text()).toContain('Créditos de IA por paquete');
+    expect(text()).toContain(
+      'Cada compra le da al alumno 50 créditos para consultar a los tutores de IA.',
+    );
+    expect(text()).toContain('50 créditos de IA para consultar a los tutores');
+    expect(text()).not.toContain('Desafíos que protege');
+
+    fixture.componentInstance.patch({ credits: '15' });
+    next();
+
+    expect(fixture.componentInstance.step()).toBe(1);
+    expect(text()).toContain('Los créditos tienen que ser un múltiplo de 10, hasta 10000.');
+  });
+
   it('puts the opening error on the time field when the time is the part missing', () => {
     const form = fixture.componentInstance;
     form.patch({
       templateId: 'shield',
       itemType: 'SHIELD',
-      days: '1',
       finalPhase: '30',
       launch: 'SCHEDULED',
       start: '',
@@ -110,6 +145,123 @@ describe('AuctionFormComponent', () => {
     expect(text()).not.toContain('Incremento mínimo por puja');
   });
 
+  it('lets the professor set and submit shield exam eligibility', () => {
+    const form = fixture.componentInstance;
+    form.patch({ templateId: 'shield', itemType: 'SHIELD', usableInExams: false });
+    next();
+    fixture.detectChanges();
+
+    expect(text()).toContain('¿Se puede usar en exámenes?');
+    const toggle = elementOf(fixture).querySelector<HTMLInputElement>(
+      'generic-switch input[type="checkbox"]',
+    );
+    expect(toggle).not.toBeNull();
+    expect(toggle?.checked).toBe(false);
+    expect(form.value().usableInExams).toBe(false);
+
+    toggle?.click();
+    fixture.detectChanges();
+    expect(form.value().usableInExams).toBe(true);
+  });
+
+  it('starts a shield from the exam eligibility its template defaults to', () => {
+    fixture.componentRef.setInput('templates', [{ ...TEMPLATES[0], defaultUsableInExams: false }]);
+    fixture.detectChanges();
+
+    elementOf(fixture)
+      .querySelector<HTMLInputElement>('generic-option-cards input[type="radio"]')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.value().templateId).toBe('shield');
+    expect(fixture.componentInstance.value().usableInExams).toBe(false);
+  });
+
+  it('lets the professor choose where a booster applies and whether it works in exams', () => {
+    const form = fixture.componentInstance;
+    form.patch({ templateId: 'boost_xp', itemType: 'BOOST_XP', usableInExams: false });
+    next();
+    fixture.detectChanges();
+
+    expect(text()).toContain('¿Se puede usar en exámenes?');
+    const toggle = elementOf(fixture).querySelector<HTMLInputElement>(
+      'generic-switch input[type="checkbox"]',
+    );
+    expect(toggle?.checked).toBe(false);
+    toggle?.click();
+    fixture.detectChanges();
+    expect(form.value().usableInExams).toBe(true);
+  });
+
+  it('starts a booster from the scope and exam eligibility of its template', () => {
+    fixture.componentRef.setInput('templates', [
+      {
+        ...TEMPLATES[1],
+        defaultApplicableChallenges: 'PRACTICAL_ONLY',
+        defaultUsableInExams: false,
+      },
+    ]);
+    fixture.detectChanges();
+
+    elementOf(fixture)
+      .querySelector<HTMLInputElement>('generic-option-cards input[type="radio"]')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.value().templateId).toBe('boost_xp');
+    expect(fixture.componentInstance.value().applies).toBe('PRACTICAL_ONLY');
+    expect(fixture.componentInstance.value().usableInExams).toBe(false);
+  });
+
+  it('explains the re-bid switch with a help hint instead of a hint under it', () => {
+    const form = fixture.componentInstance;
+    const rebidHints = (): HelpHintComponent[] =>
+      fixture.debugElement
+        .queryAll(By.directive(HelpHintComponent))
+        .map(hint => hint.componentInstance as HelpHintComponent)
+        .filter(hint => hint.topic()?.id === 'auctionRebid');
+    form.patch({ templateId: 'shield', itemType: 'SHIELD' });
+    form.step.set(2);
+    fixture.detectChanges();
+    expect(rebidHints()).toHaveLength(0);
+
+    form.patch({ mode: 'BLIND' });
+    fixture.detectChanges();
+    expect(rebidHints()).toHaveLength(1);
+    const toggle = elementOf(fixture).querySelector('generic-switch');
+    expect(toggle?.textContent).toContain('Permitir volver a ofertar tras retirar');
+    expect(toggle?.textContent).not.toContain('Si un alumno retira su oferta');
+    const help = elementOf(fixture).querySelector('.switch-help app-help-hint button');
+    expect(help?.getAttribute('aria-label')).toBe('Ayuda: Volver a ofertar');
+    expect(toggle?.contains(help ?? null)).toBe(false);
+  });
+
+  it('offers the re-bid after withdrawal switch only for a blind auction', () => {
+    const form = fixture.componentInstance;
+    form.patch({ templateId: 'shield', itemType: 'SHIELD' });
+    form.step.set(2);
+    fixture.detectChanges();
+    expect(text()).not.toContain('Permitir volver a ofertar tras retirar');
+
+    form.patch({ mode: 'BLIND' });
+    fixture.detectChanges();
+    expect(text()).toContain('Permitir volver a ofertar tras retirar');
+    const toggle = elementOf(fixture).querySelector<HTMLInputElement>(
+      'generic-switch input[type="checkbox"]',
+    );
+    expect(toggle?.checked).toBe(false);
+
+    toggle?.click();
+    fixture.detectChanges();
+    expect(form.value().allowRebidAfterWithdrawal).toBe(true);
+
+    form.patch({ launch: 'OPEN' });
+    form.step.set(3);
+    fixture.detectChanges();
+    button('Abrir subasta')?.click();
+    expect(submitted[0].allowRebidAfterWithdrawal).toBe(true);
+  });
+
   it('says in words what the asterisk of the required fields means', () => {
     const note = 'Los campos con * son obligatorios.';
     expect(text()).not.toContain(note);
@@ -140,6 +292,19 @@ describe('AuctionFormComponent', () => {
     expect(preview?.querySelector('h3')?.hasAttribute('title')).toBe(false);
   });
 
+  it('previews the re-bid after withdrawal rule of a blind auction as it is set', () => {
+    const form = fixture.componentInstance;
+    form.patch({ templateId: 'shield', itemType: 'SHIELD', mode: 'BLIND' });
+    fixture.detectChanges();
+    const rebid = (): string | undefined =>
+      elementOf(fixture).querySelector('aside app-auction-card .rules-rebid')?.textContent?.trim();
+    expect(rebid()).toBe('Retirar la oferta es definitivo');
+
+    form.patch({ allowRebidAfterWithdrawal: true });
+    fixture.detectChanges();
+    expect(rebid()).toBe('Se puede volver a ofertar tras retirar');
+  });
+
   it('submits the whole form with the chosen opening', () => {
     const form = fixture.componentInstance;
     form.patch({ templateId: 'shield', itemType: 'SHIELD' });
@@ -156,6 +321,25 @@ describe('AuctionFormComponent', () => {
     expect(submitted.length).toBe(1);
     expect(submitted[0].launch).toBe('OPEN');
     expect(submitted[0].templateId).toBe('shield');
+  });
+
+  it('offers no lot icon until tpi-market stores it, and submits none', () => {
+    const form = fixture.componentInstance;
+    const pick = (id: string): void =>
+      (form as unknown as { pickTemplate(templateId: string): void }).pickTemplate(id);
+    pick('shield');
+    form.step.set(1);
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('app-item-icon-picker')).toBeNull();
+    form.patch({ launch: 'OPEN' });
+    form.step.set(3);
+    fixture.detectChanges();
+
+    button('Abrir subasta')?.click();
+
+    expect(submitted[0]).toEqual(expect.objectContaining({ iconShape: 1, iconVariant: 'default' }));
+    pick('boost_xp');
+    expect(form.value()).toEqual(expect.objectContaining({ iconShape: 1, iconVariant: 'default' }));
   });
 
   it('keeps the submit button busy while saving', () => {

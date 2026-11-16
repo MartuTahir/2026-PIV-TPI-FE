@@ -219,6 +219,21 @@ const ROADMAP = {
   },
 };
 
+/** Id of the asynchronous sync job the roadmap answers with. */
+const SYNC_JOB_ID = 'job-1';
+
+/** The job as the roadmap contract answers the queue and its status read. */
+const syncJob = (status: 'QUEUED' | 'DONE'): Record<string, unknown> => ({
+  data: {
+    id: SYNC_JOB_ID,
+    courseCohortId: COHORT_ID,
+    status,
+    requestedAt: '2026-11-10T00:00:00Z',
+    attempts: status === 'DONE' ? 1 : 0,
+    summary: { created: 1, renamed: 0, reordered: 0, removed: 0, remote: 1 },
+  },
+});
+
 /** The default answers of every endpoint of a run that goes well. */
 function happyRoute(request: HttpRequest<unknown>): Reply {
   const path = pathOf(request);
@@ -235,6 +250,15 @@ function happyRoute(request: HttpRequest<unknown>): Reply {
     return { status: 201, body: { content: { id: 'content-g1' } } };
   }
   if (request.method === 'POST' && path === `/roadmap/courses/${COHORT_ID}/sections/sync`) {
+    return { status: 202, body: syncJob('QUEUED') };
+  }
+  if (
+    request.method === 'GET' &&
+    path === `/roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`
+  ) {
+    return ok(syncJob('DONE'));
+  }
+  if (request.method === 'GET' && path === `/roadmap/courses/${COHORT_ID}`) {
     return ok(ROADMAP);
   }
   if (request.method === 'POST' && path === '/engine-challenge/challenges') {
@@ -253,6 +277,15 @@ function happyRoute(request: HttpRequest<unknown>): Reply {
     return ok({ data: { id: `node-${body?.['challengeId'] as string}` } });
   }
   if (request.method === 'POST' && path === '/practical-challenge/challenges') return ok({});
+  if (request.method === 'POST' && path.endsWith('/publication/freeze')) {
+    return ok({ status: 'FROZEN' });
+  }
+  if (request.method === 'PATCH' && path.endsWith('/estado')) {
+    return ok({ id: path.split('/')[3], status: 'PUBLISHED' });
+  }
+  if (request.method === 'PATCH' && path.endsWith('/availability')) {
+    return ok({ data: { id: path.split('/')[3] } });
+  }
   if (request.method === 'PUT' && path.endsWith('/agent')) return ok({ enabled: true });
   if (request.method === 'PUT' && path.endsWith('/evaluator-skills')) return ok([]);
   return refused(404, { code: 'UNEXPECTED' });
@@ -264,6 +297,7 @@ describe('CourseImportOrchestrator', () => {
   let log: LogEntry[];
 
   beforeEach(() => {
+    vi.useFakeTimers();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -274,15 +308,23 @@ describe('CourseImportOrchestrator', () => {
     http = TestBed.inject(HttpTestingController);
     orchestrator = TestBed.inject(CourseImportOrchestrator);
     log = [];
+    localStorage.clear();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
 
   /** Answers every open request with the route, until none is open; every request is logged. */
-  function serve(route: Route = happyRoute): void {
-    for (let round = 0; round < 200; round++) {
+  function serve(route: Route = happyRoute, advanceTimers = true): void {
+    for (let round = 0; round < 400; round++) {
       const open = http.match(() => true);
-      if (open.length === 0) return;
+      if (open.length === 0) {
+        if (!advanceTimers || !vi.isFakeTimers() || vi.getTimerCount() === 0) return;
+        vi.advanceTimersByTime(1000);
+        continue;
+      }
       for (const testRequest of open) {
         const request = testRequest.request;
         log.push({ line: lineOf(request), body: request.body, headers: request.headers });
@@ -345,6 +387,8 @@ describe('CourseImportOrchestrator', () => {
       'POST /course/course-imports',
       `POST /course/course-cohorts/${COHORT_ID}/contents`,
       `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
+      `GET /roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`,
+      `GET /roadmap/courses/${COHORT_ID}`,
       `POST /engine-challenge/challenges [imp-${IMPORT_ID}-d1]`,
       `PUT ${stepPath('challenge:d1')}`,
       `POST /theoretical-challenge/items?cohortId=${COHORT_ID} [imp-${IMPORT_ID}-q1]`,
@@ -355,12 +399,19 @@ describe('CourseImportOrchestrator', () => {
       `PUT ${stepPath('theory-content:d1')}`,
       `POST /roadmap/sections/rs-u1/nodes [imp-${IMPORT_ID}-d1-n]`,
       `PUT ${stepPath('roadmap-node:d1')}`,
+      'PATCH /engine-challenge/challenges/ch-d1/estado',
+      'PATCH /roadmap/nodes/node-ch-d1/availability',
+      `PUT ${stepPath('publish:d1')}`,
       `POST /engine-challenge/challenges [imp-${IMPORT_ID}-p1]`,
       `PUT ${stepPath('challenge:p1')}`,
       `POST /practical-challenge/challenges`,
       `PUT ${stepPath('practical:p1')}`,
       `POST /roadmap/sections/rs-u1/nodes [imp-${IMPORT_ID}-p1-n]`,
       `PUT ${stepPath('roadmap-node:p1')}`,
+      'POST /engine-challenge/challenges/ch-p1/publication/freeze',
+      'PATCH /engine-challenge/challenges/ch-p1/estado',
+      'PATCH /roadmap/nodes/node-ch-p1/availability',
+      `PUT ${stepPath('publish:p1')}`,
       `POST ${PREFIX}/complete`,
     ]);
 
@@ -405,6 +456,14 @@ describe('CourseImportOrchestrator', () => {
       sortOrder: 1,
       mandatory: true,
       challengeId: 'ch-d1',
+      available: false,
+    });
+    expect(bodyOf('/roadmap/nodes/node-ch-d1/availability')).toEqual({ available: true });
+    expect(bodyOf('/engine-challenge/challenges/ch-d1/estado')).toEqual({ status: 'PUBLISHED' });
+    expect(bodyOf(stepPath('publish:d1'))).toEqual({
+      service: 'engine',
+      status: 'COMPLETED',
+      resourceId: 'ch-d1',
     });
     expect(bodyOf('practical-challenge/challenges')).toEqual({
       challengeId: 'ch-p1',
@@ -451,9 +510,11 @@ describe('CourseImportOrchestrator', () => {
       'theory-item:q2',
       'theory-content:d1',
       'roadmap-node:d1',
+      'publish:d1',
       'challenge:p1',
       'practical:p1',
       'roadmap-node:p1',
+      'publish:p1',
     ]);
   });
 
@@ -473,6 +534,8 @@ describe('CourseImportOrchestrator', () => {
       'POST /course/course-imports',
       `POST /course/course-cohorts/${COHORT_ID}/contents`,
       `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
+      `GET /roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`,
+      `GET /roadmap/courses/${COHORT_ID}`,
       `POST ${PREFIX}/complete`,
     ]);
     const last = lastOf(states);
@@ -528,6 +591,149 @@ describe('CourseImportOrchestrator', () => {
     }
     expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('done');
     expect(last.phase).toBe('incomplete');
+  });
+
+  it.each([
+    [401, 'COURSE_IMPORT_STEP_FORBIDDEN'],
+    [403, 'COURSE_IMPORT_STEP_FORBIDDEN'],
+  ])(
+    'reports a challenge refused with %i as %s, not as a problem of the document',
+    (status, code) => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (
+          request.method === 'POST' &&
+          pathOf(request) === '/engine-challenge/challenges' &&
+          bodyTitle(request) === 'Teorico'
+        ) {
+          return refused(status, {
+            code: 'ANY',
+            detail: 'A valid identity is required for this request',
+          });
+        }
+        return happyRoute(request);
+      });
+
+      expect(bodyOf(stepPath('challenge:d1'))).toEqual({
+        service: 'engine',
+        status: 'FAILED',
+        errorCode: code,
+      });
+
+      const last = lastOf(states);
+      expect(statusOf(last, 'challenge:d1')).toMatchObject({
+        status: 'failed',
+        errorCode: code,
+      });
+      expect(statusOf(last, 'challenge:d1')?.errorDetail).toBeUndefined();
+
+      for (const dependent of [
+        'theory-item:q1',
+        'theory-item:q2',
+        'theory-content:d1',
+        'roadmap-node:d1',
+      ]) {
+        expect(statusOf(last, dependent)?.status).toBe('blocked');
+      }
+    },
+  );
+
+  it('keeps a practical pending as COURSE_IMPORT_COURSE_GIT_MISSING when its course has no Git organization', () => {
+    const states = collect(
+      orchestrator.start(createRequestFor(FULL_DOC), { continueWithoutPracticals: true }),
+    );
+    serve(request => {
+      if (
+        request.method === 'POST' &&
+        pathOf(request) === '/engine-challenge/challenges' &&
+        bodyTitle(request) === 'Practico'
+      ) {
+        return refused(422, {
+          code: 'PRACTICAL_COURSE_GIT_NOT_CONFIGURED',
+          detail: 'The course must link a Git organization',
+        });
+      }
+      return happyRoute(request);
+    });
+
+    expect(log.some(entry => entry.line.startsWith('POST /practical-challenge'))).toBe(false);
+    expect(bodyOf(stepPath('challenge:p1'))).toEqual({
+      service: 'engine',
+      status: 'PENDING',
+      errorCode: 'COURSE_IMPORT_COURSE_GIT_MISSING',
+    });
+
+    const last = lastOf(states);
+    expect(statusOf(last, 'challenge:p1')).toMatchObject({
+      status: 'pending',
+      errorCode: 'COURSE_IMPORT_COURSE_GIT_MISSING',
+    });
+    expect(statusOf(last, 'challenge:p1')?.errorDetail).toBeUndefined();
+    expect(statusOf(last, 'practical:p1')?.status).toBe('blocked');
+    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('blocked');
+    expect(last.phase).not.toBe('interrupted');
+  });
+
+  it('keeps a practical pending as COURSE_IMPORT_PROFESSOR_GIT_MISSING when the professor account is not linked', () => {
+    const states = collect(
+      orchestrator.start(createRequestFor(FULL_DOC), { continueWithoutPracticals: true }),
+    );
+    serve(request => {
+      if (
+        request.method === 'POST' &&
+        pathOf(request) === '/engine-challenge/challenges' &&
+        bodyTitle(request) === 'Practico'
+      ) {
+        return refused(422, {
+          code: 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED',
+          detail: 'The professor must link a Git account',
+        });
+      }
+      return happyRoute(request);
+    });
+
+    expect(bodyOf(stepPath('challenge:p1'))).toEqual({
+      service: 'engine',
+      status: 'PENDING',
+      errorCode: 'COURSE_IMPORT_PROFESSOR_GIT_MISSING',
+    });
+
+    const last = lastOf(states);
+    expect(statusOf(last, 'challenge:p1')).toMatchObject({
+      status: 'pending',
+      errorCode: 'COURSE_IMPORT_PROFESSOR_GIT_MISSING',
+    });
+    expect(statusOf(last, 'challenge:p1')?.errorDetail).toBeUndefined();
+    expect(statusOf(last, 'practical:p1')?.status).toBe('blocked');
+    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('blocked');
+    expect(last.phase).not.toBe('interrupted');
+  });
+
+  it('keeps a practical pending as COURSE_IMPORT_PROFESSOR_GIT_MISSING when Practical refuses the professor account', () => {
+    const states = collect(
+      orchestrator.start(createRequestFor(FULL_DOC), { continueWithoutPracticals: true }),
+    );
+    serve(request => {
+      if (request.method === 'POST' && pathOf(request) === '/practical-challenge/challenges') {
+        return refused(422, { code: 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED' });
+      }
+      return happyRoute(request);
+    });
+
+    expect(bodyOf(stepPath('practical:p1'))).toEqual({
+      service: 'practical',
+      status: 'PENDING',
+      errorCode: 'COURSE_IMPORT_PROFESSOR_GIT_MISSING',
+    });
+
+    const last = lastOf(states);
+    expect(statusOf(last, 'practical:p1')).toMatchObject({
+      status: 'pending',
+      errorCode: 'COURSE_IMPORT_PROFESSOR_GIT_MISSING',
+    });
+    expect(statusOf(last, 'practical:p1')?.errorDetail).toBeUndefined();
+    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('done');
+    expect(last.phase).not.toBe('interrupted');
   });
 
   it('keeps a practical challenge pending on a refusal and still places its node', () => {
@@ -728,14 +934,14 @@ describe('CourseImportOrchestrator', () => {
         request.method === 'POST' && pathOf(request).endsWith('/contents')
           ? limited
           : happyRoute(request);
-      serve(route);
+      serve(route, false);
       expect(contentsCalls()).toBe(1);
       for (let retry = 2; retry <= 3; retry++) {
         vi.advanceTimersByTime(waitMs - 1);
-        serve(route);
+        serve(route, false);
         expect(contentsCalls()).toBe(retry - 1);
         vi.advanceTimersByTime(1);
-        serve(route);
+        serve(route, false);
         expect(contentsCalls()).toBe(retry);
       }
       return lastOf(states);
@@ -822,6 +1028,8 @@ describe('CourseImportOrchestrator', () => {
     expect(log.map(entry => entry.line)).toEqual([
       `GET ${PREFIX}`,
       `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
+      `GET /roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`,
+      `GET /roadmap/courses/${COHORT_ID}`,
       `POST ${PREFIX}/complete`,
     ]);
     const last = lastOf(resumed);
@@ -874,6 +1082,436 @@ describe('CourseImportOrchestrator', () => {
     expect(last.phase).toBe('incomplete');
     expect(last.missingSteps).toEqual(['challenge:d1']);
     expect(last.elements.every(element => element.status === 'done')).toBe(true);
+  });
+
+  describe('the publish step', () => {
+    /** Resource each step of FULL_DOC records when it is done. */
+    const RESOURCES: Readonly<Record<string, string>> = {
+      'github:g1': 'content-g1',
+      'challenge:d1': 'ch-d1',
+      'theory-item:q1': '101',
+      'theory-item:q2': '102',
+      'theory-content:d1': 'tc-1',
+      'roadmap-node:d1': 'node-ch-d1',
+      'challenge:p1': 'ch-p1',
+      'practical:p1': 'ch-p1',
+      'roadmap-node:p1': 'node-ch-p1',
+    };
+
+    /** The steps of FULL_DOC as an older import holds them: all done except the ones listed. */
+    const stepsDoneExcept = (open: readonly string[]): CourseImportStepRecord[] =>
+      buildExpectedSteps(FULL_DOC).map(stepKey => {
+        if (open.includes(stepKey)) return { stepKey, service: 'engine', status: 'PENDING' };
+        return {
+          stepKey,
+          service: 'engine',
+          status: 'COMPLETED',
+          ...(RESOURCES[stepKey] ? { resourceId: RESOURCES[stepKey] } : {}),
+        };
+      });
+
+    const resumeRoute =
+      (open: readonly string[]): Route =>
+      request => {
+        if (request.method === 'GET' && pathOf(request) === PREFIX) {
+          return ok(
+            importResponse(stepsDoneExcept(open), { payload: createRequestFor(FULL_DOC).payload }),
+          );
+        }
+        return happyRoute(request);
+      };
+
+    it('plans publish:{ref} after roadmap-node:{ref} for every challenge', () => {
+      const keys = buildExpectedSteps(FULL_DOC);
+      expect(keys.indexOf('publish:d1')).toBe(keys.indexOf('roadmap-node:d1') + 1);
+      expect(keys.indexOf('publish:p1')).toBe(keys.indexOf('roadmap-node:p1') + 1);
+    });
+
+    it('skips, without a message, a practical that cannot be published yet; its node stays disabled', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return refused(409, { status: 'REJECTED', diagnostics: ['HIDDEN_TESTS_MISSING'] });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.some(entry => entry.line.includes('/challenges/ch-p1/estado'))).toBe(false);
+      expect(log.some(entry => entry.line.includes('/nodes/node-ch-p1/availability'))).toBe(false);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({ service: 'engine', status: 'SKIPPED' });
+      const last = lastOf(states);
+      expect(statusOf(last, 'publish:p1')).toMatchObject({ status: 'done' });
+      expect(statusOf(last, 'publish:p1')?.errorCode).toBeUndefined();
+      // The theoretical challenge is published and enabled regardless.
+      expect(statusOf(last, 'publish:d1')?.status).toBe('done');
+      expect(last.phase).toBe('completed');
+    });
+
+    it('does not mistake a real failure for an unpublishable practical: a 5xx or a 403 is not skipped', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request =>
+        request.method === 'PATCH' && pathOf(request).endsWith('/ch-d1/estado')
+          ? refused(403, { code: 'FORBIDDEN' })
+          : happyRoute(request),
+      );
+      expect(bodyOf(stepPath('publish:d1'))).toMatchObject({ status: 'FAILED' });
+      expect(statusOf(lastOf(states), 'publish:d1')?.status).toBe('failed');
+      expect(lastOf(states).phase).not.toBe('completed');
+    });
+
+    it('also skips it when the status change is refused after a good freeze', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-p1/estado')) {
+          return refused(422, { code: 'ENGINE_CHALLENGE_NOT_PUBLISHABLE' });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.some(entry => entry.line.includes('/nodes/node-ch-p1/availability'))).toBe(false);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({ service: 'engine', status: 'SKIPPED' });
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('goes on to the node when the refused challenge is already published', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-d1/estado')) {
+          return refused(409, { code: 'ENGINE_CHALLENGE_ALREADY_PUBLISHED' });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-d1') {
+          return ok({ id: 'ch-d1', status: 'PUBLISHED', type: 'THEORETICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.some(entry => entry.line.includes('/nodes/node-ch-d1/availability'))).toBe(true);
+      expect(statusOf(lastOf(states), 'publish:d1')?.status).toBe('done');
+    });
+
+    it('does not freeze a theoretical challenge', () => {
+      collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve();
+      expect(log.some(entry => entry.line.includes('/ch-d1/publication/freeze'))).toBe(false);
+      expect(log.some(entry => entry.line.includes('/ch-p1/publication/freeze'))).toBe(true);
+    });
+
+    it('blocks the publication of a challenge whose content did not get composed', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request =>
+        request.method === 'POST' && pathOf(request) === '/theoretical-challenge/contents'
+          ? refused(422, { code: 'INVALID' })
+          : happyRoute(request),
+      );
+
+      expect(log.some(entry => entry.line.includes('/challenges/ch-d1/estado'))).toBe(false);
+      expect(statusOf(lastOf(states), 'publish:d1')?.status).toBe('blocked');
+    });
+
+    it('runs only the publication on an older import whose earlier steps are all done', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(resumeRoute(['publish:d1', 'publish:p1']));
+
+      expect(log.map(entry => entry.line)).toEqual([
+        `GET ${PREFIX}`,
+        `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
+        `GET /roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`,
+        `GET /roadmap/courses/${COHORT_ID}`,
+        'PATCH /engine-challenge/challenges/ch-d1/estado',
+        'PATCH /roadmap/nodes/node-ch-d1/availability',
+        `PUT ${stepPath('publish:d1')}`,
+        'POST /engine-challenge/challenges/ch-p1/publication/freeze',
+        'PATCH /engine-challenge/challenges/ch-p1/estado',
+        'PATCH /roadmap/nodes/node-ch-p1/availability',
+        `PUT ${stepPath('publish:p1')}`,
+        `POST ${PREFIX}/complete`,
+      ]);
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('does not publish again what a previous run already published', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(resumeRoute(['publish:p1']));
+
+      expect(log.some(entry => entry.line.includes('ch-d1'))).toBe(false);
+      expect(log.some(entry => entry.line.includes('node-ch-d1'))).toBe(false);
+      expect(log.some(entry => entry.line.includes('/challenges/ch-p1/estado'))).toBe(true);
+      expect(statusOf(lastOf(states), 'publish:d1')?.status).toBe('done');
+      expect(lastOf(states).phase).toBe('completed');
+    });
+  });
+
+  describe('an import from start to end', () => {
+    /** Course with biomes, a theoretical, a publishable practical and one that is not. */
+    const E2E_DOC: CourseImportDocument = {
+      ...FULL_DOC,
+      cohort: { ...FULL_DOC.cohort, biomes: ['DESERT', 'SNOW'] },
+      units: [
+        {
+          ...FULL_DOC.units[0],
+          challenges: [
+            ...FULL_DOC.units[0].challenges,
+            {
+              ref: 'p2',
+              type: 'PRACTICAL',
+              title: 'Practico bloqueado',
+              difficulty: 'MEDIUM',
+              retries: 3,
+              approvalThreshold: 70,
+              statement: 'Aun sin tests ocultos.',
+              practicalType: ChallengeType.SqlQuery,
+              language: 'JAVA',
+              technologies: ['java'],
+              stack: 'spring-boot',
+              frontend: 'angular',
+              persistence: 'h2',
+            },
+          ],
+        },
+      ],
+    };
+
+    /** happyRoute, except that the second practical has no publishable content yet. */
+    function e2eRoute(request: HttpRequest<unknown>): Reply {
+      const path = pathOf(request);
+      if (
+        request.method === 'POST' &&
+        path === '/engine-challenge/challenges' &&
+        bodyTitle(request) === 'Practico bloqueado'
+      ) {
+        return ok({ id: 'ch-p2' });
+      }
+      if (request.method === 'POST' && path.endsWith('/ch-p2/publication/freeze')) {
+        return refused(409, { status: 'REJECTED', diagnostics: ['HIDDEN_TESTS_MISSING'] });
+      }
+      if (request.method === 'GET' && path === '/engine-challenge/challenges/ch-p2') {
+        return ok({ id: 'ch-p2', status: 'DRAFT', type: 'PRACTICAL' });
+      }
+      return happyRoute(request);
+    }
+
+    /** What the run recorded in Courses, as `GET` of the import answers it. */
+    function recordedSteps(without: (stepKey: string) => boolean = () => false): unknown[] {
+      const puts = log.flatMap(entry => {
+        const match = /^PUT .*\/steps\/(.+)$/.exec(entry.line);
+        if (!match) return [];
+        const stepKey = decodeURIComponent(match[1]);
+        return without(stepKey) ? [] : [{ stepKey, ...(entry.body as object) }];
+      });
+      // Courses resolves the GitHub material itself, so the front never PUTs it.
+      return [
+        { stepKey: 'github:g1', service: 'course', status: 'COMPLETED', resourceId: 'content-g1' },
+        ...puts,
+      ];
+    }
+
+    const stepLines = (): string[] =>
+      log
+        .map(entry => entry.line)
+        .filter(line => !line.includes('/sections/sync') && !line.includes('/course-cohorts/'));
+
+    function resumeRecorded(records: unknown[], route: Route = e2eRoute): Route {
+      return request =>
+        request.method === 'GET' && pathOf(request) === PREFIX
+          ? ok(
+              importResponse(records as CourseImportStepRecord[], {
+                payload: createRequestFor(E2E_DOC).payload,
+              }),
+            )
+          : route(request);
+    }
+
+    it('publishes what can be published, skips the rest silently, completes and resumes without repeating', () => {
+      const states = collect(orchestrator.start(createRequestFor(E2E_DOC)));
+      serve(e2eRoute);
+
+      expect(
+        (bodyOf('POST /course/course-imports') as { payload: CourseImportPayload }).payload.cohort
+          .biomes,
+      ).toEqual(['DESERT', 'SNOW']);
+      expect(stepLines()).toEqual([
+        'POST /course/course-imports',
+        `GET /roadmap/courses/${COHORT_ID}`,
+        `POST /engine-challenge/challenges [imp-${IMPORT_ID}-d1]`,
+        `PUT ${stepPath('challenge:d1')}`,
+        `POST /theoretical-challenge/items?cohortId=${COHORT_ID} [imp-${IMPORT_ID}-q1]`,
+        `PUT ${stepPath('theory-item:q1')}`,
+        `POST /theoretical-challenge/items?cohortId=${COHORT_ID} [imp-${IMPORT_ID}-q2]`,
+        `PUT ${stepPath('theory-item:q2')}`,
+        `POST /theoretical-challenge/contents [imp-${IMPORT_ID}-d1-c]`,
+        `PUT ${stepPath('theory-content:d1')}`,
+        `POST /roadmap/sections/rs-u1/nodes [imp-${IMPORT_ID}-d1-n]`,
+        `PUT ${stepPath('roadmap-node:d1')}`,
+        'PATCH /engine-challenge/challenges/ch-d1/estado',
+        'PATCH /roadmap/nodes/node-ch-d1/availability',
+        `PUT ${stepPath('publish:d1')}`,
+        `POST /engine-challenge/challenges [imp-${IMPORT_ID}-p1]`,
+        `PUT ${stepPath('challenge:p1')}`,
+        'POST /practical-challenge/challenges',
+        `PUT ${stepPath('practical:p1')}`,
+        `POST /roadmap/sections/rs-u1/nodes [imp-${IMPORT_ID}-p1-n]`,
+        `PUT ${stepPath('roadmap-node:p1')}`,
+        'POST /engine-challenge/challenges/ch-p1/publication/freeze',
+        'PATCH /engine-challenge/challenges/ch-p1/estado',
+        'PATCH /roadmap/nodes/node-ch-p1/availability',
+        `PUT ${stepPath('publish:p1')}`,
+        `POST /engine-challenge/challenges [imp-${IMPORT_ID}-p2]`,
+        `PUT ${stepPath('challenge:p2')}`,
+        'POST /practical-challenge/challenges',
+        `PUT ${stepPath('practical:p2')}`,
+        `POST /roadmap/sections/rs-u1/nodes [imp-${IMPORT_ID}-p2-n]`,
+        `PUT ${stepPath('roadmap-node:p2')}`,
+        'POST /engine-challenge/challenges/ch-p2/publication/freeze',
+        'GET /engine-challenge/challenges/ch-p2',
+        `PUT ${stepPath('publish:p2')}`,
+        `POST ${PREFIX}/complete`,
+      ]);
+
+      // Every node is created disabled; only the published challenges enable theirs.
+      for (const ref of ['d1', 'p1', 'p2']) {
+        expect(bodyOf(`imp-${IMPORT_ID}-${ref}-n`)).toMatchObject({ available: false });
+      }
+      expect(bodyOf('/nodes/node-ch-d1/availability')).toEqual({ available: true });
+      expect(log.some(entry => entry.line.includes('/nodes/node-ch-p2/availability'))).toBe(false);
+      expect(bodyOf(stepPath('publish:d1'))).toMatchObject({ status: 'COMPLETED' });
+      expect(bodyOf(stepPath('publish:p1'))).toMatchObject({ status: 'COMPLETED' });
+      expect(bodyOf(stepPath('publish:p2'))).toEqual({ service: 'engine', status: 'SKIPPED' });
+
+      const last = lastOf(states);
+      expect(statusOf(last, 'publish:p2')).toEqual({
+        stepKey: 'publish:p2',
+        ref: 'p2',
+        kind: 'publish',
+        status: 'done',
+      });
+      expect(last.phase).toBe('completed');
+      expect(last.missingSteps).toBeUndefined();
+
+      // A resume repeats nothing that is done, the skipped publication included.
+      const records = recordedSteps();
+      log = [];
+      const resumed = collect(orchestrator.resume(IMPORT_ID));
+      serve(resumeRecorded(records));
+      expect(log.map(entry => entry.line)).toEqual([
+        `GET ${PREFIX}`,
+        `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
+        `GET /roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`,
+        `GET /roadmap/courses/${COHORT_ID}`,
+        `POST ${PREFIX}/complete`,
+      ]);
+      expect(lastOf(resumed).phase).toBe('completed');
+    });
+
+    describe('when GitHub is not linked', () => {
+      /** The Motor refuses the practicals until GitHub is linked. */
+      function noGitRoute(request: HttpRequest<unknown>): Reply {
+        if (
+          request.method === 'POST' &&
+          pathOf(request) === '/engine-challenge/challenges' &&
+          String(bodyTitle(request)).startsWith('Practico')
+        ) {
+          return refused(422, { code: 'PRACTICAL_COURSE_GIT_NOT_CONFIGURED' });
+        }
+        return e2eRoute(request);
+      }
+
+      /** The records of a run, over the ones of the runs before it. */
+      const merged = (before: unknown[]): unknown[] => {
+        const byKey = new Map<string, unknown>();
+        for (const record of [...before, ...recordedSteps()]) {
+          byKey.set((record as { stepKey: string }).stepKey, record);
+        }
+        return [...byKey.values()];
+      };
+
+      it('stops at the first practical, goes on without the practicals on request, and creates them once GitHub is linked', () => {
+        const first = collect(orchestrator.start(createRequestFor(E2E_DOC)));
+        serve(noGitRoute);
+
+        // The run stops, with nothing recorded for the practical, so a resume creates it.
+        expect(lastOf(first).phase).toBe('interrupted');
+        expect(lastOf(first).fatalError).toEqual({ code: 'COURSE_IMPORT_GIT_LINK_COURSE' });
+        expect(log.some(entry => entry.line.includes(stepPath('challenge:p1')))).toBe(false);
+        expect(bodyOf(stepPath('publish:d1'))).toMatchObject({ status: 'COMPLETED' });
+        const afterFirst = merged([]);
+
+        // The teacher chooses to go on: everything else is created, the practicals stay pending.
+        log = [];
+        const second = collect(orchestrator.resume(IMPORT_ID, { continueWithoutPracticals: true }));
+        serve(resumeRecorded(afterFirst, noGitRoute));
+        expect(log.some(entry => entry.line.includes('/ch-d1/'))).toBe(false);
+        expect(bodyOf(stepPath('challenge:p1'))).toEqual({
+          service: 'engine',
+          status: 'PENDING',
+          errorCode: 'COURSE_IMPORT_COURSE_GIT_MISSING',
+        });
+        expect(lastOf(second).phase).toBe('incomplete');
+        expect(statusOf(lastOf(second), 'challenge:p1')?.status).toBe('pending');
+        const afterSecond = merged(afterFirst);
+
+        // GitHub is linked and the teacher resumes: practicals created, published and enabled.
+        log = [];
+        const third = collect(orchestrator.resume(IMPORT_ID));
+        serve(resumeRecorded(afterSecond));
+        expect(log.some(entry => entry.line.includes('/ch-d1/'))).toBe(false);
+        expect(bodyOf(stepPath('challenge:p1'))).toMatchObject({ status: 'COMPLETED' });
+        expect(bodyOf(stepPath('practical:p1'))).toMatchObject({ status: 'COMPLETED' });
+        expect(bodyOf('/nodes/node-ch-p1/availability')).toEqual({ available: true });
+        expect(bodyOf(stepPath('publish:p1'))).toMatchObject({ status: 'COMPLETED' });
+        expect(bodyOf(stepPath('publish:p2'))).toEqual({ service: 'engine', status: 'SKIPPED' });
+        expect(lastOf(third).phase).toBe('completed');
+      });
+
+      it('asks for the account of the professor when that is what is missing', () => {
+        const states = collect(orchestrator.start(createRequestFor(E2E_DOC)));
+        serve(request =>
+          request.method === 'POST' &&
+          pathOf(request) === '/engine-challenge/challenges' &&
+          String(bodyTitle(request)).startsWith('Practico')
+            ? refused(422, { code: 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED' })
+            : e2eRoute(request),
+        );
+        expect(lastOf(states).fatalError).toEqual({ code: 'COURSE_IMPORT_GIT_LINK_PROFESSOR' });
+      });
+    });
+
+    it('with the switch off skips every publication, leaves the nodes disabled and keeps the choice on a retry', () => {
+      const states = collect(orchestrator.start(createRequestFor(E2E_DOC), { publish: false }));
+      serve(e2eRoute);
+
+      expect(
+        log.some(line => /\/estado|\/availability|\/publication\/freeze/.test(line.line)),
+      ).toBe(false);
+      for (const ref of ['d1', 'p1', 'p2']) {
+        expect(bodyOf(`imp-${IMPORT_ID}-${ref}-n`)).toMatchObject({ available: false });
+        expect(bodyOf(stepPath(`publish:${ref}`))).toEqual({
+          service: 'engine',
+          status: 'SKIPPED',
+        });
+      }
+      expect(lastOf(states).phase).toBe('completed');
+
+      // The retry of an import whose publications are not recorded yet takes the same choice.
+      const records = recordedSteps(stepKey => stepKey.startsWith('publish:'));
+      log = [];
+      const resumed = collect(orchestrator.resume(IMPORT_ID));
+      serve(resumeRecorded(records));
+      expect(
+        log.some(line => /\/estado|\/availability|\/publication\/freeze/.test(line.line)),
+      ).toBe(false);
+      expect(log.filter(line => line.line.startsWith('PUT')).map(line => line.line)).toEqual([
+        `PUT ${stepPath('publish:d1')}`,
+        `PUT ${stepPath('publish:p1')}`,
+        `PUT ${stepPath('publish:p2')}`,
+      ]);
+      expect(lastOf(resumed).phase).toBe('completed');
+    });
   });
 
   it('reduces a change into the next state, and an interruption frees the running elements', () => {

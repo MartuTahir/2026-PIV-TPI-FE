@@ -24,6 +24,7 @@ import {
 
 import { HttpGenericService, RequestOptions, skipErrorToast } from '../../../core/http';
 import { ApiError } from '../../../core/models/problem-details.model';
+import { PublicationFreezeRejectedError } from './publication-freeze-rejected.error';
 import { generateUuidV4 } from '../../../core/utils/secure-random-uuid';
 import { inlineErrors } from './challenge-error-message';
 import {
@@ -35,6 +36,7 @@ import {
   ChallengeQueryFilters,
   ChallengeResponse,
   ChallengeStatus,
+  ChallengeType,
   ChallengeVersion,
   CreateChallengeRequest,
   StartAttemptRequest,
@@ -43,6 +45,7 @@ import {
   UpdateChallengeStatusRequest,
 } from '../types/challenge-response';
 import { ChallengePreview } from '../types/challenge-preview';
+import { withWritableSettings } from '../types/challenge-settings';
 
 /** Answer of the engine to a publication freeze; only the status is read. */
 interface PublicationFreezeResponse {
@@ -63,6 +66,21 @@ const FREEZE_NOT_APPLICABLE_CODES: ReadonlySet<string> = new Set([
   'ENGINE_PUBLICATION_FREEZE_DISABLED',
   'ENGINE_PUBLICATION_FREEZE_NOT_PRACTICAL',
 ]);
+
+/**
+ * Whether publishing a challenge of this type asks the engine for a publication freeze first. Only a
+ * practical challenge is frozen: the engine requires the freeze for that type alone
+ * (`ChallengeLifecycle.requirePublishable`) and refuses it for any other with
+ * `ENGINE_PUBLICATION_FREEZE_NOT_PRACTICAL` (#2431). Only a theoretical challenge skips it: the type
+ * comes from the back unchecked, so an unknown or unexpected value (none, a new type, other casing)
+ * still asks, and that answer, like the one of a deployment with the switch off, keeps meaning
+ * "nothing to freeze". Skipping the freeze of a practical one is the mistake that matters.
+ * @param type the type of the challenge, when the caller knows it
+ * @returns false only for a theoretical challenge
+ */
+export function publicationNeedsFreeze(type: ChallengeType | undefined): boolean {
+  return type !== 'THEORETICAL';
+}
 
 /** Raised while the engine has not confirmed a freeze yet, so the ask is repeated. */
 class FreezePendingError extends Error {
@@ -391,7 +409,7 @@ export class ChallengesService {
     payload: CreateChallengeRequest,
     options?: RequestOptions,
   ): Observable<Challenge> {
-    return this.httpService.post<Challenge>(this.endpoint, payload, options);
+    return this.httpService.post<Challenge>(this.endpoint, withWritableSettings(payload), options);
   }
 
   /** Motor provisions the workspace before returning the opened attempt. */
@@ -418,7 +436,11 @@ export class ChallengesService {
     payload: UpdateChallengeRequest,
     options?: RequestOptions,
   ): Observable<Challenge> {
-    return this.httpService.put<Challenge>(`${this.endpoint}/${id}`, payload, options);
+    return this.httpService.put<Challenge>(
+      `${this.endpoint}/${id}`,
+      withWritableSettings(payload),
+      options,
+    );
   }
 
   /**
@@ -455,29 +477,34 @@ export class ChallengesService {
             ? timer(FREEZE_PENDING_DELAY_MS)
             : throwError(() => error),
       }),
-      catchError((error: unknown) =>
-        FREEZE_NOT_APPLICABLE_CODES.has(problemCodeOf(error))
-          ? of(undefined)
-          : throwError(() => error),
-      ),
+      catchError((error: unknown) => {
+        if (FREEZE_NOT_APPLICABLE_CODES.has(problemCodeOf(error))) return of(undefined);
+        const rejection = PublicationFreezeRejectedError.from(error);
+        return throwError(() => rejection ?? error);
+      }),
     );
   }
 
   /**
    * Updates the status of a challenge (e.g. ARCHIVED, PUBLISHED, DRAFT).
-   * Calls PATCH /engine-challenge/challenges/{id}/estado. Publishing freezes the publication first
-   * (see {@link freezePublication}).
+   * Calls PATCH /engine-challenge/challenges/{id}/estado. Publishing a practical challenge, or one
+   * whose type the caller does not know, freezes the publication first (see {@link freezePublication}
+   * and {@link publicationNeedsFreeze}).
    *
    * @param id The challenge UUID.
    * @param status The new status (e.g. 'ARCHIVED').
    * @param opening When publishing a challenge with a future opening date: `NOW` opens it right
    *   away (the engine default), `SCHEDULED` keeps it closed until that date.
+   * @param options Extra request options for the status change.
+   * @param type The type of the challenge, when the caller knows it: a theoretical one is published
+   *   without asking for a freeze the engine would refuse.
    */
   updateChallengeStatus(
     id: string,
     status: ChallengeStatus,
     opening?: ChallengeOpeningMode,
     options?: RequestOptions,
+    type?: ChallengeType,
   ): Observable<Challenge> {
     const payload: UpdateChallengeStatusRequest = opening ? { status, opening } : { status };
     // Archiving and publishing show their failure inline, so the global toast stays quiet.
@@ -487,7 +514,7 @@ export class ChallengesService {
         ...options,
       }),
     );
-    return status === 'PUBLISHED'
+    return status === 'PUBLISHED' && publicationNeedsFreeze(type)
       ? this.freezePublication(id).pipe(switchMap(() => patch$))
       : patch$;
   }

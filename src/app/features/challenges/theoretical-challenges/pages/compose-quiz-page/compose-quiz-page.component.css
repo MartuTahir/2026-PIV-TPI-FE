@@ -92,6 +92,14 @@
   border-bottom: 1px solid var(--tpi-border);
 }
 
+/* The title, and what an embedding page puts beside it (now or later), on one line. */
+.quiz-head-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
 .quiz-head-title h2 {
   margin: 0;
   font-size: 1.35rem;
@@ -126,11 +134,9 @@
   gap: 0.5rem;
 }
 
-/* Question pool: the switch and its "?" sit together, on the left of the list tools. */
-.draw-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
+/* The category picker of a new bank question sits on the form's bottom edge without this. */
+.category-pick {
+  padding-bottom: var(--space-5);
 }
 
 .help-dot {
@@ -277,6 +283,21 @@
   margin: 0 0 var(--space-3);
   font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);
+}
+
+/* Empty, the live region stays for screen readers but takes no room, not even the gap. */
+.editor-status:empty {
+  position: absolute;
+  margin: 0;
+}
+
+/* What is missing before adding the question: one line each, with no bullets. */
+.editor-problems {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .editor-slot {

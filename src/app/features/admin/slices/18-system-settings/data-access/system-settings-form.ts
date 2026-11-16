@@ -1,6 +1,9 @@
 import { formatDate } from '@angular/common';
 
+import { readDefaultPageSize } from '../../../../../core/pagination';
+import { ViewMode, readDefaultViewMode } from '../../../../../core/utils/persisted-view-mode.util';
 import {
+  DefaultChartType,
   INSTITUTIONAL_DOMAIN_PATTERN,
   MAX_ORGANIZATION_FAVICON_BYTES,
   MAX_ORGANIZATION_LOGO_BYTES,
@@ -70,6 +73,14 @@ export const NUMBER_LOCALES: readonly string[] = SUPPORTED_NUMBER_LOCALES;
 export const NUMBER_LOCALE_NAME_KEYS: Readonly<Record<string, string>> = {
   'es-AR': 'esAR',
   'en-US': 'enUS',
+};
+
+/** Translation key of each default chart type option (SYS-09). */
+export const CHART_TYPE_OPTION_KEYS: Readonly<Record<DefaultChartType, string>> = {
+  donut: 'admin.settings.fields.defaultChartType.options.donut',
+  bar: 'admin.settings.fields.defaultChartType.options.bar',
+  'bar-horizontal': 'admin.settings.fields.defaultChartType.options.barHorizontal',
+  table: 'admin.settings.fields.defaultChartType.options.table',
 };
 
 /** Date patterns offered, so the admin picks how a date looks instead of typing a pattern. */
@@ -155,6 +166,9 @@ export interface SystemSettingsDraft {
   reportLimits: ReportLimitsDraft;
   institutionalDomains: string[];
   institutionalDomain: string;
+  viewMode: ViewMode;
+  pageSize: number;
+  defaultChartType: DefaultChartType;
 }
 
 /**
@@ -167,7 +181,11 @@ export type SystemSettingsField = keyof SystemSettingsDraft | ReportLimitField;
 export type SystemSettingsErrors = Partial<Record<SystemSettingsField, string>>;
 
 /** Starts the form from the active settings. */
-export function toDraft(settings: SystemSettings): SystemSettingsDraft {
+export function toDraft(
+  settings: SystemSettings,
+  viewMode?: ViewMode,
+  pageSize?: number,
+): SystemSettingsDraft {
   const { minDays, defaultDays, maxDays } = settings.reportLimits;
   const domains = settings.institutionalDomains.map(d => normalizeDomainString(d));
   return {
@@ -184,6 +202,9 @@ export function toDraft(settings: SystemSettings): SystemSettingsDraft {
     },
     institutionalDomains: domains,
     institutionalDomain: domains[0] ?? '',
+    viewMode: viewMode ?? readDefaultViewMode(),
+    pageSize: pageSize ?? readDefaultPageSize(),
+    defaultChartType: settings.defaultChartType,
   };
 }
 
@@ -555,6 +576,13 @@ export function changedSettings(
       value: draft.institutionalDomains.map(d => normalizeDomainString(d)),
     });
   }
+  if (draft.defaultChartType !== saved.defaultChartType) {
+    changes.push({
+      key: SYSTEM_SETTING_KEYS.defaultChartType,
+      field: 'defaultChartType',
+      value: draft.defaultChartType,
+    });
+  }
   return changes;
 }
 
@@ -581,6 +609,9 @@ export function dirtyFields(
   }
   if (!sameDomains(draft.institutionalDomains, saved.institutionalDomains)) {
     fields.push('institutionalDomains');
+  }
+  if (draft.defaultChartType !== savedDraft.defaultChartType) {
+    fields.push('defaultChartType');
   }
   return fields;
 }
@@ -609,7 +640,7 @@ export function rebaseDraft(
   previousSaved: SystemSettings,
   nextSaved: SystemSettings,
 ): SystemSettingsDraft {
-  const next = toDraft(nextSaved);
+  const next = toDraft(nextSaved, draft.viewMode, draft.pageSize);
   for (const field of dirtyFields(draft, previousSaved)) {
     Object.assign(next, { [field]: draft[field] });
   }

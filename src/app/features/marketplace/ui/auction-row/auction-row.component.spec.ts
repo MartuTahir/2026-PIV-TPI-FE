@@ -4,13 +4,14 @@ import { provideRouter } from '@angular/router';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GenericBadge, GenericItemIcon } from '@2026-p4-fe/ui';
+import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuctionListItem } from '../../data-access/auction-manage.models';
+import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
 import { AuctionAction, toAuctionCardView } from '../../data-access/auction-manage-view';
 import { AuctionRowComponent } from './auction-row.component';
 
@@ -33,7 +34,7 @@ const AUCTION: AuctionListItem = {
     templateId: 'shield',
     itemType: 'SHIELD',
     name: 'Escudo del final',
-    configuration: { charges: 2, applicableChallenges: 'THEORETICAL_ONLY' },
+    configuration: { charges: 2, applicableChallenges: 'THEORETICAL_ONLY', usableInExams: true },
   },
   baseAmount: 120,
   minIncrement: 10,
@@ -94,6 +95,17 @@ describe('AuctionRowComponent', () => {
     ]);
   });
 
+  it('renders lot description when present', async () => {
+    const root = await render({
+      lot: {
+        itemType: 'SHIELD',
+        name: 'Escudo del final',
+        description: 'Absorbe fallos en el examen final',
+      },
+    });
+    expect(root.querySelector('.lot-desc')?.textContent).toBe('Absorbe fallos en el examen final');
+  });
+
   it('names the lot on one line, shows it whole on hover and links its detail', async () => {
     const root = await render();
 
@@ -104,18 +116,19 @@ describe('AuctionRowComponent', () => {
       '/marketplace/manage/C1/auctions/a1',
     );
     expect(squash(root.querySelector('.lot-meta')?.textContent)).toBe(
-      'Escudo · Cargas: 2 · Solo teóricos',
+      'Escudo · Cargas: 2 · Solo teóricos · También se permite en exámenes',
     );
-    expect(root.querySelector('.art generic-item-icon')).not.toBeNull();
+    expect(root.querySelector('.art app-item-icon-3d')).not.toBeNull();
   });
 
-  it('draws the icon frozen in the lot, like its card', async () => {
+  it('draws the icon frozen in the lot, turning like its card', async () => {
     await render({ lot: { ...AUCTION.lot, iconShape: 4, iconVariant: 'amber' } });
 
-    const icon = fixture.debugElement.query(By.css('.art generic-item-icon'))
-      .componentInstance as GenericItemIcon;
+    const icon = fixture.debugElement.query(By.css('.art app-item-icon-3d'))
+      .componentInstance as ItemIcon3dComponent;
     expect(icon.tier()).toBe(4);
     expect(icon.variant()).toBe('amber');
+    expect(icon.animated()).toBe(true);
   });
 
   it('shows the best bid, the base and raise, and the countdown of an open auction', async () => {
@@ -136,6 +149,18 @@ describe('AuctionRowComponent', () => {
     );
     expect(root.querySelector('.bid generic-icon[name="lock"]')).not.toBeNull();
     expect(badges()[1]?.text).toBe('Puja ciega');
+  });
+
+  it('adds the re-bid after withdrawal rule to the rules of a blind auction', async () => {
+    const root = await render({
+      mode: 'BLIND',
+      minIncrement: undefined,
+      allowRebidAfterWithdrawal: true,
+    });
+
+    expect(squash(root.querySelector('.rules')?.textContent)).toBe(
+      'Base: 120 · Se puede volver a ofertar tras retirar',
+    );
   });
 
   it.each([

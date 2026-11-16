@@ -20,31 +20,64 @@
         </div>
         <generic-textarea
           [label]="'calibrationFlow.prompt.label' | t"
-          [maxLength]="criteriaBlock() ? headMax() : limits.userPromptMax"
-          [showCount]="!criteriaBlock()"
-          [rows]="criteriaBlock() ? 3 : 12"
-          [error]="hasText() ? '' : ('calibrationFlow.prompt.empty' | t)"
-          [value]="promptHead()"
-          (valueChange)="headChange.emit($event)"
+          [maxLength]="limits.userPromptMax"
+          [showCount]="true"
+          [rows]="12"
+          [error]="prompt().trim() ? '' : ('calibrationFlow.prompt.empty' | t)"
+          [value]="prompt()"
+          [disabled]="regenerating()"
+          [hint]="preloaded() ? ('calibrationFlow.prompt.preloaded' | t) : ''"
+          (valueChange)="promptChange.emit($event)"
         />
-        @if (criteriaBlock()) {
-          <div
-            class="criteria"
-            role="group"
-            [attr.aria-label]="'calibrationFlow.prompt.criteriaLabel' | t"
+        @if (savedFailed()) {
+          <generic-callout tone="warning" density="compact" data-testid="prompt-saved-failed">
+            {{ 'calibrationFlow.prompt.savedFailed' | t }}
+          </generic-callout>
+        }
+        @if (weightsWarning(); as warning) {
+          <generic-callout
+            tone="warning"
+            data-testid="prompt-weights-warning"
+            [title]="'calibrationFlow.prompt.staleTitle' | t"
+            [live]="true"
           >
-            <p class="criteria-title">{{ 'calibrationFlow.prompt.criteriaLabel' | t }}</p>
-            <pre class="criteria-block" data-testid="prompt-criteria">{{ criteriaBlock() }}</pre>
-            <p class="hint">{{ 'calibrationFlow.prompt.criteriaLocked' | t }}</p>
-          </div>
-          <generic-textarea
-            [label]="'calibrationFlow.prompt.labelRest' | t"
-            [maxLength]="tailMax()"
-            [showCount]="true"
-            [rows]="8"
-            [value]="promptTail()"
-            (valueChange)="tailChange.emit($event)"
-          />
+            <p>
+              {{
+                (warning === 'send'
+                  ? 'calibrationFlow.prompt.staleOnSend'
+                  : 'calibrationFlow.prompt.staleOnLoad'
+                ) | t
+              }}
+            </p>
+            @if (regenerateFailed()) {
+              <p>{{ 'calibrationFlow.prompt.regenerateFailed' | t }}</p>
+            }
+            <div class="warning-actions">
+              @if (warning === 'loaded') {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="regenerating()"
+                  (click)="keepText.emit()"
+                >
+                  {{ 'calibrationFlow.prompt.keepText' | t }}
+                </generic-button>
+              }
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="regenerating()"
+                (click)="regenerate.emit()"
+              >
+                {{
+                  (regenerating()
+                    ? 'calibrationFlow.prompt.regenerating'
+                    : 'calibrationFlow.prompt.regenerate'
+                  ) | t
+                }}
+              </generic-button>
+            </div>
+          </generic-callout>
         }
         <p class="hint">
           {{
@@ -57,9 +90,23 @@
         <generic-button variant="ghost" (click)="closed.emit()">
           {{ 'calibrationFlow.common.cancel' | t }}
         </generic-button>
-        <generic-button variant="primary" [disabled]="!hasText()" (click)="send.emit()">
-          {{ 'calibrationFlow.prompt.send' | t }}
-        </generic-button>
+        @if (weightsWarning() === 'send') {
+          <generic-button
+            variant="primary"
+            [disabled]="!prompt().trim() || regenerating()"
+            (click)="sendAnyway.emit()"
+          >
+            {{ 'calibrationFlow.prompt.sendAnyway' | t }}
+          </generic-button>
+        } @else {
+          <generic-button
+            variant="primary"
+            [disabled]="!prompt().trim() || regenerating()"
+            (click)="send.emit()"
+          >
+            {{ 'calibrationFlow.prompt.send' | t }}
+          </generic-button>
+        }
       </div>
     }
     @case ('missing') {

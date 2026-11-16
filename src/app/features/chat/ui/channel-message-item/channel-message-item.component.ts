@@ -262,7 +262,7 @@ export interface CourseChannelMessage {
           </p>
         }
         @if (message().agent && (message().citations?.length ?? 0) > 0) {
-          <app-agent-sources [citations]="message().citations ?? []" />
+          <app-agent-sources [citations]="message().citations ?? []" [collapsibleExcerpts]="true" />
         }
         @if (message().status === 'SENDING') {
           <span class="message__status" role="status">{{ 'chat.courseChannel.sending' | t }}</span>

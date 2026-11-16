@@ -1,7 +1,8 @@
 import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { computed, signal, WritableSignal } from '@angular/core';
+import { computed, signal, type Signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -13,11 +14,13 @@ import { AdminCourseCatalogService } from '../../../../data-access/admin-course-
 import { TeacherPanelResponse } from '../../../../data-access/reports.models';
 import {
   Alert,
+  AlertPageQuery,
   AlertThreshold,
   ManualAlert,
   ManualAlertRequest,
 } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
+import { ManualAlertsListComponent } from '../../ui/manual-alerts-list/manual-alerts-list.component';
 import { ALERTS_POLL_INTERVAL_MS, AlertsPageComponent } from './alerts-page.component';
 
 class AlertsServiceStub {
@@ -93,6 +96,7 @@ class AlertsServiceStub {
   updateThreshold = (): Observable<AlertThreshold> => of({} as AlertThreshold);
   deleteThreshold = (): Observable<void> => of(undefined);
   deleteAlert = (_id: string): Observable<void> => of(undefined);
+  deleteManualAlert = (_id: string): Observable<void> => of(undefined);
   notifyAlert = (): Observable<Alert> => of({} as Alert);
 
   /** Students of the course picked in the manual alert drawer. */
@@ -149,14 +153,16 @@ class AlertsServiceStub {
       })),
     };
   };
-  readonly manualAlertsPage = (): object => {
+  readonly captured = { manualQuery: undefined as Signal<AlertPageQuery> | undefined };
+  readonly manualAlertsPage = (query?: Signal<AlertPageQuery>): object => {
+    this.captured.manualQuery = query;
     const resource = this.manualAlertsResource();
     return {
       ...resource,
       value: computed(() => ({
         content: resource.value(),
         page: 0,
-        size: 10,
+        size: query ? query().size : 10,
         totalElements: resource.value()?.length ?? 0,
       })),
     };
@@ -185,6 +191,7 @@ describe('AlertsPageComponent', () => {
   let canManageThresholds: boolean;
 
   beforeEach(async () => {
+    localStorage.clear();
     canManageThresholds = true;
     await TestBed.configureTestingModule({
       imports: [AlertsPageComponent],
@@ -554,6 +561,58 @@ describe('AlertsPageComponent', () => {
     // THEN
     expect(component.manualPage()).toBe(0);
     expect(component.manualQuery()).toEqual({ page: 0, size: 10, sort: 'created_at,desc' });
+  });
+
+  it('manualPageSize_changesQuerySizeAndClampsCurrentPageToNewLastPage', () => {
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const items = Array.from({ length: 45 }, (_, i) => ({
+      id: `ma-${i}`,
+      courseId: 'c-1',
+      title: `Alerta ${i}`,
+      message: 'Mensaje',
+      recipients: 'ALL_COURSE' as const,
+      noticesCount: 1,
+      createdBy: 'u-1',
+      createdAt: '2026-10-10T10:00:00Z',
+      replayed: false,
+    }));
+    service.manualValue.set(items);
+    // With 45 items and size 10, page 4 is valid (pages 0..4)
+    component.manualPage.set(4);
+    fixture.detectChanges();
+    expect(component.manualPage()).toBe(4);
+
+    // WHEN size increases to 20: 45 / 20 => max page is 2 (0..2)
+    component.manualPageSize.set(20);
+    fixture.detectChanges();
+
+    // THEN manualQuery updates its size, service query reflects size=20, and effect clamps manualPage to 2
+    expect(component.manualQuery().size).toBe(20);
+    expect(service.captured.manualQuery?.().size).toBe(20);
+    expect(component.manualPage()).toBe(2);
+  });
+
+  it('preservesActivePageSizesAcrossTabSwitches', () => {
+    // GIVEN active alerts tab with modified page sizes
+    component.selectTab('alerts');
+    fixture.detectChanges();
+
+    component.activeCardsPageSize.set(12);
+    component.activeListPageSize.set(20);
+    component.manualPageSize.set(50);
+    fixture.detectChanges();
+
+    // WHEN switching to manual tab and then back to alerts tab
+    component.selectTab('manual');
+    fixture.detectChanges();
+    expect(component.manualPageSize()).toBe(50);
+
+    component.selectTab('alerts');
+    fixture.detectChanges();
+
+    // THEN active alert page sizes are preserved
+    expect(component.activeCardsPageSize()).toBe(12);
+    expect(component.activeListPageSize()).toBe(20);
   });
 
   it('alertQuery_onlyTheSortDiffers_isNotTreatedAsTheSameQuery', () => {
@@ -1179,6 +1238,139 @@ describe('AlertsPageComponent', () => {
       expect(component.manualAlerts()).toEqual([]);
       expect(component.tabs().find(tab => tab.id === 'manual')?.count).toBe(0);
       expect(root().querySelector('app-alert-threshold-table')).not.toBeNull();
+    });
+
+    const sent: ManualAlert = {
+      id: 'ma-1',
+      courseId: 'c-1',
+      title: 'Recuperatorio',
+      message: 'Es el lunes.',
+      recipients: 'ALL_COURSE',
+      noticesCount: 3,
+      createdBy: 'usr-1',
+      createdAt: '2026-10-21T18:00:00Z',
+      replayed: false,
+    };
+
+    it('deleteManualAlert_onlyAfterConfirmation_removesItOnceAndReadsTheListAndCounterAgain', () => {
+      // GIVEN
+      stub().manualValue.set([sent]);
+      component.selectTab('manual');
+      fixture.detectChanges();
+      const response = new Subject<void>();
+      const remove = vi.spyOn(stub(), 'deleteManualAlert').mockReturnValue(response);
+
+      // WHEN the row menu asks, the admin cancels once, then confirms twice
+      component.requestDeleteManualAlert(sent);
+      fixture.detectChanges();
+      const dialog = root().querySelector('generic-confirm-modal [role="alertdialog"]');
+      component.cancelDeleteManualAlert();
+      component.confirmDeleteManualAlert();
+      component.requestDeleteManualAlert(sent);
+      component.confirmDeleteManualAlert();
+      component.confirmDeleteManualAlert();
+
+      // THEN the dialog says what stays, and a single request is in flight
+      expect(dialog?.textContent).toContain('¿Eliminar esta alerta manual?');
+      expect(dialog?.textContent).toContain(
+        'los avisos que ya recibieron los alumnos no se retiran',
+      );
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(remove).toHaveBeenCalledWith('ma-1');
+      expect(component.isDeletingManualAlert()).toBe(true);
+
+      // AND once it answers, the list and the tab counter are read again
+      const beforeManual = stub().manualReloads;
+      const beforeSummary = stub().summaryReloads;
+      response.next();
+      response.complete();
+      expect(component.isDeletingManualAlert()).toBe(false);
+      expect(stub().manualReloads).toBe(beforeManual + 1);
+      expect(stub().summaryReloads).toBe(beforeSummary + 1);
+      expect(component.feedbackSuccess()).toBe('Alerta manual eliminada.');
+    });
+
+    it('deleteManualAlert_fromTheRowMenu_opensTheConfirmation', () => {
+      // GIVEN
+      stub().manualValue.set([sent]);
+      component.selectTab('manual');
+      fixture.detectChanges();
+      const list = fixture.debugElement.query(By.directive(ManualAlertsListComponent))
+        .componentInstance as ManualAlertsListComponent;
+
+      // WHEN
+      list.delete.emit(sent);
+
+      // THEN
+      expect(component.isDeleteManualAlertOpen()).toBe(true);
+      expect(component.manualAlertToDelete()).toEqual(sent);
+    });
+
+    it('deleteManualAlert_failure_keepsTheListAndAllowsAnotherAttempt', () => {
+      // GIVEN
+      stub().manualValue.set([sent]);
+      component.selectTab('manual');
+      fixture.detectChanges();
+      const remove = vi
+        .spyOn(stub(), 'deleteManualAlert')
+        .mockReturnValue(throwError(() => new Error('private server detail')));
+      const before = stub().manualReloads;
+
+      // WHEN
+      component.requestDeleteManualAlert(sent);
+      component.confirmDeleteManualAlert();
+
+      // THEN the reason stays private and the admin may try again
+      expect(component.isDeletingManualAlert()).toBe(false);
+      expect(component.feedbackError()).toBe(
+        'No pudimos eliminar la alerta manual. Intentá de nuevo.',
+      );
+      expect(stub().manualReloads).toBe(before);
+      component.requestDeleteManualAlert(sent);
+      component.confirmDeleteManualAlert();
+      expect(remove).toHaveBeenCalledTimes(2);
+    });
+
+    it('deleteManualAlert_alreadyRemovedByAnotherAdmin_readsTheListAgainWithoutAnError', () => {
+      // GIVEN
+      component.selectTab('manual');
+      vi.spyOn(stub(), 'deleteManualAlert').mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 404 })),
+      );
+      const before = stub().manualReloads;
+
+      // WHEN
+      component.requestDeleteManualAlert(sent);
+      component.confirmDeleteManualAlert();
+
+      // THEN
+      expect(component.feedbackError()).toBeNull();
+      expect(component.feedbackSuccess()).toBe('Alerta manual eliminada.');
+      expect(stub().manualReloads).toBe(before + 1);
+    });
+
+    it('manualSort_startsOverWhenTheTabComesBack', () => {
+      // GIVEN a sorted manual history
+      component.selectTab('manual');
+      component.setManualSort('title,asc');
+
+      // WHEN the admin leaves the tab and comes back, which rebuilds the table without its arrow
+      component.selectTab('alerts');
+      component.selectTab('manual');
+
+      // THEN the order the backend is asked for matches the table again
+      expect(component.manualQuery().sort).toBeUndefined();
+    });
+
+    it('setManualSort_asksForTheWholeHistoryInThatOrderFromTheFirstPage', () => {
+      // GIVEN the admin is on a later page
+      component.manualPage.set(2);
+
+      // WHEN a column arrow is picked
+      component.setManualSort('notices_count,desc');
+
+      // THEN the window restarts and carries the order to the backend
+      expect(component.manualQuery()).toEqual({ page: 0, size: 10, sort: 'notices_count,desc' });
     });
   });
 });

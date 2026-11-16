@@ -77,6 +77,22 @@ describe('AttemptResultComponent', () => {
       expect(host.querySelector('ol')).toBeNull();
     });
 
+    it('counts the closed answers right and the open ones left, as the arcade sign does (H-27)', () => {
+      const host = render(
+        result('UNDER_REVIEW', {
+          correction: 'DEFERRED',
+          items: [
+            { itemVersionId: 10, pointsObtained: 25, pointsPossible: 25 },
+            { itemVersionId: 20, pointsObtained: 0, pointsPossible: 25 },
+            { itemVersionId: 30, pointsObtained: null, pointsPossible: 25 },
+          ],
+        }),
+      );
+
+      expect(text(host)).toContain('1 de 2 correctas');
+      expect(text(host)).toContain('Falta corregir 1 respuesta abierta');
+    });
+
     it('drops the notice once the professor grades it (HU33): the summary takes over', () => {
       const host = render(result('UNDER_REVIEW', { correction: 'DEFERRED' }));
 

@@ -1,6 +1,5 @@
 @import '@2026-p4-fe/ui/theme/tokens.css';
 @import '@2026-p4-fe/ui/theme.css';
-@import '../node_modules/monaco-editor/min/vs/editor/editor.main.css';
 
 /* Only @font-face rules: the files download the first time dyslexia mode uses them. */
 @import '@fontsource/opendyslexic/400.css';
@@ -101,12 +100,20 @@ h6 {
      with these variables instead of repeating the numbers. The mobile values below follow the
      shell breakpoint of `main-layout` (820px, defined there too: change both). The variables sit on
      :root, so pages outside the shell (auth) see them too; only shell pages read them. */
-  --shell-pad-top: 22px;
+  --shell-pad-top: 12px;
   --shell-pad-inline: 32px;
   --shell-pad-bottom: 32px;
 
   /* Height of the bottom navigation of narrow screens; floating controls sit above it. */
   --shell-bottom-nav-height: 60px;
+
+  /* Room a bar of actions keeps at its end so the floating help bubble (3.5rem plus its gutter)
+     never covers the last action. */
+  --floating-help-clearance: 5.5rem;
+
+  /* Room a panel leaves at the bottom-right for the assistant chat launcher, so its last lines are
+     not under it. */
+  --assistant-chat-reserve: 5rem;
 }
 
 @media (width <= 820px) {
@@ -140,6 +147,21 @@ generic-search-field .tpi-search-bar .tpi-search-input {
    decoration (aria-hidden), so it lets the click through to the button. */
 generic-disclosure .chevron {
   pointer-events: none;
+}
+
+/* TODO(ui-kit#401): Student section titles share the disclosure header with status content. Let
+   the title column shrink and break long words instead of forcing the row wider than the viewport
+   (drop once GenericDisclosure wraps its own title). */
+generic-disclosure.student-section-disclosure .title {
+  min-width: 0;
+}
+
+generic-disclosure.student-section-disclosure .toggle,
+generic-disclosure.student-section-disclosure .title-text {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* TODO(ui-kit): a dropdown trigger is as wide as its label and the menu that matches it is as wide
@@ -196,10 +218,11 @@ generic-title[tabindex='-1'] {
   }
 }
 
-/* Market tabs: each section renders its own header, so the content after it fades in on every
+/* Market tabs (student and professor): each section renders its own header, so the content after it fades in on every
    tab change while the header stays put. Opacity only: fit-to-window measures these rects. */
 @media (prefers-reduced-motion: no-preference) {
-  app-market-header ~ * {
+  app-market-header ~ *,
+  app-manage-market-nav ~ * {
     animation: market-section-in 220ms ease-out backwards;
   }
 
@@ -212,7 +235,13 @@ generic-title[tabindex='-1'] {
     .goal-item,
     app-chest-card,
     app-chest-prize-card,
-    app-market-section-card
+    app-market-section-card,
+    app-catalog-offer,
+    app-auction-card,
+    app-chest-manage-card,
+    .auctions-list > li,
+    .goals-list > li,
+    .chests-list > li
   ) {
     animation: market-item-in 320ms ease-out backwards;
   }
@@ -224,7 +253,13 @@ generic-title[tabindex='-1'] {
     .goal-item,
     app-chest-card,
     app-chest-prize-card,
-    app-market-section-card
+    app-market-section-card,
+    app-catalog-offer,
+    app-auction-card,
+    app-chest-manage-card,
+    .auctions-list > li,
+    .goals-list > li,
+    .chests-list > li
   ):nth-child(2) {
     animation-delay: 50ms;
   }
@@ -236,7 +271,13 @@ generic-title[tabindex='-1'] {
     .goal-item,
     app-chest-card,
     app-chest-prize-card,
-    app-market-section-card
+    app-market-section-card,
+    app-catalog-offer,
+    app-auction-card,
+    app-chest-manage-card,
+    .auctions-list > li,
+    .goals-list > li,
+    .chests-list > li
   ):nth-child(3) {
     animation-delay: 100ms;
   }
@@ -248,7 +289,13 @@ generic-title[tabindex='-1'] {
     .goal-item,
     app-chest-card,
     app-chest-prize-card,
-    app-market-section-card
+    app-market-section-card,
+    app-catalog-offer,
+    app-auction-card,
+    app-chest-manage-card,
+    .auctions-list > li,
+    .goals-list > li,
+    .chests-list > li
   ):nth-child(4) {
     animation-delay: 150ms;
   }
@@ -260,7 +307,13 @@ generic-title[tabindex='-1'] {
     .goal-item,
     app-chest-card,
     app-chest-prize-card,
-    app-market-section-card
+    app-market-section-card,
+    app-catalog-offer,
+    app-auction-card,
+    app-chest-manage-card,
+    .auctions-list > li,
+    .goals-list > li,
+    .chests-list > li
   ):nth-child(5) {
     animation-delay: 200ms;
   }
@@ -272,7 +325,13 @@ generic-title[tabindex='-1'] {
     .goal-item,
     app-chest-card,
     app-chest-prize-card,
-    app-market-section-card
+    app-market-section-card,
+    app-catalog-offer,
+    app-auction-card,
+    app-chest-manage-card,
+    .auctions-list > li,
+    .goals-list > li,
+    .chests-list > li
   ):nth-child(n + 6) {
     animation-delay: 250ms;
   }
@@ -458,6 +517,32 @@ generic-radio-group.radio-columns .tpi-radio-group.is-horizontal {
   color: var(--accent-success);
 }
 
+/* ---------- Challenge introduction → launch wizard (practical challenges only) ----------
+   The router only starts this transition for that navigation (`limitViewTransition`). The statement
+   box becomes the main card of the wizard, the rules box its summary and the title its heading;
+   everything else fades. These pseudo-elements cannot live in a component stylesheet. */
+::view-transition-group(root),
+::view-transition-group(challenge-main),
+::view-transition-group(challenge-side),
+::view-transition-group(challenge-title) {
+  animation-duration: 450ms;
+  animation-timing-function: ease;
+}
+
+/* The boxes change size while they morph: whatever does not fit in the group is clipped, not squashed. */
+::view-transition-group(challenge-main),
+::view-transition-group(challenge-side) {
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}
+
 /* Selected tab: the accent only underlines it; the label keeps the text colour, so a custom
    accent never clashes with the theme blue. TODO(ui-kit#365): move to the kit tab styles. */
 .tpi-tab[aria-selected='true'],
@@ -521,4 +606,65 @@ app-professor-home .stats a:hover .tpi-v {
   color: var(--text-primary);
   background: var(--bg-surface-alt);
   border-color: var(--border-subtle);
+}
+
+/* A successful publication is a rare, shared moment; the state text remains its confirmation. */
+[data-celebrate='true'] {
+  position: relative;
+  animation: market-published 560ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+[data-celebrate='true']::before {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  content: '';
+  border: var(--focus-ring-width) solid var(--tpi-success);
+  border-radius: var(--radius-card);
+  animation: market-published-ring 560ms ease-out both;
+}
+
+[data-celebrate='true'] generic-badge {
+  animation: market-published-badge 220ms ease-out;
+}
+
+@keyframes market-published {
+  from {
+    transform: scale(0.98);
+  }
+
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes market-published-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.99);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.015);
+  }
+}
+
+@keyframes market-published-badge {
+  from {
+    opacity: 0.4;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-celebrate='true'],
+  [data-celebrate='true']::before,
+  [data-celebrate='true'] generic-badge {
+    animation: none;
+  }
 }

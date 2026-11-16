@@ -38,7 +38,6 @@ import {
   readPersistedViewMode,
 } from '../../../../../../core/utils/persisted-view-mode.util';
 import { CodeFieldDirective } from '../../../../../../core/ui/code-field/code-field.directive';
-import { ViewToggleKeysDirective } from '../../../../../../core/ui/view-toggle-keys/view-toggle-keys.directive';
 import { ItemType } from '../../../../data-access/catalog-manage.models';
 import { CHEST_COIN_PRIZES_ENABLED } from '../../../../data-access/chest-coin-prizes.flag';
 import {
@@ -55,6 +54,7 @@ import { suggestRarity } from '../../../../data-access/chest.models';
 import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../../../data-access/market-input-limits';
 import { CatalogOfferView } from '../../../catalog-offer/catalog-offer-view';
 import { chestRarityLabelKey } from '../../../chest-rarity';
+import { ItemArtComponent } from '../../../item-art/item-art.component';
 import { ManageMarketFrameComponent } from '../../../manage-market-frame/manage-market-frame.component';
 import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
 import { foldText } from '../../../../../../core/utils/fold-text';
@@ -114,7 +114,7 @@ let nextKeysHintId = 0;
     ManageMarketFrameComponent,
     RouterLink,
     TPipe,
-    ViewToggleKeysDirective,
+    ItemArtComponent,
   ],
   templateUrl: './chest-step-prizes.component.html',
   styleUrl: './chest-step-prizes.component.css',

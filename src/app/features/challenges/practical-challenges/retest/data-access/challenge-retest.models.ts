@@ -69,6 +69,12 @@ export interface RetestCandidate {
   readonly skipReason: RetestReasonCode | null;
   /** Graded with another rubric than the one the challenge has now. */
   readonly rubricOutdated: boolean;
+  /** Position of the attempt among the submissions of its student, when the backend knows it. */
+  readonly attemptOrdinal?: number | null;
+  /** When the attempt was submitted, ISO-8601, when the backend sends it. */
+  readonly submittedAt?: string | null;
+  /** Whether this attempt is the one that counts for the grade, when the backend knows it. */
+  readonly countsForGrade?: boolean | null;
 }
 
 /** Answer of the list of candidates. */
@@ -108,6 +114,25 @@ export interface RetestSummary {
   readonly aiCalls: number;
   /** Nothing is waiting or running, so the batch can be confirmed. */
   readonly finished: boolean;
+  /** Confirmed attempts whose grade was applied, once the backend counts outcomes. */
+  readonly applied?: number;
+  /** Confirmed attempts that kept their grade, once the backend counts outcomes. */
+  readonly unchangedConfirmed?: number;
+  /** Confirmed attempts left out by the professor, once the backend counts outcomes. */
+  readonly excluded?: number;
+  /** Confirmed attempts that changed while the batch was confirmed. */
+  readonly superseded?: number;
+  /** Confirmed attempts whose grade could not be applied. */
+  readonly conflict?: number;
+}
+
+/** What a confirmed batch did, counted from its items or from the summary when it carries them. */
+export interface RetestOutcomes {
+  readonly applied: number;
+  readonly unchanged: number;
+  readonly excluded: number;
+  readonly superseded: number;
+  readonly conflict: number;
 }
 
 /** One attempt of a batch. */
@@ -127,6 +152,12 @@ export interface RetestItem {
   readonly aiCalls: number | null;
   /** Why it failed or was left out, when the backend has a bounded explanation. */
   readonly failureDetail: string | null;
+  /** Position of the attempt among the submissions of its student, when the backend knows it. */
+  readonly attemptOrdinal?: number | null;
+  /** When the attempt was submitted, ISO-8601, when the backend sends it. */
+  readonly submittedAt?: string | null;
+  /** Whether this attempt is the one that counts for the grade, when the backend knows it. */
+  readonly countsForGrade?: boolean | null;
 }
 
 /** A batch, with its summary and attempts once it was asked for. */
@@ -204,24 +235,141 @@ export const awaitsAiAuthorization = (batch: RetestBatch): boolean =>
 
 /**
  * Tells whether the professor can confirm the batch now.
+ *
+ * The backend may omit `confirmed_at` when it is null (its DTO uses `NON_NULL`), so this comparison is
+ * loose on purpose: both `null` and `undefined` mean the batch is still open.
  * @param batch the batch
  * @returns true when it finished, nothing waits for the AI and it was not confirmed yet
  */
 export const canConfirm = (batch: RetestBatch): boolean =>
-  batch.confirmedAt === null && batch.summary?.finished === true && !awaitsAiAuthorization(batch);
+  batch.confirmedAt == null && batch.summary?.finished === true && !awaitsAiAuthorization(batch);
 
 /**
  * Tells whether the screen has to keep reading the batch: attempts are still running, or the AI reinference is.
+ *
+ * `confirmed_at` can arrive absent instead of null (the backend omits null header fields), so the check is
+ * loose on purpose.
  * @param batch the batch
  * @returns true while something can still change by itself
  */
 export const isInProgress = (batch: RetestBatch): boolean => {
-  if (batch.confirmedAt !== null) {
+  if (batch.confirmedAt != null) {
     return false;
   }
   const summary = batch.summary;
-  if (summary === null || summary.waiting > 0 || summary.running > 0) {
+  if (summary == null || summary.waiting > 0 || summary.running > 0) {
     return true;
   }
   return (batch.items ?? []).some(item => item.aiState === 'RUNNING');
 };
+
+/**
+ * Counts what a confirmed batch did, so the screen says the truth when nothing changed.
+ *
+ * The counts come from the item outcomes. A backend that already sends the confirmed counters in the summary
+ * (`applied`, `excluded`, `superseded`, `conflict`) is trusted instead, which covers a list read without items.
+ * @param batch the batch
+ * @returns how many attempts were applied, unchanged, excluded, superseded or in conflict
+ */
+export const outcomesOf = (batch: RetestBatch): RetestOutcomes => {
+  const summary = batch.summary;
+  if (
+    summary != null &&
+    (summary.applied !== undefined ||
+      summary.unchangedConfirmed !== undefined ||
+      summary.excluded !== undefined ||
+      summary.superseded !== undefined ||
+      summary.conflict !== undefined)
+  ) {
+    return {
+      applied: summary.applied ?? 0,
+      unchanged: summary.unchangedConfirmed ?? summary.unchanged ?? 0,
+      excluded: summary.excluded ?? 0,
+      superseded: summary.superseded ?? 0,
+      conflict: summary.conflict ?? 0,
+    };
+  }
+  if (batch.items != null) {
+    const counts = { applied: 0, unchanged: 0, excluded: 0, superseded: 0, conflict: 0 };
+    for (const item of batch.items) {
+      switch (item.status) {
+        case 'APPLIED':
+          counts.applied += 1;
+          break;
+        case 'UNCHANGED':
+          counts.unchanged += 1;
+          break;
+        case 'EXCLUDED':
+          counts.excluded += 1;
+          break;
+        case 'SUPERSEDED':
+          counts.superseded += 1;
+          break;
+        case 'CONFLICT':
+          counts.conflict += 1;
+          break;
+      }
+    }
+    return counts;
+  }
+  return {
+    applied: summary?.applied ?? 0,
+    unchanged: summary?.unchangedConfirmed ?? summary?.unchanged ?? 0,
+    excluded: summary?.excluded ?? 0,
+    superseded: summary?.superseded ?? 0,
+    conflict: summary?.conflict ?? 0,
+  };
+};
+
+/**
+ * Fills the nullable fields of a batch item, which the backend omits when they are null.
+ * @param item the item as it arrived
+ * @returns the same item with `null` in every nullable field that was missing
+ */
+export const normalizeRetestItem = (item: RetestItem): RetestItem => ({
+  ...item,
+  reasonCode: item.reasonCode ?? null,
+  previousQuality: item.previousQuality ?? null,
+  previousRevision: item.previousRevision ?? null,
+  runStatus: item.runStatus ?? null,
+  proposedQuality: item.proposedQuality ?? null,
+  change: item.change ?? 'UNKNOWN',
+  regradeId: item.regradeId ?? null,
+  adjustmentId: item.adjustmentId ?? null,
+  aiState: item.aiState ?? null,
+  aiCalls: item.aiCalls ?? null,
+  failureDetail: item.failureDetail ?? null,
+  attemptOrdinal: item.attemptOrdinal ?? null,
+  submittedAt: item.submittedAt ?? null,
+  countsForGrade: item.countsForGrade ?? null,
+});
+
+/**
+ * Fills the nullable fields of a batch header, which the backend omits when they are null.
+ * @param batch the batch as it arrived
+ * @returns the same batch with `null` instead of a missing `confirmed_at`, `confirmed_by_user_id`, summary or items
+ */
+export const normalizeRetestBatch = (batch: RetestBatch): RetestBatch => ({
+  ...batch,
+  confirmedByUserId: batch.confirmedByUserId ?? null,
+  confirmedAt: batch.confirmedAt ?? null,
+  summary: batch.summary ?? null,
+  items: batch.items == null ? null : batch.items.map(normalizeRetestItem),
+});
+
+/**
+ * Fills the nullable fields of a candidate, which the backend omits when they are null.
+ * @param candidate the candidate as it arrived
+ * @returns the same candidate with `null` in every nullable field that was missing
+ */
+export const normalizeRetestCandidate = (candidate: RetestCandidate): RetestCandidate => ({
+  ...candidate,
+  studentId: candidate.studentId ?? null,
+  courseCohortId: candidate.courseCohortId ?? null,
+  testsShaUsed: candidate.testsShaUsed ?? null,
+  currentQuality: candidate.currentQuality ?? null,
+  skipReason: candidate.skipReason ?? null,
+  attemptOrdinal: candidate.attemptOrdinal ?? null,
+  submittedAt: candidate.submittedAt ?? null,
+  countsForGrade: candidate.countsForGrade ?? null,
+});

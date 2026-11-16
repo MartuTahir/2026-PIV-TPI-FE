@@ -33,9 +33,12 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { userErrorMessage } from '../../../../core/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -47,7 +50,6 @@ import {
   CourseGradeBreakdown,
   CourseGradeStatus,
   GRADEBOOK_CSV_BATCH_SIZE,
-  GRADEBOOK_PAGE_SIZE,
   GradeBreakdownContext,
   GradeCellState,
   GradebookPage,
@@ -73,8 +75,12 @@ import {
 import { CohortGradesCardsComponent } from '../../ui/cohort-grades-cards/cohort-grades-cards.component';
 import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-grades-table.component';
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
+import { FinalStatusSectionComponent } from '../final-status-section/final-status-section.component';
 
 const SEARCH_DEBOUNCE_MS = 300;
+
+/** How often the grades are read again in the background, so a correction made elsewhere shows up. */
+const GRADES_REFRESH_MS = 15_000;
 
 const COURSE_STATUSES: CourseGradeStatus[] = ['APPROVED', 'FAILED', 'IN_PROGRESS', 'NOT_STARTED'];
 const CELL_STATES: GradeCellState[] = [
@@ -141,6 +147,7 @@ function isArrowKeyField(target: EventTarget | null): boolean {
     CohortGradesCardsComponent,
     CohortGradesTableComponent,
     CohortGradesToolbarComponent,
+    FinalStatusSectionComponent,
     TPipe,
   ],
   templateUrl: './cohort-grades-page.component.html',
@@ -151,7 +158,7 @@ function isArrowKeyField(target: EventTarget | null): boolean {
     '(document:keydown)': 'onDrawerKeydown($event)',
   },
 })
-export class CohortGradesPageComponent {
+export class CohortGradesPageComponent implements LeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
   private readonly gradesService = inject(CohortGradesService);
   private readonly attempts = inject(SubmissionTrackingService);
@@ -166,6 +173,12 @@ export class CohortGradesPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
+  private readonly finalStatusSection = viewChild(FinalStatusSectionComponent);
+
+  /** Asks before leaving with final statuses picked and not saved (the route holds the navigation). */
+  canLeave(): boolean | Promise<boolean> {
+    return this.finalStatusSection()?.confirmLeave() ?? true;
+  }
 
   readonly cohortId = computed<string | undefined>(() => {
     const id = this.facade.cohort()?.id?.trim();
@@ -174,6 +187,8 @@ export class CohortGradesPageComponent {
 
   readonly studentId = input<string>();
   readonly challengeId = input<string>();
+  /** `?finalStatus=open` opens the final academic status panel (link from the archive). */
+  readonly finalStatus = input<string>();
 
   /**
    * Challenge filter of the toolbar and of the student drawer, which expands that challenge. It
@@ -188,7 +203,8 @@ export class CohortGradesPageComponent {
   });
 
   readonly viewMode = signal<ViewMode>(readGradesView());
-  readonly pageSize = GRADEBOOK_PAGE_SIZE;
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   readonly search = signal('');
   readonly debouncedSearch = signal('');
@@ -221,7 +237,7 @@ export class CohortGradesPageComponent {
     return {
       cohortId,
       page: this.page(),
-      size: this.pageSize,
+      size: this.pageSize(),
       search: search || undefined,
       groupId: groupId || undefined,
       focusUserId: focusUserId ?? undefined,
@@ -289,11 +305,40 @@ export class CohortGradesPageComponent {
     });
   });
 
+  /**
+   * A read the page makes by itself every few seconds (see `keepFresh`). It must not mark the results
+   * busy: a screen reader would announce it each time, and nobody asked for it.
+   */
+  private readonly backgroundRead = signal(false);
+
+  /** The last read failed and nobody asked for it: the table stays as it was, no error callout. */
+  private readonly silentFailure = signal(false);
+
+  /**
+   * Follows each read: a read the teacher asks for clears a previous silent failure, and once a
+   * background read ends the mark is cleared, remembering whether it failed.
+   */
+  private readonly endBackgroundRead = effect(() => {
+    const loading = this.gradebookPage.isLoading();
+    const failed = this.gradebookPage.status() === 'error';
+    untracked(() => {
+      if (loading) {
+        if (!this.backgroundRead()) this.silentFailure.set(false);
+        return;
+      }
+      this.silentFailure.set(failed && this.backgroundRead());
+      this.backgroundRead.set(false);
+    });
+  });
+
   readonly isRefreshing = computed(
-    () => this.gradebookPage.isLoading() && Boolean(this.lastResponse()),
+    () => this.gradebookPage.isLoading() && Boolean(this.lastResponse()) && !this.backgroundRead(),
   );
   readonly isPageError = computed(
-    () => this.gradebookPage.status() === 'error' && Boolean(this.lastResponse()),
+    () =>
+      this.gradebookPage.status() === 'error' &&
+      Boolean(this.lastResponse()) &&
+      !this.silentFailure(),
   );
 
   readonly view = computed<GradebookView>(() => {
@@ -409,8 +454,9 @@ export class CohortGradesPageComponent {
   readonly globalIndex = computed<number>(() => {
     const index = this.selectedStudentIndex();
     if (index < 0) return -1;
-    const displayedPage = this.response()?.pagination.page ?? this.page();
-    return displayedPage * this.pageSize + index;
+    // Use the size of the response being shown: right after a size change it can still be the old one.
+    const pagination = this.response()?.pagination;
+    return (pagination?.page ?? this.page()) * (pagination?.size ?? this.pageSize()) + index;
   });
 
   readonly hasPreviousStudent = computed(
@@ -454,6 +500,25 @@ export class CohortGradesPageComponent {
   );
 
   readonly breakdown = this.gradesService.breakdown(this.breakdownContext);
+
+  /**
+   * A correction is made on another screen (or another tab), so the grades read when this page
+   * opened go stale: the "pending" count stayed until a manual refresh. The page reads them again in
+   * the background, keeping what is on screen, and at once when the tab is shown again.
+   */
+  private readonly keepFresh = pollEvery(
+    () => {
+      this.backgroundRead.set(true);
+      // The service keeps the pages it read: without dropping them the reload would return the old one.
+      this.gradesService.clearGradebookCache();
+      this.gradebookPage.reload();
+      if (this.selectedStudentId()) this.breakdown.reload();
+    },
+    {
+      intervalMs: GRADES_REFRESH_MS,
+      isBusy: () => this.gradebookPage.isLoading() || this.breakdown.isLoading(),
+    },
+  );
 
   readonly breakdownState = computed<BreakdownLoadState>(() => {
     if (this.breakdown.hasValue()) {
@@ -598,7 +663,7 @@ export class CohortGradesPageComponent {
           .prefetchGradebookPage({
             cohortId: cId,
             page: p + 1,
-            size: this.pageSize,
+            size: this.pageSize(),
             search: untracked(this.debouncedSearch).trim() || undefined,
             groupId: untracked(this.groupId).trim() || undefined,
           })
@@ -838,6 +903,15 @@ export class CohortGradesPageComponent {
     this.selectedStudentId.set(null);
     this.lastSelectedStudent.set(null);
     this.page.set(newPage);
+    this.shouldFocusResultsAfterLoad.set(true);
+  }
+
+  onPageSizeChange(newSize: number): void {
+    this.pendingDrawerSelection.set(null);
+    this.selectedStudentId.set(null);
+    this.lastSelectedStudent.set(null);
+    this.pageSize.set(newSize);
+    this.page.set(0);
     this.shouldFocusResultsAfterLoad.set(true);
   }
 

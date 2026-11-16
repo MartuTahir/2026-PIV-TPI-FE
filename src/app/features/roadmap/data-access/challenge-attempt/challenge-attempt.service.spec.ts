@@ -45,6 +45,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   /** What the balances of the student say; `undefined` while they have not loaded. */
   let balances:
     { courses: { courseId: string; lives: number; reservedLives?: number }[] } | undefined;
+  /** Whether the balances resource ended in error. */
+  let balancesFailed: boolean;
 
   const command: OpenAttemptCommand = {
     courseId: 'c-1',
@@ -66,6 +68,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     entryItems = vi.fn().mockReturnValue(of({ items: [], blocked: [] }));
     hasOpenAttempt = vi.fn().mockReturnValue(of(false));
     balances = undefined;
+    balancesFailed = false;
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
@@ -78,7 +81,19 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
           useValue: { currentUser: currentUserSignal, clearLocalSession },
         },
         { provide: ToastService, useValue: { info: toastInfo, error: toastError } },
-        { provide: AccountingService, useValue: { userAccounting: { value: () => balances } } },
+        {
+          provide: AccountingService,
+          useValue: {
+            userAccounting: {
+              hasValue: (): boolean => !balancesFailed && balances !== undefined,
+              // Like a resource in error, `value()` throws when the balances failed.
+              value: (): typeof balances => {
+                if (balancesFailed) throw new Error('balances failed');
+                return balances;
+              },
+            },
+          },
+        },
         { provide: Router, useValue: { navigate, events: navigationEvents } },
         { provide: Location, useValue: { back: locationBack } },
         {
@@ -207,12 +222,24 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         command,
         items: [shield],
         blocked: [],
+        otherRow: [],
+        row: 'PRACTICAL',
         acceptsItems: true,
         exact: false,
       });
       expect(service.isLocked('n-1')).toBe(true);
       httpTesting.expectNone(gateUrl);
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('names the items in another row and the row of a theoretical challenge (issue #2436)', () => {
+      entryItems.mockReturnValue(of({ items: [], blocked: [], otherRow: [shield] }));
+
+      service.open(theoretical);
+      passPrecheck();
+
+      expect(service.entryConfirmation()?.otherRow).toEqual([shield]);
+      expect(service.entryConfirmation()?.row).toBe('THEORETICAL');
     });
 
     it('opens the attempt once the student confirms', async () => {
@@ -411,6 +438,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         command: theoretical,
         items: null,
         blocked: [],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: true,
         exact: false,
       });
@@ -474,6 +503,35 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(service.entryConfirmation()).toBeNull();
     });
 
+    it('asks the attempt without the items when the student enters without them', () => {
+      entryItems.mockReturnValue(of({ items: [shield], blocked: [] }));
+      service.open(command);
+      passPrecheck();
+
+      service.enterWithoutItems(command);
+
+      expect(service.entryConfirmation()).toBeNull();
+      httpTesting.expectOne(gateUrl).flush({
+        data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+      httpTesting
+        .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+        .flush({ attempt_id: 'att-8', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+    });
+
+    it('answers only the question of the screen that enters without items', () => {
+      entryItems.mockReturnValue(of({ items: [shield], blocked: [] }));
+      const asked = { ...theoretical };
+      service.open(asked);
+      passPrecheck();
+
+      service.enterWithoutItems({ ...theoretical });
+      expect(service.entryConfirmation()?.command).toBe(asked);
+      httpTesting.expectNone(gateUrl);
+    });
+
     it('asks for nothing when the student cancels, and a new click asks again', () => {
       entryItems.mockReturnValue(of({ items: [shield], blocked: [] }));
       service.open(theoretical);
@@ -500,7 +558,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(service.isLocked('n-1')).toBe(true);
       expect(service.checkingEntry()).toBe(true);
 
-      reading.next({ items: [], blocked: [], acceptsItems: true, exact: false });
+      reading.next({ items: [], blocked: [], otherRow: [], acceptsItems: true, exact: false });
       reading.complete();
       httpTesting.expectNone(gateUrl);
       expect(service.checkingEntry()).toBe(false);
@@ -508,6 +566,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         command,
         items: [],
         blocked: [],
+        otherRow: [],
+        row: 'PRACTICAL',
         acceptsItems: true,
         exact: false,
       });
@@ -589,7 +649,13 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       passPrecheck();
 
       service.cancelEntry();
-      reading.next({ items: [shield], blocked: [], acceptsItems: true, exact: false });
+      reading.next({
+        items: [shield],
+        blocked: [],
+        otherRow: [],
+        acceptsItems: true,
+        exact: false,
+      });
       reading.complete();
 
       expect(service.entryConfirmation()).toBeNull();
@@ -608,6 +674,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         command: theoretical,
         items: [],
         blocked: [],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: true,
         exact: false,
       });
@@ -747,6 +815,14 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
     it('keeps the plain sentence while the balances have not loaded', () => {
       balances = undefined;
+
+      blockByLives();
+
+      expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No tenés vidas disponibles'));
+    });
+
+    it('keeps the plain sentence when the balances ended in error, instead of failing', () => {
+      balancesFailed = true;
 
       blockByLives();
 
@@ -1110,6 +1186,25 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
   }
 
+  it('keeps a start refused as outside the audience for its screen, without a global toast', () => {
+    openConfirmed(theoretical);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: '/errors/challenge-not-available-for-student',
+        title: 'Challenge not available',
+        status: 403,
+        code: 'CHALLENGE_NOT_AVAILABLE_FOR_STUDENT',
+      },
+      { status: 403, statusText: 'Forbidden' },
+    );
+
+    expect(service.notAvailableFor()).toEqual({ challengeId: 'chal-1' });
+    expect(toastError.mock.calls.length).toBe(errorsBeforeMotor);
+  });
+
   it('shows the gate reason the Motor forwards on student-not-eligible, without a global toast', () => {
     openConfirmed(theoretical);
     skipTheGate();
@@ -1146,6 +1241,67 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
 
     expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No disponible por ahora'));
+  });
+
+  it('explains that no life is free when Accounting refuses the life at stake (#438)', () => {
+    openConfirmed(theoretical);
+    skipTheGate();
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/accounting-reservation-rejected',
+        title: 'Conflict',
+        status: 409,
+        detail: 'Accounting rejected the reservation for this attempt.',
+        reason: 'INSUFFICIENT_LIVES',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastError).toHaveBeenCalledWith(
+      'Este intento arriesga una vida y no te queda ninguna libre. Vas a poder intentarlo de nuevo cuando tengas una vida libre.',
+    );
+    expect(navigate).not.toHaveBeenCalled();
+    expect(service.opening()).toBe(false);
+  });
+
+  it('shows the insufficient-lives text even when the balances failed to load (#438)', () => {
+    balancesFailed = true;
+    openConfirmed(theoretical);
+    skipTheGate();
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/accounting-reservation-rejected',
+        title: 'Conflict',
+        status: 409,
+        reason: 'INSUFFICIENT_LIVES',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastError).toHaveBeenCalledWith(
+      'Este intento arriesga una vida y no te queda ninguna libre. Vas a poder intentarlo de nuevo cuando tengas una vida libre.',
+    );
+  });
+
+  it('keeps the generic message for any other Accounting refusal', () => {
+    openConfirmed(theoretical);
+    skipTheGate();
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/accounting-reservation-rejected',
+        title: 'Conflict',
+        status: 409,
+        reason: 'ACCOUNT_INACTIVE',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastError).toHaveBeenCalledWith(
+      'Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.',
+    );
   });
 
   it('tells the student to configure the Git provider named by the business code', () => {
@@ -1848,6 +2004,25 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
 
       expect(handoff.progress()?.failure).toContain('vidas');
+    });
+
+    it('explains on the screen that no life is free when Accounting refuses it (#438)', async () => {
+      openConfirmed(command);
+      await Promise.resolve();
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: 'https://tpi.utn.frc/errors/accounting-reservation-rejected',
+          title: 'Conflict',
+          status: 409,
+          reason: 'INSUFFICIENT_LIVES',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      expect(handoff.progress()?.failure).toBe(
+        'Este intento arriesga una vida y no te queda ninguna libre. Vas a poder intentarlo de nuevo cuando tengas una vida libre.',
+      );
     });
 
     it('keeps the request alive when the preparing screen is left and announces the attempt', async () => {

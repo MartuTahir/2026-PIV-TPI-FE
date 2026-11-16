@@ -53,7 +53,7 @@
             )
           "
           [value]="draft().dayRule"
-          [disabled]="locked()"
+          [disabled]="locked() || !draft().groups[group].enabled"
           [error]="fieldError('dailyStreak.dayRule') ? (fieldError('dailyStreak.dayRule') | t) : ''"
           (valueChange)="updateRule($event)"
         />
@@ -62,39 +62,20 @@
         @for (field of fields[group]; track field) {
           <generic-input
             type="number"
+            [stepper]="false"
             [label]="'courses.streaks.fields.' + field | t"
             [value]="draft().groups[group].values[field] ?? ''"
             [min]="minimum(field)"
+            [max]="maximum(field)"
             [step]="1"
             [required]="true"
-            [disabled]="locked()"
+            [disabled]="locked() || !draft().groups[group].enabled"
             [error]="fieldError(group + '.' + field) ? (fieldError(group + '.' + field) | t) : ''"
             (valueChange)="updateNumber(group, field, $event)"
           />
         }
       </div>
     </section>
-  }
-
-  @if (mutationError()) {
-    <generic-callout tone="danger" [title]="'courses.streaks.settings.errorTitle' | t" role="alert">
-      <p>{{ mutationError() }}</p>
-    </generic-callout>
-  }
-  @if (!readOnly()) {
-    <div class="actions">
-      <generic-button
-        variant="ghost"
-        destructive
-        [disabled]="saving() || !dirty()"
-        (click)="discard()"
-      >
-        {{ 'courses.streaks.settings.discard' | t }}
-      </generic-button>
-      <generic-button [disabled]="saving() || !dirty()" (click)="submit()">
-        {{ (saving() ? 'courses.streaks.settings.saving' : 'courses.streaks.settings.save') | t }}
-      </generic-button>
-    </div>
   }
 </div>
 <generic-confirm-modal

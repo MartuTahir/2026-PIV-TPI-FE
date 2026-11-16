@@ -193,7 +193,8 @@ export interface AttemptSettlementTimeout {
   verdict?: AttemptVerdict;
   /**
    * `unconfirmed`: Accounting answered that the account's ledgers do not exist (404), so waiting
-   * would not help and nothing can be confirmed.
+   * would not help and nothing can be confirmed; or Motor reports that Accounting rejected the
+   * liquidation (`accountingRejection`), so the movements will not come.
    * `unverified`: the result is final but the attempt predates lives tracking (Motor reports its
    * life outcome as `UNVERIFIED`), so no lives effect exists to report and nothing arrives by
    * waiting. Absent: the movements were only late.
@@ -437,11 +438,29 @@ function motorCoinsOf(motor: MotorAttemptResult): number | null {
 }
 
 /**
+ * Whether Motor reports Accounting's answer on the liquidation, applied or rejected (Motor #491).
+ * Accounting names Motor as the source for "was this attempt settled" (Accounting #399).
+ */
+function liquidationAnswered(motor: MotorAttemptResult): boolean {
+  return !!motor.accountingSettlement || !!motor.accountingRejection;
+}
+
+/**
+ * Whether this Motor sends the liquidation fields, as null while Accounting has not answered. Motor
+ * versions that predate them omit the keys: the wait then guesses from the ledgers alone.
+ */
+function reportsLiquidation(motor: MotorAttemptResult): boolean {
+  return 'accountingSettlement' in motor || 'accountingRejection' in motor;
+}
+
+/**
  * Whether the ledgers already hold everything the attempt leaves in them, so the wait can end.
- * The coins are in when the ledger has the attempt's entry Motor announced (none is expected when
- * Motor awarded 0; any coins or lives entry counts while Motor hides the amount). On a failed
- * attempt the life is in when the lives ledger has its entry, or when Motor (read again by its own
- * wait) says a consumed item absorbed the failure.
+ * Motor's newest answer ends it first when it reports Accounting's answer on the liquidation
+ * (see {@link liquidationAnswered}); without it, the ledgers are read as follows. The coins are in
+ * when the ledger has the attempt's entry Motor announced (none is expected when Motor awarded 0;
+ * any coins or lives entry counts while Motor hides the amount). On a failed attempt the life is
+ * in when the lives ledger has its entry, or when Motor (read again by its own wait) says a
+ * consumed item absorbed the failure.
  * @param movements the movements read
  * @param motor     Motor's answer for the attempt when its correction ended
  * @param current   Motor's newest answer, which may name the shield the first one did not
@@ -452,6 +471,7 @@ function isSettled(
   motor: MotorAttemptResult,
   current: MotorAttemptResult = motor,
 ): boolean {
+  if (liquidationAnswered(current)) return true;
   const motorCoins = motorCoinsOf(motor);
   const failed = verdictOf(motor.verdict) === 'failed';
   // A 404 does not heal by asking again (wrong course, or no account yet). The wait stops only
@@ -620,26 +640,29 @@ export class AttemptSettlementService {
     // Without a cohort there is no account to read: say it cannot be confirmed instead of guessing one.
     if (!cohort) return of(unconfirmedOf(motor));
     return defer(() => {
-      // Motor's newest answer. Motor names the consumed shield only once Accounting settles, so on
-      // a failed attempt a wait of its own reads Motor again. It runs beside the ledgers' wait and
-      // ends with it: a slow or failing Motor never fails a ledger ask.
+      // Motor's newest answer. Motor names the consumed shield and Accounting's answer on the
+      // liquidation only once Accounting settles, so a wait of its own reads Motor again: on a
+      // failed attempt, and on any attempt when this Motor sends the liquidation fields. It runs
+      // beside the ledgers' wait and ends with it: a slow or failing Motor never fails a ledger ask.
       let current = motor;
-      const shield$ =
-        verdictOf(motor.verdict) === 'failed' && !shieldAbsorbedFailure(motor)
+      const awaitsShield = verdictOf(motor.verdict) === 'failed' && !shieldAbsorbedFailure(motor);
+      const awaitsLiquidation = reportsLiquidation(motor) && !liquidationAnswered(motor);
+      const motor$ =
+        awaitsShield || awaitsLiquidation
           ? pollUntil<MotorAttemptResult>(
               this.readAttempt(challengeId, attemptId).pipe(
                 tap((read: MotorAttemptResult | undefined) => {
                   if (read) current = read;
                 }),
               ),
-              shieldAbsorbedFailure,
+              read => shieldAbsorbedFailure(read) || liquidationAnswered(read),
             ).pipe(ignoreElements())
           : EMPTY;
       const ledgers$ = pollUntil(
         this.readLedgers(cohort, attemptId, ledgerWindowOf(motor)),
         movements => isSettled(movements, motor, current),
       );
-      return merge(shield$, ledgers$).pipe(
+      return merge(motor$, ledgers$).pipe(
         take(1),
         // The account is read once, when the wait is over: its lives are the ones to show.
         switchMap(movements => this.withAccount(cohort, movements, motor, attemptId, current)),
@@ -712,6 +735,11 @@ export class AttemptSettlementService {
       maxLives,
       ...experienceOf(motor),
     });
+    // Accounting rejected the liquidation: its movements will not come, so nothing can be confirmed.
+    // A confirmation wins over a rejection: then the ledgers hold the attempt's movements.
+    if (current.accountingRejection && !current.accountingSettlement) {
+      return timedOut('unconfirmed');
+    }
     if (!movements) return timedOut();
     // Neither the coins nor the lives could be read: a 404 will not change, a failure may be late.
     if (movements.coinsUnavailable && movements.livesUnavailable) {

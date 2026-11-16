@@ -1,16 +1,18 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { OverlayContainer } from '@angular/cdk/overlay';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericPagination } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import { API } from '../../../../core/config/api.config';
 import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AdminUser } from '../../data-access/admin-users.model';
 import { SEARCH_DEBOUNCE_MS, UsersListPageComponent } from './users-list-page.component';
 
@@ -60,10 +62,20 @@ describe('UsersListPageComponent', () => {
   const firstCells = (): string[] =>
     rows().map(row => row.querySelector('.user-name')?.textContent?.trim() ?? '');
 
+  const directoryPage = (req: { url: string }): boolean => req.url === API.users;
+
   async function load(users: AdminUser[]): Promise<void> {
-    http.expectOne(API.users).flush(users);
+    http.expectOne(directoryPage).flush({
+      items: users,
+      page: 0,
+      size: 100,
+      totalElements: users.length,
+      totalPages: 1,
+    });
     await fixture.whenStable();
   }
+
+  const isAdmin = signal(true);
 
   beforeEach(() => {
     canEdit = true;
@@ -88,6 +100,8 @@ describe('UsersListPageComponent', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    isAdmin.set(true);
+    Object.assign(TestBed.inject(TokenStoreService), { isAdmin: () => isAdmin() });
     fixture = TestBed.createComponent(UsersListPageComponent);
     const router = TestBed.inject(Router);
     routerNavigateSpy = vi.spyOn(router, 'navigate');
@@ -192,6 +206,18 @@ describe('UsersListPageComponent', () => {
     expect(sizes.every(size => size === 'md')).toBe(true);
   });
 
+  it('drops ADMIN from the URL filter for someone who cannot see administrators', async () => {
+    isAdmin.set(false);
+    await load(buildUsers(25));
+    fixture.componentRef.setInput('role', 'ADMIN');
+    await fixture.whenStable();
+    // The select does not offer ADMIN, so the filter is empty and nothing hides the other users.
+    expect(
+      (fixture.componentInstance as unknown as { roleFilter: () => string[] }).roleFilter(),
+    ).toEqual([]);
+    expect(rows().length).toBe(10);
+  });
+
   it('ignores unknown role values from the URL', async () => {
     await load(buildUsers(25));
     fixture.componentRef.setInput('role', 'FOO,ADMIN');
@@ -218,7 +244,7 @@ describe('UsersListPageComponent', () => {
   });
 
   it('offers a retry when loading fails', async () => {
-    const request = http.expectOne(API.users);
+    const request = http.expectOne(directoryPage);
     // The callout below is the only message: the request asks for no global toast.
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush('boom', { status: 500, statusText: 'Server Error' });
@@ -337,12 +363,83 @@ describe('UsersListPageComponent', () => {
     expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–10 de 25 usuarios');
   });
 
-  it('does not offer a page size selector: the row count is fixed at 10', async () => {
-    await load(buildUsers(25));
-    expect(host().querySelector('.page-size')).toBeNull();
-    expect(rows().length).toBe(10);
-    const summary = host().querySelector('.tpi-pager-summary')?.textContent ?? '';
-    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–10 de 25 usuarios');
+  describe('rows per page', () => {
+    // The page-size picker is a generic-select (kit 0.19), not a native <select>: drive the pager itself.
+    const pager = (): GenericPagination =>
+      fixture.debugElement.query(By.directive(GenericPagination))
+        .componentInstance as GenericPagination;
+    const pick = async (size: string): Promise<void> => {
+      // The real pager sequence: the picked option goes through pickPageSize.
+      pager().pickPageSize(size);
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const summary = (): string =>
+      (host().querySelector('.tpi-pager-summary')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+    it('offers 10, 20 and 50 rows with 10 selected', async () => {
+      await load(buildUsers(25));
+      expect(
+        pager()
+          .sizeOptions()
+          .map(option => option.value),
+      ).toEqual(['10', '20', '50', 'custom']);
+      expect(pager().pageSize()).toBe(10);
+    });
+
+    it('shows more rows when the URL asks for a bigger size', async () => {
+      await load(buildUsers(25));
+      fixture.componentRef.setInput('size', '20');
+      await fixture.whenStable();
+      expect(rows().length).toBe(20);
+      expect(summary()).toBe('Mostrando 1–20 de 25 usuarios');
+    });
+
+    it('accepts a typed size like 7', async () => {
+      await load(buildUsers(25));
+      fixture.componentRef.setInput('size', '7');
+      await fixture.whenStable();
+      expect(rows().length).toBe(7);
+    });
+
+    it.each(['0', '101', '2.5', 'abc'])('ignores the invalid size %s', async size => {
+      await load(buildUsers(25));
+      fixture.componentRef.setInput('size', size);
+      await fixture.whenStable();
+      expect(rows().length).toBe(10);
+    });
+
+    it('writes the picked size to the URL, and nothing for the default one', async () => {
+      await load(buildUsers(25));
+      await pick('20');
+      expect(routerNavigateSpy).toHaveBeenLastCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { size: '20', page: null } }),
+      );
+      fixture.componentRef.setInput('size', '20');
+      await fixture.whenStable();
+      await pick('10');
+      expect(routerNavigateSpy).toHaveBeenLastCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { size: null, page: null } }),
+      );
+    });
+
+    it('shows one skeleton row per row of the chosen size while loading', async () => {
+      fixture.componentRef.setInput('size', '20');
+      fixture.detectChanges();
+      expect(host().querySelectorAll('.table-skeleton generic-skeleton').length).toBe(20);
+      await load(buildUsers(3));
+    });
+
+    it('returns to the first page when the size changes', async () => {
+      await load(buildUsers(25));
+      fixture.componentRef.setInput('page', '3');
+      await fixture.whenStable();
+      expect(rows().length).toBe(5);
+      await pick('20');
+      expect(summary()).toMatch(/^Mostrando 1–/);
+    });
   });
 
   it('names the actions button of each row after its user', async () => {
@@ -752,7 +849,7 @@ describe('UsersListPageComponent', () => {
 
   describe('error handling messages (ERR-069)', () => {
     it('shows network connection advice when status is 0', async () => {
-      const req = http.expectOne(API.users);
+      const req = http.expectOne(directoryPage);
       req.error(new ProgressEvent('error'), { status: 0 });
       fixture.detectChanges();
       await fixture.whenStable();
@@ -761,7 +858,7 @@ describe('UsersListPageComponent', () => {
     });
 
     it('shows server failure advice when request fails with 500 ApiError', async () => {
-      const req = http.expectOne(API.users);
+      const req = http.expectOne(directoryPage);
       req.flush(
         { type: 'about:blank', title: 'Internal Server Error', status: 500, detail: 'db down' },
         {

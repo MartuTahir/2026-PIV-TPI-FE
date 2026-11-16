@@ -14,6 +14,7 @@ import {
   type PodiumSceneFactory,
   type PodiumSceneHandle,
 } from './podium-scene.loader';
+import { PodiumScore } from './podium-score';
 import type { PodiumAvatar } from './podium-scene/podium-avatar';
 import { RankingPodium3dComponent } from './ranking-podium-3d.component';
 import type { RankingPodiumStageStep } from './ranking-podium-3d.models';
@@ -165,12 +166,63 @@ describe('RankingPodium3dComponent', () => {
     render(STEPS);
 
     expect(el.querySelector('.podium3d-stage')?.getAttribute('aria-hidden')).toBe('true');
-    expect(el.querySelector('section')?.getAttribute('aria-label')).toBe(
-      'Podio 3D de los tres primeros puestos',
+    expect(el.querySelector('section')?.getAttribute('aria-label')).toBe('Podio 3D del ranking');
+  });
+
+  it('announces relative places without awarding medals to ranks outside the top three', () => {
+    render(
+      STEPS.map((step, i) => ({
+        ...step,
+        position: 86 + i,
+        label: `Student ${i}`,
+        others: 0,
+        medalKey: i === 1 ? 'ranking.page.you' : 'ranking.settings.previousPosition',
+      })),
     );
+    expect(el.querySelector('h2')?.textContent).toBe('Podio 3D del ranking');
+    expect(el.querySelectorAll('.podium3d-medal')).toHaveLength(0);
+    expect(el.querySelector('.podium3d-card.me')?.textContent).toContain('87.º puesto · Vos');
+  });
+
+  it('assigns medals by real position instead of pedestal slot', () => {
+    render(STEPS.map((step, i) => ({ ...step, position: i + 2, label: `Student ${i}` })));
+    expect(
+      [...el.querySelectorAll('.podium3d-medal')].map(item => item.textContent?.trim()),
+    ).toEqual(['🥈', '🥉']);
   });
 
   describe('scene', () => {
+    it('keeps the music toggle enabled when a superseded request settles last', async () => {
+      let finishOlder!: (result: undefined) => void;
+      const older = new Promise<undefined>(resolve => {
+        finishOlder = resolve;
+      });
+      const enable = vi
+        .spyOn(PodiumScore.prototype, 'enable')
+        .mockReturnValueOnce(older)
+        .mockResolvedValueOnce(true);
+      try {
+        render(STEPS);
+        await fixture.whenStable();
+        const notify = vi.mocked(scene.setPresentationListener).mock.calls[0][0]!;
+        notify({ tier: 'gold', progress: 0 });
+        fixture.detectChanges();
+        const sound = el.querySelector<HTMLButtonElement>('.podium-cinema-sound')!;
+        sound.click();
+        sound.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(sound.getAttribute('aria-pressed')).toBe('true');
+
+        finishOlder(undefined);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(sound.getAttribute('aria-pressed')).toBe('true');
+      } finally {
+        enable.mockRestore();
+      }
+    });
+
     it('ends a presentation when the full ranking panel opens', async () => {
       render(STEPS);
       await fixture.whenStable();

@@ -18,10 +18,14 @@ export const MANAGE_MARKET_SECTION_PATHS: Readonly<Record<ManageMarketSection, s
   movements: 'movements',
 };
 
+/**
+ * The tabs of the header, in the student market's order (without its showcase), then the movements
+ * of the course, which only the staff reads.
+ */
 const SECTIONS: readonly ManageMarketSection[] = [
   'store',
-  'goals',
   'auctions',
+  'goals',
   'chests',
   'movements',
 ];

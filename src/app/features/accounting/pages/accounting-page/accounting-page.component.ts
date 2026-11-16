@@ -6,7 +6,6 @@ import {
   computed,
   effect,
   inject,
-  input,
   linkedSignal,
   signal,
   viewChild,
@@ -23,10 +22,12 @@ import {
   GenericItemIcon,
   GenericSectionCard,
   GenericPageLoading,
+  GenericNavTabLink,
+  GenericNavTabs,
   GenericSkeleton,
-  GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
+import type { GenericNavTabItem } from '@2026-p4-fe/ui';
 
 import { map } from 'rxjs';
 
@@ -70,7 +71,12 @@ import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { RoadmapXpApiService } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import type { BackendXpMovement } from '../../data-access/roadmap-http/roadmap-xp-api.service';
+import {
+  lastAccessedCourseId,
+  recordCourseAccess,
+} from '../../../courses/data-access/course-access.util';
 import { courseSwitcherNames } from './course-switcher-names';
+import { scrollContainerOf } from '../../../../core/utils/scroll-to-top';
 import { toItemLedgerEntries, withItemOrigins } from '../../data-access/item-ledger';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
 import {
@@ -80,11 +86,10 @@ import {
 } from '../../data-access/movement-item';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
-import {
-  EconomyNavComponent,
-  economyPath,
-} from '../../../../core/layout/economy-nav/economy-nav.component';
+import { isBagRow, type BagRow } from '../../data-access/equip-layout';
+import { economyPath } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
+import { StudentWalletHeroComponent } from '../../ui/student-wallet-hero/student-wallet-hero.component';
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { ResourceAmountComponent } from '../../ui/resource-amount/resource-amount.component';
@@ -161,7 +166,7 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 /**
  * Container page: economy of the current user. A course switcher drives the
  * lives / coins / XP strip, the wallet (latest movements and auctions + compact inventory),
- * the full list of movements and the full inventory with drag and drop. "Mercado" leads to
+ * the full list of movements and the full inventory with drag and drop. "Tienda" leads to
  * the market of the course.
  */
 @Component({
@@ -180,12 +185,13 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     AccountingLoadErrorComponent,
     CourseSwitcherComponent,
     GenericPageLoading,
+    GenericNavTabLink,
+    GenericNavTabs,
     GenericSkeleton,
-    GenericSubtitle,
     GenericTitle,
     EconomyInventoryComponent,
-    EconomyNavComponent,
     EconomyStatsComponent,
+    StudentWalletHeroComponent,
     ResourceAmountComponent,
     WalletInventoryPanelComponent,
     WalletMovementsComponent,
@@ -205,21 +211,33 @@ export class AccountingPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly logger = inject(LoggerService);
   private readonly storage = inject(OrganizationScopedStorageService);
 
+  protected readonly movementsPath = computed(() => economyPath(null, 'movements'));
+
   /**
-   * The course, when the page is embedded in a course (`/courses/:id/inventory`):
-   * it wins over `?course=`, and the course picker is hidden.
+   * The two sections the links next to the title lead to (the full list belongs to the wallet).
+   * The course travels in `?course=`, so the student keeps looking at the same one.
    */
-  readonly embeddedCourseId = input<string>();
-  /** Root of the embedded hub; `null` for the global `/accounting`. */
-  protected readonly base = computed(() => {
-    const id = this.embeddedCourseId();
-    return id ? `/courses/${encodeURIComponent(id)}/inventory` : null;
+  protected readonly sectionItems = computed((): GenericNavTabItem[] => {
+    const course = this.selected()?.courseId;
+    const queryParams = course ? { course } : undefined;
+    return (['wallet', 'inventory'] as const).map(section => {
+      const link = economyPath(null, section);
+      return {
+        id: section,
+        label: this.label(
+          section === 'wallet' ? 'accounting.nav.wallet' : 'accounting.nav.inventory',
+        ),
+        href: link,
+        link,
+        queryParams,
+      };
+    });
   });
-  protected readonly movementsPath = computed(() => economyPath(this.base(), 'movements'));
-  protected readonly walletPath = computed(() => economyPath(this.base(), 'wallet'));
+  protected readonly walletPath = computed(() => economyPath(null, 'wallet'));
 
   /** Cohorts of the student in Course: the list of courses the page offers. */
   protected readonly cohorts = this.data.cohorts;
@@ -236,6 +254,8 @@ export class AccountingPageComponent {
   );
   protected readonly isInventory = computed(() => this.view() === 'inventory');
   protected readonly isMovements = computed(() => this.view() === 'movements');
+  /** Section the switch marks: the full list of movements counts as the wallet. */
+  protected readonly economySection = computed(() => (this.isInventory() ? 'inventory' : 'wallet'));
 
   /** Movements the full list shows (`?scope=auctions` for the auctions only). */
   protected readonly scope = toSignal(
@@ -263,7 +283,7 @@ export class AccountingPageComponent {
       case 'inventory':
         return {
           label: this.label('accounting.page.inventory'),
-          href: economyPath(this.base(), 'inventory'),
+          href: economyPath(null, 'inventory'),
         };
       case 'movements':
         return {
@@ -277,13 +297,8 @@ export class AccountingPageComponent {
     }
   });
   constructor() {
-    inject(BreadcrumbService).bindPageCrumbs(() => {
-      // Inside a course, the course header already names it.
-      if (this.embeddedCourseId()) return [];
-      // The picker's name, so two cohorts of the same subject also read apart in the crumb.
-      const course = this.switcherName();
-      return [{ label: this.section().label }, ...(course ? [{ label: course }] : [])];
-    });
+    // Billetera is a global section: the course is in the switcher, not in the trail.
+    inject(BreadcrumbService).bindPageCrumbs(() => [{ label: this.section().label }]);
     // The screen never shows the request id: it goes to the logs, where support finds the case.
     // The effects run after construction, once the errors below are defined.
     effect(() => this.logLoadError('courses', this.coursesError()));
@@ -296,13 +311,14 @@ export class AccountingPageComponent {
       this.storage.setSessionItem(COURSE_STORAGE_FEATURE, COURSE_STORAGE_KEY, courseId);
     });
 
-    // One page draws the three views, so the window keeps the scroll of the view left behind
+    // One page draws the three views, so the shell keeps the scroll of the view left behind
     // (e.g. "Ver más" at the bottom of the wallet): each new view starts at its top.
     let shownView: AccountingView | null = null;
     effect(() => {
       const view = this.view();
-      if (shownView !== null && shownView !== view && typeof window.scrollTo === 'function') {
-        window.scrollTo({ top: 0 });
+      const scroller = scrollContainerOf(this.host.nativeElement);
+      if (shownView !== null && shownView !== view && typeof scroller.scrollTo === 'function') {
+        scroller.scrollTo({ top: 0 });
       }
       shownView = view;
     });
@@ -395,24 +411,46 @@ export class AccountingPageComponent {
     { initialValue: null },
   );
   /**
+   * Row of the challenge the backpack was opened from (`?row=`). The entry question sends it next
+   * to `returnTo`, but it stands on its own: an address with only the row still places by it.
+   */
+  private readonly rowParam = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('row'))),
+    { initialValue: null },
+  );
+  /**
+   * The row of the challenge the student left: an item equipped here goes first to a row that
+   * serves that challenge (`firstFreeSlot`). Only a row the backpack has, and only for the course
+   * it was opened for, like the way back.
+   */
+  protected readonly preferredRow = computed((): BagRow | null => {
+    const row = this.rowParam();
+    const asked = this.courseParam();
+    const sameCourse = !!asked && this.activeCourseId() === asked;
+    return sameCourse && isBagRow(row) ? row : null;
+  });
+  /**
    * The way back to the challenge the student left to equip items, in the inventory only. The
    * address travels in the URL, so only an internal path is followed (`safeReturnUrl`).
    */
   protected readonly returnTo = computed(() => {
     // Only for the course it was opened for: another course is not the challenge's.
-    const asked = this.embeddedCourseId() ?? this.courseParam();
+    const asked = this.courseParam();
     const sameCourse = !!asked && this.activeCourseId() === asked;
     const url = this.isInventory() && sameCourse ? safeReturnUrl(this.returnParam()) : null;
     return url ? this.router.parseUrl(url) : null;
   });
 
   /**
-   * `returnTo` as it travels between the views of the page (wallet, movements, inventory), so a
-   * detour through the movements does not lose the way back; only an internal path goes on.
+   * The challenge the student came from, as it travels between the views of the page (wallet,
+   * movements, inventory), so a detour through the movements loses neither the way back nor the
+   * row its items go to. Each goes on by itself: only an internal path, and only a row the
+   * backpack has. Changing the course drops both (`onCourseChange`).
    */
-  private returnQuery(): { returnTo?: string } {
+  private returnQuery(): { returnTo?: string; row?: string } {
     const url = safeReturnUrl(this.returnParam());
-    return url ? { returnTo: url } : {};
+    const row = this.rowParam();
+    return { ...(url ? { returnTo: url } : {}), ...(isBagRow(row) ? { row } : {}) };
   }
 
   /**
@@ -424,16 +462,15 @@ export class AccountingPageComponent {
   );
 
   /**
-   * The course named by the URL; without one (or if it disappeared), the one last seen in the tab,
-   * and only then the first one. Embedded in a course there is no fallback: the page never reads
-   * or writes the wallet of a course other than the one in the URL.
+   * The course named by the URL; without one (or if it disappeared), the course opened last (so
+   * Billetera, opened from inside a course, shows that course), then the one last seen in the tab,
+   * and only then the first one.
    */
   protected readonly selected = computed((): CourseRef | undefined => {
     const courses = this.data.courses();
-    const embedded = this.embeddedCourseId();
-    if (embedded) return courses.find(c => c.courseId === embedded);
     return (
       courses.find(c => c.courseId === this.courseParam()) ??
+      courses.find(c => c.courseId === lastAccessedCourseId()) ??
       courses.find(c => c.courseId === this.rememberedCourse()) ??
       courses[0]
     );
@@ -734,10 +771,15 @@ export class AccountingPageComponent {
   protected movementsParams(scope: MovementScope): Record<string, string> {
     const courseId = this.activeCourseId();
     return {
-      ...(courseId && !this.base() ? { course: courseId } : {}),
+      ...(courseId ? { course: courseId } : {}),
       ...(scope === 'auctions' ? { scope } : {}),
       ...this.returnQuery(),
     };
+  }
+
+  /** Query params of the movements of coins, opened from the card of the balance. */
+  protected coinsMovementsParams(): Record<string, string> {
+    return { ...this.movementsParams('all'), resource: 'coins' };
   }
 
   /** Second line of a movement of the wallet: when it happened (the title already names its kind). */
@@ -763,9 +805,9 @@ export class AccountingPageComponent {
 
   protected goToInventory(): void {
     const courseId = this.activeCourseId();
-    void this.router.navigate([economyPath(this.base(), 'inventory')], {
+    void this.router.navigate([economyPath(null, 'inventory')], {
       queryParams: {
-        ...(courseId && !this.base() ? { course: courseId } : {}),
+        ...(courseId ? { course: courseId } : {}),
         ...this.returnQuery(),
       },
     });
@@ -782,10 +824,12 @@ export class AccountingPageComponent {
     if (courseId === this.activeCourseId()) {
       return;
     }
+    // The picked course is the one opened last: Billetera, Tienda and the rest open it next time.
+    recordCourseAccess(courseId);
     void this.router.navigate([], {
       relativeTo: this.route,
       // Another course is no longer the one of the challenge the student came from.
-      queryParams: { course: courseId, returnTo: null },
+      queryParams: { course: courseId, returnTo: null, row: null },
       queryParamsHandling: 'merge',
     });
   }
@@ -814,6 +858,8 @@ export class AccountingPageComponent {
             this.equipmentError.set(equipmentRejectionKey(result.rejected));
           }
           this.accounting.applyEquipped(result.items);
+          // A rejected unit means this screen was behind: a challenge may have spent it.
+          if (result.rejected.length > 0) this.accounting.reloadItems();
         },
         error: (error: unknown) => {
           this.savingEquipment.set(false);

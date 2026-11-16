@@ -3,6 +3,10 @@ import { Injectable } from '@angular/core';
 import {
   ITEM_EFFECTS,
   type AiRole,
+  type AiMode,
+  type AgentLevel,
+  isAiMode,
+  isAgentLevel,
   type ItemEffect,
   ICON_KEYS,
   LIVES_POLICIES,
@@ -37,6 +41,9 @@ export interface NodeDraftForm {
    * is a draft saved before this field.
    */
   readonly usesAi?: boolean | null;
+  /** How the AI helps and how far the agent goes; absent is a draft saved before the modes. */
+  readonly aiMode?: AiMode | null;
+  readonly agentLevel?: AgentLevel | null;
   /** Assistants of the node; `null` means it inherits the challenge's own. */
   readonly aiRoles?: AiRole[] | null;
   readonly availableFrom?: string;
@@ -45,7 +52,7 @@ export interface NodeDraftForm {
   readonly alwaysAvailable?: boolean;
   readonly allowedRetries?: number | null;
   readonly timeLimitMinutes?: number | null;
-  readonly allowedItemEffects?: ItemEffect[];
+  readonly allowedItemEffects?: ItemEffect[] | null;
   readonly ruleIds?: string[];
   readonly ruleMode?: 'AND' | 'OR';
 }
@@ -81,7 +88,7 @@ export interface NodeWizardDraft {
   readonly prerequisiteId?: string;
   readonly prerequisiteKind?: 'node' | 'section';
   readonly iconKey?: IconKey;
-  readonly allowedItemEffects?: ItemEffect[];
+  readonly allowedItemEffects?: ItemEffect[] | null;
   readonly rule?: RuleGroup;
   readonly ruleIds: string[];
   readonly ruleMode: 'AND' | 'OR';
@@ -221,6 +228,10 @@ function isNodeDraft(value: unknown): value is NodeDraft {
     (form['usesAi'] === undefined ||
       form['usesAi'] === null ||
       typeof form['usesAi'] === 'boolean') &&
+    (form['aiMode'] === undefined || form['aiMode'] === null || isAiMode(form['aiMode'])) &&
+    (form['agentLevel'] === undefined ||
+      form['agentLevel'] === null ||
+      isAgentLevel(form['agentLevel'])) &&
     (form['aiRoles'] === undefined ||
       form['aiRoles'] === null ||
       (Array.isArray(form['aiRoles']) &&

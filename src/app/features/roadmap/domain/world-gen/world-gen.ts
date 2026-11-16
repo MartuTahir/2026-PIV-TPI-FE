@@ -1,3 +1,5 @@
+import { placeRewardChestArea } from './reward-area-placement';
+import { hexPath } from './hex-path';
 import type { Biome, AttachmentType, ChallengeKind, Section } from './world-types';
 import type { IconKey } from '../../data-access/roadmap/roadmap.models';
 import { LIBRARIAN, type NpcCharacter } from '../npc/npc-dialogue';
@@ -300,6 +302,8 @@ export interface Cloud {
   model: string;
 }
 export interface WorldLayout {
+  /** Dedicated reward clearing and its approach, always in the open starting stretch. */
+  rewardChestArea?: RewardChestArea;
   tiles: TileRef[];
   waters: TileRef[];
   roads: Placed[];
@@ -325,6 +329,13 @@ export interface WorldLayout {
   spawn: TileRef;
   boundR: number; // island radius in tiles for clamp
   biome: Biome;
+}
+
+export interface RewardChestArea {
+  entry: TileRef;
+  chest: TileRef;
+  tiles: TileRef[];
+  connection: TileRef[];
 }
 
 export function colorFor(color: string | undefined): BuildingColor {
@@ -361,7 +372,18 @@ function pickStreetRows(field: TileRef[]): { r: number; from: number; len: numbe
   return picked;
 }
 
-export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
+/**
+ * @param u the section the world is generated for
+ * @param subjectId the subject of the section; with the section id, it seeds the generation
+ * @param placeChest picks the reward chest area; specs pass a variant to steer where it lands,
+ * since the test runner cannot mock a relative module
+ * @returns the world layout of the section
+ */
+export function genSectionWorld(
+  u: Section,
+  subjectId: string,
+  placeChest: typeof placeRewardChestArea = placeRewardChestArea,
+): WorldLayout {
   const rand = rng(hash(`${subjectId}:${u.id}`));
   const color = colorFor(u.color);
   const biome = biomeOf(u);
@@ -386,15 +408,22 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
 
   const roadEdges = new Map<string, Set<string>>();
   const roadGroups = new Map<string, string>();
-  const connect = (q1: number, r1: number, q2: number, r2: number, group: string): void => {
+  const connect = (
+    q1: number,
+    r1: number,
+    q2: number,
+    r2: number,
+    group: string,
+    preserveGroups = false,
+  ): void => {
     const k1 = key(q1, r1);
     const k2 = key(q2, r2);
     if (!roadEdges.has(k1)) roadEdges.set(k1, new Set());
     if (!roadEdges.has(k2)) roadEdges.set(k2, new Set());
     roadEdges.get(k1)!.add(k2);
     roadEdges.get(k2)!.add(k1);
-    if (!roadGroups.has(k1) || group === '__start') roadGroups.set(k1, group);
-    if (!roadGroups.has(k2) || group === '__start') roadGroups.set(k2, group);
+    if (!roadGroups.has(k1) || (!preserveGroups && group === '__start')) roadGroups.set(k1, group);
+    if (!roadGroups.has(k2) || (!preserveGroups && group === '__start')) roadGroups.set(k2, group);
   };
 
   const roads: Placed[] = [];
@@ -707,7 +736,9 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     });
   }
 
-  // 6. Island body: surround roads and buildings with grass (roads have no grass underneath)
+  // 6. Surround every road and building, including districts added after the first generation.
+  // ponytail: no fixed 260-tile cap; the ceiling is one 6-neighbor ring around the deduplicated
+  // corePlots snapshot (bounded by the unit's road and building footprint), plus <= 3 peninsulas (<= 27 tiles).
   const roadKeySet = new Set(roadEdges.keys());
   const corePlots = [
     ...tiles.values(),
@@ -717,7 +748,6 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     }),
   ];
   for (const t of corePlots) {
-    if (tiles.size > 260) break;
     for (const [dq, dr] of NB) {
       const nq = t.q + dq;
       const nr = t.r + dr;
@@ -746,12 +776,81 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     }
   }
 
+  // Select an accessible boundary only after the original island and portals are complete.
+  // The approach converts existing land to road without changing walkable connectivity.
+  const rewardOccupied = [...modules, ...attachments, ...portals, { q: endQ, r: endR }];
+  const rewardChestArea = placeChest({
+    walkable: [...tiles.values(), ...roads],
+    occupied: rewardOccupied,
+    spawn,
+    marketDoor: mkDoor,
+  });
+  const approachBlocked = new Set(rewardOccupied.map(t => key(t.q, t.r)));
+  const shorePath = hexPath(mkDoor, rewardChestArea.entry, {
+    walkable: new Set([...tiles.keys(), ...roadKeySet]),
+    road: roadKeySet,
+    blocked: t => approachBlocked.has(key(t.q, t.r)),
+  });
+  if (!shorePath) throw new Error('Reward chest approach is unreachable from the market');
+  const first = rewardChestArea.connection[0];
+  const approachDq = first.q - rewardChestArea.entry.q;
+  const approachDr = first.r - rewardChestArea.entry.r;
+  const rewardApproach = [
+    mkDoor,
+    ...shorePath,
+    ...rewardChestArea.connection,
+    {
+      q: rewardChestArea.chest.q - approachDq,
+      r: rewardChestArea.chest.r - approachDr,
+    },
+    rewardChestArea.chest,
+  ];
+  const rewardReserved = new Set(
+    [...rewardChestArea.tiles, ...rewardApproach].map(t => key(t.q, t.r)),
+  );
+  const rewardClearance = new Set(rewardReserved);
+  for (const t of [...rewardChestArea.tiles, ...rewardApproach]) {
+    for (const [dq, dr] of NB) rewardClearance.add(key(t.q + dq, t.r + dr));
+  }
+  for (const k of rewardReserved) taken.add(k);
+  for (const t of rewardChestArea.tiles) put(t.q, t.r);
+  for (let i = 1; i < rewardApproach.length; i++) {
+    const a = rewardApproach[i - 1];
+    const b = rewardApproach[i];
+    connect(a.q, a.r, b.q, b.r, '__start', true);
+  }
+  const roadIndices = new Map(roads.map((road, index) => [key(road.q, road.r), index]));
+  for (const t of rewardApproach) {
+    const k = key(t.q, t.r);
+    const connections = [...(roadEdges.get(k) ?? [])].map(nk => {
+      const [q, r] = nk.split(',').map(Number);
+      return NB.findIndex(([dq, dr]) => q - t.q === dq && r - t.r === dr);
+    });
+    const info = getRoadModelAndRot(connections);
+    roadKeySet.add(k);
+    // Keep the terrain footprint for subsequent scenery generation; omit road underlays
+    // from the returned terrain instead so extending the path does not move other landmarks.
+    const road = {
+      ...t,
+      model: info.model,
+      ox: 0,
+      oz: 0,
+      rotY: info.rotY,
+      group: roadGroups.get(k) ?? '__start',
+    };
+    const index = roadIndices.get(k);
+    if (index === undefined) {
+      roadIndices.set(k, roads.length);
+      roads.push(road);
+    } else roads[index] = road;
+  }
+
   // Reserve of outer islets
   const islets: TileRef[] = [];
   const isletSeen = new Set<string>();
   const iput = (q: number, r: number): void => {
     const k = key(q, r);
-    if (tiles.has(k) || isletSeen.has(k)) return;
+    if (tiles.has(k) || isletSeen.has(k) || rewardReserved.has(k)) return;
     isletSeen.add(k);
     islets.push({ q, r });
   };
@@ -764,9 +863,11 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
 
   const waters: TileRef[] = [];
   const wseen = new Set<string>();
+  // ponytail: no fixed 260-water cap; wseen deduplicates coordinates so waters are bounded by the
+  // 1-ring shoreline around tiles/roads/islets, <= 8 islet bridges (<= 32 steps each), and 4 row endcaps.
   const wput = (q: number, r: number): void => {
     const k = key(q, r);
-    if (!isLand(q, r) && !wseen.has(k) && waters.length <= 260) {
+    if (!isLand(q, r) && !wseen.has(k)) {
       wseen.add(k);
       waters.push({ q, r });
     }
@@ -816,7 +917,10 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const nR = 6 + Math.floor(rand() * 3);
   const SZ = [3, 5, 7];
   const clearOf = (q: number, r: number): boolean =>
-    !NB.some(([dq, dr]) => tiles.has(key(q + dq, r + dr)));
+    !rewardReserved.has(key(q, r)) &&
+    !NB.some(
+      ([dq, dr]) => tiles.has(key(q + dq, r + dr)) || rewardReserved.has(key(q + dq, r + dr)),
+    );
   const isletTreeModels = zombie
     ? [ZOMBIE_MODELS.wheelsStack, ZOMBIE_MODELS.barrel, ZOMBIE_MODELS.trashBags]
     : cyber
@@ -947,6 +1051,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
 
   // Decoration on free grass (trees and rocks)
   const busy = new Set<string>([
+    ...rewardClearance,
     ...roadKeySet,
     ...modules.map(m => key(m.q, m.r)),
     ...attachments.map(x => key(x.q, x.r)),
@@ -1010,11 +1115,14 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
                         `${G}/decoration/nature/rock_single_A.gltf`,
                         `${G}/decoration/nature/rock_single_B.gltf`,
                       ];
-  const decorCap = Math.min(40, Math.floor(free.length / 3));
+  // ponytail: no fixed 40-prop cap; decorCap is bounded at 1/3 of free grass tiles (further thinned in zombie)
+  // so decoration density stays constant as districts grow. Existing worlds with > 120 free tiles
+  // intentionally consume additional rand() draws here, which shifts only downstream clouds and
+  // peninsula blobDecor (all roads, districts, buildings, and islets are already placed above).
+  const decorCap = Math.floor(free.length / 3);
   const decor: Placed[] = free.slice(0, zombie ? zombieThin(decorCap) : decorCap).map((t, i) => {
     const model = decorModels[i % decorModels.length];
-    // Same rand() consumption as before (layout must not move): jitter first,
-    // then pin the red X marks to the hex center.
+    // Draw jitter before centering pirate red_x so every prop consumes 3 rand() calls.
     const ox = (rand() - 0.5) * 0.5;
     const oz = (rand() - 0.5) * 0.5;
     const centered = model.endsWith('/red_x.glb');
@@ -1089,11 +1197,15 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     if (zombie && i % 14 === 6) return;
     // A blob tile may already carry the main decoration (trees/rocks): never stack two props
     if (decor.some(d => d.q === t.q && d.r === t.r)) return;
+    const model = blobDecor[Math.floor(rand() * blobDecor.length)];
+    const ox = (rand() - 0.5) * 0.4;
+    const oz = (rand() - 0.5) * 0.4;
+    const centered = model.endsWith('/red_x.glb');
     decor.push({
       ...t,
-      model: blobDecor[Math.floor(rand() * blobDecor.length)],
-      ox: (rand() - 0.5) * 0.4,
-      oz: (rand() - 0.5) * 0.4,
+      model,
+      ox: centered ? 0 : ox,
+      oz: centered ? 0 : oz,
       rotY: rand() * Math.PI * 2,
       s: 0.8 + rand() * 0.6,
     });
@@ -1294,13 +1406,17 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   // axis toward the water. Width matches one hex face (see PIRATE_SCALE).
   if (pirate) {
     const waterKeys = new Set(waters.map(w => key(w.q, w.r)));
-    const dockSpot = free.find(
+    const dockCandidates = free.filter(
       t =>
         dist(t.q - mkSpot.q, t.r - mkSpot.r) === 1 &&
-        !decor.some(d => d.q === t.q && d.r === t.r) &&
         NB.some(([dq, dr]) => waterKeys.has(key(t.q + dq, t.r + dr))),
     );
+    const dockSpot =
+      dockCandidates.find(t => !decor.some(d => d.q === t.q && d.r === t.r)) ?? dockCandidates[0];
     if (dockSpot) {
+      // The landmark takes priority over a generic coastal prop without reshuffling scenery.
+      const propIndex = decor.findIndex(d => d.q === dockSpot.q && d.r === dockSpot.r);
+      if (propIndex !== -1) decor.splice(propIndex, 1);
       const [dq, dr] = NB.find(([aq, ar]) => waterKeys.has(key(dockSpot.q + aq, dockSpot.r + ar)))!;
       const wq = dockSpot.q + dq;
       const wr = dockSpot.r + dr;
@@ -1483,6 +1599,19 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   // Final water cleanup to ensure no water cell coincides with land, roads, islets or buildings
   const finalLand = new Set<string>([...tiles.keys(), ...roadKeySet, ...isletSeen, ...taken]);
   const finalWaters = waters.filter(w => !finalLand.has(key(w.q, w.r)));
+  // The spur extends beyond the old island's water budget; give its complete shore a backing.
+  const finalWaterKeys = new Set(finalWaters.map(t => key(t.q, t.r)));
+  for (const t of [...rewardChestArea.tiles, ...rewardChestArea.connection]) {
+    for (const [dq, dr] of NB) {
+      const q = t.q + dq,
+        r = t.r + dr,
+        k = key(q, r);
+      if (!finalLand.has(k) && !finalWaterKeys.has(k)) {
+        finalWaters.push({ q, r });
+        finalWaterKeys.add(k);
+      }
+    }
+  }
 
   // Zombie: the "water" is a grass field; run a street across it (pack street pieces) with
   // barricades and wrecks standing on it, and scatter junk on the rest of the field.
@@ -1561,7 +1690,8 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   }
 
   return {
-    tiles: [...tiles.values()],
+    tiles: [...tiles.values()].filter(t => !roadKeySet.has(key(t.q, t.r))),
+    rewardChestArea,
     waters: finalWaters,
     roads,
     castle: {
@@ -1580,7 +1710,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     hqs: [],
     modules,
     attachments,
-    decor,
+    decor: decor.filter(t => !rewardClearance.has(key(t.q, t.r))),
     clouds,
     islets,
     ridge,

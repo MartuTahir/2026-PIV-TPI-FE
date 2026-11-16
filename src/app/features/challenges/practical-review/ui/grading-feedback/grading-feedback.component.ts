@@ -301,6 +301,7 @@ interface ServerCopy {
                 />
                 <generic-input
                   type="number"
+                  [stepper]="false"
                   inputmode="numeric"
                   [label]="'practicalReview.gradingFeedback.startLine' | t"
                   [value]="composer().startLine"
@@ -311,6 +312,7 @@ interface ServerCopy {
                 />
                 <generic-input
                   type="number"
+                  [stepper]="false"
                   inputmode="numeric"
                   [label]="'practicalReview.gradingFeedback.endLine' | t"
                   [value]="composer().endLine"

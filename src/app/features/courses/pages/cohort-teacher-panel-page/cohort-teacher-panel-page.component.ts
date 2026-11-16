@@ -10,7 +10,7 @@ import { COHORT_ID_PARAM } from '../../data-access/cohort-membership.guard';
 /**
  * The teacher panel as a tab of the course of a professor (`courses/:cohortId/teacher-panel`). It
  * is the panel of the Backoffice with the course fixed to the one of the tab: who may open it is
- * decided by the route (a teaching membership of the cohort and `viewTeacherPanel`), and the
+ * decided by the route (a teaching membership of the cohort and `viewCourseTeacherPanel`), and the
  * Backoffice still checks the T02 teaching membership on every read, answering 403 to anyone else.
  * The panel is drawn only once the cohort of the layout is the one of the URL, so it never reads the
  * course left behind.

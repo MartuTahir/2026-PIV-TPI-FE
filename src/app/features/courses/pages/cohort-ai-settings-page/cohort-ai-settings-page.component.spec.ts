@@ -17,6 +17,7 @@ import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data
 import { LlmProvidersPanelComponent } from '../../../admin/slices/09-llm-providers/pages/llm-providers-panel/llm-providers-panel.component';
 import { PersonalKeyActivation } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
+import { EvaluatorChangeNoticeHostComponent } from '../../../course-calibration/pages/evaluator-change-notice-host/evaluator-change-notice-host.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { AiConsumptionService } from '../../../admin/slices/17-ai-consumption/data-access/ai-consumption.service';
 import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
@@ -25,6 +26,11 @@ import { CohortAiSettingsPageComponent } from './cohort-ai-settings-page.compone
 @Component({ selector: 'app-course-ai-header', template: '' })
 class HeaderStub {
   readonly withSwitches = input(true);
+}
+
+@Component({ selector: 'app-evaluator-change-notice-host', template: '' })
+class EvaluatorNoticeStub {
+  readonly courseId = input.required<string>();
 }
 
 describe('CohortAiSettingsPageComponent', () => {
@@ -67,10 +73,12 @@ describe('CohortAiSettingsPageComponent', () => {
           provide: FunctionModelsService,
           useValue: {
             tutorResource: single,
+            chainResource: single,
             singleResource: single,
             chatModerationChainResource: single,
             activeEvaluatorResource: single,
             evaluatorCandidateResource: single,
+            evaluatorPlacesResource: list,
             overridesResource: list,
             courseAssignmentsResource: list,
             courseDeploymentsResource: list,
@@ -88,8 +96,8 @@ describe('CohortAiSettingsPageComponent', () => {
       ],
     });
     TestBed.overrideComponent(CohortAiSettingsPageComponent, {
-      remove: { imports: [CourseAiHeaderComponent] },
-      add: { imports: [HeaderStub] },
+      remove: { imports: [CourseAiHeaderComponent, EvaluatorChangeNoticeHostComponent] },
+      add: { imports: [HeaderStub, EvaluatorNoticeStub] },
     });
     fixture = TestBed.createComponent(CohortAiSettingsPageComponent);
     fixture.detectChanges();
@@ -246,5 +254,23 @@ describe('CohortAiSettingsPageComponent', () => {
     fixture.detectChanges();
     const secondScope = fixture.componentInstance.scope();
     expect(secondScope).toBe(firstScope);
+  });
+
+  for (const role of ['PROFESSOR', 'ADMIN']) {
+    it(`shows the evaluator change notice of the course on the models tab to a ${role}`, () => {
+      render(role);
+      cohort.set({ id: 'c1' });
+      TestBed.tick();
+      fixture.detectChanges();
+      const notice = fixture.debugElement.query(By.directive(EvaluatorNoticeStub));
+      expect((notice.componentInstance as EvaluatorNoticeStub).courseId()).toBe('c1');
+    });
+  }
+
+  it('leaves the evaluator change notice out of the providers tab', () => {
+    render('PROFESSOR', 'providers');
+    cohort.set({ id: 'c1' });
+    TestBed.tick();
+    expect(fixture.debugElement.query(By.directive(EvaluatorNoticeStub))).toBeNull();
   });
 });

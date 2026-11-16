@@ -1,14 +1,15 @@
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { catchError, map, Observable, of, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { PLATFORM_SCOPE } from './authoring-scope';
-import { failureAnswer } from './calibration.models';
+import { failureAnswer, GoldenSetDetail, GoldenSetVersion, Page } from './calibration.models';
 import { coursePath, idempotent, QUIET_WIRE } from './course-calibration-api';
 import {
   AUTHORING_ERROR_CODES,
   AuthoringDimensionInput,
   AuthoringErrorCode,
+  DetailedPrompt,
   GoldenCasesBundle,
   GoldenCasesExternalTemplate,
   GoldenCasesExternalValidation,
@@ -26,6 +27,7 @@ import {
   RubricExternalTemplate,
   RubricExternalValidation,
   RubricPromptPreview,
+  RubricTemplateDetailedPrompt,
 } from './rubric-authoring.models';
 
 /**
@@ -138,6 +140,47 @@ export class RubricAuthoringService {
       this.path(courseId, 'confirmations'),
       input,
       idempotent(idempotencyKey, QUIET_WIRE),
+    );
+  }
+
+  /**
+   * The last prompt saved with a course rubric version, to start its next version from it. A 404
+   * means there is none (`null`); other failures reach the caller. For `PLATFORM_SCOPE` it
+   * reads the institutional template's own route (llm-service 4.59.0), which answers the text
+   * either as `APPROVED` or, for older templates, as `USER_PROMPT`.
+   */
+  detailedPrompt(courseId: string, rubricVersionId: string): Observable<string | null> {
+    const id = encodeURIComponent(rubricVersionId);
+    const read: Observable<{ detailed_prompt: string }> =
+      courseId === PLATFORM_SCOPE
+        ? this.http.get<RubricTemplateDetailedPrompt>(
+            `/llm/admin/rubric-templates/${id}/detailed-prompt`,
+            QUIET_WIRE,
+          )
+        : this.http.get<DetailedPrompt>(
+            `${coursePath(courseId)}/rubrics/${id}/detailed-prompt`,
+            QUIET_WIRE,
+          );
+    return read.pipe(
+      map(prompt => (prompt.detailed_prompt ? prompt.detailed_prompt : null)),
+      catchError((failure: unknown) =>
+        failureAnswer(failure)?.status === 404 ? of(null) : throwError(() => failure),
+      ),
+    );
+  }
+
+  /**
+   * The admin's institutional Golden Sets, to find the cases a template was calibrated with when
+   * its next version starts from it (the course reads its own with `CourseGoldenSetsService`).
+   */
+  platformGoldenSets(): Observable<Page<GoldenSetVersion>> {
+    return this.http.get<Page<GoldenSetVersion>>('/llm/admin/golden-sets', QUIET_WIRE);
+  }
+
+  platformGoldenSet(versionId: string): Observable<GoldenSetDetail> {
+    return this.http.get<GoldenSetDetail>(
+      `/llm/admin/golden-sets/${encodeURIComponent(versionId)}`,
+      QUIET_WIRE,
     );
   }
 

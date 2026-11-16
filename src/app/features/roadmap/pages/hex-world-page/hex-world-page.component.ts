@@ -155,6 +155,7 @@ import { MarketAccessComponent } from '../../ui/market-access/market-access.comp
 import { ChestGameComponent } from '../../ui/chest-game/chest-game.component';
 import { CHEST_GAME } from '../../data-access/chest-game/chest-game.port';
 import type { StudentChestStatus } from '../../domain/chest-game';
+import { RewardChestStatus } from '../../data-access/chest-game/reward-chest-status';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import {
   NpcDialogueComponent,
@@ -364,6 +365,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   confirmEntry(): void {
     this.challengeAttempts.confirmEntry();
   }
+  /** The student enters without the items: nothing is equipped or reserved. */
+  enterWithoutItems(): void {
+    this.challengeAttempts.enterWithoutItems();
+  }
   /** The student does not enter: no attempt is asked for. */
   cancelEntry(): void {
     this.challengeAttempts.cancelEntry();
@@ -392,6 +397,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly professorCharacterService = inject(ProfessorCharacterService);
   private readonly document = inject(DOCUMENT);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
+  /** The fresh canvas a rebuild swapped in for the template's one, which then holds a lost context. */
+  private freshCanvas: HTMLCanvasElement | null = null;
 
   readonly aid = signal('');
   protected readonly courseProfessors = signal<ProfessorCharacter[]>([]);
@@ -620,19 +627,26 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private chestOpener: HTMLElement | null = null;
 
   private readonly chestGame = inject(CHEST_GAME);
-  protected readonly chestStatus = signal<StudentChestStatus | null>(null);
+  private readonly chestStatusState = new RewardChestStatus();
+  protected readonly chestStatus = this.chestStatusState.status;
+
+  private syncRewardChestAvailability(): void {
+    this.world3d.setRewardChestAvailable(
+      this.isStudentSession() &&
+        this.chestStatusState.availableAt(this.chestNow()) &&
+        !this.chestCourseId() &&
+        !this.inShop(),
+    );
+  }
 
   private async refreshChestStatus(courseId: string): Promise<void> {
-    try {
-      const status = await this.chestGame.getStatus(courseId);
-      if (!this.worldPageDestroyed && this.aid() === courseId) {
-        this.chestStatus.set(status);
-        this.scheduleChestRefresh(courseId, status);
-      }
-    } catch {
-      if (!this.worldPageDestroyed && this.aid() === courseId) {
-        this.chestStatus.set(null);
-      }
+    if (this.worldPageDestroyed || this.aid() !== courseId) return;
+    this.chestNow.set(Date.now());
+    const status = await this.chestStatusState.refresh(courseId, () =>
+      this.chestGame.getStatus(courseId),
+    );
+    if (status && !this.worldPageDestroyed && this.aid() === courseId) {
+      this.scheduleChestRefresh(courseId, status);
     }
   }
 
@@ -722,6 +736,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const opener = this.chestOpener;
     this.chestOpener = null;
     if (opener?.isConnected) opener.focus();
+  }
+
+  protected markChestStarted(): void {
+    this.chestStatusState.invalidate();
   }
 
   protected celebrateChest(): void {
@@ -1449,14 +1467,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       void this.reservedLives.load(courseId, progress.reservedLives ?? 0, freeLivesOf(progress));
     });
     effect(() => this.world3d.setControlsBlocked(this.controlsLocked()));
+    effect(() => this.syncRewardChestAvailability());
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
       intervalMs: 15_000,
       isBusy: () => this.countedAttemptPollBusy,
     });
     effect(() => {
       const courseId = this.isStudentSession() ? this.aid() : '';
+      untracked(() => this.chestStatusState.select(courseId || null));
       if (!courseId) {
-        untracked(() => this.chestStatus.set(null));
         return;
       }
       void this.refreshChestStatus(courseId);
@@ -1608,12 +1627,29 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // The ring and the camera trip belong to the world that is going away.
     this.cancelCelebrations();
     this.world3d.destroy();
+    this.replaceCanvas();
     // Going through a portal rebuilds the world: the portal just crossed is not near anymore
     this.nearPortal.set(null);
     this.worldReady.set(false);
     this.loading.set(true);
     this.error.set('');
     void this.initWorld();
+  }
+
+  /** Canvas the world is drawn on. */
+  private worldCanvas(): HTMLCanvasElement {
+    return this.freshCanvas ?? this.cv().nativeElement;
+  }
+
+  /**
+   * Swaps the canvas for a fresh copy: the teardown forces the loss of its WebGL context, and a
+   * canvas only hands that lost context back, so the next renderer could not start on it.
+   */
+  private replaceCanvas(): void {
+    const current = this.worldCanvas();
+    const fresh = current.cloneNode(false) as HTMLCanvasElement;
+    current.replaceWith(fresh);
+    this.freshCanvas = fresh;
   }
 
   /** Route id/section/biome/roadmap the world is drawn from, with the snapshot as fallback. */
@@ -1704,7 +1740,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     void completeWorldInitialization(
       this.world3d.init(
-        this.cv().nativeElement,
+        this.worldCanvas(),
         this.layout,
         avatarSpec,
         {
@@ -1733,6 +1769,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       ),
       () => {
         this.world3d.setEffectsEnabled(this.theme.effects());
+        this.syncRewardChestAvailability();
         this.setView(this.theme.cameraView());
         const savedPos = consumeReturnPosition(id, u.id);
         if (savedPos) {
@@ -2585,10 +2622,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected livesRefusalOf(moduleId: string): string {
     const activity = this.activityOf(moduleId);
     const free = this.freeLives();
-    if (!activity || free === null) return '';
+    if (!activity) return '';
     if (activity.type !== 'practical-challenge' && activity.type !== 'theoretical-challenge')
       return '';
     if (activity.livesPolicy === 'LLM') return '';
+    // The free lives arrive with the progress: a recovery node is neither offered nor refused
+    // before they are known. A common node keeps starting; the gate makes the final call.
+    if (free === null) {
+      return activity.livesPolicy === 'RECOVERY' ? this.i18n.t('hexWorld.livesLoading') : '';
+    }
     if (activity.livesPolicy === 'RECOVERY') {
       return free > 0 ? this.i18n.t('roadmapLabels.blockReason.lives_available') : '';
     }
@@ -2805,10 +2847,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return this.countedAttempts().get(tower.moduleId)?.state ?? null;
   }
 
+  /**
+   * Reads the counted attempt of a tower the avatar is near, so its start button is ready. It does not
+   * mark the challenge as visited: only `openChallenge` does, when the student really opens it.
+   */
   private prefetchCountedAttempt(tower: ModulePlaced): void {
-    if (this.isStudentSession()) {
-      this.visits.openChallenge(this.aid(), tower.moduleId);
-    }
     const activity = this.activityOf(tower.moduleId);
     if (
       !this.isStudentSession() ||
@@ -3070,11 +3113,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.audio.playClick();
     this.shopOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.inShop.set(true);
+    void this.world3d.setInStore(true);
   }
 
   /** T-40.7: closes the 3D shop interior and hands control back to the world. */
   closeShop(): void {
     this.inShop.set(false);
+    void this.world3d.setInStore(false);
     const opener = this.shopOpener;
     this.shopOpener = null;
     if (opener && document.body.contains(opener)) opener.focus();
@@ -3217,6 +3262,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.chestStatusState.select(null);
     this.closeFeedback();
     this.cancelFeedbackRead.complete();
     this.stageMusic.stop();

@@ -11,19 +11,11 @@
         <p>{{ t('uncertain') }}</p>
         <p>{{ confirmation() }}</p>
         <generic-button variant="secondary" [disabled]="!ready()" (click)="retry()">
-          {{ t(shownMode() === 'topUp' ? 'retryOperation' : 'retryAllocation') }}
+          {{ t('retryOperation') }}
         </generic-button>
       </generic-callout>
     }
     <form [attr.aria-busy]="saving()" (submit)="$event.preventDefault(); review()">
-      <generic-option-cards
-        name="credit-operation"
-        density="compact"
-        [label]="t('operation')"
-        [options]="modeOptions()"
-        [value]="shownMode()"
-        (valueChange)="setMode($event)"
-      />
       <fieldset class="recipients" [disabled]="!editable()">
         <legend class="recipients-label">{{ t('recipients') }}</legend>
         <generic-checkbox
@@ -52,13 +44,15 @@
             } @empty {
               <p class="note">{{ t(students().length ? 'noMatches' : 'noStudents') }}</p>
             }
-            @if (matchCount() > matchPageSize) {
+            @if (matchCount() > pageSizeOptions[0]) {
               <generic-pagination
                 [page]="matchPage()"
                 (pageChange)="matchPage.set($event)"
                 [total]="matchCount()"
-                [pageSize]="matchPageSize"
-                [pageSizeOptions]="[]"
+                [(pageSize)]="matchPageSize"
+                (pageSizeChange)="matchPage.set(0)"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [noun]="t('recipients')"
                 [showingLabel]="'common.pagination.showing' | t"
                 [ofLabel]="'common.pagination.of' | t"
@@ -114,7 +108,7 @@
       <div class="fields">
         <generic-input
           data-credit-amount
-          [label]="t(mode() === 'topUp' ? 'amount' : 'amountAllocation')"
+          [label]="t('amount')"
           [(value)]="credits"
           [hint]="amountError() ? '' : t('amountHint')"
           [disabled]="!editable()"
@@ -126,30 +120,27 @@
           [error]="reasonError()"
           [(value)]="reason"
           [disabled]="!editable()"
-          [required]="mode() === 'topUp'"
+          [required]="true"
         />
       </div>
-      <p>{{ t(mode() === 'topUp' ? 'incrementHint' : 'allocationHint') }}</p>
+      <p>{{ t('incrementHint') }}</p>
       @if (!rosterComplete()) {
         <p role="status">{{ t('incomplete') }}</p>
       }
       @if (error()) {
         <generic-callout tone="danger">{{ error() }}</generic-callout>
       }
-      @if (success()) {
-        <p role="status">{{ t('success') }}</p>
-      }
       <generic-button type="submit" variant="primary" [disabled]="!editable() || !valid()">
-        {{ t(saving() ? 'saving' : mode() === 'topUp' ? 'review' : 'reviewAllocation') }}
+        {{ t(saving() ? 'saving' : 'review') }}
       </generic-button>
     </form>
   }
 </generic-section-card>
 <generic-confirm-modal
   [(open)]="confirming"
-  [title]="t(shownMode())"
+  [title]="t('topUp')"
   [message]="confirmation()"
-  [confirmLabel]="t(shownMode() === 'topUp' ? 'confirm' : 'confirmAllocationAction')"
+  [confirmLabel]="t('confirm')"
   [cancelLabel]="'courses.aiConsumption.cancel' | t"
   [destructive]="true"
   (confirmed)="save()"

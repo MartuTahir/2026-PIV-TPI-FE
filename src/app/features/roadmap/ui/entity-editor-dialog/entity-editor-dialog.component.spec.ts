@@ -8,7 +8,7 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { describe, expect, it, vi } from 'vitest';
 
-import { GenericDateTimeField, GenericDrawer } from '@2026-p4-fe/ui';
+import { GenericDateTimeField } from '@2026-p4-fe/ui';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -27,7 +27,12 @@ import {
   AiCorrectorRubricService,
   type CorrectorRubricStatus,
 } from '../../data-access/ai-corrector/ai-corrector-rubric.service';
-import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
+import {
+  ITEM_EFFECTS,
+  type ItemEffect,
+  type MaterialChoices,
+} from '../../data-access/roadmap/roadmap.models';
+import { AllowedItemsPickerComponent } from '../allowed-items-picker/allowed-items-picker.component';
 import { dateTimeFieldValue } from './editor-mappers';
 import {
   EntityEditorDialogComponent,
@@ -2377,6 +2382,9 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     options: {
       aiEnabled?: boolean;
       initialUsesAi?: boolean | null;
+      initialAiMode?: 'TUTOR' | 'AGENT' | null;
+      initialAgentLevel?: 'ASSISTED' | 'AGENTIC' | null;
+      initialAiLocked?: boolean;
       initialAiRoles?: readonly ('TUTOR' | 'CORRECTOR')[];
       retriesFromMotor?: number | null;
       nodeType?: 'practical-challenge' | 'theoretical-challenge';
@@ -2397,6 +2405,9 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     fixture.componentRef.setInput('canCreateChallenge', true);
     fixture.componentRef.setInput('aiEnabled', options.aiEnabled ?? true);
     fixture.componentRef.setInput('initialUsesAi', options.initialUsesAi ?? null);
+    fixture.componentRef.setInput('initialAiMode', options.initialAiMode ?? null);
+    fixture.componentRef.setInput('initialAgentLevel', options.initialAgentLevel ?? null);
+    fixture.componentRef.setInput('initialAiLocked', options.initialAiLocked ?? false);
     if (options.initialAiRoles) {
       fixture.componentRef.setInput('initialAiRoles', options.initialAiRoles);
     }
@@ -2579,6 +2590,248 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     component.usesAi.set(true);
 
     expect(saved().usesAi).toBe(true);
+  });
+
+  describe('how the AI helps', () => {
+    /** The tutor type pill, found by the name the rules card gives it. */
+    const pill = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        `generic-segmented [role="group"][aria-label="${es.challengeCreate.rules.tutorLabel}"]`,
+      );
+
+    it.each([
+      ['SOCRATIC_TUTOR', { aiMode: 'TUTOR', agentLevel: null }],
+      ['ASSISTED', { aiMode: 'AGENT', agentLevel: 'ASSISTED' }],
+      ['AGENT', { aiMode: 'AGENT', agentLevel: 'AGENTIC' }],
+    ] as const)(
+      'writes the %s tutor type of the pill as the node fields %j',
+      async (level, fields) => {
+        await openChallenge({ aiEnabled: true });
+        component.setAiOrigin('own');
+        component.usesAi.set(true);
+
+        component.pickAiTutor(level);
+
+        expect(component.canSave()).toBe(true);
+        expect(saved()).toMatchObject({ usesAi: true, ...fields });
+      },
+    );
+
+    it('starts on the Socratic tutor, so the save is never held for a missing choice', async () => {
+      await openChallenge({ aiEnabled: true });
+      component.setAiOrigin('own');
+      component.usesAi.set(true);
+
+      expect(component.aiTutorChoice()).toBe('SOCRATIC_TUTOR');
+      expect(component.canSave()).toBe(true);
+      expect(saved()).toMatchObject({ usesAi: true, aiMode: 'TUTOR', agentLevel: null });
+    });
+
+    it('offers one pill with «inherit» and the three tutor types of the rules card, and no option cards', async () => {
+      await openChallenge({ aiEnabled: true });
+      component.setAiOrigin('own');
+      component.usesAi.set(true);
+      component.activeTab.set('availability');
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(component.aiTutorOptions().map(option => option.value)).toEqual([
+        'INHERIT',
+        'SOCRATIC_TUTOR',
+        'ASSISTED',
+        'AGENT',
+      ]);
+      // The dialog may not know the challenge's tutor, so «inherit» does not name it.
+      expect(component.aiTutorOptions().map(option => option.label)).toEqual([
+        es.challengeCreate.rules.tutorInherit,
+        es.challengeCreate.rules.tutorMode.SOCRATIC_TUTOR,
+        es.challengeCreate.rules.tutorMode.ASSISTED,
+        es.challengeCreate.rules.tutorMode.AGENT,
+      ]);
+      expect(pill()).not.toBeNull();
+      expect(root.querySelector('generic-option-cards[name="node-ai-mode"]')).toBeNull();
+      expect(root.querySelector('generic-option-cards[name="node-agent-level"]')).toBeNull();
+    });
+
+    it('does not show the pill while the node does not use the AI', async () => {
+      await openChallenge({ aiEnabled: true });
+      component.setAiOrigin('own');
+      component.usesAi.set(false);
+      component.activeTab.set('availability');
+      fixture.detectChanges();
+
+      expect(component.asksAiTutor()).toBe(false);
+      expect(pill()).toBeNull();
+    });
+
+    it('shows the pill on «inherit» while the node takes the challenge tutor', async () => {
+      await openChallenge({ aiEnabled: true });
+      component.activeTab.set('availability');
+      fixture.detectChanges();
+
+      expect(component.aiOrigin()).toBe('inherit');
+      expect(component.asksAiTutor()).toBe(true);
+      expect(component.aiTutorValue()).toBe('INHERIT');
+      expect(pill()).not.toBeNull();
+      expect(saved().usesAi).toBeNull();
+      expect(saved().aiMode).toBeUndefined();
+    });
+
+    it('picking a tutor type leaves «inherit» and turns the node tutor on', async () => {
+      await openChallenge({ aiEnabled: true });
+
+      component.pickAiTutor('AGENT');
+
+      expect(component.aiOrigin()).toBe('own');
+      expect(component.aiTutorValue()).toBe('AGENT');
+      expect(saved()).toMatchObject({ usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+    });
+
+    it('picking «inherit» gives the tutor back to the challenge, sending no mode', async () => {
+      await openChallenge({ aiEnabled: true });
+      component.pickAiTutor('ASSISTED');
+
+      component.pickAiTutor('INHERIT');
+
+      expect(component.aiTutorValue()).toBe('INHERIT');
+      expect(saved().usesAi).toBeNull();
+      expect(saved().aiMode).toBeUndefined();
+    });
+
+    it('turns the AI off for the node with the switch, whatever tutor the challenge uses', async () => {
+      await openChallenge({ aiEnabled: true });
+      component.pickAiTutor('ASSISTED');
+
+      component.usesAi.set(false);
+
+      expect(component.asksAiTutor()).toBe(false);
+      expect(saved()).toMatchObject({ usesAi: false, aiMode: null, agentLevel: null });
+    });
+
+    it('ignores a value that is not «inherit» or one of the three tutor types', async () => {
+      await openChallenge({ aiEnabled: true });
+      component.setAiOrigin('own');
+      component.usesAi.set(true);
+
+      component.pickAiTutor('NONE');
+      component.pickAiTutor(undefined);
+
+      expect(component.aiTutorChoice()).toBe('SOCRATIC_TUTOR');
+      expect(component.aiOrigin()).toBe('own');
+    });
+
+    it('shows a saved node that uses the AI without a mode as the Socratic tutor', async () => {
+      await openChallenge({ aiEnabled: true, initialUsesAi: true });
+
+      expect(component.aiTutorChoice()).toBe('SOCRATIC_TUTOR');
+      expect(component.canSave()).toBe(true);
+    });
+
+    it.each([
+      ['an agent without a level', { initialAiMode: 'AGENT' as const }],
+      ['an agent that reached the dialog with no mode', {}],
+    ])('falls back to the default tutor type for %s', async (_name, saved) => {
+      await openChallenge({ aiEnabled: true, initialUsesAi: true, ...saved });
+
+      expect(component.aiTutorChoice()).toBe('SOCRATIC_TUTOR');
+    });
+
+    it('restores the saved agent level', async () => {
+      await openChallenge({
+        aiEnabled: true,
+        initialUsesAi: true,
+        initialAiMode: 'AGENT',
+        initialAgentLevel: 'ASSISTED',
+      });
+
+      expect(component.aiTutorChoice()).toBe('ASSISTED');
+      expect(saved()).toMatchObject({ aiMode: 'AGENT', agentLevel: 'ASSISTED' });
+    });
+
+    it('sends no mode while the node does not use the AI', async () => {
+      await openChallenge({ aiEnabled: true });
+      component.setAiOrigin('own');
+      component.usesAi.set(false);
+
+      expect(saved()).toMatchObject({ usesAi: false, aiMode: null, agentLevel: null });
+    });
+
+    it('locks the switch and the pill, and says why, once a student started an attempt', async () => {
+      await openChallenge({
+        aiEnabled: true,
+        initialUsesAi: true,
+        initialAiMode: 'AGENT',
+        initialAgentLevel: 'ASSISTED',
+        initialAiLocked: true,
+      });
+      component.activeTab.set('availability');
+      fixture.detectChanges();
+
+      expect(component.aiTutorOptions().every(option => option.disabled)).toBe(true);
+      component.pickAiTutor('AGENT');
+      component.pickAiTutor('INHERIT');
+      expect(component.aiTutorChoice()).toBe('ASSISTED');
+      expect(component.aiOrigin()).toBe('own');
+      expect(text()).toContain(es.challengeCreate.rules.aiEditLocked);
+    });
+
+    describe('on a locked node', () => {
+      const lockedAgent = {
+        aiEnabled: true,
+        initialUsesAi: true,
+        initialAiMode: 'AGENT' as const,
+        initialAgentLevel: 'ASSISTED' as const,
+        initialAiRoles: ['TUTOR'] as const,
+        initialAiLocked: true,
+      };
+
+      it('ignores every action that would change the AI options', async () => {
+        await openChallenge(lockedAgent);
+
+        component.toggleAiRole('CORRECTOR');
+        component.setAiOrigin('inherit');
+        component.resetGroup('ai');
+        component.inheritEverything();
+        component.markOwn('ai');
+
+        expect(component.aiOrigin()).toBe('own');
+        expect(component.usesAi()).toBe(true);
+        expect(component.aiRoles()).toEqual(['TUTOR']);
+        expect(component.aiTutorChoice()).toBe('ASSISTED');
+      });
+
+      it('disables the assistants and offers no reset of the AI group', async () => {
+        await openChallenge(lockedAgent);
+        component.activeTab.set('availability');
+        fixture.detectChanges();
+        const root = fixture.nativeElement as HTMLElement;
+
+        const boxes = Array.from(root.querySelectorAll<HTMLInputElement>('.ai-roles input'));
+        expect(boxes.length).toBeGreaterThan(0);
+        expect(boxes.every(box => box.disabled)).toBe(true);
+        expect(root.querySelector('.ai-roles ~ .group-reset')).toBeNull();
+        expect(root.querySelector('.group-reset')).toBeNull();
+      });
+
+      it('sends no AI field when something unrelated to the AI is saved', async () => {
+        await openChallenge(lockedAgent);
+
+        component.title.set('Parcial renombrado');
+        const result = saved();
+
+        expect(result.title).toBe('Parcial renombrado');
+        expect(result.usesAi).toBeUndefined();
+        expect(result.aiMode).toBeUndefined();
+        expect(result.agentLevel).toBeUndefined();
+        expect(result.aiRoles).toBeUndefined();
+      });
+    });
+
+    it('leaves the pill editable when the backend sends no lock', async () => {
+      await openChallenge({ aiEnabled: true, initialUsesAi: true });
+
+      expect(component.aiTutorOptions().some(option => option.disabled)).toBe(false);
+    });
   });
 
   it('gives the AI decision back to the challenge when the node stops setting it', async () => {
@@ -3431,7 +3684,7 @@ describe('EntityEditorDialogComponent — resources already published for a read
         RUBRIC_PROVIDER,
         {
           provide: CourseContentService,
-          useValue: { replaceExternal, deleteContent },
+          useValue: { replaceExternal, replaceFile, deleteContent },
         },
       ],
     });
@@ -3442,6 +3695,7 @@ describe('EntityEditorDialogComponent — resources already published for a read
     fixture.componentRef.setInput('initialTitle', 'Lectura 1');
     fixture.componentRef.setInput('initialNodeType', 'theory');
     fixture.componentRef.setInput('materials', READY);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
     fixture.componentRef.setInput('initialContentId', initialContentId);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -3511,9 +3765,28 @@ describe('EntityEditorDialogComponent — resources already published for a read
     expect(component.uploadModalOpen()).toBe(false);
   });
 
+  it('uploads a new version of the file under the same id and deletes nothing', async () => {
+    await open('mat-1');
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    replaceFile.mockClear();
+    deleteContent.mockClear();
+    replaceFile.mockReturnValueOnce(of({ id: 'mat-1', title: 'Guía de lectura' } as CourseContent));
+
+    component.editResource(component.visibleResources()[0]);
+    const pdf = new File(['v2'], 'guia-v2.pdf', { type: 'application/pdf' });
+    component.selectUploadFiles([pdf]);
+    component.submitUpload();
+
+    expect(replaceFile).toHaveBeenCalledWith('mat-1', pdf, 'Lectura 1');
+    expect(deleteContent).not.toHaveBeenCalled();
+    expect(component.contentId()).toBe('mat-1');
+    expect(component.uploadModalOpen()).toBe(false);
+  });
+
   it('keeps the published title when replacing an external link with an empty node title', async () => {
     await open('mat-1');
     fixture.componentRef.setInput('initialResourceType', 'LINK');
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
     fixture.componentRef.setInput('initialResourceUrl', 'https://example.com/guide');
     fixture.detectChanges();
     component.title.set('');
@@ -3523,11 +3796,11 @@ describe('EntityEditorDialogComponent — resources already published for a read
     replaceExternal.mockClear();
     component.submitExternalResource();
 
+    // Same type: a new version under the same id, with the published title.
     expect(replaceExternal).toHaveBeenCalledWith(
-      'cohort-1',
-      undefined,
       'mat-1',
-      expect.objectContaining({ title: 'Guía de lectura' }),
+      'https://example.com/guide-v2',
+      'Guía de lectura',
     );
   });
 
@@ -3912,50 +4185,12 @@ describe('EntityEditorDialogComponent — nothing typed is lost or saved twice (
     return () => count;
   }
 
-  /** The drawer itself, as X, Escape and the backdrop reach it (GenericDrawer.close()). */
-  function drawer(): GenericDrawer {
-    return fixture.debugElement.query(By.directive(GenericDrawer))
-      .componentInstance as GenericDrawer;
-  }
-
-  it('keeps the drawer open while it asks, when the teacher closes it with changes', async () => {
-    await open();
-    const cancelled = cancelCount();
-    component.title.set('Lectura 1 revisada');
-
-    drawer().close();
-    fixture.detectChanges();
-
-    expect(drawer().open()).toBe(true);
-    expect(component.discardConfirmationOpen()).toBe(true);
-    expect(cancelled()).toBe(0);
-
-    component.keepEditingForm();
-    fixture.detectChanges();
-    expect(drawer().open()).toBe(true);
-    expect(component.title()).toBe('Lectura 1 revisada');
-  });
-
-  it('closes through the drawer at once when nothing changed', async () => {
-    await open();
-    const cancelled = cancelCount();
-
-    drawer().close();
-
-    expect(component.discardConfirmationOpen()).toBe(false);
-    expect(cancelled()).toBe(1);
-  });
-
-  it('ignores the drawer close while the host is saving', async () => {
+  it('ignores a cancellation while the host is saving', async () => {
     await open();
     const cancelled = cancelCount();
     fixture.componentRef.setInput('saving', true);
     fixture.detectChanges();
-
-    drawer().close();
-    fixture.detectChanges();
-
-    expect(drawer().open()).toBe(true);
+    component.requestCancel();
     expect(cancelled()).toBe(0);
   });
 
@@ -4194,6 +4429,212 @@ describe('EntityEditorDialogComponent — GitHub repository node editing', () =>
 
     expect(updateSelection).toHaveBeenCalledTimes(1);
     expect(results).toHaveLength(0);
+  });
+});
+
+describe('EntityEditorDialogComponent — item effects the challenge allows (issue #1954)', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  function defaults(overrides: Partial<MotorChallengeDefaults> = {}): MotorChallengeDefaults {
+    return {
+      retries: null,
+      timeLimitMinutes: null,
+      allowedItemEffects: null,
+      usesAi: null,
+      difficulty: null,
+      ...overrides,
+    };
+  }
+
+  async function open(
+    challengeDefaults: MotorChallengeDefaults | null,
+    initialItemEffects?: readonly ItemEffect[],
+  ): Promise<void> {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Nodo 1');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', '11111111-1111-1111-1111-111111111111');
+    fixture.componentRef.setInput('challengeDefaults', challengeDefaults);
+    if (initialItemEffects !== undefined) {
+      fixture.componentRef.setInput('initialItemEffects', initialItemEffects);
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function saved(): EditorResult {
+    let result: EditorResult | undefined;
+    component.saveResult.subscribe(r => (result = r));
+    component.save();
+    if (!result) throw new Error('The dialog did not emit a result');
+    return result;
+  }
+
+  it('offers every effect while there is no challenge to read', async () => {
+    await open(null);
+
+    expect(component.availableItemEffects()).toBeNull();
+  });
+
+  it('offers every effect when the challenge does not restrict them', async () => {
+    await open(defaults({ itemsAllowed: true }));
+
+    expect(component.availableItemEffects()).toBeNull();
+  });
+
+  it('offers only the effects the challenge allows', async () => {
+    await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }));
+
+    expect(component.availableItemEffects()).toEqual(['ABSORB_FAILURE']);
+  });
+
+  it('offers no effect when the challenge takes no item', async () => {
+    await open(defaults({ itemsAllowed: false }));
+
+    expect(component.availableItemEffects()).toEqual([]);
+  });
+
+  it('follows the challenge when its defaults arrive after the editor opened', async () => {
+    await open(null);
+
+    fixture.componentRef.setInput(
+      'challengeDefaults',
+      defaults({ itemsAllowed: true, allowedItemEffects: ['XP_MULTIPLIER'] }),
+    );
+    fixture.detectChanges();
+
+    expect(component.availableItemEffects()).toEqual(['XP_MULTIPLIER']);
+  });
+
+  it('keeps an untouched node without an item override, whatever the challenge allows', async () => {
+    await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }));
+
+    expect(saved().allowedItemEffects).toBeUndefined();
+  });
+
+  it('keeps a saved effect the challenge no longer allows when the editor opens', async () => {
+    await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }), [
+      'ABSORB_FAILURE',
+      'COIN_MULTIPLIER',
+    ]);
+
+    expect(component.itemEffects()).toEqual(['ABSORB_FAILURE', 'COIN_MULTIPLIER']);
+    expect(saved().allowedItemEffects).toEqual(['ABSORB_FAILURE', 'COIN_MULTIPLIER']);
+  });
+
+  it('still saves an empty list as "no item" for the node', async () => {
+    await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }), []);
+
+    expect(saved().allowedItemEffects).toEqual([]);
+  });
+
+  describe('a node without an override shows what the challenge really lets in', () => {
+    function picker(): AllowedItemsPickerComponent {
+      return fixture.debugElement.query(By.directive(AllowedItemsPickerComponent))
+        .componentInstance as AllowedItemsPickerComponent;
+    }
+
+    it('shows only the challenge effects ticked, not every effect', async () => {
+      await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }));
+
+      expect(component.shownItemEffects()).toEqual(['ABSORB_FAILURE']);
+      expect(component.itemEffectsInherited()).toBe(true);
+    });
+
+    it('shows nothing ticked when the challenge takes no item', async () => {
+      await open(defaults({ itemsAllowed: false }));
+
+      expect(component.shownItemEffects()).toEqual([]);
+    });
+
+    it('shows every effect ticked when the challenge does not restrict them', async () => {
+      await open(defaults({ itemsAllowed: true }));
+
+      expect(component.shownItemEffects()).toEqual([...ITEM_EFFECTS]);
+    });
+
+    it('follows the challenge when its defaults arrive after the editor opened', async () => {
+      await open(null);
+      expect(component.shownItemEffects()).toEqual([...ITEM_EFFECTS]);
+
+      fixture.componentRef.setInput(
+        'challengeDefaults',
+        defaults({ itemsAllowed: true, allowedItemEffects: ['XP_MULTIPLIER', 'ABSORB_FAILURE'] }),
+      );
+      fixture.detectChanges();
+
+      expect(component.shownItemEffects()).toEqual(['ABSORB_FAILURE', 'XP_MULTIPLIER']);
+    });
+
+    it('shows a saved override as it was saved', async () => {
+      await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }), [
+        'COIN_MULTIPLIER',
+      ]);
+
+      expect(component.shownItemEffects()).toEqual(['COIN_MULTIPLIER']);
+      expect(component.itemEffectsInherited()).toBe(false);
+    });
+
+    it('saves no override when the teacher ticks exactly what the challenge allows', async () => {
+      await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }), []);
+
+      component.setItemEffects(['ABSORB_FAILURE']);
+
+      expect(component.itemEffectsInherited()).toBe(true);
+      expect(saved().allowedItemEffects).toBeUndefined();
+    });
+
+    it('saves "no item" when the teacher unticks the only allowed effect', async () => {
+      await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }));
+
+      component.setItemEffects([]);
+
+      expect(component.itemEffectsInherited()).toBe(false);
+      expect(saved().allowedItemEffects).toEqual([]);
+    });
+
+    it('saves a narrower list as the node override', async () => {
+      await open(
+        defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE', 'XP_MULTIPLIER'] }),
+      );
+
+      component.setItemEffects(['XP_MULTIPLIER']);
+
+      expect(saved().allowedItemEffects).toEqual(['XP_MULTIPLIER']);
+    });
+
+    it('reads the same effects in another order as no override', async () => {
+      await open(
+        defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE', 'XP_MULTIPLIER'] }),
+        [],
+      );
+
+      component.setItemEffects(['XP_MULTIPLIER', 'ABSORB_FAILURE']);
+
+      expect(saved().allowedItemEffects).toBeUndefined();
+    });
+
+    it('hands the picker the shown effects, and takes its changes back', async () => {
+      await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }));
+      component.activeTab.set('availability');
+      component.setGroupOpen('items', true);
+      fixture.detectChanges();
+
+      expect(picker().selected()).toEqual(['ABSORB_FAILURE']);
+      expect(picker().availableEffects()).toEqual(['ABSORB_FAILURE']);
+
+      picker().selected.set([]);
+
+      expect(saved().allowedItemEffects).toEqual([]);
+    });
   });
 });
 

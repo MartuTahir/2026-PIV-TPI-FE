@@ -90,7 +90,7 @@
           type="button"
           variant="primary"
           size="sm"
-          [disabled]="isLoadingActions()"
+          [disabled]="isLoadingActions() || isResending()"
           (click)="openSendConfirmation()"
         >
           {{ 'cohort.invitations.sendToNotInvited' | t }}
@@ -176,7 +176,7 @@
         </ng-template>
       </generic-table>
 
-      @if (totalPages() > 1) {
+      @if (totalElements() > pageSizeOptions[0]) {
         <generic-pagination
           class="pager"
           [noun]="'cohort.invitations.pagination.noun' | t"
@@ -187,9 +187,12 @@
           [nextLabel]="'cohort.invitations.pagination.next' | t"
           [pageLabel]="'cohort.invitations.pagination.page' | t"
           [page]="page()"
-          [pageSize]="pageSize()"
+          [(pageSize)]="pageSize"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [total]="totalElements()"
           (pageChange)="page.set($event)"
+          (pageSizeChange)="page.set(0)"
           [pageSizeLabel]="'common.pagination.pageSize' | t"
         />
       }
@@ -216,7 +219,11 @@
       >
         {{ 'cohort.invitations.confirm.cancel' | t }}
       </generic-button>
-      <generic-button variant="primary" [disabled]="isLoadingActions()" (click)="sendPending()">
+      <generic-button
+        variant="primary"
+        [disabled]="isLoadingActions() || isResending()"
+        (click)="sendPending()"
+      >
         {{
           (isLoadingActions()
             ? 'cohort.invitations.confirm.sending'

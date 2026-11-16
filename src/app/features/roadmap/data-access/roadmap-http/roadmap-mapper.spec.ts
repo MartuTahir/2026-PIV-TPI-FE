@@ -207,6 +207,54 @@ describe('roadmap-mapper', () => {
     expect('usesAi' in withoutAi).toBe(false);
   });
 
+  it('reads ai_mode and agent_level, and shows an old node that uses the AI as the tutor', () => {
+    const node = {
+      id: 'n-1',
+      type: 'CONTENT' as const,
+      name: 'Intro',
+      sortOrder: 1,
+      mandatory: true,
+    };
+
+    const agent = backendNodeToActivity({
+      ...node,
+      usesAi: true,
+      aiMode: 'AGENT',
+      agentLevel: 'ASSISTED',
+    });
+    const backfilled = backendNodeToActivity({ ...node, usesAi: true });
+    const tutor = backendNodeToActivity({
+      ...node,
+      usesAi: true,
+      aiMode: 'TUTOR',
+      agentLevel: 'AGENTIC',
+    });
+    const unknown = backendNodeToActivity({ ...node, usesAi: true, aiMode: 'COPILOT' });
+    const off = backendNodeToActivity({ ...node, usesAi: false, aiMode: 'TUTOR' });
+
+    expect(agent).toMatchObject({ usesAi: true, aiMode: 'AGENT', agentLevel: 'ASSISTED' });
+    expect(backfilled).toMatchObject({ usesAi: true, aiMode: 'TUTOR' });
+    // A level only means something for the agent.
+    expect('agentLevel' in tutor).toBe(false);
+    expect(unknown.aiMode).toBe('TUTOR');
+    expect('aiMode' in off).toBe(false);
+  });
+
+  it('reads the read-only AI lock, and treats an absent or false one as unlocked', () => {
+    const node = {
+      id: 'n-1',
+      type: 'PRACTICAL_CHALLENGE' as const,
+      name: 'Exam',
+      sortOrder: 1,
+      mandatory: true,
+    };
+
+    expect(backendNodeToActivity({ ...node, aiLocked: true }).aiLocked).toBe(true);
+    expect('aiLocked' in backendNodeToActivity({ ...node, aiLocked: false })).toBe(false);
+    expect('aiLocked' in backendNodeToActivity({ ...node, aiLocked: null })).toBe(false);
+    expect('aiLocked' in backendNodeToActivity(node)).toBe(false);
+  });
+
   it('carries the linked Courses material of a content node (HU-04)', () => {
     const linked = backendNodeToActivity({
       id: 'n-1',

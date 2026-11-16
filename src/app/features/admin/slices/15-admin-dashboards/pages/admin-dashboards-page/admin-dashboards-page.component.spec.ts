@@ -66,11 +66,17 @@ describe('AdminDashboardsPageComponent', () => {
   let i18n: I18nPort;
   let catalogStateSignal: ReturnType<typeof signal<'idle' | 'loading' | 'ready' | 'error'>>;
   let settingsSignal: WritableSignal<SystemSettings>;
+  let settingsLoaded: WritableSignal<boolean>;
 
   // A fresh fake per test: a test that makes a read fail must not leak into the next one.
-  const createFakeDashboardsService = (): FakeDashboardsService => ({
+  const createFakeDashboardsService = (): FakeDashboardsService & {
+    accountingRefreshSignal: WritableSignal<number>;
+    invalidateAccountingMetrics: ReturnType<typeof vi.fn>;
+  } => ({
     courseCatalogState: signal<'idle' | 'loading' | 'ready' | 'error'>('ready'),
     hasAccountingSource: true,
+    accountingRefreshSignal: signal(0),
+    invalidateAccountingMetrics: vi.fn(),
     explainCourseFailures: vi.fn(),
     retryCourses: vi.fn(),
     getCourseMetrics: (): Observable<CourseMetricsData> =>
@@ -138,6 +144,7 @@ describe('AdminDashboardsPageComponent', () => {
     catalogStateSignal = signal<'idle' | 'loading' | 'ready' | 'error'>('ready');
     const systemSettingsStub = createSystemSettingsStub();
     settingsSignal = systemSettingsStub.settings;
+    settingsLoaded = systemSettingsStub.isLoaded;
     fakeDashboardsService = createFakeDashboardsService();
     fakeDashboardsService.courseCatalogState = catalogStateSignal;
     fakeDashboardsService.hasAccountingSource = true;
@@ -592,6 +599,7 @@ describe('AdminDashboardsPageComponent', () => {
     fakeDashboardsService.getCourseMetrics = (): Observable<never> =>
       throwError(() => new Error('Courses unavailable'));
 
+    component.onTabSelected('accounting');
     component.setFromDate('2026-10-01');
     component.setToDate('2026-10-10');
     fixture.detectChanges();
@@ -770,7 +778,9 @@ describe('AdminDashboardsPageComponent', () => {
 
     it('userSignupsChart_startsAsALineWithAValueAxisAndTheBarePeriodAsLabel', () => {
       // GIVEN the default metrics, with the signups of one period
-      // WHEN the users tab is shown
+      // WHEN the users tab is shown before the system settings are loaded: once they are, their
+      // default chart type (SYS-09) replaces the view the chart starts with
+      settingsLoaded.set(false);
       component.onTabSelected('users');
       fixture.detectChanges();
 
@@ -934,6 +944,26 @@ describe('AdminDashboardsPageComponent', () => {
 
       // THEN
       expect(component.today()).toBe(todayIsoDate());
+    });
+
+    it('accountingLazyLoading_doesNotFetchAccountingMetricsWhenOtherTabIsSelected', () => {
+      // GIVEN
+      const accountingSpy = vi.spyOn(fakeDashboardsService, 'getAccountingMetrics');
+      expect(component.selectedTab()).toBe('courses');
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(accountingSpy).not.toHaveBeenCalled();
+      expect(component.accountingLoading()).toBe(false);
+
+      // WHEN switching to accounting tab
+      component.onTabSelected('accounting');
+      fixture.detectChanges();
+
+      // THEN
+      expect(accountingSpy).toHaveBeenCalled();
     });
   });
 });

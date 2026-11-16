@@ -2,13 +2,32 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { GradebookSnapshot } from '../../data-access/cohort-grades.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
+import { PendingCorrectionQueue } from '../../data-access/pending-correction-queue';
+import {
+  PendingCorrection,
+  PendingCorrectionsResult,
+  PendingCorrectionsService,
+} from '../../data-access/pending-corrections.service';
 import { CohortSubmissionsPageComponent } from './cohort-submissions-page.component';
+
+const pendingAttempt = (over: Partial<PendingCorrection> = {}): PendingCorrection => ({
+  attemptId: 'att-1',
+  challengeId: 'c2',
+  challengeTitle: 'Theory quiz',
+  contentType: 'THEORETICAL',
+  studentId: 'a',
+  studentName: 'Ana',
+  attemptNumber: 1,
+  submittedAt: '2026-11-01T10:00:00Z',
+  ...over,
+});
 
 const snapshot = (): GradebookSnapshot => ({
   columns: [
@@ -67,6 +86,8 @@ describe('CohortSubmissionsPageComponent', () => {
   const value = signal<GradebookSnapshot | undefined>(undefined);
   const status = signal<'loading' | 'resolved' | 'error'>('loading');
   const reload = vi.fn();
+  const pendingResult = signal<PendingCorrectionsResult>({ items: [], failedChallenges: 0 });
+  const load = vi.fn((_scope: unknown) => of(pendingResult()));
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
@@ -74,12 +95,15 @@ describe('CohortSubmissionsPageComponent', () => {
     value.set(undefined);
     status.set('loading');
     reload.mockReset();
+    load.mockClear();
+    pendingResult.set({ items: [pendingAttempt()], failedChallenges: 0 });
     await TestBed.configureTestingModule({
       imports: [CohortSubmissionsPageComponent],
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
+        { provide: PendingCorrectionsService, useValue: { load } },
         {
           provide: CohortGradesService,
           useValue: {
@@ -133,6 +157,17 @@ describe('CohortSubmissionsPageComponent', () => {
     expect(host.querySelector('header generic-table')).toBeNull();
   });
 
+  it('has one search, the page one: the table does not add its own', () => {
+    value.set(snapshot());
+    status.set('resolved');
+    fixture.detectChanges();
+
+    // The kit table searches by default, and only within the page it shows.
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('generic-search-field').length).toBe(1);
+    expect(host.querySelector('generic-table input')).toBeNull();
+  });
+
   it('opens the tracking of a challenge in this course', () => {
     value.set(snapshot());
     status.set('resolved');
@@ -176,9 +211,9 @@ describe('CohortSubmissionsPageComponent', () => {
     expect(fixture.componentInstance.pendingTone({ pending: 0 })).toBe('neutral');
   });
 
-  it('pages the challenges ten at a time', () => {
+  it('pages the challenges twenty at a time', () => {
     const base = snapshot();
-    const columns = Array.from({ length: 12 }, (_, i) => ({
+    const columns = Array.from({ length: 24 }, (_, i) => ({
       ...base.columns[0],
       challengeId: 'c' + i,
       title: 'Challenge ' + i,
@@ -187,7 +222,7 @@ describe('CohortSubmissionsPageComponent', () => {
     status.set('resolved');
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr').length).toBe(10);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr').length).toBe(20);
   });
 
   it('says so when the course has no challenges', () => {
@@ -196,6 +231,146 @@ describe('CohortSubmissionsPageComponent', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('Este curso todavía no tiene desafíos');
+  });
+
+  describe('pending corrections', () => {
+    const open = async (): Promise<void> => {
+      value.set(snapshot());
+      status.set('resolved');
+      fixture.detectChanges();
+      fixture.componentInstance.togglePending();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const button = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.toolbar-row button');
+
+    it('counts in the button the same pending corrections the table shows', () => {
+      value.set(snapshot());
+      status.set('resolved');
+      fixture.detectChanges();
+
+      const inTable = fixture.componentInstance
+        .tableRows()
+        .reduce((sum, row) => sum + Number(row['pending']), 0);
+      expect(fixture.componentInstance.pendingTotal()).toBe(inTable);
+      expect(button()?.textContent).toContain('Ver pendientes de corrección (1)');
+    });
+
+    it('disables the button when nothing is waiting for a correction', () => {
+      value.set({ ...snapshot(), matrix: null });
+      status.set('resolved');
+      fixture.detectChanges();
+
+      expect(button()?.disabled).toBe(true);
+    });
+
+    it('lists the pending attempts of every student, reading only the challenges that have some', async () => {
+      await open();
+
+      const scope = load.mock.calls[0][0] as {
+        cohortId: string;
+        challenges: { challengeId: string }[];
+        students: Map<string, string>;
+      };
+      expect(scope.cohortId).toBe('cohort-1');
+      expect(scope.challenges.map(challenge => challenge.challengeId)).toEqual(['c2']);
+      expect([...scope.students.values()]).toEqual(['Ana', 'Beto']);
+      const rows = fixture.componentInstance.pendingRows();
+      expect(rows.map(row => [row['id'], row['student'], row['challenge']])).toEqual([
+        ['att-1', 'Ana', 'Theory quiz'],
+      ]);
+      expect(button()?.textContent).toContain('Ver todos los desafíos');
+    });
+
+    it('narrows the pending list by student or by challenge, ignoring accents and case', async () => {
+      pendingResult.set({
+        items: [
+          pendingAttempt(),
+          pendingAttempt({
+            attemptId: 'att-2',
+            studentId: 'b',
+            studentName: 'Beto',
+            challengeTitle: 'Árboles',
+          }),
+        ],
+        failedChallenges: 0,
+      });
+      await open();
+
+      fixture.componentInstance.search.set('ANA');
+      expect(fixture.componentInstance.pendingRows().map(row => row['id'])).toEqual(['att-1']);
+      fixture.componentInstance.search.set('arboles');
+      expect(fixture.componentInstance.pendingRows().map(row => row['id'])).toEqual(['att-2']);
+    });
+
+    it('narrows the challenges by title and clears the search when the view changes', () => {
+      value.set(snapshot());
+      status.set('resolved');
+      fixture.detectChanges();
+
+      fixture.componentInstance.search.set('loops');
+      expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c1']);
+      fixture.componentInstance.togglePending();
+      expect(fixture.componentInstance.search()).toBe('');
+    });
+
+    it('keeps one search in the pending list too', async () => {
+      await open();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.showPending()).toBe(true);
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('generic-table input')).toBeNull();
+    });
+
+    it('goes back to the challenges table', async () => {
+      await open();
+      fixture.componentInstance.togglePending();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.showPending()).toBe(false);
+      expect(text()).toContain('Loops TP');
+    });
+
+    it('warns that the list may be incomplete when some challenge could not be read', async () => {
+      pendingResult.set({ items: [pendingAttempt()], failedChallenges: 1 });
+      await open();
+
+      expect(text()).toContain('la lista puede estar incompleta');
+    });
+
+    it('starts the queue with the whole list and opens the review of the chosen attempt', async () => {
+      pendingResult.set({
+        items: [
+          pendingAttempt(),
+          pendingAttempt({ attemptId: 'att-2', challengeId: 'c1', contentType: 'PRACTICAL' }),
+        ],
+        failedChallenges: 0,
+      });
+      await open();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const queue = TestBed.inject(PendingCorrectionQueue);
+
+      fixture.componentInstance.startQueue({ id: 'att-2' });
+
+      expect(queue.items().map(item => item.attemptId)).toEqual(['att-1', 'att-2']);
+      expect(queue.isMember('att-1')).toBe(true);
+      expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-2', 'review'], {
+        queryParams: { cohortId: 'cohort-1' },
+        state: { studentName: 'Ana' },
+      });
+    });
+
+    it('does nothing when the chosen attempt is not in the list', async () => {
+      await open();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      fixture.componentInstance.startQueue({ id: 'unknown' });
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
   it('offers a retry when the gradebook cannot be read', () => {

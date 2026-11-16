@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
   canAcceptSuggestion,
@@ -6,7 +8,7 @@ import {
   suggestionView,
 } from './correction-suggestion.rules';
 import { formatInScale } from './grade-scale';
-import { CorrectionSuggestion } from './manual-correction.models';
+import { CorrectionSuggestion, PenaltyScore } from './manual-correction.models';
 
 const suggestion = (overrides: Partial<CorrectionSuggestion> = {}): CorrectionSuggestion => ({
   status: 'SUGGESTED',
@@ -40,6 +42,9 @@ const byTerms = (overrides: Partial<CorrectionSuggestion> = {}): CorrectionSugge
   });
 
 describe('correction suggestion rules (HU123)', () => {
+  // The points are written with the es-AR locale data: registered here, not by an earlier spec.
+  beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
+
   describe('suggestionView', () => {
     it('says there is no suggestion for an answer queued before HU91', () => {
       expect(suggestionView(null, 100)).toEqual({ kind: 'none' });
@@ -116,6 +121,131 @@ describe('correction suggestion rules (HU123)', () => {
         points: '2,50',
         justification: 'Explica la diferencia entre pila y cola.',
         criteria: [],
+        penalties: null,
+      });
+    });
+
+    describe('penalties', () => {
+      const penalty = (overrides: Partial<PenaltyScore> = {}): PenaltyScore => ({
+        key: 'sin_codigo',
+        name: 'Sin código',
+        weight: 30,
+        breach: 1,
+        deduction: 0.3,
+        deductionPoints: 30,
+        justification: 'Pega un bloque de código.',
+        ...overrides,
+      });
+
+      it('shows what the rubric gave, what each penalty took off and the net points of the back', () => {
+        const view = suggestionView(
+          suggestion({
+            suggestedPoints: 40,
+            rubricScore: 0.7,
+            rubricPoints: 70,
+            penaltyScores: [penalty()],
+          }),
+          10,
+        );
+
+        expect(view).toMatchObject({
+          kind: 'rubric',
+          points: '4,00',
+          penalties: {
+            rubricPoints: '7,00',
+            floored: false,
+            rows: [
+              {
+                key: 'sin_codigo',
+                name: 'Sin código',
+                weight: '30',
+                breach: '100',
+                points: '3,00',
+                applied: true,
+                justification: 'Pega un bloque de código.',
+              },
+            ],
+          },
+        });
+      });
+
+      it('marks a penalty the answer keeps as taking nothing off, and a partial breach as partial', () => {
+        const view = suggestionView(
+          suggestion({
+            suggestedPoints: 55,
+            rubricPoints: 70,
+            penaltyScores: [
+              penalty({ key: 'a', breach: 0, deduction: 0, deductionPoints: 0 }),
+              penalty({ key: 'b', breach: 0.5, deduction: 0.15, deductionPoints: 15 }),
+            ],
+          }),
+          100,
+        );
+
+        expect(view).toMatchObject({
+          penalties: {
+            rows: [
+              { key: 'a', applied: false, points: '0,00' },
+              { key: 'b', applied: true, breach: '50', points: '15,00' },
+            ],
+          },
+        });
+      });
+
+      it("does not recalculate: the final points are the back's even when its rounding differs by a cent", () => {
+        const view = suggestionView(
+          suggestion({
+            suggestedPoints: 33.34,
+            rubricPoints: 66.67,
+            penaltyScores: [penalty({ deductionPoints: 33.34 })],
+          }),
+          100,
+        );
+
+        expect(view).toMatchObject({ points: '33,34', penalties: { floored: false } });
+      });
+
+      it('says the points stopped at 0 when the penalties take off more than the rubric gave', () => {
+        const view = suggestionView(
+          suggestion({
+            correct: false,
+            reviewReason: 'RUBRIC_NOT_MET',
+            suggestedPoints: 0,
+            rubricPoints: 20,
+            penaltyScores: [penalty({ deductionPoints: 30 })],
+          }),
+          100,
+        );
+
+        expect(view).toMatchObject({ points: '0,00', penalties: { floored: true } });
+      });
+
+      it('does not say it stopped at 0 when the penalties take off exactly what the rubric gave', () => {
+        const view = suggestionView(
+          suggestion({
+            suggestedPoints: 0,
+            rubricPoints: 30,
+            penaltyScores: [penalty()],
+          }),
+          100,
+        );
+
+        expect(view).toMatchObject({ penalties: { floored: false } });
+      });
+
+      it('shows no penalties when the question has none, null or absent', () => {
+        expect(suggestionView(suggestion({ penaltyScores: null }), 100)).toMatchObject({
+          penalties: null,
+        });
+        expect(suggestionView(suggestion({ penaltyScores: [] }), 100)).toMatchObject({
+          penalties: null,
+        });
+      });
+
+      it('never shows residual penalties next to a suggestion by terms', () => {
+        const view = suggestionView(byTerms({ penaltyScores: [penalty()] }), 100);
+
+        expect(view).not.toHaveProperty('penalties');
       });
     });
 
@@ -208,6 +338,7 @@ describe('correction suggestion rules (HU123)', () => {
         points: '10,00',
         justification: 'Explica la diferencia entre pila y cola.',
         criteria: [],
+        penalties: null,
       });
     });
 

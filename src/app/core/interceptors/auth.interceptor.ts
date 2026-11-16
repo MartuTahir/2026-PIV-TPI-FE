@@ -1,4 +1,5 @@
 import {
+  HttpContext,
   HttpContextToken,
   HttpErrorResponse,
   HttpEvent,
@@ -11,7 +12,11 @@ import { DestroyRef, inject, Injectable } from '@angular/core';
 import { Router, UrlTree } from '@angular/router';
 import { Observable, catchError, switchMap, tap, throwError, timer } from 'rxjs';
 
-import { isPlatformNamespace, gateReturnUrl } from '../auth/auth-navigation.util';
+import {
+  attemptedNavigationUrl,
+  isPlatformNamespace,
+  gateReturnUrl,
+} from '../auth/auth-navigation.util';
 import { I18nPort } from '../i18n';
 import {
   ApiError,
@@ -308,6 +313,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   };
 
   const currentUrl = (): string => {
+    // While a navigation is in progress `router.url` is still the previous page (or '/' at boot).
+    // A failure that ends the session must send the person back to where they were GOING: the
+    // login keeps the attempted URL as its returnUrl, exactly like authGuard does with state.url.
+    const attempted = attemptedNavigationUrl(router);
+    if (attempted) return attempted.toString();
     const routerUrl = router.url;
     if (routerUrl && routerUrl !== '/') return routerUrl;
     if (typeof location === 'undefined') return routerUrl || '/';
@@ -482,7 +492,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             ? Math.max(0, headerRetry)
             : 1;
         const retryAfterSeconds = Math.min(asked, MAX_RETRY_AFTER_SECONDS);
-        const retryReq = currentReq.clone({ context: currentReq.context.set(RETRIED_503, true) });
+        // Options may share a context across calls. Keep the retry marker on this retry only.
+        const retryContext = new HttpContext();
+        for (const token of currentReq.context.keys()) {
+          retryContext.set(token, currentReq.context.get(token));
+        }
+        retryContext.set(RETRIED_503, true);
+        const retryReq = currentReq.clone({ context: retryContext });
         return timer(retryAfterSeconds * 1000).pipe(
           switchMap(() =>
             next(retryReq).pipe(

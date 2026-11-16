@@ -41,6 +41,7 @@ import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
 import { registerCsatKpiMock } from './csat-kpi-api.mjs';
 import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
+import { registerEvaluatorNoticeMock } from './llm-evaluator-notice-api.mjs';
 import { registerCourseCohortMock } from './course-cohort-mock-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
@@ -54,6 +55,8 @@ import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
 import { registerCommunityMock } from './community-api.mjs';
 import { registerMarketAuctionsMock } from './market-auctions-api.mjs';
 import { registerTheoryAttemptResultMock } from './theory-attempt-result-api.mjs';
+import { registerProfessorDemoMock } from './professor-demo-api.mjs';
+import { registerHelpManualMock } from './help-manual-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -157,6 +160,8 @@ const SQL_ATTEMPTS_MOCK = process.argv.includes('--sql-attempts');
 // Opt-in: `--calibration` (npm run mock:calibration): a demo cohort and an organization on every
 // user, so Curso → IA → Calibración opens with no other backend.
 const CALIBRATION_MOCK = process.argv.includes('--calibration');
+// `--professor`: demo courses, students and teacher panel for the professor screens.
+const PROFESSOR_MOCK = process.argv.includes('--professor');
 if (SQL_ATTEMPTS_MOCK) {
   // The student of the mock signs in by themselves, so a screen opens from its URL with no login.
   app.use('/api', (req, res, next) => {
@@ -196,7 +201,7 @@ const deepKeys = (value, rename) =>
 // so this middleware must not rename them in either direction. The evaluator models answer in
 // snake_case too: the runs page reads them raw and the models page lets the front convert them.
 const CALIBRATION_WIRE =
-  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models|institutional-calibration|rubric-authoring|rubric-templates\/[^/]+\/golden-set-confirmations)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-authoring|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
+  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models|institutional-calibration|rubric-authoring|rubric-templates\/[^/]+\/(golden-set-confirmations|detailed-prompt))|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-authoring|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-models|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
 // The prompts of the grading plan carry free JSON (input and schema) that the front reads raw.
 const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
 // The Sandbox grading profiles are mapped from their snake_case wire by the front (skipCaseConversion).
@@ -478,6 +483,16 @@ const PROFESSOR_PERMISSIONS = [
   'accounting.cohort-economy.read',
 ];
 
+/** What the course calibration asks of a professor (`--calibration` profile only). */
+const CALIBRATION_PERMISSIONS = [
+  'llm.calibrations.read',
+  'llm.rubric.read',
+  'llm.rubric.write',
+  'llm.golden-set.read',
+  'llm.golden-set.write',
+  'llm.calibration.write',
+];
+
 /**
  * Permission codes of a STUDENT, only the ones the theoretical attempt routes ask for
  * (`answerTheoreticalAttempts` and `reviewOwnTheoreticalAttempts` in permissions.service.ts). Without
@@ -513,10 +528,12 @@ if (process.env.CREATE_CHALLENGE_PREVIEW !== '1') {
       version: 1,
       permissions:
         user.role === 'PROFESSOR'
-          ? PROFESSOR_PERMISSIONS
-          : user.role === 'STUDENT'
-            ? STUDENT_PERMISSIONS
-            : [],
+          ? [...PROFESSOR_PERMISSIONS, ...(CALIBRATION_MOCK ? CALIBRATION_PERMISSIONS : [])]
+          : user.role === 'ADMIN' && CALIBRATION_MOCK
+            ? CALIBRATION_PERMISSIONS.filter(code => code.endsWith('.read'))
+            : user.role === 'STUDENT'
+              ? STUDENT_PERMISSIONS
+              : [],
     });
   });
 }
@@ -1025,6 +1042,11 @@ app.patch('/api/users/whitelist/requests/:id', (req, res) => {
 
 await loadDb();
 
+// Before every other cohort route: Express keeps the first match (see professor-demo-api.mjs).
+if (PROFESSOR_MOCK) registerProfessorDemoMock(app, { requireSession, db });
+// Help Center: the structured manual of llm-service (see help-manual-api.mjs).
+registerHelpManualMock(app, { requireSession });
+
 // --- Cohort membership of an organization session (development fixtures) ---------
 // Registered before the community mock, whose `/membership` answers STUDENT for everyone. Only an
 // organization session is answered here, as the professor who can write the cohort, so the practical
@@ -1134,6 +1156,7 @@ registerAiConsumptionMock(app, { requireSession });
 registerCsatKpiMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
+registerEvaluatorNoticeMock(app, { requireSession });
 registerMarketAuctionsMock(app);
 // Opt-in: PRACTICAL_AUTHORING_MOCK=1 (see mock-server/practical-authoring-api.md).
 if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {

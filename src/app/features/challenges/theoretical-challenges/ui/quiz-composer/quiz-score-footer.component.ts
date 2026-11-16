@@ -11,10 +11,12 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericProgress,
   GenericSegmented,
   GenericSelectOption,
   GenericSwitch,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
@@ -25,7 +27,8 @@ export type ScoreTone = 'success' | 'danger' | 'gold';
 
 /**
  * Colour of the score bar for a total against the full score, both in cents. A total within the
- * tolerance the backend accepts (99,99 of 100) is green too, as the exact one.
+ * tolerance the composer accepts for rounding (99,99 of 100) is green too; the save normalizes
+ * that shortfall to an exact total.
  */
 export function scoreTone(
   totalCents: number,
@@ -39,16 +42,19 @@ export function scoreTone(
 
 /**
  * The footer of the composer's question step: one row, in this order: how the student moves
- * through the quiz, whether the questions come in a random order, the score bar, "Repartir equitativamente"
+ * through the quiz, whether each student gets only some of the questions, whether they come in a
+ * random order, the score bar, "Repartir equitativamente"
  * and "Revisar y guardar". Presentational: the page owns the points, the settings and the steps.
  */
 @Component({
   selector: 'app-quiz-score-footer',
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericProgress,
     GenericSegmented,
     GenericSwitch,
+    GenericTooltip,
     TPipe,
     HelpHintComponent,
   ],
@@ -73,11 +79,20 @@ export class QuizScoreFooterComponent {
   /** Whether each attempt draws its own question order (HU100). */
   readonly randomOrder = input(false);
   readonly randomOrderHint = input('');
+  /** Whether the student sees the correction when finished (on by default). */
+  readonly showCorrection = input(true);
   /**
    * Question pool: each student gets some of the questions, in their own order. The order switch and
    * the even split have nothing left to do, so they go away.
    */
   readonly drawMode = input(false);
+  /** Whether the quiz can draw at all: a wizard quiz never does, so it has no switch. */
+  readonly drawAvailable = input(true);
+  /** The switch shows but does not move: the quiz mixes fixed and drawn questions. */
+  readonly drawDisabled = input(false);
+  /** What the draw does, or why it cannot be turned on, in the "?" beside the switch. */
+  readonly drawHelp = input('');
+  readonly drawModeChange = output<boolean>();
   readonly canSave = input(false);
   /** Why the quiz cannot be saved yet; null when it can. */
   readonly blockedReason = input<string | null>(null);
@@ -98,6 +113,7 @@ export class QuizScoreFooterComponent {
   readonly split = output<void>();
   readonly navigationChange = output<string>();
   readonly randomOrderChange = output<boolean>();
+  readonly showCorrectionChange = output<boolean>();
   /** "Revisar y guardar": on to the review. */
   readonly review = output<void>();
   /** Takes the professor to the question that blocks the save. */

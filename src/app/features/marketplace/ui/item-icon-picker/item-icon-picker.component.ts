@@ -11,20 +11,26 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChildren,
 } from '@angular/core';
 
 import {
   GenericButtonStyle,
   GenericIcon,
+  GenericIconButton,
   GenericItemIcon,
+  GenericPalettePicker,
   GenericPopover,
   GenericTooltip,
+  type GenericPalettePickerLabels,
   ItemIconVariant,
   ItemKind,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { isItemTint, type ItemIconColor, type ItemTint } from '../../data-access/item-icon';
+import { ItemArtComponent } from '../item-art/item-art.component';
 
 /** How long the pointer rests on a shape before its name shows; the kit's tooltip has no delay. */
 const TIP_DELAY_MS = 500;
@@ -37,6 +43,9 @@ const ARROW_STEPS: Readonly<Record<string, number>> = {
 };
 
 let nextPickerId = 0;
+
+/** Least time between two free colours handed to the form while the palette is dragged. */
+export const TINT_EMIT_MS = 150;
 
 /**
  * Icon choice of an item: a slot tile showing the current icon opens a popover anchored to it with
@@ -53,9 +62,12 @@ let nextPickerId = 0;
   imports: [
     GenericButtonStyle,
     GenericIcon,
+    GenericIconButton,
     GenericItemIcon,
+    GenericPalettePicker,
     GenericPopover,
     GenericTooltip,
+    ItemArtComponent,
     TPipe,
   ],
   template: `
@@ -69,7 +81,7 @@ let nextPickerId = 0;
           | t
             : {
                 shape: shapeName(shape()) || shape(),
-                color: ('marketplace.offerForm.icon.variants.' + variant() | t),
+                color: colorName(),
               }
       "
       [panelLabel]="'marketplace.offerForm.icon.panelTitle' | t"
@@ -82,10 +94,10 @@ let nextPickerId = 0;
     >
       <span popoverTrigger class="icon-slot">
         <span class="slot-art">
-          <generic-item-icon
+          <app-item-art
             [kind]="kindOf(shape())"
             [tier]="shape()"
-            [variant]="variant()"
+            [color]="shownColor()"
             [size]="40"
           />
         </span>
@@ -98,9 +110,20 @@ let nextPickerId = 0;
       </span>
 
       <div class="icon-panel" [class.has-six-columns]="hasSixColumns()">
-        <p class="panel-title" aria-hidden="true">
-          {{ 'marketplace.offerForm.icon.panelTitle' | t }}
-        </p>
+        <div class="panel-head">
+          <p class="panel-title" aria-hidden="true">
+            {{ 'marketplace.offerForm.icon.panelTitle' | t }}
+          </p>
+          <button
+            genericIconButton
+            size="sm"
+            type="button"
+            [attr.aria-label]="'marketplace.offerForm.icon.close' | t"
+            (click)="open.set(false)"
+          >
+            <generic-icon name="close" [size]="16" />
+          </button>
+        </div>
         <p class="panel-note">{{ noteKey() | t }}</p>
 
         <p [id]="idBase + '-shape-title'" class="row-title">
@@ -131,10 +154,10 @@ let nextPickerId = 0;
                 (keydown)="onShapeKeydown($event, index)"
               >
                 <span class="choice-art">
-                  <generic-item-icon
+                  <app-item-art
                     [kind]="kindOf(option)"
                     [tier]="option"
-                    [variant]="variant()"
+                    [color]="shownColor()"
                     [size]="40"
                   />
                 </span>
@@ -167,7 +190,7 @@ let nextPickerId = 0;
               [class.is-selected]="option === variant()"
               [attr.aria-checked]="option === variant()"
               [tabindex]="option === variantTabStop() ? 0 : -1"
-              (click)="variantSelect.emit(option)"
+              (click)="selectVariant(option)"
               (keydown)="onVariantKeydown($event, index)"
             >
               <span class="choice-art">
@@ -189,6 +212,19 @@ let nextPickerId = 0;
             </button>
           }
         </div>
+
+        @if (allowTint()) {
+          <p class="row-title">{{ 'marketplace.offerForm.icon.tintTitle' | t }}</p>
+          <p class="tint-note">{{ 'marketplace.offerForm.icon.tintNote' | t }}</p>
+          <generic-palette-picker
+            class="tint-picker"
+            [value]="tintValue()"
+            (valueChange)="onTint($event)"
+            [allowCustom]="true"
+            [ariaLabel]="'marketplace.offerForm.icon.tintAria' | t"
+            [labels]="paletteLabels()"
+          />
+        }
       </div>
     </generic-popover>
   `,
@@ -202,7 +238,14 @@ export class ItemIconPickerComponent {
   private tipTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.tipTimer));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.tipTimer);
+      clearTimeout(this.tintTimer);
+    });
+    // A kit palette picked (here or by the form) ends the colour being mixed.
+    effect(() => {
+      if (!isItemTint(this.variant())) untracked(() => this.cancelTint());
+    });
     effect(() => {
       if (!this.tips().some(tip => tip.visible())) this.tipShape.set(null);
     });
@@ -225,12 +268,17 @@ export class ItemIconPickerComponent {
   readonly noteKey = input('marketplace.offerForm.icon.panelNote');
   /** Colours to offer, in order. */
   readonly variants = input<readonly ItemIconVariant[]>([]);
+  /**
+   * Whether a free colour can be mixed besides the kit's palettes (a hue wheel and suggested
+   * colours). Only for kinds the kit paints through its ramps, the four item types.
+   */
+  readonly allowTint = input(false);
   /** Picked shape, as the kit's `tier`. */
   readonly shape = input(1);
-  /** Picked colour. */
-  readonly variant = input<ItemIconVariant>('default');
+  /** Picked colour: a kit palette or a free `#rrggbb`. */
+  readonly variant = input<ItemIconColor>('default');
   readonly shapeSelect = output<number>();
-  readonly variantSelect = output<ItemIconVariant>();
+  readonly variantSelect = output<ItemIconColor>();
 
   /** Prefix of the row title ids, unique per picker so each row names its own group. */
   protected readonly idBase = `item-icon-picker-${++nextPickerId}`;
@@ -248,9 +296,37 @@ export class ItemIconPickerComponent {
   protected readonly shapeTabStop = computed(() =>
     this.shapes().includes(this.shape()) ? this.shape() : this.shapes()[0],
   );
-  protected readonly variantTabStop = computed(() =>
-    this.variants().includes(this.variant()) ? this.variant() : this.variants()[0],
+  protected readonly variantTabStop = computed(
+    () => this.variants().find(option => option === this.variant()) ?? this.variants()[0],
   );
+  /**
+   * The free colour being mixed, ahead of the one the form holds. Dragging the palette changes it
+   * on every pointer move; the form, whose preview rebuilds the 3D item for each colour, only hears
+   * about it every {@link TINT_EMIT_MS} (and once more with the last one), so the drag never stalls.
+   */
+  private readonly draftTint = signal<ItemTint | null>(null);
+  private tintTimer: ReturnType<typeof setTimeout> | undefined;
+  private pendingTint: ItemTint | null = null;
+  /** Colour the picker draws: the one being mixed, else the picked one. */
+  protected readonly shownColor = computed<ItemIconColor>(() => this.draftTint() ?? this.variant());
+  /** The free colour shown by the palette picker; empty while a kit palette is picked. */
+  protected readonly tintValue = computed(() => {
+    const variant = this.shownColor();
+    return isItemTint(variant) ? variant : '';
+  });
+  /** Spoken name of the picked colour, for the slot's label. */
+  protected readonly colorName = computed(() => {
+    const variant = this.variant();
+    return isItemTint(variant)
+      ? this.i18n.t('marketplace.offerForm.icon.tintName', { hex: variant })
+      : this.i18n.t(`marketplace.offerForm.icon.variants.${variant}`);
+  });
+  protected readonly paletteLabels = computed<Partial<GenericPalettePickerLabels>>(() => ({
+    spectrum: this.i18n.t('marketplace.offerForm.icon.palette.spectrum'),
+    hue: this.i18n.t('marketplace.offerForm.icon.palette.hue'),
+    hex: this.i18n.t('marketplace.offerForm.icon.palette.hex'),
+    clear: this.i18n.t('marketplace.offerForm.icon.palette.clear'),
+  }));
   /** Whether the popover with the options is showing. */
   protected readonly open = signal(false);
   /** Shape whose name may show; the next one waits again once the kit closes this one. */
@@ -296,6 +372,41 @@ export class ItemIconPickerComponent {
     }
   }
 
+  /** A valid colour from the palette picker becomes the item's colour; a half-typed hex waits. */
+  protected onTint(hex: string): void {
+    if (!isItemTint(hex)) return;
+    const tint = hex.toLowerCase() as ItemTint;
+    this.draftTint.set(tint);
+    this.pendingTint = tint;
+    if (this.tintTimer === undefined) this.flushTint();
+  }
+
+  /** Hands the latest mixed colour to the form, then waits before the next one. */
+  private flushTint(): void {
+    const tint = this.pendingTint;
+    this.pendingTint = null;
+    if (tint === null) {
+      // The drag rested: the form holds the last colour, so the picker draws from it again.
+      this.tintTimer = undefined;
+      this.draftTint.set(null);
+      return;
+    }
+    this.variantSelect.emit(tint);
+    this.tintTimer = setTimeout(() => this.flushTint(), TINT_EMIT_MS);
+  }
+
+  private cancelTint(): void {
+    clearTimeout(this.tintTimer);
+    this.tintTimer = undefined;
+    this.pendingTint = null;
+    this.draftTint.set(null);
+  }
+
+  protected selectVariant(option: ItemIconColor): void {
+    this.cancelTint();
+    this.variantSelect.emit(option);
+  }
+
   protected kindOf(shape: number): ItemKind {
     return this.shapeKinds()[shape - 1] ?? this.kind();
   }
@@ -310,7 +421,7 @@ export class ItemIconPickerComponent {
   protected onVariantKeydown(event: KeyboardEvent, index: number): void {
     const next = arrowTarget(event, index, this.variants().length);
     if (next === null) return;
-    this.variantSelect.emit(this.variants()[next]);
+    this.selectVariant(this.variants()[next]);
     focusRadio(event, next);
   }
 }

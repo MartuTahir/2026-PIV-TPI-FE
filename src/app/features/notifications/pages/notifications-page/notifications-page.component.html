@@ -182,14 +182,16 @@
           }
         </div>
 
-        @if (feed.total() > pageSize) {
+        @if (feed.total() > pageSizeOptions[0]) {
           <div class="history-pagination">
             <generic-pagination
               appAnnouncePagination
               [page]="page()"
               (pageChange)="setPage($event)"
-              [pageSize]="pageSize"
-              [pageSizeOptions]="[]"
+              (pageSizeChange)="setPageSize($event)"
+              [pageSize]="pageSize()"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="feed.total()"
               [noun]="'notifications.page.noun' | t"
               [showingLabel]="'common.pagination.showing' | t"

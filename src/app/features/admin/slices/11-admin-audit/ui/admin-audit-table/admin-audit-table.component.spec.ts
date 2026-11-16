@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
+import { beforeEach, describe, expect, it } from 'vitest';
+
 import { GenericTable, GenericDropdown } from '@2026-p4-fe/ui';
 
 import en from '../../../../../../../assets/i18n/en.json';
@@ -84,6 +86,117 @@ describe('AdminAuditTableComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it.each(['list', 'cards'])('courseWithoutAuthor_%sView_isNamedAndNeverEmpty', view => {
+    fixture.componentRef.setInput('view', view);
+    fixture.componentRef.setInput('entries', [
+      {
+        ...entry,
+        eventType: 'COURSE_COHORT_AI_TOGGLED',
+        actorId: null,
+        actorName: null,
+        actorKind: 'SYSTEM',
+        entityType: 'COURSE_COHORT',
+        entityKey: 'COH-1A2B3C4D',
+        summaryLabel: 'Programming IV',
+        newValue: { ai_enabled: true },
+      },
+    ]);
+    fixture.detectChanges();
+    expect(component.rows()[0]['actor']).toBe('Responsable no identificado');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Responsable no identificado',
+    );
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Programming IV');
+  });
+
+  it.each(['list', 'cards'])('kindAndReason_%sView_showsBothValues', view => {
+    fixture.componentRef.setInput('view', view);
+    fixture.componentRef.setInput('entries', [
+      { ...entry, entityType: 'GLOBAL_PARAMETER', reason: 'Recorded reason' },
+    ]);
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('Parámetro global');
+    expect(text).toContain('Recorded reason');
+  });
+
+  it('kind_unknownResourceType_showsTheRawCode', () => {
+    fixture.componentRef.setInput('entries', [{ ...entry, entityType: 'UNKNOWN_RESOURCE' }]);
+    fixture.detectChanges();
+    expect(component.rows()[0]['kind']).toBe('UNKNOWN_RESOURCE');
+  });
+
+  it.each(['list', 'cards'])(
+    'actor_historicName_%sView_winsOverTheCurrentNameEvenWhileResolving',
+    view => {
+      fixture.componentRef.setInput('view', view);
+      const actorId = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
+      fixture.componentRef.setInput('entries', [{ ...entry, actorId, actorName: 'Historic name' }]);
+      fixture.componentRef.setInput('names', new Map([[actorId, 'Current name']]));
+      fixture.componentRef.setInput('resolving', true);
+      fixture.detectChanges();
+      expect(component.rows()[0]['actor']).toBe('Historic name');
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Historic name');
+    },
+  );
+
+  it('actor_blankHistoricName_usesCurrentLookup', () => {
+    const actorId = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
+    fixture.componentRef.setInput('entries', [{ ...entry, actorId, actorName: '  ' }]);
+    fixture.componentRef.setInput('names', new Map([[actorId, 'Current name']]));
+    fixture.detectChanges();
+    expect(component.rows()[0]['actor']).toBe('Current name');
+  });
+
+  it('actor_systemWithHistoricName_keepsTheSystemLabel', () => {
+    fixture.componentRef.setInput('entries', [
+      { ...entry, actorId: 'SYSTEM', actorName: 'Historic name' },
+    ]);
+    fixture.detectChanges();
+    expect(component.rows()[0]['actor']).toBe('Sistema');
+  });
+
+  it.each([undefined, null, '', '  '])('reason_%s_showsTheMissingValueInTheTable', reason => {
+    fixture.componentRef.setInput('entries', [{ ...entry, reason }]);
+    fixture.detectChanges();
+    expect(component.rows()[0]['reason']).toBe(MISSING_VALUE);
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('tbody .reason')?.textContent?.trim()).toBe(MISSING_VALUE);
+  });
+
+  it.each([undefined, null, '', '  '])('reason_%s_omitsTheReasonLineInCards', reason => {
+    fixture.componentRef.setInput('view', 'cards');
+    fixture.componentRef.setInput('entries', [{ ...entry, reason }]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.reason')).toBeNull();
+  });
+
+  it('reason_present_keepsTheTrimmedReasonLineInCards', () => {
+    fixture.componentRef.setInput('view', 'cards');
+    fixture.componentRef.setInput('entries', [{ ...entry, reason: '  Recorded reason  ' }]);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.reason')?.textContent?.trim()).toBe('Motivo: Recorded reason');
+  });
+
+  it('kindHeader_nativeButton_emitsBothWireSortDirections', () => {
+    fixture.componentRef.setInput('entries', [entry]);
+    fixture.detectChanges();
+    const requested: string[] = [];
+    component.sortRequested.subscribe(sort => requested.push(sort));
+    const header = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('thead th'),
+    ).find(th => th.textContent?.trim().startsWith('Tipo') && !th.textContent?.includes('evento'));
+    const button = header?.querySelector('button');
+    expect(button).toBeTruthy();
+    button?.focus();
+    expect(document.activeElement).toBe(button);
+    button?.click();
+    fixture.detectChanges();
+    button?.click();
+    expect(requested).toEqual(['entity_type,asc', 'entity_type,desc']);
+  });
+
   it('rowMenu_usesTheKitGhostSmallIconTrigger', () => {
     fixture.componentRef.setInput('entries', [entry]);
     fixture.detectChanges();
@@ -123,6 +236,8 @@ describe('AdminAuditTableComponent', () => {
         actionCode: 'PARAMETER_CHANGED',
         resource: 'PAR-13',
         resourceKey: '',
+        kind: MISSING_VALUE,
+        reason: MISSING_VALUE,
         change: '',
         hasChange: false,
       },
@@ -217,7 +332,10 @@ describe('AdminAuditTableComponent', () => {
 
     // THEN
     expect(subLines(fixture)).toEqual([]);
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(MISSING_VALUE);
+    const cellLine = (fixture.nativeElement as HTMLElement).querySelector('.cell-line');
+    expect(cellLine?.querySelector('.cell-sub')).toBeNull();
+    expect(cellLine?.textContent?.trim()).toBe('usr-admin-1');
+    expect(cellLine?.textContent).not.toContain(MISSING_VALUE);
   });
 
   it('template_entryWithoutChange_neverShowsTheReportingService', () => {
@@ -270,6 +388,36 @@ describe('AdminAuditTableComponent', () => {
     expect(subLines(fixture)[0]).toBe('Servicio');
   });
 
+  it('template_serviceActorKindAndOverrideReason_translateInTableAndPayload', () => {
+    // GIVEN
+    fixture.componentRef.setInput('entries', [
+      {
+        ...entry,
+        actorId: 't02-courses',
+        actorKind: 'SERVICE',
+        role: 'MS',
+        reason: 'OVERRIDE_REMOVED',
+      },
+      {
+        ...entry,
+        eventId: 'evt-2',
+        reason: null,
+        payload: { reason: 'Changed from system setting SYS-06' },
+      },
+    ]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const [first, second] = component.rows();
+    expect(first['actor']).toBe('Servicio');
+    expect(first['reason']).toBe(
+      'Restaurado al valor predeterminado (se quitó el ajuste de la organización)',
+    );
+    expect(second['reason']).toBe('Cambio desde la configuración del sistema SYS-06');
+  });
+
   it('template_unknownCodes_showsThemAsTheyCame', () => {
     // GIVEN: codes with no name yet must stay apart, not collapse into one "Other …" text
     fixture.componentRef.setInput('entries', [
@@ -300,6 +448,8 @@ describe('AdminAuditTableComponent', () => {
       'Tipo de evento',
       'Registro afectado',
       'Cambio',
+      'Tipo de recurso',
+      'Motivo',
       'Acciones',
     ]);
     expect(component.columns().map(column => column.key)).toEqual([
@@ -308,6 +458,8 @@ describe('AdminAuditTableComponent', () => {
       'action',
       'resource',
       'change',
+      'kind',
+      'reason',
       'actions',
     ]);
   });
@@ -316,29 +468,32 @@ describe('AdminAuditTableComponent', () => {
     // GIVEN / WHEN
     fixture.componentRef.setInput('entries', [entry]);
 
-    // THEN: a column computed on screen would order only the page on screen, so it does not sort
+    // THEN: only columns with a backend order are sortable; the change remains display-only.
     const sortable = component
       .columns()
       .filter(column => column.sortable)
       .map(column => column.key);
-    expect(sortable).toEqual(['occurredAt', 'resource']);
+    expect(sortable).toEqual(['occurredAt', 'actor', 'action', 'resource', 'kind']);
+    expect(component.columns().find(column => column.key === 'change')?.sortable).toBeFalsy();
   });
 
-  it('template_computedColumns_renderNoSortButton', () => {
+  it('template_backendSortableColumns_renderSortButtons', () => {
     // GIVEN
     fixture.componentRef.setInput('entries', [entry]);
 
     // WHEN
     fixture.detectChanges();
 
-    // THEN: only the date and the record headers sort; the others are plain headers
+    // THEN: date, responsible, event and record headers sort; change and actions do not.
     const headers = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('thead th'),
     );
     const sortableHeaders = headers.filter(th => th.querySelector('button') !== null);
-    expect(sortableHeaders.length).toBe(2);
-    expect(sortableHeaders[0].textContent).toContain('Fecha y hora');
-    expect(sortableHeaders[1].textContent).toContain(component.columns()[3].header);
+    expect(sortableHeaders.length).toBe(5);
+    const expectedHeaders = component.columns().filter(column => column.sortable);
+    sortableHeaders.forEach((header, index) => {
+      expect(header.textContent).toContain(expectedHeaders[index].header);
+    });
   });
 
   it('cardsView_showsOneCardPerEntryWithItsDetailButton', () => {
@@ -375,6 +530,14 @@ describe('AdminAuditTableComponent', () => {
     table.triggerEventHandler('sortChange', { key: 'resource', direction: 'asc' });
     table.triggerEventHandler('sortChange', { key: 'resource', direction: 'desc' });
     table.triggerEventHandler('sortChange', { key: 'actor', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'actor', direction: 'desc' });
+    table.triggerEventHandler('sortChange', { key: 'action', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'action', direction: 'desc' });
+    table.triggerEventHandler('sortChange', { key: 'kind', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'kind', direction: 'desc' });
+    table.triggerEventHandler('sortChange', { key: 'change', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'actor_id', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'unknown', direction: 'desc' });
 
     // THEN: a column the backend cannot order asks nothing
     expect(requested).toEqual([
@@ -384,6 +547,12 @@ describe('AdminAuditTableComponent', () => {
       'occurred_at,desc',
       'entity_name,asc',
       'entity_name,desc',
+      'actor_name,asc',
+      'actor_name,desc',
+      'event_type,asc',
+      'event_type,desc',
+      'entity_type,asc',
+      'entity_type,desc',
     ]);
   });
 
@@ -687,6 +856,78 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     expect(element.querySelector('generic-dropdown button[aria-haspopup="menu"]')).not.toBeNull();
     expect(element.querySelector('.cell-line button.view-change')).toBeNull();
   });
+
+  it('courseCohortWithoutSummaryLabel_usesSnapshotCourseNameOrUnnamedCourseAndNeverShowsCode', () => {
+    fixture.componentRef.setInput('entries', [
+      {
+        ...entry,
+        eventId: 'evt-course-named',
+        eventType: 'COURSE_COHORT_ARCHIVED',
+        entityType: 'COURSE_COHORT',
+        entityKey: 'COH-1A2B3C4D',
+        summaryLabel: null,
+        newValue: { status: 'ARCHIVED', course_name: 'Matemática Discreta' },
+      },
+      {
+        ...entry,
+        eventId: 'evt-course-unnamed',
+        eventType: 'COURSE_COHORT_ACTIVATED',
+        entityType: 'COURSE_COHORT',
+        entityKey: 'COH-99999999',
+        summaryLabel: null,
+        newValue: { status: 'ACTIVE' },
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.rows()[0]['resource']).toBe('Matemática Discreta');
+    expect(fixture.componentInstance.rows()[1]['resource']).toBe('Curso sin nombre');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('COH-1A2B3C4D');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('COH-99999999');
+  });
+
+  it('courseChangeText_singleSnapshots_showReadableSummaryInsteadOfNewRecordCount', () => {
+    fixture.componentRef.setInput('entries', [
+      {
+        ...entry,
+        eventId: 'evt-ai',
+        eventType: 'COURSE_COHORT_AI_TOGGLED',
+        newValue: { ai_enabled: true },
+      },
+      {
+        ...entry,
+        eventId: 'evt-arch',
+        eventType: 'COURSE_COHORT_ARCHIVED',
+        newValue: { status: 'ARCHIVED' },
+      },
+      {
+        ...entry,
+        eventId: 'evt-prof-gestor',
+        eventType: 'PROFESSOR_ASSIGNED',
+        newValue: {
+          professor_id: '11111111-2222-4333-8444-555555555555',
+          professor_name: null,
+          role: 'GESTOR',
+        },
+      },
+      {
+        ...entry,
+        eventId: 'evt-prof-named',
+        eventType: 'PROFESSOR_UNASSIGNED',
+        newValue: {
+          professor_name: 'Ana Pérez',
+          role: 'PROFESSOR',
+        },
+      },
+    ]);
+    fixture.detectChanges();
+
+    const rows = fixture.componentInstance.rows();
+    expect(rows[0]['change']).toBe('Inteligencia artificial: Activada');
+    expect(rows[1]['change']).toBe('Archivado');
+    expect(rows[2]['change']).toBe('Docente desconocido · Gestor');
+    expect(rows[3]['change']).toBe('Ana Pérez · Profesor');
+  });
 });
 
 describe('AdminAuditTableComponent in English', () => {
@@ -713,12 +954,62 @@ describe('AdminAuditTableComponent in English', () => {
       'Event type',
       'Affected record',
       'Change',
+      'Resource type',
+      'Reason',
       'Actions',
     ]);
     const [row] = component.rows();
     expect(row['action']).toBe('Parameter update');
     expect(row['actor']).toBe('System');
     expect(row['role']).toBe('Service');
+  });
+});
+
+describe('AdminAuditTableComponent with course names input', () => {
+  it('courseCohortWithoutSummaryLabelOrWithSyntheticKey_prefersCourseNamesOverSnapshotOrFallback', async () => {
+    const names = new Map([['cohort-42', 'Análisis Matemático I']]);
+    await TestBed.configureTestingModule({
+      imports: [AdminAuditTableComponent],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(AdminAuditTableComponent);
+    const baseCohort: AuditEntry = {
+      ...entry,
+      eventId: 'evt-catalog',
+      eventType: 'COURSE_COHORT_AI_TOGGLED',
+      entityType: 'COURSE_COHORT',
+      entityKey: 'COH-1A2B3C4D',
+      courseId: 'cohort-42',
+      summaryLabel: null,
+      newValue: { ai_enabled: false },
+    };
+    fixture.componentRef.setInput('courseNames', names);
+    fixture.componentRef.setInput('entries', [
+      baseCohort,
+      { ...baseCohort, eventId: 'evt-synthetic', summaryLabel: 'COH-1A2B3C4D' },
+      {
+        ...baseCohort,
+        eventId: 'evt-snapshot',
+        courseId: 'cohort-missing',
+        summaryLabel: 'COH-1A2B3C4D',
+        newValue: { ai_enabled: false, course_name: 'Física II' },
+      },
+      {
+        ...baseCohort,
+        eventId: 'evt-unnamed',
+        courseId: 'cohort-missing',
+        summaryLabel: 'COH-1A2B3C4D',
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.rows().map(row => row['resource'])).toEqual([
+      'Análisis Matemático I',
+      'Análisis Matemático I',
+      'Física II',
+      'Curso sin nombre',
+    ]);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('COH-1A2B3C4D');
   });
 });
 

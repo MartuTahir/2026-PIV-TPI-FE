@@ -2,9 +2,10 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Provider, signal } from '@angular/core';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import {
@@ -22,6 +23,11 @@ import {
   PermissionsService,
 } from '../../../../../../core/services/permissions.service';
 import {
+  AdminCourseCatalogService,
+  CourseCatalogEntry,
+} from '../../../../data-access/admin-course-catalog.service';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
+import {
   AUDIT_PAGE_SIZE,
   AuditEntry,
   AuditExport,
@@ -31,7 +37,7 @@ import {
   EMPTY_AUDIT_FILTERS,
   MAX_EXPORT_ROWS,
 } from '../../data-access/admin-audit.models';
-import { AdminAuditService, toExportFilters } from '../../data-access/admin-audit.service';
+import { AdminAuditService } from '../../data-access/admin-audit.service';
 import { ReportExportJob } from '../../../07-admin-dashboard-shell/services/report-export.models';
 import {
   ExportFollowTimeoutError,
@@ -134,11 +140,22 @@ describe('AdminAuditPageComponent', () => {
     pending: ReturnType<typeof signal<boolean>>;
     request: ReturnType<typeof vi.fn>;
   };
+  let catalogExplainStub: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
 
   async function createFixture(
     state: FakeResourceState<AuditPage>,
     i18n: Provider = provideSpanishI18n(),
-    granted: (capability: Capability) => boolean = (): boolean => true,
+    // The coin adjustments tab has its own tests: the others see the two sources they were written for.
+    granted: (capability: Capability) => boolean = capability =>
+      capability !== 'viewOrganizationEconomy',
   ): Promise<void> {
     lookupStub = {
       users: signal<ReadonlyMap<string, UserLookup>>(new Map()),
@@ -147,6 +164,7 @@ describe('AdminAuditPageComponent', () => {
       pending: signal(false),
       request: vi.fn(),
     };
+    catalogExplainStub = vi.fn();
     resource = stubResource(state);
     exportFilters = [];
     exportSorts = [];
@@ -173,6 +191,18 @@ describe('AdminAuditPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [AdminAuditPageComponent],
       providers: [
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            entries: signal<readonly CourseCatalogEntry[]>([
+              { id: 'cohort-1', name: 'Test course', status: 'ACTIVE', startDate: '', endDate: '' },
+            ]),
+            ensureLoaded: vi.fn(),
+            explainFailuresWhileOnDisplay: catalogExplainStub,
+            names: signal<ReadonlyMap<string, string>>(new Map([['cohort-1', 'Test course']])),
+            state: signal('ready'),
+          },
+        },
         { provide: AdminAuditService, useValue: serviceStub },
         { provide: ExportService, useValue: exportService },
         { provide: ReportExportService, useValue: reportExports },
@@ -212,6 +242,73 @@ describe('AdminAuditPageComponent', () => {
     );
   }
 
+  it('course_selectedInTheFilterBar_flowsToQueryAndEveryExportFormat', async () => {
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    const picker = fixture.debugElement.query(By.directive(CoursePickerComponent));
+    expect(picker).not.toBeNull();
+    (picker.componentInstance as CoursePickerComponent).valueChange.emit('cohort-1');
+    fixture.detectChanges();
+    expect(capturedQuery?.()?.filters.courseId).toBe('cohort-1');
+    fixture.componentInstance.exportHistory('json');
+    fixture.componentInstance.exportHistory('csv');
+    expect(exportFilters.map(filters => filters.courseId)).toEqual(['cohort-1', 'cohort-1']);
+    fixture.componentInstance.exportHistory('pdf');
+    expect(reportExports.request).toHaveBeenCalledOnce();
+    expect(reportExports.request.mock.lastCall).toMatchObject([
+      {
+        exportType: 'PARAMETERS_AUDIT',
+        format: 'PDF',
+        filters: { course_id: 'cohort-1' },
+      },
+    ]);
+  });
+
+  it('onInit_subscribesCourseCatalogFailureExplainerToComponentLifetime', async () => {
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    expect(catalogExplainStub).toHaveBeenCalledOnce();
+  });
+
+  it('openChangeActor_historicName_winsOverCurrentLookup', async () => {
+    const historicEntry = { ...entry, actorName: 'Historic name' };
+    await createFixture({ value: { items: [historicEntry], total: 1, nextOffset: null } });
+    fixture.componentInstance.showChange(entry.eventId);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.openChangeActor()).toBe('Historic name');
+  });
+
+  it('sortNotApplied_showsAnInformationalNotice_andClearsItAfterASuccessfulSort', async () => {
+    await createFixture({
+      value: { items: [entry], total: 1, nextOffset: null, sortApplied: false },
+    });
+
+    const notice = element().querySelector('generic-callout[tone="info"]');
+    expect(notice?.textContent).toContain(
+      spanishI18n().t('admin.backoffice.audit.page.sortUnavailable'),
+    );
+    expect(element().querySelector('app-admin-audit-table')).not.toBeNull();
+
+    resource.setValue({ items: [entry], total: 1, nextOffset: null, sortApplied: true });
+    fixture.detectChanges();
+    expect(element().querySelector('generic-callout[tone="info"]')).toBeNull();
+  });
+
+  it('sortAppliedMissing_doesNotShowAFallbackNotice', async () => {
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+    expect(element().querySelector('generic-callout[tone="info"]')).toBeNull();
+  });
+
+  it('sortNotApplied_englishActive_showsTheTranslatedNotice', async () => {
+    await createFixture(
+      { value: { items: [entry], total: 1, nextOffset: null, sortApplied: false } },
+      provideEnglishI18n(),
+    );
+
+    expect(element().querySelector('generic-callout[tone="info"]')?.textContent).toContain(
+      englishI18n().t('admin.backoffice.audit.page.sortUnavailable'),
+    );
+  });
+
   it('init_firstLoad_queriesTheFirstPageOfTheLast7DaysTheBarShows', async () => {
     // GIVEN / WHEN
     await createFixture({ isLoading: true });
@@ -219,7 +316,18 @@ describe('AdminAuditPageComponent', () => {
     // THEN the query is the one the filter bar shows, not the whole history
     const { from, to } = calculatePeriodBounds('7d', '', '');
     expect(capturedQuery?.()).toEqual({
-      filters: { ...EMPTY_AUDIT_FILTERS, q: '', from, to },
+      // The filter bar emits the course alongside the other query filters.
+      filters: {
+        resource: '',
+        q: '',
+        actorId: '',
+        eventType: '',
+        entity: '',
+        entityType: '',
+        courseId: '',
+        from,
+        to,
+      },
       offset: 0,
       pageSize: AUDIT_PAGE_SIZE,
     });
@@ -282,8 +390,9 @@ describe('AdminAuditPageComponent', () => {
       'Responsable',
       'Tipo de evento',
       'Registro afectado',
-      'Clave',
       'Cambio',
+      'Tipo de recurso',
+      'Motivo',
     ]);
     expect(element().querySelector('table')).toBeNull();
     expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
@@ -366,7 +475,7 @@ describe('AdminAuditPageComponent', () => {
       const page = fixture.componentInstance;
       expect(page.openChange()?.eventId).toBe('evt-1');
       expect(page.openChangeTitle()).toBe('Intentos por desafío');
-      expect(page.openChangeSubtitle()).toBe('Parámetros');
+      expect(page.openChangeSubtitle()).toBe('Administración');
       expect(page.openChangeMoment()).toBe('26/09/2026 12:00');
       expect(document.body.querySelector('app-audit-diff')).not.toBeNull();
     });
@@ -390,6 +499,53 @@ describe('AdminAuditPageComponent', () => {
       expect(fixture.componentInstance.openChangeTitle()).toBe('Actualización de parámetro');
       // AND its trace, an implementation detail, is not on screen
       expect(document.body.textContent).not.toContain('req-9f2c');
+    });
+
+    it('showChange_courseCohortWithSyntheticSummaryLabel_usesCatalogSnapshotOrUnnamedCourse', async () => {
+      const syntheticFromCatalog: AuditEntry = {
+        ...entry,
+        eventId: 'evt-course-cat',
+        eventType: 'COURSE_COHORT_AI_TOGGLED',
+        entityType: 'COURSE_COHORT',
+        entityKey: 'COH-1A2B3C4D',
+        summaryLabel: 'COH-1A2B3C4D',
+        courseId: 'cohort-1',
+        actorId: null,
+        actorName: null,
+        actorKind: 'SYSTEM',
+        newValue: { ai_enabled: true },
+      };
+      const syntheticFromSnapshot: AuditEntry = {
+        ...syntheticFromCatalog,
+        eventId: 'evt-course-snap',
+        courseId: 'cohort-missing',
+        newValue: { ai_enabled: true, course_name: 'Arquitectura' },
+      };
+      const syntheticUnnamed: AuditEntry = {
+        ...syntheticFromCatalog,
+        eventId: 'evt-course-unnamed',
+        courseId: 'cohort-missing',
+      };
+      await createFixture({
+        value: {
+          items: [syntheticFromCatalog, syntheticFromSnapshot, syntheticUnnamed],
+          total: 3,
+          nextOffset: null,
+        },
+      });
+
+      fixture.componentInstance.showChange('evt-course-cat');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Test course');
+
+      fixture.componentInstance.showChange('evt-course-snap');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Arquitectura');
+
+      fixture.componentInstance.showChange('evt-course-unnamed');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Curso sin nombre');
+      expect(document.body.textContent).not.toContain('COH-1A2B3C4D');
     });
 
     it('openChangeActor_accountWithName_isThePersonsName', async () => {
@@ -504,7 +660,7 @@ describe('AdminAuditPageComponent', () => {
       const tabs = Array.from(element().querySelectorAll('generic-tabs [role="tab"]'), tab =>
         tab.textContent?.trim(),
       );
-      expect(tabs).toEqual(['Parámetros', 'Usuarios y accesos']);
+      expect(tabs).toEqual(['Administración', 'Usuarios y accesos']);
       expect(fixture.componentInstance.activeTab()).toBe('parameters');
       expect(element().querySelector('app-users-audit-panel')).toBeNull();
     });
@@ -529,7 +685,7 @@ describe('AdminAuditPageComponent', () => {
       await createFixture(
         { value: { items: [entry], total: 1, nextOffset: null } },
         provideSpanishI18n(),
-        capability => capability !== 'readUsersAudit',
+        capability => capability !== 'readUsersAudit' && capability !== 'viewOrganizationEconomy',
       );
 
       // WHEN the users tab is asked for anyway
@@ -544,6 +700,48 @@ describe('AdminAuditPageComponent', () => {
       expect(parameters?.hidden).toBe(false);
       expect(parameters?.getAttribute('role')).toBeNull();
       expect(parameters?.getAttribute('aria-labelledby')).toBeNull();
+    });
+
+    it('withTheEconomyCode_offersTheCoinAdjustmentsTab_andMountsItOnlyWhenOpened', async () => {
+      // GIVEN a session with the economy of the organization
+      await createFixture(
+        { value: { items: [entry], total: 1, nextOffset: null } },
+        provideSpanishI18n(),
+        () => true,
+      );
+
+      // THEN the tab is offered, but Accounting is not asked before it opens
+      expect(fixture.componentInstance.tabs().map(tab => tab.id)).toEqual([
+        'parameters',
+        'users',
+        'coinGrants',
+      ]);
+      expect(element().querySelector('app-coin-grants-audit-panel')).toBeNull();
+
+      // WHEN it is opened
+      fixture.componentInstance.selectTab('coinGrants');
+      fixture.detectChanges();
+
+      // THEN its panel shows and the parameters step aside
+      expect(fixture.componentInstance.activeTab()).toBe('coinGrants');
+      expect(element().querySelector('app-coin-grants-audit-panel')).not.toBeNull();
+      expect(element().querySelector<HTMLElement>('#audit-tabs-panel-parameters')?.hidden).toBe(
+        true,
+      );
+    });
+
+    it('withoutTheEconomyCode_neverOpensTheCoinAdjustmentsTab', async () => {
+      // GIVEN the default session of these tests, without accounting.economy.read
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+      // WHEN the tab is asked for anyway
+      fixture.componentInstance.selectTab('coinGrants');
+      fixture.detectChanges();
+
+      // THEN it stays on the parameters
+      expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('coinGrants');
+      expect(fixture.componentInstance.activeTab()).toBe('parameters');
+      expect(element().querySelector('app-coin-grants-audit-panel')).toBeNull();
     });
 
     it('selectTab_unknownId_isIgnored', async () => {
@@ -820,10 +1018,10 @@ describe('AdminAuditPageComponent', () => {
     fixture.componentInstance.goToPage(2);
 
     // WHEN
-    fixture.componentInstance.setPageSize(25);
+    fixture.componentInstance.setPageSize(50);
 
-    // THEN: the old offset meant 10-row pages, so it starts over
-    expect(capturedQuery?.()?.pageSize).toBe(25);
+    // THEN: the old offset meant 20-row pages, so it starts over
+    expect(capturedQuery?.()?.pageSize).toBe(50);
     expect(capturedQuery?.()?.offset).toBe(0);
     expect(fixture.componentInstance.pageIndex()).toBe(0);
   });
@@ -841,7 +1039,7 @@ describe('AdminAuditPageComponent', () => {
     expect(capturedQuery?.()?.offset).toBe(0);
   });
 
-  it('exportFormats_withFreeText_leavesOutThePdfThatDoesNotTakeIt', async () => {
+  it('exportFormats_withFreeText_stillOffersPdf', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
 
@@ -851,7 +1049,7 @@ describe('AdminAuditPageComponent', () => {
 
     // THEN
     expect(without).toEqual(['json', 'csv', 'pdf']);
-    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv']);
+    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv', 'pdf']);
   });
 
   it('setSort_clickingTheRecordNameHeader_asksTheBackendForEntityName', async () => {
@@ -928,16 +1126,16 @@ describe('AdminAuditPageComponent', () => {
     expect(element().querySelector('.table-card[aria-busy="true"]')).not.toBeNull();
   });
 
-  it('applyFilters_withACustomSort_startsTheOrderOverAndOffersThePdfAgain', async () => {
-    // GIVEN a history ordered from a header, so the PDF is off
+  it('applyFilters_withACustomSort_startsTheOrderOverAndKeepsThePdf', async () => {
+    // GIVEN a history ordered from a header
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
     fixture.componentInstance.setSort('entity_name,asc');
-    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv']);
+    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv', 'pdf']);
 
     // WHEN other filters are applied: the table comes back without its sorted header
     fixture.componentInstance.applyFilters({ ...EMPTY_AUDIT_FILTERS, resource: 'PAR-13' });
 
-    // THEN the order starts over, so the header and the rows agree and the PDF is back
+    // THEN the order starts over, so the header and the rows agree and the PDF stays available
     expect(fixture.componentInstance.sort()).toBeUndefined();
     expect(capturedQuery?.()?.sort).toBeUndefined();
     expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv', 'pdf']);
@@ -1133,28 +1331,71 @@ describe('AdminAuditPageComponent', () => {
     });
   });
 
-  it('exportFormats_withACustomSort_leavesOutThePdfThatAlwaysListsTheNewestFirst', async () => {
+  it('exportFormats_withACustomSort_orSearchStillOffersPdf', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
     const before = fixture.componentInstance.exportFormats();
 
-    // WHEN a header orders the history
+    // WHEN a header orders the history and a search term is applied
     fixture.componentInstance.setSort('entity_name,asc');
+    fixture.componentInstance.applyFilters({ ...EMPTY_AUDIT_FILTERS, q: 'PAR-13' });
 
-    // THEN only the exports that follow the order stay on offer
+    // THEN all export formats including PDF remain available
     expect(before).toEqual(['json', 'csv', 'pdf']);
-    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv']);
+    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv', 'pdf']);
+  });
+
+  it('setPageSize_typedSizeLikeThirtyFive_isAccepted', async () => {
+    await createFixture({ value: { items: [entry], total: 120, nextOffset: 10 } });
+
+    fixture.componentInstance.setPageSize(35);
+
+    expect(fixture.componentInstance.pageSize()).toBe(35);
   });
 
   it('setPageSize_valueOutsideTheOptions_isIgnored', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 120, nextOffset: 10 } });
 
-    // WHEN: the backend accepts up to 100, but the screen offers only its options
+    // WHEN: the backend accepts up to 100
     fixture.componentInstance.setPageSize(500);
 
     // THEN
     expect(fixture.componentInstance.pageSize()).toBe(AUDIT_PAGE_SIZE);
+  });
+
+  it('pageSize_listDefaultConfigured_keepsTheDenseSizeOfTheAudit', async () => {
+    // GIVEN: a default of 30 for lists in /admin/settings; 30 is not an audit pager option
+    localStorage.setItem('tpi.pagination.defaultPageSize', '30');
+
+    // WHEN
+    await createFixture({ value: { items: [entry], total: 120, nextOffset: 20 } });
+
+    // THEN
+    expect(fixture.componentInstance.pageSize()).toBe(AUDIT_PAGE_SIZE);
+  });
+
+  it('pageSize_rememberedForTheScreen_startsWithIt', async () => {
+    // GIVEN: the ADMIN picked 50 rows in a previous visit
+    localStorage.setItem('tpi.pageSize.admin.audit', '50');
+
+    // WHEN
+    await createFixture({ value: { items: [entry], total: 120, nextOffset: 50 } });
+
+    // THEN
+    expect(fixture.componentInstance.pageSize()).toBe(50);
+  });
+
+  it('setPageSize_remembersTheChoiceAcrossReloads', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 120, nextOffset: 20 } });
+
+    // WHEN
+    fixture.componentInstance.setPageSize(50);
+
+    // THEN
+    expect(fixture.componentInstance.pageSize()).toBe(50);
+    expect(localStorage.getItem('tpi.pageSize.admin.audit')).toBe('50');
   });
 
   it('pager_fewRecords_stillShowsTheRowsPerPageSelect', async () => {
@@ -1187,11 +1428,14 @@ describe('AdminAuditPageComponent', () => {
     // WHEN
     fixture.componentInstance.exportHistory('pdf');
 
-    // THEN the export job gets the filters of the table, is followed and its file is saved
+    // THEN the export job gets the wire filters of the table, is followed and its file is saved
     expect(reportExports.request).toHaveBeenCalledWith({
       exportType: 'PARAMETERS_AUDIT',
       format: 'PDF',
-      filters: toExportFilters(filters),
+      filters: {
+        resource: 'PAR-13',
+        from: new Date('2026-10-15T00:00').toISOString(),
+      },
     });
     expect(reportExports.track).toHaveBeenCalledWith('job-pdf');
     expect(reportExports.download).toHaveBeenCalledWith('job-pdf');
@@ -1340,6 +1584,31 @@ describe('AdminAuditPageComponent', () => {
     });
   }
 
+  it('exportHistory_pdf_withSearchEntityTypeAndSort_sendsWireFilters', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    fixture.componentInstance.applyFilters({
+      ...EMPTY_AUDIT_FILTERS,
+      q: 'PAR-13',
+      entityType: 'GLOBAL_PARAMETER',
+    });
+    fixture.componentInstance.setSort('entity_name,asc');
+
+    // WHEN
+    fixture.componentInstance.exportHistory('pdf');
+
+    // THEN
+    expect(reportExports.request).toHaveBeenCalledWith({
+      exportType: 'PARAMETERS_AUDIT',
+      format: 'PDF',
+      filters: {
+        entity_type: ['GLOBAL_PARAMETER'],
+        q: 'PAR-13',
+        sort: 'entity_name,asc',
+      },
+    });
+  });
+
   it('exportHistory_csv_downloadsTheTableColumnsWithThePayloadAtTheSys02Hour', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
@@ -1350,9 +1619,67 @@ describe('AdminAuditPageComponent', () => {
     // THEN
     expect(exportService.exportToCsv).toHaveBeenCalledWith(
       // 15:00 UTC is 12:00 in the SYS-02 zone (Córdoba), the hour the table shows.
-      [{ ...toAuditExportRow(entry, 'en-US'), occurredAt: '2026-09-26 12:00:00' }],
+      [
+        {
+          ...toAuditExportRow(entry, 'en-US', undefined, undefined, spanishI18n()),
+          occurredAt: '2026-09-26 12:00:00',
+        },
+      ],
       auditExportFileName(),
-      AUDIT_CSV_COLUMNS,
+      AUDIT_CSV_COLUMNS.map(column => ({ ...column, header: spanishI18n().t(column.header) })),
+    );
+  });
+
+  it('exportHistory_csv_translatesSystemActorServiceRoleEntityTypeAndReason', async () => {
+    // GIVEN
+    const translatedEntry: AuditEntry = {
+      ...entry,
+      actorId: 'SYSTEM',
+      actorKind: 'SYSTEM',
+      role: 'MS',
+      entityType: 'GLOBAL_PARAMETER',
+      reason: 'OVERRIDE_REMOVED',
+    };
+    await createFixture({ value: { items: [translatedEntry], total: 1, nextOffset: null } });
+    exportResult = of({ entries: [translatedEntry], truncated: false });
+
+    // WHEN
+    fixture.componentInstance.exportHistory('csv');
+
+    // THEN
+    const expectedRow = toAuditExportRow(
+      translatedEntry,
+      'en-US',
+      undefined,
+      undefined,
+      spanishI18n(),
+    );
+    expect(expectedRow.actor).toBe('Sistema');
+    expect(expectedRow.role).toBe('Servicio');
+    expect(expectedRow.entityType).toBe('Parámetro global');
+    expect(expectedRow.reason).toBe(
+      'Restaurado al valor predeterminado (se quitó el ajuste de la organización)',
+    );
+    expect(exportService.exportToCsv).toHaveBeenCalledWith(
+      [{ ...expectedRow, occurredAt: '2026-09-26 12:00:00' }],
+      auditExportFileName(),
+      AUDIT_CSV_COLUMNS.map(column => ({ ...column, header: spanishI18n().t(column.header) })),
+    );
+  });
+
+  it('exportHistory_csv_usesTheSelectedLanguageForTheMissingAuthor', async () => {
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    exportResult = of({
+      entries: [{ ...entry, actorId: null, actorKind: 'SYSTEM', actorName: null }],
+      truncated: false,
+    });
+
+    fixture.componentInstance.exportHistory('csv');
+
+    expect(exportService.exportToCsv).toHaveBeenCalledWith(
+      [expect.objectContaining({ actor: 'Responsable no identificado' })],
+      expect.any(String),
+      expect.any(Array),
     );
   });
 

@@ -24,6 +24,7 @@ import {
 } from '../../data-access/cohort-grades.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { CohortGradeBreakdownComponent } from '../../ui/cohort-grade-breakdown/cohort-grade-breakdown.component';
+import { FinalStatusSectionComponent } from '../final-status-section/final-status-section.component';
 import { CohortGradesPageComponent } from './cohort-grades-page.component';
 
 const makePage = (overrides: Partial<GradebookPage> = {}): GradebookPage => ({
@@ -241,6 +242,31 @@ describe('CohortGradesPageComponent', () => {
   });
 
   afterEach(() => TestBed.resetTestingModule());
+
+  it('hosts the final academic status, opened by ?finalStatus=open from the archive', async () => {
+    await render();
+    const section = fixture.debugElement.query(By.directive(FinalStatusSectionComponent));
+
+    // Outside the gradebook states, so a course without challenges can still set it.
+    expect(section).toBeTruthy();
+    expect((section.componentInstance as FinalStatusSectionComponent).openOnArrival()).toBe(false);
+
+    fixture.componentRef.setInput('finalStatus', 'open');
+    fixture.detectChanges();
+
+    expect((section.componentInstance as FinalStatusSectionComponent).openOnArrival()).toBe(true);
+  });
+
+  it('asks the final status section before the page is left', async () => {
+    await render();
+    const section = fixture.debugElement.query(By.directive(FinalStatusSectionComponent));
+    const confirmLeave = vi
+      .spyOn(section.componentInstance as FinalStatusSectionComponent, 'confirmLeave')
+      .mockReturnValue(false);
+
+    expect(fixture.componentInstance.canLeave()).toBe(false);
+    expect(confirmLeave).toHaveBeenCalled();
+  });
 
   it('shows a busy skeleton and announces the load while the gradebook loads', async () => {
     const pending = new Subject<GradebookPage>();
@@ -873,5 +899,155 @@ describe('CohortGradesPageComponent', () => {
       'No pudimos exportar las calificaciones. Probá de nuevo.',
     );
     expect(fixture.componentInstance.exporting()).toBe(false);
+  });
+
+  describe('background refresh', () => {
+    const REFRESH_MS = 15_000;
+    let visibility: DocumentVisibilityState;
+
+    const tick = async (ms = REFRESH_MS): Promise<void> => {
+      vi.advanceTimersByTime(ms);
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    /** A read that never ends keeps the page unstable, so these tests only let the microtasks run. */
+    const flush = async (): Promise<void> => {
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      fixture.detectChanges();
+    };
+    const tickWhileReading = async (ms = REFRESH_MS): Promise<void> => {
+      vi.advanceTimersByTime(ms);
+      await flush();
+    };
+
+    beforeEach(() => {
+      visibility = 'visible';
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => visibility,
+      });
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      Reflect.deleteProperty(document, 'visibilityState');
+    });
+
+    it('reads the grades again every 15 seconds, dropping the pages it kept first', async () => {
+      await render();
+      const reads = queryHistory.length;
+      const cleared = cacheClearedCount;
+
+      await tick();
+
+      expect(queryHistory.length).toBe(reads + 1);
+      expect(cacheClearedCount).toBe(cleared + 1);
+    });
+
+    it('reads nothing while the tab is hidden, and reads at once when it is shown again', async () => {
+      const host = await render();
+      const reads = queryHistory.length;
+
+      visibility = 'hidden';
+      await tick(REFRESH_MS * 2);
+      expect(queryHistory.length).toBe(reads);
+
+      visibility = 'visible';
+      document.dispatchEvent(new Event('visibilitychange'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(queryHistory.length).toBe(reads + 1);
+      expect(host.querySelector('.results')).not.toBeNull();
+    });
+
+    it('does not pile up reads while one is still running', async () => {
+      await render();
+      const reads = queryHistory.length;
+      loadPage = () => new Subject<GradebookPage>();
+
+      await tickWhileReading();
+      await tickWhileReading();
+      await tickWhileReading();
+
+      expect(queryHistory.length).toBe(reads + 1);
+    });
+
+    it('keeps the rows on screen while it reads, and does not mark the results as busy', async () => {
+      const host = await render();
+      loadPage = () => new Subject<GradebookPage>();
+
+      await tickWhileReading();
+
+      expect(host.querySelector('generic-skeleton')).toBeNull();
+      expect(text(host)).toContain('Pérez, Ana');
+      expect(host.querySelector('.results')?.getAttribute('aria-busy')).toBe('false');
+    });
+
+    it('does mark the results as busy when the professor asks for another page of data', async () => {
+      const host = await render();
+      loadPage = () => new Subject<GradebookPage>();
+
+      fixture.componentInstance.setGroupId('g1');
+      await flush();
+
+      expect(host.querySelector('.results')?.getAttribute('aria-busy')).toBe('true');
+    });
+
+    it('does not raise the error callout when a read it made by itself fails, and recovers on the next', async () => {
+      const host = await render();
+      loadPage = () => throwError(() => new Error('Network blip'));
+
+      await tick();
+
+      expect(host.querySelector('generic-callout')).toBeNull();
+      expect(text(host)).toContain('Pérez, Ana');
+
+      loadPage = () => of(makePage());
+      await tick();
+
+      expect(host.querySelector('generic-callout')).toBeNull();
+      expect(text(host)).toContain('Pérez, Ana');
+    });
+
+    it('still raises the error callout when a read the professor asked for fails after a silent failure', async () => {
+      const host = await render();
+      loadPage = () => throwError(() => new Error('Network blip'));
+      await tick();
+      expect(host.querySelector('generic-callout')).toBeNull();
+
+      const asked = new Subject<GradebookPage>();
+      loadPage = () => asked;
+      fixture.componentInstance.page.set(1);
+      await flush();
+      asked.error(new Error('Network blip'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(host.querySelector('generic-callout')).not.toBeNull();
+    });
+
+    it('reads the open student breakdown again too', async () => {
+      await render();
+      fixture.componentInstance.selectedStudentId.set('u1');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const reads = breakdownRequests.length;
+
+      await tick();
+
+      expect(breakdownRequests.length).toBe(reads + 1);
+    });
+
+    it('does not read a breakdown when no student is open', async () => {
+      await render();
+      const reads = breakdownRequests.length;
+
+      await tick();
+
+      expect(breakdownRequests.length).toBe(reads);
+    });
   });
 });

@@ -1,6 +1,7 @@
 @if (currentKind === 'attempts') {
   <generic-input
     type="number"
+    [stepper]="false"
     [min]="minimum"
     [max]="maximum"
     [value]="displayValue !== null ? '' + displayValue : ''"
@@ -15,6 +16,7 @@
 } @else if (currentKind === 'time') {
   <generic-input
     type="number"
+    [stepper]="false"
     name="timeLimit"
     [min]="1"
     [max]="10080"
@@ -30,6 +32,7 @@
 } @else {
   <generic-input
     type="number"
+    [stepper]="false"
     [min]="minimum"
     [max]="maximum"
     [value]="value() !== null ? '' + value() : ''"

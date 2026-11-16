@@ -112,6 +112,16 @@ describe('MarkdownToolbarComponent', () => {
     expect(document.activeElement).toBe(textarea);
   });
 
+  it('keeps Escape inside the bar, so a host that cancels on Escape does not', () => {
+    let reachedHost = false;
+    root.addEventListener('keydown', () => (reachedHost = true));
+    button('link').focus();
+
+    key(button('link'), { key: 'Escape' });
+
+    expect(reachedHost).toBe(false);
+  });
+
   it('applies the Ctrl and Cmd shortcuts from the textarea', () => {
     textarea.value = 'word';
     textarea.setSelectionRange(0, 4);

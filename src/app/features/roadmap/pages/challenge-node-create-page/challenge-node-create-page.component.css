@@ -5,6 +5,14 @@
  * this page's grid. Everything else here is scoped to the page's own element.
  */
 app-challenge-node-create-page {
+  /* The blocks sit close under the title bar, as on the content node page. */
+  --page-gap: var(--space-2);
+
+  /* The title and the steps scroll away with the page: the window is the step's. Static, not
+     relative: app-page keeps its sticky top offset on a tall window, and a relative head would
+     move down by it and cover the cards. */
+  --page-head-position: static;
+
   display: block;
 }
 
@@ -146,6 +154,27 @@ app-challenge-node-create-page .cn-wizard {
   min-width: 0;
 }
 
+/*
+ * On a laptop screen the step is drawn smaller, as if the browser zoomed out, so the questions and
+ * cards keep room to work: 90% on a short or narrow desktop window, 85% on a really short one. The
+ * title and the steps above keep their size. Never on a phone, where touch targets come first.
+ * --cn-zoom repeats the factor for the rules that must reach the window edge exactly; the fit height
+ * (window-fit.ts) reads the zoom itself.
+ */
+@media (width > 820px) and ((height < 760px) or (width < 1440px)) {
+  app-challenge-node-create-page .cn-wizard {
+    --cn-zoom: 0.9;
+
+    zoom: var(--cn-zoom);
+  }
+}
+
+@media (width > 820px) and (height < 680px) {
+  app-challenge-node-create-page .cn-wizard {
+    --cn-zoom: 0.85;
+  }
+}
+
 app-challenge-node-create-page .cn-step {
   display: flex;
   flex: 1;
@@ -156,28 +185,30 @@ app-challenge-node-create-page .cn-step {
 }
 
 /*
- * The quiz and the review do not grow past the window: the wizard keeps its height and what is
- * long scrolls inside (the list of questions, the body of a review card), so the bar stays put.
- * On narrow screens the page scrolls as on every other step.
+ * The title is the challenge's name, typed in the first step: it takes the room the steps leave and
+ * ends in an ellipsis, so typing it never moves the steps, which keep their place at the right.
  */
-@media (width > 64rem) {
-  app-challenge-node-create-page .cn-wizard.is-fit {
-    height: var(--cn-fit-height);
-  }
+app-challenge-node-create-page .head > .title-row {
+  flex-wrap: nowrap;
+}
 
-  app-challenge-node-create-page .cn-wizard.is-fit .cn-grid-review {
-    flex: 1;
-    min-height: 0;
-  }
+app-challenge-node-create-page .title-row > .titles {
+  flex: 1 1 0;
+  min-width: 0;
+}
 
-  app-challenge-node-create-page .cn-wizard.is-fit .cn-grid-review generic-section-card,
-  app-challenge-node-create-page .cn-wizard.is-fit .cn-grid-review generic-card {
-    min-height: 0;
-  }
+app-challenge-node-create-page .title-row generic-title {
+  min-width: 0;
+}
 
-  app-challenge-node-create-page .cn-wizard.is-fit .cn-review-body {
-    overflow-y: auto;
-  }
+app-challenge-node-create-page .title-row generic-title .tpi-t-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+app-challenge-node-create-page .title-row > .actions {
+  flex: none;
 }
 
 /* Steps beside the title: a numbered button per step, its name as caption, a line between them
@@ -476,19 +507,78 @@ app-challenge-node-create-page .cn-generate {
   gap: var(--space-3);
 }
 
+/* The summary beside the generation: one row per technology with its role, then how it is left.
+   The rows take the card's width instead of one joined line, and wrap their text on narrow ones. */
+app-challenge-node-create-page .cn-generate-summary {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+app-challenge-node-create-page .cn-summary-block {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+app-challenge-node-create-page .cn-summary-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+app-challenge-node-create-page .cn-summary-tech {
+  display: grid;
+
+  /* ui-review: UI-003; the 1px gap is the hairline between rows, drawn by the list's border colour. */
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-border);
+  overflow: hidden;
+}
+
+app-challenge-node-create-page .cn-summary-tech li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--tpi-surface-2, var(--tpi-surface));
+}
+
+app-challenge-node-create-page .cn-summary-name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+app-challenge-node-create-page .cn-summary-empty {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+@media (width <= 30rem) {
+  app-challenge-node-create-page .cn-summary-tech li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  app-challenge-node-create-page .cn-summary-tech li generic-badge {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
 app-challenge-node-create-page .cn-generate-error {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   margin: 0;
   color: var(--tpi-danger);
-}
-
-/* The card's action at its end, on the right as every action of the page. */
-app-challenge-node-create-page .cn-generate-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: auto;
 }
 
 /* Review: the badge, then the challenge's settings (wider: its four figures) and the node's,
@@ -588,17 +678,12 @@ app-challenge-node-create-page .cn-existing-note {
   font-size: var(--fs-small);
 }
 
-/* «Contenido»: now or later on the left, what that means beside it, on one line. */
+/* «Contenido» of a practical challenge: the hint of what it takes, on one line. */
 app-challenge-node-create-page .cn-content-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-4);
-}
-
-app-challenge-node-create-page .cn-content-head .cn-source {
-  flex: none;
-  width: 16rem;
 }
 
 app-challenge-node-create-page .cn-content-hint {
@@ -614,6 +699,29 @@ app-challenge-node-create-page .cn-quiz {
   flex: 1;
   flex-direction: column;
   min-height: 0;
+}
+
+/*
+ * The quiz's own list does not scroll inside a box here: the page does, so the questions get the
+ * whole window. Its score bar stays at the window's foot, right over the wizard bar.
+ */
+app-challenge-node-create-page .cn-quiz .quiz-list-frame {
+  flex: none;
+  overflow-y: visible;
+}
+
+@media (width > 820px) {
+  app-challenge-node-create-page .cn-quiz app-quiz-score-footer {
+    position: sticky;
+
+    /* The wizard bar's height: a control and its padding, plus its top border. The kit only sets
+       --control-height inside its components, so its 38px stands in here. */
+    bottom: calc(var(--control-height, 38px) + 2 * var(--space-3) + var(--border-width, 1px));
+    z-index: 1;
+
+    /* Fills the bar's rounded corners, so the questions pass under it unseen. */
+    background: var(--tpi-bg);
+  }
 }
 
 app-challenge-node-create-page .cn-quiz.is-hidden {
@@ -673,9 +781,16 @@ app-challenge-node-create-page .cn-stats {
   }
 }
 
-/* One line per header, so the three values start at the same height. */
-app-challenge-node-create-page .cn-stats .tpi-k {
-  white-space: nowrap;
+/* A long header wraps instead of hiding under the next figure; the values sit at the foot of
+   their boxes, so the three still line up. */
+app-challenge-node-create-page .cn-stats .tpi-stat-strip > div {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+app-challenge-node-create-page .cn-stats .tpi-v {
+  margin-top: auto;
 }
 
 /* The coins it pays, highlighted on a line of their own: name on the left, the counter large. */
@@ -915,8 +1030,30 @@ app-challenge-node-create-page .cn-actions {
   background: var(--tpi-bg);
 }
 
+app-challenge-node-create-page .cn-actions .cn-next-hint {
+  align-self: center;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 app-challenge-node-create-page .cn-actions .cn-back {
   margin-inline-end: auto;
+}
+
+/* With the quiz on screen the score bar touches the wizard bar, stuck or not: it never moves
+   when the page reaches its top or its end. */
+app-challenge-node-create-page .cn-wizard:has(.cn-quiz:not(.is-hidden)) > .cn-actions {
+  margin-top: calc(-1 * var(--space-4));
+}
+
+/* The bar is the end of the page: the shell's bottom padding is not added under it, so it closes
+   the window with its own padding only. The phone keeps it, for the bottom navigation. */
+@media (width > 820px) {
+  app-challenge-node-create-page .cn-wizard {
+    /* The margin is drawn at the step's zoom: dividing by it cancels the whole padding. */
+    margin-bottom: calc(-1 * var(--shell-pad-bottom) / var(--cn-zoom, 1));
+  }
 }
 
 /* At the shell's mobile breakpoint the app's bottom navigation covers the window's bottom edge:
@@ -935,7 +1072,11 @@ app-challenge-node-create-page .cn-actions .cn-back {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* On a phone the steps keep their numbers; only the current one says its name. */
+  /* On a phone the steps keep their numbers, under the title; only the current one says its name. */
+  app-challenge-node-create-page .head > .title-row {
+    flex-wrap: wrap;
+  }
+
   app-challenge-node-create-page .cn-step-item:not(.is-active) .cn-step-label {
     display: none;
   }
@@ -962,17 +1103,24 @@ app-challenge-node-create-page .cn-actions .cn-back {
   }
 }
 
-/* Steps centered in the header: the title stays at the left, the strip sits in the middle. */
-@media (width >= 64rem) {
-  app-challenge-node-create-page .title-row {
-    position: relative;
-  }
+app-challenge-node-create-page .cn-scope-callout {
+  position: sticky;
+  z-index: 2;
+  top: var(--tpi-space-2, 0.5rem);
+}
 
-  app-challenge-node-create-page .title-row > .actions {
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline-start: 50%;
-    transform: translate(-50%, -50%);
-    justify-content: center;
-  }
+app-challenge-node-create-page .cn-scope-node {
+  border-inline-start: 0.25rem solid var(--tpi-primary);
+}
+
+app-challenge-node-create-page .cn-scope-challenge {
+  border-inline-start: 0.25rem solid var(--tpi-warning);
+}
+
+/* The scope switch and the reset action sit on one row, apart. */
+.cn-rule-scope-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }

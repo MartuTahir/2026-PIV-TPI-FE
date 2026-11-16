@@ -1635,6 +1635,61 @@ describe('CourseCohortFormModalComponent: course import', () => {
     expect(submitted).not.toHaveBeenCalled();
   });
 
+  describe('the publication switch of the review', () => {
+    const WITH_CHALLENGE: CourseImportDocument = {
+      ...IMPORTED_DOCUMENT,
+      units: [
+        {
+          ...IMPORTED_DOCUMENT.units[0],
+          challenges: [
+            {
+              ref: 'd1',
+              type: 'THEORETICAL',
+              title: 'Teorico',
+              difficulty: 'BASIC',
+              retries: 1,
+              approvalThreshold: 60,
+              questions: [{ ref: 'q1', type: 'TRUE_FALSE', statement: 'Es?', answer: true }],
+            },
+          ],
+        },
+      ],
+    };
+
+    it('is on by default, shown when the document has challenges, and travels with the submission', () => {
+      const submittedImport = vi.fn();
+      component.importSubmitted.subscribe(submittedImport);
+      component.onImportApply(WITH_CHALLENGE);
+      goToLastStep();
+
+      expect(host().textContent).toContain('Publicar los desafíos al importar');
+      expect(component.publishImportedChallenges()).toBe(true);
+      component.submit(new Event('submit') as SubmitEvent);
+      expect((submittedImport.mock.calls[0] as [CourseImportSubmission])[0].publishChallenges).toBe(
+        true,
+      );
+    });
+
+    it('sends false when the teacher turns it off', () => {
+      const submittedImport = vi.fn();
+      component.importSubmitted.subscribe(submittedImport);
+      component.onImportApply(WITH_CHALLENGE);
+      goToLastStep();
+      component.publishImportedChallenges.set(false);
+
+      component.submit(new Event('submit') as SubmitEvent);
+      expect((submittedImport.mock.calls[0] as [CourseImportSubmission])[0].publishChallenges).toBe(
+        false,
+      );
+    });
+
+    it('is not offered when the document has no challenges', () => {
+      component.onImportApply(IMPORTED_DOCUMENT);
+      goToLastStep();
+      expect(host().textContent).not.toContain('Publicar los desafíos al importar');
+    });
+  });
+
   it('sends the document subject to create when no existing subject was picked', () => {
     fixture.componentRef.setInput('canCreateCourseBase', true);
     const submittedImport = vi.fn();
@@ -1687,12 +1742,20 @@ describe('CourseCohortFormModalComponent: course import', () => {
     expect(dryRun).not.toHaveBeenCalled();
   });
 
-  it('shows the import entry only for new courses', () => {
+  it('shows the import option in the mode selector and renders the import entry in IMPORT mode', () => {
+    const segment = (text: string): HTMLButtonElement | undefined =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('generic-segmented button')).find(
+        button => button.textContent?.trim() === text,
+      );
+
+    expect(segment('Importar JSON')).toBeDefined();
+
+    component.setCreationMode('IMPORT');
+    fixture.detectChanges();
     expect(host().querySelector('#openCourseImport')).not.toBeNull();
 
     component.setCreationMode('CLONE');
     fixture.detectChanges();
-
     expect(host().querySelector('#openCourseImport')).toBeNull();
   });
 });

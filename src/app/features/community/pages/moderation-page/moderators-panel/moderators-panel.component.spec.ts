@@ -67,6 +67,7 @@ describe('ModeratorsPanelComponent', () => {
     setStatus: ReturnType<typeof vi.fn>;
     setSort: ReturnType<typeof vi.fn>;
     selectPage: ReturnType<typeof vi.fn>;
+    setPageSize: ReturnType<typeof vi.fn>;
   };
   let toast: { success: ReturnType<typeof vi.fn>; dismiss: ReturnType<typeof vi.fn> };
 
@@ -102,6 +103,7 @@ describe('ModeratorsPanelComponent', () => {
       setStatus: vi.fn(),
       setSort: vi.fn(),
       selectPage: vi.fn(),
+      setPageSize: vi.fn(),
     };
     let toastCount = 0;
     toast = { success: vi.fn(() => `toast-${++toastCount}`), dismiss: vi.fn() };
@@ -351,6 +353,16 @@ describe('ModeratorsPanelComponent', () => {
       expect(store.setSort).toHaveBeenCalledWith('STUDENT', 'ASC');
       expect(store.selectPage).toHaveBeenCalledWith(2);
       expect(table().total()).toBe(23);
+    });
+
+    it('asks the backend for the page size picked in the pager', () => {
+      store.rows.set([{ ...ROW, status: 'active' }]);
+      store.total.set(23);
+      render();
+
+      table().pageSizeChange.emit(20);
+
+      expect(store.setPageSize).toHaveBeenCalledWith(20);
     });
 
     it('passes the active students of the whole cohort to the table', () => {

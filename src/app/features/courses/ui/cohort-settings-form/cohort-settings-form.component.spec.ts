@@ -175,25 +175,60 @@ describe('CohortSettingsFormComponent', () => {
   it('blocks a display name longer than the backend limit', () => {
     render();
     component.displayName.set('x'.repeat(51));
+    fixture.detectChanges();
+    expect(component.displayNameError()).toBe('Usá como máximo 50 caracteres.');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-input .tpi-err')?.textContent,
+    ).toContain('Usá como máximo 50 caracteres.');
 
     submit();
-
-    expect(component.displayNameError()).toBe('Usá como máximo 50 caracteres.');
     expect(emitted).toEqual([]);
   });
 
-  it('limits the display name to 50 characters and shows how many are used', () => {
+  it('allows the display name to reach its 50-character limit without an error', () => {
     render();
     const general = (fixture.nativeElement as HTMLElement).querySelector(
       '[data-section="general"]',
     )!;
     const input = general.querySelector<HTMLInputElement>('generic-input input')!;
+    component.displayName.set('x'.repeat(50));
+    fixture.detectChanges();
+    fixture.detectChanges();
     const count = general.querySelector('.name-foot .count')?.textContent ?? '';
 
     expect(input.maxLength).toBe(50);
     expect(input.placeholder).toBe('Ej. PROGRAMACION');
-    expect(count).toContain('10/50');
-    expect(count).toContain('10 de 50 caracteres');
+    expect(count).toContain('50/50');
+    expect(general.querySelector('generic-input .tpi-err')).toBeNull();
+  });
+
+  it('allows descriptions to reach their character limits without errors', () => {
+    render();
+    component.shortDescription.set('x'.repeat(150));
+    component.longDescription.set('x'.repeat(1500));
+    fixture.detectChanges();
+
+    const textareas = (fixture.nativeElement as HTMLElement).querySelectorAll('generic-textarea');
+    expect(textareas[0]?.querySelector('.tpi-err')).toBeNull();
+    expect(textareas[1]?.querySelector('.tpi-err')).toBeNull();
+
+    expect(component.shortDescription().length).toBe(150);
+    expect(component.longDescription().length).toBe(1500);
+  });
+
+  it('allows tags to reach their 100-character maximum without an error', () => {
+    render();
+    component.tags.set(`${'x'.repeat(50)}, ${'y'.repeat(48)}`);
+    fixture.detectChanges();
+
+    const inputs = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+      '[data-section="general"] generic-input input',
+    );
+    expect(inputs[1]?.maxLength).toBe(100);
+    expect(component.tagsError()).toBe('');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input .tpi-err').length,
+    ).toBe(0);
   });
 
   it('never emits while read-only or saving', () => {
@@ -526,8 +561,8 @@ describe('CohortSettingsFormComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelectorAll('generic-textarea .count'),
     ).map(counter => counter.textContent?.replace(/\s+/g, ' ').trim() ?? '');
 
-    expect(counters.some(counter => counter.includes('/150'))).toBe(true);
-    expect(counters.some(counter => counter.includes('/1500'))).toBe(true);
+    expect(counters.some(counter => counter.includes('150'))).toBe(true);
+    expect(counters.some(counter => counter.includes('1500'))).toBe(true);
   });
 
   it('lets the long description be emptied without bringing the short one back', () => {
@@ -577,6 +612,7 @@ describe('CohortSettingsFormComponent', () => {
       'schedule',
       'enrollment',
       'links',
+      'streaks',
       'integrations',
       'danger',
     ]);

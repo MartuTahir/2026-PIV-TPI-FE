@@ -90,6 +90,8 @@ export const API = {
   // `git_link_required` of the signed-in organization (Users). The organization comes from the
   // session; there is no platform-wide switch any more.
   myOrganizationGitLinkSettings: `${API_BASE}/api/users/me/organization/settings/git-link`,
+  // Mascot of the signed-in organization (Users): which one and where it shows.
+  myOrganizationMascotSettings: `${API_BASE}/api/users/me/organization/settings/mascot`,
   myOrganizationTrustedDevicesSettings: `${API_BASE}/api/users/me/organization/settings/trusted-devices`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.
@@ -111,6 +113,12 @@ export const API = {
   bannerUploadUrl: `${API_BASE}/api/users/me/banner/upload-url`,
   banner: `${API_BASE}/api/users/me/banner`,
   profile: (id: string) => `${API_BASE}/api/users/profile/${id}`,
+  /**
+   * Profile of a student of a cohort the caller teaches: name, e-mail and legajo. users-service
+   * asks Courses for the teaching assignment and the enrollment on every read; any other pair is 403.
+   */
+  profileInCohort: (id: string, cohortId: string) =>
+    `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/cohorts/${encodeURIComponent(cohortId)}`,
   // Profile card of another account; any signed-in role may read it, a STUDENT included.
   /** Extended profile of another account (read only, scoped by the caller's role). */
   otherProfileDetails: (id: string) =>
@@ -261,7 +269,24 @@ export const API = {
   adminUserStats: `${API_BASE}/api/users/admin/stats`,
   courseCohortsSummary: `${API_BASE}/api/course/course-cohorts/summary`,
   accountingEconomySummary: `${API_BASE}/api/accounting/economy/summary`,
+  accountingCourseEconomySummary: (courseId: string) =>
+    `${API_BASE}/api/accounting/courses/${encodeURIComponent(courseId)}/economy/summary`,
   marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
   marketCourseSalesSummary: (courseId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/sales/summary`,
+  // Help center: the manual of the person's audience, read-only (`llm-service /api/llm/v1/help/features`).
+  helpFeatures: `${API_BASE}/api/llm/v1/help/features`,
+  helpFeature: (number: string) =>
+    `${API_BASE}/api/llm/v1/help/features/${encodeURIComponent(number)}`,
+  helpStepImage: (id: string) =>
+    `${API_BASE}/api/llm/v1/help/step-images/${encodeURIComponent(id)}/content`,
+  // Help: global chatbot manuals, one per audience (`llm-service /api/llm/v1/help/**`).
+  helpManuals: `${API_BASE}/api/llm/v1/help/manuals`,
+  helpManual: (id: string) => `${API_BASE}/api/llm/v1/help/manuals/${encodeURIComponent(id)}`,
+  helpManualFile: (id: string) =>
+    `${API_BASE}/api/llm/v1/help/manuals/${encodeURIComponent(id)}/file`,
+  // Help chat: one turn per POST; `DELETE` closes the session and erases its history.
+  helpChat: `${API_BASE}/api/llm/v1/help/chat`,
+  helpChatSession: (sessionId: string) =>
+    `${API_BASE}/api/llm/v1/help/chat/${encodeURIComponent(sessionId)}`,
 } as const;

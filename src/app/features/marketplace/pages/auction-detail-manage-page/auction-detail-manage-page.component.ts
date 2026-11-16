@@ -11,7 +11,6 @@ import {
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
-  GenericCountdownTimer,
   GenericIcon,
   GenericItemIcon,
   GenericPageLoading,
@@ -43,6 +42,10 @@ import { AuctionBidsTableComponent } from '../../ui/auction-bids-table/auction-b
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
+import { ItemIcon3dComponent } from '../../ui/item-icon-3d/item-icon-3d.component';
+import { AuctionCountdownComponent } from '../../ui/auction-countdown/auction-countdown.component';
+import { describeOfferEffect } from '../../data-access/offer-effect.text';
 
 /** Callout that tells how an auction ended (or that it has not yet). */
 interface AuctionResult {
@@ -84,6 +87,8 @@ function isPendingBidsConflict(error: unknown): boolean {
 @Component({
   selector: 'app-auction-detail-manage-page',
   imports: [
+    AuctionCountdownComponent,
+    ItemIcon3dComponent,
     ErrorStateComponent,
     GenericBadge,
     GenericButton,
@@ -91,7 +96,6 @@ function isPendingBidsConflict(error: unknown): boolean {
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
-    GenericCountdownTimer,
     GenericIcon,
     GenericItemIcon,
     GenericPageLoading,
@@ -197,9 +201,6 @@ function isPendingBidsConflict(error: unknown): boolean {
             <div class="summary">
               <div class="badges">
                 <generic-badge size="md" [tone]="status().tone" [appearance]="status().appearance">
-                  @if (status().icon; as icon) {
-                    <generic-icon [name]="icon" [size]="14" />
-                  }
                   {{ auction.statusLabel }}
                 </generic-badge>
                 <generic-badge size="md" tone="neutral" appearance="outline">
@@ -211,48 +212,55 @@ function isPendingBidsConflict(error: unknown): boolean {
                     {{ 'marketplace.professor.auctions.finalPhase' | t }}
                   </generic-badge>
                 }
+              </div>
+
+              <div class="lot-and-time">
+                <section class="lot" aria-labelledby="auction-lot-title">
+                  <h2 id="auction-lot-title" class="section-title">
+                    {{ 'marketplace.professor.auctions.detail.lot' | t }}
+                  </h2>
+                  <div class="lot-row">
+                    <span class="lot-art" aria-hidden="true">
+                      <app-item-icon-3d
+                        [kind]="auction.itemKind"
+                        [tier]="auction.itemIcon.shape"
+                        [variant]="auction.itemIcon.variant"
+                        [size]="88"
+                      />
+                    </span>
+                    <div class="lot-info">
+                      <span class="lot-name">{{ auction.name }}</span>
+                      <span class="lot-meta">
+                        {{ auction.typeLabel }}
+                        @if (auction.lotSummary) {
+                          · {{ auction.lotSummary }}
+                        }
+                      </span>
+                      @if (description()) {
+                        <span class="lot-meta">{{ description() }}</span>
+                      }
+                      @if (configLines().length > 0) {
+                        <dl class="lot-config-dl">
+                          @for (line of configLines(); track line.label) {
+                            <div class="config-entry">
+                              <dt class="config-label">{{ line.label }}</dt>
+                              <dd class="config-value">{{ line.value }}</dd>
+                            </div>
+                          }
+                        </dl>
+                      }
+                    </div>
+                  </div>
+                </section>
                 @if (auction.endsAt; as endsAt) {
-                  <generic-countdown-timer
-                    [pauseLabel]="'kit.countdown.pause' | t"
-                    [resumeLabel]="'kit.countdown.resume' | t"
-                    format="compact"
+                  <app-auction-countdown
                     [endsAt]="endsAt"
-                    [label]="'marketplace.professor.auctions.countdown' | t"
-                    [expiredLabel]="'marketplace.professor.auctions.countdownEnded' | t"
-                    [dayUnit]="'marketplace.professor.time.dayUnit' | t"
-                    [hourUnit]="'marketplace.professor.time.hourUnit' | t"
-                    [minuteUnit]="'marketplace.professor.time.minuteUnit' | t"
+                    [durationMinutes]="auction.durationMinutes ?? null"
                   />
                 }
               </div>
 
-              <section class="lot" aria-labelledby="auction-lot-title">
-                <h2 id="auction-lot-title" class="section-title">
-                  {{ 'marketplace.professor.auctions.detail.lot' | t }}
-                </h2>
-                <div class="lot-row">
-                  <generic-item-icon
-                    [kind]="auction.itemKind"
-                    [tier]="auction.itemIcon.shape"
-                    [variant]="auction.itemIcon.variant"
-                    [size]="44"
-                  />
-                  <div class="lot-info">
-                    <span class="lot-name">{{ auction.name }}</span>
-                    <span class="lot-meta">
-                      {{ auction.typeLabel }}
-                      @if (auction.lotSummary) {
-                        · {{ auction.lotSummary }}
-                      }
-                    </span>
-                    @if (description()) {
-                      <span class="lot-meta">{{ description() }}</span>
-                    }
-                  </div>
-                </div>
-              </section>
-
-              <dl class="stats tpi-stat-strip">
+              <dl class="stats">
                 <div>
                   <dt class="tpi-k">
                     <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
@@ -276,6 +284,14 @@ function isPendingBidsConflict(error: unknown): boolean {
                   </dt>
                   <dd class="tpi-v tpi-num">{{ finalPhaseValue() }}</dd>
                 </div>
+                @if (rebidValue(); as rebid) {
+                  <div>
+                    <dt class="tpi-k">
+                      {{ 'marketplace.professor.auctions.detail.withdrawal' | t }}
+                    </dt>
+                    <dd class="tpi-v">{{ rebid }}</dd>
+                  </div>
+                }
               </dl>
 
               <dl class="timeline">
@@ -414,6 +430,13 @@ export class AuctionDetailManagePageComponent {
   protected readonly editLink = computed(() => [...this.sectionLink(), this.auctionId(), 'edit']);
 
   protected readonly description = computed(() => this.auction()?.lot?.description ?? '');
+  protected readonly configLines = computed(() => {
+    const lot = this.auction()?.lot;
+    return describeOfferEffect(this.i18n, {
+      itemType: lot?.itemType,
+      configuration: lot?.configuration,
+    });
+  });
 
   protected readonly bidValue = computed(() => {
     const view = this.view();
@@ -438,6 +461,17 @@ export class AuctionDetailManagePageComponent {
     return minutes
       ? this.i18n.t('marketplace.professor.auctions.detail.minutes', { n: minutes })
       : '—';
+  });
+
+  /** Whether a student who withdraws may bid again; only blind auctions have the rule. */
+  protected readonly rebidValue = computed(() => {
+    this.i18n.lang();
+    const auction = this.auction();
+    if (auction?.mode !== 'BLIND') return '';
+    return this.i18n.t(
+      'marketplace.professor.auctions.detail.' +
+        (auction.allowRebidAfterWithdrawal === true ? 'rebidAllowed' : 'rebidFinal'),
+    );
   });
 
   protected readonly timeline = computed(() => {

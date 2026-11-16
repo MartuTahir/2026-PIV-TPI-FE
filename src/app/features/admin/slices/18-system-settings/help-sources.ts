@@ -84,6 +84,11 @@ export const SYSTEM_SETTINGS_HELP_SOURCES: Readonly<
   region: [`${CATALOG} (L33-34)`, `${LANG_PREFERENCE} (L6-18)`, OWNER],
   formats: [`${CATALOG} (L35-36)`, FORMAT_OPTIONS, OWNER],
   reportPeriod: [`${CATALOG} (L37)`, `${RULES} (L164, L186)`, OWNER],
+  viewMode: [
+    '2026-PIV-TPI-FE:src/app/core/utils/persisted-view-mode.util.ts',
+    '2026-PIV-TPI-FE:src/app/features/admin/slices/18-system-settings/data-access/view-mode-settings.service.ts',
+    'defined by the UI standardization guidelines, 2026-11-10',
+  ],
   trustedDevices: [
     TRUSTED_DEVICE_LOGIN,
     TRUSTED_DEVICES_SETTING,

@@ -12,6 +12,7 @@ import {
   auctionIsOver,
 } from '../../data-access/auction-manage-view';
 import { AuctionActionsComponent } from '../auction-actions/auction-actions.component';
+import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
 
 /**
  * One auction in the list view of the professor auctions page, drawn like the offer and goal
@@ -33,24 +34,24 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
     GenericItemIcon,
     RouterLink,
     TPipe,
+    ItemIcon3dComponent,
   ],
   template: `
     <article class="row tpi-card tpi-studs" [class.is-inactive]="over()">
       <div class="art">
-        <generic-item-icon
+        <!-- The lot turns on the arcade stage, as on the auction cards; still once it is over. -->
+        <app-item-icon-3d
           [kind]="auction().itemKind"
           [tier]="auction().itemIcon.shape"
           [variant]="auction().itemIcon.variant"
           [size]="36"
+          [animated]="!over()"
         />
       </div>
 
       <div class="main">
         <div class="meta">
           <generic-badge size="sm" appearance="solid" [tone]="status().tone">
-            @if (status().icon; as icon) {
-              <generic-icon [name]="icon" [size]="14" />
-            }
             {{ auction().statusLabel }}
           </generic-badge>
           <generic-badge size="sm" tone="neutral" appearance="outline">
@@ -71,6 +72,9 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
         <h2 class="name tpi-offer-name" [attr.title]="auction().name">
           <a class="name-link" [routerLink]="detailLink()">{{ auction().name }}</a>
         </h2>
+        @if (auction().description; as desc) {
+          <p class="lot-desc" [attr.title]="desc">{{ desc }}</p>
+        }
         @if (metaLine()) {
           <p class="lot-meta">{{ metaLine() }}</p>
         }
@@ -97,6 +101,9 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
           {{ auction().baseText }}
           @if (auction().incrementText) {
             · {{ auction().incrementText }}
+          }
+          @if (auction().rebidText) {
+            · {{ auction().rebidText }}
           }
         </div>
         @if (auction().endsAt; as endsAt) {
