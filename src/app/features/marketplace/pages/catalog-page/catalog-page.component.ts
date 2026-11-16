@@ -22,6 +22,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../../../../core/layout/market-viewport.constants';
 import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
+import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
+import { MechanicSound } from '../../../../core/services/mechanic-sound';
 
 import {
   GenericButton,
@@ -127,8 +129,8 @@ const ALL_TYPES = 'ALL';
 /** Most offers the showcase shows (no pager); the full store has its own fixed layout. */
 const SHOWCASE_PAGE_SIZE = 6;
 /**
- * Fallback for the success step of the purchase confirmation: it normally closes when its check
- * animation ends (~2.5s), but without motion (reduced motion, hidden tab) it closes after this.
+ * Fallback for the success step of the purchase confirmation: it normally closes when its stamp
+ * animation ends (~2.4s), but without motion (reduced motion, hidden tab) it closes after this.
  */
 export const PURCHASE_SUCCESS_AUTO_CLOSE_MS = 3000;
 
@@ -256,7 +258,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
  * confirmation from its whole surface; a blocked one has no action. Buying opens the
  * purchase confirmation, which closes once the order is accepted: the tracking bar follows the
  * order and keeps any ending other than a success. A success reopens the confirmation on its
- * success step, which closes by itself when its check animation ends (with
+ * success step, which closes by itself when its stamp animation ends (with
  * `PURCHASE_SUCCESS_AUTO_CLOSE_MS` as fallback). As the `showcase`
  * widget it previews up to six compact cards; the course header's Tienda tab opens the full
  * catalog.
@@ -332,6 +334,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
           </div>
           @if (tracking.interrupted()) {
             <div
+              class="tracking-interrupted"
               role="status"
               aria-live="polite"
               [style.visibility]="isConfirmOpen() ? 'hidden' : null"
@@ -498,6 +501,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                     @if (usesShopCards()) {
                       <app-shop-card
                         role="listitem"
+                        [attr.data-offer-id]="shopOffer.offer.id"
                         [shop]="shopOffer"
                         [courseClosed]="courseClosed()"
                         [maxLivesReached]="isMaxLivesOffer(shopOffer.offer)"
@@ -510,6 +514,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                     } @else {
                       <app-shop-offer-card
                         role="listitem"
+                        [attr.data-offer-id]="shopOffer.offer.id"
                         [offer]="shopOffer.view"
                         [view]="showcase() ? 'cards' : view()"
                         [soldOut]="shopOffer.soldOut"
@@ -565,6 +570,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
       [(open)]="isConfirmOpen"
       (openChange)="onConfirmOpenChange($event)"
       (successAnimationDone)="closePurchaseSuccess()"
+      (stampImpact)="playPurchaseSound()"
     >
       @if (selectedPurchase(); as selected) {
         <div footer>
@@ -595,6 +601,9 @@ export class CatalogPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly header = inject(MarketHeaderDataService);
   private readonly walletFlight = inject(WalletFlightService);
+  private readonly soundEngine = inject(NotificationSoundEngineService);
+  private readonly sound = inject(MechanicSound);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /**
    * Keys kept for a safe retry, one per course and offer: buying another offer, or
@@ -1124,7 +1133,16 @@ export class CatalogPageComponent {
     }
   }
 
-  /** The success step closes by itself once its check animation ends (or its fallback fires). */
+  /** The stamp's thud and the coins it knocks out, unless the student turned sound off. */
+  playPurchaseSound(): void {
+    if (!this.soundEngine.userSoundEnabled()) {
+      return;
+    }
+    this.sound.stamp();
+    this.sound.coinSpill();
+  }
+
+  /** The success step closes by itself once its stamp animation ends (or its fallback fires). */
   closePurchaseSuccess(): void {
     if (!this.purchaseSuccess()) {
       return;
@@ -1134,7 +1152,7 @@ export class CatalogPageComponent {
   }
 
   /**
-   * Turns the confirmation into its success step for `offer`, which closes by itself when its check
+   * Turns the confirmation into its success step for `offer`, which closes by itself when its stamp
    * animation ends or, as a fallback, after `PURCHASE_SUCCESS_AUTO_CLOSE_MS`; the student can close
    * it earlier with the X or Esc.
    */
@@ -1151,15 +1169,18 @@ export class CatalogPageComponent {
 
   private endPurchaseSuccess(): void {
     this.clearSuccessTimer();
-    // Once the success step is gone, so the credited item leaves from where the modal was.
+    // Once the success step is gone, so the credited item leaves from the card it was bought on.
     const offer = this.selectedOffer();
     if (this.purchaseSuccess() && offer) {
       const view = toShopOffer(this.i18n, offer, null).view;
+      const card = this.host.nativeElement.querySelector(
+        `[data-offer-id="${CSS.escape(String(offer.id))}"]`,
+      );
       // The flight is drawn by the kit's icon, which knows only its own palettes.
-      this.walletFlight.fly({
-        ...view,
-        variant: isItemTint(view.variant) ? 'default' : view.variant,
-      });
+      this.walletFlight.fly(
+        { ...view, variant: isItemTint(view.variant) ? 'default' : view.variant },
+        card?.querySelector('app-item-art, app-item-icon-3d') ?? card,
+      );
     }
     this.purchaseSuccess.set(null);
   }

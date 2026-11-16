@@ -25,7 +25,7 @@ const TEMPLATE: readonly WorkspaceFileDto[] = [
   'tests/composition-evaluation.json',
   'tests/grading.yml',
   'tests/reference/ar/edu/utn/student/StudentService.java',
-  'tests/src/test/java/ar/edu/utn/hidden/StudentPrefixHiddenTest.java',
+  `tests/${ROOT}/src/test/java/ar/edu/utn/hidden/StudentPrefixHiddenTest.java`,
 ].map(path => ({ path, content: `template ${path}` }));
 
 const paths = (files: readonly WorkspaceFileDto[]): string[] => files.map(file => file.path);
@@ -48,8 +48,8 @@ describe('Spring Boot refactoring sample', () => {
         `${ROOT}/src/test/java/ar/edu/utn/visible/TicketPricerVisibleTest.java`,
         'tests/grading.yml',
         'tests/refactoring.yml',
-        'tests/src/test/java/ar/edu/utn/hidden/TicketPriceTableTest.java',
-        'tests/src/test/java/ar/edu/utn/hidden/TicketCategoryRulesTest.java',
+        `tests/${ROOT}/src/test/java/ar/edu/utn/hidden/TicketPriceTableTest.java`,
+        `tests/${ROOT}/src/test/java/ar/edu/utn/hidden/TicketCategoryRulesTest.java`,
       ]),
     );
     expect(sample.filter(path => path.startsWith('src/'))).toEqual([]);
@@ -64,7 +64,7 @@ describe('Spring Boot refactoring sample', () => {
     expect(grading).not.toContain('java21-junit');
     for (const name of ['TicketPriceTableTest', 'TicketCategoryRulesTest']) {
       expect(grading).toContain(`ar.edu.utn.hidden.${name}`);
-      expect(paths(sample)).toContain(`tests/src/test/java/ar/edu/utn/hidden/${name}.java`);
+      expect(paths(sample)).toContain(`tests/${ROOT}/src/test/java/ar/edu/utn/hidden/${name}.java`);
     }
   });
 
@@ -96,7 +96,7 @@ describe('Spring Boot refactoring sample', () => {
       `${ROOT}/src/main/java/ar/edu/utn/student/StudentService.java`,
       `${ROOT}/src/test/java/ar/edu/utn/visible/StudentServiceVisibleTest.java`,
       'tests/reference/ar/edu/utn/student/StudentService.java',
-      'tests/src/test/java/ar/edu/utn/hidden/StudentPrefixHiddenTest.java',
+      `tests/${ROOT}/src/test/java/ar/edu/utn/hidden/StudentPrefixHiddenTest.java`,
     ]) {
       expect(next).not.toContain(removed);
     }

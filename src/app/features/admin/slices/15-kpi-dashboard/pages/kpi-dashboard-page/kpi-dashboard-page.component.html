@@ -10,28 +10,6 @@
     </div>
   </header>
 
-  @if (courseIds().length > 0) {
-    <div class="export-toolbar">
-      <div class="toolbar-field">
-        <generic-input
-          type="date"
-          [label]="'admin.kpiDashboard.period.from' | t"
-          [value]="fromDate()"
-          (valueChange)="fromDate.set($event)"
-        />
-      </div>
-      <div class="toolbar-field">
-        <generic-input
-          type="date"
-          [label]="'admin.kpiDashboard.period.to' | t"
-          [value]="toDate()"
-          [error]="periodError() ?? ''"
-          (valueChange)="toDate.set($event)"
-        />
-      </div>
-    </div>
-  }
-
   <generic-tabs
     idPrefix="kpi-dashboard"
     [tabs]="tabs()"
@@ -100,13 +78,15 @@
               (valueChange)="course.set($event)"
             />
           </div>
-          <!-- "Toda la plataforma" downloads the platform; a picked course downloads that course. -->
-          <app-kpi-export-menu
-            [courseId]="generalExportCourseId()"
-            [disabled]="isDownloading()"
-            [downloading]="generalDownloading()"
-            (exportRequested)="downloadExport($event)"
-          />
+          <div class="export-action">
+            <!-- "Toda la plataforma" downloads the platform; a picked course downloads that course. -->
+            <app-kpi-export-menu
+              [courseId]="generalExportCourseId()"
+              [disabled]="isDownloading()"
+              [downloading]="generalDownloading()"
+              (exportRequested)="downloadExport($event)"
+            />
+          </div>
         </div>
       }
 
@@ -177,50 +157,42 @@
         </div>
 
         @if (!insufficientSample() && !availableAfterCourseClose()) {
-          <div class="kpi-distribution">
-            <div class="title-row">
-              <generic-title [level]="2">
-                {{ 'admin.kpiDashboard.distribution.title' | t }}
-              </generic-title>
-              <app-help-hint [topic]="help.starDistribution" />
-            </div>
-            <!-- ui-kit#360: in the donut view the kit clips the fifth legend entry (fixed viewBox). -->
-            <app-dashboard-accessible-chart
-              chartType="bar"
-              [caption]="'admin.kpiDashboard.distribution.chartCaption' | t"
-              [chartData]="starChartPoints()"
-              [height]="chartHeight"
-            />
-            <dl class="star-distribution">
-              @for (star of stars; track star) {
-                <div class="star-row">
-                  <dt>
-                    {{
-                      (star === '1'
-                        ? 'admin.kpiDashboard.distribution.oneStar'
-                        : 'admin.kpiDashboard.distribution.stars'
-                      ) | t: { count: star }
-                    }}
-                  </dt>
-                  <dd>{{ kpi.distribution[star] ?? 0 }}</dd>
-                </div>
-              }
-            </dl>
-          </div>
-
-          @if (npsChartPoints().length > 0) {
-            <div class="kpi-nps">
-              <generic-title [level]="2">
-                {{ 'admin.kpiDashboard.npsChart.title' | t }}
-              </generic-title>
+          <div class="kpi-charts">
+            <div class="kpi-distribution">
+              <div class="title-row">
+                <generic-title [level]="2">
+                  {{ 'admin.kpiDashboard.distribution.title' | t }}
+                </generic-title>
+                <app-help-hint [topic]="help.starDistribution" />
+              </div>
+              <!-- ui-kit#360: in the donut view the kit clips the fifth legend entry (fixed viewBox). -->
               <app-dashboard-accessible-chart
-                chartType="donut"
-                [caption]="'admin.kpiDashboard.npsChart.caption' | t"
-                [chartData]="npsChartPoints()"
+                chartType="bar"
+                [caption]="'admin.kpiDashboard.distribution.chartCaption' | t"
+                [chartData]="starChartPoints()"
                 [height]="chartHeight"
+                [viewHeight]="chartViewHeight"
               />
             </div>
-          }
+
+            @if (npsChartPoints().length > 0) {
+              <div class="kpi-nps">
+                <div class="title-row">
+                  <generic-title [level]="2">
+                    {{ 'admin.kpiDashboard.npsChart.title' | t }}
+                  </generic-title>
+                  <app-help-hint [topic]="help.npsDistribution" />
+                </div>
+                <app-dashboard-accessible-chart
+                  chartType="donut"
+                  [caption]="'admin.kpiDashboard.npsChart.caption' | t"
+                  [chartData]="npsChartPoints()"
+                  [height]="chartHeight"
+                  [viewHeight]="chartViewHeight"
+                />
+              </div>
+            }
+          </div>
 
           @if (commentsCohortId(); as cohortId) {
             <app-survey-comments-block [cohortId]="cohortId" />

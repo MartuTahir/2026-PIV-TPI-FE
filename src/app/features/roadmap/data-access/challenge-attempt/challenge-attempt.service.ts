@@ -449,7 +449,11 @@ export class ChallengeAttemptService {
       this.toast.error(this.i18n.t('attemptGate.sessionRequired'));
       return;
     }
-    this.begin(pending.command, studentId, withoutItems ? [] : (pending.items ?? []));
+    if (withoutItems) {
+      this.begin(pending.command, studentId, [], undefined, true);
+    } else {
+      this.begin(pending.command, studentId, pending.items ?? []);
+    }
   }
 
   /**
@@ -499,6 +503,7 @@ export class ChallengeAttemptService {
     studentId: string,
     entryItems: readonly EntryItem[] = [],
     known?: { eligibility: ChallengeEligibility | null },
+    declineItems = false,
   ): void {
     command.entering?.();
     this._opening.set(true);
@@ -537,6 +542,9 @@ export class ChallengeAttemptService {
             nodeId: command.nodeId,
             attemptType:
               eligibility?.attemptType ?? attemptKindOf(command.livesPolicy, command.isExam),
+            // Only an explicit «Entrar sin ítems» says it: otherwise the Motor reserves the
+            // equipped items as before.
+            ...(declineItems ? { useItems: false } : {}),
           };
           this.request = { challengeId, payload, entryItems };
           if (gateFirst) {
@@ -727,6 +735,9 @@ export class ChallengeAttemptService {
     // preparing state cleared, the automatic code request armed) once the router confirms the
     // navigation. Otherwise it stays recoverable through the late notice, like a late attempt.
     this.departure?.unsubscribe();
+    if (command.nodeType !== 'theoretical-challenge') {
+      this.handoff.stageAttempt(attempt.attemptId, attempt.challengeId);
+    }
     this.navigate(command, attempt, studentId).then(
       opened => {
         if (opened && this.auth.currentUser()?.id === studentId) {
@@ -756,20 +767,25 @@ export class ChallengeAttemptService {
     studentId: string,
     challengeId = command.challengeId,
   ): Promise<boolean> {
-    this.handoff.begin(challengeId, {
-      retry: () => {
-        const request = this.request;
-        if (this._opening() || !request) return;
-        this._opening.set(true);
-        this.setPending({ command, studentId, challengeId: request.challengeId });
-        this.handoff.resume();
-        // The retry creates the attempt the student already agreed to enter with those items.
-        this.run(this.createAttempt(request, command.courseId, studentId), command, studentId);
+    this.handoff.begin(
+      challengeId,
+      {
+        retry: () => {
+          const request = this.request;
+          if (this._opening() || !request) return;
+          this._opening.set(true);
+          this.setPending({ command, studentId, challengeId: request.challengeId });
+          this.handoff.resume();
+          // The retry creates the attempt the student already agreed to enter with those items.
+          this.run(this.createAttempt(request, command.courseId, studentId), command, studentId);
+        },
+        leave: () => {
+          this._detached.set(true);
+        },
       },
-      leave: () => {
-        this._detached.set(true);
-      },
-    });
+      command.introRules,
+      command.introStatement,
+    );
     return this.router.navigate(['/challenges/practical/attempts', 'pending'], {
       queryParams: { desafioId: challengeId, alumnoId: studentId, ...this.backParams(command) },
     });

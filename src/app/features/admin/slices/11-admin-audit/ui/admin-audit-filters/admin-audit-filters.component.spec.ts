@@ -1,4 +1,4 @@
-import { WritableSignal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { outputToObservable } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -14,6 +14,12 @@ import {
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
 import { createSystemSettingsStub } from '../../../../../../core/config/system-settings/system-settings.testing';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
+import {
+  AdminCourseCatalogService,
+  CourseCatalogEntry,
+} from '../../../../data-access/admin-course-catalog.service';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { PERIOD_TOO_LONG_KEY, PERIOD_TOO_SHORT_KEY } from '../../../../utils/date-range.util';
 import { AuditFilters } from '../../data-access/admin-audit.models';
 import {
@@ -33,14 +39,29 @@ describe('AdminAuditFiltersComponent', () => {
   /** What the bar emitted on start, before any test touched it. */
   let initial: AuditFilters[];
   let settingsSignal: WritableSignal<SystemSettings>;
+  let scopeRevision: WritableSignal<number>;
 
   beforeEach(async () => {
     const systemSettingsStub = createSystemSettingsStub();
     settingsSignal = systemSettingsStub.settings;
+    scopeRevision = signal(0);
     await TestBed.configureTestingModule({
       imports: [AdminAuditFiltersComponent],
       providers: [
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            entries: signal<readonly CourseCatalogEntry[]>([
+              { id: 'cohort-1', name: 'Test course', status: 'ACTIVE', startDate: '', endDate: '' },
+            ]),
+            ensureLoaded: vi.fn(),
+          },
+        },
         provideSpanishI18n(),
+        {
+          provide: TokenStoreService,
+          useValue: { scopeRevision },
+        },
         {
           provide: SystemSettingsService,
           useValue: systemSettingsStub,
@@ -74,6 +95,52 @@ describe('AdminAuditFiltersComponent', () => {
     return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'));
   }
 
+  function pickCourse(value: string): void {
+    const picker = fixture.debugElement.query(By.directive(CoursePickerComponent));
+    expect(picker).not.toBeNull();
+    (picker.componentInstance as CoursePickerComponent).valueChange.emit(value);
+    settle();
+  }
+
+  it('course_selectionAndAll_emitOnceImmediatelyAndIgnoreRepeatedValues', () => {
+    vi.useFakeTimers();
+    pickCourse('cohort-1');
+    expect(emitted.map(filters => filters.courseId)).toEqual(['cohort-1']);
+    expect(component.hasFilters()).toBe(true);
+    pickCourse('cohort-1');
+    expect(emitted).toHaveLength(1);
+    pickCourse('');
+    expect(emitted.map(filters => filters.courseId)).toEqual(['cohort-1', '']);
+    expect(component.hasFilters()).toBe(false);
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    expect(emitted).toHaveLength(2);
+  });
+
+  it('course_reset_clearsThePickerAndEmitsOnce', () => {
+    pickCourse('cohort-1');
+    component.clear();
+    settle();
+    const picker = fixture.debugElement.query(By.directive(CoursePickerComponent))
+      .componentInstance as CoursePickerComponent;
+    expect(picker.value()).toBe('');
+    expect(emitted.map(filters => filters.courseId)).toEqual(['cohort-1', '']);
+    expect(component.hasFilters()).toBe(false);
+  });
+
+  it('course_changedWhileTyping_preservesThePendingSearchDebounce', () => {
+    vi.useFakeTimers();
+    component.search.set('policy');
+    settle();
+    vi.advanceTimersByTime(100);
+    pickCourse('cohort-1');
+    expect(emitted).toEqual([]);
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1);
+    expect(emitted).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toMatchObject({ q: 'policy', courseId: 'cohort-1' });
+  });
+
   it('init_noValues_rendersToolbarControls', () => {
     // GIVEN
     const element = fixture.nativeElement as HTMLElement;
@@ -84,13 +151,99 @@ describe('AdminAuditFiltersComponent', () => {
     // THEN
     expect(element.querySelector('generic-search-field')).not.toBeNull();
     expect(element.querySelector('.dropdown-trigger')).not.toBeNull();
-    // Only the period, drawn like the event type dropdown: with a single theme, a theme select
-    // would offer no real choice
-    expect(element.querySelectorAll('generic-select').length).toBe(0);
-    expect(element.querySelectorAll('app-multi-select-dropdown').length).toBe(1);
+    // Both themes are available alongside the resource and period dropdowns.
+    expect(component.showsEntity).toBe(true);
+    expect(element.querySelectorAll('generic-select').length).toBe(1);
+    expect(element.querySelectorAll('app-multi-select-dropdown').length).toBe(2);
     // No "Aplicar" and no "Actualizar": the filters apply as they change, the page refreshes the
     // history by itself, and "Limpiar filtros" waits for a filter
     expect(buttons()).toEqual([]);
+  });
+
+  it('eventFilter_integratedPhases_rendersLocalizedGroupsAndEvents', () => {
+    component.toggleEventMenu();
+    settle();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(
+      Array.from(element.querySelectorAll('.category-header')).map(header =>
+        header.textContent?.trim(),
+      ),
+    ).toEqual([
+      '── Parámetros ──',
+      '── Sistema ──',
+      '── Inteligencia artificial ──',
+      '── Alertas ──',
+      '── Reportes ──',
+      '── Integraciones ──',
+      '── Cursos ──',
+    ]);
+    expect(element.textContent).toContain('Creación de modelo de IA');
+    expect(element.textContent).toContain('Resolución de alerta');
+    expect(element.textContent).toContain('Exportación de reporte');
+    expect(element.textContent).toContain('Cambio de integración con Git');
+    expect(element.textContent).toContain('Configuración de IA de la comisión');
+  });
+
+  it('entityTypeOptions_integratedPhases_haveLocalizedNames', () => {
+    expect(component.entityTypeOptions().slice(3)).toEqual([
+      { value: 'LLM_MODEL', label: 'Modelo de IA' },
+      { value: 'LLM_CREDENTIAL', label: 'Credencial de IA' },
+      { value: 'ALERT_THRESHOLD', label: 'Umbral de alerta' },
+      { value: 'ALERT', label: 'Alerta' },
+      { value: 'MANUAL_ALERT', label: 'Alerta manual' },
+      { value: 'REPORT_EXPORT', label: 'Exportación de reporte' },
+      { value: 'GIT_INTEGRATION', label: 'Integración con Git' },
+      { value: 'COURSE_COHORT', label: 'Comisión de curso' },
+    ]);
+  });
+
+  it('entity_selectAi_emitsOnlyServedEvents', () => {
+    component.setEntity('ai');
+    settle();
+    expect(component.visibleCategories().map(category => category.groupKey)).toEqual(['ai']);
+    expect(emitted.at(-1)?.eventType).toBe(
+      'LLM_MODEL_CREATED,LLM_MODEL_ACTIVATED,LLM_MODEL_DELETED,LLM_CREDENTIAL_CREATED,LLM_CREDENTIAL_DELETED',
+    );
+  });
+
+  it('entity_selectAlerts_emitsOnlyServedEvents', () => {
+    component.setEntity('alerts');
+    settle();
+    expect(component.visibleCategories().map(category => category.groupKey)).toEqual(['alerts']);
+    expect(emitted.at(-1)?.eventType).toBe(
+      'ALERT_THRESHOLD_CREATED,ALERT_THRESHOLD_UPDATED,ALERT_THRESHOLD_DELETED,ALERT_RESOLVED,ALERT_DELETED,MANUAL_ALERT_CREATED,MANUAL_ALERT_DELETED',
+    );
+  });
+
+  it('entity_selectReports_emitsOnlyServedEvents', () => {
+    component.setEntity('reports');
+    settle();
+    expect(component.visibleCategories().map(category => category.groupKey)).toEqual(['reports']);
+    expect(emitted.at(-1)?.eventType).toBe('REPORT_EXPORTED');
+  });
+
+  it('entity_selectIntegrations_emitsOnlyServedEvents', () => {
+    component.setEntity('integrations');
+    settle();
+    expect(component.visibleCategories().map(category => category.groupKey)).toEqual([
+      'integrations',
+    ]);
+    expect(emitted.at(-1)?.eventType).toBe('GIT_INTEGRATION_CHANGED');
+  });
+
+  it('entityType_multipleSelections_emitsCommaSeparatedTypesAndResets', () => {
+    component.selectedEntityTypes.set(['GLOBAL_PARAMETER', 'SYSTEM_SETTING']);
+    settle();
+    expect(emitted.at(-1)?.entityType).toBe('GLOBAL_PARAMETER,SYSTEM_SETTING');
+    expect(component.hasFilters()).toBe(true);
+    component.selectedEntityTypes.set(['PARAMETER_DEFINITION']);
+    settle();
+    expect(emitted.at(-1)?.entityType).toBe('PARAMETER_DEFINITION');
+    component.clear();
+    settle();
+    expect(component.selectedEntityTypes()).toEqual([]);
+    expect(emitted.at(-1)?.entityType).toBe('');
+    expect(component.hasFilters()).toBe(false);
   });
 
   it('init_emitsOnceTheLast7DaysTheBarShows', () => {
@@ -99,7 +252,16 @@ describe('AdminAuditFiltersComponent', () => {
     // THEN the first query is the period on screen, with nothing else
     expect(component.period()).toBe('7d');
     expect(initial).toEqual([
-      { resource: '', q: '', actorId: '', eventType: '', entity: '', ...defaultBounds() },
+      {
+        resource: '',
+        q: '',
+        actorId: '',
+        eventType: '',
+        entity: '',
+        entityType: '',
+        courseId: '',
+        ...defaultBounds(),
+      },
     ]);
   });
 
@@ -159,6 +321,8 @@ describe('AdminAuditFiltersComponent', () => {
         actorId: '',
         eventType: 'PARAMETER_CHANGED',
         entity: '',
+        entityType: '',
+        courseId: '',
         from: '',
         to: '',
       },
@@ -186,6 +350,8 @@ describe('AdminAuditFiltersComponent', () => {
         actorId: '',
         eventType: '',
         entity: '',
+        entityType: '',
+        courseId: '',
         from: '',
         to: '',
       },
@@ -261,7 +427,17 @@ describe('AdminAuditFiltersComponent', () => {
 
     // THEN no timer to wait for
     expect(emitted).toEqual([
-      { resource: '', q: '', actorId: '', eventType: '', entity: '', from: '', to: '' },
+      {
+        resource: '',
+        q: '',
+        actorId: '',
+        eventType: '',
+        entity: '',
+        entityType: '',
+        courseId: '',
+        from: '',
+        to: '',
+      },
     ]);
   });
 
@@ -630,7 +806,16 @@ describe('AdminAuditFiltersComponent', () => {
     expect(component.period()).toBe('7d');
     expect(component.hasFilters()).toBe(false);
     expect(emitted).toEqual([
-      { resource: '', q: '', actorId: '', eventType: '', entity: '', ...defaultBounds() },
+      {
+        resource: '',
+        q: '',
+        actorId: '',
+        eventType: '',
+        entity: '',
+        entityType: '',
+        courseId: '',
+        ...defaultBounds(),
+      },
     ]);
   });
 
@@ -676,7 +861,16 @@ describe('AdminAuditFiltersComponent', () => {
     const labels = comp.entityOptions().map(option => option.label);
 
     // THEN
-    expect(labels).toEqual(['Todos los temas', 'Parámetros']);
+    expect(labels).toEqual([
+      'Todos los temas',
+      'Parámetros',
+      'Sistema',
+      'Inteligencia artificial',
+      'Alertas',
+      'Reportes',
+      'Integraciones',
+      'Cursos',
+    ]);
   });
 
   it('entity_selectParameters_filtersVisibleCategoriesAndEmitsEntityAndEvents', () => {
@@ -694,8 +888,10 @@ describe('AdminAuditFiltersComponent', () => {
         resource: '',
         q: '',
         actorId: '',
-        eventType: 'PARAMETER_CHANGED,PARAMETER_DEFINITION_CREATED',
+        eventType: 'PARAMETER_CHANGED,PARAMETER_DEFINITION_CREATED,PARAMETER_DELETED',
         entity: 'parameters',
+        entityType: '',
+        courseId: '',
         from: '',
         to: '',
       },
@@ -704,7 +900,7 @@ describe('AdminAuditFiltersComponent', () => {
 
   it('entity_selectCategory_clearsNonMatchingSelectedEvents', () => {
     // GIVEN
-    component.selectedEvents.set(['PARAMETER_CHANGED', 'ADMIN_ASSIGNED']);
+    component.selectedEvents.set(['PARAMETER_CHANGED', 'SYSTEM_SETTING_CHANGED']);
 
     // WHEN
     component.setEntity('parameters');
@@ -724,6 +920,7 @@ describe('AdminAuditFiltersComponent', () => {
     expect(component.selectedEvents()).toEqual([
       'PARAMETER_CHANGED',
       'PARAMETER_DEFINITION_CREATED',
+      'PARAMETER_DELETED',
     ]);
     expect(component.isAllEventsSelected()).toBe(true);
   });
@@ -778,5 +975,42 @@ describe('AdminAuditFiltersComponent', () => {
     // THEN
     expect(component.entity()).toBe('parameters');
     expect(component.selectedEvents()).toEqual(['PARAMETER_CHANGED']);
+  });
+
+  it('setEntity_selectingParameters_prunesIncompatibleSelectedEntityTypes', () => {
+    // GIVEN
+    component.selectedEntityTypes.set(['GLOBAL_PARAMETER', 'SYSTEM_SETTING']);
+    settle();
+
+    // WHEN
+    component.setEntity('parameters');
+    settle();
+
+    // THEN
+    expect(component.selectedEntityTypes()).toEqual(['GLOBAL_PARAMETER']);
+    expect(emitted.at(-1)?.entityType).toBe('GLOBAL_PARAMETER');
+  });
+
+  it('selectedEntityTypes_clickedInReverseOrder_emitsCanonicalEntityTypeOrder', () => {
+    // GIVEN
+    component.selectedEntityTypes.set(['SYSTEM_SETTING', 'GLOBAL_PARAMETER']);
+
+    // WHEN
+    settle();
+
+    // THEN
+    expect(emitted.at(-1)?.entityType).toBe('GLOBAL_PARAMETER,SYSTEM_SETTING');
+  });
+
+  it('organizationChanged_resetsCourseFilterAndEmitsEmptyCourseId', () => {
+    pickCourse('cohort-1');
+    expect(component.courseId()).toBe('cohort-1');
+    expect(emitted.at(-1)?.courseId).toBe('cohort-1');
+
+    scopeRevision.set(1);
+    settle();
+
+    expect(component.courseId()).toBe('');
+    expect(emitted.at(-1)?.courseId).toBe('');
   });
 });

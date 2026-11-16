@@ -67,8 +67,16 @@ export class CohortArchiveCardComponent {
   /** Whether the confirmation modal is open. */
   readonly confirmationOpen = model(false);
 
+  /**
+   * Whether the archive was refused for students without a final academic status, so the error
+   * offers a way to the card where it is set.
+   */
+  readonly finalStatusMissing = input(false);
+
   /** Emitted when the user confirms the archive. */
   readonly archive = output<void>();
+  /** Emitted when the user wants to set the missing final academic statuses. */
+  readonly goToFinalStatus = output<void>();
 
   readonly earlyArchiveAcknowledged = signal(false);
 

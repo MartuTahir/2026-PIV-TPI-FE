@@ -7,7 +7,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { DesktopViewportService } from '../../../../core/services/desktop-viewport.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
 import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
@@ -17,6 +16,7 @@ import { AttendanceService } from '../../../courses/data-access/attendance/atten
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
 import { StudentCourseStats } from '../../../courses/data-access/student-courses.models';
+import { PendingSurvey } from '../../../courses/data-access/survey.models';
 import { SurveysService } from '../../../courses/data-access/surveys.service';
 import { StudentHomeComponent } from './student-home.component';
 
@@ -68,8 +68,15 @@ describe('StudentHomeComponent', () => {
   let saved: Map<string, string>;
   let attempts: MyAttempt[];
   let attemptQueries: (MyAttemptsQuery | undefined)[];
+  let pendingSurveys: PendingSurvey[];
   const scope = signal('org-a');
   const statsLoading = signal(false);
+  const pendingCourseIds = signal<ReadonlySet<string> | undefined>(new Set());
+  const getMyHistory = vi.fn(
+    (_id: string): Observable<{ classesGiven: number; absences: number }> =>
+      of({ classesGiven: 0, absences: 0 }),
+  );
+  const getMyItems = vi.fn((_id: string): Observable<{ items: never[] }> => of({ items: [] }));
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => element().textContent ?? '';
@@ -80,7 +87,6 @@ describe('StudentHomeComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
-        { provide: DesktopViewportService, useValue: { isDesktop: signal(true) } },
         {
           provide: OrganizationScopedStorageService,
           useValue: {
@@ -93,7 +99,7 @@ describe('StudentHomeComponent', () => {
         },
         {
           provide: CourseStudentStatsService,
-          useValue: { statsByCourse: signal(stats), isLoading: statsLoading },
+          useValue: { statsByCourse: signal(stats), isLoading: statsLoading, pendingCourseIds },
         },
         {
           provide: MyAttemptsService,
@@ -114,15 +120,15 @@ describe('StudentHomeComponent', () => {
         },
         {
           provide: SurveysService,
-          useValue: { pendingSurveysResource: (): object => resourceOf([]) },
+          useValue: { pendingSurveysResource: (): object => resourceOf(pendingSurveys) },
         },
         {
           provide: AttendanceService,
-          useValue: { getMyHistory: (): Observable<null> => of(null) },
+          useValue: { getMyHistory },
         },
         {
           provide: AccountingApiService,
-          useValue: { getMyItems: (): Observable<{ items: never[] }> => of({ items: [] }) },
+          useValue: { getMyItems },
         },
       ],
     });
@@ -136,7 +142,88 @@ describe('StudentHomeComponent', () => {
     saved = new Map();
     attempts = [];
     attemptQueries = [];
+    pendingSurveys = [];
     statsLoading.set(false);
+    pendingCourseIds.set(new Set());
+    getMyHistory.mockClear();
+    getMyItems.mockClear();
+  });
+
+  describe('with an enrollment still pending', () => {
+    const cohorts = [cohort('cohort-1', 'Programación 5'), cohort('cohort-2', 'Base de Datos I')];
+    const widgets = JSON.stringify([
+      { id: 'attendance', size: 'medium' },
+      { id: 'backpack', size: 'medium' },
+    ]);
+
+    it('reads the attendance and the items of the validated courses only', async () => {
+      saved.set('widgets', widgets);
+      pendingCourseIds.set(new Set(['cohort-2']));
+      render(cohorts);
+      await fixture.whenStable();
+
+      expect(getMyHistory.mock.calls).toEqual([['cohort-1']]);
+      expect(getMyItems.mock.calls).toEqual([['cohort-1']]);
+    });
+
+    it('reads no course until it is known which ones are pending', async () => {
+      saved.set('widgets', widgets);
+      pendingCourseIds.set(undefined);
+      render(cohorts);
+      await fixture.whenStable();
+
+      expect(getMyHistory).not.toHaveBeenCalled();
+      expect(getMyItems).not.toHaveBeenCalled();
+
+      pendingCourseIds.set(new Set(['cohort-2']));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(getMyHistory.mock.calls).toEqual([['cohort-1']]);
+      expect(getMyItems.mock.calls).toEqual([['cohort-1']]);
+    });
+
+    it('keeps the card of the pending course and says its enrollment waits for approval', () => {
+      pendingCourseIds.set(new Set(['cohort-2']));
+      render(cohorts);
+
+      const cards = [...element().querySelectorAll('generic-course-card')];
+      expect(cards).toHaveLength(2);
+      expect(cards[0].textContent).not.toContain('Inscripción pendiente de aprobación');
+      expect(cards[1].textContent).toContain('Base de Datos I');
+      expect(cards[1].textContent).toContain('Inscripción pendiente de aprobación');
+    });
+  });
+
+  describe('reminder of a pending survey', () => {
+    const survey = (name: string, archivedAt?: string | null): PendingSurvey => ({
+      surveyId: `s-${name}`,
+      cohortId: `c-${name}`,
+      subjectName: name,
+      title: 'Encuesta',
+      description: '',
+      archivedAt,
+    });
+    const daysAgo = (days: number): string =>
+      new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
+    it('names the oldest pending survey, the same one the courses list picks', () => {
+      pendingSurveys = [survey('Reciente', daysAgo(1)), survey('Antigua', daysAgo(3))];
+      render([]);
+
+      const notice = element().querySelector('app-pending-survey-notice');
+      expect(notice?.textContent).toContain('Antigua');
+      expect(notice?.textContent).not.toContain('Reciente');
+    });
+
+    it('does not break the home when a pending survey has no archive date', () => {
+      pendingSurveys = [survey('Sin fecha'), survey('Con fecha', daysAgo(1)), survey('Nula', null)];
+      render([]);
+
+      expect(element().querySelector('app-pending-survey-notice')?.textContent).toContain(
+        'Con fecha',
+      );
+    });
   });
 
   it('shows one course card per cohort with its level, lives and XP left', () => {
@@ -176,16 +263,11 @@ describe('StudentHomeComponent', () => {
     expect(text()).toContain('Todavía no tenés cursos');
   });
 
-  it('sends the 3D view to the harbor', () => {
+  it('shows the courses as cards, with no view picker', () => {
     render([cohort('cohort-1', 'Programación 5')]);
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    const threeD = [
-      ...element().querySelectorAll<HTMLButtonElement>('generic-segmented button'),
-    ].find(button => button.textContent?.trim() === '3D');
-    threeD?.click();
-
-    expect(navigate).toHaveBeenCalledWith(['/harbor']);
+    expect(element().querySelector('generic-course-card')).not.toBeNull();
+    expect(element().querySelector('.head generic-segmented')).toBeNull();
   });
 
   it('starts with the empty widget box and reads no widget data', () => {

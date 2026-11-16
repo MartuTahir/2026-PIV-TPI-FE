@@ -7,6 +7,7 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -131,6 +132,7 @@ const PRESENCE_OWNER = 'course-channel';
         (closePoll)="closePoll($event)"
         (sendAudio)="sendAudio($event)"
         (loadAudio)="audioPlayback.load($event)"
+        (soundEffect)="sendSoundEffect($event)"
         (send)="send($event)"
         (reply)="startReply($event)"
         (replyCancel)="cancelReply()"
@@ -139,6 +141,8 @@ const PRESENCE_OWNER = 'course-channel';
         (mutedChange)="setMuted($event)"
         (clearRequested)="confirmingClear.set(true)"
         (jumpToLatest)="aroundMessageId.set(null)"
+        (expandRequested)="expandRequested.emit()"
+        [initialPanel]="initialPanel()"
       >
         <app-chat-report-dock #reports chatComposerTop />
       </app-course-channel-view>
@@ -171,6 +175,10 @@ export class CourseChannelPageComponent {
 
   /** Message to open the room on, given by the chat panel (a mention notification, HU3/16). */
   readonly focusMessageId = input<string | null>(null);
+  /** Asks the host to open the expanded chat view. */
+  readonly expandRequested = output<void>();
+  /** Panel to open initially in the channel view. */
+  readonly initialPanel = input<'none' | 'emoji' | 'sound' | 'poll' | 'audio'>('none');
 
   /** `?message=` of the full-page route, the other way a mention notification opens the room. */
   private readonly routeMessageId = toSignal(
@@ -462,6 +470,10 @@ export class CourseChannelPageComponent {
     }
     this.sendError.set(null);
     this.channelState.sendMessage(authorId, draft.text, draft.mentions);
+  }
+
+  sendSoundEffect(soundId: string): void {
+    this.channelState.sendSoundEffect(soundId);
   }
 
   /** The viewer is writing (or stopped): the state throttles what reaches the others. */

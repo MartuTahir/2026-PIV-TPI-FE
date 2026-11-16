@@ -2,9 +2,19 @@
   <p class="visually-hidden" role="status">{{ announcement() }}</p>
 
   <header class="head">
-    <app-back-link [to]="backUrl()" [queryParams]="backQuery()" [label]="backLabelKey() | t" />
-    <!-- Who and what on the left, the attempt and its actions on the right, in two lines at most. -->
-    <div class="head-main">
+    <div class="head-bar">
+      <a
+        class="back-button"
+        genericButton
+        variant="quiet"
+        iconOnly
+        [routerLink]="backUrl()"
+        [queryParams]="backQuery()"
+        [attr.aria-label]="backLabelKey() | t"
+        data-testid="review-back"
+      >
+        <generic-icon name="arrow-left" [size]="20" label="" />
+      </a>
       <div class="head-id">
         <div class="title-row">
           <generic-title #heading [level]="1" tabindex="-1">
@@ -27,9 +37,7 @@
         @if (late()) {
           <generic-badge tone="gold">{{ 'practicalReview.header.late' | t }}</generic-badge>
         }
-        <!-- Same control as the student's review: previous arrow, the attempt number, next arrow. -->
-        <div class="attempt-navigation">
-          <!-- Links while there is a neighbour (new tab, copy link); without one they stay focusable but inert. -->
+        <div class="attempt-navigation" data-testid="attempt-navigation">
           <a
             genericButton
             variant="quiet"
@@ -44,7 +52,7 @@
           >
             <generic-icon class="attempt-previous-icon" name="chevron" [size]="16" label="" />
           </a>
-          <span>
+          <span class="attempt-pill">
             {{ 'practicalReview.header.attempt' | t: { number: attemptNavigation().number } }}
           </span>
           <a
@@ -62,9 +70,17 @@
             <generic-icon name="chevron" [size]="16" label="" />
           </a>
         </div>
-        <generic-button variant="quiet" size="sm" (click)="reloadResult()">
-          {{ 'practicalReview.refresh' | t }}
-        </generic-button>
+        @if (isTeacher && queueLink(); as link) {
+          <a
+            genericButton
+            variant="quiet"
+            size="sm"
+            [routerLink]="link.url"
+            [queryParams]="link.query"
+          >
+            {{ 'practicalReview.reviewQueueLink' | t }}
+          </a>
+        }
       </div>
     </div>
   </header>
@@ -89,7 +105,7 @@
         [hidden]="activeTab() !== tab.id"
         tabindex="0"
       >
-        @if (tab.id !== 'summary') {
+        @if (tab.id !== 'summary' && tab.id !== 'review') {
           <header class="tab-intro">
             <div class="title-row">
               <h2>{{ tab.titleKey | t }}</h2>
@@ -201,13 +217,19 @@
             [title]="
               (view() === 'hidden'
                 ? 'practicalReview.states.hidden.title'
-                : 'practicalReview.states.notCorrected.title'
+                : correctionError()
+                  ? 'practicalReview.states.correctionError.title'
+                  : 'practicalReview.states.notCorrected.title'
               ) | t
             "
             [description]="
               (view() === 'hidden'
                 ? 'practicalReview.states.hidden.body'
-                : 'practicalReview.states.notCorrected.body'
+                : correctionError()
+                  ? correctionErrorKnown()
+                    ? 'practicalReview.states.correctionError.reasons.' + correctionError()?.reason
+                    : 'practicalReview.states.correctionError.body'
+                  : 'practicalReview.states.notCorrected.body'
               ) | t
             "
           />
@@ -410,6 +432,11 @@
                   <span>{{ 'attemptResult.reward.xp.none' | t }}</span>
                 </div>
               </div>
+            } @else if (current()?.experience && summaryXpBar().segments.length === 0) {
+              <div class="summary-resource">
+                <span class="summary-resource-label">{{ 'attemptResult.reward.xpLabel' | t }}</span>
+                <strong class="summary-resource-value">+{{ current()?.experience }} XP</strong>
+              </div>
             }
           </section>
           <section
@@ -444,23 +471,22 @@
             }
           </section>
         </div>
-        @if (current()?.experience !== 0) {
-          <app-result-summary
-            [barOnly]="true"
-            [textAnimationActive]="activeTab() === 'summary'"
-            [textAnimationKey]="attemptId()"
-            [breakdown]="breakdown()"
-            [verdict]="current()?.verdict ?? null"
-            [score]="current()?.score ?? null"
-            [maxScore]="maxScore()"
-            [experience]="current()?.experience ?? null"
-            [maxExperience]="current()?.maxExperience ?? null"
-            [experienceBreakdown]="current()?.experienceBreakdown ?? null"
-            [selectedCriterionId]="selectedCriterionId()"
-            [activeCriterionId]="activeCriterionId()"
-            [criteriaInteractive]="panels().some(panel => panel.id === 'review')"
-            (criterionSelected)="navigateToReview()"
+        @if (current()?.experience !== 0 && summaryXpBar().segments.length > 0) {
+          <app-xp-bar
+            class="summary-xp-bar"
+            [segments]="summaryXpBar().segments"
+            [groups]="summaryXpBar().groups"
+            [fillPercent]="summaryXpBar().fillPercent"
+            [ariaLabel]="summaryXpBar().ariaLabel"
+            [animationActive]="activeTab() === 'summary' && view() === 'ready'"
+            [animationKey]="attemptId()"
+            [interactive]="panels().some(panel => panel.id === 'review')"
+            (segmentActivated)="navigateToReviewTarget($event)"
           />
+        } @else if (current()?.experience !== 0 && summaryXpBar().discrepancy; as discrepancy) {
+          <p class="bar-note" role="status" data-testid="summary-reward-discrepancy">
+            {{ discrepancy }}
+          </p>
         }
       </div>
     </generic-card>
@@ -721,103 +747,85 @@
           (retry)="retryRefactoringCorrection()"
         />
       }
-      <!-- One box for how the result was computed: the rows and the AI-use evaluation. -->
-      <generic-section-card [title]="'practicalReview.breakdown.title' | t" [headingLevel]="2">
-        <div class="card-body">
-          <app-result-summary
-            [breakdown]="breakdown()"
-            [verdict]="current()?.verdict ?? null"
-            [score]="current()?.score ?? null"
-            [maxScore]="maxScore()"
-            [experience]="current()?.experience ?? null"
-            [maxExperience]="current()?.maxExperience ?? null"
-            [coins]="coins()"
-            [experienceBreakdown]="current()?.experienceBreakdown ?? null"
-            [courseId]="current()?.courseId ?? null"
-            [textAnimationActive]="activeTab() === 'review'"
-            [textAnimationKey]="attemptId()"
-            [aiUsageVerdict]="aiUsageVerdict()"
-            (aiUsageRequested)="scrollToAiUsage()"
-            [selectedCriterionId]="selectedCriterionId()"
-            [activeCriterionId]="activeCriterionId()"
-            [criteriaInteractive]="panels().some(panel => panel.id === 'review')"
-            (criterionSelected)="selectCriterion($event)"
-            (criterionHovered)="hoverBarCriterion($event)"
-          />
-          @if (breakdown(); as result) {
-            <app-result-breakdown
-              [breakdown]="result"
-              [rectified]="!!current()?.rectification"
-              [experienceRows]="current()?.experienceBreakdown?.rows ?? null"
-              [selectedRowId]="selectedCriterionId()"
-              [activeRowId]="activeCriterionId()"
-              [hoveredBarRowId]="hoveredBarCriterionId()"
-              [selectionControlled]="true"
-              (rowToggled)="syncSelectedCriterion($event)"
-              (rowHovered)="hoverCriterion($event)"
-            />
-          } @else if (breakdownLoading() || correctionLoading()) {
-            <p class="tpi-sr-only" role="status">{{ 'practicalReview.breakdown.loading' | t }}</p>
-            <generic-skeleton variant="text" [lines]="3" />
-          } @else if (breakdownFailed() || correctionFailure()) {
-            <generic-callout tone="danger" [title]="'practicalReview.breakdown.failed' | t">
-              {{ 'practicalReview.breakdown.failedBody' | t }}
-              <generic-button action variant="secondary" size="sm" (click)="reloadBreakdown()">
-                {{ 'practicalReview.retry' | t }}
-              </generic-button>
-            </generic-callout>
-          } @else {
-            <p role="status">{{ 'practicalReview.breakdown.unavailable' | t }}</p>
-          }
-          @if (breakdown() && llmCriteria.isLoading()) {
-            <generic-spinner size="sm" [label]="'practicalReview.breakdown.loading' | t" />
-          } @else if (breakdown() && llmCriteria.error()) {
-            <generic-callout tone="danger" [title]="'practicalReview.breakdown.labelsFailed' | t">
-              <generic-button action variant="secondary" size="sm" (click)="llmCriteria.reload()">
-                {{ 'practicalReview.retry' | t }}
-              </generic-button>
-            </generic-callout>
-          }
-          <section
-            aria-labelledby="ai-evaluation-title"
-            class="block subsection"
-            [attr.aria-busy]="aiEvaluation.isLoading()"
-          >
-            <div class="title-row">
-              <generic-title id="ai-evaluation-title" [level]="2">
-                {{ 'practicalReview.aiEvaluation.title' | t }}
-              </generic-title>
-              <app-help-hint [topic]="help.aiEvaluation" />
-            </div>
-            @if (detailsOpen()) {
-              @if (aiEvaluation.isLoading()) {
-                <p class="tpi-sr-only" role="status">
-                  {{ 'practicalReview.aiEvaluation.loading' | t }}
-                </p>
-                <generic-skeleton variant="text" [lines]="3" />
-              } @else if (aiEvaluationFailure() === 'unavailable') {
-                <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
-              } @else if (aiEvaluationFailure()) {
-                <generic-callout tone="warning" [title]="'practicalReview.aiEvaluation.failed' | t">
-                  {{ 'practicalReview.aiEvaluation.failedBody' | t }}
-                  <generic-button
-                    action
-                    variant="secondary"
-                    size="sm"
-                    (click)="aiEvaluation.reload()"
-                  >
-                    {{ 'practicalReview.retry' | t }}
-                  </generic-button>
-                </generic-callout>
-              } @else if (aiEvaluationData(); as evaluation) {
-                <app-ai-evaluation [evaluation]="evaluation" />
-              } @else {
-                <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
+      <!-- One card: the verdict, how the reward was computed, and the criteria/boosts breakdown. -->
+      <app-result-outcome
+        [breakdown]="breakdown()"
+        [rectified]="!!current()?.rectification"
+        [verdict]="current()?.verdict ?? null"
+        [score]="current()?.score ?? null"
+        [maxScore]="maxScore()"
+        [experience]="current()?.experience ?? null"
+        [maxExperience]="current()?.maxExperience ?? null"
+        [coins]="coins()"
+        [experienceBreakdown]="current()?.experienceBreakdown ?? null"
+        [breakdownLoading]="breakdownLoading() || correctionLoading()"
+        [breakdownFailed]="breakdownFailed() || !!correctionFailure()"
+        [labelsLoading]="llmCriteria.isLoading()"
+        [labelsFailed]="!!llmCriteria.error()"
+        [animationActive]="activeTab() === 'review' && view() === 'ready'"
+        [animationKey]="attemptId()"
+        [pendingTarget]="pendingOutcomeTarget()"
+        (retryBreakdown)="reloadBreakdown()"
+        (retryLabels)="llmCriteria.reload()"
+      />
+      <section
+        id="ai-evaluation-section"
+        class="block subsection"
+        aria-labelledby="ai-evaluation-title"
+        data-testid="ai-evaluation-section"
+      >
+        <generic-card padding="md" [fill]="true">
+          <div class="card-body">
+            <div class="section-head">
+              <div class="title-row">
+                <generic-title id="ai-evaluation-title" [level]="2" tabindex="-1">
+                  {{ 'practicalReview.aiEvaluation.title' | t }}
+                </generic-title>
+                <app-help-hint [topic]="help.aiEvaluation" />
+              </div>
+              @if (aiEvaluationScoreText(); as score) {
+                <div class="ai-meta">
+                  <span class="ai-score-label">
+                    {{ 'practicalReview.aiEvaluation.originalScore' | t }}
+                  </span>
+                  <strong class="ai-score-value num">{{ score }} / 100</strong>
+                  @if (aiEvaluationEvaluatedAt(); as date) {
+                    <span class="muted">
+                      {{ 'practicalReview.aiEvaluation.evaluatedAt' | t: { date } }}
+                    </span>
+                  }
+                </div>
               }
+            </div>
+            @if (aiEvaluation.isLoading()) {
+              <p class="visually-hidden" role="status">
+                {{ 'practicalReview.aiEvaluation.loading' | t }}
+              </p>
+              <generic-skeleton variant="text" [lines]="3" />
+            } @else if (
+              aiEvaluationFailure() === 'unavailable' || aiEvaluationFailure() === 'tooLarge'
+            ) {
+              <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
+            } @else if (aiEvaluationFailure()) {
+              <generic-callout tone="warning" [title]="'practicalReview.aiEvaluation.failed' | t">
+                {{ 'practicalReview.aiEvaluation.failedBody' | t }}
+                <generic-button
+                  action
+                  variant="secondary"
+                  size="sm"
+                  (click)="aiEvaluation.reload()"
+                >
+                  {{ 'practicalReview.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            } @else if (aiEvaluationData(); as evaluation) {
+              <app-ai-evaluation [evaluation]="evaluation" />
+            } @else {
+              <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
             }
-          </section>
-        </div>
-      </generic-section-card>
+          </div>
+        </generic-card>
+      </section>
       <!-- Formative and separate from the grade and from the AI-use evaluation above. -->
       @if (aiUsageFeedbackShown()) {
         <section
@@ -830,8 +838,12 @@
             <generic-title id="ai-usage-feedback-title" [level]="2" tabindex="-1">
               {{ 'practicalReview.aiUsageFeedback.title' | t }}
             </generic-title>
+            <!-- ui-review: title is an app-help-hint input, not a native title tooltip. -->
+            <app-help-hint
+              [title]="'practicalReview.aiUsageFeedback.title' | t"
+              [steps]="['practicalReview.aiUsageFeedback.subtitle' | t]"
+            />
           </div>
-          <p class="muted">{{ 'practicalReview.aiUsageFeedback.subtitle' | t }}</p>
           <div class="card-body">
             @if (aiUsageFeedbackData(); as usage) {
               <app-ai-usage-feedback [feedback]="usage" />
@@ -854,18 +866,6 @@
           </div>
         </section>
       }
-      <app-review-metrics
-        class="subsection"
-        mode="details"
-        [showTechnicalQuality]="!!correctionData()"
-        [effectiveScore]="attemptScore()"
-        [originalScore]="originalScore()"
-        [verdict]="current()?.verdict ?? null"
-        [quality]="quality()"
-        [technical]="technical()"
-        [late]="late()"
-        [technicalLoading]="correctionLoading()"
-      />
     </div>
   </ng-template>
   <ng-template #runContent>

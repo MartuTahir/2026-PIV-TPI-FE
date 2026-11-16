@@ -76,13 +76,40 @@ export const BEARD_OPTIONS: AvatarOption[] = [
   { value: 'mask', key: 'courses.harbor.hud.beard.mask' },
 ];
 
-export const SHOES_OPTIONS: AvatarOption[] = [
-  ...CLASSES.map(entry => ({
-    value: entry.value,
-    key: `courses.harbor.hud.shoes.${entry.option}`,
-  })),
-  { value: 'sneakers', key: 'courses.harbor.hud.shoes.sneakers' },
+const UNIQUE_SHOE_CLASSES: ClassDef[] = [
+  { value: 'Knight', option: 'knight' },
+  { value: 'Barbarian', option: 'barbarian' },
+  { value: 'Mage', option: 'mage' },
+  { value: 'Skeleton_Warrior', option: 'skeletonWarrior' },
+  { value: 'Skeleton_Mage', option: 'skeletonMage' },
+  { value: 'Mannequin', option: 'mannequin' },
 ];
+
+/**
+ * Only the 6 classes with distinct 3D footwear meshes:
+ * - `Mage`, `Ranger`, `Rogue`, `Rogue_Hooded` and `sneakers` share the same 536-triangle boot mesh.
+ * - `Skeleton_Warrior` and `Skeleton_Rogue` share the same 190-triangle boot mesh.
+ * - `Skeleton_Mage` and `Skeleton_Minion` share the same 286-triangle skeletal feet mesh.
+ */
+export const SHOES_OPTIONS: AvatarOption[] = UNIQUE_SHOE_CLASSES.map(entry => ({
+  value: entry.value,
+  key: `courses.harbor.hud.shoes.${entry.option}`,
+}));
+
+const SHOES_MODEL_ALIASES: Record<string, string> = {
+  Ranger: 'Mage',
+  Rogue: 'Mage',
+  Rogue_Hooded: 'Mage',
+  sneakers: 'Mage',
+  Skeleton_Rogue: 'Skeleton_Warrior',
+  Skeleton_Minion: 'Skeleton_Mage',
+};
+
+/** Maps any class or legacy shoe id to the canonical unique 3D shoe option in `SHOES_OPTIONS`. */
+export function canonicalShoesStyle(style: string | undefined): string {
+  if (!style) return 'Knight';
+  return SHOES_MODEL_ALIASES[style] ?? style;
+}
 
 export const BACK_OPTIONS: AvatarOption[] = [
   { value: 'none', key: 'courses.harbor.hud.back.none' },

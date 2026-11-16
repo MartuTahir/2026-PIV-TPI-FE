@@ -163,6 +163,8 @@ export function buildAuditParams(
   addText(params, 'sort', sort ?? '');
   addText(params, 'actorId', filters.actorId);
   addText(params, 'eventType', filters.eventType);
+  addText(params, 'entityType', filters.entityType ?? '');
+  addText(params, 'courseId', filters.courseId ?? '');
   addInstant(params, 'from', toIsoInstant(filters.from));
   // "Hasta 23:59" means the whole minute: without this, events between
   // 23:59:00.001 and 23:59:59.999 were silently left out.
@@ -175,10 +177,30 @@ export function buildAuditParams(
  * query sends, so the file holds the rows of the table. An empty filter is left out.
  *
  * @param filters filters the ADMIN applied on the screen
+ * @param sort order the ADMIN picked, when set
  * @returns the filters of the export request
  */
-export function toExportFilters(filters: AuditFilters): ReportExportAuditFilters {
+export function toExportFilters(filters: AuditFilters, sort?: string): ReportExportAuditFilters {
   const exportFilters: ReportExportAuditFilters = {};
+  const entityType = (filters.entityType ?? '')
+    .split(',')
+    .map(type => type.trim())
+    .filter(type => type !== '');
+  const courseId = filters.courseId?.trim();
+  const q = filters.q?.trim();
+  const order = sort?.trim();
+  if (entityType.length > 0) {
+    exportFilters.entity_type = entityType;
+  }
+  if (courseId) {
+    exportFilters.course_id = courseId;
+  }
+  if (q) {
+    exportFilters.q = q;
+  }
+  if (order) {
+    exportFilters.sort = order;
+  }
   const resource = filters.resource.trim();
   const actorId = filters.actorId.trim();
   const eventType = filters.eventType

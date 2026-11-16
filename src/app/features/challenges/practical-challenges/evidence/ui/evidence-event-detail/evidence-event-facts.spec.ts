@@ -85,4 +85,31 @@ describe('eventFacts with the real payloads', () => {
       'Vía del revert: Deshacer',
     ]);
   });
+
+  it('names the capture extension and gives each reason of an interruption in words', () => {
+    expect(
+      rows('CAPTURE_INTERRUPTED', {
+        component: 'ide-capture-extension',
+        reason: 'extension-disabled',
+      }),
+    ).toEqual([
+      'Componente: Extensión de captura del editor',
+      'Motivo: Otra extensión del entorno la vio deshabilitada',
+    ]);
+    expect(
+      rows('CAPTURE_INTERRUPTED', {
+        component: 'ide-capture-extension',
+        reason: 'heartbeat-lost-while-editing',
+      })[1],
+    ).toBe('Motivo: Dejó de registrar mientras seguía modificando archivos');
+    expect(
+      rows('CAPTURE_INTERRUPTED', {
+        component: 'ide-capture-extension',
+        reason: 'heartbeat-lost',
+      })[1],
+    ).toBe('Motivo: Dejó de dar señal de vida (puede ser un cuelgue o una recarga)');
+    expect(rows('CAPTURE_RESUMED', { component: 'ide-capture-extension' })).toEqual([
+      'Componente: Extensión de captura del editor',
+    ]);
+  });
 });
