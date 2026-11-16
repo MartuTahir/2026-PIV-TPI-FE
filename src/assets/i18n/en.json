@@ -10371,6 +10371,10 @@
         "hearts": "Hearts and symbols"
       }
     },
+    "soundboard": {
+      "trigger": "Send sound",
+      "panel": "Chat sounds"
+    },
     "channel": {
       "send": "Send",
       "saveAndResend": "Save and resend",
@@ -10875,7 +10879,7 @@
       "modeSingle": "One option",
       "modeMultiple": "Several options",
       "cancel": "Cancel",
-      "create": "Post poll",
+      "create": "Post",
       "creating": "Posting…",
       "errorTitle": "The poll was not posted",
       "errors": {
@@ -10884,7 +10888,9 @@
         "gone": "The poll is no longer available.",
         "invalid": "Check the poll: it needs a question and at least two options with text.",
         "generic": "We could not save the poll. Try again in a moment."
-      }
+      },
+      "expand": "Expand poll",
+      "nameLabel": "Poll name"
     },
     "audio": {
       "open": "Record voice note",
@@ -33231,7 +33237,7 @@
       "telegramThreadIdInvalid": "Type only the topic number, or leave it empty to use the General topic."
     },
     "guide": {
-      "openButton": "Interactive guide",
+      "openButton": "Guide",
       "title": "Notification guide",
       "subtitle": "Everyone in the course sees the group. Private notices reach only you.",
       "closeLabel": "Close guide",

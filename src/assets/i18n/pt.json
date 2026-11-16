@@ -10884,7 +10884,9 @@
         "gone": "A enquete não está mais disponível.",
         "invalid": "Revise a enquete: ela precisa de uma pergunta e de pelo menos duas opções com texto.",
         "generic": "Não conseguimos salvar a enquete. Tente novamente em um momento."
-      }
+      },
+      "expand": "Ampliar enquete",
+      "nameLabel": "Nome da enquete"
     },
     "audio": {
       "open": "Gravar nota de voz",
@@ -10924,6 +10926,10 @@
         "forbidden": "Você não pode enviar mensagens nesta conversa.",
         "generic": "Não conseguimos enviar a nota de voz. Tente novamente em um momento."
       }
+    },
+    "soundboard": {
+      "panel": "Sons do chat",
+      "trigger": "Enviar som"
     }
   },
   "theoretical": {

@@ -48,7 +48,11 @@ import {
 } from '../../data-access/chat-panel.models';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
-import type { PresenceStatus } from '../../data-access/presence.models';
+import {
+  PRESENCE_COUNT_UNAVAILABLE,
+  type ChannelPresenceCount,
+  type PresenceStatus,
+} from '../../data-access/presence.models';
 import { PresenceService } from '../../data-access/presence.service';
 import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
@@ -96,6 +100,21 @@ const ANA_EXISTING: PanelSearchResult = { ...ANA, existingConversationId: 'conv-
 class DirectConversationPageStub {
   readonly conversationId = input<string | undefined>();
   readonly groupTitle = input<string | null>(null);
+  readonly typingUserIds = signal<readonly string[]>([]);
+  readonly blockable = signal(false);
+  readonly blockState = signal('NONE');
+  readonly blockBusy = signal(false);
+  readonly confirmingBlock = signal(false);
+  readonly readOnly = signal(false);
+  readonly clearing = signal(false);
+  readonly confirmingClear = signal(false);
+  readonly confirmingLeave = signal(false);
+  readonly muted = signal(false);
+  readonly muteBusy = signal(false);
+  readonly isFriendGroup = signal(false);
+  readonly peerPresence = signal<string>('UNKNOWN');
+  readonly setMuted = vi.fn();
+  readonly openInvite = vi.fn();
 }
 
 /** The calls the panel makes itself: a message request or a friend group. */
@@ -170,6 +189,14 @@ class ChatNotesStub {
 class CourseChannelPageStub {
   readonly courseId = input<string | undefined>();
   readonly focusMessageId = input<string | null>(null);
+  readonly typingUserIds = signal<readonly string[]>([]);
+  readonly channelId = signal<string | null>(null);
+  readonly readOnly = signal(false);
+  readonly clearing = signal(false);
+  readonly confirmingClear = signal(false);
+  readonly muted = signal(false);
+  readonly muteBusy = signal(false);
+  readonly setMuted = vi.fn();
 }
 
 /** Presence the page reads, with no HTTP behind it. */
@@ -181,6 +208,10 @@ class PresenceServiceStub {
 
   statusOf(userId: string | null | undefined): PresenceStatus {
     return (userId ? this.presenceState().get(userId) : undefined) ?? 'UNKNOWN';
+  }
+
+  countOf(_channelId: string | null | undefined): ChannelPresenceCount {
+    return PRESENCE_COUNT_UNAVAILABLE;
   }
 }
 

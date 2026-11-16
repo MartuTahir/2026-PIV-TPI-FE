@@ -10371,6 +10371,10 @@
         "hearts": "Corazones y símbolos"
       }
     },
+    "soundboard": {
+      "trigger": "Enviar sonido",
+      "panel": "Sonidos del chat"
+    },
     "channel": {
       "send": "Enviar",
       "saveAndResend": "Guardar y reenviar",
@@ -10875,7 +10879,7 @@
       "modeSingle": "Una opción",
       "modeMultiple": "Varias opciones",
       "cancel": "Cancelar",
-      "create": "Publicar encuesta",
+      "create": "Publicar",
       "creating": "Publicando…",
       "errorTitle": "No se publicó la encuesta",
       "errors": {
@@ -10884,7 +10888,9 @@
         "gone": "La encuesta ya no está disponible.",
         "invalid": "Revisá la encuesta: necesita una pregunta y al menos dos opciones con texto.",
         "generic": "No pudimos guardar la encuesta. Probá de nuevo en un momento."
-      }
+      },
+      "expand": "Ampliar encuesta",
+      "nameLabel": "Nombre de encuesta"
     },
     "audio": {
       "open": "Grabar nota de voz",
@@ -33231,7 +33237,7 @@
       "telegramThreadIdInvalid": "Escribí solo el número del tema, o dejalo vacío para usar el tema General."
     },
     "guide": {
-      "openButton": "Guía interactiva",
+      "openButton": "Guía",
       "title": "Guía de notificaciones",
       "subtitle": "El grupo del curso lo ven todos. Los avisos privados te llegan solo a vos.",
       "closeLabel": "Cerrar guía",

@@ -190,6 +190,16 @@ let nextPollCardId = 0;
       min-width: 0;
     }
 
+    .poll__count {
+      flex-shrink: 0;
+      margin-left: auto;
+      text-align: right;
+      color: color-mix(in srgb, var(--poll-ink) 60%, transparent);
+      font-size: var(--fs-micro);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
     .poll__choice {
       flex-shrink: 0;
       width: 1rem;
@@ -215,14 +225,6 @@ let nextPollCardId = 0;
       min-width: 0;
       overflow-wrap: anywhere;
       font-size: var(--fs-body);
-    }
-
-    .poll__count {
-      flex-shrink: 0;
-      color: color-mix(in srgb, var(--poll-ink) 60%, transparent);
-      font-size: var(--fs-micro);
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
     }
 
     .poll__meter {
