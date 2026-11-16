@@ -1,8 +1,13 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+
+import { firstValueFrom } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { I18nPort } from '../../../../core/i18n';
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 
@@ -72,5 +77,41 @@ describe('InlineAttemptService', () => {
     expect(quiet?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
     expect(quiet?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(toasted?.context?.get(SKIP_ERROR_TOAST)).toBe(false);
+  });
+});
+
+describe('InlineAttemptService HTTP submit', () => {
+  let http: HttpTestingController;
+  let service: InlineAttemptService;
+  let i18n: I18nPort;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideFakeI18n()],
+    });
+    http = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(InlineAttemptService);
+    i18n = TestBed.inject(I18nPort);
+  });
+
+  afterEach(() => http.verify());
+
+  it('sends active UI language in Accept-Language on submit for es, en, pt and language changes, not on saveAnswer', async () => {
+    for (const lang of ['es', 'en', 'pt'] as const) {
+      await i18n.setLang(lang);
+      const pending = firstValueFrom(service.submit('attempt-1', true));
+      const submitReq = http.expectOne('/api/practical-challenge/attempts/attempt-1/answer/submit');
+      expect(submitReq.request.headers.get('Accept-Language')).toBe(lang);
+      submitReq.flush({ status: 'COMPLETED', verdict: 'PASSED', score: 100 });
+      await pending;
+    }
+
+    const savePending = firstValueFrom(
+      service.saveAnswer('attempt-1', 1, { kind: 'text', text: 'answer' }, true),
+    );
+    const saveReq = http.expectOne('/api/practical-challenge/attempts/attempt-1/answer');
+    expect(saveReq.request.headers.has('Accept-Language')).toBe(false);
+    saveReq.flush({ revision: 2, saved_at: '2026-11-16T00:00:00Z' });
+    await savePending;
   });
 });

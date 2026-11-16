@@ -5,6 +5,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { I18nPort } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../core/interceptors/case-converter.interceptor';
 
@@ -31,6 +32,7 @@ import { PRACTICAL_CHALLENGE_API_PATH } from './practical-challenges.service';
 @Injectable({ providedIn: 'root' })
 export class InlineAttemptService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly i18n = inject(I18nPort, { optional: true });
 
   /**
    * Builds the resource of an inline attempt. Call it in an injection context.
@@ -120,9 +122,11 @@ export class InlineAttemptService {
    * @returns the grade
    */
   submit(attemptId: string, quiet = false): Observable<InlineResult> {
+    const lang = this.i18n?.lang();
     return this.httpService
       .post<InlineResultWire>(`${this.attemptPath(attemptId)}/answer/submit`, null, {
         context: this.writeContext(quiet),
+        ...(lang ? { headers: { 'Accept-Language': lang } } : {}),
       })
       .pipe(map(toInlineResult));
   }
