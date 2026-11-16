@@ -12,6 +12,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
   organizationPathPrefix,
@@ -141,15 +142,17 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
           />
         }
 
-        @if (filteredItems().length > pageSize()) {
+        @if (filteredItems().length > pageSizeOptions[0]) {
           <div class="pagination-row">
             <generic-pagination
               appAnnouncePagination
               [noun]="'admin.aiConsumption.domainsRanking.pagination.noun' | t"
               [page]="page()"
               [pageSize]="pageSize()"
-              [pageSizeOptions]="[10, 12, 20]"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="filteredItems().length"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
               [navLabel]="'admin.aiConsumption.domainsRanking.pagination.nav' | t"
               [previousLabel]="'admin.aiConsumption.domainsRanking.pagination.previous' | t"
               [nextLabel]="'admin.aiConsumption.domainsRanking.pagination.next' | t"
@@ -222,7 +225,8 @@ export class DomainsRankingPageComponent {
   });
 
   /** Page size */
-  readonly pageSize = signal(10);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   /** Current zero-based page (`page` in the URL), kept inside the pages the search still leaves. */
   readonly page = computed(() => {

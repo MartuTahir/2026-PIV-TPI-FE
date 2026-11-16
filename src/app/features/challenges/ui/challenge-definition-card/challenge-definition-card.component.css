@@ -29,3 +29,12 @@
 .card {
   container: definition-card / inline-size;
 }
+
+.difficulty-read {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  color: var(--tpi-text);
+  font-weight: 600;
+}

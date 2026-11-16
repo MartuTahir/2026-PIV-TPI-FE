@@ -311,7 +311,7 @@ describe('ModerationTableComponent', () => {
 
     expect(host.querySelector('generic-skeleton')).not.toBeNull();
     expect(host.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe(
-      'Cargando los reportes de la cohorte',
+      'Cargando los reportes del curso',
     );
     expect(host.querySelector('generic-table')).toBeNull();
   });

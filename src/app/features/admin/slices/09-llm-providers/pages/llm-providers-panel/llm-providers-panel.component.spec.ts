@@ -87,7 +87,10 @@ describe('LlmProvidersPanelComponent', () => {
         { provide: Router, useValue: { events: navigation } },
         { provide: LlmProvidersService, useValue: service },
         { provide: ToastService, useValue: toast },
-        { provide: PermissionsService, useValue: { can: (code: string) => granted.has(code) } },
+        {
+          provide: PermissionsService,
+          useValue: { can: (code: string): boolean => granted.has(code) },
+        },
         { provide: AiConsumptionService, useValue: { changeKeyFunds: vi.fn() } },
       ],
     });
@@ -639,27 +642,27 @@ describe('LlmProvidersPanelComponent', () => {
   });
 
   it('removingTheLastCardOfAPageGoesBackToThePreviousPage', () => {
-    const many = Array.from({ length: 7 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
+    const many = Array.from({ length: 13 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
     render(GLOBAL_SCOPE, many);
     panel.page.set(1);
     expect(panel.visible().length).toBe(1);
 
-    cards.value.set(many.slice(0, 6));
+    cards.value.set(many.slice(0, 12));
 
     expect(panel.page()).toBe(0);
-    expect(panel.visible().length).toBe(6);
+    expect(panel.visible().length).toBe(12);
   });
 
   it('switchingTheViewKeepsTheFirstVisibleProviderOnScreen', () => {
     const many = Array.from({ length: 20 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
     render(GLOBAL_SCOPE, many);
     panel.page.set(1);
-    expect(panel.visible()[0].id).toBe('g6');
+    expect(panel.visible()[0].id).toBe('g12');
 
     panel.setMode('list');
 
-    expect(panel.visible()[0].id).toBe('g0');
-    expect(panel.visible().map(card => card.id)).toContain('g6');
+    expect(panel.visible()[0].id).toBe('g10');
+    expect(panel.visible().map(card => card.id)).toContain('g12');
     panel.setMode('cards');
     expect(panel.visible()[0].id).toBe('g0');
   });
@@ -875,7 +878,7 @@ describe('LlmProvidersPanelComponent', () => {
     });
 
     it('laysThePagerOutAsAFullWidthBlockSoItsControlsStayHorizontal', () => {
-      const host = render(GLOBAL_SCOPE, providers(9));
+      const host = render(GLOBAL_SCOPE, providers(13));
       panel.setMode('cards');
       fixture.detectChanges();
       const wrapper = host.querySelector<HTMLElement>('.pagination');

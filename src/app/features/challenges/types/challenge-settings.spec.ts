@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  AI_TUTOR_MODES,
+  isAiTutorMode,
+  CHALLENGE_RESULTS_VISIBILITY_OPTIONS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeSettings,
+  hidesResultsUntilClose,
   resolveChallengeSettings,
+  withWritableSettings,
+  withoutRetiredAiCeiling,
   unknownItemEffects,
   changedSettings,
   EMPTY_SETTINGS_CONTEXT,
@@ -204,5 +210,127 @@ describe('options that need a second attempt', () => {
     expect(result.countedAttempt).toBe('BEST');
     expect(result.maxScore).toBe(200);
     expect(edited.cooldownMinutes).toBe(30);
+  });
+});
+
+describe('results visibility options', () => {
+  it('offers only the value the engine accepts on write', () => {
+    expect([...CHALLENGE_RESULTS_VISIBILITY_OPTIONS]).toEqual(['ON_CORRECTION']);
+  });
+
+  it('defaults to an offered value', () => {
+    expect(CHALLENGE_RESULTS_VISIBILITY_OPTIONS).toContain(
+      CHALLENGE_SETTINGS_DEFAULTS.resultsVisibility,
+    );
+  });
+});
+
+describe('a stored AFTER_CLOSE', () => {
+  const stored: ChallengeSettings = {
+    ...CHALLENGE_SETTINGS_DEFAULTS,
+    resultsVisibility: 'AFTER_CLOSE',
+  };
+
+  it('is kept on read, so the settings can warn about it', () => {
+    expect(resolveChallengeSettings(stored).resultsVisibility).toBe('AFTER_CLOSE');
+    expect(hidesResultsUntilClose(stored)).toBe(true);
+    expect(hidesResultsUntilClose(CHALLENGE_SETTINGS_DEFAULTS)).toBe(false);
+    expect(hidesResultsUntilClose(undefined)).toBe(false);
+  });
+
+  it('is written as ON_CORRECTION, the only value the engine accepts', () => {
+    const payload = { title: 'T', settings: stored };
+    const written = withWritableSettings(payload);
+    expect(written.settings?.resultsVisibility).toBe('ON_CORRECTION');
+    expect(written.settings).toEqual({ ...stored, resultsVisibility: 'ON_CORRECTION' });
+    expect(payload.settings.resultsVisibility).toBe('AFTER_CLOSE');
+  });
+
+  it('leaves a payload without the retired value, or without settings, as it is', () => {
+    const accepted = { title: 'T', settings: CHALLENGE_SETTINGS_DEFAULTS };
+    const bare: { title: string; settings?: ChallengeSettings } = { title: 'T' };
+    expect(withWritableSettings(accepted)).toBe(accepted);
+    expect(withWritableSettings(bare)).toBe(bare);
+  });
+});
+
+describe('challenge tutor type', () => {
+  const withAi = (
+    llmAllowed: boolean,
+    tutorMode: ChallengeSettings['tutorMode'],
+  ): ChallengeSettings => ({ ...CHALLENGE_SETTINGS_DEFAULTS, llmAllowed, tutorMode });
+  const legacy = (
+    llmAllowed: boolean,
+    assessmentAiCeiling: ChallengeSettings['assessmentAiCeiling'],
+    tutorMode?: ChallengeSettings['tutorMode'],
+  ): ChallengeSettings => ({
+    ...CHALLENGE_SETTINGS_DEFAULTS,
+    llmAllowed,
+    assessmentAiCeiling,
+    ...(tutorMode === undefined ? {} : { tutorMode }),
+  });
+
+  it('offers three tutor types to choose, never "no AI"', () => {
+    expect(AI_TUTOR_MODES).toEqual(['SOCRATIC_TUTOR', 'ASSISTED', 'AGENT']);
+    expect(isAiTutorMode('ASSISTED')).toBe(true);
+    expect(isAiTutorMode('NONE')).toBe(false);
+  });
+
+  it('reads the tutor type from a payload that carries it, whatever the challenge kind', () => {
+    const assisted = withAi(true, 'ASSISTED');
+    const off = withAi(false, null);
+
+    expect(withoutRetiredAiCeiling(assisted)).toBe(assisted);
+    expect(withoutRetiredAiCeiling(off)).toBe(off);
+    expect(withoutRetiredAiCeiling(CHALLENGE_SETTINGS_DEFAULTS)).toBe(CHALLENGE_SETTINGS_DEFAULTS);
+  });
+
+  it('falls back to the deprecated ceiling when tutor_mode is absent', () => {
+    const loaded = withoutRetiredAiCeiling(legacy(true, 'AGENT'));
+
+    expect(loaded.tutorMode).toBe('AGENT');
+    expect('assessmentAiCeiling' in loaded).toBe(false);
+  });
+
+  it('prefers tutor_mode over the deprecated ceiling when both arrive', () => {
+    const loaded = withoutRetiredAiCeiling(legacy(true, 'AGENT', 'ASSISTED'));
+
+    expect(loaded.tutorMode).toBe('ASSISTED');
+    expect('assessmentAiCeiling' in loaded).toBe(false);
+  });
+
+  it('reads a saved "no AI" ceiling as a challenge without AI', () => {
+    const loaded = withoutRetiredAiCeiling(legacy(true, 'NONE'));
+
+    expect(loaded.llmAllowed).toBe(false);
+    expect(loaded.tutorMode).toBeNull();
+  });
+
+  it('round-trips: a legacy payload is written back with tutor_mode only', () => {
+    const loaded = withoutRetiredAiCeiling(legacy(true, 'SOCRATIC_TUTOR'));
+    const written = withWritableSettings({ title: 'T', settings: loaded });
+
+    expect(written.settings?.tutorMode).toBe('SOCRATIC_TUTOR');
+    expect('assessmentAiCeiling' in (written.settings ?? {})).toBe(false);
+  });
+
+  it('never writes the deprecated ceiling, even if a payload still carries it', () => {
+    const written = withWritableSettings({ title: 'T', settings: legacy(true, 'AGENT', 'AGENT') });
+
+    expect(written.settings?.tutorMode).toBe('AGENT');
+    expect('assessmentAiCeiling' in (written.settings ?? {})).toBe(false);
+  });
+
+  it('is never written with the AI off, which the engine refuses', () => {
+    const written = withWritableSettings({ title: 'T', settings: withAi(false, 'ASSISTED') });
+
+    expect(written.settings?.llmAllowed).toBe(false);
+    expect(written.settings?.tutorMode).toBeNull();
+  });
+
+  it('is written as chosen with the AI on', () => {
+    const payload = { title: 'T', settings: withAi(true, 'AGENT') };
+
+    expect(withWritableSettings(payload)).toBe(payload);
   });
 });

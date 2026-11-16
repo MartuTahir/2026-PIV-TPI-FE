@@ -372,7 +372,18 @@ function pickStreetRows(field: TileRef[]): { r: number; from: number; len: numbe
   return picked;
 }
 
-export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
+/**
+ * @param u the section the world is generated for
+ * @param subjectId the subject of the section; with the section id, it seeds the generation
+ * @param placeChest picks the reward chest area; specs pass a variant to steer where it lands,
+ * since the test runner cannot mock a relative module
+ * @returns the world layout of the section
+ */
+export function genSectionWorld(
+  u: Section,
+  subjectId: string,
+  placeChest: typeof placeRewardChestArea = placeRewardChestArea,
+): WorldLayout {
   const rand = rng(hash(`${subjectId}:${u.id}`));
   const color = colorFor(u.color);
   const biome = biomeOf(u);
@@ -725,7 +736,9 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     });
   }
 
-  // 6. Island body: surround roads and buildings with grass (roads have no grass underneath)
+  // 6. Surround every road and building, including districts added after the first generation.
+  // ponytail: no fixed 260-tile cap; the ceiling is one 6-neighbor ring around the deduplicated
+  // corePlots snapshot (bounded by the unit's road and building footprint), plus <= 3 peninsulas (<= 27 tiles).
   const roadKeySet = new Set(roadEdges.keys());
   const corePlots = [
     ...tiles.values(),
@@ -735,7 +748,6 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     }),
   ];
   for (const t of corePlots) {
-    if (tiles.size > 260) break;
     for (const [dq, dr] of NB) {
       const nq = t.q + dq;
       const nr = t.r + dr;
@@ -767,7 +779,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   // Select an accessible boundary only after the original island and portals are complete.
   // The approach converts existing land to road without changing walkable connectivity.
   const rewardOccupied = [...modules, ...attachments, ...portals, { q: endQ, r: endR }];
-  const rewardChestArea = placeRewardChestArea({
+  const rewardChestArea = placeChest({
     walkable: [...tiles.values(), ...roads],
     occupied: rewardOccupied,
     spawn,
@@ -851,9 +863,11 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
 
   const waters: TileRef[] = [];
   const wseen = new Set<string>();
+  // ponytail: no fixed 260-water cap; wseen deduplicates coordinates so waters are bounded by the
+  // 1-ring shoreline around tiles/roads/islets, <= 8 islet bridges (<= 32 steps each), and 4 row endcaps.
   const wput = (q: number, r: number): void => {
     const k = key(q, r);
-    if (!isLand(q, r) && !wseen.has(k) && waters.length <= 260) {
+    if (!isLand(q, r) && !wseen.has(k)) {
       wseen.add(k);
       waters.push({ q, r });
     }
@@ -1101,11 +1115,14 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
                         `${G}/decoration/nature/rock_single_A.gltf`,
                         `${G}/decoration/nature/rock_single_B.gltf`,
                       ];
-  const decorCap = Math.min(40, Math.floor(free.length / 3));
+  // ponytail: no fixed 40-prop cap; decorCap is bounded at 1/3 of free grass tiles (further thinned in zombie)
+  // so decoration density stays constant as districts grow. Existing worlds with > 120 free tiles
+  // intentionally consume additional rand() draws here, which shifts only downstream clouds and
+  // peninsula blobDecor (all roads, districts, buildings, and islets are already placed above).
+  const decorCap = Math.floor(free.length / 3);
   const decor: Placed[] = free.slice(0, zombie ? zombieThin(decorCap) : decorCap).map((t, i) => {
     const model = decorModels[i % decorModels.length];
-    // Same rand() consumption as before (layout must not move): jitter first,
-    // then pin the red X marks to the hex center.
+    // Draw jitter before centering pirate red_x so every prop consumes 3 rand() calls.
     const ox = (rand() - 0.5) * 0.5;
     const oz = (rand() - 0.5) * 0.5;
     const centered = model.endsWith('/red_x.glb');

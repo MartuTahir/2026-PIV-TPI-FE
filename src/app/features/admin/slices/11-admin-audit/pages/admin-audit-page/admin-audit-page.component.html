@@ -160,6 +160,7 @@
                 [page]="paginatorPage()"
                 [pageSize]="pageSize()"
                 [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [total]="pagerTotal()"
                 (pageChange)="goToPage($event)"
                 (pageSizeChange)="setPageSize($event)"

@@ -28,6 +28,7 @@ import {
 
 import { RegionalFormatService, formatPlatformNumber } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { foldText } from '../../../../core/utils/fold-text';
 import {
@@ -287,6 +288,12 @@ export class CohortGradeBreakdownComponent {
   readonly studentView = input(false);
   /** Whether the session may enter the manual correction queue this breakdown links to. */
   readonly canCorrectTheory = input(false);
+
+  private readonly permissions = inject(PermissionsService);
+  /** The review of a practical delivery is the evidence screen: only who may read evidence gets the link. */
+  protected readonly canReviewPractical = computed(() =>
+    this.permissions.can('viewAttemptEvidence'),
+  );
   /** Whether the session may cancel an open attempt for the student. */
   readonly canAnnulAttempts = input(false);
   /** Cards view of the gradebook: the breakdown keeps the same vertical list there. */

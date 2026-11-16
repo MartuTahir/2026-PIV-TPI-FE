@@ -2,6 +2,9 @@ export const environment = {
   production: true,
   godMode: false,
   apiUrl: '/api',
+  // Help Center reads the manual of the person's audience from llm-service (`/api/llm/v1/help/features`).
+  // Off in production until the endpoints are deployed; `npm run dev:help-mock` turns it on locally.
+  helpFromManual: false,
   // Organization logo (SYS-07). Supported by the backend since V44; the settings form exposes it.
   organizationLogoEnabled: true,
   // Public OAuth client id of the Google sign-in (not a secret). The backend checks it against the token's
@@ -14,6 +17,8 @@ export const environment = {
   gradingPlanEnabled: true,
   // Coins prizes in chests (DEC-035 H6). Off until Accounting credits them; on with the backend flag.
   chestCoinPrizesEnabled: false,
+  // Mock AI credits template in the publish form (see environment.ts). Never on in production.
+  aiCreditsMockEnabled: false,
   // Variant pools of a practical challenge. Off until the pool is validated visually (see environment.ts).
   variantsEnabled: false,
   // Whole course created from one JSON document (course-import). Released: on in production.

@@ -28,12 +28,14 @@ import {
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  DefaultChartType,
   SUPPORTED_LANGUAGES,
   SystemSettingKey,
   SystemSettingValueMap,
   SystemSettings,
   SystemSettingsService,
   TypedSystemSetting,
+  isDefaultChartType,
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe, isSupportedLang } from '../../../../../../core/i18n';
 import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
@@ -48,6 +50,7 @@ import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.
 import { parameterErrorMessage } from '../../../01-parameters-catalog/data-access/parameter-error-message';
 import { PARAMETER_CATALOG_HELP_TOPICS } from '../../../01-parameters-catalog/help-topics';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { OrganizationPeriodReportSectionComponent } from '../../../../../organization/pages/organization-period-report-section/organization-period-report-section.component';
 import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
 import {
@@ -63,6 +66,7 @@ import {
   OrganizationGitIntegrationService,
 } from '../../data-access/organization-git-integration.service';
 import {
+  CHART_TYPE_OPTION_KEYS,
   DATE_TIME_FORMATS,
   NUMBER_LOCALES,
   NUMBER_LOCALE_NAME_KEYS,
@@ -90,11 +94,15 @@ import {
 } from '../../data-access/system-settings-form';
 import { TrustedDevicesSettingsService } from '../../data-access/trusted-devices-settings.service';
 import { ViewModeSettingsService } from '../../data-access/view-mode-settings.service';
+import { PageSizeSettingsService } from '../../data-access/page-size-settings.service';
 import { ViewMode } from '../../../../../../core/utils/persisted-view-mode.util';
+import { DEFAULT_PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../../../core/pagination';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 import {
   GitLinkField,
   MascotField,
+  PAGE_SIZE_CUSTOM_OPTION,
+  PageSizeField,
   ReportLimitChange,
   SettingFieldChange,
   SettingsPreview,
@@ -111,7 +119,7 @@ type OrganizationGitView = OrganizationGitField & { detail: string };
  */
 interface SaveResult {
   change: SettingChange | null;
-  target: 'setting' | 'gitLink' | 'mascot' | 'trustedDevices' | 'viewMode';
+  target: 'setting' | 'gitLink' | 'mascot' | 'trustedDevices' | 'viewMode' | 'pageSize';
   error: unknown;
 }
 
@@ -157,6 +165,8 @@ const FIELD_LABEL_KEYS: Record<keyof SystemSettingsDraft, string> = {
   institutionalDomains: 'admin.settings.fields.institutionalDomain.label',
   institutionalDomain: 'admin.settings.fields.institutionalDomain.label',
   viewMode: 'admin.settings.fields.viewMode.label',
+  pageSize: 'admin.settings.fields.pageSize.label',
+  defaultChartType: 'admin.settings.fields.defaultChartType.label',
 };
 
 /** Locale of the date previews: month and am/pm names follow the drafted language. */
@@ -210,6 +220,7 @@ function isPendingInstallationConflict(error: unknown): boolean {
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,
+    OrganizationPeriodReportSectionComponent,
     ParameterCreateDrawerComponent,
     SystemSettingsFormComponent,
     TPipe,
@@ -229,6 +240,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly organizationScope = inject(OrganizationScopedStorageService).scope;
   private readonly trustedDevicesService = inject(TrustedDevicesSettingsService);
   private readonly viewModeService = inject(ViewModeSettingsService);
+  private readonly pageSizeService = inject(PageSizeSettingsService);
   private readonly i18n = inject(I18nPort);
   /** Dictionary loads are serialized so an older selection cannot finish last. */
   private languageChange: Promise<void> = Promise.resolve();
@@ -244,6 +256,10 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
    * The Users git-link switch belongs to the organization: only a session of that organization
    * whose validated snapshot holds `users.organization.write` may read or write it.
    */
+  /** The period report of the organization: `backoffice.org-reports.read` of the own organization. */
+  protected readonly canExportOrganizationSummary = computed(() =>
+    this.permissions.can('exportOrganizationSummary'),
+  );
   protected readonly canManageOrganizationGitLink = computed(() =>
     this.permissions.can('manageOrganizationGitLinkSettings'),
   );
@@ -425,6 +441,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     'formats',
     'reports',
     'viewMode',
+    'visualization',
   ]);
 
   /** Help of the screen, beside its heading; the groups' helps live in the form. */
@@ -447,7 +464,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     computation: (source, previous) =>
       previous?.source.scope === source.scope
         ? rebaseDraft(previous.value, previous.source.settings, source.settings)
-        : toDraft(source.settings, this.viewModeService.currentDefaultMode()),
+        : toDraft(
+            source.settings,
+            this.viewModeService.currentDefaultMode(),
+            this.pageSizeService.currentDefaultSize(),
+          ),
   });
 
   /**
@@ -695,13 +716,41 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     () => this.draft().viewMode !== this.viewModeService.currentDefaultMode(),
   );
 
+  private readonly pageSizeDirty = computed(
+    () => this.draft().pageSize !== this.pageSizeService.currentDefaultSize(),
+  );
+
+  /**
+   * Text typed in "Other..." while the admin uses it; null when a listed size is picked. Another
+   * organization starts a new draft, so it closes too.
+   */
+  private readonly pageSizeCustom = linkedSignal<string, string | null>({
+    source: this.organizationScope,
+    computation: () => null,
+  });
+
+  /** A typed amount outside `1..MAX_PAGE_SIZE` blocks the save, so it never falls back silently. */
+  private readonly pageSizeProblem = computed(() => {
+    const custom = this.pageSizeCustom();
+    return custom !== null && parsePageSize(custom, 0) === 0
+      ? 'admin.settings.errors.customPageSize'
+      : null;
+  });
+
+  protected readonly pageSizeField = computed<PageSizeField>(() => ({
+    custom: this.pageSizeCustom(),
+    error: this.pageSizeProblem(),
+  }));
+
   protected readonly dirty = computed(
     () =>
       this.pendingFields().length > 0 ||
       this.gitLinkDirty() ||
       this.mascotDirty() ||
       this.trustedDevicesDirty() ||
-      this.viewModeDirty(),
+      this.viewModeDirty() ||
+      this.pageSizeDirty() ||
+      this.pageSizeProblem() !== null,
   );
 
   /** "Sin guardar: Zona horaria oficial y Período de los reportes." */
@@ -711,6 +760,9 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     if (this.mascotDirty()) names.push(this.i18n.t(MASCOT_LABEL_KEY));
     if (this.trustedDevicesDirty()) names.push(this.i18n.t(TRUSTED_DEVICES_LABEL_KEY));
     if (this.viewModeDirty()) names.push(this.i18n.t(FIELD_LABEL_KEYS.viewMode));
+    if (this.pageSizeDirty() || this.pageSizeProblem() !== null) {
+      names.push(this.i18n.t(FIELD_LABEL_KEYS.pageSize));
+    }
     if (names.length === 0) return '';
     const list =
       names.length === 1
@@ -769,6 +821,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       trustedDevices:
         trustedDevicesDraft === null ? null : parseTrustedDevices(trustedDevicesDraft),
       viewMode: this.i18n.t('admin.settings.viewMode.' + draft.viewMode),
+      pageSize: this.i18n.t('admin.settings.preview.pageSizeValue', { size: draft.pageSize }),
+      defaultChartType: this.chartTypeLabel(draft.defaultChartType),
     };
   });
 
@@ -776,6 +830,24 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     { value: 'cards', label: this.i18n.t('admin.settings.viewMode.cards') },
     { value: 'list', label: this.i18n.t('admin.settings.viewMode.list') },
   ]);
+
+  protected readonly pageSizeOptions = computed<GenericSelectOption[]>(() => {
+    const baseOptions = DEFAULT_PAGE_SIZE_OPTIONS;
+    const current = this.draft().pageSize;
+    const options: GenericSelectOption[] = baseOptions.map(size => ({
+      value: String(size),
+      label: String(size),
+    }));
+    if (!baseOptions.includes(current)) {
+      options.push({ value: String(current), label: String(current) });
+      options.sort((a, b) => Number(a.value) - Number(b.value));
+    }
+    options.push({
+      value: PAGE_SIZE_CUSTOM_OPTION,
+      label: this.i18n.t('admin.settings.fields.pageSize.other'),
+    });
+    return options;
+  });
 
   protected readonly languageOptions = computed<GenericSelectOption[]>(() =>
     withCurrent(SUPPORTED_LANGUAGES, this.draft().language).map(language => ({
@@ -1025,6 +1097,15 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.trustedDevicesSaveError.set(null);
   }
 
+  /** A valid typed amount becomes the drafted size; an invalid one stays with its error. */
+  protected onPageSizeCustomChange(text: string): void {
+    this.pageSizeCustom.set(text);
+    const size = parsePageSize(text, 0);
+    if (size > 0) {
+      this.draft.update(draft => ({ ...draft, pageSize: size }));
+    }
+  }
+
   /** The maximum lost focus: from now on its problem shows, and clears as soon as it is fixed. */
   protected onTrustedDevicesBlur(): void {
     this.trustedDevicesTouched.set(true);
@@ -1033,6 +1114,16 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected onFieldChange({ field, value }: SettingFieldChange): void {
     if (field === 'viewMode') {
       this.draft.update(draft => ({ ...draft, viewMode: value as ViewMode }));
+    } else if (field === 'defaultChartType') {
+      if (isDefaultChartType(value)) {
+        this.draft.update(draft => ({ ...draft, defaultChartType: value }));
+      }
+    } else if (field === 'pageSize') {
+      const size = parsePageSize(value, 0);
+      if (size > 0) {
+        this.pageSizeCustom.set(null);
+        this.draft.update(draft => ({ ...draft, pageSize: size }));
+      }
     } else {
       this.draft.update(draft => ({ ...draft, [field]: value }));
     }
@@ -1098,7 +1189,13 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   protected discard(): void {
-    this.draft.set(toDraft(this.settingsValues(), this.viewModeService.currentDefaultMode()));
+    this.draft.set(
+      toDraft(
+        this.settingsValues(),
+        this.viewModeService.currentDefaultMode(),
+        this.pageSizeService.currentDefaultSize(),
+      ),
+    );
     if (this.gitLinkSettings.hasValue()) {
       this.gitLinkDraft.set(this.gitLinkSettings.value().gitLinkRequired);
     }
@@ -1119,7 +1216,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     const domainError = this.domainError();
     const trustedDevicesInvalid =
       this.trustedDevicesDirty() && this.trustedDevicesProblem() !== null;
-    if (hasLimitErrors || domainError || trustedDevicesInvalid) {
+    const pageSizeInvalid = this.pageSizeProblem() !== null;
+    if (hasLimitErrors || domainError || trustedDevicesInvalid || pageSizeInvalid) {
       if (hasLimitErrors) {
         this.showAllLimitErrors.set(true);
       }
@@ -1137,7 +1235,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       !this.gitLinkDirty() &&
       !this.mascotDirty() &&
       !this.trustedDevicesDirty() &&
-      !this.viewModeDirty()
+      !this.viewModeDirty() &&
+      !this.pageSizeDirty()
     ) {
       return;
     }
@@ -1262,6 +1361,17 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         ),
       );
     }
+    if (this.pageSizeDirty()) {
+      const size = this.draft().pageSize;
+      requests.push(
+        this.pageSizeService.update(size).pipe(
+          map((): SaveResult => ({ change: null, target: 'pageSize', error: null })),
+          catchError((error: unknown) =>
+            of<SaveResult>({ change: null, target: 'pageSize', error }),
+          ),
+        ),
+      );
+    }
     if (requests.length === 0) return;
 
     const attempted = this.draft();
@@ -1317,6 +1427,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     }
 
     if (failed.length === 0) {
+      // The saved size is now one of the select options: the custom field closes.
+      this.pageSizeCustom.set(null);
       this.touchedLimits.set(new Set());
       this.showAllLimitErrors.set(false);
       this.domainTouched.set(false);
@@ -1354,6 +1466,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.touchedLimits.set(new Set());
     this.showAllLimitErrors.set(false);
     this.domainTouched.set(false);
+    this.pageSizeCustom.set(null);
   }
 
   private clearSaveError(field: keyof SystemSettingsDraft): void {
@@ -1382,6 +1495,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private numberLocaleName(locale: string): string {
     const key = NUMBER_LOCALE_NAME_KEYS[locale];
     return key ? this.labelOr(`admin.settings.numberLocales.${key}`, locale) : locale;
+  }
+
+  private chartTypeLabel(value: DefaultChartType): string {
+    const key = CHART_TYPE_OPTION_KEYS[value];
+    return this.labelOr(key, value);
   }
 
   private labelOr(key: string, fallback: string): string {

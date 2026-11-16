@@ -21,6 +21,7 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
     | 'auctionType'
     | 'auctionInfo'
     | 'auctionRules'
+    | 'auctionRebid'
     | 'auctionLaunch'
     | 'goalInfo'
     | 'goalBenefit',
@@ -128,6 +129,11 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
     id: 'auctionRules',
     titleKey: 'marketplace.help.auctionRules.title',
     stepKeys: ['marketplace.help.auctionRules.step1'],
+  },
+  auctionRebid: {
+    id: 'auctionRebid',
+    titleKey: 'marketplace.help.auctionRebid.title',
+    stepKeys: ['marketplace.help.auctionRebid.step1', 'marketplace.help.auctionRebid.step2'],
   },
   auctionLaunch: {
     id: 'auctionLaunch',

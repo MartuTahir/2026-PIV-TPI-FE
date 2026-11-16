@@ -645,6 +645,7 @@
             <div class="fields fields-days">
               <generic-input
                 type="number"
+                [stepper]="false"
                 inputmode="numeric"
                 [min]="1"
                 [max]="maxDays"
@@ -660,6 +661,7 @@
 
               <generic-input
                 type="number"
+                [stepper]="false"
                 inputmode="numeric"
                 [min]="1"
                 [max]="maxDays"
@@ -675,6 +677,7 @@
 
               <generic-input
                 type="number"
+                [stepper]="false"
                 inputmode="numeric"
                 [min]="1"
                 [max]="maxDays"
@@ -725,6 +728,74 @@
                 [value]="draft().viewMode"
                 [disabled]="saving()"
                 (valueChange)="fieldChange.emit({ field: 'viewMode', value: $event })"
+              />
+
+              <generic-select
+                [label]="'admin.settings.fields.pageSize.label' | t"
+                [hint]="'admin.settings.fields.pageSize.hint' | t"
+                [options]="pageSizeOptions()"
+                [value]="pageSizeSelectValue()"
+                [disabled]="saving()"
+                (valueChange)="onPageSizeSelectChange($event)"
+              />
+
+              @if (pageSize().custom !== null) {
+                <generic-input
+                  type="number"
+                  inputmode="numeric"
+                  [min]="1"
+                  [max]="maxPageSize"
+                  [step]="1"
+                  [label]="'admin.settings.fields.pageSize.customLabel' | t"
+                  [hint]="
+                    pageSize().error
+                      ? ''
+                      : ('admin.settings.fields.pageSize.customHint' | t: { max: maxPageSize })
+                  "
+                  [error]="pageSize().error ? (pageSize().error! | t: { max: maxPageSize }) : ''"
+                  [value]="pageSize().custom ?? ''"
+                  [disabled]="saving()"
+                  (valueChange)="pageSizeCustomChange.emit($event)"
+                />
+              }
+            </div>
+          </div>
+        </generic-disclosure>
+      </fieldset>
+      <fieldset
+        class="group"
+        role="group"
+        data-settings-group="visualization"
+        [attr.aria-labelledby]="visualizationGroup.titleId"
+      >
+        <generic-disclosure
+          #visualizationGroup
+          icon="eye"
+          [title]="'admin.settings.groups.visualization' | t"
+          [summary]="summaries().visualization"
+          [(open)]="visualizationOpen"
+        >
+          <app-help-hint
+            disclosureBadges
+            [title]="'admin.settings.groups.visualization' | t"
+            [steps]="['admin.settings.groups.descriptions.visualization' | t]"
+          />
+          <div class="group-body">
+            <p class="group-description">
+              {{ 'admin.settings.groups.descriptions.visualization' | t }}
+            </p>
+
+            <div class="fields">
+              <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
+              @let chartTypeError = errors().defaultChartType;
+              <generic-select
+                [label]="'admin.settings.fields.defaultChartType.label' | t"
+                [hint]="'admin.settings.fields.defaultChartType.hint' | t"
+                [error]="chartTypeError ? (chartTypeError | t) : ''"
+                [options]="chartTypeOptions()"
+                [value]="draft().defaultChartType"
+                [disabled]="saving()"
+                (valueChange)="fieldChange.emit({ field: 'defaultChartType', value: $event })"
               />
             </div>
           </div>
@@ -875,6 +946,14 @@
               <div class="preview-row">
                 <dt>{{ 'admin.settings.preview.viewMode' | t }}</dt>
                 <dd>{{ preview().viewMode }}</dd>
+              </div>
+              <div class="preview-row">
+                <dt>{{ 'admin.settings.preview.pageSize' | t }}</dt>
+                <dd>{{ preview().pageSize }}</dd>
+              </div>
+              <div class="preview-row">
+                <dt>{{ 'admin.settings.preview.defaultChartType' | t }}</dt>
+                <dd>{{ preview().defaultChartType }}</dd>
               </div>
               <div class="preview-row">
                 <dt>{{ 'admin.settings.preview.date' | t }}</dt>

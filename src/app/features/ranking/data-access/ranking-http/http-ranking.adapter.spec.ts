@@ -93,6 +93,53 @@ describe('HttpRankingAdapter', () => {
     });
   });
 
+  it('reads the new XP and SCORE cutoff payloads through the HTTP case converter', async () => {
+    const ownRow = wireRow(1, { student_id: ME });
+    const base = {
+      role: 'STUDENT',
+      visibility: 'COMPACT',
+      me: ownRow,
+      top3: [ownRow],
+      bottom3: [],
+      list: [ownRow],
+      total_enrolled: 10,
+    };
+
+    const xpPending = firstValueFrom(adapter.getRanking(COURSE));
+    http.expectOne(URL).flush(
+      envelope({
+        ...base,
+        ranking_order: 'XP',
+        cutoffs: {
+          p90: { position: 1, zone: 'p90', xp_total: 899, stats: {} },
+          p10: { position: 10, zone: 'p10', xp_total: 890, stats: {} },
+        },
+      }),
+    );
+    const xpView = (await xpPending) as StudentRankingView;
+    expect(xpView.cutoffs).toEqual({
+      p90: { position: 1, zone: 'p90', xpTotal: 899, avgScore: null },
+      p10: { position: 10, zone: 'p10', xpTotal: 890, avgScore: null },
+    });
+
+    const scorePending = firstValueFrom(adapter.getRanking(COURSE));
+    http.expectOne(URL).flush(
+      envelope({
+        ...base,
+        ranking_order: 'SCORE',
+        cutoffs: {
+          p90: { position: 1, zone: 'p90', stats: { avg_score: 0 } },
+          p10: { position: 10, zone: 'p10', stats: {} },
+        },
+      }),
+    );
+    const scoreView = (await scorePending) as StudentRankingView;
+    expect(scoreView.cutoffs).toEqual({
+      p90: { position: 1, zone: 'p90', xpTotal: null, avgScore: 0 },
+      p10: { position: 10, zone: 'p10', xpTotal: null, avgScore: null },
+    });
+  });
+
   it('asks for a roadmap ranking with an optional group filter', async () => {
     const roadmapId = 'roadmap-123';
     const pending = firstValueFrom(adapter.getRoadmapRanking(roadmapId, 'group-7'));

@@ -2,7 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { SectionRestrictionConfiguration } from '../../data-access/course-section.models';
+import {
+  MAX_RESTRICTION_CONDITIONS,
+  SectionRestrictionConfiguration,
+} from '../../data-access/course-section.models';
 import { SectionRestrictionEditorComponent } from './section-restriction-editor.component';
 
 describe('SectionRestrictionEditorComponent', () => {
@@ -57,6 +60,19 @@ describe('SectionRestrictionEditorComponent', () => {
 
     expect(text).toContain('+ Grupo');
     expect(text).not.toContain('Comisión');
+  });
+
+  it('stops at the conditions the service accepts in one set (issue #2288)', () => {
+    const component = fixture.componentInstance;
+    for (let index = 0; index <= MAX_RESTRICTION_CONDITIONS; index++)
+      component.addCondition('DATE');
+    fixture.detectChanges();
+
+    expect(component.conditions().length).toBe(MAX_RESTRICTION_CONDITIONS);
+    const host = fixture.nativeElement as HTMLElement;
+    const addButtons = Array.from(host.querySelectorAll<HTMLButtonElement>('.add-actions button'));
+    expect(addButtons.length).toBe(3);
+    expect(addButtons.every(button => button.disabled)).toBe(true);
   });
 
   it('validates that a date condition has at least one boundary', () => {

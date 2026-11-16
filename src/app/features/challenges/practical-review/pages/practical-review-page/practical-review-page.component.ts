@@ -26,9 +26,7 @@ import {
   GenericIcon,
   GenericCodeBlock,
   GenericEmptyState,
-  GenericSectionCard,
   GenericSkeleton,
-  GenericSpinner,
   GenericTitle,
   GenericSubtitle,
   GenericTabs,
@@ -50,6 +48,8 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
+import { aiUsageVerdictOf } from '../../data-access/ai-usage-feedback.rules';
 import { AccountingApiService } from '../../../../accounting/data-access/accounting-http/accounting-api.service';
 import { itemArt } from '../../../../accounting/data-access/item-art';
 import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/attempt-life.component';
@@ -128,11 +128,10 @@ import {
   GradingFeedbackSave,
 } from '../../ui/grading-feedback/grading-feedback.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
-import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
-import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
-import { ResultSummaryComponent } from '../../ui/result-summary/result-summary.component';
+import { AiUsageFeedbackComponent } from '../../ui/ai-usage-feedback/ai-usage-feedback.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
-import { ReviewMetricsComponent } from '../../ui/review-metrics/review-metrics.component';
+import { buildOutcomeXpBar } from '../../data-access/xp-bar.rules';
+import { XpBarComponent, XpBarTarget } from '../../ui/xp-bar/xp-bar.component';
 import { ReviewMarkWarningComponent } from '../../ui/review-mark-warning/review-mark-warning.component';
 import { RefactoringEvidenceComponent } from '../../ui/refactoring-evidence/refactoring-evidence.component';
 import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
@@ -145,7 +144,7 @@ import {
   CodeView,
   SubmissionCodeViewerComponent,
 } from '../../ui/submission-code-viewer/submission-code-viewer.component';
-import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.component';
 
 /** How often a pending re-correction is asked again. */
 const REGRADE_POLL_MS = 5000;
@@ -257,7 +256,6 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
     AttemptLifeComponent,
     PendingCorrectionBarComponent,
     GenericTabs,
-    BackLinkComponent,
     RouterLink,
     TPipe,
     GenericBadge,
@@ -269,17 +267,16 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
     GenericIcon,
     GenericCodeBlock,
     GenericEmptyState,
-    GenericSectionCard,
     GenericSkeleton,
-    GenericSpinner,
     GenericTitle,
     GenericSubtitle,
     HelpHintComponent,
     AiEvaluationComponent,
-    ResultBreakdownComponent,
-    ResultSummaryComponent,
+    AiUsageFeedbackComponent,
+    GradingFeedbackComponent,
+    ResultOutcomeComponent,
+    XpBarComponent,
     FindingsListComponent,
-    ReviewMetricsComponent,
     ReviewMarkWarningComponent,
     RefactoringEvidenceComponent,
     RunTelemetryComponent,
@@ -289,7 +286,6 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
     InlineBugReviewComponent,
     InlineCompletionReviewComponent,
     GradeAdjustActionComponent,
-    GradingFeedbackComponent,
   ],
   templateUrl: './practical-review-page.component.html',
   styleUrl: './practical-review-page.component.css',
@@ -450,10 +446,41 @@ export class PracticalReviewPageComponent {
     if (this.activeTab() !== 'review') this.selectTab('review');
   }
 
+  /** Scrolls to the AI usage section and moves focus to its heading. */
+  scrollToAiUsage(): void {
+    const root = this.host.nativeElement;
+    const section = root.querySelector<HTMLElement>('#ai-usage-feedback-section');
+    if (!section) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    section.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    root.querySelector<HTMLElement>('#ai-usage-feedback-title')?.focus({ preventScroll: true });
+  }
+
+  readonly pendingOutcomeTarget = signal<(XpBarTarget & { readonly seq: number }) | null>(null);
+  private outcomeTargetSeq = 0;
+
+  readonly summaryXpBar = computed(() => {
+    this.i18n.lang();
+    return buildOutcomeXpBar({
+      breakdown: this.breakdown(),
+      verdict: this.current()?.verdict ?? null,
+      experience: this.current()?.experience ?? null,
+      experienceBreakdown: this.current()?.experienceBreakdown ?? null,
+      maxExperience: this.current()?.maxExperience ?? null,
+      i18n: this.i18n,
+      regional: this.regional,
+    });
+  });
+
   navigateToReview(): void {
     if (this.panels().some(panel => panel.id === 'review') && this.activeTab() !== 'review') {
       this.selectTab('review');
     }
+  }
+
+  navigateToReviewTarget(target: XpBarTarget): void {
+    this.pendingOutcomeTarget.set({ ...target, seq: ++this.outcomeTargetSeq });
+    this.navigateToReview();
   }
 
   syncSelectedCriterion(id: string | null): void {
@@ -975,6 +1002,42 @@ export class PracticalReviewPageComponent {
   readonly aiEvaluationFailure = computed(() => {
     const error = this.aiEvaluation.error();
     return error ? readFailure(error) : null;
+  });
+  readonly aiEvaluationScoreText = computed(() => {
+    const evaluation = this.aiEvaluationData();
+    return evaluation === null ? null : this.regional.number(evaluation.score, '1.0-0');
+  });
+  readonly aiEvaluationEvaluatedAt = computed(() => {
+    const evaluation = this.aiEvaluationData();
+    if (!evaluation) return null;
+    const date = new Date(evaluation.evaluatedAt);
+    return Number.isNaN(date.getTime()) ? null : this.regional.dateTime(date);
+  });
+  // How the student used the AI: formative, never part of the grade. Practical answers 404 while the
+  // attempt is open, so the section only appears once it can be read.
+  readonly aiUsageFeedback = this.service.aiUsageFeedback(() =>
+    this.aiEvaluationRequested() && !this.isTeacher ? (this.attemptId() ?? undefined) : undefined,
+  );
+  /** The feedback to show: none when the attempt has no readable one (404 or not available). */
+  readonly aiUsageFeedbackData = computed(() => {
+    if (this.aiUsageFeedback.error()) return null;
+    const value = this.aiUsageFeedback.hasValue() ? this.aiUsageFeedback.value() : undefined;
+    if (value?.attemptId !== this.attemptId()) return null;
+    const noAiUsed = (value?.feedback ?? []).some(item => item.code === 'NO_AI_USED');
+    return value?.available === false && !noAiUsed ? null : (value ?? null);
+  });
+  /** One-word verdict for the result summary; null while the feedback is missing or unavailable. */
+  readonly aiUsageVerdict = computed(() => aiUsageVerdictOf(this.aiUsageFeedbackData()));
+
+  readonly aiUsageFeedbackFailure = computed(() => {
+    const error = this.aiUsageFeedback.error();
+    return error ? readFailure(error) : null;
+  });
+  /** Whether the section is shown: the feedback, or a failure worth a retry (not a 404). */
+  readonly aiUsageFeedbackShown = computed(() => {
+    if (this.isTeacher || this.aiUsageFeedback.isLoading()) return false;
+    const failure = this.aiUsageFeedbackFailure();
+    return !!this.aiUsageFeedbackData() || (!!failure && failure !== 'unavailable');
   });
   readonly codeOpen = linkedSignal<ReviewOpening, boolean>({
     source: this.opening,
@@ -1848,6 +1911,7 @@ export class PracticalReviewPageComponent {
     this.countedAttempt.reload();
     this.submission.reload();
     this.aiEvaluation.reload();
+    this.aiUsageFeedback.reload();
     this.retryRefactoringCorrection();
   }
 

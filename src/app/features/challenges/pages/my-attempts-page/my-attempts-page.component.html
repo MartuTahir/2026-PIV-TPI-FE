@@ -108,6 +108,9 @@
           [columns]="columns()"
           [rows]="rows()"
           [pageSize]="query().size"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
+          (pageSizeChange)="setPageSize($event)"
           [searchable]="false"
         >
           <ng-template genericTableCell="status" let-row>
@@ -208,7 +211,8 @@
         (pageChange)="setPage($event)"
         [pageSize]="query().size"
         (pageSizeChange)="setPageSize($event)"
-        [pageSizeOptions]="[10, 12, 20]"
+        [pageSizeOptions]="pageSizeOptions"
+        allowCustomPageSize
         [total]="total()"
         [noun]="'myAttempts.noun' | t"
         [showingLabel]="'myAttempts.pagination.showing' | t"

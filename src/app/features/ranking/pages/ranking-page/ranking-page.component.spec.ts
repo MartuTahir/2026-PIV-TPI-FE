@@ -1,12 +1,13 @@
 import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
 import { ApplicationRef, type Provider, signal, type WritableSignal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
+import { GenericPagination } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SystemSettingsService } from '../../../../core/config/system-settings';
@@ -97,6 +98,21 @@ function row(position: number, over: Partial<RankingRow> = {}): RankingRow {
 
 /** Role of the signed-in user: the 3D scene is only for students. */
 let signedInRole: string | null = null;
+
+/** The fixture of the last student view built by `student()`, to reach the kit pager. */
+let studentFixture: ComponentFixture<RankingPageComponent>;
+
+/** The kit pager of a fixture. Its page-size picker is a generic-select since kit 0.19. */
+function pagerOf(fixture: ComponentFixture<RankingPageComponent>): {
+  pager: GenericPagination;
+  pick(size: number): void;
+} {
+  const debug = fixture.debugElement.query(By.directive(GenericPagination));
+  return {
+    pager: debug.componentInstance as GenericPagination,
+    pick: size => (debug.componentInstance as GenericPagination).pickPageSize(String(size)),
+  };
+}
 beforeEach(() => (signedInRole = null));
 afterEach(() => localStorage.removeItem('tpi.view.ranking.scene'));
 const signedIn = (): Provider[] => {
@@ -572,6 +588,7 @@ describe('RankingPageComponent', () => {
         ],
       });
       const fixture = TestBed.createComponent(RankingPageComponent);
+      studentFixture = fixture;
       fixture.detectChanges();
       return fixture.nativeElement as HTMLElement;
     }
@@ -683,7 +700,7 @@ describe('RankingPageComponent', () => {
       expect(table?.querySelectorAll(DATA_ROWS)).toHaveLength(3);
     });
 
-    it('shows the page-size selector in the complete view even with fewer than ten students', () => {
+    it('shows the page-size selector in the complete view even with fewer than twenty students', () => {
       const me = row(2);
       const el = student({
         me,
@@ -692,11 +709,15 @@ describe('RankingPageComponent', () => {
         list: [anon(1), me, anon(3)],
       });
       const pager = el.querySelector('generic-pagination');
-      const size = pager?.querySelector<HTMLSelectElement>('select.tpi-pager-size');
 
       expect(pager).not.toBeNull();
-      expect([...size!.options].map(option => option.value)).toEqual(['10', '20', '50', '100']);
-      expect(size?.value).toBe('10');
+      expect(pager?.querySelector('generic-select')).not.toBeNull();
+      expect(
+        pagerOf(studentFixture)
+          .pager.sizeOptions()
+          .map(option => option.value),
+      ).toEqual(['20', '50', '100', 'custom']);
+      expect(pagerOf(studentFixture).pager.pageSize()).toBe(20);
     });
 
     it('shows more classmates when the student selects a larger page size', () => {
@@ -705,13 +726,11 @@ describe('RankingPageComponent', () => {
       const el = student({ me, visibility: 'FULL', totalEnrolled: 25, list });
       const visibleRows = (): number =>
         el.querySelectorAll(`generic-table.student-table ${DATA_ROWS}`).length;
-      const size = el.querySelector<HTMLSelectElement>('.pagination select.tpi-pager-size');
 
-      expect(visibleRows()).toBe(10);
-      size!.value = '20';
-      size!.dispatchEvent(new Event('change'));
-      TestBed.inject(ApplicationRef).tick();
       expect(visibleRows()).toBe(20);
+      pagerOf(studentFixture).pick(50);
+      TestBed.inject(ApplicationRef).tick();
+      expect(visibleRows()).toBe(25);
     });
 
     it('tones the candidates, the rows at risk and the own row, with a hidden word for each', () => {
@@ -1138,7 +1157,7 @@ describe('RankingPageComponent', () => {
       expect(el.querySelectorAll('.podium3d-card')).toHaveLength(3);
       expect(el.querySelector('app-avatar-sprite')).toBeNull();
       // No mascot beside the podium.
-      expect(el.querySelector('app-mascot')).toBeNull();
+      expect(el.querySelector('generic-mascot')).toBeNull();
       vi.advanceTimersByTime(3000);
       fixture.tick();
       expect(el.querySelector('app-confetti')).toBeNull();
@@ -1376,11 +1395,11 @@ describe('RankingPageComponent', () => {
     expect(el.querySelector('.zones-off')?.textContent).toContain('menos de 10 inscriptos');
   });
 
-  it('paginates by 10 rows', () => {
-    const rows = Array.from({ length: 12 }, (_, i) => row(i + 1));
-    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 12 });
+  it('paginates by 20 rows', () => {
+    const rows = Array.from({ length: 25 }, (_, i) => row(i + 1));
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 25 });
 
-    expect(el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule))').length).toBe(10);
+    expect(el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule))').length).toBe(20);
   });
 
   it('shows one spinner, announced once, while the ranking loads', () => {
@@ -2210,7 +2229,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
       queryParams: { group: null },
       queryParamsHandling: 'merge',
     });
-    expect(bodyRows()).toBe(10);
+    expect(bodyRows()).toBe(20);
   });
 
   it('ignores a group that is not of the course and shows the whole course', () => {
@@ -2229,29 +2248,31 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
       ...el.querySelectorAll(`generic-table.staff-table ${DATA_ROWS}`),
     ];
 
-    expect(rows()).toHaveLength(10);
+    expect(rows()).toHaveLength(20);
     expect(cellText(rows()[0].querySelector('td'))).toBe('1');
     expect(el.querySelector('generic-table.staff-table generic-pagination')).toBeNull();
-    const size = el.querySelector<HTMLSelectElement>('.pagination select.tpi-pager-size');
-    expect([...size!.options].map(option => option.value)).toEqual(['10', '20', '50', '100']);
-
-    size!.value = '20';
-    size!.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    expect(rows()).toHaveLength(20);
-    expect(internals(fixture.componentInstance).page()).toBe(0);
+    expect(
+      pagerOf(fixture)
+        .pager.sizeOptions()
+        .map(option => option.value),
+    ).toEqual(['20', '50', '100', 'custom']);
 
     internals(fixture.componentInstance).page.set(1);
     fixture.detectChanges();
     expect(rows()).toHaveLength(5);
     expect(cellText(rows()[0].querySelector('td'))).toBe('21');
+
+    pagerOf(fixture).pick(50);
+    fixture.detectChanges();
+    expect(rows()).toHaveLength(25);
+    expect(internals(fixture.componentInstance).page()).toBe(0);
   });
 
-  it('keeps the staff pager visible with fewer than ten students', () => {
+  it('keeps the staff pager visible with fewer than twenty students', () => {
     const el = create(staffOf(3));
     expect(el.querySelector('generic-table.staff-table generic-pagination')).toBeNull();
     expect(el.querySelector('.pagination generic-pagination')).not.toBeNull();
-    expect(el.querySelector('.pagination select.tpi-pager-size')).not.toBeNull();
+    expect(el.querySelector('.pagination generic-pagination generic-select')).not.toBeNull();
   });
 
   it('removes query param group when switching back to "Todo el curso"', () => {

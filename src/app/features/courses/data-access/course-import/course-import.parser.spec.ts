@@ -367,6 +367,124 @@ describe('parseCourseImport', () => {
     ]);
   });
 
+  describe('challenge lives policy', () => {
+    const withPolicy = (value: unknown): unknown => {
+      const doc = JSON.parse(JSON.stringify(EN)) as Dict;
+      const challenge = (doc['units'] as Dict[])[0]['challenges'] as Dict[];
+      challenge[0]['livesPolicy'] = value;
+      return doc;
+    };
+    const policyOf = (result: ReturnType<typeof parseCourseImport>): unknown =>
+      result.document?.units[0].challenges[0].livesPolicy;
+
+    it('keeps the canonical values', () => {
+      for (const value of ['STANDARD', 'RECOVERY', 'LLM']) {
+        const result = parseObject(withPolicy(value));
+        expect(result.errors).toEqual([]);
+        expect(policyOf(result)).toBe(value);
+      }
+    });
+
+    it('reads the Spanish key and the Spanish names of the values', () => {
+      const doc = JSON.parse(JSON.stringify(withPolicy('x'))) as Dict;
+      const challenge = (doc['units'] as Dict[])[0]['challenges'] as Dict[];
+      delete challenge[0]['livesPolicy'];
+      challenge[0]['politicaVidas'] = 'Recuperación de vida';
+      const result = parseObject(doc);
+      expect(result.errors).toEqual([]);
+      expect(policyOf(result)).toBe('RECOVERY');
+    });
+
+    it('is optional, and a value outside the enum is INVALID_ENUM at its path', () => {
+      expect(policyOf(parseObject(EN))).toBeUndefined();
+      expect(parseObject(withPolicy('PREMIUM')).errors).toEqual([
+        {
+          path: 'units[0].challenges[0].livesPolicy',
+          code: 'INVALID_ENUM',
+          params: { value: 'PREMIUM' },
+        },
+      ]);
+    });
+
+    it('does not require a recovery challenge in every unit', () => {
+      expect(parseObject(EN).errors).toEqual([]);
+    });
+  });
+
+  describe('cohort biomes', () => {
+    const withBiomes = (biomes: unknown): unknown => ({
+      ...EN,
+      cohort: { ...EN.cohort, biomes },
+    });
+    const ALL = [
+      'MEADOW',
+      'DESERT',
+      'SNOW',
+      'LAVA',
+      'SPACE',
+      'JAPAN',
+      'ZOMBIE',
+      'CYBERPUNK',
+      'CEMETERY',
+      'PIRATE_ISLAND',
+    ];
+
+    it('keeps a valid list of canonical biomes', () => {
+      const result = parseObject(withBiomes(ALL));
+      expect(result.errors).toEqual([]);
+      expect(result.document?.cohort.biomes).toEqual(ALL);
+    });
+
+    it('reads the Spanish key and the Spanish names, tolerating case, accents and spaces', () => {
+      const doc = rename(
+        withBiomes([
+          'Bosque',
+          'desierto',
+          ' NIEVE ',
+          'Lava',
+          'Espacio',
+          'Japón',
+          'Zombie',
+          'Cyberpunk',
+          'Cementerio',
+          'Isla  pirata',
+        ]),
+        { ...ES_KEYS, biomes: 'biomas' },
+      );
+      const result = parseObject(doc);
+      expect(result.errors).toEqual([]);
+      expect(result.warnings).toEqual([]);
+      expect(result.document?.cohort.biomes).toEqual(ALL);
+    });
+
+    it('leaves the field out of the document when it is not written', () => {
+      const result = parseObject(EN);
+      expect(result.ok).toBe(true);
+      expect(result.document?.cohort).not.toHaveProperty('biomes');
+    });
+
+    it('refuses an unknown biome, "Nodos" included, with INVALID_ENUM at its item', () => {
+      expect(parseObject(withBiomes(['DESERT', 'Nodos'])).errors).toEqual([
+        { path: 'cohort.biomes[1]', code: 'INVALID_ENUM', params: { value: 'NODOS' } },
+      ]);
+    });
+
+    it('refuses a repeated biome, also when written with an alias', () => {
+      expect(parseObject(withBiomes(['SNOW', 'Nieve'])).errors).toEqual([
+        { path: 'cohort.biomes[1]', code: 'DUPLICATE_VALUE' },
+      ]);
+    });
+
+    it('refuses an empty list and a value that is not a list', () => {
+      expect(parseObject(withBiomes([])).errors).toEqual([
+        { path: 'cohort.biomes', code: 'BLANK' },
+      ]);
+      expect(parseObject(withBiomes('DESERT')).errors).toEqual([
+        { path: 'cohort.biomes', code: 'INVALID_TYPE' },
+      ]);
+    });
+  });
+
   it('refuses the pairings the catalog does not allow, at the field that is wrong', () => {
     const challenge = 'units[0].challenges[0]';
     // A frontend other than none is only allowed with JAVA or CSHARP.

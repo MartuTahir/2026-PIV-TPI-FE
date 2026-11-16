@@ -29,9 +29,11 @@ const ADVANCED_FIELDS: HelpField[] = [
   'itemsAllowed',
   'allowedItemEffects',
   'maxItemsPerAttempt',
-  'llmAllowed',
   'resultsVisibility',
 ];
+
+/** The AI block of the rules card: one help for the challenge and one for a single node. */
+const AI_FIELDS: HelpField[] = ['llmAllowed'];
 
 /** Options rewritten as a plain explanation instead of the "Qué hace / Cuándo / Ojo" outline. */
 const REWRITTEN_FIELDS: HelpField[] = [
@@ -72,18 +74,18 @@ describe('FieldHelpService', () => {
     const { help } = setup(null);
 
     expect(
-      [...BASIC_FIELDS, ...ADVANCED_FIELDS].filter(field => help.text(field).includes('{{')),
+      [...BASIC_FIELDS, ...ADVANCED_FIELDS, ...AI_FIELDS].filter(field =>
+        help.text(field).includes('{{'),
+      ),
     ).toEqual([]);
   });
 
   it('keeps explaining when the engine leaves a figure table out', () => {
     const { help } = setup({
       ...FAKE_AUTHORING_PARAMETERS,
-      xpByComplexity: undefined,
       xpByDifficulty: undefined,
     } as unknown as AuthoringParameters);
 
-    expect(() => help.text('llmAllowed')).not.toThrow();
     expect(help.text('difficulty')).toContain('—');
   });
 
@@ -177,18 +179,34 @@ describe('FieldHelpService', () => {
     );
   });
 
-  it('adds the PAR-04, PAR-05 and PAR-02 figures to the options they govern', () => {
+  it('adds the PAR-04 and PAR-05 figures to the options they govern', () => {
     const { help } = setup();
 
     expect(help.text('qualityVariationEnabled')).toContain('PAR-04): variación de hasta 15 %');
     expect(help.text('aiAdjustmentEnabled')).toContain('PAR-05): bono o penalización de 20 %');
-    expect(help.text('llmAllowed')).toContain('baja 10 · media 20 · alta 30');
+  });
+
+  it('explains the whole AI block in one help: the Tutor, the tutor type, each type and the Evaluator', () => {
+    const { help } = setup();
+
+    expect(help.name('llmAllowed')).toBe('Uso de IA');
+    expect(help.steps('llmAllowed').map(step => step.slice(0, step.indexOf(':')))).toEqual([
+      'Tutor',
+      'Tipo de tutor',
+      'Tutor socrático',
+      'Asistido',
+      'Agéntico',
+      'Evaluador',
+    ]);
+    // The XP by complexity (PAR-02) is not something this block decides.
+    expect(help.text('llmAllowed')).not.toContain('PAR-02');
+    expect(help.text('llmAllowed')).not.toContain('Sin IA');
   });
 
   it('leaves out the Backoffice line for options that have no Backoffice figure', () => {
     const { help } = setup();
 
-    const fields = ['cooldownMinutes', 'latePolicy', 'resultsVisibility'] as const;
+    const fields = ['cooldownMinutes', 'latePolicy', 'llmAllowed', 'resultsVisibility'] as const;
 
     expect(fields.filter(field => help.text(field).includes('Hoy en Backoffice'))).toEqual([]);
   });

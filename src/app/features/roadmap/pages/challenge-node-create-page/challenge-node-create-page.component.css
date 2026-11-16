@@ -678,17 +678,12 @@ app-challenge-node-create-page .cn-existing-note {
   font-size: var(--fs-small);
 }
 
-/* «Contenido»: now or later on the left, what that means beside it, on one line. */
+/* «Contenido» of a practical challenge: the hint of what it takes, on one line. */
 app-challenge-node-create-page .cn-content-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-4);
-}
-
-app-challenge-node-create-page .cn-content-head .cn-source {
-  flex: none;
-  width: 16rem;
 }
 
 app-challenge-node-create-page .cn-content-hint {
@@ -1128,11 +1123,4 @@ app-challenge-node-create-page .cn-scope-challenge {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-}
-
-/* The same notice the node editor shows while the AI choice is half done. */
-app-challenge-node-create-page .cn-ai-choice-required {
-  margin: 0;
-  color: var(--tpi-danger);
-  font-size: var(--fs-small);
 }

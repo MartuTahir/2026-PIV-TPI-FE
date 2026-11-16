@@ -5,6 +5,8 @@ import { GenericIcon, GenericItemIcon, GenericProgress } from '@2026-p4-fe/ui';
 import {
   AttemptItemsView,
   LifeOutcome,
+  itemsPendingNoteKey,
+  itemsWaitExpired,
   lifeOutcomeWithItems,
 } from '../../data-access/attempt-summary';
 import { ResultSummaryComponent } from '../../../practical-review/ui/result-summary/result-summary.component';
@@ -22,6 +24,9 @@ let nextBreakdownId = 0;
 
 /** How long the XP bar takes to fill from end to end. */
 const XP_BAR_FILL_MS = 900;
+
+/** Most lives drawn one heart each; more than this is written as a number (100 hearts overflow the card). */
+const MAX_DRAWN_HEARTS = 8;
 
 /** One part of the XP bar: its share of the total, when it fills and what it stands for. */
 interface XpBarPart {
@@ -106,7 +111,7 @@ interface RewardView {
                 </dt>
                 @if (v.livesNow !== null) {
                   <dd class="res-v">
-                    @if (v.maxLives !== null) {
+                    @if (v.maxLives !== null && v.maxLives <= MAX_DRAWN_HEARTS) {
                       <generic-progress
                         [hearts]="true"
                         [value]="v.livesNow"
@@ -114,6 +119,9 @@ interface RewardView {
                         [label]="'attemptResult.reward.livesLabel' | t"
                         size="sm"
                       />
+                      <span class="res-num">{{ v.livesNow }}/{{ v.maxLives }}</span>
+                    } @else if (v.maxLives !== null) {
+                      <!-- Too many to draw one heart each: the number alone, so the row stays in its card. -->
                       <span class="res-num">{{ v.livesNow }}/{{ v.maxLives }}</span>
                     } @else {
                       <span class="res-num">{{ v.livesNow }}</span>
@@ -221,12 +229,7 @@ interface RewardView {
                 <p class="status">{{ 'attemptResult.reward.items.unavailable' | t }}</p>
               } @else if (itemRows().length === 0) {
                 <p class="status items-none">
-                  {{
-                    (items()?.pending
-                      ? 'attemptResult.reward.items.pending'
-                      : 'attemptResult.reward.items.none'
-                    ) | t
-                  }}
+                  {{ pendingNote() ?? 'attemptResult.reward.items.none' | t }}
                 </p>
               } @else {
                 <ul class="lines items">
@@ -251,8 +254,8 @@ interface RewardView {
                     </li>
                   }
                 </ul>
-                @if (items()?.pending) {
-                  <p class="status">{{ 'attemptResult.reward.items.pending' | t }}</p>
+                @if (pendingNote(); as note) {
+                  <p class="status">{{ note | t }}</p>
                 }
               }
             </div>
@@ -557,6 +560,7 @@ interface RewardView {
 export class AttemptRewardComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
+  protected readonly MAX_DRAWN_HEARTS = MAX_DRAWN_HEARTS;
   readonly coinBoost = computed(() => {
     const step = this.step();
     const modifier =
@@ -609,6 +613,17 @@ export class AttemptRewardComponent {
     const kind = this.step()?.kind;
     return kind === 'correcting' || kind === 'settling';
   });
+
+  /** The wait for the items ran out: the note stops saying they are being confirmed. */
+  private readonly waitExpired = itemsWaitExpired(this.busy);
+
+  /**
+   * The note under the items while Accounting has not settled them: "still confirming" only while
+   * the attempt has no final result and for a short time; then a neutral line.
+   */
+  protected readonly pendingNote = computed(() =>
+    itemsPendingNoteKey(this.items()?.pending === true, this.busy(), this.waitExpired()),
+  );
 
   /**
    * The breakdown of a settled, unchanged or late attempt; null for the steps that only have a

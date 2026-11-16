@@ -141,6 +141,13 @@ export function auctionLotSummary(
     parts.push(...scopeParts(i18n, config));
     return parts.join(' · ');
   }
+  if (lot?.itemType === 'AI_CREDITS') {
+    return config.creditsQuantity == null
+      ? ''
+      : i18n.t('marketplace.professor.auctions.lot.aiCredits', {
+          n: number.format(config.creditsQuantity),
+        });
+  }
   if (lot?.itemType === 'LIFE') {
     if (config.livesGranted != null) {
       parts.push(
@@ -255,6 +262,8 @@ export interface AuctionCardView {
   readonly minIncrement: number | null;
   readonly baseText: string;
   readonly incrementText: string;
+  /** Whether a student who withdraws may bid again; blind auctions only, empty otherwise. */
+  readonly rebidText: string;
   /** Close of an open auction, for the countdown. */
   readonly endsAt: string | null;
   readonly durationMinutes?: number | null;
@@ -352,6 +361,9 @@ export function toAuctionCardView(
       auction.mode === 'VISIBLE' && auction.minIncrement
         ? t('increment', { amount: number.format(auction.minIncrement) })
         : '',
+    rebidText: blind
+      ? t(auction.allowRebidAfterWithdrawal === true ? 'rebid.allowed' : 'rebid.final')
+      : '',
     endsAt: open ? auctionInstant(auction.endsAt) : null,
     durationMinutes: auction.durationMinutes,
     timeText,

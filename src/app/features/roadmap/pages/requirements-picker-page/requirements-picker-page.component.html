@@ -244,6 +244,7 @@
             <div class="xp-row" (focusin)="xpFocused.set(true)" (focusout)="xpFocused.set(false)">
               <generic-input
                 type="number"
+                [stepper]="false"
                 inputmode="numeric"
                 [min]="0"
                 [labelHidden]="true"

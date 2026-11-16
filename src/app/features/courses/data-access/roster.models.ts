@@ -1,4 +1,5 @@
 import { PaginatedResponse, PaginationMeta } from '../../../core/models';
+import { PAGE_SIZE } from '../../../core/pagination';
 
 /**
  * Channel a student entered the cohort through, mirroring the backend
@@ -73,7 +74,7 @@ export const COHORT_ROSTER_ENDPOINT = '/course/course-cohorts/{cohortId}/student
 export const COHORT_ROSTER_EXPORT_ENDPOINT = '/course/course-cohorts/{cohortId}/student-roster';
 
 /** Fallback page size used by the paged roster query. */
-export const ROSTER_DEFAULT_PAGE_SIZE = 10;
+export const ROSTER_DEFAULT_PAGE_SIZE = PAGE_SIZE.list;
 
 /**
  * Adapts a Spring Page response into the repository standard

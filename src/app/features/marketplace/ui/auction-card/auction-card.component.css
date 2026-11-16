@@ -256,6 +256,13 @@ generic-card:is(
   overflow-wrap: anywhere;
 }
 
+.rules-rebid {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .muted {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);

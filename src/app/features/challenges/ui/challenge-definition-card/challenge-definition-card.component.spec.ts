@@ -58,6 +58,21 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(heading?.hasAttribute('title')).toBe(false);
   });
 
+  it('keeps the difficulty beside the type when the node wizard asks the practical fields later (issue #2284)', () => {
+    fixture.componentRef.setInput('hidePracticalFields', true);
+    fixture.detectChanges();
+
+    const side = elementOf(fixture).querySelector('.def-side');
+    expect(side?.querySelector('.type-seg')).not.toBeNull();
+    expect(side?.textContent).toContain('Dificultad');
+    expect(side?.querySelector('#modality')).toBeNull();
+
+    fixture.debugElement
+      .query(By.css('.def-side generic-carousel'))
+      .triggerEventHandler('valueChange', 'ADVANCED');
+    expect(component.difficulty()).toBe('ADVANCED');
+  });
+
   it('hides practical fields for theoretical challenges', () => {
     component.type.set('THEORETICAL');
     fixture.detectChanges();
@@ -504,14 +519,13 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(component.difficulty()).toBe('BASIC');
   });
 
-  it('keeps the difficulty carousel out of reach while the card is read only', () => {
+  it('shows the difficulty as plain text, with no carousel, while the card is read only', () => {
     fixture.componentRef.setInput('readOnly', true);
     fixture.detectChanges();
 
-    const next = elementOf(fixture).querySelector<HTMLButtonElement>(
-      'generic-carousel .arrow.next',
-    )!;
-    expect(next.disabled).toBe(true);
+    const root = elementOf(fixture);
+    expect(root.querySelector('generic-carousel')).toBeNull();
+    expect(root.querySelector('.difficulty-read')?.textContent?.trim()).toBeTruthy();
     expect(component.difficulty()).toBe('MEDIUM');
   });
 

@@ -47,6 +47,7 @@
           <div class="field score" [attr.data-field]="fieldOf(level + '.reference_score')">
             <generic-input
               type="number"
+              [stepper]="false"
               inputmode="numeric"
               [min]="0"
               [max]="100"

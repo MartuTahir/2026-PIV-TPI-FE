@@ -6,6 +6,7 @@ import { GenericDataList, GenericDrawer } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from '../../data-access/admin-audit.models';
+import { toAuditEntry } from '../../data-access/audit-wire';
 import { AuditChangeDrawerComponent } from './audit-change-drawer.component';
 
 const CHANGE: AuditEntry = {
@@ -20,6 +21,25 @@ const CHANGE: AuditEntry = {
 };
 
 describe('AuditChangeDrawerComponent (S3-15)', () => {
+  it('courseWireWithoutAuthor_drawerUsesNoAuthorRatherThanSystemOrEmptyText', () => {
+    const entry = toAuditEntry({
+      event_id: 'evt-course-1',
+      event_type: 'COURSE_COHORT_AI_TOGGLED',
+      occurred_at: '2026-10-20T17:30:00Z',
+      source: 'course-service',
+      entity_key: 'COH-1A2B3C4D',
+      actor_id: null,
+      actor_name: null,
+      actor_kind: 'SYSTEM',
+      old_value: null,
+      new_value: { ai_enabled: true },
+    });
+    expect(entry.actorKind).toBe('SYSTEM');
+    const page = render(entry);
+    expect(fixture.componentInstance.displayedActor()).toBe('Sin autor informado');
+    expect(context(page)).toContain('Sin autor informado');
+    expect(page.textContent).toContain('Activada');
+  });
   let fixture: ComponentFixture<AuditChangeDrawerComponent>;
 
   const render = (entry: AuditEntry | null, actor = ''): HTMLElement => {
@@ -46,6 +66,23 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     // THEN
     expect(fixture.componentInstance.entry()).toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('app-audit-diff')).toBeNull();
+  });
+
+  it('reason_entryValue_winsOverLegacyPayload', () => {
+    const page = render({ ...CHANGE, reason: 'Historic reason' });
+    expect(context(page)).toContain('Historic reason');
+    expect(context(page)).not.toContain('Ajuste de la cátedra');
+  });
+
+  it('reason_blankEntryValue_doesNotReviveLegacyPayload', () => {
+    const page = render({ ...CHANGE, reason: '  ' });
+    expect(context(page)).toContain('Sin motivo registrado');
+    expect(context(page)).not.toContain('Ajuste de la cátedra');
+  });
+
+  it('reason_missingEntryValue_usesLegacyPayload', () => {
+    const page = render({ ...CHANGE, reason: null });
+    expect(context(page)).toContain('Ajuste de la cátedra');
   });
 
   it('withEntry_showsTheComparisonAndTheReason', () => {
@@ -107,6 +144,40 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
 
     // THEN
     expect(summary(page)).toBe('Ana Pérez actualizó «Intentos por desafío» de 3 a 5.');
+  });
+
+  it('modelActivation_rendersHistoricSummaryAndLocalizedDiff', () => {
+    const page = render(
+      {
+        ...CHANGE,
+        eventType: 'LLM_MODEL_ACTIVATED',
+        actorName: 'Ana Pérez',
+        summaryLabel: 'gpt-x v2 (OpenAI)',
+        oldValue: { status: 'INACTIVE', max_tokens: 1000 },
+        newValue: { status: 'ACTIVE', max_tokens: 2000 },
+      },
+      'Current actor',
+    );
+    expect(summary(page)).toBe('Ana Pérez activó el modelo «gpt-x v2 (OpenAI)».');
+    expect(page.querySelector('app-audit-diff')?.textContent).toContain('Máximo de tokens');
+    expect(page.querySelector('app-audit-diff')?.textContent).toContain('1000');
+    expect(page.querySelector('app-audit-diff')?.textContent).toContain('2000');
+    expect(page.textContent).not.toContain('Es el nombre actual');
+  });
+
+  it('credentialCreation_usesTheAliasInsteadOfItsUuidWithoutDroppingTheRow', () => {
+    const id = '550e8400-e29b-41d4-a716-446655440000';
+    const page = render({
+      ...CHANGE,
+      eventType: 'LLM_CREDENTIAL_CREATED',
+      summaryLabel: 'Primary key',
+      oldValue: null,
+      newValue: { credential_id: id, display_name: 'Primary key', credentials_provided: true },
+    });
+    expect(summary(page)).toBe('Se creó la credencial «Primary key».');
+    expect(page.textContent).toContain('Identificador de credencial');
+    expect(page.textContent).not.toContain(id);
+    expect(page.querySelector('app-audit-diff')?.textContent).toContain('Sí');
   });
 
   it('creation_summarizesWhoCreatedTheParameter', () => {
@@ -261,32 +332,26 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     expect(page.querySelector('.trace-id')).toBeNull();
   });
 
-  it('entryTitledByItsName_saysItIsTheCurrentName', () => {
-    // GIVEN the backend sends the parameter's name of today, not the one it had then
-
-    // WHEN
-    const page = render(CHANGE);
-
-    // THEN
-    expect(page.textContent).toContain(
-      'Es el nombre actual: pudo ser otro cuando se registró el cambio.',
+  it('historicActorName_explainsItIsTheNameAtThatTime', () => {
+    const page = render({ ...CHANGE, actorName: 'Historic name' }, 'Current name');
+    expect(context(page)).toContain('Historic name');
+    expect(page.querySelector('.name-note')?.textContent).toContain(
+      'Nombre del responsable al momento del evento.',
     );
-  });
-
-  it('entryWithoutAName_saysNothingAboutTheName', () => {
-    // GIVEN an entry titled by its key or its event
-
-    // WHEN
-    const page = render({ ...CHANGE, summaryLabel: null });
-
-    // THEN
     expect(page.textContent).not.toContain('Es el nombre actual');
   });
 
-  it('backendEnglishReason_isShownTranslated', () => {
-    // GIVEN a creation whose reason the backend wrote in English
+  it('currentActorName_doesNotClaimItIsHistoric', () => {
+    const page = render(CHANGE, 'Current name');
+    expect(page.querySelector('.name-note')).toBeNull();
+  });
+
+  it('backendEnglishReason_andServiceActorKind_areShownTranslated', () => {
+    // GIVEN a creation whose reason the backend wrote in English and a service actor
     const creation: AuditEntry = {
       ...CHANGE,
+      actorId: 't02-courses',
+      actorKind: 'SERVICE',
       eventType: 'PARAMETER_DEFINITION_CREATED',
       oldValue: null,
       newValue: { param_key: 'PAR-30' },
@@ -297,6 +362,7 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     const page = render(creation);
 
     // THEN
+    expect(context(page)).toContain('Servicio');
     expect(page.textContent).toContain('Alta inicial del parámetro dinámico');
     expect(page.textContent).not.toContain('Initial dynamic parameter definition creation');
   });

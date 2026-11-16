@@ -52,9 +52,6 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
       <div class="main">
         <div class="meta">
           <generic-badge size="sm" appearance="solid" [tone]="status().tone">
-            @if (status().icon; as icon) {
-              <generic-icon [name]="icon" [size]="14" />
-            }
             {{ auction().statusLabel }}
           </generic-badge>
           <generic-badge size="sm" tone="neutral" appearance="outline">
@@ -104,6 +101,9 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
           {{ auction().baseText }}
           @if (auction().incrementText) {
             · {{ auction().incrementText }}
+          }
+          @if (auction().rebidText) {
+            · {{ auction().rebidText }}
           }
         </div>
         @if (auction().endsAt; as endsAt) {

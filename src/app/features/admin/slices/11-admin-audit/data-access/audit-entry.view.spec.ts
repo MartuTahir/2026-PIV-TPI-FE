@@ -1,6 +1,10 @@
+import { it } from 'vitest';
 import { formatDate, registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
+import { TestBed } from '@angular/core/testing';
 
+import { I18nPort } from '../../../../../core/i18n';
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from './admin-audit.models';
 import {
   AUDIT_CSV_COLUMNS,
@@ -30,6 +34,25 @@ const entry: AuditEntry = {
 beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
 
 describe('toAuditExportRow', () => {
+  it.each(['Sin autor informado', 'No author reported', 'Autor não informado'])(
+    'noAuthor_%s_usesTheProvidedLabelRegardlessOfTheTimestampLocale',
+    label => {
+      const row = toAuditExportRow(
+        {
+          ...entry,
+          actorId: null,
+          actorName: null,
+          actorKind: 'SYSTEM',
+          eventType: 'COURSE_COHORT_AI_TOGGLED',
+          entityKey: 'COH-1A2B3C4D',
+        },
+        'en-US',
+        { names: new Map(), unnamed: 'Unnamed', noAuthor: label },
+      );
+      expect(row.actor).toBe(label);
+      expect(row.resource).toBe('COH-1A2B3C4D');
+    },
+  );
   it('toAuditExportRow_fullEntry_mapsTheTableColumnsAndThePayload', () => {
     // GIVEN / WHEN
     const row = toAuditExportRow(entry, 'en-US');
@@ -42,6 +65,8 @@ describe('toAuditExportRow', () => {
       action: 'PARAMETER_CHANGED',
       resource: 'PAR-13',
       source: 'backoffice-service',
+      reason: 'Meeting adjustment',
+      entityType: MISSING_VALUE,
       before: null,
       after: null,
       detail: { resource: 'PAR-13', version: 3, reason: 'Meeting adjustment' },
@@ -62,8 +87,12 @@ describe('toAuditExportRow', () => {
     // THEN
     expect(row.before).toEqual({ initialLives: 3, max_lives: 3 });
     expect(row.after).toEqual({ initialLives: 3, max_lives: 5 });
-    expect(AUDIT_CSV_COLUMNS.map(column => column.header)).toContain('Antes');
-    expect(AUDIT_CSV_COLUMNS.map(column => column.header)).toContain('Después');
+    expect(AUDIT_CSV_COLUMNS.map(column => column.header)).toContain(
+      'admin.backoffice.audit.export.columns.before',
+    );
+    expect(AUDIT_CSV_COLUMNS.map(column => column.header)).toContain(
+      'admin.backoffice.audit.export.columns.after',
+    );
   });
 
   it('toAuditExportRow_minimalEntry_usesPlaceholdersAndNullDetail', () => {
@@ -165,6 +194,32 @@ describe('resourceOf', () => {
 });
 
 describe('toAuditExportRow with names', () => {
+  it('toAuditExportRow_historicalActorAndReason_prefersStoredNameAndEscapesText', () => {
+    const row = toAuditExportRow(
+      {
+        ...entry,
+        actorId: ACTOR_UUID,
+        actorName: '=Historical author',
+        reason: '+Policy adjustment',
+        entityType: 'GLOBAL_PARAMETER',
+      },
+      'en-US',
+      { names: new Map([[ACTOR_UUID, 'Current author']]), unnamed: 'Unnamed' },
+    );
+    expect(row.actor).toBe("'=Historical author");
+    expect(row.reason).toBe("'+Policy adjustment");
+    expect(row.entityType).toBe('GLOBAL_PARAMETER');
+  });
+
+  it('toAuditExportRow_blankStoredName_usesCurrentNameResolution', () => {
+    expect(
+      toAuditExportRow({ ...entry, actorId: ACTOR_UUID, actorName: ' ' }, 'en-US', {
+        names: new Map([[ACTOR_UUID, 'Current author']]),
+        unnamed: 'Unnamed',
+      }).actor,
+    ).toBe('Current author');
+  });
+
   it('toAuditExportRow_uuidActor_namesThemAndNeverExportsTheId', () => {
     const row = toAuditExportRow({ ...entry, actorId: ACTOR_UUID }, 'en-US', {
       names: new Map([[ACTOR_UUID, 'Ana Pérez']]),
@@ -212,15 +267,17 @@ describe('AUDIT_CSV_COLUMNS', () => {
 
     // THEN
     expect(headers).toEqual([
-      'Fecha',
-      'Actor',
-      'Rol',
-      'Acción',
-      'Recurso',
-      'Origen',
-      'Antes',
-      'Después',
-      'Detalle',
+      'admin.backoffice.audit.export.columns.occurredAt',
+      'admin.backoffice.audit.export.columns.actor',
+      'admin.backoffice.audit.export.columns.role',
+      'admin.backoffice.audit.export.columns.action',
+      'admin.backoffice.audit.export.columns.resource',
+      'admin.backoffice.audit.export.columns.source',
+      'admin.backoffice.audit.export.columns.entityType',
+      'admin.backoffice.audit.export.columns.reason',
+      'admin.backoffice.audit.export.columns.before',
+      'admin.backoffice.audit.export.columns.after',
+      'admin.backoffice.audit.export.columns.detail',
     ]);
   });
 });
@@ -269,5 +326,50 @@ describe('review of Damián (#878)', () => {
     expect(resourceKeyOf(named)).toBe('PAR-13');
     expect(resourceKeyOf({ ...named, summaryLabel: null })).toBe('');
     expect(resourceKeyOf({ ...named, summaryLabel: 'PAR-13' })).toBe('');
+  });
+
+  it('toAuditExportRow_withI18n_translatesActorRoleEntityTypeReasonAndBlankReason', () => {
+    // GIVEN
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    const i18n = TestBed.inject(I18nPort);
+
+    // WHEN
+    const serviceRow = toAuditExportRow(
+      {
+        ...entry,
+        actorId: 't02-courses',
+        actorKind: 'SERVICE',
+        role: 'MS',
+        entityType: 'GLOBAL_PARAMETER',
+        reason: 'OVERRIDE_REMOVED',
+      },
+      'en-US',
+      undefined,
+      undefined,
+      i18n,
+    );
+    const blankReasonRow = toAuditExportRow(
+      {
+        ...entry,
+        actorId: 'SYSTEM',
+        role: 'MS',
+        reason: '   ',
+        payload: { reason: 'OVERRIDE_REMOVED' },
+      },
+      'en-US',
+      undefined,
+      undefined,
+      i18n,
+    );
+
+    // THEN
+    expect(serviceRow.actor).toBe('Servicio');
+    expect(serviceRow.role).toBe('Servicio');
+    expect(serviceRow.entityType).toBe('Parámetro global');
+    expect(serviceRow.reason).toBe(
+      'Restaurado al valor predeterminado (se quitó el ajuste de la organización)',
+    );
+    expect(blankReasonRow.actor).toBe('Sistema');
+    expect(blankReasonRow.reason).toBe(MISSING_VALUE);
   });
 });

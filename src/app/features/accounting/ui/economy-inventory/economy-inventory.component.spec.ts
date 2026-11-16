@@ -158,8 +158,8 @@ describe('EconomyInventoryComponent', () => {
 
   it('has the mascot peek up in the item popup, happy with the pick and startled by an error', () => {
     const mood = (): string | null =>
-      popup()?.querySelector('.peek app-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
-    expect(host.querySelector('app-mascot')).toBeNull();
+      popup()?.querySelector('.peek generic-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
+    expect(host.querySelector('generic-mascot')).toBeNull();
 
     click(poolTile('Libro de Signals'));
     expect(mood()).toBe('happy');
@@ -188,7 +188,7 @@ describe('EconomyInventoryComponent', () => {
   });
 
   it('shows the backpack in 3D with no robot, under the "Ítems equipados" title, named after the course', () => {
-    expect(host.querySelector('.suitcase app-mascot')).toBeNull();
+    expect(host.querySelector('.suitcase generic-mascot')).toBeNull();
     expect(host.querySelector('.suitcase h2')?.textContent?.trim()).toBe('Ítems equipados');
     expect(host.querySelector('.suitcase app-item-viewer-3d')).not.toBeNull();
     expect(host.querySelector('.suitcase')?.getAttribute('aria-label')).toBe(
@@ -372,6 +372,26 @@ describe('EconomyInventoryComponent', () => {
 
     // A general item goes to Todos los desafíos first, where it enters every challenge.
     expect(titles('.compartment:nth-child(3)')).toEqual(['General']);
+  });
+
+  it('keeps a general item in Todos los desafíos with the row of the challenge the student came from (issue #2436)', () => {
+    show({
+      ...course,
+      equippedItems: [],
+      unlockedItems: [item('General'), item('Práctico', { scope: 'PRACTICAL_ONLY' })],
+    });
+    fixture.componentRef.setInput('preferredRow', 'THEORETICAL');
+    fixture.detectChanges();
+
+    doubleClick(poolTile('General'));
+    doubleClick(poolTile('Práctico'));
+
+    // Todos los desafíos serves the theoretical challenge too, and every other one: it stays first.
+    expect(titles('.compartment:nth-child(3)')).toEqual(['General']);
+    // An item that has no place in that row still goes to its own.
+    expect(titles('.compartment:nth-child(1)').map(title => title.split(':')[0])).toEqual([
+      'Práctico',
+    ]);
   });
 
   it('takes an equipped item back to the list with a double click, but not while saving', () => {

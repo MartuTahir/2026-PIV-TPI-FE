@@ -86,9 +86,6 @@ import { AuctionCountdownComponent } from '../auction-countdown/auction-countdow
 
         <div class="badges">
           <generic-badge size="sm" [tone]="status().tone" [appearance]="status().appearance">
-            @if (status().icon; as icon) {
-              <generic-icon [name]="icon" [size]="14" />
-            }
             {{ auction().statusLabel }}
           </generic-badge>
           <generic-badge size="sm" tone="neutral" appearance="outline">
@@ -140,6 +137,11 @@ import { AuctionCountdownComponent } from '../auction-countdown/auction-countdow
             @if (auction().incrementText) {
               <dd class="rules-increment">
                 {{ auction().incrementText }}
+              </dd>
+            }
+            @if (auction().rebidText) {
+              <dd class="rules-rebid">
+                {{ auction().rebidText }}
               </dd>
             }
           </div>

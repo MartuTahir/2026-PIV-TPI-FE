@@ -614,7 +614,7 @@ describe('CourseListPageComponent', () => {
       const facade = studentFixture.componentInstance.facade;
 
       expect(facade.selectedTab()).toBe('ACTIVE');
-      expect(facade.pageSize()).toBe(8);
+      expect(facade.pageSize()).toBe(12);
     });
 
     it('can navigate beyond the first hundred courses even when a search hides the page', () => {
@@ -717,12 +717,13 @@ describe('CourseListPageComponent', () => {
       expect(tabs).toBeTruthy();
     });
 
-    it('renders cohort cards inside the grid', () => {
-      const cards = compiled.querySelectorAll('generic-content-card');
+    it('renders the kit course card for each cohort, without student stats', () => {
+      const cards = compiled.querySelectorAll('.cohorts-grid generic-course-card');
       expect(cards.length).toBe(2);
 
-      const firstCardName = cards[0].textContent;
-      expect(firstCardName).toContain('Programación IV');
+      expect(cards[0].textContent).toContain('Programación IV');
+      // A staff member has no level, progress or lives in the course.
+      expect(cards[0].querySelector('[role="progressbar"]')).toBeNull();
     });
 
     it('updates selectedTab and resets page to 0 when onTabChange is called', () => {
@@ -1676,6 +1677,74 @@ describe('CourseListPageComponent pending survey', () => {
 
     component.isSurveyModalOpen.set(false);
     expect(surveys.formCohortId()).toBeUndefined();
+  });
+
+  it('makes the survey mandatory and opens it by itself once its grace period is over', () => {
+    expect(component.surveyOverdue()).toBe(true);
+    expect(component.surveyBannerText()).toContain('obligatoria');
+  });
+
+  it('only reminds, without opening the modal, while the survey is within its grace period', () => {
+    const recent = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    component.isSurveyModalOpen.set(false);
+    surveys.pendingResponse = of([{ ...surveys.pending, archivedAt: recent }]);
+
+    component.checkPendingSurveys();
+
+    expect(component.isSurveyModalOpen()).toBe(false);
+    expect(component.pendingSurvey()?.surveyId).toBe('s-1');
+    expect(component.surveyOverdue()).toBe(false);
+    expect(component.surveyBannerText()).toContain('te quedan 4 días');
+  });
+
+  it('puts the overdue survey first and opens it, even when a recent one is listed before', () => {
+    const recent = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    component.isSurveyModalOpen.set(false);
+    surveys.pendingResponse = of([
+      { ...surveys.pending, surveyId: 's-new', cohortId: 'cohort-new', archivedAt: recent },
+      surveys.pending,
+    ]);
+
+    component.checkPendingSurveys();
+
+    expect(component.pendingSurvey()?.surveyId).toBe('s-1');
+    expect(component.isSurveyModalOpen()).toBe(true);
+  });
+
+  it('names the oldest survey while none is overdue, the same one the student home picks', () => {
+    const day = 24 * 60 * 60 * 1000;
+    component.isSurveyModalOpen.set(false);
+    surveys.pendingResponse = of([
+      {
+        ...surveys.pending,
+        surveyId: 's-new',
+        cohortId: 'cohort-new',
+        archivedAt: new Date(Date.now() - day).toISOString(),
+      },
+      {
+        ...surveys.pending,
+        surveyId: 's-old',
+        cohortId: 'cohort-old',
+        archivedAt: new Date(Date.now() - 3 * day).toISOString(),
+      },
+    ]);
+
+    component.checkPendingSurveys();
+
+    expect(component.pendingSurvey()?.surveyId).toBe('s-old');
+    expect(component.isSurveyModalOpen()).toBe(false);
+  });
+
+  it('is neutral and does not open the modal for a survey without an archive date', () => {
+    component.isSurveyModalOpen.set(false);
+    surveys.pendingResponse = of([{ ...surveys.pending, archivedAt: null }]);
+
+    component.checkPendingSurveys();
+
+    expect(component.isSurveyModalOpen()).toBe(false);
+    expect(component.surveyOverdue()).toBe(false);
+    expect(component.surveyBannerText()).toContain('Es anónima.');
+    expect(component.surveyBannerText()).not.toContain('obligatoria');
   });
 
   it('shows the shared status text, never the backend detail, when the form fails to load', () => {

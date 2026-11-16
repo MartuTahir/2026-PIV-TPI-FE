@@ -25,6 +25,17 @@ const RULES = {
    */
   managePersonalAiKeys: ['PROFESSOR', 'GESTOR'],
   /**
+   * "Mi key de IA": the student's own assistant key (llm-service `/me/assistant-key`,
+   * `llm.assistant-key.manage`, legacy role STUDENT). A teacher uses `managePersonalAiKeys` instead.
+   */
+  manageOwnAssistantKey: ['STUDENT'],
+  /**
+   * The course policy for student keys and the status of the students' keys
+   * (`/courses/{courseId}/student-key-policy` and `/student-keys`,
+   * `llm.student-key-policy.manage`): PROFESSOR, GESTOR and ADMIN.
+   */
+  manageStudentKeyPolicy: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
    * Practical authoring and its catalogue: only PROFESSOR. The course question bank uses
    * `readTheoreticalBank`, independently of the practical payload service's authoring rule.
    */
@@ -130,6 +141,13 @@ const RULES = {
    * too, but develop gives that scope to ADMIN only, so the role must hold as well.
    */
   editGlobalConfig: ['ADMIN'],
+  /**
+   * The period report of the signed-in organization (Backoffice `POST /reports/exports` with
+   * `ORGANIZATION_SUMMARY`, `backoffice.org-reports.read`). The organization comes from the token,
+   * so a platform account never gets it. The GESTOR pack holds the code, but develop gives the
+   * organization-wide report scope to ADMIN only, so the role must hold as well.
+   */
+  exportOrganizationSummary: ['ADMIN'],
   /** Organization parameters (backend `backoffice.parameter.read`; PROFESSOR may read too). */
   readParameters: ['ADMIN'],
   /** Writing parameters and their definitions; the parameters page is read-only without it. */
@@ -420,6 +438,11 @@ const RULES = {
   manageUserRoles: ['ADMIN', 'GESTOR'],
   managePlatformOrganizations: ['ADMIN'],
   readPlatformOrganizations: ['ADMIN'],
+  /**
+   * The period report of any organization from its platform detail (T12
+   * `POST /platform/organizations/{id}/summary-exports`, `backoffice.platform-org-reports.read`).
+   */
+  exportPlatformOrganizationSummary: ['ADMIN'],
   createPlatformOrganization: ['ADMIN'],
   suspendPlatformOrganization: ['ADMIN'],
   /** The pack, access and email-domain codes below are held by the ADMIN pack only. */
@@ -467,6 +490,7 @@ export type Capability = keyof typeof RULES;
 const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformOrganizations',
   'readPlatformOrganizations',
+  'exportPlatformOrganizationSummary',
   'createPlatformOrganization',
   'suspendPlatformOrganization',
   'readPlatformAccounts',
@@ -488,6 +512,9 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
 const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'openSystemSettings',
   'managePersonalAiKeys',
+  // The student endpoints also ask for the STUDENT role in code; a teacher must not be offered them.
+  'manageOwnAssistantKey',
+  'manageStudentKeyPolicy',
   'manageAiProviders',
   'manageAiModels',
   'manageAiFunds',
@@ -498,6 +525,7 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'viewAlerts',
   'viewPlatformKpis',
   'viewPlatformTeacherPanel',
+  'exportOrganizationSummary',
   // Courses answers 403 to an ADMIN on `/course-cohorts/me` and `/{id}` (tpi-course#75, #139).
   'listOwnCohorts',
   'readCohortById',
@@ -575,6 +603,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
     'platform.organization.suspend',
   ],
   readPlatformOrganizations: ['platform.organization.read'],
+  exportPlatformOrganizationSummary: ['backoffice.platform-org-reports.read'],
   createPlatformOrganization: ['platform.organization.write'],
   suspendPlatformOrganization: ['platform.organization.suspend'],
   readOrganizationPacks: ['users.pack.read'],
@@ -589,6 +618,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   viewTeacherPanel: ['backoffice.reports.read'],
   viewCourseTeacherPanel: ['backoffice.reports.read'],
   viewPlatformTeacherPanel: ['backoffice.org-reports.read'],
+  exportOrganizationSummary: ['backoffice.org-reports.read'],
   readCohortCommunityStats: ['community.audit.read'],
   readCohortRiskSummary: ['backoffice.reports.read'],
   readCohortSurveyKpis: ['backoffice.csat.read'],
@@ -620,6 +650,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   ],
   requestWhitelist: ['users.whitelist-requests.write'],
   managePersonalAiKeys: ['llm.personal-key.write'],
+  manageOwnAssistantKey: ['llm.assistant-key.manage'],
+  manageStudentKeyPolicy: ['llm.student-key-policy.manage'],
   correctAttempts: ['engine-challenge.attempt.grade'],
   annulAttempts: ['engine-challenge.attempt.annul'],
   readTheoreticalChallenges: [

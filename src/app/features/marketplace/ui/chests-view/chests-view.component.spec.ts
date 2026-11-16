@@ -8,7 +8,8 @@ import {
   ChestStudentView,
   OrderChestReward,
 } from '../../data-access/chest.models';
-import { CHESTS_VIEW_PRIZES_PER_PAGE, ChestsViewComponent } from './chests-view.component';
+import { PAGE_SIZE } from '../../../../core/pagination';
+import { ChestsViewComponent } from './chests-view.component';
 
 function prize(prizeId: number, rarity: ChestRarity, name: string): ChestStudentPrize {
   return { prizeId, rewardKind: 'ITEM', rarity, probability: 10, itemType: 'SHIELD', name };
@@ -134,13 +135,11 @@ describe('ChestsViewComponent', () => {
     });
 
     it('pages the prizes and goes back to the first page for another chest', () => {
-      const many = Array.from({ length: CHESTS_VIEW_PRIZES_PER_PAGE + 2 }, (_, i) =>
+      const many = Array.from({ length: PAGE_SIZE.list + 2 }, (_, i) =>
         prize(i + 1, 'COMMON', `Premio ${i + 1}`),
       );
       render({ selected: { ...CHEST, prizes: many } });
-      expect(root.querySelectorAll('app-chest-prize-card').length).toBe(
-        CHESTS_VIEW_PRIZES_PER_PAGE,
-      );
+      expect(root.querySelectorAll('app-chest-prize-card').length).toBe(PAGE_SIZE.list);
 
       root.querySelector<HTMLButtonElement>('button[aria-label="Página siguiente"]')!.click();
       fixture.detectChanges();
@@ -148,13 +147,11 @@ describe('ChestsViewComponent', () => {
 
       fixture.componentRef.setInput('selected', { ...CHEST, chestId: 99, prizes: many });
       fixture.detectChanges();
-      expect(root.querySelectorAll('app-chest-prize-card').length).toBe(
-        CHESTS_VIEW_PRIZES_PER_PAGE,
-      );
+      expect(root.querySelectorAll('app-chest-prize-card').length).toBe(PAGE_SIZE.list);
     });
 
     it('shows more prizes per page, from the first page, when the student picks a size', () => {
-      const many = Array.from({ length: CHESTS_VIEW_PRIZES_PER_PAGE * 2 + 2 }, (_, i) =>
+      const many = Array.from({ length: PAGE_SIZE.list * 2 + 2 }, (_, i) =>
         prize(i + 1, 'COMMON', `Premio ${i + 1}`),
       );
       render({ selected: { ...CHEST, prizes: many } });
@@ -163,15 +160,27 @@ describe('ChestsViewComponent', () => {
 
       (
         fixture.componentInstance as unknown as { setPrizesPerPage(size: number): void }
-      ).setPrizesPerPage(CHESTS_VIEW_PRIZES_PER_PAGE * 2);
+      ).setPrizesPerPage(PAGE_SIZE.list * 2);
       fixture.detectChanges();
 
-      expect(root.querySelectorAll('app-chest-prize-card').length).toBe(
-        CHESTS_VIEW_PRIZES_PER_PAGE * 2,
-      );
+      expect(root.querySelectorAll('app-chest-prize-card').length).toBe(PAGE_SIZE.list * 2);
       expect(root.querySelector('app-chest-prize-card .prize-name')?.textContent).toContain(
         'Premio 1',
       );
+    });
+
+    it('accepts a typed prizes-per-page size like 35 and keeps it on 0, 101 or 2.5', () => {
+      render({ selected: CHEST });
+      const view = fixture.componentInstance as unknown as {
+        setPrizesPerPage(size: number): void;
+        prizesPerPage(): number;
+      };
+
+      view.setPrizesPerPage(35);
+      expect(view.prizesPerPage()).toBe(35);
+
+      for (const bad of [0, 101, 2.5]) view.setPrizesPerPage(bad);
+      expect(view.prizesPerPage()).toBe(35);
     });
 
     it('emits opened with the chest when the student can open it', () => {
@@ -206,16 +215,19 @@ describe('ChestsViewComponent', () => {
       expect(root.querySelector('.error-text')?.textContent).toContain('límite de compras');
     });
 
-    it('emits closed from the back button, which waits while busy', () => {
-      render({ selected: CHEST, busy: true });
+    it('leaves the way back to the page header, with no back button of its own on top', () => {
+      render({ selected: CHEST });
+
+      expect(root.querySelector('.open-head')).toBeNull();
+      expect(buttonWith('Volver a los cofres')).toBeFalsy();
+    });
+
+    it('emits closed from the way back offered after a prize', () => {
+      render({ selected: CHEST, canOpen: true, wonPrize: WON });
       const closed = vi.fn();
       fixture.componentInstance.closed.subscribe(closed);
 
-      expect(root.querySelector<HTMLButtonElement>('.open-head button')!.disabled).toBe(true);
-
-      fixture.componentRef.setInput('busy', false);
-      fixture.detectChanges();
-      root.querySelector<HTMLButtonElement>('.open-head button')!.click();
+      buttonWith('Volver a los cofres')!.click();
 
       expect(closed).toHaveBeenCalledTimes(1);
     });

@@ -20,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../i18n';
+import { HelpStepsCarouselComponent } from '../help-steps/help-steps-carousel/help-steps-carousel.component';
 import {
   AssistantChatMessage,
   AssistantChatNotice,
@@ -37,7 +38,14 @@ import {
 @Component({
   selector: 'app-assistant-chat-body',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericButtonStyle, GenericCallout, GenericEmptyState, GenericTextarea, TPipe],
+  imports: [
+    GenericButtonStyle,
+    GenericCallout,
+    GenericEmptyState,
+    GenericTextarea,
+    HelpStepsCarouselComponent,
+    TPipe,
+  ],
   templateUrl: './assistant-chat-body.component.html',
   styleUrl: './assistant-chat-body.component.css',
 })

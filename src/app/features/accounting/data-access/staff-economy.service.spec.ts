@@ -4,6 +4,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import type { DraftAccounts } from './coin-adjustment';
 import { MAX_MOVEMENT_PAGES, StaffEconomyService, type SalesRead } from './staff-economy.service';
 
 describe('StaffEconomyService', () => {
@@ -201,5 +202,28 @@ describe('StaffEconomyService', () => {
       .expectOne(r => r.url.endsWith('/sales/history'))
       .flush({}, { status: 503, statusText: 'Unavailable' });
     expect(failed).toBe(true);
+  });
+
+  it('reads the accounts of an adjustment in batches of 75 students, so the URL fits the gateway', () => {
+    const ids = Array.from({ length: 76 }, (_, i) => `s${i}`);
+    let read: DraftAccounts | undefined;
+    service.draftAccounts('c1', ids).subscribe(value => (read = value));
+
+    const asked = http.match(r => r.url.endsWith('/accounts/balances'));
+    const batches = (status: string): number[] =>
+      asked
+        .filter(request => request.request.params.get('status') === status)
+        .map(request => (request.request.params.getAll('student_id') ?? []).length);
+    expect(batches('ACTIVE')).toEqual([75, 1]);
+    expect(batches('INACTIVE')).toEqual([75, 1]);
+
+    for (const request of asked) {
+      const [first] = request.request.params.getAll('student_id') ?? [];
+      const active = request.request.params.get('status') === 'ACTIVE';
+      request.flush({ content: active ? [{ studentId: first }] : [] });
+    }
+    expect(read?.active.size).toBe(2);
+    expect(read?.active.has('s0')).toBe(true);
+    expect(read?.active.has('s75')).toBe(true);
   });
 });

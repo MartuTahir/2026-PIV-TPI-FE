@@ -9,6 +9,7 @@ import {
   PERIOD_TOO_SHORT_KEY,
   createLinkedDateRange,
   defaultPeriodStartIsoDate,
+  economyWindowBounds,
   nowLocalDateTime,
   periodBoundsErrorKey,
   periodDays,
@@ -219,6 +220,59 @@ describe('date-range.util', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe('economyWindowBounds', () => {
+    it('economyWindowBounds_twoDays_sendsArgentinaMidnightsWithAnExclusiveEnd', () => {
+      // GIVEN / WHEN
+      const bounds = economyWindowBounds('2026-10-28', '2026-11-04');
+
+      // THEN `to` is the start of the day after the last one, as the backend excludes it
+      expect(bounds).toEqual({
+        from: '2026-10-28T00:00:00-03:00',
+        to: '2026-11-05T00:00:00-03:00',
+      });
+    });
+
+    it('economyWindowBounds_lastDayOfTheMonth_movesTheEndToTheNextMonth', () => {
+      // GIVEN / WHEN
+      const bounds = economyWindowBounds('2026-10-01', '2026-10-31');
+
+      // THEN
+      expect(bounds.to).toBe('2026-11-01T00:00:00-03:00');
+    });
+
+    it('economyWindowBounds_lastDayOfTheYear_movesTheEndToTheNextYear', () => {
+      // GIVEN / WHEN / THEN
+      expect(economyWindowBounds(undefined, '2026-12-31').to).toBe('2027-01-01T00:00:00-03:00');
+    });
+
+    it('economyWindowBounds_zonedInstants_goThroughUnchanged', () => {
+      // GIVEN values that already are instants
+      const from = '2026-10-28T00:00:00-03:00';
+      const to = '2026-11-05T03:00:00Z';
+
+      // WHEN
+      const bounds = economyWindowBounds(from, to);
+
+      // THEN
+      expect(bounds).toEqual({ from, to });
+    });
+
+    it('economyWindowBounds_localDateTime_usesItsDay', () => {
+      // GIVEN / WHEN / THEN
+      expect(economyWindowBounds('2026-10-28T10:30', '2026-11-04T18:00')).toEqual({
+        from: '2026-10-28T00:00:00-03:00',
+        to: '2026-11-05T00:00:00-03:00',
+      });
+    });
+
+    it('economyWindowBounds_missingOrMalformedDays_leaveTheWindowOpen', () => {
+      // GIVEN / WHEN / THEN
+      expect(economyWindowBounds()).toEqual({});
+      expect(economyWindowBounds('', '  ')).toEqual({});
+      expect(economyWindowBounds('soon', '2026-13-45')).toEqual({});
     });
   });
 });

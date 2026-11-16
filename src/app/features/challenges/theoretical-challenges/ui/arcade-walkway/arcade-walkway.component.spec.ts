@@ -11,7 +11,7 @@ import { RoadmapWorld, ROADMAP_WORLDS } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { StudentPet } from '../../data-access/student-pet';
 import { STUDENT_PET_IDS } from '../../../../../core/roadmap/student-pet.contract';
-import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
+import { MechanicSound } from '../../../../../core/services/mechanic-sound';
 import { PET_ART, petArt } from './pet-art';
 import { QuestionOutcome } from './question-outcome';
 import { ARCADE_SCENES, SceneArt, sceneArt } from './arcade-scenes';
@@ -3141,6 +3141,15 @@ describe('ArcadeWalkwayComponent', () => {
         );
         expect(sign?.querySelector('.finish-grade:not(.finish-review)')).toBeNull();
         expect(bubbles(host)).toContain('…');
+      });
+
+      it('gives the status line the same count as the sign, not the total with the open answer (H-26)', () => {
+        const host = renderUnderReview();
+
+        expect(host.querySelector('.tour-status')?.textContent).toContain(
+          '¡Cuestionario entregado! 1 de 2 correctas. Falta corregir 1 respuesta abierta',
+        );
+        expect(host.querySelector('.tour-status')?.textContent).not.toContain('1 de 3');
       });
 
       it('always offers the way out: the course when the attempt knows it, else the home', () => {

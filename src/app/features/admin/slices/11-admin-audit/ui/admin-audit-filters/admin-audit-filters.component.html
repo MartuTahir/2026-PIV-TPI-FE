@@ -9,6 +9,14 @@
       (valueChange)="search.set($event)"
     />
 
+    <app-course-picker
+      [label]="'admin.backoffice.audit.filters.course' | t"
+      [allowAll]="true"
+      [allLabel]="'admin.backoffice.audit.filters.allCourses' | t"
+      [value]="courseId()"
+      (valueChange)="courseId.set($event)"
+    />
+
     <!-- 2. Entity / Theme Select: only when there is more than one theme to choose -->
     @if (showsEntity) {
       <generic-select
@@ -90,6 +98,16 @@
         </div>
       }
     </div>
+
+    <app-multi-select-dropdown
+      class="entity-type-filter"
+      [showNames]="true"
+      [label]="'admin.backoffice.audit.filters.entityType' | t"
+      [emptyLabel]="'admin.backoffice.audit.filters.allEntityTypes' | t"
+      [options]="entityTypeOptions()"
+      [selected]="selectedEntityTypes()"
+      (selectionChange)="selectedEntityTypes.set($event)"
+    />
 
     <!-- 3. Period: one choice, drawn like the event type dropdown beside it -->
     <app-multi-select-dropdown

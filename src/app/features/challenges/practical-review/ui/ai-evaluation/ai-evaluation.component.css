@@ -4,9 +4,7 @@
   min-width: 0;
 }
 
-p,
-dl,
-dd {
+p {
   margin: 0;
 }
 
@@ -14,13 +12,12 @@ dd {
   color: var(--tpi-text-secondary);
 }
 
-.scores {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
+.current {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
-dd {
-  font-weight: 700;
+.current strong {
+  color: var(--tpi-text);
   font-variant-numeric: tabular-nums;
 }
