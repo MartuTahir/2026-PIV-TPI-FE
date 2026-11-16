@@ -28940,6 +28940,7 @@
     "unequipHint": "If you do not want to use them, unequip them in your inventory before entering.",
     "confirm": "Enter with the items",
     "cancel": "Not now",
+    "withoutItems": "Enter without items",
     "blocked": {
       "message": "Your equipped items do not go into this challenge, so you enter without items.",
       "listLabel": "Items blocked by the challenge",

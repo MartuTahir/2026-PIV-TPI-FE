@@ -28940,6 +28940,7 @@
     "unequipHint": "Si no querés usarlos, desequipalos en tu inventario antes de entrar.",
     "confirm": "Entrar con los ítems",
     "cancel": "Ahora no",
+    "withoutItems": "Entrar sin ítems",
     "blocked": {
       "message": "Tus ítems equipados no entran en este desafío, así que entrás sin ítems.",
       "listLabel": "Ítems bloqueados por el desafío",
