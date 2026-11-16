@@ -138,3 +138,19 @@ The evidence below comes from reading the code on `develop`; each "touch" column
 2. Does the dirty-state contract (`LeaveConfirmable`) exist on every admin/courses form?
 3. Does the profile "dirty" definition conflict with forms that prefill asynchronously?
 4. jsdom or happy-dom in Vitest? It affects the `matchMedia`, focus and `requestAnimationFrame` stubs.
+
+## Implementation status (2026-11-16)
+
+The plan above was written against an older `develop`. Re-checked against the current one, this is what changed and what this pull request carries. UI/UX has not signed off yet, so the pull request stays a draft.
+
+| Slice                          | Status              | Notes                                                                                                                                                                                                                                            |
+| ------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. `core/motion` + `countUp`   | Dropped             | The kit added a native `animated` input to `GenericXpBar` and `GenericCoinCounter` (ui-kit#479, ui-kit#480). A local helper would duplicate it.                                                                                                  |
+| 2. `animated` on XP/coin hosts | Blocked             | The input is merged in the kit but ships in 0.21, which is not published; 0.20.0 does not have it. Turn it on in the five hosts once the kit is released.                                                                                        |
+| 2. Staggered entrance          | Done in two lists   | Challenges (cards view of `teacher-catalog-table`) and the marketplace catalog. Ranking is skipped: its lists are `generic-table` rows, which cannot be styled from the host without `::ng-deep`; it needs a kit input.                          |
+| 2b. Streak flame               | Not started         | Waits for UI/UX to say where it goes.                                                                                                                                                                                                            |
+| 3. Spinner to skeleton         | Done                | Ranking page and the profile cards (linked providers, trusted devices, TOTP, upcoming terms). `access-history-panel` still has a spinner, hidden behind `accessHistoryVisible = false`.                                                          |
+| 4. `focusFirstInvalid`         | Adopted in 10 forms | The helper already existed in `core/forms`. Not adopted: `login-page` (already moves the focus on its own), `user-delete-dialog` and the OTP step of `staff-invitation` (their controls get no `[error]`, so the kit never sets `aria-invalid`). |
+| 5. Unsaved-changes guard       | Done for profile    | The profile index route asks before leaving a changed bio or details editor. Not covered: the drawers of the profile page, `assistant-key` and `git-credentials`, which still lose typed input. Admin and courses were not audited.              |
+
+Answers to the open questions: (3) opening an editor resets the form from the stored values, so the prefill leaves it pristine; (4) the specs run on jsdom.
