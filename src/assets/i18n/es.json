@@ -28937,7 +28937,7 @@
     "listLabel": "Ítems con los que entrás",
     "count": "×{{ count }}",
     "note": "Al iniciar, el desafío puede aceptar menos ítems: en la pantalla del intento ves con cuáles entraste.",
-    "unequipHint": "Si no querés usarlos, desequipalos en tu inventario antes de entrar.",
+    "unequipHint": "Si no querés usarlos esta vez, entrá sin ítems: siguen equipados y no se gastan.",
     "confirm": "Entrar con los ítems",
     "cancel": "Ahora no",
     "withoutItems": "Entrar sin ítems",
