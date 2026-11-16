@@ -29156,9 +29156,10 @@
     "listLabel": "Itens com que você entra",
     "count": "×{{ count }}",
     "note": "Ao começar, o desafio pode aceitar menos itens: na tela da tentativa você vê com quais entrou.",
-    "unequipHint": "Se não quiser usá-los, desequipe-os no seu inventário antes de entrar.",
+    "unequipHint": "Se não quiser usá-los desta vez, entre sem itens: eles continuam equipados e não são gastos.",
     "confirm": "Entrar com os itens",
     "cancel": "Agora não",
+    "withoutItems": "Entrar sem itens",
     "blocked": {
       "message": "Seus itens equipados não entram neste desafio, então você entra sem itens.",
       "listLabel": "Itens bloqueados pelo desafio",

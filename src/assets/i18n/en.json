@@ -29156,9 +29156,10 @@
     "listLabel": "Items you enter with",
     "count": "×{{ count }}",
     "note": "When it starts, the challenge may accept fewer items: the attempt screen shows which ones you entered with.",
-    "unequipHint": "If you do not want to use them, unequip them in your inventory before entering.",
+    "unequipHint": "If you do not want to use them this time, enter without items: they stay equipped and are not spent.",
     "confirm": "Enter with the items",
     "cancel": "Not now",
+    "withoutItems": "Enter without items",
     "blocked": {
       "message": "Your equipped items do not go into this challenge, so you enter without items.",
       "listLabel": "Items blocked by the challenge",
