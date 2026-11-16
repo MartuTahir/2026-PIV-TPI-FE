@@ -353,6 +353,61 @@ describe('AvatarModularService handslot synthesis and weapon orientation', () =>
     expect(slotL?.rotation.z).toBeCloseTo(-Math.PI / 2, 5);
   });
 
+  it('reuses each synthesized slot when equipping another item', () => {
+    const service = createService();
+    const model = new THREE.Group();
+    const hand = new THREE.Bone();
+    hand.name = 'handr';
+    model.add(hand);
+
+    const first = service.findHandSlot(model, 'r');
+    const second = service.findHandSlot(model, 'r');
+
+    expect(second).toBe(first);
+    expect(hand.children).toEqual([first]);
+  });
+
+  it('keeps a synthesized weapon attached when its hand moves and rotates', () => {
+    const service = createService();
+    const model = new THREE.Group();
+    const hand = new THREE.Bone();
+    hand.name = 'handr';
+    model.add(hand);
+    const slot = service.findHandSlot(model, 'r');
+    expect(slot).not.toBeNull();
+    const sword = new THREE.Group();
+    slot!.add(sword);
+    service.orientHandItem(sword, 'sword_1handed.gltf', 'r');
+    const grip = new THREE.Vector3(0, 0.096125, -0.0575);
+
+    for (const angle of [0, Math.PI / 2, Math.PI]) {
+      hand.position.set(angle, 1, -angle);
+      hand.rotation.set(0, angle, 0);
+      model.updateMatrixWorld(true);
+
+      const expected = hand.localToWorld(grip.clone());
+      expect(sword.getWorldPosition(new THREE.Vector3()).distanceTo(expected)).toBeLessThan(1e-6);
+    }
+  });
+
+  it('preserves an existing native slot and its authored grip transform', () => {
+    const service = createService();
+    const model = new THREE.Group();
+    const hand = new THREE.Bone();
+    hand.name = 'handr';
+    const native = new THREE.Group();
+    native.name = 'handslotr';
+    native.position.set(0.1, 0.2, 0.3);
+    native.rotation.set(0.2, 0.4, 0.6);
+    hand.add(native);
+    model.add(hand);
+
+    expect(service.findHandSlot(model, 'r')).toBe(native);
+    expect(native.position.toArray()).toEqual([0.1, 0.2, 0.3]);
+    expect(native.rotation.toArray()).toEqual([0.2, 0.4, 0.6, 'XYZ']);
+    expect(hand.children).toEqual([native]);
+  });
+
   it('orients blades, axes, bows, crossbows, and upright items forward (+Z) with edge/bottom downward (-Y) in both hands', () => {
     const srv = createService();
     // Standard Idle_A world basis for handslotr (+X = Down, +Y = Forward, +Z = Outward Right)

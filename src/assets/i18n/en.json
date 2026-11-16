@@ -41092,7 +41092,7 @@
     "course": {
       "availabilityTitle": "Availability",
       "visible": "Visible to students",
-      "visibleHint": "When you add it, the challenge is published and the node becomes available to students. Publishing needs its content ready.",
+      "visibleHint": "Saving with this option enabled publishes the challenge. Starting it also requires meeting the node dates and prerequisites. Publishing requires ready content.",
       "visibleHintExisting": "Unchecked, the node stays unavailable until you enable it.",
       "prerequisitesTitle": "Prerequisite to unlock the node",
       "modeLabel": "Students must complete",
@@ -41103,7 +41103,6 @@
       "examTimeMissing": "An exam needs a time per attempt.",
       "examGoToRules": "Set it in Rules",
       "examNoLives": "An exam is taken without lives.",
-      "examUnitsMissing": "An exam needs at least one whole unit: choose it above.",
       "pickChallenges": "Choose the challenge that unlocks this one",
       "pickUnits": "Choose the unit to complete to enable it",
       "noNode": "No node",
