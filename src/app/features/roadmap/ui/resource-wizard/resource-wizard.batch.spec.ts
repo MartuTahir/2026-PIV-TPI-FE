@@ -325,3 +325,57 @@ describe('ResourceBatchState: validity and submission', () => {
 function select(batch: ResourceBatchState, id: number): void {
   batch.select(id);
 }
+
+describe('ResourceBatchState: the order', () => {
+  function threeLinks(): ResourceBatchState {
+    const batch = batchWith();
+    batch.add();
+    batch.add();
+    batch.items().forEach((entry, index) => {
+      entry.state.pickKind('link');
+      entry.state.patch({ title: `Recurso ${index + 1}`, linkUrl: 'https://example.com/a' });
+    });
+    return batch;
+  }
+
+  const titles = (batch: ResourceBatchState): string[] =>
+    batch.items().map(entry => entry.state.draft().title);
+
+  it('moves a resource to the place it was dropped and keeps the selection', () => {
+    const batch = threeLinks();
+    batch.select(batch.items()[0].id);
+
+    expect(batch.reorder(0, 2)).toBe(2);
+
+    expect(titles(batch)).toEqual(['Recurso 2', 'Recurso 3', 'Recurso 1']);
+    expect(batch.active().state.draft().title).toBe('Recurso 1');
+  });
+
+  it('shifts a resource up or down and stops at both ends', () => {
+    const batch = threeLinks();
+    const [first, , last] = batch.items();
+
+    expect(batch.shift(first.id, -1)).toBeNull();
+    expect(batch.shift(last.id, 1)).toBeNull();
+    expect(batch.shift(last.id, -1)).toBe(1);
+
+    expect(titles(batch)).toEqual(['Recurso 1', 'Recurso 3', 'Recurso 2']);
+  });
+
+  it('ignores a drop in the same place or outside the list', () => {
+    const batch = threeLinks();
+
+    expect(batch.reorder(1, 1)).toBeNull();
+    expect(batch.reorder(0, 5)).toBeNull();
+    expect(titles(batch)).toEqual(['Recurso 1', 'Recurso 2', 'Recurso 3']);
+  });
+
+  it('hands the resources to the alta in the new order', () => {
+    const batch = threeLinks();
+    batch.reorder(2, 0);
+
+    const sent = batch.submission();
+
+    expect(sent?.map(item => item.draft.title)).toEqual(['Recurso 3', 'Recurso 1', 'Recurso 2']);
+  });
+});

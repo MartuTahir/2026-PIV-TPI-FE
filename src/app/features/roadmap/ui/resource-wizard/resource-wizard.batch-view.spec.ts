@@ -154,3 +154,99 @@ describe('ResourceWizardComponent: the batch', () => {
     expect(fixture.debugElement.query(By.css('generic-confirm-modal'))).not.toBeNull();
   });
 });
+
+describe('ResourceWizardComponent: the order of the list', () => {
+  async function createThree(): Promise<ComponentFixture<ResourceWizardComponent>> {
+    await TestBed.configureTestingModule({
+      imports: [ResourceWizardComponent],
+      providers: [provideFakeI18n()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ResourceWizardComponent);
+    fixture.detectChanges();
+    const batch = fixture.componentInstance.batch;
+    batch.add();
+    batch.add();
+    batch.items().forEach((entry, index) => {
+      entry.state.pickKind('link');
+      entry.state.patch({ title: `Recurso ${index + 1}`, linkUrl: 'https://example.com/a' });
+    });
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  interface Internals {
+    dropResource(event: { previousIndex: number; currentIndex: number }): void;
+    rowMenu(entry: unknown): { id: string; disabled?: boolean }[];
+    onRowAction(entry: unknown, item: { id: string }): void;
+    activePosition(): number;
+  }
+
+  const internals = (fixture: ComponentFixture<ResourceWizardComponent>): Internals =>
+    fixture.componentInstance as unknown as Internals;
+
+  const names = (fixture: ComponentFixture<ResourceWizardComponent>): string[] =>
+    fixture.debugElement
+      .queryAll(By.css('.items > li .item-name'))
+      .map(name => el(name).textContent.trim());
+
+  it('drops a row in its new place and keeps the selected resource selected', async () => {
+    const fixture = await createThree();
+    const batch = fixture.componentInstance.batch;
+    batch.select(batch.items()[0].id);
+
+    internals(fixture).dropResource({ previousIndex: 0, currentIndex: 2 });
+    fixture.detectChanges();
+
+    expect(names(fixture)).toEqual(['Recurso 2', 'Recurso 3', 'Recurso 1']);
+    expect(batch.active().state.draft().title).toBe('Recurso 1');
+    expect(el(fixture.debugElement.query(By.css('.item.selected'))).textContent).toContain(
+      'Recurso 1',
+    );
+    expect(el(fixture.debugElement.query(By.css('.live'))).textContent).toContain(
+      'resourceWizard.list.moved',
+    );
+  });
+
+  it('offers Subir and Bajar in the menu, disabled at the ends', async () => {
+    const fixture = await createThree();
+    const [first, , last] = fixture.componentInstance.batch.items();
+
+    const firstMenu = internals(fixture).rowMenu(first);
+    const lastMenu = internals(fixture).rowMenu(last);
+
+    expect(firstMenu.find(item => item.id === 'up')?.disabled).toBe(true);
+    expect(firstMenu.find(item => item.id === 'down')?.disabled).toBe(false);
+    expect(lastMenu.find(item => item.id === 'up')?.disabled).toBe(false);
+    expect(lastMenu.find(item => item.id === 'down')?.disabled).toBe(true);
+  });
+
+  it('moves a resource with the menu and keeps the editor on the same one', async () => {
+    const fixture = await createThree();
+    const batch = fixture.componentInstance.batch;
+    const second = batch.items()[1];
+    batch.select(second.id);
+
+    internals(fixture).onRowAction(second, { id: 'down' });
+    fixture.detectChanges();
+
+    expect(names(fixture)).toEqual(['Recurso 1', 'Recurso 3', 'Recurso 2']);
+    expect(batch.active().id).toBe(second.id);
+    expect(internals(fixture).activePosition()).toBe(3);
+
+    internals(fixture).onRowAction(second, { id: 'up' });
+    fixture.detectChanges();
+    expect(names(fixture)).toEqual(['Recurso 1', 'Recurso 2', 'Recurso 3']);
+  });
+
+  it('draws the notice about kept content on the label row, not above the form', async () => {
+    const fixture = await createThree();
+    const state = fixture.componentInstance.state;
+    state.pickKind('text');
+    state.patch({ markdown: '# Hola' });
+    state.pickKind('link');
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('.label-row .kept'))).not.toBeNull();
+    expect(fixture.debugElement.queryAll(By.css('p.kept'))).toHaveLength(1);
+  });
+});

@@ -53,6 +53,24 @@
   box-shadow: inset 3px 0 0 var(--accent-primary);
 }
 
+.item-handle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  align-self: stretch;
+  margin-left: var(--space-1);
+  color: var(--text-muted);
+  opacity: 0;
+  cursor: grab;
+  transition: opacity 120ms ease;
+}
+
+.item:hover .item-handle,
+.item:focus-within .item-handle {
+  opacity: 1;
+}
+
 .item-pick {
   display: flex;
   flex: 1;
@@ -60,7 +78,7 @@
   gap: var(--space-3);
   min-width: 0;
   min-height: 60px;
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-1);
   border: 0;
   background: transparent;
   color: inherit;
@@ -73,6 +91,13 @@
 .item-pick:focus-visible {
   outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--accent-primary));
   outline-offset: calc(var(--focus-ring-offset, 2px) * -1);
+}
+
+/* One background for the whole row, the ⋮ included: the pick button keeps none of its own. */
+.item .item-pick,
+.item .item-pick:hover,
+.item .item-pick:active {
+  background: transparent;
 }
 
 .item-kind {
@@ -163,7 +188,7 @@
   }
 }
 
-/* A chevron drawn with borders: › in a row, ▾ or ▴ on the phone's dropdown. */
+/* A chevron drawn with borders: ▾ or ▴ on the phone's dropdown. */
 .chev {
   flex: none;
   width: 8px;
@@ -172,6 +197,50 @@
   border-top: 2px solid var(--text-muted);
   border-right: 2px solid var(--text-muted);
   transform: rotate(45deg);
+}
+
+/* Dragging: the preview follows the pointer with the row's look; the placeholder marks the drop place. */
+.item.cdk-drag-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.item.cdk-drag-preview .item-handle {
+  opacity: 1;
+  cursor: grabbing;
+}
+
+.item-placeholder {
+  min-height: 60px;
+  border: 1px dashed var(--accent-primary);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
+}
+
+.items.cdk-drop-list-dragging .item:not(.cdk-drag-placeholder) {
+  transition: transform 180ms ease;
+}
+
+.cdk-drag-animating {
+  transition: transform 180ms ease;
+}
+
+/* The announcement of a move is for screen readers only. */
+.live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .item-actions {
@@ -240,7 +309,8 @@
 }
 
 @media (hover: none) {
-  .item-actions {
+  .item-actions,
+  .item-handle {
     opacity: 1;
   }
 }

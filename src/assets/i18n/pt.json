@@ -35,6 +35,10 @@
       "actions": "Ações de {{ name }}",
       "previous": "Recurso anterior",
       "next": "Próximo recurso",
+      "moveUp": "Subir",
+      "moveDown": "Descer",
+      "drag": "Arraste para mudar a ordem",
+      "moved": "Recurso movido para a posição {{ position }} de {{ total }}",
       "untitled": "Sem título"
     },
     "content": {

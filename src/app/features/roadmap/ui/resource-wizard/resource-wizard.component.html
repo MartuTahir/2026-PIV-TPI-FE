@@ -100,10 +100,30 @@
                 </div>
               </div>
 
-              <ol class="items">
+              <ol
+                class="items"
+                cdkDropList
+                cdkDropListLockAxis="y"
+                [cdkDropListData]="batch.items()"
+                (cdkDropListDropped)="dropResource($event)"
+              >
                 @for (entry of batch.items(); track entry.id) {
                   @let status = entryStatus(entry);
-                  <li class="item" [class.selected]="entry.id === batch.active().id">
+                  <li
+                    class="item"
+                    cdkDrag
+                    [cdkDragDisabled]="batch.count() < 2"
+                    [class.selected]="entry.id === batch.active().id"
+                  >
+                    <span
+                      class="item-handle"
+                      cdkDragHandle
+                      aria-hidden="true"
+                      [attr.title]="'resourceWizard.list.drag' | t"
+                    >
+                      <generic-icon name="grip-vertical" [size]="16" />
+                    </span>
+                    <div class="item-placeholder" *cdkDragPlaceholder></div>
                     <button
                       genericButton
                       variant="ghost"
@@ -125,7 +145,6 @@
                         </span>
                         <ng-container *ngTemplateOutlet="statusLine; context: { status: status }" />
                       </span>
-                      <span class="chev" aria-hidden="true"></span>
                     </button>
                     @if (canRemove()) {
                       <span class="item-actions">
@@ -133,13 +152,15 @@
                           iconOnly
                           [label]="'resourceWizard.list.actions' | t: { name: entryName(entry) }"
                           [items]="rowMenu(entry)"
-                          (itemSelect)="requestRemove(entry)"
+                          (itemSelect)="onRowAction(entry, $event)"
                         />
                       </span>
                     }
                   </li>
                 }
               </ol>
+
+              <p class="live" role="status" aria-live="polite">{{ moveAnnouncement() }}</p>
 
               @if (batch.canAdd()) {
                 <button

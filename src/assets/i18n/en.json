@@ -35,6 +35,10 @@
       "actions": "Actions for {{ name }}",
       "previous": "Previous resource",
       "next": "Next resource",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "drag": "Drag to change the order",
+      "moved": "Resource moved to position {{ position }} of {{ total }}",
       "untitled": "Untitled"
     },
     "content": {

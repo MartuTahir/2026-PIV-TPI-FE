@@ -1,3 +1,10 @@
+import {
+  CdkDrag,
+  CdkDragHandle,
+  CdkDragPlaceholder,
+  CdkDropList,
+  type CdkDragDrop,
+} from '@angular/cdk/drag-drop';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -125,6 +132,10 @@ interface ItemStatus {
 @Component({
   selector: 'app-resource-wizard',
   imports: [
+    CdkDrag,
+    CdkDragHandle,
+    CdkDragPlaceholder,
+    CdkDropList,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -568,15 +579,45 @@ export class ResourceWizardComponent {
     this.listOpen.update(open => !open);
   }
 
-  /** The actions of a row, behind its ⋮ menu: the same ones the row had as buttons. */
+  /** The actions of a row, behind its menu: move up, move down and remove. */
   protected rowMenu(entry: BatchEntry): GenericMenuItem[] {
+    this.i18n.lang();
+    const index = this.batch.items().findIndex(item => item.id === entry.id);
+    const last = this.batch.count() - 1;
     return [
+      { id: 'up', label: this.i18n.t('resourceWizard.list.moveUp'), disabled: index <= 0 },
+      { id: 'down', label: this.i18n.t('resourceWizard.list.moveDown'), disabled: index >= last },
       {
         id: 'remove',
         label: this.i18n.t('resourceWizard.list.remove', { name: this.entryName(entry) }),
         danger: true,
       },
     ];
+  }
+
+  /** Runs the action chosen in the menu of a row. */
+  protected onRowAction(entry: BatchEntry, item: GenericMenuItem): void {
+    if (item.id === 'up') this.announceMove(this.batch.shift(entry.id, -1));
+    else if (item.id === 'down') this.announceMove(this.batch.shift(entry.id, 1));
+    else this.requestRemove(entry);
+  }
+
+  /** What a screen reader hears after a resource changes place. */
+  protected readonly moveAnnouncement = signal('');
+
+  /** Drag and drop on the list: the resource goes where it was dropped. */
+  protected dropResource(event: CdkDragDrop<readonly BatchEntry[]>): void {
+    this.announceMove(this.batch.reorder(event.previousIndex, event.currentIndex));
+  }
+
+  private announceMove(position: number | null): void {
+    if (position === null) return;
+    this.moveAnnouncement.set(
+      this.i18n.t('resourceWizard.list.moved', {
+        position: position + 1,
+        total: this.batch.count(),
+      }),
+    );
   }
 
   protected moveResource(delta: -1 | 1): void {

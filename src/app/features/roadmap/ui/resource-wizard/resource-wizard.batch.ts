@@ -171,6 +171,29 @@ export class ResourceBatchState {
     if (target) this.activeId.set(target.id);
   }
 
+  /**
+   * Moves a resource to another place of the list. The order of the list is the order of the alta, so
+   * the selected resource stays selected wherever it ends up. Returns the new position (zero-based),
+   * or null when nothing moved.
+   */
+  reorder(from: number, to: number): number | null {
+    const entries = [...this.entries()];
+    if (from === to || from < 0 || to < 0 || from >= entries.length || to >= entries.length) {
+      return null;
+    }
+    const [entry] = entries.splice(from, 1);
+    entries.splice(to, 0, entry);
+    this.entries.set(entries);
+    return to;
+  }
+
+  /** Moves a resource one place up or down; null at the ends of the list. */
+  shift(id: number, delta: -1 | 1): number | null {
+    const index = this.entries().findIndex(entry => entry.id === id);
+    if (index < 0) return null;
+    return this.reorder(index, index + delta);
+  }
+
   /** Removes a resource and drops its upload from Courses. The last one cannot be removed. */
   remove(id: number): boolean {
     if (this.count() <= 1) return false;
