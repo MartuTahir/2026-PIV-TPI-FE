@@ -843,7 +843,7 @@ describe('CoursesService', () => {
     );
   });
 
-  it('omits the invitation status when the filter is ALL or empty', () => {
+  it('excludes enrolled entries when the invitation filter is ALL', () => {
     service.getCohortInvitationRosterResource(
       () => 'cohort-101',
       () => '',
@@ -853,7 +853,7 @@ describe('CoursesService', () => {
     );
 
     expect(httpService.resourceEndpoint).toBe(
-      '/course/course-cohorts/cohort-101/students?page=0&size=20',
+      '/course/course-cohorts/cohort-101/students?page=0&size=20&excludeInvitationStatus=ENROLLED',
     );
   });
 

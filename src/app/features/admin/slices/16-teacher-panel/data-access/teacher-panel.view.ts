@@ -584,7 +584,6 @@ export function pageWindow(page: number, pageSize: number, total: number): PageW
 export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
   { key: 'legajo', header: 'Legajo', sortable: true },
   { key: 'student', header: 'Alumno', sortable: true },
-  { key: 'email', header: 'Email', sortable: true },
   { key: 'challenges', header: 'Intentos', sortable: true },
   // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
   { key: 'status', header: 'Estado académico', sortable: true },
@@ -618,13 +617,12 @@ export function buildStudentTableColumns(
     ? { key: 'course', header: i18n.t('admin.teacherPanel.columns.course'), sortable: true }
     : { key: 'course', header: 'Curso', sortable: true };
   const base = STUDENT_TABLE_COLUMNS.map(header);
-  // Legajo, student and email come first, then the course on the platform panel, then the metrics.
+  // Legajo, student and email identity data come first, then course and metrics.
   return [
     ...(withAccountData ? [base[0]] : []),
     base[1],
-    ...(withAccountData ? [base[2]] : []),
     ...(withCourse ? [course] : []),
-    ...base.slice(3),
+    ...base.slice(2),
   ];
 }
 

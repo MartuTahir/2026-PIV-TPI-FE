@@ -227,7 +227,18 @@
           <!-- These cells hold what their column sorts by; the words shown live in `<key>Text`. -->
           <ng-template genericTableCell="legajo" let-row>{{ row['legajoText'] }}</ng-template>
 
-          <ng-template genericTableCell="student" let-row>{{ row['studentText'] }}</ng-template>
+          <ng-template genericTableCell="student" let-row>
+            @if (studentRow(row); as student) {
+              <span class="student-identity">
+                <span>{{ row['studentText'] }}</span>
+                @if (row['email']) {
+                  <span class="student-email" [title]="row['email']">{{ row['email'] }}</span>
+                }
+              </span>
+            } @else {
+              {{ row['studentText'] }}
+            }
+          </ng-template>
 
           <ng-template genericTableCell="challenges" let-row>
             @if (studentRow(row); as student) {

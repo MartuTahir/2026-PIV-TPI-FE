@@ -938,6 +938,8 @@ export class CoursesService {
       const invitationStatus = status();
       if (invitationStatus && invitationStatus !== 'ALL') {
         params.set('invitationStatus', invitationStatus);
+      } else {
+        params.set('excludeInvitationStatus', 'ENROLLED');
       }
       return {
         url: `${COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(id))}?${params.toString()}`,

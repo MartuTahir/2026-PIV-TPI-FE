@@ -19918,7 +19918,7 @@
         "step1": "A student is on alert when their absences reach the course limit, measured as a number of absences or a percentage of classes.",
         "step2": "The limit starts at 3 absences and is changed in the attendance settings.",
         "step3": "The note you write on each alert is shown to the student.",
-        "staff": "Triggers when absences reach the course limit (number or percentage); it starts at 3 and is changed in settings. The student sees your note."
+        "staff": "The alert activates when absences reach the course limit, by count or percentage. The limit starts at 3 and can be changed in settings. The student sees your note."
       },
       "studentAttendanceHistory": {
         "title": "Attendance statuses and absence alert",

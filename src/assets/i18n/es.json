@@ -19918,7 +19918,7 @@
         "step1": "Un alumno queda en alerta cuando sus faltas llegan al límite del curso, medido en cantidad de faltas o en porcentaje de clases.",
         "step2": "El límite empieza en 3 faltas y se cambia en la configuración de asistencias.",
         "step3": "La observación que escribís en cada alerta la ve el alumno.",
-        "staff": "Salta cuando las faltas llegan al límite del curso (cantidad o porcentaje); empieza en 3 y se cambia en la configuración. El alumno ve tu observación."
+        "staff": "La alerta se activa cuando las faltas llegan al límite del curso, por cantidad o porcentaje. El límite empieza en 3 y se cambia en la configuración. El alumno ve tu observación."
       },
       "studentAttendanceHistory": {
         "title": "Estados y alerta de faltas",

@@ -1013,7 +1013,7 @@ describe('toTableRows', () => {
     expect(row['course']).toBeUndefined();
   });
 
-  it('toTableRows_student_putsNameEmailAndLegajoInTheirOwnCells', () => {
+  it('toTableRows_student_keepsEmailForSortingAlongsideTheStudentCell', () => {
     // GIVEN
     const rows = toStudentRows([student()], identities([['stu-1', namedIdentity('Ana', 'Pérez')]]));
 
@@ -1144,14 +1144,13 @@ describe('toTableRows', () => {
     expect(columns.map(col => col.header)).toEqual([
       'File ID',
       'Student',
-      'Email',
       'Attempts',
       'Academic status',
       'Gamification',
     ]);
   });
 
-  it('buildStudentTableColumns_withoutAccountData_leavesOutTheFileIdAndEmailColumns', () => {
+  it('buildStudentTableColumns_withoutAccountData_leavesOutTheFileIdColumn', () => {
     // GIVEN: the users directory keeps the file id and the email from a PROFESSOR
     const fakeEn = new FakeI18nPort({
       'admin.teacherPanel.columns.legajo': 'File ID',
@@ -1188,7 +1187,7 @@ describe('toTableRows', () => {
     ]);
   });
 
-  it('buildStudentTableColumns_dictionaryWithoutTheEmailKey_keepsTheDefaultHeader', () => {
+  it('buildStudentTableColumns_dictionaryWithoutOptionalKeys_keepsAvailableHeaders', () => {
     // GIVEN: a dictionary that has the other headers but not the email one
     const partial = new FakeI18nPort({
       'admin.teacherPanel.columns.legajo': 'File ID',
@@ -1205,7 +1204,6 @@ describe('toTableRows', () => {
     expect(columns.map(column => column.header)).toEqual([
       'File ID',
       'Student',
-      'Email',
       'Attempts',
       'Academic status',
       'Gamification',
@@ -1220,7 +1218,6 @@ describe('toTableRows', () => {
     expect(columns.map(column => column.key)).toEqual([
       'legajo',
       'student',
-      'email',
       'challenges',
       'status',
       'gamification',
@@ -1269,6 +1266,9 @@ describe('toTableRows', () => {
 
     // THEN
     expect(STUDENT_TABLE_COLUMNS.every(column => column.sortable === true)).toBe(true);
+    expect(
+      buildStudentTableColumns(undefined, false, true).map(column => column.key),
+    ).not.toContain('email');
     expect(plain.map(column => column.key)).toContain('course');
     expect(plain.every(column => column.sortable === true)).toBe(true);
     expect(localized.every(column => column.sortable === true)).toBe(true);

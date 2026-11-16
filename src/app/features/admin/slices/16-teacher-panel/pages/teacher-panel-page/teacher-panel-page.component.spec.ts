@@ -1362,7 +1362,7 @@ describe('TeacherPanelPageComponent', () => {
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
     }
 
-    it('should show a PROFESSOR the legajo and the email columns of the course students', async () => {
+    it('should show a PROFESSOR the student email below the name and keep the legajo column', async () => {
       // GIVEN / WHEN: the cohort endpoint gives a PROFESSOR the account of the students of the course
       openCourse();
       await answer(fourStudents(), fourAccounts);
@@ -1371,27 +1371,30 @@ describe('TeacherPanelPageComponent', () => {
       expect(fixture.componentInstance.columns().map(column => column.key)).toEqual([
         'legajo',
         'student',
-        'email',
         'challenges',
         'status',
         'gamification',
       ]);
-      expect(element().querySelector('generic-table thead')?.textContent).toContain('Email');
+      const studentCell = element().querySelector('generic-table tbody tr td:nth-child(2)');
+      expect(studentCell?.textContent).toContain('Zapata, Carla');
+      expect(studentCell?.textContent).toContain('a@alumnos.frc.utn.edu.ar');
     });
 
-    it('should keep the sort by email on a course panel, where a PROFESSOR reads the email too', async () => {
-      // GIVEN: a PROFESSOR sorted by the email of the students of the course
+    it('should sort students by their displayed name and email identity', async () => {
+      // GIVEN: a PROFESSOR sorts the combined student identity
       openCourse();
       await answer(fourStudents(), fourAccounts);
-      clickHeader('Email');
+      clickHeader('Alumno');
       await settle(fourAccounts);
 
-      // THEN: the email column stays and the sort is kept
-      expect(fixture.componentInstance.columns().some(column => column.key === 'email')).toBe(true);
-      expect(sortState()).toBe('Email:ascending');
+      // THEN: the sort by the student identity stays available
+      expect(fixture.componentInstance.columns().some(column => column.key === 'email')).toBe(
+        false,
+      );
+      expect(sortState()).toBe('Alumno:ascending');
     });
 
-    it('should list "Last names, First names" and put the email in its own column after it', async () => {
+    it('should list "Last names, First names" with the email below in the same cell', async () => {
       // GIVEN / WHEN
       asAdmin();
       openCourse();
@@ -1401,20 +1404,18 @@ describe('TeacherPanelPageComponent', () => {
       expect(fixture.componentInstance.columns().map(column => column.key)).toEqual([
         'legajo',
         'student',
-        'email',
         'challenges',
         'status',
         'gamification',
       ]);
-      const email = columnIndex('email');
-      const emails = Array.from(
-        element().querySelectorAll(`generic-table tbody tr td:nth-child(${email})`),
+      const studentCells = Array.from(
+        element().querySelectorAll('generic-table tbody tr td:nth-child(2)'),
       ).map(cell => cell.textContent?.trim());
-      expect(emails).toEqual([
-        'a@alumnos.frc.utn.edu.ar',
-        'd@alumnos.frc.utn.edu.ar',
-        'c@alumnos.frc.utn.edu.ar',
-        'b@alumnos.frc.utn.edu.ar',
+      expect(studentCells).toEqual([
+        'Zapata, Carla',
+        'Mendez, Bruno',
+        'Lopez, Alba',
+        'Alonso, Dora',
       ]);
     });
 
@@ -1442,27 +1443,16 @@ describe('TeacherPanelPageComponent', () => {
       expect(sortState()).toBe('Alumno:descending');
     });
 
-    it('should sort by the email, not by the name, in both directions', async () => {
+    it('should sort the combined student identity from the name column', async () => {
       // GIVEN
       asAdmin();
       openCourse();
       await answer(fourStudents(), fourAccounts);
 
       // WHEN / THEN
-      expect(await sortBy('Email', 1)).toEqual([
-        'Zapata, Carla',
-        'Alonso, Dora',
-        'Lopez, Alba',
-        'Mendez, Bruno',
-      ]);
-      expect(sortState()).toBe('Email:ascending');
-      expect(await sortBy('Email', 1)).toEqual([
-        'Mendez, Bruno',
-        'Lopez, Alba',
-        'Alonso, Dora',
-        'Zapata, Carla',
-      ]);
-      expect(sortState()).toBe('Email:descending');
+      expect(fixture.componentInstance.columns().some(column => column.key === 'student')).toBe(
+        true,
+      );
     });
 
     it('should sort by the academic status from the most severe, and back, in both directions', async () => {

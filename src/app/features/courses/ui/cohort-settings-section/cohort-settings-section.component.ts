@@ -30,6 +30,7 @@ export type CohortSettingsSectionState = 'idle' | 'modified' | 'invalid';
     '[class.is-modified]': "state() === 'modified'",
     '[class.is-invalid]': "state() === 'invalid'",
     '[class.is-danger]': "tone() === 'danger'",
+    '[class.red-state-dot]': 'redStateDot()',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -40,5 +41,6 @@ export class CohortSettingsSectionComponent {
   readonly summary = input('');
   readonly state = input<CohortSettingsSectionState>('idle');
   readonly tone = input<'default' | 'danger'>('default');
+  readonly redStateDot = input(false);
   readonly open = model(false);
 }
