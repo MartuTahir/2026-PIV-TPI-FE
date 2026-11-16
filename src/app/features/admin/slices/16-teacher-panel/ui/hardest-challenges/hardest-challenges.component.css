@@ -27,10 +27,10 @@
   min-width: 0;
 }
 
-/* The pager is centred under the list, for both views (list-views skill, section 2). */
+/* The pager sits under the list, for both views, with the room the other lists leave it (list-views
+   skill, section 2). It is not a flex item: the pager of the kit lays out its own row and must
+   take the whole width, or its buttons stack. */
 .pagination {
-  display: flex;
-  justify-content: center;
   padding-block: var(--space-4);
 }
 
