@@ -36134,6 +36134,117 @@
     "errors": {
       "title": "Credits could not be loaded",
       "authentication": "Your session is unavailable. Sign in again to view your credits."
+    },
+    "economy": {
+      "title": "Course credit economy",
+      "description": "Course position according to llm-service. Amounts are exact credits and are never recalculated on screen.",
+      "mode": {
+        "TRACKING": "Tracking mode",
+        "MANAGED": "Managed mode",
+        "unknown": "Unknown mode"
+      },
+      "finances": {
+        "total": "Total backing",
+        "institutional": "Institutional backing",
+        "teacher": "Teacher backing",
+        "assigned": "Assigned to students",
+        "market": "Committed to Market",
+        "frozen": "Frozen",
+        "distributable": "Available to distribute"
+      },
+      "requests": {
+        "title": "My contributions",
+        "hint": "A submitted contribution stays pending until an administrator approves it; only then does it back credits.",
+        "empty": "You have not requested any contribution in this course yet.",
+        "requested": "Requested (credits)",
+        "funded": "Backed (credits)",
+        "approval": "Status",
+        "backing": "Backing",
+        "actions": "Actions"
+      },
+      "approval": {
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected",
+        "CANCELLED": "Cancelled",
+        "unknown": "Unknown status"
+      },
+      "backing": {
+        "ACTIVE": "Active",
+        "FROZEN": "Frozen",
+        "REVIEW_REQUIRED": "Under review",
+        "RETIRED": "Retired",
+        "unknown": "Unknown backing"
+      },
+      "reason": {
+        "BACKING_INVALID": "The backing is no longer valid",
+        "CREDENTIAL_CHANGED": "The key changed",
+        "ECONOMIC_REVIEW": "Under economic review",
+        "unknown": "Reason not given"
+      },
+      "funding": {
+        "ADMIN": "Institutional",
+        "TEACHER": "Teacher",
+        "LEGACY_UNKNOWN": "Before tracking",
+        "unknown": "Unknown origin"
+      },
+      "acquisition": {
+        "FREE": "Free",
+        "DIRECT_PURCHASE": "Direct purchase",
+        "AUCTION": "Auction",
+        "LEGACY_UNKNOWN": "Before tracking",
+        "unknown": "Unknown acquisition"
+      },
+      "cancel": {
+        "action": "Cancel request",
+        "title": "Cancel the contribution request",
+        "evidence": "Reason for cancelling",
+        "confirm": "Confirm cancellation",
+        "saving": "Cancelling…",
+        "back": "Back"
+      },
+      "cancelled": {
+        "title": "Request cancelled",
+        "detail": "llm-service recorded the cancellation."
+      },
+      "requested": {
+        "title": "Contribution submitted",
+        "detail": "It is pending approval; it does not back credits yet."
+      },
+      "form": {
+        "title": "Request a contribution",
+        "description": "Back course credits with one of your personal keys. An administrator reviews the request before it applies.",
+        "credential": "Personal key",
+        "credentialPlaceholder": "Choose a key",
+        "credentialHint": "Only your active keys are listed; being listed does not guarantee it can back the contribution.",
+        "credentialRequired": "Choose the key that backs the contribution.",
+        "keysUnavailable": "We could not read your personal keys.",
+        "noKeys": "You have no active personal keys. Add one in My AI keys to request a contribution.",
+        "amount": "Amount in USD",
+        "amountHint": "Up to four decimals, with a dot. E.g.: 12.5",
+        "amountInvalid": "Enter an amount above zero, with a dot and up to four decimals.",
+        "evidence": "Reference or justification",
+        "evidenceHint": "Required. It is recorded with the request.",
+        "evidenceRequired": "Write a reference.",
+        "evidenceTooLong": "The reference can have up to {{ max }} characters.",
+        "submit": "Submit request",
+        "saving": "Submitting…"
+      },
+      "failure": {
+        "validation": "llm-service rejected the data. Check it and try again.",
+        "forbidden": "You are not allowed to do this in this course.",
+        "unavailable": "This course or request is not available.",
+        "credential": "The chosen key is unavailable or changed. Check it in My AI keys or choose another.",
+        "limitsRequired": "The course has no contribution limits yet. An administrator must set them first.",
+        "limitExhausted": "The amount exceeds the available contribution limit.",
+        "conflict": "The state changed while you were submitting. Check the list and try again.",
+        "unknownOutcome": "We do not know whether it arrived. Check the list; if it is not there, submit the same data again and it will not be duplicated."
+      },
+      "links": {
+        "label": "Related links",
+        "keys": "My AI keys",
+        "market": "Go to Market"
+      }
     }
   },
   "courseAiCredits": {

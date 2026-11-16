@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, Component, signal } from '@angular/core';
+import { ApplicationRef, Component, input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -24,11 +24,18 @@ import summary from '../../testing/credits/professor-summary.json';
 import students from '../../testing/credits/professor-students.json';
 import student from '../../testing/credits/professor-student.json';
 import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
+import { CourseCreditFundingComponent } from '../course-credit-funding/course-credit-funding.component';
 import { CohortAiCreditsPageComponent } from './cohort-ai-credits-page.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
 const BASE = '/api/llm/courses/' + summary.course_cohort_id + '/ai-consumption/credits';
 @Component({ selector: 'app-course-ai-header', template: '' })
 class HeaderStub {}
+/** The funding block reads the V2 economy on its own and has its own spec. */
+@Component({ selector: 'app-course-credit-funding', template: '' })
+class FundingStub {
+  readonly cohortId = input<string>();
+  readonly canWrite = input(false);
+}
 
 describe('CohortAiCreditsPageComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<CohortAiCreditsPageComponent>>;
@@ -94,8 +101,8 @@ describe('CohortAiCreditsPageComponent', () => {
       ],
     })
       .overrideComponent(CohortAiCreditsPageComponent, {
-        remove: { imports: [CourseAiHeaderComponent] },
-        add: { imports: [HeaderStub] },
+        remove: { imports: [CourseAiHeaderComponent, CourseCreditFundingComponent] },
+        add: { imports: [HeaderStub, FundingStub] },
       })
       .compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -397,6 +404,16 @@ describe('CohortAiCreditsPageComponent', () => {
     await load();
     expect(text()).not.toContain('Acciones');
     expect(text()).not.toContain('Cargar créditos');
+  });
+  it('gives the funding block the course and the write membership of the page', async () => {
+    await load();
+    const funding = (): FundingStub =>
+      fixture.debugElement.query(By.directive(FundingStub)).componentInstance as FundingStub;
+    expect(funding().cohortId()).toBe(summary.course_cohort_id);
+    expect(funding().canWrite()).toBe(false);
+    canWrite.set(true);
+    fixture.detectChanges();
+    expect(funding().canWrite()).toBe(true);
   });
   it('leaves the row actions out in a course without budget, which the administration explains', async () => {
     canWrite.set(true);

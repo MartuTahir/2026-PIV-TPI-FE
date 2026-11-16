@@ -129,6 +129,10 @@
       [rosterComplete]="!roster.error() && roster.value()?.complete === true"
       (saved)="refreshAfterWrite()"
     />
+    <app-course-credit-funding
+      [cohortId]="context.query()?.cohortId"
+      [canWrite]="context.canWrite()"
+    />
     <section
       class="students"
       aria-labelledby="credit-students-title"

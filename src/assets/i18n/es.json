@@ -36134,6 +36134,117 @@
     "errors": {
       "title": "No se pudieron cargar los créditos",
       "authentication": "Tu sesión no está disponible. Volvé a iniciar sesión para consultar tus créditos."
+    },
+    "economy": {
+      "title": "Economía de créditos del curso",
+      "description": "Posición del curso según llm-service. Los montos son créditos exactos y no se recalculan en pantalla.",
+      "mode": {
+        "TRACKING": "Modo seguimiento",
+        "MANAGED": "Modo gestionado",
+        "unknown": "Modo desconocido"
+      },
+      "finances": {
+        "total": "Respaldo total",
+        "institutional": "Respaldo institucional",
+        "teacher": "Respaldo docente",
+        "assigned": "Asignado a estudiantes",
+        "market": "Comprometido en Mercado",
+        "frozen": "Congelado",
+        "distributable": "Disponible para repartir"
+      },
+      "requests": {
+        "title": "Mis aportes",
+        "hint": "Un aporte enviado queda pendiente hasta que un administrador lo apruebe; recién entonces respalda créditos.",
+        "empty": "Todavía no pediste ningún aporte en este curso.",
+        "requested": "Pedido (créditos)",
+        "funded": "Respaldado (créditos)",
+        "approval": "Estado",
+        "backing": "Respaldo",
+        "actions": "Acciones"
+      },
+      "approval": {
+        "PENDING": "Pendiente",
+        "APPROVED": "Aprobado",
+        "REJECTED": "Rechazado",
+        "CANCELLED": "Cancelado",
+        "unknown": "Estado desconocido"
+      },
+      "backing": {
+        "ACTIVE": "Activo",
+        "FROZEN": "Congelado",
+        "REVIEW_REQUIRED": "En revisión",
+        "RETIRED": "Retirado",
+        "unknown": "Respaldo desconocido"
+      },
+      "reason": {
+        "BACKING_INVALID": "El respaldo dejó de ser válido",
+        "CREDENTIAL_CHANGED": "La clave cambió",
+        "ECONOMIC_REVIEW": "En revisión económica",
+        "unknown": "Motivo no informado"
+      },
+      "funding": {
+        "ADMIN": "Institucional",
+        "TEACHER": "Docente",
+        "LEGACY_UNKNOWN": "Anterior al seguimiento",
+        "unknown": "Origen desconocido"
+      },
+      "acquisition": {
+        "FREE": "Gratuito",
+        "DIRECT_PURCHASE": "Compra directa",
+        "AUCTION": "Subasta",
+        "LEGACY_UNKNOWN": "Anterior al seguimiento",
+        "unknown": "Adquisición desconocida"
+      },
+      "cancel": {
+        "action": "Cancelar pedido",
+        "title": "Cancelar el pedido de aporte",
+        "evidence": "Motivo de la cancelación",
+        "confirm": "Confirmar cancelación",
+        "saving": "Cancelando…",
+        "back": "Volver"
+      },
+      "cancelled": {
+        "title": "Pedido cancelado",
+        "detail": "llm-service registró la cancelación."
+      },
+      "requested": {
+        "title": "Aporte enviado",
+        "detail": "Quedó pendiente de aprobación; todavía no respalda créditos."
+      },
+      "form": {
+        "title": "Pedir un aporte",
+        "description": "Respaldá créditos del curso con una de tus claves personales. Un administrador revisa el pedido antes de aplicarlo.",
+        "credential": "Clave personal",
+        "credentialPlaceholder": "Elegí una clave",
+        "credentialHint": "Solo se listan tus claves activas; que figure no garantiza que sea apta para el aporte.",
+        "credentialRequired": "Elegí la clave que respalda el aporte.",
+        "keysUnavailable": "No pudimos leer tus claves personales.",
+        "noKeys": "No tenés claves personales activas. Cargá una en Mis claves de IA para pedir un aporte.",
+        "amount": "Monto en USD",
+        "amountHint": "Hasta cuatro decimales, con punto. Ej.: 12.5",
+        "amountInvalid": "Ingresá un monto mayor a cero, con punto y hasta cuatro decimales.",
+        "evidence": "Referencia o justificación",
+        "evidenceHint": "Obligatoria. Queda registrada junto al pedido.",
+        "evidenceRequired": "Escribí una referencia.",
+        "evidenceTooLong": "La referencia puede tener hasta {{ max }} caracteres.",
+        "submit": "Enviar pedido",
+        "saving": "Enviando…"
+      },
+      "failure": {
+        "validation": "llm-service rechazó los datos. Revisalos y volvé a intentar.",
+        "forbidden": "No tenés permiso para esta acción en este curso.",
+        "unavailable": "Este curso o pedido no está disponible.",
+        "credential": "La clave elegida no está disponible o cambió. Revisala en Mis claves de IA o elegí otra.",
+        "limitsRequired": "El curso todavía no tiene límites de aportes. Un administrador debe definirlos antes.",
+        "limitExhausted": "El monto supera el límite de aportes disponible.",
+        "conflict": "El estado cambió mientras enviabas. Revisá la lista y volvé a intentar.",
+        "unknownOutcome": "No sabemos si llegó. Revisá la lista; si no aparece, volvé a enviar los mismos datos y no se duplicará."
+      },
+      "links": {
+        "label": "Enlaces relacionados",
+        "keys": "Mis claves de IA",
+        "market": "Ir al Mercado"
+      }
     }
   },
   "courseAiCredits": {

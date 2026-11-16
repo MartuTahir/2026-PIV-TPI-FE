@@ -62,6 +62,7 @@ import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/cour
 import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
+import { CourseCreditFundingComponent } from '../course-credit-funding/course-credit-funding.component';
 
 type CreditField = 'allocated' | 'consumed' | 'available';
 /** Sortable credit columns and the exact backend amount each one orders by. */
@@ -104,6 +105,7 @@ interface CreditStudent {
     CreditAmountComponent,
     HelpHintComponent,
     CourseCreditAdministrationComponent,
+    CourseCreditFundingComponent,
   ],
   providers: [CourseAiCreditCursorStore],
   templateUrl: './cohort-ai-credits-page.component.html',
