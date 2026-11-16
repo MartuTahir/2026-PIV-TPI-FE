@@ -389,12 +389,24 @@ export class ChallengesService {
    * @param payload Challenge creation payload.
    * @param options Optional request options, e.g. silencing the global toast when the form shows
    *   the failure itself.
+   * @param idempotencyKey Key of this logical creation. Repeating it with the same payload after an
+   *   ambiguous failure replays the original answer instead of creating a second draft; omit it and
+   *   the engine creates a new challenge every time.
    */
   createChallenge(
     payload: CreateChallengeRequest,
     options?: RequestOptions,
+    idempotencyKey?: string,
   ): Observable<Challenge> {
-    return this.httpService.post<Challenge>(this.endpoint, withWritableSettings(payload), options);
+    return this.httpService.post<Challenge>(this.endpoint, withWritableSettings(payload), {
+      ...options,
+      headers: idempotencyKey
+        ? {
+            ...(options?.headers as Record<string, string> | undefined),
+            'Idempotency-Key': idempotencyKey,
+          }
+        : options?.headers,
+    });
   }
 
   /** Motor provisions the workspace before returning the opened attempt. */

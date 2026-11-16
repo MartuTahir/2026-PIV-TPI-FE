@@ -34,6 +34,7 @@ import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { GRADING_PLAN_ENABLED } from '../../practical-challenges/data-access/grading-plan.flag';
@@ -558,6 +559,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   /** Submission state signals */
   readonly submitting = signal(false);
+
+  /**
+   * Key of the creation in flight. A retry after an ambiguous failure (a timeout, a lost answer)
+   * reuses it, so the engine replays the original answer instead of creating a second draft. A
+   * payload the author changed is a new creation, and gets a new key.
+   */
+  private creationKey: { key: string; payload: string } | null = null;
   readonly hasSubmitted = this.form.hasSubmitted;
   readonly errorMessage = signal('');
   readonly refused = this.form.refused;
@@ -1020,7 +1028,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     // The callout below the tabs shows every failure, so the global toast would only repeat it.
     const options = { context: skipErrorToast() };
     this.challengesService
-      .createChallenge(payload, options)
+      .createChallenge(payload, options, this.idempotencyKeyFor(payload))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: createdChallenge => {
@@ -1053,6 +1061,18 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           }
         },
       });
+  }
+
+  /**
+   * Key for this creation: the same one while the author retries the same payload, a fresh one as
+   * soon as the payload changes, because that is a different challenge.
+   */
+  private idempotencyKeyFor(payload: CreateChallengeRequest): string {
+    const serialized = JSON.stringify(payload);
+    if (this.creationKey?.payload !== serialized) {
+      this.creationKey = { key: generateUuidV4(), payload: serialized };
+    }
+    return this.creationKey.key;
   }
 
   /**
