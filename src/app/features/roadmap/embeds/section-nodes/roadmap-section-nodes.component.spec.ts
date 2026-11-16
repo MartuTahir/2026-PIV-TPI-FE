@@ -1740,7 +1740,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       );
       expect(buttons.map(button => button.textContent?.trim())).toEqual([
         'Cancelar',
-        'Eliminar material',
+        'Eliminar recurso',
       ]);
       buttons[1].click();
       fixture.detectChanges();
@@ -1833,7 +1833,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       );
       expect(buttons.map(button => button.textContent?.trim())).toEqual([
         'Cancelar',
-        'Eliminar material',
+        'Eliminar recurso',
       ]);
       buttons[1].click();
       fixture.detectChanges();
@@ -1994,7 +1994,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       );
       expect(buttons.map(button => button.textContent?.trim())).toEqual([
         'Cancelar',
-        'Eliminar nodo y material',
+        'Eliminar nodo y recurso',
       ]);
       buttons[1].click();
       fixture.detectChanges();
@@ -2040,7 +2040,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
       const dialog = document.body.querySelector('generic-modal');
       expect(dialog?.textContent).toContain('Desafío que lo pide');
-      expect(dialog?.textContent).toContain('Se va a eliminar el nodo y el material');
+      expect(dialog?.textContent).toContain('Se va a eliminar el nodo y el recurso');
       expect(document.body.querySelector('generic-confirm-modal')).toBeNull();
     });
 
