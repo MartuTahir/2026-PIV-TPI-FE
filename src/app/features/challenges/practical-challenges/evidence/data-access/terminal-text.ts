@@ -74,3 +74,31 @@ export function consoleText(entries: readonly ConsoleLogEntry[]): string {
     })
     .join('\n');
 }
+
+/** One expression typed in the DevTools console of the preview, with what it returned. */
+export interface DevtoolsCommandEntry {
+  readonly expression?: string;
+  readonly resultType?: string;
+  readonly resultPreview?: string;
+  readonly exception?: boolean;
+}
+
+/**
+ * A DevTools console expression as terminal lines: `> expression`, then `< result` (the preview, or
+ * the type when there is no preview), or `✖ error` when it threw. Without any result field the
+ * response never arrived, so `noResult` is written instead.
+ * @param entry the expression and its recorded outcome
+ * @param noResult the text for an expression whose result was not recorded
+ * @returns the text to show in a terminal-like block
+ */
+export function devtoolsCommandText(entry: DevtoolsCommandEntry, noResult: string): string {
+  const input = `> ${cleanTerminalText(entry.expression ?? '')}`;
+  const detail = entry.resultPreview ?? entry.resultType;
+  if (entry.exception === true) {
+    return `${input}\n✖ ${cleanTerminalText(detail ?? '')}`;
+  }
+  if (detail !== undefined) {
+    return `${input}\n< ${cleanTerminalText(detail)}`;
+  }
+  return `${input}\n${noResult}`;
+}

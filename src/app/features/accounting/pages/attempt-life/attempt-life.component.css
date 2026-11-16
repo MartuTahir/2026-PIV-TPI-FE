@@ -55,3 +55,16 @@
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
 }
+
+.account-error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+  margin-top: var(--space-1);
+}
+
+.account-error-text {
+  color: var(--accent-danger);
+  font-size: var(--fs-small);
+}

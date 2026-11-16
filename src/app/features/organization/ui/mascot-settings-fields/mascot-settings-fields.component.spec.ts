@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { GENERIC_MASCOTS } from '@2026-p4-fe/ui';
+
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { MASCOT_SETTINGS_OFF, MascotSettings } from '../../../../core/mascot/mascot.models';
 import { MascotSettingsFieldsComponent } from './mascot-settings-fields.component';
@@ -21,10 +23,13 @@ describe('MascotSettingsFieldsComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  async function setup(value: MascotSettings = MASCOT_SETTINGS_OFF): Promise<Harness> {
+  async function setup(
+    value: MascotSettings = MASCOT_SETTINGS_OFF,
+    dictionary: Record<string, string> = {},
+  ): Promise<Harness> {
     TestBed.configureTestingModule({
       imports: [MascotSettingsFieldsComponent],
-      providers: [provideFakeI18n()],
+      providers: [provideFakeI18n(dictionary)],
     });
     const fixture = TestBed.createComponent(MascotSettingsFieldsComponent);
     fixture.componentRef.setInput('value', value);
@@ -44,7 +49,7 @@ describe('MascotSettingsFieldsComponent', () => {
     });
   });
 
-  it('offers "no mascot" and the robot, and has no on/off switch', async () => {
+  it('offers "no mascot" and every mascot of the UI kit, and has no on/off switch', async () => {
     const { fixture } = await setup();
     const element = fixture.nativeElement as HTMLElement;
 
@@ -53,7 +58,31 @@ describe('MascotSettingsFieldsComponent', () => {
     expect(element.querySelectorAll('generic-checkbox')).toHaveLength(3);
     const text = element.textContent ?? '';
     expect(text).toContain('mascot.settings.none');
-    expect(text).toContain('mascot.kinds.robot');
+    for (const option of GENERIC_MASCOTS) {
+      expect(text).toContain(option.label);
+    }
+  });
+
+  it('shows the translated name of a mascot when there is one', async () => {
+    const { fixture } = await setup(MASCOT_SETTINGS_OFF, { 'mascot.kinds.dev': 'Developer' });
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('Developer');
+    expect(text).not.toContain('Desarrollador');
+  });
+
+  it('previews the picked mascot, and nothing while there is none', async () => {
+    const { fixture, component } = await setup();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.preview generic-mascot')).toBeNull();
+
+    component.pick('DOCKER');
+    await fixture.whenStable();
+    expect(element.querySelector('.preview svg')?.getAttribute('data-kind')).toBe('DOCKER');
+
+    component.pick('NONE');
+    await fixture.whenStable();
+    expect(element.querySelector('.preview')).toBeNull();
   });
 
   it('checks every place when a mascot is picked', async () => {
@@ -67,6 +96,14 @@ describe('MascotSettingsFieldsComponent', () => {
       forStudents: true,
       forStaff: true,
     });
+  });
+
+  it('picks a mascot that only the UI kit knows about', async () => {
+    const { component, current } = await setup();
+
+    component.pick('DOCKER');
+
+    expect(current().mascot).toBe('DOCKER');
   });
 
   it('keeps the places that were unchecked when the mascot changes while it is on', async () => {

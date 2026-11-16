@@ -18,7 +18,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { toNumber } from '../../data-access/attempt-feedback.rules';
 import { GradeAdjustments, GradeChange, ReviewError } from '../../data-access/code-review.models';
-import { readGradeDraft } from '../../data-access/grade-adjustment.rules';
+import { integritySanction, readGradeDraft } from '../../data-access/grade-adjustment.rules';
 import { GradeAdjustmentFormComponent } from '../grade-adjustment-form/grade-adjustment-form.component';
 
 /** Failures of a grade request that have their own explanation. */
@@ -87,6 +87,8 @@ export class GradeAdjustActionComponent {
   readonly canConfirm = computed(() => this.draft().change !== null && !this.busy());
 
   /** "Nota vigente: 80 (revisión 2)" once a teacher confirmed one; nothing before. */
+  /** The automatic 0 of the integrity sanction, while it is the grade in force. */
+  readonly integrityGrade = computed(() => integritySanction(this.gradeAdjustments()));
   readonly gradeLine = computed<string | null>(() => {
     const info = this.gradeAdjustments();
     const quality = this.currentQuality();

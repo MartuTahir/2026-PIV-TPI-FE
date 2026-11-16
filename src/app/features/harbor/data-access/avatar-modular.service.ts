@@ -63,6 +63,66 @@ const BASE_MIXED = 'assets/harbor/cosmetics/mixed/';
 const BASE_PETS = 'assets/harbor/mascotas/';
 const BASE_STARS = 'assets/harbor/cosmetics/stars/';
 
+const PRELOAD_JERSEYS = [
+  'Jersey_Belgrano',
+  'Jersey_River',
+  'Jersey_Independiente',
+  'Jersey_MercadoLibre',
+] as const;
+
+const PRELOAD_BODY_CLASSES = [
+  ...PRELOAD_JERSEYS,
+  'Knight',
+  'Barbarian',
+  'Mage',
+  'Ranger',
+  'Rogue',
+  'Rogue_Hooded',
+  'Mannequin',
+] as const;
+
+const PRELOAD_BACK_GEAR = [
+  'guitar_A.gltf',
+  'guitar_B.gltf',
+  'shield_badge.gltf',
+  'shield_badge_color.gltf',
+  'shield_round.gltf',
+  'shield_round_barbarian.gltf',
+  'shield_round_color.gltf',
+  'shield_spikes.gltf',
+  'shield_square.gltf',
+  'Skeleton_Shield_Small_A.gltf',
+  'Skeleton_Shield_Large_A.gltf',
+] as const;
+
+const PRELOAD_HAND_GEAR = [
+  'sword_1handed.gltf',
+  'sword_2handed.gltf',
+  'axe_1handed.gltf',
+  'axe_2handed.gltf',
+  'dagger.gltf',
+  'staff.gltf',
+  'wand.gltf',
+  'bow_withString.gltf',
+  'crossbow_1handed.gltf',
+  'Skeleton_Blade.gltf',
+  'Skeleton_Axe.gltf',
+  'Skeleton_Staff.gltf',
+  'Skeleton_Crossbow.gltf',
+  'mug_full.gltf',
+  'puzzlecube_complete.gltf',
+] as const;
+
+const PRELOAD_HEAD_STARS = ['yellow', 'blue', 'green', 'red'] as const;
+const PRELOAD_HEAD_FLOWERS = ['flax_flower_A.gltf', 'flax_flower_B.gltf'] as const;
+const PRELOAD_HEAD_CLASSES = [
+  'Knight',
+  'Barbarian',
+  'Skeleton_Warrior',
+  'Skeleton_Mage',
+  'Skeleton_Rogue',
+] as const;
+
 /** Assembled character ready to enter the scene.. */
 export interface AvatarBuild {
   /** Player group (rig + modular parts + cosmetics + flying pet). */
@@ -115,6 +175,7 @@ export class AvatarModularService {
   private readonly petPromises = new Map<string, Promise<THREE.Group | null>>();
   private readonly petClips = new Map<string, THREE.AnimationClip[]>();
   private readonly starsCache = new Map<string, THREE.Group | null>();
+  private readonly starPromises = new Map<string, Promise<THREE.Group | null>>();
   private readonly faceGeomCache = new Map<string, THREE.BufferGeometry>();
   private readonly legGeomCache = new Map<
     string,
@@ -122,6 +183,12 @@ export class AvatarModularService {
   >();
   private bullGltfPromise: Promise<GLTF | null> | null = null;
   private preloadingStarted = false;
+  private readonly preloadedCategories = new Set<string>();
+  private readonly preloadedSubtabs = new Set<string>();
+  private readonly queuedPreloadTasks: (() => Promise<unknown>)[] = [];
+  private activePreloadWorkers = 0;
+  private readonly MAX_CONCURRENT_PRELOADS = 2;
+  protected preloadTaskDelayMs = 0;
   private readonly hatsCache = new Map<
     string,
     { hMesh?: THREE.SkinnedMesh; vMesh?: THREE.SkinnedMesh; bMesh?: THREE.SkinnedMesh }
@@ -150,6 +217,7 @@ export class AvatarModularService {
   constructor() {
     this.destroyRef.onDestroy(() => {
       if (this.saveTimer) clearTimeout(this.saveTimer);
+      this.queuedPreloadTasks.length = 0;
     });
   }
 
@@ -179,31 +247,303 @@ export class AvatarModularService {
     }
   }
 
-  /** Pre-warms character rigs and pets in the background when the avatar editor opens. */
+  /**
+   * Enqueues background preload tasks with bounded concurrency (max 2 parallel requests)
+   * and short delays between tasks, ensuring the browser network pool is never choked
+   * and the server is never overloaded.
+   */
+  private enqueuePreloadTasks(tasks: (() => Promise<unknown>)[], highPriority = false): void {
+    if (highPriority) {
+      this.queuedPreloadTasks.unshift(...tasks);
+    } else {
+      this.queuedPreloadTasks.push(...tasks);
+    }
+    this.pumpPreloadQueue();
+  }
+
+  private pumpPreloadQueue(): void {
+    while (
+      this.activePreloadWorkers < this.MAX_CONCURRENT_PRELOADS &&
+      this.queuedPreloadTasks.length > 0
+    ) {
+      const task = this.queuedPreloadTasks.shift();
+      if (!task) break;
+      this.activePreloadWorkers++;
+      void (async (): Promise<void> => {
+        try {
+          await task();
+        } catch {
+          // Failure in background warmup must never throw or disrupt user flows.
+        } finally {
+          this.activePreloadWorkers--;
+          if (this.preloadTaskDelayMs > 0 && this.queuedPreloadTasks.length > 0) {
+            setTimeout((): void => {
+              this.pumpPreloadQueue();
+            }, this.preloadTaskDelayMs);
+          } else {
+            this.pumpPreloadQueue();
+          }
+        }
+      })();
+    }
+  }
+
+  /** Awaits until all queued preload tasks have completed. Useful for test suites or full prewarm. */
+  async flushPreloadQueue(): Promise<void> {
+    while (this.queuedPreloadTasks.length > 0 || this.activePreloadWorkers > 0) {
+      this.pumpPreloadQueue();
+      await new Promise<void>((resolve): void => {
+        setTimeout(resolve, 5);
+      });
+    }
+  }
+
+  /**
+   * Pre-warms the core avatar editor assets (all football jerseys / remeras,
+   * popular accessories, and base character archetypes) with bounded
+   * concurrency (max 2 workers) so as not to saturate network bandwidth or server capacity.
+   */
   preloadEditorAssets(): void {
     if (this.preloadingStarted) return;
     this.preloadingStarted = true;
-    const classes = [
+
+    // 1. High-priority editor targets: all football jerseys (remeras) and most common accessories
+    const popularAccessories: (() => Promise<unknown>)[] = [
+      (): Promise<unknown> => this.loadMixedGltf('guitar_A.gltf'),
+      (): Promise<unknown> => this.loadMixedGltf('guitar_B.gltf'),
+      (): Promise<unknown> => this.loadGearGltf('shield_badge.gltf'),
+      (): Promise<unknown> => this.loadGearGltf('shield_round.gltf'),
+      (): Promise<unknown> => this.loadGearGltf('sword_1handed.gltf'),
+      (): Promise<unknown> => this.loadGearGltf('axe_1handed.gltf'),
+      (): Promise<unknown> => this.loadGearGltf('bow_withString.gltf'),
+      (): Promise<unknown> => this.loadStar('yellow'),
+    ];
+
+    // 2. Base character archetypes
+    const coreClasses = [
       'Knight',
       'Barbarian',
       'Mage',
       'Ranger',
       'Rogue',
-      'Rogue_Hooded',
       'Mannequin',
-      'Skeleton_Warrior',
-      'Skeleton_Mage',
-      'Skeleton_Rogue',
-      'Skeleton_Minion',
+      'Rogue_Hooded',
     ];
-    void (async (): Promise<void> => {
-      for (const cls of classes) {
-        await this.getClass(cls);
+
+    const tasks: (() => Promise<unknown>)[] = [
+      ...PRELOAD_JERSEYS.map(
+        (cls: string): (() => Promise<unknown>) =>
+          (): Promise<unknown> =>
+            this.getClass(cls),
+      ),
+      ...popularAccessories,
+      ...coreClasses.map(
+        (cls: string): (() => Promise<unknown>) =>
+          (): Promise<unknown> =>
+            this.getClass(cls),
+      ),
+    ];
+
+    this.enqueuePreloadTasks(tasks, false);
+
+    // 3. Common pets loaded subsequently in idle queue
+    const commonPets = ['fox', 'penguin', 'chicken', 'owl', 'drone', 'robot'];
+    const petTasks: (() => Promise<unknown>)[] = commonPets
+      .filter((id: string): boolean => Boolean(PET_GLB[id]))
+      .map(
+        (id: string): (() => Promise<unknown>) =>
+          (): Promise<unknown> =>
+            this.loadPet(id, 'A'),
+      );
+    this.enqueuePreloadTasks(petTasks, false);
+  }
+
+  private buildBackGearPreloadTasks(): (() => Promise<unknown>)[] {
+    return PRELOAD_BACK_GEAR.map(
+      (file: string): (() => Promise<unknown>) =>
+        (): Promise<unknown> =>
+          file.startsWith('guitar_') ? this.loadMixedGltf(file) : this.loadGearGltf(file),
+    );
+  }
+
+  private buildHandGearPreloadTasks(): (() => Promise<unknown>)[] {
+    return PRELOAD_HAND_GEAR.map(
+      (file: string): (() => Promise<unknown>) =>
+        (): Promise<unknown> =>
+          file === 'puzzlecube_complete.gltf' ? this.loadMixedGltf(file) : this.loadGearGltf(file),
+    );
+  }
+
+  private buildHeadPreloadTasks(): (() => Promise<unknown>)[] {
+    return [
+      ...PRELOAD_HEAD_STARS.map(
+        (color: string): (() => Promise<unknown>) =>
+          (): Promise<unknown> =>
+            this.loadStar(color),
+      ),
+      ...PRELOAD_HEAD_FLOWERS.map(
+        (file: string): (() => Promise<unknown>) =>
+          (): Promise<unknown> =>
+            this.loadMixedGltf(file),
+      ),
+      ...PRELOAD_HEAD_CLASSES.map(
+        (cls: string): (() => Promise<unknown>) =>
+          (): Promise<unknown> =>
+            this.getClass(cls),
+      ),
+    ];
+  }
+
+  /**
+   * Warms up assets specific to an editor category when the user focuses or switches tabs,
+   * giving on-demand responsiveness without downloading entire catalogues upfront.
+   */
+  preloadCategory(category: string): void {
+    if (this.preloadedCategories.has(category)) return;
+    this.preloadedCategories.add(category);
+
+    const tasks: (() => Promise<unknown>)[] = [];
+
+    switch (category) {
+      case 'body': {
+        tasks.push(
+          ...PRELOAD_BODY_CLASSES.map(
+            (cls: string): (() => Promise<unknown>) =>
+              (): Promise<unknown> =>
+                this.getClass(cls),
+          ),
+        );
+        break;
       }
-      for (const petId of Object.keys(PET_GLB)) {
-        await this.loadPet(petId, 'A');
+      case 'back': {
+        tasks.push(...this.buildBackGearPreloadTasks());
+        break;
       }
-    })();
+      case 'hands': {
+        tasks.push(...this.buildHandGearPreloadTasks());
+        break;
+      }
+      case 'head': {
+        tasks.push(...this.buildHeadPreloadTasks());
+        break;
+      }
+      case 'pet': {
+        for (const petId of Object.keys(PET_GLB)) {
+          tasks.push((): Promise<unknown> => this.loadPet(petId, 'A'));
+        }
+        break;
+      }
+    }
+
+    if (tasks.length > 0) {
+      this.enqueuePreloadTasks(tasks, true);
+    }
+  }
+
+  /**
+   * Prioritizes warming up items belonging to a specific subtab (e.g. topStyle / remeras,
+   * backItem, rightHandItem) at the front of the queue when that subtab is opened.
+   */
+  preloadSubtab(subtab: string): void {
+    if (this.preloadedSubtabs.has(subtab)) return;
+    this.preloadedSubtabs.add(subtab);
+
+    const tasks: (() => Promise<unknown>)[] = [];
+    switch (subtab) {
+      case 'topStyle': {
+        tasks.push(
+          ...PRELOAD_JERSEYS.map(
+            (j: string): (() => Promise<unknown>) =>
+              (): Promise<unknown> =>
+                this.getClass(j),
+          ),
+        );
+        break;
+      }
+      case 'backItem': {
+        tasks.push(...this.buildBackGearPreloadTasks());
+        break;
+      }
+      case 'rightHandItem':
+      case 'leftHandItem': {
+        tasks.push(...this.buildHandGearPreloadTasks());
+        break;
+      }
+      case 'headItem': {
+        tasks.push(...this.buildHeadPreloadTasks());
+        break;
+      }
+    }
+
+    if (tasks.length > 0) {
+      this.enqueuePreloadTasks(tasks, true);
+    }
+  }
+
+  /**
+   * Preloads a single item on hover or focus so by the time the user clicks,
+   * the 3D model is already downloaded or in flight.
+   */
+  preloadSingleItem(subtab: string, value: string): void {
+    if (!value || value === 'none') return;
+    const task = this.resolveItemTask(subtab, value);
+    if (task) {
+      this.enqueuePreloadTasks([task], true);
+    }
+  }
+
+  private resolveItemTask(subtab: string, value: string): (() => Promise<unknown>) | null {
+    if (!value || value === 'none') return null;
+    switch (subtab) {
+      case 'topStyle':
+      case 'characterClass':
+      case 'headStyle':
+      case 'pantsStyle':
+      case 'shoesStyle': {
+        const cls = value === 'sneakers' ? 'Rogue' : value;
+        return (): Promise<unknown> => this.getClass(cls);
+      }
+      case 'backItem': {
+        if (value === 'guitar') {
+          return (): Promise<unknown> => this.loadMixedGltf('guitar_A.gltf');
+        }
+        if (value.endsWith('.gltf')) {
+          if (value.startsWith('guitar_')) {
+            return (): Promise<unknown> => this.loadMixedGltf(value);
+          }
+          return (): Promise<unknown> => this.loadGearGltf(value);
+        }
+        return null;
+      }
+      case 'rightHandItem':
+      case 'leftHandItem': {
+        if (value === 'puzzlecube_complete.gltf') {
+          return (): Promise<unknown> => this.loadMixedGltf(value);
+        }
+        if (value.endsWith('.gltf')) {
+          return (): Promise<unknown> => this.loadGearGltf(value);
+        }
+        return null;
+      }
+      case 'headItem': {
+        if (value === 'helmet') return (): Promise<unknown> => this.getClass('Knight');
+        if (value === 'bear_hat') return (): Promise<unknown> => this.getClass('Barbarian');
+        if (value === 'skel_helmet')
+          return (): Promise<unknown> => this.getClass('Skeleton_Warrior');
+        if (value === 'skel_mage_hat')
+          return (): Promise<unknown> => this.getClass('Skeleton_Mage');
+        if (value === 'skel_hood') return (): Promise<unknown> => this.getClass('Skeleton_Rogue');
+        if (value === 'flower_antennae')
+          return (): Promise<unknown> => this.loadMixedGltf('flax_flower_A.gltf');
+        if (value.startsWith('star_')) return (): Promise<unknown> => this.loadStar('yellow');
+        return null;
+      }
+      case 'pet': {
+        return (): Promise<unknown> => this.loadPet(value, 'A');
+      }
+      default:
+        return null;
+    }
   }
 
   /** Config saved by the avatar editor; `null` when the student has no character yet. */
@@ -278,6 +618,7 @@ export class AvatarModularService {
     this.petPromises.clear();
     this.petClips.clear();
     this.starsCache.clear();
+    this.starPromises.clear();
     this.faceGeomCache.clear();
     this.legGeomCache.clear();
     this.hatsCache.clear();
@@ -413,7 +754,6 @@ export class AvatarModularService {
         this.classCache.set(className, gltf);
         return gltf;
       } catch {
-        this.classCache.set(className, null);
         return null;
       } finally {
         this.classPromises.delete(className);
@@ -439,7 +779,6 @@ export class AvatarModularService {
         this.mixed.set(fileName, gltf.scene);
         return gltf.scene;
       } catch {
-        this.mixed.set(fileName, null);
         return null;
       } finally {
         this.mixedPromises.delete(fileName);
@@ -487,7 +826,6 @@ export class AvatarModularService {
           this.petsCache.set(key, src);
           return src;
         } catch {
-          this.petsCache.set(key, null);
           return null;
         } finally {
           this.petPromises.delete(key);
@@ -953,7 +1291,10 @@ export class AvatarModularService {
 
     this.bullGltfPromise ??= this.loader
       .loadAsync(BASE_PETS + 'bull.glb')
-      .catch((): GLTF | null => null);
+      .catch((): GLTF | null => {
+        this.bullGltfPromise = null;
+        return null;
+      });
     void this.bullGltfPromise.then(bullGltf => {
       if (!bullGltf) return;
       const bull = SkeletonUtils.clone(bullGltf.scene) as THREE.Group;
@@ -1005,20 +1346,27 @@ export class AvatarModularService {
     };
   }
 
-  private async loadStar(color: string): Promise<THREE.Group | null> {
+  private loadStar(color: string): Promise<THREE.Group | null> {
     const hit = this.starsCache.get(color);
-    if (hit !== undefined) return hit;
-    try {
-      const gltf = await this.loader.loadAsync(BASE_STARS + 'star_' + color + '.gltf');
-      gltf.scene.traverse(c => {
-        if ((c as THREE.Mesh).isMesh) c.castShadow = true;
-      });
-      this.starsCache.set(color, gltf.scene);
-      return gltf.scene;
-    } catch {
-      this.starsCache.set(color, null);
-      return null;
-    }
+    if (hit !== undefined) return Promise.resolve(hit);
+    const existing = this.starPromises.get(color);
+    if (existing) return existing;
+    const p = (async (): Promise<THREE.Group | null> => {
+      try {
+        const gltf = await this.loader.loadAsync(BASE_STARS + 'star_' + color + '.gltf');
+        gltf.scene.traverse(c => {
+          if ((c as THREE.Mesh).isMesh) c.castShadow = true;
+        });
+        this.starsCache.set(color, gltf.scene);
+        return gltf.scene;
+      } catch {
+        return null;
+      } finally {
+        this.starPromises.delete(color);
+      }
+    })();
+    this.starPromises.set(color, p);
+    return p;
   }
 
   private readonly loadStarScene: LoadSceneFn = async (fileName: string) => {
@@ -1720,7 +2068,6 @@ export class AvatarModularService {
         this.gearCache.set(fileName, gltf.scene);
         return gltf.scene;
       } catch {
-        this.gearCache.set(fileName, null);
         return null;
       } finally {
         this.gearPromises.delete(fileName);
@@ -1787,24 +2134,84 @@ export class AvatarModularService {
     return cachedGear ? cachedGear.clone(true) : null;
   }
 
+  /**
+   * Resolves the hand attachment slot (`handslotr` / `handslotl`).
+   * If the base rig only exposes the raw hand bone (`handr` / `handl`, as in `Mannequin.glb`),
+   * synthesizes the missing `handslot` child node with the standard KayKit grip offset and
+   * +/-90 deg Z rotation so held weapons point forward (+Y) with the blade edge downward (+X).
+   */
   private findHandSlot(model: THREE.Group, side: 'r' | 'l'): THREE.Object3D | null {
     // Three.js GLTFLoader sanitizes dotted node names: 'handslot.r' -> 'handslotr'.
-    const candidates =
+    const slotNames =
       side === 'r'
-        ? ['handslotr', 'handslot.r', 'handslot_r', 'handr', 'hand.r']
-        : ['handslotl', 'handslot.l', 'handslot_l', 'handl', 'hand.l'];
-    for (const name of candidates) {
+        ? ['handslotr', 'handslot.r', 'handslot_r']
+        : ['handslotl', 'handslot.l', 'handslot_l'];
+    for (const name of slotNames) {
       const obj = model.getObjectByName(name);
       if (obj) return obj;
     }
     let found: THREE.Object3D | null = null;
+    const slotPattern = new RegExp(`handslot[._-]?${side}$`, 'i');
     model.traverse(node => {
-      if (!found && node.name) {
-        const n = node.name.toLowerCase();
-        if (n.includes('handslot') && (n.includes(side) || n.endsWith(side))) found = node;
+      if (!found && node.name && slotPattern.test(node.name)) {
+        found = node;
       }
     });
-    return found;
+    if (found) return found;
+
+    const handBoneNames = side === 'r' ? ['handr', 'hand.r'] : ['handl', 'hand.l'];
+    for (const boneName of handBoneNames) {
+      const handBone = model.getObjectByName(boneName);
+      if (handBone) {
+        const slot = new THREE.Group();
+        slot.name = side === 'r' ? 'handslotr' : 'handslotl';
+        slot.position.set(0, 0.096125, -0.0575);
+        slot.rotation.set(0, 0, side === 'r' ? Math.PI / 2 : -Math.PI / 2);
+        handBone.add(slot);
+        return slot;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Aligns a loaded hand accessory within the target handslot frame so that:
+   * - In `handslotr` (+Y = Forward, +X = Downward, +Z = Outward Right) and
+   *   `handslotl` (+Y = Forward, +X = Upward, +Z = Outward Left),
+   *   every weapon points forward (`world +Z`) with its cutting edge or lower grip downward (`world -Y`),
+   *   and upright items stand vertically (`world +Y`).
+   */
+  private orientHandItem(item: THREE.Object3D, fileName: string, side: 'r' | 'l'): void {
+    if (fileName === 'axe_1handed.gltf') {
+      // Single-bit axe blade is modeled on -X; rotate 180 deg around Y in right hand so -X points downward.
+      item.rotation.set(0, side === 'r' ? Math.PI : 0, 0);
+    } else if (fileName === 'crossbow_1handed.gltf' || fileName === 'Skeleton_Crossbow.gltf') {
+      // Crossbow barrel is along +Z and top sight is +Y; align barrel forward (+Y) and sight upward.
+      item.rotation.set(-Math.PI / 2, 0, side === 'r' ? Math.PI / 2 : -Math.PI / 2);
+    } else if (fileName === 'bow_withString.gltf') {
+      // Bow riser faces +X and limbs span Z; align riser forward (+Y) and limbs vertically (+-X).
+      item.rotation.set(
+        side === 'r' ? -Math.PI / 2 : Math.PI / 2,
+        side === 'r' ? -Math.PI / 2 : Math.PI / 2,
+        0,
+      );
+    } else if (fileName === 'mug_full.gltf' || fileName === 'mug_empty.gltf') {
+      // Mug top is +Y and handle is +X; align top upward and mug body (-X) forward.
+      item.rotation.set(side === 'r' ? Math.PI : 0, 0, side === 'r' ? Math.PI / 2 : -Math.PI / 2);
+    } else if (
+      fileName === 'smokebomb.gltf' ||
+      fileName === 'mate_argentino' ||
+      fileName === 'rubber_duck' ||
+      fileName === 'energy_can' ||
+      fileName === 'pokeball'
+    ) {
+      // Upright handheld items (top at +Y, front at +Z); keep upright in the palm facing forward.
+      item.rotation.set(-Math.PI / 2, 0, side === 'r' ? Math.PI / 2 : -Math.PI / 2);
+    } else if (fileName.endsWith('.gltf')) {
+      // Blades, staffs, and wands have tip along +Y and sharp edge along +X (or crest along -X).
+      // In left handslot (+X = Upward), rotate 180 deg around Y so +X points downward.
+      item.rotation.set(0, side === 'l' ? Math.PI : 0, 0);
+    }
   }
 
   private async attachItems(
@@ -1829,11 +2236,17 @@ export class AvatarModularService {
 
     if (rHand) {
       while (rHand.children.length > 0) rHand.remove(rHand.children[0]);
-      if (rItem) rHand.add(rItem);
+      if (rItem) {
+        this.orientHandItem(rItem, config.rightHandItem, 'r');
+        rHand.add(rItem);
+      }
     }
     if (lHand) {
       while (lHand.children.length > 0) lHand.remove(lHand.children[0]);
-      if (lItem) lHand.add(lItem);
+      if (lItem) {
+        this.orientHandItem(lItem, config.leftHandItem, 'l');
+        lHand.add(lItem);
+      }
     }
   }
 

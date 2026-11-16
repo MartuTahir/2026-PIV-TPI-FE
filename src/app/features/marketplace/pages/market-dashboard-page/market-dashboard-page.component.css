@@ -188,10 +188,13 @@
 
 /* Both headings scroll with the page, like the preview. The kit's header sticks at the top of the
    viewport with the sticky layer (z-index 30, the shell bar's own); `.showcase` is a flex
-   container, so a static header would still honor that z-index and paint over the bar. */
+   container, so a static header would still honor that z-index and paint over the bar.
+   TODO(ui-kit#496): the kit header paints --bg-app, but the app shell panel is --bg-surface; a
+   static header needs no fill of its own, so it shows the panel. */
 generic-page-header {
   z-index: auto;
   position: static;
+  background: transparent;
 }
 
 .section-title {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { scrollPageToTop } from './scroll-to-top';
+import { scrollContainerOf, scrollMetrics, scrollPageToTop } from './scroll-to-top';
 
 describe('scrollPageToTop', () => {
   it('puts the scrolling ancestor of the page back at its top', () => {
@@ -24,6 +24,31 @@ describe('scrollPageToTop', () => {
     document.body.appendChild(page);
 
     expect(() => scrollPageToTop(page)).not.toThrow();
+    page.remove();
+  });
+});
+
+describe('scrollContainerOf', () => {
+  it('finds the shell panel that scrolls inside, and reads its offset', () => {
+    const panel = document.createElement('div');
+    panel.style.overflowY = 'auto';
+    const page = document.createElement('section');
+    panel.appendChild(page);
+    document.body.appendChild(panel);
+    panel.scrollTop = 80;
+
+    const target = scrollContainerOf(page);
+
+    expect(target).toBe(panel);
+    expect(scrollMetrics(target).top).toBe(panel.scrollTop);
+    panel.remove();
+  });
+
+  it('falls back to the window outside a shell', () => {
+    const page = document.createElement('section');
+    document.body.appendChild(page);
+
+    expect(scrollContainerOf(page)).toBe(window);
     page.remove();
   });
 });

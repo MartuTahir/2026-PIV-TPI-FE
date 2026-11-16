@@ -641,7 +641,7 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
   });
 
-  it('titles the content "Secciones" for a student', () => {
+  it('titles the content "Contenido del curso" for a student', () => {
     facade.setCohort({ ...mockCohort, professorRole: undefined });
     facade.setMembership({
       courseCohortId: mockCohort.id,
@@ -652,8 +652,27 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.tab-header-title-row')?.textContent).toContain('Secciones');
+    expect(host.querySelector('.tab-header-title-row')?.textContent).toContain(
+      'Contenido del curso',
+    );
     expect(host.querySelector('.tab-header-title-row app-help-hint')).toBeNull();
+  });
+
+  it('shows the content title to a student, not only to screen readers', () => {
+    facade.setCohort({ ...mockCohort, professorRole: undefined });
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    fixture.detectChanges();
+
+    const title = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-course-tab-header generic-title',
+    );
+    expect(title?.textContent?.trim()).toBe('Contenido del curso');
+    expect(title?.classList.contains('tpi-sr-only')).toBe(false);
   });
 
   it('tells a student what a locked section is waiting for, in its row', () => {
@@ -1608,6 +1627,87 @@ describe('CohortGeneralPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).not.toContain('Asignar profesores');
     expect(compiled.querySelector('app-professor-assignment-modal')).toBeNull();
+  });
+
+  describe('roadmap selector for students', () => {
+    function openAsStudent(roadmapId?: string): HTMLElement {
+      facade.setCohort({ ...mockCohort, professorRole: undefined });
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      if (roadmapId) {
+        queryParamsSubject.next(convertToParamMap({ roadmap: roadmapId }));
+        mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: roadmapId });
+      }
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('offers every roadmap the student can see while the primary one is open', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      const root = openAsStudent();
+
+      const select = root.querySelector('.content-toolbar-filters .roadmap-select');
+      expect(select?.textContent).toContain('Roadmap principal');
+      expect(select?.textContent).toContain('Práctico');
+      expect(root.querySelector('.commission-select')).toBeNull();
+    });
+
+    it('keeps the selector on a non-primary roadmap that has no units yet', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      const root = openAsStudent('r-2');
+
+      expect(fixture.componentInstance.cardSections()).toEqual([]);
+      expect(root.querySelector('app-course-tab-header')).toBeTruthy();
+      expect(root.querySelector<HTMLSelectElement>('.roadmap-select select')?.value).toBe('r-2');
+    });
+
+    it('lets the student go back to the primary roadmap from an empty one', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      const root = openAsStudent('r-2');
+      const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      const select = root.querySelector<HTMLSelectElement>('.roadmap-select select');
+      if (!select) throw new Error('The roadmap selector is not rendered');
+      select.value = 'r-1';
+      select.dispatchEvent(new Event('change'));
+
+      expect(navigateSpy).toHaveBeenCalledWith([], {
+        relativeTo: TestBed.inject(ActivatedRoute),
+        queryParams: { roadmap: null },
+        queryParamsHandling: 'merge',
+      });
+    });
+
+    it('keeps the selector when the primary roadmap has no sections for the student', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      sectionsService.sectionItems.set([]);
+      const root = openAsStudent();
+
+      expect(root.querySelector('.roadmap-select')).toBeTruthy();
+      expect(root.querySelector('app-course-tab-header generic-title')?.textContent).toContain(
+        'Contenido del curso',
+      );
+    });
+
+    it('shows no selector when the student can see a single roadmap', () => {
+      roadmapsList.set([PRIMARY_ROADMAP]);
+      const root = openAsStudent();
+
+      expect(root.querySelector('app-course-tab-header')).toBeTruthy();
+      expect(root.querySelector('.roadmap-select')).toBeNull();
+    });
+
+    it('leaves out the whole header when a single roadmap has nothing to list', () => {
+      roadmapsList.set([PRIMARY_ROADMAP]);
+      sectionsService.sectionItems.set([]);
+      const root = openAsStudent();
+
+      expect(root.querySelector('app-course-tab-header')).toBeNull();
+    });
   });
 
   describe('roadmap selector and switching for teachers (T-62.5)', () => {

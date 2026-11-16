@@ -74,6 +74,35 @@ export interface CorrectionSuggestion {
    * answers queued before the service sent it.
    */
   readonly criteriaScores?: readonly CriterionScore[] | null;
+  /**
+   * With penalties: what the rubric gave before they took their part off, from 0 to 1 and in
+   * points on 100. `null` without penalties or without `APPLIED`; absent from older answers.
+   */
+  readonly rubricScore?: number | null;
+  readonly rubricPoints?: number | null;
+  /**
+   * The penalties the AI checked, in the question's order; `null` without them or without
+   * `APPLIED`. `suggestedPoints` is already what is left after them, never below 0.
+   */
+  readonly penaltyScores?: readonly PenaltyScore[] | null;
+}
+
+/**
+ * How the AI checked one penalty of the question. Only for the professor: it never reaches the
+ * student's feedback.
+ */
+export interface PenaltyScore {
+  readonly key: string;
+  readonly name: string;
+  /** The most it can take off, on 100 of the question. */
+  readonly weight: number;
+  /** How much the answer breaks the rule, from 0 (keeps it) to 1 (breaks it whole). */
+  readonly breach: number;
+  /** What it takes off, as a share of the question, from 0 to 1. */
+  readonly deduction: number;
+  /** What it takes off, in points on 100, rounded by the back. */
+  readonly deductionPoints: number;
+  readonly justification: string;
 }
 
 /** Where the last new AI analysis the professor asked for stands. */

@@ -25,16 +25,16 @@ cookies of `127.0.0.1:4300`.
 
 Then open a scenario (the review mock selects the data from the attempt id):
 
-| Scenario                                            | URL                                                                           |
-| --------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Approved (83/100), XP item x2; final award 80 XP    | `http://127.0.0.1:4300/attempts/attempt-review-demo-passed-boost-80/review`   |
-| Approved (83/100), no item; final award 70 XP       | `http://127.0.0.1:4300/attempts/attempt-review-demo-passed-no-item-80/review` |
-| Approved (83/100), XP item x2; high award 10,000 XP | `http://127.0.0.1:4300/attempts/attempt-review-demo-high-xp/review`           |
-| Failed (45/100); the attempt cost a life            | `http://127.0.0.1:4300/attempts/attempt-review-demo-failed-life-lost/review`  |
+| Scenario                                            | URL                                                                                    |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Approved, eight criteria and three XP boosts        | `http://127.0.0.1:4300/attempts/attempt-review-demo-passed-many-rubrics-boosts/review` |
+| Approved (83/100), XP item x2; final award 80 XP    | `http://127.0.0.1:4300/attempts/attempt-review-demo-passed-boost-80/review`            |
+| Approved (83/100), no item; final award 70 XP       | `http://127.0.0.1:4300/attempts/attempt-review-demo-passed-no-item-80/review`          |
+| Approved (83/100), XP item x2; high award 10,000 XP | `http://127.0.0.1:4300/attempts/attempt-review-demo-high-xp/review`                    |
+| Failed (45/100); the attempt cost a life            | `http://127.0.0.1:4300/attempts/attempt-review-demo-failed-life-lost/review`           |
 
-Each URL changes only the mock attempt result. The lives ledger of the student has a deduction
-only for the failed attempt, so its review says it lost a life. The other scenarios say no life
-was lost once the review stops looking for a deduction, about 30 seconds after the page opens.
+Each URL changes only the mock attempt result. The mock confirms a life loss for the failed
+attempt and no loss for the other scenarios through Motor's life-outcome endpoint.
 
 The two approved examples have 70 XP before the boost. The boosted example adds 10 XP from the item and reaches 80/100 XP; the no-item example stays at 70/100.
 

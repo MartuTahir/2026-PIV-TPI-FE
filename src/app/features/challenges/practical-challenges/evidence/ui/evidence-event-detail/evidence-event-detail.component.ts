@@ -33,6 +33,7 @@ import {
   commandOutputCandidates,
   toEventDetail,
   type ConsoleLogEntryDetail,
+  type DevtoolsCommandEventDetail,
 } from '../../evidence-event-detail.state';
 import {
   evidenceAssistanceText,
@@ -58,7 +59,11 @@ import {
   TimelineItem,
 } from '../../evidence-panel.models';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
-import { cleanTerminalText, consoleText } from '../../data-access/terminal-text';
+import {
+  cleanTerminalText,
+  consoleText,
+  devtoolsCommandText,
+} from '../../data-access/terminal-text';
 import { eventFacts } from './evidence-event-facts';
 
 /** Translation key suffixes for confidence labels (same keys as the timeline). */
@@ -815,6 +820,25 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   </ul>
                 }
               }
+              @case ('devtools-command') {
+                <generic-code-block
+                  [code]="devtoolsText(d)"
+                  [filename]="'evidencePanel.detail.families.preview.devtoolsTitle' | t"
+                />
+                @if (d.truncated) {
+                  <p class="detail__note" role="note">
+                    {{ 'evidencePanel.detail.families.preview.devtoolsTruncated' | t }}
+                  </p>
+                }
+                @if (d.droppedBefore > 0) {
+                  <p class="detail__note" role="note">
+                    {{
+                      'evidencePanel.detail.families.preview.devtoolsDropped'
+                        | t: { count: d.droppedBefore }
+                    }}
+                  </p>
+                }
+              }
               @case ('console-log') {
                 @if (d.entries.length > 0) {
                   <generic-code-block
@@ -1174,6 +1198,14 @@ export class EvidenceEventDetailComponent {
 
   /** The console of the preview as the text of a terminal, one line per message. */
   protected readonly consoleText = consoleText;
+
+  /** The expression and its result as terminal lines. */
+  protected devtoolsText(detail: DevtoolsCommandEventDetail): string {
+    return devtoolsCommandText(
+      detail,
+      this.i18n.t('evidencePanel.detail.families.preview.devtoolsNoResult'),
+    );
+  }
 
   /** The timeline item whose detail is open. */
   readonly item = input.required<TimelineItem>();

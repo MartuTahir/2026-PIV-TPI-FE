@@ -175,10 +175,12 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     }));
   });
   /**
-   * Name of the target jobs go to, for the summary: the one picked in the form while it is open,
-   * else the effective one; null until the assignment is loaded.
+   * CI the jobs go to, for the summary: the one picked in the form while it is open, else the
+   * effective one; null until the assignment is loaded. Shows the CI kind (Jenkins, GitHub Actions)
+   * and not the registered target's name, which the backend may decorate (e.g. "(default)").
    */
   readonly targetSummary = computed(() => {
+    this.i18n.lang();
     const effective = this.executionTarget.effectiveTarget();
     if (effective === null) {
       return null;
@@ -186,7 +188,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     const draft = this.draftTarget();
     const picked =
       draft === '' ? null : this.executionTarget.targetOfKind(draft as ExecutionTargetKind);
-    return (picked ?? effective).name;
+    return this.i18n.t(`autoGrading.target.kind.${(picked ?? effective).kind}`);
   });
   readonly targetLockedReason = computed(() =>
     this.executionTarget.locked() ? this.i18n.t('autoGrading.target.locked') : '',

@@ -92,7 +92,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
-import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import type { MascotMood } from '../../../../core/mascot/mascot.models';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { PickTileDirective } from './pick-tile.directive';
