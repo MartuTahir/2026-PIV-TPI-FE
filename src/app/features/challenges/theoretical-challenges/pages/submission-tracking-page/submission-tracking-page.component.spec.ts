@@ -941,16 +941,17 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       expect(reload).not.toHaveBeenCalled();
     });
 
-    it('no vuelve a leer nada cuando ninguna corrección está en proceso', () => {
+    it('no vuelve a leer la cola cuando ninguna corrección está en proceso, pero sí el tablero', () => {
       vi.useFakeTimers();
       response.set(delivered());
       queueValue.set([queued('SUGGESTED')]);
       render();
 
-      vi.advanceTimersByTime(15_000);
+      // Una entrega nueva no aparece de otra forma: el tablero se relee solo.
+      vi.advanceTimersByTime(10_000);
 
       expect(queueReload).not.toHaveBeenCalled();
-      expect(reload).not.toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledTimes(1);
     });
 
     it('relee también los intentos mientras una entrega todavía no llegó a la cola', () => {

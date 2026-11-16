@@ -37,6 +37,7 @@ import {
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -68,6 +69,9 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { EvidenceEntryLinkComponent } from '../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+
+/** How often an open tracking reads the cohort again, to show deliveries that just arrived. */
+const TRACKING_REFRESH_MS = 10_000;
 
 /** Teacher tracking is scoped by the challenge route and the explicit cohort query parameter. */
 // ui-review: student submission tracking is a dense data table; a cards view adds nothing.
@@ -252,6 +256,13 @@ export class SubmissionTrackingPageComponent {
       if (!this.resource.isLoading()) untracked(() => this.quietRead.set(false));
     });
     this.destroyRef.onDestroy(() => this.boardRead?.unsubscribe());
+    // Students deliver while the professor has this page open. Nothing on screen announces a new
+    // delivery, so the tracking is read again in the background; a correction that lands is noticed
+    // the same way. The table stays on screen during the read.
+    pollEvery(() => this.refreshQuietly(), {
+      intervalMs: TRACKING_REFRESH_MS,
+      isBusy: () => this.resource.isLoading(),
+    });
     afterNextRender(() => this.heading()?.nativeElement.focus());
   }
 
