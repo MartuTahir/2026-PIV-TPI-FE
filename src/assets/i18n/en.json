@@ -132,7 +132,8 @@
       "STUDENT_KEY_QUOTA": "The key has no available balance. Check your account or add another.",
       "STUDENT_KEY_FAILED": "The key could not be used. Try again or add another.",
       "STUDENT_KEY_CHANGED": "The key changed during the turn. Start another turn.",
-      "STUDENT_KEY_SUSPENDED": "The key is suspended. Check it or add another."
+      "STUDENT_KEY_SUSPENDED": "The key is suspended. Check it or add another.",
+      "STUDENT_KEY_RETENTION_NOT_ALLOWED": "The course model cannot be used with your key at this level: it is only enabled for the tutor. The teacher or the admin must enable it for this level."
     },
     "byCode": {
       "LLM_STUDENT_KEY_RATE_LIMITED": "You reached the test limit. Wait before trying again.",
@@ -3866,7 +3867,8 @@
           "no_model_for_function": "no model is assigned for this function",
           "suspended": "the key is suspended",
           "failing": "the key keeps failing",
-          "quota_cooldown": "the key is cooling down after its quota ran out"
+          "quota_cooldown": "the key is cooling down after its quota ran out",
+          "retention_not_allowed": "the model is not accepted for this level with a student key"
         },
         "classifierStatus": {
           "UNAVAILABLE": "not classified",
@@ -6844,7 +6846,7 @@
     },
     "assistantKey": {
       "title": "My AI key",
-      "intro": "You can use your own OpenAI or Gemini key in the IDE assistant when the course enables it for practice. The key is write-only: it is never shown again.",
+      "intro": "You can use your own AI key, from a provider your organization offers, in the IDE assistant when the course enables it for practice. The key is write-only: it is never shown again.",
       "loading": "Loading your AI key",
       "retry": "Retry",
       "loadError": "We could not load your AI key.",
@@ -6855,7 +6857,7 @@
       },
       "card": {
         "title": "My AI key",
-        "lead": "Use your own OpenAI or Gemini key in the IDE assistant when the course allows it.",
+        "lead": "Use your own AI key in the IDE assistant when the course allows it.",
         "action": "Manage my key"
       },
       "stored": {
@@ -6881,7 +6883,8 @@
         "provider": "Provider",
         "apiKey": "API key",
         "apiKeyHint": "It is sent encrypted when you save it and is never shown in full again.",
-        "noneOffered": "None of your courses admits own keys from a provider, so a key cannot be added for now."
+        "noneOffered": "None of your courses admits own keys from a provider, so a key cannot be added for now.",
+        "apiKeyHintPrefix": "It is sent encrypted when you save it and is never shown in full again. It starts with {{ prefix }}."
       },
       "consent": {
         "label": "I understand and accept the use of my own key",
@@ -6914,7 +6917,7 @@
           "network": "We could not connect. Check your connection and try again.",
           "generic": "We could not complete the operation. Try again.",
           "STUDENT_KEY_FORMAT": "The key does not have the format of that provider. Check that you copied all of it and picked the right provider.",
-          "STUDENT_KEY_LENGTH": "The key has an invalid length (20 to 256 characters, no spaces). Copy it again from your provider.",
+          "STUDENT_KEY_LENGTH": "The key does not have the expected length. Copy it again from your provider, whole and without spaces.",
           "unprocessable": {
             "save": "We could not save that key. Check the data and try again.",
             "test": "We could not test that key. Check the data and try again.",
@@ -6922,7 +6925,7 @@
             "reorder": "The order does not match your stored keys. We refreshed the list: order them again."
           },
           "notFound": {
-            "save": "That provider is no longer available to you. Pick another one from the list or refresh the screen.",
+            "save": "That provider is not available. Pick another one from the list or refresh the screen.",
             "test": "We could not find that key or provider. Refresh the screen and try again.",
             "remove": "That key no longer exists. We refreshed the list.",
             "reorder": "One of your keys no longer exists. We refreshed the list: order them again."
@@ -6938,7 +6941,8 @@
               "minutes": "You ran too many connection tests. Try again in {{ count }} min.",
               "unknown": "You ran too many connection tests. Wait a few minutes and try again."
             }
-          }
+          },
+          "STUDENT_KEY_FORMAT_PREFIX": "The {{ provider }} key starts with {{ prefix }}."
         },
         "reordered": "We saved the new order of your keys."
       },
@@ -6954,7 +6958,8 @@
           "one": "{{ count }} course uses it",
           "many": "{{ count }} courses use it"
         },
-        "notOffered": "No course admits this provider: the key is kept and you can delete it."
+        "notOffered": "No course admits this provider: the key is kept and you can delete it.",
+        "providerGone": "Your organization no longer offers this provider: the key is kept but not used. You can delete it."
       },
       "order": {
         "hint": "The primary is used first and, if it fails, the backup is used. Drag a key or use the arrow keys to change the order.",
@@ -6992,8 +6997,26 @@
           "no_model_for_function": "{{ provider }}: the course has no model from this provider for this function.",
           "suspended": "{{ provider }}: your key is suspended. Test the connection to reactivate it.",
           "failing": "{{ provider }}: your key failed the last time it was used.",
-          "quota_cooldown": "{{ provider }}: your key is out of quota right now; it will be tried again later."
+          "quota_cooldown": "{{ provider }}: your key is out of quota right now; it will be tried again later.",
+          "retention_not_allowed": "{{ provider }}: the course model is only enabled with a student key in the Socratic tutor, not at this level."
+        },
+        "someWithoutByok": "In some courses an own key cannot be used. Below we tell you why in each one.",
+        "modes": {
+          "SYSTEM_ONLY": "the platform key only",
+          "STUDENT_THEN_SYSTEM": "your key and, if it cannot be used, the platform key",
+          "STUDENT_ONLY": "your key only"
+        },
+        "unavailable": {
+          "text": "Your key cannot be used in this course, so there is no point in adding one for it.",
+          "configuredSystemOnly": "The teacher set the course to use the platform key only.",
+          "modeOverridden": "The teacher set \"{{ configured }}\", but \"{{ effective }}\" applies today because no level accepts your key."
         }
+      },
+      "retention": {
+        "FORCED_NO_STORE": "Your code and your questions are sent to {{ provider }} with your key; we ask that they are not stored.",
+        "NOT_VISIBLE_TO_OWNER": "{{ provider }} may store what it receives, but it is not visible to the key owner.",
+        "OWNER_VISIBLE_POSSIBLE": "{{ provider }} may store what it receives and show it to whoever manages the account. Use a key of your own, not someone else's.",
+        "UNKNOWN": "We do not know how {{ provider }} retains what it receives. Use only a key of your own and do not send data you do not want to share."
       }
     }
   },
@@ -16542,17 +16565,62 @@
           "loading": "Loading the modes…",
           "loadError": "We could not load the function modes",
           "loadErrorBody": "The mode selectors are not available. Retry to see them.",
-          "retry": "Retry"
+          "retry": "Retry",
+          "readOnly": "You cannot change the mode: it lacks the model catalog edit permission (llm.catalog.write).",
+          "teacherKeyWarning": {
+            "title": "The IDE assistant will be unavailable",
+            "body": "The teacher key does not apply to the IDE assistant. While this mode is on, the assistant (Socratic tutor, Ask and Agent) answers that it is unavailable in every course of the organization, on exams too and even when the student uses their own key. Pick \"With the organization AI\" to bring it back."
+          }
         },
         "byok": {
           "title": "Models enabled for student keys",
-          "lede": "Mark, per model, which function a student may use it for with their own key.",
+          "lede": "Mark, per model, which function a student may use it for with their own key. The student key always goes to the provider server you set up: the student does not choose the address.",
           "tutor": "Socratic tutor",
           "codeAgent": "Ask/Agent",
           "save": "Save models",
           "saved": "Models saved",
           "saveFailed": "We could not save the models. Try again.",
-          "loadError": "We could not load the enabled models."
+          "loadError": "We could not load the enabled models.",
+          "loadErrorBody": "We could not read the organization models. Retry to see and mark them.",
+          "retry": "Retry",
+          "readOnly": "Your account can see these models but not change them: it lacks the model catalog edit permission (llm.catalog.write). Ask an administrator to grant it.",
+          "empty": {
+            "title": "There are no models to offer to students yet",
+            "body": "To offer BYOK (students using their own key) you need an enabled chat model from a supported provider. Add the provider credential and an enabled chat model in LLM providers, then come back: the model will show up here so you can mark it as Socratic tutor or Ask/Agent. Until there is one, teachers cannot pick models for student keys.",
+            "action": "Go to LLM providers"
+          },
+          "retentionHelp": "Retention says whether the provider may store what it receives and who can see it. If it is not documented that it neither stores it nor shows it to the key owner, the model only serves the Socratic tutor until you accept it for Assisted and Agent.",
+          "saveInvalid": "Some value is not valid (retention, probe mode or a model that is no longer available). Refresh the screen and try again.",
+          "retention": {
+            "label": "Provider retention",
+            "options": {
+              "FORCED_NO_STORE": "Not stored (forced)",
+              "NOT_VISIBLE_TO_OWNER": "May be stored, not visible to the owner",
+              "OWNER_VISIBLE_POSSIBLE": "May be stored and shown to the owner",
+              "UNKNOWN": "Unknown"
+            },
+            "hints": {
+              "FORCED_NO_STORE": "The provider is asked not to store what it receives.",
+              "NOT_VISIBLE_TO_OWNER": "The provider may store it, but the key owner cannot see it.",
+              "OWNER_VISIBLE_POSSIBLE": "The provider may store it and show it to whoever manages the account.",
+              "UNKNOWN": "We do not know how it retains it. It is the default outside OpenAI."
+            }
+          },
+          "probe": {
+            "label": "Student key check",
+            "hint": "How a new key is verified. Use a one-token chat only if the provider has no model listing.",
+            "options": {
+              "MODELS": "List models",
+              "CHAT_1_TOKEN": "1-token chat (uses one token of the key)"
+            }
+          },
+          "accept": {
+            "label": "Accepted for the Assisted and Agent levels",
+            "text": "I accept that this model receives the students' code and questions at the Assisted and Agent levels. The provider {{ provider }} does not document that it neither stores nor shows that content to whoever holds the key.",
+            "by": "Accepted by {{ who }} on {{ when }}.",
+            "at": "Accepted on {{ when }}.",
+            "tutorOnly": "Without this acceptance, the model is only used with the student key in the Socratic tutor."
+          }
         },
         "limitReached": "(provider limit of 3)",
         "recommended": "Recommended",
@@ -25216,7 +25284,8 @@
           "MODERATOR_UNAVAILABLE": "The moderator is not responding, so the function is stopped.",
           "NO_MODEL_ASSIGNED": "The course has no model pinned for this function."
         },
-        "notUsed": "While a level is not responding, the student’s key is not used at that level, even if the policy is enabled."
+        "notUsed": "While a level is not responding, the student’s key is not used at that level, even if the policy is enabled.",
+        "byokNotApplicable": "The student key is not used at this level."
       },
       "mode": {
         "label": "Practice",
@@ -25244,7 +25313,8 @@
         "placeholder": "No model",
         "empty": "The admin has not enabled models for this function yet.",
         "invalid": "This model is no longer available. Pick another or leave the function without a model.",
-        "invalidBlocked": "Some pinned models are no longer available. Pick another model or remove it to be able to save."
+        "invalidBlocked": "Some pinned models are no longer available. Pick another model or remove it to be able to save.",
+        "assistedBlocked": "This model is only used with the student key in the Socratic tutor until the admin accepts it for Ask and Agent. At those levels the platform key is used, or there is no assistant if the course is student-key only."
       },
       "actions": {
         "save": "Save policy",
@@ -25299,6 +25369,25 @@
           "failing": "Failing"
         },
         "unknownStudent": "Unnamed student"
+      },
+      "unavailable": {
+        "title": "The student keys policy is not available for this course",
+        "body": "The AI service did not find this course, for example because it is not enabled in your organization yet. Students use the platform key. Try again later or ask an administrator."
+      },
+      "noModels": {
+        "title": "No models are enabled for student keys yet",
+        "body": "The organization administrator has not enabled models for student keys yet. Ask them to do it in Admin → AI → LLM models → BYOK models. Until then you can only use the platform key.",
+        "action": "Open LLM models"
+      },
+      "saveBlock": {
+        "noModels": "This policy cannot be saved because the administrator has not enabled models for student keys. Pick \"Platform key only\" or ask them to enable some.",
+        "pickModel": "Pick at least one model to save this policy, or switch to \"Platform key only\"."
+      },
+      "retention": {
+        "FORCED_NO_STORE": "We ask the provider not to store what it receives.",
+        "NOT_VISIBLE_TO_OWNER": "The provider may store what it receives, but does not show it to the key owner.",
+        "OWNER_VISIBLE_POSSIBLE": "The provider may store what it receives and show it to whoever manages the key account.",
+        "UNKNOWN": "It is not known how the provider retains what it receives."
       }
     }
   },
@@ -36050,8 +36139,13 @@
       "loadBody": "Try again in a few seconds.",
       "save": "We could not save the assistant caps.",
       "forbidden": "You do not have permission to change the caps of this challenge.",
-      "notFound": "We could not find this challenge."
-    }
+      "notFound": "We could not find this challenge.",
+      "loadForbidden": "You do not have permission to see the caps of this challenge",
+      "loadForbiddenBody": "Reading the caps requires the challenge rubric permission. Ask an administrator to grant it, or ask whoever created the challenge to review them.",
+      "loadNotFound": "We could not find the caps of this challenge",
+      "loadNotFoundBody": "The challenge does not exist or is no longer available. Go back to the challenge list and open it again."
+    },
+    "contextNote": "The cap applies to whichever key pays for the turn: the platform key or the student key, if the course allows student keys."
   },
   "challengeRubricPage": {
     "title": "Corrector rubric",

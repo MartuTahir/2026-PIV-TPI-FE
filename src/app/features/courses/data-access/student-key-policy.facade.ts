@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subject, catchError, forkJoin, map, of, takeUntil } from 'rxjs';
 
 import { errorBody, errorStatus } from '../../../core/http';
+import { RETENTION_CLASSES, RetentionClass } from '../../../core/models/llm-retention.model';
 import { EvidenceStudentService } from '../../challenges/practical-challenges/evidence/data-access/evidence-student.service';
 import {
   STUDENT_KEY_FUNCTIONS,
@@ -20,6 +21,9 @@ import { StudentKeyPolicyService } from './student-key-policy.service';
 export type StudentKeyPolicyStatus = 'loading' | 'ready' | 'hidden' | 'error';
 export type StudentKeyPolicyOperation = 'save' | 'reset' | 'impact';
 export type StudentKeyStatusState = 'idle' | 'loading' | 'ready' | 'error';
+
+/** Why the policy cannot be saved right now; `null` when it can. */
+export type StudentKeySaveBlock = 'noModels' | 'pickModel' | 'invalidModel';
 
 /** Deployment picked for each function of a provider; a missing function has no model. */
 export type StudentKeyProviderSelection = Readonly<Partial<Record<StudentKeyFunction, string>>>;
@@ -80,7 +84,8 @@ function failureKey(operation: 'save' | 'reset', error: unknown): string {
 /**
  * State of the course policy for the students' own AI keys and of the key status table. The
  * course id is the cohort id, passed by the caller on every call so this class never guesses it.
- * Any 404 (service not deployed, other organization) hides the whole section.
+ * Any 404 (service not deployed, other organization) leaves the section without data: the status
+ * is `hidden` and the screen says why instead of showing nothing.
  */
 @Injectable()
 export class StudentKeyPolicyFacade {
@@ -117,6 +122,11 @@ export class StudentKeyPolicyFacade {
     return [...saved].filter(provider => !Object.values(picked[provider] ?? {}).some(Boolean));
   });
 
+  /** At least one picked Ask/Agent model is limited to the Socratic tutor with a student's key. */
+  readonly hasAssistedBlocked = computed(() =>
+    this.providers().some(provider => this.isAssistedBlocked(provider, 'code_agent')),
+  );
+
   /** A picked model the admin no longer enables blocks saving until it is changed or removed. */
   readonly hasInvalidModel = computed(() =>
     this.providers().some(provider =>
@@ -124,10 +134,57 @@ export class StudentKeyPolicyFacade {
     ),
   );
 
-  readonly canSave = computed(() => {
-    if (this.busy() || !this.policy() || this.hasInvalidModel()) return false;
-    return this.mode() === 'SYSTEM_ONLY' || this.pickedCount() > 0;
+  /** The admin enabled no model at all for the students' keys: no provider offers one. */
+  readonly noModelsAvailable = computed(() => {
+    const policy = this.policy();
+    return !!policy && policy.availableModels.length === 0;
   });
+
+  /**
+   * Why saving is blocked, to tell it on screen: the admin enabled no model, no model is picked
+   * yet, or a picked model is no longer enabled. `null` when nothing blocks it (a busy save is
+   * not a block: it ends by itself).
+   */
+  readonly saveBlock = computed<StudentKeySaveBlock | null>(() => {
+    if (!this.policy()) return null;
+    if (this.hasInvalidModel()) return 'invalidModel';
+    if (this.mode() === 'SYSTEM_ONLY' || this.pickedCount() > 0) return null;
+    return this.noModelsAvailable() ? 'noModels' : 'pickModel';
+  });
+
+  readonly canSave = computed(() => !this.busy() && !!this.policy() && this.saveBlock() === null);
+
+  /** Label of a provider from the models the admin enabled; the id while none names it. */
+  providerLabelOf(provider: string): string {
+    const named = (this.policy()?.availableModels ?? []).find(
+      model => model.provider === provider && !!model.providerLabel,
+    );
+    return named?.providerLabel ?? provider;
+  }
+
+  /** The least favorable retention among the enabled models of a provider; `null` without models. */
+  retentionOf(provider: string): RetentionClass | null {
+    const classes = (this.policy()?.availableModels ?? [])
+      .flatMap(model =>
+        model.provider === provider && model.retentionClass ? [model.retentionClass] : [],
+      )
+      .map(retention => RETENTION_CLASSES.indexOf(retention));
+    return classes.length > 0 ? RETENTION_CLASSES[Math.max(...classes)] : null;
+  }
+
+  /**
+   * The picked model of a function is a `code_agent` one the admin did not accept for the Assisted
+   * and Agent levels: with a student's key it only serves the Socratic tutor. It is not rejected
+   * on save, the student's key is just skipped there.
+   */
+  isAssistedBlocked(provider: string, fn: StudentKeyFunction): boolean {
+    if (fn !== 'code_agent') return false;
+    const picked = this.selection()[provider]?.[fn];
+    if (!picked) return false;
+    return this.modelsOf(provider, fn).some(
+      model => model.deploymentId === picked && model.assistedAllowed === false,
+    );
+  }
 
   /** Models the teacher can pick for a provider and function. */
   modelsOf(provider: string, fn: StudentKeyFunction): readonly StudentKeyAvailableModel[] {

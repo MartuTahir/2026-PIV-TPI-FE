@@ -132,7 +132,8 @@
       "STUDENT_KEY_QUOTA": "La key no tiene saldo disponible. Revisá tu cuenta o cargá otra.",
       "STUDENT_KEY_FAILED": "No se pudo usar la key. Intentá de nuevo o cargá otra.",
       "STUDENT_KEY_CHANGED": "La key cambió durante el turno. Iniciá otro turno.",
-      "STUDENT_KEY_SUSPENDED": "La key está suspendida. Revisala o cargá otra."
+      "STUDENT_KEY_SUSPENDED": "La key está suspendida. Revisala o cargá otra.",
+      "STUDENT_KEY_RETENTION_NOT_ALLOWED": "El modelo del curso no puede usarse con tu key en este nivel: solo está habilitado para el tutor. El docente o el administrador deben habilitarlo para este nivel."
     },
     "byCode": {
       "LLM_STUDENT_KEY_RATE_LIMITED": "Alcanzaste el límite de pruebas. Esperá antes de volver a intentar.",
@@ -3866,7 +3867,8 @@
           "no_model_for_function": "no hay un modelo asignado para esta función",
           "suspended": "la key está suspendida",
           "failing": "la key viene fallando",
-          "quota_cooldown": "la key está en espera por cuota"
+          "quota_cooldown": "la key está en espera por cuota",
+          "retention_not_allowed": "el modelo no está aceptado para este nivel con key de alumno"
         },
         "classifierStatus": {
           "UNAVAILABLE": "sin clasificar",
@@ -6844,7 +6846,7 @@
     },
     "assistantKey": {
       "title": "Mi key de IA",
-      "intro": "Podés usar tu propia key de OpenAI o Gemini en el asistente del IDE, cuando el curso lo habilite para las prácticas. La key solo se escribe: nunca se vuelve a mostrar.",
+      "intro": "Podés usar tu propia key de IA, del proveedor que ofrezca tu organización, en el asistente del IDE cuando el curso lo habilite para las prácticas. La key solo se escribe: nunca se vuelve a mostrar.",
       "loading": "Cargando tu key de IA",
       "retry": "Reintentar",
       "loadError": "No pudimos cargar tu key de IA.",
@@ -6855,7 +6857,7 @@
       },
       "card": {
         "title": "Mi key de IA",
-        "lead": "Usá tu propia key de OpenAI o Gemini en el asistente del IDE cuando el curso lo permita.",
+        "lead": "Usá tu propia key de IA en el asistente del IDE cuando el curso lo permita.",
         "action": "Administrar mi key"
       },
       "stored": {
@@ -6881,7 +6883,8 @@
         "provider": "Proveedor",
         "apiKey": "Key de API",
         "apiKeyHint": "Se envía cifrada al guardarla y no se vuelve a mostrar completa.",
-        "noneOffered": "Ninguno de tus cursos admite keys propias de un proveedor, así que no se puede cargar una key por ahora."
+        "noneOffered": "Ninguno de tus cursos admite keys propias de un proveedor, así que no se puede cargar una key por ahora.",
+        "apiKeyHintPrefix": "Se envía cifrada al guardarla y no se vuelve a mostrar completa. Empieza con {{ prefix }}."
       },
       "consent": {
         "label": "Entiendo y acepto el uso de mi propia key",
@@ -6914,7 +6917,7 @@
           "network": "No pudimos conectarnos. Revisá tu conexión y probá de nuevo.",
           "generic": "No pudimos completar la operación. Probá de nuevo.",
           "STUDENT_KEY_FORMAT": "La key no tiene el formato de ese proveedor. Revisá que la copiaste completa y que elegiste el proveedor correcto.",
-          "STUDENT_KEY_LENGTH": "La key tiene un largo inválido (entre 20 y 256 caracteres, sin espacios). Copiala de nuevo desde tu proveedor.",
+          "STUDENT_KEY_LENGTH": "La key no tiene el largo esperado. Copiala de nuevo desde tu proveedor, completa y sin espacios.",
           "unprocessable": {
             "save": "No pudimos guardar esa key. Revisá los datos y probá de nuevo.",
             "test": "No pudimos probar esa key. Revisá los datos y probá de nuevo.",
@@ -6922,7 +6925,7 @@
             "reorder": "El orden no coincide con tus keys guardadas. Actualizamos la lista: ordenalas de nuevo."
           },
           "notFound": {
-            "save": "Ese proveedor ya no está disponible para vos. Elegí otro de la lista o actualizá la pantalla.",
+            "save": "Ese proveedor no está disponible. Elegí otro de la lista o actualizá la pantalla.",
             "test": "No encontramos esa key ni ese proveedor. Actualizá la pantalla y probá de nuevo.",
             "remove": "Esa key ya no existe. Actualizamos la lista.",
             "reorder": "Alguna de tus keys ya no existe. Actualizamos la lista: ordenalas de nuevo."
@@ -6938,7 +6941,8 @@
               "minutes": "Hiciste demasiadas pruebas de conexión. Volvé a intentar en {{ count }} min.",
               "unknown": "Hiciste demasiadas pruebas de conexión. Esperá unos minutos y volvé a intentar."
             }
-          }
+          },
+          "STUDENT_KEY_FORMAT_PREFIX": "La key de {{ provider }} empieza con {{ prefix }}."
         },
         "reordered": "Guardamos el nuevo orden de tus keys."
       },
@@ -6954,7 +6958,8 @@
           "one": "La usa {{ count }} curso",
           "many": "La usan {{ count }} cursos"
         },
-        "notOffered": "Ningún curso admite este proveedor: se conserva y podés eliminarla."
+        "notOffered": "Ningún curso admite este proveedor: se conserva y podés eliminarla.",
+        "providerGone": "Tu organización ya no ofrece este proveedor: la key se conserva pero no se usa. Podés eliminarla."
       },
       "order": {
         "hint": "La principal se usa primero y, si falla, se usa el respaldo. Arrastrá una key o usá las flechas para cambiar el orden.",
@@ -6992,8 +6997,26 @@
           "no_model_for_function": "{{ provider }}: el curso no tiene un modelo de este proveedor para esta función.",
           "suspended": "{{ provider }}: tu key está suspendida. Probá la conexión para reactivarla.",
           "failing": "{{ provider }}: tu key falló la última vez que se usó.",
-          "quota_cooldown": "{{ provider }}: tu key está sin cuota ahora; se vuelve a probar más tarde."
+          "quota_cooldown": "{{ provider }}: tu key está sin cuota ahora; se vuelve a probar más tarde.",
+          "retention_not_allowed": "{{ provider }}: el modelo del curso solo está habilitado con key de alumno en el tutor socrático, no en este nivel."
+        },
+        "someWithoutByok": "En algunos cursos no se puede usar una key propia. Abajo te contamos por qué en cada uno.",
+        "modes": {
+          "SYSTEM_ONLY": "solo la key de la plataforma",
+          "STUDENT_THEN_SYSTEM": "tu key y, si no se puede, la de la plataforma",
+          "STUDENT_ONLY": "solo tu key"
+        },
+        "unavailable": {
+          "text": "En este curso no se puede usar tu key, así que no tiene sentido cargar una para él.",
+          "configuredSystemOnly": "El docente configuró el curso para usar solo la key de la plataforma.",
+          "modeOverridden": "El docente configuró «{{ configured }}», pero hoy rige «{{ effective }}» porque ningún nivel admite tu key."
         }
+      },
+      "retention": {
+        "FORCED_NO_STORE": "Tu código y tus consultas se envían a {{ provider }} con tu key; pedimos que no se guarden.",
+        "NOT_VISIBLE_TO_OWNER": "{{ provider }} puede guardar lo que se le envía, pero no es visible para el dueño de la key.",
+        "OWNER_VISIBLE_POSSIBLE": "{{ provider }} puede guardar lo que se le envía y mostrarlo a quien administra la cuenta. Usá una key tuya, no de otra persona.",
+        "UNKNOWN": "No sabemos cómo {{ provider }} retiene lo que se le envía. Usá solo una key tuya y no envíes datos que no quieras compartir."
       }
     }
   },
@@ -16542,17 +16565,62 @@
           "loading": "Cargando los modos…",
           "loadError": "No pudimos cargar los modos de las funciones",
           "loadErrorBody": "Los selectores de modo no están disponibles. Reintentá para verlos.",
-          "retry": "Reintentar"
+          "retry": "Reintentar",
+          "readOnly": "No podés cambiar el modo: falta el permiso de edición del catálogo de modelos (llm.catalog.write).",
+          "teacherKeyWarning": {
+            "title": "El asistente del IDE quedará no disponible",
+            "body": "La key del docente no aplica al asistente del IDE. Mientras este modo esté activo, el asistente (tutor socrático, Ask y Agent) responde que no está disponible en todos los cursos de la organización, también en parciales y aunque el alumno use su propia key. Elegí \"Con la IA de la organización\" para que vuelva a funcionar."
+          }
         },
         "byok": {
           "title": "Modelos habilitados para keys de alumnos",
-          "lede": "Marcá, por modelo, para qué función puede usarlo un alumno con su propia key.",
+          "lede": "Marcá, por modelo, para qué función puede usarlo un alumno con su propia key. La key del alumno sale siempre al servidor del proveedor que cargaste vos: el alumno no elige la dirección.",
           "tutor": "Tutor socrático",
           "codeAgent": "Ask/Agent",
           "save": "Guardar modelos",
           "saved": "Modelos guardados",
           "saveFailed": "No pudimos guardar los modelos. Probá de nuevo.",
-          "loadError": "No pudimos cargar los modelos habilitados."
+          "loadError": "No pudimos cargar los modelos habilitados.",
+          "loadErrorBody": "No pudimos leer los modelos de la organización. Reintentá para verlos y marcarlos.",
+          "retry": "Reintentar",
+          "readOnly": "Tu cuenta puede ver estos modelos pero no cambiarlos: falta el permiso de edición del catálogo de modelos (llm.catalog.write). Pedile a un administrador que lo habilite.",
+          "empty": {
+            "title": "Todavía no hay modelos para ofrecer a los alumnos",
+            "body": "Para ofrecer BYOK (que los alumnos usen su propia key) hace falta un modelo de chat habilitado de un proveedor admitido. Cargá la credencial del proveedor y un modelo de chat habilitado en Proveedores LLM y volvé a esta pantalla: el modelo va a aparecer acá para marcarlo como Tutor socrático o Ask/Agent. Mientras no haya ninguno, los docentes no pueden elegir modelos para las keys de alumnos.",
+            "action": "Ir a Proveedores LLM"
+          },
+          "retentionHelp": "La retención dice si el proveedor puede guardar lo que recibe y quién puede verlo. Si no está documentado que no se guarda ni se muestra al dueño de la key, el modelo solo atiende al tutor socrático hasta que lo aceptes para Asistido y Agente.",
+          "saveInvalid": "Algún valor no es válido (retención, modo de prueba o un modelo que ya no está disponible). Actualizá la pantalla y probá de nuevo.",
+          "retention": {
+            "label": "Retención del proveedor",
+            "options": {
+              "FORCED_NO_STORE": "No se guarda (forzado)",
+              "NOT_VISIBLE_TO_OWNER": "Se puede guardar, no visible al dueño",
+              "OWNER_VISIBLE_POSSIBLE": "Se puede guardar y mostrar al dueño",
+              "UNKNOWN": "Desconocida"
+            },
+            "hints": {
+              "FORCED_NO_STORE": "Se pide al proveedor que no guarde lo que recibe.",
+              "NOT_VISIBLE_TO_OWNER": "El proveedor puede guardarlo, pero el dueño de la key no lo ve.",
+              "OWNER_VISIBLE_POSSIBLE": "El proveedor puede guardarlo y mostrarlo a quien administra la cuenta.",
+              "UNKNOWN": "No sabemos cómo lo retiene. Es el valor por defecto fuera de OpenAI."
+            }
+          },
+          "probe": {
+            "label": "Prueba de la key del alumno",
+            "hint": "Cómo se comprueba una key nueva. Usá un chat de un token solo si el proveedor no tiene el listado de modelos.",
+            "options": {
+              "MODELS": "Listar modelos",
+              "CHAT_1_TOKEN": "Chat de 1 token (consume un token de la key)"
+            }
+          },
+          "accept": {
+            "label": "Aceptado para los niveles Asistido y Agente",
+            "text": "Acepto que este modelo reciba el código y las consultas de los alumnos en los niveles Asistido y Agente. El proveedor {{ provider }} no documenta que no guarde ni muestre ese contenido a quien tiene la key.",
+            "by": "Aceptado por {{ who }} el {{ when }}.",
+            "at": "Aceptado el {{ when }}.",
+            "tutorOnly": "Sin esta aceptación, el modelo solo se usa con la key del alumno en el tutor socrático."
+          }
         },
         "limitReached": "(límite de 3 del proveedor)",
         "recommended": "Recomendado",
@@ -25216,7 +25284,8 @@
           "MODERATOR_UNAVAILABLE": "El moderador no responde, así que la función se detiene.",
           "NO_MODEL_ASSIGNED": "Falta fijar un modelo para esta función en el curso."
         },
-        "notUsed": "Mientras un nivel no responde, la key del alumno no se usa en ese nivel, aunque la política esté habilitada."
+        "notUsed": "Mientras un nivel no responde, la key del alumno no se usa en ese nivel, aunque la política esté habilitada.",
+        "byokNotApplicable": "La key del alumno no se usa en este nivel."
       },
       "mode": {
         "label": "Práctica",
@@ -25244,7 +25313,8 @@
         "placeholder": "Sin modelo",
         "empty": "El administrador todavía no habilitó modelos para esta función.",
         "invalid": "Este modelo ya no está disponible. Elegí otro o dejá la función sin modelo.",
-        "invalidBlocked": "Hay modelos fijados que ya no están disponibles. Elegí otro modelo o quitalo para poder guardar."
+        "invalidBlocked": "Hay modelos fijados que ya no están disponibles. Elegí otro modelo o quitalo para poder guardar.",
+        "assistedBlocked": "Este modelo solo se usa con la key del alumno en el tutor socrático hasta que el administrador lo acepte para Ask y Agent. En esos niveles se usa la key de la plataforma, o no hay asistente si el curso es solo de key de alumno."
       },
       "actions": {
         "save": "Guardar política",
@@ -25299,6 +25369,25 @@
           "failing": "Con fallas"
         },
         "unknownStudent": "Alumno sin nombre"
+      },
+      "unavailable": {
+        "title": "La política de keys de alumnos no está disponible para este curso",
+        "body": "El servicio de IA no encontró este curso, por ejemplo porque todavía no está habilitado en tu organización. Los alumnos usan la key de la plataforma. Probá de nuevo más tarde o consultá con un administrador."
+      },
+      "noModels": {
+        "title": "Todavía no hay modelos habilitados para keys de alumnos",
+        "body": "El administrador de la organización todavía no habilitó modelos para keys de alumnos. Pedile que lo haga en Admin → IA → Modelos LLM → Modelos BYOK. Hasta entonces solo podés usar la key de la plataforma.",
+        "action": "Abrir Modelos LLM"
+      },
+      "saveBlock": {
+        "noModels": "No se puede guardar esta política porque el administrador no habilitó modelos para keys de alumnos. Elegí \"Solo la key de la plataforma\" o pedile que los habilite.",
+        "pickModel": "Elegí al menos un modelo para guardar esta política, o cambiá a \"Solo la key de la plataforma\"."
+      },
+      "retention": {
+        "FORCED_NO_STORE": "Pedimos al proveedor que no guarde lo que recibe.",
+        "NOT_VISIBLE_TO_OWNER": "El proveedor puede guardar lo que recibe, pero no lo muestra al dueño de la key.",
+        "OWNER_VISIBLE_POSSIBLE": "El proveedor puede guardar lo que recibe y mostrarlo a quien administra la cuenta de la key.",
+        "UNKNOWN": "No se sabe cómo el proveedor retiene lo que recibe."
       }
     }
   },
@@ -36050,8 +36139,13 @@
       "loadBody": "Reintentá en unos segundos.",
       "save": "No pudimos guardar los topes del asistente.",
       "forbidden": "No tenés permiso para cambiar los topes de este desafío.",
-      "notFound": "No encontramos este desafío."
-    }
+      "notFound": "No encontramos este desafío.",
+      "loadForbidden": "No tenés permiso para ver los topes de este desafío",
+      "loadForbiddenBody": "Leer los topes requiere el permiso de la rúbrica del desafío. Pedile a un administrador que te lo asigne o pedile a quien creó el desafío que los revise.",
+      "loadNotFound": "No encontramos los topes de este desafío",
+      "loadNotFoundBody": "El desafío no existe o ya no está disponible. Volvé a la lista de desafíos y abrilo de nuevo."
+    },
+    "contextNote": "El tope se aplica a cualquier key que pague el turno: la de la plataforma o la del alumno, si el curso admite keys de alumnos."
   },
   "challengeRubricPage": {
     "title": "Rúbrica del corrector",
