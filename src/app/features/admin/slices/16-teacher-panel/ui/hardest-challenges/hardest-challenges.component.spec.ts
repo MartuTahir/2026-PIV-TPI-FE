@@ -406,7 +406,7 @@ describe('TeacherPanelHardestChallengesComponent', () => {
       show('ready', [challenge(0)]);
 
       // THEN
-      expect(element().querySelector('generic-select')).toBeNull();
+      expect(element().querySelector('.challenges-sort')).toBeNull();
     });
 
     it('hardestChallenges_switchingView_dropsTheSortSoTheTableNeverSortsWithoutAnArrow', () => {

@@ -10,6 +10,7 @@ import { By } from '@angular/platform-browser';
 import { GenericChart } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
+import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import {
   SystemSettingsStub,
@@ -147,6 +148,12 @@ describe('TeacherPanelCourseInsightsComponent', () => {
 
   const settingsStub = (): SystemSettingsStub =>
     TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
+
+  /** The type of chart the block asks for in each of its charts, in the order they are on screen. */
+  const requestedChartTypes = (): string[] =>
+    fixture.debugElement
+      .queryAll(By.directive(DashboardAccessibleChartComponent))
+      .map(chart => (chart.componentInstance as DashboardAccessibleChartComponent).chartType());
 
   function openCourse(courseId = 'CURS-1'): void {
     fixture.componentRef.setInput('courseId', courseId);
@@ -294,11 +301,12 @@ describe('TeacherPanelCourseInsightsComponent', () => {
     await answerBoth(answerWith([]), WEEKS);
 
     // THEN: the week of 2 November (7 active), not the one in progress (5)
-    const [line, donut] = fixture.debugElement
+    // The block asks for a line and a donut; the view each one starts in is the platform default
+    // (SYS-09), so what is checked is what the block asks for.
+    expect(requestedChartTypes()).toEqual(['line', 'donut']);
+    const donut = fixture.debugElement
       .queryAll(By.directive(GenericChart))
-      .map(chart => chart.componentInstance as GenericChart);
-    expect(line.type()).toBe('line');
-    expect(donut.type()).toBe('donut');
+      .map(chart => chart.componentInstance as GenericChart)[1];
     expect(donut.data().map(slice => [slice.label, slice.value])).toEqual([
       ['Con actividad', 7],
       ['Sin actividad', 3],
@@ -311,10 +319,7 @@ describe('TeacherPanelCourseInsightsComponent', () => {
     await answerBoth(answerWith([]), WEEKS);
 
     // THEN
-    const charts = fixture.debugElement
-      .queryAll(By.directive(GenericChart))
-      .map(chart => (chart.componentInstance as GenericChart).type());
-    expect(charts).toEqual(['line']);
+    expect(requestedChartTypes()).toEqual(['line']);
   });
 
   it('insights_weekInProgress_isLabelledLikeTheOthersAndSaidPartialOnlyInTheNameOfTheChart', async () => {
