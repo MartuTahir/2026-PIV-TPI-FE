@@ -3,7 +3,7 @@
 > **Superseded in part.** `docs/design/navigation.md` is the current standard. This plan stays for its reasoning; where they differ, that file wins.
 >
 > - **No longer applies:** decision 1 (`<app-page>` on every screen) and decision 7 (the breadcrumb is now on its own line under the top bar) in §2; the screen-by-screen migration of §5, §6 and §10; the first line of §9. Do not migrate a screen only to adopt `<app-page>`.
-> - **Done:** §3 and §4 (phase 0): `<app-page>`, `<app-route-tabs>` and `scripts/check-back-links.mjs` exist.
+> - **Done:** §3 and §4 (phase 0): `<app-page>`, `<app-route-tabs>` and `scripts/check-back-links.mjs` exist. `<app-route-tabs>` was later removed: the kit `<generic-nav-tabs>` takes in-app routes (`link` + `queryParams`) since ui-kit#252.
 > - **Still applies:** decisions 2 to 6 in §2, and the allow-list of `check-back-links.mjs`, which may only shrink.
 
 Plan for an agent (Antigravity or any other) to unify how every screen says where the user is and how

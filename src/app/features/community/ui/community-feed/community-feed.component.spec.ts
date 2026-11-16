@@ -3,12 +3,13 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
-import { GenericNavTabs, GenericPagination, GenericSegmented } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericNavTabs, GenericPagination, GenericSegmented } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { FeedCard, FeedQuery } from '../../data-access/feed-view';
 import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
+import { tagTone } from '../tag-tone/tag-tone';
 import { CommunityFeedComponent } from './community-feed.component';
 
 const card = (id: string, overrides: Partial<FeedCard> = {}): FeedCard => ({
@@ -141,6 +142,17 @@ describe('CommunityFeedComponent', () => {
       host.querySelector<HTMLButtonElement>('.active-tag button')?.click();
 
       expect(removed).toEqual(['spring']);
+    });
+
+    it('paints each active tag with the same tone and chip as the post cards', () => {
+      render({ query: { ...QUERY, tags: ['java', 'parcial', 'spring'] } });
+
+      const chips = fixture.debugElement
+        .queryAll(By.css('.active-tag .active-tag-name'))
+        .map(chip => chip.componentInstance as GenericBadge);
+
+      expect(chips.map(chip => chip.tone())).toEqual(['java', 'parcial', 'spring'].map(tagTone));
+      expect(chips.map(chip => chip.appearance())).toEqual(['soft', 'soft', 'soft']);
     });
 
     it('shows one removable tag per active tag and removes only the one pressed', () => {

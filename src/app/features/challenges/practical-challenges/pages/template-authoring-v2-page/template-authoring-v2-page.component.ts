@@ -189,6 +189,11 @@ import {
   bugFixAuthoringReadProblem,
   bugFixAuthoringRequestProblem,
 } from '../../data-access/bug-fix-baseline-notice';
+import {
+  bugFixFrontendScope,
+  evaluationExcludesBackend,
+} from '../../data-access/bug-fix-frontend-scope';
+import { fitSampleToComposition } from '../../data-access/bug-fix-graded-frontend-sample';
 import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
 import {
   REFACTORING_BASELINE_DELAY_MS,
@@ -268,14 +273,27 @@ type SampleKind =
   | 'springBugFixing'
   | 'springRefactoring'
   | 'typescriptBugFixing'
-  | 'typescriptRefactoring';
+  | 'typescriptRefactoring'
+  | 'csharpBugFixing'
+  | 'javascriptBugFixing';
 
 /** Languages whose bug-fixing drafts the backend can preview: the ones with a draft layout and a Sandbox profile. */
-const PREVIEWABLE_BUG_FIXING_LANGUAGES: ReadonlySet<string> = new Set(['JAVA', 'TYPESCRIPT']);
+const PREVIEWABLE_BUG_FIXING_LANGUAGES: ReadonlySet<string> = new Set([
+  'JAVA',
+  'TYPESCRIPT',
+  'CSHARP',
+  'JAVASCRIPT',
+]);
 
 /** Whether the sample is one of a bug-fixing challenge, whatever its language. */
 function isBugFixingSample(kind: SampleKind): boolean {
-  return kind === 'bugFixing' || kind === 'springBugFixing' || kind === 'typescriptBugFixing';
+  return (
+    kind === 'bugFixing' ||
+    kind === 'springBugFixing' ||
+    kind === 'typescriptBugFixing' ||
+    kind === 'csharpBugFixing' ||
+    kind === 'javascriptBugFixing'
+  );
 }
 
 /** Whether the sample is one of a refactoring challenge, whatever its language. */
@@ -896,6 +914,15 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
               [title]="'practicalAuthoringV2.loadSample.untouchedTitle' | t"
             >
               <p>{{ untouched }}</p>
+            </generic-callout>
+          }
+          @if (bugFixFrontendNotice(); as notice) {
+            <generic-callout
+              class="bug-fix-frontend-callout"
+              tone="info"
+              data-testid="bug-fix-frontend-callout"
+            >
+              <p>{{ notice | t }}</p>
             </generic-callout>
           }
           @if (emptyFrontendWarning(); as warning) {
@@ -2531,14 +2558,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const stack = declaredStackComponent(this.draftFiles());
     return stack && hasSpringBootSample(stack.stackId) ? stack.root : null;
   });
-  /** Java has every sample; TypeScript has the bug-fixing and refactoring ones; C# only the refactoring one. */
+  /**
+   * Java has every sample; TypeScript and C# have the bug-fixing and refactoring ones; JavaScript only the
+   * bug-fixing one.
+   */
   private readonly sampleLanguageSupported = computed(() => {
     const code = this.language().code;
     const typed = this.isBugFixing() || this.isRefactoring();
     return (
       code === 'JAVA' ||
-      (code === 'TYPESCRIPT' && typed) ||
-      (code === 'CSHARP' && this.isRefactoring())
+      ((code === 'TYPESCRIPT' || code === 'CSHARP') && typed) ||
+      (code === 'JAVASCRIPT' && this.isBugFixing())
     );
   });
   /**
@@ -2547,12 +2577,24 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * sample is Spring Boot, which replaces the exercise inside its component.
    */
   readonly sampleAvailable = computed(() => {
-    if (!this.sampleLanguageSupported()) return false;
+    if (!this.sampleLanguageSupported() || this.sampleBackendExcluded()) return false;
     const composed = this.draftFiles().some(file => file.path.startsWith('components/'));
     return this.language().code === 'JAVA'
       ? this.springSampleRoot() !== null || !composed
       : !composed;
   });
+  /**
+   * Whether the Java bug-fixing sample would fill a project the evaluation does not grade: the draft of a challenge
+   * with a frontend selects components and the backend at the root is not one of them. The sample's suites would
+   * belong to no selected component, which the backend refuses on save, so the sample is not offered.
+   */
+  readonly sampleBackendExcluded = computed(
+    () =>
+      this.isBugFixing() &&
+      this.language().code === 'JAVA' &&
+      !!this.frontendKind() &&
+      evaluationExcludesBackend(this.draftFiles()),
+  );
   /**
    * Whether the template of the repository is still on its way: the repository is being created, the editor shows
    * the provisional snapshot, or its content is being compared with the real one. A sample applied now would be
@@ -2573,6 +2615,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly sampleUnavailableReasonKey = computed<string | null>(() => {
     if (!this.sampleLanguageSupported())
       return 'practicalAuthoringV2.loadSample.unavailableNotJava';
+    if (this.sampleBackendExcluded())
+      return 'practicalAuthoringV2.loadSample.unavailableBackendExcluded';
     if (!this.sampleAvailable()) return 'practicalAuthoringV2.loadSample.unavailableComposed';
     return this.sampleTemplatePending()
       ? 'practicalAuthoringV2.loadSample.unavailablePending'
@@ -2589,6 +2633,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.language().code === 'TYPESCRIPT') {
       return this.isRefactoring() ? 'typescriptRefactoring' : 'typescriptBugFixing';
     }
+    if (this.language().code === 'CSHARP' && this.isBugFixing()) return 'csharpBugFixing';
+    if (this.language().code === 'JAVASCRIPT') return 'javascriptBugFixing';
     if (this.isBugFixing()) return 'bugFixing';
     return this.isRefactoring() ? 'refactoring' : 'library';
   });
@@ -2604,7 +2650,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.sampleTemplatePending()) return null;
     const holdsGenericExercise =
       root === null
-        ? this.holdsTypeScriptBaseExercise()
+        ? this.holdsTypeScriptBaseExercise() ||
+          this.holdsCsharpBaseExercise() ||
+          this.holdsJavaScriptBaseExercise()
         : this.draftFiles().some(file =>
             file.path.startsWith(springBootStarterExercisePrefix(root)),
           );
@@ -2627,6 +2675,32 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     }
     return this.draftFiles().some(
       file => file.path === 'src/index.ts' && file.content.includes('add_numbers'),
+    );
+  }
+  /**
+   * Whether a C# bug-fixing challenge still holds the generic exercise of the C# base template (`Solution.Add`),
+   * whose private test passes on the starter, so it detects no bug. Another language, or another type, never speaks.
+   */
+  private holdsCsharpBaseExercise(): boolean {
+    if (this.language().code !== 'CSHARP' || !this.isBugFixing()) return false;
+    return this.draftFiles().some(
+      file =>
+        file.path === 'src/Exercise/Solution.cs' &&
+        file.content.includes('class Solution') &&
+        file.content.includes('Add('),
+    );
+  }
+  /**
+   * Whether a JavaScript bug-fixing challenge still holds the generic exercise of the JavaScript base template (the
+   * `greet` starter in `src/index.js`). Its private test passes on its own code, so no test detects a defect and the
+   * original code would not fail anything: it is not a valid bug-fixing starter. Another language or type never speaks.
+   */
+  private holdsJavaScriptBaseExercise(): boolean {
+    if (this.language().code !== 'JAVASCRIPT' || !this.isBugFixing()) {
+      return false;
+    }
+    return this.draftFiles().some(
+      file => file.path === 'src/index.js' && file.content.includes('greet'),
     );
   }
   /** Tooltip of the action: it says what the typed sample is, and never calls it validated. */
@@ -3143,6 +3217,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         file.content.trim().length > 0,
     ),
   );
+
+  /**
+   * Where the bug of a bug-fixing challenge with a frontend can be planted: in the Java project alone, or in either
+   * project when the composition grades the frontend too. Null for any other challenge.
+   */
+  readonly bugFixFrontendNotice = computed<string | null>(() => {
+    if (!this.isBugFixing()) return null;
+    const scope = bugFixFrontendScope(this.frontendKind(), this.draftFiles());
+    return scope ? `practicalAuthoringV2.bugFixFrontend.${scope}` : null;
+  });
 
   readonly emptyFrontendWarning = computed<string | null>(() => {
     this.i18n.lang();
@@ -5158,12 +5242,29 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         mainPath: sample.TYPESCRIPT_BUG_FIXING_SAMPLE_MAIN_PATH,
       };
     }
+    if (kind === 'javascriptBugFixing') {
+      // The exercise is replaced inside the draft, so the descriptor, lock file and configuration of the template stay.
+      const sample = await import('../../data-access/sample-javascript-bug-fixing.fixture');
+      const readme = this.i18n.t('practicalAuthoringV2.loadSample.javascriptBugFixingReadme');
+      return {
+        files: sample.replaceJavaScriptBugFixingExercise(draft, readme).map(file => ({ ...file })),
+        mainPath: sample.JAVASCRIPT_BUG_FIXING_SAMPLE_MAIN_PATH,
+      };
+    }
     if (kind === 'typescriptRefactoring') {
       const sample = await import('../../data-access/sample-typescript-refactoring.fixture');
       const readme = this.i18n.t('practicalAuthoringV2.loadSample.typescriptRefactoringReadme');
       return {
         files: sample.buildTypeScriptRefactoringSample(readme).map(file => ({ ...file })),
         mainPath: sample.TYPESCRIPT_REFACTORING_SAMPLE_MAIN_PATH,
+      };
+    }
+    if (kind === 'csharpBugFixing') {
+      const sample = await import('../../data-access/sample-csharp-bug-fixing.fixture');
+      const readme = this.i18n.t('practicalAuthoringV2.loadSample.csharpBugFixingReadme');
+      return {
+        files: sample.replaceCsharpBugFixingExercise(draft, readme).map(file => ({ ...file })),
+        mainPath: sample.CSHARP_BUG_FIXING_SAMPLE_MAIN_PATH,
       };
     }
     if (kind === 'bugFixing') {
@@ -5212,7 +5313,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.service.clearRefactoringPreview();
     }
     // A challenge with a frontend keeps the project under `frontend/`: the sample is the Java side only, and
-    // dropping that folder leaves a composition that cannot be saved.
+    // dropping that folder leaves a composition that cannot be saved. A draft with a composition also keeps it,
+    // with its evaluation and the private tests of the other components, because the next save removes whatever
+    // the draft no longer holds; the frontend gets a suite only when the evaluation grades it.
+    if (kind === 'bugFixing' && this.frontendKind()) {
+      files = fitSampleToComposition(this.draftFiles(), files);
+    }
     const samplePaths = new Set(files.map(file => file.path));
     const frontendFiles = this.frontendKind()
       ? this.draftFiles().filter(

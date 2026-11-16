@@ -1,7 +1,7 @@
 :host {
   display: flex;
   align-items: center;
-  justify-content: var(--brand-align, center);
+  justify-content: center;
   min-width: 0;
 }
 
@@ -9,7 +9,7 @@
 .brand-link {
   display: flex;
   align-items: center;
-  justify-content: var(--brand-align, center);
+  justify-content: center;
   gap: var(--space-2);
   width: 100%;
   max-width: 100%;
@@ -40,8 +40,15 @@
   white-space: nowrap;
 }
 
-/* The icon rail is ~72px wide: with a logo the name no longer fits, the link keeps it as aria-label. */
-:host-context(.sidebar) .brand-text.has-logo {
+/* The app shell rail is 96px wide: the logo stays small and the name, which no longer fits beside
+   it, stays only as the link's aria-label. */
+:host-context(generic-app-shell) {
+  --brand-logo-max-height: 2.5rem;
+
+  max-width: 4rem;
+}
+
+:host-context(generic-app-shell) .brand-text.has-logo {
   display: none;
 }
 

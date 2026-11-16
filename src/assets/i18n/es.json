@@ -1370,6 +1370,10 @@
             "reason": {
               "tooLong": "El motivo es demasiado largo (2000 caracteres como máximo)."
             }
+          },
+          "integrity": {
+            "title": "Nota 0 automática por una interrupción de la captura.",
+            "message": "Se aplicó una nota 0 automática porque otra extensión del entorno vio deshabilitada la extensión que registra la actividad. Revisá la evidencia y, si corresponde, corregí la nota con «Ajustar nota»."
           }
         }
       }
@@ -1463,11 +1467,14 @@
         "name": "Evaluación",
         "weight": "Peso",
         "score": "Logro",
-        "contribution": "Puntaje que aporta"
+        "contribution": "Puntaje que aporta",
+        "xp": "XP"
       },
       "percent": "{{ value }} %",
       "scoreOf": "{{ score }} / 100",
       "belowMinimum": "Bajo el mínimo",
+      "xpMissing": "XP no informado",
+      "xpTotal": "{{ value }} XP",
       "meetsMinimumMarker": "Cumple el mínimo:",
       "capped": "No suma",
       "state": {
@@ -1544,7 +1551,8 @@
       "rectified": {
         "title": "La nota se corrigió después de esta corrección",
         "body": "El desglose muestra la corrección original; la nota vigente es la del encabezado."
-      }
+      },
+      "xpBelowMinimum": "Sin XP por quedar bajo el mínimo"
     },
     "resultSummary": {
       "checksLabel": "Motivos del resultado",
@@ -1630,6 +1638,73 @@
           "label": "Uso de la IA a mejorar",
           "hint": "Tenés consejos concretos para aprovechar mejor el asistente."
         }
+      }
+    },
+    "outcome": {
+      "eyebrow": "Resultado de la corrección",
+      "resultLabel": "Resultado",
+      "rewardLabel": "Recompensa",
+      "coinsLabel": "Monedas",
+      "verdict": {
+        "passed": "Aprobaste el desafío.",
+        "passedOver": "Superaste los {{ value }} puntos.",
+        "passedDetail": "Cumpliste todas las condiciones.",
+        "failed": "No aprobaste el desafío.",
+        "failedUnder": "No llegaste a los {{ value }} puntos.",
+        "failedDetail": "No cumpliste las condiciones para aprobar.",
+        "failedMinimum": "Superaste los {{ value }} puntos, pero hay criterios bajo su mínimo: {{ names }}.",
+        "failedMinimumOnly": "Hay criterios bajo su mínimo: {{ names }}.",
+        "pending": "Corrección pendiente",
+        "pendingDetail": "Todavía no podemos mostrar el resultado de este intento."
+      },
+      "criteria": {
+        "title": "Criterios",
+        "count": "{{ count }} criterios",
+        "over": "{{ met }} de {{ total }} sobre el mínimo",
+        "below": "{{ below }} de {{ total }} bajo el mínimo",
+        "scoreTotal": "{{ score }} / {{ max }} pts",
+        "xpTotal": "{{ xp }} XP"
+      },
+      "boosts": {
+        "title": "Boosts",
+        "none": "Sin boosts activos",
+        "activeOne": "{{ count }} activo",
+        "activeMany": "{{ count }} activos",
+        "itemName": "Elixir de Sabiduría",
+        "itemDetail": "Boost de XP · x{{ multiplier }}",
+        "dailyName": "Racha diaria",
+        "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
+        "challengeName": "Racha de desafíos",
+        "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
+        "formula": "{{ criteria }} XP de criterios + {{ boosts }} XP de boosts = {{ total }} XP",
+        "formulaNoBoosts": "{{ criteria }} XP de criterios = {{ total }} XP",
+        "reward": "Recompensa",
+        "lockedFailed": "No aplican al desaprobar",
+        "notAppliedFailed": "Boosts no aplicados al desaprobar",
+        "notAppliedLabel": "Sin boosts aplicados",
+        "discrepancy": "El total otorgado ({{ total }} XP) incluye ajustes o diferencias que no se representan en segmentos individuales.",
+        "otherAdjustment": "Otro ajuste de XP: {{ delta }} XP",
+        "dailyGoalName": "Meta diaria",
+        "bonusDetail": "{{ count }} {{ unit }} · +{{ coins }} monedas",
+        "coinItemName": "Boost de monedas",
+        "coinItemDetail": "Boost de monedas · x{{ multiplier }}",
+        "coinsDelta": "+{{ coins }} monedas"
+      },
+      "streakDayOne": "día",
+      "streakDayOther": "días",
+      "streakChallengeOne": "desafío",
+      "streakChallengeOther": "desafíos",
+      "bar": {
+        "criteria": "Criterios",
+        "boosts": "Boosts",
+        "total": "Total: {{ value }} XP",
+        "totalOfMax": "Total: {{ value }} de {{ max }} XP",
+        "aria": "Recompensa: {{ parts }}",
+        "miniOne": "{{ name }}: {{ score }} puntos, mínimo {{ minimum }}",
+        "miniAria": "Criterios del intento. {{ parts }}",
+        "goToCriterion": "Ir al criterio {{ name }} ({{ xp }} XP)",
+        "goToBoost": "Ir al boost {{ name }} (+{{ xp }} XP)",
+        "detailUnavailable": "Sin detalle disponible"
       }
     },
     "inline": {
@@ -2396,6 +2471,11 @@
             "why": "Los registros de ese tramo pueden estar incompletos o alterados, así que conviene tomarlos con cautela.",
             "limit": "Es un problema de integridad de los datos, no una conclusión sobre el contenido ni sobre la conducta del alumno."
           },
+          "captureDisabled": {
+            "what": "La extensión que registra la actividad del alumno en el editor dejó de estar habilitada.",
+            "why": "Otra extensión del entorno la vio deshabilitada, una vía independiente de la propia extensión. Mientras estuvo deshabilitada no quedó registro de la terminal ni del portapapeles en ese tramo.",
+            "limit": "Describe lo que se observó, no quién la deshabilitó ni con qué intención. Si generó la nota 0 automática, revisá la evidencia y, si corresponde, corregí la nota con un ajuste manual."
+          },
           "imageDigestMismatch": {
             "what": "El entorno de ejecución que reportó la aplicación no coincide con el configurado para el desafío.",
             "why": "Los resultados de las corridas de ese tramo pueden no ser comparables con los de otros alumnos.",
@@ -2460,9 +2540,17 @@
             "what": "Otro alumno del mismo desafío hizo un pedido casi idéntico a la IA.",
             "why": "Pedidos iguales pueden venir de una fuente común.",
             "limit": "La consigna puede inducir la misma pregunta."
+          },
+          "captureLostWhileFilesChanged": {
+            "what": "La extensión que registra la actividad en el editor dejó de dar señales por más de un minuto mientras seguían cambiando archivos del proyecto.",
+            "why": "Puede ser que el alumno la haya deshabilitado, pero también que el editor se haya colgado mientras una instalación, un generador o Git cambiaban archivos solos.",
+            "limit": "No es prueba firme y no cambia la nota: revisá el período en la línea de tiempo antes de sacar conclusiones."
           }
         },
         "facts": {
+          "captureDisabled": {
+            "extensionDisabled": "Otra extensión del entorno vio deshabilitada la extensión que registra su actividad."
+          },
           "pasteBurstVsAi": "Pegó {{ chars }} caracteres, con {{ similarity }}% de similitud con la respuesta de la IA, dentro de los {{ window }} s posteriores.",
           "externalPaste": "Pegó {{ chars }} caracteres en {{ file }}.",
           "pasteAfterFocusLoss": "Estuvo {{ absence }} s fuera de la aplicación y pegó {{ chars }} caracteres {{ after }} s después de volver.",
@@ -2488,6 +2576,7 @@
           "clockSkew": "Diferencia entre hora de envío y registro",
           "unexplainedDiffLines": "Cambios sin edición registrada",
           "imageDigestMismatch": "Entorno distinto del configurado",
+          "captureDisabled": "La extensión que registra la actividad quedó deshabilitada",
           "deviceChanged": "Cambio de equipo",
           "egressBlocked": "Conexión no permitida bloqueada",
           "externalPaste": "Pegado grande desde afuera del editor",
@@ -2509,7 +2598,8 @@
           "agentRevertThenPaste": "Deshizo un cambio del agente y pegó texto",
           "lateAgentCompletion": "El agente completó el trabajo sobre el final",
           "agentTestLoop": "Ciclo repetido de pruebas con el agente",
-          "sharedPrompt": "Mismo pedido a la IA que otro alumno"
+          "sharedPrompt": "Mismo pedido a la IA que otro alumno",
+          "captureLostWhileFilesChanged": "Dejó de registrarse la actividad mientras cambiaban archivos"
         }
       },
       "minuteHint": "0–59",
@@ -2815,6 +2905,10 @@
           "name": "Descarga de Git",
           "help": "El proxy de Git registró que el entorno descargó cambios del repositorio. Es actividad técnica habitual y por sí sola no indica ayuda externa."
         },
+        "devtoolsConsoleCommand": {
+          "name": "Comando en la consola de DevTools",
+          "help": "Registra lo que el alumno escribe en la consola de las herramientas para desarrolladores de la vista previa y su resultado (la expresión y el tipo o resumen que devolvió, o el error). Solo existe para sesiones con consentimiento 7 o posterior. Por sí solo no demuestra un uso indebido."
+        },
         "browserConsoleLog": {
           "name": "Mensajes de la consola de la vista previa",
           "help": "La aplicación informó los mensajes que la página del alumno escribió en la consola (por ejemplo con console.log), acortados y sin secretos, agrupados por repetición. Muestra lo que la página imprimió; no muestra lo que el alumno escribió en las herramientas de desarrollo ni demuestra por sí solo un uso indebido."
@@ -3032,6 +3126,7 @@
         "clockSkew": "Hay diferencias entre la hora de envío declarada y la de registro. La red, la espera o los reintentos también pueden contribuir; no demuestra un cambio del reloj.",
         "unexplainedDiffLines": "El push trae líneas que no explican los eventos de edición.",
         "imageDigestMismatch": "Una imagen reportada no está en la configuración del desafío.",
+        "captureDisabled": "La extensión que registra la actividad quedó deshabilitada.",
         "deviceChanged": "El intento siguió en otro equipo (cambió la instalación).",
         "egressBlocked": "Se bloquearon intentos de conexión a un host no permitido.",
         "externalPaste": "Se pegó un bloque grande que no venía del editor.",
@@ -3052,7 +3147,8 @@
         "agentRevertThenPaste": "Deshizo un cambio del agente y pegó texto",
         "lateAgentCompletion": "El agente completó el trabajo sobre el final",
         "agentTestLoop": "Ciclo repetido de pruebas con el agente",
-        "sharedPrompt": "Mismo pedido a la IA que otro alumno"
+        "sharedPrompt": "Mismo pedido a la IA que otro alumno",
+        "captureLostWhileFilesChanged": "Dejó de registrarse la actividad mientras cambiaban archivos."
       }
     },
     "gaps": {
@@ -3174,6 +3270,49 @@
         "label": "Mostrar eventos técnicos",
         "hidden": "Hay {{ count }} eventos del sistema ocultos (latidos, copias de archivos, envíos automáticos, carga del código inicial). Siguen en la evidencia.",
         "shown": "Se muestran los {{ count }} eventos del sistema, que no son acciones del alumno."
+      },
+      "subfilters": {
+        "label": "Filtrar dentro de la categoría",
+        "fileChanges": "Cambios",
+        "fileSnapshots": "Copias de archivos",
+        "aiRequests": "Pedidos",
+        "aiResponses": "Respuestas",
+        "aiTools": "Herramientas",
+        "agentEdits": "Ediciones del agente",
+        "aiTurns": "Fin de turno",
+        "aiBlocked": "Rechazos y bloqueos",
+        "aiSettings": "Ajustes de IA",
+        "terminalCommands": "Comandos",
+        "terminalOutput": "Salida",
+        "terminalRuns": "Ejecuciones",
+        "terminalGit": "Git",
+        "devtoolsConsole": "Consola de DevTools"
+      },
+      "grouping": {
+        "label": "Agrupar las acciones del agente",
+        "hint": "Cada turno se muestra bajo su pedido y cada edición o comando del agente en una sola fila. Los eventos siguen en la evidencia.",
+        "foldedTitle": "Eventos de esta acción"
+      },
+      "actions": {
+        "agentEdit": "Edición del agente",
+        "agentCommand": "Comando del agente",
+        "agentReads": "El agente leyó ({{ count }})",
+        "inSubmission": "llegó a la entrega",
+        "reachedTerminal": "se ejecutó en la terminal",
+        "more": "y {{ count }} más"
+      },
+      "turn": {
+        "subject": "Turno del agente",
+        "expand": "Mostrar los {{ count }} eventos del turno",
+        "collapse": "Ocultar los eventos del turno",
+        "stepsOne": "{{ count }} paso",
+        "stepsMany": "{{ count }} pasos",
+        "toolsOne": "{{ count }} herramienta",
+        "toolsMany": "{{ count }} herramientas",
+        "editsOne": "{{ count }} edición",
+        "editsMany": "{{ count }} ediciones",
+        "commandsOne": "{{ count }} comando",
+        "commandsMany": "{{ count }} comandos"
       }
     },
     "detail": {
@@ -3358,9 +3497,13 @@
           "windowOpen": "Se abrió",
           "windowClosed": "Se cerró",
           "port": "Puerto del servidor",
-          "windowNote": "Solo se registra que la vista previa estuvo abierta y por cuánto. Lo que el alumno escribe o ejecuta en las herramientas de desarrollo no se registra; los mensajes que la página escribe en la consola se ven en su propio evento cuando el alumno aceptó el consentimiento 5 o posterior.",
+          "windowNote": "Se registra que la vista previa estuvo abierta y por cuánto. Los mensajes que la página escribe en la consola se ven en su propio evento desde el consentimiento 5, y lo que el alumno escribe en la consola de las herramientas de desarrollo, con su resultado, desde el consentimiento 7. Lo demás que hace en esas herramientas no se registra.",
           "logTitle": "Mensajes de la consola",
-          "logNote": "Solo aparecen los mensajes que la página escribió. Lo que el alumno tipea en la consola de las herramientas de desarrollo no se registra si no hace que la página imprima algo, así que una lista vacía no significa que no haya ejecutado nada.",
+          "logNote": "Desde el consentimiento 7, lo que el alumno escribe en la consola de las herramientas de desarrollo se ve en sus propios eventos, con la expresión y su resultado.",
+          "devtoolsTitle": "Consola de DevTools",
+          "devtoolsNoResult": "Sin resultado registrado",
+          "devtoolsTruncated": "La expresión se cortó por su largo.",
+          "devtoolsDropped": "Se omitieron {{ count }} expresiones antes de esta por el límite por minuto.",
           "logDropped": "Hubo {{ count }} mensajes más que no entraron en este registro.",
           "logColumns": {
             "level": "Nivel",
@@ -3492,6 +3635,14 @@
               "TECHNICAL_ABORT": "Se abortó el intento por un problema técnico",
               "SUBMIT": "El alumno entregó",
               "EXPIRED": "Venció el plazo"
+            },
+            "captureComponent": {
+              "ide-capture-extension": "Extensión de captura del editor"
+            },
+            "captureReason": {
+              "extension-disabled": "Otra extensión del entorno la vio deshabilitada",
+              "heartbeat-lost-while-editing": "Dejó de registrar mientras seguía modificando archivos",
+              "heartbeat-lost": "Dejó de dar señal de vida (puede ser un cuelgue o una recarga)"
             },
             "bufferCause": {
               "NETWORK": "Sin red",
@@ -5041,6 +5192,7 @@
       "economy": "Economía",
       "wallet": "Inventario",
       "resources": "Billetera",
+      "backpack": "Mochila",
       "progress": "Mi progreso",
       "community": "Comunidad",
       "grades": "Calificaciones",
@@ -5063,12 +5215,6 @@
     "yourCourses": "Tus cursos",
     "allCourses": "Ver todos mis cursos",
     "quickSearch": {
-      "label": "Ir a un curso o pantalla",
-      "placeholder": "Buscar",
-      "clear": "Limpiar búsqueda",
-      "results": "Resultados",
-      "recent": "Recientes",
-      "empty": "No encontramos nada con ese nombre.",
       "course": "Curso"
     },
     "skipToContent": "Saltar al contenido",
@@ -7591,6 +7737,8 @@
       "cancel": "Cancelar",
       "processing": "Procesando la compra, esperá un momento.",
       "purchaseSuccessTitle": "¡Compra exitosa!",
+      "purchasePaid": "Pagaste",
+      "purchaseStamp": "Comprado",
       "purchaseSuccessDetail": "{{ name }} ya está en tu inventario.",
       "purchaseSuccessAiCredits": "Pagaste {{ name }}. Tus créditos de IA se suman en unos instantes.",
       "keyEnter": "Enter",
@@ -7681,10 +7829,13 @@
       "chargesHint": "Cada fallo cubierto no descuenta vida. Hasta 99.",
       "wherePlaceholder": "Elegí dónde aplica",
       "livesHint": "Nunca supera el máximo de vidas del curso. Hasta 10.",
-      "aiCreditsTerm": "Créditos por paquete",
-      "aiCreditsHint": "Múltiplo de 10. Cada compra entrega un paquete.",
+      "aiCreditsTerm": "Créditos de IA por paquete",
+      "aiCreditsHint": "Es lo que recibe el alumno en cada compra, para consultar a los tutores de IA. Múltiplo de {{ step }}, hasta {{ max }}.",
+      "aiCreditsHintValue": "Cada compra le da al alumno {{ n }} créditos para consultar a los tutores de IA. Múltiplo de {{ step }}, hasta {{ max }}.",
       "aiCreditsPoolTitle": "Cupo de créditos del curso",
       "aiCreditsPool": "Los créditos salen del cupo que el equipo de IA habilitó para este curso. Si todavía no hay cupo, la oferta se guarda pausada y la podés activar cuando esté.",
+      "aiCreditsMockPoolTitle": "Plantilla de simulación",
+      "aiCreditsMockPool": "Esta plantilla es una simulación: guardar no crea la oferta.",
       "multiplierHint": "Por ejemplo 1.5 da 50% más de XP. Hasta x10.",
       "boostModeLabel": "Modo del potenciador",
       "boostModePlaceholder": "Elegí el modo",
@@ -7712,7 +7863,7 @@
       "summaryMinutes": " ({{ n }} min)",
       "summaryAttempts": " ({{ n }} intentos)",
       "summaryLife": "Restaura +{{ n }} vida(s) del curso",
-      "summaryAiCredits": "Entrega {{ n }} créditos de IA",
+      "summaryAiCredits": "Cada compra da {{ n }} créditos para consultar a los tutores de IA",
       "error": {
         "template": "Elegí una plantilla base para continuar.",
         "nameRequired": "El nombre es obligatorio.",
@@ -7993,8 +8144,15 @@
       "savedUnpublished": "\"{{ name }}\" quedó guardada en la vitrina{{ cohort }}, sin publicar.",
       "pauseFailed": "Publicamos \"{{ name }}\", pero no pudimos pausarla. Pausala desde el catálogo.",
       "published": "\"{{ name }}\" ya está en la vitrina{{ cohort }}.",
-      "aiCreditsPausedTitle": "\"{{ name }}\" quedó guardada pero pausada",
+      "aiCreditsPausedTitle": "\"{{ name }}\" quedó guardada en la vitrina{{ cohort }}, pero pausada",
       "aiCreditsPausedDetail": "El equipo de IA todavía no habilitó el cupo de créditos de este curso. Activala desde la tienda cuando esté listo.",
+      "aiCreditsMockTitle": "\"{{ name }}\" es una simulación: no se guardó",
+      "aiCreditsMockDetail": "Los créditos de IA todavía no están habilitados en el servidor, así que la oferta no aparece en la tienda.",
+      "aiCreditsMock": {
+        "name": "Paquete de Créditos de IA",
+        "description": "Otorga créditos de IA para realizar consultas a los tutores inteligentes de la plataforma."
+      },
+      "dismissError": "Cerrar",
       "editTitle": "Editar oferta",
       "editSubtitle": "Los cambios se ven en la tienda de {{ name }} apenas guardás.",
       "editFailedTitle": "No pudimos guardar los cambios",
@@ -9189,6 +9347,7 @@
           "charges": "Cargas: {{ n }}",
           "byTime": "Por tiempo: {{ minutes }} min",
           "perExam": "Por intento: {{ n }}",
+          "aiCredits": "{{ n }} créditos de IA para consultar a los tutores",
           "onPassOnly": "Solo si aprueba",
           "applies": {
             "ALL": "Todos los desafíos",
@@ -9384,6 +9543,8 @@
           "templatesLoading": "Cargando plantillas...",
           "templatesFailed": "No pudimos cargar las plantillas base.",
           "saveFailedTitle": "No pudimos guardar la subasta",
+          "aiCreditsMockTitle": "La subasta es una simulación: no se guardó",
+          "aiCreditsMockDetail": "Los créditos de IA todavía no están habilitados en el servidor, así que la subasta no aparece en la lista.",
           "saveFallback": "Revisá los datos e intentá de nuevo.",
           "notEditable": "Solo se pueden editar los borradores y las subastas programadas.",
           "errors": {
@@ -15107,8 +15268,7 @@
           "title": "Últimos cambios",
           "link": "Ver auditoría",
           "empty": "Todavía no hay cambios registrados.",
-          "parameterChanged": "Actualización de parámetro {{ key }}",
-          "parameterConfirmed": "Parámetro {{ key }} confirmado"
+          "parameterChanged": "Actualización de parámetro {{ key }}"
         },
         "riskChart": {
           "title": "Riesgo académico de los alumnos",
@@ -15209,44 +15369,57 @@
         },
         "events": {
           "parameterChanged": "Actualización de parámetro",
-          "parameterConfirmed": "Parámetro confirmado",
           "parameterDefinitionCreated": "Creación de parámetro",
           "systemSettingChanged": "Cambio de configuración del sistema",
-          "adminAssigned": "Alta de administrador",
-          "adminRevoked": "Baja de administrador",
-          "accessApproved": "Acceso aprobado",
-          "accessRejected": "Acceso rechazado",
-          "emailEnabled": "Email habilitado",
-          "emailRemoved": "Email quitado",
-          "credentialCreated": "Credencial creada",
-          "credentialEnabled": "Credencial activada",
-          "credentialDisabled": "Credencial desactivada",
-          "modelsDiscovered": "Modelos descubiertos",
-          "dltReplayed": "Reproceso desde DLT"
+          "parameterDeleted": "Eliminación de parámetro",
+          "llmModelCreated": "Creación de modelo de IA",
+          "llmModelActivated": "Activación de modelo de IA",
+          "llmModelDeleted": "Eliminación de modelo de IA",
+          "llmCredentialCreated": "Creación de credencial de IA",
+          "llmCredentialDeleted": "Eliminación de credencial de IA",
+          "alertThresholdCreated": "Creación de umbral de alerta",
+          "alertThresholdUpdated": "Actualización de umbral de alerta",
+          "alertThresholdDeleted": "Eliminación de umbral de alerta",
+          "alertResolved": "Resolución de alerta",
+          "alertDeleted": "Eliminación de alerta",
+          "manualAlertCreated": "Creación de alerta manual",
+          "manualAlertDeleted": "Eliminación de alerta manual",
+          "reportExported": "Exportación de reporte",
+          "gitIntegrationChanged": "Cambio de integración con Git",
+          "courseCohortActivated": "Comisión activada",
+          "courseCohortArchived": "Comisión archivada",
+          "professorAssigned": "Docente asignado",
+          "professorUnassigned": "Docente desasignado",
+          "courseCohortAiToggled": "Configuración de IA de la comisión"
         },
         "eventGroups": {
           "parameters": "Parámetros",
-          "security": "Seguridad y accesos",
-          "credentials": "Credenciales",
-          "system": "Sistema y DLT"
+          "system": "Sistema",
+          "ai": "Inteligencia artificial",
+          "alerts": "Alertas",
+          "reports": "Reportes",
+          "integrations": "Integraciones",
+          "courses": "Cursos"
         },
         "roles": {
           "service": "Servicio"
         },
         "sources": {
           "backoffice": "Backoffice",
-          "users": "Usuarios"
+          "users": "Usuarios",
+          "courses": "Cursos"
         },
         "actor": {
-          "system": "Sistema"
+          "system": "Sistema",
+          "service": "Servicio"
         },
         "help": {
           "overview": {
             "title": "Auditoría",
-            "step1": "Por ahora solo registra los parámetros de tu organización: cada valor que se guardó en ella.",
-            "step2": "«Actualización de parámetro» es cada valor que se guardó en tu organización.",
+            "step1": "Registra los cambios administrativos de tu organización: parámetros, configuración del sistema, IA, alertas, reportes, integraciones y cursos.",
+            "step2": "Usá los filtros por tema, tipo de recurso, tipo de evento o texto para encontrar qué cambió, quién lo hizo y por qué.",
             "step3": "Lo que escribe el propio sistema, y no una persona, figura como «Sistema».",
-            "staff": "Por ahora registra solo los parámetros de tu organización: cada valor guardado. Lo que escribe el sistema y no una persona figura como «Sistema»."
+            "staff": "Registra cambios administrativos de tu organización (parámetros, configuración, IA, alertas, reportes, integraciones y cursos). Lo que escribe el sistema figura como «Sistema»."
           },
           "beforeAfter": {
             "title": "Antes y después",
@@ -15258,7 +15431,7 @@
         },
         "page": {
           "title": "Auditoría",
-          "subtitle": "Los cambios en la configuración de tu organización: qué cambió, quién y cuándo.",
+          "subtitle": "Los cambios administrativos de tu organización (parámetros, configuración, IA, alertas, reportes, integraciones y cursos): qué cambió, quién y cuándo.",
           "loadErrorTitle": "No se pudo cargar la auditoría",
           "exportPartialTitle": "Exportación parcial",
           "sortUnavailable": "El orden por nombre no está disponible para un historial grande. Reducí el período o aplicá filtros y volvé a intentarlo.",
@@ -15276,7 +15449,20 @@
           "exporting": "Exportando…",
           "groupLabel": "Exportar la auditoría filtrada; JSON y CSV hasta {{ max }} registros",
           "pdfFailed": "No se pudo generar el PDF de la auditoría. Reintentá en unos minutos.",
-          "pdfTimeout": "El PDF está tardando más de lo esperado. Reintentá en unos minutos."
+          "pdfTimeout": "El PDF está tardando más de lo esperado. Reintentá en unos minutos.",
+          "columns": {
+            "occurredAt": "Fecha",
+            "actor": "Actor",
+            "role": "Rol",
+            "action": "Acción",
+            "resource": "Recurso",
+            "source": "Origen",
+            "entityType": "Tipo de recurso",
+            "reason": "Motivo",
+            "before": "Antes",
+            "after": "Después",
+            "detail": "Detalle"
+          }
         },
         "table": {
           "caption": "Historial de auditoría administrativa",
@@ -15290,7 +15476,9 @@
             "resource": "Registro afectado",
             "resourceKey": "Clave",
             "change": "Cambio",
-            "actions": "Acciones"
+            "actions": "Acciones",
+            "kind": "Tipo de recurso",
+            "reason": "Motivo"
           },
           "emptyTitle": "Sin registros de auditoría",
           "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
@@ -15311,7 +15499,7 @@
         },
         "tabs": {
           "label": "Fuentes de auditoría",
-          "parameters": "Parámetros",
+          "parameters": "Administración",
           "users": "Usuarios y accesos",
           "coinGrants": "Ajustes de monedas"
         },
@@ -15437,17 +15625,65 @@
             "changedValue": "{{ actor }} actualizó «{{ name }}» de {{ before }} a {{ after }}.",
             "changedValueNoActor": "«{{ name }}» se actualizó de {{ before }} a {{ after }}.",
             "changed": "{{ actor }} actualizó «{{ name }}».",
-            "changedNoActor": "«{{ name }}» se actualizó."
+            "changedNoActor": "«{{ name }}» se actualizó.",
+            "modelCreated": "{{ actor }} creó el modelo «{{ name }}».",
+            "modelCreatedNoActor": "Se creó el modelo «{{ name }}».",
+            "modelActivated": "{{ actor }} activó el modelo «{{ name }}».",
+            "modelActivatedNoActor": "Se activó el modelo «{{ name }}».",
+            "modelDeleted": "{{ actor }} eliminó el modelo «{{ name }}».",
+            "modelDeletedNoActor": "Se eliminó el modelo «{{ name }}».",
+            "credentialCreated": "{{ actor }} creó la credencial «{{ name }}».",
+            "credentialCreatedNoActor": "Se creó la credencial «{{ name }}».",
+            "credentialDeleted": "{{ actor }} deshabilitó la credencial «{{ name }}».",
+            "credentialDeletedNoActor": "Se deshabilitó la credencial «{{ name }}».",
+            "thresholdCreated": "{{ actor }} creó el umbral «{{ name }}».",
+            "thresholdCreatedNoActor": "Se creó el umbral «{{ name }}».",
+            "thresholdUpdated": "{{ actor }} actualizó el umbral «{{ name }}».",
+            "thresholdUpdatedNoActor": "Se actualizó el umbral «{{ name }}».",
+            "thresholdDeleted": "{{ actor }} eliminó el umbral «{{ name }}».",
+            "thresholdDeletedNoActor": "Se eliminó el umbral «{{ name }}».",
+            "alertResolved": "{{ actor }} resolvió la alerta «{{ name }}».",
+            "alertResolvedNoActor": "Se resolvió la alerta «{{ name }}».",
+            "alertDeleted": "{{ actor }} eliminó la alerta «{{ name }}».",
+            "alertDeletedNoActor": "Se eliminó la alerta «{{ name }}».",
+            "manualAlertCreated": "{{ actor }} creó la alerta manual «{{ name }}».",
+            "manualAlertCreatedNoActor": "Se creó la alerta manual «{{ name }}».",
+            "manualAlertDeleted": "{{ actor }} eliminó la alerta manual «{{ name }}».",
+            "manualAlertDeletedNoActor": "Se eliminó la alerta manual «{{ name }}».",
+            "reportExported": "{{ actor }} exportó «{{ name }}».",
+            "reportExportedNoActor": "Se exportó «{{ name }}».",
+            "gitIntegrationChanged": "{{ actor }} actualizó la integración de Git de «{{ name }}».",
+            "gitIntegrationChangedNoActor": "Se actualizó la integración de Git de «{{ name }}».",
+            "reportExportedFormat": "{{ actor }} exportó «{{ name }}» en {{ format }}.",
+            "reportExportedFormatNoActor": "Se exportó «{{ name }}» en {{ format }}.",
+            "generic": "{{ actor }} registró una acción sobre «{{ name }}».",
+            "genericNoActor": "Se registró una acción sobre «{{ name }}».",
+            "unnamed": "recurso sin nombre",
+            "parameterDeleted": "{{ actor }} eliminó el parámetro «{{ name }}».",
+            "parameterDeletedNoActor": "Se eliminó el parámetro «{{ name }}».",
+            "settingChanged": "{{ actor }} actualizó la configuración «{{ name }}».",
+            "settingChangedNoActor": "Se actualizó la configuración «{{ name }}».",
+            "courseCohortActivated": "{{ actor }} activó la comisión «{{ name }}».",
+            "courseCohortActivatedNoActor": "Se activó la comisión «{{ name }}».",
+            "courseCohortArchived": "{{ actor }} archivó la comisión «{{ name }}».",
+            "courseCohortArchivedNoActor": "Se archivó la comisión «{{ name }}».",
+            "professorAssigned": "{{ actor }} asignó un docente a «{{ name }}».",
+            "professorAssignedNoActor": "Se asignó un docente a «{{ name }}».",
+            "professorUnassigned": "{{ actor }} desasignó un docente de «{{ name }}».",
+            "professorUnassignedNoActor": "Se desasignó un docente de «{{ name }}».",
+            "courseCohortAiToggled": "{{ actor }} actualizó la IA de «{{ name }}».",
+            "courseCohortAiToggledNoActor": "Se actualizó la IA de «{{ name }}»."
           },
-          "currentNameNote": "Es el nombre actual: pudo ser otro cuando se registró el cambio.",
           "heading": "Antes y después",
           "caption": "Comparación antes y después",
           "captionOf": "Comparación antes y después de {{ name }}",
           "field": "Campo",
           "before": "Antes",
           "after": "Después",
+          "value": "Valor",
           "initialValue": "Valor inicial",
           "initialNote": "Registro nuevo: estos son los valores con los que se creó.",
+          "snapshotNote": "Detalle del evento: valores registrados en el momento del cambio.",
           "noPreviousValue": "Sin valor previo",
           "removed": "— (quitado)",
           "noDetail": "Esta entrada no trae el detalle del cambio.",
@@ -15496,12 +15732,60 @@
             "defaultValue": "Valor inicial",
             "status": "Estado",
             "initialLives": "Vidas iniciales",
-            "maxLives": "Vidas máximas"
+            "maxLives": "Vidas máximas",
+            "id": "Identificador",
+            "modelName": "Nombre del modelo",
+            "modelVersion": "Versión del modelo",
+            "function": "Función",
+            "temperature": "Temperatura",
+            "maxTokens": "Máximo de tokens",
+            "credentialId": "Identificador de credencial",
+            "providerKey": "Clave del proveedor",
+            "displayName": "Alias",
+            "credentialsProvided": "Credenciales proporcionadas",
+            "previousActiveModelId": "Identificador del modelo activo anterior",
+            "previousActiveLabel": "Modelo activo anterior",
+            "indicator": "Indicador",
+            "courseId": "Identificador del curso",
+            "minValue": "Valor mínimo",
+            "maxValue": "Valor máximo",
+            "enabled": "Habilitado",
+            "active": "Activo",
+            "durationMinutes": "Duración en minutos",
+            "exportType": "Tipo de exportación",
+            "format": "Formato",
+            "jobId": "Identificador de exportación",
+            "templateId": "Identificador de plantilla",
+            "filters": "Filtros",
+            "period": "Período",
+            "from": "Desde",
+            "to": "Hasta",
+            "coursesCount": "Cantidad de cursos",
+            "requestedFrom": "Solicitado desde",
+            "organization": "Organización",
+            "installationLinked": "Instalación vinculada",
+            "alertId": "Identificador de alerta",
+            "currentValue": "Valor actual",
+            "title": "Título",
+            "category": "Categoría",
+            "recipients": "Destinatarios",
+            "noticesCount": "Cantidad de avisos",
+            "deleted": "Eliminado",
+            "language": "Idioma",
+            "verification": "Verificación",
+            "verified": "Verificado",
+            "repository": "Repositorio",
+            "professorId": "Docente",
+            "professorName": "Docente",
+            "aiEnabled": "Inteligencia artificial",
+            "startDate": "Fecha de inicio",
+            "endDate": "Fecha de fin"
           },
           "statuses": {
             "active": "Activo",
             "inactive": "Inactivo",
-            "deprecated": "En desuso"
+            "deprecated": "En desuso",
+            "archived": "Archivado"
           },
           "rules": {
             "min": "Mínimo",
@@ -15514,11 +15798,68 @@
             "requiredKeys": "Claves obligatorias"
           },
           "reasons": {
-            "initialDefinition": "Alta inicial del parámetro dinámico"
+            "initialDefinition": "Alta inicial del parámetro dinámico",
+            "overrideRemoved": "Restaurado al valor predeterminado (se quitó el ajuste de la organización)",
+            "organizationParameterDeleted": "Baja del parámetro propio de la organización",
+            "initialOrganizationDomains": "Reglas iniciales de dominios de correo de la organización",
+            "changedFromSys06": "Cambio desde la configuración del sistema SYS-06"
           },
-          "close": "Cerrar"
+          "close": "Cerrar",
+          "historicActorNameNote": "Nombre del responsable al momento del evento.",
+          "values": {
+            "yes": "Sí",
+            "no": "No",
+            "indicator": {
+              "FAILURE_RATE": "Tasa de fallos",
+              "INACTIVITY_DAYS": "Días de inactividad",
+              "HIGH_RISK_STUDENTS_RATE": "Tasa de estudiantes en alto riesgo",
+              "DROPOUT_RATE": "Tasa de abandono",
+              "CSAT_SATISFACTION": "Satisfacción CSAT"
+            },
+            "unnamedCourse": "Curso sin nombre",
+            "exportType": {
+              "COHORT_SUMMARY": "Resumen de cohorte",
+              "TEACHER_PANEL": "Panel docente",
+              "DYNAMIC_METRICS": "Métricas dinámicas",
+              "PARAMETERS_AUDIT": "Auditoría de parámetros",
+              "STUDENTS_AT_RISK": "Estudiantes en riesgo",
+              "ORGANIZATION_SUMMARY": "Resumen de organización",
+              "AI_CONSUMPTION_METRICS": "Métricas de consumo de IA",
+              "PARAMETERS": "Parámetros",
+              "CSAT": "Satisfacción CSAT"
+            },
+            "format": {
+              "PDF": "PDF",
+              "CSV": "CSV",
+              "XLSX": "Excel (XLSX)",
+              "JSON": "JSON"
+            },
+            "status": {
+              "APPROVED": "Aprobado",
+              "PENDING_REVIEW": "Pendiente de revisión",
+              "RESOLVED": "Resuelto",
+              "DISABLED": "Deshabilitado"
+            },
+            "language": {
+              "es": "Español",
+              "en": "Inglés",
+              "pt": "Portugués"
+            }
+          },
+          "roles": {
+            "manager": "Gestor",
+            "professor": "Profesor",
+            "professorReadOnly": "Profesor de solo lectura"
+          },
+          "ai": {
+            "enabled": "Activada",
+            "disabled": "Desactivada"
+          },
+          "professorNameMissing": "Docente desconocido"
         },
         "filters": {
+          "course": "Curso",
+          "allCourses": "Todos los cursos",
           "label": "Filtros de la auditoría",
           "searchLabel": "Buscar en la auditoría",
           "searchPlaceholder": "Clave, nombre o responsable, p. ej. PAR-13",
@@ -15544,7 +15885,9 @@
           "invertedRange": "La fecha \"desde\" debe ser anterior a la fecha \"hasta\".",
           "futureDate": "No podés elegir una fecha futura.",
           "entity": "Entidad / Tema",
-          "allEntities": "Todos los temas"
+          "allEntities": "Todos los temas",
+          "entityType": "Tipo de recurso",
+          "allEntityTypes": "Todos los recursos"
         },
         "coinGrants": {
           "intro": "Acreditaciones y descuentos de monedas que hicieron a mano docentes y administradores.",
@@ -15651,6 +15994,19 @@
             "pickCourse": "Elegí un curso para ver a sus alumnos.",
             "loading": "Cargando lo que podés ajustar en este curso…"
           }
+        },
+        "entityTypes": {
+          "globalParameter": "Parámetro global",
+          "parameterDefinition": "Definición de parámetro",
+          "systemSetting": "Configuración del sistema",
+          "llmModel": "Modelo de IA",
+          "llmCredential": "Credencial de IA",
+          "alertThreshold": "Umbral de alerta",
+          "alert": "Alerta",
+          "manualAlert": "Alerta manual",
+          "reportExport": "Exportación de reporte",
+          "gitIntegration": "Integración con Git",
+          "courseCohort": "Comisión de curso"
         }
       },
       "notifications": {
@@ -18573,7 +18929,7 @@
         "days30": "Últimos 30 días"
       },
       "filtersLabel": "Filtros de los movimientos",
-      "searchPlaceholder": "Buscar alumno por nombre…",
+      "searchPlaceholder": "Buscar alumno por nombre o legajo…",
       "filter": {
         "chest": "Cofres",
         "all": "Todos los tipos",
@@ -19589,6 +19945,11 @@
         "step2": "Los días para avisar al profesor son los que se esperan antes de mandarle un email con los invitados que todavía no terminaron de inscribirse.",
         "staff": "Vigencia: horas que sirve el link de invitación por email (72 por defecto). Días para avisar: espera antes de avisar al profesor de los invitados sin terminar."
       },
+      "finalAcademicStatus": {
+        "title": "Situación académica final",
+        "step1": "Es cómo terminó cada alumno la cursada: promocionado, regular, libre o abandono.",
+        "staff": "Es cómo terminó cada alumno la cursada: promocionado, regular, libre o abandono. Hay que cargarla para todos los alumnos con la inscripción aprobada antes de archivar el curso, y se puede corregir mientras el curso esté activo."
+      },
       "archiveCohort": {
         "title": "Archivar curso",
         "step1": "Archivar cierra la cursada: el curso queda en solo lectura y no se puede deshacer.",
@@ -19844,6 +20205,50 @@
         "assigned": "Profesor Asignado"
       },
       "rankingAria": "Ver el ranking de {{ name }}"
+    },
+    "finalStatus": {
+      "title": "Situación académica final",
+      "status": {
+        "PROMOTED": "Promocionado",
+        "REGULAR": "Regular",
+        "NOT_REGULAR": "Libre",
+        "DROPPED_OUT": "Abandono"
+      },
+      "loading": "Cargando alumnos...",
+      "loadErrorTitle": "No pudimos leer los alumnos del curso",
+      "loadError": "Revisá tu conexión y tocá Reintentar.",
+      "empty": "No hay alumnos con la inscripción aprobada en este curso.",
+      "allSet": "Todos los alumnos tienen la situación final cargada.",
+      "missing": "Faltan {{ missing }} de {{ total }} alumnos.",
+      "bulkLabel": "Completar los que faltan con",
+      "bulkApply": "Completar",
+      "listAria": "Situación final de cada alumno",
+      "rowAria": "Situación final de {{ name }}",
+      "notSet": "Sin cargar",
+      "unnamedStudent": "Alumno {{ n }}",
+      "pendingChanges": "Cambios sin guardar: {{ count }}.",
+      "save": "Guardar situación final",
+      "saving": "Guardando...",
+      "saved": "Se guardó la situación final.",
+      "saveErrorTitle": "No se guardó la situación final",
+      "saveError": "No se pudo guardar. Intentá de nuevo en unos minutos.",
+      "goTo": "Cargar situación final",
+      "summaryMissing": "Situación final: faltan {{ missing }} de {{ total }} alumnos. Hace falta para archivar el curso.",
+      "summaryDone": "Situación final cargada para los {{ total }} alumnos.",
+      "summaryUnknown": "No pudimos saber cuántos alumnos tienen la situación final cargada.",
+      "panelSubtitle": "Hace falta para archivar el curso.",
+      "missingOne": "Falta 1 de {{ total }} alumnos.",
+      "missingOnly": "Falta la situación final del único alumno.",
+      "allSetOnly": "El único alumno tiene la situación final cargada.",
+      "summaryMissingOne": "Situación final: falta 1 de {{ total }} alumnos. Hace falta para archivar el curso.",
+      "summaryMissingOnly": "Situación final: falta la del único alumno. Hace falta para archivar el curso.",
+      "summaryDoneOnly": "Situación final cargada para el único alumno.",
+      "bulkPlaceholder": "Elegí una situación",
+      "statusUnsaved": "{{ status }} · sin guardar",
+      "discardTitle": "¿Descartar los cambios?",
+      "discardMessage": "Elegiste situaciones finales que todavía no guardaste. Si salís ahora, se pierden.",
+      "discardConfirm": "Descartar cambios",
+      "discardKeep": "Seguir editando"
     },
     "archive": {
       "title": "Archivar curso",
@@ -20279,6 +20684,7 @@
       "settings": "Configuración",
       "aiConsumption": "IA",
       "market": "Tienda",
+      "economy": "Economía",
       "inventory": "Inventario",
       "parameters": "Parámetros",
       "community": "Comunidad"
@@ -28639,7 +29045,8 @@
     "lifeLostUnknownAmount": "Perdiste vidas",
     "lifeKept": "No perdiste vidas",
     "lifeLoading": "Revisando si el intento te costó una vida",
-    "lifeUnknown": "No pudimos revisar si el intento te costó una vida"
+    "lifeUnknown": "No pudimos revisar si el intento te costó una vida",
+    "accountError": "No pudimos cargar tus vidas actuales."
   },
   "avatarEditor": {
     "toCourses": "Mis cursos",
@@ -31026,7 +31433,11 @@
         "java": "El borrador necesita al menos un archivo .java de producción para probarlo.",
         "privateTests": "El borrador necesita al menos un test privado en tests/src/test/java/ para probarlo.",
         "typescript": "El borrador necesita al menos un archivo .ts de producción (fuera de visible/ y de los tests) para probarlo.",
+        "csharp": "El borrador necesita al menos un archivo .cs de producción (fuera de visible/ y de los tests) para probarlo.",
         "privateTestsTypescript": "El borrador necesita al menos un test privado en tests/hidden/ para probarlo.",
+        "privateTestsCsharp": "El borrador necesita al menos un test privado en tests/hidden/ para probarlo.",
+        "javascript": "El borrador necesita al menos un archivo .js de producción (fuera de visible/ y de los tests) para probarlo.",
+        "privateTestsJavascript": "El borrador necesita al menos un test privado en tests/hidden/ para probarlo.",
         "grading": "El borrador necesita un tests/grading.yml con contenido para probarlo."
       },
       "testsTitle": "Tests de la validación guardada",
@@ -31248,8 +31659,11 @@
       "springRefactoringReadme": "# Entradas: tabla de precios\n\nMódulo de ejemplo de Spring Boot (Java 21, Maven y JUnit 5) para un desafío de **refactorización**.\n\n## Dónde está el código\n\nEl módulo está en `components/api`: el código en `src/main/java`, los tests visibles en `src/test/java` y los tests privados aparte, en la carpeta `tests` del repositorio. `Application` y la configuración de Spring Boot ya están listas: no hace falta tocarlas.\n\n## Qué hace\n\n`TicketPricer.priceCents` calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nRefactorizá `TicketPricer` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\ncd components/api\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
       "error": "No se pudo cargar el desafío de ejemplo. El borrador no cambió.",
       "typescriptBugFixingReadme": "# Envíos: costo de despacho\n\nProyecto de ejemplo en TypeScript (Node 22 y Vitest) para un desafío de **corrección de errores**.\n\n## Qué hace\n\n`shippingCostCents`, en `src/shipping.ts`, calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `RangeError`.\n\n## Qué se pide\n\nEl proyecto compila y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nUn error de compilación de TypeScript, o un `npm` que no arranca, es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
+      "csharpBugFixingReadme": "# Envíos: costo de despacho\n\nProyecto de ejemplo en C# (.NET 10 y MSTest) para un desafío de **corrección de errores**.\n\n## Qué hace\n\n`Shipping.ShippingCostCents`, en `src/Exercise/Shipping.cs`, calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `ArgumentOutOfRangeException`.\n\n## Qué se pide\n\nEl proyecto compila y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\ndotnet test visible/VisibleTests.csproj\n```\n\nUn fallo de compilación es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
+      "javascriptBugFixingReadme": "# Envíos: costo de despacho\n\nProyecto de ejemplo en JavaScript (Node 22 y Vitest) para un desafío de **corrección de errores**.\n\n## Qué hace\n\n`shippingCostCents`, en `src/shipping.js`, calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `RangeError`.\n\n## Qué se pide\n\nEl proyecto se ejecuta y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\nnpm ci\nnpm test\n```\n\nUn error de sintaxis, o un `npm` que no arranca, es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
       "typescriptRefactoringReadme": "# Entradas: tabla de precios\n\nProyecto de ejemplo en TypeScript (Node 22 y Vitest) para un desafío de **refactorización**.\n\n## Qué hace\n\n`priceCents`, en `src/ticket-pricer.ts`, calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `RangeError`.\n\n## Qué se pide\n\nRefactorizá `priceCents` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nUn error de compilación de TypeScript, o un `npm` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
-      "unavailableNotJava": "El desafío de ejemplo solo existe para Java y, en corrección de errores y refactorización, también para TypeScript: este desafío usa otro lenguaje o tipo.",
+      "unavailableNotJava": "El desafío de ejemplo solo existe para Java y, en corrección de errores y refactorización, también para TypeScript y C#; en corrección de errores, también para JavaScript: este desafío usa otro lenguaje o tipo.",
+      "unavailableBackendExcluded": "El desafío de ejemplo es el proyecto Java y la evaluación no selecciona al backend. Agregalo a selected_components en tests/composition-evaluation.json para cargarlo.",
       "unavailableComposed": "El desafío de ejemplo no se ofrece sobre un proyecto compuesto (carpeta components/), porque lo dejaría con dos árboles incompatibles.",
       "unavailablePending": "Esperá a que termine de prepararse la plantilla del repositorio: después vas a poder cargar el ejemplo.",
       "tooltipBugFixing": "Reemplaza los archivos por un ejemplo de corrección de errores: su código inicial tiene un error que un test privado detecta a propósito",
@@ -31344,6 +31758,10 @@
       "sandboxDispatch": "No se pudo enviar el borrador al entorno de ejecución. Volvé a intentarlo; no hay un resultado de evaluación disponible.",
       "localDraftUnsupported": "Este entorno no puede ejecutar borradores completos. Usá un entorno conectado a Sandbox para probarlos. No se guardó nada y no hay resultado de evaluación.",
       "compilationFailed": "El borrador no compila: hay un error en el código o en los tests. Corregilo y volvé a probar. No es una falla del servidor y no hay resultado de evaluación."
+    },
+    "bugFixFrontend": {
+      "javaOnly": "Solo se corren los tests del proyecto Java: plantá el bug en Java. El frontend acompaña al desafío pero no se corrige.",
+      "eitherProject": "Se corren los tests del proyecto Java y los del frontend: el bug puede estar en cualquiera de los dos. Alcanza con que un test privado falle en uno de ellos."
     }
   },
   "sokoban": {
@@ -31806,10 +32224,6 @@
         "code": "Código",
         "answer": "Respuesta"
       },
-      "stepHint": {
-        "code": "Prepará el código que va a leer el alumno.",
-        "answer": "Definí la respuesta directamente sobre el código."
-      },
       "instruction": {
         "codeBugs": "Escribí el código con los bugs. Las líneas que ya marcaste siguen a su código mientras editás.",
         "codeBlanks": "Escribí el código completo y correcto. Para crear un hueco, seleccioná un fragmento y apretá Alt+M o elegí «Marcar fragmento».",
@@ -31820,7 +32234,6 @@
       "codeEditorLabel": "Editor del código del desafío",
       "markFragment": "Marcar fragmento",
       "markInvalid": "Ese fragmento no puede ser un hueco: elegí texto de una sola línea que no toque otro hueco.",
-      "blankCreated": "Creaste el hueco {{ n }}.",
       "blankToken": "Configurar el hueco {{ n }}: {{ answer }}",
       "bugsTitle": "Líneas de referencia",
       "bugsEmpty": "Todavía no hay líneas marcadas. Marcalas en el editor.",
@@ -31848,7 +32261,6 @@
       "note": "Al corregir se ignoran los espacios de más; las mayúsculas y minúsculas cuentan."
     },
     "actions": {
-      "toAnswer": "Definir respuesta",
       "save": "Guardar desafío"
     },
     "warnings": {
@@ -31881,16 +32293,29 @@
       "correctHint": "Es el fragmento que marcaste en el código.",
       "correctRequired": "Escribí la respuesta correcta.",
       "wrong": "Opciones incorrectas",
-      "wrongHint": "Una por línea. El alumno las ve mezcladas con la correcta.",
+      "wrongHint": "Escribí una y apretá Enter o «Agregar». El alumno las ve mezcladas con la correcta.",
       "wrongRequired": "Agregá al menos una opción incorrecta distinta de la correcta.",
       "accepted": "Otras respuestas aceptadas",
-      "acceptedHint": "Opcional, una por línea. Se ignoran los espacios de más; las mayúsculas cuentan.",
+      "acceptedHint": "Opcional. Escribí una y apretá Enter o «Agregar». Se ignoran los espacios de más; las mayúsculas cuentan.",
       "remove": "Eliminar hueco",
       "removeTitle": "¿Eliminar el hueco {{ n }}?",
       "removeMessage": "El fragmento vuelve a ser parte del código y se pierde la configuración del hueco.",
       "removeConfirm": "Sí, eliminar",
       "saved": "Guardaste el hueco {{ n }}.",
-      "removed": "Eliminaste el hueco {{ n }}."
+      "removed": "Eliminaste el hueco {{ n }}.",
+      "modeTitle": "Cómo se responde este desafío",
+      "modeOptions": "El alumno elige entre opciones",
+      "modeWritten": "El alumno escribe el código",
+      "modeOptionsHelp": "En cada hueco ve una lista con la respuesta correcta y las opciones incorrectas que cargues acá, mezcladas, y elige una.",
+      "modeWrittenHelp": "En cada hueco escribe el fragmento que falta. Se toma como bien si coincide con la respuesta correcta o con alguna de las otras respuestas aceptadas.",
+      "modeScope": "Vale igual para todos los huecos. Para cambiarlo, cerrá esta ventana y usá la pestaña «Respuesta».",
+      "add": "Agregar",
+      "removeEntry": "Quitar: {{ text }}",
+      "entryAdded": "Agregaste: {{ text }}",
+      "entryRemoved": "Quitaste: {{ text }}",
+      "entryRepeated": "Ya está en la lista.",
+      "entrySameAsCorrect": "Es igual a la respuesta correcta.",
+      "listEmpty": "Todavía no agregaste ninguna."
     },
     "attempt": {
       "eyebrow": "{{ kind }} · Resolución",
@@ -34877,8 +35302,7 @@
     },
     "tagExplorer": {
       "viewAll": "Ver todos ({{ count }})",
-      "subtitle": "{{ count }} etiquetas, ordenadas por uso.",
-      "close": "Cerrar la lista de etiquetas",
+      "viewLess": "Ver menos",
       "search": {
         "label": "Buscar etiqueta",
         "placeholder": "Buscar etiqueta…",
@@ -34946,6 +35370,7 @@
         "lives": "Vidas",
         "progress": "{{ percent }}% · Faltan {{ xp }} XP",
         "progressAria": "Progreso de nivel en {{ course }}",
+        "pendingEnrollment": "{{ period }} · Inscripción pendiente de aprobación",
         "emptyTitle": "Todavía no tenés cursos",
         "emptyDescription": "Cuando te inscribas en un curso, va a aparecer acá."
       },
@@ -35210,6 +35635,11 @@
     "banner": {
       "title": "Evaluación académica pendiente",
       "description": "Tienes una encuesta obligatoria pendiente de completar para {{ course }}.",
+      "descriptionSoon": "Tenés una encuesta pendiente de {{ course }}. Es anónima y te quedan {{ days }} días para responderla.",
+      "descriptionSoonOne": "Tenés una encuesta pendiente de {{ course }}. Es anónima y hoy es el último día para responderla.",
+      "descriptionNoDeadline": "Tenés una encuesta pendiente de {{ course }}. Es anónima.",
+      "reminderAction": "Responder encuesta",
+      "reminderDismiss": "Ocultar el aviso de la encuesta",
       "action": "Completar evaluación"
     },
     "list": {

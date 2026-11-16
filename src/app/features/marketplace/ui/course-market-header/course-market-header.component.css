@@ -70,11 +70,12 @@
 }
 
 .navigation-row {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  column-gap: var(--space-3);
 }
 
 .navigation-row generic-nav-tabs {
@@ -82,8 +83,17 @@
   min-width: 0;
 }
 
+/* Its own line under the tabs: the purchase status comes and goes while buying, and beside the
+   tabs it squeezed them, so they jumped. Below them it never moves the tabs, and in the flow it
+   never covers the page. Empty (only the sr-only status), it takes no height; the projected
+   content brings its own top spacing. */
 .purchase-tracking {
-  margin-inline-start: auto;
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 /* The kit styles the selected tab through aria-selected; a link marks the current page instead. */

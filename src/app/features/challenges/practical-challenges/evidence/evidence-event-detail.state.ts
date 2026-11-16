@@ -353,6 +353,19 @@ export interface ConsoleLogEventDetail {
   readonly dropped: number;
 }
 
+/** `DEVTOOLS_CONSOLE_COMMAND` — an expression the student ran in the DevTools console of the preview (consent version 7). */
+export interface DevtoolsCommandEventDetail {
+  readonly kind: 'devtools-command';
+  readonly expression?: string;
+  /** The expression was cut to the limit. */
+  readonly truncated: boolean;
+  readonly resultType?: string;
+  readonly resultPreview?: string;
+  readonly exception: boolean;
+  /** Expressions skipped before this one by the per-minute limit; 0 when none. */
+  readonly droppedBefore: number;
+}
+
 /** A hash, digest or identifier the professor rarely needs: it goes to the collapsed technical detail. */
 export interface EventDetailTechnical {
   readonly key: string;
@@ -585,6 +598,7 @@ export type EventDetail =
   | DevtoolsEventDetail
   | ConsoleSummaryEventDetail
   | ConsoleLogEventDetail
+  | DevtoolsCommandEventDetail
   | AiToolCallEventDetail
   | AiTurnFinishedEventDetail
   | AgentEditEventDetail
@@ -1119,6 +1133,16 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
           };
         }),
         dropped: asNumber(record['dropped']) ?? 0,
+      };
+    case 'DEVTOOLS_CONSOLE_COMMAND':
+      return {
+        kind: 'devtools-command',
+        expression: asString(record['expression']),
+        truncated: record['truncated'] === true,
+        resultType: asString(record['resultType']),
+        resultPreview: asString(record['resultPreview']),
+        exception: record['exception'] === true,
+        droppedBefore: asNumber(record['droppedBefore']) ?? 0,
       };
     case 'AI_TOOL_CALL':
       return {

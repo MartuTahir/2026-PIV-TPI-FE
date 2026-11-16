@@ -47,6 +47,18 @@ describe('EvidenceFlagsPanelComponent', () => {
     expect(text()).toContain('La cadena de eventos no cierra');
   });
 
+  it('shows CAPTURE_DISABLED with its text and the strongest badge tone', () => {
+    fixture.componentRef.setInput('flags', [
+      { code: 'CAPTURE_DISABLED', severity: 'SERIOUS', evidenceEventIds: ['evt-1'], detail: null },
+      { code: 'CHAIN_BREAK', severity: 'REVIEW', evidenceEventIds: ['evt-2'], detail: null },
+    ] satisfies EvidenceFlag[]);
+    fixture.detectChanges();
+
+    expect(text()).toContain('La extensión que registra la actividad quedó deshabilitada');
+    expect(component.tone('CAPTURE_DISABLED')).toBe('danger');
+    expect(component.tone('CHAIN_BREAK')).toBe('neutral');
+  });
+
   it('renders an unknown flag code verbatim (CON-501)', () => {
     fixture.componentRef.setInput('flags', [
       { code: 'SOME_FUTURE_FLAG', severity: 'REVIEW', evidenceEventIds: [], detail: null },

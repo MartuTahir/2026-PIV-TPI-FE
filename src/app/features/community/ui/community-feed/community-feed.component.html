@@ -6,7 +6,9 @@
     @for (tag of query().tags; track tag) {
       <p class="active-tag">
         <span>{{ 'community.feed.activeTag' | t }}</span>
-        <strong class="active-tag-name">{{ tag }}</strong>
+        <generic-badge class="active-tag-name" appearance="soft" size="sm" [tone]="tone(tag)">
+          {{ tag }}
+        </generic-badge>
         <button
           genericButton
           variant="ghost"

@@ -41,6 +41,7 @@ describe('versioned evidence presentation catalog', () => {
       'DEVTOOLS_CLOSED',
       'BROWSER_CONSOLE_SUMMARY',
       'BROWSER_CONSOLE_LOG',
+      'DEVTOOLS_CONSOLE_COMMAND',
       'APP_QUIT',
       'SESSION_STARTED',
       'SESSION_SUPERSEDED',
