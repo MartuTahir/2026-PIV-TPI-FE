@@ -100,8 +100,14 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
           <h2 class="conversation__title">{{ title() }}</h2>
           <app-chat-typing-indicator [active]="peerTyping()" />
         </div>
-        <app-presence-dot [status]="peerPresence()" />
+        <app-presence-dot [status]="peerPresence()" [showLabel]="true" />
         <div class="conversation__controls">
+          @if (dayOnTop(); as day) {
+            <app-chat-day-separator
+              class="conversation__current-day"
+              [label]="day.labelKey ? (day.labelKey | t) : day.date"
+            />
+          }
           @if (!readOnly()) {
             <button
               genericIconButton
@@ -390,8 +396,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       margin-inline-start: auto;
     }
 
-    .conversation__header-action,
-    .conversation__controls ::ng-deep button {
+    .conversation__header-action {
       border: 0;
       background: transparent;
       box-shadow: none;

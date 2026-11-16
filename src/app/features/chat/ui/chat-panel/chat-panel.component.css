@@ -120,8 +120,7 @@
   background: var(--tpi-danger);
 }
 
-.panel-header-action,
-.panel-header-actions ::ng-deep button {
+.panel-header-action {
   border: 0;
   background: transparent;
   box-shadow: none;

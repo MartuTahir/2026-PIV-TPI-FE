@@ -38,21 +38,21 @@ describe('notification filter tabs', () => {
     expect(activeFilterTab(['COMMUNITY', 'MARKET'])).toBeNull();
   });
 
-  it('uses the fixed category colours', () => {
-    expect(tabAccent('GRADES')).toBe('#38bdf8');
-    expect(tabAccent('CHALLENGES')).toBe('#8b5cf6');
-    expect(tabAccent('ALERTS')).toBe('#ef4444');
-    expect(tabAccent('BIENESTAR')).toBe('#22c55e');
-    expect(tabAccent('MARKET')).toBe('#eab308');
-    expect(tabAccent('COMMUNITY')).toBe('#d946ef');
-    expect(categoryAccent('COMUNIDAD')).toBe('#d946ef');
+  it('uses the shared tokens as category colours', () => {
+    expect(tabAccent('GRADES')).toBe('var(--tpi-primary)');
+    expect(tabAccent('CHALLENGES')).toBe('var(--accent-secondary)');
+    expect(tabAccent('ALERTS')).toBe('var(--tpi-danger)');
+    expect(tabAccent('BIENESTAR')).toBe('var(--tpi-success)');
+    expect(tabAccent('MARKET')).toBe('var(--tpi-warning)');
+    expect(tabAccent('COMMUNITY')).toBe('var(--tpi-text-secondary)');
+    expect(categoryAccent('COMUNIDAD')).toBe('var(--tpi-text-secondary)');
     expect(tabAccent('SYSTEM')).toBe('var(--tpi-text)');
   });
 
   it('keeps message requests in the Mensajes group, which no tab selects', () => {
     expect(tabForCategory('CHAT')).toBe('CHAT');
     expect(tabForCategory('MENSAJES')).toBe('CHAT');
-    expect(tabAccent('CHAT')).toBe('#38bdf8');
+    expect(tabAccent('CHAT')).toBe('var(--tpi-primary)');
     expect(activeFilterTab(['CHAT'])).toBeNull();
   });
 

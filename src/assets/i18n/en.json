@@ -10373,8 +10373,7 @@
     },
     "soundboard": {
       "trigger": "Send sound",
-      "panel": "Chat sounds",
-      "hint": "It plays only if the other person has the chat open."
+      "panel": "Chat sounds"
     },
     "channel": {
       "send": "Send",
@@ -32912,8 +32911,7 @@
       "from": "From",
       "to": "To",
       "clear": "Clear filters",
-      "invalidRange": "The \"From\" date cannot be after the \"To\" date.",
-      "markAllRead": "Mark all as read"
+      "invalidRange": "The \"From\" date cannot be after the \"To\" date."
     },
     "title": "Notifications",
     "eyebrow": "Activity center",
@@ -32968,11 +32966,7 @@
         "channels": "Channel settings",
         "invitations": "Invitations"
       },
-      "unreadInDay": "{{ count }} unread",
-      "dateFilter": "Filter by date",
-      "from": "From",
-      "to": "To",
-      "applyDate": "Apply"
+      "unreadInDay": "{{ count }} unread"
     },
     "card": {
       "new": "New",

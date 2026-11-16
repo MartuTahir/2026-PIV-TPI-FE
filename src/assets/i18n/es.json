@@ -10373,8 +10373,7 @@
     },
     "soundboard": {
       "trigger": "Enviar sonido",
-      "panel": "Sonidos del chat",
-      "hint": "Se escucha solo si la otra persona tiene el chat abierto."
+      "panel": "Sonidos del chat"
     },
     "channel": {
       "send": "Enviar",
@@ -32912,8 +32911,7 @@
       "from": "Desde",
       "to": "Hasta",
       "clear": "Limpiar filtros",
-      "invalidRange": "La fecha \"Desde\" no puede ser posterior a \"Hasta\".",
-      "markAllRead": "Marcar todas como leídas"
+      "invalidRange": "La fecha \"Desde\" no puede ser posterior a \"Hasta\"."
     },
     "title": "Notificaciones",
     "eyebrow": "Centro de actividad",
@@ -32968,11 +32966,7 @@
         "channels": "Configuración de canales",
         "invitations": "Invitaciones"
       },
-      "unreadInDay": "{{ count }} sin leer",
-      "dateFilter": "Filtrar por fecha",
-      "from": "Desde",
-      "to": "Hasta",
-      "applyDate": "Aplicar"
+      "unreadInDay": "{{ count }} sin leer"
     },
     "card": {
       "new": "Nueva",

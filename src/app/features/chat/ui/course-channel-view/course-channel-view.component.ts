@@ -162,6 +162,12 @@ let nextMentionListId = 0;
           </generic-badge>
         }
         <div class="channel__controls">
+          @if (dayOnTop(); as day) {
+            <app-chat-day-separator
+              class="channel__current-day"
+              [label]="day.labelKey ? (day.labelKey | t) : day.date"
+            />
+          }
           @if (!readOnly()) {
             <button
               genericIconButton
@@ -501,8 +507,7 @@ let nextMentionListId = 0;
       margin-inline-start: auto;
     }
 
-    .channel__header-action,
-    .channel__controls ::ng-deep button {
+    .channel__header-action {
       border: 0;
       background: transparent;
       box-shadow: none;
