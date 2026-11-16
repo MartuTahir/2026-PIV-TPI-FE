@@ -8,6 +8,7 @@ import { permissionGuard } from '../../../core/guards/permission.guard';
 
 import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
 import { COHORT_PARAM, GENERATOR_COURSE_PARAM, generatorUrl } from './data-access/course-bank';
+import { PRACTICE_ATTEMPT_ID } from './data-access/practice-attempt';
 
 /**
  * The AI generator (HU85) and the review of its drafts (HU86/HU87) are mounted only
@@ -119,6 +120,16 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       import('./pages/compose-quiz-page/compose-quiz-page.component').then(
         m => m.ComposeQuizPageComponent,
       ),
+  },
+  {
+    // Onboarding practice quiz: graded in the browser and never calls the backend, so it needs no
+    // attempt permission. A student who just signed up has none yet (no course, no pack).
+    path: `attempts/${PRACTICE_ATTEMPT_ID}`,
+    // The page reads `attemptId` as a component input: route data feeds it like the param would.
+    data: { attemptId: PRACTICE_ATTEMPT_ID },
+    title: () => inject(I18nPort).t('theoretical.attempt.header.title'),
+    loadComponent: () =>
+      import('./pages/attempt-page/attempt-page.component').then(m => m.AttemptPageComponent),
   },
   {
     // HU61/HU62: el motor abre el intento y redirige al alumno con su attemptId.
