@@ -32314,10 +32314,6 @@
         "code": "Código",
         "answer": "Resposta"
       },
-      "stepHint": {
-        "code": "Prepare o código que o aluno vai ler.",
-        "answer": "Defina a resposta diretamente no código."
-      },
       "instruction": {
         "codeBugs": "Escreva o código com os bugs. As linhas já marcadas acompanham o código enquanto você edita.",
         "codeBlanks": "Escreva o código completo e correto. Para criar uma lacuna, selecione um trecho e pressione Alt+M ou escolha «Marcar trecho».",
@@ -32328,7 +32324,6 @@
       "codeEditorLabel": "Editor do código do desafio",
       "markFragment": "Marcar trecho",
       "markInvalid": "Esse trecho não pode ser uma lacuna: escolha texto de uma só linha que não toque outra lacuna.",
-      "blankCreated": "Você criou a lacuna {{ n }}.",
       "blankToken": "Configurar a lacuna {{ n }}: {{ answer }}",
       "bugsTitle": "Linhas de referência",
       "bugsEmpty": "Ainda não há linhas marcadas. Marque-as no editor.",
@@ -32356,7 +32351,6 @@
       "note": "Na correção, espaços extras são ignorados; maiúsculas e minúsculas contam."
     },
     "actions": {
-      "toAnswer": "Definir resposta",
       "save": "Salvar desafio"
     },
     "warnings": {
@@ -32389,16 +32383,29 @@
       "correctHint": "É o trecho que você marcou no código.",
       "correctRequired": "Escreva a resposta correta.",
       "wrong": "Opções incorretas",
-      "wrongHint": "Uma por linha. O aluno as vê misturadas com a correta.",
+      "wrongHint": "Escreva uma e pressione Enter ou «Adicionar». O aluno as vê misturadas com a correta.",
       "wrongRequired": "Adicione pelo menos uma opção incorreta diferente da correta.",
       "accepted": "Outras respostas aceitas",
-      "acceptedHint": "Opcional, uma por linha. Espaços extras são ignorados; maiúsculas contam.",
+      "acceptedHint": "Opcional. Escreva uma e pressione Enter ou «Adicionar». Espaços extras são ignorados; maiúsculas contam.",
       "remove": "Excluir lacuna",
       "removeTitle": "Excluir a lacuna {{ n }}?",
       "removeMessage": "O trecho volta a fazer parte do código e a configuração da lacuna se perde.",
       "removeConfirm": "Sim, excluir",
       "saved": "Você salvou a lacuna {{ n }}.",
-      "removed": "Você excluiu a lacuna {{ n }}."
+      "removed": "Você excluiu a lacuna {{ n }}.",
+      "modeTitle": "Como este desafio é respondido",
+      "modeOptions": "O aluno escolhe entre opções",
+      "modeWritten": "O aluno escreve o código",
+      "modeOptionsHelp": "Em cada lacuna ele vê uma lista com a resposta correta e as opções incorretas que você cadastrar aqui, misturadas, e escolhe uma.",
+      "modeWrittenHelp": "Em cada lacuna ele escreve o trecho que falta. Conta como certo se coincidir com a resposta correta ou com alguma das outras respostas aceitas.",
+      "modeScope": "Vale igual para todas as lacunas. Para alterar, feche esta janela e use a aba «Resposta».",
+      "add": "Adicionar",
+      "removeEntry": "Remover: {{ text }}",
+      "entryAdded": "Você adicionou: {{ text }}",
+      "entryRemoved": "Você removeu: {{ text }}",
+      "entryRepeated": "Já está na lista.",
+      "entrySameAsCorrect": "É igual à resposta correta.",
+      "listEmpty": "Você ainda não adicionou nenhuma."
     },
     "attempt": {
       "eyebrow": "{{ kind }} · Resolução",

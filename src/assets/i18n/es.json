@@ -32177,10 +32177,6 @@
         "code": "Código",
         "answer": "Respuesta"
       },
-      "stepHint": {
-        "code": "Prepará el código que va a leer el alumno.",
-        "answer": "Definí la respuesta directamente sobre el código."
-      },
       "instruction": {
         "codeBugs": "Escribí el código con los bugs. Las líneas que ya marcaste siguen a su código mientras editás.",
         "codeBlanks": "Escribí el código completo y correcto. Para crear un hueco, seleccioná un fragmento y apretá Alt+M o elegí «Marcar fragmento».",
@@ -32191,7 +32187,6 @@
       "codeEditorLabel": "Editor del código del desafío",
       "markFragment": "Marcar fragmento",
       "markInvalid": "Ese fragmento no puede ser un hueco: elegí texto de una sola línea que no toque otro hueco.",
-      "blankCreated": "Creaste el hueco {{ n }}.",
       "blankToken": "Configurar el hueco {{ n }}: {{ answer }}",
       "bugsTitle": "Líneas de referencia",
       "bugsEmpty": "Todavía no hay líneas marcadas. Marcalas en el editor.",
@@ -32219,7 +32214,6 @@
       "note": "Al corregir se ignoran los espacios de más; las mayúsculas y minúsculas cuentan."
     },
     "actions": {
-      "toAnswer": "Definir respuesta",
       "save": "Guardar desafío"
     },
     "warnings": {
@@ -32252,16 +32246,29 @@
       "correctHint": "Es el fragmento que marcaste en el código.",
       "correctRequired": "Escribí la respuesta correcta.",
       "wrong": "Opciones incorrectas",
-      "wrongHint": "Una por línea. El alumno las ve mezcladas con la correcta.",
+      "wrongHint": "Escribí una y apretá Enter o «Agregar». El alumno las ve mezcladas con la correcta.",
       "wrongRequired": "Agregá al menos una opción incorrecta distinta de la correcta.",
       "accepted": "Otras respuestas aceptadas",
-      "acceptedHint": "Opcional, una por línea. Se ignoran los espacios de más; las mayúsculas cuentan.",
+      "acceptedHint": "Opcional. Escribí una y apretá Enter o «Agregar». Se ignoran los espacios de más; las mayúsculas cuentan.",
       "remove": "Eliminar hueco",
       "removeTitle": "¿Eliminar el hueco {{ n }}?",
       "removeMessage": "El fragmento vuelve a ser parte del código y se pierde la configuración del hueco.",
       "removeConfirm": "Sí, eliminar",
       "saved": "Guardaste el hueco {{ n }}.",
-      "removed": "Eliminaste el hueco {{ n }}."
+      "removed": "Eliminaste el hueco {{ n }}.",
+      "modeTitle": "Cómo se responde este desafío",
+      "modeOptions": "El alumno elige entre opciones",
+      "modeWritten": "El alumno escribe el código",
+      "modeOptionsHelp": "En cada hueco ve una lista con la respuesta correcta y las opciones incorrectas que cargues acá, mezcladas, y elige una.",
+      "modeWrittenHelp": "En cada hueco escribe el fragmento que falta. Se toma como bien si coincide con la respuesta correcta o con alguna de las otras respuestas aceptadas.",
+      "modeScope": "Vale igual para todos los huecos. Para cambiarlo, cerrá esta ventana y usá la pestaña «Respuesta».",
+      "add": "Agregar",
+      "removeEntry": "Quitar: {{ text }}",
+      "entryAdded": "Agregaste: {{ text }}",
+      "entryRemoved": "Quitaste: {{ text }}",
+      "entryRepeated": "Ya está en la lista.",
+      "entrySameAsCorrect": "Es igual a la respuesta correcta.",
+      "listEmpty": "Todavía no agregaste ninguna."
     },
     "attempt": {
       "eyebrow": "{{ kind }} · Resolución",
