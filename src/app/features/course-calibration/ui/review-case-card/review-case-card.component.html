@@ -1,0 +1,65 @@
+<generic-card padding="md" class="card" [class.doubtful]="doubtful()">
+  <article [attr.aria-labelledby]="'case-title-' + number()">
+    <header class="head">
+      <h4 [id]="'case-title-' + number()">
+        {{ 'calibrationFlow.review.caseTitle' | t: { n: number() } }}
+      </h4>
+      @if (unstable()) {
+        <generic-badge tone="gold" size="sm">
+          {{ 'calibrationFlow.review.unstable' | t }}
+        </generic-badge>
+      }
+      @if (doubtful()) {
+        <generic-badge tone="gold" size="sm">
+          {{ 'calibrationFlow.review.doubtful' | t }}
+        </generic-badge>
+      }
+    </header>
+
+    <ol class="chat" [attr.aria-label]="'calibrationFlow.review.conversation' | t">
+      @for (message of transcript(); track message.position) {
+        <li [class.tutor]="message.role === 'TUTOR'">
+          <strong>{{ 'calibrationFlow.review.role.' + message.role | t }}</strong>
+          <span>{{ message.content }}</span>
+        </li>
+      }
+    </ol>
+
+    <ul
+      class="scores"
+      [attr.aria-label]="'calibrationFlow.review.scoresCaption' | t: { n: number() }"
+    >
+      @for (row of rows(); track row.key) {
+        <li [class.doubtful-row]="row.doubtful">
+          <strong class="dimension">{{ row.name }}</strong>
+          <dl class="values">
+            <div>
+              <dt>{{ 'calibrationFlow.review.reference' | t }}</dt>
+              <dd>
+                {{ row.reference ?? '—' }}
+                <span class="origin">{{ row.sourceKey | t }}</span>
+              </dd>
+            </div>
+            @if (hasRehearsal()) {
+              <div>
+                <dt>{{ 'calibrationFlow.review.rehearsal' | t }}</dt>
+                <dd>
+                  {{ row.rehearsal ?? '—' }}
+                  @if (row.doubtful) {
+                    <generic-badge tone="gold" size="sm">
+                      {{ 'calibrationFlow.review.bigGap' | t }}
+                    </generic-badge>
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+        </li>
+      }
+    </ul>
+    @if (hasRehearsal()) {
+      <p class="hint">{{ 'calibrationFlow.review.rehearsalHint' | t }}</p>
+    }
+    <!-- The actions that fix a score (edit, accept the model's, retry) arrive with the corrections. -->
+  </article>
+</generic-card>

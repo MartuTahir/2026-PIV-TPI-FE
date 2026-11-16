@@ -1035,6 +1035,22 @@ export const COURSES_ROUTES: Routes = [
                 },
               },
               {
+                // The draft the teacher loaded from the agent's file, reviewed before calibrating.
+                path: 'review/:draftId',
+                title: titleOf('calibrationFlow.routes.review'),
+                canActivate: [
+                  cohortCapabilityGuard('viewCourseCalibration', 'ai-consumption/providers'),
+                ],
+                loadComponent: () =>
+                  import('../course-calibration/pages/calibration-review-page/calibration-review-page.component').then(
+                    m => m.CalibrationReviewPageComponent,
+                  ),
+                data: {
+                  title: 'calibrationFlow.routes.review',
+                  description: 'calibrationFlow.routes.reviewDescription',
+                },
+              },
+              {
                 path: 'launch',
                 providers: [courseCalibrationScope()],
                 title: titleOf('calibrationFlow.routes.launch'),

@@ -15,16 +15,11 @@
 }
 
 .title-row,
-.actions,
-.corrections li {
+.actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
-}
-
-.corrections li {
-  justify-content: space-between;
 }
 
 .title-row h2,
@@ -52,19 +47,4 @@
 .facts dd {
   margin: 0;
   font-weight: 600;
-}
-
-.corrections {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.recalibrate {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
 }

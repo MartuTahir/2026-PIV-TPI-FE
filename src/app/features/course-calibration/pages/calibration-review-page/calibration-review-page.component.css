@@ -1,0 +1,43 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: grid;
+  gap: var(--page-gap);
+}
+
+.header,
+.loading,
+.block {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.header h2,
+.block h3,
+.block p {
+  margin: 0;
+}
+
+.intro,
+.muted {
+  color: var(--tpi-text-secondary);
+}
+
+.dimensions,
+.levels {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dimension-head,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}

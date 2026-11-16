@@ -1,0 +1,207 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  FakeResource,
+  fakeResource,
+} from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { GoldenSetDetail, RubricVersion } from '../../data-access/calibration.models';
+import { CourseCalibrationBundleService } from '../../data-access/calibration-bundle-api';
+import { DraftResources } from '../../data-access/calibration-bundle.models';
+import { llmProblem } from '../../data-access/calibration-error.testing';
+import {
+  CourseGoldenSetsService,
+  CourseRubricsService,
+} from '../../data-access/course-calibration-api';
+import { CalibrationReviewPageComponent } from './calibration-review-page.component';
+
+const RESOURCES: DraftResources = {
+  rubric_version_id: 'r1',
+  golden_set_version_id: 'g1',
+  skill_version_ids: ['s1', 's2'],
+};
+
+const RUBRIC = {
+  id: 'r1',
+  family_id: 'f',
+  version: 1,
+  name: 'Rúbrica',
+  state: 'DRAFT',
+  revision: 0,
+  dimensions: [
+    {
+      key: 'claridad',
+      label: 'Claridad',
+      criterion: null,
+      weight: 60,
+      anchors: {
+        low: { behavior: 'Confuso', reference_score: 20, example: null },
+        medium: null,
+        high: { behavior: 'Claro', reference_score: 90, example: null },
+      },
+    },
+  ],
+} as unknown as RubricVersion;
+
+const GOLDEN = {
+  id: 'g1',
+  family_id: 'f',
+  name: 'Casos',
+  version: 1,
+  state: 'DRAFT',
+  cases: [
+    {
+      id: 'b',
+      order: 1,
+      transcript: [{ role: 'STUDENT', content: 'Segundo', position: 0 }],
+      reference_scores: { claridad: 70 },
+    },
+    {
+      id: 'a',
+      order: 0,
+      transcript: [{ role: 'STUDENT', content: 'Primero', position: 0 }],
+      reference_scores: { claridad: 80 },
+      rehearsal_scores: { claridad: 40 },
+    },
+  ],
+} as unknown as GoldenSetDetail;
+
+describe('CalibrationReviewPageComponent', () => {
+  let fixture: ComponentFixture<CalibrationReviewPageComponent>;
+  let page: CalibrationReviewPageComponent;
+  let element: HTMLElement;
+  let resources: FakeResource<DraftResources | undefined>;
+  let api: { startRun: ReturnType<typeof vi.fn>; attachSkill: ReturnType<typeof vi.fn> };
+  let navigate: ReturnType<typeof vi.spyOn>;
+
+  function render(canWrite = true, cases: GoldenSetDetail = GOLDEN): void {
+    resources = fakeResource<DraftResources | undefined>(RESOURCES);
+    api = {
+      startRun: vi.fn(() => of({ id: 'run-9', state: 'QUEUED' })),
+      attachSkill: vi.fn(() => of({ skill_version_id: 's3', revision: 1 })),
+    };
+    TestBed.configureTestingModule({
+      imports: [CalibrationReviewPageComponent],
+      providers: [
+        provideFakeI18n(),
+        provideRouter([]),
+        {
+          provide: CourseCalibrationBundleService,
+          useValue: { ...api, resourcesResource: () => resources },
+        },
+        {
+          provide: CourseRubricsService,
+          useValue: { rubricResource: () => fakeResource<RubricVersion | undefined>(RUBRIC) },
+        },
+        {
+          provide: CourseGoldenSetsService,
+          useValue: { detailResource: () => fakeResource<GoldenSetDetail | undefined>(cases) },
+        },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(canWrite) },
+        },
+      ],
+    });
+    // The page reads the spies through the same object the service was provided with.
+    TestBed.inject(CourseCalibrationBundleService);
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(CalibrationReviewPageComponent);
+    page = fixture.componentInstance;
+    fixture.componentRef.setInput('draftId', 'd1');
+    fixture.detectChanges();
+    element = fixture.nativeElement as HTMLElement;
+  }
+
+  beforeEach(() => TestBed.resetTestingModule());
+
+  it('shows the dimensions with weight and levels, the skills and one card per case in order', () => {
+    render();
+    expect(element.textContent).toContain('Claridad');
+    expect(element.textContent).toContain('Confuso');
+    expect(element.textContent).toContain('Claro');
+    expect(page.skillCount()).toBe(2);
+    const cards = element.querySelectorAll('app-review-case-card');
+    expect(cards).toHaveLength(2);
+    expect(cards[0].textContent).toContain('Primero');
+    expect(cards[0].querySelector('.doubtful')).not.toBeNull();
+    expect(cards[1].textContent).toContain('Segundo');
+  });
+
+  it('calibrates from the draft and follows the run, remembering the draft', () => {
+    render();
+    page.calibrate();
+    expect(api.startRun).toHaveBeenCalledWith('c1', 'd1', expect.any(String));
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'c1', 'ai-consumption', 'calibration', 'runs', 'run-9'],
+      { queryParams: { draft: 'd1' } },
+    );
+  });
+
+  it('keeps the key of the press when the answer was lost, so the run is not duplicated', () => {
+    render();
+    api.startRun.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    page.calibrate();
+    fixture.detectChanges();
+    expect(element.textContent).toContain('calibrationFlow.review.problem.failed');
+    expect(navigate).not.toHaveBeenCalled();
+
+    page.calibrate();
+    expect(api.startRun.mock.calls[1][2]).toBe(api.startRun.mock.calls[0][2]);
+  });
+
+  it.each([
+    ['PROVIDER_LIMITS_UNAVAILABLE', 'providerLimits'],
+    ['CALIBRATED_PROVIDER_UNAVAILABLE', 'noEvaluator'],
+  ])('reads the code of a 409 (%s), never its detail', (code, key) => {
+    render();
+    api.startRun.mockReturnValue(throwError(() => llmProblem(409, { code })));
+    page.calibrate();
+    fixture.detectChanges();
+    expect(element.textContent).toContain(`calibrationFlow.review.problem.${key}`);
+    expect(element.textContent).not.toContain('Any wording the backend chooses');
+  });
+
+  it('does not offer to calibrate a draft without cases, nor to a read-only teacher', () => {
+    render(true, { ...GOLDEN, cases: [] });
+    expect(page.canCalibrate()).toBe(false);
+    page.calibrate();
+    expect(api.startRun).not.toHaveBeenCalled();
+    expect(element.textContent).toContain('calibrationFlow.review.noCases');
+
+    TestBed.resetTestingModule();
+    render(false);
+    expect(page.canCalibrate()).toBe(false);
+  });
+
+  it('attaches a skill file to the draft and reads the selection again', () => {
+    render();
+    const skill = new File(['# skill'], 'skill.md');
+    page.attachSkill([skill]);
+    expect(api.attachSkill).toHaveBeenCalledWith('c1', 'd1', skill, expect.any(String));
+    expect(resources.reload).toHaveBeenCalled();
+  });
+
+  it('says a skill that could not be attached', () => {
+    render();
+    api.attachSkill.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 413 })));
+    page.attachSkill([new File(['x'], 'big.md')]);
+    fixture.detectChanges();
+    expect(element.textContent).toContain('calibrationFlow.review.skillError');
+  });
+
+  it('offers to retry when the draft cannot be read', () => {
+    render();
+    resources.error.set(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+    expect(element.textContent).toContain('calibrationFlow.review.loadError');
+    element.querySelector<HTMLElement>('generic-button[action]')?.click();
+    expect(resources.reload).toHaveBeenCalled();
+  });
+});

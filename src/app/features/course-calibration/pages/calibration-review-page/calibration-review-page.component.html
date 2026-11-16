@@ -1,0 +1,129 @@
+<section class="page" aria-labelledby="calibration-review-title">
+  <header class="header">
+    <h2 id="calibration-review-title">{{ 'calibrationFlow.review.title' | t }}</h2>
+    <p class="intro">{{ 'calibrationFlow.review.intro' | t }}</p>
+  </header>
+
+  @if (loading()) {
+    <div class="loading" aria-busy="true">
+      <span class="tpi-sr-only" role="status">{{ 'calibrationFlow.common.loading' | t }}</span>
+      <generic-skeleton variant="card" />
+      <generic-skeleton variant="card" />
+    </div>
+  } @else if (failed()) {
+    <generic-empty-state
+      role="status"
+      [title]="'calibrationFlow.review.loadError' | t"
+      [description]="'calibrationFlow.review.loadErrorBody' | t"
+    >
+      <generic-button action variant="ghost" size="sm" (click)="reload()">
+        {{ 'calibrationFlow.review.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else {
+    <section class="block" aria-labelledby="review-dimensions-title">
+      <h3 id="review-dimensions-title">{{ 'calibrationFlow.review.dimensionsTitle' | t }}</h3>
+      <ul class="dimensions">
+        @for (dimension of dimensions(); track dimension.key) {
+          <li>
+            <generic-card padding="sm">
+              <div class="dimension-head">
+                <strong>{{ dimension.name }}</strong>
+                @if (dimension.weight !== null) {
+                  <generic-badge size="sm" tone="neutral">
+                    {{ 'calibrationFlow.review.weight' | t: { weight: dimension.weight } }}
+                  </generic-badge>
+                }
+              </div>
+              @if (dimension.levels.length > 0) {
+                <ul class="levels">
+                  @for (level of dimension.levels; track level.level) {
+                    <li>
+                      <strong>{{ 'calibrationFlow.review.level.' + level.level | t }}</strong>
+                      @if (level.score !== null) {
+                        <span class="muted">({{ level.score }})</span>
+                      }
+                      {{ level.behavior }}
+                    </li>
+                  }
+                </ul>
+              }
+            </generic-card>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="block" aria-labelledby="review-skills-title">
+      <h3 id="review-skills-title">{{ 'calibrationFlow.review.skillsTitle' | t }}</h3>
+      <p class="muted">
+        {{ 'calibrationFlow.review.skillsCount' | t: { count: skillCount() } }}
+      </p>
+      <!-- TODO: pick the skills from the catalog once the draft has its selection endpoint. -->
+      <div class="actions">
+        <generic-import-button
+          accept=".md,text/markdown"
+          variant="secondary"
+          size="sm"
+          [disabled]="!canWrite() || uploading()"
+          [label]="'calibrationFlow.review.skillUpload' | t"
+          (filesSelected)="attachSkill($event)"
+        />
+      </div>
+      @if (skillFailed()) {
+        <generic-callout tone="danger" [live]="true">
+          {{ 'calibrationFlow.review.skillError' | t }}
+        </generic-callout>
+      }
+    </section>
+
+    <section class="block" aria-labelledby="review-cases-title">
+      <h3 id="review-cases-title">
+        {{ 'calibrationFlow.review.casesTitle' | t: { count: cases().length } }}
+      </h3>
+      @for (item of cases(); track item.id; let index = $index) {
+        <app-review-case-card [item]="item" [number]="index + 1" [dimensions]="dimensions()" />
+      } @empty {
+        <generic-callout tone="warning">{{ 'calibrationFlow.review.noCases' | t }}</generic-callout>
+      }
+    </section>
+
+    <footer class="block">
+      @switch (runProblem()) {
+        @case ('forbidden') {
+          <generic-callout tone="danger" [live]="true">
+            {{ 'calibrationFlow.review.problem.forbidden' | t }}
+          </generic-callout>
+        }
+        @case ('providerLimits') {
+          <generic-callout tone="danger" [live]="true">
+            {{ 'calibrationFlow.review.problem.providerLimits' | t }}
+          </generic-callout>
+        }
+        @case ('noEvaluator') {
+          <generic-callout tone="danger" [live]="true">
+            {{ 'calibrationFlow.review.problem.noEvaluator' | t }}
+          </generic-callout>
+        }
+        @case ('failed') {
+          <generic-callout tone="danger" [live]="true">
+            {{ 'calibrationFlow.review.problem.failed' | t }}
+          </generic-callout>
+        }
+      }
+      <div class="actions">
+        <generic-button variant="primary" [disabled]="!canCalibrate()" (click)="calibrate()">
+          {{
+            (calibrating()
+              ? 'calibrationFlow.review.calibrating'
+              : 'calibrationFlow.review.calibrate'
+            ) | t
+          }}
+        </generic-button>
+      </div>
+      @if (!canWrite()) {
+        <p class="muted">{{ 'calibrationFlow.hub.needsWrite' | t }}</p>
+      }
+    </footer>
+  }
+</section>

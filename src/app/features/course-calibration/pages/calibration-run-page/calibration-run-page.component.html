@@ -1,18 +1,18 @@
 <section class="page" aria-labelledby="calibration-run-title">
   <span class="tpi-sr-only" role="status">
-    @if ((run.isLoading() && !current()) || (metrics.isLoading() && !metrics.value())) {
-      {{ 'courses.calibration.loading' | t }}
+    @if (run.isLoading() && !current()) {
+      {{ 'calibrationFlow.common.loading' | t }}
     }
   </span>
   <header class="header">
-    <app-back-link [to]="backTree()" [label]="'courses.calibration.runDetail.back' | t" />
+    <app-back-link [to]="backTree()" [label]="'calibrationFlow.run.back' | t" />
     <div class="title-row">
-      <h2 id="calibration-run-title">{{ 'courses.calibration.runDetail.title' | t }}</h2>
+      <h2 id="calibration-run-title">{{ 'calibrationFlow.run.title' | t }}</h2>
       @if (current()) {
         <generic-badge [tone]="stateTone()">{{ stateText() }}</generic-badge>
       }
     </div>
-    <p class="intro">{{ 'courses.calibration.runDetail.intro' | t }}</p>
+    <p class="intro">{{ 'calibrationFlow.run.intro' | t }}</p>
   </header>
 
   @if (run.isLoading() && !current()) {
@@ -23,225 +23,67 @@
   } @else if (run.error() && !current()) {
     <generic-empty-state
       role="status"
-      [title]="'courses.calibration.runDetail.loadError' | t"
-      [description]="'courses.calibration.runDetail.loadErrorBody' | t"
+      [title]="'calibrationFlow.run.loadError' | t"
+      [description]="'calibrationFlow.run.loadErrorBody' | t"
     >
       <generic-button action variant="ghost" size="sm" (click)="run.reload()">
-        {{ 'courses.calibration.retry' | t }}
+        {{ 'calibrationFlow.run.retry' | t }}
       </generic-button>
     </generic-empty-state>
   } @else if (current(); as item) {
     <section class="block" aria-labelledby="run-progress-title">
-      <h3 id="run-progress-title">{{ 'courses.calibration.runDetail.progress' | t }}</h3>
+      <h3 id="run-progress-title">{{ 'calibrationFlow.run.progress' | t }}</h3>
       <generic-progress
         [value]="progressValue()"
         [max]="100"
-        [label]="'courses.calibration.runDetail.progress' | t"
+        [label]="'calibrationFlow.run.progress' | t"
         [valueText]="stateText()"
       />
-      @if (item.state === 'RUNNING' || item.state === 'QUEUED') {
-        <p class="hint" aria-live="polite">{{ 'courses.calibration.runDetail.following' | t }}</p>
+      @if (!finished()) {
+        <p class="hint" aria-live="polite">{{ 'calibrationFlow.run.following' | t }}</p>
       }
       <dl class="facts">
         <div>
-          <dt>{{ 'courses.calibration.runDetail.created' | t }}</dt>
+          <dt>{{ 'calibrationFlow.run.created' | t }}</dt>
           <dd>{{ date(item.created_at) }}</dd>
         </div>
         <div>
-          <dt>{{ 'courses.calibration.runDetail.finished' | t }}</dt>
+          <dt>{{ 'calibrationFlow.run.finished' | t }}</dt>
           <dd>{{ date(item.finished_at) }}</dd>
         </div>
-        @if (item.mae_final !== undefined) {
-          <div>
-            <dt>{{ 'courses.calibration.run.mae' | t: { max: maxMae } }}</dt>
-            <dd>
-              {{ score(item.mae_final) }} ·
-              {{ (maeOk() ? 'courses.calibration.run.pass' : 'courses.calibration.run.fail') | t }}
-            </dd>
-          </div>
-          <div>
-            <dt>{{ 'courses.calibration.run.maxError' | t: { max: maxError } }}</dt>
-            <dd>
-              {{ score(item.max_individual_error) }} ·
-              {{
-                (errorOk() ? 'courses.calibration.run.pass' : 'courses.calibration.run.fail') | t
-              }}
-            </dd>
-          </div>
-        }
       </dl>
-      @if (item.state === 'FAILED') {
-        <generic-callout tone="danger">{{ failureText() }}</generic-callout>
-      }
-      @if (item.state === 'EXPIRED') {
-        <generic-callout tone="warning">
-          {{ 'courses.calibration.run.expired' | t }}
-        </generic-callout>
-      }
-      @if (recalibrateParams(); as params) {
-        <div class="recalibrate">
-          <a
-            genericButton
-            variant="secondary"
-            size="sm"
-            [routerLink]="['/courses', courseId(), 'ai-consumption', 'calibration', 'launch']"
-            [queryParams]="params"
-          >
-            {{ 'courses.calibration.wizard.recalibrate' | t }}
-          </a>
-          <span class="hint">{{ 'courses.calibration.wizard.recalibrateHint' | t }}</span>
-        </div>
-      }
     </section>
 
-    @if (hasNumbers()) {
-      <section class="block" aria-labelledby="run-metrics-title">
-        <h3 id="run-metrics-title">{{ 'courses.calibration.run.metricsTitle' | t }}</h3>
-        @if (canReview()) {
-          <p class="hint">{{ 'courses.calibration.runDetail.reviewHint' | t }}</p>
-        }
-        @if (newerVersion(); as newer) {
-          <generic-callout tone="info">
-            {{
-              (newer.state === 'DRAFT'
-                ? 'courses.calibration.runDetail.newerDraft'
-                : 'courses.calibration.runDetail.newerVersion'
-              ) | t: { version: newer.version }
-            }}
-            @if (pending().length > 0) {
-              <generic-button variant="ghost" size="sm" (click)="discardConfirmOpen.set(true)">
-                {{
-                  (pending().length === 1
-                    ? 'courses.calibration.runDetail.discardPendingOne'
-                    : 'courses.calibration.runDetail.discardPending'
-                  ) | t: { count: pending().length }
-                }}
-              </generic-button>
-            }
-          </generic-callout>
-        }
-        @if (metrics.isLoading() && !metrics.value()) {
-          <generic-skeleton variant="text" [lines]="3" />
-        } @else if (metrics.error() && !metrics.value()) {
-          <generic-callout tone="danger">
-            <p>{{ 'courses.calibration.run.metricsError' | t }}</p>
-            <generic-button variant="ghost" size="sm" (click)="metrics.reload()">
-              {{ 'courses.calibration.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        } @else {
-          <generic-table
-            [caption]="'courses.calibration.run.metricsCaption' | t"
-            [columns]="metricColumns()"
-            [rows]="metricRows()"
-            rowKey="id"
-            [searchable]="false"
-            [(pageSize)]="pageSize"
-            [pageSizeOptions]="pageSizeOptions"
-            allowCustomPageSize
-            [paginationLabels]="paginationLabels()"
-            [emptyMessage]="'courses.calibration.run.metricsEmpty' | t"
-          >
-            <ng-template genericTableCell="status" let-row>
-              <generic-badge size="sm" [tone]="row['over'] ? 'danger' : 'success'">
-                {{ row['status'] }}
-              </generic-badge>
-            </ng-template>
-            <ng-template genericTableCell="review" let-row>
-              @if (reviewable(row)) {
-                <generic-button variant="link" size="sm" (click)="review(row)">
-                  {{ 'courses.calibration.runDetail.reviewAction' | t }}
-                </generic-button>
-              }
-            </ng-template>
-          </generic-table>
-        }
-      </section>
+    @if (passed()) {
+      <generic-callout tone="success" [title]="'calibrationFlow.run.passedTitle' | t">
+        <p>{{ 'calibrationFlow.run.passed' | t }}</p>
+      </generic-callout>
     }
 
-    @if (pending().length > 0) {
-      <section class="block" aria-labelledby="run-corrections-title">
-        <h3 id="run-corrections-title">
-          {{ 'courses.calibration.runDetail.corrections' | t: { count: pending().length } }}
-        </h3>
-        <ul class="corrections">
-          @for (item of pending(); track correctionKey(item)) {
-            <li>
-              <span>
-                <strong>
-                  {{
-                    'courses.calibration.runDetail.correction'
-                      | t: { n: item.case_number, dimension: item.dimension_label }
-                  }}
-                </strong>
-                {{ item.from }} → {{ item.to }}. {{ item.reason }}
-              </span>
-              <generic-button variant="ghost" size="sm" (click)="removeCorrection(item)">
-                {{ 'courses.calibration.runDetail.removeCorrection' | t }}
-              </generic-button>
-            </li>
-          }
-        </ul>
-        <p class="hint">{{ 'calibrationFlow.scores.publishNote' | t }}</p>
-        @if (publishProblem(); as problem) {
-          <generic-callout tone="danger" [live]="true">{{ problem }}</generic-callout>
+    @if (notPassed()) {
+      <generic-callout
+        tone="danger"
+        [live]="true"
+        [title]="'calibrationFlow.run.notPassedTitle' | t"
+      >
+        @if (item.state === 'EXPIRED') {
+          <p>{{ 'calibrationFlow.run.expired' | t }}</p>
         }
-        @if (!modelsReady()) {
-          <p class="hint">{{ 'calibrationFlow.scores.waitingModels' | t }}</p>
+        @if (item.state === 'CANCELLED') {
+          <p>{{ 'calibrationFlow.run.cancelled' | t }}</p>
         }
-        <div class="actions">
-          <generic-button
-            variant="primary"
-            size="sm"
-            [disabled]="publishing() || !modelsReady() || !!newerVersion()"
-            (click)="publish()"
-          >
-            {{
-              (publishing()
-                ? 'calibrationFlow.scores.publishing'
-                : 'calibrationFlow.scores.publish'
-              ) | t
-            }}
-          </generic-button>
-        </div>
-      </section>
+        @if (reason()) {
+          <p>{{ reason() }}</p>
+        } @else if (item.state === 'FAILED') {
+          <p>{{ 'calibrationFlow.run.noReason' | t }}</p>
+        }
+      </generic-callout>
+      <div class="actions">
+        <a genericButton variant="primary" size="sm" [routerLink]="backTree()">
+          {{ (draft() ? 'calibrationFlow.run.backToReview' : 'calibrationFlow.run.backToHub') | t }}
+        </a>
+      </div>
+      <!-- The actions that fix a score (edit it, accept the model's, retry a case) arrive with the corrections. -->
     }
-  }
-
-  <!-- stay() clears the held navigation that leave() resumes, so only (cancelled) calls it. -->
-  <generic-confirm-modal
-    [open]="!!leaveTarget()"
-    [title]="'courses.calibration.runDetail.leave.title' | t"
-    [message]="'courses.calibration.runDetail.leave.body' | t: { count: pending().length }"
-    [confirmLabel]="'courses.calibration.runDetail.leave.confirm' | t"
-    [cancelLabel]="'courses.calibration.runDetail.leave.stay' | t"
-    destructive
-    (confirmed)="leave()"
-    (cancelled)="stay()"
-  />
-
-  <generic-confirm-modal
-    [(open)]="discardConfirmOpen"
-    [title]="'courses.calibration.runDetail.discardConfirm.title' | t"
-    [message]="
-      (pending().length === 1
-        ? 'courses.calibration.runDetail.discardConfirm.bodyOne'
-        : 'courses.calibration.runDetail.discardConfirm.body'
-      ) | t: { count: pending().length }
-    "
-    [confirmLabel]="'courses.calibration.runDetail.discardConfirm.confirm' | t"
-    [cancelLabel]="'common.actions.cancel' | t"
-    destructive
-    (confirmed)="discardPending()"
-  />
-
-  @if (reviewing(); as target) {
-    <app-score-review-modal
-      [(open)]="reviewOpen"
-      [target]="target"
-      [transcript]="reviewTranscript()"
-      [anchors]="reviewAnchors()"
-      (confirmed)="addCorrection($event)"
-    />
   }
 </section>

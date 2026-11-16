@@ -756,6 +756,7 @@ describe('COURSES_ROUTES', () => {
     expect(calibration?.canActivate).toEqual([cohortProfessorGuard]);
     expect((group?.children ?? []).map(child => child.path).filter(path => path !== '')).toEqual([
       'create',
+      'review/:draftId',
       'launch',
       'history',
       'runs/:runId',
