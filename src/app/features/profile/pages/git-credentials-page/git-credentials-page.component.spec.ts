@@ -633,10 +633,17 @@ describe('GitCredentialsPageComponent', () => {
     expect(cell?.textContent?.trim()).toBe(i18n.t('profile.gitCredentials.actions.viewDetail'));
   });
 
-  it('triggers revoke all from toolbar action menu item', () => {
+  it('asks to revoke all from the toolbar button and shows no summary line', () => {
     render();
     const component = fixture.componentInstance;
-    component.onToolbarAction({ id: 'revokeAll', label: 'Revocar todas' });
+    const label = i18n.t('profile.gitCredentials.actions.revokeAll');
+    const button = [...host.querySelectorAll<HTMLButtonElement>('.toolbar-end button')].find(
+      element => element.textContent?.trim() === label,
+    );
+    expect(host.querySelector('.toolbar-end generic-dropdown')).toBeNull();
+    expect(host.querySelector('.summary-line')).toBeNull();
+
+    button?.click();
     expect(component.confirm()?.kind).toBe('revokeAll');
   });
 

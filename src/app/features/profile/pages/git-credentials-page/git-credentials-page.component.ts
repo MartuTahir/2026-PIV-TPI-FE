@@ -19,9 +19,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
-  GenericDropdown,
   GenericEmptyState,
-  type GenericMenuItem,
   GenericPagination,
   GenericSearchField,
   GenericSelect,
@@ -129,7 +127,6 @@ function destroyResource(ref: unknown): void {
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
-    GenericDropdown,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
@@ -622,17 +619,6 @@ export class GitCredentialsPageComponent {
     ];
   });
 
-  readonly allActionsMenu = computed<GenericMenuItem[]>(() => {
-    this.i18n.lang();
-    return [
-      {
-        id: 'revokeAll',
-        label: this.i18n.t('profile.gitCredentials.actions.revokeAll'),
-        danger: true,
-      },
-    ];
-  });
-
   readonly confirm = signal<ConfirmState | null>(null);
   readonly confirmBusy = computed(() => this.mutationBusy());
 
@@ -956,12 +942,6 @@ export class GitCredentialsPageComponent {
       return title;
     }
     return this.i18n.t('profile.gitCredentials.credential.openChallenge');
-  }
-
-  onToolbarAction(item: GenericMenuItem): void {
-    if (item.id === 'revokeAll') {
-      this.askRevokeAll();
-    }
   }
 
   moveToGroup(targetGroupId: string | null): void {

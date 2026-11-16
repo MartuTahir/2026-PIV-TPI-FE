@@ -6329,16 +6329,6 @@
     "gitCredentials": {
       "title": "My Git credentials",
       "intro": "These credentials let you clone your challenge repositories on your own computer. Create them from the Clone button of a practical challenge.",
-      "summary": {
-        "label": "Credential summary",
-        "total": "Total",
-        "active": "Active",
-        "expired": "Expired",
-        "revoked": "Revoked",
-        "groups": "Groups",
-        "pendingBootstrap": "Pending bootstraps",
-        "line": "Total: {{ total }} · Active: {{ active }} · Expired: {{ expired }} · Revoked: {{ revoked }} · Groups: {{ groups }} · Pending bootstraps: {{ pendingBootstrap }}"
-      },
       "tabs": {
         "label": "Credential sections",
         "credentials": "Credentials",
@@ -6442,7 +6432,6 @@
         "revokeSelected": "Revoke selected",
         "revokeAll": "Revoke all my credentials",
         "clearSelection": "Clear selection",
-        "allActions": "More actions",
         "assignGroup": "Group"
       },
       "assign": {

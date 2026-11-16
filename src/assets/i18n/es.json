@@ -6329,16 +6329,6 @@
     "gitCredentials": {
       "title": "Mis credenciales de Git",
       "intro": "Estas credenciales permiten clonar tus repositorios de desafíos en tu computadora. Se crean desde el botón Clonar de un desafío práctico.",
-      "summary": {
-        "label": "Resumen de credenciales",
-        "total": "Total",
-        "active": "Activas",
-        "expired": "Vencidas",
-        "revoked": "Revocadas",
-        "groups": "Grupos",
-        "pendingBootstrap": "Bootstraps pendientes",
-        "line": "Total: {{ total }} · Activas: {{ active }} · Vencidas: {{ expired }} · Revocadas: {{ revoked }} · Grupos: {{ groups }} · Bootstraps pendientes: {{ pendingBootstrap }}"
-      },
       "tabs": {
         "label": "Secciones de credenciales",
         "credentials": "Credenciales",
@@ -6442,7 +6432,6 @@
         "revokeSelected": "Revocar seleccionadas",
         "revokeAll": "Revocar todas mis credenciales",
         "clearSelection": "Quitar selección",
-        "allActions": "Más acciones",
         "assignGroup": "Agrupar"
       },
       "assign": {
