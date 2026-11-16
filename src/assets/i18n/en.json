@@ -35305,6 +35305,7 @@
         "lives": "Lives",
         "progress": "{{ percent }}% · {{ xp }} XP to go",
         "progressAria": "Level progress in {{ course }}",
+        "pendingEnrollment": "{{ period }} · Enrollment pending approval",
         "emptyTitle": "You have no courses yet",
         "emptyDescription": "When you enroll in a course, it will show up here."
       },
