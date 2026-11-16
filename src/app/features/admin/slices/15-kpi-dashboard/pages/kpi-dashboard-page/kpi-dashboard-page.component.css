@@ -4,6 +4,9 @@
 }
 
 .kpi-dashboard-page {
+  width: 100%;
+  max-width: 75rem;
+  margin-inline: auto;
   display: grid;
   gap: var(--page-gap);
 }
@@ -53,6 +56,46 @@
 .tab-panel {
   display: grid;
   gap: var(--page-gap);
+}
+
+/* Search, cohort period filters, and cards/list toggle aligned along the 38px control row. */
+.courses-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.courses-search {
+  flex: 1 1 16rem;
+  min-width: 0;
+  max-width: min(100%, 24rem);
+}
+
+.courses-view-toggle {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+.courses-results {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.courses-results:focus {
+  outline: none;
+}
+
+.courses-results:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.courses-pagination {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-2);
 }
 
 /* Equal columns, and none can overflow. */
@@ -108,4 +151,9 @@
     grid-template-rows: subgrid;
     grid-row: span 2;
   }
+}
+
+.courses-date-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
 }
