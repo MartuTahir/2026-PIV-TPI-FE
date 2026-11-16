@@ -2328,6 +2328,7 @@ export class AttemptPageComponent {
     const attemptId = this.attemptId();
     const timer = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
+      // error-toast-exempt: a background read nobody asked for; the next tick asks again.
       this.attempts
         .result(attemptId)
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -2335,7 +2336,7 @@ export class AttemptPageComponent {
           next: result => {
             if (result.status !== this.result()?.status) this.result.set(result);
           },
-          error: () => undefined, // error-toast-exempt: the next tick asks again
+          error: () => undefined,
         });
     }, MANUAL_REVIEW_POLL_MS);
     onCleanup(() => clearInterval(timer));
