@@ -1,17 +1,10 @@
+<app-pending-survey-notice [survey]="surveyNotice()" />
+
 <section class="block" aria-labelledby="student-courses-title">
   <header class="head">
     <generic-title id="student-courses-title" [level]="1">
       {{ 'homeSummary.student.coursesTitle' | t }}
     </generic-title>
-    @if (isDesktop() && courses().length > 0) {
-      <generic-segmented
-        size="sm"
-        [value]="view()"
-        [label]="'homeSummary.student.view.group' | t"
-        [options]="viewOptions()"
-        (valueChange)="onViewChange($event)"
-      />
-    }
   </header>
 
   @if (courses().length === 0) {

@@ -223,11 +223,11 @@ describe('AiEvaluationComponent', () => {
     expect(host.textContent).toContain('80 × 25 % = 20 puntos');
   });
 
-  it('labels the original breakdown separately when a teacher has corrected the total', () => {
+  it('labels the current score when a teacher has corrected the total', () => {
     const host = render({ currentScore: 0 });
     expect(host.textContent).toContain('Puntaje vigente tras revisión docente');
-    expect(host.textContent).not.toContain('corresponden a la evaluación original');
-    expect(host.querySelectorAll('.scores > div')).toHaveLength(2);
+    expect(host.querySelector('.current')?.textContent).toContain('0 / 100');
+    expect(host.querySelector('.scores')).toBeNull();
   });
 
   it('renders evaluator text as text, never as HTML', () => {

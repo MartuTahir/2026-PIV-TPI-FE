@@ -33,8 +33,6 @@ import {
   GenericIcon,
   GenericPendingSurvey,
   GenericPendingSurveysWidget,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSkeleton,
   GenericTitle,
   GenericWidgetGrid,
@@ -51,7 +49,6 @@ import { RegionalFormatService } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
-import { DesktopViewportService } from '../../../../core/services/desktop-viewport.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import {
   AttemptLifeOutcomeService,
@@ -69,6 +66,8 @@ import {
   xpPercent,
 } from '../../../courses/data-access/student-courses.models';
 import { SurveysService } from '../../../courses/data-access/surveys.service';
+import { pickPendingSurvey } from '../../../courses/data-access/survey-deadline';
+import { PendingSurveyNoticeComponent } from '../../../courses/ui/pending-survey-notice/pending-survey-notice.component';
 import {
   HOME_WIDGET_KINDS,
   HomeWidget,
@@ -106,12 +105,12 @@ const WIDGET_LINKS: Partial<Record<HomeWidgetKind, string>> = {
     GenericGradedWorkWidget,
     GenericIcon,
     GenericPendingSurveysWidget,
-    GenericSegmented,
     GenericSkeleton,
     GenericTitle,
     GenericWidgetGrid,
     GenericWidgetPicker,
     OverlayFocusDirective,
+    PendingSurveyNoticeComponent,
     TPipe,
     VisionColorPipe,
   ],
@@ -131,7 +130,6 @@ export class StudentHomeComponent {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  protected readonly isDesktop = inject(DesktopViewportService).isDesktop;
 
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
 
@@ -151,12 +149,6 @@ export class StudentHomeComponent {
       ),
     ),
   );
-
-  /** The 3D view is the harbor, which only opens on a desktop (same rule as "Mis cursos"). */
-  protected readonly viewOptions = computed<GenericSegmentedOption[]>(() => [
-    { value: 'cards', label: this.i18n.t(`${KEY}.view.cards`) },
-    { value: '3d', label: this.i18n.t(`${KEY}.view.threeD`) },
-  ]);
 
   private readonly track = viewChild<ElementRef<HTMLElement>>('track');
   protected readonly atStart = signal(true);
@@ -190,17 +182,6 @@ export class StudentHomeComponent {
     const reduce =
       typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.scrollBy({ left: direction * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
-  }
-
-  /** Selected view; it goes back to the cards when the harbor cannot open. */
-  protected readonly view = signal('cards');
-
-  protected onViewChange(value: string): void {
-    this.view.set(value);
-    if (value !== '3d') return;
-    void this.router.navigate(['/harbor']).then(opened => {
-      if (!opened) this.view.set('cards');
-    });
   }
 
   /** Kit category of a course, fixed by its id so it matches "Mis cursos". */
@@ -518,9 +499,13 @@ export class StudentHomeComponent {
     barFor: (course: string): string => this.i18n.t(`${KEY}.widgets.attendance.barFor`, { course }),
   }));
 
-  private readonly pendingSurveys = inject(SurveysService).pendingSurveysResource(() =>
-    this.has('surveys'),
-  );
+  // Always read: the reminder at the top shows even when the surveys widget is not on the home.
+  private readonly pendingSurveys = inject(SurveysService).pendingSurveysResource(() => true);
+  /** The survey the reminder talks about: the same one "Mis cursos" picks (see survey-deadline). */
+  protected readonly surveyNotice = computed(() => {
+    const pending = this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : [];
+    return pickPendingSurvey(pending, new Date()) ?? null;
+  });
   protected readonly surveys = computed<GenericPendingSurvey[]>(() =>
     (this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : []).map(survey => ({
       id: survey.surveyId,

@@ -61,4 +61,49 @@ describe('StaffEconomySummaryComponent', () => {
     host().querySelector<HTMLButtonElement>('.card.coins .card-link')?.click();
     expect(picked).toEqual(['coins']);
   });
+
+  describe('decimals', () => {
+    /** The figures of a card, once it is open. */
+    async function figures(card: number): Promise<(string | undefined)[]> {
+      if (!expanded()[card]) toggles()[card].click();
+      await fixture.whenStable();
+      return Array.from(host().querySelectorAll('.card')[card].querySelectorAll('dd')).map(el =>
+        el.textContent?.trim(),
+      );
+    }
+
+    beforeEach(async () => {
+      fixture.componentRef.setInput('summary', {
+        coins: {
+          inCirculation: 1234.5,
+          earned: 1234.56,
+          spent: 1234,
+          reserved: 3,
+          averagePerStudent: 3.456,
+        },
+        lives: { lostTotal: 1234.6, averagePerStudent: 2.46, studentsWithoutLives: 4 },
+        items: { available: 33.7, equipped: 5, reserved: 6, consumed: 7, revoked: 8 },
+      });
+      fixture.componentRef.setInput('catalog', {
+        offers: 44,
+        active: 9,
+        unitsSold: 10,
+        coinsSpent: 12.5,
+      });
+      await fixture.whenStable();
+    });
+
+    it('shows the cents of the coins, without padding a whole amount', async () => {
+      expect(await figures(0)).toEqual(['1.234,5', '1.234,56', '1.234', '3', '3,46']);
+    });
+
+    it('keeps one decimal for the lives average and whole lives', async () => {
+      expect(await figures(1)).toEqual(['1.235', '2,5', '4']);
+    });
+
+    it('keeps the items whole and shows the cents of the coins spent in the catalog', async () => {
+      expect((await figures(2))[0]).toBe('34');
+      expect(await figures(3)).toEqual(['44', '9', '10', '12,5']);
+    });
+  });
 });

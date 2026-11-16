@@ -38,6 +38,7 @@ describe('COURSES_HELP_TOPICS', () => {
       'conditions',
       'dashboardSummary',
       'enrollment',
+      'finalAcademicStatus',
       'groups',
       'importMetrics',
       'invitationCode',

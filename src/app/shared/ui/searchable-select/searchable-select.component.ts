@@ -39,7 +39,8 @@ let nextInstanceId = 0;
  *
  * Shared because the kit has no searchable combobox yet; the standard picker for more than ~15
  * options or options read from the server.
- * TODO(ui-kit#162): replace with the kit searchable combobox once it ships.
+ * TODO(ui-kit#505): replace with `GenericCombobox searchable` once it takes an error, a hint,
+ * required, clearable and a typed query for server search.
  */
 @Component({
   selector: 'app-searchable-select',
@@ -93,7 +94,7 @@ let nextInstanceId = 0;
           />
           <!-- A bare button, not the kit's icon button: its own border and background would sit inside
              the field's. The name stays fixed; aria-expanded tells whether the list is open.
-             ui-kit#162: part of the searchable combobox the kit does not have yet. -->
+             ui-kit#505: part of the searchable picker GenericCombobox does not cover yet. -->
           <button
             type="button"
             class="chevron-btn"

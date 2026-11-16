@@ -2,9 +2,6 @@
   "src/app/core/layout/topbar/topbar.component.css": {
     "color": 1
   },
-  "src/app/core/ui/mascot/mascot.component.css": {
-    "color": 6
-  },
   "src/app/features/accounting/ui/accounting-backpack/accounting-backpack.component.css": {
     "font-size": 1
   },

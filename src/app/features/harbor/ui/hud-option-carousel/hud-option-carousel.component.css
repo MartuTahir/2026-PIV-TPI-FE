@@ -23,7 +23,6 @@ button.hud-carousel-arrow {
   line-height: 1;
   cursor: pointer;
   transition: all 0.15s ease;
-  backdrop-filter: blur(8px);
   user-select: none;
   z-index: 2;
 }

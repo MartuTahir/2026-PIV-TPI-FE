@@ -6,30 +6,174 @@ type BadgeTone = 'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'neut
 const AUDIT_KEYS = 'admin.backoffice.audit';
 
 /** i18n key and badge tone of the event types the backoffice audits. */
-const EVENT_TYPES: Record<string, { labelKey: string; tone: BadgeTone }> = {
-  PARAMETER_CHANGED: { labelKey: `${AUDIT_KEYS}.events.parameterChanged`, tone: 'gold' },
-  PARAMETER_CONFIRMED: { labelKey: `${AUDIT_KEYS}.events.parameterConfirmed`, tone: 'success' },
-  PARAMETER_DEFINITION_CREATED: {
-    labelKey: `${AUDIT_KEYS}.events.parameterDefinitionCreated`,
-    tone: 'success',
-  },
-  // Named so it never shows as a raw code; not offered in the filter groups (S3-16) yet.
-  SYSTEM_SETTING_CHANGED: {
-    labelKey: `${AUDIT_KEYS}.events.systemSettingChanged`,
+const EVENT_TYPES: Record<string, { labelKey: string; tone: BadgeTone; group: string }> = {
+  PARAMETER_CHANGED: {
+    labelKey: AUDIT_KEYS + '.events.parameterChanged',
     tone: 'gold',
+    group: 'parameters',
   },
-  ADMIN_ASSIGNED: { labelKey: `${AUDIT_KEYS}.events.adminAssigned`, tone: 'success' },
-  ADMIN_REVOKED: { labelKey: `${AUDIT_KEYS}.events.adminRevoked`, tone: 'danger' },
-  ACCESS_APPROVED: { labelKey: `${AUDIT_KEYS}.events.accessApproved`, tone: 'success' },
-  ACCESS_REJECTED: { labelKey: `${AUDIT_KEYS}.events.accessRejected`, tone: 'danger' },
-  EMAIL_ENABLED: { labelKey: `${AUDIT_KEYS}.events.emailEnabled`, tone: 'secondary' },
-  EMAIL_REMOVED: { labelKey: `${AUDIT_KEYS}.events.emailRemoved`, tone: 'danger' },
-  CREDENTIAL_CREATED: { labelKey: `${AUDIT_KEYS}.events.credentialCreated`, tone: 'secondary' },
-  CREDENTIAL_ENABLED: { labelKey: `${AUDIT_KEYS}.events.credentialEnabled`, tone: 'success' },
-  CREDENTIAL_DISABLED: { labelKey: `${AUDIT_KEYS}.events.credentialDisabled`, tone: 'danger' },
-  MODELS_DISCOVERED: { labelKey: `${AUDIT_KEYS}.events.modelsDiscovered`, tone: 'neutral' },
-  DLT_REPLAYED: { labelKey: `${AUDIT_KEYS}.events.dltReplayed`, tone: 'neutral' },
+  PARAMETER_DEFINITION_CREATED: {
+    labelKey: AUDIT_KEYS + '.events.parameterDefinitionCreated',
+    tone: 'success',
+    group: 'parameters',
+  },
+  PARAMETER_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.parameterDeleted',
+    tone: 'danger',
+    group: 'parameters',
+  },
+  SYSTEM_SETTING_CHANGED: {
+    labelKey: AUDIT_KEYS + '.events.systemSettingChanged',
+    tone: 'gold',
+    group: 'system',
+  },
+  LLM_MODEL_CREATED: {
+    labelKey: AUDIT_KEYS + '.events.llmModelCreated',
+    tone: 'success',
+    group: 'ai',
+  },
+  LLM_MODEL_ACTIVATED: {
+    labelKey: AUDIT_KEYS + '.events.llmModelActivated',
+    tone: 'success',
+    group: 'ai',
+  },
+  LLM_MODEL_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.llmModelDeleted',
+    tone: 'danger',
+    group: 'ai',
+  },
+  LLM_CREDENTIAL_CREATED: {
+    labelKey: AUDIT_KEYS + '.events.llmCredentialCreated',
+    tone: 'success',
+    group: 'ai',
+  },
+  LLM_CREDENTIAL_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.llmCredentialDeleted',
+    tone: 'danger',
+    group: 'ai',
+  },
+  ALERT_THRESHOLD_CREATED: {
+    labelKey: AUDIT_KEYS + '.events.alertThresholdCreated',
+    tone: 'success',
+    group: 'alerts',
+  },
+  ALERT_THRESHOLD_UPDATED: {
+    labelKey: AUDIT_KEYS + '.events.alertThresholdUpdated',
+    tone: 'gold',
+    group: 'alerts',
+  },
+  ALERT_THRESHOLD_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.alertThresholdDeleted',
+    tone: 'danger',
+    group: 'alerts',
+  },
+  ALERT_RESOLVED: {
+    labelKey: AUDIT_KEYS + '.events.alertResolved',
+    tone: 'gold',
+    group: 'alerts',
+  },
+  ALERT_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.alertDeleted',
+    tone: 'danger',
+    group: 'alerts',
+  },
+  MANUAL_ALERT_CREATED: {
+    labelKey: AUDIT_KEYS + '.events.manualAlertCreated',
+    tone: 'success',
+    group: 'alerts',
+  },
+  MANUAL_ALERT_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.manualAlertDeleted',
+    tone: 'danger',
+    group: 'alerts',
+  },
+  REPORT_EXPORTED: {
+    labelKey: AUDIT_KEYS + '.events.reportExported',
+    tone: 'neutral',
+    group: 'reports',
+  },
+  GIT_INTEGRATION_CHANGED: {
+    labelKey: AUDIT_KEYS + '.events.gitIntegrationChanged',
+    tone: 'gold',
+    group: 'integrations',
+  },
+  COURSE_COHORT_ACTIVATED: {
+    labelKey: AUDIT_KEYS + '.events.courseCohortActivated',
+    tone: 'success',
+    group: 'courses',
+  },
+  COURSE_COHORT_ARCHIVED: {
+    labelKey: AUDIT_KEYS + '.events.courseCohortArchived',
+    tone: 'neutral',
+    group: 'courses',
+  },
+  PROFESSOR_ASSIGNED: {
+    labelKey: AUDIT_KEYS + '.events.professorAssigned',
+    tone: 'success',
+    group: 'courses',
+  },
+  PROFESSOR_UNASSIGNED: {
+    labelKey: AUDIT_KEYS + '.events.professorUnassigned',
+    tone: 'danger',
+    group: 'courses',
+  },
+  COURSE_COHORT_AI_TOGGLED: {
+    labelKey: AUDIT_KEYS + '.events.courseCohortAiToggled',
+    tone: 'gold',
+    group: 'courses',
+  },
 };
+
+/** Resource types served by the backoffice; adding a type requires only one entry and translations. */
+export const ENTITY_TYPES: { value: string; labelKey: string; group: string }[] = [
+  {
+    value: 'GLOBAL_PARAMETER',
+    labelKey: AUDIT_KEYS + '.entityTypes.globalParameter',
+    group: 'parameters',
+  },
+  {
+    value: 'PARAMETER_DEFINITION',
+    labelKey: AUDIT_KEYS + '.entityTypes.parameterDefinition',
+    group: 'parameters',
+  },
+  { value: 'SYSTEM_SETTING', labelKey: AUDIT_KEYS + '.entityTypes.systemSetting', group: 'system' },
+  { value: 'LLM_MODEL', labelKey: AUDIT_KEYS + '.entityTypes.llmModel', group: 'ai' },
+  { value: 'LLM_CREDENTIAL', labelKey: AUDIT_KEYS + '.entityTypes.llmCredential', group: 'ai' },
+  {
+    value: 'ALERT_THRESHOLD',
+    labelKey: AUDIT_KEYS + '.entityTypes.alertThreshold',
+    group: 'alerts',
+  },
+  { value: 'ALERT', labelKey: AUDIT_KEYS + '.entityTypes.alert', group: 'alerts' },
+  { value: 'MANUAL_ALERT', labelKey: AUDIT_KEYS + '.entityTypes.manualAlert', group: 'alerts' },
+  { value: 'REPORT_EXPORT', labelKey: AUDIT_KEYS + '.entityTypes.reportExport', group: 'reports' },
+  {
+    value: 'GIT_INTEGRATION',
+    labelKey: AUDIT_KEYS + '.entityTypes.gitIntegration',
+    group: 'integrations',
+  },
+  { value: 'COURSE_COHORT', labelKey: AUDIT_KEYS + '.entityTypes.courseCohort', group: 'courses' },
+];
+
+/** Returns the resource types allowed when the given topic/entity group is active. */
+export function entityTypesForGroup(
+  group: string | null | undefined,
+): { value: string; labelKey: string; group: string }[] {
+  if (!group || group === 'all') {
+    return ENTITY_TYPES;
+  }
+  return ENTITY_TYPES.filter(option => option.group === group);
+}
+
+/** Serializes selected entity types in canonical `ENTITY_TYPES` order to avoid redundant queries. */
+export function canonicalEntityTypes(selected: readonly string[]): string[] {
+  return ENTITY_TYPES.map(option => option.value).filter(value => selected.includes(value));
+}
+
+/** i18n key of a resource type, or null so unknown types can render their raw code. */
+export function entityTypeLabelKey(type: string): string | null {
+  return ENTITY_TYPES.find(option => option.value === type)?.labelKey ?? null;
+}
 
 /**
  * i18n key of the readable name of an event type, or null when the type has no name yet.
@@ -53,22 +197,15 @@ export interface EventCategoryGroup {
   events: { value: string; labelKey: string }[];
 }
 
-/**
- * Event types of each group of the filter, in the order they are offered. Only the types
- * `GET /backoffice/audit` answers: any other type alone returns an empty page
- * (`AuditHistoryFilter.canMatch`), which would read as "nothing happened" when the event is simply
- * not recorded. A name in {@link EVENT_TYPES} is not a reason to offer it: add a type here only
- * once the backend serves it.
- */
-const EVENT_GROUPS: { group: string; types: string[] }[] = [
-  { group: 'parameters', types: ['PARAMETER_CHANGED', 'PARAMETER_DEFINITION_CREATED'] },
-];
-
-export const GROUPED_EVENT_CATEGORIES: EventCategoryGroup[] = EVENT_GROUPS.map(
-  ({ group, types }) => ({
+/** Grouped options derive from the label table so later phases append entries only. */
+export const GROUPED_EVENT_CATEGORIES: EventCategoryGroup[] = Array.from(
+  new Set(Object.values(EVENT_TYPES).map(event => event.group)),
+  group => ({
     groupKey: group,
-    nameKey: `${AUDIT_KEYS}.eventGroups.${group}`,
-    events: types.map(value => ({ value, labelKey: EVENT_TYPES[value].labelKey })),
+    nameKey: AUDIT_KEYS + '.eventGroups.' + group,
+    events: Object.entries(EVENT_TYPES)
+      .filter(([, event]) => event.group === group)
+      .map(([value, event]) => ({ value, labelKey: event.labelKey })),
   }),
 );
 
@@ -84,6 +221,7 @@ export function serviceRoleLabelKey(role: string | null | undefined): string | n
 const SOURCE_KEYS: Record<string, string> = {
   'backoffice-service': `${AUDIT_KEYS}.sources.backoffice`,
   'tema-12-backoffice-service': `${AUDIT_KEYS}.sources.backoffice`,
+  'course-service': AUDIT_KEYS + '.sources.courses',
   'users-service': `${AUDIT_KEYS}.sources.users`,
 };
 
@@ -93,7 +231,18 @@ export function auditSourceLabelKey(source: string | null | undefined): string |
   return Object.hasOwn(SOURCE_KEYS, value) ? SOURCE_KEYS[value] : null;
 }
 
-/** i18n key for an actor written by the platform itself (`SYSTEM*`); null for an account. */
-export function auditActorLabelKey(actorId: string | null | undefined): string | null {
-  return isSystemActor(actorId) ? `${AUDIT_KEYS}.actor.system` : null;
+/** i18n key for platform/service actors (`SYSTEM*` or `actorKind === 'SERVICE'`); null for an account. */
+export function auditActorLabelKey(
+  actorId: string | null | undefined,
+  actorKind?: string | null,
+): string | null {
+  const kind = actorKind?.trim();
+  if (!actorId?.trim() && kind === 'SYSTEM') return AUDIT_KEYS + '.actor.noAuthor';
+  if (isSystemActor(actorId)) {
+    return `${AUDIT_KEYS}.actor.system`;
+  }
+  if (kind === 'SERVICE') {
+    return `${AUDIT_KEYS}.actor.service`;
+  }
+  return null;
 }

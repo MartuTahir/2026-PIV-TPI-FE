@@ -66,3 +66,15 @@ p {
   padding-inline-start: var(--space-5);
   color: var(--tpi-text-secondary);
 }
+
+/* The capture under a step: the whole image is the control that opens the viewer. */
+.steps > li > .image {
+  grid-column: 2;
+  justify-self: start;
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 36rem;
+  block-size: auto;
+  padding: 0;
+  overflow: hidden;
+}

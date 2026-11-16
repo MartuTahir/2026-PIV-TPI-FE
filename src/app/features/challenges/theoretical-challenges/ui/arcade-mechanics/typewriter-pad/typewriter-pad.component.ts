@@ -17,7 +17,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { MECHANICS_ART, MachineSkin } from '../machine-skin';
-import { MechanicSound } from '../mechanic-sound';
+import { MechanicSound } from '../../../../../../core/services/mechanic-sound';
 
 /** Width of one character cell on the carriage, in canvas pixels (the art is drawn at 1x). */
 const CHAR_WIDTH = 9;

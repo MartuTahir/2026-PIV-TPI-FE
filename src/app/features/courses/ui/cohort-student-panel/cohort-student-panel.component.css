@@ -4,7 +4,7 @@
 
 .student-hud-panel {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 
   /* Top-aligned: the lives note is a row of its own, and a reservation must not move the other
      stats up or down. */
@@ -15,7 +15,6 @@
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--tpi-overlay) 10%, transparent);
-  overflow-x: auto;
 }
 
 .hud-item {
@@ -96,10 +95,11 @@
    with the panel on a narrow width. */
 .hud-actions {
   display: flex;
-  flex-flow: row nowrap;
+  flex-flow: row wrap;
   align-items: center;
   gap: 0.4rem;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .hud-actions > * {

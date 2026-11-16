@@ -62,12 +62,12 @@ import { AdminAuditService, toExportFilters } from '../../data-access/admin-audi
 import {
   AUDIT_CSV_COLUMNS,
   MISSING_VALUE,
+  auditActorDisplay,
   personIdsOf,
-  personLabel,
   toAuditExportRow,
 } from '../../data-access/audit-entry.view';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
-import { auditActorLabelKey, eventLabelKey } from '../../data-access/audit-event-types';
+import { eventLabelKey } from '../../data-access/audit-event-types';
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit-table.component';
@@ -267,8 +267,9 @@ export class AdminAuditPageComponent {
     'admin.backoffice.audit.table.columns.user',
     'admin.backoffice.audit.table.columns.event',
     'admin.backoffice.audit.table.columns.resource',
-    'admin.backoffice.audit.table.columns.resourceKey',
     'admin.backoffice.audit.table.columns.change',
+    'admin.backoffice.audit.table.columns.kind',
+    'admin.backoffice.audit.table.columns.reason',
   ];
   /**
    * Filters of the query, as the filter bar emits them. Null until its first emission, which
@@ -322,14 +323,10 @@ export class AdminAuditPageComponent {
   });
 
   /**
-   * The PDF is a Backoffice report that takes neither the free text nor an order (it always lists
-   * the newest first), so it is offered only without them: CSV and JSON follow the order on screen.
+   * Formats offered by the export menu: the Backoffice PDF report supports the same search text,
+   * resource types, course, and sort order as CSV and JSON.
    */
-  readonly exportFormats = computed<AuditExportFormat[]>(() =>
-    (this.appliedFilters()?.q ?? '') === '' && this.sort() === undefined
-      ? ['json', 'csv', 'pdf']
-      : ['json', 'csv'],
-  );
+  readonly exportFormats = computed<AuditExportFormat[]>(() => ['json', 'csv', 'pdf']);
 
   readonly auditResource = this.service.auditResource(() => this.query());
 
@@ -499,17 +496,18 @@ export class AdminAuditPageComponent {
    */
   readonly openChangeActor = computed(() => {
     this.i18n.lang();
-    const actorId = this.openChange()?.actorId?.trim() ?? '';
-    if (actorId === '') {
+    const entry = this.openChange();
+    if (!entry) {
       return '';
     }
-    const systemKey = auditActorLabelKey(actorId);
-    if (systemKey) {
-      return this.i18n.t(systemKey);
-    }
-    return personLabel(actorId, this.personNames(), {
-      unnamed: this.i18n.t('admin.backoffice.audit.table.unnamedPerson'),
-      resolving: this.userLookup.pending(),
+    return auditActorDisplay(entry, {
+      names: this.personNames(),
+      naming: {
+        unnamed: this.i18n.t('admin.backoffice.audit.table.unnamedPerson'),
+        resolving: this.userLookup.pending(),
+      },
+      translate: key => this.i18n.t(key),
+      empty: '',
     });
   });
 
@@ -693,7 +691,7 @@ export class AdminAuditPageComponent {
    * reads every record that matches, so the PDF has no {@link MAX_EXPORT_ROWS} cap.
    */
   private exportPdf(): void {
-    const filters = toExportFilters(this.appliedFilters() ?? EMPTY_AUDIT_FILTERS);
+    const filters = toExportFilters(this.appliedFilters() ?? EMPTY_AUDIT_FILTERS, this.sort());
     this.reportExports
       .request({ exportType: 'PARAMETERS_AUDIT', format: 'PDF', filters })
       .pipe(
@@ -770,11 +768,16 @@ export class AdminAuditPageComponent {
     const naming = {
       names: this.personNames(),
       unnamed: this.i18n.t('admin.backoffice.audit.table.unnamedPerson'),
+      noAuthor: this.i18n.t('admin.backoffice.audit.actor.noAuthor'),
     };
     const { timeZone } = this.systemSettings.settings();
     const rows = result.entries.map(entry =>
-      toAuditExportRow(entry, this.locale, naming, timeZone),
+      toAuditExportRow(entry, this.locale, naming, timeZone, this.i18n),
     );
-    this.exportService.exportToCsv(rows, fileName, AUDIT_CSV_COLUMNS);
+    this.exportService.exportToCsv(
+      rows,
+      fileName,
+      AUDIT_CSV_COLUMNS.map(column => ({ ...column, header: this.i18n.t(column.header) })),
+    );
   }
 }
