@@ -1,7 +1,10 @@
 <div class="dashboard-chart">
   <header class="chart-header">
     @if (heading()) {
-      <generic-title class="chart-title" [level]="headingLevel()">{{ heading() }}</generic-title>
+      <div class="chart-heading">
+        <generic-title class="chart-title" [level]="headingLevel()">{{ heading() }}</generic-title>
+        <ng-content select="[headingEnd]" />
+      </div>
     }
 
     @if (hasData()) {
@@ -25,9 +28,18 @@
       [searchable]="false"
       [emptyMessage]="emptyTitle()"
       [pageSize]="effectivePageSize()"
+      [maxHeight]="tableMaxHeight()"
+      [stickyHeader]="viewHeight() !== undefined"
     />
   } @else if (isHorizontalBarView()) {
-    <figure class="dashboard-horizontal-chart" [attr.aria-label]="horizontalChartAriaLabel()">
+    <figure
+      class="dashboard-horizontal-chart"
+      [class.is-fixed-height]="viewHeight() !== undefined"
+      [style.block-size.px]="viewHeight()"
+      [attr.role]="viewHeight() !== undefined ? 'region' : null"
+      [attr.tabindex]="viewHeight() !== undefined ? 0 : null"
+      [attr.aria-label]="horizontalChartAriaLabel()"
+    >
       <div class="horizontal-bars-container" role="list">
         @for (point of chartData(); track point.label) {
           <div class="horizontal-bar-item" role="listitem">
@@ -38,7 +50,7 @@
                 size="md"
                 [value]="point.value"
                 [max]="scaleMax()"
-                [label]="point.label + ': ' + formattedValue()(point.value)"
+                [ariaLabel]="point.label + ': ' + formattedValue()(point.value)"
               />
             </div>
             <span class="horizontal-bar-value">{{ formattedValue()(point.value) }}</span>
@@ -55,8 +67,9 @@
       [type]="currentKitChartType()"
       [caption]="caption()"
       [data]="chartData()"
-      [height]="height()"
+      [height]="drawingHeight()"
       [valueAxis]="valueAxis()"
+      [labelMode]="labelMode()"
       [valueFormat]="formattedValue()"
       [summaryText]="summaryText()"
     />
