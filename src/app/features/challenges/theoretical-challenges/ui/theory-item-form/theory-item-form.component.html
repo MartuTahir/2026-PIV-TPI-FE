@@ -497,9 +497,35 @@
               [(generalInstructions)]="openGradingInstructions"
               [(rubricRef)]="openRubricRef"
               [(savedRubricRef)]="openSavedRubricRef"
+              [otherRows]="effectivePenalties()"
               [errors]="fieldErrors()"
             />
           </app-open-answer-criterion>
+        }
+        <!--
+          Step 4: the penalties take part of the rubric's points off when the answer breaks a rule.
+          With or without weighted criteria, but only while the AI corrects: without it they are not
+          sent. Like the other steps, it stays rendered while another one is in sight.
+        -->
+        @if (aiCorrects()) {
+          <div class="step-penalties">
+            <app-open-answer-criteria-library
+              kind="penalties"
+              [(criteria)]="openPenalties"
+              [(savedRubricRef)]="openSavedPenaltySetRef"
+              [otherRows]="effectiveCriteria()"
+              [errors]="fieldErrors()"
+            />
+            @if (
+              getFieldError('criterion.penalties') ||
+                getFieldError('criterion.saved_penalty_set_ref');
+              as penaltiesError
+            ) {
+              <generic-callout tone="danger" density="compact">
+                <p>{{ penaltiesError }}</p>
+              </generic-callout>
+            }
+          </div>
         }
       </fieldset>
     }

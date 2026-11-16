@@ -8,6 +8,8 @@ const SIGNAL_KEYS: Readonly<Record<string, string>> = {
   CLOCK_SKEW: 'clockSkew',
   UNEXPLAINED_DIFF_LINES: 'unexplainedDiffLines',
   IMAGE_DIGEST_MISMATCH: 'imageDigestMismatch',
+  CAPTURE_DISABLED: 'captureDisabled',
+  CAPTURE_LOST_WHILE_FILES_CHANGED: 'captureLostWhileFilesChanged',
   DEVICE_CHANGED: 'deviceChanged',
   EGRESS_BLOCKED: 'egressBlocked',
   EXTERNAL_PASTE: 'externalPaste',
@@ -52,6 +54,7 @@ export type EvidenceSignalCategory = 'REVIEW_SIGNAL' | 'EVIDENCE_INTEGRITY' | 'T
 const CODE_CATEGORIES: Readonly<Record<string, EvidenceSignalCategory>> = {
   CHAIN_BREAK: 'EVIDENCE_INTEGRITY',
   IMAGE_DIGEST_MISMATCH: 'EVIDENCE_INTEGRITY',
+  CAPTURE_DISABLED: 'EVIDENCE_INTEGRITY',
   UNEXPLAINED_GAP: 'TECHNICAL_NOTE',
   CLOCK_SKEW: 'TECHNICAL_NOTE',
   EGRESS_BLOCKED: 'TECHNICAL_NOTE',
@@ -65,6 +68,19 @@ export function evidenceSignalCategory(flag: EvidenceFlag): EvidenceSignalCatego
     return flag.category as EvidenceSignalCategory;
   }
   return Object.hasOwn(CODE_CATEGORIES, flag.code) ? CODE_CATEGORIES[flag.code] : 'REVIEW_SIGNAL';
+}
+
+/** Signals so serious that their badge always takes the strongest tone, whatever the count. */
+const GRAVE_SIGNAL_CODES: ReadonlySet<string> = new Set(['CAPTURE_DISABLED']);
+
+/** Whether the signal is a grave one: firm proof that the activity capture was switched off. */
+export function isGraveEvidenceSignal(code: string): boolean {
+  return GRAVE_SIGNAL_CODES.has(code);
+}
+
+/** The badge tone of a flag: the strongest one for a grave signal, neutral for the rest. */
+export function evidenceFlagTone(code: string): 'danger' | 'neutral' {
+  return isGraveEvidenceSignal(code) ? 'danger' : 'neutral';
 }
 
 /** Visual review priority by signal volume, not a misconduct severity or verdict. */

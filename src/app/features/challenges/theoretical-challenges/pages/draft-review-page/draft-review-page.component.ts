@@ -1,8 +1,10 @@
 import {
   afterEveryRender,
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -81,6 +83,11 @@ import {
   toImportedItem,
 } from '../../data-access/question-import';
 import { parseBackendError } from '../../data-access/theory-bank.models';
+import {
+  scrollContainerOf,
+  scrollMetrics,
+  type ScrollTarget,
+} from '../../../../../core/utils/scroll-to-top';
 import { errorCodeMessage, skipErrorToast } from '../../../../../core/http';
 import { GENERATOR_COURSE_PARAM, bankUrl } from '../../data-access/course-bank';
 import {
@@ -628,9 +635,6 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
     </section>
   `,
   styleUrls: ['./draft-review-page.component.css'],
-  host: {
-    '(window:scroll)': 'onScroll()',
-  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DraftReviewPageComponent {
@@ -805,6 +809,16 @@ export class DraftReviewPageComponent {
   );
 
   private readonly pageHeader = viewChild<ElementRef<HTMLElement>>('pageHeader');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** What the page scrolls with: the shell panel, not the window. Found once it is in the document. */
+  private scrollTarget: ScrollTarget | null = null;
+  private readonly destroyed = inject(DestroyRef);
+  private readonly listenToScroll = afterNextRender(() => {
+    const target = this.scroller();
+    const onScroll = (): void => this.onScroll();
+    target.addEventListener('scroll', onScroll, { passive: true });
+    this.destroyed.onDestroy(() => target.removeEventListener('scroll', onScroll));
+  });
 
   /** HU120: whether the page went down far enough to offer the way back to the top. */
   protected readonly scrolledFar = signal(false);
@@ -825,11 +839,15 @@ export class DraftReviewPageComponent {
     );
   }
 
+  private scroller(): ScrollTarget {
+    return (this.scrollTarget ??= scrollContainerOf(this.host.nativeElement));
+  }
+
   protected onScroll(): void {
-    const height = document.documentElement.scrollHeight;
-    const scrollable = height > window.innerHeight;
-    const atEnd = scrollable && window.scrollY + window.innerHeight >= height - 1;
-    const goesUp = window.scrollY > BACK_TO_TOP_FROM_PX || atEnd;
+    const { top, height, viewport } = scrollMetrics(this.scroller());
+    const scrollable = height > viewport;
+    const atEnd = scrollable && top + viewport >= height - 1;
+    const goesUp = top > BACK_TO_TOP_FROM_PX || atEnd;
     this.scrolledFar.set(goesUp);
     this.canGoToEnd.set(scrollable && !goesUp);
   }
@@ -843,15 +861,16 @@ export class DraftReviewPageComponent {
   /** Back to the top, without motion when the professor asked for less of it. */
   protected backToTop(): void {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    this.scroller().scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
     this.pageHeader()?.nativeElement.focus({ preventScroll: true });
   }
 
   /** To the end of the page, without motion when the professor asked for less of it. */
   protected goToEnd(): void {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({
-      top: document.documentElement.scrollHeight,
+    const scroller = this.scroller();
+    scroller.scrollTo({
+      top: scrollMetrics(scroller).height,
       behavior: reduced ? 'auto' : 'smooth',
     });
   }

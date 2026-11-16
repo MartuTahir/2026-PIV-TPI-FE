@@ -2,9 +2,11 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, forkJoin, map } from 'rxjs';
+import { Observable, catchError, forkJoin, from, map, mergeMap, of, scan, startWith } from 'rxjs';
 
+import { API } from '../../../core/config/api.config';
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
+import type { PublicProfile } from '../../../core/models/auth.model';
 import {
   COHORT_PARTICIPANTS_ENDPOINT,
   CohortParticipantPageResponse,
@@ -25,6 +27,7 @@ import {
   BackendSale,
   BackendStaffMovement,
   EconomyWindow,
+  MAX_STUDENT_IDS,
   MOVEMENT_FILTERS,
   MovementFilter,
   SalesWindow,
@@ -34,6 +37,8 @@ import {
 } from './staff-economy';
 
 const ROSTER_PAGE_SIZE = 100;
+/** Profiles asked for at once while reading the legajos: never a burst on Users. */
+const LEGAJO_READ_CONCURRENCY = 4;
 /** Largest page the movements endpoint takes, in transactions. */
 const MOVEMENTS_PAGE_SIZE = 100;
 /**
@@ -211,6 +216,41 @@ export class StaffEconomyService {
   }
 
   /**
+   * The legajo of the account of each student, by id, to show it and to search by it. Users gives
+   * it to who teaches the cohort, one student per request (tpi-users#274), so the map grows as the
+   * answers arrive, a few at a time. A student whose read fails or who has no legajo is left out:
+   * the screen keeps what the roster says of them.
+   */
+  legajosResource(
+    query: () => { courseId: string; studentIds: readonly string[] } | undefined,
+  ): ResourceRef<ReadonlyMap<string, string> | undefined> {
+    return rxResource({
+      params: query,
+      stream: ({ params: { courseId, studentIds } }) =>
+        from(studentIds).pipe(
+          mergeMap(
+            id =>
+              this.http
+                .get<PublicProfile>(API.profileInCohort(id, courseId), {
+                  context: skipErrorToast(),
+                })
+                .pipe(
+                  map(profile => [id, withoutIds(profile.legajo)] as const),
+                  // error-toast-exempt: the legajo is an extra of the roster; without it the student is still found by name
+                  catchError(() => of([id, null] as const)),
+                ),
+            LEGAJO_READ_CONCURRENCY,
+          ),
+          scan(
+            (legajos, [id, legajo]) => (legajo ? new Map(legajos).set(id, legajo) : legajos),
+            new Map<string, string>() as ReadonlyMap<string, string>,
+          ),
+          startWith(new Map<string, string>() as ReadonlyMap<string, string>),
+        ),
+    });
+  }
+
+  /**
    * The sales of a query, read once for the list it names (see {@link sales}): the professor's
    * list reads its period, the panel of a student that student. Idle without a query.
    */
@@ -323,13 +363,14 @@ export class StaffEconomyService {
   }
 
   /**
-   * The accounts of some students of a cohort, active and inactive, in reads of at most 100
-   * students each. Quiet: it only adds the detail of a refused adjustment, which is told anyway.
+   * The accounts of some students of a cohort, active and inactive, in reads of at most
+   * `MAX_STUDENT_IDS` students each, so the URL fits the gateway. Quiet: it only adds the detail
+   * of a refused adjustment, which is told anyway.
    */
   draftAccounts(courseId: string, studentIds: readonly string[]): Observable<DraftAccounts> {
     const chunks: string[][] = [];
-    for (let start = 0; start < studentIds.length; start += COURSE_BALANCES_PAGE_SIZE) {
-      chunks.push(studentIds.slice(start, start + COURSE_BALANCES_PAGE_SIZE));
+    for (let start = 0; start < studentIds.length; start += MAX_STUDENT_IDS) {
+      chunks.push(studentIds.slice(start, start + MAX_STUDENT_IDS));
     }
     const read = (status: 'ACTIVE' | 'INACTIVE'): Observable<CourseBalance[]> =>
       forkJoin(

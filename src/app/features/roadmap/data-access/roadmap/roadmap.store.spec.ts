@@ -1993,6 +1993,79 @@ describe('RoadmapStore', () => {
 
       expect(getMyLevel.mock.calls.length).toBe(callsBefore);
     });
+
+    describe('staff filter by commission', () => {
+      const roadmapFor = (courseCohortId: string, groupId?: string): Roadmap => ({
+        courseCohortId,
+        name: 'Curso',
+        sections: [{ id: groupId ? `unit-of-${groupId}` : 'every-unit', activities: [] } as never],
+        connections: [],
+      });
+
+      it('reads the roadmap with only the units of the commission, and the whole one when cleared', () => {
+        const getRoadmap = vi
+          .spyOn(port, 'getRoadmap')
+          .mockImplementation((courseCohortId: string, groupId?: string) =>
+            of(roadmapFor(courseCohortId, groupId)),
+          );
+        store.open(OTHER_COURSE);
+        expect(store.sections().map(s => s.id)).toEqual(['every-unit']);
+
+        store.filterByGroup('g-2');
+
+        expect(getRoadmap).toHaveBeenLastCalledWith(OTHER_COURSE, 'g-2', { quiet: true });
+        expect(store.sections().map(s => s.id)).toEqual(['unit-of-g-2']);
+        expect(store.roadmapStatus()).toBe('ready');
+
+        store.filterByGroup(null);
+
+        expect(getRoadmap).toHaveBeenLastCalledWith(OTHER_COURSE, undefined, { quiet: true });
+        expect(store.sections().map(s => s.id)).toEqual(['every-unit']);
+      });
+
+      it('does not read again when the commission is the same, nor when an empty one is cleared', () => {
+        const getRoadmap = vi
+          .spyOn(port, 'getRoadmap')
+          .mockImplementation((courseCohortId: string, groupId?: string) =>
+            of(roadmapFor(courseCohortId, groupId)),
+          );
+        store.open(OTHER_COURSE);
+        const callsAfterOpen = getRoadmap.mock.calls.length;
+
+        store.filterByGroup(null);
+        store.filterByGroup('');
+        expect(getRoadmap.mock.calls.length).toBe(callsAfterOpen);
+
+        store.filterByGroup('g-1');
+        store.filterByGroup('g-1');
+        expect(getRoadmap.mock.calls.length).toBe(callsAfterOpen + 1);
+      });
+
+      it('keeps the units on screen while the filtered roadmap loads', () => {
+        const filtered = new Subject<Roadmap>();
+        vi.spyOn(port, 'getRoadmap').mockImplementation(
+          (courseCohortId: string, groupId?: string) =>
+            groupId ? filtered : of(roadmapFor(courseCohortId)),
+        );
+        store.open(OTHER_COURSE);
+
+        store.filterByGroup('g-1');
+
+        expect(store.roadmapStatus()).toBe('ready');
+        expect(store.sections().map(s => s.id)).toEqual(['every-unit']);
+        filtered.next(roadmapFor(OTHER_COURSE, 'g-1'));
+        expect(store.sections().map(s => s.id)).toEqual(['unit-of-g-1']);
+      });
+
+      it('remembers the commission without reading while no course is open', () => {
+        const getRoadmap = vi.spyOn(port, 'getRoadmap');
+
+        store.filterByGroup('g-1');
+
+        expect(getRoadmap).not.toHaveBeenCalled();
+        expect(store.selectedGroupId()).toBe('g-1');
+      });
+    });
   });
 
   it('refetches progress when the signed-in student changes', () => {

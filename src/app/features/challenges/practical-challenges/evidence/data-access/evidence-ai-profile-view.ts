@@ -76,6 +76,15 @@ function ownCodePercent(indicators: AiProfileIndicators | null | undefined): num
   return known === 0 ? null : Math.round((human * PERCENT) / known);
 }
 
+/**
+ * Que la IA escriba la mayor parte del código no es una falta: el indicador se muestra, pero un
+ * porcentaje bajo nunca se marca como crítico (queda en atención, sin rojo).
+ */
+function ownCodeState(percent: number | null): MetricState {
+  if (percent === null) return 'neutral';
+  return percent >= GOOD_PERCENT ? 'good' : 'warning';
+}
+
 function solutionState(total: number, asks: number): MetricState {
   if (total === 0) return 'neutral';
   const ratio = asks / total;
@@ -104,7 +113,7 @@ export function profileMetrics(indicators: AiProfileIndicators | null | undefine
   const ownRuns = count(first?.ownRuns);
   const ownCode = ownCodePercent(indicators);
   return {
-    ownCode: { percent: ownCode, state: percentState(ownCode) },
+    ownCode: { percent: ownCode, state: ownCodeState(ownCode) },
     verified: { percent: verifiedPercent, state: percentState(verifiedPercent) },
     solution: { count: asks, total, state: solutionState(total, asks) },
     tried: {
@@ -156,7 +165,7 @@ export function changeParts(indicators: AiProfileIndicators | null | undefined):
   const changes = indicators?.ownership?.agentChanges;
   if (count(changes?.proposed) === 0) return [];
   return [
-    breakdownPart('changes', 'accepted', changes?.accepted, 'danger'),
+    breakdownPart('changes', 'accepted', changes?.accepted, 'secondary'),
     breakdownPart('changes', 'modified', changes?.modified, 'success'),
     breakdownPart('changes', 'rejected', changes?.rejected, 'primary'),
     breakdownPart('changes', 'reverted', changes?.reverted, 'gold'),

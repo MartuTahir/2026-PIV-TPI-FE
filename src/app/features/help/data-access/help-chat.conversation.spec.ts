@@ -186,4 +186,26 @@ describe('HelpChatConversation', () => {
     chat.reset();
     expect(api.closed).toEqual([]);
   });
+
+  it('keeps the guide of an answer in its message, and none in one without', () => {
+    const { api, chat } = setup();
+    const guide = {
+      featureNumber: '1.2',
+      title: 'Redeem coins',
+      stepCount: 0,
+      location: [],
+      steps: [],
+      suggestions: [],
+    };
+    api.replies = [
+      (): Observable<HelpChatResponse> => of({ sessionId: 's1', reply: 'Here', guide }),
+    ];
+    chat.setDraft('uno');
+    chat.send();
+    chat.setDraft('dos');
+    chat.send();
+
+    expect(chat.messages()[1].guide).toBe(guide);
+    expect(chat.messages()[3].guide).toBeUndefined();
+  });
 });

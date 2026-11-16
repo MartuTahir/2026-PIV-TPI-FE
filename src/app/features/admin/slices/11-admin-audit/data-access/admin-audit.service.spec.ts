@@ -12,6 +12,8 @@ import {
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import {
   SKIP_CASE_CONVERSION,
@@ -42,6 +44,10 @@ function entries(count: number, from = 0): AuditEntry[] {
     occurredAt: '2026-10-06T15:00:00Z',
     correlationId: null,
     actorId: null,
+    actorKind: null,
+    actorName: null,
+    reason: null,
+    courseId: null,
     role: null,
     source: null,
     payload: null,
@@ -129,6 +135,46 @@ describe('AdminAuditService', () => {
 });
 
 describe('toExportFilters', () => {
+  it('toExportFilters_newFilters_trimsAndUsesWireNames', () => {
+    expect(
+      toExportFilters(
+        {
+          ...EMPTY_AUDIT_FILTERS,
+          entityType: ' GLOBAL_PARAMETER, SYSTEM_SETTING ',
+          q: ' policy adjustment ',
+          courseId: ' 25a2306e-9177-4324-bb68-8c4d481c8501 ',
+        },
+        ' actor_name,asc ',
+      ),
+    ).toEqual({
+      entity_type: ['GLOBAL_PARAMETER', 'SYSTEM_SETTING'],
+      q: 'policy adjustment',
+      sort: 'actor_name,asc',
+      course_id: '25a2306e-9177-4324-bb68-8c4d481c8501',
+    });
+  });
+
+  it.each([
+    ['GLOBAL_PARAMETER', ['GLOBAL_PARAMETER']],
+    [' GLOBAL_PARAMETER, , SYSTEM_SETTING, ', ['GLOBAL_PARAMETER', 'SYSTEM_SETTING']],
+    [', , ', undefined],
+    ['', undefined],
+    [undefined, undefined],
+  ])('toExportFilters_entityType_%s_sendsOnlyNonEmptyArrayItems', (entityType, expected) => {
+    const result = toExportFilters({ ...EMPTY_AUDIT_FILTERS, entityType });
+    if (expected === undefined) {
+      expect(result).not.toHaveProperty('entity_type');
+    } else {
+      expect(result.entity_type).toEqual(expected);
+    }
+  });
+
+  it('toExportFilters_blankNewFilters_omitsThem', () => {
+    expect(
+      toExportFilters({ ...EMPTY_AUDIT_FILTERS, entityType: '  ', q: ' ', courseId: ' ' }, ' '),
+    ).toEqual({});
+  });
+
   it('toExportFilters_noFilter_sendsNothing', () => {
     // GIVEN / WHEN / THEN
     expect(toExportFilters(EMPTY_AUDIT_FILTERS)).toEqual({});
@@ -319,6 +365,36 @@ describe('AdminAuditService.fetchForExport', () => {
 });
 
 describe('buildAuditParams', () => {
+  it('buildAuditParams_newFilters_sendsTrimmedCommaListAndCourse', () => {
+    expect(
+      buildAuditParams(
+        {
+          filters: {
+            ...EMPTY_AUDIT_FILTERS,
+            entityType: ' GLOBAL_PARAMETER,SYSTEM_SETTING ',
+            courseId: ' 25a2306e-9177-4324-bb68-8c4d481c8501 ',
+          },
+          offset: 20,
+        },
+        100,
+      ),
+    ).toEqual({
+      limit: 100,
+      offset: 20,
+      entityType: 'GLOBAL_PARAMETER,SYSTEM_SETTING',
+      courseId: '25a2306e-9177-4324-bb68-8c4d481c8501',
+    });
+  });
+
+  it('buildAuditParams_blankNewFilters_omitsThem', () => {
+    expect(
+      buildAuditParams(
+        { filters: { ...EMPTY_AUDIT_FILTERS, entityType: ' ', courseId: '  ' }, offset: 0 },
+        20,
+      ),
+    ).toEqual({ limit: 20, offset: 0 });
+  });
+
   it('buildAuditParams_customLimit_usesItInsteadOfTheScreenPageSize', () => {
     // GIVEN
     const query: AuditQuery = { filters: { ...EMPTY_AUDIT_FILTERS, actorId: 'usr-1' }, offset: 40 };
@@ -567,6 +643,10 @@ describe('AdminAuditService wire contract', () => {
           occurredAt: '2026-10-01T10:00:00Z',
           correlationId: 'corr-1',
           actorId: 'usr-admin-1',
+          actorKind: null,
+          actorName: null,
+          reason: null,
+          courseId: null,
           role: 'ADMIN',
           source: 'backoffice-service',
           payload: null,

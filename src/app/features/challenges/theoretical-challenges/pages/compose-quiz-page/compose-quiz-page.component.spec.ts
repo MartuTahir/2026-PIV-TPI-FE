@@ -1796,6 +1796,10 @@ describe('ComposeQuizPageComponent', () => {
 
         form.nextStep();
         fixture.detectChanges();
+        expect(footerLabels()).toEqual(['Anterior', 'Siguiente']);
+
+        form.nextStep();
+        fixture.detectChanges();
         expect(footerLabels()).toEqual([
           'Anterior',
           'Agregar y crear otra',
@@ -1805,6 +1809,7 @@ describe('ComposeQuizPageComponent', () => {
 
       it('adds it from the last step, without the criterion left blank', async () => {
         const form = await steppedQuestion();
+        form.nextStep();
         form.nextStep();
         form.nextStep();
         fixture.detectChanges();
@@ -1821,6 +1826,7 @@ describe('ComposeQuizPageComponent', () => {
 
       it('does not add it while the weights do not add up to 100, and says so', async () => {
         const form = await steppedQuestion();
+        form.nextStep();
         form.nextStep();
         form.nextStep();
         form.openCriteria.set([

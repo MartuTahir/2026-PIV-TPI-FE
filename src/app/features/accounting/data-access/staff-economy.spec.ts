@@ -10,9 +10,11 @@ import {
   chipOf,
   periodSalesWindow,
   toStaffMovements,
+  withAccountLegajos,
   withoutIds,
   type BackendStaffMovement,
   type StaffMovement,
+  type StaffStudent,
 } from './staff-economy';
 
 const coinsRow = (
@@ -191,19 +193,36 @@ describe('matchingStudentIds', () => {
     expect(matchingStudentIds(roster, '  ')).toBeUndefined();
   });
 
-  it('finds by name ignoring accents, and never by file number', () => {
+  it('finds by name ignoring accents, and by legajo', () => {
     expect(matchingStudentIds(roster, 'perez')).toEqual(['a']);
-    expect(matchingStudentIds(roster, '456')).toEqual([]);
+    expect(matchingStudentIds(roster, '456')).toEqual(['a']);
+    expect(matchingStudentIds(roster, ' 45678 ')).toEqual(['a']);
     expect(matchingStudentIds(roster, 'nadie')).toEqual([]);
+    // A student without a legajo is found by name only.
+    expect(matchingStudentIds(roster, 'gomez')).toEqual(['b']);
+    expect(matchingStudentIds(roster, '999')).toEqual([]);
   });
 
-  it('never asks for more students than the endpoint takes', () => {
-    const many = Array.from({ length: 150 }, (_, i) => ({
-      userId: `u${i}`,
-      name: 'Ana',
-      studentNumber: null,
-    }));
-    expect(matchingStudentIds(many, 'ana')).toHaveLength(100);
+  it('searches by the legajo of the account once Users gave it, over the one of the enrollment', () => {
+    const withLegajos = withAccountLegajos(roster, new Map([['b', '421489']]));
+
+    expect(withLegajos).toEqual([
+      { userId: 'a', name: 'José Pérez', studentNumber: '45678' },
+      { userId: 'b', name: 'Ana Gómez', studentNumber: '421489' },
+    ]);
+    expect(matchingStudentIds(withLegajos, '4214')).toEqual(['b']);
+  });
+
+  it('asks for 75 students at most, so the URL fits the line the gateway takes', () => {
+    const roster = (count: number): StaffStudent[] =>
+      Array.from({ length: count }, (_, i) => ({
+        userId: `u${i}`,
+        name: 'Ana',
+        studentNumber: null,
+      }));
+    expect(matchingStudentIds(roster(150), 'ana')).toHaveLength(75);
+    expect(matchingStudentIds(roster(76), 'ana')).toHaveLength(75);
+    expect(matchingStudentIds(roster(75), 'ana')).toHaveLength(75);
   });
 });
 

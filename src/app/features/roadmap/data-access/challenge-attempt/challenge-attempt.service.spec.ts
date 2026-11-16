@@ -516,9 +516,36 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         success: true,
         timestamp: '2026-10-11T00:00:00Z',
       });
-      httpTesting
-        .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
-        .flush({ attempt_id: 'att-8', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+      const attempt = httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos');
+      // The Motor reserves the equipped items unless the opening says not to use them.
+      expect(attempt.request.body).toEqual({
+        course_id: 'c-1',
+        node_id: 'n-1',
+        attempt_type: 'NORMAL',
+        use_items: false,
+      });
+      attempt.flush({ attempt_id: 'att-8', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+    });
+
+    it('asks the attempt with the default item use when the student enters with the items', () => {
+      entryItems.mockReturnValue(of({ items: [shield], blocked: [] }));
+      service.open(command);
+      passPrecheck();
+
+      service.confirmEntry();
+
+      httpTesting.expectOne(gateUrl).flush({
+        data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+      const attempt = httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos');
+      expect(attempt.request.body).toEqual({
+        course_id: 'c-1',
+        node_id: 'n-1',
+        attempt_type: 'NORMAL',
+      });
+      attempt.flush({ attempt_id: 'att-9', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
     });
 
     it('answers only the question of the screen that enters without items', () => {

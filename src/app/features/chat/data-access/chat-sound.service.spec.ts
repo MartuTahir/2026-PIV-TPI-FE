@@ -175,12 +175,30 @@ describe('ChatSoundService (HU-15: Sonido al recibir un mensaje)', () => {
           { provide: ChatMuteService, useValue: muteServiceMock },
           { provide: AuthService, useValue: { currentUser: currentUserSignal } },
           { provide: NotificationSoundEngineService, useValue: soundEngineMock },
+          {
+            provide: NotificationPreferencesService,
+            useValue: {
+              soundEnabled: signal(true).asReadonly(),
+              chatSoundEnabled: preferenceSound.asReadonly(),
+              setChatSoundEnabled: (enabled: boolean): void => preferenceSound.set(enabled),
+              updatePreferences: (payload: {
+                chat_sound_enabled?: boolean;
+              }): Observable<NotificationPreferencesResponse> => {
+                lastPayload = payload;
+                return of({
+                  categories: {},
+                  sound_enabled: true,
+                  chat_sound_enabled: preferenceSound(),
+                });
+              },
+            },
+          },
         ],
       });
       serviceWithEngine = TestBed.inject(ChatSoundService);
     });
 
-    it('routes direct channel incoming message to CHAT_INDIVIDUAL', () => {
+    it('routes direct channel incoming message to the Mensajes sound', () => {
       const result = serviceWithEngine.onIncomingMessage(
         'channel-1',
         'user-beto',
@@ -188,11 +206,11 @@ describe('ChatSoundService (HU-15: Sonido al recibir un mensaje)', () => {
         false,
       );
       expect(result).toBe(true);
-      expect(soundEngineMock.playSound).toHaveBeenCalledWith('CHAT_INDIVIDUAL', 'msg-dir-1');
+      expect(soundEngineMock.playSound).toHaveBeenCalledWith('Mensajes', 'msg-dir-1');
       expect(audioPlayerMock).not.toHaveBeenCalled();
     });
 
-    it('routes group channel incoming message to CHAT_GROUP', () => {
+    it('routes group channel incoming message to the Mensajes sound', () => {
       const result = serviceWithEngine.onIncomingMessage(
         'channel-grp',
         'user-beto',
@@ -200,7 +218,7 @@ describe('ChatSoundService (HU-15: Sonido al recibir un mensaje)', () => {
         true,
       );
       expect(result).toBe(true);
-      expect(soundEngineMock.playSound).toHaveBeenCalledWith('CHAT_GROUP', 'msg-grp-1');
+      expect(soundEngineMock.playSound).toHaveBeenCalledWith('Mensajes', 'msg-grp-1');
       expect(audioPlayerMock).not.toHaveBeenCalled();
     });
   });

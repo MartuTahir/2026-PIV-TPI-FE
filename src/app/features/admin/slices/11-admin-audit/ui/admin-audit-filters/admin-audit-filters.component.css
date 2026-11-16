@@ -25,6 +25,7 @@
 
 .toolbar-grid generic-search-field,
 .toolbar-grid generic-select,
+.toolbar-grid app-course-picker,
 .toolbar-grid app-multi-select-dropdown {
   display: block;
   width: 100%;
