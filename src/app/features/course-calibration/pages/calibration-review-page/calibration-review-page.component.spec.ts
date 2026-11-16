@@ -19,6 +19,8 @@ import {
   CourseGoldenSetsService,
   CourseRubricsService,
 } from '../../data-access/course-calibration-api';
+import { CourseEvaluatorSkillsService } from '../../data-access/evaluator-skills-api';
+import { EvaluatorSkill } from '../../data-access/evaluator-skills.models';
 import { CalibrationReviewPageComponent } from './calibration-review-page.component';
 
 const RESOURCES: DraftResources = {
@@ -77,7 +79,11 @@ describe('CalibrationReviewPageComponent', () => {
   let page: CalibrationReviewPageComponent;
   let element: HTMLElement;
   let resources: FakeResource<DraftResources | undefined>;
-  let api: { startRun: ReturnType<typeof vi.fn>; attachSkill: ReturnType<typeof vi.fn> };
+  let api: {
+    startRun: ReturnType<typeof vi.fn>;
+    attachSkill: ReturnType<typeof vi.fn>;
+    replaceSkills: ReturnType<typeof vi.fn>;
+  };
   let navigate: ReturnType<typeof vi.spyOn>;
 
   function render(canWrite = true, cases: GoldenSetDetail = GOLDEN): void {
@@ -85,6 +91,7 @@ describe('CalibrationReviewPageComponent', () => {
     api = {
       startRun: vi.fn(() => of({ id: 'run-9', state: 'QUEUED' })),
       attachSkill: vi.fn(() => of({ skill_version_id: 's3', revision: 1 })),
+      replaceSkills: vi.fn(() => of({ revision: 2 })),
     };
     TestBed.configureTestingModule({
       imports: [CalibrationReviewPageComponent],
@@ -94,6 +101,16 @@ describe('CalibrationReviewPageComponent', () => {
         {
           provide: CourseCalibrationBundleService,
           useValue: { ...api, resourcesResource: () => resources },
+        },
+        {
+          provide: CourseEvaluatorSkillsService,
+          useValue: {
+            catalogResource: () =>
+              fakeResource<EvaluatorSkill[] | undefined>([
+                { skill_key: 'b-skill', name: 'Beta', description: 'b', is_active: true },
+                { skill_key: 'a-skill', name: 'Alfa', description: 'a', is_active: true },
+              ]),
+          },
         },
         {
           provide: CourseRubricsService,
@@ -193,7 +210,77 @@ describe('CalibrationReviewPageComponent', () => {
     api.attachSkill.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 413 })));
     page.attachSkill([new File(['x'], 'big.md')]);
     fixture.detectChanges();
-    expect(element.textContent).toContain('calibrationFlow.review.skillError');
+    expect(element.textContent).toContain('calibrationFlow.review.skillProblem.limit');
+  });
+
+  it('replaces the skills of the draft with the ticked ones and the current ones', () => {
+    render();
+    expect(page.catalogSkills().map(skill => skill.skill_key)).toEqual(['a-skill', 'b-skill']);
+    expect(page.canApplySkills()).toBe(false);
+    page.toggleSkill('b-skill', true);
+    expect(page.canApplySkills()).toBe(true);
+    page.applySkills();
+    expect(api.replaceSkills).toHaveBeenCalledWith(
+      'c1',
+      'd1',
+      [{ skill_version_id: 's1' }, { skill_version_id: 's2' }, { skill_key: 'b-skill' }],
+      expect.any(String),
+    );
+    expect(resources.reload).toHaveBeenCalled();
+    expect(page.pickedCount()).toBe(0);
+  });
+
+  it('drops the current skills when the teacher does not keep them', () => {
+    render();
+    page.keepCurrent.set(false);
+    page.toggleSkill('a-skill', true);
+    page.applySkills();
+    expect(api.replaceSkills.mock.calls[0][2]).toEqual([{ skill_key: 'a-skill' }]);
+  });
+
+  it('says a 422 for the size limit in plain words, and a stale draft', () => {
+    render();
+    api.replaceSkills.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 422 })));
+    page.toggleSkill('a-skill', true);
+    page.applySkills();
+    fixture.detectChanges();
+    expect(element.textContent).toContain('calibrationFlow.review.skillProblem.limit');
+
+    api.replaceSkills.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    page.applySkills();
+    fixture.detectChanges();
+    expect(element.textContent).toContain('calibrationFlow.review.skillProblem.stale');
+  });
+
+  it('keeps the form usable after a server failure and does not send twice at once', () => {
+    render();
+    api.replaceSkills.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    page.toggleSkill('a-skill', true);
+    page.applySkills();
+    expect(page.savingSkills()).toBe(false);
+    expect(page.skillProblem()).toBe('failed');
+  });
+
+  it('puts the unstable and doubtful cases first, keeping their number in the draft', () => {
+    render(true, {
+      ...GOLDEN,
+      cases: [
+        ...GOLDEN.cases,
+        {
+          id: 'c',
+          order: 2,
+          transcript: [],
+          reference_scores: { claridad: 50 },
+          unstable: true,
+        } as unknown as GoldenSetDetail['cases'][number],
+      ],
+    });
+    expect(page.numberedCases().map(entry => [entry.item.id, entry.number])).toEqual([
+      ['a', 1],
+      ['c', 3],
+      ['b', 2],
+    ]);
+    expect(page.doubtfulCount()).toBe(2);
   });
 
   it('offers to retry when the draft cannot be read', () => {

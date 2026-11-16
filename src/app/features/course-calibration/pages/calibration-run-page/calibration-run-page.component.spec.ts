@@ -11,7 +11,13 @@ import {
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CalibrationRun } from '../../data-access/calibration.models';
-import { ChallengeCalibrationService, QUIET_WIRE } from '../../data-access/course-calibration-api';
+import {
+  ChallengeCalibrationService,
+  CourseCalibrationRunsService,
+  CourseGoldenSetsService,
+  CourseRubricsService,
+  QUIET_WIRE,
+} from '../../data-access/course-calibration-api';
 import { CalibrationRunPageComponent } from './calibration-run-page.component';
 
 const BASE: CalibrationRun = {
@@ -42,6 +48,18 @@ describe('CalibrationRunPageComponent', () => {
               return runResource;
             },
           },
+        },
+        {
+          provide: CourseGoldenSetsService,
+          useValue: { detailResource: () => fakeResource(undefined) },
+        },
+        {
+          provide: CourseRubricsService,
+          useValue: { rubricResource: () => fakeResource(undefined) },
+        },
+        {
+          provide: CourseCalibrationRunsService,
+          useValue: { metricsResource: () => fakeResource(undefined) },
         },
         {
           provide: CohortContextFacade,

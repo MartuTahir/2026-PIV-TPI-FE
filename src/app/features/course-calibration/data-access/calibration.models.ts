@@ -327,6 +327,8 @@ export interface RunMetric {
   model_score: number;
   absolute_error: number;
   threshold: number;
+  /** Only on the per-dimension rows of a global rubric: the model's repetitions disagreed too much. */
+  unstable?: boolean;
 }
 
 export interface RunMetrics {

@@ -1,6 +1,6 @@
 import { HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { CalibrationRun } from './calibration.models';
@@ -9,6 +9,7 @@ import {
   BundleValidation,
   DraftResources,
   DraftSkillAttached,
+  SkillSelectionItem,
 } from './calibration-bundle.models';
 import { CalibrationResource, coursePath, QUIET_WIRE, safe } from './course-calibration-api';
 
@@ -80,6 +81,30 @@ export class CourseCalibrationBundleService {
       body,
       { ...QUIET_WIRE, headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }) },
     );
+  }
+
+  /**
+   * Replaces the skills of the draft with the ones given (an empty list clears them). The revision
+   * is read right before, so the write never fights a draft the teacher just changed here; a
+   * selection past the size limits answers 422 `LLM_SKILL_CONTEXT_LIMIT`.
+   */
+  replaceSkills(
+    courseId: string,
+    draftId: string,
+    skills: readonly SkillSelectionItem[],
+    idempotencyKey: string,
+  ): Observable<{ revision: number }> {
+    return this.http
+      .get<{ revision: number }>(draftPath(courseId, draftId), QUIET_WIRE)
+      .pipe(
+        switchMap(draft =>
+          this.http.put<{ revision: number }>(
+            `${draftPath(courseId, draftId)}/skills`,
+            { revision: draft.revision, skills },
+            { ...QUIET_WIRE, headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }) },
+          ),
+        ),
+      );
   }
 
   /**

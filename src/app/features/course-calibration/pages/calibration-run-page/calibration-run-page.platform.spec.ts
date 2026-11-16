@@ -8,7 +8,12 @@ import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { HistoryRun } from '../../data-access/calibration.models';
-import { ChallengeCalibrationService } from '../../data-access/course-calibration-api';
+import {
+  ChallengeCalibrationService,
+  CourseCalibrationRunsService,
+  CourseGoldenSetsService,
+  CourseRubricsService,
+} from '../../data-access/course-calibration-api';
 import { fakePlatformFlow, fakePlatformScope } from '../../data-access/platform-flow.testing';
 import { CalibrationRunPageComponent } from './calibration-run-page.component';
 
@@ -23,6 +28,18 @@ function render(run: HistoryRun | undefined) {
       provideRouter([]),
       { provide: CALIBRATION_SCOPE, useValue: fakePlatformScope(flow) },
       { provide: ChallengeCalibrationService, useValue: { runResource: courseRun } },
+      {
+        provide: CourseGoldenSetsService,
+        useValue: { detailResource: () => fakeResource(undefined) },
+      },
+      {
+        provide: CourseRubricsService,
+        useValue: { rubricResource: () => fakeResource(undefined) },
+      },
+      {
+        provide: CourseCalibrationRunsService,
+        useValue: { metricsResource: () => fakeResource(undefined) },
+      },
       {
         provide: CohortContextFacade,
         useValue: { cohort: signal(undefined), canWrite: signal(false) },

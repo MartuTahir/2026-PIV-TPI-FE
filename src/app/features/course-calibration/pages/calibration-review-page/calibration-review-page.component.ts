@@ -16,6 +16,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericCheckbox,
   GenericEmptyState,
   GenericImportButton,
   GenericSkeleton,
@@ -24,9 +25,11 @@ import {
 import { TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
-import { ReviewCase } from '../../data-access/bundle-review';
+import { isDoubtful, ReviewCase } from '../../data-access/bundle-review';
 import { failureAnswer, LEVELS, RubricAnchor } from '../../data-access/calibration.models';
+import { SkillSelectionItem } from '../../data-access/calibration-bundle.models';
 import { CourseCalibrationBundleService } from '../../data-access/calibration-bundle-api';
+import { CourseEvaluatorSkillsService } from '../../data-access/evaluator-skills-api';
 import {
   CourseGoldenSetsService,
   CourseRubricsService,
@@ -47,6 +50,15 @@ interface DimensionView extends ReviewDimension {
 /** What went wrong when calibrating, to say it in words by the button. */
 type RunProblem = 'forbidden' | 'providerLimits' | 'noEvaluator' | 'failed' | null;
 
+/** What went wrong choosing the skills of the draft, to say it in words by the picker. */
+export type SkillProblem = 'limit' | 'stale' | 'forbidden' | 'failed' | null;
+
+/** The case with its number in the draft (its position there, whatever the order shown). */
+export interface NumberedCase {
+  item: ReviewCase;
+  number: number;
+}
+
 /**
  * Review of what the teacher loaded, before calibrating: the dimensions with their weights and
  * levels, the skills of the draft and one card per test case. "Calibrar" starts the run from the
@@ -63,6 +75,7 @@ type RunProblem = 'forbidden' | 'providerLimits' | 'noEvaluator' | 'failed' | nu
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericCheckbox,
     GenericEmptyState,
     GenericImportButton,
     GenericSkeleton,
@@ -78,6 +91,7 @@ export class CalibrationReviewPageComponent {
   private readonly bundleApi = inject(CourseCalibrationBundleService);
   private readonly rubricsApi = inject(CourseRubricsService);
   private readonly goldenSetsApi = inject(CourseGoldenSetsService);
+  private readonly skillsApi = inject(CourseEvaluatorSkillsService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly calibration = inject(CALIBRATION_SCOPE, { optional: true });
@@ -169,6 +183,18 @@ export class CalibrationReviewPageComponent {
   readonly cases = computed<ReviewCase[]>(() =>
     [...(this.goldenSetDetail.value()?.cases ?? [])].sort((a, b) => a.order - b.order),
   );
+  /** The doubtful cases first (they are where a wrong reference score hurts), then by order. */
+  readonly numberedCases = computed<NumberedCase[]>(() => {
+    const keys = this.dimensions().map(dimension => dimension.key);
+    return this.cases()
+      .map((item, index) => ({ item, number: index + 1, doubtful: isDoubtful(item, keys) }))
+      .sort((a, b) => Number(b.doubtful) - Number(a.doubtful) || a.number - b.number)
+      .map(({ item, number }) => ({ item, number }));
+  });
+  readonly doubtfulCount = computed(() => {
+    const keys = this.dimensions().map(dimension => dimension.key);
+    return this.cases().filter(item => isDoubtful(item, keys)).length;
+  });
   readonly skillCount = computed(() => this.resources.value()?.skill_version_ids?.length ?? 0);
 
   /** The draft (its selection) could not be read, or has nothing to calibrate yet. */
@@ -189,7 +215,20 @@ export class CalibrationReviewPageComponent {
   readonly calibrating = signal(false);
   readonly runProblem = signal<RunProblem>(null);
   readonly uploading = signal(false);
-  readonly skillFailed = signal(false);
+  readonly skillProblem = signal<SkillProblem>(null);
+  readonly savingSkills = signal(false);
+  /** The catalog the teacher picks from (only a course draft has skills). */
+  readonly catalog = this.skillsApi.catalogResource(() => !this.platform());
+  readonly catalogSkills = computed(() =>
+    [...(this.catalog.value() ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
+  );
+  private readonly picked = signal<ReadonlySet<string>>(new Set());
+  /** Whether the skills already on the draft (a file, an earlier pick) stay with the new ones. */
+  readonly keepCurrent = signal(true);
+  readonly pickedCount = computed(() => this.picked().size);
+  readonly canApplySkills = computed(
+    () => this.canWrite() && !this.savingSkills() && !this.uploading() && this.pickedChanged(),
+  );
   readonly canCalibrate = computed(
     () => this.canWrite() && this.cases().length > 0 && !this.calibrating() && !this.loading(),
   );
@@ -200,9 +239,66 @@ export class CalibrationReviewPageComponent {
     this.goldenSetDetail.reload();
   }
 
+  /** @returns whether a catalog skill is ticked */
+  isPicked(skillKey: string): boolean {
+    return this.picked().has(skillKey);
+  }
+
+  toggleSkill(skillKey: string, checked: boolean): void {
+    const next = new Set(this.picked());
+    if (checked) next.add(skillKey);
+    else next.delete(skillKey);
+    this.picked.set(next);
+    this.skillProblem.set(null);
+  }
+
+  /** Something to send: ticked skills, or keeping none of the current ones. */
+  private pickedChanged(): boolean {
+    return this.picked().size > 0 || !this.keepCurrent();
+  }
+
   /**
-   * TODO: choosing the skills of the draft from the catalog needs the draft's skill selection
-   * endpoint; until it exists the teacher attaches a Markdown file.
+   * Replaces the skills of the draft with the ticked ones (plus the current ones when they are
+   * kept). The key belongs to the exact selection, so a retry after a lost answer replays it.
+   */
+  applySkills(): void {
+    const courseId = this.courseId();
+    if (!courseId || !this.canApplySkills()) return;
+    const current = this.keepCurrent() ? (this.resources.value()?.skill_version_ids ?? []) : [];
+    const skills: SkillSelectionItem[] = [
+      ...current.map(id => ({ skill_version_id: id })),
+      ...[...this.picked()].sort().map(key => ({ skill_key: key })),
+    ];
+    this.savingSkills.set(true);
+    this.skillProblem.set(null);
+    this.skillKeys
+      .send(`${this.draftId()}|select|${JSON.stringify(skills)}`, key =>
+        this.bundleApi.replaceSkills(courseId, this.draftId(), skills, key),
+      )
+      .pipe(
+        finalize(() => this.savingSkills.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.picked.set(new Set());
+          this.keepCurrent.set(true);
+          this.resources.reload();
+        },
+        error: (failure: unknown) => this.skillProblem.set(this.skillProblemOf(failure)),
+      });
+  }
+
+  private skillProblemOf(failure: unknown): SkillProblem {
+    const answer = failureAnswer(failure);
+    if (answer?.status === 403) return 'forbidden';
+    if (answer?.status === 409) return 'stale';
+    if (answer?.status === 422 || answer?.status === 413) return 'limit';
+    return 'failed';
+  }
+
+  /**
+   * Attaches a Markdown skill file to the draft, next to the ones chosen from the catalog.
    *
    * @param files the file the picker gave; the first one is attached to the draft
    */
@@ -211,7 +307,7 @@ export class CalibrationReviewPageComponent {
     const courseId = this.courseId();
     if (!file || !courseId || this.uploading()) return;
     this.uploading.set(true);
-    this.skillFailed.set(false);
+    this.skillProblem.set(null);
     this.skillKeys
       .send(`${this.draftId()}|${file.name}|${file.size}|${file.lastModified}`, key =>
         this.bundleApi.attachSkill(courseId, this.draftId(), file, key),
@@ -222,7 +318,7 @@ export class CalibrationReviewPageComponent {
       )
       .subscribe({
         next: () => this.resources.reload(),
-        error: () => this.skillFailed.set(true),
+        error: (failure: unknown) => this.skillProblem.set(this.skillProblemOf(failure)),
       });
   }
 

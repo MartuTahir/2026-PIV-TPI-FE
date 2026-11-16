@@ -33,6 +33,15 @@ export class CourseEvaluatorSkillsService {
     );
   }
 
+  /** @param when whether to read now @returns the skills catalog the teacher may pick from */
+  catalogResource(when: () => boolean): CalibrationResource<EvaluatorSkill[]> {
+    return safe(
+      this.http.resource<EvaluatorSkill[]>(() =>
+        when() ? { url: '/llm/evaluator-skills', context: QUIET_WIRE.context } : undefined,
+      ),
+    );
+  }
+
   /**
    * Replaces the active skills of the course: the next calibration uses exactly these. A key the
    * catalog does not have answers 422 `UNKNOWN_SKILL_KEY`.

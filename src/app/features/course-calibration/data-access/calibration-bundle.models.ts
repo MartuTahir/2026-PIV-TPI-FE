@@ -56,5 +56,8 @@ export interface DraftSkillAttached {
   revision: number;
 }
 
+/** One skill of the draft's selection: a catalog key (its latest version) or an exact version. */
+export type SkillSelectionItem = { skill_key: string } | { skill_version_id: string };
+
 /** Where a reference score of a case comes from (`score_sources` of the golden set case). */
 export type ScoreSource = 'TEACHER' | 'TARGET' | 'MODEL_ACCEPTED';

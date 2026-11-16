@@ -10,12 +10,13 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize, interval, Observable, switchMap } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
@@ -115,6 +116,7 @@ const MAX_PENDING_POLLS = 6;
     CourseAiSectionNavComponent,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
@@ -127,6 +129,7 @@ const MAX_PENDING_POLLS = 6;
     GenericTableCell,
     HelpHintComponent,
     PageComponent,
+    RouterLink,
     RunDetailDrawerComponent,
     TPipe,
   ],
@@ -235,6 +238,15 @@ export class LaunchCalibrationPageComponent {
    */
   readonly profileUnknown = computed(() => this.scope.platform && this.scope.state() === 'unknown');
   readonly launching = signal(false);
+  /** The run this page started last: the platform links to its follow-up (the course opens a drawer). */
+  readonly launchedRunId = signal<string | null>(null);
+  /** Follow-up of the run just launched, only where the scope has its own page (the platform). */
+  readonly launchedRunLink = computed(() => {
+    const runId = this.launchedRunId();
+    return runId ? (this.scope.flow?.runLink(runId) ?? null) : null;
+  });
+  /** The platform's history of runs, for the link that is always there (the course has the table). */
+  readonly historyLink = computed(() => this.scope.flow?.historyLink() ?? null);
   readonly launchError = signal('');
   readonly rubricName = computed(() => {
     const pack = this.published().find(item => item.id === this.rubricId());
@@ -272,6 +284,7 @@ export class LaunchCalibrationPageComponent {
   /** The history and the state of the scope follow a start; its drawer opens when it is listed. */
   private afterLaunch(run: { id: string } | null): void {
     this.page.set(0);
+    this.launchedRunId.set(run?.id ?? null);
     this.groups.reload();
     this.scope.reloadState();
     if (run?.id) this.waitForRun(run.id);

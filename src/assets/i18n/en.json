@@ -39492,7 +39492,10 @@
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The test cases do not have a score for every criterion of the rubric."
       },
       "rubricsError": "The rubrics could not be read. The cases, the model and the history keep loading; \"Launch\" stays disabled.",
-      "casesError": "The test cases could not be read. The rubrics, the model and the history keep loading; \"Launch\" stays disabled."
+      "casesError": "The test cases could not be read. The rubrics, the model and the history keep loading; \"Launch\" stays disabled.",
+      "launched": "The run is under way.",
+      "followRun": "Follow the run",
+      "platformHistory": "See the platform history"
     },
     "model": {
       "label": "Model for the calibration",
@@ -39827,7 +39830,6 @@
       "skillsTitle": "Skills of the draft",
       "skillsCount": "Skills chosen: {{count}}",
       "skillUpload": "Load a skill (.md)",
-      "skillError": "We could not load the skill. Check the file and try again.",
       "casesTitle": "Cases ({{count}})",
       "noCases": "The draft has no cases to calibrate.",
       "calibrate": "Calibrate",
@@ -39855,7 +39857,20 @@
         "TEACHER": "Your score",
         "TARGET": "Case target",
         "MODEL_ACCEPTED": "Accepted from the model"
-      }
+      },
+      "skillsCatalog": "Catalog skills",
+      "skillsEmpty": "The catalog has no skills available.",
+      "skillCatalogError": "We could not read the skills catalog.",
+      "skillsKeep": "Keep the {{count}} skills the draft already has",
+      "skillsApply": "Use these skills",
+      "skillsSaving": "Saving…",
+      "skillProblem": {
+        "limit": "The chosen skills are larger than the evaluator context allows (size limit). Remove one or pick a shorter one.",
+        "stale": "The draft changed while you were choosing. Reload the page and choose again.",
+        "forbidden": "You are not allowed to change the skills of this draft.",
+        "failed": "We could not save the skills. Try again."
+      },
+      "doubtfulFirst": "Doubtful cases come first ({{count}}): the model gave very different scores or differs a lot from your score."
     },
     "run": {
       "back": "Back",
@@ -39884,7 +39899,51 @@
       "cancelled": "The calibration was cancelled.",
       "noReason": "The service did not say why.",
       "backToReview": "Back to the review",
-      "backToHub": "Back to calibration"
+      "backToHub": "Back to calibration",
+      "derived": {
+        "title": "Derived run",
+        "body": "It comes from a score correction on another run, which did not change.",
+        "original": "See the original run",
+        "instant": "It was worked out instantly, without calling the model.",
+        "evaluating": "Evaluating {{count}} case(s) with the model; this may take a while.",
+        "noHumanReference": "No independent human reference: some reference score is the one the model itself gave."
+      },
+      "cases": {
+        "title": "Cases and scores",
+        "intro": "Compare your reference score with the model’s. If a reference score is wrong, fix it here: a new run is created and the original stays as it was.",
+        "loadError": "We could not read the cases of the run",
+        "loadErrorBody": "Try again in a few seconds.",
+        "unstableSummary": "The model gave very different scores in {{count}} case(s): they come first.",
+        "acceptAll": "Accept the model’s scores in every case",
+        "reVerdict": "Judge again with what is saved",
+        "sending": "Sending…",
+        "confirmTitle": "Confirm these big changes",
+        "confirmBody": "Some scores change by more than 20 points. Check them before going on:",
+        "difference": "Case {{n}} · {{dimension}}: from {{original}} to {{proposed}} (difference of {{difference}})",
+        "confirm": "Confirm and apply",
+        "cancel": "Cancel",
+        "unstableBadge": "Unstable",
+        "unstableHint": "The model gave very different scores in this case: take a look.",
+        "notEvaluated": "Not evaluated",
+        "conversation": "See the conversation",
+        "model": "Model",
+        "gap": "Difference",
+        "editLabel": "Reference score of {{name}}",
+        "invalidScore": "A whole number from 0 to 100",
+        "edit": "Fix scores",
+        "save": "Save score",
+        "acceptModel": "Accept the model’s",
+        "retry": "Retry this case",
+        "problem": {
+          "forbidden": "You are not allowed to fix the scores of this course.",
+          "notFinished": "The run has not finished yet: wait for it to finish before fixing it.",
+          "notEvaluated": "The model gave no scores for that case: retry it before accepting them.",
+          "nothingToAccept": "No case has model scores to accept.",
+          "notRetriable": "That case neither failed nor came out unstable, so there is no need to retry it.",
+          "invalid": "The scores are not valid. Check them: whole numbers from 0 to 100.",
+          "failed": "We could not apply the change. Nothing was created twice: try again."
+        }
+      }
     }
   },
   "contentNodeCreate": {

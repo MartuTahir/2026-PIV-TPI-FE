@@ -24,12 +24,14 @@
 
 .title-row h2,
 .block h3,
+.block p,
 .hint {
   margin: 0;
 }
 
 .intro,
-.hint {
+.hint,
+.muted {
   color: var(--tpi-text-secondary);
 }
 
@@ -47,4 +49,9 @@
 .facts dd {
   margin: 0;
   font-weight: 600;
+}
+
+.differences {
+  margin: 0;
+  padding-inline-start: var(--space-4);
 }

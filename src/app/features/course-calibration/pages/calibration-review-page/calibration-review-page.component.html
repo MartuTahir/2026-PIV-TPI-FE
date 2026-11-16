@@ -60,20 +60,66 @@
         <p class="muted">
           {{ 'calibrationFlow.review.skillsCount' | t: { count: skillCount() } }}
         </p>
-        <!-- TODO: pick the skills from the catalog once the draft has its selection endpoint. -->
+        @if (catalog.isLoading() && !catalog.value()) {
+          <generic-skeleton variant="text" [lines]="2" />
+        } @else if (catalog.error() && !catalog.value()) {
+          <generic-callout tone="warning" role="status">
+            {{ 'calibrationFlow.review.skillCatalogError' | t }}
+            <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
+              {{ 'calibrationFlow.review.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else {
+          <ul class="skills" [attr.aria-label]="'calibrationFlow.review.skillsCatalog' | t">
+            @for (skill of catalogSkills(); track skill.skill_key) {
+              <li>
+                <generic-checkbox
+                  [label]="skill.name"
+                  [description]="skill.description"
+                  [disabled]="!canWrite() || savingSkills()"
+                  [checked]="isPicked(skill.skill_key)"
+                  (checkedChange)="toggleSkill(skill.skill_key, $event)"
+                />
+              </li>
+            } @empty {
+              <li class="muted">{{ 'calibrationFlow.review.skillsEmpty' | t }}</li>
+            }
+          </ul>
+        }
+        @if (skillCount() > 0) {
+          <generic-checkbox
+            [label]="'calibrationFlow.review.skillsKeep' | t: { count: skillCount() }"
+            [disabled]="!canWrite() || savingSkills()"
+            [checked]="keepCurrent()"
+            (checkedChange)="keepCurrent.set($event)"
+          />
+        }
         <div class="actions">
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!canApplySkills()"
+            (click)="applySkills()"
+          >
+            {{
+              (savingSkills()
+                ? 'calibrationFlow.review.skillsSaving'
+                : 'calibrationFlow.review.skillsApply'
+              ) | t
+            }}
+          </generic-button>
           <generic-import-button
             accept=".md,text/markdown"
             variant="secondary"
             size="sm"
-            [disabled]="!canWrite() || uploading()"
+            [disabled]="!canWrite() || uploading() || savingSkills()"
             [label]="'calibrationFlow.review.skillUpload' | t"
             (filesSelected)="attachSkill($event)"
           />
         </div>
-        @if (skillFailed()) {
+        @if (skillProblem(); as problem) {
           <generic-callout tone="danger" [live]="true">
-            {{ 'calibrationFlow.review.skillError' | t }}
+            {{ 'calibrationFlow.review.skillProblem.' + problem | t }}
           </generic-callout>
         }
       </section>
@@ -83,8 +129,17 @@
       <h3 id="review-cases-title">
         {{ 'calibrationFlow.review.casesTitle' | t: { count: cases().length } }}
       </h3>
-      @for (item of cases(); track item.id; let index = $index) {
-        <app-review-case-card [item]="item" [number]="index + 1" [dimensions]="dimensions()" />
+      @if (doubtfulCount() > 0) {
+        <p class="muted">
+          {{ 'calibrationFlow.review.doubtfulFirst' | t: { count: doubtfulCount() } }}
+        </p>
+      }
+      @for (entry of numberedCases(); track entry.item.id) {
+        <app-review-case-card
+          [item]="entry.item"
+          [number]="entry.number"
+          [dimensions]="dimensions()"
+        />
       } @empty {
         <generic-callout tone="warning">{{ 'calibrationFlow.review.noCases' | t }}</generic-callout>
       }

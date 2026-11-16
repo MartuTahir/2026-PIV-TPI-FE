@@ -31,6 +31,28 @@
       </generic-button>
     </generic-empty-state>
   } @else if (current(); as item) {
+    @if (derived(); as origin) {
+      <generic-callout tone="info" [title]="'calibrationFlow.run.derived.title' | t">
+        <p>
+          {{ 'calibrationFlow.run.derived.body' | t }}
+          @if (parentLink(); as parentTree) {
+            <a [routerLink]="parentTree">{{ 'calibrationFlow.run.derived.original' | t }}</a>
+          }
+        </p>
+        <p>
+          {{
+            (origin.reevaluating > 0
+              ? 'calibrationFlow.run.derived.evaluating'
+              : 'calibrationFlow.run.derived.instant'
+            ) | t: { count: origin.reevaluating }
+          }}
+        </p>
+        @if (origin.withoutHumanReference) {
+          <p class="warning">{{ 'calibrationFlow.run.derived.noHumanReference' | t }}</p>
+        }
+      </generic-callout>
+    }
+
     <section class="block" aria-labelledby="run-progress-title">
       <h3 id="run-progress-title">{{ 'calibrationFlow.run.progress' | t }}</h3>
       <generic-progress
@@ -83,7 +105,114 @@
           {{ (draft() ? 'calibrationFlow.run.backToReview' : 'calibrationFlow.run.backToHub') | t }}
         </a>
       </div>
-      <!-- The actions that fix a score (edit it, accept the model's, retry a case) arrive with the corrections. -->
+    }
+
+    @if (canCorrect()) {
+      <section class="block" aria-labelledby="run-cases-title">
+        <h3 id="run-cases-title">{{ 'calibrationFlow.run.cases.title' | t }}</h3>
+        <p class="muted">{{ 'calibrationFlow.run.cases.intro' | t }}</p>
+
+        @if (casesLoading()) {
+          <generic-skeleton variant="card" />
+        } @else if (casesFailed()) {
+          <generic-empty-state
+            role="status"
+            [title]="'calibrationFlow.run.cases.loadError' | t"
+            [description]="'calibrationFlow.run.cases.loadErrorBody' | t"
+          >
+            <generic-button action variant="ghost" size="sm" (click)="reloadCases()">
+              {{ 'calibrationFlow.run.retry' | t }}
+            </generic-button>
+          </generic-empty-state>
+        } @else {
+          @if (unstableCount() > 0) {
+            <generic-callout tone="warning" density="compact">
+              {{ 'calibrationFlow.run.cases.unstableSummary' | t: { count: unstableCount() } }}
+            </generic-callout>
+          }
+
+          @if (canWrite()) {
+            <div class="actions">
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="busy() || !anyEvaluated()"
+                (click)="acceptAll()"
+              >
+                {{ 'calibrationFlow.run.cases.acceptAll' | t }}
+              </generic-button>
+              <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="reVerdict()">
+                {{ 'calibrationFlow.run.cases.reVerdict' | t }}
+              </generic-button>
+            </div>
+          } @else {
+            <p class="muted">{{ 'calibrationFlow.hub.needsWrite' | t }}</p>
+          }
+
+          @if (busy()) {
+            <p class="muted" role="status" aria-live="polite">
+              {{ 'calibrationFlow.run.cases.sending' | t }}
+            </p>
+          }
+
+          @if (pending(); as confirmation) {
+            <generic-callout
+              tone="warning"
+              [live]="true"
+              [title]="'calibrationFlow.run.cases.confirmTitle' | t"
+            >
+              <p>{{ 'calibrationFlow.run.cases.confirmBody' | t }}</p>
+              <ul class="differences">
+                @for (difference of confirmation.differences; track $index) {
+                  <li>
+                    {{
+                      'calibrationFlow.run.cases.difference'
+                        | t
+                          : {
+                              n: difference.caseOrder ?? '—',
+                              dimension: difference.dimension,
+                              original: difference.original,
+                              proposed: difference.proposed,
+                              difference: difference.difference,
+                            }
+                    }}
+                  </li>
+                }
+              </ul>
+              <div class="actions">
+                <generic-button variant="primary" size="sm" (click)="confirmPending()">
+                  {{ 'calibrationFlow.run.cases.confirm' | t }}
+                </generic-button>
+                <generic-button variant="ghost" size="sm" (click)="cancelPending()">
+                  {{ 'calibrationFlow.run.cases.cancel' | t }}
+                </generic-button>
+              </div>
+            </generic-callout>
+          }
+
+          @if (problem(); as failure) {
+            <generic-callout tone="danger" [live]="true">
+              {{ 'calibrationFlow.run.cases.problem.' + failure | t }}
+            </generic-callout>
+          }
+
+          @for (row of cases(); track row.item.id) {
+            <app-run-case-card
+              [number]="row.number"
+              [dimensions]="dimensions()"
+              [transcript]="row.item.transcript"
+              [reference]="row.item.reference_scores"
+              [model]="row.model"
+              [unstable]="row.unstable"
+              [canWrite]="canWrite()"
+              [busy]="busy()"
+              (correct)="correctCase(row.item.id, $event)"
+              (acceptModel)="acceptCase(row.item.id)"
+              (retry)="retryCase(row.item.id)"
+            />
+          }
+        }
+      </section>
     }
   }
 </section>

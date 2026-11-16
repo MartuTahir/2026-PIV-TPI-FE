@@ -39492,7 +39492,10 @@
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "Os casos de teste não têm pontuação para todos os critérios da rubrica."
       },
       "rubricsError": "Não foi possível ler as rubricas. Os casos, o modelo e o histórico continuam carregando; \"Lançar\" fica desabilitado.",
-      "casesError": "Não foi possível ler os casos de teste. As rubricas, o modelo e o histórico continuam carregando; \"Lançar\" fica desabilitado."
+      "casesError": "Não foi possível ler os casos de teste. As rubricas, o modelo e o histórico continuam carregando; \"Lançar\" fica desabilitado.",
+      "launched": "A execução já está em andamento.",
+      "followRun": "Acompanhar a execução",
+      "platformHistory": "Ver o histórico da plataforma"
     },
     "model": {
       "label": "Modelo para a calibração",
@@ -39827,7 +39830,6 @@
       "skillsTitle": "Skills do rascunho",
       "skillsCount": "Skills escolhidas: {{count}}",
       "skillUpload": "Carregar uma skill (.md)",
-      "skillError": "Não conseguimos carregar a skill. Verifique o arquivo e tente de novo.",
       "casesTitle": "Casos ({{count}})",
       "noCases": "O rascunho não tem casos para calibrar.",
       "calibrate": "Calibrar",
@@ -39855,7 +39857,20 @@
         "TEACHER": "Sua nota",
         "TARGET": "Objetivo do caso",
         "MODEL_ACCEPTED": "Aceita do modelo"
-      }
+      },
+      "skillsCatalog": "Skills do catálogo",
+      "skillsEmpty": "O catálogo não tem skills disponíveis.",
+      "skillCatalogError": "Não conseguimos ler o catálogo de skills.",
+      "skillsKeep": "Manter as {{count}} skills que o rascunho já tem",
+      "skillsApply": "Usar estas skills",
+      "skillsSaving": "Salvando…",
+      "skillProblem": {
+        "limit": "As skills escolhidas são maiores do que o contexto do avaliador admite (limite de tamanho). Retire alguma ou escolha uma mais curta.",
+        "stale": "O rascunho mudou enquanto você escolhia. Recarregue a página e escolha de novo.",
+        "forbidden": "Você não tem permissão para mudar as skills deste rascunho.",
+        "failed": "Não conseguimos salvar as skills. Tente de novo."
+      },
+      "doubtfulFirst": "Os casos duvidosos vêm primeiro ({{count}}): o modelo deu notas muito diferentes ou difere muito da sua nota."
     },
     "run": {
       "back": "Voltar",
@@ -39884,7 +39899,51 @@
       "cancelled": "A calibração foi cancelada.",
       "noReason": "O serviço não informou o motivo.",
       "backToReview": "Voltar à revisão",
-      "backToHub": "Voltar à calibração"
+      "backToHub": "Voltar à calibração",
+      "derived": {
+        "title": "Execução derivada",
+        "body": "Vem de uma correção de notas sobre outra execução, que não mudou.",
+        "original": "Ver a execução original",
+        "instant": "Foi calculada na hora, sem chamar o modelo.",
+        "evaluating": "Avaliando {{count}} caso(s) com o modelo; isso pode demorar.",
+        "noHumanReference": "Sem referência humana independente: alguma nota de referência é a que o próprio modelo deu."
+      },
+      "cases": {
+        "title": "Casos e notas",
+        "intro": "Compare sua nota de referência com a do modelo. Se uma nota de referência estiver errada, corrija aqui: uma execução nova é criada e a original fica como estava.",
+        "loadError": "Não conseguimos ler os casos da execução",
+        "loadErrorBody": "Tente de novo em alguns segundos.",
+        "unstableSummary": "O modelo deu notas muito diferentes em {{count}} caso(s): eles vêm primeiro.",
+        "acceptAll": "Aceitar as notas do modelo em todos os casos",
+        "reVerdict": "Julgar de novo com o que está salvo",
+        "sending": "Enviando…",
+        "confirmTitle": "Confirme estas mudanças grandes",
+        "confirmBody": "Algumas notas mudam mais de 20 pontos. Revise antes de continuar:",
+        "difference": "Caso {{n}} · {{dimension}}: de {{original}} para {{proposed}} (diferença de {{difference}})",
+        "confirm": "Confirmar e aplicar",
+        "cancel": "Cancelar",
+        "unstableBadge": "Instável",
+        "unstableHint": "O modelo deu notas muito diferentes neste caso: revise.",
+        "notEvaluated": "Sem avaliar",
+        "conversation": "Ver a conversa",
+        "model": "Modelo",
+        "gap": "Diferença",
+        "editLabel": "Nota de referência de {{name}}",
+        "invalidScore": "Um inteiro de 0 a 100",
+        "edit": "Corrigir notas",
+        "save": "Salvar nota",
+        "acceptModel": "Aceitar as do modelo",
+        "retry": "Tentar este caso de novo",
+        "problem": {
+          "forbidden": "Você não tem permissão para corrigir as notas deste curso.",
+          "notFinished": "A execução ainda não terminou: espere terminar para corrigi-la.",
+          "notEvaluated": "O modelo não deu notas para esse caso: tente de novo antes de aceitá-las.",
+          "nothingToAccept": "Nenhum caso tem notas do modelo para aceitar.",
+          "notRetriable": "Esse caso não falhou nem ficou instável, então não precisa tentar de novo.",
+          "invalid": "As notas não são válidas. Revise: inteiros de 0 a 100.",
+          "failed": "Não conseguimos aplicar a mudança. Nada foi criado em duplicidade: tente de novo."
+        }
+      }
     }
   },
   "contentNodeCreate": {

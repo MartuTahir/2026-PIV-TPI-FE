@@ -156,6 +156,19 @@
       @if (launchError()) {
         <generic-callout tone="danger" density="compact">{{ launchError() }}</generic-callout>
       }
+      @if (launchedRunLink(); as runLink) {
+        <generic-callout tone="success" density="compact" [live]="true">
+          <p>{{ 'calibrationFlow.launch.launched' | t }}</p>
+          <a genericButton variant="secondary" size="sm" [routerLink]="runLink">
+            {{ 'calibrationFlow.launch.followRun' | t }}
+          </a>
+        </generic-callout>
+      }
+      @if (historyLink(); as history) {
+        <a genericButton variant="ghost" size="sm" [routerLink]="history">
+          {{ 'calibrationFlow.launch.platformHistory' | t }}
+        </a>
+      }
     </generic-card>
 
     @if (runNotFound()) {

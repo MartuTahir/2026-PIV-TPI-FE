@@ -932,6 +932,32 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
     expect(calls).toEqual(['start']);
   });
 
+  it('links to the platform history from the start, and to the follow-up of the run it launched', () => {
+    const host = render();
+    const history = host.querySelector('a[href$="/history"]');
+    expect(history?.textContent).toContain('Ver el historial de plataforma');
+    expect(host.querySelector('a[href*="/runs/"]')).toBeNull();
+
+    page.casesId.set('g1');
+    page.launch();
+    fixture.detectChanges();
+
+    const follow = host.querySelector('a[href$="/runs/r9"]');
+    expect(follow?.textContent).toContain('Seguir la corrida');
+  });
+
+  it('shows no follow-up link when the launch failed', () => {
+    const host = render();
+    (runs['startRun'] as Mock).mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    page.casesId.set('g1');
+    page.launch();
+    fixture.detectChanges();
+    expect(page.launchedRunLink()).toBeNull();
+    expect(host.querySelector('a[href*="/runs/"]')).toBeNull();
+  });
+
   it('starts on the cases of the saved profile, not on a newer set, and does not rewrite it', () => {
     render();
 
