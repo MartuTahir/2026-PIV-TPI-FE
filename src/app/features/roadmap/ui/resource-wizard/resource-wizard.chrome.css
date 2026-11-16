@@ -67,8 +67,7 @@ h3 {
   background: var(--color-surface);
 }
 
-.back:focus-visible,
-.step:focus-visible {
+.back:focus-visible {
   outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--accent-primary));
   outline-offset: var(--focus-ring-offset, 2px);
 }
@@ -95,6 +94,11 @@ h3 {
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.step:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--accent-primary));
+  outline-offset: var(--focus-ring-offset, 2px);
 }
 
 .step:last-child {
@@ -231,5 +235,35 @@ h3 {
 
   .step:not(.active) .label {
     display: none;
+  }
+
+  /* The footer stays on one row: the progress (and its dots) is read by screen readers only, Cancelar and
+     Anterior shrink to their text, and the primary button keeps its place. */
+  .footer {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .footer > generic-button {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .footer .progress {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .footer .foot-msg {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

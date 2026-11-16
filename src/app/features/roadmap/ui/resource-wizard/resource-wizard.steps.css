@@ -107,8 +107,7 @@
 }
 
 .radio-card:focus-visible,
-.radio-option:focus-visible,
-.search:focus-visible {
+.radio-option:focus-visible {
   outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--accent-primary));
   outline-offset: var(--focus-ring-offset, 2px);
 }
@@ -192,6 +191,11 @@
   background: var(--color-surface);
   color: inherit;
   font: inherit;
+}
+
+.search:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--accent-primary));
+  outline-offset: var(--focus-ring-offset, 2px);
 }
 
 .picklist {
@@ -317,6 +321,35 @@
     flex: 1;
     max-height: none;
     min-height: 0;
+  }
+
+  /* Steps 2 and 3: the options share the height the card has, one per row, and the dates or the picker
+     sit under them. Without a picker the options take the whole height, so no band is left empty. */
+  .question-col .radio-row,
+  .question-col .radio-stack {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .question-col .radio-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(0, 1fr);
+  }
+
+  .question-col .radio-card,
+  .question-col .radio-option {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .question-col .radio-stack > .radio-option {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .question-col:has(.picker) .radio-stack,
+  .question-col:has(.picker) .radio-stack > .radio-option {
+    flex: 0 0 auto;
   }
 }
 
