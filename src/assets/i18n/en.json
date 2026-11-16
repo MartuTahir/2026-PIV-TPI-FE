@@ -41073,7 +41073,7 @@
     "course": {
       "availabilityTitle": "Availability",
       "visible": "Visible to students",
-      "visibleHint": "When you add it, the challenge is published and the node becomes available to students. Publishing needs its content ready.",
+      "visibleHint": "Saving with this option enabled publishes the challenge. Starting it also requires meeting the node dates and prerequisites. Publishing requires ready content.",
       "visibleHintExisting": "Unchecked, the node stays unavailable until you enable it.",
       "prerequisitesTitle": "Prerequisite to unlock the node",
       "modeLabel": "Students must complete",

@@ -471,6 +471,49 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     fixture.detectChanges();
   });
 
+  it('does not ask to discard an untouched existing challenge after opening its steps', () => {
+    expect(page.hasUnsavedChanges()).toBe(false);
+    page.goTo(1);
+    fixture.detectChanges();
+    page.goTo(2);
+    fixture.detectChanges();
+    expect(page.hasUnsavedChanges()).toBe(false);
+    expect(page.canLeave('/back-to-course')).toBe(true);
+    expect(page.pendingNavigation()).toBeNull();
+  });
+
+  it('detects a changed challenge title and becomes pristine when it is restored', () => {
+    const title = page.form.title();
+    page.form.title.set(title + ' edited');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    page.form.title.set(title);
+    expect(page.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('detects availability date edits and becomes pristine after restoring them', () => {
+    const opening = page.availableFrom();
+    page.availableFrom.set('2026-12-01T10:00');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    page.availableFrom.set(opening);
+    expect(page.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('detects publication changes independently of the challenge title', () => {
+    const visible = page.publishVisible();
+    page.publishVisible.set(!visible);
+    expect(page.hasUnsavedChanges()).toBe(true);
+    page.publishVisible.set(visible);
+    expect(page.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('detects prerequisite edits without touching the linked challenge', () => {
+    const rule = page.ruleDraft();
+    page.ruleDraft.set({ ...rule, minXpText: '100' });
+    expect(page.hasUnsavedChanges()).toBe(true);
+    page.ruleDraft.set(rule);
+    expect(page.hasUnsavedChanges()).toBe(false);
+  });
+
   it('shows the linked challenge definition pre-filled and locks its type', () => {
     const card = (fixture.nativeElement as HTMLElement).querySelector(
       'app-challenge-definition-card',

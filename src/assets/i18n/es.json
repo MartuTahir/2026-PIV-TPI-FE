@@ -41073,7 +41073,7 @@
     "course": {
       "availabilityTitle": "Disponibilidad",
       "visible": "Visible para los alumnos",
-      "visibleHint": "Al agregarlo, el desafío se publica y el nodo queda disponible para los alumnos. Para publicarlo necesitás el contenido listo.",
+      "visibleHint": "Al guardar con esta opción activa, el desafío se publica. Para iniciarlo, el alumno también debe cumplir las fechas y los prerrequisitos del nodo. Publicar requiere el contenido listo.",
       "visibleHintExisting": "Si lo desmarcás, el nodo queda no disponible hasta que lo habilites.",
       "prerequisitesTitle": "Prerrequisito para desbloquear el nodo",
       "modeLabel": "El alumno tiene que completar",

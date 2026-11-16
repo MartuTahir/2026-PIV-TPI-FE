@@ -1920,14 +1920,49 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * without asking, and walking through the steps alone is not an edit. An existing node opens with its own
    * challenge, so keeping it is no change.
    */
-  readonly hasUnsavedChanges = computed(
-    () =>
-      this.progress() !== NOTHING_SAVED ||
-      !!this.form.title().trim() ||
-      this.existingId() !== (this.node()?.challengeId ?? '') ||
-      this.composer()?.hasUnsavedComposition() === true,
-  );
+  private readonly initialNodeEdit = signal<string | null>(null);
+  private readonly initialChallengeEdit = signal<string | null>(null);
 
+  private nodeEditState(): string {
+    return JSON.stringify({
+      icon: this.iconKey(),
+      mandatory: this.isMandatory(),
+      visible: this.publishVisible(),
+      lives: this.livesMode(),
+      window: this.hasWindow(),
+      from: this.availableFrom(),
+      until: this.availableUntil(),
+      retries: this.nodeRetries(),
+      timeLimit: this.nodeTimeLimit(),
+      difficulty: this.nodeDifficulty(),
+      ai: this.nodeAi(),
+      aiRoles: this.nodeAiRoles(),
+      aiRolesReset: this.nodeAiRolesReset(),
+      aiInherited: this.nodeAiInherited(),
+      aiTutor: this.nodeAiTutor(),
+      effects: this.nodeEffects(),
+      effectsInherited: this.nodeEffectsInherited(),
+      effectsReset: this.nodeEffectsReset(),
+      rule: this.ruleDraft(),
+      exam: this.examMode(),
+    });
+  }
+
+  readonly hasUnsavedChanges = computed(() => {
+    if (this.progress() !== NOTHING_SAVED || this.composer()?.hasUnsavedComposition() === true) {
+      return true;
+    }
+    if (this.nodeId()) {
+      const nodeBaseline = this.initialNodeEdit();
+      const challengeBaseline = this.initialChallengeEdit();
+      return (
+        (nodeBaseline !== null && this.nodeEditState() !== nodeBaseline) ||
+        (challengeBaseline !== null && this.challengeSnapshot() !== challengeBaseline) ||
+        this.existingId() !== (this.node()?.challengeId ?? '')
+      );
+    }
+    return !!this.form.title().trim() || this.existingId() !== '';
+  });
   private hydratedNodeId: string | null = null;
 
   constructor() {
@@ -1993,6 +2028,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         );
         this.prerequisiteMode.set(rule.op);
         this.prerequisiteIds.set(ruleLeavesTyped(rule, 'node').map(leaf => leaf.id));
+        this.initialNodeEdit.set(this.nodeEditState());
+        this.initialChallengeEdit.set(null);
       });
     });
     effect(() => {
@@ -2018,6 +2055,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.form.approvalThreshold.set(String(version.approvalThreshold));
         this.form.loadSettings(version.settings);
         this.editSnapshot = this.challengeSnapshot();
+        this.initialChallengeEdit.set(this.challengeSnapshot());
         this.loadedChallengeId.set(id);
       });
     });
