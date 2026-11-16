@@ -235,6 +235,33 @@ describe('ResourceBatchState: validity and submission', () => {
     expect(batch.missingOf(batch.active())).toEqual([]);
   });
 
+  it('names a title that is out of length as something invalid, not as missing', () => {
+    const batch = batchWith();
+    batch.state.pickKind('link');
+    batch.state.patch({ title: 'a', linkUrl: 'https://example.com' });
+    expect(batch.missingOf(batch.active())).toEqual(['invalid']);
+  });
+
+  it('opens the resource the roadmap refused on step 1, selected, with its field marked', () => {
+    const batch = batchWith();
+    const first = batch.active();
+    first.state.pickKind('link');
+    first.state.patch({ title: 'Guía', linkUrl: 'https://example.com' });
+    batch.add();
+    const second = batch.active();
+    second.state.pickKind('link');
+    second.state.patch({ title: 'Lectura', linkUrl: 'https://example.com/b' });
+    expect(batch.goTo(3)).toBe(true);
+    expect(batch.state.step()).toBe(3);
+
+    batch.showServerError(first.id, { field: 'title', message: 'Nombre rechazado.' });
+
+    expect(batch.active().id).toBe(first.id);
+    expect(batch.state.step()).toBe(1);
+    expect(first.state.serverError()).toEqual({ field: 'title', message: 'Nombre rechazado.' });
+    expect(second.state.serverError()).toBeNull();
+  });
+
   it('goes to the first resource that is not valid, and shows it', () => {
     const batch = batchWith();
     const first = batch.active();

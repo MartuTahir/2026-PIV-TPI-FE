@@ -1,8 +1,10 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { I18nPort } from '../../../../core/i18n';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
@@ -11,6 +13,7 @@ import type { Activity, Section } from '../../data-access/roadmap/roadmap.models
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ResourceWizardHostComponent } from './resource-wizard-host.component';
 import type { BatchItemSubmission } from './resource-wizard.batch';
+import { ResourceWizardComponent } from './resource-wizard.component';
 import { emptyResourceDraft, type ResourceDraft } from './resource-wizard.state';
 
 type AddCallback = (created: unknown) => void;
@@ -368,6 +371,34 @@ describe('ResourceWizardHostComponent', () => {
     expect(callArgs(addActivityAt, 0)[1]).toMatchObject({
       contentId: 'up-1',
       name: 'Apunte nuevo',
+    });
+  });
+
+  it('opens the resource the roadmap refused on its name on step 1, with the name marked', () => {
+    const refused = Object.assign(
+      new Error('El nombre tiene que tener entre 2 y 80 caracteres..'),
+      {
+        fieldErrors: [{ field: 'name', code: 'Size', params: { min: 2, max: 80 } }],
+      },
+    );
+    addActivityAt.mockImplementationOnce((_s, _d, _p, _ok, error: AddError) => error(refused));
+    const i18n = TestBed.inject(I18nPort);
+    const translate = vi.spyOn(i18n, 't');
+    const fixture = create();
+
+    submitOne(fixture, submission({ id: 1, draft: linkDraft({ title: 'a' }) }));
+
+    // The roadmap's text loses its own full stops: the template adds one, never two.
+    expect(translate).toHaveBeenCalledWith('resourceWizard.errors.nodeFailed', {
+      reason: 'El nombre tiene que tener entre 2 y 80 caracteres',
+    });
+    const wizard = fixture.debugElement.query(By.directive(ResourceWizardComponent))
+      .componentInstance as ResourceWizardComponent;
+    expect(wizard.state.step()).toBe(1);
+    expect(wizard.batch.active().id).toBe(1);
+    expect(wizard.state.serverError()).toEqual({
+      field: 'title',
+      message: 'El nombre tiene que tener entre 2 y 80 caracteres.',
     });
   });
 });

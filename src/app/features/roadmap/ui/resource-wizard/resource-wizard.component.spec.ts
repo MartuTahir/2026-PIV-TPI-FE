@@ -286,4 +286,38 @@ describe('ResourceWizardComponent', () => {
     wizard.onTextImportPicked([]);
     expect(wizard.importPickerOpen()).toBe(false);
   });
+
+  it('says why a one-letter title stops the content step, with the length the roadmap accepts', async () => {
+    const fixture = await create();
+    const state = fixture.componentInstance.state;
+    state.patch({ kind: 'link', title: 'a', linkUrl: 'https://example.com/guia' });
+    nextButton(fixture)?.triggerEventHandler('click', null);
+    fixture.detectChanges();
+
+    expect(state.step()).toBe(1);
+    expect(el(fixture.debugElement).textContent).toContain('resourceWizard.errors.titleLength');
+    expect(el(fixture.debugElement).textContent).not.toContain(
+      'resourceWizard.errors.titleMissing',
+    );
+  });
+
+  it('shows the refusal of the roadmap on the field it names, until that field changes', async () => {
+    const fixture = await create();
+    const wizard = fixture.componentInstance;
+    wizard.state.patch({ kind: 'link', title: 'Guía', linkUrl: 'https://example.com/guia' });
+    wizard.showServerError(1, {
+      field: 'link',
+      message: 'La dirección no es aceptada por el roadmap.',
+    });
+    fixture.detectChanges();
+
+    expect(el(fixture.debugElement).textContent).toContain(
+      'La dirección no es aceptada por el roadmap.',
+    );
+    wizard.state.patch({ linkUrl: 'https://example.com/otra' });
+    fixture.detectChanges();
+    expect(el(fixture.debugElement).textContent).not.toContain(
+      'La dirección no es aceptada por el roadmap.',
+    );
+  });
 });

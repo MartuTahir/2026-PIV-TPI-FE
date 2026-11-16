@@ -63,9 +63,14 @@ import {
   type ResourceEditTarget,
 } from './resource-wizard.edit';
 import {
+  RESOURCE_TITLE_MAX_LENGTH,
+  RESOURCE_TITLE_MIN_LENGTH,
   availabilityWindow,
   textSourceOf,
+  withFinalStop,
+  withoutFinalStop,
   type ResourceDraft,
+  type ServerFieldError,
   type WizardPanelRow,
 } from './resource-wizard.state';
 import { uploadResourceFile } from './resource-wizard.upload';
@@ -254,6 +259,7 @@ export class ResourceWizardHostComponent implements OnInit {
     }
     const messages: Record<number, string> = {};
     const lines: string[] = [];
+    const fieldFailures: { id: number; field: ServerFieldError }[] = [];
     if (created > 0) {
       lines.push(this.i18n.t('resourceWizard.errors.partialDone', { created, total }));
     }
@@ -263,24 +269,58 @@ export class ResourceWizardHostComponent implements OnInit {
       lines.push(
         `${this.i18n.t('resourceWizard.errors.itemFailed', { name: item.draft.title.trim() })} ${message}`,
       );
+      if (error instanceof NodeStageError) {
+        const field = this.serverFieldOf(error.original, item.draft);
+        if (field) fieldFailures.push({ id: item.id, field });
+      }
     }
     this.itemErrors.set(messages);
     this.errorMessage.set(lines.join(' '));
     if (created > 0) this.progressed.emit();
+    // The first resource the roadmap refused on a field opens on step 1, with that field marked.
+    const first = fieldFailures[0];
+    if (first) this.wizard()?.showServerError(first.id, first.field);
   }
 
   /** What one failure says: the node failed (the content is there) or the content did not get in. */
   private messageOf(error: unknown): string {
     const nodeFailed = error instanceof NodeStageError;
     const cause = nodeFailed ? error.original : error;
-    const reason = this.store.failureMessage(
-      cause,
-      this.i18n.t('resourceWizard.errors.unknownReason'),
+    const reason = withoutFinalStop(
+      this.store.failureMessage(cause, this.i18n.t('resourceWizard.errors.unknownReason')),
     );
     return this.i18n.t(
       nodeFailed ? 'resourceWizard.errors.nodeFailed' : 'resourceWizard.errors.contentFailed',
       { reason },
     );
+  }
+
+  /**
+   * The field of the resource the roadmap named in its refusal, with the text to show there: the
+   * title («name»), the description, or the address, which is the link or the video of the kind.
+   * Null when the refusal names no field of the resource.
+   */
+  private serverFieldOf(cause: unknown, draft: ResourceDraft): ServerFieldError | null {
+    for (const name of fieldNamesOf(cause)) {
+      if (name === 'name') {
+        const fallback = this.i18n.t('resourceWizard.errors.titleLength', {
+          min: RESOURCE_TITLE_MIN_LENGTH,
+          max: RESOURCE_TITLE_MAX_LENGTH,
+        });
+        return {
+          field: 'title',
+          message: withFinalStop(this.store.failureMessage(cause, fallback)),
+        };
+      }
+      if (name === 'description') {
+        return { field: 'description', message: this.i18n.t('resourceWizard.errors.fieldRefused') };
+      }
+      const isAddress = name === 'resource_url' || name === 'resourceUrl';
+      if (isAddress && (draft.kind === 'link' || draft.kind === 'video')) {
+        return { field: draft.kind, message: this.i18n.t('resourceWizard.errors.fieldRefused') };
+      }
+    }
+    return null;
   }
 
   /** Edit mode: reads the text of a text resource, then opens the wizard with what Courses holds. */
@@ -660,4 +700,16 @@ function fingerprintOf(draft: ResourceDraft): string {
     draft.textFormat,
     draft.textFormat === 'html' ? draft.html : draft.markdown,
   ].join('\u0001');
+}
+
+/** The field names of the `errors[]` of a refused request; empty when it names none. */
+function fieldNamesOf(cause: unknown): string[] {
+  if (typeof cause !== 'object' || cause === null) return [];
+  const errors = (cause as { fieldErrors?: unknown }).fieldErrors;
+  if (!Array.isArray(errors)) return [];
+  return errors.flatMap((item: unknown): string[] => {
+    if (typeof item !== 'object' || item === null) return [];
+    const field = (item as { field?: unknown }).field;
+    return typeof field === 'string' ? [field] : [];
+  });
 }

@@ -10,6 +10,7 @@ import {
   type RequirementDraft,
   type ResourceDraft,
   type ResourceKind,
+  type ServerFieldError,
   type SharedWizardSignals,
   type WizardStep,
   type WizardSubmission,
@@ -150,6 +151,18 @@ export class ResourceBatchState {
     if (this.entries().some(entry => entry.id === id)) this.activeId.set(id);
   }
 
+  /**
+   * Opens step 1 with the resource the roadmap refused, selected, and marks the field. Going back to
+   * step 1 is always allowed, so this does not depend on the resource being valid.
+   */
+  showServerError(id: number, error: ServerFieldError): void {
+    const entry = this.find(id);
+    if (!entry) return;
+    this.select(id);
+    this.goTo(1);
+    entry.state.serverError.set(error);
+  }
+
   /** Moves the editor to the previous or the next resource, as the arrows do. */
   move(delta: -1 | 1): void {
     const entries = this.entries();
@@ -229,8 +242,8 @@ export class ResourceBatchState {
     const parts = new Set<MissingPart>();
     for (const issue of entry.state.issues()) {
       if (issue.field === 'kind') parts.add('type');
+      else if (issue.reason !== 'missing') parts.add('invalid');
       else if (issue.field === 'title') parts.add('title');
-      else if (issue.reason === 'invalid') parts.add('invalid');
       else parts.add('content');
     }
     return [...parts];

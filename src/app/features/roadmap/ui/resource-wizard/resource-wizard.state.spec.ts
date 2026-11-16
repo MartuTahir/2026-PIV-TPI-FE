@@ -10,6 +10,8 @@ import {
   isValidLinkUrl,
   isYouTubeNoCookieEmbed,
   textPreviewHtml,
+  withFinalStop,
+  withoutFinalStop,
   youTubeEmbedUrl,
   type ResourceDraft,
 } from './resource-wizard.state';
@@ -128,9 +130,67 @@ describe('contentIssues by kind', () => {
       { field: 'title', reason: 'missing' },
     ]);
   });
+
+  it('checks the title length the roadmap accepts, 2 to 80 characters after trimming', () => {
+    const titleIssue = (title: string): unknown =>
+      contentIssues(draft({ kind: 'file', file, title })).find(issue => issue.field === 'title');
+    expect(titleIssue('a')).toEqual({ field: 'title', reason: 'length' });
+    expect(titleIssue('  a  ')).toEqual({ field: 'title', reason: 'length' });
+    expect(titleIssue('ab')).toBeUndefined();
+    expect(titleIssue('a'.repeat(80))).toBeUndefined();
+    expect(titleIssue('a'.repeat(81))).toEqual({ field: 'title', reason: 'length' });
+  });
+
+  it('checks the description is at most 2000 characters', () => {
+    expect(contentIssues(draft({ kind: 'file', file, description: 'x'.repeat(2000) }))).toEqual([]);
+    expect(contentIssues(draft({ kind: 'file', file, description: 'x'.repeat(2001) }))).toEqual([
+      { field: 'description', reason: 'length' },
+    ]);
+  });
+
+  it('checks the address of a link and of a video is at most 2000 characters', () => {
+    const longUrl = `https://example.com/${'a'.repeat(2000)}`;
+    expect(contentIssues(draft({ kind: 'link', linkUrl: longUrl }))).toEqual([
+      { field: 'link', reason: 'length' },
+    ]);
+    const longVideo = `https://www.youtube.com/watch?v=dQw4w9WgXcQ&x=${'a'.repeat(2000)}`;
+    expect(contentIssues(draft({ kind: 'video', videoUrl: longVideo }))).toEqual([
+      { field: 'video', reason: 'length' },
+    ]);
+  });
+
+  it('strips the final full stops of a roadmap message, and ends a sentence with one', () => {
+    expect(withoutFinalStop('El nombre tiene que tener entre 2 y 80 caracteres.')).toBe(
+      'El nombre tiene que tener entre 2 y 80 caracteres',
+    );
+    expect(withoutFinalStop('Falla. ')).toBe('Falla');
+    expect(withFinalStop('El nombre tiene que tener entre 2 y 80 caracteres..')).toBe(
+      'El nombre tiene que tener entre 2 y 80 caracteres.',
+    );
+    expect(withFinalStop('Falla')).toBe('Falla.');
+  });
 });
 
 describe('ResourceWizardState', () => {
+  it('clears the roadmap refusal of a field when the teacher changes that field', () => {
+    const state = new ResourceWizardState();
+    state.patch({ title: 'a' });
+    state.serverError.set({ field: 'title', message: 'El nombre tiene que tener entre 2 y 80.' });
+
+    state.patch({ kind: 'link' });
+    expect(state.serverError()).not.toBeNull();
+
+    state.patch({ title: 'ab' });
+    expect(state.serverError()).toBeNull();
+  });
+
+  it('does not advance from a one-letter title and reports it as a length problem', () => {
+    const state = new ResourceWizardState();
+    state.patch({ kind: 'link', title: 'a', linkUrl: 'https://example.com/guia' });
+    expect(state.stepValid(1)).toBe(false);
+    expect(state.issues()).toEqual([{ field: 'title', reason: 'length' }]);
+  });
+
   it('keeps what was written when the kind changes', () => {
     const state = new ResourceWizardState();
     state.pickKind('link');

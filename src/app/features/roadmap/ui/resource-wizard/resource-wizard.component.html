@@ -187,7 +187,7 @@
               [required]="true"
               [hint]="renamed() ? ('resourceWizard.edit.renameHint' | t) : ''"
               [value]="state.draft().title"
-              [error]="issueFor('title') ? ('resourceWizard.errors.titleMissing' | t) : ''"
+              [error]="titleError()"
               (valueChange)="state.patch({ title: $event })"
             />
             <generic-input
@@ -198,6 +198,7 @@
               "
               [placeholder]="'resourceWizard.content.descriptionPlaceholder' | t"
               [value]="state.draft().description"
+              [error]="descriptionError()"
               (valueChange)="state.patch({ description: $event })"
             />
           </div>
@@ -278,13 +279,7 @@
                 [placeholder]="'resourceWizard.link.placeholder' | t"
                 [hint]="'resourceWizard.link.hint' | t"
                 [value]="state.draft().linkUrl"
-                [error]="
-                  issueFor('link') === 'invalid'
-                    ? ('resourceWizard.errors.linkInvalid' | t)
-                    : issueFor('link') === 'missing'
-                      ? ('resourceWizard.errors.linkMissing' | t)
-                      : ''
-                "
+                [error]="linkError()"
                 (valueChange)="state.patch({ linkUrl: $event })"
               />
             }
@@ -296,13 +291,7 @@
                   [placeholder]="'resourceWizard.video.placeholder' | t"
                   [hint]="'resourceWizard.video.hint' | t"
                   [value]="state.draft().videoUrl"
-                  [error]="
-                    issueFor('video') === 'invalid'
-                      ? ('resourceWizard.errors.videoInvalid' | t)
-                      : issueFor('video') === 'missing'
-                        ? ('resourceWizard.errors.videoMissing' | t)
-                        : ''
-                  "
+                  [error]="videoError()"
                   (valueChange)="state.patch({ videoUrl: $event })"
                 />
                 <div class="video-frame">

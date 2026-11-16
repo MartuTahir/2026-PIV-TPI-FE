@@ -68,9 +68,14 @@ import {
   type RequirementKind,
   type ResourceDraft,
   type ResourceKind,
+  type ServerFieldError,
   type TextFormat,
   type WizardPanelRow,
   type WizardStep,
+  RESOURCE_DESCRIPTION_MAX_LENGTH,
+  RESOURCE_TITLE_MAX_LENGTH,
+  RESOURCE_TITLE_MIN_LENGTH,
+  RESOURCE_URL_MAX_LENGTH,
 } from './resource-wizard.state';
 
 const TEXT_IMPORT_ACCEPT = '.md,.markdown,.html,.htm';
@@ -575,6 +580,68 @@ export class ResourceWizardComponent {
   protected issueFor(field: ContentIssue['field']): ContentIssue['reason'] | null {
     if (!this.state.contentErrorsShown()) return null;
     return this.state.issues().find(issue => issue.field === field)?.reason ?? null;
+  }
+
+  /** Text under the title: what is missing or out of length, or the roadmap's refusal of it. */
+  protected titleError(): string {
+    this.i18n.lang();
+    const reason = this.issueFor('title');
+    if (reason === 'missing') return this.i18n.t('resourceWizard.errors.titleMissing');
+    if (reason === 'length') {
+      return this.i18n.t('resourceWizard.errors.titleLength', {
+        min: RESOURCE_TITLE_MIN_LENGTH,
+        max: RESOURCE_TITLE_MAX_LENGTH,
+      });
+    }
+    return this.serverErrorFor('title');
+  }
+
+  protected descriptionError(): string {
+    this.i18n.lang();
+    if (this.issueFor('description') === 'length') {
+      return this.i18n.t('resourceWizard.errors.descriptionLength', {
+        max: RESOURCE_DESCRIPTION_MAX_LENGTH,
+      });
+    }
+    return this.serverErrorFor('description');
+  }
+
+  /** Text under the address of a link: the same reasons as the content step, then the roadmap's. */
+  protected linkError(): string {
+    this.i18n.lang();
+    const reason = this.issueFor('link');
+    if (reason === 'missing') return this.i18n.t('resourceWizard.errors.linkMissing');
+    if (reason === 'invalid') return this.i18n.t('resourceWizard.errors.linkInvalid');
+    if (reason === 'length') {
+      return this.i18n.t('resourceWizard.errors.urlLength', { max: RESOURCE_URL_MAX_LENGTH });
+    }
+    return this.serverErrorFor('link');
+  }
+
+  protected videoError(): string {
+    this.i18n.lang();
+    const reason = this.issueFor('video');
+    if (reason === 'missing') return this.i18n.t('resourceWizard.errors.videoMissing');
+    if (reason === 'invalid') return this.i18n.t('resourceWizard.errors.videoInvalid');
+    if (reason === 'length') {
+      return this.i18n.t('resourceWizard.errors.urlLength', { max: RESOURCE_URL_MAX_LENGTH });
+    }
+    return this.serverErrorFor('video');
+  }
+
+  /** The roadmap's message for this field, when it refused this resource on the last try. */
+  private serverErrorFor(field: ServerFieldError['field']): string {
+    const error = this.state.serverError();
+    return error?.field === field ? error.message : '';
+  }
+
+  /**
+   * Opens a resource the roadmap refused: step 1 with that resource selected, its field marked in
+   * red and focused. Called by the host after an alta that failed on a field.
+   */
+  showServerError(id: number, error: ServerFieldError): void {
+    this.batch.showServerError(id, error);
+    focusFirstInvalid(this.host.nativeElement, this.injector);
   }
 
   protected setAvailabilityKind(value: string): void {

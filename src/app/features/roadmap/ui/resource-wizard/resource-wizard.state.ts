@@ -6,6 +6,12 @@ import type { GenericIconName } from '@2026-p4-fe/ui';
 import { cleanRichHtml } from '../../../../core/ui/html-sanitize/html-sanitize';
 import { validateContentFile } from '../../../courses/data-access/course-content.models';
 import { parseYouTubeUrl } from '../../../courses/data-access/youtube-url';
+import {
+  NODE_DESCRIPTION_MAX_LENGTH,
+  NODE_NAME_MAX_LENGTH,
+  NODE_NAME_MIN_LENGTH,
+  NODE_RESOURCE_URL_MAX_LENGTH,
+} from '../../domain/node-limits';
 
 /** The four kinds of resource the wizard can add. */
 export type ResourceKind = 'file' | 'link' | 'video' | 'text';
@@ -48,10 +54,46 @@ export function emptyResourceDraft(): ResourceDraft {
   };
 }
 
-/** A field that stops the content step. `missing` = empty, `invalid` = written but wrong. */
+/**
+ * A field that stops the content step. `missing` = empty, `invalid` = written but wrong, `length` =
+ * written but outside the length the roadmap accepts.
+ */
 export interface ContentIssue {
-  readonly field: 'kind' | 'title' | 'file' | 'link' | 'video' | 'text';
-  readonly reason: 'missing' | 'invalid';
+  readonly field: 'kind' | 'title' | 'description' | 'file' | 'link' | 'video' | 'text';
+  readonly reason: 'missing' | 'invalid' | 'length';
+}
+
+/** The draft fields a roadmap refusal can point to; changing one of them clears that refusal. */
+const SERVER_FIELD_KEYS: readonly (keyof ResourceDraft)[] = [
+  'title',
+  'description',
+  'linkUrl',
+  'videoUrl',
+];
+
+/** The roadmap's text without its final full stop, so a template can add its own without «..». */
+export function withoutFinalStop(text: string): string {
+  return text.trim().replace(/\.+$/, '');
+}
+
+/** The roadmap's text as one sentence: exactly one full stop at the end. */
+export function withFinalStop(text: string): string {
+  return `${withoutFinalStop(text)}.`;
+}
+
+/** The lengths the wizard checks before the roadmap refuses the node (`GraphValidation`). */
+export const RESOURCE_TITLE_MIN_LENGTH = NODE_NAME_MIN_LENGTH;
+export const RESOURCE_TITLE_MAX_LENGTH = NODE_NAME_MAX_LENGTH;
+export const RESOURCE_DESCRIPTION_MAX_LENGTH = NODE_DESCRIPTION_MAX_LENGTH;
+export const RESOURCE_URL_MAX_LENGTH = NODE_RESOURCE_URL_MAX_LENGTH;
+
+/**
+ * A field the roadmap refused when the resource was added. It is shown on step 1 in red, with the
+ * roadmap's text, until the teacher changes that field.
+ */
+export interface ServerFieldError {
+  readonly field: 'title' | 'description' | 'link' | 'video';
+  readonly message: string;
 }
 
 /** When the resource is visible: always, from a day on, or between two days (`yyyy-mm-dd`). */
@@ -159,8 +201,15 @@ export function isYouTubeNoCookieEmbed(url: string | null): boolean {
 /** The issues that stop the content step, in the order the form shows them. */
 export function contentIssues(draft: ResourceDraft): readonly ContentIssue[] {
   const issues: ContentIssue[] = [];
+  const title = draft.title.trim();
   if (!draft.kind) issues.push({ field: 'kind', reason: 'missing' });
-  if (!draft.title.trim()) issues.push({ field: 'title', reason: 'missing' });
+  if (!title) issues.push({ field: 'title', reason: 'missing' });
+  else if (title.length < RESOURCE_TITLE_MIN_LENGTH || title.length > RESOURCE_TITLE_MAX_LENGTH) {
+    issues.push({ field: 'title', reason: 'length' });
+  }
+  if (draft.description.trim().length > RESOURCE_DESCRIPTION_MAX_LENGTH) {
+    issues.push({ field: 'description', reason: 'length' });
+  }
   switch (draft.kind) {
     case 'file':
       if (!draft.file) issues.push({ field: 'file', reason: 'missing' });
@@ -168,11 +217,15 @@ export function contentIssues(draft: ResourceDraft): readonly ContentIssue[] {
       break;
     case 'link':
       if (!draft.linkUrl.trim()) issues.push({ field: 'link', reason: 'missing' });
-      else if (!isValidLinkUrl(draft.linkUrl)) issues.push({ field: 'link', reason: 'invalid' });
+      else if (draft.linkUrl.trim().length > RESOURCE_URL_MAX_LENGTH) {
+        issues.push({ field: 'link', reason: 'length' });
+      } else if (!isValidLinkUrl(draft.linkUrl)) issues.push({ field: 'link', reason: 'invalid' });
       break;
     case 'video':
       if (!draft.videoUrl.trim()) issues.push({ field: 'video', reason: 'missing' });
-      else if (!youTubeEmbedUrl(draft.videoUrl)) {
+      else if (draft.videoUrl.trim().length > RESOURCE_URL_MAX_LENGTH) {
+        issues.push({ field: 'video', reason: 'length' });
+      } else if (!youTubeEmbedUrl(draft.videoUrl)) {
         issues.push({ field: 'video', reason: 'invalid' });
       }
       break;
@@ -349,6 +402,8 @@ export class ResourceWizardState {
   readonly availabilityErrorsShown: WritableSignal<boolean>;
   readonly requirementErrorsShown: WritableSignal<boolean>;
   readonly pendingReplace = signal<PendingReplace | null>(null);
+  /** The field the roadmap refused on the last try; cleared when the teacher changes that content. */
+  readonly serverError = signal<ServerFieldError | null>(null);
 
   readonly issues = computed(() => contentIssues(this.draft()));
   /** Whether the content step holds: this resource's own, or every resource of a batch. */
@@ -383,6 +438,9 @@ export class ResourceWizardState {
 
   patch(changes: Partial<ResourceDraft>): void {
     this.draft.update(draft => ({ ...draft, ...changes }));
+    if (this.serverError() && SERVER_FIELD_KEYS.some(key => key in changes)) {
+      this.serverError.set(null);
+    }
   }
 
   /** Changes the availability; the dates typed stay when the kind changes. */
