@@ -458,6 +458,16 @@ describe('GitCredentialsPageComponent', () => {
     expect(historyRequest()?.to).toBeUndefined();
   });
 
+  it('does not offer group events in the history action filter', () => {
+    render();
+
+    const values = fixture.componentInstance.historyActionOptions().map(option => option.value);
+    expect(values).toContain('GROUP_CHANGED');
+    expect(values.filter(value => value.startsWith('GROUP_') && value !== 'GROUP_CHANGED')).toEqual(
+      [],
+    );
+  });
+
   it('updates history page size and resets page', () => {
     render();
     const component = fixture.componentInstance;

@@ -15,8 +15,7 @@ describe('GitActivityTableComponent', () => {
     'profile.gitCredentials.history.columns.occurredAt': 'Fecha y hora',
     'profile.gitCredentials.history.columns.action': 'Acción',
     'profile.gitCredentials.history.columns.outcome': 'Resultado',
-    'profile.gitCredentials.history.columns.credentialOrGroup': 'Credencial o grupo',
-    'profile.gitCredentials.history.columns.device': 'Dispositivo',
+    'profile.gitCredentials.history.columns.credential': 'Credencial',
     'profile.gitCredentials.history.columns.detail': 'Detalle',
   };
 
@@ -162,8 +161,8 @@ describe('GitActivityTableComponent', () => {
 
     setup({ activities: [groupActivity], total: 1 });
     const rows = component.rows();
-    expect(rows[0]['credentialOrGroup']).toBe('Mi notebook');
-    expect(rows[0]['device']).toBe('—');
+    expect(rows[0]['credential']).toBe('Mi notebook');
+    expect(rows[0]['device']).toBeUndefined();
   });
 
   it('emits pageChange and pageSizeChange from pagination', () => {

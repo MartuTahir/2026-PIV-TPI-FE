@@ -6609,8 +6609,7 @@
           "occurredAt": "Fecha y hora",
           "action": "Acción",
           "outcome": "Resultado",
-          "credentialOrGroup": "Credencial o grupo",
-          "device": "Dispositivo",
+          "credential": "Credencial",
           "detail": "Detalle"
         }
       },

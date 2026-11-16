@@ -82,12 +82,8 @@ export class GitActivityTableComponent {
         dot: (row: GenericTableRow): string | null => this.outcomeDotColor(row),
       },
       {
-        key: 'credentialOrGroup',
-        header: this.i18n.t('profile.gitCredentials.history.columns.credentialOrGroup'),
-      },
-      {
-        key: 'device',
-        header: this.i18n.t('profile.gitCredentials.history.columns.device'),
+        key: 'credential',
+        header: this.i18n.t('profile.gitCredentials.history.columns.credential'),
       },
       {
         key: 'detail',
@@ -107,8 +103,7 @@ export class GitActivityTableComponent {
       action: this.actionLabel(activity),
       outcome: activity.outcome,
       outcomeLabel: this.outcomeLabel(activity),
-      credentialOrGroup: this.credentialOrGroupLabel(activity),
-      device: this.deviceLabel(activity),
+      credential: this.credentialLabel(activity),
       detail: this.detailLabel(activity),
     };
   }
@@ -135,20 +130,13 @@ export class GitActivityTableComponent {
     return this.i18n.t(gitCredentialActivityOutcomeKey(activity.outcome));
   }
 
-  private credentialOrGroupLabel(activity: GitCredentialActivity): string {
+  /** Credential name; a group event (until the API can leave them out) shows its group. */
+  private credentialLabel(activity: GitCredentialActivity): string {
     if (activity.deviceLabel) {
       return activity.deviceLabel;
     }
     if (activity.groupName) {
       return activity.groupName;
-    }
-    return '—';
-  }
-
-  private deviceLabel(activity: GitCredentialActivity): string {
-    const candidate = (activity as unknown as Record<string, unknown>)['device'];
-    if (typeof candidate === 'string' && candidate.trim()) {
-      return candidate.trim();
     }
     return '—';
   }
