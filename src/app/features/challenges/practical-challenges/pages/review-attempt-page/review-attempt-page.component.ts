@@ -35,6 +35,13 @@ import {
 } from '../../../data-access/attempt-roadmap-link';
 import { ReviewSubmissionService } from '../../data-access/review-submission.service';
 import {
+  VpcrStudentDraft,
+  clearVpcrStudentDraft,
+  readVpcrStudentDraft,
+  saveVpcrStudentDraft,
+  vpcrStudentDraftKey,
+} from '../../data-access/review-challenge-drafts.store';
+import {
   VPCR_BRANCH_ROLES,
   VPCR_MAX_BODY_CHARS,
   VPCR_MAX_COMMENTS,
@@ -53,9 +60,9 @@ import {
   VpcrSubmissionLimits,
   VpcrTargetType,
   isVpcrBranchRole,
+  isVpcrLanguage,
   isVpcrPrPart,
   isVpcrSeverity,
-  isVpcrSide,
   isVpcrTargetType,
   toVpcrCommentInput,
   vpcrCommentProblems,
@@ -166,7 +173,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           <div>
             <h1>{{ current.title || ('vpcr.untitled' | t) }}</h1>
             <div class="meta">
-              <span>{{ current.language }}</span>
+              <span>{{ languageLabel(current.language) }}</span>
               <span>{{ current.contentLanguage }}</span>
               @if (current.pullRequest; as pr) {
                 <span>{{ 'vpcr.pullRequest' | t }} #{{ pr.number }}</span>
@@ -179,6 +186,30 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
             </generic-button>
           </div>
         </header>
+
+        @if (pendingLocalDraft()) {
+          <generic-callout tone="info" [title]="'vpcr.localDraft.restoreTitle' | t">
+            <p>{{ 'vpcr.localDraft.restoreMessage' | t }}</p>
+            <div action>
+              <generic-button variant="primary" size="sm" (click)="restoreLocalDraft()">
+                {{ 'vpcr.localDraft.restore' | t }}
+              </generic-button>
+              <generic-button variant="ghost" size="sm" (click)="discardLocalDraft()">
+                {{ 'vpcr.localDraft.discard' | t }}
+              </generic-button>
+            </div>
+          </generic-callout>
+        }
+        @if (localDraftMessage(); as message) {
+          <generic-callout tone="warning" [title]="'vpcr.localDraft.unavailableTitle' | t">
+            {{ message | t }}
+          </generic-callout>
+        }
+        @if (localDraftState() === 'saving') {
+          <p aria-live="polite">{{ 'vpcr.localDraft.saving' | t }}</p>
+        } @else if (localDraftState() === 'saved') {
+          <p aria-live="polite">{{ 'vpcr.localDraft.saved' | t }}</p>
+        }
 
         @if (current.statement) {
           <section class="section statement">{{ current.statement }}</section>
@@ -217,6 +248,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           <h2>{{ 'vpcr.codeChanges' | t }}</h2>
           <app-vpcr-diff-viewer
             [files]="current.diff.files"
+            [allowedSides]="studentSides"
             [selection]="selection()"
             (linePicked)="pickLine($event)"
           />
@@ -526,15 +558,25 @@ export class ReviewAttemptPageComponent {
   readonly submitTone = signal<'info' | 'success' | 'warning' | 'danger'>('danger');
   readonly submitting = signal(false);
   readonly selection = signal<VpcrDiffSelection | null>(null);
+  readonly pendingLocalDraft = signal<VpcrStudentDraft | null>(null);
+  readonly localDraftMessage = signal<string | null>(null);
+  readonly localDraftState = signal<'idle' | 'saving' | 'saved'>('idle');
 
   private idempotencyKey: string | null = null;
+  private readonly checkedDraftKey = signal<string | null>(null);
+  private readonly draftTouched = signal(false);
+  private readonly studentDraftKey = computed(() => {
+    const attemptId = this.resolvedAttemptId();
+    const contentVersionId = this.content()?.contentVersionId;
+    return attemptId && contentVersionId ? vpcrStudentDraftKey(attemptId, contentVersionId) : null;
+  });
 
   protected readonly targetOptions: GenericSelectOption[] = [
     { value: 'FILE', label: this.i18n.t('vpcr.targetTypeFile') },
     { value: 'PR_MESSAGE', label: this.i18n.t('vpcr.targetTypePrMessage') },
   ];
+  protected readonly studentSides: readonly VpcrSide[] = ['NEW'];
   protected readonly sideOptions: GenericSelectOption[] = [
-    { value: 'OLD', label: this.i18n.t('vpcr.sideOld') },
     { value: 'NEW', label: this.i18n.t('vpcr.sideNew') },
   ];
   protected readonly prPartOptions: GenericSelectOption[] = VPCR_PR_PARTS.map(part => ({
@@ -569,6 +611,66 @@ export class ReviewAttemptPageComponent {
       const submission = this.submittedReview();
       if (submission) this.comments.set([]);
     });
+    effect(() => {
+      const content = this.content();
+      if (content && !content.contentVersionId) {
+        this.localDraftMessage.set('vpcr.localDraft.versionUnavailable');
+        return;
+      }
+      const key = this.studentDraftKey();
+      if (!key || this.checkedDraftKey() === key) return;
+
+      const status = this.submissionResource.status();
+      if (status !== 'resolved' && status !== 'error') return;
+      if (status === 'error' && httpStatusOf(this.submissionResource.error()) !== 404) return;
+
+      if (this.submittedReview()) {
+        if (!clearVpcrStudentDraft(key)) {
+          this.localDraftMessage.set('vpcr.localDraft.storageError');
+        }
+        this.draftTouched.set(false);
+        this.checkedDraftKey.set(key);
+        return;
+      }
+
+      const result = readVpcrStudentDraft(key);
+      this.checkedDraftKey.set(key);
+      if (result.kind === 'draft') {
+        if (result.value.contentVersionId !== this.content()?.contentVersionId) {
+          this.localDraftMessage.set('vpcr.localDraft.invalid');
+          return;
+        }
+        this.pendingLocalDraft.set(result.value);
+      } else if (result.kind === 'invalid') {
+        this.localDraftMessage.set('vpcr.localDraft.invalid');
+      } else if (result.kind === 'unavailable') {
+        this.localDraftMessage.set('vpcr.localDraft.storageError');
+      }
+    });
+    effect(onCleanup => {
+      const key = this.studentDraftKey();
+      if (
+        !key ||
+        this.checkedDraftKey() !== key ||
+        this.pendingLocalDraft() ||
+        !this.draftTouched() ||
+        this.submittedReview()
+      )
+        return;
+
+      const draft = this.currentLocalDraft();
+      if (!draft) return;
+      const timeout = setTimeout(() => {
+        if (saveVpcrStudentDraft(key, draft)) {
+          this.localDraftMessage.set(null);
+          this.localDraftState.set('saved');
+        } else {
+          this.localDraftMessage.set('vpcr.localDraft.storageError');
+          this.localDraftState.set('idle');
+        }
+      }, 1000);
+      onCleanup(() => clearTimeout(timeout));
+    });
   }
 
   protected setTargetType(value: string): void {
@@ -593,8 +695,8 @@ export class ReviewAttemptPageComponent {
   }
 
   protected setSide(value: string): void {
-    if (isVpcrSide(value)) {
-      this.side.set(value);
+    if (value === 'NEW') {
+      this.side.set('NEW');
       this.selection.set(null);
       this.invalidateKey();
     }
@@ -648,8 +750,9 @@ export class ReviewAttemptPageComponent {
   }
 
   protected pickLine(pick: VpcrDiffLinePick): void {
-    const side = pick.kind === 'ADD' ? 'NEW' : pick.kind === 'DEL' ? 'OLD' : this.side();
-    const number = side === 'OLD' ? pick.oldLine : pick.newLine;
+    if (pick.kind === 'DEL') return;
+    const side = 'NEW';
+    const number = pick.newLine;
     if (number === null) return;
     this.side.set(side);
     this.filePath.set(pick.filePath);
@@ -695,6 +798,38 @@ export class ReviewAttemptPageComponent {
     this.invalidateKey();
   }
 
+  protected restoreLocalDraft(): void {
+    const draft = this.pendingLocalDraft();
+    if (!draft) return;
+    if (
+      draft.comments.length > this.limits().maxComments ||
+      draft.summary.length > this.limits().maxSummaryChars ||
+      draft.comments.some(comment => vpcrCommentProblems(comment, this.limits()).length > 0)
+    ) {
+      this.localDraftMessage.set('vpcr.localDraft.incompatible');
+      return;
+    }
+
+    this.comments.set(draft.comments);
+    this.decision.set(draft.decision);
+    this.summary.set(draft.summary);
+    this.filePath.set(draft.activeFile);
+    this.pendingLocalDraft.set(null);
+    this.draftTouched.set(true);
+    this.localDraftState.set('saving');
+    this.invalidateKey();
+  }
+
+  protected discardLocalDraft(): void {
+    const key = this.studentDraftKey();
+    if (key && !clearVpcrStudentDraft(key)) {
+      this.localDraftMessage.set('vpcr.localDraft.storageError');
+      return;
+    }
+    this.pendingLocalDraft.set(null);
+    this.localDraftMessage.set(null);
+  }
+
   protected submit(): void {
     if (this.submitting()) return;
     if (!this.comments().length) {
@@ -725,6 +860,12 @@ export class ReviewAttemptPageComponent {
       )
       .subscribe({
         next: response => {
+          const key = this.studentDraftKey();
+          if (key && !clearVpcrStudentDraft(key)) {
+            this.localDraftMessage.set('vpcr.localDraft.storageError');
+          }
+          this.draftTouched.set(false);
+          this.localDraftState.set('idle');
           this.localSubmission.set(response);
           this.submitTone.set('success');
           this.submitMessage.set(this.i18n.t('vpcr.submissionSuccess'));
@@ -784,6 +925,13 @@ export class ReviewAttemptPageComponent {
     return `${comment.filePath ?? ''}:${comment.startLine ?? ''}-${comment.endLine ?? ''} [${comment.side ?? ''}]`;
   }
 
+  protected languageLabel(language: string | null): string {
+    if (!language) return '';
+    return isVpcrLanguage(language)
+      ? this.i18n.t(`vpcr.programmingLanguage.${language.toLowerCase()}`)
+      : language;
+  }
+
   protected targetLabel(target: string | null | undefined): string {
     return target === 'PR_MESSAGE' ? 'vpcr.targetTypePrMessage' : 'vpcr.targetTypeFile';
   }
@@ -827,6 +975,22 @@ export class ReviewAttemptPageComponent {
   private invalidateKey(): void {
     this.idempotencyKey = null;
     this.problems.set([]);
+    this.draftTouched.set(true);
+    this.localDraftState.set('saving');
+  }
+
+  private currentLocalDraft(): VpcrStudentDraft | null {
+    const contentVersionId = this.content()?.contentVersionId;
+    if (!contentVersionId) return null;
+    return {
+      schemaVersion: 1,
+      contentVersionId,
+      comments: this.comments(),
+      decision: this.decision(),
+      summary: this.summary(),
+      activeFile: this.filePath(),
+      updatedAt: new Date().toISOString(),
+    };
   }
 
   private capitalize(value: string): string {

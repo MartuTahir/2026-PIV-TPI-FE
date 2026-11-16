@@ -5,6 +5,11 @@ import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
+import {
+  VpcrStudentDraft,
+  saveVpcrStudentDraft,
+  vpcrStudentDraftKey,
+} from '../../data-access/review-challenge-drafts.store';
 import { ReviewSubmissionService } from '../../data-access/review-submission.service';
 import {
   VpcrReviewContentStudentResponse,
@@ -12,13 +17,24 @@ import {
 } from '../../data-access/review-challenge.models';
 import { ReviewAttemptPageComponent } from './review-attempt-page.component';
 
-function resourceOf<T>(value: T | undefined, error: unknown = undefined) {
+function resourceOf<T>(
+  value: T | undefined,
+  error: unknown = undefined,
+): {
+  hasValue: () => boolean;
+  value: () => T | undefined;
+  isLoading: () => boolean;
+  error: () => unknown;
+  status: () => 'resolved' | 'error';
+  reload: ReturnType<typeof vi.fn>;
+} {
   const current = signal<T | undefined>(value);
   return {
     hasValue: (): boolean => current() !== undefined,
     value: current,
     isLoading: signal(false).asReadonly(),
     error: signal<unknown>(error).asReadonly(),
+    status: (): 'resolved' | 'error' => (error === undefined ? 'resolved' : 'error'),
     reload: vi.fn(),
   };
 }
@@ -95,6 +111,7 @@ describe('ReviewAttemptPageComponent', () => {
   };
 
   beforeEach(async () => {
+    localStorage.clear();
     service = {
       getReviewChallenge: vi.fn(() => resourceOf(content)),
       getSubmission: vi.fn(() => resourceOf(undefined)),
@@ -183,6 +200,18 @@ describe('ReviewAttemptPageComponent', () => {
     });
   });
 
+  it('does not allow comments on deleted OLD-side lines', () => {
+    call('pickLine', {
+      filePath: 'src/Main.java',
+      kind: 'DEL',
+      oldLine: 1,
+      newLine: null,
+    });
+
+    expect(component.selection()).toBeNull();
+    expect(component.side()).toBe('NEW');
+  });
+
   it('adds a PR_MESSAGE comment without file fields', () => {
     component.targetType.set('PR_MESSAGE');
     component.prPart.set('TITLE');
@@ -250,5 +279,69 @@ describe('ReviewAttemptPageComponent', () => {
       expect.any(String),
     );
     expect(component.submittedReview()?.submissionId).toBe('s1');
+  });
+
+  it('restores a compatible local draft and keeps it available for autosave', () => {
+    const draft: VpcrStudentDraft = {
+      schemaVersion: 1,
+      contentVersionId: 'v1',
+      comments: [
+        {
+          targetType: 'FILE',
+          filePath: 'src/Main.java',
+          side: 'NEW',
+          startLine: 1,
+          endLine: 1,
+          prPart: 'GENERAL',
+          branchRole: null,
+          severity: 'MAJOR',
+          body: 'Review this change.',
+          suggestedFix: '',
+        },
+      ],
+      decision: 'REQUEST_CHANGES',
+      summary: 'Please fix this.',
+      activeFile: 'src/Main.java',
+      updatedAt: '2026-11-16T00:00:00.000Z',
+    };
+    component.pendingLocalDraft.set(draft);
+
+    call('restoreLocalDraft');
+
+    expect(component.comments()).toEqual(draft.comments);
+    expect(component.decision()).toBe('REQUEST_CHANGES');
+    expect(component.summary()).toBe('Please fix this.');
+    expect(component.pendingLocalDraft()).toBeNull();
+  });
+
+  it('clears the attempt draft after a successful submission', () => {
+    const key = vpcrStudentDraftKey('a1', 'v1');
+    saveVpcrStudentDraft(key, {
+      schemaVersion: 1,
+      contentVersionId: 'v1',
+      comments: [],
+      decision: 'COMMENT_ONLY',
+      summary: '',
+      activeFile: 'src/Main.java',
+      updatedAt: '2026-11-16T00:00:00.000Z',
+    });
+    component.comments.set([
+      {
+        targetType: 'FILE',
+        filePath: 'src/Main.java',
+        side: 'NEW',
+        startLine: 1,
+        endLine: 1,
+        prPart: 'GENERAL',
+        branchRole: null,
+        severity: 'MAJOR',
+        body: 'Body',
+        suggestedFix: '',
+      },
+    ]);
+
+    call('submit');
+
+    expect(localStorage.getItem(key)).toBeNull();
   });
 });
