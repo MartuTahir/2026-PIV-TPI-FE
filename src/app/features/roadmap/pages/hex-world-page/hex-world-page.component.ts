@@ -959,8 +959,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     sectionId: string;
     groupId: string | undefined;
   }): Observable<UnitContent> => {
-    const roadmap = this.store.roadmap();
-    if (this.store.courseCohortId() === params.courseCohortId && roadmap) {
+    const roadmap = this.heldPrimaryRoadmapOf(params.courseCohortId);
+    if (roadmap) {
       return loadUnitContentFromRoadmap(
         this.port,
         roadmap,
@@ -970,6 +970,17 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     return this.loadUnitContentFromRoadmapFallback(params);
   };
+
+  /**
+   * The primary roadmap the store already holds for this course, read with the group the page
+   * would ask for; null otherwise. A roadmap opened by `?roadmap=` or still loading is never reused
+   * in place of the course's primary one.
+   */
+  private heldPrimaryRoadmapOf(courseCohortId: string): Roadmap | null {
+    const store = this.store;
+    if (store.courseCohortId() !== courseCohortId || store.roadmapId() !== null) return null;
+    return store.roadmapStatus() === 'ready' ? store.roadmap() : null;
+  }
 
   private loadUnitContentFromRoadmapFallback(params: {
     courseCohortId: string;
@@ -1735,12 +1746,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const forcedBiome = inputBiome || null;
     const u = isWorldBiome(forcedBiome) ? { ...found.section, biome: forcedBiome } : found.section;
     this.aid.set(id);
-    const roadmap = found.roadmap;
-    if (roadmap) {
-      this.store.openWithRoadmap(id, roadmap, inputRoadmap);
+    if (inputRoadmap) {
+      // `found.roadmap` is the course's primary roadmap: another one is read by its own id.
+      this.store.open(id, inputRoadmap);
     } else {
-      this.store.ensureOpen(id);
+      this.store.openWithRoadmap(id, found.roadmap);
     }
+    // Coming back from a challenge attempt in this same tab reuses the store, which keeps its
+    // progress unless asked again; refresh it so the completed node's fog and towers update.
+    this.store.refreshProgress();
 
     this.activeUnitId.set(u.id);
     // A zone says which unit it belongs to: «Unidad 2 › Bosque de práctica» (HU-58)
@@ -3226,7 +3240,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           ? (this.store.selectedGroupId() ?? undefined)
           : undefined;
       // The page explains a failure itself (the group picker, "unit not found"): no global toast.
-      const existing = this.store.courseCohortId() === id ? this.store.roadmap() : null;
+      const existing = this.heldPrimaryRoadmapOf(id);
       const roadmap =
         existing ??
         (await firstValueFrom(this.port.getRoadmap(id, groupId, { quiet: true })).catch(

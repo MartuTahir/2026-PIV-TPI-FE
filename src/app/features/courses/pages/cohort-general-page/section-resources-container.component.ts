@@ -11,10 +11,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import type { HttpResourceRef } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
+import { catchError, finalize, of } from 'rxjs';
 
 import {
   GenericButton,
@@ -170,8 +169,16 @@ export class SectionResourcesContainerComponent {
   readonly completionChecked = input(false);
   readonly completionDisabled = input(false);
   readonly completionRequested = output<void>();
-  /** Content snapshot supplied by the overview's shared query, when this card belongs to it. */
-  readonly contentsBySection = input<ReadonlyMap<string, readonly CourseContent[]> | null>(null);
+  /**
+   * Contents of every section, read once by the overview page: `undefined` when no page shares
+   * them (this card reads its own), `null` while that shared read is loading.
+   */
+  readonly contentsBySection = input<ReadonlyMap<string, readonly CourseContent[]> | null>();
+  /**
+   * A material of this section was deleted or published while the overview supplies the contents:
+   * the page reloads its shared read, which also keeps its resource counts right.
+   */
+  readonly contentsChanged = output<void>();
 
   /** Attempts service: the same entry the 3D world uses, so the student opens the challenge here. */
   private readonly attempts = inject(ChallengeAttemptService);
@@ -256,7 +263,10 @@ export class SectionResourcesContainerComponent {
    * answer, not a transient failure: re-running this effect would repeat the same refused request.
    */
   private readonly refusedCountedAttempts = new Set<string>();
-  private readonly requestedCountedAttempts = new Set<string>();
+  /** Counted-attempt reads in flight: a re-run of the effect meanwhile does not repeat them. */
+  private readonly countedAttemptsInFlight = new Set<string>();
+  /** Course the badges belong to: a new course starts with none of the previous one's. */
+  private countedAttemptsCourseId: string | null = null;
 
   /**
    * Own-roadmap cards map by id; primary/Courses sections pair by `courseSectionId`, and by name
@@ -370,12 +380,20 @@ export class SectionResourcesContainerComponent {
     if (this.cohortFacade?.isStudent() === false) return;
     if (!service || !courseId || nodes.length === 0) return;
     untracked(() => {
+      if (this.countedAttemptsCourseId !== courseId) {
+        this.countedAttemptsCourseId = courseId;
+        this.countedAttempts.set(new Map());
+        this.countedAttemptsInFlight.clear();
+      }
       // Each badge fills in as its own answer arrives, instead of waiting for the slowest one.
+      // A later run (the progress refreshed after an attempt) asks again, so the badge updates;
+      // the shown badge stays meanwhile instead of blinking.
       for (const node of nodes) {
         const key = `${courseId}:${node.id}:${node.challengeId}`;
-        if (this.refusedCountedAttempts.has(key) || this.requestedCountedAttempts.has(key))
+        if (this.refusedCountedAttempts.has(key) || this.countedAttemptsInFlight.has(key)) {
           continue;
-        this.requestedCountedAttempts.add(key);
+        }
+        this.countedAttemptsInFlight.add(key);
         service
           .countedAttempt(courseId, node.id, node.challengeId!, { quiet: true })
           .pipe(
@@ -383,12 +401,14 @@ export class SectionResourcesContainerComponent {
               // Only a denial is remembered: a transient failure may succeed on the next run.
               const status = httpStatusOf(error);
               if (status === 403 || status === 404) this.refusedCountedAttempts.add(key);
-              else this.requestedCountedAttempts.delete(key);
               return of(null);
             }),
+            finalize(() => this.countedAttemptsInFlight.delete(key)),
           )
           .subscribe(attempt => {
-            if (attempt) this.countedAttempts.update(prev => new Map(prev).set(node.id, attempt));
+            // An answer for a course left meanwhile does not land on the new course's badges.
+            if (!attempt || this.countedAttemptsCourseId !== courseId) return;
+            this.countedAttempts.update(prev => new Map(prev).set(node.id, attempt));
           });
       }
     });
@@ -517,7 +537,7 @@ export class SectionResourcesContainerComponent {
    * arrives, it showed the bare files first and only then the challenges and their states.
    */
   readonly studentLoading = computed(() => {
-    if (this.contentsBySection() === null && this.contentsResource.isLoading()) return true;
+    if (this.contentsLoading()) return true;
     const store = this.store;
     if (!store) return false;
     const status = store.roadmapStatus();
@@ -841,25 +861,44 @@ export class SectionResourcesContainerComponent {
     }
     return map;
   });
+  /**
+   * Contents the overview shares (see `contentsBySection`). A roadmap-only unit lists every file of
+   * the course, not one section's, so it always reads its own.
+   */
+  private readonly sharedContents = computed(() =>
+    this.roadmapOnly() ? undefined : this.contentsBySection(),
+  );
+  private readonly usesSharedContents = computed(() => this.sharedContents() !== undefined);
   // Quiet: a failed read is the callout of this section, with its retry, not also a toast.
-  private readonly ownContentsResource = this.contentService.listContents(
-    () => this.courseCohortId(),
+  // Idle while the overview shares its read, so an expanded card does not repeat the request.
+  readonly contentsResource = this.contentService.listContents(
+    () => (this.usesSharedContents() ? undefined : this.courseCohortId()),
     () => (this.roadmapOnly() ? undefined : this.courseSectionId()),
     () => this.roadmapOnly(),
     { quiet: true },
   );
   readonly contents = computed<readonly CourseContent[]>(() => {
-    const supplied = this.contentsBySection();
-    const sectionId = this.courseSectionId();
-    const contents = supplied
-      ? (supplied.get(sectionId) ?? [])
-      : this.ownContentsResource.error()
-        ? []
-        : (this.ownContentsResource.value() ?? []);
+    const shared = this.sharedContents();
+    const contents =
+      shared !== undefined
+        ? (shared?.get(this.courseSectionId()) ?? [])
+        : this.contentsResource.error()
+          ? []
+          : (this.contentsResource.value() ?? []);
     return contents.filter(content => content.status === 'READY');
   });
-  private get contentsResource(): HttpResourceRef<CourseContent[] | undefined> {
-    return this.ownContentsResource;
+  /** Whether the section's files are still loading, from whichever read supplies them. */
+  private readonly contentsLoading = computed(() =>
+    this.usesSharedContents() ? this.sharedContents() === null : this.contentsResource.isLoading(),
+  );
+
+  /** Reads the section's files again after a change, from whichever read supplies them. */
+  private reloadContents(): void {
+    if (this.usesSharedContents()) {
+      this.contentsChanged.emit();
+    } else {
+      this.contentsResource.reload();
+    }
   }
 
   /** Whether the section is edited: its resources are then listed as roadmap nodes. */
@@ -948,7 +987,7 @@ export class SectionResourcesContainerComponent {
    */
   onRepositoryFinished(): void {
     this.repositoryDrawerOpen.set(false);
-    this.contentsResource.reload();
+    this.reloadContents();
     this.nodes()?.resumeAfterResource();
   }
 
@@ -1002,7 +1041,7 @@ export class SectionResourcesContainerComponent {
    */
   removeResource(contentId: string): void {
     this.contentService.deleteContent(contentId).subscribe({
-      next: () => this.contentsResource.reload(),
+      next: () => this.reloadContents(),
       // Handled: the global toast already told why.
       error: () => undefined,
     });
@@ -1041,10 +1080,9 @@ export class SectionResourcesContainerComponent {
     if (loads) {
       // Only the first read: a later reload keeps the course on screen.
       effect(() => {
-        const first =
-          this.contentsBySection() === null &&
-          this.contentsResource.isLoading() &&
-          !this.contentsResource.hasValue();
+        const first = this.usesSharedContents()
+          ? this.sharedContents() === null
+          : this.contentsResource.isLoading() && !this.contentsResource.hasValue();
         untracked(() => loads.set(this, first));
       });
       inject(DestroyRef).onDestroy(() => loads.set(this, false));
@@ -1059,7 +1097,7 @@ export class SectionResourcesContainerComponent {
     });
 
     effect(() => {
-      if (this.contentsBySection() !== null) return;
+      if (this.usesSharedContents()) return;
       // The interceptor rethrows the answer as an `ApiError`: read the status with `errorStatus`.
       const status = errorStatus(this.contentsResource.error());
       if (status === 403 || status === 404) {

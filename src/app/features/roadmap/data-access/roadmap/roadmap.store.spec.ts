@@ -228,7 +228,9 @@ describe('RoadmapStore', () => {
   });
 
   it('opens an already loaded roadmap without issuing another read', () => {
+    store.open(COURSE_SEED_ID);
     const roadmap = store.roadmap();
+    expect(roadmap).not.toBeNull();
     const getRoadmap = vi.spyOn(port, 'getRoadmap');
     store.openWithRoadmap(COURSE_SEED_ID, roadmap!);
 

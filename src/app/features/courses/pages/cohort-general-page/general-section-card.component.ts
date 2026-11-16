@@ -111,7 +111,8 @@ export class GeneralSectionCardComponent {
   readonly isDragging = input(false);
   /** Published resources per section id, read once by the page; null while they load. */
   readonly resourceCounts = input<ReadonlyMap<string, number> | null>(null);
-  readonly contentsBySection = input<ReadonlyMap<string, readonly CourseContent[]> | null>(null);
+  /** Contents of every section read once by the page; see the resources container. */
+  readonly contentsBySection = input<ReadonlyMap<string, readonly CourseContent[]> | null>();
   /** Opens or closes all root sections when the overview page requests a bulk action. */
   readonly bulkExpanded = input<boolean | null>(null);
 
@@ -126,6 +127,8 @@ export class GeneralSectionCardComponent {
   readonly action = output<SectionCardAction>();
   /** Student requested toggling the backend-persisted completion of this node. */
   readonly completionRequested = output<SectionResponse>();
+  /** A material changed while the page supplies the contents: the page reads them again. */
+  readonly contentsChanged = output<void>();
   /** Manual toggle overrides by section id: preserved when reordering or refreshing. */
   private readonly userOverrides = signal<Record<string, boolean>>({});
 

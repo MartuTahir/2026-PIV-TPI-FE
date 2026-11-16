@@ -359,6 +359,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
                   [collapsedForStudent]="isStudent() && section.id !== currentSectionId()"
                   (action)="handleSectionAction($event.section, $event.item)"
                   (completionRequested)="toggleSectionCompletion($event)"
+                  (contentsChanged)="reloadSectionContents()"
                 />
               </div>
             }
@@ -878,14 +879,23 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     () => this.allSections().map(section => section.id),
   );
 
-  /** Shares the overview's section reads with the expanded resource cards. */
-  readonly contentsBySection = computed<ReadonlyMap<string, readonly CourseContent[]> | null>(
-    () => {
-      if (this.sectionContents.error()) return null;
-      const contents = this.sectionContents.value();
-      return contents ? new Map(Object.entries(contents)) : null;
-    },
-  );
+  /**
+   * Shares the overview's section reads with the expanded resource cards, so they do not repeat
+   * them: `null` while loading. After a failure it is `undefined` and each card reads its own
+   * files, with its own retry.
+   */
+  readonly contentsBySection = computed<
+    ReadonlyMap<string, readonly CourseContent[]> | null | undefined
+  >(() => {
+    if (this.sectionContents.error()) return undefined;
+    const contents = this.sectionContents.value();
+    return contents ? new Map(Object.entries(contents)) : null;
+  });
+
+  /** A card deleted or published a material: read the shared contents (and counts) again. */
+  reloadSectionContents(): void {
+    this.sectionContents.reload();
+  }
 
   /** Published resources per section id; null while they load or after a failure. */
   readonly resourceCounts = computed<ReadonlyMap<string, number> | null>(() => {

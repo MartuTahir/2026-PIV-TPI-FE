@@ -221,6 +221,7 @@
         [completionChecked]="section().isCompleted ?? false"
         [completionDisabled]="isCompletionPending(section())"
         (completionRequested)="completionRequested.emit(section())"
+        (contentsChanged)="contentsChanged.emit()"
       />
       @if (canWrite()) {
         <div class="content-actions">
