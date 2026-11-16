@@ -1580,7 +1580,10 @@
           </generic-button>
         }
         <generic-button size="sm" [disabled]="saveBlocked()" (click)="save()">
-          {{ (saving() ? 'courses.htmlPage.saving' : 'entityEditor.save') | t }}
+          {{
+            saveLabelOverride() ??
+              ((saving() ? 'courses.htmlPage.saving' : 'entityEditor.save') | t)
+          }}
         </generic-button>
       }
     }

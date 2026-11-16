@@ -570,6 +570,92 @@ describe('RoadmapStore', () => {
     });
   });
 
+  describe('addActivityAt() awaitReload (several nodes in a row at the end)', () => {
+    const reading: NewActivity = {
+      name: 'Lectura nueva',
+      type: 'theory',
+      isMandatory: true,
+      allowedRetries: 1,
+    };
+
+    it('calls onOk only after the reload finishes, so the next add gets the next sort_order', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const realGetRoadmap = port.getRoadmap.bind(port);
+      const reloadAnswer = new Subject<Roadmap>();
+      const getRoadmap = vi.spyOn(port, 'getRoadmap').mockReturnValue(reloadAnswer);
+      const addActivity = vi.spyOn(port, 'addActivity');
+      const events: string[] = [];
+
+      const second = (): void =>
+        store.addActivityAt(
+          section.id,
+          { ...reading, name: 'Segunda' },
+          '__end',
+          () => events.push('second ok'),
+          () => events.push('second error'),
+          undefined,
+          { silent: true, awaitReload: true },
+        );
+      store.addActivityAt(
+        section.id,
+        { ...reading, name: 'Primera' },
+        '__end',
+        () => {
+          events.push('first ok');
+          second();
+        },
+        () => events.push('first error'),
+        undefined,
+        { silent: true, awaitReload: true },
+      );
+
+      // The reload of the first add has not answered: nobody was told, and the second did not start.
+      expect(getRoadmap).toHaveBeenCalledTimes(1);
+      expect(events).toEqual([]);
+      expect(addActivity).toHaveBeenCalledTimes(1);
+
+      getRoadmap.mockImplementation(realGetRoadmap);
+      realGetRoadmap(COURSE_SEED_ID).subscribe(roadmap => reloadAnswer.next(roadmap));
+
+      expect(events).toEqual(['first ok', 'second ok']);
+      const orders = addActivity.mock.calls.map(call => call[3]!);
+      expect(orders[1]).toBe(orders[0] + 1);
+      const names = (store.sectionById(section.id)?.activities ?? []).map(a => a.name);
+      expect(names.slice(-2)).toEqual(['Primera', 'Segunda']);
+    });
+
+    it('still reports the node when the reload fails', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(throwError(() => new Error('down')));
+      let closed = false;
+
+      store.addActivityAt(
+        section.id,
+        reading,
+        '__end',
+        () => (closed = true),
+        undefined,
+        undefined,
+        { awaitReload: true },
+      );
+
+      expect(closed).toBe(true);
+    });
+
+    it('without the option does not wait for the reload', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(new Subject<Roadmap>());
+      let closed = false;
+
+      store.addActivityAt(section.id, reading, '__end', () => (closed = true));
+
+      expect(closed).toBe(true);
+    });
+  });
+
   describe('addActivityAt() (choose the position of a new node)', () => {
     const reading: NewActivity = {
       name: 'Lectura nueva',

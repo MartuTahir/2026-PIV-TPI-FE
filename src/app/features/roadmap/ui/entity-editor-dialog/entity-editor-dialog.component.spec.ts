@@ -3673,6 +3673,62 @@ describe('EntityEditorDialogComponent — icon of the node', () => {
     expect(firstStep).not.toContain(es.entityEditor.wizard.previous);
   });
 
+  it('in batch mode asks the page for the step instead of changing the tab', async () => {
+    await open();
+    fixture.componentRef.setInput('batchMode', true);
+    const requested: string[] = [];
+    component.stepRequested.subscribe(id => requested.push(id));
+
+    component.nextStep();
+    expect(requested).toEqual(['availability']);
+    expect(component.activeTab()).toBe('identity');
+
+    component.onTabChange('availability');
+    expect(requested).toEqual(['availability', 'availability']);
+    expect(component.activeTab()).toBe('identity');
+
+    component.activeTab.set('availability');
+    component.previousStep();
+    expect(requested[2]).toBe('identity');
+    expect(component.activeTab()).toBe('availability');
+  });
+
+  it('outside batch mode changes the tab and never emits stepRequested', async () => {
+    await open();
+    let emitted = false;
+    component.stepRequested.subscribe(() => (emitted = true));
+
+    component.onTabChange('availability');
+    expect(component.activeTab()).toBe('availability');
+    component.previousStep();
+
+    expect(component.activeTab()).toBe('identity');
+    expect(emitted).toBe(false);
+  });
+
+  it('shows the label override on the save button instead of the usual one', async () => {
+    await open();
+    component.nextStep();
+    fixture.componentRef.setInput('saveLabelOverride', 'Crear 3 nodos');
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Crear 3 nodos');
+    expect(text).not.toContain(es.entityEditor.save);
+  });
+
+  it('exposes the same result that saving emits', async () => {
+    await open();
+    component.challengeId.set('c1');
+    component.nextStep();
+    let saved: unknown;
+    component.saveResult.subscribe(result => (saved = result));
+
+    component.save();
+
+    expect(saved).toEqual(component.snapshot());
+  });
+
   it('does not move forward while the node has no title', async () => {
     await open();
     component.title.set('');

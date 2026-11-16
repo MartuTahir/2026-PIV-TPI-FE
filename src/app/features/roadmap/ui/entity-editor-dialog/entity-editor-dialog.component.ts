@@ -607,6 +607,15 @@ export class EntityEditorDialogComponent implements OnInit {
   /** The reading comes back from uploading its resource: link it once it is listed. */
   readonly pendingLink = input<PendingLink | null>(null);
 
+  /**
+   * Batch mode: the page owns the steps, so a step change is asked for through `stepRequested`
+   * instead of changing `activeTab` here.
+   */
+  readonly batchMode = input(false);
+  readonly stepRequested = output<NodeEditorTab>();
+  /** Replaces the label of the save button when set. */
+  readonly saveLabelOverride = input<string | null>(null);
+
   readonly saveResult = output<EditorResult>();
   /** The teacher leaves to upload the resource: carries what was typed, to come back to it. */
   readonly addResource = output<EditorResult>();
@@ -1536,14 +1545,23 @@ export class EntityEditorDialogComponent implements OnInit {
       editor.save();
       return;
     }
-    this.activeTab.set(tab.id as NodeEditorTab);
+    this.goToTab(tab.id as NodeEditorTab);
+  }
+
+  /** Changes the step here, or asks the page to do it in batch mode. */
+  private goToTab(id: NodeEditorTab): void {
+    if (this.batchMode()) {
+      this.stepRequested.emit(id);
+      return;
+    }
+    this.activeTab.set(id);
   }
 
   /** The inline repository editor has saved its selection at the pinned commit. */
   onRepositorySaved(): void {
     const next = this.pendingRepositoryTab;
     this.pendingRepositoryTab = null;
-    if (next) this.activeTab.set(next);
+    if (next) this.goToTab(next);
     if (this.pendingRepositoryNodeSave) {
       this.pendingRepositoryNodeSave = false;
       queueMicrotask(() => this.save());
@@ -1562,7 +1580,7 @@ export class EntityEditorDialogComponent implements OnInit {
   previousStep(): void {
     if (this.isFirstStep()) return;
     const previous = this.tabs()[this.stepIndex() - 1];
-    if (previous) this.activeTab.set(previous.id as NodeEditorTab);
+    if (previous) this.goToTab(previous.id as NodeEditorTab);
   }
 
   /** Label of a tab by id, so a panel heading reads exactly like the tab that opened it. */
@@ -4531,7 +4549,7 @@ export class EntityEditorDialogComponent implements OnInit {
   }
 
   /** What the form holds right now, as the host saves it. */
-  private snapshot(): EditorResult {
+  snapshot(): EditorResult {
     return {
       title: this.title().trim(),
       description: this.description(),
