@@ -56,6 +56,7 @@ import {
   type ItemKind,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, type I18nParams, TPipe } from '../../../../core/i18n';
@@ -409,6 +410,7 @@ const NOTHING_SAVED: Progress = {
     GenericIconPickerPreview,
     GenericModal,
     GenericPageLoading,
+    OverlayFocusDirective,
     GenericSectionCard,
     GenericSegmented,
     GenericSelect,
