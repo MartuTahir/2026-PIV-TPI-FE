@@ -8,41 +8,63 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   output,
-  OutputEmitterRef,
   signal,
 } from '@angular/core';
 
 import {
-  GenericButton,
   GenericCallout,
   GenericCard,
   GenericEmptyState,
+  GenericListItem,
+  GenericPagination,
   GenericSkeleton,
   GenericTitle,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { TPipe } from '../../../../../../core/i18n';
+import {
+  MAX_PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  persistedViewPageSize,
+} from '../../../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 import { SurveyComment } from '../../data-access/survey-comments.models';
+
+/** Storage key for the per-screen layout preference; falls back to the System Settings default. */
+export const SURVEY_COMMENTS_VIEW_KEY = 'tpi.view.admin.kpiComments';
+
+/** Storage key suffix for per-view page sizes, synced with the System Settings default list limit. */
+export const SURVEY_COMMENTS_PAGE_SIZE_KEY = 'admin.kpiComments';
 
 /**
  * The open comments of a survey, anonymous: only the text of each one under the question it
- * answers, in the order given (the service mixes it), with no author, date or number, since any of
- * them would tell apart who wrote it. T02 answers nothing until the survey is closed and enough
- * students answered it, so an empty list is explained instead of shown bare. Presentational: it
- * asks for more or for a retry with outputs and the container does the reading.
+ * answers, in the order given (the service mixes all cohort comments once up front so order never
+ * leaks recency), with no author, date or number. T02 answers nothing until the survey is closed
+ * and enough students answered it, so an empty list is explained instead of shown bare.
+ * Supports cards/list view toggle and pagination synchronized with System Settings preferences.
  */
 @Component({
   selector: 'app-survey-comments',
   imports: [
+    AnnouncePaginationDirective,
     ErrorStateComponent,
-    GenericButton,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
+    GenericListItem,
+    GenericPagination,
     GenericSkeleton,
     GenericTitle,
+    GenericViewToggle,
     TPipe,
   ],
   templateUrl: './survey-comments.component.html',
@@ -50,7 +72,7 @@ import { SurveyComment } from '../../data-access/survey-comments.models';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SurveyCommentsComponent {
-  /** Comments read so far. */
+  /** Shuffled comments loaded for the cohort. */
   readonly comments = input.required<SurveyComment[]>();
 
   /** Whether a page is on its way. */
@@ -59,67 +81,104 @@ export class SurveyCommentsComponent {
   /** Whether the last request failed. */
   readonly hasError = input(false);
 
-  /** Whether there may be another page. */
-  readonly hasMore = input(false);
-
-  /** Whether the first page already arrived, empty or not. */
+  /** Whether the cohort comments already finished loading, empty or not. */
   readonly loaded = input(false);
 
   /** Whether older comments were left out because there were more than could be read. */
   readonly truncated = input(false);
 
-  /** The person asks for the next page. */
-  readonly loadMore = output<void>();
-
-  /** The person asks again for the page that failed. */
+  /** The user requests a retry after an error. */
   readonly retry = output<void>();
 
-  /** The question of the comments, named once above them: every comment of a page answers the same one. */
+  /** Cards or list layout, initialized from the per-screen choice or System Settings default. */
+  readonly viewMode = signal<ViewMode>(readPersistedViewMode(SURVEY_COMMENTS_VIEW_KEY, 'cards'));
+
+  /** Items per page for the active view; list view inherits the System Settings default limit. */
+  readonly pageSize = persistedViewPageSize(() => this.viewMode(), SURVEY_COMMENTS_PAGE_SIZE_KEY);
+
+  /** Shared options for the active layout, offered alongside custom page sizes. */
+  protected readonly pageSizeOptions = computed<number[]>(() =>
+    this.viewMode() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+  );
+
+  protected readonly maxPageSize = MAX_PAGE_SIZE;
+
+  /** Zero-based current page; resets to the first page when comments or page size change. */
+  readonly page = linkedSignal({
+    source: () => ({ comments: this.comments(), size: this.pageSize() }),
+    computation: () => 0,
+  });
+
+  protected readonly total = computed(() => this.comments().length);
+
+  protected readonly visibleComments = computed(() => {
+    const size = this.pageSize();
+    const start = this.page() * size;
+    return this.comments().slice(start, start + size);
+  });
+
+  protected readonly showPagination = computed(
+    () => this.total() > this.pageSizeOptions()[0] || this.total() > this.pageSize(),
+  );
+
+  /** The question of the comments, named once above them: every comment answers the same one. */
   protected readonly question = computed(() => this.comments()[0]?.questionText ?? '');
 
-  /**
-   * What the last page added and how many are shown now, for the screen reader; null until a page is
-   * asked for. The total keeps two equal pages from leaving the same text, which is not announced twice.
-   */
-  protected readonly announced = signal<{ count: number; total: number } | null>(null);
+  /** Count announced to assistive technology after recovering from an initial load error. */
+  protected readonly announcedCount = signal<number | null>(null);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
-  /** Comments there were when a page was asked for, or null: the first new one gets the focus. */
-  private readonly focusFrom = signal<number | null>(null);
+  /** Whether a user-triggered retry is waiting to move focus once results render. */
+  private readonly pendingRetryFocus = signal(false);
 
   constructor() {
     effect(() => {
-      // All read up front: the effect must wake up when the retry ends, with comments or without.
-      const total = this.comments().length;
-      const from = this.focusFrom();
+      const count = this.comments().length;
+      const pending = this.pendingRetryFocus();
       const failed = this.hasError();
       const loaded = this.loaded();
-      if (from === null) return;
+      if (!pending) return;
       if (failed) {
-        // The retry failed again: its button is back, and a pending focus must not fire on a later load.
-        this.focusFrom.set(null);
+        this.pendingRetryFocus.set(false);
         return;
       }
       if (!loaded) return;
-      this.focusFrom.set(null);
-      if (total > from) this.announced.set({ count: total - from, total });
-      // The button the person pressed goes away (with the last page, or while the retry loads): without
-      // this the focus falls to the body. With nothing new it goes to the block, so reading goes on there.
-      afterNextRender(
-        () =>
-          (total > from
-            ? this.host.nativeElement.querySelectorAll<HTMLElement>('li')[from]
-            : this.host.nativeElement.querySelector<HTMLElement>('.survey-comments')
-          )?.focus(),
-        { injector: this.injector },
-      );
+      this.pendingRetryFocus.set(false);
+      if (count > 0) this.announcedCount.set(count);
+      afterNextRender(() => this.focusFirstOrBlock(count > 0), { injector: this.injector });
     });
   }
 
-  protected ask(output: OutputEmitterRef<void>): void {
-    this.focusFrom.set(this.comments().length);
-    output.emit();
+  protected changeViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    persistViewMode(SURVEY_COMMENTS_VIEW_KEY, mode);
+  }
+
+  protected changePage(nextPage: number): void {
+    this.page.set(nextPage);
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('.survey-comments')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  protected changePageSize(nextSize: number): void {
+    this.pageSize.set(nextSize);
+  }
+
+  protected askRetry(): void {
+    this.pendingRetryFocus.set(true);
+    this.retry.emit();
+  }
+
+  private focusFirstOrBlock(hasComments: boolean): void {
+    const root = this.host.nativeElement;
+    const target = hasComments
+      ? (root.querySelector<HTMLElement>('.comment-card-item, .comment-row') ??
+        root.querySelector<HTMLElement>('.survey-comments'))
+      : root.querySelector<HTMLElement>('.survey-comments');
+    target?.focus();
   }
 }

@@ -18,11 +18,9 @@ describe('SurveyCommentsBlockComponent', () => {
     comments: ReturnType<typeof signal<SurveyComment[]>>;
     isLoading: ReturnType<typeof signal<boolean>>;
     hasError: ReturnType<typeof signal<boolean>>;
-    hasMore: ReturnType<typeof signal<boolean>>;
     hasLoaded: ReturnType<typeof signal<boolean>>;
     isTruncated: ReturnType<typeof signal<boolean>>;
     load: ReturnType<typeof vi.fn>;
-    loadMore: ReturnType<typeof vi.fn>;
     retry: ReturnType<typeof vi.fn>;
   };
 
@@ -35,11 +33,9 @@ describe('SurveyCommentsBlockComponent', () => {
       comments: signal<SurveyComment[]>([]),
       isLoading: signal(false),
       hasError: signal(false),
-      hasMore: signal(false),
       hasLoaded: signal(false),
       isTruncated: signal(false),
       load: vi.fn(),
-      loadMore: vi.fn(),
       retry: vi.fn(),
     };
     await TestBed.configureTestingModule({
@@ -70,7 +66,6 @@ describe('SurveyCommentsBlockComponent', () => {
 
   it('gives the comments block what the service has read', () => {
     service.comments.set([{ questionText: '¿Qué mejorarías?', text: 'Más ejemplos.' }]);
-    service.hasMore.set(true);
     service.hasLoaded.set(true);
     service.isLoading.set(true);
     service.isTruncated.set(true);
@@ -79,17 +74,14 @@ describe('SurveyCommentsBlockComponent', () => {
     expect(block().comments()).toEqual([
       { questionText: '¿Qué mejorarías?', text: 'Más ejemplos.' },
     ]);
-    expect(block().hasMore()).toBe(true);
     expect(block().loaded()).toBe(true);
     expect(block().loading()).toBe(true);
     expect(block().truncated()).toBe(true);
   });
 
-  it('asks the service for more and for a retry when the block does', () => {
-    block().loadMore.emit();
+  it('asks the service for a retry when the block does', () => {
     block().retry.emit();
 
-    expect(service.loadMore).toHaveBeenCalledOnce();
     expect(service.retry).toHaveBeenCalledOnce();
   });
 });

@@ -34,6 +34,31 @@ interface CommentItemResponse {
   textValue?: string | null;
 }
 
+/** Paged envelope returned by T02 after the paginated comments endpoint update. */
+interface CommentPageResponse {
+  content?: CommentItemResponse[];
+  page?: number;
+  totalPages?: number;
+}
+
+type CommentsApiResponse = CommentItemResponse[] | CommentPageResponse;
+
+/** Normalizes both legacy array responses and Spring-paged responses from T02. */
+function extractPage(response: CommentsApiResponse | null | undefined): {
+  items: CommentItemResponse[];
+  hasMore: boolean;
+} {
+  if (Array.isArray(response)) {
+    return { items: response, hasMore: response.length >= COMMENTS_PAGE_SIZE };
+  }
+  const items = Array.isArray(response?.content) ? response.content : [];
+  const hasMore =
+    typeof response?.totalPages === 'number' && typeof response?.page === 'number'
+      ? response.page + 1 < response.totalPages
+      : items.length >= COMMENTS_PAGE_SIZE;
+  return { items, hasMore };
+}
+
 /**
  * The items in a random order. T02 sends the comments newest first, and that order tells which
  * student answered last, so the whole list is mixed before any of it is shown: mixing each page
@@ -53,10 +78,10 @@ function shuffled<T>(items: readonly T[]): T[] {
 
 /**
  * Open comments of the survey of one cohort. It reads every page from T02 before showing anything,
- * mixes the whole list and then reveals it {@link COMMENTS_PAGE_SIZE} at a time without asking again,
- * so the position of a comment says nothing about when it was written. Provide it where it is used,
- * so the comments live as long as that screen. It keeps what each comment says and the question,
- * never who or when (see {@link SurveyComment}).
+ * then mixes the whole list once so the position of a comment says nothing about when it was
+ * written. Client-side pagination then slices from that shuffled collection. Provide it where it
+ * is used, so the comments live as long as that screen. It keeps what each comment says and the
+ * question, never who or when (see {@link SurveyComment}).
  */
 @Injectable()
 export class SurveyCommentsService {
@@ -72,11 +97,10 @@ export class SurveyCommentsService {
   private readonly commentsState = signal<SurveyComment[]>([]);
   private readonly loadingState = signal(false);
   private readonly errorState = signal(false);
-  private readonly moreState = signal(false);
   private readonly loadedState = signal(false);
   private readonly truncatedState = signal(false);
 
-  /** Comments shown so far, out of a list that was mixed as a whole. */
+  /** All comments loaded for the cohort, shuffled as a whole once fetched. */
   readonly comments = this.commentsState.asReadonly();
 
   /** Whether pages are still being read from T02. */
@@ -84,9 +108,6 @@ export class SurveyCommentsService {
 
   /** Whether the last request failed. */
   readonly hasError = this.errorState.asReadonly();
-
-  /** Whether there are comments read that are not shown yet. */
-  readonly hasMore = this.moreState.asReadonly();
 
   /** Whether every page of the cohort was read. */
   readonly hasLoaded = this.loadedState.asReadonly();
@@ -111,19 +132,11 @@ export class SurveyCommentsService {
     this.read = [];
     this.commentsState.set([]);
     this.errorState.set(false);
-    this.moreState.set(false);
     this.loadedState.set(false);
     this.truncatedState.set(false);
     this.loadingState.set(false);
     if (isCohortId(cohortId)) {
       this.requestNextPage();
-    }
-  }
-
-  /** Shows the next {@link COMMENTS_PAGE_SIZE} comments of the ones already read. */
-  loadMore(): void {
-    if (this.moreState()) {
-      this.reveal();
     }
   }
 
@@ -142,12 +155,12 @@ export class SurveyCommentsService {
     this.loadingState.set(true);
     this.errorState.set(false);
     this.inFlight = this.http
-      .get<CommentItemResponse[]>(surveyCommentsEndpoint(cohortId), {
+      .get<CommentsApiResponse>(surveyCommentsEndpoint(cohortId), {
         params: { page: this.nextPage, size: COMMENTS_PAGE_SIZE },
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .subscribe({
-        next: items => this.accept(items ?? []),
+        next: response => this.accept(response),
         error: () => {
           this.loadingState.set(false);
           this.errorState.set(true);
@@ -155,27 +168,21 @@ export class SurveyCommentsService {
       });
   }
 
-  private accept(items: CommentItemResponse[]): void {
+  private accept(response: CommentsApiResponse | null | undefined): void {
+    const { items, hasMore } = extractPage(response);
     const page = items
       .map(item => ({ questionText: item.questionText ?? '', text: (item.textValue ?? '').trim() }))
       .filter(comment => comment.text !== '');
     this.read.push(...page);
     this.nextPage++;
-    const full = items.length >= COMMENTS_PAGE_SIZE;
-    if (full && this.nextPage < MAX_COMMENT_PAGES) {
+    if (hasMore && this.nextPage < MAX_COMMENT_PAGES) {
       this.requestNextPage();
       return;
     }
-    this.truncatedState.set(full);
+    this.truncatedState.set(hasMore);
     this.read = shuffled(this.read);
+    this.commentsState.set(this.read);
     this.loadedState.set(true);
     this.loadingState.set(false);
-    this.reveal();
-  }
-
-  private reveal(): void {
-    const total = Math.min(this.commentsState().length + COMMENTS_PAGE_SIZE, this.read.length);
-    this.commentsState.set(this.read.slice(0, total));
-    this.moreState.set(total < this.read.length);
   }
 }

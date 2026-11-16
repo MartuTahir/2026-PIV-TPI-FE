@@ -63,6 +63,9 @@ const STAR_KEYS = ['1', '2', '3', '4', '5'];
 /** Height in pixels of the charts: without it the kit stretches them to the width of the page. */
 const CHART_HEIGHT = 240;
 
+/** Fixed height in pixels of each chart view (drawing + caption), so both side-by-side blocks stay aligned across views. */
+const CHART_VIEW_HEIGHT = 293;
+
 /** NPS scores of each group, as the Backoffice counts them: promoters 9-10, passives 7-8, detractors 1-6. */
 const NPS_PROMOTER_SCORES = ['9', '10'];
 const NPS_PASSIVE_SCORES = ['7', '8'];
@@ -139,11 +142,11 @@ export class KpiDashboardPageComponent {
 
   private readonly dateRange = createLinkedDateRange(this.defaultRange);
 
-  /** Star keys of the distribution. */
-  readonly stars = STAR_KEYS;
-
   /** Height of the star chart and of the NPS chart. */
   protected readonly chartHeight = CHART_HEIGHT;
+
+  /** Shared view height of both charts across bar, donut, horizontal and table modes. */
+  protected readonly chartViewHeight = CHART_VIEW_HEIGHT;
 
   /** Formatters of the KPI values, shared with the course cards. */
   readonly formatPercent = formatPercent;

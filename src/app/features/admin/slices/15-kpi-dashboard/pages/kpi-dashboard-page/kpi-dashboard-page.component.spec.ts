@@ -196,15 +196,25 @@ describe('KpiDashboardPageComponent', () => {
       ]);
     });
 
-    it('gives both charts a fixed height, so they do not stretch to the width of the page', () => {
+    it('gives both charts a fixed height and shared view height so they stay aligned across views', () => {
       kpi.set({ ...PLATFORM_KPI, nps: NPS });
       fixture.detectChanges();
 
       expect(charts().map(chart => chart.height())).toEqual([240, 240]);
+      expect(charts().map(chart => chart.viewHeight())).toEqual([293, 293]);
     });
 
-    it('keeps the list of stars as the text alternative of the chart', () => {
-      expect(host().querySelectorAll('.star-distribution .star-row')).toHaveLength(5);
+    it('removes the duplicate star list and pairs star and NPS charts inside the charts container', () => {
+      kpi.set({ ...PLATFORM_KPI, nps: NPS });
+      fixture.detectChanges();
+
+      expect(host().querySelector('dl.star-distribution')).toBeNull();
+      expect(
+        host().querySelector('.kpi-charts > .kpi-distribution app-dashboard-accessible-chart'),
+      ).not.toBeNull();
+      expect(
+        host().querySelector('.kpi-charts > .kpi-nps app-dashboard-accessible-chart'),
+      ).not.toBeNull();
     });
 
     it('draws no chart while the distribution is hidden', () => {
@@ -239,6 +249,7 @@ describe('KpiDashboardPageComponent', () => {
       fixture.detectChanges();
 
       expect(charts()).toHaveLength(1);
+      expect(host().querySelector('.kpi-nps')).toBeNull();
     });
   });
 
@@ -329,12 +340,39 @@ describe('KpiDashboardPageComponent', () => {
       }
     });
 
+    it('adds the NPS distribution help beside its heading when the NPS chart is visible', () => {
+      kpi.set({
+        ...PLATFORM_KPI,
+        nps: {
+          score: 60,
+          promotersPct: 70,
+          passivesPct: 20,
+          detractorsPct: 10,
+          responses: 50,
+          distribution: { '1': 2, '6': 3, '7': 4, '8': 6, '9': 10, '10': 25 },
+        },
+      });
+      fixture.detectChanges();
+
+      expect(labels()).toEqual([
+        'Ayuda: KPIs de satisfacción',
+        'Ayuda: Distribución por estrellas',
+        'Ayuda: Distribución del NPS',
+      ]);
+      const npsTrigger = host().querySelector<HTMLButtonElement>(
+        '.kpi-nps > .title-row app-help-hint button[aria-haspopup]',
+      );
+      expect(npsTrigger).not.toBeNull();
+      expect(npsTrigger?.closest('h1, h2, h3, legend, label, [role="heading"]')).toBeNull();
+    });
+
     it('leaves the date fields without a heading or a help, as the backend applies no period', () => {
-      // GIVEN the toolbar of the dates
-      const toolbar = host().querySelector('.export-toolbar');
+      // GIVEN the toolbar of the filters and dates
+      const toolbar = host().querySelector('.course-actions');
 
       // WHEN / THEN
       expect(toolbar).not.toBeNull();
+      expect(toolbar?.querySelectorAll('generic-input').length).toBe(2);
       expect(toolbar?.querySelector('[role="heading"]')).toBeNull();
       expect(toolbar?.querySelector('app-help-hint')).toBeNull();
     });
@@ -421,12 +459,9 @@ describe('KpiDashboardPageComponent', () => {
     expect(host().querySelector('.title-row app-help-hint')).not.toBeNull();
   });
 
-  it('writes the star in the singular only for the first row of the distribution', () => {
-    const rows = Array.from(host().querySelectorAll('.star-row dt')).map(term =>
-      (term.textContent ?? '').trim(),
-    );
-
-    expect(rows).toEqual([
+  it('writes the star in the singular only for the first entry of the distribution', () => {
+    expect(host().querySelector('.star-distribution')).toBeNull();
+    expect(component.starChartPoints().map(point => point.label)).toEqual([
       '1 estrella',
       '2 estrellas',
       '3 estrellas',
@@ -435,11 +470,11 @@ describe('KpiDashboardPageComponent', () => {
     ]);
   });
 
-  it('renders the distribution values while the KPI is available', () => {
-    const values = Array.from(host().querySelectorAll('.star-row dd')).map(value =>
-      (value.textContent ?? '').trim(),
+  it('renders the distribution values in the chart while the KPI is available', () => {
+    const chartSvg = host().querySelector('.kpi-distribution svg[role="img"]');
+    expect(chartSvg?.getAttribute('aria-label')).toBe(
+      '1 estrella 12, 2 estrellas 18, 3 estrellas 40, 4 estrellas 80, 5 estrellas 150',
     );
-    expect(values).toEqual(['12', '18', '40', '80', '150']);
   });
 
   it('hides the distribution while the KPI is hidden by anonymity', () => {
@@ -447,7 +482,6 @@ describe('KpiDashboardPageComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('.kpi-distribution')).toBeNull();
-    expect(host().querySelectorAll('.star-row').length).toBe(0);
   });
 
   it('shows skeleton cards and says it is loading while the KPIs load without data yet', () => {
@@ -543,7 +577,6 @@ describe('KpiDashboardPageComponent', () => {
       fixture.detectChanges();
 
       expect(host().querySelector('.kpi-distribution')).toBeNull();
-      expect(host().querySelectorAll('.star-row').length).toBe(0);
     });
 
     it.each([
@@ -589,7 +622,7 @@ describe('KpiDashboardPageComponent', () => {
 
       it('shows the empty state and no date toolbar, course picker or download menu', () => {
         expect(host().textContent).toContain('Sin datos todavía');
-        expect(host().querySelector('.export-toolbar')).toBeNull();
+        expect(host().querySelector('.course-actions')).toBeNull();
         expect(host().querySelector('app-course-picker')).toBeNull();
         expect(host().querySelector('app-kpi-export-menu')).toBeNull();
       });
@@ -900,10 +933,11 @@ describe('KpiDashboardPageComponent', () => {
       const picker = (): HTMLElement | null => host().querySelector('app-course-picker');
       const csvButtons = (): NodeListOf<Element> => host().querySelectorAll('app-kpi-export-menu');
       const periodInputs = (): NodeListOf<Element> =>
-        host().querySelectorAll('.export-toolbar generic-input');
+        host().querySelectorAll('.course-actions generic-input');
 
-      it('offers the course picker and a single download menu in General, below the tabs', () => {
+      it('offers the course picker, period fields and a single download menu centered in General, below the tabs', () => {
         expect(picker()).not.toBeNull();
+        expect(periodInputs().length).toBe(2);
         expect(csvButtons().length).toBe(1);
 
         // The tab row must not jump when the picker comes and goes, so the picker sits under it.
@@ -913,19 +947,20 @@ describe('KpiDashboardPageComponent', () => {
         );
       });
 
-      it('leaves only the period and the cards in Cursos', () => {
+      it('leaves only the cards in Cursos', () => {
         openTab('Cursos');
 
         expect(picker()).toBeNull();
+        expect(periodInputs().length).toBe(0);
         expect(csvButtons().length).toBe(2);
-        expect(periodInputs().length).toBe(2);
       });
 
-      it('brings the picker and the download menu back in General', () => {
+      it('brings the picker, period fields and the download menu back in General', () => {
         openTab('Cursos');
         openTab('General');
 
         expect(picker()).not.toBeNull();
+        expect(periodInputs().length).toBe(2);
         expect(csvButtons().length).toBe(1);
       });
     });
@@ -1055,12 +1090,17 @@ describe('KpiDashboardPageComponent', () => {
       });
 
       it('translates the distribution by stars', () => {
-        const rows = Array.from(host().querySelectorAll('.star-row dt')).map(term =>
-          (term.textContent ?? '').trim(),
-        );
-
         expect(host().textContent).toContain('Distribution by stars');
-        expect(rows).toEqual(['1 star', '2 stars', '3 stars', '4 stars', '5 stars']);
+        expect(component.starChartPoints().map(point => point.label)).toEqual([
+          '1 star',
+          '2 stars',
+          '3 stars',
+          '4 stars',
+          '5 stars',
+        ]);
+        expect(
+          host().querySelector('.kpi-distribution svg[role="img"]')?.getAttribute('aria-label'),
+        ).toBe('1 star 12, 2 stars 18, 3 stars 40, 4 stars 80, 5 stars 150');
       });
 
       it('translates the warnings, the load error and its retry', () => {

@@ -26,35 +26,39 @@
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-1);
+  min-width: 0;
 }
 
-/* The picker and the CSV of the course on screen: the "General" tab only. */
+/* The picker, period inputs, and CSV menu centered and aligned along the 38px control row. */
 .course-actions {
   display: flex;
   align-items: flex-end;
+  justify-content: center;
   flex-wrap: wrap;
   gap: var(--space-3);
 }
 
 .course-filter {
   flex: 1 1 16rem;
-  max-width: 28rem;
-}
-
-.export-toolbar {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  padding: var(--space-4);
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
+  max-width: min(100%, 24rem);
 }
 
 .toolbar-field {
   min-width: 10rem;
-  flex: 1 1 12rem;
+  flex: 0 1 12rem;
+  max-width: 100%;
+}
+
+.export-action {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.period-error {
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
 }
 
 .tab-panel {
@@ -90,32 +94,29 @@
   gap: var(--space-3);
 }
 
+.kpi-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
 .kpi-distribution,
 .kpi-nps {
   display: grid;
+  grid-template-rows: auto 1fr;
   gap: var(--space-2);
+  min-width: 0;
 }
 
-.star-distribution {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-}
+/* On desktop, pair the two charts side by side and share their title/chart row tracks so both charts start aligned. */
+@media (width >= 60rem) {
+  .kpi-charts:has(> .kpi-nps) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
-.star-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
-}
-
-.star-row dt {
-  color: var(--tpi-text-secondary);
-}
-
-.star-row dd {
-  margin: 0;
-  font-weight: 600;
+  .kpi-charts:has(> .kpi-nps) > .kpi-distribution,
+  .kpi-charts:has(> .kpi-nps) > .kpi-nps {
+    grid-template-rows: subgrid;
+    grid-row: span 2;
+  }
 }

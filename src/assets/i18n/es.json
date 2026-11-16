@@ -12938,16 +12938,23 @@
       },
       "comments": {
         "title": "Opiniones",
-        "notice": "Las opiniones son anónimas, pero los textos pueden identificar a quien los escribió. Se muestran en orden aleatorio y sin fecha.",
+        "notice": "Las opiniones son anónimas: no se muestra quién las escribió. Se muestran en orden aleatorio y sin fecha.",
         "loading": "Cargando opiniones…",
         "empty": {
           "title": "Todavía no hay opiniones",
           "description": "Las opiniones aparecen cuando la encuesta cierra y hay suficientes respuestas."
         },
         "error": "No se pudieron cargar las opiniones. Revisá tu conexión.",
-        "moreError": "No se pudieron cargar más opiniones.",
-        "loadMore": "Cargar más opiniones",
-        "loadedMore": "Opiniones nuevas cargadas: {{ count }}. Total mostrado: {{ total }}.",
+        "loaded": "Opiniones cargadas: {{ count }}.",
+        "noun": "opiniones",
+        "listLabel": "Lista de opiniones",
+        "view": {
+          "label": "Vista de opiniones",
+          "cards": "Tarjetas",
+          "cardsTitle": "Ver como tarjetas",
+          "list": "Lista",
+          "listTitle": "Ver como lista"
+        },
         "truncated": "Hay más opiniones de las que se pueden leer: se muestran solo las 1000 más recientes."
       },
       "empty": {
@@ -13030,6 +13037,12 @@
           "step1": "Muestra cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas.",
           "step2": "Cuenta solo respuestas emitidas, sin abstenciones, y aparece cuando los porcentajes no están ocultos.",
           "staff": "Cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas, sin abstenciones. Aparece cuando los porcentajes no están ocultos."
+        },
+        "npsDistribution": {
+          "title": "Distribución del NPS",
+          "step1": "Muestra cuántas respuestas correspondieron a Promotores (puntajes 9 y 10), Pasivos (7 y 8) y Detractores (1 a 6).",
+          "step2": "Se cuenta en cantidad de respuestas y aparece solo cuando la encuesta cerró y alcanza el mínimo de respuestas (PAR-18, 5 por defecto).",
+          "staff": "Cantidad de respuestas por grupo: Promotores (9-10), Pasivos (7-8) y Detractores (1-6). Aparece cuando la encuesta cerró y alcanza el mínimo PAR-18."
         }
       }
     },
