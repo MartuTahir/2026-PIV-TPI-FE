@@ -2828,6 +2828,35 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.playerReaction()).toBeNull();
     });
 
+    it('shows no mark of right or wrong, no score and no review when the professor hides the correction', () => {
+      setReducedMotion(true);
+      const host = renderGraded(graded);
+      fixture.componentRef.setInput('correctionVisible', false);
+      walkway.tourDone.set(true);
+      fixture.detectChanges();
+
+      expect(walkway.outcomeOf(0)).toBeNull();
+      expect(bubbles(host).join(' ')).not.toMatch(/[✗½−]/);
+      expect(host.querySelector('.actor.cheer, .actor.shake')).toBeNull();
+      expect(host.querySelector('.tour-status')?.textContent?.trim()).toBe(
+        '¡Cuestionario completado!',
+      );
+      expect(host.querySelector('.finish-sign .finish-score')).toBeNull();
+      expect(host.querySelector('.finish-sign .finish-detail')).toBeNull();
+      expect(host.querySelector('.finish-sign .finish-back')).not.toBeNull();
+
+      walkway.seeDetail();
+      expect(walkway.reviewIndex()).toBeNull();
+
+      fixture.componentRef.setInput('correctionVisible', true);
+      fixture.detectChanges();
+      expect(walkway.outcomeOf(0)).not.toBeNull();
+      expect(host.querySelector('.tour-status')?.textContent).toContain('1 de 3 correctas');
+      expect(host.querySelector('.finish-sign .finish-detail')).not.toBeNull();
+      walkway.seeDetail();
+      expect(walkway.reviewIndex()).toBe(0);
+    });
+
     it('moves the camera back to the start, revealing each answer as its character reaches the middle of the screen', () => {
       const frames = queueFrames();
       const host = render('FREE', {}, 'PIRATE_ISLAND');

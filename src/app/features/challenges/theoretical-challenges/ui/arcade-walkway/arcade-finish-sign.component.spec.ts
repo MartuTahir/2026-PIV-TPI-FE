@@ -84,6 +84,30 @@ describe('ArcadeFinishSignComponent', () => {
     },
   );
 
+  it.each([false, true])(
+    'shows the score and the detail action only when the correction is visible (desert=%s)',
+    desert => {
+      fixture.componentRef.setInput('themedActions', desert);
+      fixture.componentRef.setInput('grade', '80,00');
+      const detail = vi.fn();
+      fixture.componentInstance.detail.subscribe(detail);
+      fixture.componentRef.setInput('correctionVisible', false);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.finish-score')).toBeNull();
+      expect(host.querySelector('.finish-detail')).toBeNull();
+      expect(host.querySelector('.finish-grade')?.textContent).toContain('80,00');
+      expect(host.querySelector('.finish-back')).not.toBeNull();
+
+      fixture.componentRef.setInput('correctionVisible', true);
+      fixture.detectChanges();
+      expect(host.querySelector('.finish-score')?.textContent).toContain('2 de 3 correctas');
+      host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
+      expect(detail).toHaveBeenCalledTimes(1);
+    },
+  );
+
   describe('rewards', () => {
     const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 

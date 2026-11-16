@@ -3326,6 +3326,36 @@ describe('AttemptPageComponent', () => {
         expect(page.arcadeLifeWait()).toBe(false);
       });
 
+      for (const { review, shown } of [
+        { review: { correctionVisible: false }, shown: false },
+        { review: { correctionVisible: true }, shown: true },
+      ]) {
+        it(`tells the walkway whether the professor shows the correction (shown=${shown})`, async () => {
+          service.view.mockReturnValue(
+            of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+          );
+          service.submit.mockReturnValue(
+            of({
+              ...open,
+              status: 'GRADED',
+              submitted: true,
+              grade: 66.67,
+              items: [{ itemVersionId: 7, pointsObtained: 66.67, pointsPossible: 100 }],
+            }),
+          );
+          service.review.mockReturnValue(of({ answersRevealed: true, questions: [], ...review }));
+          const page = render();
+          await settleArt();
+          fixture.detectChanges();
+
+          fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+          vi.advanceTimersByTime(ANIMATION_MS);
+          fixture.detectChanges();
+
+          expect(page.correctionVisible()).toBe(shown);
+        });
+      }
+
       it('keeps every mark waiting while the attempt is under review, the corrected ones too (#2547)', async () => {
         vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(
           of({ kind: 'timeout', retryable: true }),

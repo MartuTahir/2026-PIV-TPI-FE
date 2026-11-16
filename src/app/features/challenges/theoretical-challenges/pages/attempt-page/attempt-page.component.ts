@@ -656,6 +656,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
               [hasCourse]="courseLink() !== null"
               [gradeLabel]="gradeLabel()"
+              [correctionVisible]="correctionVisible() === true"
               [reward]="confirmedReward()"
               [items]="attemptItems()"
               [itemsLoading]="attemptItemsLoading()"
@@ -1823,6 +1824,13 @@ export class AttemptPageComponent {
    */
   readonly answerKeys = signal<Record<number, unknown> | null>(null);
 
+  /**
+   * Whether the professor shows the correction, as the review says it. Null until the review
+   * answers: the arcade then shows no mark, no score and no way to the answers, so a hidden
+   * correction never shows for a moment.
+   */
+  readonly correctionVisible = signal<boolean | null>(null);
+
   /** Reads the keys the back reveals when the correction ends; the arcade review marks the options. */
   private loadAnswerKeys(): void {
     if (this.answerKeys() !== null) return;
@@ -1831,6 +1839,7 @@ export class AttemptPageComponent {
       .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: review => {
+          this.correctionVisible.set(review.correctionVisible !== false);
           // A professor who hid the correction gets no keys here either, even when revealed.
           if (!review.answersRevealed || review.correctionVisible === false) return;
           const keys: Record<number, unknown> = {};
@@ -2853,6 +2862,7 @@ export class AttemptPageComponent {
     this.deliveryArrived.set(false);
     this.recapSeen.set(false);
     this.answerKeys.set(null);
+    this.correctionVisible.set(null);
     this.answers.set({});
     this.committed.set(new Set());
     this.showDetail.set(false);
