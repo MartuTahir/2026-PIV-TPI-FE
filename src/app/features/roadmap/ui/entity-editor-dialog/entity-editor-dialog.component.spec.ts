@@ -3941,6 +3941,69 @@ describe('EntityEditorDialogComponent — resources already published for a read
   });
 });
 
+describe('EntityEditorDialogComponent — new node created from a resource already published', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  async function open(initialContentId?: string): Promise<void> {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [
+        provideSpanishI18n(),
+        RUBRIC_PROVIDER,
+        {
+          provide: CourseContentService,
+          useValue: { replaceExternal, replaceFile, deleteContent },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('initialTitle', 'Lectura 1');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', READY);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.componentRef.setInput('initialContentId', initialContentId);
+    fixture.componentRef.setInput('canAddResource', true);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('shows the preloaded resource in the row of this node, not an empty panel', async () => {
+    await open('mat-1');
+    fixture.componentRef.setInput('initialResourceType', 'LINK');
+    fixture.componentRef.setInput('initialResourceUrl', 'https://example.com/guia');
+    fixture.detectChanges();
+
+    expect(component.visibleResources().map(resource => resource.id)).toEqual(['mat-1']);
+    expect(component.hasAssociatedResource()).toBe(true);
+    expect(component.showSourceCards()).toBe(false);
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Recurso de este nodo');
+    expect(text).toContain('Guía de lectura');
+  });
+
+  it('keeps the source cards and an empty list when a new node has no preloaded resource', async () => {
+    await open(undefined);
+
+    expect(component.visibleResources()).toEqual([]);
+    expect(component.showSourceCards()).toBe(true);
+  });
+
+  it('does not list twice a resource that is already among the published ones', async () => {
+    await open('mat-1');
+    component.publishedResources.set([{ id: 'mat-1', title: 'Guía de lectura' }]);
+    fixture.detectChanges();
+
+    expect(component.visibleResources().map(resource => resource.id)).toEqual(['mat-1']);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.uploaded-resources li').length,
+    ).toBe(1);
+  });
+});
+
 describe('EntityEditorDialogComponent — challenge created notice', () => {
   let fixture: ComponentFixture<EntityEditorDialogComponent>;
   let component: EntityEditorDialogComponent;

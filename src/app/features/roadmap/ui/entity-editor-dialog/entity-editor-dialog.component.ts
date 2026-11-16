@@ -1003,7 +1003,9 @@ export class EntityEditorDialogComponent implements OnInit {
   }));
   /** Resource currently linked to an existing reading; fall back to its node name while loading. */
   readonly currentLinkedResource = computed<PublishedResource | null>(() => {
-    if (this.isNew() || this.contentId() === NO_MATERIAL) return null;
+    if (this.contentId() === NO_MATERIAL) return null;
+    // A new node that arrives with a preloaded resource shows it; without one there is nothing to show.
+    if (this.isNew() && !this.initialContentId()) return null;
     const material = this.materials().materials.find(entry => entry.contentId === this.contentId());
     const externalType = this.initialResourceType();
     const richContentFormat = this.initialResourceFormat();
