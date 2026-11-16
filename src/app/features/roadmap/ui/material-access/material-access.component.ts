@@ -170,6 +170,7 @@ type MaterialMode = 'view' | 'download' | 'external';
                     </div>
                   }
                 } @else if (preview.hasValue()) {
+                  <!-- ui-review: UI-058 is the preview's visible heading input, not tooltip help. -->
                   <app-content-preview
                     [preview]="preview.value()"
                     [title]="title() ?? ('materialAccess.material' | t)"
