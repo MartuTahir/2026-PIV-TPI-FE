@@ -45,6 +45,16 @@ describe('ResourceWizardComponent', () => {
     expect((el(steps[2]) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('draws the steps as plain tabs, not as boxed kit buttons', async () => {
+    const fixture = await create();
+    const steps = stepButtons(fixture);
+    steps.forEach(step => {
+      expect(el(step).classList).not.toContain('tpi-btn');
+      expect(el(step).classList).toContain('step');
+    });
+    expect(el(steps[0]).querySelector('.num')?.textContent?.trim()).toBe('1');
+  });
+
   it('offers the four kinds as one row of radio buttons', async () => {
     const fixture = await create();
     const kinds = fixture.debugElement.queryAll(By.css('.kind-row [role="radio"]'));
@@ -168,9 +178,9 @@ describe('ResourceWizardComponent', () => {
     });
     fixture.detectChanges();
 
-    const srcdoc = el(fixture.debugElement.query(By.css('app-html-page-frame iframe'))).getAttribute(
-      'srcdoc',
-    );
+    const srcdoc = el(
+      fixture.debugElement.query(By.css('app-html-page-frame iframe')),
+    ).getAttribute('srcdoc');
     expect(srcdoc).toContain('h1 { color: rebeccapurple; }');
   });
 

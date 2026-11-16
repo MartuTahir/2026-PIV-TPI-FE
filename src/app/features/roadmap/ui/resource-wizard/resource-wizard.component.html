@@ -13,8 +13,6 @@
   <nav class="stepper" [attr.aria-label]="'resourceWizard.stepsLabel' | t">
     @for (step of steps; track step.number) {
       <button
-        genericButton
-        variant="ghost"
         type="button"
         class="step"
         [class.active]="state.step() === step.number"
@@ -391,7 +389,9 @@
                   @if (state.draft().textFormat === 'html') {
                     <app-html-page-frame
                       [document]="htmlPreviewDocument()"
-                      [label]="state.draft().title.trim() || ('resourceWizard.text.previewLabel' | t)"
+                      [label]="
+                        state.draft().title.trim() || ('resourceWizard.text.previewLabel' | t)
+                      "
                     />
                   } @else {
                     <div class="preview" [innerHTML]="textPreview()"></div>
