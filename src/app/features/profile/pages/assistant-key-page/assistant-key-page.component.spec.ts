@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resetSessionState } from '../../../../core/auth/session-reset';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -92,6 +92,8 @@ describe('AssistantKeyPageComponent', () => {
     test: ReturnType<typeof vi.fn>;
     reorder: ReturnType<typeof vi.fn>;
     courses: ReturnType<typeof vi.fn>;
+    startCodexLogin: ReturnType<typeof vi.fn>;
+    pollCodexLogin: ReturnType<typeof vi.fn>;
   };
 
   function render(
@@ -165,6 +167,8 @@ describe('AssistantKeyPageComponent', () => {
       test: vi.fn(),
       reorder: vi.fn(),
       courses: vi.fn(),
+      startCodexLogin: vi.fn(),
+      pollCodexLogin: vi.fn(),
     };
     TestBed.configureTestingModule({
       imports: [AssistantKeyPageComponent],
@@ -719,6 +723,139 @@ describe('AssistantKeyPageComponent', () => {
       facade.ensureLoaded();
       expect(service.load).toHaveBeenCalledTimes(2);
       expect(facade.keys()).toEqual([]);
+    });
+  });
+
+  describe('ChatGPT (Codex)', () => {
+    const CODEX = storedKey({ provider: 'chatgpt-codex', maskedKey: 'ChatGPT · plus' });
+
+    function codexOverview(keys: AssistantKeyItem[] = []): AssistantKeyOverview {
+      return {
+        admittedProviders: [
+          { provider: 'openai', label: 'OpenAI' },
+          { provider: 'gemini', label: 'Google Gemini' },
+          { provider: 'chatgpt-codex', label: 'ChatGPT (Codex)' },
+        ],
+        consentVersion: 'byok-v1',
+        keys,
+      };
+    }
+
+    function codexCard(): HTMLElement | null {
+      return host.querySelector<HTMLElement>('app-chatgpt-codex-connect');
+    }
+
+    function codexConsent(): HTMLInputElement {
+      return codexCard()!.querySelector<HTMLInputElement>('generic-checkbox input')!;
+    }
+
+    function codexButton(label: string): HTMLButtonElement {
+      const found = Array.from(codexCard()!.querySelectorAll<HTMLButtonElement>('button')).find(
+        candidate => (candidate.textContent ?? '').includes(label),
+      );
+      if (!found) throw new Error(`No Codex button "${label}"`);
+      return found;
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('shows the ChatGPT card only when a course admits chatgpt-codex', () => {
+      render(of(codexOverview()), of(view(['openai'])));
+
+      expect(codexCard()).toBeNull();
+
+      fixture.destroy();
+      render(of(codexOverview()), of(view(['openai', 'chatgpt-codex'])));
+
+      expect(codexCard()).not.toBeNull();
+    });
+
+    it('the API key form never offers chatgpt-codex, also as default provider', () => {
+      render(of(codexOverview()), of(view(['openai', 'gemini', 'chatgpt-codex'])));
+
+      const select = fixture.debugElement.query(el => el.name === 'generic-select');
+      const component = select.componentInstance as {
+        options(): { value: string }[];
+        value(): string;
+      };
+      expect(component.options().map(option => option.value)).toEqual(['openai', 'gemini']);
+      expect(component.value()).toBe('openai');
+    });
+
+    it('with only chatgpt-codex offered there is no noneOffered callout', () => {
+      render(of(codexOverview()), of(view(['chatgpt-codex'])));
+
+      expect(codexCard()).not.toBeNull();
+      expect(host.querySelector('generic-input')).toBeNull();
+      expect(host.textContent).not.toContain('Ninguno de tus cursos admite keys propias');
+    });
+
+    it('connecting end to end: start, PENDING, CONNECTED reloads the keys and shows the new key', () => {
+      vi.useFakeTimers();
+      const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+      service.startCodexLogin.mockReturnValue(
+        of({
+          loginHandle: 'h-1',
+          userCode: 'ABCD-1234',
+          verificationUri: 'https://auth.openai.com/codex/device',
+          intervalSeconds: 5,
+          expiresAt,
+        }),
+      );
+      service.pollCodexLogin
+        .mockReturnValueOnce(of({ status: 'PENDING' }))
+        .mockReturnValue(of({ status: 'CONNECTED', key: CODEX }));
+      render(of(codexOverview()), of(view(['openai', 'chatgpt-codex'])));
+      service.load.mockReturnValue(of(codexOverview([CODEX])));
+      service.load.mockClear();
+
+      codexConsent().click();
+      fixture.detectChanges();
+      codexButton('Conectar con ChatGPT').click();
+      fixture.detectChanges();
+
+      expect(service.startCodexLogin).toHaveBeenCalledWith('byok-v1');
+      expect(codexCard()!.textContent).toContain('ABCD-1234');
+
+      vi.advanceTimersByTime(5000);
+      fixture.detectChanges();
+      expect(service.pollCodexLogin).toHaveBeenCalledWith('h-1');
+      expect(codexCard()!.textContent).toContain('Esperando que autorices');
+      expect(service.load).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(5000);
+      fixture.detectChanges();
+
+      expect(codexCard()!.textContent).toContain('Tu cuenta de ChatGPT quedó conectada');
+      expect(service.load).toHaveBeenCalledTimes(1);
+      expect(host.textContent).toContain('ChatGPT · plus');
+    });
+
+    it('rotating the stored ChatGPT key focuses the Codex consent, not the API key form', () => {
+      render(of(codexOverview([CODEX])), of(view(['openai', 'chatgpt-codex'])));
+
+      fixture.debugElement
+        .query(el => el.name === 'app-assistant-key-item')
+        .triggerEventHandler('rotate', undefined);
+      fixture.detectChanges();
+
+      expect(codexCard()).not.toBeNull();
+      expect(document.activeElement).toBe(codexConsent());
+      expect(document.activeElement).not.toBe(keyInput());
+    });
+
+    it('OpenAI and Gemini behave as before', () => {
+      service.save.mockReturnValue(of(storedKey()));
+      render(of(codexOverview()), of(view(['openai', 'gemini', 'chatgpt-codex'])));
+
+      type(SECRET);
+      host.querySelector<HTMLInputElement>('form generic-checkbox input')!.click();
+      fixture.detectChanges();
+      button('Guardar key').click();
+      fixture.detectChanges();
+
+      expect(service.save).toHaveBeenCalledWith('openai', SECRET, 'byok-v1');
+      expect(host.textContent).toContain('sk-...7890');
     });
   });
 });

@@ -99,6 +99,10 @@
               </generic-callout>
             }
 
+            @if (codexOffered()) {
+              <app-chatgpt-codex-connect [storedKey]="codexKey()" />
+            }
+
             @if (providerOptions().length > 0) {
               <generic-card>
                 <form class="form" (submit)="$event.preventDefault(); save()">
@@ -146,7 +150,7 @@
                   </div>
                 </form>
               </generic-card>
-            } @else {
+            } @else if (!codexOffered()) {
               <generic-callout tone="info" density="compact">
                 <p>{{ 'profile.assistantKey.form.noneOffered' | t }}</p>
               </generic-callout>

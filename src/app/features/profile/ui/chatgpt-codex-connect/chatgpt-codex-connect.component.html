@@ -1,0 +1,133 @@
+<generic-card>
+  <section class="card" aria-labelledby="codex-title">
+    <h2 id="codex-title" class="section-title">
+      {{ 'profile.assistantKey.codex.title' | t }}
+    </h2>
+    <p class="lead">{{ 'profile.assistantKey.codex.lead' | t }}</p>
+    @if (storedKey(); as key) {
+      <p class="connected-as">
+        {{ 'profile.assistantKey.codex.connectedAs' | t: { mask: key.maskedKey } }}
+      </p>
+    }
+
+    @switch (login.phase()) {
+      @case ('idle') {
+        <generic-checkbox
+          #consentBox
+          [label]="'profile.assistantKey.consent.label' | t"
+          [description]="
+            ('profile.assistantKey.consent.text' | t) +
+            ' ' +
+            ('profile.assistantKey.codex.consent.extra' | t)
+          "
+          [checked]="consentAccepted()"
+          (checkedChange)="consentAccepted.set($event)"
+        />
+        <div class="actions">
+          <generic-button
+            #startButton
+            variant="primary"
+            [disabled]="!canStart()"
+            (click)="login.start()"
+          >
+            {{ startLabel() | t }}
+          </generic-button>
+        </div>
+      }
+      @case ('starting') {
+        <generic-spinner [label]="'profile.assistantKey.codex.status.starting' | t" />
+      }
+      @case ('waiting') {
+        <h3 #stepsHeading tabindex="-1" class="steps-title">
+          {{ 'profile.assistantKey.codex.steps.title' | t }}
+        </h3>
+        <ol class="steps">
+          <li>
+            <strong>{{ 'profile.assistantKey.codex.steps.open' | t }}</strong>
+            <a
+              class="page-link"
+              [href]="login.verificationUri()"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ 'profile.assistantKey.codex.steps.openLink' | t }}
+              <span class="visually-hidden">
+                {{ 'profile.assistantKey.codex.steps.newTab' | t }}
+              </span>
+            </a>
+            <span class="uri">{{ login.verificationUri() }}</span>
+          </li>
+          <li>{{ 'profile.assistantKey.codex.steps.signIn' | t }}</li>
+          <li>
+            <strong>{{ 'profile.assistantKey.codex.steps.code' | t }}</strong>
+            <code
+              class="user-code"
+              [attr.aria-label]="'profile.assistantKey.codex.steps.codeLabel' | t"
+            >
+              {{ login.userCode() }}
+            </code>
+            <generic-copy-button
+              [value]="login.userCode() ?? ''"
+              [label]="'profile.assistantKey.codex.steps.copy' | t"
+              [copiedLabel]="'profile.assistantKey.codex.steps.copied' | t"
+              [errorLabel]="'profile.assistantKey.codex.steps.copyError' | t"
+            />
+          </li>
+          <li>{{ 'profile.assistantKey.codex.steps.confirm' | t }}</li>
+        </ol>
+        <p class="status" role="status">
+          {{ 'profile.assistantKey.codex.status.waiting' | t }}
+        </p>
+        <generic-countdown-timer
+          [endsAt]="login.expiresAt()"
+          format="clock"
+          [autoStart]="true"
+          [label]="'profile.assistantKey.codex.status.timeLeft' | t"
+          [expiredLabel]="'profile.assistantKey.codex.status.timeExpired' | t"
+        />
+        <div class="actions">
+          <generic-button variant="ghost" (click)="login.cancel()">
+            {{ 'profile.assistantKey.codex.actions.cancel' | t }}
+          </generic-button>
+        </div>
+      }
+      @case ('connected') {
+        <generic-callout
+          tone="success"
+          [live]="true"
+          [title]="'profile.assistantKey.codex.status.connected' | t"
+        >
+          <generic-button action variant="ghost" size="sm" (click)="login.dismiss()">
+            {{ 'profile.assistantKey.codex.actions.dismiss' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+      @case ('expired') {
+        <generic-callout tone="danger" [live]="true">
+          @if (login.error(); as error) {
+            <p>{{ error.key | t: error.params ?? {} }}</p>
+          }
+          <generic-button action variant="ghost" size="sm" (click)="login.retry()">
+            {{ 'profile.assistantKey.codex.actions.newCode' | t }}
+          </generic-button>
+          <generic-button action variant="ghost" size="sm" (click)="login.cancel()">
+            {{ 'profile.assistantKey.codex.actions.cancel' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+      @case ('error') {
+        <generic-callout tone="danger" [live]="true">
+          @if (login.error(); as error) {
+            <p>{{ error.key | t: error.params ?? {} }}</p>
+          }
+          <generic-button action variant="ghost" size="sm" (click)="login.retry()">
+            {{ 'profile.assistantKey.codex.actions.retry' | t }}
+          </generic-button>
+          <generic-button action variant="ghost" size="sm" (click)="login.cancel()">
+            {{ 'profile.assistantKey.codex.actions.cancel' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+    }
+  </section>
+</generic-card>

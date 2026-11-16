@@ -6875,6 +6875,53 @@
         "STUDENT_KEY_QUOTA": "Seu provedor informou que a key não tem cota ou saldo. Verifique sua conta no provedor.",
         "STUDENT_KEY_FAILED": "Na última vez que foi usada, o provedor não conseguiu responder. Teste a conexão."
       },
+      "codex": {
+        "title": "Conectar sua conta do ChatGPT",
+        "lead": "Se você tem ChatGPT Plus ou Pro, pode usar os modelos do Codex no assistente sem criar uma key de API. Você vai autorizar o acesso na página do ChatGPT com um código.",
+        "connectedAs": "Sua conta do ChatGPT está conectada ({{ mask }}).",
+        "consent": {
+          "extra": "Os tokens de acesso da sua conta são guardados criptografados, apenas para o assistente das suas práticas. Você pode desconectá-la quando quiser excluindo-a das suas keys salvas."
+        },
+        "actions": {
+          "connect": "Conectar com o ChatGPT",
+          "reconnect": "Reconectar o ChatGPT",
+          "cancel": "Cancelar",
+          "newCode": "Gerar outro código",
+          "retry": "Tentar novamente",
+          "dismiss": "Entendi"
+        },
+        "steps": {
+          "title": "Siga estes passos",
+          "open": "Abra a página do ChatGPT",
+          "openLink": "Abrir a página do ChatGPT",
+          "newTab": "(abre em uma nova aba)",
+          "signIn": "Entre com sua conta do ChatGPT Plus ou Pro. É sua conta pessoal: não é preciso criar uma key de API.",
+          "code": "Digite este código",
+          "codeLabel": "Código de verificação",
+          "copy": "Copiar código",
+          "copied": "Código copiado",
+          "copyError": "Não foi possível copiar: selecione o código e copie manualmente.",
+          "confirm": "Confirme o acesso e volte para esta aba. A conexão termina sozinha."
+        },
+        "status": {
+          "starting": "Pedindo um código ao ChatGPT…",
+          "waiting": "Aguardando você autorizar o acesso…",
+          "timeLeft": "O código expira em",
+          "timeExpired": "Expirado",
+          "connected": "Pronto! Sua conta do ChatGPT foi conectada."
+        },
+        "errors": {
+          "expired": "O código expirou ou não é mais válido. Gere um novo.",
+          "startFailed": "Não conseguimos pedir o código ao ChatGPT. Tente novamente em alguns minutos.",
+          "pollFailed": "Perdemos a conexão enquanto aguardávamos sua autorização. Tente novamente.",
+          "inProgress": {
+            "seconds": "Já há uma conexão com o ChatGPT em andamento. Tente novamente em {{ count }} s.",
+            "minutes": "Já há uma conexão com o ChatGPT em andamento. Tente novamente em {{ count }} min.",
+            "unknown": "Já há uma conexão com o ChatGPT em andamento. Aguarde alguns minutos e tente novamente."
+          },
+          "generic": "Não conseguimos conectar sua conta do ChatGPT. Tente novamente."
+        }
+      },
       "form": {
         "addTitle": "Adicionar uma key",
         "rotateTitle": "Substituir a key",

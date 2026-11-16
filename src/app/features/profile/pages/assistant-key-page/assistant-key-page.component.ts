@@ -26,8 +26,11 @@ import {
 import { TPipe } from '../../../../core/i18n';
 import { LlmRemoveProviderModalComponent } from '../../../admin/slices/09-llm-providers/ui/llm-remove-provider-modal/llm-remove-provider-modal.component';
 import { AssistantKeyFacade } from '../../data-access/assistant-key.facade';
+import { CHATGPT_CODEX_PROVIDER } from '../../data-access/assistant-key.models';
+import { ChatGptCodexLoginFacade } from '../../data-access/chatgpt-codex-login.facade';
 import { AssistantKeyCoursesComponent } from '../../ui/assistant-key-courses/assistant-key-courses.component';
 import { AssistantKeyItemComponent } from '../../ui/assistant-key-item/assistant-key-item.component';
+import { ChatGptCodexConnectComponent } from '../../ui/chatgpt-codex-connect/chatgpt-codex-connect.component';
 
 /**
  * Perfil → Mi key de IA: the student stores their own key, one per provider some of their courses
@@ -45,6 +48,7 @@ import { AssistantKeyItemComponent } from '../../ui/assistant-key-item/assistant
     AssistantKeyItemComponent,
     CdkDrag,
     CdkDropList,
+    ChatGptCodexConnectComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -56,6 +60,7 @@ import { AssistantKeyItemComponent } from '../../ui/assistant-key-item/assistant
     LlmRemoveProviderModalComponent,
     TPipe,
   ],
+  providers: [ChatGptCodexLoginFacade],
   templateUrl: './assistant-key-page.component.html',
   styleUrl: './assistant-key-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,16 +71,24 @@ export class AssistantKeyPageComponent implements OnDestroy {
 
   /** The key input of the kit: the only place the typed key lives. */
   private readonly keyInput = viewChild(GenericInput);
+  private readonly codexConnect = viewChild(ChatGptCodexConnectComponent);
 
-  protected readonly provider = linkedSignal(
-    () => this.facade.offeredProviders()[0]?.provider ?? '',
+  /** Providers the API key form may offer: Codex is connected with a device login, never a key. */
+  protected readonly apiKeyProviders = computed(() =>
+    this.facade.offeredProviders().filter(item => item.provider !== CHATGPT_CODEX_PROVIDER),
   );
+  protected readonly codexOffered = computed(() =>
+    this.facade.offeredProviders().some(item => item.provider === CHATGPT_CODEX_PROVIDER),
+  );
+  protected readonly codexKey = computed(() => this.facade.keyOf(CHATGPT_CODEX_PROVIDER));
+
+  protected readonly provider = linkedSignal(() => this.apiKeyProviders()[0]?.provider ?? '');
   protected readonly consentAccepted = signal(false);
   /** Provider whose key the delete confirmation is about; empty when it is closed. */
   protected readonly deleteTarget = signal('');
 
   protected readonly providerOptions = computed<GenericSelectOption[]>(() =>
-    this.facade.offeredProviders().map(item => ({ value: item.provider, label: item.label })),
+    this.apiKeyProviders().map(item => ({ value: item.provider, label: item.label })),
   );
   protected readonly storedKey = computed(() => this.facade.keyOf(this.provider()));
   protected readonly busy = computed(() => this.facade.busy() !== null);
@@ -126,6 +139,10 @@ export class AssistantKeyPageComponent implements OnDestroy {
 
   /** "Reemplazar key" in a card: pick that provider and put the cursor in the key field. */
   protected rotate(provider: string): void {
+    if (provider === CHATGPT_CODEX_PROVIDER) {
+      this.codexConnect()?.focusStart();
+      return;
+    }
     this.selectProvider(provider);
     this.host.nativeElement.querySelector<HTMLInputElement>('generic-input input')?.focus();
   }
