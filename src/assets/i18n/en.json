@@ -33854,7 +33854,6 @@
         "created": "{{ count }} tests created.",
         "split": "Points distributed equally.",
         "button": "Undo",
-        "closeAriaLabel": "Close notice",
         "pendingCount": " ({{ count }} pending)"
       },
       "nouns": {

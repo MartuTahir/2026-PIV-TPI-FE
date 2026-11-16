@@ -33854,7 +33854,6 @@
         "created": "Se crearon {{ count }} pruebas.",
         "split": "Puntos repartidos en partes iguales.",
         "button": "Deshacer",
-        "closeAriaLabel": "Cerrar aviso",
         "pendingCount": " ({{ count }} en espera)"
       },
       "nouns": {
