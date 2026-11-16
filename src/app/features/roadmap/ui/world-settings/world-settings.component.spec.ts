@@ -68,9 +68,11 @@ describe('WorldSettingsComponent', () => {
       fixture.componentInstance.open.set(true);
       fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelectorAll('nav button')).toHaveLength(3);
+      expect(root.querySelectorAll('nav button')).toHaveLength(1);
       expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.wellbeing');
       expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.equipment');
+      expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.ranking');
+      expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.profile');
       const state = fixture.componentInstance as unknown as { selectSection(id: string): void };
       state.selectSection('wellbeing');
       state.selectSection('inventory');
@@ -99,6 +101,9 @@ describe('WorldSettingsComponent', () => {
     expect(root.querySelector('app-menu-equipment')).toBeNull();
     expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.wellbeing');
     expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.equipment');
+    expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.ranking');
+    expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.profile');
+    expect(root.querySelectorAll('nav button')).toHaveLength(1);
     expect(root.querySelectorAll('input[type=range]')).toHaveLength(2);
   });
 
@@ -167,11 +172,7 @@ describe('WorldSettingsComponent', () => {
     expect(root.textContent).not.toContain('worldSettings.musicHint');
     expect(root.textContent).not.toContain('worldSettings.soundEffectsHint');
     expect(root.querySelector('nav')?.textContent).toContain('worldMenu.wellbeing');
-    expect(root.querySelector('nav')?.textContent).toContain('worldMenu.ranking');
-    const rankingButton = [...root.querySelectorAll('nav button')].find(button =>
-      button.textContent?.includes('worldMenu.ranking'),
-    );
-    expect(rankingButton?.querySelector('generic-insignia-icon svg')).not.toBeNull();
+    expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.ranking');
     expect(root.querySelector('nav')?.textContent).toContain('worldMenu.profile');
     expect(root.querySelector('nav')?.textContent).toContain('worldMenu.equipment');
   });
@@ -194,7 +195,7 @@ describe('WorldSettingsComponent', () => {
     expect(sliders.length).toBe(2);
     expect(root.querySelector('generic-segmented')).not.toBeNull();
     expect(root.querySelector('generic-switch')).not.toBeNull();
-    expect(root.querySelectorAll('nav button')).toHaveLength(5);
+    expect(root.querySelectorAll('nav button')).toHaveLength(4);
     expect(root.querySelector('.world-menu-subnav')).toBeNull();
     const cameraChanges: string[] = [];
     fixture.componentInstance.cameraChange.subscribe(value => cameraChanges.push(value));
