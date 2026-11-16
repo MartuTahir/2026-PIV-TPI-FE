@@ -33,11 +33,13 @@ import {
   GRADE_CORRECTION_TYPES,
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { itemArt } from '../../../accounting/data-access/item-art';
 import { readAllPages } from '../../../accounting/data-access/read-all-pages';
 import {
   MotorAttemptResult,
   MotorExperienceBreakdown,
 } from '../../practical-review/data-access/attempt-feedback.models';
+import { AttemptLifeOutcomeState } from '../../data-access/attempt-life-outcome.models';
 import {
   AttemptEconomicBreakdown,
   EconomicAccountNow,
@@ -56,6 +58,8 @@ import {
 } from '../../data-access/settlement-polling';
 import {
   ABSORB_FAILURE_EFFECT,
+  AttemptItemsView,
+  ConsumedItem,
   LifeOutcome,
   inferLifeOutcome,
   shieldAbsorbedFailure,
@@ -170,6 +174,9 @@ export interface AttemptSettlementDetails {
   breakdownItems?: readonly EconomicItemSummary[];
   accountNow?: EconomicAccountNow | null;
   breakdownSource?: EconomicBreakdownSource;
+  lifeOutcomeState?: AttemptLifeOutcomeState;
+  legacyFallback?: boolean;
+  legacyItems?: AttemptItemsView;
 }
 
 /** What the attempt changed in the student's account, from the ledgers, and the XP from Motor. */
@@ -241,6 +248,9 @@ export interface AttemptSettlementTimeout {
   breakdownItems?: readonly EconomicItemSummary[];
   accountNow?: EconomicAccountNow | null;
   breakdownSource?: EconomicBreakdownSource;
+  lifeOutcomeState?: AttemptLifeOutcomeState;
+  legacyFallback?: boolean;
+  legacyItems?: AttemptItemsView;
 }
 
 /** The final answer of the settlement. */
@@ -566,6 +576,53 @@ function quietContext(): HttpContext {
 }
 
 /**
+ * Derives the {@link AttemptLifeOutcomeState} gate from Motor's shared economic breakdown so
+ * `attempt-page` does not make a redundant `/life-outcome` request when breakdown is enabled.
+ */
+export function lifeOutcomeStateFromBreakdown(
+  breakdown: AttemptEconomicBreakdown,
+): AttemptLifeOutcomeState {
+  if (breakdown.source === 'UNAVAILABLE' || breakdown.source === 'MISMATCH') {
+    return { kind: 'error', statusCode: null, retryable: true };
+  }
+  if (breakdown.source === 'PENDING_CLOSURE' || breakdown.lives?.status === 'PENDING') {
+    return {
+      kind: 'pending',
+      attemptId: breakdown.attemptId,
+      status: 'PENDING',
+      pendingReason: null,
+      lifeDelta: null,
+      reason: null,
+      resultRevision: breakdown.resultRevision,
+      confirmedAt: null,
+    };
+  }
+  if (breakdown.lives?.status === 'UNKNOWN') {
+    return {
+      kind: 'confirmed',
+      attemptId: breakdown.attemptId,
+      status: 'UNVERIFIED',
+      outcome: 'unknown',
+      lifeDelta: null,
+      reason: null,
+      resultRevision: breakdown.resultRevision,
+      confirmedAt: null,
+    };
+  }
+  const delta = breakdown.lives?.netLifeDelta ?? 0;
+  return {
+    kind: 'confirmed',
+    attemptId: breakdown.attemptId,
+    status: delta < 0 ? 'CONFIRMED_LOSS' : 'CONFIRMED_NO_LOSS',
+    outcome: delta < 0 ? 'loss' : 'no-loss',
+    lifeDelta: delta,
+    reason: breakdown.lives?.lifeReason ?? null,
+    resultRevision: breakdown.resultRevision,
+    confirmedAt: null,
+  };
+}
+
+/**
  * Reads what an attempt changed in the student's account once it is corrected, and what Motor says
  * about it. It asks Motor for the attempt until its correction is done, then Accounting for the
  * coins and lives movements that carry the attempt's id. It never fails: a late or failed answer
@@ -605,6 +662,15 @@ export class AttemptSettlementService {
         switchMap((result): Observable<AttemptSettlementStep> => {
           // Delivered moments ago (the student reloaded the page): the movements may still come.
           if (isRecentDelivery(deliveryInstant(options.deliveredAt, result?.submittedAt))) {
+            if (result?.status === MOTOR_STATUS_PENDING_MANUAL) {
+              return of({ kind: 'pending-manual' });
+            }
+            if (result?.status === MOTOR_STATUS_COMPLETED) {
+              return concat(
+                of<AttemptSettlementStep>({ kind: 'settling' }),
+                this.settleMovements(courseId, challengeId, attemptId, result),
+              );
+            }
             return this.awaitSettlement(courseId, challengeId, attemptId).pipe(
               // The wait starts with its own `correcting`, already shown.
               filter(step => step.kind !== 'correcting'),
@@ -698,15 +764,38 @@ export class AttemptSettlementService {
         const isDisabled = state.kind === 'parsed' && state.breakdown.source === 'DISABLED';
         const isNotFound = state.kind === 'unavailable' && state.reason === 'not-found';
         if (isDisabled || isNotFound) {
-          return this.settleFromLegacyLedgers(cohort, challengeId, attemptId, motor, singleRead);
+          // Rollout fallback while Motor economic-breakdown flag is off; remove once flag is on everywhere.
+          return this.settleFromLegacyLedgers(
+            cohort,
+            challengeId,
+            attemptId,
+            motor,
+            singleRead,
+          ).pipe(map(step => ({ ...step, legacyFallback: true })));
         }
         if (state.kind === 'parsed') {
           return of(this.settlementFromBreakdown(state.breakdown, motor));
         }
-        if (state.kind === 'timeout' && state.lastBreakdown) {
-          return of(this.settlementFromBreakdown(state.lastBreakdown, motor));
+        if (state.kind === 'timeout') {
+          if (state.lastBreakdown) {
+            return of({
+              ...this.settlementFromBreakdown(state.lastBreakdown, motor),
+              lifeOutcomeState: { kind: 'timeout', retryable: true },
+            });
+          }
+          return of({
+            ...unconfirmedOf(motor),
+            lifeOutcomeState: { kind: 'timeout', retryable: true },
+          });
         }
-        return of(unconfirmedOf(motor));
+        return of({
+          ...unconfirmedOf(motor),
+          lifeOutcomeState: {
+            kind: 'error',
+            statusCode: state.kind === 'error' ? state.statusCode : null,
+            retryable: true,
+          },
+        });
       }),
     );
   }
@@ -721,8 +810,13 @@ export class AttemptSettlementService {
     const xp = typeof motor.experience === 'number' ? motor.experience : undefined;
 
     if (breakdown.source === 'UNAVAILABLE' || breakdown.source === 'MISMATCH') {
-      return unconfirmedOf(motor);
+      return {
+        ...unconfirmedOf(motor),
+        lifeOutcomeState: lifeOutcomeStateFromBreakdown(breakdown),
+      };
     }
+
+    const lifeOutcomeState = lifeOutcomeStateFromBreakdown(breakdown);
 
     const livesStatus = breakdown.lives?.status ?? 'PENDING';
     const coinsStatus = breakdown.coins?.status ?? 'PENDING';
@@ -774,6 +868,7 @@ export class AttemptSettlementService {
         ...(breakdownItems !== undefined ? { breakdownItems } : {}),
         accountNow,
         breakdownSource: breakdown.source,
+        lifeOutcomeState,
       };
     }
 
@@ -800,6 +895,7 @@ export class AttemptSettlementService {
         breakdownItems: breakdownItems ?? [],
         accountNow,
         breakdownSource: breakdown.source,
+        lifeOutcomeState,
       };
     }
 
@@ -824,6 +920,7 @@ export class AttemptSettlementService {
       ...(breakdownItems !== undefined ? { breakdownItems } : {}),
       accountNow,
       breakdownSource: breakdown.source,
+      lifeOutcomeState,
     };
   }
 
@@ -919,6 +1016,21 @@ export class AttemptSettlementService {
     // could be stale. It is only the fallback.
     const livesNow = account?.livesNow ?? movements?.newestLivesAfter ?? null;
     const maxLives = account?.maxLives ?? null;
+    const consumedIds = new Set(current.consumedItemIds ?? []);
+    const legacyConsumed: ConsumedItem[] = (current.reservedItems ?? [])
+      .filter(item => consumedIds.has(item.itemInstanceId))
+      .map(item => ({
+        id: item.itemInstanceId,
+        effect: item.itemEffect ?? '',
+        name: null,
+        art:
+          item.itemEffect === ABSORB_FAILURE_EFFECT
+            ? itemArt('SHIELD', undefined)
+            : itemArt(undefined, undefined),
+        remainingUses: null,
+        maxCharges: null,
+      }));
+    const legacyItems: AttemptItemsView = { consumed: legacyConsumed, pending: false };
     // A timeout still carries what is known, so the summary marks only what is missing. Motor hides
     // the experience with the grade (null): that is not "no XP", so it stays absent, unconfirmed.
     const timedOut = (reason?: 'unconfirmed'): AttemptSettlementTimeout => ({
@@ -929,6 +1041,7 @@ export class AttemptSettlementService {
       lifeOutcome,
       livesNow,
       maxLives,
+      legacyItems,
       ...experienceOf(motor),
     });
     // Accounting rejected the liquidation: its movements will not come, so nothing can be confirmed.
@@ -973,6 +1086,7 @@ export class AttemptSettlementService {
       coinsUnavailable: movements.coinsUnavailable,
       livesNow,
       maxLives,
+      legacyItems,
     };
     if (!changed) return { kind: 'nothing', verdict, ...experienceOf(motor), ...details };
     return {

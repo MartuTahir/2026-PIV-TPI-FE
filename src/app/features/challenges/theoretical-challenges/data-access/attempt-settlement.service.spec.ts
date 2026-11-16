@@ -223,6 +223,7 @@ describe('AttemptSettlementService', () => {
     // Motor did answer, so the timeout keeps its facts, its verdict and what else is known.
     expect(steps.at(-1)).toEqual({
       kind: 'timeout',
+      legacyFallback: true,
       facts: {
         attemptNumber: null,
         submittedAt: null,
@@ -235,6 +236,7 @@ describe('AttemptSettlementService', () => {
       livesNow: null,
       maxLives: null,
       xp: 0,
+      legacyItems: { consumed: [], pending: false },
     });
     expect(reload).not.toHaveBeenCalled();
   });
