@@ -36,14 +36,32 @@ challenge: a student may have already passed the one the node links.
   refuses it). The course list asks the gate before opening the introduction, so the statement shown
   matches the attempt. `hex-world-page` passes the node's challenge and lets the gate replace it.
 
+## Automatic recovery provisioning (#469 / #2673)
+
+The backend now provisions the recovery node from the recovery flow instead of the teacher creating
+it by hand:
+
+- When a `STANDARD` theoretical or practical challenge becomes startable in a section without a
+  recovery node, `RecoveryProvisioningService` creates a job (AI on) or reuses the section challenge
+  (AI off). The job lives in `recovery_generation_job`.
+- With AI, the front generates and reviews the challenge; publishing it creates the node with the
+  title «Recuperación de vida», or only adds a published candidate when the node already exists.
+- Published generated challenges live in `recovery_challenge_candidate` and join the pool of the
+  section; the node's anchor `challenge_id` is never replaced by activating another one.
+- The teacher's section list shows the node with a red border and a «Revisión pendiente» badge; its
+  drawer lists the active challenge, the rotation and the drafts.
+
 ## Limitations
 
 - The rotation is event-driven: if the student opens the next attempt before the closure event of
   the previous one is consumed, that attempt may repeat the previous challenge. The following one
   always rotates. Passing it is not a blocker, because `LIVES` attempts are not capped.
-- The pool is the section's roadmap links; a section with a single challenge always opens that one.
+- The pool is the section's roadmap links plus the published recovery candidates; a section with a
+  single challenge always opens that one.
 - Challenges the Motor archived or the teacher removed are skipped by the pool query
   (`available = true`, `challengeUnavailable = false`).
+- `origin = RECOVERY` at challenge level and the generic library filter are pending cross-service
+  agreement with Motor / theoretical-challenge / practical-challenge.
 
 ## Test coverage in this repository
 
