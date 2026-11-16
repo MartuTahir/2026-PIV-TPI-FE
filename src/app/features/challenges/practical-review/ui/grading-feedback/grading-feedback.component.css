@@ -124,12 +124,12 @@ h4 {
 
 .criterion-item {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-1);
 }
 
 .criterion-section {
   display: grid;
-  gap: 0.15rem;
+  gap: var(--space-1);
 }
 
 .criterion-section-title {
@@ -139,6 +139,6 @@ h4 {
 }
 
 .language-note {
-  margin-top: 0.2rem;
+  margin-top: var(--space-1);
   font-size: var(--fs-small);
 }
