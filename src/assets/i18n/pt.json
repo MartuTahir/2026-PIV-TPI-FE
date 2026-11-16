@@ -36456,6 +36456,38 @@
         "label": "Links relacionados",
         "keys": "Minhas chaves de IA",
         "market": "Ir ao Mercado"
+      },
+      "student": {
+        "title": "Origem dos créditos",
+        "studentDescription": "Como seu saldo é composto segundo quem o respalda e como foi obtido. Os valores são créditos exatos e não são recalculados na tela.",
+        "teacherDescription": "Como o saldo do estudante é composto segundo quem o respalda e como foi obtido. Os valores são créditos exatos e não são recalculados na tela.",
+        "unavailable": "O detalhamento por origem ainda não está disponível neste curso.",
+        "failed": "Não conseguimos ler o detalhamento por origem. O restante da tela continua vigente.",
+        "spendable": "Disponível para usar",
+        "accounting": "Saldo contábil",
+        "assigned": "Atribuídos",
+        "consumed": "Consumidos",
+        "reserved": "Reservados",
+        "usable": "Utilizáveis",
+        "frozenUnreserved": "Congelados (fora de reservas)",
+        "spendableUnavailable": "Não sabemos quanto pode ser usado agora: não o considere zero.",
+        "restricted": "Parte dos créditos está restrita: {{ reason }}.",
+        "restrictedAt": "Restrito desde {{ date }}",
+        "breakdownTitle": "Por origem",
+        "breakdownEmpty": "Ainda não há créditos com origem registrada.",
+        "purchasesTitle": "Compras no Mercado",
+        "purchasesHint": "Cada compra mostra o entregue, o retirado e o que resta. As devoluções são geridas no Mercado.",
+        "order": "Pedido {{ id }}",
+        "delivered": "Entregues",
+        "withdrawn": "Retirados",
+        "remaining": "Restantes",
+        "purchaseState": {
+          "DELIVERED": "Entregue",
+          "WITHDRAWN": "Retirada após a entrega",
+          "CLOSED": "Fechada sem entrega",
+          "UNKNOWN": "Estado desconhecido"
+        },
+        "market": "Ver no Mercado"
       }
     }
   },

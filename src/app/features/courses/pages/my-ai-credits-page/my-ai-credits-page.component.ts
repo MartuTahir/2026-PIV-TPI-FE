@@ -38,6 +38,11 @@ import type {
   StudentCreditSummary,
 } from '../../../../shared/ai-credits/data-access/ai-credit.models';
 import { CreditAvailabilityComponent } from '../../../../shared/ai-credits/ui/credit-availability/credit-availability.component';
+import { CreditEconomyV2Service } from '../../../../shared/ai-credits/data-access/credit-economy-v2.service';
+import {
+  StudentCreditEconomyComponent,
+  canRefreshCreditEconomy,
+} from '../../../../shared/ai-credits/ui/student-credit-economy/student-credit-economy.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
@@ -88,6 +93,7 @@ export const RANGE_APPLY_DELAY_MS = 400;
     HelpHintComponent,
     CreditAvailabilityComponent,
     CourseTabHeaderComponent,
+    StudentCreditEconomyComponent,
   ],
   providers: [MyAiCreditHistoryStore],
   templateUrl: './my-ai-credits-page.component.html',
@@ -102,6 +108,20 @@ export class MyAiCreditsPageComponent {
   readonly summary = inject(CourseAiCreditsService).myCreditsResource(
     () => this.context.cohortId() ?? undefined,
   );
+  /**
+   * Credit economy V2 of the signed-in student: breakdown by origin and own market purchases. It
+   * only shows in MANAGED, below the V1 balance, and is read on entry, on each refresh and when the
+   * course changes. Nothing is added to the balance on the client.
+   */
+  readonly position = inject(CreditEconomyV2Service).myPositionResource(() => {
+    const cohortId = this.context.cohortId();
+    return cohortId ? { cohortId } : undefined;
+  });
+  /** Purchases are Market's: the link leads to the course market, never to a refund action. */
+  readonly marketLink = computed(() => {
+    const cohortId = this.context.cohortId();
+    return cohortId ? ['/courses', cohortId, 'market'] : null;
+  });
   private readonly retained = signal<StudentCreditSummary | undefined>(undefined);
   /**
    * Last balance of this course: it stays while a refresh fails, as on the professor screens, so a
@@ -244,6 +264,8 @@ export class MyAiCreditsPageComponent {
     pollEvery(
       () => {
         if (canRetryCourseCredits(this.summary.error())) this.summary.reload();
+        if (!this.position.isLoading() && canRefreshCreditEconomy(this.position.error()))
+          this.position.reload();
       },
       { intervalMs: COURSE_CREDITS_POLL_MS, isBusy: () => this.summary.isLoading() },
     );

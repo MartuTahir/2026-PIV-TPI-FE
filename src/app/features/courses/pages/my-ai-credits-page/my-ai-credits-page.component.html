@@ -61,6 +61,14 @@
       <p class="settling" role="status">{{ 'myAiCredits.settling' | t }}</p>
     }
     <p class="updated">{{ 'myAiCredits.updated' | t: { date: updated() } }}</p>
+    <!-- Only in MANAGED: where the credits come from and own purchases, below the V1 balance. -->
+    <app-student-credit-economy
+      [position]="position.hasValue() ? position.value() : undefined"
+      [error]="position.error()"
+      [marketLink]="marketLink()"
+      [description]="'aiCredits.economy.student.studentDescription' | t"
+      (retry)="position.reload()"
+    />
     <!-- Same ledger as the coin movements of Accounting, so both histories read alike. -->
     <section class="ledger" aria-labelledby="my-credits-history">
       <header class="head">

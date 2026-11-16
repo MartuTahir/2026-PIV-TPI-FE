@@ -36319,6 +36319,38 @@
         "label": "Related links",
         "keys": "My AI keys",
         "market": "Go to Market"
+      },
+      "student": {
+        "title": "Origin of the credits",
+        "studentDescription": "How your balance is made up by who backs it and how it was obtained. Amounts are exact credits and are not recalculated on screen.",
+        "teacherDescription": "How the student's balance is made up by who backs it and how it was obtained. Amounts are exact credits and are not recalculated on screen.",
+        "unavailable": "The breakdown by origin is not available in this course yet.",
+        "failed": "We could not read the breakdown by origin. The rest of the screen is still current.",
+        "spendable": "Available to use",
+        "accounting": "Accounting balance",
+        "assigned": "Assigned",
+        "consumed": "Consumed",
+        "reserved": "Reserved",
+        "usable": "Usable",
+        "frozenUnreserved": "Frozen (outside reservations)",
+        "spendableUnavailable": "We do not know how much can be used now: do not read it as zero.",
+        "restricted": "Part of the credits is restricted: {{ reason }}.",
+        "restrictedAt": "Restricted since {{ date }}",
+        "breakdownTitle": "By origin",
+        "breakdownEmpty": "There are no credits with a recorded origin yet.",
+        "purchasesTitle": "Market purchases",
+        "purchasesHint": "Each purchase shows what was delivered, what was withdrawn and what remains. Refunds are handled in the Market.",
+        "order": "Order {{ id }}",
+        "delivered": "Delivered",
+        "withdrawn": "Withdrawn",
+        "remaining": "Remaining",
+        "purchaseState": {
+          "DELIVERED": "Delivered",
+          "WITHDRAWN": "Withdrawn after delivery",
+          "CLOSED": "Closed without delivery",
+          "UNKNOWN": "Unknown state"
+        },
+        "market": "See in the Market"
       }
     }
   },
