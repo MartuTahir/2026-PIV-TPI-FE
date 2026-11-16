@@ -23,10 +23,10 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
-  NOTEBOOK_ACCEPT,
   NotebookUploadProblem,
   checkNotebookFile,
   isNotebookUrl,
+  notebookAccept,
 } from '../../../data-access/notebook-upload';
 import { NotebookLabel, NotebookLimits } from '../../../data-access/notebook.models';
 import { NotebookAddFailure } from '../notebook.state';
@@ -82,7 +82,10 @@ export class NotebookAddSourceModalComponent {
   readonly addFile = output<NotebookNewFile>();
   readonly addLink = output<NotebookNewLink>();
 
-  protected readonly accept = NOTEBOOK_ACCEPT;
+  /** The `accept` of the picker, from the types the backend takes. */
+  protected get accept(): string {
+    return notebookAccept(this.limits().acceptedTypes);
+  }
   protected readonly tab = signal<'file' | 'link'>('file');
   protected readonly file = signal<File | null>(null);
   protected readonly url = signal('');

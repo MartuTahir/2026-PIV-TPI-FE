@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkNotebookFile, isNotebookUrl } from './notebook-upload';
+import { checkNotebookFile, isNotebookUrl, notebookAccept } from './notebook-upload';
 
 const limits = { maxFileBytes: 20 * 1024 * 1024, maxOwnSources: 10 };
 const file = (name: string, size: number): { name: string; size: number } => ({ name, size });
@@ -34,5 +34,33 @@ describe('isNotebookUrl', () => {
     expect(isNotebookUrl('ftp://example.com')).toBe(false);
     expect(isNotebookUrl('javascript:alert(1)')).toBe(false);
     expect(isNotebookUrl('not a url')).toBe(false);
+  });
+});
+
+describe('checkNotebookFile with the types the backend accepts', () => {
+  const only = (acceptedTypes: string[]): typeof limits & { acceptedTypes: string[] } => ({
+    ...limits,
+    acceptedTypes,
+  });
+
+  it('follows the backend list, as extensions or media types', () => {
+    expect(checkNotebookFile(file('a.pdf', 1), only(['pdf']), 0)).toBeNull();
+    expect(checkNotebookFile(file('a.docx', 1), only(['.PDF']), 0)).toBe('notAccepted');
+    expect(
+      checkNotebookFile({ name: 'scan', size: 1, type: 'image/png' }, only(['image/png']), 0),
+    ).toBeNull();
+    expect(checkNotebookFile(file('a.png', 1), only(['image/png']), 0)).toBe('notAccepted');
+  });
+
+  it('keeps the fixed list while the backend sends none', () => {
+    expect(checkNotebookFile(file('a.docx', 1), only([]), 0)).toBeNull();
+  });
+});
+
+describe('notebookAccept', () => {
+  it('builds the picker list from the backend types, or the fixed one', () => {
+    expect(notebookAccept(['pdf', '.md', 'image/png'])).toBe('.pdf,.md,image/png');
+    expect(notebookAccept([])).toContain('.pdf');
+    expect(notebookAccept()).toContain('.webp');
   });
 });

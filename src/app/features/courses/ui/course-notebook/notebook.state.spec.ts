@@ -168,7 +168,38 @@ describe('NotebookState questions', () => {
     state.reset();
     expect(state.sources()).toEqual([]);
     expect(state.draft()).toBe('');
-    expect(state.remaining()).toBe(0);
+    // The questions left of the next course are unknown until it answers, not zero.
+    expect(state.remaining()).toBeNull();
+    expect(state.outOfQuestions()).toBe(false);
+  });
+
+  it('does not say the questions ran out before the server tells', () => {
+    const state = new NotebookState();
+    expect(state.remaining()).toBeNull();
+    expect(state.outOfQuestions()).toBe(false);
+  });
+
+  it('takes the questions left from the info until a history answers', () => {
+    const state = new NotebookState();
+    const limits = { maxOwnSources: 3, maxFileBytes: 10, acceptedTypes: ['pdf'] };
+    state.loadInfo({ available: true, remainingQuestions: 7, dailyQuota: 10, limits });
+    expect(state.limits()).toEqual(limits);
+    expect(state.remaining()).toBe(7);
+
+    state.load({ available: true, messages: [], remainingQuestions: 6 });
+    state.loadInfo({ available: true, remainingQuestions: 7, dailyQuota: 10, limits });
+    expect(state.remaining()).toBe(6);
+  });
+
+  it('leaving a conversation drops its pending question, so the next one gets a new key', () => {
+    const state = ready();
+    const first = state.begin();
+    state.fail('failed');
+    state.leaveConversation();
+    expect(state.pending()).toBeNull();
+    expect(state.failure()).toBeNull();
+    expect(state.messages()).toEqual([]);
+    expect(state.begin()?.key).not.toBe(first?.key);
   });
 });
 

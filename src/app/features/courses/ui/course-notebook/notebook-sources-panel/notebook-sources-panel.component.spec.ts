@@ -68,7 +68,7 @@ describe('NotebookSourcesPanelComponent', () => {
     expect(host().textContent).toContain('Todavía no sumaste fuentes propias');
     let added = 0;
     fixture.componentInstance.add.subscribe(() => added++);
-    (host().querySelector('.panel-head generic-button') as HTMLElement).click();
+    host().querySelector<HTMLElement>('.panel-head generic-button')!.click();
     expect(added).toBe(1);
   });
 
@@ -76,5 +76,18 @@ describe('NotebookSourcesPanelComponent', () => {
     render({ canAdd: false, maxOwnSources: 2, ownSources: [source('o1', { origin: 'own' })] });
     expect(host().textContent).toContain('máximo de 2 fuentes propias');
     expect(host().querySelector('.panel-head button')!.hasAttribute('disabled')).toBe(true);
+  });
+  it('never shows ticked an own source that is being read or failed', () => {
+    render({
+      ownSources: [
+        source('ready', { origin: 'own', unit: null }),
+        source('running', { origin: 'own', unit: null, state: 'running' }),
+        source('failed', { origin: 'own', unit: null, state: 'failed' }),
+      ],
+    });
+    const boxes = Array.from(
+      host().querySelectorAll<HTMLInputElement>('app-notebook-source-item input[type="checkbox"]'),
+    ).map(box => box.checked);
+    expect(boxes).toEqual([true, false, false]);
   });
 });

@@ -5,6 +5,7 @@ import { AgentChat, AgentChatMessage, AgentChatTurn } from '../../data-access/ag
 import {
   DEFAULT_NOTEBOOK_LIMITS,
   NOTEBOOK_MAX_QUESTION_OWN_SOURCES,
+  NotebookInfo,
   NotebookLabel,
   NotebookLimits,
   NotebookSource,
@@ -51,7 +52,8 @@ export interface NotebookPending {
  */
 export class NotebookState {
   readonly messages = signal<readonly AgentChatMessage[]>([]);
-  readonly remaining = signal(0);
+  /** Questions left today; `null` until the server tells, so nothing claims they ran out. */
+  readonly remaining = signal<number | null>(null);
   readonly limits = signal<NotebookLimits>(DEFAULT_NOTEBOOK_LIMITS);
   readonly sources = signal<readonly NotebookSource[]>([]);
   readonly labels = signal<readonly NotebookLabel[]>([]);
@@ -100,7 +102,10 @@ export class NotebookState {
   readonly tooManySources = computed(
     () => this.ownSourceIds().length > NOTEBOOK_MAX_QUESTION_OWN_SOURCES,
   );
-  readonly outOfQuestions = computed(() => this.remaining() <= 0);
+  readonly outOfQuestions = computed(() => {
+    const remaining = this.remaining();
+    return remaining !== null && remaining <= 0;
+  });
   readonly canSend = computed(
     () =>
       !this.sending() &&
@@ -118,7 +123,7 @@ export class NotebookState {
   /** Back to zero, for another course. */
   reset(): void {
     this.messages.set([]);
-    this.remaining.set(0);
+    this.remaining.set(null);
     this.limits.set(DEFAULT_NOTEBOOK_LIMITS);
     this.sources.set([]);
     this.labels.set([]);
@@ -134,6 +139,26 @@ export class NotebookState {
   load(chat: AgentChat): void {
     this.messages.set(chat.messages);
     this.remaining.set(chat.remainingQuestions);
+  }
+
+  /**
+   * Takes the limits and, until a history says otherwise, the questions left: a history that is
+   * slow or failed never leaves the composer saying they ran out.
+   */
+  loadInfo(info: NotebookInfo): void {
+    this.limits.set(info.limits);
+    if (this.remaining() === null) this.remaining.set(info.remainingQuestions);
+  }
+
+  /**
+   * Leaves the conversation on screen: its log, its failure and its pending question go, so a
+   * retry in the next one never reuses a key whose turn the server stored in this one.
+   */
+  leaveConversation(): void {
+    this.messages.set([]);
+    this.failure.set(null);
+    this.sending.set(false);
+    this.pending.set(null);
   }
 
   /**
@@ -225,7 +250,7 @@ export class NotebookState {
         ...messages,
         ...[turn.question, turn.reply].filter(message => !known.has(message.id)),
       ]);
-      this.remaining.update(count => Math.max(0, count - 1));
+      this.remaining.update(count => (count === null ? null : Math.max(0, count - 1)));
     }
     this.draft.set('');
     this.pending.set(null);
