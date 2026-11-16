@@ -170,14 +170,20 @@
         }
 
         <section class="editor" [attr.aria-label]="'resourceWizard.content.heading' | t">
-          @if (!editing()) {
-            <div class="editor-head">
-              <div>
-                <h3>{{ 'resourceWizard.editor.position' | t: { index: activePosition() } }}</h3>
+          <div class="editor-head">
+            <span class="head-icon" [attr.data-kind]="state.draft().kind" aria-hidden="true">
+              <generic-icon [name]="entryIcon(batch.active())" [size]="24" />
+            </span>
+            <div class="head-titles">
+              <h3 class="head-title">{{ headTitle(batch.active()) }}</h3>
+              @if (!editing()) {
                 <span class="small">
+                  {{ 'resourceWizard.editor.position' | t: { index: activePosition() } }}
                   {{ 'resourceWizard.editor.of' | t: { total: batch.count() } }}
                 </span>
-              </div>
+              }
+            </div>
+            @if (!editing()) {
               <div class="navs">
                 <button
                   genericButton
@@ -204,10 +210,11 @@
                   ›
                 </button>
               </div>
-            </div>
-          }
+            }
+          </div>
 
           @if (!editing()) {
+            <span class="field-label">{{ 'resourceWizard.content.typeLabel' | t }}</span>
             <div
               class="kind-row"
               role="radiogroup"
@@ -225,7 +232,7 @@
                   (keydown)="onRadioKeydown($event, kindValues, kindTabStop())"
                 >
                   <span class="kind-icon" aria-hidden="true">
-                    <generic-icon [name]="choice.icon" [size]="16" />
+                    <generic-icon [name]="choice.icon" [size]="20" />
                   </span>
                   <span class="kind-title">{{ choice.title }}</span>
                 </button>
@@ -254,13 +261,16 @@
               [error]="titleError()"
               (valueChange)="state.patch({ title: $event })"
             />
-            <generic-input
+            <generic-textarea
               [label]="
                 ('resourceWizard.content.descriptionLabel' | t) +
                 ' ' +
                 ('resourceWizard.content.optional' | t)
               "
               [placeholder]="'resourceWizard.content.descriptionPlaceholder' | t"
+              [rows]="4"
+              [showCount]="true"
+              [maxLength]="descriptionMax"
               [value]="state.draft().description"
               [error]="descriptionError()"
               (valueChange)="state.patch({ description: $event })"
@@ -285,9 +295,20 @@
                 <p class="hint">{{ 'resourceWizard.edit.replaceHint' | t }}</p>
               } @else if (state.draft().file; as file) {
                 <div class="file-card">
+                  <span class="file-icon" aria-hidden="true">
+                    <generic-icon [name]="entryIcon(batch.active())" [size]="24" />
+                  </span>
                   <div class="file-main">
                     <strong>{{ file.name }}</strong>
-                    <span class="small">{{ fileSize(file) }} · {{ fileStatus() }}</span>
+                    <span class="small">{{ fileSize(file) }}</span>
+                    @if (fileStatus()) {
+                      <span class="file-status" [class.ready]="activeUpload().kind === 'ready'">
+                        @if (activeUpload().kind === 'ready') {
+                          <generic-icon name="check" [size]="12" />
+                        }
+                        {{ fileStatus() }}
+                      </span>
+                    }
                     @if (activeUpload().kind === 'uploading') {
                       <div
                         class="bar"
@@ -301,7 +322,7 @@
                     }
                   </div>
                   <generic-button variant="secondary" size="sm" (click)="filePickerOpen.set(true)">
-                    {{ 'resourceWizard.file.replace' | t }}
+                    {{ (editing() ? 'resourceWizard.file.replace' : 'resourceWizard.file.change') | t }}
                   </generic-button>
                   @if (!editing()) {
                     <generic-button variant="ghost" size="sm" (click)="removeFile()">
@@ -319,6 +340,9 @@
                 }
               } @else {
                 <div class="file-empty" [class.bad]="issueFor('file')">
+                  <span class="drop-icon" aria-hidden="true">
+                    <generic-icon name="upload" [size]="28" />
+                  </span>
                   <generic-button variant="secondary" (click)="filePickerOpen.set(true)">
                     {{ 'resourceWizard.file.choose' | t }}
                   </generic-button>

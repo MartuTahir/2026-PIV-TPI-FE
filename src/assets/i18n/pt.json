@@ -85,6 +85,7 @@
     "file": {
       "heading": "Arquivo",
       "replace": "Substituir",
+      "change": "Trocar",
       "remove": "Remover",
       "choose": "Escolher arquivo",
       "hint": "PDF, apresentação, documento ou imagem de até {{ maxMb }} MB.",
@@ -92,7 +93,7 @@
       "pickerSubtitle": "Ele é enviado assim que você o escolhe, enquanto completa o resto.",
       "dropzone": "Arraste o arquivo ou clique para escolhê-lo",
       "uploading": "enviando… {{ percent }} %",
-      "uploaded": "enviado"
+      "uploaded": "Arquivo enviado"
     },
     "link": {
       "label": "Endereço da página",
@@ -217,7 +218,8 @@
     "added": "1 recurso foi adicionado a {{ unit }}",
     "editor": {
       "position": "Recurso {{ index }}",
-      "of": "de {{ total }}"
+      "of": "de {{ total }}",
+      "untitled": "Novo recurso"
     },
     "batch": {
       "failed": "Não foi possível adicionar",

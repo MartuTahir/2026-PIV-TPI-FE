@@ -148,6 +148,7 @@ interface ItemStatus {
     './resource-wizard.chrome.css',
     './resource-wizard.batch.css',
     './resource-wizard.list.css',
+    './resource-wizard.form.css',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -261,6 +262,7 @@ export class ResourceWizardComponent {
   /** On phones the list is a dropdown under the active resource; closed by default and after a pick. */
   protected readonly listOpen = signal(false);
   protected readonly maxResources = MAX_BATCH_RESOURCES;
+  protected readonly descriptionMax = RESOURCE_DESCRIPTION_MAX_LENGTH;
 
   /** The resource in the editor. Its steps and common settings are the batch's. */
   get state(): ResourceWizardState {
@@ -484,6 +486,11 @@ export class ResourceWizardComponent {
   /** Name of a resource on the list: its title, or «Sin título». */
   protected entryName(entry: BatchEntry): string {
     return entry.state.draft().title.trim() || this.i18n.t('resourceWizard.list.untitled');
+  }
+
+  /** Heading of the editor: the title, or «Nuevo recurso» while it is still empty. */
+  protected headTitle(entry: BatchEntry): string {
+    return entry.state.draft().title.trim() || this.i18n.t('resourceWizard.editor.untitled');
   }
 
   protected entryIcon(entry: BatchEntry): GenericIconName {

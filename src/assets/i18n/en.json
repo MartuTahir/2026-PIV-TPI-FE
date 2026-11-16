@@ -85,6 +85,7 @@
     "file": {
       "heading": "File",
       "replace": "Replace",
+      "change": "Change",
       "remove": "Remove",
       "choose": "Choose file",
       "hint": "PDF, presentation, document or image of up to {{ maxMb }} MB.",
@@ -92,7 +93,7 @@
       "pickerSubtitle": "It uploads as soon as you pick it, while you fill in the rest.",
       "dropzone": "Drag the file here or click to choose it",
       "uploading": "uploading… {{ percent }} %",
-      "uploaded": "uploaded"
+      "uploaded": "File uploaded"
     },
     "link": {
       "label": "Page address",
@@ -217,7 +218,8 @@
     "added": "1 resource was added to {{ unit }}",
     "editor": {
       "position": "Resource {{ index }}",
-      "of": "of {{ total }}"
+      "of": "of {{ total }}",
+      "untitled": "New resource"
     },
     "batch": {
       "failed": "Could not add",
