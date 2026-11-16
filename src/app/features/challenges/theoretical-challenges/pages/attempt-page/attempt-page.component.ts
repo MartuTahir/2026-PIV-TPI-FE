@@ -69,6 +69,7 @@ import {
   canRetryLifeOutcome,
   lifeOutcomePendingBodyKey,
 } from '../../../data-access/attempt-life-outcome.models';
+import { spentBreakdownItems } from '../../../data-access/attempt-economic-breakdown.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
@@ -421,7 +422,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 [result]="attempt"
                 [reward]="confirmedReward()"
                 [items]="attemptItems()"
-                [itemsLoading]="attemptItemsLoading()"
                 [animationActive]="outcomeTab() === 'reward'"
                 (viewAnswers)="selectOutcomeTab('review')"
               >
@@ -449,7 +449,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [result]="attempt"
               [reward]="confirmedReward()"
               [items]="attemptItems()"
-              [itemsLoading]="attemptItemsLoading()"
               (viewAnswers)="openReview()"
             >
               @if (dev()) {
@@ -636,7 +635,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [gradeLabel]="gradeLabel()"
               [reward]="confirmedReward()"
               [items]="attemptItems()"
-              [itemsLoading]="attemptItemsLoading()"
               [navigation]="view()?.navigation ?? 'FREE'"
               [lockedQuestions]="lockedQuestions()"
               [startIndex]="currentIndex()"
@@ -1511,19 +1509,17 @@ export class AttemptPageComponent {
       }
       return {
         pending: false,
-        consumed: (step.breakdownItems ?? [])
-          .filter(item => item.netChargesSpent > 0)
-          .map(item => ({
-            id: item.itemInstanceId,
-            effect: item.itemEffect ?? '',
-            name: item.itemName,
-            art: itemArt(item.itemType ?? undefined, item.maxCharges ?? undefined, {
-              shape: item.iconShape ?? undefined,
-              variant: item.iconVariant ?? undefined,
-            }),
-            remainingUses: item.remainingUsesAfter,
-            maxCharges: item.maxCharges,
-          })),
+        consumed: spentBreakdownItems(step.breakdownItems).map(item => ({
+          id: item.itemInstanceId,
+          effect: item.itemEffect ?? '',
+          name: item.itemName,
+          art: itemArt(item.itemType ?? undefined, item.maxCharges ?? undefined, {
+            shape: item.iconShape ?? undefined,
+            variant: item.iconVariant ?? undefined,
+          }),
+          remainingUses: item.remainingUsesAfter,
+          maxCharges: item.maxCharges,
+        })),
       };
     }
     if (step && 'legacyItems' in step && step.legacyItems) {
@@ -1531,8 +1527,6 @@ export class AttemptPageComponent {
     }
     return null;
   });
-  /** No extra item-summary HTTP call is issued, so the items column is never separately loading. */
-  readonly attemptItemsLoading = computed(() => false);
   /** The attempt was finished on this visit (handed in, or closed by the engine at the deadline). */
   private readonly finishedHere = signal(false);
   /** Fresh-submission item recap derived directly from the shared settlement without extra reads. */

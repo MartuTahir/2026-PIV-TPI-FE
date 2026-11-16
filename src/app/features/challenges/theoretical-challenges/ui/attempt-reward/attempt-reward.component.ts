@@ -16,6 +16,7 @@ import {
   EconomicAccountNow,
   EconomicBlockStatus,
   EconomicItemSummary,
+  spentBreakdownItems,
 } from '../../../data-access/attempt-economic-breakdown.models';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import { ItemRow, itemRowsOf } from '../../data-access/item-rows';
@@ -726,7 +727,7 @@ export class AttemptRewardComponent {
         livesStatus: step.livesStatus,
         livesDelta: step.livesDelta,
         itemsStatus: step.itemsStatus,
-        breakdownItems: step.breakdownItems,
+        breakdownItems: spentBreakdownItems(step.breakdownItems),
         accountNow: step.accountNow,
       };
     }
@@ -753,7 +754,7 @@ export class AttemptRewardComponent {
           livesStatus: step.livesStatus,
           livesDelta: step.livesDelta,
           itemsStatus: step.itemsStatus,
-          breakdownItems: step.breakdownItems,
+          breakdownItems: spentBreakdownItems(step.breakdownItems),
           accountNow: step.accountNow,
         }
       : {
@@ -771,7 +772,7 @@ export class AttemptRewardComponent {
           livesStatus: step.livesStatus,
           livesDelta: step.livesDelta,
           itemsStatus: step.itemsStatus,
-          breakdownItems: step.breakdownItems,
+          breakdownItems: spentBreakdownItems(step.breakdownItems),
           accountNow: step.accountNow,
         };
   });

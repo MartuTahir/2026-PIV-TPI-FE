@@ -1144,7 +1144,7 @@ describe('AttemptPageComponent', () => {
         );
 
         render();
-        expect(fixture.componentInstance.attemptItemsLoading()).toBe(false);
+        expect(pageHost().textContent).not.toContain('attemptResult.reward.items.loading');
 
         // The next attempt is still open: nothing reads its items, and loading stays false.
         service.result.mockReturnValue(of(open));
@@ -1152,7 +1152,7 @@ describe('AttemptPageComponent', () => {
         fixture.detectChanges();
         TestBed.tick();
 
-        expect(fixture.componentInstance.attemptItemsLoading()).toBe(false);
+        expect(pageHost().textContent).not.toContain('attemptResult.reward.items.loading');
       });
 
       it('does not call NodeFeedback settledSummary or summary when reloading a recent delivery', () => {
@@ -4632,7 +4632,7 @@ describe('AttemptPageComponent economic-breakdown HttpTestingController integrat
     ).toBe('CONFIRMED_NO_LOSS');
   });
 
-  it('DISABLED calls only life-outcome and the 3 Accounting ledger/account reads, with zero NodeFeedback or inventory reads', async () => {
+  it('DISABLED reads life-outcome, the 3 Accounting ledger/account reads and the inventory for the reserved items, with zero NodeFeedback reads', async () => {
     const fixture = setupPage();
     flushInitialAttempt();
 
@@ -4668,6 +4668,18 @@ describe('AttemptPageComponent economic-breakdown HttpTestingController integrat
     httpMock
       .expectOne('/api/accounting/courses/course-1/accounts/me')
       .flush({ currentLives: 3, maxLives: 3 });
+    // The legacy path draws the reserved items with the inventory, as it did before Motor's breakdown.
+    httpMock.expectOne('/api/accounting/courses/course-1/accounts/me/items').flush({
+      items: [
+        {
+          itemInstanceId: 'shield-1',
+          itemName: 'Escudo',
+          itemType: 'SHIELD',
+          remainingUses: 1,
+          maxCharges: 1,
+        },
+      ],
+    });
 
     await Promise.resolve();
     TestBed.tick();
@@ -4687,10 +4699,9 @@ describe('AttemptPageComponent economic-breakdown HttpTestingController integrat
     fixture.detectChanges();
 
     httpMock.expectNone(req => req.url.includes('/summary'));
-    httpMock.expectNone(
-      req => req.url.includes('/inventory') || req.url.includes('/items-movements'),
-    );
-    expect(fixture.componentInstance.attemptItems()?.consumed.map(i => i.id)).toEqual(['shield-1']);
+    httpMock.expectNone(req => req.url.includes('/items-movements'));
+    // A passed attempt keeps the shield's charge, so it is not listed as consumed (as before).
+    expect(fixture.componentInstance.attemptItems()?.consumed).toEqual([]);
     expect(fixture.componentInstance.feedbackConfirmed()).toBe(true);
     expect(
       (fixture.componentInstance.resolvedLifeOutcome() as { status?: string } | null)?.status,

@@ -722,5 +722,41 @@ describe('AttemptRewardComponent', () => {
         i18n.t('attemptResult.reward.items.pending'),
       );
     });
+
+    it('omits breakdownItems with 0 netChargesSpent and shows items.none when none were spent', () => {
+      const el = show({
+        kind: 'settled',
+        coins: 10,
+        lives: 0,
+        xp: 10,
+        adjusted: false,
+        passed: true,
+        verdict: 'passed',
+        ...details({ livesNow: 2, maxLives: 3 }),
+        coinsStatus: 'CONFIRMED',
+        livesStatus: 'CONFIRMED',
+        livesDelta: 0,
+        itemsStatus: 'CONFIRMED',
+        breakdownItems: [
+          {
+            itemInstanceId: 'it-unused',
+            itemName: 'Amuleto sin uso',
+            itemType: 'BOOST_XP',
+            itemEffect: 'BOOST_XP',
+            iconShape: 2,
+            iconVariant: 'blue',
+            netChargesSpent: 0,
+            remainingUsesAfter: 2,
+            maxCharges: 2,
+          },
+        ],
+      });
+
+      expect(text(el)).not.toContain('Amuleto sin uso');
+      expect(el.querySelectorAll('li.item').length).toBe(0);
+      expect(el.querySelector('.items-col .items-none')?.textContent?.trim()).toBe(
+        i18n.t('attemptResult.reward.items.none'),
+      );
+    });
   });
 });

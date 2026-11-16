@@ -29,6 +29,8 @@ import {
   BackendAccountState,
   BackendCoinsMovement,
   BackendHistoryPage,
+  BackendInventory,
+  BackendInventoryItem,
   BackendLivesMovement,
   GRADE_CORRECTION_TYPES,
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
@@ -51,6 +53,7 @@ import {
   AttemptEconomicBreakdownService,
   LIST_ECONOMIC_BREAKDOWN_OPTIONS,
 } from '../../data-access/attempt-economic-breakdown.service';
+import { ITEM_RECAP_KINDS } from '../../data-access/node-feedback.service';
 import {
   SETTLEMENT_READ_TIMEOUT_MS,
   SETTLEMENT_WINDOW_MS,
@@ -788,6 +791,16 @@ export class AttemptSettlementService {
             lifeOutcomeState: { kind: 'timeout', retryable: true },
           });
         }
+        if (state.kind === 'rejected') {
+          return of({
+            ...unconfirmedOf(motor),
+            lifeOutcomeState: {
+              kind: 'rejected',
+              reason: state.reason,
+              retryable: state.retryable,
+            },
+          });
+        }
         return of({
           ...unconfirmedOf(motor),
           lifeOutcomeState: {
@@ -976,7 +989,7 @@ export class AttemptSettlementService {
     });
   }
 
-  /** Reads the account once and turns the movements read last into the final answer. */
+  /** Reads the account and inventory once, then turns the movements read last into the final answer. */
   private withAccount(
     courseId: string,
     movements: AttemptMovements | undefined,
@@ -984,16 +997,23 @@ export class AttemptSettlementService {
     attemptId: string,
     current: MotorAttemptResult,
   ): Observable<AttemptSettlement> {
-    return this.readAccount(courseId).pipe(
-      map(account => this.outcomeOf(movements, motor, attemptId, current, account)),
+    const hasReservedItems = (current.reservedItems?.length ?? 0) > 0;
+    return forkJoin({
+      account: this.readAccount(courseId),
+      inventory: hasReservedItems ? this.readInventory(courseId) : of(null),
+    }).pipe(
+      map(({ account, inventory }) =>
+        this.outcomeOf(movements, motor, attemptId, current, account, inventory),
+      ),
     );
   }
 
   /**
    * The final answer for the movements read last; `undefined` movements mean every ask failed.
-   * @param motor   Motor's answer when its correction ended
-   * @param current Motor's newest answer, for the shield
-   * @param account the lives of the account, or null when it could not be read
+   * @param motor     Motor's answer when its correction ended
+   * @param current   Motor's newest answer, for the shield
+   * @param account   the lives of the account, or null when it could not be read
+   * @param inventory the student's inventory, or null when it was not read or failed
    */
   private outcomeOf(
     movements: AttemptMovements | undefined,
@@ -1001,6 +1021,7 @@ export class AttemptSettlementService {
     attemptId: string,
     current: MotorAttemptResult,
     account: AccountLives | null,
+    inventory: readonly BackendInventoryItem[] | null,
   ): AttemptSettlement {
     const facts = factsOf(motor);
     const verdict = verdictOf(motor.verdict);
@@ -1018,18 +1039,28 @@ export class AttemptSettlementService {
     const maxLives = account?.maxLives ?? null;
     const consumedIds = new Set(current.consumedItemIds ?? []);
     const legacyConsumed: ConsumedItem[] = (current.reservedItems ?? [])
-      .filter(item => consumedIds.has(item.itemInstanceId))
-      .map(item => ({
-        id: item.itemInstanceId,
-        effect: item.itemEffect ?? '',
-        name: null,
-        art:
-          item.itemEffect === ABSORB_FAILURE_EFFECT
-            ? itemArt('SHIELD', undefined)
-            : itemArt(undefined, undefined),
-        remainingUses: null,
-        maxCharges: null,
-      }));
+      .filter(
+        item =>
+          consumedIds.has(item.itemInstanceId) &&
+          (item.itemEffect !== ABSORB_FAILURE_EFFECT || current.verdict !== MOTOR_VERDICT_PASSED),
+      )
+      .map(item => {
+        const owned = inventory?.find(entry => entry.itemInstanceId === item.itemInstanceId);
+        const effect = item.itemEffect ?? '';
+        return {
+          id: item.itemInstanceId,
+          effect,
+          name: owned?.itemName ?? null,
+          art: owned
+            ? itemArt(owned.itemType, owned.maxCharges, {
+                shape: owned.iconShape,
+                variant: owned.iconVariant,
+              })
+            : { kind: ITEM_RECAP_KINDS[effect] ?? 'chest', tier: 1 },
+          remainingUses: owned?.remainingUses ?? (inventory !== null ? 0 : null),
+          maxCharges: owned?.maxCharges ?? null,
+        };
+      });
     const legacyItems: AttemptItemsView = { consumed: legacyConsumed, pending: false };
     // A timeout still carries what is known, so the summary marks only what is missing. Motor hides
     // the experience with the grade (null): that is not "no XP", so it stays absent, unconfirmed.
@@ -1174,6 +1205,19 @@ export class AttemptSettlementService {
         livesNow: account?.currentLives ?? null,
         maxLives: account?.maxLives ?? null,
       })),
+      catchError(() => of(null)),
+    );
+  }
+
+  /** One read of the student's inventory; null when it failed or did not answer in time. */
+  private readInventory(courseId: string): Observable<readonly BackendInventoryItem[] | null> {
+    return defer(() =>
+      this.http.get<BackendInventory>(ACCOUNTING_ENDPOINTS.myItems(courseId), {
+        context: quietContext(),
+      }),
+    ).pipe(
+      timeout(SETTLEMENT_READ_TIMEOUT_MS),
+      map(inventory => inventory?.items ?? []),
       catchError(() => of(null)),
     );
   }

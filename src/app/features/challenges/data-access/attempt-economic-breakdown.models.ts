@@ -478,3 +478,10 @@ export function hasPendingEconomicBlocks(breakdown: AttemptEconomicBreakdown): b
     breakdown.items?.status === 'PENDING'
   );
 }
+
+/** Filters economic breakdown item summaries to those that spent at least one charge. */
+export function spentBreakdownItems(
+  items: readonly EconomicItemSummary[] | null | undefined,
+): readonly EconomicItemSummary[] {
+  return (items ?? []).filter(item => item.netChargesSpent > 0);
+}
