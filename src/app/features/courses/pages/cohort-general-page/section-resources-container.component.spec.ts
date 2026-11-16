@@ -263,8 +263,8 @@ describe('SectionResourcesContainerComponent', () => {
 
       ask();
       button('Ahora no').click();
-      expect(enterWithoutItems).toHaveBeenCalledTimes(1);
-      expect(cancelEntry).not.toHaveBeenCalled();
+      expect(cancelEntry).toHaveBeenCalledWith(asked);
+      expect(enterWithoutItems).not.toHaveBeenCalled();
     });
 
     it('drops the question when the student leaves for the inventory', () => {
