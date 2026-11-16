@@ -89,6 +89,7 @@ import { ReviewMarksService } from '../../../practical-challenges/evidence/data-
 import { SubmissionFile } from '../../data-access/attempt-feedback.models';
 import {
   REVIEW_BACK_URL,
+  correctionErrorOf,
   correctionOfReview,
   countedAttemptView,
   dimensionRows,
@@ -227,6 +228,9 @@ const TEACHER_PANELS_WITHOUT_DELIVERY: readonly ReviewPanel[] = TEACHER_PANELS.f
   panel => panel.id === 'summary' || panel.id === 'telemetry',
 );
 
+/** Reasons of a failed correction that the dictionary says in words; any other is told without one. */
+const CORRECTION_ERROR_REASONS: ReadonlySet<string> = new Set(['ENVIRONMENT_UNEXPECTED_EXIT']);
+
 /** Maps a code read to the state the viewer shows. Failures that are not "missing" are `failed`. */
 const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
   if (failure === 'serviceDown' || failure === 'generic') return 'failed';
@@ -362,6 +366,17 @@ export class PracticalReviewPageComponent {
           query: null,
           labelKey: 'practicalReview.teacher.back',
         };
+  });
+  /** The review queue of the course, opened on the challenge of this attempt; teachers only. */
+  readonly queueLink = computed(() => {
+    const challengeId = this.challengeId();
+    const cohortId = this.cohortId();
+    return challengeId && cohortId
+      ? {
+          url: `/courses/${encodeURIComponent(cohortId)}/review-queue`,
+          query: { challenge: challengeId },
+        }
+      : null;
   });
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
   /**
@@ -1004,13 +1019,14 @@ export class PracticalReviewPageComponent {
     return error ? readFailure(error) : null;
   });
   readonly aiEvaluationScoreText = computed(() => {
-    const evaluation = this.aiEvaluationData();
-    return evaluation === null ? null : this.regional.number(evaluation.score, '1.0-0');
+    const score = this.aiEvaluationData()?.score;
+    // A pending or not evaluated attempt has no score yet: it shows no number, never a zero.
+    return score === null || score === undefined ? null : this.regional.number(score, '1.0-0');
   });
   readonly aiEvaluationEvaluatedAt = computed(() => {
-    const evaluation = this.aiEvaluationData();
-    if (!evaluation) return null;
-    const date = new Date(evaluation.evaluatedAt);
+    const evaluatedAt = this.aiEvaluationData()?.evaluatedAt;
+    if (!evaluatedAt) return null;
+    const date = new Date(evaluatedAt);
     return Number.isNaN(date.getTime()) ? null : this.regional.dateTime(date);
   });
   // How the student used the AI: formative, never part of the grade. Practical answers 404 while the
@@ -1588,6 +1604,12 @@ export class PracticalReviewPageComponent {
   /** The correction that set the grade, only once the grade is visible. */
   readonly correctionData = computed(() =>
     this.technicalId() ? correctionOfReview(this.reviewData()) : undefined,
+  );
+  /** The correction failed (an environment error): the reason to tell instead of "not reviewed yet". */
+  readonly correctionError = computed(() => correctionErrorOf(this.correctionData()));
+  /** Whether the reason of a failed correction has its own sentence in the dictionary. */
+  readonly correctionErrorKnown = computed(() =>
+    CORRECTION_ERROR_REASONS.has(this.correctionError()?.reason ?? ''),
   );
   readonly correctionFailure = computed(() =>
     this.technicalId() ? technicalFailureOf(this.feedbackState()) : null,

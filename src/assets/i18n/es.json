@@ -864,6 +864,7 @@
     "errorBody": "Ocurrió un problema temporal. Revisá tu conexión y volvé a intentar."
   },
   "practicalReview": {
+    "reviewQueueLink": "Ver en la cola de revisión",
     "sql": {
       "loading": "Cargando la consulta entregada…",
       "failed": "No se pudo cargar la consulta",
@@ -964,6 +965,13 @@
       "all": "Ver todos los intentos"
     },
     "states": {
+      "correctionError": {
+        "title": "La corrección de este intento falló",
+        "body": "El entorno de corrección no pudo evaluar la entrega. Esto no es una nota de cero: el intento se puede recorregir.",
+        "reasons": {
+          "ENVIRONMENT_UNEXPECTED_EXIT": "El entorno de corrección terminó de forma inesperada antes de ejecutar las pruebas. Esto no es una nota de cero: el intento se puede recorregir."
+        }
+      },
       "loading": "Cargando la revisión del intento",
       "ready": "Revisión del intento cargada",
       "unavailable": {
@@ -1181,6 +1189,14 @@
       "noEvidence": "Esta corrección no incluye la comparación de refactoring."
     },
     "aiEvaluation": {
+      "pending": "La evaluación del uso de IA todavía está en curso. Volvé a mirar en unos minutos.",
+      "notEvaluated": {
+        "generic": "No se evaluó el uso de IA en este intento.",
+        "withReason": "No se evaluó el uso de IA: {{ reason }}.",
+        "reasons": {
+          "NO_CHAT": "el intento no tuvo conversación con el tutor"
+        }
+      },
       "title": "Evaluación del uso de IA",
       "originalScore": "Puntaje original del evaluador",
       "currentScore": "Puntaje vigente tras revisión docente",
@@ -3246,6 +3262,19 @@
         "legend": "Colores por tipo de evento"
       },
       "chronological": "Orden cronológico",
+      "turn": {
+        "subject": "Turno del agente",
+        "expand": "Mostrar los {{ count }} eventos del turno",
+        "collapse": "Ocultar los eventos del turno",
+        "stepsOne": "{{ count }} paso",
+        "stepsMany": "{{ count }} pasos",
+        "toolsOne": "{{ count }} herramienta",
+        "toolsMany": "{{ count }} herramientas",
+        "editsOne": "{{ count }} edición",
+        "editsMany": "{{ count }} ediciones",
+        "commandsOne": "{{ count }} comando",
+        "commandsMany": "{{ count }} comandos"
+      },
       "gap": {
         "kind": "Continuidad de la evidencia",
         "unexplainedTitle": "Intervalo sin evidencia",
@@ -3300,19 +3329,6 @@
         "inSubmission": "llegó a la entrega",
         "reachedTerminal": "se ejecutó en la terminal",
         "more": "y {{ count }} más"
-      },
-      "turn": {
-        "subject": "Turno del agente",
-        "expand": "Mostrar los {{ count }} eventos del turno",
-        "collapse": "Ocultar los eventos del turno",
-        "stepsOne": "{{ count }} paso",
-        "stepsMany": "{{ count }} pasos",
-        "toolsOne": "{{ count }} herramienta",
-        "toolsMany": "{{ count }} herramientas",
-        "editsOne": "{{ count }} edición",
-        "editsMany": "{{ count }} ediciones",
-        "commandsOne": "{{ count }} comando",
-        "commandsMany": "{{ count }} comandos"
       }
     },
     "detail": {
@@ -3412,6 +3428,11 @@
           "launchedBy": "Lanzada por"
         },
         "ai": {
+          "continuationNote": "Paso siguiente del turno del agente. El texto del alumno está en el primer pedido del turno: este no trae uno propio.",
+          "toolCall": {
+            "toolName": "Herramienta",
+            "truncatedNote": "El diff se recortó al límite que guarda la evidencia: no es la edición completa."
+          },
           "interactionKey": "Clave de interacción",
           "message": "Mensaje",
           "question": "Pregunta registrada",
@@ -3823,7 +3844,7 @@
           },
           "skipped": {
             "title": "Este intento no se pudo comparar",
-            "description": "Para comparar hace falta un mínimo de código propio: se descuenta el código inicial del desafío y tienen que quedar al menos 100 elementos (palabras y símbolos), unas 10 a 15 líneas. Una entrega que cambia solo un par de líneas, o que no es un repositorio Git, no se compara. Que no haya resultado no dice nada del trabajo."
+            "description": "Para comparar hace falta un mínimo de código propio: se descuenta el código inicial del desafío y tienen que quedar al menos 48 elementos (palabras y símbolos), unas 5 a 7 líneas. Una entrega que cambia solo un par de líneas, o que no es un repositorio Git, no se compara. Que no haya resultado no dice nada del trabajo."
           },
           "failed": {
             "title": "La comparación falló",
@@ -3835,6 +3856,11 @@
           "description": "Ninguna entrega del curso supera el mínimo de similitud. Un resultado vacío no prueba que el trabajo sea propio."
         },
         "pair": {
+          "attempt": "Intento {{ number }}",
+          "attemptUnnumbered": "Intento",
+          "submitted": "Entregado el {{ date }}",
+          "fragmentsOne": "{{ count }} fragmento coincidente",
+          "sideLabel": "{{ name }} · intento {{ number }}",
           "student": "Alumno {{ student }}",
           "score": "{{ percent }} % de similitud",
           "computed": "Calculado el {{ date }}",
@@ -3846,8 +3872,9 @@
           "otherStudent": "Otro alumno del curso",
           "matched": "Lo que coincide para el comparador (en el código, nombres, textos y números cuentan igual; en HTML y CSS, solo el texto exacto):",
           "level": {
-            "MEDIUM": "Vale la pena mirar",
-            "HIGH": "Abrir primero"
+            "LOW": "Nivel: Bajo",
+            "MEDIUM": "Nivel: Medio",
+            "HIGH": "Nivel: Alto"
           }
         },
         "how": {
@@ -20661,6 +20688,7 @@
       "challenges": "Desafíos"
     },
     "nav": {
+      "reviewQueue": "Entregas a revisar",
       "aria": "Navegación del curso",
       "ranking": "Ranking",
       "myProgress": "Mi progreso",
@@ -24781,6 +24809,25 @@
       }
     },
     "reviewQueue": {
+      "allChallenges": "Todos los desafíos",
+      "challengeEmpty": "Ningún desafío coincide con la búsqueda",
+      "compare": "Comparar",
+      "attemptOf": "{{ name }} · intento {{ number }}",
+      "closestWith": "con {{ name }} · {{ percent }} %",
+      "notCompared": "No comparado (entrega chica)",
+      "stats": {
+        "critical": "Críticos",
+        "grave": "Graves",
+        "normal": "Normales",
+        "unmatched": "Sin comparar",
+        "unmatchedHint": "Entregas muy chicas para comparar"
+      },
+      "correction": {
+        "COMPLETED": "Corregido",
+        "NO_COMPILE": "No compila",
+        "ERROR": "Error de corrección",
+        "PARTIAL_PENDING": "Corrección parcial"
+      },
       "title": "Entregas a revisar",
       "description": "Las entregas de un desafío ordenadas por cuál conviene mirar primero. El nivel sale de las señales de revisión que dejó el intento y de la similitud con otras entregas del curso. Sirve para ordenar la revisión: no es un veredicto y no cambia la nota.",
       "challenge": "Desafío",
@@ -24788,6 +24835,8 @@
       "level": {
         "label": "Mostrar",
         "options": {
+          "normal": "Normal",
+          "all": "Todos",
           "review": "Para revisar (grave y crítico)",
           "critical": "Crítico",
           "grave": "Grave"
@@ -24826,6 +24875,10 @@
       "actions": "Acciones",
       "open": "Ver entrega",
       "columns": {
+        "challenge": "Desafío",
+        "submittedAt": "Entregado",
+        "quality": "Nota técnica",
+        "correction": "Corrección",
         "student": "Alumno",
         "level": "Nivel",
         "signals": "Señales",
