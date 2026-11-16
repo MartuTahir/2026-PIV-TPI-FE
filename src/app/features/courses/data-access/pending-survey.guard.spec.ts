@@ -22,6 +22,16 @@ describe('pendingSurveyGuard', () => {
 
   const dummyRoute = {} as ActivatedRouteSnapshot;
   const createState = (url: string): RouterStateSnapshot => ({ url }) as RouterStateSnapshot;
+  const daysAgo = (days: number): string =>
+    new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  const pendingSurvey = (cohortId: string, archivedAt: string): object => ({
+    surveyId: 's-' + cohortId,
+    cohortId,
+    subjectName: 'PROGRAMACIÓN III',
+    title: 'Encuesta',
+    description: 'Desc',
+    archivedAt,
+  });
 
   beforeEach(() => {
     mockTokenStore = {
@@ -80,20 +90,11 @@ describe('pendingSurveyGuard', () => {
     expect(mockSurveysService.refreshPendingSurveys).not.toHaveBeenCalled();
   });
 
-  it('redirects student to survey response page when there are pending surveys and target is not surveys', () =>
+  it('redirects student to the survey once its grace period is over', () =>
     new Promise<void>(done => {
       mockTokenStore.roles.mockReturnValue(['STUDENT']);
       mockSurveysService.refreshPendingSurveys.mockReturnValue(
-        of([
-          {
-            surveyId: 's-1',
-            cohortId: 'cohort-101',
-            subjectName: 'PROGRAMACIÓN III',
-            title: 'Encuesta',
-            description: 'Desc',
-            archivedAt: '2026-10-17',
-          },
-        ]),
+        of([pendingSurvey('cohort-101', daysAgo(6))]),
       );
 
       const result = TestBed.runInInjectionContext(() =>
@@ -103,6 +104,40 @@ describe('pendingSurveyGuard', () => {
       result.subscribe(val => {
         expect(val instanceof UrlTree).toBe(true);
         expect((val as UrlTree).toString()).toBe('/courses/cohort-101/survey');
+        done();
+      });
+    }));
+
+  it('sends the student to the overdue survey, not to a recent one listed first', () =>
+    new Promise<void>(done => {
+      mockTokenStore.roles.mockReturnValue(['STUDENT']);
+      mockSurveysService.refreshPendingSurveys.mockReturnValue(
+        of([pendingSurvey('recent', daysAgo(1)), pendingSurvey('old', daysAgo(9))]),
+      );
+
+      const result = TestBed.runInInjectionContext(() =>
+        pendingSurveyGuard(dummyRoute, createState('/dashboard')),
+      ) as Observable<boolean | UrlTree>;
+
+      result.subscribe(val => {
+        expect((val as UrlTree).toString()).toBe('/courses/old/survey');
+        done();
+      });
+    }));
+
+  it('lets the student through while the survey is within its grace period', () =>
+    new Promise<void>(done => {
+      mockTokenStore.roles.mockReturnValue(['STUDENT']);
+      mockSurveysService.refreshPendingSurveys.mockReturnValue(
+        of([pendingSurvey('cohort-101', daysAgo(2))]),
+      );
+
+      const result = TestBed.runInInjectionContext(() =>
+        pendingSurveyGuard(dummyRoute, createState('/dashboard')),
+      ) as Observable<boolean | UrlTree>;
+
+      result.subscribe(val => {
+        expect(val).toBe(true);
         done();
       });
     }));

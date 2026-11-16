@@ -18,6 +18,9 @@
     </div>
   </header>
 
+  <!-- Outside the gradebook states: a course without challenges still needs it to be archived. -->
+  <app-final-status-section [openOnArrival]="finalStatus() === 'open'" />
+
   <p class="visually-hidden" aria-live="polite">{{ liveStatus() }}</p>
 
   @switch (view()) {

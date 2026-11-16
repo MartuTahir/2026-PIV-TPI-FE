@@ -38,6 +38,8 @@ import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/order
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
 
 import { OrderStatus, OrderStatusEvent } from '../../data-access/order-status.models';
+import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
+import { MechanicSound } from '../../../../core/services/mechanic-sound';
 import { OrdersService } from '../../data-access/orders.service';
 import { StudentOrderDetail } from '../../data-access/student-orders.models';
 import {
@@ -1830,7 +1832,25 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     }
   });
 
-  it('closes the success step as soon as its check animation ends, and the fallback then does nothing', () => {
+  it('plays the stamp and the coins when the stamp lands, unless sound is off', () => {
+    const sound = TestBed.inject(MechanicSound);
+    const stamp = vi.spyOn(sound, 'stamp').mockImplementation(() => undefined);
+    const coins = vi.spyOn(sound, 'coinSpill').mockImplementation(() => undefined);
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+    finishOrder('CONFIRMED');
+    const wave = (): Element | null | undefined => dialog()?.querySelector('.result .wave');
+
+    wave()?.dispatchEvent(new Event('animationstart'));
+    expect(stamp).toHaveBeenCalledTimes(1);
+    expect(coins).toHaveBeenCalledTimes(1);
+
+    TestBed.inject(NotificationSoundEngineService).setUserSoundEnabled(false);
+    wave()?.dispatchEvent(new Event('animationstart'));
+    expect(stamp).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the success step as soon as its stamp animation ends, and the fallback then does nothing', () => {
     vi.useFakeTimers();
     try {
       clickCardPurchase('Escudo Rúnico');
@@ -1838,14 +1858,20 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
       finishOrder('CONFIRMED');
 
       dialog()
-        ?.querySelector('.result svg.check')
+        ?.querySelector('.result .stamp')
         ?.dispatchEvent(new Event('animationend', { bubbles: true }));
       fixture.detectChanges();
       expect(dialog()).toBeNull();
       expect(fixture.componentInstance.isConfirmOpen()).toBe(false);
       expect(fixture.componentInstance.purchaseSuccess()).toBeNull();
       expect(walletFlightSpy).toHaveBeenCalledTimes(1);
-      expect(walletFlightSpy).toHaveBeenCalledWith(expect.objectContaining({ kind: 'shield' }));
+      expect(walletFlightSpy.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({ kind: 'shield' }),
+      );
+      // It takes off from the card the item was bought on.
+      expect(
+        (walletFlightSpy.mock.calls[0]?.[1] as Element | null)?.closest('[data-offer-id]'),
+      ).not.toBeNull();
 
       // Opening another offer before the fallback would have fired is not closed by it.
       clickCardPurchase('Escudo Rúnico');

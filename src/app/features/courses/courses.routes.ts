@@ -725,6 +725,8 @@ export const COURSES_ROUTES: Routes = [
         path: 'grades',
         title: titleOf('courses.routes.grades.title'),
         canActivate: [cohortProfessorGuard],
+        // Asks before leaving with final statuses picked and not saved.
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/cohort-grades-page/cohort-grades-page.component').then(
             m => m.CohortGradesPageComponent,

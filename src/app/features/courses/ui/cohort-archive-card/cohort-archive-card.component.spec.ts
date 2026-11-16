@@ -49,6 +49,26 @@ describe('CohortArchiveCardComponent', () => {
     expect(host.querySelector('h3 app-help-hint')).toBeNull();
   });
 
+  it('offers the way to the final status card when that is what the archive lacks', () => {
+    const asked: unknown[] = [];
+    component.goToFinalStatus.subscribe(() => asked.push(true));
+    fixture.componentRef.setInput('finalStatusMissing', true);
+    render({ archiveError: 'Hay alumnos sin situación académica final.' });
+
+    const goTo = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      button => button.textContent?.includes('Cargar situación final'),
+    );
+    goTo?.click();
+
+    expect(asked.length).toBe(1);
+  });
+
+  it('does not offer that way for another refusal', () => {
+    render({ archiveError: 'Hay solicitudes pendientes.' });
+
+    expect(text()).not.toContain('Cargar situación final');
+  });
+
   it('lets a user with write access archive an active cohort', () => {
     render({});
 

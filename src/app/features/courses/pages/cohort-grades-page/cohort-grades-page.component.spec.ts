@@ -24,6 +24,7 @@ import {
 } from '../../data-access/cohort-grades.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { CohortGradeBreakdownComponent } from '../../ui/cohort-grade-breakdown/cohort-grade-breakdown.component';
+import { FinalStatusSectionComponent } from '../final-status-section/final-status-section.component';
 import { CohortGradesPageComponent } from './cohort-grades-page.component';
 
 const makePage = (overrides: Partial<GradebookPage> = {}): GradebookPage => ({
@@ -241,6 +242,31 @@ describe('CohortGradesPageComponent', () => {
   });
 
   afterEach(() => TestBed.resetTestingModule());
+
+  it('hosts the final academic status, opened by ?finalStatus=open from the archive', async () => {
+    await render();
+    const section = fixture.debugElement.query(By.directive(FinalStatusSectionComponent));
+
+    // Outside the gradebook states, so a course without challenges can still set it.
+    expect(section).toBeTruthy();
+    expect((section.componentInstance as FinalStatusSectionComponent).openOnArrival()).toBe(false);
+
+    fixture.componentRef.setInput('finalStatus', 'open');
+    fixture.detectChanges();
+
+    expect((section.componentInstance as FinalStatusSectionComponent).openOnArrival()).toBe(true);
+  });
+
+  it('asks the final status section before the page is left', async () => {
+    await render();
+    const section = fixture.debugElement.query(By.directive(FinalStatusSectionComponent));
+    const confirmLeave = vi
+      .spyOn(section.componentInstance as FinalStatusSectionComponent, 'confirmLeave')
+      .mockReturnValue(false);
+
+    expect(fixture.componentInstance.canLeave()).toBe(false);
+    expect(confirmLeave).toHaveBeenCalled();
+  });
 
   it('shows a busy skeleton and announces the load while the gradebook loads', async () => {
     const pending = new Subject<GradebookPage>();

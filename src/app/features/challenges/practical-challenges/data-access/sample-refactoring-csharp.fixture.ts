@@ -1,5 +1,5 @@
-import { languageDefinition } from './language-registry';
 import { WorkspaceFileDto } from './practical-challenges.models';
+import { csharpScaffoldedFile, replaceCsharpFiles } from './sample-csharp-scaffold';
 import { sampleLines } from './sample-java-scaffold';
 import { REFACTORING_SAMPLE_POLICY_PATH } from './sample-refactoring.fixture';
 
@@ -13,12 +13,7 @@ export const CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH = 'tests/reference/TicketP
 const PRICE_TABLE_CLASS = 'Exercise.Hidden.TicketPriceTableTests';
 const CATEGORY_RULES_CLASS = 'Exercise.Hidden.TicketCategoryRulesTests';
 
-/** Content of a project file the C# registry already scaffolds, so the sample never copies its build setup. */
-function scaffoldedFile(path: string): string {
-  const file = languageDefinition('CSHARP').scaffolding.find(entry => entry.path === path);
-  if (!file) throw new Error(`The C# scaffolding has no ${path}`);
-  return file.content;
-}
+const scaffoldedFile = csharpScaffoldedFile;
 
 /**
  * Prepared C# refactoring sample (ticket price table), the equivalent of the Java one. The starter is correct and
@@ -27,6 +22,10 @@ function scaffoldedFile(path: string): string {
  * fails a regression test. It follows the layout of the C# language definition: the student edits
  * `src/Exercise/`, the visible tests live in `visible/` and the hidden ones in `tests/hidden/`. Every call returns
  * fresh objects.
+ *
+ * The starter and the reference are measured by the backend's C# analyzer in `RefactoringAnalyzerCSharpTest`: the
+ * starter scores 35 in complexity and the reference 80, so the 25 % improvement of the policy is a real distance. An
+ * earlier, single-method starter scored 0 (clamped), which made any change meet the threshold. Keep both in sync.
  *
  * @param readme assignment text for the student, already translated (it lives in the i18n dictionaries)
  */
@@ -53,104 +52,77 @@ export function buildCsharpRefactoringSample(readme: string): readonly Workspace
         '            throw new ArgumentException("The age cannot be negative", nameof(age));',
         '        }',
         '        int price;',
-        '        if (age < 12)',
+        '        if (member)',
         '        {',
         '            if (weekend)',
         '            {',
-        '                if (member)',
-        '                {',
-        '                    price = 600 + 100 - 100;',
-        '                }',
-        '                else',
-        '                {',
-        '                    price = 600 + 100;',
-        '                }',
+        '                price = ListPriceCents(age, student, true) - 100;',
         '            }',
         '            else',
         '            {',
-        '                if (member)',
-        '                {',
-        '                    price = 600 - 100;',
-        '                }',
-        '                else',
-        '                {',
-        '                    price = 600;',
-        '                }',
-        '            }',
-        '        }',
-        '        else if (age >= 65)',
-        '        {',
-        '            if (weekend)',
-        '            {',
-        '                if (member)',
-        '                {',
-        '                    price = 800 + 100 - 100;',
-        '                }',
-        '                else',
-        '                {',
-        '                    price = 800 + 100;',
-        '                }',
-        '            }',
-        '            else',
-        '            {',
-        '                if (member)',
-        '                {',
-        '                    price = 800 - 100;',
-        '                }',
-        '                else',
-        '                {',
-        '                    price = 800;',
-        '                }',
-        '            }',
-        '        }',
-        '        else if (student)',
-        '        {',
-        '            if (weekend)',
-        '            {',
-        '                if (member)',
-        '                {',
-        '                    price = 900 + 200 - 100;',
-        '                }',
-        '                else',
-        '                {',
-        '                    price = 900 + 200;',
-        '                }',
-        '            }',
-        '            else',
-        '            {',
-        '                if (member)',
-        '                {',
-        '                    price = 900 - 100;',
-        '                }',
-        '                else',
-        '                {',
-        '                    price = 900;',
-        '                }',
+        '                price = ListPriceCents(age, student, false) - 100;',
         '            }',
         '        }',
         '        else',
         '        {',
         '            if (weekend)',
         '            {',
-        '                if (member)',
-        '                {',
-        '                    price = 1200 + 200 - 100;',
-        '                }',
-        '                else',
-        '                {',
-        '                    price = 1200 + 200;',
-        '                }',
+        '                price = ListPriceCents(age, student, true);',
         '            }',
         '            else',
         '            {',
-        '                if (member)',
-        '                {',
-        '                    price = 1200 - 100;',
-        '                }',
-        '                else',
-        '                {',
-        '                    price = 1200;',
-        '                }',
+        '                price = ListPriceCents(age, student, false);',
+        '            }',
+        '        }',
+        '        return price;',
+        '    }',
+        '',
+        '    // Price before the member discount.',
+        '    private static int ListPriceCents(int age, bool student, bool weekend)',
+        '    {',
+        '        int price;',
+        '        if (age < 12)',
+        '        {',
+        '            if (weekend)',
+        '            {',
+        '                price = 600 + 100;',
+        '            }',
+        '            else',
+        '            {',
+        '                price = 600;',
+        '            }',
+        '        }',
+        '        else if (age >= 65)',
+        '        {',
+        '            if (weekend)',
+        '            {',
+        '                price = 800 + 100;',
+        '            }',
+        '            else',
+        '            {',
+        '                price = 800;',
+        '            }',
+        '        }',
+        '        else if (student)',
+        '        {',
+        '            if (weekend)',
+        '            {',
+        '                price = 900 + 200;',
+        '            }',
+        '            else',
+        '            {',
+        '                price = 900;',
+        '            }',
+        '        }',
+        '        else',
+        '        {',
+        '            if (weekend)',
+        '            {',
+        '                price = 1200 + 200;',
+        '            }',
+        '            else',
+        '            {',
+        '                price = 1200;',
         '            }',
         '        }',
         '        return price;',
@@ -166,6 +138,8 @@ export function buildCsharpRefactoringSample(readme: string): readonly Workspace
         '// Reference refactoring: same prices, one base price and two adjustments.',
         'public static class TicketPricer',
         '{',
+        '    private const int ChildAgeLimit = 12;',
+        '    private const int SeniorAge = 65;',
         '    private const int MemberDiscountCents = 100;',
         '',
         '    public static int PriceCents(int age, bool student, bool weekend, bool member)',
@@ -174,14 +148,30 @@ export function buildCsharpRefactoringSample(readme: string): readonly Workspace
         '        {',
         '            throw new ArgumentException("The age cannot be negative", nameof(age));',
         '        }',
-        '        var (basePrice, surcharge) = age switch',
+        '        var price = BasePriceCents(age, student);',
+        '        if (weekend)',
         '        {',
-        '            < 12 => (600, 100),',
-        '            >= 65 => (800, 100),',
-        '            _ => student ? (900, 200) : (1200, 200),',
-        '        };',
-        '        return basePrice + (weekend ? surcharge : 0) - (member ? MemberDiscountCents : 0);',
+        '            price += WeekendSurchargeCents(age);',
+        '        }',
+        '        return member ? price - MemberDiscountCents : price;',
         '    }',
+        '',
+        '    private static int BasePriceCents(int age, bool student)',
+        '    {',
+        '        if (age < ChildAgeLimit)',
+        '        {',
+        '            return 600;',
+        '        }',
+        '        if (age >= SeniorAge)',
+        '        {',
+        '            return 800;',
+        '        }',
+        '        return student ? 900 : 1200;',
+        '    }',
+        '',
+        '    private static bool HasReducedFare(int age) => age < ChildAgeLimit || age >= SeniorAge;',
+        '',
+        '    private static int WeekendSurchargeCents(int age) => HasReducedFare(age) ? 100 : 200;',
         '}',
       ),
     },
@@ -350,23 +340,8 @@ export function buildCsharpRefactoringSample(readme: string): readonly Workspace
   ];
 }
 
-/**
- * Exercise files of the C# base template that the sample replaces or removes. Everything else in the draft
- * (`global.json`, `NuGet.Config`, the `packages.lock.json` files, `.gitignore`, `.vscode/`) is kept: the backend
- * requires those files for a C# template to be complete, and dropping them makes the save fail.
- */
-const CSHARP_EXERCISE_PATHS: ReadonlySet<string> = new Set([
-  'README.md',
-  'src/Exercise/Exercise.csproj',
-  'src/Exercise/Solution.cs',
-  'visible/VisibleTests.csproj',
-  'visible/AdditionTests.cs',
-  'tests/hidden/HiddenTests.csproj',
-  'tests/hidden/AdditionTests.cs',
-  'tests/grading.yml',
-  'tests/reference/Solution.cs',
-  'reference/TicketPricer.cs',
-]);
+/** The reference of an earlier load of this sample, outside the folder the base template reserves. */
+const CSHARP_REFACTORING_OWN_PATHS: readonly string[] = ['reference/TicketPricer.cs'];
 
 /**
  * Replaces the exercise of a C# draft with the refactoring sample and keeps the rest of the repository, so the
@@ -380,10 +355,9 @@ export function replaceCsharpExercise(
   draft: readonly WorkspaceFileDto[],
   readme: string,
 ): readonly WorkspaceFileDto[] {
-  const sample = buildCsharpRefactoringSample(readme);
-  const samplePaths = new Set(sample.map(file => file.path));
-  const kept = draft.filter(
-    file => !CSHARP_EXERCISE_PATHS.has(file.path) && !samplePaths.has(file.path),
+  return replaceCsharpFiles(
+    draft,
+    buildCsharpRefactoringSample(readme),
+    CSHARP_REFACTORING_OWN_PATHS,
   );
-  return [...kept, ...sample];
 }

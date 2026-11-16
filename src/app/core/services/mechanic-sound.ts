@@ -102,6 +102,41 @@ export class MechanicSound {
     });
   }
 
+  /**
+   * A heavy rubber stamp hitting the counter: a dull thud, a low knock and a sub-bass punch under
+   * it. Its peaks go past 1 on purpose, to stand out over the quiet master volume.
+   */
+  stamp(): void {
+    this.noiseBurst('lowpass', 800, 0.8, 0.14, 2.4);
+    this.tone(120, 0.16, 'triangle', 2, 0, 45);
+    this.tone(65, 0.22, 'sine', 2.2, 0, 35);
+  }
+
+  /**
+   * A handful of coins spilling out and scattering: short metallic pings of uneven pitch that thin
+   * out over half a second, each with a faint ring above it, then a bright "ching" to close.
+   */
+  coinSpill(): void {
+    const pings: readonly (readonly [delay: number, freq: number])[] = [
+      [0.02, 3520],
+      [0.05, 2960],
+      [0.08, 3951],
+      [0.12, 3136],
+      [0.17, 4186],
+      [0.23, 3322],
+      [0.3, 3729],
+      [0.38, 3136],
+      [0.47, 3951],
+    ];
+    pings.forEach(([delay, freq], i) => {
+      const peak = 0.7 - i * 0.05;
+      this.tone(freq, 0.07, 'sine', peak, delay);
+      this.tone(freq * 2.76, 0.05, 'sine', peak * 0.4, delay);
+    });
+    this.tone(2637, 0.35, 'sine', 0.6, 0.55);
+    this.tone(5274, 0.3, 'sine', 0.3, 0.56);
+  }
+
   /** The bell that warns the student is near the end of the line. */
   bell(): void {
     this.tone(2000, 0.6, 'sine', 0.5);

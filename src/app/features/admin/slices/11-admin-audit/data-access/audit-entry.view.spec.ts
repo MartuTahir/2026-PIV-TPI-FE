@@ -1,6 +1,10 @@
+import { it } from 'vitest';
 import { formatDate, registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
+import { TestBed } from '@angular/core/testing';
 
+import { I18nPort } from '../../../../../core/i18n';
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from './admin-audit.models';
 import {
   AUDIT_CSV_COLUMNS,
@@ -30,6 +34,25 @@ const entry: AuditEntry = {
 beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
 
 describe('toAuditExportRow', () => {
+  it.each(['Sin autor informado', 'No author reported', 'Autor não informado'])(
+    'noAuthor_%s_usesTheProvidedLabelRegardlessOfTheTimestampLocale',
+    label => {
+      const row = toAuditExportRow(
+        {
+          ...entry,
+          actorId: null,
+          actorName: null,
+          actorKind: 'SYSTEM',
+          eventType: 'COURSE_COHORT_AI_TOGGLED',
+          entityKey: 'COH-1A2B3C4D',
+        },
+        'en-US',
+        { names: new Map(), unnamed: 'Unnamed', noAuthor: label },
+      );
+      expect(row.actor).toBe(label);
+      expect(row.resource).toBe('COH-1A2B3C4D');
+    },
+  );
   it('toAuditExportRow_fullEntry_mapsTheTableColumnsAndThePayload', () => {
     // GIVEN / WHEN
     const row = toAuditExportRow(entry, 'en-US');
@@ -42,7 +65,7 @@ describe('toAuditExportRow', () => {
       action: 'PARAMETER_CHANGED',
       resource: 'PAR-13',
       source: 'backoffice-service',
-      reason: MISSING_VALUE,
+      reason: 'Meeting adjustment',
       entityType: MISSING_VALUE,
       before: null,
       after: null,
@@ -303,5 +326,50 @@ describe('review of Damián (#878)', () => {
     expect(resourceKeyOf(named)).toBe('PAR-13');
     expect(resourceKeyOf({ ...named, summaryLabel: null })).toBe('');
     expect(resourceKeyOf({ ...named, summaryLabel: 'PAR-13' })).toBe('');
+  });
+
+  it('toAuditExportRow_withI18n_translatesActorRoleEntityTypeReasonAndBlankReason', () => {
+    // GIVEN
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    const i18n = TestBed.inject(I18nPort);
+
+    // WHEN
+    const serviceRow = toAuditExportRow(
+      {
+        ...entry,
+        actorId: 't02-courses',
+        actorKind: 'SERVICE',
+        role: 'MS',
+        entityType: 'GLOBAL_PARAMETER',
+        reason: 'OVERRIDE_REMOVED',
+      },
+      'en-US',
+      undefined,
+      undefined,
+      i18n,
+    );
+    const blankReasonRow = toAuditExportRow(
+      {
+        ...entry,
+        actorId: 'SYSTEM',
+        role: 'MS',
+        reason: '   ',
+        payload: { reason: 'OVERRIDE_REMOVED' },
+      },
+      'en-US',
+      undefined,
+      undefined,
+      i18n,
+    );
+
+    // THEN
+    expect(serviceRow.actor).toBe('Servicio');
+    expect(serviceRow.role).toBe('Servicio');
+    expect(serviceRow.entityType).toBe('Parámetro global');
+    expect(serviceRow.reason).toBe(
+      'Restaurado al valor predeterminado (se quitó el ajuste de la organización)',
+    );
+    expect(blankReasonRow.actor).toBe('Sistema');
+    expect(blankReasonRow.reason).toBe(MISSING_VALUE);
   });
 });

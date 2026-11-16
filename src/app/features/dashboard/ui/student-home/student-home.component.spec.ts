@@ -16,6 +16,7 @@ import { AttendanceService } from '../../../courses/data-access/attendance/atten
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
 import { StudentCourseStats } from '../../../courses/data-access/student-courses.models';
+import { PendingSurvey } from '../../../courses/data-access/survey.models';
 import { SurveysService } from '../../../courses/data-access/surveys.service';
 import { StudentHomeComponent } from './student-home.component';
 
@@ -67,6 +68,7 @@ describe('StudentHomeComponent', () => {
   let saved: Map<string, string>;
   let attempts: MyAttempt[];
   let attemptQueries: (MyAttemptsQuery | undefined)[];
+  let pendingSurveys: PendingSurvey[];
   const scope = signal('org-a');
   const statsLoading = signal(false);
   const pendingCourseIds = signal<ReadonlySet<string> | undefined>(new Set());
@@ -118,7 +120,7 @@ describe('StudentHomeComponent', () => {
         },
         {
           provide: SurveysService,
-          useValue: { pendingSurveysResource: (): object => resourceOf([]) },
+          useValue: { pendingSurveysResource: (): object => resourceOf(pendingSurveys) },
         },
         {
           provide: AttendanceService,
@@ -140,6 +142,7 @@ describe('StudentHomeComponent', () => {
     saved = new Map();
     attempts = [];
     attemptQueries = [];
+    pendingSurveys = [];
     statsLoading.set(false);
     pendingCourseIds.set(new Set());
     getMyHistory.mockClear();
@@ -189,6 +192,37 @@ describe('StudentHomeComponent', () => {
       expect(cards[0].textContent).not.toContain('Inscripción pendiente de aprobación');
       expect(cards[1].textContent).toContain('Base de Datos I');
       expect(cards[1].textContent).toContain('Inscripción pendiente de aprobación');
+    });
+  });
+
+  describe('reminder of a pending survey', () => {
+    const survey = (name: string, archivedAt?: string | null): PendingSurvey => ({
+      surveyId: `s-${name}`,
+      cohortId: `c-${name}`,
+      subjectName: name,
+      title: 'Encuesta',
+      description: '',
+      archivedAt,
+    });
+    const daysAgo = (days: number): string =>
+      new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
+    it('names the oldest pending survey, the same one the courses list picks', () => {
+      pendingSurveys = [survey('Reciente', daysAgo(1)), survey('Antigua', daysAgo(3))];
+      render([]);
+
+      const notice = element().querySelector('app-pending-survey-notice');
+      expect(notice?.textContent).toContain('Antigua');
+      expect(notice?.textContent).not.toContain('Reciente');
+    });
+
+    it('does not break the home when a pending survey has no archive date', () => {
+      pendingSurveys = [survey('Sin fecha'), survey('Con fecha', daysAgo(1)), survey('Nula', null)];
+      render([]);
+
+      expect(element().querySelector('app-pending-survey-notice')?.textContent).toContain(
+        'Con fecha',
+      );
     });
   });
 
