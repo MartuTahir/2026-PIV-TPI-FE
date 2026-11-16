@@ -16245,6 +16245,7 @@
         "unexpected": "Ocorreu um erro inesperado. Tente novamente."
       },
       "providers": {
+        "reorderHint": "A ordem ? apenas visual e fica salva neste navegador; ela n?o define a prioridade de uso.",
         "title": "Fornecedores LLM",
         "lede": "As conexões com provedores de modelos. Cada uma tem sua chave de API; qual modelo cada função usa é escolhido em Modelos LLM.",
         "courseTitle": "Chaves do curso",

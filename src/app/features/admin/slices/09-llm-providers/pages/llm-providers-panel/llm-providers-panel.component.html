@@ -110,6 +110,7 @@
   } @else if (total() === 0) {
     <generic-empty-state [title]="copy().emptyTitle | t" [description]="copy().empty | t" />
   } @else {
+    <p class="note">{{ 'admin.llm.providers.reorderHint' | t }}</p>
     <ul
       class="list"
       [class.cards]="mode() === 'cards'"
