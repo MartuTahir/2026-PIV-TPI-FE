@@ -3,8 +3,14 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { BundleCreated, BundleValidation } from './calibration-bundle.models';
-import { coursePath, QUIET_WIRE } from './course-calibration-api';
+import { CalibrationRun } from './calibration.models';
+import {
+  BundleCreated,
+  BundleValidation,
+  DraftResources,
+  DraftSkillAttached,
+} from './calibration-bundle.models';
+import { CalibrationResource, coursePath, QUIET_WIRE, safe } from './course-calibration-api';
 
 /**
  * The bundle the teacher's agent builds: download the package that explains it, check the file
@@ -42,4 +48,54 @@ export class CourseCalibrationBundleService {
       }),
     });
   }
+
+  /** What the draft selected: its rubric, its test cases and its skills. */
+  resourcesResource(
+    ids: () => { courseId: string; draftId: string } | undefined,
+  ): CalibrationResource<DraftResources> {
+    return safe(
+      this.http.resource<DraftResources>(() => {
+        const value = ids();
+        return value
+          ? {
+              url: `${draftPath(value.courseId, value.draftId)}/resources`,
+              context: QUIET_WIRE.context,
+            }
+          : undefined;
+      }),
+    );
+  }
+
+  /** Attaches a Markdown skill file to the draft; the key makes a retry replay the same skill. */
+  attachSkill(
+    courseId: string,
+    draftId: string,
+    file: File,
+    idempotencyKey: string,
+  ): Observable<DraftSkillAttached> {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return this.http.post<DraftSkillAttached, FormData>(
+      `${draftPath(courseId, draftId)}/skills`,
+      body,
+      { ...QUIET_WIRE, headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }) },
+    );
+  }
+
+  /**
+   * Calibrates from the draft (202: the run is queued). The key belongs to one press of the
+   * button, so a retry after a lost answer replays the same run instead of starting another.
+   */
+  startRun(courseId: string, draftId: string, idempotencyKey: string): Observable<CalibrationRun> {
+    return this.http.post<CalibrationRun>(`${draftPath(courseId, draftId)}/runs`, null, {
+      ...QUIET_WIRE,
+      headers: new HttpHeaders({
+        'Idempotency-Key': idempotencyKey,
+        'X-Request-Id': crypto.randomUUID(),
+      }),
+    });
+  }
 }
+
+const draftPath = (courseId: string, draftId: string): string =>
+  `${coursePath(courseId)}/calibration-drafts/${encodeURIComponent(draftId)}`;

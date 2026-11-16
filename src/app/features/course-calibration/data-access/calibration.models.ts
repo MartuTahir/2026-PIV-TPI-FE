@@ -189,6 +189,8 @@ export interface CalibrationRun {
   finished_at?: string;
   failure_code?: string;
   failure_detail?: string;
+  /** The text of the verdict when the run did not pass. */
+  reason?: string;
   expiration_reason?: string;
 }
 

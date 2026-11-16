@@ -27,10 +27,12 @@ import {
 import { CourseAiHeaderComponent } from '../../../courses/ui/course-ai-header/course-ai-header.component';
 import { CourseAiSectionNavComponent } from '../../../courses/ui/course-ai-section-nav/course-ai-section-nav.component';
 import { EvaluatorChangeNoticeHostComponent } from '../evaluator-change-notice-host/evaluator-change-notice-host.component';
+import { BundleLoaderComponent } from '../../ui/bundle-loader/bundle-loader.component';
 import { AuthoringMode } from '../../data-access/authoring-flow.store';
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
 import { pendingJobStorage, readPendingJob } from '../../data-access/pending-job';
+import { CourseCalibrationRunsService, QUIET_WIRE } from '../../data-access/course-calibration-api';
 import { RubricRetirement } from '../../data-access/rubric-retirement';
 import { CALIBRATION_HELP } from '../../help-topics';
 import {
@@ -57,6 +59,7 @@ interface HubOption {
   selector: 'app-calibration-hub-page',
   imports: [
     AuthoringStartModalComponent,
+    BundleLoaderComponent,
     CourseAiSectionNavComponent,
     EvaluatorChangeNoticeHostComponent,
     CourseAiHeaderComponent,
@@ -91,6 +94,13 @@ export class CalibrationHubPageComponent {
   readonly canAuthor = this.scope.canAuthor;
   readonly readOnly = this.scope.readOnly;
   readonly retirement = new RubricRetirement();
+  private readonly runsApi = inject(CourseCalibrationRunsService);
+  /** The newest run of the course, to say how the last calibration ended (course only). */
+  readonly lastRun = this.runsApi.historyResource(() => {
+    const id = this.scope.id();
+    return !this.scope.platform && id ? { courseId: id, page: 0, size: 1 } : undefined;
+  }, QUIET_WIRE);
+  readonly latest = computed(() => this.lastRun.value()?.items[0] ?? null);
   private readonly viewKey = this.scope.platform
     ? 'tpi.view.adminCalibration.hub'
     : 'tpi.view.courseCalibration.hub';

@@ -1,7 +1,8 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
 import { EMPTY, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
@@ -111,6 +112,8 @@ describe('CalibrationHubPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: CALIBRATION_SCOPE, useValue: scope },
         { provide: ToastService, useValue: toast },
       ],
@@ -171,6 +174,14 @@ describe('CalibrationHubPageComponent', () => {
       ['/courses', 'c1', 'ai-consumption', 'calibration', 'create'],
       { queryParams: { mode: 'external', from: undefined } },
     );
+  });
+
+  it('offers the file loader for the course, and not for the platform', () => {
+    create();
+    expect(host().querySelector('app-bundle-loader')).not.toBeNull();
+    TestBed.resetTestingModule();
+    create({ platform: true });
+    expect(host().querySelector('app-bundle-loader')).toBeNull();
   });
 
   it('keeps the authoring cards off, with the reason, for a read-only teacher', () => {

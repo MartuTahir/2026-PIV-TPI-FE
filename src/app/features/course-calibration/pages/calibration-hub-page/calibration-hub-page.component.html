@@ -68,6 +68,26 @@
       </div>
     </generic-card>
 
+    @if (!scope.platform) {
+      @if (latest(); as run) {
+        <p class="last-run" role="status">
+          {{ 'calibrationFlow.hub.lastRun' | t }}
+          <generic-badge
+            size="sm"
+            [tone]="
+              run.state === 'PASSED' ? 'success' : run.state === 'FAILED' ? 'danger' : 'neutral'
+            "
+          >
+            {{ 'calibrationFlow.hub.lastRunState.' + run.state | t }}
+          </generic-badge>
+          <a [routerLink]="[...scope.hubLink(), 'runs', run.id]">
+            {{ 'calibrationFlow.hub.lastRunSee' | t }}
+          </a>
+        </p>
+      }
+      <app-bundle-loader [courseId]="id" [canWrite]="canAuthor()" />
+    }
+
     @if (readOnly()) {
       <generic-callout tone="info" [title]="'calibrationFlow.hub.readOnlyTitle' | t">
         <p>{{ 'calibrationFlow.hub.readOnlyBody' | t }}</p>

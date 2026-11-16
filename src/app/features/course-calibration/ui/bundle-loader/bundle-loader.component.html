@@ -1,0 +1,128 @@
+<generic-card padding="md" class="loader">
+  <section class="block" aria-labelledby="bundle-loader-title">
+    <h3 id="bundle-loader-title">{{ 'calibrationFlow.bundle.title' | t }}</h3>
+    <p class="muted">{{ 'calibrationFlow.bundle.intro' | t }}</p>
+
+    <div class="actions">
+      <generic-button variant="secondary" size="sm" [disabled]="downloading()" (click)="download()">
+        {{
+          (downloading() ? 'calibrationFlow.bundle.downloading' : 'calibrationFlow.bundle.download')
+            | t
+        }}
+      </generic-button>
+      <generic-import-button
+        accept=".json,application/json"
+        variant="primary"
+        size="sm"
+        [disabled]="!canWrite() || checking() || creating()"
+        [label]="'calibrationFlow.bundle.upload' | t"
+        (filesSelected)="pick($event)"
+      />
+    </div>
+    @if (!canWrite()) {
+      <p class="muted">{{ 'calibrationFlow.hub.needsWrite' | t }}</p>
+    }
+
+    @if (downloadFailed()) {
+      <generic-callout tone="danger" [live]="true">
+        {{ 'calibrationFlow.bundle.downloadError' | t }}
+      </generic-callout>
+    }
+  </section>
+
+  @if (hasFile()) {
+    <section class="block result" aria-labelledby="bundle-file-title">
+      <h4 id="bundle-file-title">
+        {{ 'calibrationFlow.bundle.file' | t: { name: fileName() } }}
+      </h4>
+
+      @if (checking()) {
+        <p class="muted" role="status">{{ 'calibrationFlow.bundle.checking' | t }}</p>
+      }
+
+      @switch (problem()) {
+        @case ('read') {
+          <generic-callout tone="danger" [live]="true">
+            {{ 'calibrationFlow.bundle.readError' | t }}
+          </generic-callout>
+        }
+        @case ('notJson') {
+          <generic-callout tone="danger" [live]="true">
+            {{ 'calibrationFlow.bundle.notJson' | t }}
+          </generic-callout>
+        }
+        @case ('check') {
+          <generic-callout tone="danger" [live]="true">
+            <p>{{ 'calibrationFlow.bundle.checkError' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="recheck()">
+              {{ 'calibrationFlow.bundle.retryCheck' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+        @case ('create') {
+          <generic-callout tone="danger" [live]="true">
+            {{ 'calibrationFlow.bundle.createError' | t }}
+          </generic-callout>
+        }
+        @case ('conflict') {
+          <generic-callout tone="danger" [live]="true">
+            {{ 'calibrationFlow.bundle.createConflict' | t }}
+          </generic-callout>
+        }
+        @case ('forbidden') {
+          <generic-callout tone="danger" [live]="true">
+            {{ 'calibrationFlow.bundle.forbidden' | t }}
+          </generic-callout>
+        }
+      }
+
+      @if (errorRows().length > 0) {
+        <generic-callout
+          tone="danger"
+          [live]="true"
+          [title]="'calibrationFlow.bundle.errorsTitle' | t"
+        >
+          <p>{{ 'calibrationFlow.bundle.errorsHint' | t }}</p>
+          <ul class="issues">
+            @for (row of errorRows(); track $index) {
+              <li>
+                <strong>{{ row.place }}</strong>
+                <span>{{ row.message }}</span>
+                <code class="path">{{ row.path }}</code>
+              </li>
+            }
+          </ul>
+          <generic-button variant="secondary" size="sm" (click)="copyErrors()">
+            {{ 'calibrationFlow.bundle.copyErrors' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+
+      @if (warningRows().length > 0) {
+        <generic-callout tone="warning" [title]="'calibrationFlow.bundle.warningsTitle' | t">
+          <ul class="issues">
+            @for (row of warningRows(); track $index) {
+              <li>
+                <strong>{{ row.place }}</strong>
+                <span>{{ row.message }}</span>
+              </li>
+            }
+          </ul>
+        </generic-callout>
+      }
+
+      @if (valid()) {
+        <generic-callout tone="success" [title]="'calibrationFlow.bundle.validTitle' | t">
+          <p>{{ 'calibrationFlow.bundle.validBody' | t }}</p>
+        </generic-callout>
+        <div class="actions">
+          <generic-button variant="primary" size="sm" [disabled]="creating()" (click)="create()">
+            {{
+              (creating() ? 'calibrationFlow.bundle.creating' : 'calibrationFlow.bundle.create') | t
+            }}
+          </generic-button>
+        </div>
+      }
+    </section>
+  }
+</generic-card>

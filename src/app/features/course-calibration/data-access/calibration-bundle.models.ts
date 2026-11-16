@@ -1,3 +1,5 @@
+import { failureAnswer } from './calibration.models';
+
 /**
  * Wire types of the calibration bundle that the teacher's agent builds (`CourseCalibrationBundleController`
  * of llm-service). Fields are snake_case, as the backend sends them.
@@ -28,8 +30,8 @@ export interface BundleCreated {
 
 /** The `errors` of a 422 of the create endpoint, read from the ProblemDetail. */
 export function bundleIssuesOf(failure: unknown): BundleIssue[] {
-  const body = (failure as { error?: unknown } | null)?.error;
-  const errors = (body as { errors?: unknown } | null)?.errors;
+  const raw = (failure as { error?: { errors?: unknown } } | null)?.error?.errors;
+  const errors = Array.isArray(raw) ? raw : failureAnswer(failure)?.body?.['errors'];
   if (!Array.isArray(errors)) return [];
   return errors.filter(
     (item): item is BundleIssue =>
@@ -39,3 +41,20 @@ export function bundleIssuesOf(failure: unknown): BundleIssue[] {
       typeof (item as BundleIssue).message === 'string',
   );
 }
+
+/** What a draft of calibration selected (`GET /calibration-drafts/{id}/resources`). */
+export interface DraftResources {
+  rubric_version_id?: string;
+  golden_set_version_id?: string;
+  challenge_id?: string;
+  skill_version_ids?: string[];
+}
+
+/** `POST /calibration-drafts/{id}/skills`: the skill that was attached to the draft. */
+export interface DraftSkillAttached {
+  skill_version_id: string;
+  revision: number;
+}
+
+/** Where a reference score of a case comes from (`score_sources` of the golden set case). */
+export type ScoreSource = 'TEACHER' | 'TARGET' | 'MODEL_ACCEPTED';

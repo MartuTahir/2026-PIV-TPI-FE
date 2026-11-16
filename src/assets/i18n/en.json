@@ -39018,7 +39018,9 @@
       "create": "Create rubric",
       "createDescription": "Criteria, levels and test cases of a new rubric, before calibrating.",
       "launch": "Launch calibration",
-      "launchDescription": "Calibrate a rubric that is ready and see the course history."
+      "launchDescription": "Calibrate a rubric that is ready and see the course history.",
+      "review": "Review calibration draft",
+      "reviewDescription": "Review the dimensions, skills and cases of the draft before calibrating."
     },
     "common": {
       "loading": "Loading…",
@@ -39080,6 +39082,16 @@
           "cta": "Open",
           "action": "Open: launch calibration"
         }
+      },
+      "lastRun": "Last calibration:",
+      "lastRunSee": "See the follow-up",
+      "lastRunState": {
+        "QUEUED": "queued",
+        "RUNNING": "running",
+        "PASSED": "passed",
+        "FAILED": "not passed",
+        "CANCELLED": "cancelled",
+        "EXPIRED": "expired"
       }
     },
     "modes": {
@@ -39754,6 +39766,125 @@
       "draftLeft": "A draft of cases was left unpublished. Remove it from the list of test cases before trying again.",
       "unconfirmed": "It could not be confirmed whether the cases were published. Check the list of test cases before trying again.",
       "publishGeneric": "Try again in a moment."
+    },
+    "bundle": {
+      "title": "Calibrate with your AI agent",
+      "intro": "Download the package, give it to your AI agent and load the file it builds here. We check the file before creating anything.",
+      "download": "Download the package for my AI agent",
+      "downloading": "Downloading…",
+      "downloadError": "We could not download the package. Try again in a few minutes.",
+      "upload": "Load file",
+      "file": "File: {{name}}",
+      "checking": "Checking the file…",
+      "readError": "We could not read the file.",
+      "notJson": "The file is not valid JSON. Ask your agent to generate it again.",
+      "checkError": "We could not check the file right now. Nothing was saved.",
+      "retryCheck": "Check again",
+      "errorsTitle": "The file has errors",
+      "errorsHint": "Copy the errors and pass them to your agent so it fixes them.",
+      "copyErrors": "Copy errors for my agent",
+      "copied": "Errors copied",
+      "copyFailed": "We could not copy the errors. Select and copy them by hand.",
+      "clipboardHeader": "Fix these errors of the calibration file and give it back to me complete:",
+      "warningsTitle": "Warnings: they do not stop the draft from being created",
+      "validTitle": "The file is fine",
+      "validBody": "It is created as a draft: nothing is calibrated yet.",
+      "create": "Create draft",
+      "creating": "Creating draft…",
+      "createError": "We could not create the draft. Retrying will not duplicate anything.",
+      "createConflict": "That attempt was already used with another file. Load the file again.",
+      "forbidden": "You do not have permission to create calibration drafts in this course.",
+      "place": {
+        "whole": "Whole file",
+        "dimensions": "Dimension",
+        "golden_cases": "Case",
+        "skills": "Skill",
+        "transcript": "Message",
+        "levels": "Levels",
+        "reference_scores": "Reference score",
+        "score_source": "Score origin",
+        "score_justifications": "Justification",
+        "rehearsal_scores": "Model rehearsal",
+        "weight": "Weight",
+        "teacher_prompt": "Teacher prompt",
+        "schema_version": "File version"
+      }
+    },
+    "review": {
+      "back": "Back to calibration",
+      "title": "Review the draft",
+      "intro": "Look at the dimensions, the skills and the cases. When everything looks right, calibrate.",
+      "loadError": "We could not load the draft",
+      "loadErrorBody": "Try again in a moment.",
+      "retry": "Retry",
+      "dimensionsTitle": "Dimensions",
+      "weight": "Weight {{weight}}%",
+      "level": {
+        "low": "Low level",
+        "medium": "Medium level",
+        "high": "High level"
+      },
+      "skillsTitle": "Skills of the draft",
+      "skillsCount": "Skills chosen: {{count}}",
+      "skillUpload": "Load a skill (.md)",
+      "skillError": "We could not load the skill. Check the file and try again.",
+      "casesTitle": "Cases ({{count}})",
+      "noCases": "The draft has no cases to calibrate.",
+      "calibrate": "Calibrate",
+      "calibrating": "Calibrating…",
+      "problem": {
+        "forbidden": "You do not have permission to calibrate in this course.",
+        "providerLimits": "The chosen model does not have its context window certified yet, so it cannot be used to calibrate.",
+        "noEvaluator": "The course has no evaluator assigned yet. Assign one and calibrate again.",
+        "failed": "We could not start the calibration. Retrying will not duplicate anything."
+      },
+      "caseTitle": "Case {{n}}",
+      "unstable": "Unstable case",
+      "doubtful": "To review",
+      "conversation": "Conversation",
+      "role": {
+        "STUDENT": "Student",
+        "TUTOR": "Tutor"
+      },
+      "scoresCaption": "Scores of case {{n}}",
+      "reference": "Reference score",
+      "rehearsal": "Model rehearsal",
+      "bigGap": "Big difference",
+      "rehearsalHint": "The model rehearsal is only a comparison: the reference score is the one that counts.",
+      "source": {
+        "TEACHER": "Your score",
+        "TARGET": "Case target",
+        "MODEL_ACCEPTED": "Accepted from the model"
+      }
+    },
+    "run": {
+      "back": "Back",
+      "title": "Calibration follow-up",
+      "intro": "Here you see how the calibration is going and how it ended.",
+      "loadError": "We could not load the calibration",
+      "loadErrorBody": "Try again in a moment.",
+      "retry": "Retry",
+      "progress": "Progress",
+      "following": "We are following the calibration and this page updates by itself.",
+      "created": "Started",
+      "finished": "Finished",
+      "running": "Calibrating: {{progress}}%",
+      "state": {
+        "QUEUED": "Queued",
+        "RUNNING": "Calibrating",
+        "PASSED": "Passed",
+        "FAILED": "Not passed",
+        "CANCELLED": "Cancelled",
+        "EXPIRED": "Expired"
+      },
+      "passedTitle": "Calibration passed",
+      "passed": "Active: the evaluator already uses this calibration.",
+      "notPassedTitle": "The calibration did not become active",
+      "expired": "The calibration expired before it was activated.",
+      "cancelled": "The calibration was cancelled.",
+      "noReason": "The service did not say why.",
+      "backToReview": "Back to the review",
+      "backToHub": "Back to calibration"
     }
   },
   "contentNodeCreate": {

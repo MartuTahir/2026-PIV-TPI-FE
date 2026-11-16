@@ -39018,7 +39018,9 @@
       "create": "Crear rúbrica",
       "createDescription": "Criterios, niveles y casos de prueba de una rúbrica nueva, antes de calibrar.",
       "launch": "Lanzar calibración",
-      "launchDescription": "Calibrá una rúbrica que ya está lista y mirá el historial del curso."
+      "launchDescription": "Calibrá una rúbrica que ya está lista y mirá el historial del curso.",
+      "review": "Revisar borrador de calibración",
+      "reviewDescription": "Revisá las dimensiones, las skills y los casos del borrador antes de calibrar."
     },
     "common": {
       "loading": "Cargando…",
@@ -39080,6 +39082,16 @@
           "cta": "Abrir",
           "action": "Abrir: lanzar calibración"
         }
+      },
+      "lastRun": "Última calibración:",
+      "lastRunSee": "Ver el seguimiento",
+      "lastRunState": {
+        "QUEUED": "en cola",
+        "RUNNING": "en curso",
+        "PASSED": "aprobada",
+        "FAILED": "no aprobada",
+        "CANCELLED": "cancelada",
+        "EXPIRED": "vencida"
       }
     },
     "modes": {
@@ -39754,6 +39766,125 @@
       "draftLeft": "Quedó un borrador de casos sin publicar. Quitalo de la lista de casos de prueba antes de intentar de nuevo.",
       "unconfirmed": "No se pudo confirmar si los casos se publicaron. Mirá la lista de casos de prueba antes de intentar de nuevo.",
       "publishGeneric": "Probá de nuevo en un rato."
+    },
+    "bundle": {
+      "title": "Calibrar con tu agente de IA",
+      "intro": "Descargá el paquete, dáselo a tu agente de IA y cargá acá el archivo que arme. Revisamos el archivo antes de crear nada.",
+      "download": "Descargar paquete para mi agente de IA",
+      "downloading": "Descargando…",
+      "downloadError": "No pudimos descargar el paquete. Probá de nuevo en unos minutos.",
+      "upload": "Cargar archivo",
+      "file": "Archivo: {{name}}",
+      "checking": "Revisando el archivo…",
+      "readError": "No pudimos leer el archivo.",
+      "notJson": "El archivo no es un JSON válido. Pedile a tu agente que lo genere de nuevo.",
+      "checkError": "No pudimos revisar el archivo ahora. No se guardó nada.",
+      "retryCheck": "Revisar de nuevo",
+      "errorsTitle": "El archivo tiene errores",
+      "errorsHint": "Copiá los errores y pasáselos a tu agente para que los corrija.",
+      "copyErrors": "Copiar errores para mi agente",
+      "copied": "Errores copiados",
+      "copyFailed": "No pudimos copiar los errores. Seleccionalos y copialos a mano.",
+      "clipboardHeader": "Corregí estos errores del archivo de calibración y devolvémelo completo:",
+      "warningsTitle": "Avisos: no impiden crear el borrador",
+      "validTitle": "El archivo está bien",
+      "validBody": "Se crea como borrador: todavía no se calibra nada.",
+      "create": "Crear borrador",
+      "creating": "Creando borrador…",
+      "createError": "No pudimos crear el borrador. Si reintentás no se duplica nada.",
+      "createConflict": "Ese intento ya se usó con otro archivo. Cargá el archivo de nuevo.",
+      "forbidden": "No tenés permiso para crear borradores de calibración en este curso.",
+      "place": {
+        "whole": "Archivo completo",
+        "dimensions": "Dimensión",
+        "golden_cases": "Caso",
+        "skills": "Skill",
+        "transcript": "Mensaje",
+        "levels": "Niveles",
+        "reference_scores": "Nota de referencia",
+        "score_source": "Procedencia de la nota",
+        "score_justifications": "Justificación",
+        "rehearsal_scores": "Ensayo del modelo",
+        "weight": "Peso",
+        "teacher_prompt": "Prompt del docente",
+        "schema_version": "Versión del archivo"
+      }
+    },
+    "review": {
+      "back": "Volver a calibración",
+      "title": "Revisá el borrador",
+      "intro": "Mirá las dimensiones, las skills y los casos. Cuando esté todo bien, calibrá.",
+      "loadError": "No pudimos cargar el borrador",
+      "loadErrorBody": "Probá de nuevo en unos instantes.",
+      "retry": "Reintentar",
+      "dimensionsTitle": "Dimensiones",
+      "weight": "Peso {{weight}} %",
+      "level": {
+        "low": "Nivel bajo",
+        "medium": "Nivel medio",
+        "high": "Nivel alto"
+      },
+      "skillsTitle": "Skills del borrador",
+      "skillsCount": "Skills elegidas: {{count}}",
+      "skillUpload": "Cargar una skill (.md)",
+      "skillError": "No pudimos cargar la skill. Revisá el archivo y probá de nuevo.",
+      "casesTitle": "Casos ({{count}})",
+      "noCases": "El borrador no tiene casos para calibrar.",
+      "calibrate": "Calibrar",
+      "calibrating": "Calibrando…",
+      "problem": {
+        "forbidden": "No tenés permiso para calibrar en este curso.",
+        "providerLimits": "El modelo elegido todavía no tiene su ventana de contexto certificada, así que no se puede calibrar con él.",
+        "noEvaluator": "El curso todavía no tiene un evaluador asignado. Asignale uno y volvé a calibrar.",
+        "failed": "No pudimos iniciar la calibración. Si reintentás no se duplica nada."
+      },
+      "caseTitle": "Caso {{n}}",
+      "unstable": "Caso inestable",
+      "doubtful": "Para revisar",
+      "conversation": "Conversación",
+      "role": {
+        "STUDENT": "Alumno",
+        "TUTOR": "Tutor"
+      },
+      "scoresCaption": "Notas del caso {{n}}",
+      "reference": "Nota de referencia",
+      "rehearsal": "Ensayo del modelo",
+      "bigGap": "Diferencia grande",
+      "rehearsalHint": "El ensayo del modelo es solo una comparación: la nota de referencia es la que cuenta.",
+      "source": {
+        "TEACHER": "Tu nota",
+        "TARGET": "Objetivo del caso",
+        "MODEL_ACCEPTED": "Aceptada del modelo"
+      }
+    },
+    "run": {
+      "back": "Volver",
+      "title": "Seguimiento de la calibración",
+      "intro": "Acá ves cómo avanza la calibración y cómo terminó.",
+      "loadError": "No pudimos cargar la calibración",
+      "loadErrorBody": "Probá de nuevo en unos instantes.",
+      "retry": "Reintentar",
+      "progress": "Avance",
+      "following": "Seguimos la calibración y esta página se actualiza sola.",
+      "created": "Empezó",
+      "finished": "Terminó",
+      "running": "Calibrando: {{progress}} %",
+      "state": {
+        "QUEUED": "En cola",
+        "RUNNING": "Calibrando",
+        "PASSED": "Aprobada",
+        "FAILED": "No aprobada",
+        "CANCELLED": "Cancelada",
+        "EXPIRED": "Vencida"
+      },
+      "passedTitle": "Calibración aprobada",
+      "passed": "Activa: el evaluador ya usa esta calibración.",
+      "notPassedTitle": "La calibración no quedó activa",
+      "expired": "La calibración venció antes de activarse.",
+      "cancelled": "La calibración se canceló.",
+      "noReason": "El servicio no informó el motivo.",
+      "backToReview": "Volver a la revisión",
+      "backToHub": "Volver a calibración"
     }
   },
   "contentNodeCreate": {
