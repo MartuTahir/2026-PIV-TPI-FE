@@ -1,0 +1,312 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import express from 'express';
+
+const { registerCalibrationCopilotMock } = await import('./llm-calibration-copilot-api.mjs');
+
+/** Starts the copilot mock; `actor` is the teacher the request comes from (X-Actor). */
+async function start() {
+  const app = express();
+  app.use(express.json({ limit: '1mb' }));
+  registerCalibrationCopilotMock(app, {
+    requireSession: req => ({ id: req.get('X-Actor') ?? 'teacher-1', role: 'PROFESSOR' }),
+  });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${server.address().port}/api/llm/courses/c1/calibration-copilot`;
+  const call = async (method, path, { body, key, actor, course } = {}) => {
+    const url = course
+      ? base.replace('/courses/c1/', `/courses/${course}/`) + path
+      : `${base}${path}`;
+    const response = await fetch(url, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        'X-Actor': actor ?? 'teacher-1',
+        ...(key ? { 'Idempotency-Key': key } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await response.text();
+    return { status: response.status, body: text ? JSON.parse(text) : null };
+  };
+  return { server, call };
+}
+
+/** Reads a turn until it ends (the mock advances one step per read). */
+async function finishTurn(call, sessionId, turnId) {
+  for (let read = 0; read < 10; read += 1) {
+    const answer = await call('GET', `/sessions/${sessionId}/turns/${turnId}`);
+    assert.equal(answer.status, 200);
+    if (answer.body.turn.status === 'SUCCEEDED' || answer.body.turn.status === 'FAILED') {
+      return answer.body;
+    }
+  }
+  assert.fail('the turn did not end');
+}
+
+test('creates the session once per course and challenge, and reads it as the owner', async () => {
+  const { server, call } = await start();
+  try {
+    const created = await call('POST', '/sessions', { body: { challenge_id: null } });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.stage, 'SCOPE');
+    assert.equal(created.body.revision, 1);
+    assert.equal(created.body.turn_limit, 40);
+    assert.equal(created.body.turns[0].author, 'COPILOT');
+    assert.equal(created.body.checklist.length, 7);
+
+    const again = await call('POST', '/sessions', { body: { challenge_id: null } });
+    assert.equal(again.status, 200);
+    assert.equal(again.body.id, created.body.id);
+
+    const active = await call('GET', '/sessions/active');
+    assert.equal(active.status, 200);
+    assert.equal(active.body.id, created.body.id);
+
+    const onChallenge = await call('GET', '/sessions/active?challenge_id=ch-9');
+    assert.equal(onChallenge.status, 404);
+    assert.equal(onChallenge.body.code, 'COPILOT_SESSION_NOT_FOUND');
+  } finally {
+    server.close();
+  }
+});
+
+test('another teacher gets 404 on a session that is not theirs', async () => {
+  const { server, call } = await start();
+  try {
+    const created = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const other = await call('GET', `/sessions/${created.body.id}`, { actor: 'teacher-2' });
+    assert.equal(other.status, 404);
+    assert.equal(other.body.code, 'COPILOT_SESSION_NOT_FOUND');
+  } finally {
+    server.close();
+  }
+});
+
+test('a message needs an Idempotency-Key, and the same key returns the same turn', async () => {
+  const { server, call } = await start();
+  try {
+    const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const path = `/sessions/${session.id}/turns`;
+
+    const noKey = await call('POST', path, { body: { text: 'Hola', revision: 1, focus: null } });
+    assert.equal(noKey.status, 400);
+    assert.equal(noKey.body.code, 'COPILOT_VALIDATION');
+
+    const first = await call('POST', path, {
+      key: 'k-1',
+      body: { text: 'Quiero calibrar recursión', revision: 1, focus: null },
+    });
+    assert.equal(first.status, 202);
+    assert.equal(first.body.status, 'PENDING');
+    assert.equal(first.body.author, 'COPILOT');
+
+    const replay = await call('POST', path, {
+      key: 'k-1',
+      body: { text: 'Quiero calibrar recursión', revision: 1, focus: null },
+    });
+    assert.equal(replay.status, 202);
+    assert.equal(replay.body.id, first.body.id);
+  } finally {
+    server.close();
+  }
+});
+
+test('a stale revision conflicts, and a second message waits for the turn in progress', async () => {
+  const { server, call } = await start();
+  try {
+    const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const path = `/sessions/${session.id}/turns`;
+
+    const stale = await call('POST', path, {
+      key: 'k-a',
+      body: { text: 'Hola', revision: 9, focus: null },
+    });
+    assert.equal(stale.status, 409);
+    assert.equal(stale.body.code, 'COPILOT_REVISION_CONFLICT');
+    assert.equal(stale.body.current_revision, 1);
+
+    await call('POST', path, { key: 'k-b', body: { text: 'Hola', revision: 1, focus: null } });
+    const busy = await call('POST', path, {
+      key: 'k-c',
+      body: { text: 'Otra', revision: 1, focus: null },
+    });
+    assert.equal(busy.status, 409);
+    assert.equal(busy.body.code, 'COPILOT_TURN_IN_PROGRESS');
+  } finally {
+    server.close();
+  }
+});
+
+test('a turn goes PENDING, RUNNING (reading, drafting) and SUCCEEDED with the session and its patch', async () => {
+  const { server, call } = await start();
+  try {
+    const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const sent = await call('POST', `/sessions/${session.id}/turns`, {
+      key: 'k-1',
+      body: { text: 'Quiero calibrar recursión', revision: 1, focus: null },
+    });
+
+    const reading = await call('GET', `/sessions/${session.id}/turns/${sent.body.id}`);
+    assert.equal(reading.body.turn.status, 'RUNNING');
+    assert.equal(reading.body.turn.phase, 'READING_CONTEXT');
+    assert.equal(reading.body.session, null);
+
+    const drafting = await call('GET', `/sessions/${session.id}/turns/${sent.body.id}`);
+    assert.equal(drafting.body.turn.phase, 'DRAFTING');
+
+    const done = await call('GET', `/sessions/${session.id}/turns/${sent.body.id}`);
+    assert.equal(done.body.turn.status, 'SUCCEEDED');
+    assert.equal(done.body.turn.patch[0].op, 'set_scope');
+    assert.equal(done.body.turn.stage_suggestion, 'FOCUS');
+    assert.deepEqual(done.body.turn.quick_options, ['Usar la del curso', 'Hacer una propia']);
+    assert.equal(done.body.session.revision, 2);
+    assert.equal(done.body.session.turn_count, 1);
+    assert.equal(
+      done.body.session.stage,
+      'SCOPE',
+      'the copilot suggests, the teacher moves the stage',
+    );
+    assert.equal(done.body.session.bundle_draft.kind, 'COURSE');
+  } finally {
+    server.close();
+  }
+});
+
+test('a message with #fallar ends FAILED with COPILOT_PROVIDER_UNAVAILABLE', async () => {
+  const { server, call } = await start();
+  try {
+    const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const sent = await call('POST', `/sessions/${session.id}/turns`, {
+      key: 'k-f',
+      body: { text: 'Hola #fallar', revision: 1, focus: null },
+    });
+    const ended = await finishTurn(call, session.id, sent.body.id);
+    assert.equal(ended.turn.status, 'FAILED');
+    assert.equal(ended.turn.error_code, 'COPILOT_PROVIDER_UNAVAILABLE');
+    assert.equal(ended.session.revision, 1, 'a failed turn changes nothing');
+  } finally {
+    server.close();
+  }
+});
+
+test('the draft takes manual edits without a turn, and rejects an op outside the list', async () => {
+  const { server, call } = await start();
+  try {
+    const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const path = `/sessions/${session.id}/draft`;
+    const upsert = {
+      op: 'upsert_dimension',
+      key: 'claridad',
+      name: 'Claridad',
+      weight: 100,
+      description: 'Explica con sus palabras qué hace cada paso y por qué lo hace así.',
+    };
+
+    const edited = await call('PATCH', path, {
+      key: 'k-d',
+      body: { revision: 1, patch: [upsert] },
+    });
+    assert.equal(edited.status, 200);
+    assert.equal(edited.body.revision, 2);
+    assert.equal(edited.body.turn_count, 0, 'a manual edit does not use the turn limit');
+    assert.equal(edited.body.bundle_draft.dimensions[0].key, 'claridad');
+
+    const unknown = await call('PATCH', path, {
+      key: 'k-e',
+      body: { revision: 2, patch: [{ op: 'rewrite_everything' }] },
+    });
+    assert.equal(unknown.status, 400);
+    assert.equal(unknown.body.code, 'COPILOT_VALIDATION');
+  } finally {
+    server.close();
+  }
+});
+
+test('goes to the next stage only when the current one is complete', async () => {
+  const { server, call } = await start();
+  try {
+    const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const stagePath = `/sessions/${session.id}/stage`;
+
+    const early = await call('POST', stagePath, { body: { stage: 'FOCUS', revision: 1 } });
+    assert.equal(early.status, 409);
+    assert.equal(early.body.code, 'COPILOT_STAGE_INCOMPLETE');
+
+    await call('PATCH', `/sessions/${session.id}/draft`, {
+      key: 'k-scope',
+      body: { revision: 1, patch: [{ op: 'set_scope', kind: 'COURSE' }] },
+    });
+    const moved = await call('POST', stagePath, { body: { stage: 'FOCUS', revision: 2 } });
+    assert.equal(moved.status, 200);
+    assert.equal(moved.body.stage, 'FOCUS');
+
+    const back = await call('POST', stagePath, { body: { stage: 'SCOPE', revision: 3 } });
+    assert.equal(back.status, 200);
+    assert.equal(back.body.stage, 'SCOPE');
+    assert.equal(back.body.bundle_draft.kind, 'COURSE', 'going back keeps the draft');
+  } finally {
+    server.close();
+  }
+});
+
+test('generates conversations with progress, and rehearses one of them', async () => {
+  const { server, call } = await start();
+  try {
+    const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const generate = await call('POST', `/sessions/${session.id}/cases:generate`, {
+      body: {
+        revision: 1,
+        cases: [{ targets: { claridad: 80, autonomia: 30 } }, { targets: { claridad: 40 } }],
+      },
+    });
+    assert.equal(generate.status, 202);
+    assert.equal(generate.body.phase, 'GENERATING_CASE');
+    assert.deepEqual(generate.body.progress, { current: 0, total: 2 });
+
+    const ended = await finishTurn(call, session.id, generate.body.id);
+    assert.equal(ended.turn.status, 'SUCCEEDED');
+    assert.equal(ended.session.case_status.length, 2);
+    assert.equal(ended.session.case_status[0].status, 'TO_REVIEW');
+
+    const rehearse = await call('POST', `/sessions/${session.id}/cases/1:rehearse`, {
+      body: { revision: ended.session.revision },
+    });
+    assert.equal(rehearse.status, 202);
+    assert.equal(rehearse.body.phase, 'REHEARSING_CASE');
+    const rehearsed = await finishTurn(call, session.id, rehearse.body.id);
+    assert.equal(rehearsed.session.case_status[1].rehearsal, 'DONE');
+    assert.ok(rehearsed.session.case_status[1].rehearsal_scores);
+    assert.equal(rehearsed.session.case_status[0].rehearsal, 'NONE');
+  } finally {
+    server.close();
+  }
+});
+
+test('handoff answers 409 COPILOT_HANDOFF_UNAVAILABLE until KB2 exists', async () => {
+  const { server, call } = await start();
+  try {
+    const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const handoff = await call('POST', `/sessions/${session.id}/handoff`, {
+      body: { revision: 1 },
+    });
+    assert.equal(handoff.status, 409);
+    assert.equal(handoff.body.code, 'COPILOT_HANDOFF_UNAVAILABLE');
+  } finally {
+    server.close();
+  }
+});
+
+test('abandons the session with 204, and it is gone afterwards', async () => {
+  const { server, call } = await start();
+  try {
+    const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const removed = await call('DELETE', `/sessions/${session.id}`);
+    assert.equal(removed.status, 204);
+    const gone = await call('GET', `/sessions/${session.id}`);
+    assert.equal(gone.status, 404);
+  } finally {
+    server.close();
+  }
+});

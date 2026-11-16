@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto';
 
 import { registerLlmCalibrationCatalogMock } from './llm-calibration-catalog-api.mjs';
 import { registerRubricAuthoringMock } from './llm-rubric-authoring-api.mjs';
+import { registerCalibrationCopilotMock } from './llm-calibration-copilot-api.mjs';
 
 const DIMENSIONS = ['AUTONOMY', 'CLARITY', 'PROGRESSION', 'COMPLIANCE', 'EFFICIENCY'];
 const LABELS = {
@@ -2313,4 +2314,7 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     findRun,
     course,
   });
+
+  // The calibration copilot answers its own routes (snake_case, own sessions per teacher).
+  registerCalibrationCopilotMock(app, { requireSession });
 }

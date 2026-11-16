@@ -1,0 +1,285 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { Observable, of, throwError } from 'rxjs';
+
+import { CopilotApi } from './copilot-api';
+import { COPILOT_POLL_CLOCK } from './copilot-polling';
+import {
+  CopilotStage,
+  GenerateCasesBody,
+  PatchDraftBody,
+  SendTurnBody,
+  SessionView,
+  TurnAnswer,
+  TurnView,
+} from './copilot.models';
+import { CopilotStore, NEAR_LIMIT_TURNS } from './copilot.store';
+import { copilotFailure, sessionView, turnView } from './copilot.testing';
+
+/**
+ * The copilot client with every operation as a spy, typed like the real one, so the specs can
+ * read the arguments of each call (course, session, body, key).
+ */
+type FakeApi = { [K in keyof CopilotApi]: Mock<CopilotApi[K]> };
+
+function fakeApi(): FakeApi {
+  return {
+    createSession: vi.fn<(course: string, challenge: string | null) => Observable<SessionView>>(
+      () => of(sessionView()),
+    ),
+    activeSession: vi.fn<(course: string, challenge: string | null) => Observable<SessionView>>(
+      () => of(sessionView()),
+    ),
+    session: vi.fn<(course: string, session: string) => Observable<SessionView>>(() =>
+      of(sessionView()),
+    ),
+    sendTurn: vi.fn<
+      (course: string, session: string, body: SendTurnBody, key: string) => Observable<TurnView>
+    >(() => of(turnView({ status: 'PENDING' }))),
+    turn: vi.fn<(course: string, session: string, turn: string) => Observable<TurnAnswer>>(() =>
+      of({ turn: turnView(), session: null }),
+    ),
+    patchDraft: vi.fn<
+      (
+        course: string,
+        session: string,
+        body: PatchDraftBody,
+        key: string,
+      ) => Observable<SessionView>
+    >(() => of(sessionView())),
+    goToStage: vi.fn<
+      (
+        course: string,
+        session: string,
+        stage: CopilotStage,
+        revision: number,
+      ) => Observable<SessionView>
+    >(() => of(sessionView())),
+    generateCases: vi.fn<
+      (course: string, session: string, body: GenerateCasesBody) => Observable<TurnView>
+    >(() => of(turnView({ status: 'PENDING' }))),
+    rehearse: vi.fn<
+      (course: string, session: string, revision: number, index?: number) => Observable<TurnView>
+    >(() => of(turnView({ status: 'PENDING' }))),
+    handoff: vi.fn<(course: string, session: string, revision: number) => Observable<SessionView>>(
+      () => of(sessionView()),
+    ),
+    abandon: vi.fn<(course: string, session: string) => Observable<void>>(() => of(undefined)),
+  };
+}
+
+/** The answer of a finished copilot turn: the turn plus the session after it. */
+const finished = (session: SessionView, turn: Partial<TurnView> = {}): TurnAnswer => ({
+  turn: turnView({ id: 'reply-1', status: 'SUCCEEDED', ...turn }),
+  session,
+});
+
+/** The answer of a turn still running (the poll goes on). */
+const running = (id = 'reply-1'): TurnAnswer => ({
+  turn: turnView({ id, status: 'RUNNING', phase: 'DRAFTING' }),
+  session: null,
+});
+
+describe('CopilotStore', () => {
+  let api: FakeApi;
+  let store: CopilotStore;
+
+  /** Builds the store with the fake API and a clock that follows the fake timers. */
+  function setUp(): void {
+    api = fakeApi();
+    TestBed.configureTestingModule({
+      providers: [
+        CopilotStore,
+        { provide: CopilotApi, useValue: api as unknown as CopilotApi },
+        { provide: COPILOT_POLL_CLOCK, useValue: (): number => Date.now() },
+      ],
+    });
+    store = TestBed.inject(CopilotStore);
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.resetTestingModule();
+  });
+
+  it('sends a message: pending at once, with the revision seen, then the session after the answer', () => {
+    setUp();
+    api.turn
+      .mockReturnValueOnce(of(running()))
+      .mockReturnValue(of(finished(sessionView({ revision: 8, turn_count: 13 }))));
+    store.enter('c-1');
+    store.composer.set('Quiero calibrar recursión');
+
+    store.send('Quiero calibrar recursión');
+
+    expect(api.sendTurn).toHaveBeenCalledTimes(1);
+    const [course, sessionId, body, key] = api.sendTurn.mock.calls[0];
+    expect([course, sessionId]).toEqual(['c-1', 'session-1']);
+    expect(body).toEqual({ text: 'Quiero calibrar recursión', revision: 7, focus: null });
+    expect(key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(store.optimisticText()).toBe('Quiero calibrar recursión');
+    expect(store.hasPendingTurn()).toBe(true);
+
+    vi.advanceTimersByTime(5_000);
+
+    expect(store.session()?.revision).toBe(8);
+    expect(store.optimisticText()).toBeNull();
+    expect(store.hasPendingTurn()).toBe(false);
+    expect(store.composer()).toBe('');
+    expect(store.notice()).toBeNull();
+  });
+
+  it('restores a session with a turn in progress and resumes the poll, without sending again', () => {
+    setUp();
+    const pending = turnView({ id: 'reply-9', status: 'RUNNING', phase: 'DRAFTING' });
+    api.activeSession.mockReturnValue(of(sessionView({ pending_turn: pending })));
+    api.turn
+      .mockReturnValueOnce(of(running('reply-9')))
+      .mockReturnValue(of(finished(sessionView({ revision: 8 }), { id: 'reply-9' })));
+
+    store.enter('c-1');
+    expect(store.pendingTurn()?.id).toBe('reply-9');
+    vi.advanceTimersByTime(5_000);
+
+    expect(api.sendTurn).not.toHaveBeenCalled();
+    expect(api.turn).toHaveBeenCalledWith('c-1', 'session-1', 'reply-9');
+    expect(store.session()?.revision).toBe(8);
+    expect(store.pendingTurn()).toBeNull();
+  });
+
+  it('creates the session when there is none (404), and opens it', () => {
+    setUp();
+    api.activeSession.mockReturnValue(
+      throwError(() => copilotFailure(404, 'COPILOT_SESSION_NOT_FOUND')),
+    );
+    api.createSession.mockReturnValue(
+      of(sessionView({ id: 'new-1', stage: 'SCOPE', revision: 1 })),
+    );
+
+    store.enter('c-1', 'ch-1');
+
+    expect(api.createSession).toHaveBeenCalledWith('c-1', 'ch-1');
+    expect(store.session()?.id).toBe('new-1');
+    expect(store.stage()).toBe('SCOPE');
+    expect(store.loading()).toBe(false);
+  });
+
+  it('on a revision conflict: reloads the session, shows the notice and keeps the text', () => {
+    setUp();
+    store.enter('c-1');
+    store.composer.set('Mi mensaje a medio escribir');
+    api.sendTurn.mockReturnValue(
+      throwError(() => copilotFailure(409, 'COPILOT_REVISION_CONFLICT')),
+    );
+    api.session.mockReturnValue(of(sessionView({ revision: 8 })));
+
+    store.send('Mi mensaje a medio escribir');
+
+    expect(api.session).toHaveBeenCalledWith('c-1', 'session-1');
+    expect(store.notice()).toBe('COPILOT_REVISION_CONFLICT');
+    expect(store.session()?.revision).toBe(8);
+    expect(store.composer()).toBe('Mi mensaje a medio escribir');
+    expect(store.hasPendingTurn()).toBe(false);
+  });
+
+  it('retries with the SAME Idempotency-Key after a lost answer', () => {
+    setUp();
+    store.enter('c-1');
+    api.sendTurn
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of(turnView({ status: 'PENDING' })));
+    api.turn.mockReturnValue(of(finished(sessionView({ revision: 8 }))));
+
+    store.send('Hola');
+    expect(store.notice()).toBe('NETWORK');
+    expect(store.hasPendingTurn()).toBe(false);
+
+    store.retry();
+
+    expect(api.sendTurn).toHaveBeenCalledTimes(2);
+    const firstKey = api.sendTurn.mock.calls[0][3];
+    expect(api.sendTurn.mock.calls[1][3]).toBe(firstKey);
+    expect(api.sendTurn.mock.calls[1][2]).toEqual({ text: 'Hola', revision: 7, focus: null });
+    vi.advanceTimersByTime(5_000);
+    expect(store.session()?.revision).toBe(8);
+  });
+
+  it('a failed turn keeps the text and the intent, and shows the turn error code', () => {
+    setUp();
+    store.enter('c-1');
+    store.composer.set('Hola #fallar');
+    api.turn.mockReturnValue(
+      of(finished(sessionView(), { status: 'FAILED', error_code: 'COPILOT_PROVIDER_UNAVAILABLE' })),
+    );
+
+    store.send('Hola #fallar');
+    vi.advanceTimersByTime(5_000);
+
+    expect(store.notice()).toBe('COPILOT_PROVIDER_UNAVAILABLE');
+    expect(store.composer()).toBe('Hola #fallar');
+    expect(store.hasPendingTurn()).toBe(false);
+  });
+
+  it('goes back to a stage and keeps the draft already built', () => {
+    setUp();
+    const draft = sessionView().bundle_draft;
+    store.enter('c-1');
+    api.goToStage.mockReturnValue(
+      of(sessionView({ stage: 'FOCUS', revision: 8, bundle_draft: draft })),
+    );
+
+    store.goToStage('FOCUS');
+
+    expect(api.goToStage).toHaveBeenCalledWith('c-1', 'session-1', 'FOCUS', 7);
+    expect(store.stage()).toBe('FOCUS');
+    expect(store.draft()).toEqual(draft);
+    expect(store.revision()).toBe(8);
+  });
+
+  it('handoff not available leaves the notice and does not navigate', () => {
+    setUp();
+    store.enter('c-1');
+    api.handoff.mockReturnValue(
+      throwError(() => copilotFailure(409, 'COPILOT_HANDOFF_UNAVAILABLE')),
+    );
+
+    store.handoff();
+
+    expect(store.notice()).toBe('COPILOT_HANDOFF_UNAVAILABLE');
+    expect(store.handedOff()).toBe(false);
+  });
+
+  it('never carries the backend detail or title into the notice', () => {
+    setUp();
+    store.enter('c-1');
+    store.composer.set('texto');
+    api.sendTurn.mockReturnValue(throwError(() => copilotFailure(400, 'COPILOT_VALIDATION')));
+
+    store.send('texto');
+
+    expect(store.notice()).toBe('COPILOT_VALIDATION');
+    const shown = JSON.stringify([store.notice(), store.composer()]);
+    expect(shown).not.toContain('HOSTIL');
+    expect(shown).not.toContain('onerror');
+  });
+
+  it('counts the messages left, warns near the limit, and blocks sending while a turn runs', () => {
+    setUp();
+    api.activeSession.mockReturnValue(of(sessionView({ turn_count: NEAR_LIMIT_TURNS })));
+    api.turn.mockReturnValue(of(running()));
+    store.enter('c-1');
+
+    expect(store.turnsLeft()).toBe(5);
+    expect(store.nearLimit()).toBe(true);
+    expect(store.canSend()).toBe(true);
+    expect(store.stageComplete()).toBe(false);
+
+    store.send('Hola');
+    expect(store.canSend()).toBe(false);
+  });
+});
