@@ -471,6 +471,7 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
 
   protected onCategoryFocus(cat: HudCategory): void {
     this.harbor3d.focusCamera(cat);
+    this.avatars.preloadCategory?.(cat);
   }
 
   /**

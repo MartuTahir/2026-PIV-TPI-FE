@@ -122,6 +122,11 @@ export class AvatarModularService {
   >();
   private bullGltfPromise: Promise<GLTF | null> | null = null;
   private preloadingStarted = false;
+  private readonly preloadedCategories = new Set<string>();
+  private readonly queuedPreloadTasks: (() => Promise<unknown>)[] = [];
+  private activePreloadWorkers = 0;
+  private readonly MAX_CONCURRENT_PRELOADS = 2;
+  protected preloadTaskDelayMs = 40;
   private readonly hatsCache = new Map<
     string,
     { hMesh?: THREE.SkinnedMesh; vMesh?: THREE.SkinnedMesh; bMesh?: THREE.SkinnedMesh }
@@ -150,6 +155,7 @@ export class AvatarModularService {
   constructor() {
     this.destroyRef.onDestroy(() => {
       if (this.saveTimer) clearTimeout(this.saveTimer);
+      this.queuedPreloadTasks.length = 0;
     });
   }
 
@@ -179,31 +185,224 @@ export class AvatarModularService {
     }
   }
 
-  /** Pre-warms character rigs and pets in the background when the avatar editor opens. */
+  /**
+   * Enqueues background preload tasks with bounded concurrency (max 2 parallel requests)
+   * and short delays between tasks, ensuring the browser network pool is never choked
+   * and the server is never overloaded.
+   */
+  private enqueuePreloadTasks(tasks: (() => Promise<unknown>)[], highPriority = false): void {
+    if (highPriority) {
+      this.queuedPreloadTasks.unshift(...tasks);
+    } else {
+      this.queuedPreloadTasks.push(...tasks);
+    }
+    this.pumpPreloadQueue();
+  }
+
+  private pumpPreloadQueue(): void {
+    while (
+      this.activePreloadWorkers < this.MAX_CONCURRENT_PRELOADS &&
+      this.queuedPreloadTasks.length > 0
+    ) {
+      const task = this.queuedPreloadTasks.shift();
+      if (!task) break;
+      this.activePreloadWorkers++;
+      void (async (): Promise<void> => {
+        try {
+          await task();
+        } catch {
+          // Failure in background warmup must never throw or disrupt user flows.
+        } finally {
+          this.activePreloadWorkers--;
+          if (this.preloadTaskDelayMs > 0 && this.queuedPreloadTasks.length > 0) {
+            setTimeout((): void => {
+              this.pumpPreloadQueue();
+            }, this.preloadTaskDelayMs);
+          } else {
+            this.pumpPreloadQueue();
+          }
+        }
+      })();
+    }
+  }
+
+  /** Awaits until all queued preload tasks have completed. Useful for test suites or full prewarm. */
+  async flushPreloadQueue(): Promise<void> {
+    while (this.queuedPreloadTasks.length > 0 || this.activePreloadWorkers > 0) {
+      this.pumpPreloadQueue();
+      await new Promise<void>((resolve): void => {
+        setTimeout(resolve, 5);
+      });
+    }
+  }
+
+  /**
+   * Pre-warms the core avatar editor assets (popular character archetypes,
+   * all football jerseys / remeras, and default accessories) with bounded
+   * concurrency so as not to saturate network bandwidth or server capacity.
+   */
   preloadEditorAssets(): void {
     if (this.preloadingStarted) return;
     this.preloadingStarted = true;
-    const classes = [
+
+    // 1. Core humanoid classes and football jerseys / remeras (frequently customized)
+    const coreClasses = [
       'Knight',
       'Barbarian',
       'Mage',
       'Ranger',
       'Rogue',
-      'Rogue_Hooded',
       'Mannequin',
-      'Skeleton_Warrior',
-      'Skeleton_Mage',
-      'Skeleton_Rogue',
-      'Skeleton_Minion',
+      'Jersey_Belgrano',
+      'Jersey_River',
+      'Jersey_Independiente',
+      'Jersey_MercadoLibre',
+      'Rogue_Hooded',
     ];
-    void (async (): Promise<void> => {
-      for (const cls of classes) {
-        await this.getClass(cls);
+
+    // 2. Popular starter accessories and shields across head, back, and hand slots
+    const popularAccessories: (() => Promise<unknown>)[] = [
+      (): Promise<unknown> => this.loadMixedGltf('guitar_A.gltf'),
+      (): Promise<unknown> => this.loadMixedGltf('guitar_B.gltf'),
+      (): Promise<unknown> => this.loadGearGltf('shield_badge.gltf'),
+      (): Promise<unknown> => this.loadGearGltf('shield_round.gltf'),
+      (): Promise<unknown> => this.loadGearGltf('sword_1handed.gltf'),
+      (): Promise<unknown> => this.loadGearGltf('axe_1handed.gltf'),
+      (): Promise<unknown> => this.loadGearGltf('bow_withString.gltf'),
+      (): Promise<unknown> => this.loadStar('yellow'),
+    ];
+
+    const tasks: (() => Promise<unknown>)[] = [
+      ...coreClasses.map(
+        (cls: string): (() => Promise<unknown>) =>
+          (): Promise<unknown> =>
+            this.getClass(cls),
+      ),
+      ...popularAccessories,
+    ];
+
+    this.enqueuePreloadTasks(tasks, false);
+
+    // 3. Common pets loaded subsequently in idle queue
+    const commonPets = ['fox', 'penguin', 'chicken', 'owl', 'drone', 'robot'];
+    const petTasks: (() => Promise<unknown>)[] = commonPets
+      .filter((id: string): boolean => Boolean(PET_GLB[id]))
+      .map(
+        (id: string): (() => Promise<unknown>) =>
+          (): Promise<unknown> =>
+            this.loadPet(id, 'A'),
+      );
+    this.enqueuePreloadTasks(petTasks, false);
+  }
+
+  /**
+   * Warms up assets specific to an editor category when the user focuses or switches tabs,
+   * giving on-demand responsiveness without downloading entire catalogues upfront.
+   */
+  preloadCategory(category: string): void {
+    if (this.preloadedCategories.has(category)) return;
+    this.preloadedCategories.add(category);
+
+    const tasks: (() => Promise<unknown>)[] = [];
+
+    switch (category) {
+      case 'body': {
+        const bodyClasses = [
+          'Jersey_Belgrano',
+          'Jersey_River',
+          'Jersey_Independiente',
+          'Jersey_MercadoLibre',
+          'Knight',
+          'Barbarian',
+          'Mage',
+          'Ranger',
+          'Rogue',
+          'Rogue_Hooded',
+          'Mannequin',
+        ];
+        tasks.push(
+          ...bodyClasses.map(
+            (cls: string): (() => Promise<unknown>) =>
+              (): Promise<unknown> =>
+                this.getClass(cls),
+          ),
+        );
+        break;
       }
-      for (const petId of Object.keys(PET_GLB)) {
-        await this.loadPet(petId, 'A');
+      case 'back': {
+        const backGear = [
+          'guitar_A.gltf',
+          'guitar_B.gltf',
+          'shield_badge.gltf',
+          'shield_badge_color.gltf',
+          'shield_round.gltf',
+          'shield_round_barbarian.gltf',
+          'shield_round_color.gltf',
+          'shield_spikes.gltf',
+          'shield_square.gltf',
+          'Skeleton_Shield_Small_A.gltf',
+          'Skeleton_Shield_Large_A.gltf',
+        ];
+        for (const file of backGear) {
+          if (file.startsWith('guitar_')) {
+            tasks.push((): Promise<unknown> => this.loadMixedGltf(file));
+          } else {
+            tasks.push((): Promise<unknown> => this.loadGearGltf(file));
+          }
+        }
+        break;
       }
-    })();
+      case 'hands': {
+        const handGear = [
+          'sword_1handed.gltf',
+          'sword_2handed.gltf',
+          'axe_1handed.gltf',
+          'axe_2handed.gltf',
+          'dagger.gltf',
+          'staff.gltf',
+          'wand.gltf',
+          'bow_withString.gltf',
+          'crossbow_1handed.gltf',
+          'Skeleton_Blade.gltf',
+          'Skeleton_Axe.gltf',
+          'Skeleton_Staff.gltf',
+          'Skeleton_Crossbow.gltf',
+          'mug_full.gltf',
+          'puzzlecube_complete.gltf',
+        ];
+        for (const file of handGear) {
+          if (file === 'puzzlecube_complete.gltf') {
+            tasks.push((): Promise<unknown> => this.loadMixedGltf(file));
+          } else {
+            tasks.push((): Promise<unknown> => this.loadGearGltf(file));
+          }
+        }
+        break;
+      }
+      case 'head': {
+        tasks.push(
+          (): Promise<unknown> => this.loadStar('yellow'),
+          (): Promise<unknown> => this.loadStar('blue'),
+          (): Promise<unknown> => this.loadStar('green'),
+          (): Promise<unknown> => this.loadStar('red'),
+          (): Promise<unknown> => this.loadMixedGltf('flax_flower_A.gltf'),
+          (): Promise<unknown> => this.loadMixedGltf('flax_flower_B.gltf'),
+          (): Promise<unknown> => this.getClass('Knight'),
+          (): Promise<unknown> => this.getClass('Barbarian'),
+        );
+        break;
+      }
+      case 'pet': {
+        for (const petId of Object.keys(PET_GLB)) {
+          tasks.push((): Promise<unknown> => this.loadPet(petId, 'A'));
+        }
+        break;
+      }
+    }
+
+    if (tasks.length > 0) {
+      this.enqueuePreloadTasks(tasks, true);
+    }
   }
 
   /** Config saved by the avatar editor; `null` when the student has no character yet. */

@@ -66,6 +66,8 @@ describe('CharacterModalComponent', () => {
     load: vi.fn(() => Promise.resolve()),
     save: vi.fn((cfg: AvatarModularConfig) => sanitizeModularConfig(cfg)),
     flush: vi.fn(),
+    preloadEditorAssets: vi.fn(),
+    preloadCategory: vi.fn(),
   };
 
   const mockProfessorService = {
@@ -176,6 +178,7 @@ describe('CharacterModalComponent', () => {
     expect(root().querySelector('app-harbor-avatar-hud')).not.toBeNull();
     expect(root().querySelector('app-mentor-preview')).not.toBeNull();
     expect(mockAvatarService.load).toHaveBeenCalled();
+    expect(mockAvatarService.preloadEditorAssets).toHaveBeenCalled();
   });
 
   it('disables save button when pristine, enables when dirty, and saves properly for professor', async () => {

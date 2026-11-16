@@ -67,6 +67,7 @@ import {
           [dialogues]="draftDialogues()"
           (dialoguesChange)="updateDialogues($event)"
           (configChange)="updateDraft($event)"
+          (categoryFocus)="onCategoryFocus($event)"
         >
           @if (open()) {
             <app-mentor-preview
@@ -149,6 +150,7 @@ export class CharacterModalComponent {
     effect(() => {
       if (this.open()) {
         this.applied.set(false);
+        this.avatars.preloadEditorAssets?.();
         void this.loadCharacter();
       }
     });
@@ -204,6 +206,10 @@ export class CharacterModalComponent {
   protected updateDraft(config: AvatarModularConfig): void {
     this.draft.set(sanitizeModularConfig(config));
     this.applied.set(false);
+  }
+
+  protected onCategoryFocus(category: string): void {
+    this.avatars.preloadCategory?.(category);
   }
 
   protected updateDialogues(dialogues: string[]): void {

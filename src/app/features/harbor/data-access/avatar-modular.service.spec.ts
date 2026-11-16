@@ -403,3 +403,113 @@ describe('AvatarModularService handslot synthesis and weapon orientation', () =>
     }
   });
 });
+
+interface PreloadServiceAccess {
+  preloadTaskDelayMs: number;
+  flushPreloadQueue(): Promise<void>;
+  getClass(name: string): Promise<unknown>;
+  loadGearGltf(name: string): Promise<unknown>;
+  loadMixedGltf(name: string): Promise<unknown>;
+  loadStar(color: string): Promise<unknown>;
+  loadPet(id: string, variant: string): Promise<unknown>;
+}
+
+describe('AvatarModularService - editor preload bounded concurrency', () => {
+  let srv: AvatarModularService;
+  let srvAccess: PreloadServiceAccess;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: TokenStoreService,
+          useValue: {
+            userId: (): string => 'avatar-student',
+            hasAnyRole: (): boolean => true,
+          },
+        },
+      ],
+    });
+    srv = TestBed.inject(AvatarModularService);
+    srvAccess = srv as unknown as PreloadServiceAccess;
+    srvAccess.preloadTaskDelayMs = 0;
+  });
+
+  it('preloads football jerseys, classes, and popular accessories in preloadEditorAssets()', async () => {
+    const getClassSpy = vi.spyOn(srvAccess, 'getClass').mockResolvedValue(null);
+    const getGearSpy = vi.spyOn(srvAccess, 'loadGearGltf').mockResolvedValue(null);
+    const getMixedSpy = vi.spyOn(srvAccess, 'loadMixedGltf').mockResolvedValue(null);
+    const getStarSpy = vi.spyOn(srvAccess, 'loadStar').mockResolvedValue(null);
+    const getPetSpy = vi.spyOn(srvAccess, 'loadPet').mockResolvedValue(null);
+
+    srv.preloadEditorAssets();
+
+    // Verify calling again does not re-trigger
+    srv.preloadEditorAssets();
+
+    // Drain preload queue
+    await srv.flushPreloadQueue();
+
+    expect(getClassSpy).toHaveBeenCalledWith('Jersey_Belgrano');
+    expect(getClassSpy).toHaveBeenCalledWith('Jersey_River');
+    expect(getClassSpy).toHaveBeenCalledWith('Jersey_Independiente');
+    expect(getClassSpy).toHaveBeenCalledWith('Jersey_MercadoLibre');
+    expect(getClassSpy).toHaveBeenCalledWith('Knight');
+    expect(getMixedSpy).toHaveBeenCalledWith('guitar_A.gltf');
+    expect(getGearSpy).toHaveBeenCalledWith('shield_badge.gltf');
+    expect(getStarSpy).toHaveBeenCalledWith('yellow');
+    expect(getPetSpy).toHaveBeenCalledWith('fox', 'A');
+  });
+
+  it('preloads on-demand gear when preloadCategory is invoked for back and hands', async () => {
+    const getGearSpy = vi.spyOn(srvAccess, 'loadGearGltf').mockResolvedValue(null);
+    const getMixedSpy = vi.spyOn(srvAccess, 'loadMixedGltf').mockResolvedValue(null);
+
+    srv.preloadCategory('back');
+    await srv.flushPreloadQueue();
+
+    expect(getMixedSpy).toHaveBeenCalledWith('guitar_A.gltf');
+    expect(getGearSpy).toHaveBeenCalledWith('shield_round.gltf');
+    expect(getGearSpy).toHaveBeenCalledWith('Skeleton_Shield_Large_A.gltf');
+
+    // Calling again does not re-add
+    const callCount = getGearSpy.mock.calls.length;
+    srv.preloadCategory('back');
+    expect(getGearSpy.mock.calls.length).toBe(callCount);
+
+    srv.preloadCategory('hands');
+    await srv.flushPreloadQueue();
+
+    expect(getGearSpy).toHaveBeenCalledWith('sword_1handed.gltf');
+    expect(getGearSpy).toHaveBeenCalledWith('axe_1handed.gltf');
+    expect(getGearSpy).toHaveBeenCalledWith('bow_withString.gltf');
+    expect(getGearSpy).toHaveBeenCalledWith('mug_full.gltf');
+  });
+
+  it('bounds concurrent worker requests to max 2', async () => {
+    let active = 0;
+    let maxObserved = 0;
+
+    vi.spyOn(srvAccess, 'getClass').mockImplementation(async (): Promise<unknown> => {
+      active++;
+      maxObserved = Math.max(maxObserved, active);
+      await new Promise<void>((resolve): void => {
+        setTimeout(resolve, 15);
+      });
+      active--;
+      return null;
+    });
+    vi.spyOn(srvAccess, 'loadGearGltf').mockResolvedValue(null);
+    vi.spyOn(srvAccess, 'loadMixedGltf').mockResolvedValue(null);
+    vi.spyOn(srvAccess, 'loadStar').mockResolvedValue(null);
+    vi.spyOn(srvAccess, 'loadPet').mockResolvedValue(null);
+
+    srv.preloadCategory('body');
+
+    await new Promise<void>((resolve): void => {
+      setTimeout(resolve, 80);
+    });
+    expect(maxObserved).toBeLessThanOrEqual(2);
+  });
+});
