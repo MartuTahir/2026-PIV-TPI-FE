@@ -575,6 +575,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(component.htmlPreviewDocument()).toContain('<h2>HTML de prueba</h2>');
 
     component.setRichContentFormat('markdown');
+    component.confirmFormatSwitch();
     component.setRichContentSource('# Markdown de prueba');
     fixture.detectChanges();
 
@@ -598,6 +599,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     component.setMaterialSource('html');
     component.setRichContentSource('<h2>Solo HTML</h2>');
     component.setRichContentFormat('markdown');
+    component.confirmFormatSwitch();
 
     expect(component.richContentSource()).toBe('');
     component.setRichContentSource('# Solo Markdown');
@@ -4809,5 +4811,89 @@ describe('EntityEditorDialogComponent — always available, material gate and wa
 
     expect(previousStep).toHaveBeenCalledTimes(1);
     expect(component.activeTab()).toBe('identity');
+  });
+});
+
+describe('EntityEditorDialogComponent — cambio de formato del contenido', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+  });
+
+  async function openRichNode(): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+    component.title.set('Lectura de prueba');
+    component.setMaterialSource('html');
+  }
+
+  it('switches format directly when the current draft is empty', async () => {
+    await openRichNode();
+
+    component.setRichContentFormat('markdown');
+
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.pendingFormatSwitch()).toBeNull();
+  });
+
+  it('asks before moving Markdown onto an empty HTML draft, and converts when confirmed', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola');
+
+    component.setRichContentFormat('html');
+
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.pendingFormatSwitch()).toBe('html');
+    component.confirmFormatSwitch();
+    expect(component.richContentFormat()).toBe('html');
+    expect(component.pendingFormatSwitch()).toBeNull();
+    expect(component.richContentSources().html).toContain('<h1');
+    expect(component.richContentSources().markdown).toBe('# Hola');
+  });
+
+  it('asks before moving HTML onto an empty Markdown draft, and keeps the HTML when confirmed', async () => {
+    await openRichNode();
+    component.setRichContentSource('<h2>Hola</h2>');
+
+    component.setRichContentFormat('markdown');
+
+    expect(component.richContentFormat()).toBe('html');
+    expect(component.pendingFormatSwitch()).toBe('markdown');
+    component.confirmFormatSwitch();
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.richContentSources()).toEqual({ html: '<h2>Hola</h2>', markdown: '' });
+  });
+
+  it('keeps the current format when the teacher cancels the switch', async () => {
+    await openRichNode();
+    component.setRichContentSource('<h2>Hola</h2>');
+
+    component.setRichContentFormat('markdown');
+    component.cancelFormatSwitch();
+
+    expect(component.richContentFormat()).toBe('html');
+    expect(component.pendingFormatSwitch()).toBeNull();
+    expect(component.richContentSources().html).toBe('<h2>Hola</h2>');
+  });
+
+  it('switches directly when the target format already has content', async () => {
+    await openRichNode();
+    component.richContentSources.set({ html: '<h2>Hola</h2>', markdown: '# Hola' });
+
+    component.setRichContentFormat('markdown');
+
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.pendingFormatSwitch()).toBeNull();
   });
 });

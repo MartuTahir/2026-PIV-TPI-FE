@@ -73,6 +73,11 @@
               [value]="richContentFormat()"
               (valueChange)="setRichContentFormat($event)"
             />
+            @if (otherFormatKeptName(); as otherName) {
+              <p class="field-hint">
+                {{ 'entityEditor.otherFormatKept' | t: { format: otherName } }}
+              </p>
+            }
             @if (htmlLoading()) {
               <div class="html-editor-loading" aria-live="polite" aria-busy="true">
                 <generic-spinner size="sm" [label]="'courses.htmlPage.loadingEditor' | t" />
@@ -1602,4 +1607,24 @@
   [destructive]="true"
   (confirmed)="confirmDiscardRichContent()"
   (cancelled)="keepEditingRichContent()"
+/>
+
+<generic-confirm-modal
+  [open]="pendingFormatSwitch() === 'html'"
+  [title]="'entityEditor.formatSwitchToHtmlTitle' | t"
+  [message]="'entityEditor.formatSwitchToHtmlBody' | t"
+  [confirmLabel]="'entityEditor.formatSwitchToHtmlConfirm' | t"
+  [cancelLabel]="'entityEditor.cancel' | t"
+  (confirmed)="confirmFormatSwitch()"
+  (cancelled)="cancelFormatSwitch()"
+/>
+
+<generic-confirm-modal
+  [open]="pendingFormatSwitch() === 'markdown'"
+  [title]="'entityEditor.formatSwitchToMarkdownTitle' | t"
+  [message]="'entityEditor.formatSwitchToMarkdownBody' | t"
+  [confirmLabel]="'entityEditor.formatSwitchToMarkdownConfirm' | t"
+  [cancelLabel]="'entityEditor.cancel' | t"
+  (confirmed)="confirmFormatSwitch()"
+  (cancelled)="cancelFormatSwitch()"
 />

@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, firstValueFrom, map } from 'rxjs';
+import { Marked } from 'marked';
 
 import {
   GenericBadge,
@@ -918,6 +919,14 @@ export class EntityEditorDialogComponent implements OnInit {
     markdown: '',
   });
   readonly richContentSource = computed(() => this.richContentSources()[this.richContentFormat()]);
+  /** Format the teacher asked for while the current one has text and the target is empty. */
+  readonly pendingFormatSwitch = signal<RichContentFormat | null>(null);
+  /** Names the other format when it still holds a draft, so the teacher knows it is kept. */
+  readonly otherFormatKeptName = computed(() => {
+    const other: RichContentFormat = this.richContentFormat() === 'html' ? 'markdown' : 'html';
+    if (!this.richContentSources()[other].trim()) return null;
+    return other === 'html' ? 'HTML' : 'Markdown';
+  });
   readonly hasUnsavedRichContent = computed(() => {
     const sources = this.richContentSources();
     const baseline = this.richContentBaseline();
@@ -1941,6 +1950,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.richContentFormat.set(format);
     this.richContentEditorTab.set('edit');
     this.htmlEditorOpen.set(true);
+    this.pendingFormatSwitch.set(null);
 
     if (mode === 'create') {
       this.editingResource.set(null);
@@ -1975,11 +1985,37 @@ export class EntityEditorDialogComponent implements OnInit {
     return 'create';
   }
 
-  /** Sets the syntax and publication format chosen explicitly by the teacher. */
+  /**
+   * Sets the syntax and publication format chosen explicitly by the teacher. Moving onto an empty
+   * format while the current one has text asks first, so the switch never looks like lost work.
+   */
   setRichContentFormat(format: string): void {
     if (this.htmlSaving()) return;
     if (format !== 'html' && format !== 'markdown') return;
+    if (format === this.richContentFormat()) return;
+    const sources = this.richContentSources();
+    const hasCurrentText = !!sources[this.richContentFormat()].trim();
+    if (hasCurrentText && !sources[format].trim()) {
+      this.pendingFormatSwitch.set(format);
+      return;
+    }
     this.richContentFormat.set(format);
+  }
+
+  /** Applies the format the teacher confirmed: Markdown becomes HTML, HTML only changes syntax. */
+  confirmFormatSwitch(): void {
+    const target = this.pendingFormatSwitch();
+    this.pendingFormatSwitch.set(null);
+    if (!target) return;
+    if (target === 'html') {
+      const html = new Marked().parse(this.richContentSources().markdown, { async: false });
+      this.setRichContentSource(html, 'html');
+    }
+    this.richContentFormat.set(target);
+  }
+
+  cancelFormatSwitch(): void {
+    this.pendingFormatSwitch.set(null);
   }
 
   /** Writes only the draft of the selected format, preserving the other syntax untouched. */

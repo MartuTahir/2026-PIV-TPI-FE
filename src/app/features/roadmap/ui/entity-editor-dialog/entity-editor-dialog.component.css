@@ -601,3 +601,8 @@
   align-items: center;
   gap: 0;
 }
+
+/* The format selector keeps its own space above the code editor instead of touching it. */
+.html-editor-card > generic-segmented {
+  margin-block-end: var(--space-3);
+}
