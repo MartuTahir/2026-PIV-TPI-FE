@@ -10,7 +10,6 @@ import { provideSystemSettingsTesting } from '../../../../../../core/config/syst
 import { I18nPort } from '../../../../../../core/i18n';
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from '../../data-access/admin-audit.models';
-import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { MISSING_VALUE, resourceOf } from '../../data-access/audit-entry.view';
 import { AdminAuditTableComponent } from './admin-audit-table.component';
 
@@ -966,36 +965,50 @@ describe('AdminAuditTableComponent in English', () => {
   });
 });
 
-describe('AdminAuditTableComponent with course catalog', () => {
-  it('courseCohortWithoutSummaryLabel_prefersCatalogCourseNameOverSnapshotOrFallback', async () => {
+describe('AdminAuditTableComponent with course names input', () => {
+  it('courseCohortWithoutSummaryLabelOrWithSyntheticKey_prefersCourseNamesOverSnapshotOrFallback', async () => {
     const names = new Map([['cohort-42', 'Análisis Matemático I']]);
     await TestBed.configureTestingModule({
       imports: [AdminAuditTableComponent],
-      providers: [
-        provideSpanishI18n(),
-        provideSystemSettingsTesting(),
-        {
-          provide: AdminCourseCatalogService,
-          useValue: { names: (): ReadonlyMap<string, string> => names },
-        },
-      ],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
     const fixture = TestBed.createComponent(AdminAuditTableComponent);
+    const baseCohort: AuditEntry = {
+      ...entry,
+      eventId: 'evt-catalog',
+      eventType: 'COURSE_COHORT_AI_TOGGLED',
+      entityType: 'COURSE_COHORT',
+      entityKey: 'COH-1A2B3C4D',
+      courseId: 'cohort-42',
+      summaryLabel: null,
+      newValue: { ai_enabled: false },
+    };
+    fixture.componentRef.setInput('courseNames', names);
     fixture.componentRef.setInput('entries', [
+      baseCohort,
+      { ...baseCohort, eventId: 'evt-synthetic', summaryLabel: 'COH-1A2B3C4D' },
       {
-        ...entry,
-        eventId: 'evt-catalog',
-        eventType: 'COURSE_COHORT_AI_TOGGLED',
-        entityType: 'COURSE_COHORT',
-        entityKey: 'COH-1A2B3C4D',
-        courseId: 'cohort-42',
-        summaryLabel: null,
-        newValue: { ai_enabled: false },
+        ...baseCohort,
+        eventId: 'evt-snapshot',
+        courseId: 'cohort-missing',
+        summaryLabel: 'COH-1A2B3C4D',
+        newValue: { ai_enabled: false, course_name: 'Física II' },
+      },
+      {
+        ...baseCohort,
+        eventId: 'evt-unnamed',
+        courseId: 'cohort-missing',
+        summaryLabel: 'COH-1A2B3C4D',
       },
     ]);
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.rows()[0]['resource']).toBe('Análisis Matemático I');
+    expect(fixture.componentInstance.rows().map(row => row['resource'])).toEqual([
+      'Análisis Matemático I',
+      'Análisis Matemático I',
+      'Física II',
+      'Curso sin nombre',
+    ]);
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('COH-1A2B3C4D');
   });
 });

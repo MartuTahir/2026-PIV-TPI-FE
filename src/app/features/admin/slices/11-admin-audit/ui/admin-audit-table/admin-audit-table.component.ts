@@ -15,7 +15,6 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
-import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import {
   auditFieldLabel,
   auditReasonLabel,
@@ -35,8 +34,10 @@ import {
 } from '../../data-access/audit-diff.view';
 import {
   auditActorDisplay,
+  courseCohortDisplayName,
   formatAuditTimestamp,
   isUuid,
+  meaningfulSummaryLabel,
   personLabel,
   resourceKeyOf,
   resourceOf,
@@ -208,11 +209,12 @@ export class AdminAuditTableComponent {
   private readonly systemSettings = inject(SystemSettingsService);
   private readonly i18n = inject(I18nPort);
   private readonly roleLabel = inject(RoleLabelPipe);
-  private readonly catalog = inject(AdminCourseCatalogService, { optional: true });
 
   readonly entries = input.required<AuditEntry[]>();
   /** Names of the accounts the entries mention, by account id; an id is never shown as it is. */
   readonly names = input<ReadonlyMap<string, string>>(new Map());
+  /** Course names by cohort id, passed down by the page container to name unlabeled cohort events. */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
   /** True while those names are still being read, so a cell waits instead of saying "unnamed". */
   readonly resolving = input(false);
   /** How the page is laid out: a table, or one card per entry. */
@@ -284,6 +286,7 @@ export class AdminAuditTableComponent {
       resolving: this.resolving(),
     };
     const names = this.names();
+    const courseNames = this.courseNames();
     const { numberLocale, timeZone } = this.systemSettings.settings();
     const translate = (key: string): string => this.i18n.t(key);
     return this.entries().map(entry => {
@@ -298,7 +301,7 @@ export class AdminAuditTableComponent {
         role: this.roleName(entry.role),
         action: this.named(eventLabelKey(entry.eventType), entry.eventType),
         actionCode: entry.eventType,
-        resource: this.resourceName(entry, names, naming),
+        resource: this.resourceName(entry, names, naming, courseNames),
         resourceKey: resourceKeyOf(entry),
         kind: this.kindName(entry.entityType),
         reason: rawReason !== null ? auditReasonLabel(this.i18n, rawReason) : '',
@@ -322,32 +325,21 @@ export class AdminAuditTableComponent {
     return key !== null && this.i18n.has(key) ? this.i18n.t(key) : value;
   }
 
-  /** Current name of the entity when recorded, resolving courses via catalog or localized fallback. */
+  /** Current name of the entity when recorded, resolving courses via catalog, snapshot, or localized fallback. */
   private resourceName(
     entry: AuditEntry,
     names: ReadonlyMap<string, string>,
     naming: { unnamed: string; resolving: boolean },
+    courseNames: ReadonlyMap<string, string>,
   ): string {
-    const name = entry.summaryLabel?.trim() ?? '';
+    const name = meaningfulSummaryLabel(entry);
     if (name !== '') {
       return name;
     }
     if (entry.entityType === 'COURSE_COHORT') {
-      const courseId = entry.courseId?.trim() ?? '';
-      const catalogName =
-        courseId !== '' ? (this.catalog?.names?.().get(courseId)?.trim() ?? '') : '';
-      if (catalogName !== '') {
-        return catalogName;
-      }
-      const snapshot = isPlainObject(entry.newValue) ? entry.newValue : null;
-      const snapshotName =
-        typeof snapshot?.['course_name'] === 'string'
-          ? snapshot['course_name'].trim()
-          : typeof snapshot?.['courseName'] === 'string'
-            ? snapshot['courseName'].trim()
-            : '';
-      return snapshotName !== ''
-        ? snapshotName
+      const resolved = courseCohortDisplayName(entry, courseNames);
+      return resolved !== ''
+        ? resolved
         : this.i18n.t('admin.backoffice.audit.diff.values.unnamedCourse');
     }
     return personLabel(resourceOf(entry), names, naming);

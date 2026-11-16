@@ -64,6 +64,8 @@ import {
   AUDIT_CSV_COLUMNS,
   MISSING_VALUE,
   auditActorDisplay,
+  courseCohortDisplayName,
+  meaningfulSummaryLabel,
   personIdsOf,
   toAuditExportRow,
 } from '../../data-access/audit-entry.view';
@@ -182,7 +184,8 @@ export class AdminAuditPageComponent {
    * history of the session's organization, so the rows and the page of the previous one must not
    * stay on screen: the query and the page start over.
    */
-  private readonly catalog = inject(AdminCourseCatalogService, { optional: true });
+  private readonly catalog = inject(AdminCourseCatalogService);
+  readonly courseNames = computed(() => this.catalog.names());
   private readonly scope = computed(() => this.tokenStore.scopeRevision());
 
   /**
@@ -417,7 +420,7 @@ export class AdminAuditPageComponent {
   );
 
   constructor() {
-    this.catalog?.explainFailuresWhileOnDisplay?.(inject(DestroyRef));
+    this.catalog.explainFailuresWhileOnDisplay(inject(DestroyRef));
     // No service pushes audit events: the page asks again by itself, keeping what is on screen.
     // Only the tab on screen asks: the other one stays mounted, hidden.
     refreshWhileVisible(
@@ -465,16 +468,14 @@ export class AdminAuditPageComponent {
     if (!entry) {
       return '';
     }
-    const summaryLabel = entry.summaryLabel?.trim() ?? '';
+    const summaryLabel = meaningfulSummaryLabel(entry);
     if (summaryLabel !== '') {
       return summaryLabel;
     }
     if (entry.entityType === 'COURSE_COHORT') {
-      const courseId = entry.courseId?.trim() ?? '';
-      const catalogName =
-        courseId !== '' ? (this.catalog?.names?.().get(courseId)?.trim() ?? '') : '';
-      return catalogName !== ''
-        ? catalogName
+      const resolved = courseCohortDisplayName(entry, this.catalog.names());
+      return resolved !== ''
+        ? resolved
         : this.i18n.t('admin.backoffice.audit.diff.values.unnamedCourse');
     }
     const entityKey = entry.entityKey?.trim() ?? '';

@@ -10,9 +10,11 @@ import {
   AUDIT_CSV_COLUMNS,
   AUDIT_TIMESTAMP_FORMAT,
   MISSING_VALUE,
+  courseCohortDisplayName,
   csvSafe,
   formatAuditTimestamp,
   isUuid,
+  meaningfulSummaryLabel,
   personIdsOf,
   personLabel,
   resourceKeyOf,
@@ -347,6 +349,71 @@ describe('review of Damián (#878)', () => {
     expect(resourceKeyOf(named)).toBe('PAR-13');
     expect(resourceKeyOf({ ...named, summaryLabel: null })).toBe('');
     expect(resourceKeyOf({ ...named, summaryLabel: 'PAR-13' })).toBe('');
+    expect(
+      resourceKeyOf({
+        ...entry,
+        entityType: 'COURSE_COHORT',
+        entityKey: 'COH-1A2B3C4D',
+        summaryLabel: 'coh-1a2b3c4d',
+      }),
+    ).toBe('');
+    expect(
+      resourceKeyOf({
+        ...entry,
+        entityType: 'COURSE_COHORT',
+        entityKey: 'COH-1A2B3C4D',
+        summaryLabel: 'Programación IV',
+      }),
+    ).toBe('COH-1A2B3C4D');
+  });
+
+  it.each([
+    ['  coh-1a2b3c4d  ', 'COH-1A2B3C4D'],
+    ['COH-1234ABCD', 'COH-1A2B3C4D'],
+    ['  Custom cohort key ', 'custom COHORT KEY'],
+  ])('meaningfulSummaryLabel_rejectsSyntheticOrEquivalentKey_%s', (summaryLabel, entityKey) => {
+    expect(meaningfulSummaryLabel({ entityType: 'COURSE_COHORT', summaryLabel, entityKey })).toBe(
+      '',
+    );
+  });
+
+  it('courseCohortDisplayName_ignoresSyntheticCohortKeyInSummaryLabel', () => {
+    const base: AuditEntry = {
+      ...entry,
+      eventType: 'COURSE_COHORT_AI_TOGGLED',
+      entityType: 'COURSE_COHORT',
+      entityKey: 'COH-1A2B3C4D',
+      courseId: 'cohort-42',
+      summaryLabel: 'COH-1A2B3C4D',
+    };
+    expect(meaningfulSummaryLabel(base)).toBe('');
+    expect(
+      meaningfulSummaryLabel({
+        ...entry,
+        entityType: 'GLOBAL_PARAMETER',
+        entityKey: 'PAR-13',
+        summaryLabel: 'PAR-13',
+      }),
+    ).toBe('PAR-13');
+    expect(courseCohortDisplayName(base, new Map([['cohort-42', 'Programación IV']]))).toBe(
+      'Programación IV',
+    );
+    expect(
+      courseCohortDisplayName({ ...base, newValue: { course_name: 'Bases de Datos' } }, new Map()),
+    ).toBe('Bases de Datos');
+    expect(
+      courseCohortDisplayName(
+        { ...base, oldValue: { courseName: 'Sistemas Operativos' } },
+        new Map(),
+      ),
+    ).toBe('Sistemas Operativos');
+    expect(courseCohortDisplayName(base, new Map())).toBe('');
+    expect(
+      courseCohortDisplayName(
+        { ...base, summaryLabel: 'Histórico' },
+        new Map([['cohort-42', 'Live']]),
+      ),
+    ).toBe('Histórico');
   });
 
   it('toAuditExportRow_withI18n_translatesActorRoleEntityTypeReasonAndBlankReason', () => {

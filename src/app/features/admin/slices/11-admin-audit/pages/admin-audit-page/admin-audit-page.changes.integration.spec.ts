@@ -15,6 +15,7 @@ import { environment } from '../../../../../../../environments/environment';
 import { I18nPort } from '../../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { AUDIT_URL } from '../../data-access/admin-audit.service';
 import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
@@ -329,5 +330,113 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
     expect(drawer).toContain('Detalle del evento: valores registrados en el momento del cambio.');
     expect(drawer).toContain('Valor');
     expect(drawer).toContain('Activada');
+  });
+
+  it('courseSnapshotWithSyntheticSummaryLabelEqualToEntityKey_usesCourseFallbackInTableAndDrawer', async () => {
+    // GIVEN the real backend wire where summary_label falls back to entity_key (COH-1A2B3C4D)
+    await answerAudit({
+      items: [
+        {
+          event_id: 'evt-course-coh-unnamed',
+          event_type: 'COURSE_COHORT_AI_TOGGLED',
+          occurred_at: '2026-10-20T17:30:00Z',
+          correlation_id: '00-trace-course-02',
+          actor_id: null,
+          actor_name: null,
+          actor_kind: 'SYSTEM',
+          role: null,
+          source: 'course-service',
+          payload: null,
+          entity_type: 'COURSE_COHORT',
+          entity_key: 'COH-1A2B3C4D',
+          summary_label: 'COH-1A2B3C4D',
+          old_value: null,
+          new_value: { ai_enabled: true },
+        },
+        {
+          event_id: 'evt-course-coh-snap',
+          event_type: 'COURSE_COHORT_ACTIVATED',
+          occurred_at: '2026-10-20T17:20:00Z',
+          correlation_id: '00-trace-course-03',
+          actor_id: null,
+          actor_name: null,
+          actor_kind: 'SYSTEM',
+          role: null,
+          source: 'course-service',
+          payload: null,
+          entity_type: 'COURSE_COHORT',
+          entity_key: 'COH-5E6F7A8B',
+          summary_label: 'COH-5E6F7A8B',
+          old_value: null,
+          new_value: { status: 'ACTIVE', course_name: 'Sistemas Operativos' },
+        },
+      ],
+      total: 2,
+      next_offset: null,
+    });
+
+    // THEN neither internal COH- key leaks in the table or drawer
+    expect(root().textContent).toContain('Curso sin nombre');
+    expect(root().textContent).toContain('Sistemas Operativos');
+    expect(root().textContent).not.toContain('COH-1A2B3C4D');
+    expect(root().textContent).not.toContain('COH-5E6F7A8B');
+
+    openRow(0);
+    const unnamedDrawer = root().querySelector('app-audit-change-drawer')?.textContent ?? '';
+    expect(unnamedDrawer).toContain('Curso sin nombre');
+    expect(unnamedDrawer).toContain('Se actualizó la IA de «Curso sin nombre».');
+    expect(unnamedDrawer).not.toContain('COH-1A2B3C4D');
+
+    openRow(1);
+    const snapshotDrawer = root().querySelector('app-audit-change-drawer')?.textContent ?? '';
+    expect(snapshotDrawer).toContain('Sistemas Operativos');
+    expect(snapshotDrawer).toContain('Se activó la comisión «Sistemas Operativos».');
+    expect(snapshotDrawer).not.toContain('COH-5E6F7A8B');
+  });
+  it('courseWireWithSyntheticLabelAndAuthor_prefersCatalogOverSnapshotInTableHeadingAndSummary', async () => {
+    // GIVEN a resolved catalog and the exact synthetic label published by the backend
+    const catalogNames = vi.spyOn(TestBed.inject(AdminCourseCatalogService), 'names');
+    catalogNames.mockReturnValue(new Map([['cohort-42', 'Catalog course']]));
+    try {
+      await answerAudit({
+        items: [
+          {
+            event_id: 'evt-course-with-author',
+            event_type: 'COURSE_COHORT_ACTIVATED',
+            occurred_at: '2026-10-20T17:30:00Z',
+            actor_id: 'user-42',
+            actor_name: 'Ana',
+            actor_kind: 'USER',
+            role: 'ADMIN',
+            source: 'course-service',
+            entity_type: 'COURSE_COHORT',
+            entity_key: 'COH-1A2B3C4D',
+            summary_label: 'COH-1A2B3C4D',
+            course_id: 'cohort-42',
+            old_value: null,
+            new_value: { status: 'ACTIVE', course_name: 'Snapshot course' },
+          },
+        ],
+        total: 1,
+        next_offset: null,
+      });
+
+      // WHEN the administrator opens the real HTTP audit entry
+      expect(root().textContent).toContain('Catalog course');
+      openRow(0);
+
+      // THEN the shared resolved heading also names the active-author summary
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Catalog course');
+      const drawer = root().querySelector('app-audit-change-drawer')?.textContent ?? '';
+      expect(drawer).toContain(
+        i18n.t('admin.backoffice.audit.diff.summary.courseCohortActivated', {
+          actor: 'Ana',
+          name: 'Catalog course',
+        }),
+      );
+      expect(drawer).not.toContain('COH-1A2B3C4D');
+    } finally {
+      catalogNames.mockRestore();
+    }
   });
 });

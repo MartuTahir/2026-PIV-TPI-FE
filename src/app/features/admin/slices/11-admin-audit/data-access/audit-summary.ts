@@ -4,7 +4,7 @@ import { I18nPort } from '../../../../../core/i18n';
 import { AuditEntry } from './admin-audit.models';
 import { auditValueLabel } from './audit-diff.labels';
 import { changeSummary, hasChange, isPlainObject } from './audit-diff.view';
-import { isUuid } from './audit-entry.view';
+import { courseCohortDisplayName, isUuid, meaningfulSummaryLabel } from './audit-entry.view';
 import { NO_AUTHOR_LABEL_KEY, auditActorLabelKey } from './audit-event-types';
 
 const PREFIX = 'admin.backoffice.audit.diff.summary';
@@ -36,6 +36,16 @@ const EVENTS: ReadonlyMap<string, { key: string; icon: GenericIconName }> = new 
 
 /** Historic labels win over present-day names; identifiers and internal cohort keys never become subjects. */
 function readableName(entry: AuditEntry, heading: string): string {
+  const summaryLabel = meaningfulSummaryLabel(entry);
+  if (entry.entityType === 'COURSE_COHORT') {
+    // The container already resolves the heading as historic label -> catalog -> snapshot.
+    const resolvedHeading = meaningfulSummaryLabel({ ...entry, summaryLabel: heading });
+    const name =
+      summaryLabel ||
+      (!isUuid(resolvedHeading) ? resolvedHeading : '') ||
+      courseCohortDisplayName(entry, new Map());
+    return isUuid(name) ? '' : name;
+  }
   const snapshots = [entry.newValue, entry.oldValue].filter(isPlainObject);
   const storedNames = snapshots.flatMap(value => [
     value['model_name'],
@@ -45,11 +55,9 @@ function readableName(entry: AuditEntry, heading: string): string {
     value['export_type'],
     value['organization'],
     value['course_name'],
+    value['courseName'],
   ]);
-  const candidates =
-    entry.entityType === 'COURSE_COHORT'
-      ? [entry.summaryLabel, ...storedNames, heading]
-      : [entry.summaryLabel, ...storedNames, entry.entityKey, heading];
+  const candidates = [summaryLabel, ...storedNames, entry.entityKey, heading];
   return (
     candidates
       .find(

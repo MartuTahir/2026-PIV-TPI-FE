@@ -501,6 +501,53 @@ describe('AdminAuditPageComponent', () => {
       expect(document.body.textContent).not.toContain('req-9f2c');
     });
 
+    it('showChange_courseCohortWithSyntheticSummaryLabel_usesCatalogSnapshotOrUnnamedCourse', async () => {
+      const syntheticFromCatalog: AuditEntry = {
+        ...entry,
+        eventId: 'evt-course-cat',
+        eventType: 'COURSE_COHORT_AI_TOGGLED',
+        entityType: 'COURSE_COHORT',
+        entityKey: 'COH-1A2B3C4D',
+        summaryLabel: 'COH-1A2B3C4D',
+        courseId: 'cohort-1',
+        actorId: null,
+        actorName: null,
+        actorKind: 'SYSTEM',
+        newValue: { ai_enabled: true },
+      };
+      const syntheticFromSnapshot: AuditEntry = {
+        ...syntheticFromCatalog,
+        eventId: 'evt-course-snap',
+        courseId: 'cohort-missing',
+        newValue: { ai_enabled: true, course_name: 'Arquitectura' },
+      };
+      const syntheticUnnamed: AuditEntry = {
+        ...syntheticFromCatalog,
+        eventId: 'evt-course-unnamed',
+        courseId: 'cohort-missing',
+      };
+      await createFixture({
+        value: {
+          items: [syntheticFromCatalog, syntheticFromSnapshot, syntheticUnnamed],
+          total: 3,
+          nextOffset: null,
+        },
+      });
+
+      fixture.componentInstance.showChange('evt-course-cat');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Test course');
+
+      fixture.componentInstance.showChange('evt-course-snap');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Arquitectura');
+
+      fixture.componentInstance.showChange('evt-course-unnamed');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Curso sin nombre');
+      expect(document.body.textContent).not.toContain('COH-1A2B3C4D');
+    });
+
     it('openChangeActor_accountWithName_isThePersonsName', async () => {
       // GIVEN
       const ACTOR = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';

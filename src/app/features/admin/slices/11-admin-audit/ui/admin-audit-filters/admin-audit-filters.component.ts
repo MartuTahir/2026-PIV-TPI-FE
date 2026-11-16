@@ -149,8 +149,8 @@ export class AdminAuditFiltersComponent {
 
   readonly search = signal('');
   /** Selected course cohort identifier, or empty for all courses; resets on organization change. */
-  private readonly tokenStore = inject(TokenStoreService, { optional: true });
-  private readonly scope = computed(() => this.tokenStore?.scopeRevision?.() ?? 0);
+  private readonly tokenStore = inject(TokenStoreService);
+  private readonly scope = computed(() => this.tokenStore.scopeRevision());
   readonly courseId = linkedSignal({ source: this.scope, computation: () => '' });
   readonly selectedEvents = signal<string[]>([]);
   readonly selectedEntityTypes = signal<string[]>([]);

@@ -87,7 +87,7 @@ export class AdminCourseCatalogService {
   );
   private readonly scopeKey = computed(() => {
     const owner = this.owner();
-    return owner === null ? null : `${owner}|${this.session.scopeRevision?.() ?? 0}`;
+    return owner === null ? null : `${owner}|${this.session.scopeRevision()}`;
   });
 
   readonly state: Signal<CourseCatalogState> = this.loadState.asReadonly();
