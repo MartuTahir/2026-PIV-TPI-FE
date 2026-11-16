@@ -99,6 +99,8 @@ describe('CohortGradesPageComponent', () => {
   const annulAttempt = vi.fn(() => of(void 0));
   let isProfessor = true;
   let mayCorrectTheory = true;
+  const hasWriteRole = signal(false);
+  const isLoadingMembership = signal(false);
 
   const breakdown: CourseGradeBreakdown = {
     studentId: 'u1',
@@ -123,7 +125,15 @@ describe('CohortGradesPageComponent', () => {
               isProfessor && (capability !== 'correctTheoreticalAnswers' || mayCorrectTheory),
           },
         },
-        { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            cohort: signal({ id: 'cohort-1' }),
+            // The engine only refuses these actions for a read-only assignment.
+            isLoading: isLoadingMembership,
+            hasWriteRole,
+          },
+        },
         {
           provide: CohortGradesService,
           useValue: {
@@ -228,6 +238,8 @@ describe('CohortGradesPageComponent', () => {
     cacheResetCount = 0;
     isProfessor = true;
     mayCorrectTheory = true;
+    hasWriteRole.set(true);
+    isLoadingMembership.set(false);
     saveBlob.mockClear();
     showToast.mockClear();
     toastSuccess.mockClear();
@@ -760,6 +772,25 @@ describe('CohortGradesPageComponent', () => {
 
     expect(fixture.componentInstance.page()).toBe(0);
     expect(fixture.componentInstance.selectedStudentId()).toBeNull();
+  });
+
+  it('hides annulling and correcting when the assignment of this cohort is read-only', async () => {
+    mayCorrectTheory = true;
+    hasWriteRole.set(false);
+    await render();
+
+    // The engine refuses both for a read-only assignment, so the page must not offer them.
+    expect(fixture.componentInstance.canAnnulAttempts()).toBe(false);
+    expect(fixture.componentInstance.canCorrectTheory()).toBe(false);
+  });
+
+  it('keeps both actions while Courses has not answered the membership', async () => {
+    hasWriteRole.set(false);
+    isLoadingMembership.set(true);
+    await render();
+
+    expect(fixture.componentInstance.canAnnulAttempts()).toBe(true);
+    expect(fixture.componentInstance.canCorrectTheory()).toBe(true);
   });
 
   it('annuls attempt, reloads gradebook and breakdown, and clears prefetch cache', async () => {

@@ -32,6 +32,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { userErrorMessage } from '../../../../core/http';
@@ -39,7 +40,7 @@ import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
-import { PermissionsService } from '../../../../core/services/permissions.service';
+import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ExportService } from '../../../../core/services/export.service';
@@ -168,6 +169,7 @@ export class CohortGradesPageComponent implements LeaveConfirmable {
   /** Saves the generated files: the shared download of core (audit #1314, B-02). */
   private readonly exportService = inject(ExportService);
   private readonly permissions = inject(PermissionsService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -378,8 +380,28 @@ export class CohortGradesPageComponent implements LeaveConfirmable {
     ];
   });
 
-  readonly canCorrectTheory = computed(() => this.permissions.can('correctTheoreticalAnswers'));
-  readonly canAnnulAttempts = computed(() => this.permissions.can('annulAttempts'));
+  readonly canCorrectTheory = computed(() => this.cohortAllowsEdits('correctTheoreticalAnswers'));
+
+  /**
+   * Whether this account may change attempts of this cohort: the capability, and then the assignment
+   * the engine will check. Only a read-only assignment hides the action; an unanswered membership
+   * keeps it, so a slow Courses never removes a button from someone who may use it.
+   *
+   * @param capability the global capability the endpoint also requires
+   * @returns whether the action is offered
+   */
+  private cohortAllowsEdits(capability: Capability): boolean {
+    if (!this.permissions.can(capability)) return false;
+    if (this.auth.currentUser()?.role?.toUpperCase() === 'ADMIN') return true;
+    return this.facade.isLoading() || this.facade.hasWriteRole();
+  }
+  /**
+   * The engine resolves these per cohort: a read-only assignment cannot annul or correct, and the
+   * capability only says the account is a professor. Offering the action to a `PROFESSOR_READ_ONLY`
+   * meant a 403 after the click. An admin is exempt from the assignment, so it only needs the
+   * capability, and while Courses has not answered the action stays offered: the engine decides.
+   */
+  readonly canAnnulAttempts = computed(() => this.cohortAllowsEdits('annulAttempts'));
 
   readonly submissionsLink = computed(() => {
     const cohortId = this.cohortId();
