@@ -65,6 +65,39 @@ test('the copilot answers, offers quick options, and shows the provider failure'
   });
   await expect(page.getByRole('button', { name: 'Usar la del curso' })).toBeVisible();
 
+  // Scope is done: move to the focus task, where the assistant proposes the dimensions.
+  const next = page.getByRole('button', { name: 'Continuar', exact: true });
+  await expect(next).toBeEnabled();
+  await next.click();
+  await composer.fill('Proponé las dimensiones');
+  await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+  await expect(page.getByText('Propongo Autonomía, Claridad y Corrección').first()).toBeVisible({
+    timeout: 60_000,
+  });
+
+  // Criteria task: the assistant writes a criterion and its three grades for each dimension.
+  await expect(next).toBeEnabled();
+  await next.click();
+  await composer.fill('Proponé vos los criterios');
+  await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+  await expect(page.getByText('Escribí un criterio por dimensión').first()).toBeVisible({
+    timeout: 60_000,
+  });
+
+  // Criteria: each dimension folds its three grades, shown with their behavior and no anchors or points.
+  const fold = page.getByRole('button', { name: /^Notas de/ }).first();
+  await expect(fold).toBeVisible();
+  await fold.click();
+  const levels = page.locator('.levels').first();
+  await expect(levels.getByText('Nota baja', { exact: true })).toBeVisible();
+  await expect(levels.getByText('Nota media', { exact: true })).toBeVisible();
+  await expect(levels.getByText('Nota alta', { exact: true })).toBeVisible();
+  for (const forbidden of ['25', '60', '90', 'ancla']) {
+    await expect(levels).not.toContainText(forbidden);
+  }
+  await fold.click();
+  await expect(page.locator('.levels')).toHaveCount(0);
+
   // A message the mock fails on: the failure is told once, under the chat, with a retry.
   await composer.fill('#fallar');
   await page.getByRole('button', { name: 'Enviar', exact: true }).click();
