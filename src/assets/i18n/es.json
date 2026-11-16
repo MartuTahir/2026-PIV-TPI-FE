@@ -13005,6 +13005,7 @@
         "description": "Todavía no hay cursos con métricas de satisfacción para mostrar."
       },
       "courses": {
+        "resultCount": "Cursos que coinciden con los filtros: {{ count }}.",
         "dateHint": "Las fechas filtran cohortes por su inicio y fin, no las respuestas ni los archivos exportados. Los cursos sin fechas conocidas siguen visibles.",
         "searchLabel": "Buscar curso",
         "searchPlaceholder": "Buscar por nombre del curso…",

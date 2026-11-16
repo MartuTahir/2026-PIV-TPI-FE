@@ -64,7 +64,10 @@ import {
 import { SURVEY_COMMENTS_ENABLED } from '../../data-access/survey-comments.flag';
 import { KPI_DASHBOARD_HELP_TOPICS } from '../../help-topics';
 import { CourseKpiCardComponent } from '../../ui/course-kpi-card/course-kpi-card.component';
-import { CourseKpiTableComponent } from '../../ui/course-kpi-table/course-kpi-table.component';
+import {
+  CourseKpiSort,
+  CourseKpiTableComponent,
+} from '../../ui/course-kpi-table/course-kpi-table.component';
 import { KpiExportMenuComponent } from '../../ui/kpi-export-menu/kpi-export-menu.component';
 import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.component';
 import { SurveyCommentsBlockComponent } from '../survey-comments-block/survey-comments-block.component';
@@ -263,9 +266,36 @@ export class KpiDashboardPageComponent {
     });
   });
 
-  /** Zero-based current page in Cursos; resets to 0 whenever filters or page size change. */
+  /** Sort applied to the whole filtered collection, shared by list and card views. */
+  readonly coursesSort = signal<CourseKpiSort>({ key: '', direction: 'asc' });
+
+  /** All matching courses ordered before the current page is selected. Null metrics stay last. */
+  readonly sortedCourseKpis = computed<CsatKpi[]>(() => {
+    const { key, direction } = this.coursesSort();
+    const items = this.filteredCourseKpis();
+    const language = this.i18n.lang();
+    if (key === '') {
+      return items;
+    }
+    const sign = direction === 'asc' ? 1 : -1;
+    return [...items].sort((left, right) => {
+      const a = this.courseSortValue(left, key);
+      const b = this.courseSortValue(right, key);
+      if (a === null || b === null) {
+        return a === b ? 0 : a === null ? 1 : -1;
+      }
+      return (
+        sign *
+        (typeof a === 'number' && typeof b === 'number'
+          ? a - b
+          : String(a).localeCompare(String(b), language, { sensitivity: 'base', numeric: true }))
+      );
+    });
+  });
+
+  /** Zero-based current page in Cursos; resets to 0 whenever filters, sort or page size change. */
   readonly coursesPage = linkedSignal({
-    source: () => ({ items: this.filteredCourseKpis(), size: this.coursesPageSize() }),
+    source: () => ({ items: this.sortedCourseKpis(), size: this.coursesPageSize() }),
     computation: () => 0,
   });
 
@@ -273,7 +303,7 @@ export class KpiDashboardPageComponent {
   readonly visibleCourseKpis = computed<CsatKpi[]>(() => {
     const size = this.coursesPageSize();
     const start = this.coursesPage() * size;
-    return this.filteredCourseKpis().slice(start, start + size);
+    return this.sortedCourseKpis().slice(start, start + size);
   });
 
   /** Shows the pager only once items exceed the smallest preset option or the chosen size. */
@@ -430,6 +460,36 @@ export class KpiDashboardPageComponent {
   /** Updates the page size for the active Cursos layout and persists it via System Settings. */
   protected changeCoursesPageSize(nextSize: number): void {
     this.coursesPageSize.set(nextSize);
+  }
+
+  /** Values match the table columns, including translated status labels. */
+  private courseSortValue(entry: CsatKpi, key: string): string | number | null {
+    switch (key) {
+      case 'courseName':
+        return this.courseName(entry.courseId);
+      case 'satisfiedPct':
+        return entry.satisfiedPct;
+      case 'detractorPct':
+        return entry.detractorPct;
+      case 'responses':
+        return entry.responses;
+      case 'abstentions':
+        return entry.abstentions;
+      case 'npsScore':
+        return entry.nps?.score ?? null;
+      case 'participationPct':
+        return entry.participation?.ratePct ?? null;
+      case 'status': {
+        const status = csatKpiStatus(entry);
+        return status === 'INSUFFICIENT_SAMPLE'
+          ? this.i18n.t('admin.kpiDashboard.insufficientSample.title')
+          : status === 'AVAILABLE_AFTER_COURSE_CLOSE'
+            ? this.i18n.t('admin.kpiDashboard.availableAfterClose.title')
+            : '\u2014';
+      }
+      default:
+        return null;
+    }
   }
 
   /** Resets the search and cohort date filters in the Cursos tab. */

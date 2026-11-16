@@ -13005,6 +13005,7 @@
         "description": "There are no courses with satisfaction metrics to show yet."
       },
       "courses": {
+        "resultCount": "Courses matching the filters: {{ count }}.",
         "dateHint": "Dates filter cohorts by their start and end, not responses or exported files. Courses with unknown dates remain visible.",
         "searchLabel": "Search course",
         "searchPlaceholder": "Search by course name…",

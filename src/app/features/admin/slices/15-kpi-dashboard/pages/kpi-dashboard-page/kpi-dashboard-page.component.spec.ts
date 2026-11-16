@@ -1072,6 +1072,106 @@ describe('KpiDashboardPageComponent', () => {
         fixture.detectChanges();
       });
 
+      it('sorts numeric values across all pages before slicing and retains order on page changes', () => {
+        const items = Array.from({ length: 11 }, (_, index) => ({
+          ...COURSE_KPI,
+          courseId: `C-${index}`,
+          satisfiedPct: index === 10 ? 100 : index + 1,
+        }));
+        courseKpis.set(items);
+        openTab('Cursos');
+        viewButton('Lista')?.click();
+        fixture.detectChanges();
+        component.coursesPageSize.set(10);
+        fixture.detectChanges();
+        const header = Array.from(
+          host().querySelectorAll<HTMLButtonElement>('app-course-kpi-table th button'),
+        ).find(button => button.textContent?.includes('Satisfacci\u00f3n'));
+        expect(header).toBeDefined();
+        header?.click();
+        fixture.detectChanges();
+        header?.click();
+        fixture.detectChanges();
+        expect(courseTable()?.courses()[0].courseId).toBe('C-10');
+        component.coursesPage.set(1);
+        fixture.detectChanges();
+        expect(
+          courseTable()
+            ?.courses()
+            .map(entry => entry.courseId),
+        ).toEqual(['C-0']);
+        expect(host().querySelector('th[aria-sort="descending"]')).not.toBeNull();
+      });
+
+      it('sorts course names across pages and resets to the first page when sorting changes', () => {
+        const items = Array.from({ length: 11 }, (_, index) => ({
+          ...COURSE_KPI,
+          courseId: `C-${index}`,
+        }));
+        courseNames.set(
+          new Map(
+            items.map((entry, index) => [
+              entry.courseId,
+              index === 10 ? '\u00c1lgebra' : `Zeta ${index}`,
+            ]),
+          ),
+        );
+        courseKpis.set(items);
+        openTab('Cursos');
+        viewButton('Lista')?.click();
+        fixture.detectChanges();
+        component.coursesPageSize.set(10);
+        fixture.detectChanges();
+        component.coursesPage.set(1);
+        fixture.detectChanges();
+        const header = Array.from(
+          host().querySelectorAll<HTMLButtonElement>('app-course-kpi-table th button'),
+        ).find(button => button.textContent?.trim().startsWith('Curso'));
+        expect(header).toBeDefined();
+        header?.click();
+        fixture.detectChanges();
+        expect(component.coursesPage()).toBe(0);
+        expect(courseTable()?.courses()[0].courseId).toBe('C-10');
+        viewButton('Tarjetas')?.click();
+        fixture.detectChanges();
+        expect(courseCards()[0].textContent).toContain('\u00c1lgebra');
+        viewButton('Lista')?.click();
+        fixture.detectChanges();
+        expect(host().querySelector('th[aria-sort="ascending"]')).not.toBeNull();
+      });
+
+      it('keeps a polite result count while search, dates and clearing filters change matches on page zero', () => {
+        openTab('Cursos');
+        const status = host().querySelector('#kpi-courses-result-count');
+        expect(status).not.toBeNull();
+        expect(status?.getAttribute('role')).toBe('status');
+        expect(status?.getAttribute('aria-live')).toBe('polite');
+        expect(status?.getAttribute('aria-atomic')).toBe('true');
+        expect(status?.textContent).toContain('2');
+        component.courseSearch.set('programacion');
+        fixture.detectChanges();
+        expect(component.coursesPage()).toBe(0);
+        expect(status?.textContent).toContain('1');
+        component.courseSearch.set('inexistente');
+        fixture.detectChanges();
+        expect(host().querySelector('#kpi-courses-result-count')).toBe(status);
+        expect(status?.textContent).toContain('0');
+        component.clearCourseFilters();
+        fixture.detectChanges();
+        expect(status?.textContent).toContain('2');
+        component.courseFromDate.set('2026-01-01');
+        fixture.detectChanges();
+        expect(status?.textContent).toContain('1');
+        component.courseFromDate.set('');
+        component.courseToDate.set('2024-01-01');
+        fixture.detectChanges();
+        expect(status?.textContent).toContain('0');
+        component.clearCourseFilters();
+        fixture.detectChanges();
+        expect(status?.textContent).toContain('2');
+        expect(status?.textContent).not.toContain('admin.');
+      });
+
       it('filters courses by name ignoring case and accents, and restores on clearFilters', () => {
         openTab('Cursos');
         expect(courseCards().length).toBe(2);

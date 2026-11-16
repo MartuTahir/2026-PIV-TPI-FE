@@ -13005,6 +13005,7 @@
         "description": "Ainda não há cursos com métricas de satisfação para mostrar."
       },
       "courses": {
+        "resultCount": "Cursos que correspondem aos filtros: {{ count }}.",
         "dateHint": "As datas filtram turmas pelo início e fim, não as respostas nem os arquivos exportados. Cursos sem datas conhecidas continuam visíveis.",
         "searchLabel": "Buscar curso",
         "searchPlaceholder": "Buscar por nome do curso…",

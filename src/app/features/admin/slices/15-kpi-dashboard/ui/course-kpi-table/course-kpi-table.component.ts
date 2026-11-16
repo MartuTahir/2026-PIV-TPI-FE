@@ -18,6 +18,12 @@ import {
 import { CsatKpi, CsatKpiStatus, csatKpiStatus } from '../../data-access/csat-kpi.models';
 import { KpiExportRequest } from '../../data-access/kpi-dashboard.service';
 
+/** Sorting requested by a table header; the container orders all courses before paging. */
+export interface CourseKpiSort {
+  key: string;
+  direction: 'asc' | 'desc';
+}
+
 interface CourseKpiTableRow extends GenericTableRow {
   courseId: string;
   courseName: string;
@@ -63,6 +69,12 @@ export class CourseKpiTableComponent {
 
   /** Cohort id whose export file is currently downloading, or null when idle. */
   readonly downloadingCourseId = input<string | null>(null);
+
+  /** Controlled sort retained across pages and layout changes. */
+  readonly sort = input<CourseKpiSort>({ key: '', direction: 'asc' });
+
+  /** Header requests delegated to the container instead of sorting the current page locally. */
+  readonly sortChange = output<CourseKpiSort>();
 
   /** Emitted when the administrator picks an export format from a row menu. */
   readonly download = output<KpiExportRequest>();
