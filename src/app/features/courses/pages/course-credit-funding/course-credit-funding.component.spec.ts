@@ -166,18 +166,19 @@ describe('CourseCreditFundingComponent', () => {
     http.expectNone(BASE + '/funding/requests/me');
     http.expectNone(KEYS);
     expect(page.canRequest()).toBe(false);
+    expect(page.requestBlocked()).toBe(true);
     expect(text()).not.toContain('Pedir un aporte');
+    // The missing capability is named, not hidden.
+    expect(text()).toContain('llm.funding.request');
   });
 
   it.each([
-    [404, 'a course before its first checkpoint'],
-    [501, 'llm-service with V2 off'],
-    [403, 'a person who cannot read it'],
-  ])('shows nothing on %s (%s) and reads nothing else', async status => {
+    [404, 'credit_resource_not_found', 'a course before its first checkpoint'],
+    [404, 'ROUTE_NOT_FOUND', 'llm-service with the V2 routes off'],
+    [501, 'not_implemented', 'a gateway without V2'],
+  ])('shows nothing on %s %s (%s) and reads nothing else', async (status, code) => {
     const page = await create();
-    http
-      .expectOne(BASE + '/economy')
-      .flush({ code: 'credit_economy_unavailable' }, { status, statusText: 'No' });
+    http.expectOne(BASE + '/economy').flush({ code }, { status, statusText: 'No' });
     await settle();
     expect(page.present()).toBe(false);
     expect(text().trim()).toBe('');
@@ -186,16 +187,30 @@ describe('CourseCreditFundingComponent', () => {
     http.expectNone(KEYS);
   });
 
-  it('hides the own requests and the form when that list is denied, without an error', async () => {
+  it('says a denied economy read in place instead of hiding it as if V2 did not exist', async () => {
+    const page = await create();
+    http
+      .expectOne(BASE + '/economy')
+      .flush({ code: 'credit_permission_denied' }, { status: 403, statusText: 'Forbidden' });
+    await settle();
+    expect(page.present()).toBe(true);
+    expect(page.economyAccess()).toBe('forbidden');
+    expect(text()).toContain('llm.budget.read');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-error-state')).toBeNull();
+    http.expectNone(BASE + '/funding/requests/me');
+  });
+
+  it('says a denied list of own requests in place, without an error state', async () => {
     await create();
     await answerEconomy();
     http
       .expectOne(BASE + '/funding/requests/me')
-      .flush({ code: 'forbidden' }, { status: 403, statusText: 'Forbidden' });
+      .flush({ code: 'credit_permission_denied' }, { status: 403, statusText: 'Forbidden' });
     http.match(KEYS).forEach(req => req.flush({ items: [] }));
     await settle();
     expect(text()).toContain('Modo gestionado');
-    expect(text()).not.toContain('Mis aportes');
+    expect(text()).toContain('Mis aportes');
+    expect(text()).toContain('llm.budget.read');
     expect((fixture.nativeElement as HTMLElement).querySelector('app-error-state')).toBeNull();
   });
 

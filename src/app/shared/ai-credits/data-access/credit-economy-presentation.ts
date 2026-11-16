@@ -216,10 +216,46 @@ export function creditCommandFailure(error: unknown): CreditCommandFailure {
 }
 
 /**
- * Whether a failed V2 read means there is no economy to show here, so the screen hides it instead
- * of reporting an error: 404 before the first checkpoint, 501 where llm-service has V2 off, and
- * 401/403 for a person who cannot read it. Asking again would not change any of them.
+ * What a failed V2 read says about the economy of the cohort, so each screen can decide what to
+ * show instead of one generic error.
+ *
+ * - `disabled`: the V2 routes are not mounted (`llm.credits.http-enabled` off answers 404
+ *   `ROUTE_NOT_FOUND`, a gateway without the route answers 404 without a code, or 501). The V1
+ *   screens keep their meaning; nothing V2 is offered.
+ * - `missing`: the routes exist but the cohort has no economy yet (404 `credit_resource_not_found`,
+ *   before its first checkpoint).
+ * - `unauthenticated` (401): the session is gone; signing in again is the way out.
+ * - `forbidden` (403, e.g. `credit_permission_denied`): the person lacks a permission. It is told,
+ *   never hidden as if the feature did not exist.
+ * - `failed`: anything else (5xx, network): it may pass, so it can be read again.
+ */
+export type CreditEconomyAccess =
+  'disabled' | 'missing' | 'unauthenticated' | 'forbidden' | 'failed';
+
+/** Code of a 404 the credit economy answers for a cohort, account or source it does not have. */
+export const CREDIT_RESOURCE_NOT_FOUND = 'credit_resource_not_found';
+
+export function creditEconomyAccess(error: unknown): CreditEconomyAccess | null {
+  if (!error) return null;
+  const status = errorStatus(error);
+  if (status === 401) return 'unauthenticated';
+  if (status === 403) return 'forbidden';
+  if (status === 404)
+    return errorCode(error) === CREDIT_RESOURCE_NOT_FOUND ? 'missing' : 'disabled';
+  if (status === 501) return 'disabled';
+  return 'failed';
+}
+
+/**
+ * Whether a failed optional V2 read means there is simply nothing to show: V2 is off here or the
+ * cohort has no economy. A denial or a lost session is not absence: the screen says it.
  */
 export function creditEconomyAbsent(error: unknown): boolean {
-  return [401, 403, 404, 501].includes(errorStatus(error));
+  const access = creditEconomyAccess(error);
+  return access === 'disabled' || access === 'missing';
+}
+
+/** Whether a failed V2 read is worth reading again: only a failure that may pass. */
+export function creditEconomyRetryable(error: unknown): boolean {
+  return creditEconomyAccess(error) === 'failed';
 }

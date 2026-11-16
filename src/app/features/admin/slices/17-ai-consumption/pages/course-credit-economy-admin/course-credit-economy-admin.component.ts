@@ -28,7 +28,7 @@ import {
 
 import { NgTemplateOutlet } from '@angular/common';
 
-import { errorStatus, userErrorMessage } from '../../../../../../core/http/user-error-message';
+import { userErrorMessage } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -38,6 +38,7 @@ import { formatCreditDecimal } from '../../../../../../shared/ai-credits/data-ac
 import {
   activationReady,
   creditCommandFailure,
+  creditEconomyAccess,
   creditEconomyLabelKey,
   creditEconomyMode,
   type CreditCommandFailure,
@@ -205,41 +206,60 @@ export class CourseCreditEconomyAdminComponent {
   private readonly holds = inject(CreditCommandHolds);
   private readonly permissions = inject(PermissionsService);
   /**
-   * Reading the funding (`llm.funding-origin.read`) and deciding it (`llm.budget-admin.write`).
-   * Computed, so a permission snapshot that arrives after the panel opens still decides it.
+   * The panel is the ADMIN's: checkpoint, readiness and MANAGED activation take
+   * `llm.budget-admin.write` with the ADMIN role. Every other operation asks its own funding
+   * capability (see below), each said in place when it is missing. Computed, so a permission
+   * snapshot that arrives after the panel opens still decides it.
    */
-  readonly allowed = computed(
-    () =>
-      this.permissions.can('readCourseCreditFunding') &&
-      this.permissions.can('manageCourseCreditFunding'),
-  );
+  readonly allowed = computed(() => this.permissions.can('manageCourseCreditEconomy'));
+  /** Sources and limits (`llm.funding-origin.read`). */
+  readonly canReadFunding = computed(() => this.permissions.can('readCourseCreditFunding'));
+  /** Approving or rejecting a request (`llm.funding.approve`). */
+  readonly canApprove = computed(() => this.permissions.can('approveCourseCreditFunding'));
+  /** Freezing, reviewing, reactivating or substituting a backing (`llm.funding-backing.write`). */
+  readonly canBack = computed(() => this.permissions.can('backCourseCreditFunding'));
+  /** The cohort limit (`llm.funding-limits.write`). */
+  readonly canLimit = computed(() => this.permissions.can('limitCourseCreditFunding'));
+  /** The institutional contribution (`llm.funding-admin.write`). */
+  readonly canContribute = computed(() => this.permissions.can('contributeCourseCreditFunding'));
 
   private readonly scope = computed<CreditEconomyScope | undefined>(() => {
     const cohortId = this.cohortId();
     return cohortId && this.allowed() ? { cohortId } : undefined;
   });
-  readonly economy = this.reads.fundingEconomyResource(this.scope);
+  /** Sources and limits are read only by who holds the funding read capability. */
+  private readonly fundingScope = computed(() =>
+    this.canReadFunding() ? this.scope() : undefined,
+  );
+  /** The cohort position (`GET /economy`, `llm.budget.read`): the ADMIN reads it without teaching. */
+  readonly economy = this.reads.economyResource(this.scope);
   readonly activation = this.reads.activationResource(this.scope);
-  readonly sources = this.reads.fundingSourcesResource(this.scope);
-  readonly limits = this.reads.fundingLimitsResource(this.scope);
-  /**
-   * The service turned the economy down for this person or has V2 off: the panel is not shown.
-   * A 404 is not among them: it is a course before its first checkpoint, which the panel offers.
-   */
-  readonly hidden = computed(() => [401, 403, 501].includes(errorStatus(this.economy.error())));
+  readonly sources = this.reads.fundingSourcesResource(this.fundingScope);
+  readonly limits = this.reads.fundingLimitsResource(this.fundingScope);
+  readonly economyAccess = computed(() => creditEconomyAccess(this.economy.error()));
+  readonly activationAccess = computed(() => creditEconomyAccess(this.activation.error()));
+  readonly sourcesAccess = computed(() => creditEconomyAccess(this.sources.error()));
+  readonly limitsAccess = computed(() => creditEconomyAccess(this.limits.error()));
+  /** `llm.credits.http-enabled` is off here: the V2 routes do not exist. Said, nothing offered. */
+  readonly v2Disabled = computed(() => this.economyAccess() === 'disabled');
   /** Whether the session language writes decimals with a dot, for the typed USD amounts. */
   private readonly dotIsDecimal = computed(() => this.i18n.locale().startsWith('en'));
 
   readonly referenceMax = CREDIT_REFERENCE_MAX_LENGTH;
   readonly errorMessage = (error: unknown): string => userErrorMessage(error, this.i18n);
 
-  /** Cohort version of the last good read; commands are not offered without it. */
-  readonly cohortVersion = computed(() =>
-    this.economy.hasValue() ? (this.economy.value()?.version ?? null) : null,
-  );
-  private readonly mode = computed(() =>
-    this.economy.hasValue() ? creditEconomyMode(this.economy.value()?.mode) : null,
-  );
+  /**
+   * Cohort version of the last good read, from the position or, when the position cannot be read,
+   * from the activation diagnosis (the same cohort version). Commands are not offered without it.
+   */
+  readonly cohortVersion = computed(() => {
+    if (this.economy.hasValue()) return this.economy.value()?.version ?? null;
+    return this.activation.hasValue() ? (this.activation.value()?.version ?? null) : null;
+  });
+  private readonly mode = computed(() => {
+    if (this.economy.hasValue()) return creditEconomyMode(this.economy.value()?.mode);
+    return this.activation.hasValue() ? creditEconomyMode(this.activation.value()?.mode) : null;
+  });
   readonly modeKey = computed(() => 'aiCredits.economy.mode.' + (this.mode() ?? 'unknown'));
   /** Only a read that says MANAGED enables what the service refuses in TRACKING. */
   readonly managed = computed(() => this.mode() === 'MANAGED');
@@ -258,11 +278,31 @@ export class CourseCreditEconomyAdminComponent {
   });
   readonly tracking = computed(() => creditEconomyMode(this.diagnosis()?.mode) === 'TRACKING');
   /**
-   * The service has no economy for the cohort until its first checkpoint, so the diagnosis answers
-   * 404: the screen offers that checkpoint instead of calling activation unavailable.
+   * The service has no economy for the cohort until its first checkpoint, so the reads answer 404
+   * `credit_resource_not_found`: the screen offers that checkpoint instead of calling activation
+   * unavailable. A 404 of a route that is not mounted is not this case.
    */
   readonly missingCheckpoint = computed(
-    () => errorStatus(this.activation.error()) === 404 || errorStatus(this.economy.error()) === 404,
+    () => this.activationAccess() === 'missing' || this.economyAccess() === 'missing',
+  );
+  /**
+   * The checkpoint and the activation live behind `llm.credits.managed-activation-enabled`: with it
+   * off their routes are not mounted, so neither is offered and the screen says why.
+   */
+  readonly activationDisabled = computed(() => this.activationAccess() === 'disabled');
+  /** The checkpoint can be registered: the cohort has none and the activation routes exist. */
+  readonly checkpointOffered = computed(
+    () => this.missingCheckpoint() && !this.activationDisabled(),
+  );
+  /**
+   * The cohort is MANAGED and a teacher contribution is approved: the V1 total is then managed by
+   * contributions (the budget PUT answers 409 `economic_contract_upgrade_required`). Known only
+   * when the sources can be read; unknown counts as not locked, and the 409 still says it.
+   */
+  readonly teacherFunded = computed(
+    () =>
+      this.managed() &&
+      this.sourceList().some(source => source.kind === 'TEACHER' && source.approval === 'APPROVED'),
   );
   readonly ready = computed(() => activationReady(this.diagnosis()));
   readonly checkpointReference = signal('');
@@ -298,12 +338,29 @@ export class CourseCreditEconomyAdminComponent {
       reasonKey: source.reason ? creditEconomyLabelKey('reason', source.reason) : null,
     }));
   });
+  /** The actions a source offers in the cohort mode, kept only where this ADMIN may send them. */
   private readonly actionsById = computed(
     () =>
       new Map(
-        this.sourceList().map(source => [source.id, sourceActionsIn(source, this.managed())]),
+        this.sourceList().map(source => [
+          source.id,
+          sourceActionsIn(source, this.managed()).filter(action => this.mayDo(action)),
+        ]),
       ),
   );
+  /** Whether the session holds the capability of a source action. */
+  mayDo(action: SourceAction): boolean {
+    return action === 'approve' || action === 'reject' ? this.canApprove() : this.canBack();
+  }
+  /** The source actions the cohort mode allows but the session cannot send: told, not hidden. */
+  readonly missingSourceCapabilities = computed(() => {
+    const missing = new Set<'approve' | 'backing'>();
+    for (const source of this.sourceList())
+      for (const action of sourceActionsIn(source, this.managed()))
+        if (!this.mayDo(action))
+          missing.add(action === 'approve' || action === 'reject' ? 'approve' : 'backing');
+    return [...missing];
+  });
   /** Actions the row of a source offers. */
   actionsOf(id: string): SourceAction[] {
     return this.actionsById().get(id) ?? [];
@@ -346,6 +403,13 @@ export class CourseCreditEconomyAdminComponent {
       remaining: formatCreditDecimal(limit.remaining, locale),
     });
   });
+  /**
+   * The limit is written on the version just read: without a good read of the limits (no read
+   * capability, a denial or a failure) the form waits instead of guessing version zero.
+   */
+  readonly limitReadable = computed(
+    () => this.canReadFunding() && this.limits.hasValue() && !this.limits.error(),
+  );
   readonly limitAmount = signal('');
   readonly limitEvidence = signal('');
   readonly contributionAmount = signal('');
@@ -384,6 +448,7 @@ export class CourseCreditEconomyAdminComponent {
   readonly contributionLocked = computed(
     () =>
       !!this.saving() ||
+      !this.canContribute() ||
       this.cohortVersion() === null ||
       !this.managed() ||
       this.isHeld('contribution'),
@@ -536,6 +601,7 @@ export class CourseCreditEconomyAdminComponent {
   // Commands ---------------------------------------------------------------------------------
 
   registerCheckpoint(): void {
+    if (!this.allowed() || this.activationDisabled()) return;
     if (this.retryHeld('checkpoint')) return;
     this.submitted.set('checkpoint');
     const cohortId = this.cohortId();
@@ -550,6 +616,7 @@ export class CourseCreditEconomyAdminComponent {
   }
 
   activate(): void {
+    if (!this.allowed() || this.activationDisabled()) return;
     if (this.retryHeld('activation')) return;
     this.submitted.set('activation');
     const cohortId = this.cohortId();
@@ -569,7 +636,7 @@ export class CourseCreditEconomyAdminComponent {
   }
 
   prepare(id: string, action: SourceAction): void {
-    if (this.saving() || this.isHeld('source')) return;
+    if (this.saving() || this.isHeld('source') || !this.mayDo(action)) return;
     this.pending.set({ id, action });
     this.resetSourceForm();
   }
@@ -589,7 +656,7 @@ export class CourseCreditEconomyAdminComponent {
     const cohortVersion = this.cohortVersion();
     const evidence = this.sourceEvidence();
     if (!cohortId || !pending || !source || cohortVersion === null) return;
-    if (!isValidCreditReference(evidence)) return;
+    if (!this.mayDo(pending.action) || !isValidCreditReference(evidence)) return;
     if (
       pending.action === 'substitute' &&
       !isValidFundingAmount(this.usd(this.substitutionAmount()))
@@ -633,6 +700,7 @@ export class CourseCreditEconomyAdminComponent {
   }
 
   saveLimit(): void {
+    if (!this.canLimit() || !this.limitReadable()) return;
     if (this.retryHeld('limit')) return;
     this.submitted.set('limit');
     const cohortId = this.cohortId();
@@ -653,6 +721,7 @@ export class CourseCreditEconomyAdminComponent {
   }
 
   contribute(): void {
+    if (!this.canContribute()) return;
     if (this.retryHeld('contribution')) return;
     this.submitted.set('contribution');
     const cohortId = this.cohortId();

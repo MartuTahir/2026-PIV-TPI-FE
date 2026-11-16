@@ -14369,7 +14369,8 @@
           },
           "distributableHint": "Lo que los profesores pueden repartir ahora entre estudiantes.",
           "revision": "Versión {{ version }} · actualizada: {{ date }}",
-          "managedByContributions": "Este curso usa la economía gestionada: su total se maneja con los aportes y el aporte institucional, no desde acá."
+          "managedByContributions": "Este curso tiene aportes docentes aprobados: su total se maneja con los aportes y el aporte institucional, no desde acá.",
+          "managedHint": "En modo gestionado, subir el total crea un respaldo institucional y bajarlo retira solo capacidad no comprometida."
         },
         "economy": {
           "title": "Economía y aportes del curso",
@@ -14389,16 +14390,25 @@
             },
             "alreadyManaged": "El curso ya está en modo gestionado.",
             "checkpoint": "Referencia del checkpoint",
-            "checkpointHint": "Registrala antes de activar y usá la misma al activar.",
+            "checkpointHint": "Un identificador propio del corte (ej.: acta o ticket). Repetir la misma referencia no crea otro checkpoint. Usá la misma al activar.",
             "registerCheckpoint": "Registrar checkpoint",
             "transition": "Referencia de la transición aprobada",
             "compatibility": "Evidencia de compatibilidad",
             "reason": "Motivo de la activación",
-            "notReady": "Todavía no se cumplen todas las condiciones: el servicio no permite activar.",
+            "notReady": "Todavía no se cumplen todas las condiciones: el servicio rechazaría la activación. Resolvé las que faltan y volvé a consultar.",
             "activate": "Activar modo gestionado",
             "version": "Se activa sobre la versión {{ version }}; si cambió, se rechaza y se vuelve a leer.",
             "done": "Activación registrada",
-            "noCheckpoint": "El curso todavía no tiene checkpoint de la economía de créditos. Registralo para que el servicio arme el diagnóstico de activación."
+            "noCheckpoint": "El curso todavía no tiene economía de créditos V2. El checkpoint la crea en modo seguimiento con el total V1 vigente como respaldo inicial, y recién después se puede ver el diagnóstico de activación.",
+            "transitionHint": "Referencia de la aprobación del paso a modo gestionado para este curso (ej.: resolución, acta o ticket aprobado).",
+            "compatibilityHint": "Referencia de la verificación de que el front y los servicios desplegados soportan el modo gestionado (ej.: versión o evidencia de prueba).",
+            "reasonHint": "Por qué se activa ahora. Queda registrado junto a la activación.",
+            "checkHelp": {
+              "reconciled": "Los saldos actuales no coinciden con el checkpoint. Registrá un checkpoint nuevo cuando no haya movimientos en curso.",
+              "backed": "Las asignaciones superan el respaldo activo. Aumentá el presupuesto o esperá a que se apruebe respaldo suficiente.",
+              "drained": "Hay reservas abiertas (consultas de IA en curso). Esperá a que terminen; no se pueden cerrar desde acá.",
+              "configured": "Lo decide la configuración de llm-service: el curso no puede estar excluido, tiene que limitar por créditos (ENFORCE), con el Tutor habilitado y la protección de saldo activa. No se cambia desde esta pantalla; pedíselo al equipo de la plataforma."
+            }
           },
           "checkpoint": {
             "done": "Checkpoint registrado"
@@ -14462,7 +14472,23 @@
             "discard": "Descartar el envío"
           },
           "discardTitle": "¿Descartar lo que escribiste en la economía de créditos?",
-          "discardMessage": "Hay referencias o montos sin enviar. Si seguís, se pierden."
+          "discardMessage": "Hay referencias o montos sin enviar. Si seguís, se pierden.",
+          "access": {
+            "disabledTitle": "La economía de créditos V2 no está habilitada",
+            "disabled": "Este entorno no expone las rutas V2 (llm.credits.http-enabled está apagado). El presupuesto y los saldos V1 siguen funcionando.",
+            "activationDisabled": "El checkpoint y la activación del modo gestionado no están habilitados en este entorno (llm.credits.managed-activation-enabled está apagado).",
+            "forbiddenPosition": "El servicio no te deja leer la posición del curso. Requiere llm.budget.read y una versión de llm-service que permita la lectura del ADMIN sin ser docente.",
+            "forbiddenActivation": "El servicio no te deja ver el diagnóstico de activación. Requiere el rol ADMIN y el permiso llm.budget-admin.write vigente.",
+            "unauthenticated": "Tu sesión venció. Volvé a ingresar para administrar la economía del curso."
+          },
+          "capability": {
+            "readFunding": "Ver las fuentes de respaldo y los pedidos de aporte requiere el permiso llm.funding-origin.read, que tu cuenta todavía no tiene.",
+            "readLimits": "Sin el permiso llm.funding-origin.read no se puede leer el límite vigente, así que todavía no se puede cambiar.",
+            "approve": "Aprobar o rechazar pedidos requiere el permiso llm.funding.approve, que tu cuenta todavía no tiene.",
+            "backing": "Congelar, revisar, reactivar o sustituir respaldos requiere el permiso llm.funding-backing.write, que tu cuenta todavía no tiene.",
+            "limit": "Configurar el límite de aportes requiere el permiso llm.funding-limits.write, que tu cuenta todavía no tiene.",
+            "contribute": "Registrar el aporte institucional requiere el permiso llm.funding-admin.write, que tu cuenta todavía no tiene."
+          }
         }
       }
     },
@@ -25819,7 +25845,11 @@
         "message": "Se van a perder los cambios locales que todavía no guardaste. La versión guardada no se modifica.",
         "confirm": "Descartar cambios"
       }
-    }
+    },
+    "tutorUncertain": "No recibimos la respuesta del tutor y no sabemos si tu consulta se procesó: puede haberse descontado de tus Créditos de IA. Revisá tu historial de Créditos antes de volver a preguntar.",
+    "tutorClosed": "Este intento ya no admite consultas al tutor (fue entregado o cerrado).",
+    "tutorDisabled": "El tutor de IA no está habilitado para este intento.",
+    "tutorRetryAfter": "Podés volver a preguntar en {{ seconds }} segundos."
   },
   "practicalLanguages": {
     "unsupported": "El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.",
@@ -25892,8 +25922,8 @@
       "name": "Tutor IA",
       "thinkingAria": "El tutor está pensando una respuesta",
       "thinking": "El tutor está pensando",
-      "limitTitle": "Límite de consultas alcanzado",
-      "limitBody": "Alcanzaste el límite de consultas disponible. Podés continuar resolviendo y entregar el desafío normalmente.",
+      "limitTitle": "El tutor no puede responder por ahora",
+      "limitBody": "Se alcanzó el límite de uso del tutor o no quedan Créditos de IA suficientes. Revisá tu saldo en Mis Créditos de IA del curso. Podés continuar resolviendo y entregar el desafío normalmente.",
       "errorTitle": "No se pudo enviar la consulta",
       "questionLabel": "Tu consulta",
       "placeholder": "Escribí una duda concreta sobre tu resolución…",
@@ -36962,7 +36992,7 @@
       "CLOSED": "Cerrada",
       "HELD": "Con retención",
       "NO_RETAINED_BALANCE": "Sin saldo retenido",
-      "EXPOSED": "Expuesta",
+      "EXPOSED": "Retenida: costo del proveedor sin confirmar",
       "CONFIRMED": "Confirmada",
       "RELEASED": "Liberada",
       "unknown": "Estado sin evidencia suficiente"
@@ -37090,7 +37120,8 @@
         "submit": "Enviar pedido",
         "saving": "Enviando…",
         "trackingNotice": "El curso todavía no usa la economía de créditos gestionada. Vas a poder pedir un aporte cuando un administrador la active.",
-        "totalInvalid": "Ingresá cero o un monto mayor, con hasta cuatro decimales."
+        "totalInvalid": "Ingresá cero o un monto mayor, con hasta cuatro decimales.",
+        "permissionMissing": "Pedir aportes requiere el permiso llm.funding.request, que tu cuenta todavía no tiene. Pedíselo a un administrador de la plataforma."
       },
       "failure": {
         "validation": "No se pudo registrar con esos datos. Revisalos y volvé a intentar.",
@@ -37138,12 +37169,22 @@
           "CLOSED": "Cerrada sin entrega",
           "UNKNOWN": "Estado desconocido"
         },
-        "market": "Ver en el Mercado"
+        "market": "Ver en el Mercado",
+        "forbidden": "Tu cuenta no tiene acceso al detalle por origen de este curso. El saldo de arriba sigue vigente.",
+        "unauthenticated": "Tu sesión venció. Volvé a ingresar para ver el detalle por origen."
       },
       "held": {
         "notice": "No sabemos si llegó. Al reintentar se reenvía exactamente lo mismo y no se duplica. Si la lista ya muestra el cambio, o confirmaste que no se registró, descartalo para hacer uno nuevo.",
         "retry": "Reintentar el mismo envío",
         "discard": "Descartar el envío"
+      },
+      "access": {
+        "forbidden": {
+          "teacher": "Tu cuenta no tiene permiso para ver la economía de créditos de este curso (requiere llm.budget.read y ser docente activo)."
+        },
+        "unauthenticated": {
+          "teacher": "Tu sesión venció. Volvé a ingresar para ver la economía de créditos del curso."
+        }
       }
     }
   },
@@ -37208,7 +37249,9 @@
       "status": {
         "overspent": "Gastó más de lo asignado"
       },
-      "noUsage": "Sin uso de IA en el período"
+      "noUsage": "Sin uso de IA en el período",
+      "accounting": "Saldo contable",
+      "managedNote": "El curso está en modo gestionado: el saldo contable puede incluir Créditos congelados o restringidos, así que no es lo que cada alumno puede usar ahora. Eso se ve en el detalle de cada alumno."
     },
     "reservation": {
       "original": "Importe original",
@@ -37318,6 +37361,12 @@
       "message": "Hay montos, comentarios o referencias de Créditos sin enviar. Si salís, se pierden.",
       "confirm": "Salir y descartar",
       "keepEditing": "Seguir editando"
+    },
+    "tabs": {
+      "balances": "Saldos",
+      "distribution": "Distribución",
+      "institutional": "Créditos institucionales",
+      "contributions": "Aportes docentes"
     }
   },
   "myAiCredits": {

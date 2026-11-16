@@ -41,6 +41,7 @@ import {
 import {
   creditCommandFailure,
   creditEconomyAbsent,
+  creditEconomyAccess,
   creditEconomyLabelKey,
   creditEconomyMode,
   type CreditCommandFailure,
@@ -133,8 +134,17 @@ export class CourseCreditFundingComponent {
     return cohortId ? { cohortId } : undefined;
   });
   readonly economy = this.reads.economyResource(this.scope);
-  /** Whether the course has an economy this person can read; otherwise the block is not shown. */
+  /** What a failed read of the economy says: V2 off, no economy yet, a denial or a failure. */
+  readonly economyAccess = computed(() => creditEconomyAccess(this.economy.error()));
+  /**
+   * V2 off or a course without a V2 economy shows nothing: the V1 screen keeps its meaning. A
+   * denial or a lost session is told in place, never hidden as if the feature did not exist.
+   */
   readonly present = computed(() => !creditEconomyAbsent(this.economy.error()));
+  /** A teacher who writes in the cohort but lacks `llm.funding.request`: told why, not hidden. */
+  readonly requestBlocked = computed(
+    () => this.canWrite() && !this.canRequest() && this.economy.hasValue(),
+  );
   /**
    * The teacher's requests and keys are read only for a teacher who can write, and only once the
    * economy answered: a course without one has nothing to request.
@@ -143,7 +153,8 @@ export class CourseCreditFundingComponent {
     this.canRequest() && this.economy.hasValue() ? this.scope() : undefined,
   );
   readonly requests = this.reads.myFundingRequestsResource(this.writeScope);
-  /** A denied or missing list of own requests hides the list instead of reporting an error. */
+  readonly requestsAccess = computed(() => creditEconomyAccess(this.requests.error()));
+  /** The own requests and the form, for a teacher who may ask; a missing list hides them. */
   readonly requestsShown = computed(
     () => !!this.writeScope() && !creditEconomyAbsent(this.requests.error()),
   );

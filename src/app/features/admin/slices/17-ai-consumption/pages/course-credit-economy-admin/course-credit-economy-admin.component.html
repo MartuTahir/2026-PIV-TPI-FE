@@ -1,419 +1,517 @@
-<!-- Without the funding permissions, or with V2 off or denied, the panel is not shown. -->
-@if (allowed() && !hidden()) {
+<!--
+  The ADMIN's panel. Every state is said, never hidden: V2 off, the activation off, a cohort before
+  its first checkpoint, a missing permission or a read that failed. An operation the session cannot
+  send is not offered; the capability it needs is named instead.
+-->
+@if (allowed()) {
   <generic-section-card
     [title]="'admin.aiConsumption.credits.economy.title' | t"
     [headingLevel]="2"
     [description]="'admin.aiConsumption.credits.economy.description' | t"
   >
-    <div class="block">
-      <!-- Position: before the first checkpoint there is none, and the activation offers it. -->
-      @if (!missingCheckpoint() && economy.error(); as error) {
-        <app-error-state
-          [title]="'aiCredits.errors.title' | t"
-          [description]="errorMessage(error)"
-          [retryLabel]="'aiCredits.retry' | t"
-          (retry)="economy.reload()"
-        />
-      } @else if (economy.hasValue()) {
-        @if (economy.value(); as position) {
-          <div class="head">
-            <generic-badge size="sm" tone="neutral">{{ modeKey() | t }}</generic-badge>
-            <span class="meta">{{ t('version', { version: position.version }) }}</span>
-          </div>
-          <app-credit-economy-finances [finances]="position.finances" />
-        }
-      } @else if (economy.isLoading()) {
-        <p class="meta" role="status">{{ 'aiCredits.loading' | t }}</p>
-      }
-
-      <!-- Activation ----------------------------------------------------------------------- -->
-      <section class="block" aria-labelledby="credit-activation-title">
-        <h3 id="credit-activation-title">{{ t('activation.title') }}</h3>
-        <ng-template #checkpointForm>
-          <form class="form" novalidate (submit)="$event.preventDefault(); registerCheckpoint()">
-            <generic-input
-              [label]="t('activation.checkpoint')"
-              [hint]="t('activation.checkpointHint')"
-              [error]="referenceError('checkpoint', checkpointReference())"
-              [maxlength]="referenceMax"
-              [disabled]="!!saving() || isHeld('checkpoint')"
-              [(value)]="checkpointReference"
+    @if (v2Disabled()) {
+      <generic-callout tone="info" [title]="t('access.disabledTitle')">
+        {{ t('access.disabled') }}
+      </generic-callout>
+    } @else {
+      <div class="block">
+        <!-- Position -------------------------------------------------------------------------- -->
+        @switch (economyAccess()) {
+          @case ('forbidden') {
+            <generic-callout tone="info" density="compact">
+              {{ t('access.forbiddenPosition') }}
+            </generic-callout>
+          }
+          @case ('unauthenticated') {
+            <generic-callout tone="info" density="compact">
+              {{ t('access.unauthenticated') }}
+            </generic-callout>
+          }
+          @case ('failed') {
+            <app-error-state
+              [title]="'aiCredits.errors.title' | t"
+              [description]="errorMessage(economy.error())"
+              [retryLabel]="'aiCredits.retry' | t"
+              (retry)="economy.reload()"
             />
-            @if (failures().checkpoint; as failure) {
-              <generic-callout tone="danger" role="alert">
-                {{ formFailureText('checkpoint', failure) }}
-              </generic-callout>
-            }
-            <div class="actions">
-              <generic-button type="submit" variant="secondary" [disabled]="!!saving()">
-                {{ isHeld('checkpoint') ? t('held.retry') : t('activation.registerCheckpoint') }}
-              </generic-button>
-              @if (isHeld('checkpoint')) {
-                <generic-button
-                  variant="ghost"
-                  [disabled]="!!saving()"
-                  (click)="discardHeld('checkpoint')"
-                >
-                  {{ t('held.discard') }}
-                </generic-button>
+          }
+          @case ('missing') {
+            <!-- Before the first checkpoint there is no position; the activation offers it. -->
+          }
+          @default {
+            @if (economy.hasValue()) {
+              @if (economy.value(); as position) {
+                <div class="head">
+                  <generic-badge size="sm" tone="neutral">{{ modeKey() | t }}</generic-badge>
+                  <span class="meta">{{ t('version', { version: position.version }) }}</span>
+                </div>
+                <app-credit-economy-finances [finances]="position.finances" />
               }
-            </div>
-          </form>
-        </ng-template>
-        @if (missingCheckpoint()) {
-          <!-- No economy yet: the first checkpoint creates it, then the diagnosis is read again. -->
-          <p class="meta">{{ t('activation.noCheckpoint') }}</p>
-          <ng-container [ngTemplateOutlet]="checkpointForm" />
-        } @else if (activation.error()) {
-          <generic-callout tone="neutral">{{ t('activation.unavailable') }}</generic-callout>
-        } @else if (diagnosis(); as current) {
-          <ul class="checks">
-            @for (check of checks(); track check.key) {
-              <li>
-                <generic-badge size="sm" [tone]="check.ok ? 'success' : 'danger'">
-                  {{ check.ok ? t('activation.ok') : t('activation.missing') }}
-                </generic-badge>
-                {{ t('activation.checks.' + check.key) }}
-              </li>
+            } @else if (economy.isLoading()) {
+              <p class="meta" role="status">{{ 'aiCredits.loading' | t }}</p>
             }
-          </ul>
-          @if (!tracking()) {
-            <p class="meta">{{ t('activation.alreadyManaged') }}</p>
-          } @else {
-            <ng-container [ngTemplateOutlet]="checkpointForm" />
-            <form class="form" novalidate (submit)="$event.preventDefault(); activate()">
+          }
+        }
+
+        <!-- Activation ---------------------------------------------------------------------- -->
+        <section class="block" aria-labelledby="credit-activation-title">
+          <h3 id="credit-activation-title">{{ t('activation.title') }}</h3>
+          <ng-template #checkpointForm>
+            <form class="form" novalidate (submit)="$event.preventDefault(); registerCheckpoint()">
               <generic-input
-                [label]="t('activation.transition')"
-                [error]="referenceError('activation', transitionReference())"
+                [label]="t('activation.checkpoint')"
+                [hint]="t('activation.checkpointHint')"
+                [error]="referenceError('checkpoint', checkpointReference())"
                 [maxlength]="referenceMax"
-                [disabled]="!!saving() || isHeld('activation')"
-                [(value)]="transitionReference"
+                [disabled]="!!saving() || isHeld('checkpoint')"
+                [(value)]="checkpointReference"
               />
-              <generic-input
-                [label]="t('activation.compatibility')"
-                [error]="referenceError('activation', compatibilityReference())"
-                [maxlength]="referenceMax"
-                [disabled]="!!saving() || isHeld('activation')"
-                [(value)]="compatibilityReference"
-              />
-              <generic-input
-                [label]="t('activation.reason')"
-                [error]="referenceError('activation', activationReason())"
-                [maxlength]="referenceMax"
-                [disabled]="!!saving() || isHeld('activation')"
-                [(value)]="activationReason"
-              />
-              @if (!ready()) {
-                <p class="meta">{{ t('activation.notReady') }}</p>
-              }
-              @if (failures().activation; as failure) {
+              @if (failures().checkpoint; as failure) {
                 <generic-callout tone="danger" role="alert">
-                  {{ formFailureText('activation', failure) }}
+                  {{ formFailureText('checkpoint', failure) }}
                 </generic-callout>
               }
               <div class="actions">
-                <generic-button
-                  type="submit"
-                  [disabled]="!!saving() || (!isHeld('activation') && !activationValid())"
-                >
-                  {{
-                    saving() === 'activation'
-                      ? t('saving')
-                      : isHeld('activation')
-                        ? t('held.retry')
-                        : t('activation.activate')
-                  }}
+                <generic-button type="submit" variant="secondary" [disabled]="!!saving()">
+                  {{ isHeld('checkpoint') ? t('held.retry') : t('activation.registerCheckpoint') }}
                 </generic-button>
-                @if (isHeld('activation')) {
+                @if (isHeld('checkpoint')) {
                   <generic-button
                     variant="ghost"
                     [disabled]="!!saving()"
-                    (click)="discardHeld('activation')"
+                    (click)="discardHeld('checkpoint')"
                   >
                     {{ t('held.discard') }}
                   </generic-button>
                 }
               </div>
-              <p class="meta">{{ t('activation.version', { version: current.version }) }}</p>
             </form>
-          }
-        } @else if (activation.isLoading()) {
-          <p class="meta" role="status">{{ 'aiCredits.loading' | t }}</p>
-        }
-      </section>
-
-      <!-- Sources, limit and contribution need an economy: none before the first checkpoint. -->
-      @if (!missingCheckpoint()) {
-        <section class="block" aria-labelledby="credit-sources-title">
-          <h3 id="credit-sources-title">{{ t('sources.title') }}</h3>
-          @if (economy.hasValue() && !managed()) {
-            <generic-callout tone="info">{{ t('trackingNotice') }}</generic-callout>
-          }
-          @if (sources.error(); as error) {
-            <app-error-state
-              [title]="'aiCredits.errors.title' | t"
-              [description]="errorMessage(error)"
-              [retryLabel]="'aiCredits.retry' | t"
-              (retry)="sources.reload()"
-            />
-          } @else if (sources.isLoading() && !sources.hasValue()) {
-            <p class="meta" role="status">{{ 'aiCredits.loading' | t }}</p>
-          } @else {
-            <generic-table
-              rowKey="id"
-              [columns]="columns()"
-              [rows]="rows()"
-              [searchable]="false"
-              [caption]="t('sources.title')"
-              [emptyMessage]="t('sources.empty')"
-            >
-              <ng-template genericTableCell="reference" let-row>
-                <span class="reference">{{ row.reference }}</span>
-              </ng-template>
-              <ng-template genericTableCell="responsible" let-row>
-                @if (row.responsible) {
-                  <app-resolved-person-name [userId]="row.responsible" />
-                } @else {
-                  {{ t('sources.noResponsible') }}
+          </ng-template>
+          @if (activationDisabled()) {
+            <generic-callout tone="info" density="compact">
+              {{ t('access.activationDisabled') }}
+            </generic-callout>
+          } @else if (checkpointOffered()) {
+            <!-- No economy yet: the first checkpoint creates it, then the diagnosis is read again. -->
+            <p class="meta">{{ t('activation.noCheckpoint') }}</p>
+            <ng-container [ngTemplateOutlet]="checkpointForm" />
+          } @else if (activationAccess() === 'forbidden') {
+            <generic-callout tone="info" density="compact">
+              {{ t('access.forbiddenActivation') }}
+            </generic-callout>
+          } @else if (activationAccess() === 'unauthenticated') {
+            <generic-callout tone="info" density="compact">
+              {{ t('access.unauthenticated') }}
+            </generic-callout>
+          } @else if (activation.error()) {
+            <generic-callout tone="neutral">
+              <p>{{ t('activation.unavailable') }}</p>
+              <generic-button action variant="ghost" size="sm" (click)="activation.reload()">
+                {{ 'aiCredits.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          } @else if (diagnosis(); as current) {
+            <ul class="checks">
+              @for (check of checks(); track check.key) {
+                <li>
+                  <generic-badge size="sm" [tone]="check.ok ? 'success' : 'danger'">
+                    {{ check.ok ? t('activation.ok') : t('activation.missing') }}
+                  </generic-badge>
+                  {{ t('activation.checks.' + check.key) }}
+                  @if (!check.ok) {
+                    <span class="meta check-help">
+                      {{ t('activation.checkHelp.' + check.key) }}
+                    </span>
+                  }
+                </li>
+              }
+            </ul>
+            @if (!tracking()) {
+              <p class="meta">{{ t('activation.alreadyManaged') }}</p>
+            } @else {
+              <ng-container [ngTemplateOutlet]="checkpointForm" />
+              <form class="form" novalidate (submit)="$event.preventDefault(); activate()">
+                <generic-input
+                  [label]="t('activation.transition')"
+                  [hint]="t('activation.transitionHint')"
+                  [error]="referenceError('activation', transitionReference())"
+                  [maxlength]="referenceMax"
+                  [disabled]="!!saving() || isHeld('activation') || !ready()"
+                  [(value)]="transitionReference"
+                />
+                <generic-input
+                  [label]="t('activation.compatibility')"
+                  [hint]="t('activation.compatibilityHint')"
+                  [error]="referenceError('activation', compatibilityReference())"
+                  [maxlength]="referenceMax"
+                  [disabled]="!!saving() || isHeld('activation') || !ready()"
+                  [(value)]="compatibilityReference"
+                />
+                <generic-input
+                  [label]="t('activation.reason')"
+                  [hint]="t('activation.reasonHint')"
+                  [error]="referenceError('activation', activationReason())"
+                  [maxlength]="referenceMax"
+                  [disabled]="!!saving() || isHeld('activation') || !ready()"
+                  [(value)]="activationReason"
+                />
+                @if (!ready()) {
+                  <generic-callout tone="info" density="compact">
+                    {{ t('activation.notReady') }}
+                  </generic-callout>
                 }
-              </ng-template>
-              <ng-template genericTableCell="kind" let-row>{{ row.kindKey | t }}</ng-template>
-              <ng-template genericTableCell="approval" let-row>
-                {{ row.approvalKey | t }}
-              </ng-template>
-              <ng-template genericTableCell="backing" let-row>
-                {{ row.backingKey | t }}
-                @if (row.reasonKey) {
-                  <span class="reason">{{ row.reasonKey | t }}</span>
+                @if (failures().activation; as failure) {
+                  <generic-callout tone="danger" role="alert">
+                    {{ formFailureText('activation', failure) }}
+                  </generic-callout>
                 }
-              </ng-template>
-              <ng-template genericTableCell="actions" let-row>
-                <div class="row-actions">
-                  @for (action of actionsOf(row.id); track action) {
+                <div class="actions">
+                  <generic-button
+                    type="submit"
+                    [disabled]="!!saving() || (!isHeld('activation') && !activationValid())"
+                  >
+                    {{
+                      saving() === 'activation'
+                        ? t('saving')
+                        : isHeld('activation')
+                          ? t('held.retry')
+                          : t('activation.activate')
+                    }}
+                  </generic-button>
+                  @if (isHeld('activation')) {
                     <generic-button
                       variant="ghost"
-                      size="sm"
-                      [disabled]="!!saving() || cohortVersion() === null || isHeld('source')"
-                      (click)="prepare(row.id, action)"
+                      [disabled]="!!saving()"
+                      (click)="discardHeld('activation')"
                     >
-                      {{ t('sources.action.' + action) }}
+                      {{ t('held.discard') }}
                     </generic-button>
                   }
                 </div>
-              </ng-template>
-            </generic-table>
-          }
-
-          @if (pending(); as current) {
-            <div
-              class="form"
-              role="group"
-              [attr.aria-label]="t('sources.action.' + current.action)"
-            >
-              <p>{{ t('sources.confirm.' + current.action) }}</p>
-              @if (pendingSource(); as source) {
-                <p class="meta">
-                  {{ t('sources.target', { reference: reference(source.id) }) }}
-                  @if (source.responsible) {
-                    ·
-                    <app-resolved-person-name [userId]="source.responsible" />
-                  }
-                </p>
-              }
-              @if (current.action === 'substitute') {
-                <generic-input
-                  [label]="'aiCredits.economy.form.amount' | t"
-                  [hint]="'aiCredits.economy.form.amountHint' | t"
-                  [error]="amountError('source', substitutionAmount())"
-                  prefix="USD"
-                  inputmode="decimal"
-                  [disabled]="saving() === 'source' || isHeld('source')"
-                  [(value)]="substitutionAmount"
-                />
-              }
-              <generic-input
-                [label]="'aiCredits.economy.form.evidence' | t"
-                [hint]="'aiCredits.economy.form.evidenceHint' | t"
-                [error]="referenceError('source', sourceEvidence())"
-                [maxlength]="referenceMax"
-                [disabled]="saving() === 'source' || isHeld('source')"
-                [(value)]="sourceEvidence"
-              />
-              @if (failures().source; as failure) {
-                <generic-callout tone="danger" role="alert">
-                  {{ formFailureText('source', failure) }}
-                </generic-callout>
-              }
-              <div class="actions">
-                <generic-button
-                  [variant]="
-                    current.action === 'reject' || current.action === 'freeze'
-                      ? 'danger'
-                      : 'primary'
-                  "
-                  [disabled]="!!saving()"
-                  (click)="confirmSource()"
-                >
-                  {{
-                    saving() === 'source'
-                      ? t('saving')
-                      : isHeld('source')
-                        ? t('held.retry')
-                        : t('sources.action.' + current.action)
-                  }}
-                </generic-button>
-                @if (isHeld('source')) {
-                  <generic-button
-                    variant="ghost"
-                    [disabled]="!!saving()"
-                    (click)="discardHeld('source')"
-                  >
-                    {{ t('held.discard') }}
-                  </generic-button>
-                } @else {
-                  <generic-button
-                    variant="ghost"
-                    [disabled]="saving() === 'source'"
-                    (click)="closeSource()"
-                  >
-                    {{ 'aiCredits.economy.cancel.back' | t }}
-                  </generic-button>
-                }
-              </div>
-            </div>
+                <p class="meta">{{ t('activation.version', { version: current.version }) }}</p>
+              </form>
+            }
+          } @else if (activation.isLoading()) {
+            <p class="meta" role="status">{{ 'aiCredits.loading' | t }}</p>
           }
         </section>
 
-        <!-- Limit and institutional contribution ---------------------------------------------- -->
-        <div class="forms">
-          <form class="form" novalidate (submit)="$event.preventDefault(); saveLimit()">
-            <h3>{{ t('limit.title') }}</h3>
-            @if (limits.error()) {
-              <generic-callout tone="neutral">{{ t('limit.unavailable') }}</generic-callout>
-            } @else if (limitText(); as text) {
-              <p class="meta">{{ text }}</p>
-            } @else if (limits.hasValue()) {
-              <p class="meta">{{ t('limit.none') }}</p>
-            }
-            <generic-input
-              [label]="t('limit.amount')"
-              [hint]="t('limit.amountHint')"
-              [error]="amountError('limit', limitAmount(), true)"
-              prefix="USD"
-              inputmode="decimal"
-              [disabled]="!!saving() || !!limits.error() || isHeld('limit')"
-              [(value)]="limitAmount"
-            />
-            <generic-input
-              [label]="'aiCredits.economy.form.evidence' | t"
-              [error]="referenceError('limit', limitEvidence())"
-              [maxlength]="referenceMax"
-              [disabled]="!!saving() || !!limits.error() || isHeld('limit')"
-              [(value)]="limitEvidence"
-            />
-            @if (failures().limit; as failure) {
-              <generic-callout tone="danger" role="alert">
-                {{ formFailureText('limit', failure) }}
+        <!-- Sources, limit and contribution need an economy: none before the first checkpoint. -->
+        @if (!missingCheckpoint()) {
+          <section class="block" aria-labelledby="credit-sources-title">
+            <h3 id="credit-sources-title">{{ t('sources.title') }}</h3>
+            @if (!canReadFunding()) {
+              <generic-callout tone="info" density="compact">
+                {{ t('capability.readFunding') }}
               </generic-callout>
-            }
-            <div class="actions">
-              <generic-button
-                type="submit"
-                variant="secondary"
-                [disabled]="!!saving() || !!limits.error()"
-              >
-                {{
-                  saving() === 'limit'
-                    ? t('saving')
-                    : isHeld('limit')
-                      ? t('held.retry')
-                      : t('limit.save')
-                }}
-              </generic-button>
-              @if (isHeld('limit')) {
-                <generic-button
-                  variant="ghost"
-                  [disabled]="!!saving()"
-                  (click)="discardHeld('limit')"
-                >
-                  {{ t('held.discard') }}
-                </generic-button>
+            } @else {
+              @if (cohortVersion() !== null && !managed()) {
+                <generic-callout tone="info">{{ t('trackingNotice') }}</generic-callout>
               }
-            </div>
-          </form>
-
-          <form class="form" novalidate (submit)="$event.preventDefault(); contribute()">
-            <h3>{{ t('contribution.title') }}</h3>
-            <p class="meta">{{ t('contribution.hint') }}</p>
-            @if (institutionalText(); as text) {
-              <p class="meta">{{ text }}</p>
-            }
-            <generic-input
-              [label]="t('contribution.amount')"
-              [hint]="t('contribution.amountHint')"
-              [error]="amountError('contribution', contributionAmount(), true)"
-              prefix="USD"
-              inputmode="decimal"
-              [disabled]="contributionLocked()"
-              [(value)]="contributionAmount"
-            />
-            <generic-input
-              [label]="'aiCredits.economy.form.evidence' | t"
-              [error]="referenceError('contribution', contributionEvidence())"
-              [maxlength]="referenceMax"
-              [disabled]="contributionLocked()"
-              [(value)]="contributionEvidence"
-            />
-            @if (reductionPending() && contributionReduces()) {
-              <generic-callout tone="warning" role="alert">
-                {{ reductionText() }}
-              </generic-callout>
-            }
-            @if (failures().contribution; as failure) {
-              <generic-callout tone="danger" role="alert">
-                {{ formFailureText('contribution', failure) }}
-              </generic-callout>
-            }
-            <div class="actions">
-              @if (reductionPending() && contributionReduces() && !isHeld('contribution')) {
-                <generic-button
-                  variant="danger"
-                  [disabled]="!!saving()"
-                  (click)="confirmReduction()"
-                >
-                  {{ t('contribution.reduce') }}
-                </generic-button>
-                <generic-button variant="ghost" [disabled]="!!saving()" (click)="cancelReduction()">
-                  {{ 'aiCredits.economy.cancel.back' | t }}
-                </generic-button>
-              } @else {
-                <generic-button
-                  type="submit"
-                  variant="secondary"
-                  [disabled]="!!saving() || cohortVersion() === null || !managed()"
-                >
+              @for (missing of missingSourceCapabilities(); track missing) {
+                <generic-callout tone="info" density="compact">
+                  {{ t('capability.' + missing) }}
+                </generic-callout>
+              }
+              @if (sourcesAccess() === 'forbidden' || sourcesAccess() === 'unauthenticated') {
+                <generic-callout tone="info" density="compact">
                   {{
-                    saving() === 'contribution'
-                      ? t('saving')
-                      : isHeld('contribution')
-                        ? t('held.retry')
-                        : t('contribution.save')
+                    sourcesAccess() === 'forbidden'
+                      ? t('capability.readFunding')
+                      : t('access.unauthenticated')
                   }}
-                </generic-button>
-              }
-              @if (isHeld('contribution')) {
-                <generic-button
-                  variant="ghost"
-                  [disabled]="!!saving()"
-                  (click)="discardHeld('contribution')"
+                </generic-callout>
+              } @else if (sources.error(); as error) {
+                <app-error-state
+                  [title]="'aiCredits.errors.title' | t"
+                  [description]="errorMessage(error)"
+                  [retryLabel]="'aiCredits.retry' | t"
+                  (retry)="sources.reload()"
+                />
+              } @else if (sources.isLoading() && !sources.hasValue()) {
+                <p class="meta" role="status">{{ 'aiCredits.loading' | t }}</p>
+              } @else {
+                <generic-table
+                  rowKey="id"
+                  [columns]="columns()"
+                  [rows]="rows()"
+                  [searchable]="false"
+                  [caption]="t('sources.title')"
+                  [emptyMessage]="t('sources.empty')"
                 >
-                  {{ t('held.discard') }}
-                </generic-button>
+                  <ng-template genericTableCell="reference" let-row>
+                    <span class="reference">{{ row.reference }}</span>
+                  </ng-template>
+                  <ng-template genericTableCell="responsible" let-row>
+                    @if (row.responsible) {
+                      <app-resolved-person-name [userId]="row.responsible" />
+                    } @else {
+                      {{ t('sources.noResponsible') }}
+                    }
+                  </ng-template>
+                  <ng-template genericTableCell="kind" let-row>{{ row.kindKey | t }}</ng-template>
+                  <ng-template genericTableCell="approval" let-row>
+                    {{ row.approvalKey | t }}
+                  </ng-template>
+                  <ng-template genericTableCell="backing" let-row>
+                    {{ row.backingKey | t }}
+                    @if (row.reasonKey) {
+                      <span class="reason">{{ row.reasonKey | t }}</span>
+                    }
+                  </ng-template>
+                  <ng-template genericTableCell="actions" let-row>
+                    <div class="row-actions">
+                      @for (action of actionsOf(row.id); track action) {
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          [disabled]="!!saving() || cohortVersion() === null || isHeld('source')"
+                          (click)="prepare(row.id, action)"
+                        >
+                          {{ t('sources.action.' + action) }}
+                        </generic-button>
+                      }
+                    </div>
+                  </ng-template>
+                </generic-table>
               }
-            </div>
-          </form>
-        </div>
-      }
-    </div>
+
+              @if (pending(); as current) {
+                <div
+                  class="form"
+                  role="group"
+                  [attr.aria-label]="t('sources.action.' + current.action)"
+                >
+                  <p>{{ t('sources.confirm.' + current.action) }}</p>
+                  @if (pendingSource(); as source) {
+                    <p class="meta">
+                      {{ t('sources.target', { reference: reference(source.id) }) }}
+                      @if (source.responsible) {
+                        ·
+                        <app-resolved-person-name [userId]="source.responsible" />
+                      }
+                    </p>
+                  }
+                  @if (current.action === 'substitute') {
+                    <generic-input
+                      [label]="'aiCredits.economy.form.amount' | t"
+                      [hint]="'aiCredits.economy.form.amountHint' | t"
+                      [error]="amountError('source', substitutionAmount())"
+                      prefix="USD"
+                      inputmode="decimal"
+                      [disabled]="saving() === 'source' || isHeld('source')"
+                      [(value)]="substitutionAmount"
+                    />
+                  }
+                  <generic-input
+                    [label]="'aiCredits.economy.form.evidence' | t"
+                    [hint]="'aiCredits.economy.form.evidenceHint' | t"
+                    [error]="referenceError('source', sourceEvidence())"
+                    [maxlength]="referenceMax"
+                    [disabled]="saving() === 'source' || isHeld('source')"
+                    [(value)]="sourceEvidence"
+                  />
+                  @if (failures().source; as failure) {
+                    <generic-callout tone="danger" role="alert">
+                      {{ formFailureText('source', failure) }}
+                    </generic-callout>
+                  }
+                  <div class="actions">
+                    <generic-button
+                      [variant]="
+                        current.action === 'reject' || current.action === 'freeze'
+                          ? 'danger'
+                          : 'primary'
+                      "
+                      [disabled]="!!saving()"
+                      (click)="confirmSource()"
+                    >
+                      {{
+                        saving() === 'source'
+                          ? t('saving')
+                          : isHeld('source')
+                            ? t('held.retry')
+                            : t('sources.action.' + current.action)
+                      }}
+                    </generic-button>
+                    @if (isHeld('source')) {
+                      <generic-button
+                        variant="ghost"
+                        [disabled]="!!saving()"
+                        (click)="discardHeld('source')"
+                      >
+                        {{ t('held.discard') }}
+                      </generic-button>
+                    } @else {
+                      <generic-button
+                        variant="ghost"
+                        [disabled]="saving() === 'source'"
+                        (click)="closeSource()"
+                      >
+                        {{ 'aiCredits.economy.cancel.back' | t }}
+                      </generic-button>
+                    }
+                  </div>
+                </div>
+              }
+            }
+          </section>
+
+          <!-- Limit and institutional contribution -------------------------------------------- -->
+          <div class="forms">
+            @if (canLimit()) {
+              <form class="form" novalidate (submit)="$event.preventDefault(); saveLimit()">
+                <h3>{{ t('limit.title') }}</h3>
+                @if (!canReadFunding() || limitsAccess() === 'forbidden') {
+                  <p class="meta">{{ t('capability.readLimits') }}</p>
+                } @else if (limits.error()) {
+                  <generic-callout tone="neutral">{{ t('limit.unavailable') }}</generic-callout>
+                } @else if (limitText(); as text) {
+                  <p class="meta">{{ text }}</p>
+                } @else if (limits.hasValue()) {
+                  <p class="meta">{{ t('limit.none') }}</p>
+                }
+                <generic-input
+                  [label]="t('limit.amount')"
+                  [hint]="t('limit.amountHint')"
+                  [error]="amountError('limit', limitAmount(), true)"
+                  prefix="USD"
+                  inputmode="decimal"
+                  [disabled]="!!saving() || !limitReadable() || isHeld('limit')"
+                  [(value)]="limitAmount"
+                />
+                <generic-input
+                  [label]="'aiCredits.economy.form.evidence' | t"
+                  [error]="referenceError('limit', limitEvidence())"
+                  [maxlength]="referenceMax"
+                  [disabled]="!!saving() || !limitReadable() || isHeld('limit')"
+                  [(value)]="limitEvidence"
+                />
+                @if (failures().limit; as failure) {
+                  <generic-callout tone="danger" role="alert">
+                    {{ formFailureText('limit', failure) }}
+                  </generic-callout>
+                }
+                <div class="actions">
+                  <generic-button
+                    type="submit"
+                    variant="secondary"
+                    [disabled]="!!saving() || !limitReadable()"
+                  >
+                    {{
+                      saving() === 'limit'
+                        ? t('saving')
+                        : isHeld('limit')
+                          ? t('held.retry')
+                          : t('limit.save')
+                    }}
+                  </generic-button>
+                  @if (isHeld('limit')) {
+                    <generic-button
+                      variant="ghost"
+                      [disabled]="!!saving()"
+                      (click)="discardHeld('limit')"
+                    >
+                      {{ t('held.discard') }}
+                    </generic-button>
+                  }
+                </div>
+              </form>
+            } @else {
+              <div class="form">
+                <h3>{{ t('limit.title') }}</h3>
+                <generic-callout tone="info" density="compact">
+                  {{ t('capability.limit') }}
+                </generic-callout>
+              </div>
+            }
+
+            @if (canContribute()) {
+              <form class="form" novalidate (submit)="$event.preventDefault(); contribute()">
+                <h3>{{ t('contribution.title') }}</h3>
+                <p class="meta">{{ t('contribution.hint') }}</p>
+                @if (institutionalText(); as text) {
+                  <p class="meta">{{ text }}</p>
+                }
+                <generic-input
+                  [label]="t('contribution.amount')"
+                  [hint]="t('contribution.amountHint')"
+                  [error]="amountError('contribution', contributionAmount(), true)"
+                  prefix="USD"
+                  inputmode="decimal"
+                  [disabled]="contributionLocked()"
+                  [(value)]="contributionAmount"
+                />
+                <generic-input
+                  [label]="'aiCredits.economy.form.evidence' | t"
+                  [error]="referenceError('contribution', contributionEvidence())"
+                  [maxlength]="referenceMax"
+                  [disabled]="contributionLocked()"
+                  [(value)]="contributionEvidence"
+                />
+                @if (reductionPending() && contributionReduces()) {
+                  <generic-callout tone="warning" role="alert">
+                    {{ reductionText() }}
+                  </generic-callout>
+                }
+                @if (failures().contribution; as failure) {
+                  <generic-callout tone="danger" role="alert">
+                    {{ formFailureText('contribution', failure) }}
+                  </generic-callout>
+                }
+                <div class="actions">
+                  @if (reductionPending() && contributionReduces() && !isHeld('contribution')) {
+                    <generic-button
+                      variant="danger"
+                      [disabled]="!!saving()"
+                      (click)="confirmReduction()"
+                    >
+                      {{ t('contribution.reduce') }}
+                    </generic-button>
+                    <generic-button
+                      variant="ghost"
+                      [disabled]="!!saving()"
+                      (click)="cancelReduction()"
+                    >
+                      {{ 'aiCredits.economy.cancel.back' | t }}
+                    </generic-button>
+                  } @else {
+                    <generic-button
+                      type="submit"
+                      variant="secondary"
+                      [disabled]="!!saving() || cohortVersion() === null || !managed()"
+                    >
+                      {{
+                        saving() === 'contribution'
+                          ? t('saving')
+                          : isHeld('contribution')
+                            ? t('held.retry')
+                            : t('contribution.save')
+                      }}
+                    </generic-button>
+                  }
+                  @if (isHeld('contribution')) {
+                    <generic-button
+                      variant="ghost"
+                      [disabled]="!!saving()"
+                      (click)="discardHeld('contribution')"
+                    >
+                      {{ t('held.discard') }}
+                    </generic-button>
+                  }
+                </div>
+              </form>
+            } @else {
+              <div class="form">
+                <h3>{{ t('contribution.title') }}</h3>
+                <generic-callout tone="info" density="compact">
+                  {{ t('capability.contribute') }}
+                </generic-callout>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
   </generic-section-card>
 }

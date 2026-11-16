@@ -109,6 +109,13 @@ describe('StudentCreditEconomyComponent', () => {
     expect(host.textContent?.trim()).toBe('');
     expect(host.querySelector('generic-button')).toBeNull();
 
+    // A denial or a lost session is said, without a retry that would not help.
+    host = show({ error: failure(403) });
+    expect(host.textContent).toContain('no tiene acceso al detalle por origen');
+    expect(host.querySelector('generic-button')).toBeNull();
+    host = show({ error: failure(401) });
+    expect(host.textContent).toContain('Tu sesión venció');
+
     host = show({ error: failure(503) });
     expect(host.textContent).toContain('No pudimos leer el detalle por origen');
     let retried = 0;

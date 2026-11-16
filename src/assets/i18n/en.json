@@ -14369,7 +14369,8 @@
           },
           "distributableHint": "What teachers can distribute among students now.",
           "revision": "Version {{ version }} · updated: {{ date }}",
-          "managedByContributions": "This course uses the managed economy: its total is handled by the contributions and the institutional contribution, not from here."
+          "managedByContributions": "This course has approved teacher contributions: its total is handled by the contributions and the institutional contribution, not from here.",
+          "managedHint": "In managed mode, raising the total creates an institutional backing and lowering it withdraws only uncommitted capacity."
         },
         "economy": {
           "title": "Course economy and contributions",
@@ -14389,16 +14390,25 @@
             },
             "alreadyManaged": "The course is already in managed mode.",
             "checkpoint": "Checkpoint reference",
-            "checkpointHint": "Register it before activating and use the same one when activating.",
+            "checkpointHint": "Your own identifier for the cut (e.g. a record or ticket). Repeating the same reference does not create another checkpoint. Use the same one to activate.",
             "registerCheckpoint": "Register checkpoint",
             "transition": "Approved transition reference",
             "compatibility": "Compatibility evidence",
             "reason": "Activation reason",
-            "notReady": "Not every condition is met yet: the service does not allow the activation.",
+            "notReady": "Not every condition is met yet: the service would refuse the activation. Resolve the missing ones and check again.",
             "activate": "Activate managed mode",
             "version": "It activates on version {{ version }}; if it changed, it is refused and read again.",
             "done": "Activation recorded",
-            "noCheckpoint": "The course has no credit economy checkpoint yet. Record it so the service builds the activation diagnosis."
+            "noCheckpoint": "The course has no credit economy V2 yet. The checkpoint creates it in tracking mode with the current V1 total as initial backing; only then can the activation diagnosis be read.",
+            "transitionHint": "Reference of the approval to move this course to managed mode (e.g. an approved resolution, record or ticket).",
+            "compatibilityHint": "Reference of the check that the deployed front and services support managed mode (e.g. a version or test evidence).",
+            "reasonHint": "Why it is activated now. It is recorded with the activation.",
+            "checkHelp": {
+              "reconciled": "The current balances do not match the checkpoint. Record a new checkpoint when nothing is in progress.",
+              "backed": "The allocations exceed the active backing. Raise the budget or wait until enough backing is approved.",
+              "drained": "There are open reservations (AI requests in progress). Wait for them to end; they cannot be closed from here.",
+              "configured": "llm-service configuration decides it: the course cannot be excluded, it must limit by credits (ENFORCE), with the Tutor enabled and balance protection on. It is not changed from this screen; ask the platform team."
+            }
           },
           "checkpoint": {
             "done": "Checkpoint recorded"
@@ -14462,7 +14472,23 @@
             "discard": "Discard the submission"
           },
           "discardTitle": "Discard what you typed in the credit economy?",
-          "discardMessage": "There are references or amounts not sent yet. If you continue, they are lost."
+          "discardMessage": "There are references or amounts not sent yet. If you continue, they are lost.",
+          "access": {
+            "disabledTitle": "The credit economy V2 is not enabled",
+            "disabled": "This environment does not expose the V2 routes (llm.credits.http-enabled is off). The V1 budget and balances keep working.",
+            "activationDisabled": "The checkpoint and the managed mode activation are not enabled in this environment (llm.credits.managed-activation-enabled is off).",
+            "forbiddenPosition": "The service does not let you read the course position. It needs llm.budget.read and an llm-service version that lets the ADMIN read without teaching.",
+            "forbiddenActivation": "The service does not let you see the activation diagnosis. It needs the ADMIN role and a current llm.budget-admin.write permission.",
+            "unauthenticated": "Your session expired. Sign in again to manage the economy of the course."
+          },
+          "capability": {
+            "readFunding": "Seeing the backing sources and the contribution requests needs the llm.funding-origin.read permission, which your account does not have yet.",
+            "readLimits": "Without the llm.funding-origin.read permission the current limit cannot be read, so it cannot be changed yet.",
+            "approve": "Approving or rejecting requests needs the llm.funding.approve permission, which your account does not have yet.",
+            "backing": "Freezing, reviewing, reactivating or substituting backings needs the llm.funding-backing.write permission, which your account does not have yet.",
+            "limit": "Setting the contribution limit needs the llm.funding-limits.write permission, which your account does not have yet.",
+            "contribute": "Recording the institutional contribution needs the llm.funding-admin.write permission, which your account does not have yet."
+          }
         }
       }
     },
@@ -25819,7 +25845,11 @@
         "message": "Local changes you have not saved yet will be lost. The saved version is not modified.",
         "confirm": "Discard changes"
       }
-    }
+    },
+    "tutorUncertain": "We did not receive the tutor answer and do not know whether your question was processed: it may have been charged to your AI credits. Check your credit history before asking again.",
+    "tutorClosed": "This attempt no longer takes tutor questions (it was submitted or closed).",
+    "tutorDisabled": "The AI tutor is not enabled for this attempt.",
+    "tutorRetryAfter": "You can ask again in {{ seconds }} seconds."
   },
   "practicalLanguages": {
     "unsupported": "This challenge language is not enabled. Contact your teaching team to continue.",
@@ -25892,8 +25922,8 @@
       "name": "AI tutor",
       "thinkingAria": "The tutor is thinking of an answer",
       "thinking": "The tutor is thinking",
-      "limitTitle": "Question limit reached",
-      "limitBody": "You reached the available question limit. You can keep solving and submit the challenge normally.",
+      "limitTitle": "The tutor cannot answer for now",
+      "limitBody": "The tutor usage limit was reached or there are not enough AI credits left. Check your balance in My AI credits of the course. You can keep solving and submit the challenge as usual.",
       "errorTitle": "The question could not be sent",
       "questionLabel": "Your question",
       "placeholder": "Write a specific question about your solution…",
@@ -36962,7 +36992,7 @@
       "CLOSED": "Closed",
       "HELD": "Held",
       "NO_RETAINED_BALANCE": "No retained balance",
-      "EXPOSED": "Exposed",
+      "EXPOSED": "Held: provider cost not confirmed",
       "CONFIRMED": "Confirmed",
       "RELEASED": "Released",
       "unknown": "State lacks sufficient evidence"
@@ -37090,7 +37120,8 @@
         "submit": "Submit request",
         "saving": "Submitting…",
         "trackingNotice": "The course does not use the managed credit economy yet. You will be able to ask for a contribution once an administrator turns it on.",
-        "totalInvalid": "Enter zero or a higher amount, with up to four decimals."
+        "totalInvalid": "Enter zero or a higher amount, with up to four decimals.",
+        "permissionMissing": "Asking for contributions needs the llm.funding.request permission, which your account does not have yet. Ask a platform administrator."
       },
       "failure": {
         "validation": "It could not be recorded with that data. Check it and try again.",
@@ -37138,12 +37169,22 @@
           "CLOSED": "Closed without delivery",
           "UNKNOWN": "Unknown state"
         },
-        "market": "See in the Market"
+        "market": "See in the Market",
+        "forbidden": "Your account has no access to the breakdown by origin of this course. The balance above still applies.",
+        "unauthenticated": "Your session expired. Sign in again to see the breakdown by origin."
       },
       "held": {
         "notice": "We do not know whether it arrived. Retrying sends exactly the same again and does not duplicate it. If the list already shows the change, or you confirmed it was not recorded, discard it to make a new one.",
         "retry": "Retry the same submission",
         "discard": "Discard the submission"
+      },
+      "access": {
+        "forbidden": {
+          "teacher": "Your account cannot see the credit economy of this course (it needs llm.budget.read and an active teaching role)."
+        },
+        "unauthenticated": {
+          "teacher": "Your session expired. Sign in again to see the credit economy of the course."
+        }
       }
     }
   },
@@ -37208,7 +37249,9 @@
       "status": {
         "overspent": "Spent more than allocated"
       },
-      "noUsage": "No AI use in the period"
+      "noUsage": "No AI use in the period",
+      "accounting": "Accounting balance",
+      "managedNote": "The course is in managed mode: the accounting balance may include frozen or restricted credits, so it is not what each student can use now. That is on each student detail."
     },
     "reservation": {
       "original": "Original amount",
@@ -37318,6 +37361,12 @@
       "message": "There are credit amounts, comments or references not sent yet. If you leave, they are lost.",
       "confirm": "Leave and discard",
       "keepEditing": "Keep editing"
+    },
+    "tabs": {
+      "balances": "Balances",
+      "distribution": "Distribution",
+      "institutional": "Institutional credits",
+      "contributions": "Teacher contributions"
     }
   },
   "myAiCredits": {

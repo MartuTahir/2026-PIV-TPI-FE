@@ -17,7 +17,9 @@ import {
   activationReady,
   creditCommandFailure,
   creditEconomyAbsent,
+  creditEconomyAccess,
   creditEconomyLabelKey,
+  creditEconomyRetryable,
   creditEconomyMode,
   creditProvenanceGroups,
   creditPurchaseState,
@@ -195,11 +197,27 @@ describe('credit economy presentation', () => {
     expect(creditCommandFailure(failure(413))).toBe('validation');
   });
 
-  it('treats a missing, disabled or denied economy as absent, and anything else as a failure', () => {
-    for (const status of [401, 403, 404, 501])
-      expect(creditEconomyAbsent(failure(status))).toBe(true);
-    for (const status of [0, 400, 409, 429, 500, 503])
+  it('tells V2 off, a cohort without economy, a lost session, a denial and a failure apart', () => {
+    expect(creditEconomyAccess(undefined)).toBeNull();
+    expect(creditEconomyAccess(failure(404, 'ROUTE_NOT_FOUND'))).toBe('disabled');
+    // A gateway without the route answers 404 without a contract code: V2 is not there.
+    expect(creditEconomyAccess(failure(404))).toBe('disabled');
+    expect(creditEconomyAccess(failure(501))).toBe('disabled');
+    expect(creditEconomyAccess(failure(404, 'credit_resource_not_found'))).toBe('missing');
+    expect(creditEconomyAccess(failure(401))).toBe('unauthenticated');
+    expect(creditEconomyAccess(failure(403, 'credit_permission_denied'))).toBe('forbidden');
+    for (const status of [0, 409, 429, 500, 503])
+      expect(creditEconomyAccess(failure(status))).toBe('failed');
+  });
+
+  it('treats only V2 off or a cohort without economy as absent; a denial is never absence', () => {
+    expect(creditEconomyAbsent(failure(404, 'ROUTE_NOT_FOUND'))).toBe(true);
+    expect(creditEconomyAbsent(failure(404, 'credit_resource_not_found'))).toBe(true);
+    expect(creditEconomyAbsent(failure(501))).toBe(true);
+    for (const status of [401, 403, 0, 500])
       expect(creditEconomyAbsent(failure(status))).toBe(false);
     expect(creditEconomyAbsent(undefined)).toBe(false);
+    expect(creditEconomyRetryable(failure(503))).toBe(true);
+    expect(creditEconomyRetryable(failure(403))).toBe(false);
   });
 });

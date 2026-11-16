@@ -1,4 +1,4 @@
-<!-- A course without a V2 economy, or a person who cannot read it, shows nothing here. -->
+<!-- V2 off or a course without a V2 economy shows nothing here; a denial is told in place. -->
 @if (present()) {
   <section class="funding" aria-labelledby="credit-economy-title">
     <div class="section-head">
@@ -9,7 +9,11 @@
     </div>
     <p>{{ 'aiCredits.economy.description' | t }}</p>
 
-    @if (economy.error(); as error) {
+    @if (economyAccess() === 'forbidden' || economyAccess() === 'unauthenticated') {
+      <generic-callout tone="info" density="compact">
+        {{ 'aiCredits.economy.access.' + economyAccess() + '.teacher' | t }}
+      </generic-callout>
+    } @else if (economy.error(); as error) {
       <app-error-state
         [title]="'aiCredits.errors.title' | t"
         [description]="errorMessage(error)"
@@ -24,11 +28,22 @@
       <p role="status">{{ 'aiCredits.loading' | t }}</p>
     }
 
+    @if (requestBlocked()) {
+      <!-- The service asks a funding capability Identity may not grant yet: said, not hidden. -->
+      <generic-callout tone="info" density="compact">
+        {{ 'aiCredits.economy.form.permissionMissing' | t }}
+      </generic-callout>
+    }
+
     @if (requestsShown()) {
       <section aria-labelledby="funding-requests-title">
         <h3 id="funding-requests-title">{{ 'aiCredits.economy.requests.title' | t }}</h3>
         <p>{{ 'aiCredits.economy.requests.hint' | t }}</p>
-        @if (requests.error(); as error) {
+        @if (requestsAccess() === 'forbidden' || requestsAccess() === 'unauthenticated') {
+          <generic-callout tone="info" density="compact">
+            {{ 'aiCredits.economy.access.' + requestsAccess() + '.teacher' | t }}
+          </generic-callout>
+        } @else if (requests.error(); as error) {
           <app-error-state
             [title]="'aiCredits.errors.title' | t"
             [description]="errorMessage(error)"

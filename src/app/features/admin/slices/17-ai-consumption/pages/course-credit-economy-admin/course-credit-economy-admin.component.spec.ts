@@ -69,7 +69,14 @@ describe('CourseCreditEconomyAdminComponent', () => {
   let economy: object = TRACKING_ECONOMY;
   const toast = { success: vi.fn() };
 
-  async function create(allowed = true): Promise<CourseCreditEconomyAdminComponent> {
+  /**
+   * @param allowed whether the session holds the panel and every funding capability.
+   * @param denied capabilities to leave out, as Identity does while it has not granted them.
+   */
+  async function create(
+    allowed = true,
+    denied: readonly string[] = [],
+  ): Promise<CourseCreditEconomyAdminComponent> {
     await TestBed.configureTestingModule({
       imports: [CourseCreditEconomyAdminComponent],
       providers: [
@@ -77,7 +84,12 @@ describe('CourseCreditEconomyAdminComponent', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         { provide: ToastService, useValue: toast },
-        { provide: PermissionsService, useValue: { can: (): boolean => allowed } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean => allowed && !denied.includes(capability),
+          },
+        },
         // The responsible is named from the directory; no profile request leaves the test.
         {
           provide: ChatPeopleNamesService,
@@ -101,7 +113,7 @@ describe('CourseCreditEconomyAdminComponent', () => {
   ): Promise<void> {
     economy = options.economy ?? TRACKING_ECONOMY;
     backend()
-      .expectOne(BASE + '/funding/economy')
+      .expectOne(BASE + '/economy')
       .flush(economy);
     backend()
       .expectOne(BASE + '/economy/activation')
@@ -119,7 +131,7 @@ describe('CourseCreditEconomyAdminComponent', () => {
   async function rereads(limits: object[] = [COHORT_LIMIT]): Promise<void> {
     fixture.detectChanges();
     backend()
-      .expectOne(BASE + '/funding/economy')
+      .expectOne(BASE + '/economy')
       .flush(economy);
     backend()
       .expectOne(BASE + '/economy/activation')
@@ -381,7 +393,7 @@ describe('CourseCreditEconomyAdminComponent', () => {
     expect(toast.success).toHaveBeenCalledWith('Límite registrado');
     fixture.detectChanges();
     backend()
-      .expectOne(BASE + '/funding/economy')
+      .expectOne(BASE + '/economy')
       .flush(TRACKING_ECONOMY);
     backend()
       .expectOne(BASE + '/economy/activation')
@@ -544,7 +556,7 @@ describe('CourseCreditEconomyAdminComponent', () => {
     expect(toast.success).toHaveBeenCalledWith('Checkpoint registrado');
     fixture.detectChanges();
     backend()
-      .expectOne(BASE + '/funding/economy')
+      .expectOne(BASE + '/economy')
       .flush(TRACKING_ECONOMY);
     backend()
       .expectOne(BASE + '/economy/activation')
@@ -590,7 +602,7 @@ describe('CourseCreditEconomyAdminComponent', () => {
   it('says activation is unavailable when the diagnosis fails', async () => {
     await create();
     backend()
-      .expectOne(BASE + '/funding/economy')
+      .expectOne(BASE + '/economy')
       .flush(TRACKING_ECONOMY);
     backend()
       .expectOne(BASE + '/economy/activation')
@@ -613,7 +625,7 @@ describe('CourseCreditEconomyAdminComponent', () => {
     // Before its first checkpoint the service has no economy for the cohort: every read is a 404.
     const notFound = { status: 404, statusText: 'Not Found' };
     backend()
-      .expectOne(BASE + '/funding/economy')
+      .expectOne(BASE + '/economy')
       .flush({ code: 'credit_resource_not_found' }, notFound);
     backend()
       .expectOne(BASE + '/economy/activation')
@@ -627,7 +639,7 @@ describe('CourseCreditEconomyAdminComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(page.missingCheckpoint()).toBe(true);
-    expect(text()).toContain('El curso todavía no tiene checkpoint');
+    expect(text()).toContain('El curso todavía no tiene economía de créditos V2');
     expect(text()).toContain('Registrar checkpoint');
     expect(text()).not.toContain('La activación no está disponible');
     // No economy yet is not a failure: no error state, and nothing but the checkpoint is offered.
@@ -678,22 +690,116 @@ describe('CourseCreditEconomyAdminComponent', () => {
     await rereads();
   });
 
-  it('hides the whole panel when the service denies the economy or has V2 off', async () => {
-    for (const status of [403, 501]) {
-      TestBed.resetTestingModule();
-      const page = await create();
-      backend()
-        .expectOne(BASE + '/funding/economy')
-        .flush({ code: 'denied' }, { status, statusText: 'No' });
-      backend()
-        .match(() => true)
-        .forEach(req => req.flush([]));
-      await fixture.whenStable();
-      fixture.detectChanges();
-      expect(page.hidden()).toBe(true);
-      expect(text().trim()).toBe('');
-      backend().verify({ ignoreCancelled: true });
-    }
+  it('says V2 is off instead of hiding the panel, and offers nothing', async () => {
+    const page = await create();
+    backend()
+      .expectOne(BASE + '/economy')
+      .flush({ code: 'ROUTE_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    backend()
+      .match(() => true)
+      .forEach(req => req.flush({ code: 'ROUTE_NOT_FOUND' }, { status: 404, statusText: 'No' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.v2Disabled()).toBe(true);
+    expect(text()).toContain('no está habilitada');
+    expect(text()).not.toContain('Registrar checkpoint');
+    expect(page.missingCheckpoint()).toBe(false);
+  });
+
+  it('tells a denied position read and keeps the activation it can still read', async () => {
+    const page = await create();
+    backend()
+      .expectOne(BASE + '/economy')
+      .flush({ code: 'credit_permission_denied' }, { status: 403, statusText: 'Forbidden' });
+    backend()
+      .expectOne(BASE + '/economy/activation')
+      .flush(READY_ACTIVATION);
+    backend()
+      .expectOne(BASE + '/funding/sources')
+      .flush(SOURCES);
+    backend()
+      .expectOne(BASE + '/funding/limits')
+      .flush([COHORT_LIMIT]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.economyAccess()).toBe('forbidden');
+    expect(text()).toContain('no te deja leer la posición');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-error-state')).toBeNull();
+    // Version and mode come from the diagnosis, so the panel still works.
+    expect(page.cohortVersion()).toBe(READY_ACTIVATION.version);
+    expect(text()).toContain('Activar modo gestionado');
+  });
+
+  it('does not offer the checkpoint when the activation routes are off', async () => {
+    const page = await create();
+    backend()
+      .expectOne(BASE + '/economy')
+      .flush({ code: 'credit_resource_not_found' }, { status: 404, statusText: 'Not Found' });
+    backend()
+      .expectOne(BASE + '/economy/activation')
+      .flush({ code: 'ROUTE_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    backend()
+      .match(() => true)
+      .forEach(req => req.flush([]));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.activationDisabled()).toBe(true);
+    expect(page.checkpointOffered()).toBe(false);
+    expect(text()).toContain('managed-activation-enabled');
+    expect(text()).not.toContain('Registrar checkpoint');
+    page.checkpointReference.set('cp-0');
+    page.registerCheckpoint();
+    backend().expectNone(BASE + '/economy/checkpoint');
+  });
+
+  it('names each funding capability Identity has not granted instead of offering its operation', async () => {
+    const page = await create(true, [
+      'approveCourseCreditFunding',
+      'limitCourseCreditFunding',
+      'contributeCourseCreditFunding',
+    ]);
+    await answer({ economy: MANAGED_ADMIN });
+    // Approving is not offered; backing actions, which the session holds, are.
+    expect(page.actionsOf(PENDING)).toEqual([]);
+    expect(page.actionsOf(ACTIVE)).toEqual(['freeze', 'review']);
+    expect(text()).toContain('llm.funding.approve');
+    expect(text()).toContain('llm.funding-limits.write');
+    expect(text()).toContain('llm.funding-admin.write');
+    page.prepare(PENDING, 'approve');
+    expect(page.pending()).toBeNull();
+    page.limitAmount.set('10');
+    page.limitEvidence.set('ref');
+    page.saveLimit();
+    backend().expectNone(req => req.method === 'POST');
+  });
+
+  it('does not read the sources without the funding read capability, and says why', async () => {
+    const page = await create(true, ['readCourseCreditFunding']);
+    backend()
+      .expectOne(BASE + '/economy')
+      .flush(TRACKING_ECONOMY);
+    backend()
+      .expectOne(BASE + '/economy/activation')
+      .flush(READY_ACTIVATION);
+    backend().expectNone(BASE + '/funding/sources');
+    backend().expectNone(BASE + '/funding/limits');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.canReadFunding()).toBe(false);
+    expect(text()).toContain('llm.funding-origin.read');
+    // The limit is written on the version just read: without a read the form waits.
+    expect(page.limitReadable()).toBe(false);
+  });
+
+  it('knows the V1 total is locked only with an approved teacher contribution in MANAGED', async () => {
+    const page = await create();
+    await answer({ economy: MANAGED_ADMIN });
+    // ACTIVE and FROZEN sources of the fixture are approved teacher contributions.
+    expect(page.teacherFunded()).toBe(true);
+    TestBed.resetTestingModule();
+    const tracking = await create();
+    await answer({ economy: TRACKING_ECONOMY });
+    expect(tracking.teacherFunded()).toBe(false);
   });
 
   it('takes a limit typed with a decimal comma and sends it as the service writes it', async () => {

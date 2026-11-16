@@ -15,8 +15,9 @@ import type { CreditAmount } from '../../data-access/ai-credit.models';
 import { formatCreditDecimal } from '../../data-access/ai-credit-format';
 import type { StudentCreditPosition } from '../../data-access/credit-economy-v2.models';
 import {
-  creditEconomyAbsent,
+  creditEconomyAccess,
   creditEconomyLabelKey,
+  creditEconomyRetryable,
   creditProvenanceGroups,
   creditPurchaseState,
   studentCreditView,
@@ -34,11 +35,11 @@ const PURCHASE_TONES: Record<CreditPurchaseState, BadgeTone> = {
 };
 
 /**
- * Whether a failed V2 student read is worth reading again. 404/501 mean the economy is not enabled
- * for the course and 401/403 that it is not readable here: polling would not change either.
+ * Whether a failed V2 student read is worth reading again: only a failure that may pass. V2 off,
+ * a cohort without economy, a denial or a lost session would not change by polling.
  */
 export function canRefreshCreditEconomy(error: unknown): boolean {
-  return !creditEconomyAbsent(error);
+  return !error || creditEconomyRetryable(error);
 }
 
 /** One delivered market purchase as the service sent it; nothing is recomputed. */
@@ -108,12 +109,15 @@ export class StudentCreditEconomyComponent {
     return reason ? creditEconomyLabelKey('reason', reason) : null;
   });
   /**
-   * A course without a V2 economy, or one not readable here, shows nothing: the V1 screen keeps
-   * its meaning without a permanent notice. Any other failure may pass, so it offers a retry.
+   * V2 off or a course without a V2 economy shows nothing: the V1 screen keeps its meaning without
+   * a permanent notice. A denial or a lost session is said, without a retry that would not help;
+   * any other failure may pass, so it offers one.
    */
-  readonly failure = computed<'failed' | null>(() => {
-    const error = this.error();
-    return error && canRefreshCreditEconomy(error) ? 'failed' : null;
+  readonly failure = computed<'failed' | 'forbidden' | 'unauthenticated' | null>(() => {
+    const access = creditEconomyAccess(this.error());
+    return access === 'failed' || access === 'forbidden' || access === 'unauthenticated'
+      ? access
+      : null;
   });
 
   amount(value: string | null): CreditAmount | null {
