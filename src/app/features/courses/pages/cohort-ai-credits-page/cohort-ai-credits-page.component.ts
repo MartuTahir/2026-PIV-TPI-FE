@@ -52,9 +52,20 @@ import {
   hasCreditValue,
 } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import type { CourseCreditFinances } from '../../../../shared/ai-credits/data-access/credit-economy-v2.models';
-import type { CreditMarketPoolDetail } from '../../../../shared/ai-credits/data-access/credit-market-pool.models';
+import {
+  CreditEconomyV2Service,
+  type CreditMarketPoolsScope,
+} from '../../../../shared/ai-credits/data-access/credit-economy-v2.service';
+import {
+  type CreditMarketPoolDetail,
+  MARKET_POOLS_PAGE_SIZE,
+  creditMarketPoolDetailOf,
+} from '../../../../shared/ai-credits/data-access/credit-market-pool.models';
 import { CreditAmountComponent } from '../../../../shared/ai-credits/ui/credit-amount/credit-amount.component';
-import { CreditMarketPoolsComponent } from '../../../../shared/ai-credits/ui/credit-market-pools/credit-market-pools.component';
+import {
+  CreditMarketPoolsComponent,
+  type CreditMarketPoolsPage,
+} from '../../../../shared/ai-credits/ui/credit-market-pools/credit-market-pools.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   canRetryCourseCredits,
@@ -222,11 +233,38 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
     const economy = this.economyAdmin()?.economy ?? this.funding()?.economy;
     return economy?.hasValue() ? (economy.value()?.finances ?? null) : null;
   });
+  /** The Market pools section is shown: a MANAGED cohort whose V2 position was read. */
+  readonly marketPoolsVisible = computed(() => this.economyManaged() && !!this.cohortFinances());
+  /** Page of the Market pools on display; another cohort starts again at the first one. */
+  readonly marketPoolsPage = signal<CreditMarketPoolsPage>({
+    offset: 0,
+    limit: MARKET_POOLS_PAGE_SIZE,
+  });
   /**
-   * Per-pool detail of the Market section. llm-service has no confirmed teacher read of the pools
-   * yet (tpi-llm#506), so it stays pending and the section shows only the cohort figures.
+   * The pools are read only while their section is shown, for the cohort of the route: the
+   * service scopes them to it and to the organization, and answers 404 for another one.
    */
-  readonly marketPoolDetail = signal<CreditMarketPoolDetail>({ kind: 'pending' });
+  private readonly marketPoolsScope = computed<CreditMarketPoolsScope | undefined>(() => {
+    const cohortId = this.context.query()?.cohortId;
+    return cohortId && this.marketPoolsVisible()
+      ? { cohortId, ...this.marketPoolsPage() }
+      : undefined;
+  });
+  readonly marketPools = inject(CreditEconomyV2Service).marketPoolsResource(this.marketPoolsScope);
+  /**
+   * Per-pool detail of the Market section (`GET /market/pools`, PROPOSED in tpi-llm#506). A
+   * deployed llm-service without that read, the Market flag off or an answer of another shape
+   * leave it pending: the cohort figures still show and V1 keeps working.
+   */
+  readonly marketPoolDetail = computed<CreditMarketPoolDetail>(() =>
+    this.marketPoolsScope()
+      ? creditMarketPoolDetailOf({
+          value: this.marketPools.hasValue() ? this.marketPools.value() : undefined,
+          error: this.marketPools.error(),
+          loading: this.marketPools.isLoading(),
+        })
+      : { kind: 'pending' },
+  );
   /** Typed values of the credit forms are about to be dropped by leaving: asks first. */
   readonly discardOpen = signal(false);
   private leaveDecision: ((allow: boolean) => void) | null = null;
@@ -462,6 +500,11 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
     return ['students', studentId];
   }
   constructor() {
+    // Another cohort starts at the first page of its Market pools.
+    effect(() => {
+      this.context.cohortId();
+      untracked(() => this.marketPoolsPage.set({ offset: 0, limit: MARKET_POOLS_PAGE_SIZE }));
+    });
     this.leaveRegistry.register(this);
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;

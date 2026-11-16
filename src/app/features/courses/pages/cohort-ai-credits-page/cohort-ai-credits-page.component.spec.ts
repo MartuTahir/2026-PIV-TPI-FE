@@ -542,6 +542,9 @@ describe('CohortAiCreditsPageComponent', () => {
     const page = fixture.componentInstance;
     expect(page.cohortFinances()).toBeNull();
     expect(page.marketPoolDetail()).toEqual({ kind: 'pending' });
+    // Without the section no pool is read: a V1 cohort makes no V2 Market request.
+    expect(page.marketPoolsVisible()).toBe(false);
+    http.expectNone(request => request.url.includes('/market/pools'));
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-credit-market-pools'),
     ).toBeNull();

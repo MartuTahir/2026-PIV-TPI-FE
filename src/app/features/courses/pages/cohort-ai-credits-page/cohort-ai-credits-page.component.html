@@ -334,8 +334,13 @@
         />
       }
       <!-- Market B8 pools exist only in MANAGED; read-only, from the position already read. -->
-      @if (economyManaged() && cohortFinances(); as finances) {
-        <app-credit-market-pools [finances]="finances" [detail]="marketPoolDetail()" />
+      @if (marketPoolsVisible() && cohortFinances(); as finances) {
+        <app-credit-market-pools
+          [finances]="finances"
+          [detail]="marketPoolDetail()"
+          (retry)="marketPools.reload()"
+          (pageChange)="marketPoolsPage.set($event)"
+        />
       }
     </div>
 

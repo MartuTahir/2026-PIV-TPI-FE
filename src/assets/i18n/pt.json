@@ -37353,7 +37353,7 @@
         "detailPending": "O detalhe de cada cota ainda não está disponível. Enquanto isso, mostra-se o total comprometido no Mercado.",
         "tableCaption": "Cotas do Mercado da coorte",
         "empty": "A coorte não tem cotas do Mercado.",
-        "statesHint": "Disponível: ainda pode ser vendido. Reservado: retido por compras em curso. Restrito: congelado ou em revisão. Entregue: já está com os estudantes.",
+        "statesHint": "Disponível: pode ser vendido agora. Reservado: retido por compras em curso. Restrito: comprometido sobre um respaldo congelado ou em revisão. Entregue: histórico do que os estudantes já receberam, fora da cota. A reposição é feita no Mercado.",
         "offer": "Oferta #{{ id }}",
         "offerUnknown": "Oferta sem referência",
         "columns": {
@@ -37363,14 +37363,31 @@
           "available": "Disponível",
           "reserved": "Reservado",
           "restricted": "Restrito",
-          "delivered": "Entregue"
+          "delivered": "Entregue",
+          "kind": "Tipo",
+          "packagesAvailable": "Pacotes disponíveis",
+          "replenishable": "Admite reposição"
         },
         "state": {
           "OPEN": "Aberta",
           "CLOSING": "Encerrando",
           "CLOSED": "Encerrada",
           "unknown": "Estado desconhecido"
-        }
+        },
+        "kind": {
+          "DIRECT": "Venda direta",
+          "AUCTION": "Leilão",
+          "unknown": "Tipo desconhecido"
+        },
+        "noPackage": "Sem pacote",
+        "replenishable": {
+          "yes": "Sim",
+          "no": "Não"
+        },
+        "forbidden": "Sua conta não pode ver as cotas desta coorte (requer llm.budget.read e ser docente ativo ou administrador).",
+        "unauthenticated": "Sua sessão expirou. Entre novamente para ver as cotas do Mercado.",
+        "failed": "Não conseguimos ler as cotas do Mercado. O resto da tela continua valendo.",
+        "noun": "cotas"
       }
     }
   },

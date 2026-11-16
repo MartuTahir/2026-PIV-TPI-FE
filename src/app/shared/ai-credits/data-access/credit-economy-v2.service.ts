@@ -21,6 +21,12 @@ export interface CreditEconomyStudentScope extends CreditEconomyScope {
   studentId: string;
 }
 
+/** One page of the Market pools of a cohort. */
+export interface CreditMarketPoolsScope extends CreditEconomyScope {
+  offset: number;
+  limit: number;
+}
+
 /**
  * Read-only client of the credit economy V2 (`/api/llm/v2/credits/courses/{course}`). Identity,
  * tenant, membership and permissions are resolved by the gateway and the service: no user id nor
@@ -89,6 +95,25 @@ export class CreditEconomyV2Service {
     scope: () => CreditEconomyScope | undefined,
   ): HttpResourceRef<CreditEconomyMovement[] | undefined> {
     return this.listRead<CreditEconomyMovement>(scope, '/me/history');
+  }
+
+  /**
+   * `GET /market/pools` (PROPOSED in credit-economy 0.9.0, tpi-llm#506): one page of the Market B8
+   * pools of the cohort, for an active teacher (read-only too) or the ADMIN, with `llm.budget.read`.
+   * The body is left as sent: `creditMarketPoolDetailOf` checks its shape before anything is
+   * shown, so a contract that changes leaves the detail pending instead of breaking the screen.
+   */
+  marketPoolsResource(scope: () => CreditMarketPoolsScope | undefined): HttpResourceRef<unknown> {
+    return this.http.resource<unknown>(() => {
+      const s = scope();
+      return s?.cohortId
+        ? {
+            url: creditEconomyBase(s.cohortId) + '/market/pools',
+            params: { limit: String(s.limit), offset: String(s.offset) },
+            context: quiet(),
+          }
+        : undefined;
+    });
   }
 
   /** `GET /students/{student}` (teacher scope, `llm.budget.read`). */

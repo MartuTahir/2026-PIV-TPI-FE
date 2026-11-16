@@ -37216,7 +37216,7 @@
         "detailPending": "El detalle de cada cupo todavía no está disponible. Mientras tanto se muestra el total comprometido en Mercado.",
         "tableCaption": "Cupos de Mercado de la cohorte",
         "empty": "La cohorte no tiene cupos de Mercado.",
-        "statesHint": "Disponible: todavía se puede vender. Reservado: retenido por compras en curso. Restringido: congelado o en revisión. Entregado: ya está en manos de estudiantes.",
+        "statesHint": "Disponible: se puede vender ahora. Reservado: retenido por compras en curso. Restringido: comprometido sobre un respaldo congelado o en revisión. Entregado: historial de lo ya entregado a estudiantes, que salió del cupo. La reposición se hace desde el Mercado.",
         "offer": "Oferta #{{ id }}",
         "offerUnknown": "Oferta sin referencia",
         "columns": {
@@ -37226,14 +37226,31 @@
           "available": "Disponible",
           "reserved": "Reservado",
           "restricted": "Restringido",
-          "delivered": "Entregado"
+          "delivered": "Entregado",
+          "kind": "Tipo",
+          "packagesAvailable": "Paquetes disponibles",
+          "replenishable": "Admite reposición"
         },
         "state": {
           "OPEN": "Abierto",
           "CLOSING": "Cerrándose",
           "CLOSED": "Cerrado",
           "unknown": "Estado desconocido"
-        }
+        },
+        "kind": {
+          "DIRECT": "Venta directa",
+          "AUCTION": "Subasta",
+          "unknown": "Tipo desconocido"
+        },
+        "noPackage": "Sin paquete",
+        "replenishable": {
+          "yes": "Sí",
+          "no": "No"
+        },
+        "forbidden": "Tu cuenta no puede ver los cupos de esta cohorte (requiere llm.budget.read y ser docente activo o administrador).",
+        "unauthenticated": "Tu sesión venció. Volvé a ingresar para ver los cupos de Mercado.",
+        "failed": "No pudimos leer los cupos de Mercado. El resto de la pantalla sigue vigente.",
+        "noun": "cupos"
       }
     }
   },

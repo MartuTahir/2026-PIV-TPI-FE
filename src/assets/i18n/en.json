@@ -37216,7 +37216,7 @@
         "detailPending": "The detail of each pool is not available yet. Meanwhile the total committed to the Market is shown.",
         "tableCaption": "Market pools of the cohort",
         "empty": "The cohort has no Market pools.",
-        "statesHint": "Available: can still be sold. Reserved: held by purchases in progress. Restricted: frozen or under review. Delivered: already in the hands of students.",
+        "statesHint": "Available: can be sold now. Reserved: held by purchases in progress. Restricted: committed on a frozen or reviewed backing. Delivered: history of what students already received, out of the pool. Restocking is done from the Market.",
         "offer": "Offer #{{ id }}",
         "offerUnknown": "Offer without reference",
         "columns": {
@@ -37226,14 +37226,31 @@
           "available": "Available",
           "reserved": "Reserved",
           "restricted": "Restricted",
-          "delivered": "Delivered"
+          "delivered": "Delivered",
+          "kind": "Type",
+          "packagesAvailable": "Packages available",
+          "replenishable": "Can be restocked"
         },
         "state": {
           "OPEN": "Open",
           "CLOSING": "Closing",
           "CLOSED": "Closed",
           "unknown": "Unknown state"
-        }
+        },
+        "kind": {
+          "DIRECT": "Direct sale",
+          "AUCTION": "Auction",
+          "unknown": "Unknown type"
+        },
+        "noPackage": "No package",
+        "replenishable": {
+          "yes": "Yes",
+          "no": "No"
+        },
+        "forbidden": "Your account cannot see the pools of this cohort (it needs llm.budget.read and an active teaching role or the administrator role).",
+        "unauthenticated": "Your session expired. Sign in again to see the Market pools.",
+        "failed": "We could not read the Market pools. The rest of the screen still applies.",
+        "noun": "pools"
       }
     }
   },
