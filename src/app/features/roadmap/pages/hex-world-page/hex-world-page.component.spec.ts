@@ -4646,6 +4646,21 @@ describe('HexWorldPageComponent — unit lookup failures (audit ERR-303, ERR-304
     expect(comp.lookupFailed()).toBe(false);
   });
 
+  it('shows not found for a malformed section id (400), with a way back to the archipelago', async () => {
+    const { comp, root } = await open(COURSE_SEED_ID, 'not-a-uuid', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('bad request'), { status: 400 })),
+      );
+    });
+
+    expect(comp.missing()).toBe(true);
+    expect(comp.lookupFailed()).toBe(false);
+    expect(root.textContent).toContain('Mundo no encontrado');
+    expect(root.querySelector('generic-empty-state a')?.textContent).toContain(
+      'Volver al archipiélago',
+    );
+  });
+
   it('says the lookup failed when the course list cannot be read and the unit is not in the route course', async () => {
     const { comp } = await open('', 'u1', port => {
       vi.spyOn(port, 'listCourses').mockReturnValue(

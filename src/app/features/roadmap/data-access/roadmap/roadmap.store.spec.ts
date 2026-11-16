@@ -1831,6 +1831,18 @@ describe('RoadmapStore', () => {
       expect(store.roadmap()).toBeNull();
     });
 
+    it('treats a plain 400 roadmap response as a malformed id, not a retryable failure', () => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => ({ status: 400, code: 'BAD_REQUEST' })),
+      );
+
+      store.open(OTHER_COURSE);
+
+      expect(store.roadmapStatus()).toBe('missing');
+      expect(store.roadmapMissing()).toBe(true);
+      expect(store.roadmap()).toBeNull();
+    });
+
     it('does not request progress without a group while the roadmap is still resolving', () => {
       const roadmapResponse = new Subject<Roadmap>();
       const getRoadmap = vi.spyOn(port, 'getRoadmap').mockReturnValue(roadmapResponse);
