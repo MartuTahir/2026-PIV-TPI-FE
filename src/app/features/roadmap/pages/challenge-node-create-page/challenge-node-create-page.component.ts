@@ -176,7 +176,6 @@ import { PrerequisiteFinderComponent } from '../../ui/prerequisite-finder/prereq
 import {
   prerequisiteOptionsForNewNode,
   prerequisiteOptionsOf,
-  type PrerequisiteSection,
 } from '../../domain/prerequisite-options';
 import {
   addDraftLeaf,
@@ -1165,8 +1164,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   });
   readonly prerequisiteMode = signal<PrerequisiteMode>('AND');
   /**
-   * The node is an exam (roadmap `EXAM`): it waits only for whole units, takes no lives and the
-   * roadmap asks it for a time per attempt, which a new challenge sets in «Reglas».
+   * The node is an exam (roadmap `EXAM`): it takes no lives and the roadmap asks it for a time per
+   * attempt, which a new challenge sets in «Reglas». Its prerequisites are free, like any challenge's:
+   * whole units, single nodes, both, or none (then it goes after the previous node).
    */
   readonly examMode = signal(false);
   /** An existing challenge skips «Reglas», so there is no time to give an exam. */
@@ -1176,13 +1176,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** An exam without time per attempt: the roadmap refuses it. */
   readonly examTimeMissing = computed(
     () => this.examOn() && !this.form.settings().timeLimitMinutes,
-  );
-  /**
-   * An exam without units: it would fall back to «after the previous node», a node rule an exam
-   * does not take. It waits for at least one whole unit instead.
-   */
-  readonly examUnitsMissing = computed(
-    () => this.examOn() && this.prerequisiteUnitIds().length === 0,
   );
   /** Always shown, so the card keeps its height; «any» only means something with two or more. */
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
@@ -1212,14 +1205,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly prerequisiteUnitIds = computed(() =>
     this.prerequisiteIds().filter(id => this.prerequisiteById().get(id)?.kind === 'section'),
   );
-  /** The tree the finder offers: an exam waits only for whole units, so their nodes are left out. */
-  readonly prerequisiteTree = computed(() => {
-    const sections = this.prerequisiteOptions().sections;
-    if (!this.examOn()) return sections;
-    const unitsOnly = (list: readonly PrerequisiteSection[]): PrerequisiteSection[] =>
-      list.map(section => ({ ...section, nodes: [], sections: unitsOnly(section.sections) }));
-    return unitsOnly(sections);
-  });
+  /** The tree the finder offers: units and their nodes, the same for a challenge and an exam. */
+  readonly prerequisiteTree = computed(() => this.prerequisiteOptions().sections);
   /** What the student has to finish first, in the order it was chosen. */
   readonly prerequisiteSummary = computed(() => {
     this.i18n.lang();
@@ -1259,12 +1246,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       : '';
   });
   readonly courseStepValid = computed(
-    () =>
-      !this.countError() &&
-      !this.windowError() &&
-      !this.fromError() &&
-      !this.examTimeMissing() &&
-      !this.examUnitsMissing(),
+    () => !this.countError() && !this.windowError() && !this.fromError() && !this.examTimeMissing(),
   );
 
   // ---- 4. The content: the quiz of a theoretical challenge, here; a practical one, in its editor.
@@ -2637,15 +2619,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.ruleDraft.update(draft => setDraftOp(draft, 0, this.prerequisiteMode()));
   }
 
-  /** An exam waits only for whole units: turning it on drops the challenges already chosen. */
+  /** Turning the exam on keeps the prerequisites already chosen, units and nodes alike. */
   setExamMode(on: boolean): void {
     if (on && !this.examAvailable()) return;
     this.examMode.set(on);
-    if (on) {
-      this.prerequisiteIds.update(ids =>
-        ids.filter(id => this.prerequisiteById().get(id)?.kind === 'section'),
-      );
-    }
   }
 
   setIconKey(value: string): void {
@@ -3187,12 +3164,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       );
     };
     // Recovery nodes never carry prerequisites.
-    const ids =
-      this.recoveryOnly() === '1'
-        ? []
-        : this.examOn()
-          ? this.prerequisiteUnitIds()
-          : this.prerequisiteIds();
+    const ids = this.recoveryOnly() === '1' ? [] : this.prerequisiteIds();
     // The page says «added» itself when everything is saved: the store stays silent.
     const silent = { silent: true };
     if (this.recoveryOnly() === '1') {
