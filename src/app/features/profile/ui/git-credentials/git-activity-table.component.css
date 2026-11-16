@@ -9,7 +9,12 @@
 }
 
 .pagination {
-  display: flex;
-  justify-content: center;
-  padding-block: var(--space-4);
+  /* Above the table: the page-size list opens upwards over its last rows. */
+  position: relative;
+  z-index: var(--z-dropdown);
+  padding-block: var(--space-3);
+}
+
+.pagination generic-pagination {
+  width: 100%;
 }
