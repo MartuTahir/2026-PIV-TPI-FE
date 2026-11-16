@@ -175,8 +175,10 @@ describe('TeacherPanelRiskSummaryComponent', () => {
     // GIVEN
     show();
 
-    // THEN: the donut is drawn at 240 px, which with its caption makes the 293 px of the block
+    // THEN: the donut is drawn at 240 px, which with its card and a caption of up to two lines
+    // makes the 314 px of the block, all of it taken by the view
     expect(chart().height()).toBe(240);
+    expect(element().querySelector<HTMLElement>('.chart-view')?.style.minBlockSize).toBe('314px');
 
     // WHEN the horizontal bars and the table take its place
     const pick = (label: string): void => {
@@ -190,9 +192,24 @@ describe('TeacherPanelRiskSummaryComponent', () => {
     // THEN: each keeps to that same height and scrolls inside it
     expect(
       element().querySelector<HTMLElement>('.dashboard-horizontal-chart')?.style.blockSize,
-    ).toBe('293px');
+    ).toBe('314px');
     pick('Tabla accesible');
-    expect(element().querySelector<HTMLElement>('.tpi-table-wrap')?.style.maxHeight).toBe('293px');
+    expect(element().querySelector<HTMLElement>('.tpi-table-wrap')?.style.maxHeight).toBe('314px');
+  });
+
+  it('riskChart_tableOfThreeLevels_reservesTheWholeHeightOfTheBlock', () => {
+    // GIVEN: the three levels, far fewer rows than the height of the block holds
+    show();
+
+    // WHEN the table takes the place of the donut
+    Array.from(element().querySelectorAll<HTMLButtonElement>('generic-segmented button'))
+      .find(button => oneLine(button) === 'Tabla accesible')
+      ?.click();
+    fixture.detectChanges();
+
+    // THEN: its region is as tall as the block, not as short as its three rows
+    expect(element().querySelectorAll('tbody tr').length).toBe(3);
+    expect(element().querySelector<HTMLElement>('.table-view')?.style.blockSize).toBe('314px');
   });
 
   it('riskChart_everyLevel_isNamedInWordsInTheLegendSoColorIsNotTheOnlyChannel', () => {
@@ -210,7 +227,11 @@ describe('TeacherPanelRiskSummaryComponent', () => {
       chart()
         .data()
         .map(slice => slice.color),
-    ).toEqual(['var(--accent-danger)', 'var(--accent-gold)', 'var(--accent-success)']);
+    ).toEqual([
+      'var(--accent-danger-fill)',
+      'var(--accent-gold-semantic-fill)',
+      'var(--accent-success-fill)',
+    ]);
     expect(stats().map(stat => stat.tone())).toEqual(['primary', 'danger', 'success']);
   });
 

@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, input, inject } from '@an
 import { ArcadeTone, GenericChartPoint, GenericStat } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { StaffHintComponent } from '../../../../../../core/ui/help-hint/staff-hint.component';
+
 import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { RiskLevel } from '../../../../data-access/reports.models';
 import {
@@ -11,28 +13,36 @@ import {
   countAtLevel,
 } from '../../data-access/teacher-panel.models';
 import { riskWords } from '../../data-access/teacher-panel.view';
-import { StaffHintComponent } from '../../../../../../core/ui/help-hint/staff-hint.component';
 
 /** Dictionary prefix of the summary. */
 const KEY = 'admin.teacherPanel.summary';
 
-/** Fill of each slice of the risk donut: the tone of its severity. */
+/**
+ * Fill of each slice of the risk donut: the tone of its severity, with the fill tokens the kit
+ * chart draws its own series with. The text tones are not fills: `--accent-gold` is the color of
+ * the text in the light themes, so a slice painted with it would be almost black.
+ */
 const LEVEL_COLORS: Readonly<Record<RiskLevel, string>> = {
-  RED: 'var(--accent-danger)',
-  YELLOW: 'var(--accent-gold)',
-  GREEN: 'var(--accent-success)',
+  RED: 'var(--accent-danger-fill)',
+  YELLOW: 'var(--accent-gold-semantic-fill)',
+  GREEN: 'var(--accent-success-fill)',
 };
 
-/** Fill of the slice of the students whose risk is not computed yet: no tone, it is no level. */
+/**
+ * Fill of the slice of the students whose risk is not computed yet: the neutral of the kit chart
+ * palette, no tone, it is no level. A slate grey beside the amber of the medium level in every
+ * theme, and the legend names each slice in words.
+ */
 const NOT_COMPUTED_COLOR = 'var(--text-muted)';
 
 /**
  * Height in px of the whole chart, under its heading, whichever view is shown. The donut is drawn
- * at 240 of them, centred, so it is large enough to read and does not grow with the screen, and
- * the other views (horizontal bars, accessible table) keep to the same height and scroll inside
- * it, so changing the view does not move what is under the chart.
+ * at 240 of them (the rest is its card and room for a caption of two lines), centred, so it is
+ * large enough to read and does not grow with the screen, and the other views (horizontal bars,
+ * accessible table) take the same height and scroll inside it, so changing the view does not move
+ * what is under the chart.
  */
-const CHART_HEIGHT = 293;
+const CHART_HEIGHT = 314;
 
 /** One card beside the donut: a figure, its name and what it means. */
 interface SummaryCard {
