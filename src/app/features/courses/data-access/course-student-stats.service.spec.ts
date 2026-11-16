@@ -26,6 +26,7 @@ describe('CourseStudentStatsService', () => {
 
   const balancesFailed = signal(false);
   const balancesLoading = signal(false);
+  const earlyPending = signal<ReadonlySet<string> | undefined>(undefined);
 
   const currentUserSignal = signal<{ id: string; role: string }>({
     id: 'u1',
@@ -39,6 +40,7 @@ describe('CourseStudentStatsService', () => {
   beforeEach(() => {
     balancesFailed.set(false);
     balancesLoading.set(false);
+    earlyPending.set(undefined);
     roadmapProgressMock.getCourseXp.mockReturnValue(
       of({
         totalXp: 151,
@@ -58,6 +60,7 @@ describe('CourseStudentStatsService', () => {
         {
           provide: AccountingService,
           useValue: {
+            pendingCourseIds: earlyPending,
             userAccounting: {
               hasValue: (): boolean => !balancesFailed(),
               isLoading: (): boolean => balancesLoading(),
@@ -119,6 +122,13 @@ describe('CourseStudentStatsService', () => {
     expect([...(service.pendingCourseIds() ?? [])]).toEqual(['cohort-2']);
 
     userAccountingSignal.set(previous);
+  });
+
+  it('takes the pending courses before the accounts finish loading', () => {
+    balancesLoading.set(true);
+    earlyPending.set(new Set(['cohort-3']));
+
+    expect([...(service.pendingCourseIds() ?? [])]).toEqual(['cohort-3']);
   });
 
   it('does not know the pending courses while the balances load, and takes none after a failure', () => {

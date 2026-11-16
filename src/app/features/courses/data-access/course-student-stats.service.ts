@@ -73,11 +73,17 @@ export class CourseStudentStatsService {
 
   /**
    * Courses whose enrollment still waits for approval, which the membership-protected services
-   * answer with 403. `undefined` until the first read settles, so a screen holds its own
-   * per-course reads instead of asking for a course that may be pending. When the read failed
-   * nothing is known to be pending and every course is read as usual.
+   * answer with 403. Known as soon as Course answers the cohorts and the enrollments, without
+   * waiting for the accounts. `undefined` until then, so a screen holds its own per-course reads
+   * instead of asking for a course that may be pending.
+   *
+   * When the balances fail before that (Course does not answer the cohorts), nothing is known to
+   * be pending and every course is read as usual: a pending one may then answer 403 again, which
+   * is better than hiding the validated ones.
    */
   readonly pendingCourseIds = computed<ReadonlySet<string> | undefined>(() => {
+    const known = this.accounting.pendingCourseIds();
+    if (known) return known;
     const balances = this.accounting.userAccounting;
     if (balances.hasValue()) return new Set(balances.value().pendingCourseIds);
     return balances.isLoading() ? undefined : new Set<string>();

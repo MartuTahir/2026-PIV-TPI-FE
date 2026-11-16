@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { skipErrorToast } from '../../../core/http';
@@ -10,8 +10,9 @@ import { LoggerService } from '../../../core/logger/logger.service';
 import { AccountingApiService } from './accounting-http/accounting-api.service';
 import { BackendAccountState } from './accounting-http/backend-accounting.dto';
 import { CourseBalance, CourseRef, UserAccounting } from './accounting.models';
-import { offeredCourses, pendingCohortIds } from './course-http/course-cohort-mapper';
+import { offeredCourses } from './course-http/course-cohort-mapper';
 import { CourseCohortsApiService } from './course-http/course-cohorts-api.service';
+import { pendingCohortIds } from './course-http/course-enrollment-status';
 import { CourseEnrollmentsApiService } from './course-http/course-enrollments-api.service';
 
 /**
@@ -49,6 +50,22 @@ export class AccountingService {
     stream: ({ params: userId }) => this.loadUserAccounting(userId),
   });
 
+  /** Pending courses of the last read, tagged with the user they belong to. */
+  private readonly pendingRead = signal<
+    { readonly userId: string; readonly ids: ReadonlySet<string> } | undefined
+  >(undefined);
+
+  /**
+   * Offered courses whose enrollment still waits for approval, known as soon as Course answers the
+   * cohorts and the enrollments: before the accounts are read, so a screen can start its own
+   * per-course reads without waiting for the slowest account. `undefined` until the first read of
+   * the signed-in user gets that far; a later refresh keeps the known set meanwhile.
+   */
+  readonly pendingCourseIds = computed<ReadonlySet<string> | undefined>(() => {
+    const read = this.pendingRead();
+    return read && read.userId === this.auth.currentUser()?.id ? read.ids : undefined;
+  });
+
   /**
    * Reads the balances again when they are already known or their last read failed.
    *
@@ -84,6 +101,12 @@ export class AccountingService {
       offered: this.cohorts.getMyCohorts().pipe(map(offeredCourses)),
       pending: this.loadPendingCohortIds(),
     }).pipe(
+      tap(({ offered, pending }) =>
+        this.pendingRead.set({
+          userId,
+          ids: new Set(offered.map(course => course.courseId).filter(id => pending.has(id))),
+        }),
+      ),
       switchMap(({ offered, pending }) => {
         const courses = offered.filter(course => !pending.has(course.courseId));
         const pendingCourseIds = offered

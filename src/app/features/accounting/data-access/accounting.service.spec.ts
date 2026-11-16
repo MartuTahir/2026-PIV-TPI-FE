@@ -194,6 +194,29 @@ describe('AccountingService', () => {
     });
   });
 
+  it('knows the pending courses while the accounts are still on their way', async () => {
+    getMyEnrollments.mockReturnValue(
+      of([enrollment('c-1', 'VALIDATED'), enrollment('c-2', 'PENDING')]),
+    );
+    getMyAccount.mockReturnValueOnce(new Subject<BackendAccountState>());
+    const service = await load(() => of([cohort('c-1', 'MSI'), cohort('c-2', 'Java')]));
+
+    expect(service.userAccounting.isLoading()).toBe(true);
+    expect([...(service.pendingCourseIds() ?? [])]).toEqual(['c-2']);
+  });
+
+  it('does not lend the pending courses of one user to the next one', async () => {
+    getMyEnrollments.mockReturnValue(of([enrollment('c-1', 'PENDING')]));
+    const service = await load(() => of([cohort('c-1', 'MSI')]));
+    expect([...(service.pendingCourseIds() ?? [])]).toEqual(['c-1']);
+
+    getMyEnrollments.mockReturnValue(new Subject<BackendCourseEnrollment[]>());
+    currentUser.set({ ...STUDENT, id: 's-2' });
+    TestBed.tick();
+
+    expect(service.pendingCourseIds()).toBeUndefined();
+  });
+
   it('never asks Accounting for a course whose enrollment is still pending', async () => {
     getMyEnrollments.mockReturnValue(
       of([enrollment('c-1', 'VALIDATED'), enrollment('c-2', 'PENDING')]),
