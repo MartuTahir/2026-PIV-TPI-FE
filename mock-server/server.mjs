@@ -182,6 +182,29 @@ if (SQL_ATTEMPTS_MOCK) {
   registerSqlAttemptMock(app, { requireSession });
 }
 
+// Public environment of the practical IDE, with the same shape as the real backend: the image, the
+// requirements the install script checks and the one-line commands of Windows and Linux. It is
+// public, so it goes before the launch fixtures that require a session.
+app.get('/api/practical-challenge/public/assessment/environment', (req, res) => {
+  const requested = String(req.query.lang ?? '')
+    .trim()
+    .toUpperCase();
+  const lang = ['ES', 'PT'].includes(requested) ? requested : 'EN';
+  res.json({
+    image_ref: `ghcr.io/example/tpi-preview@sha256:${'a'.repeat(64)}`,
+    requirements: {
+      minimum: { ram_gb: 8, disk_gb: 4, cpu_cores: 2 },
+      recommended: { ram_gb: 16, disk_gb: 15, cpu_cores: 4 },
+      docker_version: '24.0',
+      windows_build: 19044,
+    },
+    install_commands: {
+      windows: `irm 'https://preview.invalid/assessment/launch/install.ps1?lang=${lang}' | iex`,
+      linux: `curl -fsSL 'https://preview.invalid/assessment/launch/install.sh?lang=${lang}' | bash`,
+    },
+  });
+});
+
 if (process.env.PRACTICAL_LAUNCH_MOCK === '1') {
   registerPracticalLaunchMock(app, requireSession);
 }
