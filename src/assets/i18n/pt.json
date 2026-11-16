@@ -18871,7 +18871,7 @@
         "days30": "Últimos 30 dias"
       },
       "filtersLabel": "Filtros dos movimentos",
-      "searchPlaceholder": "Buscar aluno por nome…",
+      "searchPlaceholder": "Buscar aluno por nome ou matrícula…",
       "filter": {
         "chest": "Baús",
         "all": "Todos os tipos",

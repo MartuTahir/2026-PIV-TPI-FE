@@ -18871,7 +18871,7 @@
         "days30": "Últimos 30 días"
       },
       "filtersLabel": "Filtros de los movimientos",
-      "searchPlaceholder": "Buscar alumno por nombre…",
+      "searchPlaceholder": "Buscar alumno por nombre o legajo…",
       "filter": {
         "chest": "Cofres",
         "all": "Todos los tipos",

@@ -495,6 +495,22 @@ function fromItem(row: BackendStaffMovement, entry: BackendItemMovement): StaffM
 }
 
 /**
+ * The roster with the legajo of each account. Users holds the legajo of the account, the one the
+ * student and the teacher panel know; Cursos only has the one of the enrollment, which most
+ * enrollments lack, so it is the fallback while Users answers or when Users has none.
+ */
+export function withAccountLegajos(
+  roster: readonly StaffStudent[],
+  legajos: ReadonlyMap<string, string>,
+): StaffStudent[] {
+  if (!legajos.size) return [...roster];
+  return roster.map(student => {
+    const legajo = legajos.get(student.userId);
+    return legajo ? { ...student, studentNumber: legajo } : student;
+  });
+}
+
+/**
  * Most students one query asks for, in the movements and in the balances of a cohort. Both
  * endpoints take 100 (`CourseMovementsQuery.MAX_STUDENTS` and the size of a page of balances),
  * but each id travels as a repeated `student_id` in the URL, and the gateway keeps Netty's default
@@ -504,12 +520,16 @@ function fromItem(row: BackendStaffMovement, entry: BackendItemMovement): StaffM
 export const MAX_STUDENT_IDS = 75;
 
 /**
- * Students whose name contains `term`, ignoring case and accents. Not by legajo: Cursos leaves it
- * empty and Users does not show it to a professor; searching by it needs Accounting to read it.
+ * Students whose name or legajo contains `term`, ignoring case and accents. A student without a
+ * legajo is found by name only.
  */
 export function matchingStudents(roster: readonly StaffStudent[], term: string): StaffStudent[] {
   const needle = normalize(term);
-  return roster.filter(student => normalize(student.name ?? '').includes(needle));
+  return roster.filter(
+    student =>
+      normalize(student.name ?? '').includes(needle) ||
+      normalize(student.studentNumber ?? '').includes(needle),
+  );
 }
 
 /** Ids to ask for, up to what the endpoint takes. `undefined` for an empty term: no filter. */
