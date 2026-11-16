@@ -680,8 +680,8 @@ describe('weekly participation', () => {
     expect(weeklyChartName(rows, 'Alumnos activos por semana', i18n)).toBe(
       'Alumnos activos por semana: 02/11/2026 5, 09/11/2026 (parcial) 3',
     );
-    expect(weeklyChartCaption(rows, 'Alumnos activos por semana')).toBe(
-      'Alumnos activos por semana \u00B7 02/11/2026 \u2013 09/11/2026',
+    expect(weeklyChartCaption(rows, 'Alumnos activos por semana', i18n)).toBe(
+      'Alumnos activos por semana \u00B7 02/11/2026 \u2013 09/11/2026 (parcial)',
     );
     // The cards are about the whole week, with the pace at two decimals at most.
     expect(toWeeklyFigures(rows, i18n).map(figure => figure.value)).toEqual(['5', '12', '1,26']);
@@ -723,9 +723,34 @@ describe('weekly participation', () => {
     expect(toWeekRows(weeks, () => '2026')[0].shortLabel).toBe('2026');
   });
 
+  it('weeklyChartCaption_partialWeekAtEitherEnd_saysItInWordsAndWholeWeeksStayPlain', () => {
+    // GIVEN: a period that starts and ends inside a week, and one of whole weeks
+    const row = (week: string, label: string, partial: boolean): WeekRowView => ({
+      week,
+      label,
+      shortLabel: label.slice(0, 5),
+      activeStudents: 1,
+      attempts: 1,
+      pace: 1,
+      partial,
+    });
+    const both = [row('2026-10-26', '26/10/2026', true), row('2026-11-09', '09/11/2026', true)];
+    const whole = [row('2026-10-26', '26/10/2026', false), row('2026-11-02', '02/11/2026', false)];
+
+    // WHEN / THEN
+    expect(weeklyChartCaption(both, 'Active students per week', englishI18n())).toBe(
+      'Active students per week · 26/10/2026 (partial) – 09/11/2026 (partial)',
+    );
+    expect(weeklyChartCaption(whole, 'Alumnos activos por semana', spanishI18n())).toBe(
+      'Alumnos activos por semana · 26/10/2026 – 02/11/2026',
+    );
+  });
+
   it('weeklyChart_noWeeks_isCaptionedAndNamedByWhatItDrawsAlone', () => {
     // GIVEN / WHEN / THEN
-    expect(weeklyChartCaption([], 'Alumnos activos por semana')).toBe('Alumnos activos por semana');
+    expect(weeklyChartCaption([], 'Alumnos activos por semana', spanishI18n())).toBe(
+      'Alumnos activos por semana',
+    );
     expect(weeklyChartName([], 'Alumnos activos por semana', spanishI18n())).toBe(
       'Alumnos activos por semana',
     );

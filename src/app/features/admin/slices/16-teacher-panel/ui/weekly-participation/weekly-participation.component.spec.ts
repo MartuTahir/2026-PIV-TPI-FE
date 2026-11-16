@@ -3,6 +3,8 @@ import { By } from '@angular/platform-browser';
 
 import { GenericChart, GenericStat, GenericTooltip } from '@2026-p4-fe/ui';
 
+import { SystemSettingsService } from '../../../../../../core/config/system-settings';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import { InsightStatus, WeekRowView } from '../../data-access/course-insights';
@@ -135,6 +137,12 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
   const chartLabels = (): string[] =>
     Array.from(element().querySelectorAll('.weekly-chart .tpi-chart-label')).map(oneLine);
 
+  /** The name of the list of cards: the text of the element its `aria-labelledby` points to. */
+  const listName = (): string => {
+    const id = element().querySelector('.last-week-cards')?.getAttribute('aria-labelledby') ?? '';
+    return id === '' ? '' : oneLine(element().querySelector(`#${id}`));
+  };
+
   /** The cards of the last full week, in the order they are on screen. */
   const cards = (): HTMLElement[] =>
     Array.from(element().querySelectorAll<HTMLElement>('.last-week-cards > li'));
@@ -162,8 +170,12 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
 
       // THEN: a weekly series, oldest first, with a week of no activity kept as zero
       expect(chart()?.type()).toBe('line');
-      // The line leaves the room of its caption in the height of its block, 292 px in all.
+      // The line leaves the room of its card and of a caption of two lines in the height of its
+      // block, 313 px in all.
       expect(chart()?.height()).toBe(239);
+      expect(
+        element().querySelector<HTMLElement>('.weekly-chart .chart-view')?.style.minBlockSize,
+      ).toBe('313px');
       expect(chart()?.data()).toEqual([
         { label: '26/10', value: 6 },
         { label: '02/11', value: 0 },
@@ -197,11 +209,35 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
       // GIVEN / WHEN
       show('ready', TWELVE_WEEKS);
 
-      // THEN: it is the title of the chart, and where the year of the short labels is read
-      expect(chart()?.caption()).toBe('Alumnos activos por semana · 24/08/2026 – 09/11/2026');
-      expect(oneLine(element().querySelector('.weekly-chart figcaption'))).toBe(
-        'Alumnos activos por semana · 24/08/2026 – 09/11/2026',
+      // THEN: it is the title of the chart, where the year of the short labels is read and where
+      // the week in progress is said partial
+      expect(chart()?.caption()).toBe(
+        'Alumnos activos por semana · 24/08/2026 – 09/11/2026 (parcial)',
       );
+      expect(oneLine(element().querySelector('.weekly-chart figcaption'))).toBe(
+        'Alumnos activos por semana · 24/08/2026 – 09/11/2026 (parcial)',
+      );
+    });
+
+    it('chart_platformDefaultViewIsADonut_stillStartsAsALine', () => {
+      // GIVEN: the platform settings loaded with their default view, a donut (SYS-09)
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [TeacherPanelWeeklyParticipationComponent],
+        providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
+      });
+      const settings = TestBed.inject(SystemSettingsService);
+      expect(settings.isLoaded()).toBe(true);
+      expect(settings.settings().defaultChartType).toBe('donut');
+      fixture = TestBed.createComponent(TeacherPanelWeeklyParticipationComponent);
+
+      // WHEN
+      show('ready', TWELVE_WEEKS, 14);
+
+      // THEN: the weeks are drawn as a line, never added up in the centre of a donut; the share
+      // of the last full week beside it follows the default
+      expect(charts().map(found => found.type())).toEqual(['line', 'donut']);
+      expect(element().querySelector('.weekly-chart .tpi-chart-total')).toBeNull();
     });
 
     it('chart_name_announcesEveryWeekByItsFullDateAndThePartialOneInWords', () => {
@@ -263,20 +299,34 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
       expect(tableRows('.weekly-chart').length).toBe(TWELVE_WEEKS.length);
       expect(
         element().querySelector<HTMLElement>('.weekly-chart .tpi-table-wrap')?.style.maxHeight,
-      ).toBe('292px');
+      ).toBe('313px');
+      expect(
+        element().querySelector<HTMLElement>('.weekly-chart .table-view')?.style.blockSize,
+      ).toBe('313px');
     });
 
-    it('chart_partialWeek_isDrawnLikeTheOthersWithNoMarkNorNoteOnThePage', () => {
+    it('chart_partialWeek_isLabelledLikeTheOthersAndSaidPartialInTheVisibleCaption', () => {
       // GIVEN / WHEN: the last week of the period is partial
       show('ready', WEEKS, 14);
 
-      // THEN: only the name the line is announced with tells it apart
+      // THEN: its point keeps the short label of the others, and the caption under the line says
+      // in words that it is partial, so the drop is not read from the drawing alone
       expect(chartLabels()).toEqual(['26/10', '02/11', '09/11']);
-      expect(text()).not.toContain('parcial');
+      expect(oneLine(element().querySelector('.weekly-chart figcaption'))).toBe(
+        'Alumnos activos por semana · 26/10/2026 – 09/11/2026 (parcial)',
+      );
       expect(text()).not.toContain('*');
-      expect(element().querySelector('.weekly p:not(.tpi-sr-only), .weekly-note')).toBeNull();
-      expect(charts().some(found => found.caption().includes('parcial'))).toBe(false);
+      expect(element().querySelector('.weekly-note')).toBeNull();
+      expect(donut()?.caption()).not.toContain('parcial');
       expect(chartName()).toContain('09/11/2026 (parcial) 4');
+    });
+
+    it('chart_wholeWeeksOnly_saysNothingPartialInTheCaption', () => {
+      // GIVEN / WHEN: every week of the period is whole
+      show('ready', FULL_WEEKS);
+
+      // THEN
+      expect(chart()?.caption()).toBe('Alumnos activos por semana · 19/10/2026 – 02/11/2026');
     });
 
     it('chart_ready_hasNoTableNorDetailBesideItUntilTheTableViewIsPicked', () => {
@@ -299,7 +349,35 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
         { label: 'Con actividad', value: 9, color: 'var(--accent-primary-fill)' },
         { label: 'Sin actividad', value: 5, color: 'var(--text-muted)' },
       ]);
-      expect(donut()?.height()).toBeUndefined();
+    });
+
+    it('donut_everyView_keepsTheHeightOfTheLineSoNothingUnderItMoves', () => {
+      // GIVEN / WHEN: 14 students in the course, 9 of them active in the last full week
+      show('ready', FULL_WEEKS, 14);
+
+      // THEN: drawn as tall as the line, in a view of the same 313 px
+      expect(donut()?.height()).toBe(239);
+      expect(
+        element().querySelector<HTMLElement>('.weekly-donut .chart-view')?.style.minBlockSize,
+      ).toBe('313px');
+
+      // WHEN: its two rows take the place of the drawing
+      pickView('.weekly-donut', 'Tabla accesible');
+
+      // THEN: the table keeps the whole height instead of shrinking to its rows
+      expect(tableRows('.weekly-donut').length).toBe(2);
+      expect(
+        element().querySelector<HTMLElement>('.weekly-donut .table-view')?.style.blockSize,
+      ).toBe('313px');
+
+      // WHEN: the horizontal bars take it
+      pickView('.weekly-donut', 'Horizontal');
+
+      // THEN
+      expect(
+        element().querySelector<HTMLElement>('.weekly-donut .dashboard-horizontal-chart')?.style
+          .blockSize,
+      ).toBe('313px');
     });
 
     it('donut_viewSelector_offersTheDrawingsAndTheTableWithWhoTookPartAndWhoDidNot', () => {
@@ -471,7 +549,8 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
 
       // THEN: the cards come first in the page, the line next and the donut last
       const [first, second] = Array.from(element().querySelectorAll('.weekly > *'));
-      expect(first.classList.contains('last-week-cards')).toBe(true);
+      expect(first.classList.contains('last-week')).toBe(true);
+      expect(first.querySelector('.last-week-cards')).not.toBeNull();
       expect(second.classList.contains('weekly-charts')).toBe(true);
       const [line, share] = Array.from(second.children);
       expect(line.querySelector('generic-chart')).not.toBeNull();
@@ -480,18 +559,19 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
   });
 
   describe('cards of the last full week', () => {
-    it('cards_ready_areANamedListOfThreeFiguresOfTheLastFullWeek', () => {
+    it('cards_ready_areAListOfThreeFiguresNamedByAVisibleLineWithTheirWeek', () => {
       // GIVEN / WHEN
       show('ready', FULL_WEEKS);
 
-      // THEN: the week is the name of the list, not a line of text above the cards
+      // THEN: one short line above the cards says which week they are about, and names the list
       const list = element().querySelector('ul.last-week-cards');
-      expect(list?.getAttribute('aria-label')).toBe(
-        'Última semana completa: Semana del 02/11/2026',
-      );
-      expect(text()).not.toContain('Última semana completa');
-      expect(text()).not.toContain('Semana del');
-      expect(list?.previousElementSibling).toBeNull();
+      const nameLine = list?.previousElementSibling;
+      expect(nameLine?.tagName.toLowerCase()).toBe('generic-text');
+      expect(oneLine(nameLine)).toBe('Última semana completa: Semana del 02/11/2026');
+      expect(list?.getAttribute('aria-labelledby')).toBe(nameLine?.id);
+      expect(nameLine?.id).toMatch(/^weekly-last-week-\d+$/);
+      expect(listName()).toBe('Última semana completa: Semana del 02/11/2026');
+      expect(list?.hasAttribute('aria-label')).toBe(false);
       expect(cardFigures().map(([label]) => label)).toEqual([
         'Alumnos activos',
         'Intentos',
@@ -516,9 +596,7 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
       show('ready', WEEKS);
 
       // THEN: the cards are about the full week before it, not about the one in progress
-      expect(element().querySelector('.last-week-cards')?.getAttribute('aria-label')).toBe(
-        'Última semana completa: Semana del 02/11/2026',
-      );
+      expect(listName()).toBe('Última semana completa: Semana del 02/11/2026');
       expect(cardFigures()).toEqual([
         ['Alumnos activos', '0', '−6 vs. la anterior'],
         ['Intentos', '0', '−30 vs. la anterior'],
@@ -551,9 +629,7 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
         ['Intentos', 'Sin datos', ''],
         ['Ritmo de resolución', 'Sin datos', ''],
       ]);
-      expect(element().querySelector('.last-week-cards')?.getAttribute('aria-label')).toBe(
-        'Última semana completa',
-      );
+      expect(listName()).toBe('Última semana completa');
     });
 
     it('cards_weeksReadAgain_followTheNewLastFullWeek', () => {

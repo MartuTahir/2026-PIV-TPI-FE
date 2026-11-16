@@ -13,6 +13,15 @@
   gap: var(--space-4);
 }
 
+/* The line that says which week the cards are about, over the cards. Beside the charts the cards
+   take the rest of the height of the row. */
+.last-week {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
 /* The cards, loose and all of the same size, one per row. */
 .last-week-cards {
   display: grid;
@@ -47,9 +56,9 @@
 /* The line and the donut side by side while each has room to be read, one under the other when
    it has not. Without the donut the line takes the whole of the row.
 
-   The charts keep their own height (the kit draws them at a fixed proportion, with the caption
-   right under the drawing): they are never stretched to a taller column of cards, which would
-   leave an empty band under the caption. Beside the cards, the cards are the ones that stretch. */
+   The charts keep their own fixed height, the same in every view: they are never stretched to a
+   taller column of cards, which would leave an empty band under the caption. Beside the cards,
+   the cards are the ones that stretch. */
 .weekly-charts {
   display: grid;
   align-self: start;
@@ -58,63 +67,16 @@
   min-width: 0;
 }
 
-/* Each chart fills its cell. The size of the text of the line follows the width of its block, so
-   the block is the container the steps below are measured against, and the body inside it carries
-   the size.
-
-   The line of the kit scales with its width, text included, so when it is alone on a wide row the
-   figures of its axis and the days under its points come out far larger than the rest of the
-   page. The size of that text follows the width of the chart in steps, from the kit size (11
-   units of the drawing) on a narrow chart down to less than half of it on the widest, so on
-   screen it stays between 13 and 21 px or so instead of growing past 40. */
+/* Each chart fills its cell. The text of the kit chart keeps its own size: the fixed height of the
+   drawing caps how much it grows on a wide row. */
 .weekly-chart {
   display: grid;
   min-width: 0;
-  container: weekly-chart / inline-size;
-}
-
-.weekly-chart-body {
-  min-width: 0;
-
-  --weekly-chart-text: 11px;
 }
 
 .weekly-donut {
   display: block;
   min-width: 0;
-}
-
-@container weekly-chart (width >= 28rem) {
-  .weekly-chart-body {
-    --weekly-chart-text: 9px;
-  }
-}
-
-@container weekly-chart (width >= 36rem) {
-  .weekly-chart-body {
-    --weekly-chart-text: 7.5px;
-  }
-}
-
-@container weekly-chart (width >= 48rem) {
-  .weekly-chart-body {
-    --weekly-chart-text: 6.5px;
-  }
-}
-
-@container weekly-chart (width >= 64rem) {
-  .weekly-chart-body {
-    --weekly-chart-text: 5px;
-  }
-}
-
-/* GenericChart has no input for the size of its text, and its SVG is drawn inside the kit
-   component, hence this one deep selector, on the line only: the category labels and the ticks
-   of the value axis. The value is in units of the drawing (viewBox), not a font size of the
-   page.
-   ui-review: UI-004; GenericChart has no input for the size of its text. */
-.weekly-chart-body ::ng-deep :is(.tpi-chart-label, .tpi-chart-tick) {
-  font-size: var(--weekly-chart-text);
 }
 
 /* The layouts by width go last, so they win over the single column above.

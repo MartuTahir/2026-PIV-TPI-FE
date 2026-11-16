@@ -5,11 +5,13 @@ import {
   GenericStat,
   GenericTableColumn,
   GenericTableRow,
+  GenericText,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
+import { StaffHintComponent } from '../../../../../../core/ui/help-hint/staff-hint.component';
 
+import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import {
   InsightStatus,
   WeekRowView,
@@ -21,18 +23,26 @@ import {
   weeklyChartCaption,
   weeklyChartName,
 } from '../../data-access/course-insights';
-import { StaffHintComponent } from '../../../../../../core/ui/help-hint/staff-hint.component';
 import { TeacherPanelInsightBlockComponent } from '../insight-block/insight-block.component';
 
 /** Dictionary prefix of the block. */
 const KEY = 'admin.teacherPanel.insights.weekly';
 
 /**
- * Height in pixels of the line and of the other views of it: the kit draws the line about this
- * tall, so the horizontal bars and the table of the twelve weeks keep to it and scroll inside it
- * instead of pushing down the blocks under them when the view changes.
+ * Height in pixels of the line, of the donut beside it and of every other view of them: the
+ * drawing is 239 px tall (the rest is the card of the kit chart and room for a caption of two
+ * lines), and the horizontal bars and the tables take the same height and scroll inside it, so
+ * neither changing the view nor the two charts side by side move the blocks under them.
+ *
+ * The text of the kit chart is set in units of its drawing (viewBox 300 x 160, 11 units), so it
+ * scales with the drawing: at 239 px the scale stops at 239 / 160 (about 1.49, some 16 px of
+ * text) from a drawing about 448 px wide on, and below that width it follows the width (some
+ * 10 px on the narrowest column of 18rem).
  */
-const WEEKLY_CHART_HEIGHT = 292;
+const WEEKLY_CHART_HEIGHT = 313;
+
+/** Ids of the visible name of each list of cards, one per block on the page. */
+let nextLabelId = 0;
 
 /** Fill of the students who took part: the accent the kit draws its series with, like the line. */
 const ACTIVE_COLOR = 'var(--accent-primary-fill)';
@@ -70,17 +80,19 @@ interface ParticipationDonut {
  * who had activity and who had not, the course in its centre. The donut needs the size of the
  * course, which the page knows; without it, or without a full week, the line takes its room.
  *
- * Which week the cards are about is the name of their list; it is not written on the page. A
- * week the period only holds a part of is drawn and labelled like the others (only the name the
- * line is announced with says it is partial) and is never the week of the cards nor of the donut.
- * Without data (loading, empty, denied, failed) the block is one card as wide as the row that
- * says so.
+ * Which week the cards are about is written above them, a short line that is also the name of
+ * their list. A week the period only holds a part of is drawn and labelled like the others under
+ * its point, is said partial in words in the caption of the line, in its table and in the name it
+ * is announced with, and is never the week of the cards nor of the donut. The line always starts
+ * as a line: the platform default view (SYS-09) is categorical and would add up the weeks. Without
+ * data (loading, empty, denied, failed) the block is one card as wide as the row that says so.
  */
 @Component({
   selector: 'app-teacher-panel-weekly-participation',
   imports: [
     DashboardAccessibleChartComponent,
     GenericStat,
+    GenericText,
     StaffHintComponent,
     TeacherPanelInsightBlockComponent,
     TPipe,
@@ -109,12 +121,18 @@ export class TeacherPanelWeeklyParticipationComponent {
 
   protected readonly chartHeight = WEEKLY_CHART_HEIGHT;
 
+  /** Id of the visible line that names the list of cards. */
+  protected readonly lastWeekLabelId = `weekly-last-week-${nextLabelId++}`;
+
   protected readonly points = computed(() => toWeeklyChartPoints(this.weeks()));
 
-  /** Visible caption of the line: what it draws and the days it goes from and to, year included. */
+  /**
+   * Visible caption of the line: what it draws and the days it goes from and to, year included, a
+   * partial week at either end said in words.
+   */
   protected readonly chartCaption = computed(() => {
     this.i18n.lang();
-    return weeklyChartCaption(this.weeks(), this.i18n.t(`${KEY}.chartCaption`));
+    return weeklyChartCaption(this.weeks(), this.i18n.t(`${KEY}.chartCaption`), this.i18n);
   });
 
   /**
@@ -180,8 +198,8 @@ export class TeacherPanelWeeklyParticipationComponent {
   });
 
   /**
-   * Accessible name of the list of cards: that they are about the last full week, and which one
-   * when the period holds one. It is not written on the page.
+   * Line above the cards, also the name of their list: that they are about the last full week,
+   * and which one when the period holds one.
    */
   protected readonly lastWeekName = computed(() => {
     this.i18n.lang();

@@ -582,9 +582,9 @@ function withoutYear(day: string, isoDate: string): string {
 
 /**
  * Points of the weekly chart: the active students of every week under a short label (the day
- * without its year), so every week has one. A partial week is labelled like any other: only the
- * name the chart is announced with says it is partial. A week without a value is left out instead
- * of being drawn as zero.
+ * without its year), so every week has one. A partial week is labelled like any other: the
+ * caption of the chart, its table and the name it is announced with say it is partial. A week
+ * without a value is left out instead of being drawn as zero.
  */
 export function toWeeklyChartPoints(weeks: readonly WeekRowView[]): GenericChartPoint[] {
   return weeks.flatMap(week =>
@@ -594,21 +594,33 @@ export function toWeeklyChartPoints(weeks: readonly WeekRowView[]): GenericChart
 
 /**
  * Caption of the weekly chart with the days it goes from and to, year included: the labels under
- * its points are short, so the year is read here.
+ * its points are short, so the year is read here. A week at either end the period only holds a
+ * part of (the one in progress, as a rule) is said partial in words, so the drop of its point is
+ * not read as a drop in participation without relying on color or on the table.
  *
  * @param weeks weeks of the period, oldest first
  * @param caption what the chart draws, already translated
+ * @param i18n translation port
  */
-export function weeklyChartCaption(weeks: readonly WeekRowView[], caption: string): string {
+export function weeklyChartCaption(
+  weeks: readonly WeekRowView[],
+  caption: string,
+  i18n: I18nPort,
+): string {
   const first = weeks.at(0);
   const last = weeks.at(-1);
-  return first && last ? `${caption} \u00B7 ${first.label} \u2013 ${last.label}` : caption;
+  if (!first || !last) {
+    return caption;
+  }
+  const day = (week: WeekRowView): string =>
+    week.partial ? i18n.t(`${KEY}.weekly.chartPartial`, { date: week.label }) : week.label;
+  return `${caption} \u00B7 ${day(first)} \u2013 ${day(last)}`;
 }
 
 /**
  * The weekly chart as it is announced: what it draws and every week by its full date with its
  * active students, a partial week said in words. It is the text alternative of the line, so it
- * does not use the short labels, and it is the only place a partial week is told apart.
+ * does not use the short labels.
  *
  * @param weeks weeks of the period, oldest first
  * @param caption what the chart draws, already translated

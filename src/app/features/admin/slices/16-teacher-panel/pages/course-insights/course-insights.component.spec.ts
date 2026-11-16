@@ -7,10 +7,10 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericChart } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
-import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
+import { GenericChart } from '@2026-p4-fe/ui';
+
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import {
   SystemSettingsStub,
@@ -149,11 +149,20 @@ describe('TeacherPanelCourseInsightsComponent', () => {
   const settingsStub = (): SystemSettingsStub =>
     TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
 
-  /** The type of chart the block asks for in each of its charts, in the order they are on screen. */
-  const requestedChartTypes = (): string[] =>
+  /**
+   * The type the kit draws each chart of the weekly block with, in the order they are on screen:
+   * what the teacher sees first, after the platform default view (SYS-09) has had its say.
+   */
+  const drawnChartTypes = (): string[] =>
     fixture.debugElement
-      .queryAll(By.directive(DashboardAccessibleChartComponent))
-      .map(chart => (chart.componentInstance as DashboardAccessibleChartComponent).chartType());
+      .queryAll(By.directive(GenericChart))
+      .map(chart => (chart.componentInstance as GenericChart).type());
+
+  /** Which week the cards are about, as the line above them says it. */
+  const lastWeekLine = (): string =>
+    (weeklyBlock().querySelector('.last-week generic-text')?.textContent ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
 
   function openCourse(courseId = 'CURS-1'): void {
     fixture.componentRef.setInput('courseId', courseId);
@@ -283,9 +292,7 @@ describe('TeacherPanelCourseInsightsComponent', () => {
     expect(chart.data().map(point => point.value)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 5]);
     // The cards are about the last whole week (2 November), against the week before, which had
     // no activity; the week in progress (5 students, 21 attempts, pace 1,5) is not their week.
-    expect(weeklyBlock().querySelector('.last-week-cards')?.getAttribute('aria-label')).toBe(
-      'Última semana completa: Semana del 02/11/2026',
-    );
+    expect(lastWeekLine()).toBe('Última semana completa: Semana del 02/11/2026');
     expect(weeklyCards()).toEqual([
       ['Alumnos activos', '7', '+7 vs. la anterior'],
       ['Intentos', '33', '+33 vs. la anterior'],
@@ -300,10 +307,12 @@ describe('TeacherPanelCourseInsightsComponent', () => {
     // WHEN
     await answerBoth(answerWith([]), WEEKS);
 
-    // THEN: the week of 2 November (7 active), not the one in progress (5)
-    // The block asks for a line and a donut; the view each one starts in is the platform default
-    // (SYS-09), so what is checked is what the block asks for.
-    expect(requestedChartTypes()).toEqual(['line', 'donut']);
+    // THEN: the week of 2 November (7 active), not the one in progress (5). The settings are
+    // loaded with the default view of the platform, a donut (SYS-09): the share follows it, the
+    // weeks are still drawn as a line.
+    expect(settingsStub().isLoaded()).toBe(true);
+    expect(settingsStub().settings().defaultChartType).toBe('donut');
+    expect(drawnChartTypes()).toEqual(['line', 'donut']);
     const donut = fixture.debugElement
       .queryAll(By.directive(GenericChart))
       .map(chart => chart.componentInstance as GenericChart)[1];
@@ -318,11 +327,12 @@ describe('TeacherPanelCourseInsightsComponent', () => {
     // GIVEN / WHEN: nobody told the block how many students the course has
     await answerBoth(answerWith([]), WEEKS);
 
-    // THEN
-    expect(requestedChartTypes()).toEqual(['line']);
+    // THEN: a line, even with the default view of the platform loaded as a donut (SYS-09)
+    expect(settingsStub().settings().defaultChartType).toBe('donut');
+    expect(drawnChartTypes()).toEqual(['line']);
   });
 
-  it('insights_weekInProgress_isLabelledLikeTheOthersAndSaidPartialOnlyInTheNameOfTheChart', async () => {
+  it('insights_weekInProgress_isLabelledLikeTheOthersAndSaidPartialInTheCaption', async () => {
     // GIVEN / WHEN: the period ends on a Tuesday, in the week of Monday 9 November
     await answerBoth(answerWith([]), WEEKS);
 
@@ -339,9 +349,9 @@ describe('TeacherPanelCourseInsightsComponent', () => {
     const name =
       weeklyBlock().querySelector('.weekly-chart[role="group"]')?.getAttribute('aria-label') ?? '';
     expect(name).toContain('02/11/2026 7, 09/11/2026 (parcial) 5');
-    expect(chart.caption()).toContain('09/11/2026');
-    // No note nor mark about the partial week on the page.
-    expect(textOf(weeklyBlock())).not.toContain('parcial');
+    // The caption under the line says it on screen, in words.
+    expect(chart.caption()).toBe('Alumnos activos por semana · 24/08/2026 – 09/11/2026 (parcial)');
+    expect(textOf(weeklyBlock())).toContain('09/11/2026 (parcial)');
   });
 
   it('insights_sameFailureRate_putTheChallengeMoreStudentsTriedFirst', async () => {
@@ -413,9 +423,7 @@ describe('TeacherPanelCourseInsightsComponent', () => {
     await answerBoth(answerWith([]), weeks);
 
     // THEN: the week of 9 November is not compared with a whole one as if it had dropped
-    expect(weeklyBlock().querySelector('.last-week-cards')?.getAttribute('aria-label')).toBe(
-      'Última semana completa: Semana del 02/11/2026',
-    );
+    expect(lastWeekLine()).toBe('Última semana completa: Semana del 02/11/2026');
     expect(weeklyCards()[0]).toEqual(['Alumnos activos', '7', '+7 vs. la anterior']);
   });
 
