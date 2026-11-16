@@ -2,12 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   afterRenderEffect,
   computed,
   effect,
   inject,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { HttpContext } from '@angular/common/http';
@@ -48,6 +50,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { pollEvery } from '../../../../../core/utils/poll-every';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
 import { aiUsageVerdictOf } from '../../data-access/ai-usage-feedback.rules';
 import { AccountingApiService } from '../../../../accounting/data-access/accounting-http/accounting-api.service';
@@ -149,6 +152,9 @@ import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.c
 
 /** How often a pending re-correction is asked again. */
 const REGRADE_POLL_MS = 5000;
+
+/** How often a result that is still pending is read again: a correction lands while the page is open. */
+const RESULT_POLL_MS = 5000;
 
 /** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
 export type ReviewView =
@@ -299,6 +305,7 @@ export class PracticalReviewPageComponent {
   protected readonly help = PRACTICAL_REVIEW_HELP_TOPICS;
   protected readonly challengeType = ChallengeType;
   private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(AttemptFeedbackService);
   private readonly httpService = inject(HttpGenericService);
@@ -838,6 +845,39 @@ export class PracticalReviewPageComponent {
       default:
         return 'notCorrected';
     }
+  });
+
+  /**
+   * States that a correction or an Accounting settlement is about to change on its own. A result
+   * hidden by the teacher or a life outcome that could not be confirmed can stay so indefinitely,
+   * so they are not read again on a timer.
+   */
+  private readonly resultPending = computed(() => {
+    const view = this.view();
+    return view === 'notCorrected' || view === 'lifePending';
+  });
+
+  /**
+   * Reads a pending result again while the page is open: the teacher grades, or Accounting settles,
+   * on another screen. The poll runs only while the result is pending. The review cache only keeps
+   * available reviews, so a pending one is really read again.
+   */
+  private readonly resultPoll = effect(onCleanup => {
+    if (!this.resultPending()) return;
+    const stop = untracked(() =>
+      pollEvery(
+        () => {
+          this.review.reload();
+          if (this.lifeOutcomeTarget()) this.lifeOutcomeResource.reload();
+        },
+        {
+          intervalMs: RESULT_POLL_MS,
+          isBusy: () => this.review.isLoading() || this.lifeOutcomeResource.isLoading(),
+          injector: this.injector,
+        },
+      ),
+    );
+    onCleanup(stop);
   });
 
   /** Teachers can inspect a saved delivery before grading; students still need a visible grade. */

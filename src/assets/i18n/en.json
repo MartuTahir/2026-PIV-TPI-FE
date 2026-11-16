@@ -25071,7 +25071,6 @@
         "correct": "Correct",
         "noun": "attempts",
         "range": "Showing {{ from }}–{{ to }} of {{ total }} attempts",
-        "partial": "The attempts of some challenges could not be read: the list may be incomplete.",
         "error": {
           "title": "The pending corrections could not be loaded",
           "description": "Try again in a few moments."
