@@ -17,7 +17,6 @@ import {
   GenericDisclosure,
   GenericEmptyState,
   GenericSkeleton,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
@@ -31,7 +30,7 @@ import { CohortParticipant } from '../../../../courses/data-access/cohort-partic
 import { CohortParticipantsService } from '../../../../courses/data-access/cohort-participants.service';
 import { ChallengeHistoryEntry } from '../../data-access/content-catalog.models';
 import { QUIZ_RETURNS, quizReturnUrl } from '../../data-access/quiz-links';
-import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { entryDetail, entryTitle, restoredEntry } from './quiz-history-detail';
 import { formatCents, gradeScaleOf, toScaleCents } from '../../data-access/grade-scale';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
@@ -73,16 +72,16 @@ function personName(person: CohortParticipant): string {
     GenericDisclosure,
     GenericEmptyState,
     GenericSkeleton,
-    GenericTitle,
-    BackLinkComponent,
+    PageComponent,
     TPipe,
   ],
   template: `
     <section class="history-page" [attr.aria-busy]="history.isLoading() || restoring()">
-      <header>
-        <app-back-link [to]="backTree()" [label]="backLabelKey | t" />
-        <generic-title [level]="1">{{ 'quizHistory.title' | t }}</generic-title>
-      </header>
+      <app-page
+        [title]="'quizHistory.title' | t"
+        [backLink]="backTree()"
+        [backLabel]="backLabelKey | t"
+      />
       <p class="tpi-sr-only" role="status">
         @if (history.isLoading()) {
           {{ 'quizHistory.loading' | t }}
