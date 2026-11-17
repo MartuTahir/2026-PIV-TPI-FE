@@ -7,6 +7,7 @@ import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details
 import { MyAttempt } from '../../data-access/my-attempts.models';
 import {
   Correction,
+  DimensionResult,
   FeedbackItem,
   MotorAttemptResult,
   MotorAttemptReview,
@@ -1061,6 +1062,82 @@ describe('resultBreakdown', () => {
     expect(rubricView(base)?.weights.map(w => w.dimension)).not.toContain('CUSTOM_CRITERIA');
     const withBlock = rubricView({ ...base, weights: { ...base.weights, customCriteria: 10 } });
     expect(withBlock?.weights.at(-1)).toEqual({ dimension: 'CUSTOM_CRITERIA', weight: 10 });
+  });
+});
+
+describe('resultBreakdown static evidence, descriptions and reasons', () => {
+  const staticRow = (
+    overrides: Partial<DimensionResult> & { dimension: string },
+  ): DimensionResult => ({
+    source: 'STATIC',
+    state: 'COMPLETED',
+    subScore: 84.02,
+    weight: 30,
+    contribution: 25.2,
+    ...overrides,
+  });
+
+  it('keeps the metrics and a zero issue count of clean code, which is not "not measured"', () => {
+    const data = correction({
+      dimensions: [
+        staticRow({
+          dimension: 'COMPLEXITY',
+          description: 'Complejidad estructural de tu código.',
+          evidence: { cyclomaticComplexity: 6, maxNestingDepth: 2, issueCount: 0 },
+        }),
+        staticRow({ dimension: 'STYLE', subScore: 100, evidence: { issueCount: 0 } }),
+      ],
+    });
+    const [complexity, style] = resultBreakdown(data, result())?.rows ?? [];
+    expect(complexity.cyclomaticComplexity).toBe(6);
+    expect(complexity.maxNestingDepth).toBe(2);
+    expect(complexity.issueCount).toBe(0);
+    expect(complexity.description).toBe('Complejidad estructural de tu código.');
+    expect(style.issueCount).toBe(0);
+    expect(style.cyclomaticComplexity).toBeNull();
+    expect(style.description).toBeNull();
+  });
+
+  it('reads a correction written before these fields as not measured, without inventing zeros', () => {
+    const data = correction({
+      dimensions: [staticRow({ dimension: 'COMPLEXITY' }), staticRow({ dimension: 'STYLE' })],
+    });
+    for (const row of resultBreakdown(data, result())?.rows ?? []) {
+      expect(row.cyclomaticComplexity).toBeNull();
+      expect(row.maxNestingDepth).toBeNull();
+      expect(row.issueCount).toBeNull();
+      expect(row.reason).toBeNull();
+      expect(row.description).toBeNull();
+    }
+  });
+
+  it('keeps a reason it knows and ignores a code of a newer back', () => {
+    const data = correction({
+      dimensions: [
+        staticRow({
+          dimension: 'COMPLEXITY',
+          state: 'NOT_APPLICABLE',
+          subScore: null,
+          reason: 'NO_STATIC_ANALYZER',
+        }),
+        staticRow({
+          dimension: 'STYLE',
+          state: 'NOT_APPLICABLE',
+          subScore: null,
+          reason: 'SOMETHING_NEW',
+        }),
+      ],
+    });
+    const [complexity, style] = resultBreakdown(data, result())?.rows ?? [];
+    expect(complexity.reason).toBe('NO_STATIC_ANALYZER');
+    expect(style.reason).toBeNull();
+  });
+
+  it('treats a blank description as absent so the dictionary text can take over', () => {
+    const data = correction({
+      dimensions: [staticRow({ dimension: 'STYLE', description: '   ' })],
+    });
+    expect(resultBreakdown(data, result())?.rows[0].description).toBeNull();
   });
 });
 

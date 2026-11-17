@@ -1633,7 +1633,11 @@
         "generic": "The AI use of this attempt was not evaluated.",
         "withReason": "The AI use was not evaluated: {{ reason }}.",
         "reasons": {
-          "NO_CHAT": "the attempt had no conversation with the tutor"
+          "NO_CHAT": "the attempt had no conversation with the tutor",
+          "NO_USABLE_TUTOR_RESPONSE": "the tutor gave no responses that could be evaluated",
+          "AI_NOT_ALLOWED": "AI use was not allowed in this attempt",
+          "EVALUATION_FAILED": "the automatic evaluation could not be completed",
+          "EVALUATION_TIMED_OUT": "the evaluation took too long and was not completed"
         }
       },
       "title": "AI-use evaluation",
@@ -1978,6 +1982,12 @@
       "whatIsEvaluated": "What is evaluated",
       "howToScoreMore": "How to score higher",
       "noEvidence": "The correction reported no details for this evaluation.",
+      "reason": {
+        "WEIGHT_ZERO": "This evaluation does not add to the score: the rubric gave it weight 0.",
+        "PARSE_FAILURE": "We could not read all of the submitted code to analyze it, so this evaluation may be partial or have no score.",
+        "STATIC_ANALYSIS_UNAVAILABLE": "The automatic analysis was not available for this submission.",
+        "NO_STATIC_ANALYZER": "This language has no automatic analysis, so this evaluation does not apply."
+      },
       "xpExact": "XP per row before applying adjustments and the item boost.",
       "showMore": "Show {{ count }} more",
       "lines": {
@@ -1989,7 +1999,10 @@
         "suiteNotApproved": "not passed",
         "avgTime": "Average execution time: {{ value }} ms.",
         "avgRam": "Average memory: {{ value }}.",
-        "timeouts": "{{ count }} cases ran out of time."
+        "timeouts": "{{ count }} cases ran out of time.",
+        "complexityMetrics": "Cyclomatic complexity (average per function): {{ cyclomatic }} · Maximum nesting: {{ nesting }}.",
+        "complexityClean": "No complexity findings.",
+        "styleClean": "No problems in the style checks."
       },
       "components": {
         "title": "Components",
