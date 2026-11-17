@@ -186,6 +186,7 @@ describe('QuizHistoryPageComponent', () => {
     const crumb = crumbFor({ courseCohortId: cohortId, returnUrl: steps, returnTo: 'content' });
 
     expect(crumb?.path).toBe(steps);
+    expect(crumb?.label).toBe('Volver a la edición del desafío');
   });
 
   function render(entries: ChallengeHistoryEntry[]): HTMLElement {
