@@ -30,9 +30,13 @@ export interface CardTypeWire {
 export interface ProfileLimitsWire {
   readonly default_timeout_sec: number;
   readonly max_timeout_sec: number;
+  /** Smallest timeout the profile can run its tests with; absent in older Sandbox versions. */
+  readonly min_timeout_sec?: number;
   readonly timeout_options_sec: readonly number[];
   readonly default_memory_mb: number;
   readonly max_memory_mb: number;
+  /** Smallest memory the profile can run its tests with; absent in older Sandbox versions. */
+  readonly min_memory_mb?: number;
   readonly memory_options_mb: readonly number[];
 }
 
@@ -81,9 +85,13 @@ export interface CardType {
 export interface ProfileLimits {
   readonly defaultTimeoutSec: number;
   readonly maxTimeoutSec: number;
+  /** Profile minimum timeout; undefined when the Sandbox does not declare one. */
+  readonly minTimeoutSec?: number;
   readonly timeoutOptionsSec: readonly number[];
   readonly defaultMemoryMb: number;
   readonly maxMemoryMb: number;
+  /** Profile minimum memory; undefined when the Sandbox does not declare one. */
+  readonly minMemoryMb?: number;
   readonly memoryOptionsMb: readonly number[];
 }
 
@@ -126,9 +134,11 @@ export function mapGradingProfiles(wire: GradingProfilesWire): GradingProfile[] 
       limits: {
         defaultTimeoutSec: profile.limits.default_timeout_sec,
         maxTimeoutSec: profile.limits.max_timeout_sec,
+        minTimeoutSec: profile.limits.min_timeout_sec,
         timeoutOptionsSec: [...(profile.limits.timeout_options_sec ?? [])],
         defaultMemoryMb: profile.limits.default_memory_mb,
         maxMemoryMb: profile.limits.max_memory_mb,
+        minMemoryMb: profile.limits.min_memory_mb,
         memoryOptionsMb: [...(profile.limits.memory_options_mb ?? [])],
       },
     };

@@ -843,7 +843,7 @@ describe('CoursesService', () => {
     );
   });
 
-  it('omits the invitation status when the filter is ALL or empty', () => {
+  it('excludes enrolled entries when the invitation filter is ALL', () => {
     service.getCohortInvitationRosterResource(
       () => 'cohort-101',
       () => '',

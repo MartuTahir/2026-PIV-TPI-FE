@@ -13,10 +13,11 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
   const render = (
     view: SuggestionView,
     suspect = false,
+    max = '10,00',
   ): ComponentFixture<CorrectionSuggestionComponent> => {
     const fixture = TestBed.createComponent(CorrectionSuggestionComponent);
     fixture.componentRef.setInput('view', view);
-    fixture.componentRef.setInput('scale', 10);
+    fixture.componentRef.setInput('max', max);
     fixture.componentRef.setInput('suspect', suspect);
     fixture.detectChanges();
     return fixture;
@@ -38,7 +39,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
 
     expect(text(fixture)).toContain('La IA, con tu rúbrica:');
     expect(text(fixture)).toContain('No cumple la rúbrica');
-    expect(text(fixture)).toContain('sugiere 1,00 / 10');
+    expect(text(fixture)).toContain('sugiere 1,00 / 10,00');
     expect(text(fixture)).toContain('Menciona el orden pero no la búsqueda.');
     expect(text(fixture)).toContain('Solo la ves vos');
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-disclosure')).toBeNull();
@@ -124,8 +125,8 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
     it('heads the criteria with the total the service suggested, without adding the rows again', () => {
       const host = render(withCriteria()).nativeElement as HTMLElement;
 
-      expect(host.querySelector('.subtotal')?.textContent?.trim()).toBe('6,00 / 10');
-      expect(text(render(withCriteria()))).toContain('sugiere 6,00 / 10');
+      expect(host.querySelector('.subtotal')?.textContent?.trim()).toBe('6,00 / 10,00');
+      expect(text(render(withCriteria()))).toContain('sugiere 6,00 / 10,00');
       // Without penalties the subtotal already is the final points: no second total.
       expect(host.querySelector('.final')).toBeNull();
     });
@@ -149,7 +150,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
     it('in the queue layout, shows the points on a bar, and why beside the score of each criterion folded', () => {
       const fixture = TestBed.createComponent(CorrectionSuggestionComponent);
       fixture.componentRef.setInput('view', withCriteria());
-      fixture.componentRef.setInput('scale', 10);
+      fixture.componentRef.setInput('max', '10,00');
       fixture.componentRef.setInput('layout', 'panels');
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
@@ -181,7 +182,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       expect(score.textContent).toContain('Puntaje por criterio');
       expect(score.querySelectorAll('.criterion').length).toBe(2);
       expect(score.querySelector('.total-row')?.textContent).toContain('Total');
-      expect(score.querySelector('.total-row')?.textContent).toContain('6,00 / 10');
+      expect(score.querySelector('.total-row')?.textContent).toContain('6,00 / 10,00');
       // The queue says it once, in the header of its card.
       expect(host.textContent).not.toContain('el alumno no ve esta sugerencia');
     });
@@ -239,7 +240,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       ]);
       expect(flat(section?.querySelector('.taken'))).toBe('Total descontado −3,00');
       expect(flat(host.querySelector('.final .block-head'))).toBe(
-        'Puntaje final sugerido 4,00 / 10',
+        'Puntaje final sugerido 4,00 / 10,00',
       );
       expect(flat(host.querySelector('.final-sum'))).toBe('7,00 − 3,00 = 4,00');
       expect(text(render(withPenalties()))).not.toContain('no baja de 0');
@@ -251,7 +252,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       const section = host.querySelector('section.penalties');
 
       // A rubric of one text has no rows by criterion: the head names it as the subtotal.
-      expect(flat(subtotal)).toBe('Subtotal de la rúbrica 7,00 / 10');
+      expect(flat(subtotal)).toBe('Subtotal de la rúbrica 7,00 / 10,00');
       expect(
         subtotal &&
           section &&
@@ -275,7 +276,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       }).nativeElement as HTMLElement;
 
       expect(flat(host.querySelector('.final .block-head'))).toBe(
-        'Puntaje final sugerido 4,00 / 10',
+        'Puntaje final sugerido 4,00 / 10,00',
       );
       expect(host.querySelector('.final-sum')).toBeNull();
     });
@@ -300,7 +301,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       const host = render(withPenalties(true)).nativeElement as HTMLElement;
 
       expect(flat(host.querySelector('.final .block-head'))).toBe(
-        'Puntaje final sugerido 0,00 / 10',
+        'Puntaje final sugerido 0,00 / 10,00',
       );
       expect(host.querySelector('.final-sum')).toBeNull();
       expect(text(render(withPenalties(true)))).toContain('el puntaje no baja de 0');
@@ -368,6 +369,56 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
     expect(text(render({ kind: 'requested' }))).toContain('todavía se está preparando');
     expect(text(render({ kind: 'noMaterial' }))).toContain('Sin material para sugerir');
     expect(text(render({ kind: 'review' }))).toContain('La IA no pudo decidir: revisala vos.');
+  });
+
+  describe('denominator is the maximum of the question (not the scale)', () => {
+    // The back sends the suggested points already in the question's points: 33,34 of 50.
+    const rubric = (points: string): SuggestionView => ({
+      kind: 'rubric',
+      met: true,
+      points,
+      percent: 67,
+      justification: null,
+      criteria: [],
+      penalties: null,
+    });
+
+    it('divides a 50-point question by 50,00, not by the scale', () => {
+      const text50 = text(render(rubric('33,34'), false, '50,00'));
+
+      expect(text50).toContain('sugiere 33,34 / 50,00');
+      expect(text50).not.toContain('/ 100');
+    });
+
+    it('keeps the maximum of a 100-point question', () => {
+      expect(text(render(rubric('33,34'), false, '100,00'))).toContain('sugiere 33,34 / 100,00');
+    });
+
+    it('divides the penalties and the final points by the same maximum', () => {
+      const fixture = render(
+        {
+          kind: 'rubric',
+          met: false,
+          points: '20,00',
+          percent: 40,
+          justification: null,
+          criteria: [],
+          penalties: {
+            rubricPoints: '30,00',
+            taken: '10,00',
+            closes: true,
+            floored: false,
+            rows: [],
+          },
+        },
+        false,
+        '50,00',
+      );
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('.subtotal')?.textContent).toContain('30,00 / 50,00');
+      expect(host.querySelector('.final-points')?.textContent).toContain('20,00 / 50,00');
+    });
   });
 
   it('shows nothing for an answer without a suggestion', () => {

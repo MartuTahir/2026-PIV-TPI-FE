@@ -481,7 +481,10 @@ export class SystemSettingsFormComponent {
   protected readonly regionOpen = this.openOnProblem(false, () =>
     anyProblem(this.errors().language, this.errors().timeZone),
   );
-  protected readonly viewModeOpen = this.openOnProblem(false, () => this.pageSize().error !== null);
+  protected readonly viewModeOpen = this.openOnProblem(
+    false,
+    () => this.pageSize().error !== null || Boolean(this.errors().defaultChartType),
+  );
   protected readonly maxPageSize = MAX_PAGE_SIZE;
 
   /** The select shows "Other..." while the admin types a custom amount. */

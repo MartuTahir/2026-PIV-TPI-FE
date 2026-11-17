@@ -863,6 +863,8 @@ describe('NotificationsService', () => {
   it('marks a notification read when NOTIFICATION_READ arrives on the SSE stream', () => {
     http.pages.set(0, page(0, [notification('a')], false));
     service.fetchNotifications(0, 10);
+    const history = service.createFeed();
+    history.fetch(0, 10);
     http.unread = { count: 3 };
     service.fetchUnreadCount();
     service.connectStream();
@@ -885,7 +887,9 @@ describe('NotificationsService', () => {
       }),
     );
 
-    expect(service.notifications()[0]?.isRead).toBe(true);
+    // The history keeps the notice as read; the bell lists unread notices only, so it drops it.
+    expect(history.items()[0]?.isRead).toBe(true);
+    expect(service.notifications().some(item => item.id === 'a')).toBe(false);
     expect(service.unreadCount()).toBe(2);
   });
 

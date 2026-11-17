@@ -799,6 +799,30 @@ describe('ManualCorrectionPageComponent', () => {
       expect(card).not.toContain('Aceptar 25,00');
     });
 
+    it('divides the suggestion by the points of the question (50, not 100)', () => {
+      // A 50-point question with three AI criteria (33,33 % + 33,33 % + 33,34 %), two met.
+      // The back sends the suggested points in the question's points: 33,34 of 50.
+      pendingValue.set([
+        answer({ correctionId: 'a', statement: 'Primera', points: 50, currentScore: 0 }),
+        answer({
+          correctionId: 'b',
+          statement: 'Segunda',
+          points: 50,
+          suggestion: suggestion({ suggestedPoints: 33.34, score: 0.6668 }),
+        }),
+      ]);
+
+      const fixture = render('content-1');
+      const ai = host(fixture).querySelector('.ai-block')?.textContent ?? '';
+
+      expect(ai).toContain('33,34');
+      expect(ai).toContain('/ 50,00');
+      expect(ai).toContain('Aceptar 33,34');
+      expect(ai).not.toContain('/ 100');
+      expect(rows(fixture)[0].textContent).toContain('0,00');
+      expect(rows(fixture)[0].textContent).not.toContain('/100');
+    });
+
     it('says a handed answer without a suggestion has none', () => {
       pendingValue.set([
         answer({ handedToAi: true, suggestion: suggestion({ status: 'NO_ORIGIN' }) }),
@@ -1603,7 +1627,7 @@ describe('ManualCorrectionPageComponent', () => {
 
       expect(service.acceptSuggestion).not.toHaveBeenCalled();
       expect(text(fixture)).toContain('¿Asentar la nota que sugiere la IA?');
-      expect(text(fixture)).toContain('Se asienta 25,00 / 100');
+      expect(text(fixture)).toContain('Se asienta 25,00 / 25,00');
 
       confirmModal(fixture)?.confirmed.emit();
       fixture.detectChanges();

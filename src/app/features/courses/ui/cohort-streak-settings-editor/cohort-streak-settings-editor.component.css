@@ -26,6 +26,15 @@
   margin: 0;
 }
 
+.group-disabled {
+  opacity: 0.65;
+}
+
+.group-settings {
+  display: grid;
+  gap: var(--space-2);
+}
+
 .help-row {
   margin: 0;
   color: var(--tpi-text);

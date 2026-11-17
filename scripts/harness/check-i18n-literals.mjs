@@ -34,6 +34,10 @@ const EXEMPT_FILES = {
   // AGENTS.md FORBIDDEN #12: the agreed Spanish texts shown while the dictionary is loading;
   // problem-details.model.spec.ts keeps them equal to errors.byType of es.json.
   'src/app/core/models/problem-details.model.ts': 'agreed fallback while the dictionary loads',
+  // Quiz content, not interface copy: the practice questions in es/en/pt, where the answer key
+  // (ordering, matching) compares the very same texts.
+  'src/app/features/challenges/theoretical-challenges/data-access/practice-attempt.data.ts':
+    'quiz content in three languages, graded against its own texts',
 };
 
 /**

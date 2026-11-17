@@ -156,7 +156,8 @@ interface RailRow {
   /** The student's name, or "Respuesta N" when the queue does not say who wrote it. */
   readonly name: string;
   readonly graded: GradedAnswer | null;
-  readonly scale: GradeScale;
+  /** The question's maximum in the content's scale, e.g. "50,00": the denominator of the chip. */
+  readonly max: string;
   readonly state: RailState;
   readonly current: boolean;
   /** The accessible name: who, and the state in words, since the dot alone says nothing. */
@@ -697,7 +698,7 @@ interface GroupDeadline {
                               <app-correction-suggestion
                                 layout="panels"
                                 [view]="view"
-                                [scale]="answer.item.gradeScale"
+                                [max]="maxOf(answer.item)"
                                 [suspect]="isSuspect(answer.item)"
                                 [actions]="aiActions"
                               />
@@ -853,7 +854,7 @@ interface GroupDeadline {
           [title]="'manualCorrection.feedback.acceptConfirmTitle' | t"
           [message]="
             'manualCorrection.feedback.acceptConfirmMessage'
-              | t: { points: acceptablePoints(target) ?? '', scale: target.gradeScale }
+              | t: { points: acceptablePoints(target) ?? '', scale: maxOf(target) }
           "
           [confirmLabel]="'manualCorrection.feedback.acceptConfirm' | t"
           [cancelLabel]="'manualCorrection.feedback.acceptCancel' | t"
@@ -913,7 +914,7 @@ interface GroupDeadline {
                     <span class="history-score-new">
                       {{ formatHistoryScore(entry.newScore, selectedItem.gradeScale) }}
                     </span>
-                    <span class="history-score-scale">/ {{ selectedItem.gradeScale }}</span>
+                    <span class="history-score-scale">/ {{ maxOf(selectedItem) }}</span>
                   </div>
 
                   @if (entry.reason) {
@@ -1928,7 +1929,7 @@ export class ManualCorrectionPageComponent {
         ? this.i18n.t('manualCorrection.focus.rowGradedLabel', {
             name,
             points: entry.graded.points,
-            scale: entry.item.gradeScale,
+            scale: this.maxOf(entry.item),
           })
         : this.i18n.t(
             state === 'flagged'
@@ -1942,7 +1943,7 @@ export class ManualCorrectionPageComponent {
           position,
           name,
           graded: entry.graded,
-          scale: entry.item.gradeScale,
+          max: this.maxOf(entry.item),
           state,
           current,
           label,
