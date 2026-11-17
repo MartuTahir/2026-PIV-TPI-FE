@@ -14638,6 +14638,7 @@
             "reloadFailed": "No se pudo actualizar la lista: se muestra la última que cargó.",
             "emptyTitle": "Sin errores",
             "emptyDescription": "No hay errores con estos filtros en el período.",
+            "emptySourceDescription": "{{ source }} no tiene errores con estos filtros en el período.",
             "withoutDetailTitle": "Errores anteriores sin detalle",
             "withoutDetail": "Hay {{ count }} errores anteriores de los que solo se conoce la cantidad: ocurrieron antes de que el monitor guardara el detalle de cada uno.",
             "colFailedAt": "Fecha",
@@ -14671,6 +14672,7 @@
             "navLabel": "Páginas de eventos",
             "reloadFailed": "No se pudo actualizar la lista: se muestra la última que cargó.",
             "emptyDescription": "No llegaron eventos con estos filtros en el período.",
+            "emptySourceDescription": "No llegaron eventos de {{ source }} con estos filtros en el período.",
             "colReceivedAt": "Recibido",
             "colSource": "Fuente",
             "colEventType": "Evento",
@@ -14693,6 +14695,7 @@
           },
           "views": {
             "label": "Vistas del monitor",
+            "ofSource": "de {{ source }}",
             "sources": "Fuentes",
             "failures": "Errores",
             "history": "Eventos recibidos"

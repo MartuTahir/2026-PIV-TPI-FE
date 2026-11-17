@@ -257,6 +257,17 @@ export class IngestionFailuresPanelComponent {
       .reduce((sum, source) => sum + source.deadLetteredWithoutDetail, 0),
   );
 
+  /** Why the list is empty: the filtered source by its name, or every source. */
+  readonly emptyDescription = computed(() => {
+    this.i18n.lang();
+    const team = this.sourceTeam();
+    return team === ''
+      ? this.i18n.t(`${MONITOR_KEY}.failures.emptyDescription`)
+      : this.i18n.t(`${MONITOR_KEY}.failures.emptySourceDescription`, {
+          source: sourceLabel(team, this.i18n),
+        });
+  });
+
   readonly sourceOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [

@@ -197,6 +197,31 @@ describe('IngestionFailuresPanelComponent', () => {
     vi.useRealTimers();
   });
 
+  it('sourceWithoutErrors_saysThatSourceHasNoneByItsName', async () => {
+    // GIVEN: opened from the menu of a source
+    await createFixture();
+    fixture.componentInstance.sourceTeam.set('T03');
+
+    // WHEN
+    fakes.failures.set({ value: page([]) });
+    fixture.detectChanges();
+
+    // THEN
+    expect(text()).toContain('Desafíos no tiene errores con estos filtros en el período.');
+  });
+
+  it('everySourceWithoutErrors_keepsTheGeneralMessage', async () => {
+    // GIVEN
+    await createFixture();
+
+    // WHEN
+    fakes.failures.set({ value: page([]) });
+    fixture.detectChanges();
+
+    // THEN
+    expect(text()).toContain('No hay errores con estos filtros en el período.');
+  });
+
   it('pageSize_isSentAndStartsOver', async () => {
     // GIVEN
     await createFixture();
