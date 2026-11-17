@@ -78,13 +78,10 @@ import {
 } from '../../data-access/offer-price';
 import {
   cohortPublicationCutoff,
+  publicationExpiryForDisplay,
   remainingPublicationMinutes,
 } from '../../data-access/cohort-publication-cutoff';
-import {
-  formatPublicationExpiry,
-  isPublicationExpired,
-  publicationState,
-} from '../../data-access/offer-publication';
+import { isPublicationExpired, publicationState } from '../../data-access/offer-publication';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   CatalogOfferView,
@@ -859,8 +856,7 @@ export class OfferFormComponent {
       publicationState(this.initialValue()!, this.now()) === 'EXPIRED',
   );
   readonly publicationExpiry = computed(() =>
-    formatPublicationExpiry(
-      this.format,
+    this.formatExpiry(
       this.initialValue()?.publicationExpiresAt ?? this.initialValue()?.publicationExpiredAt,
     ),
   );
@@ -1867,15 +1863,22 @@ export class OfferFormComponent {
     });
   }
 
+  /**
+   * A deadline as the form shows it: one that reaches the cohort's exclusive cutoff reads as
+   * the last minute on sale, the same instant `cohortDeadlineText` shows.
+   */
+  private formatExpiry(expiresAt: string | Date | null | undefined): string {
+    const shown = publicationExpiryForDisplay(expiresAt, this.cohortEndDate());
+    return shown ? this.formatDurationDate(shown) : '';
+  }
+
   private expiryAfter(minutes: number): string {
-    const cutoff = cohortPublicationCutoff(this.cohortEndDate());
-    const instant = this.now().getTime() + minutes * 60000;
-    return this.formatDurationDate(new Date(Math.min(instant, cutoff?.getTime() ?? instant)));
+    return this.formatExpiry(new Date(this.now().getTime() + minutes * 60000));
   }
 
   private balanceExpiry(): string {
     return this.active() && this.initialValue()?.publicationExpiresAt
-      ? formatPublicationExpiry(this.format, this.initialValue()?.publicationExpiresAt)
+      ? this.formatExpiry(this.initialValue()?.publicationExpiresAt)
       : this.active()
         ? this.expiryAfter(this.initialValue()?.publicationRemainingMinutes ?? 0)
         : this.i18n.t('marketplace.offerForm.duration.fromActivation');
