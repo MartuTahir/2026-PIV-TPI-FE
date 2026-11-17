@@ -464,3 +464,21 @@
   min-width: min(18rem, 100%);
   max-width: 100%;
 }
+
+.guidance {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+
+.guidance-text {
+  max-width: 78ch;
+  margin: 0;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.language-note {
+  color: var(--tpi-text-secondary);
+}

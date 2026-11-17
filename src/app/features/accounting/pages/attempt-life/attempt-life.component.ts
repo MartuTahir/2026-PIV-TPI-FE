@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { GenericButton, GenericItemIcon, GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { EconomicAccountNow } from '../../../challenges/data-access/attempt-economic-breakdown.models';
 import {
   AttemptLifeOutcomeState,
   lifeOutcomePendingBodyKey,
@@ -149,14 +150,18 @@ export class AttemptLifeComponent {
   readonly expectedRevision = input<number | null>(null);
   /** Pre-resolved life outcome state from a parent container, avoiding duplicate requests. */
   readonly lifeOutcome = input<AttemptLifeOutcomeState | null>(null);
+  /** Pre-resolved current account balance from the economic breakdown, avoiding `/accounts/me`. */
+  readonly accountNow = input<EconomicAccountNow | null>(null);
 
   private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
   private readonly accounting = inject(AccountingApiService);
   private readonly account = this.accounting.myAccountResource(() =>
-    this.summary() && this.ready() ? (this.courseId() ?? undefined) : undefined,
+    this.summary() && this.ready() && this.accountNow() === null
+      ? (this.courseId() ?? undefined)
+      : undefined,
   );
   protected readonly currentLives = computed(() => {
-    const account = this.account.hasValue() ? this.account.value() : null;
+    const account = this.accountNow() ?? (this.account.hasValue() ? this.account.value() : null);
     if (account?.currentLives == null) return '—';
     return account.maxLives == null
       ? `${account.currentLives}`
@@ -164,6 +169,7 @@ export class AttemptLifeComponent {
   });
   protected readonly accountError = computed(
     () =>
+      this.accountNow() === null &&
       this.summary() &&
       this.ready() &&
       Boolean(this.courseId()) &&

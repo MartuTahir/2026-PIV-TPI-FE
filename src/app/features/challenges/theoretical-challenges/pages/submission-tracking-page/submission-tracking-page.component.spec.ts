@@ -780,6 +780,25 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(page.tableRows().length).toBe(total);
   });
 
+  it('al tocar el interruptor, la tabla deja de dibujar a quienes no empezaron', async () => {
+    response.set(threeStudents());
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const total = fixture.componentInstance.rows().length;
+    const started = fixture.componentInstance.rows().filter(row => row.attempt).length;
+    expect(host.querySelectorAll('.student-name').length).toBe(total);
+
+    const toggle = host.querySelector<HTMLInputElement>('.not-started-switch input[role="switch"]');
+    expect(toggle).not.toBeNull();
+    toggle!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.hideNotStarted()).toBe(true);
+    expect(host.querySelectorAll('.student-name').length).toBe(started);
+  });
+
   it('muestra el número de preguntas apeladas y tono de atención si pending > 0', () => {
     appealsValue.set({ pending: 4 });
     const fixture = render();

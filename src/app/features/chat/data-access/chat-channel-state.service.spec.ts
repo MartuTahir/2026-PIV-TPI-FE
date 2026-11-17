@@ -67,6 +67,25 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(service.currentChannelId()).toBe('channel-101');
       expect(stompMock.connect).toHaveBeenCalled();
     });
+
+    it('does not re-subscribe when initialized twice with the same channel', () => {
+      service.initializeChannel('channel-101');
+      const connectCalls = stompMock.connect.mock.calls.length;
+
+      service.initializeChannel('channel-101');
+
+      expect(stompMock.connect.mock.calls.length).toBe(connectCalls);
+      expect(service.currentChannelId()).toBe('channel-101');
+      // A broadcast on the topic is processed exactly once, not duplicated by a second subscription.
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        messageId: 'server-id-1',
+        channelId: 'channel-101',
+        authorId: 'other-user',
+        body: 'Hola',
+        createdAt: '2026-10-08T12:00:00Z',
+      });
+      expect(service.messages().filter(m => m.text === 'Hola').length).toBe(1);
+    });
   });
 
   describe('Leaving the channel', () => {
@@ -299,6 +318,8 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(retriedMsg.status).toBe('SENDING');
       expect(retriedMsg.clientMessageId).toBe(newCorrelationId);
       expect(retriedMsg.displayMessage).toBeUndefined();
+      expect(retriedMsg.moderationStatus).toBeUndefined();
+      expect(retriedMsg.conductBlock).toBeUndefined();
 
       // Verify second STOMP dispatch
       expect(stompMock.sentMessages.length).toBe(2);
@@ -306,6 +327,17 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(stompMock.sentMessages[1].destination).toBe('/app/channels/channel-101/send');
       expect(retryDispatch.clientMessageId).toBe(newCorrelationId);
       expect(retryDispatch.content).toBe('Texto bloqueado');
+    });
+
+    it('retryMessage returns null and does not mutate when the id is unknown', () => {
+      service.initializeChannel('channel-101');
+      service.sendMessage('user-99', 'Texto');
+
+      const result = service.retryMessage('unknown-uuid');
+
+      expect(result).toBeNull();
+      expect(service.messages().length).toBe(1);
+      expect(stompMock.sentMessages.length).toBe(1);
     });
 
     it('edits a blocked message body, resets status to SENDING, and re-dispatches', () => {
@@ -327,10 +359,32 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(editedMsg.text).toBe('Texto corregido y educado');
       expect(editedMsg.status).toBe('SENDING');
       expect(editedMsg.clientMessageId).toBe(newId);
+      expect(editedMsg.moderationStatus).toBeUndefined();
+      expect(editedMsg.conductBlock).toBeUndefined();
 
       expect(stompMock.sentMessages.length).toBe(2);
       const editDispatch = stompMock.sentMessages[1].payload as SendStompChatMessagePayload;
       expect(editDispatch.content).toBe('Texto corregido y educado');
+    });
+
+    it('editMessage returns null when the id is not found', () => {
+      service.initializeChannel('channel-101');
+
+      const result = service.editMessage('unknown-uuid', 'Texto nuevo');
+
+      expect(result).toBeNull();
+      expect(service.messages().length).toBe(0);
+    });
+
+    it('editMessage returns null and does not resend when the new text is empty', () => {
+      service.initializeChannel('channel-101');
+      const id = service.sendMessage('user-99', 'Original');
+
+      const result = service.editMessage(id, '   ');
+
+      expect(result).toBeNull();
+      expect(service.messages()[0].text).toBe('Original');
+      expect(stompMock.sentMessages.length).toBe(1);
     });
 
     it('discards a blocked message removing it from the local messages list', () => {
@@ -353,6 +407,36 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(service.messages().length).toBe(0);
       expect(service.latestBlockedFeedback()).toBeNull();
       expect(service.hasBlockedMessages()).toBe(false);
+    });
+
+    it('clearBlockedNotice clears the banner without removing the blocked message', () => {
+      service.initializeChannel('channel-101');
+      const id = service.sendMessage('user-99', 'Texto bloqueado');
+
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
+        messageId: 'msg-1',
+        clientMessageId: id,
+        deliveryStatus: 'BLOCKED',
+        displayMessage: 'Bloqueado.',
+        timestamp: '2026-10-08T12:00:00Z',
+      });
+
+      expect(service.latestBlockedFeedback()).not.toBeNull();
+
+      service.clearBlockedNotice();
+
+      expect(service.latestBlockedFeedback()).toBeNull();
+      expect(service.messages().length).toBe(1);
+      expect(service.messages()[0].status).toBe('BLOCKED');
+    });
+
+    it('discardMessage is a no-op when the id does not match any message', () => {
+      service.initializeChannel('channel-101');
+      service.sendMessage('user-99', 'Texto');
+
+      service.discardMessage('unknown-uuid');
+
+      expect(service.messages().length).toBe(1);
     });
   });
 
@@ -884,6 +968,46 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(service.messages()).toBe(initialMessages);
       expect(service.messages()[0].status).toBe('DELIVERED');
     });
+
+    it('markPendingReview returns false without mutating a BLOCKED message', () => {
+      service.initializeChannel('channel-101');
+      const id = service.sendMessage('user-99', 'Texto bloqueado');
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
+        messageId: 'msg-1',
+        clientMessageId: id,
+        deliveryStatus: 'BLOCKED',
+        displayMessage: 'Bloqueado.',
+        timestamp: '2026-10-08T12:00:00Z',
+      });
+
+      const result = service.markPendingReview(id);
+
+      expect(result).toBe(false);
+      expect(service.messages()[0].status).toBe('BLOCKED');
+    });
+
+    it('markReportDenied blocks a delivered message with conductBlock:true', () => {
+      service.initializeChannel('channel-101');
+      service.seedDelivered(
+        [
+          {
+            id: 'msg-reported-456',
+            authorId: 'user-offender',
+            authorRole: 'STUDENT',
+            content: 'Mensaje reportado y bloqueado',
+            createdAt: '2026-10-19T14:00:00Z',
+          },
+        ],
+        'viewer-1',
+      );
+
+      service.markReportDenied('msg-reported-456');
+
+      const msg = service.messages()[0];
+      expect(msg.status).toBe('BLOCKED');
+      expect(msg.moderationStatus).toBe('BLOCKED');
+      expect(msg.conductBlock).toBe(true);
+    });
   });
 
   describe('Publishing a blocked message after moderation releases it', () => {
@@ -1056,6 +1180,32 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(service.messages()[0].citations).toEqual([
         { documentName: 'apunte.pdf', excerpt: 'LIFO' },
       ]);
+    });
+  });
+
+  describe('Report tracking (markReported, markReportCleared)', () => {
+    it('adds a message id to reportedMessageIds', () => {
+      service.initializeChannel('channel-101');
+
+      service.markReported('msg-abc');
+
+      expect(service.reportedMessageIds().has('msg-abc')).toBe(true);
+    });
+
+    it('markReportCleared adds to both reported and cleared sets', () => {
+      service.initializeChannel('channel-101');
+
+      service.markReportCleared('msg-abc');
+
+      expect(service.reportedMessageIds().has('msg-abc')).toBe(true);
+      expect(service.clearedReportIds().has('msg-abc')).toBe(true);
+    });
+
+    it('leaves reportedMessageIds empty when no message has been reported', () => {
+      service.initializeChannel('channel-101');
+
+      expect(service.reportedMessageIds().size).toBe(0);
+      expect(service.clearedReportIds().size).toBe(0);
     });
   });
 });

@@ -73,6 +73,11 @@ export class ArcadeFinishSignComponent {
   readonly items = input<AttemptItemsView | null>(null);
   /** The summary of the items is still being read. */
   readonly itemsLoading = input(false);
+  /**
+   * Whether the professor shows the correction: when not, the sign gives the reward only, with no
+   * grade, no score and no way to the answers.
+   */
+  readonly correctionVisible = input(true);
   readonly detail = output<void>();
   readonly back = output<void>();
 
