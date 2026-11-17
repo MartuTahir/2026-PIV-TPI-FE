@@ -5,7 +5,6 @@ import {
   GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
-  GenericCodeBlock,
   GenericEmptyState,
   GenericListItem,
   GenericSkeleton,
@@ -13,6 +12,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
+import { type ContentPreview } from '../../data-access/content-preview';
 import { formatFileSize } from '../../data-access/course-content.models';
 import {
   RepositoryEntry,
@@ -20,7 +20,9 @@ import {
   RepositoryFolder,
   entryNameOf,
   folderTrail,
+  repositoryFilePreview,
 } from '../../data-access/repository-browser.models';
+import { ContentPreviewComponent } from '../content-preview/content-preview.component';
 
 /**
  * Presentational browser of a published GitHub repository: the trail of folders, the open folder
@@ -34,7 +36,7 @@ import {
     GenericBreadcrumb,
     GenericButton,
     GenericCallout,
-    GenericCodeBlock,
+    ContentPreviewComponent,
     GenericEmptyState,
     GenericListItem,
     GenericSkeleton,
@@ -123,7 +125,13 @@ import {
           </div>
         } @else if (file(); as shown) {
           @if (shown.previewable && shown.content !== null) {
-            <generic-code-block [code]="shown.content" [filename]="shown.path" />
+            <!-- The same viewer as the file page: Markdown rendered, a CSV as a table, code as text. -->
+            <app-content-preview
+              [preview]="previewOf(shown)"
+              [title]="nameOf(shown.path)"
+              [fileName]="shown.path"
+              [showCopy]="true"
+            />
           } @else {
             <generic-empty-state
               [title]="
@@ -201,6 +209,10 @@ export class RepositoryBrowserComponent {
   /** The file the person opened, not the README shown by default. */
   protected isOpen(entry: RepositoryEntry): boolean {
     return entry.type !== 'DIRECTORY' && !this.isReadme() && entry.path === this.shownPath();
+  }
+
+  protected previewOf(file: RepositoryFile): ContentPreview {
+    return repositoryFilePreview(file);
   }
 
   protected nameOf(path: string): string {
