@@ -1,0 +1,424 @@
+import {
+  AssistantChatMessage,
+  AssistantChatTarget,
+} from '../../../../core/ui/assistant-chat/assistant-chat.models';
+import { CopilotNotice } from '../../data-access/copilot/copilot.store';
+import {
+  CopilotBundleDraft,
+  CopilotDimension,
+  CopilotPatchOp,
+  CopilotStage,
+  LEVEL_NAMES,
+  levelFocusPath,
+  SessionView,
+  TurnView,
+} from '../../data-access/copilot/copilot.models';
+import { CopilotFailureView } from '../../ui/copilot/copilot-assistant-panel.component';
+import { CopilotSummaryDimension } from '../../ui/copilot/copilot-summary.component';
+import {
+  CopilotCaseRow,
+  CopilotDimensionRow,
+  CopilotItemsView,
+  CopilotLevelRow,
+  CopilotScoreRow,
+  WEIGHTS_TOTAL,
+} from '../../ui/copilot/copilot-items.models';
+import { stageComplete, weightSum } from '../../ui/copilot/copilot-journey';
+
+/** Translation with named parameters (the page passes its `I18nPort.t`). */
+export type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+/** The `errors.byCode` text of a copilot code (the backend `detail` is never shown). */
+const CODE_TEXT_KEY = (code: string): string => `errors.byCode.${code}`;
+
+/** Score of a case note or a rehearsal: only the numbers of a record survive. */
+export function scoresOf(value: unknown): Record<string, number> {
+  if (!value || typeof value !== 'object') return {};
+  const out: Record<string, number> = {};
+  for (const [key, score] of Object.entries(value)) {
+    if (typeof score === 'number' && Number.isFinite(score)) out[key] = score;
+  }
+  return out;
+}
+
+/** Who made the last edit whose path matches, or null when nobody did. */
+function lastEditor(
+  session: SessionView,
+  matches: (path: string) => boolean,
+): 'teacher' | 'copilot' | null {
+  const last = session.edits
+    .filter(edit => matches(edit.path))
+    .sort((a, b) => b.turn_no - a.turn_no)[0];
+  if (!last) return null;
+  return last.by === 'TEACHER' ? 'teacher' : 'copilot';
+}
+
+/** Last edit of a dimension (name, weight or criterion): who made it, or null when nobody did. */
+function sourceOf(session: SessionView, key: string): 'teacher' | 'copilot' | null {
+  const prefix = `dimensions[${key}].`;
+  const levels = `dimensions[${key}].levels.`;
+  return lastEditor(session, path => path.startsWith(prefix) && !path.startsWith(levels));
+}
+
+/** Last edit of one grade (its behavior or example): who made it, or null when nobody did. */
+function levelSourceOf(
+  session: SessionView,
+  key: string,
+  level: (typeof LEVEL_NAMES)[number],
+): 'teacher' | 'copilot' | null {
+  const at = levelFocusPath(key, level);
+  return lastEditor(session, path => path === at || path.startsWith(`${at}.`));
+}
+
+/**
+ * The three grades of a dimension, low, medium and high. The `reference_score` of the grade is not
+ * read: the screen never shows it. A grade without its behavior or its example is pending.
+ */
+function levelRowsOf(
+  session: SessionView,
+  dimension: CopilotDimension,
+): readonly CopilotLevelRow[] {
+  return LEVEL_NAMES.map(level => {
+    const grade = dimension.levels?.[level];
+    const behavior = grade?.behavior ?? '';
+    const example = grade?.example ?? '';
+    return {
+      level,
+      behavior,
+      example,
+      pending: behavior.trim() === '' || example.trim() === '',
+      source: levelSourceOf(session, dimension.key, level),
+    };
+  });
+}
+
+/** Dimensions of the draft as the guide shows them. */
+export function dimensionRows(session: SessionView | null): readonly CopilotDimensionRow[] {
+  if (!session) return [];
+  return (session.bundle_draft.dimensions ?? []).map(dimension => ({
+    key: dimension.key,
+    name: dimension.name,
+    weight: dimension.weight,
+    description: dimension.description,
+    source: sourceOf(session, dimension.key),
+    levels: levelRowsOf(session, dimension),
+  }));
+}
+
+/** Conversations: their notes (from the draft) and the evaluator's scores of the last rehearsal. */
+export function caseRows(
+  session: SessionView | null,
+  dimensions: readonly CopilotDimension[],
+  translate: Translate,
+): readonly CopilotCaseRow[] {
+  if (!session) return [];
+  const golden = session.bundle_draft.golden_cases ?? [];
+  return session.case_status.map((status, index) => {
+    const reference = scoresOf(golden[index]?.['reference_scores']);
+    const evaluated = scoresOf(status.rehearsal_scores);
+    const named = golden[index]?.['name'];
+    return {
+      index,
+      name:
+        typeof named === 'string' && named.trim() !== ''
+          ? named
+          : translate('calibrationCopilot.edit.caseName', { n: index + 1 }),
+      confirmed: status.status === 'CONFIRMED',
+      rehearsal: status.rehearsal,
+      notes: scoreRows(dimensions, reference),
+      evaluator: status.rehearsal_scores ? scoreRows(dimensions, evaluated) : null,
+    };
+  });
+}
+
+/** One row per dimension that has a score, in the order of the dimensions. */
+function scoreRows(
+  dimensions: readonly CopilotDimension[],
+  scores: Readonly<Record<string, number>>,
+): readonly CopilotScoreRow[] {
+  return dimensions
+    .filter(dimension => scores[dimension.key] !== undefined)
+    .map(dimension => ({
+      key: dimension.key,
+      name: dimension.name,
+      score: scores[dimension.key] ?? 0,
+    }));
+}
+
+/** The sublist of the current stage; null when the stage has none (scope, summary). */
+export function itemsFor(
+  session: SessionView | null,
+  dimensions: readonly CopilotDimensionRow[],
+  cases: readonly CopilotCaseRow[],
+  canSend: boolean,
+): CopilotItemsView | null {
+  if (!session) return null;
+  switch (session.stage) {
+    case 'FOCUS':
+      return { kind: 'dimensions', rows: dimensions };
+    case 'CRITERIA':
+      return { kind: 'criteria', rows: dimensions };
+    case 'SKILLS':
+      return { kind: 'skills', decision: session.skills_decision };
+    case 'CASES':
+      return { kind: 'cases', rows: cases, canGenerate: canSend };
+    case 'REHEARSAL':
+      return { kind: 'rehearsal', rows: cases, canRehearse: canSend };
+    default:
+      return null;
+  }
+}
+
+/** One line per done task (`stage` → text), built from the draft, not from the model. */
+export function summariesOf(
+  session: SessionView | null,
+  dimensions: readonly CopilotDimensionRow[],
+  cases: readonly CopilotCaseRow[],
+  translate: Translate,
+): Partial<Record<CopilotStage, string>> {
+  if (!session) return {};
+  const confirmed = cases.filter(row => row.confirmed).length;
+  const rehearsed = cases.filter(row => row.rehearsal === 'DONE').length;
+  return {
+    SCOPE: session.challenge_id
+      ? translate('calibrationCopilot.done.scopeChallenge')
+      : translate('calibrationCopilot.done.scopeCourse'),
+    FOCUS: translate('calibrationCopilot.done.dimensions', {
+      count: dimensions.length,
+      weights: dimensions.map(row => row.weight).join(' / '),
+    }),
+    CRITERIA: translate('calibrationCopilot.done.criteria', { count: dimensions.length }),
+    SKILLS: translate(
+      session.skills_decision === 'USE'
+        ? 'calibrationCopilot.done.skillsUse'
+        : 'calibrationCopilot.done.skillsSkip',
+    ),
+    CASES: translate('calibrationCopilot.done.cases', {
+      count: cases.length,
+      confirmed,
+    }),
+    REHEARSAL: translate('calibrationCopilot.done.rehearsal', {
+      done: rehearsed,
+      total: cases.length,
+    }),
+  };
+}
+
+/** What is missing in the current stage, as a translation key; null when the stage is complete. */
+export function missingKeyOf(
+  session: SessionView | null,
+  stage: CopilotStage | null,
+  dimensions: readonly CopilotDimensionRow[],
+): string | null {
+  if (!session || !stage || stageComplete(session, stage)) return null;
+  if (stage === 'FOCUS' && weightSum(dimensions) !== WEIGHTS_TOTAL) {
+    return 'calibrationCopilot.weights.hint';
+  }
+  return 'calibrationCopilot.stageIncompleteHint';
+}
+
+/** The copilot's answers and the teacher's messages, oldest first, without empty turns. */
+export function chatMessages(session: SessionView | null): readonly AssistantChatMessage[] {
+  if (!session) return [];
+  return session.turns
+    .filter(turn => turn.text.trim() !== '')
+    .map(turn => ({
+      id: turn.id,
+      from: turn.author === 'TEACHER' ? 'me' : 'them',
+      text: turn.text,
+    }));
+}
+
+/** Quick options of the last answer of the copilot (only the copilot's turns carry them). */
+export function quickOptionsOf(session: SessionView | null): readonly string[] {
+  const last = [...(session?.turns ?? [])].reverse().find(turn => turn.author === 'COPILOT');
+  return last?.quick_options ?? [];
+}
+
+/** The phase of the turn in progress, translated; the copilot never sends text for it. */
+export function progressText(pending: TurnView | null, translate: Translate): string | null {
+  if (!pending) return null;
+  const progress = pending.progress;
+  const params = progress
+    ? { current: progress.current, total: progress.total }
+    : { current: '', total: '' };
+  switch (pending.phase) {
+    case 'READING_CONTEXT':
+      return translate('calibrationCopilot.phases.readingContext');
+    case 'DRAFTING':
+      return translate('calibrationCopilot.phases.drafting');
+    case 'VALIDATING':
+      return translate('calibrationCopilot.phases.validating');
+    case 'GENERATING_CASE':
+      return translate('calibrationCopilot.phases.generatingCase', params);
+    case 'REHEARSING_CASE':
+      return translate('calibrationCopilot.phases.rehearsingCase', params);
+    default:
+      return translate('calibrationCopilot.thinking');
+  }
+}
+
+/**
+ * The failure to tell under the chat. Every copilot code shows its `errors.byCode` text (the backend
+ * `detail` never does); the front's own notices use `calibrationCopilot.notices`.
+ */
+export function failureOf(
+  notice: CopilotNotice | null,
+  translate: Translate,
+): CopilotFailureView | null {
+  if (notice === null) return null;
+  switch (notice) {
+    case 'NETWORK':
+      return {
+        tone: 'danger',
+        text: translate('calibrationCopilot.notices.network'),
+        retry: true,
+        otherMethod: false,
+        reload: false,
+      };
+    case 'STILL_THINKING':
+      return {
+        tone: 'info',
+        text: translate('calibrationCopilot.notices.stillThinking'),
+        retry: true,
+        otherMethod: false,
+        reload: false,
+      };
+    case 'UNEXPECTED':
+      return {
+        tone: 'danger',
+        text: translate('calibrationCopilot.notices.unexpected'),
+        retry: true,
+        otherMethod: true,
+        reload: false,
+      };
+    case 'COPILOT_PROVIDER_UNAVAILABLE':
+      return {
+        tone: 'danger',
+        text: translate(CODE_TEXT_KEY(notice)),
+        retry: true,
+        otherMethod: true,
+        reload: false,
+      };
+    case 'COPILOT_REVISION_CONFLICT':
+      return {
+        tone: 'warning',
+        text: translate('calibrationCopilot.chat.conflict'),
+        retry: false,
+        otherMethod: false,
+        reload: true,
+      };
+    case 'COPILOT_INVALID_RESPONSE':
+      return {
+        tone: 'warning',
+        text: translate(CODE_TEXT_KEY(notice)),
+        retry: false,
+        otherMethod: false,
+        reload: false,
+      };
+    case 'COPILOT_TURN_IN_PROGRESS':
+      return {
+        tone: 'info',
+        text: translate(CODE_TEXT_KEY(notice)),
+        retry: false,
+        otherMethod: false,
+        reload: false,
+      };
+    case 'COPILOT_HANDOFF_UNAVAILABLE':
+      return {
+        tone: 'warning',
+        text: translate(CODE_TEXT_KEY(notice)),
+        retry: false,
+        otherMethod: false,
+        reload: false,
+      };
+    case 'COPILOT_TURN_LIMIT_REACHED':
+    case 'COPILOT_QUOTA_EXCEEDED':
+    case 'COPILOT_AI_DISABLED':
+    case 'COPILOT_SESSION_EXPIRED':
+    case 'COPILOT_SESSION_NOT_FOUND':
+    case 'COPILOT_TURN_NOT_FOUND':
+      return {
+        tone: 'danger',
+        text: translate(CODE_TEXT_KEY(notice)),
+        retry: false,
+        otherMethod: true,
+        reload: false,
+      };
+    default:
+      return {
+        tone: 'warning',
+        text: translate(CODE_TEXT_KEY(notice)),
+        retry: false,
+        otherMethod: false,
+        reload: false,
+      };
+  }
+}
+
+/** Trial conversations of "Generar conversaciones": four with mixed levels across the dimensions. */
+export function caseTargets(
+  dimensions: readonly CopilotDimension[],
+): readonly Record<string, number>[] {
+  if (dimensions.length === 0) return [];
+  const half = Math.ceil(dimensions.length / 2);
+  const vector = (level: (index: number) => number): Record<string, number> =>
+    Object.fromEntries(dimensions.map((dimension, index) => [dimension.key, level(index)]));
+  return [
+    vector(() => 80),
+    vector(() => 30),
+    vector(index => (index < half ? 80 : 30)),
+    vector(index => (index < half ? 30 : 80)),
+  ];
+}
+
+/** Patch of a weight and name of one dimension (keeps its criterion). */
+export function upsertDimension(
+  draft: CopilotBundleDraft,
+  key: string,
+  change: { readonly name?: string; readonly weight?: number; readonly description?: string },
+): CopilotPatchOp | null {
+  const current = draft.dimensions?.find(dimension => dimension.key === key);
+  if (!current) return null;
+  return {
+    op: 'upsert_dimension',
+    key,
+    name: change.name ?? current.name,
+    weight: change.weight ?? current.weight,
+    description: change.description ?? current.description,
+  };
+}
+
+/** Summary of the dimensions for the final step. */
+export function summaryDimensions(
+  rows: readonly CopilotDimensionRow[],
+): readonly CopilotSummaryDimension[] {
+  return rows.map(row => ({ name: row.name, weight: row.weight }));
+}
+
+/** The copilot's target as the shared chat draws it (texts already translated). */
+export function chatTarget(
+  translate: Translate,
+  available: boolean,
+  maxLength: number,
+): AssistantChatTarget {
+  return {
+    id: 'calibration-copilot',
+    label: translate('calibrationCopilot.chat.author'),
+    title: translate('calibrationCopilot.title'),
+    legend: translate('calibrationCopilot.chat.legend'),
+    author: translate('calibrationCopilot.chat.author'),
+    icon: 'book',
+    emptyTitle: translate('calibrationCopilot.chat.emptyTitle'),
+    emptyBody: translate('calibrationCopilot.chat.emptyBody'),
+    placeholder: translate('calibrationCopilot.chat.placeholder'),
+    maxLength,
+    available,
+  };
+}
+
+/** The last answer of the copilot: announced by the polite live region. */
+export function lastReply(session: SessionView | null): string {
+  const last = [...(session?.turns ?? [])].reverse().find(turn => turn.author === 'COPILOT');
+  return last?.text ?? '';
+}

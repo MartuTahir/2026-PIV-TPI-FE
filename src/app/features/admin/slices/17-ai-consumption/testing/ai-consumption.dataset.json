@@ -939,6 +939,19 @@
     },
     {
       "date": "2026-10-09",
+      "domain": "calibration_copilot",
+      "provider_key": "openai-compatible",
+      "credential_id": "00000000-0000-4000-8000-000000000102",
+      "model": "gpt-4o-mini",
+      "calls": 3,
+      "tokens_in": 1800,
+      "tokens_out": 540,
+      "cost_usd": "0.0210",
+      "errors": 0,
+      "non_ai": false
+    },
+    {
+      "date": "2026-10-09",
       "domain": "rag",
       "provider_key": "onnx-local",
       "model": "all-MiniLM-L6-v2",

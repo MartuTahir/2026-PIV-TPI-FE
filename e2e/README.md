@@ -51,3 +51,33 @@ The drag runs with real `page.mouse` events after the cards stop moving
 (`settledBox`), and reads the target box again once the button is down. The
 default viewport of these specs is 1600 × 1000, so no card sits in the 48 px
 auto-pan band of the map edges.
+
+# Calibration copilot browser check
+
+`e2e/calibration-copilot.spec.ts` covers the teacher's calibration assistant on the demo course
+`calibration-demo`: it opens `/courses/calibration-demo/ai-consumption/calibration/assistant`, sends a
+message and sees the answer with its quick option, then sends `#fallar` and sees the provider failure
+notice with «Reintentar». It fails on any uncaught page error or any console error that does not come from
+an unrelated backend route. It logs in as the mock PROFESSOR (`profesor@utn.edu.ar`, 2FA bypass
+`000000`) and deletes any open copilot session before and after the run, so it starts from nothing.
+
+The copilot routes exist only in the calibration mock, so run both servers by hand first, in two terminals:
+
+```bash
+npm run mock:calibration
+npm run dev:calibration-mock
+```
+
+Then run the spec against them, with Chromium from the repository:
+
+```bash
+E2E_BASE_URL=http://127.0.0.1:4200 npx playwright test e2e/calibration-copilot.spec.ts --reporter=line
+```
+
+Set `E2E_AUTH_MOCK_URL` if the calibration mock listens somewhere other than `http://127.0.0.1:8001`
+(`MOCK_SERVER_PORT` changes the mock port). `dev:calibration-mock` always serves on port 4200, so
+`E2E_BASE_URL` must point there unless you run `ng serve` yourself with the same `--proxy-config`.
+
+The standard `playwright.config.ts` reuses servers that are already running (`reuseExistingServer`); the
+auth-mock readiness check on `/api/users/me` accepts the mock's 401, so the calibration mock started by hand
+is reused instead of starting `mock:auth`.

@@ -605,7 +605,20 @@
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Uma seção não pode exigir a seção que a contém nem uma de suas subseções.",
       "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "Você retirou sua oferta e não pode mais dar lances nesta subasta.",
       "MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS": "Ainda estamos processando uma operação com a sua oferta. Tente novamente em alguns instantes.",
-      "LLM_MODEL_NOT_ASSIGNED": "Sua organização não tem IA configurada para esta função. Peça a um administrador que cadastre a chave de um provedor e escolha um modelo."
+      "LLM_MODEL_NOT_ASSIGNED": "Sua organização não tem IA configurada para esta função. Peça a um administrador que cadastre a chave de um provedor e escolha um modelo.",
+      "COPILOT_VALIDATION": "Não entendi o pedido. Revise o texto (até 2000 caracteres) e tente de novo.",
+      "COPILOT_AI_DISABLED": "A IA está desativada neste curso, então o assistente não pode ajudar. Você pode continuar com o método manual.",
+      "COPILOT_SESSION_NOT_FOUND": "Não encontramos esta conversa. Comece uma nova.",
+      "COPILOT_TURN_NOT_FOUND": "Não encontramos essa resposta. Atualize a página.",
+      "COPILOT_REVISION_CONFLICT": "Esta conversa foi atualizada em outra aba. Nós a recarregamos e seu texto continua aqui.",
+      "COPILOT_TURN_IN_PROGRESS": "Ainda estou respondendo à sua mensagem anterior. Espere um momento.",
+      "COPILOT_STAGE_INCOMPLETE": "Esta etapa precisa ser concluída antes de continuar.",
+      "COPILOT_HANDOFF_UNAVAILABLE": "Ainda não podemos entregar a calibração pelo assistente. Por enquanto, você pode continuar com o método manual.",
+      "COPILOT_SESSION_EXPIRED": "Esta conversa expirou. Comece uma nova ou use o método manual.",
+      "COPILOT_TURN_LIMIT_REACHED": "Esta conversa atingiu o limite de mensagens. Você pode entregar o que já foi feito ou usar o método manual.",
+      "COPILOT_QUOTA_EXCEEDED": "O saldo de IA deste curso acabou. Você pode continuar com o método manual.",
+      "COPILOT_PROVIDER_UNAVAILABLE": "Não consegui responder agora. Seu trabalho está salvo.",
+      "COPILOT_INVALID_RESPONSE": "Não entendi a resposta. Pode dizer de outra forma?"
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -13970,7 +13983,8 @@
         "practicalGrader": "Corretor de desafios práticos",
         "platform": "Plataforma",
         "unattributed": "Nenhuma funcionalidade relatada",
-        "unknown": "Outro domínio"
+        "unknown": "Outro domínio",
+        "calibrationCopilot": "Copiloto de calibração"
       },
       "summary": {
         "title": "Resumo do mês",
@@ -16816,6 +16830,10 @@
           "title": "Sua organização não tem IA configurada",
           "body": "Cada organização usa apenas suas próprias chaves. Até você cadastrar a chave de um provedor, o tutor, a avaliação e as demais funções da sua organização não usam IA.",
           "action": "Cadastrar um provedor"
+        },
+        "CALIBRATION_COPILOT": {
+          "name": "Copiloto de calibração",
+          "description": "Assistente que guia o docente para montar a calibração do avaliador."
         }
       }
     },
@@ -42915,6 +42933,211 @@
         "title": "Ficou alguma dúvida?",
         "body": "Toque neste ícone para perguntar ao assistente como usar a plataforma. Você também tem a Central de ajuda no menu. Você já sabe o básico!"
       }
+    }
+  },
+  "calibrationCopilot": {
+    "title": "Assistente de calibração",
+    "saving": "Salvando…",
+    "saved": "Salvo",
+    "turnCounter": "Mensagem {{ n }} de {{ max }}",
+    "nearLimit": "Restam {{ left }} mensagens nesta conversa.",
+    "thinking": "Pensando…",
+    "phases": {
+      "readingContext": "Lendo o programa do curso",
+      "drafting": "Montando a proposta",
+      "validating": "Verificando se é válida",
+      "generatingCase": "Montando a conversa {{ current }} de {{ total }}",
+      "rehearsingCase": "Ensaiando a conversa {{ current }} de {{ total }}"
+    },
+    "stages": {
+      "scope": "Escopo",
+      "focus": "Foco",
+      "criteria": "Critérios",
+      "skills": "Skills",
+      "cases": "Conversas",
+      "rehearsal": "Ensaio",
+      "summary": "Resumo",
+      "done": "Concluída",
+      "abandoned": "Abandonada"
+    },
+    "phaseGroups": {
+      "define": "O que você avalia",
+      "trials": "Conversas de teste",
+      "review": "Revisão final"
+    },
+    "checklist": {
+      "SCOPE_SET": "Você escolheu o que calibrar",
+      "DIMENSIONS_COUNT": "Você definiu os critérios a avaliar",
+      "WEIGHTS_SUM_100": "Os pesos somam 100",
+      "CRITERIA_ALL": "Cada critério tem sua descrição",
+      "LEVELS_ALL": "Cada critério tem suas três notas: baixa, média e alta",
+      "SKILLS_DECIDED": "Você decidiu se o avaliador usa skills",
+      "CASES_COUNT": "Você montou as conversas de teste",
+      "CASE_NOTES_CONFIRMED": "Você confirmou as notas de cada conversa",
+      "REHEARSAL_DONE": "Você ensaiou as conversas",
+      "SUMMARY_APPROVED": "Você aprovou o resumo"
+    },
+    "caseStatus": {
+      "toReview": "A revisar",
+      "confirmed": "Confirmado"
+    },
+    "rehearsal": {
+      "none": "Sem ensaio",
+      "done": "Ensaiada",
+      "stale": "Ensaio desatualizado",
+      "skipped": "Ensaio omitido"
+    },
+    "notices": {
+      "network": "Sem conexão com o servidor. Seu texto continua na caixa de mensagem.",
+      "stillThinking": "Ainda estou pensando. Você pode esperar ou consultar de novo.",
+      "unexpected": "Algo não saiu como esperávamos. Tente de novo em instantes."
+    },
+    "actions": {
+      "send": "Enviar",
+      "retry": "Tentar de novo",
+      "reload": "Atualizar",
+      "continue": "Continuar",
+      "back": "Voltar",
+      "abandon": "Começar de novo",
+      "handoff": "Ir para a revisão final"
+    },
+    "stageIncompleteHint": "Falta concluir esta etapa",
+    "description": "Monte a calibração com o assistente, tarefa por tarefa",
+    "tabs": {
+      "label": "Visão",
+      "guide": "Guia",
+      "assistant": "Assistente"
+    },
+    "phase": {
+      "label": "Fases",
+      "progress": "{{ done }} de {{ total }}",
+      "complete": "✓ Completa"
+    },
+    "taskState": {
+      "done": "Feita",
+      "current": "Você está aqui",
+      "pending": "Pendente",
+      "inProgress": "Em andamento"
+    },
+    "taskLead": {
+      "scope": "Definimos o que vai ser calibrado: o curso inteiro ou um desafio.",
+      "focus": "Escolhemos de 3 a 5 aspectos e quanto pesa cada um.",
+      "criteria": "Para cada dimensão, uma frase que diga como é um bom resultado.",
+      "skills": "Diretrizes próprias que o avaliador seguirá neste curso.",
+      "cases": "De 3 a 5 conversas de teste, com notas que você confirma.",
+      "rehearsal": "Comparamos sua nota com a do avaliador real.",
+      "summary": "Última revisão antes de calibrar."
+    },
+    "taskTip": {
+      "scope": "Se já há uma calibração ativa, perguntamos só o que muda.",
+      "focus": "Você pode editar nomes e pesos diretamente, ou pedir a mudança ao assistente.",
+      "criteria": "Se um critério não convencer, edite-o ou peça ao assistente que o reescreva.",
+      "skills": "Uma skill muda a nota real dos alunos.",
+      "cases": "Se tiver uma conversa real, cole-a e eu a uso.",
+      "rehearsal": "Uma diferença pode mostrar um critério ambíguo.",
+      "summary": "Se algo não bastar depois, você corrige uma nota sem começar do zero."
+    },
+    "done": {
+      "scopeCourse": "Curso completo",
+      "scopeChallenge": "Um desafio",
+      "dimensions": "{{ count }} dimensões · pesos {{ weights }}",
+      "criteria": "{{ count }} critérios redigidos",
+      "cases": "{{ count }} conversas · {{ confirmed }} com notas confirmadas",
+      "skillsUse": "Com skills",
+      "skillsSkip": "Sem skills",
+      "rehearsal": "{{ done }} de {{ total }} ensaiadas"
+    },
+    "weights": {
+      "ok": "{{ sum }} de 100 ✓",
+      "missing": "{{ sum }} de 100 · faltam {{ missing }}",
+      "extra": "{{ sum }} de 100 · sobram {{ extra }}",
+      "hint": "Os pesos precisam somar 100"
+    },
+    "edit": {
+      "edit": "Editar",
+      "askChange": "Pedir mudança",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "name": "Nome",
+      "weight": "Peso",
+      "criterion": "Critério",
+      "noteFor": "Notas de {{ name }}",
+      "editedByYou": "Editado por você",
+      "changedByAssistant": "Alterado pelo assistente",
+      "invalidWeight": "O peso tem que estar entre 1 e 100",
+      "emptyName": "O nome não pode ficar vazio",
+      "emptyCriterion": "O critério não pode ficar vazio",
+      "emptyLevel": "Como se vê e o exemplo não podem ficar vazios",
+      "tooLong": "Cada texto deve ter até 1000 caracteres",
+      "invalidScore": "Cada nota tem que estar entre 0 e 100",
+      "confirmNotes": "Confirmar notas",
+      "generate": "Gerar conversas",
+      "generateHint": "Monto conversas com níveis misturados por dimensão.",
+      "rehearse": "Ensaiar",
+      "rehearseAll": "Ensaiar as conversas",
+      "skipRehearsal": "Pular o ensaio",
+      "teacherScore": "Você: {{ score }}",
+      "evaluatorScore": "Avaliador: {{ score }}",
+      "noRehearsal": "Sem ensaiar",
+      "skillsQuestion": "O avaliador segue alguma diretriz da sua disciplina?",
+      "skillsSkip": "Seguir sem skills",
+      "skillsUse": "Usar skills",
+      "toReview": "A revisar",
+      "confirmed": "Confirmado",
+      "caseName": "Conversa {{ n }}"
+    },
+    "levels": {
+      "low": "Nota baixa",
+      "medium": "Nota média",
+      "high": "Nota alta",
+      "pending": "Pendente",
+      "behavior": "Como se vê",
+      "example": "Exemplo",
+      "exampleLabel": "Exemplo",
+      "askLabel": "{{ level }} de {{ name }}"
+    },
+    "focus": {
+      "label": "Pedido de mudança sobre: {{ label }}",
+      "remove": "Tirar o tema",
+      "placeholder": "Conte o que você quer mudar…"
+    },
+    "chat": {
+      "author": "Assistente",
+      "placeholder": "Escreva o que você quer avaliar…",
+      "emptyTitle": "Ainda não há mensagens",
+      "emptyBody": "O assistente faz a primeira pergunta ao abrir a calibração.",
+      "legend": "Propõe no guia; você confirma o que fica.",
+      "counter": "Mensagem {{ n }} de {{ max }}",
+      "failure": "Não consegui responder agora. Seu trabalho está salvo.",
+      "retry": "Tentar de novo",
+      "otherMethod": "Seguir com o outro método",
+      "conflict": "Foi atualizado em outra aba. Recarregamos o estado; seu texto continua na caixa.",
+      "reload": "Recarregar"
+    },
+    "page": {
+      "loading": "Carregando a conversa…",
+      "emptyTitle": "Não há conversa aberta",
+      "emptyBody": "Abra a calibração para começar.",
+      "blocked": "Esta conversa não pode continuar. Você pode seguir com o outro método."
+    },
+    "map": {
+      "open": "Ver todo o percurso",
+      "title": "Percurso da calibração",
+      "go": "Ir para {{ task }}",
+      "close": "Fechar"
+    },
+    "summary": {
+      "sentence": "Você vai calibrar com {{ cases }} conversas e {{ notes }} notas que revisou.",
+      "dimensions": "Dimensões",
+      "criteria": "Critérios",
+      "cases": "Conversas",
+      "approve": "Aprovar resumo",
+      "approved": "Resumo aprovado",
+      "handoffHint": "Quando o resumo estiver aprovado, passe para a revisão final.",
+      "handoffUnavailable": "A revisão final ainda não está disponível. O que foi montado fica salvo."
+    },
+    "live": {
+      "reply": "Resposta do assistente"
     }
   }
 }

@@ -1052,6 +1052,23 @@ export const COURSES_ROUTES: Routes = [
                 },
               },
               {
+                // The calibration copilot: the assistant guides the teacher through the stages. The
+                // progress lives on the server, so leaving needs no confirmation.
+                path: 'assistant',
+                title: titleOf('calibrationCopilot.title'),
+                canActivate: [
+                  cohortCapabilityGuard('createCourseRubric', 'ai-consumption/calibration'),
+                ],
+                loadComponent: () =>
+                  import('../course-calibration/pages/calibration-copilot-page/calibration-copilot-page.component').then(
+                    m => m.CalibrationCopilotPageComponent,
+                  ),
+                data: {
+                  title: 'calibrationCopilot.title',
+                  description: 'calibrationCopilot.description',
+                },
+              },
+              {
                 path: 'launch',
                 providers: [courseCalibrationScope()],
                 title: titleOf('calibrationFlow.routes.launch'),

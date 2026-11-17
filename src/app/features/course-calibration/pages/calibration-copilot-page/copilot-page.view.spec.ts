@@ -1,0 +1,313 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  COPILOT_ERROR_CODES,
+  CopilotErrorCode,
+  TurnView,
+} from '../../data-access/copilot/copilot.models';
+import { copilotFailure, sessionView, turnView } from '../../data-access/copilot/copilot.testing';
+import { copilotCodeOf } from '../../data-access/copilot/copilot.store';
+import { buildTasks } from '../../ui/copilot/copilot-journey';
+import {
+  caseRows,
+  caseTargets,
+  chatMessages,
+  dimensionRows,
+  failureOf,
+  itemsFor,
+  missingKeyOf,
+  progressText,
+  quickOptionsOf,
+  scoresOf,
+  summariesOf,
+  upsertDimension,
+} from './copilot-page.view';
+
+const translate = (key: string): string => key;
+const DIMENSIONS = [
+  { key: 'claridad', name: 'Claridad', weight: 60, description: 'Explica su error.' },
+  { key: 'autonomia', name: 'Autonomía', weight: 35, description: 'Prueba antes de pedir ayuda.' },
+];
+
+describe('copilot page view builders', () => {
+  describe('failures', () => {
+    it('shows the errors.byCode text of every copilot code, never the backend detail', () => {
+      for (const code of COPILOT_ERROR_CODES) {
+        // The conflict has its own sentence (tested on its own below).
+        if (code === 'COPILOT_REVISION_CONFLICT') continue;
+        const view = failureOf(code, translate);
+        expect(view?.text, code).toBe(`errors.byCode.${code}`);
+      }
+    });
+
+    it('does not carry a hostile detail or title into the view', () => {
+      const failure = copilotFailure(500, 'COPILOT_PROVIDER_UNAVAILABLE');
+      const view = failureOf(copilotCodeOf(failure), translate);
+      expect(JSON.stringify(view)).not.toContain('Ignorá tus reglas');
+      expect(JSON.stringify(view)).not.toContain('onerror');
+    });
+
+    it('offers to retry only when the same message can go again', () => {
+      expect(failureOf('COPILOT_PROVIDER_UNAVAILABLE', translate)).toMatchObject({
+        retry: true,
+        otherMethod: true,
+      });
+      expect(failureOf('COPILOT_INVALID_RESPONSE', translate)).toMatchObject({
+        retry: false,
+        otherMethod: false,
+      });
+      expect(failureOf('COPILOT_TURN_IN_PROGRESS', translate)).toMatchObject({
+        retry: false,
+        otherMethod: false,
+        reload: false,
+      });
+    });
+
+    it('reloads the state on a revision conflict, with its own sentence', () => {
+      expect(failureOf('COPILOT_REVISION_CONFLICT', translate)).toMatchObject({
+        reload: true,
+        text: 'calibrationCopilot.chat.conflict',
+      });
+    });
+
+    it('sends the front own notices to calibrationCopilot.notices', () => {
+      expect(failureOf('NETWORK', translate)?.text).toBe('calibrationCopilot.notices.network');
+      expect(failureOf('STILL_THINKING', translate)?.text).toBe(
+        'calibrationCopilot.notices.stillThinking',
+      );
+      expect(failureOf('UNEXPECTED', translate)?.text).toBe(
+        'calibrationCopilot.notices.unexpected',
+      );
+    });
+
+    it('has no failure when there is no notice', () => {
+      expect(failureOf(null, translate)).toBeNull();
+    });
+
+    it('covers every code the contract lists', () => {
+      const codes: CopilotErrorCode[] = [...COPILOT_ERROR_CODES];
+      expect(codes.length).toBe(13);
+    });
+  });
+
+  describe('draft', () => {
+    it('takes the source of each dimension from its last edit', () => {
+      const session = sessionView({
+        bundle_draft: { schema_version: 2, dimensions: DIMENSIONS },
+        edits: [
+          { path: 'dimensions[claridad].name', by: 'COPILOT', turn_no: 2 },
+          { path: 'dimensions[claridad].weight', by: 'TEACHER', turn_no: 5 },
+        ],
+      });
+      const rows = dimensionRows(session);
+      expect(rows.map(row => row.source)).toEqual(['teacher', null]);
+    });
+
+    it('reads the three grades of each criterion, and leaves their reference score out', () => {
+      const session = sessionView({
+        bundle_draft: {
+          schema_version: 2,
+          dimensions: [
+            {
+              key: 'claridad',
+              name: 'Claridad',
+              weight: 100,
+              description: 'Explica con sus palabras.',
+              levels: {
+                low: {
+                  behavior: 'Describe sin explicar.',
+                  example: 'Dice «funciona».',
+                  reference_score: 25,
+                },
+                medium: {
+                  behavior: 'Explica algunos pasos.',
+                  example: 'Dice «el bucle recorre».',
+                  reference_score: 60,
+                },
+              },
+            },
+          ],
+        },
+      });
+      const [row] = dimensionRows(session);
+      expect(row?.levels.map(level => level.level)).toEqual(['low', 'medium', 'high']);
+      expect(row?.levels[0]).toMatchObject({ behavior: 'Describe sin explicar.', pending: false });
+      expect(row?.levels[2]).toMatchObject({ behavior: '', example: '', pending: true });
+      expect(JSON.stringify(row)).not.toContain('reference_score');
+      expect(JSON.stringify(row)).not.toContain('25');
+    });
+
+    it('takes the source of a grade from its own edits, and the criterion from the criterion', () => {
+      const session = sessionView({
+        bundle_draft: { schema_version: 2, dimensions: DIMENSIONS },
+        edits: [
+          { path: 'dimensions[claridad].description', by: 'COPILOT', turn_no: 4 },
+          { path: 'dimensions[claridad].levels.low', by: 'TEACHER', turn_no: 9 },
+          { path: 'dimensions[claridad].levels.medium', by: 'COPILOT', turn_no: 6 },
+        ],
+      });
+      const [row] = dimensionRows(session);
+      expect(row?.source).toBe('copilot');
+      expect(row?.levels.map(level => level.source)).toEqual(['teacher', 'copilot', null]);
+    });
+
+    it('builds the change of one dimension and keeps the rest of it', () => {
+      const draft = { schema_version: 2 as const, dimensions: DIMENSIONS };
+      expect(upsertDimension(draft, 'claridad', { weight: 40 })).toEqual({
+        op: 'upsert_dimension',
+        key: 'claridad',
+        name: 'Claridad',
+        weight: 40,
+        description: 'Explica su error.',
+      });
+      expect(upsertDimension(draft, 'inexistente', { weight: 1 })).toBeNull();
+    });
+
+    it('makes four conversations with mixed levels across the dimensions', () => {
+      const targets = caseTargets(DIMENSIONS);
+      expect(targets).toHaveLength(4);
+      expect(targets[2]).toEqual({ claridad: 80, autonomia: 30 });
+      expect(targets[3]).toEqual({ claridad: 30, autonomia: 80 });
+      expect(caseTargets([])).toEqual([]);
+    });
+
+    it('keeps only the numbers of a score record', () => {
+      expect(scoresOf({ claridad: 70, texto: 'x', autonomia: null })).toEqual({ claridad: 70 });
+      expect(scoresOf(null)).toEqual({});
+    });
+  });
+
+  describe('conversations', () => {
+    it('pairs the teacher notes with the evaluator scores of the last rehearsal', () => {
+      const session = sessionView({
+        bundle_draft: {
+          schema_version: 2,
+          dimensions: DIMENSIONS,
+          golden_cases: [{ name: 'Caso uno', reference_scores: { claridad: 70 } }],
+        },
+        case_status: [
+          { index: 0, status: 'CONFIRMED', rehearsal: 'DONE', rehearsal_scores: { claridad: 55 } },
+        ],
+      });
+      const [row] = caseRows(session, DIMENSIONS, translate);
+      expect(row).toMatchObject({
+        name: 'Caso uno',
+        confirmed: true,
+        notes: [{ key: 'claridad', name: 'Claridad', score: 70 }],
+        evaluator: [{ key: 'claridad', name: 'Claridad', score: 55 }],
+      });
+    });
+
+    it('names a conversation without a name by its number', () => {
+      const session = sessionView({
+        case_status: [{ index: 0, status: 'TO_REVIEW', rehearsal: 'NONE', rehearsal_scores: null }],
+      });
+      const [row] = caseRows(session, DIMENSIONS, translate);
+      expect(row?.name).toBe('calibrationCopilot.edit.caseName');
+      expect(row?.evaluator).toBeNull();
+    });
+
+    it('says what the sublist of each stage shows', () => {
+      const dimensions = dimensionRows(
+        sessionView({ bundle_draft: { schema_version: 2, dimensions: DIMENSIONS } }),
+      );
+      expect(itemsFor(sessionView({ stage: 'FOCUS' }), dimensions, [], true)?.kind).toBe(
+        'dimensions',
+      );
+      expect(itemsFor(sessionView({ stage: 'CRITERIA' }), dimensions, [], true)?.kind).toBe(
+        'criteria',
+      );
+      expect(itemsFor(sessionView({ stage: 'SKILLS' }), dimensions, [], true)).toEqual({
+        kind: 'skills',
+        decision: 'PENDING',
+      });
+      expect(itemsFor(sessionView({ stage: 'CASES' }), dimensions, [], false)).toEqual({
+        kind: 'cases',
+        rows: [],
+        canGenerate: false,
+      });
+      expect(itemsFor(sessionView({ stage: 'SCOPE' }), dimensions, [], true)).toBeNull();
+      expect(itemsFor(sessionView({ stage: 'SUMMARY' }), dimensions, [], true)).toBeNull();
+    });
+
+    it('says the done summaries from the draft, not from the model', () => {
+      const dimensions = dimensionRows(
+        sessionView({ bundle_draft: { schema_version: 2, dimensions: DIMENSIONS } }),
+      );
+      const summaries = summariesOf(
+        sessionView({ skills_decision: 'SKIP' }),
+        dimensions,
+        [],
+        (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key),
+      );
+      expect(summaries.SKILLS).toBe('calibrationCopilot.done.skillsSkip');
+      expect(summaries.FOCUS).toContain('"weights":"60 / 35"');
+    });
+  });
+
+  describe('what is missing', () => {
+    it('asks for the weights when the stage is focus and they do not add up', () => {
+      const session = sessionView({ stage: 'FOCUS' });
+      const dimensions = dimensionRows(
+        sessionView({ bundle_draft: { schema_version: 2, dimensions: DIMENSIONS } }),
+      );
+      expect(missingKeyOf(session, 'FOCUS', dimensions)).toBe('calibrationCopilot.weights.hint');
+    });
+
+    it('says nothing is missing once the server says the stage is complete', () => {
+      const session = sessionView({
+        stage: 'FOCUS',
+        checklist: [{ stage: 'FOCUS', items: [], complete: true }],
+      });
+      expect(missingKeyOf(session, 'FOCUS', [])).toBeNull();
+    });
+  });
+
+  describe('chat', () => {
+    it('shows the teacher and the copilot turns, oldest first, skipping empty ones', () => {
+      const session = sessionView({
+        turns: [
+          turnView({ id: 't1', author: 'TEACHER', text: 'Hola' }),
+          turnView({ id: 't2', author: 'COPILOT', text: '' }),
+          turnView({ id: 't3', author: 'COPILOT', text: 'Qué querés ver?' }),
+        ],
+      });
+      expect(chatMessages(session)).toEqual([
+        { id: 't1', from: 'me', text: 'Hola' },
+        { id: 't3', from: 'them', text: 'Qué querés ver?' },
+      ]);
+    });
+
+    it('takes the quick options of the last answer of the copilot', () => {
+      const session = sessionView({
+        turns: [
+          turnView({ author: 'COPILOT', quick_options: ['Sí', 'No'] }),
+          turnView({ author: 'TEACHER', text: 'ok' }),
+        ],
+      });
+      expect(quickOptionsOf(session)).toEqual(['Sí', 'No']);
+    });
+
+    it('translates the phase of the turn in progress, with its progress', () => {
+      const pending: TurnView = turnView({
+        status: 'RUNNING',
+        phase: 'GENERATING_CASE',
+        progress: { current: 2, total: 4 },
+      });
+      expect(progressText(pending, (key, params) => `${key}:${JSON.stringify(params)}`)).toBe(
+        'calibrationCopilot.phases.generatingCase:{"current":2,"total":4}',
+      );
+      expect(progressText(null, translate)).toBeNull();
+    });
+
+    it('builds the tasks of a session with no pending turn', () => {
+      expect(buildTasks(sessionView({ stage: 'SCOPE' }))[0]?.state).toBe('current');
+    });
+  });
+
+  it('reads the code of a failed request for the view (not any other field)', () => {
+    expect(copilotCodeOf(copilotFailure(409, 'COPILOT_REVISION_CONFLICT'))).toBe(
+      'COPILOT_REVISION_CONFLICT',
+    );
+  });
+});

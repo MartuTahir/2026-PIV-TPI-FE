@@ -32,8 +32,9 @@ describe('ai-consumption.models', () => {
     });
   });
 
-  it('lists the twelve domains T07 records, unattributed included', () => {
-    expect(AI_DOMAINS.length).toBe(12);
+  it('lists the twelve domains T07 records, unattributed included, and the calibration copilot', () => {
+    expect(AI_DOMAINS.length).toBe(13);
+    expect(AI_DOMAINS).toContain('calibration_copilot');
     expect(AI_DOMAINS).toContain('authoring');
     expect(AI_DOMAINS).toContain('practical_grader');
     expect(AI_DOMAINS).toContain('unattributed');
