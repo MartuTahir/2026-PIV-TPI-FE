@@ -68,6 +68,8 @@ import {
   type RuleGroup,
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore, nodeAiModeOf } from '../../data-access/roadmap/roadmap.store';
+import { RecoveryService } from '../../data-access/recovery/recovery.service';
+import { RecoveryStore } from '../../data-access/recovery/recovery.store';
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { ChallengeNodeCreatePageComponent } from './challenge-node-create-page.component';
 
@@ -264,6 +266,15 @@ async function createPage(
       provideSpanishI18n(),
       { provide: PermissionsService, useValue: { can: (): boolean => options.canAuthor ?? true } },
       { provide: RoadmapStore, useValue: store },
+      { provide: RecoveryStore, useValue: { reload: vi.fn() } },
+      {
+        provide: RecoveryService,
+        useValue: {
+          saveDraft: (): Observable<unknown> => of({}),
+          publish: (): Observable<unknown> => of({}),
+          candidate: (): Observable<unknown> => of({}),
+        },
+      },
       {
         provide: CourseParametersStore,
         useValue: { difficultyOptions: signal(BASE_DIFFICULTY_OPTIONS) },
@@ -2004,6 +2015,22 @@ describe('ChallengeNodeCreatePageComponent', () => {
     fillTheoretical();
     page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: 45 }));
   }
+
+  it('prefills a guided recovery challenge from its section', () => {
+    const guided = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    guided.componentRef.setInput('cohortId', COHORT_ID);
+    guided.componentRef.setInput('sectionId', SECTION_ID);
+    guided.componentRef.setInput('nodeUnitId', UNIT_ID);
+    guided.componentRef.setInput('returnUrl', RETURN_URL);
+    guided.componentRef.setInput('recoveryOnly', '1');
+    guided.componentRef.setInput('recoveryGenerate', '1');
+    guided.componentRef.setInput('recoveryType', 'PRACTICAL');
+    guided.detectChanges();
+
+    expect(guided.componentInstance.form.type()).toBe('PRACTICAL');
+    expect(guided.componentInstance.form.title()).toBe('Recuperación: Unidad 1');
+    expect(guided.componentInstance.form.description()).toContain('sección');
+  });
 
   it('saves an exam with the standard lives, even with recovery chosen before (review of #2125)', async () => {
     readyExam();

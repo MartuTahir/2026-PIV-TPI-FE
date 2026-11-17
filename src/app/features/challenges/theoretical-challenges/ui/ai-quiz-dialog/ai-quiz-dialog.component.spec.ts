@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Observable, Subject } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { type Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericDrawer, GenericModal } from '@2026-p4-fe/ui';
@@ -94,6 +94,15 @@ describe('AiQuizDialogComponent', () => {
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
   };
+
+  it('starts with the documents the recovery section suggested', () => {
+    fixture.componentRef.setInput('suggestedDocumentIds', ['doc-2', 'not-in-the-course']);
+    openDialog();
+
+    expect(requestForm().value().documents).toEqual([
+      { documentId: 'doc-2', pageFrom: null, pageTo: null },
+    ]);
+  });
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
   const requestForm = (): GenerationRequestFormComponent =>
     fixture.debugElement.query(By.directive(GenerationRequestFormComponent))
@@ -359,5 +368,49 @@ describe('AiQuizDialogComponent', () => {
     flow = new Subject<AiQuizDraft>();
     submit();
     expect(generate.mock.calls[1][2]).not.toBe(firstKey);
+  });
+
+  it('retries a retryable failure with the configured backoff and emits the draft', () => {
+    vi.useFakeTimers();
+    try {
+      fixture.componentRef.setInput('retryDelaysMs', [1000]);
+      generate
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+        .mockReturnValueOnce(of(DRAFT));
+      const exhausted = vi.fn();
+      fixture.componentInstance.retryExhausted.subscribe(exhausted);
+      openDialog();
+      fillForm();
+      submit();
+
+      expect(generate).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1000);
+
+      expect(generate).toHaveBeenCalledTimes(2);
+      expect(generated).toHaveBeenCalledWith(DRAFT);
+      expect(exhausted).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reports exhaustion after the configured retries', () => {
+    vi.useFakeTimers();
+    try {
+      fixture.componentRef.setInput('retryDelaysMs', [1000]);
+      generate.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      const exhausted = vi.fn();
+      fixture.componentInstance.retryExhausted.subscribe(exhausted);
+      openDialog();
+      fillForm();
+      submit();
+
+      vi.advanceTimersByTime(1000);
+
+      expect(generate).toHaveBeenCalledTimes(2);
+      expect(exhausted).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

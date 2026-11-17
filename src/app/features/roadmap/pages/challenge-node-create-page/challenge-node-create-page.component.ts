@@ -34,6 +34,7 @@ import {
   GenericIconPicker,
   type GenericIconPickerOption,
   GenericIconPickerPreview,
+  GenericModal,
   GenericPageLoading,
   GenericSectionCard,
   GenericSegmented,
@@ -55,6 +56,7 @@ import {
   type ItemKind,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, type I18nParams, TPipe } from '../../../../core/i18n';
@@ -172,6 +174,10 @@ import {
 } from '../../data-access/roadmap/roadmap.models';
 import { nodeAiForTutorMode, tutorModeForNodeAi } from '../../data-access/roadmap/node-ai-tutor';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RecoveryService } from '../../data-access/recovery/recovery.service';
+import { RecoveryStore } from '../../data-access/recovery/recovery.store';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
+import type { CourseContent } from '../../../courses/data-access/course-content.models';
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { PrerequisiteFinderComponent } from '../../ui/prerequisite-finder/prerequisite-finder.component';
 import {
@@ -414,7 +420,9 @@ const NOTHING_SAVED: Progress = {
     GenericDateTimeField,
     GenericIconPicker,
     GenericIconPickerPreview,
+    GenericModal,
     GenericPageLoading,
+    OverlayFocusDirective,
     GenericSectionCard,
     GenericSegmented,
     GenericSelect,
@@ -481,6 +489,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly permissions = inject(PermissionsService);
   readonly teaching = inject(TeachingOptionsService);
   readonly store = inject(RoadmapStore);
+  private readonly recoveryService = inject(RecoveryService);
+  private readonly recoveryStore = inject(RecoveryStore);
+  private readonly contentService = inject(CourseContentService);
   private readonly nodeDrafts = inject(NodeDraftStorage);
   readonly pool = inject(ChallengePoolStore);
   private readonly roadmapParameters = inject(CourseParametersStore);
@@ -492,6 +503,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly nodeId = input<string>();
   readonly recoveryOnly = input<string>();
   readonly recoveryRemaining = input<string>();
+  /** Query `recoveryJobId`: the page reviews an automatic recovery instead of creating a node. */
+  readonly recoveryJobId = input<string>();
+  /** Resto de recuperaciones de una importación: `jobId:sectionId:MODALITY,...`. */
+  readonly recoveryQueue = input<string>();
+  /** Query `recoveryGenerate`: the guided recovery flow, which prefills the challenge from the unit. */
+  readonly recoveryGenerate = input<string>();
+  /** Query `recoveryType`: the modality the recovery batch chose for this unit. */
+  readonly recoveryType = input<string>();
   readonly resumeNodeDraft = input<string>();
   readonly stepStart = input<string>();
   /** Query `nodeUnitId`: the roadmap unit the node goes into. */
@@ -519,6 +538,85 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const id = this.nodeUnitId();
     return id ? this.store.sectionById(id) : undefined;
   });
+  /** Contents of the Courses section behind the section card, read only for the guided recovery flow. */
+  private readonly sectionContents = this.contentService.listContentsBySection(
+    () => this.cohortId(),
+    () => {
+      const sectionId = this.unit()?.courseSectionId;
+      return sectionId ? [sectionId] : [];
+    },
+  );
+  readonly recoveryContents = computed<readonly CourseContent[]>(() => {
+    const sectionId = this.unit()?.courseSectionId;
+    if (!sectionId || this.sectionContents.error()) return [];
+    return this.sectionContents.value()?.[sectionId] ?? [];
+  });
+  readonly recoveryIsGuided = computed(
+    () => this.recoveryOnly() === '1' && this.recoveryGenerate() === '1',
+  );
+  /** Retries of the AI request while the teacher keeps the recovery review open. */
+  readonly recoveryRetryDelays = computed<readonly number[]>(() =>
+    this.recoveryJobId() ? [30_000, 120_000, 300_000] : [],
+  );
+  private recoveryGenerationReported = false;
+  /** Documents of the section llm-service can read: its ready Courses files. */
+  private readonly recoveryDocuments = computed(() =>
+    this.recoveryContents().filter(
+      content => content.status === 'READY' && content.type === 'FILE',
+    ),
+  );
+  readonly recoverySuggestedDocumentIds = computed(() =>
+    this.recoveryDocuments().map(content => content.id),
+  );
+  readonly recoverySuggestedDocumentNames = computed(() =>
+    this.recoveryDocuments().map(content => content.title),
+  );
+  private readonly recoverySectionName = computed(() => this.unit()?.name ?? '');
+  private readonly recoveryTopics = computed(() =>
+    this.recoveryContents()
+      .filter(content => content.status === 'READY')
+      .map(content => content.title)
+      .join(', '),
+  );
+  readonly recoveryGeneratedTitle = computed(() => {
+    const section = this.recoverySectionName();
+    if (!section) return '';
+    return this.i18n
+      .t('recoveryRequired.generatedTitle', { unit: section })
+      .slice(0, NODE_NAME_MAX_LENGTH)
+      .trim();
+  });
+  readonly recoveryGeneratedDescription = computed(() => {
+    const section = this.recoverySectionName();
+    if (!section) return '';
+    const topics = this.recoveryTopics() || this.i18n.t('recoveryRequired.noTopics');
+    return this.i18n
+      .t('recoveryRequired.generatedDescription', { unit: section, topics })
+      .slice(0, NODE_DESCRIPTION_MAX_LENGTH)
+      .trim();
+  });
+  readonly recoveryPracticalInstruction = computed(() => {
+    const section = this.recoverySectionName();
+    if (!section) return '';
+    const topics = this.recoveryTopics() || this.i18n.t('recoveryRequired.noTopics');
+    return this.i18n
+      .t('recoveryRequired.practicalInstruction', { unit: section, topics })
+      .slice(0, 1_000)
+      .trim();
+  });
+  private recoveryPrefilled = false;
+  private readonly prefillGuidedRecovery = effect(() => {
+    if (this.recoveryPrefilled || !this.recoveryIsGuided()) return;
+    const unit = this.unit();
+    if (!unit) return;
+    this.recoveryPrefilled = true;
+    untracked(() => {
+      if (!this.form.title().trim()) this.form.title.set(this.recoveryGeneratedTitle());
+      if (!this.form.description().trim())
+        this.form.description.set(this.recoveryGeneratedDescription());
+    });
+  });
+
   readonly loading = computed(
     () => this.store.roadmapStatus() !== 'ready' && this.store.roadmapStatus() !== 'error',
   );
@@ -1961,6 +2059,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   // ---- Leaving.
   readonly pendingNavigation = signal<{ url: string } | null>(null);
   private leaveConfirmed = false;
+  /** What the recovery footer asked for: keep the proposal, change its type or publish it. */
+  private recoveryAction: 'draft' | 'draft-change' | 'publish' = 'draft';
+  /** La recuperación práctica ya abrió el editor/copiloto una vez en esta visita. */
+  private recoveryPracticalOpened = false;
   /**
    * Anything typed, chosen or composed that differs from what the page opened with: a pristine page leaves
    * without asking, and walking through the steps alone is not an edit. An existing node opens with its own
@@ -2237,6 +2339,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   ngOnInit(): void {
     if (!this.permissions.can('authorChallenges')) this.source.set('existing');
     if (this.recoveryOnly() === '1') this.livesMode.set('RECOVERY');
+    if (this.recoveryJobId()) {
+      this.recoveryGenerationReported = false;
+      this.recoveryStore.beginGeneration(this.recoveryJobId()!);
+    }
+    if (this.recoveryIsGuided())
+      this.form.type.set(this.recoveryType() === 'PRACTICAL' ? 'PRACTICAL' : 'THEORETICAL');
     const type = this.type();
     if (type === 'PRACTICAL' || type === 'THEORETICAL') this.form.type.set(type);
     const prerequisiteId = this.prerequisiteId();
@@ -2343,6 +2451,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       returnUrl: resumeUrl,
       returnTo: 'content',
       nodeUnitId: this.unit()?.id,
+      ...(this.recoveryIsGuided() && this.recoveryPracticalInstruction()
+        ? { copilotInstruction: this.recoveryPracticalInstruction() }
+        : {}),
       ...this.usesAiToSend(),
     };
     const { commands, queryParams } = challengeAuthoringDestination({
@@ -3197,6 +3308,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.openPracticalEditor();
       return;
     }
+    if (this.recoveryJobId()) {
+      // La recuperación práctica se revisa en el editor/copiloto antes de guardar la propuesta.
+      if (this.progress().challenge?.type === 'PRACTICAL' && !this.recoveryPracticalOpened) {
+        this.recoveryPracticalOpened = true;
+        this.openPracticalEditor();
+        return;
+      }
+      this.saveContent();
+      return;
+    }
     if (this.nodeId() && this.source() === 'replacement') {
       this.saveEditedNode(true);
       return;
@@ -3205,6 +3326,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   private saveNode(): void {
+    if (this.recoveryJobId()) {
+      this.saveContent();
+      return;
+    }
     const unitId = this.unit()?.id;
     if (this.progress().nodeId || !unitId) {
       this.saveContent();
@@ -3320,7 +3445,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   onContentSaved(): void {
     if (!this.awaitingContent) return;
     this.awaitingContent = false;
-    if (this.nodeId()) {
+    if (this.nodeId() && !this.recoveryJobId()) {
       this.finishEditedNode();
       return;
     }
@@ -3400,6 +3525,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private finish(): void {
     const nodeId = this.progress().nodeId;
     const challengeId = this.progress().challenge?.id ?? this.nodeChallengeId(nodeId);
+    if (this.recoveryJobId()) {
+      if (!challengeId) {
+        this.fail(this.i18n.t('recovery.saveFailed'));
+        return;
+      }
+      if (this.recoveryAction === 'publish') {
+        this.publishRecoveryAndLeave(challengeId);
+      } else {
+        this.saveRecoveryDraftAndContinue(challengeId, this.recoveryAction === 'draft-change');
+      }
+      return;
+    }
     if (!nodeId || !challengeId) {
       this.leaveToCourse();
       return;
@@ -3415,6 +3552,215 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     this.leaveWithChallenge(challengeId);
+  }
+
+  /** El front agotó los reintentos automáticos de generación. */
+  onRecoveryGenerationExhausted(): void {
+    const jobId = this.recoveryJobId();
+    if (!jobId || this.recoveryGenerationReported) return;
+    this.recoveryGenerationReported = true;
+    this.recoveryStore.generationFailed(jobId, 'recovery.generation-failed');
+    this.toast.error(this.i18n.t('recovery.generationExhausted'));
+  }
+
+  /** Modal de «Regenerar» (mismo tipo). */
+  readonly recoveryRegenerateOpen = signal(false);
+  /** Modal de «Cambiar» (otro tipo). */
+  readonly recoveryChangeOpen = signal(false);
+
+  /** Abre el modal de regeneración. */
+  openRecoveryRegenerate(): void {
+    this.recoveryRegenerateOpen.set(true);
+  }
+
+  /** Abre el modal de cambio de tipo. */
+  openRecoveryChange(): void {
+    this.recoveryChangeOpen.set(true);
+  }
+
+  /**
+   * Regenerar: guarda el borrador y sigue en revisión, o descarta y genera otra propuesta.
+   * @param keepCurrent true para guardar la propuesta actual antes de regenerar
+   */
+  confirmRecoveryRegenerate(keepCurrent: boolean): void {
+    this.recoveryRegenerateOpen.set(false);
+    this.recoveryAction = 'draft';
+    if (!keepCurrent) {
+      this.regenerateRecovery('SAME', false);
+      return;
+    }
+    this.submit();
+  }
+
+  /**
+   * Cambiar: guarda el borrador y cambia de tipo, o descarta y cambia.
+   * @param keepCurrent true para guardar la propuesta actual antes de cambiar
+   */
+  confirmRecoveryChange(keepCurrent: boolean): void {
+    this.recoveryChangeOpen.set(false);
+    if (!keepCurrent) {
+      this.regenerateRecovery('OTHER', false);
+      return;
+    }
+    this.recoveryAction = 'draft-change';
+    this.submit();
+  }
+
+  /** Guarda la propuesta y sigue en la pantalla de revisión con una propuesta nueva. */
+  saveRecoveryDraft(): void {
+    if (this.saving()) return;
+    this.recoveryAction = 'draft';
+    this.submit();
+  }
+
+  /** Publica el desafío y crea o amplía la recuperación de la sección. */
+  publishRecovery(): void {
+    if (this.saving()) return;
+    this.recoveryAction = 'publish';
+    this.submit();
+  }
+
+  private saveRecoveryDraftAndContinue(challengeId: string, changeType: boolean): void {
+    const jobId = this.recoveryJobId();
+    if (!jobId) return;
+    this.saving.set(true);
+    this.errorMessage.set('');
+    this.recoveryService.saveDraft(jobId, challengeId, this.form.title()).subscribe({
+      next: job => {
+        this.recoveryStore.reload();
+        this.leaveConfirmed = true;
+        this.clearDraft();
+        this.toast.success(this.i18n.t('recovery.savedForReview'));
+        if (changeType) {
+          this.regenerateRecovery('OTHER', true, false);
+          return;
+        }
+        this.restartRecoveryReview(job.modality);
+      },
+      error: () => this.fail(this.i18n.t('recovery.saveFailed')),
+    });
+  }
+
+  private regenerateRecovery(
+    mode: 'SAME' | 'OTHER',
+    keepCurrent: boolean,
+    finishSaving = true,
+  ): void {
+    const jobId = this.recoveryJobId();
+    if (!jobId) return;
+    this.saving.set(true);
+    this.errorMessage.set('');
+    this.recoveryService.regenerate(jobId, mode, keepCurrent).subscribe({
+      next: job => {
+        this.recoveryStore.reload();
+        if (finishSaving) this.leaveConfirmed = true;
+        this.clearDraft();
+        this.restartRecoveryReview(job.modality);
+      },
+      error: () => this.fail(this.i18n.t('recovery.regenerateFailed')),
+    });
+  }
+
+  /**
+   * Vuelve a abrir la revisión con un estado limpio para la nueva propuesta. Pasa por la página
+   * del curso sin cambiar la URL visible para forzar una instancia nueva del componente (no F5).
+   * @param modality modalidad con la que se genera la próxima propuesta
+   */
+  private restartRecoveryReview(modality: string): void {
+    const target = this.router.parseUrl(this.router.url);
+    target.queryParams = {
+      ...target.queryParams,
+      recoveryType: modality,
+      recoveryAttempt: String(Date.now()),
+    };
+    const exit = this.router.parseUrl(this.exitUrl());
+    void this.router
+      .navigateByUrl(exit, { skipLocationChange: true })
+      .then(() => this.router.navigateByUrl(target))
+      .finally(() => this.saving.set(false));
+  }
+
+  private publishRecoveryAndLeave(challengeId: string): void {
+    this.saving.set(true);
+    this.errorMessage.set('');
+    this.challenges
+      .getChallenge(challengeId, { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: current =>
+          current.status === 'PUBLISHED'
+            ? this.publishRecoveryJob(challengeId)
+            : this.requestRecoveryPublication(challengeId, current.type),
+        error: () => this.requestRecoveryPublication(challengeId),
+      });
+  }
+
+  private requestRecoveryPublication(challengeId: string, type?: ChallengeType): void {
+    this.challenges
+      .updateChallengeStatus(
+        challengeId,
+        'PUBLISHED',
+        undefined,
+        undefined,
+        type ?? this.progress().challenge?.type,
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.publishRecoveryJob(challengeId),
+        error: () => this.fail(this.i18n.t('recovery.publishFailed')),
+      });
+  }
+
+  private publishRecoveryJob(challengeId: string): void {
+    const jobId = this.recoveryJobId();
+    if (!jobId) return;
+    this.recoveryService.publish(jobId, challengeId, this.form.title()).subscribe({
+      next: () => {
+        this.leaveConfirmed = true;
+        this.clearDraft();
+        this.recoveryStore.reload();
+        this.store.reload();
+        this.toast.success(this.i18n.t('recovery.published'));
+        this.leaveToNextRecovery();
+      },
+      error: () => this.fail(this.i18n.t('recovery.publishFailed')),
+    });
+  }
+
+  private leaveRecovery(): void {
+    this.saving.set(false);
+    void this.router.navigateByUrl(this.exitUrl());
+  }
+
+  /** Después de publicar: abre la siguiente recuperación de la importación, o vuelve al curso. */
+  private leaveToNextRecovery(): void {
+    const queue = this.recoveryQueue();
+    if (!queue) {
+      this.leaveRecovery();
+      return;
+    }
+    const [next, ...remaining] = queue.split(',');
+    const [jobId, sectionId, modality] = (next ?? '').split(':');
+    const cohortId = this.cohortId();
+    if (!jobId || !sectionId || !modality || !cohortId) {
+      this.leaveRecovery();
+      return;
+    }
+    this.leaveConfirmed = true;
+    this.clearDraft();
+    void this.router.navigate(['/courses', cohortId, 'general', 'challenge', 'new'], {
+      queryParams: {
+        nodeUnitId: sectionId,
+        roadmapId: this.roadmapId(),
+        group: this.group(),
+        recoveryOnly: '1',
+        recoveryGenerate: '1',
+        recoveryJobId: jobId,
+        recoveryType: modality,
+        ...(remaining.length > 0 ? { recoveryQueue: remaining.join(',') } : {}),
+        returnUrl: this.exitUrl(),
+      },
+    });
   }
 
   /** Challenge of a node already stored, for a page reopened without its draft. */

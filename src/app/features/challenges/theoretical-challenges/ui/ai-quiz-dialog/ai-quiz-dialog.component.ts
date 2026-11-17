@@ -3,12 +3,14 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   model,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
@@ -66,6 +68,15 @@ interface StepLine {
  * It opens in a side panel the whole height of the screen, as the bank of the quiz does: both add
  * questions to the same quiz, so the professor finds them in the same place.
  */
+/** Case-insensitive, accent-insensitive name used to match Courses titles with generator documents. */
+function normalizeDocumentName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '');
+}
+
 @Component({
   selector: 'app-ai-quiz-dialog',
   imports: [
@@ -182,8 +193,19 @@ export class AiQuizDialogComponent {
   /** What the challenge being composed says about itself: the request starts from it. */
   readonly context = input<AiQuizContext>({});
 
+  /** Material the request starts with, when the page already knows which contents to use. */
+  readonly suggestedDocumentIds = input<readonly string[]>([]);
+  /** Titles of the suggested material, to match when the catalog's ids differ from Courses'. */
+  readonly suggestedDocumentNames = input<readonly string[]>([]);
+
   /** Whether the dialog is open. */
   readonly open = model(false);
+
+  /** Backoff between automatic retries, in ms. Empty keeps the manual retry only. */
+  readonly retryDelaysMs = input<readonly number[]>([]);
+
+  /** Every retry failed (or the failure was not retryable): the recovery job must be marked. */
+  readonly retryExhausted = output<void>();
 
   /** The draft is ready: its questions wait for the professor's review in the quiz. */
   readonly generated = output<AiQuizDraft>();
@@ -202,6 +224,33 @@ export class AiQuizDialogComponent {
   protected readonly documents = computed(() =>
     this.material.hasValue() ? (this.material.value()?.items ?? []) : [],
   );
+
+  private suggestedApplied = false;
+  private readonly applySuggestedDocuments = effect(() => {
+    if (this.suggestedApplied || !this.open()) return;
+    const ids = new Set(this.suggestedDocumentIds());
+    const names = new Set(this.suggestedDocumentNames().map(normalizeDocumentName));
+    if ((ids.size === 0 && names.size === 0) || !this.material.hasValue()) return;
+    const known = this.documents().filter(
+      document => ids.has(document.id) || names.has(normalizeDocumentName(document.name)),
+    );
+    if (known.length === 0) return;
+    this.suggestedApplied = true;
+    untracked(() =>
+      this.form.update(value => ({
+        ...value,
+        documents: known.map(document => ({
+          documentId: document.id,
+          pageFrom: null,
+          pageTo: null,
+        })),
+      })),
+    );
+  });
+
+  private readonly resetSuggestedDocuments = effect(() => {
+    if (!this.open()) this.suggestedApplied = false;
+  });
 
   private readonly formSource = computed(() => ({
     cohortId: this.cohortId(),
@@ -247,6 +296,8 @@ export class AiQuizDialogComponent {
   /** One key per submission: asking again after a failure returns the same request. */
   private submission: { form: GenerationFormValue; key: string } | null = null;
   private subscription: Subscription | undefined;
+  private retryAttempt = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly steps = computed<StepLine[]>(() => {
     this.i18n.lang();
@@ -267,7 +318,10 @@ export class AiQuizDialogComponent {
   });
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.subscription?.unsubscribe());
+    this.destroyRef.onDestroy(() => {
+      this.subscription?.unsubscribe();
+      this.clearRetryTimer();
+    });
   }
 
   /** Validates the form and starts the flow. */
@@ -284,10 +338,12 @@ export class AiQuizDialogComponent {
     if (this.submission?.form !== form) {
       this.submission = { form, key: crypto.randomUUID() };
     }
+    this.retryAttempt = 0;
     this.start(this.submission.key, form);
   }
 
   private start(key: string, form: GenerationFormValue): void {
+    this.clearRetryTimer();
     this.phase.set('running');
     this.failure.set(null);
     this.progress.set({ stage: 'requesting', done: 0, total: 0 });
@@ -303,21 +359,49 @@ export class AiQuizDialogComponent {
           this.generated.emit(draft);
         },
         error: (error: unknown) => {
-          this.phase.set('failed');
           const view = aiQuizErrorView(error, (name, params) => this.i18n.t(name, params));
+          if (this.scheduleRetry(view.retryable, key, form)) return;
+          this.phase.set('failed');
           this.failure.set(view);
           // A request that failed or ended with nothing usable would fail the same way: a new key.
           if (!view.retryable) {
             this.submission = null;
           }
+          if (this.retryDelaysMs().length > 0) this.retryExhausted.emit();
         },
       });
+  }
+
+  /**
+   * Agenda el siguiente intento con la misma clave (la petición ya hecha se reutiliza).
+   * @param retryable si el error admite reintento
+   * @param key clave de idempotencia de la petición
+   * @param form formulario de la petición
+   * @returns true si quedó un reintento agendado
+   */
+  private scheduleRetry(retryable: boolean, key: string, form: GenerationFormValue): boolean {
+    const delays = this.retryDelaysMs();
+    if (!retryable || this.retryAttempt >= delays.length) return false;
+    const delay = delays[this.retryAttempt];
+    this.retryAttempt += 1;
+    this.phase.set('running');
+    this.retryTimer = setTimeout(() => this.start(key, form), delay);
+    return true;
+  }
+
+  private clearRetryTimer(): void {
+    if (this.retryTimer !== undefined) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = undefined;
+    }
   }
 
   /** Stops following the request; it keeps going in the generator, under "Tus pedidos". */
   protected cancel(): void {
     this.subscription?.unsubscribe();
     this.subscription = undefined;
+    this.clearRetryTimer();
+    this.retryAttempt = 0;
     this.phase.set('form');
     this.progress.set(null);
   }
@@ -337,6 +421,8 @@ export class AiQuizDialogComponent {
 
   private reset(): void {
     this.subscription = undefined;
+    this.clearRetryTimer();
+    this.retryAttempt = 0;
     this.submission = null;
     this.phase.set('form');
     this.failure.set(null);
