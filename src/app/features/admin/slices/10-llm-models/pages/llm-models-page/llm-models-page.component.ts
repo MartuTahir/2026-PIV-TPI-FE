@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { GLOBAL_SCOPE } from '../../../09-llm-providers/data-access/llm-provider.models';
+import { FallbackUsageReportComponent } from '../../ui/fallback-usage-report/fallback-usage-report.component';
 import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions-panel.component';
 
 /**
@@ -10,7 +11,7 @@ import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions
  */
 @Component({
   selector: 'app-llm-models-page',
-  imports: [LlmFunctionsPanelComponent],
+  imports: [LlmFunctionsPanelComponent, FallbackUsageReportComponent],
   templateUrl: './llm-models-page.component.html',
   styleUrl: './llm-models-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

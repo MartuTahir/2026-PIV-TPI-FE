@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import {
@@ -43,12 +44,14 @@ describe('LlmModelsPageComponent', () => {
             coursePoliciesResource: resource,
             courseAssignmentsResource: resource,
             courseDeploymentsResource: resource,
+            fallbackUsageResource: resource,
           },
         },
         {
           provide: AdminCourseCatalogService,
           useValue: { entries: () => [], ensureLoaded: vi.fn() },
         },
+        { provide: PermissionsService, useValue: { can: (): boolean => false } },
         { provide: ToastService, useValue: {} },
         { provide: Router, useValue: { navigate, url: '/admin/llm/models' } },
         { provide: ActivatedRoute, useValue: route },
