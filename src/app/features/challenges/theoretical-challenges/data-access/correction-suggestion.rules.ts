@@ -195,7 +195,11 @@ const suggestedView = (
         kind: 'rubric',
         met: correct,
         points,
-        percent: Math.min(100, Math.max(0, suggestedPoints)),
+        // Points of the question: the bar fills over its maximum when known, else over 100.
+        percent: Math.min(
+          100,
+          Math.max(0, maxPoints ? (suggestedPoints / maxPoints) * 100 : suggestedPoints),
+        ),
         justification: suggestion.justification,
         criteria: (suggestion.criteriaScores ?? []).map(each =>
           criterionScoreView(each, scale, locale, maxPoints),

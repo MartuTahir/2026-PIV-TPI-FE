@@ -126,6 +126,16 @@ describe('correction suggestion rules (HU123)', () => {
       });
     });
 
+    it('fills the bar over the maximum of the question, not over 100', () => {
+      // A 25-point question with 20 suggested is 80 %, not 20 %.
+      const view = suggestionView(suggestion({ suggestedPoints: 20 }), 100, 'es-AR', 25);
+
+      expect(view).toMatchObject({ kind: 'rubric', percent: 80 });
+      expect(suggestionView(suggestion({ suggestedPoints: 30 }), 100, 'es-AR', 25)).toMatchObject({
+        percent: 100,
+      });
+    });
+
     describe('penalties', () => {
       const penalty = (overrides: Partial<PenaltyScore> = {}): PenaltyScore => ({
         key: 'sin_codigo',
