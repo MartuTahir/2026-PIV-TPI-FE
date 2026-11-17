@@ -370,6 +370,13 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
         min-height: 0;
       }
 
+      /* The node's challenge wizard is challenge authoring too: the same width, so its cards and its
+         bar of actions run to the edges. Only the width: the wizard manages its own height. */
+      .content:has(app-challenge-node-create-page) {
+        max-width: none;
+        margin-inline: 0;
+      }
+
       .content:has([data-editor-viewport]) {
         max-width: none;
         margin-inline: 0;

@@ -16,7 +16,7 @@ import {
 import { draftIdsFor, newDraftId } from './draft-ids';
 import { MAX_CRITERION_DESCRIPTION, RubricRef } from '../../data-access/open-answer-rubric.models';
 import {
-  FULL_WEIGHT_HUNDREDTHS,
+  addsUpToFull,
   formatWeight,
   penaltiesFit,
   weightFitsHundredths,
@@ -303,8 +303,10 @@ const replaceAt = (items: readonly string[], index: number, value: string): stri
  * @param text the value as typed
  * @returns the number, or null when it is blank or not a number
  */
-const parseNumber = (text: string): number | null =>
-  text.trim() === '' || !Number.isFinite(Number(text)) ? null : Number(text);
+const parseNumber = (text: string): number | null => {
+  const value = Number(text.trim().replace(',', '.'));
+  return text.trim() === '' || !Number.isFinite(value) ? null : value;
+};
 
 /**
  * The draft of one blank from what the item stores: its payload (the options
@@ -1186,7 +1188,7 @@ export class TheoryItemFormComponent {
       }
     }
     const sum = weightsSumHundredths(criteria);
-    if (sum !== FULL_WEIGHT_HUNDREDTHS) {
+    if (!addsUpToFull(sum)) {
       found.push(
         i18n.t('theoryForm.problem.criteriaSum', { sum: formatWeight(sum / 100, i18n.locale()) }),
       );

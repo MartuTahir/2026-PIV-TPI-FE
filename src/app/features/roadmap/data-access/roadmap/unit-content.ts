@@ -18,6 +18,7 @@ import type {
   MissingRule,
   NodeType,
   Progress,
+  Roadmap,
   RuleGroup,
   Section,
   UnlockedNodeDetail,
@@ -83,6 +84,34 @@ export function loadUnitContent(
   );
 }
 
+/** Reads only node details when the page already resolved the roadmap elsewhere. */
+export function loadUnitContentFromRoadmapRead(
+  roadmap$: Observable<Roadmap>,
+  port: RoadmapDataPort,
+  courseCohortId: string,
+  sectionId: string,
+): Observable<UnitContent> {
+  return roadmap$.pipe(
+    switchMap(roadmap => loadUnitContentFromRoadmap(port, roadmap, courseCohortId, sectionId)),
+  );
+}
+
+/** Builds the same unit list from the roadmap already held by the page's store. */
+export function loadUnitContentFromRoadmap(
+  port: RoadmapDataPort,
+  roadmap: Roadmap,
+  courseCohortId: string,
+  sectionId: string,
+): Observable<UnitContent> {
+  const section = withSubsections(roadmap.sections).find(({ id }) => id === sectionId);
+  if (!section) return throwError(() => new UnitNotFoundError(sectionId));
+  const nodeIds = contentNodeIdsOf(section);
+  const details$: Observable<NodeDetail[]> = nodeIds.length
+    ? forkJoin(nodeIds.map(nodeId => port.getNodeDetail(courseCohortId, nodeId)))
+    : of([]);
+  return details$.pipe(map(nodes => ({ unitId: section.id, unitName: section.name, nodes })));
+}
+
 /**
  * A unit is locked for the student when it has nodes and none of them can be started: every one
  * only reveals it exists. It reads the merged entries, so it covers every node type — units without
@@ -118,6 +147,8 @@ export interface UnitNodeEntry {
   id: string;
   type: NodeType;
   status: NodeStatus;
+  /** Backend's student-specific completion metric; older responses fall back to local metadata. */
+  completionCountable?: boolean;
   /** Absent while the node is locked: a locked node never reveals its title. */
   title?: string;
   isMandatory: boolean;
@@ -334,6 +365,9 @@ export function unitNodeEntriesOf(
         type: activity.type,
         isMandatory: activity.isMandatory,
         livesPolicy: activity.livesPolicy,
+        ...(nodeProgress?.completionCountable === undefined
+          ? {}
+          : { completionCountable: nodeProgress.completionCountable }),
         ...effectiveAvailabilityWindowOf(section, activity),
       };
       // What the student already completed is never locked again: the detail may still say so while

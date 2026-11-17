@@ -26,6 +26,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
+import { AUCTION_DETAIL_POLL_MS } from '../../data-access/auction-live-refresh';
 import { formatAuctionDateTime } from '../../data-access/auction-manage-view';
 import { AuctionDetailManagePageComponent } from './auction-detail-manage-page.component';
 
@@ -404,6 +405,104 @@ describe('AuctionDetailManagePageComponent', () => {
     http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
     await settle();
     expect(button('Cerrar subasta')).toBeUndefined();
+  });
+
+  it('reads the detail and the bids again in the background, without locking the actions', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await render();
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      await settle();
+
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+      TestBed.tick();
+      fixture.detectChanges();
+      const detail = http.expectOne(DETAIL_URL);
+      const bids = http.expectOne(request => request.url === BIDS_URL);
+      expect(fixture.componentInstance.locked()).toBe(false);
+      expect(button('Cerrar subasta')?.disabled).toBe(false);
+
+      // While the read runs, the next tick is skipped: no second pair of requests.
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+      TestBed.tick();
+      http.expectNone(DETAIL_URL);
+
+      detail.flush({ ...OPEN_DETAIL, best_bid: 300 });
+      bids.flush(NO_BIDS);
+      await settle();
+      expect(text()).toContain('300');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops reading the detail and the bids once the auction no longer changes', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await render();
+      http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'CLOSED', version: 5 });
+      await settle();
+
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS * 3);
+      TestBed.tick();
+
+      http.expectNone(DETAIL_URL);
+      http.expectNone(request => request.url === BIDS_URL);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('locks the actions on a reload of the professor once a background read landed', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await render();
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      await settle();
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+      TestBed.tick();
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
+      await settle();
+
+      // A reload that is not a background tick (the retry of the page) locks them again.
+      fixture.componentInstance.detail.reload();
+      TestBed.tick();
+      expect(fixture.componentInstance.locked()).toBe(true);
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      await settle();
+      expect(fixture.componentInstance.locked()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('locks the actions again while the detail reloads after a command', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await render();
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      await settle();
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+      TestBed.tick();
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
+      await settle();
+
+      fixture.componentInstance.confirmClose();
+      http
+        .expectOne('/api/market/courses/C1/auctions/a1/close')
+        .flush({ id: 'a1', status: 'EVALUATING_WINNER', mode: 'VISIBLE', version: 5 });
+      TestBed.tick();
+
+      expect(fixture.componentInstance.busy()).toBe(false);
+      expect(fixture.componentInstance.locked()).toBe(true);
+      http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'EVALUATING_WINNER', version: 5 });
+      http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
+      await settle();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says so when the closed auction had no bids', async () => {

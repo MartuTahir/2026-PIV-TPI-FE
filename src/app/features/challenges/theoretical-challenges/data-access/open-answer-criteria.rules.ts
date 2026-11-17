@@ -4,6 +4,7 @@ import {
   MAX_GRADING_INSTRUCTIONS_LENGTH,
 } from './open-answer-rubric.models';
 import { OpenAnswerGradingCriterion } from './theory-bank.models';
+import { isNearTotal } from './weight-choices';
 
 /**
  * What a weighted criterion and a penalty share: the same fields and limits. Only the weights
@@ -84,9 +85,17 @@ export const weightsSumHundredths = (criteria: readonly Pick<WeightedRow, 'weigh
     0,
   );
 
-/** Whether the weights add up to exactly 100 (D24). */
+/**
+ * Whether a sum of criteria weights, in hundredths, is 100 within the 0,05 the back accepts: a
+ * professor who splits 100 in thirds types 33,33 each, and 99,99 is not an error.
+ * @param hundredths the sum, in hundredths of a point
+ * @returns true when the sum is within 0,05 of 100
+ */
+export const addsUpToFull = (hundredths: number): boolean => isNearTotal(hundredths / 100, 100);
+
+/** Whether the weights add up to 100 within the tolerance of 0,05 (D24). */
 export const weightsAddUp = (criteria: readonly OpenAnswerGradingCriterion[]): boolean =>
-  weightsSumHundredths(criteria) === FULL_WEIGHT_HUNDREDTHS;
+  addsUpToFull(weightsSumHundredths(criteria));
 
 /** Whether the weights of the penalties add up to at most 100, compared in hundredths. */
 export const penaltiesFit = (penalties: readonly Pick<WeightedRow, 'weight'>[]): boolean =>

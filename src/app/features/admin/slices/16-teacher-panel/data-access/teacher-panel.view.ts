@@ -586,34 +586,75 @@ export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
   { key: 'student', header: 'Alumno', sortable: true },
   { key: 'email', header: 'Email', sortable: true },
   { key: 'challenges', header: 'Intentos', sortable: true },
+  { key: 'passed', header: 'Aprobados', sortable: true },
+  { key: 'failed', header: 'Reprobados', sortable: true },
   // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
   { key: 'status', header: 'Estado académico', sortable: true },
   // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
   { key: 'gamification', header: 'Gamificación', sortable: true },
 ];
 
+/** Key of the gamification column, which is left out when no student has gamification data. */
+const GAMIFICATION_COLUMN = 'gamification';
+
 /**
- * Returns localized student table columns when an i18n dictionary is active.
+ * Whether any student of the panel has something the gamification column can draw: a level, a
+ * balance of coins, or lives with a maximum to draw them against. The backend does not send level,
+ * XP or coins today, so without lives the column would be a column of dashes: the page leaves it
+ * out instead of inventing values. XP on its own does not count: the cell draws it nowhere (it
+ * only goes with a level), so a column kept for it would still be a column of dashes.
+ *
+ * @param students students as the panel lists them
+ * @param livesConfig effective PAR-12 of the cohort, as the panel reports it
+ */
+export function hasGamificationData(
+  students: readonly StudentActivitySummary[],
+  livesConfig?: LivesConfig | null,
+): boolean {
+  const configMaxLives = asMaxLives(livesConfig?.maxLives);
+  return students.some(student => {
+    const lives = asLives(
+      student.currentLives !== undefined ? student.currentLives : student.lives,
+    );
+    const maxLives = configMaxLives ?? asMaxLives(student.maxLives);
+    return (
+      (student.level ?? null) !== null ||
+      (student.coins ?? null) !== null ||
+      (lives !== null && maxLives !== null)
+    );
+  });
+}
+
+/**
+ * Returns localized student table columns when an i18n dictionary is active. The attempts are
+ * three columns (all of them, the passed ones and the failed ones), each with a help text when the
+ * dictionary has one, so a count is never read as another.
  *
  * @param withCourse adds the course of each row, for the panel of the whole platform
  * @param withAccountData shows the student file id and the email; users-service only gives both to an
  *   ADMIN (the same role that reads the panel of the whole platform), so for a PROFESSOR the two
  *   columns are left out instead of being columns full of dashes
+ * @param withGamification shows the gamification column; false when no student has data for it
  */
 export function buildStudentTableColumns(
   i18n?: I18nPort,
   withCourse = false,
   withAccountData = true,
+  withGamification = true,
 ): GenericTableColumn[] {
   const localized = i18n?.has('admin.teacherPanel.columns.challenges') === true;
-  const header = (column: GenericTableColumn): GenericTableColumn =>
-    localized
-      ? {
-          key: column.key,
-          header: translatedOr(i18n, `admin.teacherPanel.columns.${column.key}`, column.header),
-          sortable: column.sortable,
-        }
-      : column;
+  const header = (column: GenericTableColumn): GenericTableColumn => {
+    if (!localized) {
+      return column;
+    }
+    const helpKey = `admin.teacherPanel.columnHelp.${column.key}`;
+    return {
+      key: column.key,
+      header: translatedOr(i18n, `admin.teacherPanel.columns.${column.key}`, column.header),
+      sortable: column.sortable,
+      ...(i18n.has(helpKey) ? { help: i18n.t(helpKey) } : {}),
+    };
+  };
   const course: GenericTableColumn = localized
     ? { key: 'course', header: i18n.t('admin.teacherPanel.columns.course'), sortable: true }
     : { key: 'course', header: 'Curso', sortable: true };
@@ -624,7 +665,7 @@ export function buildStudentTableColumns(
     base[1],
     ...(withAccountData ? [base[2]] : []),
     ...(withCourse ? [course] : []),
-    ...base.slice(3),
+    ...base.slice(3).filter(column => withGamification || column.key !== GAMIFICATION_COLUMN),
   ];
 }
 
@@ -710,12 +751,24 @@ export function toTableRows(
       // Each sortable cell holds what its column sorts by, and `<key>Text` the words it shows.
       challenges: row.attempts,
       challengesText: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
+      // The cell draws the share of the attempts that passed, so the column sorts by that share
+      // (2 of 2 above 10 of 30), never by the count. The failed cell is a plain count.
+      passed: passedShare(row),
+      failed: row.failed,
       status: row.riskRank,
       statusText: row.riskWords,
       gamification: gamificationRank(row),
       gamificationText: gamificationSegments.length > 0 ? gamificationSegments.join(' · ') : '—',
     };
   });
+}
+
+/**
+ * Share of the attempts of a student that passed, from 0 to 100: what the progress bar of the
+ * passed column draws (`passed` over `progressMax`), so a student without attempts is at 0.
+ */
+function passedShare(row: Pick<StudentRowView, 'passed' | 'progressMax'>): number {
+  return row.progressMax > 0 ? (row.passed / row.progressMax) * 100 : 0;
 }
 
 /** Most digits a legajo can have and still be an exact number (`Number.MAX_SAFE_INTEGER` has 16). */

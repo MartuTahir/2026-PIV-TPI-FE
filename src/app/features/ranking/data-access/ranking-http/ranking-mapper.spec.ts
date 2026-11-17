@@ -76,6 +76,27 @@ function studentView(over: Partial<BackendStudentRankingView> = {}): BackendStud
 }
 
 describe('toRankingView — student view', () => {
+  it('keeps the server disclosure flags and the own identity when peer data is redacted', () => {
+    const peer = row(1, {
+      studentId: undefined,
+      profile: undefined,
+      xpTotal: undefined as unknown as number,
+    });
+    const view = toRankingView(
+      studentView({
+        visibility: 'FULL',
+        hiddenFields: ['NAME', 'XP', 'STATE'],
+        list: [peer, own(2)],
+      }),
+      SELF,
+    ) as StudentRankingView;
+
+    expect(view.hiddenFields).toEqual(['NAME', 'XP', 'STATE']);
+    expect(view.list[0]).not.toHaveProperty('studentId');
+    expect(view.list[0]).not.toHaveProperty('name');
+    expect(view.list[1]).toMatchObject({ studentId: ME, name: 'Camila', xpTotal: 998 });
+  });
+
   it('keeps every row anonymous except the own one', () => {
     const view = toRankingView(studentView(), SELF) as StudentRankingView;
 
