@@ -111,6 +111,7 @@
             [inheritedLabel]="fn.key === 'AGENT' ? agentInheritedLabel() : ''"
             [canInherit]="fn.key === 'AGENT' && !isCourse() && agentHasOwnModel()"
             [chat]="chatStates()[fn.key] ?? null"
+            [policy]="policyOf(fn.key)"
             (moveRequested)="moveCard(index, $event)"
             (saveRequested)="save(fn.key, $event)"
             (testRequested)="test($event)"
@@ -120,6 +121,7 @@
             (resetRequested)="reset(fn.key)"
             (dropCandidate)="dropCandidate($event)"
             (goToCalibration)="goToCalibration.emit()"
+            (policyChanged)="onPolicyChanged()"
           />
         } @else {
           <app-chat-moderation-card

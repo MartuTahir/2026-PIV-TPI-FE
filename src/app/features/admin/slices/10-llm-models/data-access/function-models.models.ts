@@ -600,10 +600,13 @@ export interface FunctionPolicy {
   readonly pendingRequestedBy?: string | null;
   /** ISO-8601. */
   readonly pendingRequestedAt?: string | null;
+  /** 0 while the function has no row of its own. */
   readonly version: number;
   readonly updatedBy?: string | null;
-  /** ISO-8601. */
-  readonly updatedAt: string;
+  /** ISO-8601; null while the function has no row of its own. */
+  readonly updatedAt: string | null;
+  /** The function has no row and the default applies (OpenAPI 4.68.0 `is_default`). */
+  readonly isDefault: boolean;
 }
 
 /** Body of `PUT /llm/function-policies/{function}`. */
@@ -643,7 +646,8 @@ export type FunctionPolicyAction = 'CHANGED' | 'SCHEDULED' | 'APPLIED' | 'CANCEL
 /** `GET /llm/function-policies/{function}/history` item (insert-only). */
 export interface FunctionPolicyHistoryEntry {
   readonly action: FunctionPolicyAction;
-  readonly mode: FunctionMode;
+  /** On `CANCELLED`, the change that was cancelled. */
+  readonly mode?: FunctionMode | null;
   /** ISO-8601. */
   readonly effectiveAt?: string | null;
   readonly fallbackToOrganization: boolean;
@@ -651,7 +655,8 @@ export interface FunctionPolicyHistoryEntry {
   readonly fallbackCapPeriod?: FallbackCapPeriod | null;
   readonly aiHoldHours: number;
   readonly reason: string;
-  readonly changedBy: string;
+  /** Null when the system applied the change. */
+  readonly changedBy?: string | null;
   /** ISO-8601. */
   readonly changedAt: string;
 }

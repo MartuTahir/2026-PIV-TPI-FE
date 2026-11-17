@@ -12317,8 +12317,8 @@
         "tutor": "Tutor",
         "agent": "Agente",
         "personalizedChallenge": "Desafíos personalizados",
-        "evaluator": "Evaluador Tutor",
-        "rag": "RAG",
+        "evaluator": "Evaluador del trabajo con el tutor",
+        "rag": "Búsqueda en el material",
         "moderation": "Clasificador del tutor",
         "generator": "Generador teóricos",
         "authoring": "Generador prácticos",
@@ -14869,8 +14869,8 @@
           "description": "Revisa los mensajes antes de que lleguen al tutor."
         },
         "EVALUATOR": {
-          "name": "Evaluador Tutor",
-          "description": "Corrige los intentos contra la rúbrica y las respuestas abiertas. Un modelo nuevo tiene que pasar la calibración antes de activarse."
+          "name": "Evaluador del trabajo con el tutor",
+          "description": "Al cerrar un intento de práctico, pone nota a cómo trabajó el alumno con el tutor en ese intento, según la rúbrica. Un modelo nuevo tiene que pasar la calibración antes de activarse."
         },
         "PRACTICAL_GRADER": {
           "name": "Evaluador Práctico",
@@ -14893,8 +14893,8 @@
           "description": "Propone cambios en los archivos de un desafío práctico. El docente revisa la propuesta antes de usarla."
         },
         "EMBEDDING": {
-          "name": "RAG",
-          "description": "Vectoriza los documentos del curso para que el tutor los encuentre (RAG)."
+          "name": "Búsqueda en el material",
+          "description": "Prepara los documentos del curso para que el tutor los encuentre."
         },
         "active": "Activo",
         "unsaved": "Sin guardar",
@@ -14913,6 +14913,7 @@
         "model": "Modelo",
         "changeTo": "Cambiar a",
         "pickModel": "Elegí un modelo…",
+        "noModelPick": "Sin modelo asignado: elegí uno…",
         "limitReached": "(límite de 3 del proveedor)",
         "recommended": "Recomendado",
         "limitBody": "Ese proveedor ya tiene 3 modelos registrados. Quitá uno que no se use o elegí otro proveedor.",
@@ -15007,7 +15008,9 @@
         "primaryModel": "Modelo principal",
         "noBackups": "Sin respaldos",
         "backupCountOne": "1 respaldo",
-        "backupCountMany": "{{ count }} respaldos"
+        "backupCountMany": "{{ count }} respaldos",
+        "modelBlock": "Modelo",
+        "cancel": "Cancelar"
       },
       "policy": {
         "title": "Modo de la función",
@@ -15031,10 +15034,11 @@
           "current": "Modo actual: {{ mode }}"
         },
         "effectiveAt": {
-          "label": "Fecha efectiva",
+          "label": "¿Cuándo se aplica el cambio?",
           "now": "Ahora",
-          "default": "En 7 días ({{ date }})",
-          "scheduled": "Programar para…",
+          "default": "En 7 días",
+          "scheduled": "Elegir fecha…",
+          "scheduledField": "Fecha y hora",
           "help": "Si no elegís fecha, el cambio rige a los 7 días. Los docentes lo ven en su panel y reciben un aviso.",
           "immediateOrganization": "Volver a «La organización» rige de inmediato.",
           "past": "La fecha tiene que ser futura."
@@ -15051,32 +15055,39 @@
           "none": "No hay un cambio programado para cancelar."
         },
         "fallback": {
-          "title": "Respaldo con la key de la organización",
+          "title": "Si la key del docente falla",
           "yes": "Sí, usar la key de la organización como respaldo",
           "no": "No, cortar la función si la key del docente falla",
-          "help": "Rige en «La organización» y en «Solo con key del docente». Sin respaldo, si la key del docente falla la función se corta."
+          "help": "Rige en «La organización» y en «Solo con key del docente». Sin respaldo, si la key del docente falla la función se corta.",
+          "label": "Usar la key de la organización como respaldo",
+          "noOrganizationModel": "La organización no tiene un modelo guardado para esta función. Asigná uno y guardalo para poder usar el respaldo.",
+          "subtitle": "Configurá cómo se maneja el respaldo.",
+          "info": "Si la key del docente falla o se queda sin saldo, la función sigue andando con la key de la organización. La organización paga ese uso, hasta el tope si lo ponés.",
+          "infoLabel": "Cómo funciona el respaldo"
         },
         "cap": {
           "title": "Tope del respaldo",
-          "amount": "Tope en USD por curso",
+          "row": "Límite de gasto del respaldo",
+          "amount": "Monto máximo en USD",
           "period": "Período del tope",
           "none": "Sin tope",
-          "help": "Opcional. Al llegar al tope, el respaldo se corta hasta el próximo período.",
+          "help": "Por curso. Solo cuenta lo que gasta el respaldo.",
           "invalid": "Ingresá un monto mayor a cero o dejá el tope vacío."
         },
         "period": {
-          "MONTH": "Mes",
-          "WEEK": "Semana",
-          "COURSE": "Todo el curso"
+          "MONTH": "por mes",
+          "WEEK": "por semana",
+          "COURSE": "por curso completo"
         },
         "hold": {
-          "label": "Horas de retención",
-          "help": "Cuánto esperan los trabajos asíncronos (correcciones) cuando no hay key ni respaldo. Pasado ese plazo pasan a corrección manual. Por defecto, 72.",
+          "label": "Horas de espera antes de pasar a corrección manual",
+          "title": "Tiempo de espera para corrección manual",
+          "subtitle": "Si no hay IA para corregir, el trabajo espera este tiempo y después pasa a corrección manual.",
           "invalid": "Ingresá un número entero de horas, mayor a cero."
         },
         "reason": {
-          "label": "Motivo del cambio",
-          "help": "Queda en el historial.",
+          "label": "¿Por qué hacés este cambio?",
+          "placeholder": "Escribí el motivo del cambio…",
           "required": "Escribí el motivo del cambio."
         },
         "save": "Guardar política",
@@ -15128,7 +15139,9 @@
           },
           "by": "Por {{ user }} el {{ date }}",
           "effective": "Rige desde el {{ date }}",
-          "reason": "Motivo: {{ reason }}"
+          "reason": "Motivo: {{ reason }}",
+          "open": "Ver historial",
+          "hide": "Ocultar historial"
         },
         "fallbackUsage": {
           "title": "Uso del respaldo de la organización",
@@ -15147,6 +15160,42 @@
           "empty": "No hubo uso de respaldo en el rango elegido.",
           "loadError": "No se pudo cargar el informe de uso del respaldo.",
           "capReached": "Tope alcanzado"
+        },
+        "who": {
+          "title": "¿Quién paga el uso de IA?",
+          "ORGANIZATION": {
+            "label": "La organización",
+            "description": "Se usa la key de la organización. Si un docente activa su propia key en su curso, se usa la de él."
+          },
+          "TEACHER_KEY_ONLY": {
+            "label": "El docente",
+            "description": "Solo funciona en los cursos donde un docente activó su propia key."
+          },
+          "OFF": {
+            "label": "Nadie (apagada)",
+            "description": "La función queda desactivada en todos los cursos, incluso con key propia."
+          }
+        },
+        "short": {
+          "ORGANIZATION": "Organización",
+          "TEACHER_KEY_ONLY": "Key del docente",
+          "OFF": "Apagada"
+        },
+        "periodShort": {
+          "MONTH": "mes",
+          "WEEK": "semana",
+          "COURSE": "curso"
+        },
+        "status": {
+          "cap": "tope {{ amount }} USD/{{ period }}",
+          "pendingChip": "Pasa a {{ mode }} el {{ date }}",
+          "cardFallbackOrg": "respaldo org",
+          "cardNoFallback": "sin respaldo"
+        },
+        "effectiveLine": {
+          "immediate": "Rige de inmediato.",
+          "immediateNotice": "Rige de inmediato. Los docentes reciben un aviso.",
+          "on": "Rige el {{ date }}. Los docentes reciben un aviso."
         }
       }
     },
@@ -21419,8 +21468,8 @@
             "body": "Responde cuando alguien escribe @agente en el curso. Es independiente de la key del tutor y hay uno solo por curso. Si tu key falla sin llegar a responder, responde la plataforma."
           },
           "evaluator": {
-            "title": "Evaluador Tutor",
-            "body": "Corrige los intentos con tu key, pero solo con el mismo modelo que ya calibró la administración. Si tu key falla sin llegar a corregir, sigue con ese mismo modelo con la key de la plataforma."
+            "title": "Evaluador del trabajo con el tutor",
+            "body": "Pone nota a cómo trabajó el alumno con el tutor en cada intento de práctico con tu key, pero solo con el mismo modelo que ya calibró la administración. Si tu key falla sin llegar a corregir, sigue con ese mismo modelo con la key de la plataforma."
           },
           "generator": {
             "title": "Generador teóricos",

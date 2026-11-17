@@ -12317,8 +12317,8 @@
         "tutor": "Tutor",
         "agent": "Agent",
         "personalizedChallenge": "Personalized challenges",
-        "evaluator": "Tutor evaluator",
-        "rag": "RAG",
+        "evaluator": "Tutor work evaluator",
+        "rag": "Material search",
         "moderation": "Tutor classifier",
         "generator": "Theory generator",
         "authoring": "Practical generator",
@@ -14869,8 +14869,8 @@
           "description": "Checks messages before they reach the tutor."
         },
         "EVALUATOR": {
-          "name": "Tutor evaluator",
-          "description": "Grades attempts against the rubric and open answers. A new model must pass calibration before it becomes active."
+          "name": "Tutor work evaluator",
+          "description": "When a practical attempt closes, it grades how the student worked with the tutor in that attempt, according to the rubric. A new model has to pass calibration before it is activated."
         },
         "PRACTICAL_GRADER": {
           "name": "Practical evaluator",
@@ -14893,8 +14893,8 @@
           "description": "Proposes changes to the files of a practical challenge. The teacher reviews the proposal before using it."
         },
         "EMBEDDING": {
-          "name": "RAG",
-          "description": "Vectorizes the course documents so the tutor can find them (RAG)."
+          "name": "Material search",
+          "description": "Prepares the course documents so the tutor can find them."
         },
         "active": "Active",
         "unsaved": "Unsaved",
@@ -14913,6 +14913,7 @@
         "model": "Model",
         "changeTo": "Change to",
         "pickModel": "Pick a model…",
+        "noModelPick": "No model assigned: pick one…",
         "limitReached": "(provider limit of 3)",
         "recommended": "Recommended",
         "limitBody": "That provider already has 3 registered models. Remove one that is not used or pick another provider.",
@@ -15007,7 +15008,9 @@
         "primaryModel": "Primary model",
         "noBackups": "No backups",
         "backupCountOne": "1 backup",
-        "backupCountMany": "{{ count }} backups"
+        "backupCountMany": "{{ count }} backups",
+        "modelBlock": "Model",
+        "cancel": "Cancel"
       },
       "policy": {
         "title": "Function mode",
@@ -15031,10 +15034,11 @@
           "current": "Current mode: {{ mode }}"
         },
         "effectiveAt": {
-          "label": "Effective date",
+          "label": "When does the change apply?",
           "now": "Now",
-          "default": "In 7 days ({{ date }})",
-          "scheduled": "Schedule for…",
+          "default": "In 7 days",
+          "scheduled": "Pick a date…",
+          "scheduledField": "Date and time",
           "help": "If you pick no date, the change applies after 7 days. Teachers see it in their panel and get a notice.",
           "immediateOrganization": "Going back to \"Organization\" applies immediately.",
           "past": "The date must be in the future."
@@ -15051,32 +15055,39 @@
           "none": "There is no scheduled change to cancel."
         },
         "fallback": {
-          "title": "Backup with the organization key",
+          "title": "If the teacher key fails",
           "yes": "Yes, use the organization's key as a backup",
           "no": "No, stop the function if the teacher's key fails",
-          "help": "It applies in \"Organization\" and in \"Teacher key only\". Without a backup, if the teacher key fails the function stops."
+          "help": "It applies in \"Organization\" and in \"Teacher key only\". Without a backup, if the teacher key fails the function stops.",
+          "label": "Use the organization key as a backup",
+          "noOrganizationModel": "The organization has no saved model for this function. Assign one and save it to use the fallback.",
+          "subtitle": "Set how the backup is handled.",
+          "info": "If the teacher key fails or runs out of balance, the function keeps working with the organization key. The organization pays for that use, up to the cap if you set one.",
+          "infoLabel": "How the backup works"
         },
         "cap": {
           "title": "Backup cap",
-          "amount": "Cap in USD per course",
+          "row": "Backup spending limit",
+          "amount": "Maximum amount in USD",
           "period": "Cap period",
           "none": "No cap",
-          "help": "Optional. When the cap is reached, the backup stops until the next period.",
+          "help": "Per course. It only counts what the backup spends.",
           "invalid": "Enter an amount greater than zero or leave the cap empty."
         },
         "period": {
-          "MONTH": "Month",
-          "WEEK": "Week",
-          "COURSE": "Whole course"
+          "MONTH": "per month",
+          "WEEK": "per week",
+          "COURSE": "per whole course"
         },
         "hold": {
-          "label": "Hold hours",
-          "help": "How long asynchronous jobs (gradings) wait when there is no key or backup. After that they go to manual grading. 72 by default.",
+          "label": "Hours to wait before moving to manual grading",
+          "title": "Wait time for manual grading",
+          "subtitle": "If no AI is available to grade, the job waits this long and then moves to manual grading.",
           "invalid": "Enter a whole number of hours, greater than zero."
         },
         "reason": {
-          "label": "Reason for the change",
-          "help": "It is kept in the history.",
+          "label": "Why are you making this change?",
+          "placeholder": "Write the reason for the change…",
           "required": "Write the reason for the change."
         },
         "save": "Save policy",
@@ -15128,7 +15139,9 @@
           },
           "by": "By {{ user }} on {{ date }}",
           "effective": "Effective from {{ date }}",
-          "reason": "Reason: {{ reason }}"
+          "reason": "Reason: {{ reason }}",
+          "open": "View history",
+          "hide": "Hide history"
         },
         "fallbackUsage": {
           "title": "Organization backup usage",
@@ -15147,6 +15160,42 @@
           "empty": "There was no backup usage in the chosen range.",
           "loadError": "The backup usage report could not be loaded.",
           "capReached": "Cap reached"
+        },
+        "who": {
+          "title": "Who pays for AI use?",
+          "ORGANIZATION": {
+            "label": "The organization",
+            "description": "The organization's key is used. If a teacher activates their own key in their course, theirs is used."
+          },
+          "TEACHER_KEY_ONLY": {
+            "label": "The teacher",
+            "description": "It only works in courses where a teacher activated their own key."
+          },
+          "OFF": {
+            "label": "Nobody (off)",
+            "description": "The function is disabled in every course, even with a personal key."
+          }
+        },
+        "short": {
+          "ORGANIZATION": "Organization",
+          "TEACHER_KEY_ONLY": "Teacher key",
+          "OFF": "Off"
+        },
+        "periodShort": {
+          "MONTH": "month",
+          "WEEK": "week",
+          "COURSE": "course"
+        },
+        "status": {
+          "cap": "cap {{ amount }} USD/{{ period }}",
+          "pendingChip": "Changes to {{ mode }} on {{ date }}",
+          "cardFallbackOrg": "organization fallback",
+          "cardNoFallback": "no fallback"
+        },
+        "effectiveLine": {
+          "immediate": "Takes effect immediately.",
+          "immediateNotice": "Takes effect immediately. The teachers get a notice.",
+          "on": "Takes effect on {{ date }}. The teachers get a notice."
         }
       }
     },
@@ -21419,8 +21468,8 @@
             "body": "Answers when someone writes @agente in the course. It is independent of the tutor key and there is only one per course. If your key fails before answering, the platform answers."
           },
           "evaluator": {
-            "title": "Tutor evaluator",
-            "body": "Grades attempts with your key, but only with the same model the administration already calibrated. If your key fails before grading, it continues with that same model on the platform key."
+            "title": "Tutor work evaluator",
+            "body": "Grades how the student worked with the tutor in each practical attempt with your key, but only with the same model the administration already calibrated. If your key fails before grading, it continues with that same model on the platform key."
           },
           "generator": {
             "title": "Theory generator",

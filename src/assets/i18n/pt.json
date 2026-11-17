@@ -14913,6 +14913,7 @@
         "model": "Modelo",
         "changeTo": "Mudar para",
         "pickModel": "Escolha um modelo…",
+        "noModelPick": "Sem modelo atribuído: escolha um…",
         "limitReached": "(limite de 3 do provedor)",
         "recommended": "Recomendado",
         "limitBody": "Esse provedor já tem 3 modelos cadastrados. Remova um que não seja usado ou escolha outro provedor.",

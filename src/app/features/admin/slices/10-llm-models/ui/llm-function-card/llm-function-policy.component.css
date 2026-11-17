@@ -1,0 +1,198 @@
+:host {
+  display: block;
+}
+
+/* Sections are told apart by the space between them and their heading: no boxes, no borders. */
+.policy {
+  display: grid;
+  gap: var(--space-4);
+  padding-block: var(--space-4) 0;
+  border-top: 1px solid var(--tpi-border);
+}
+
+.policy-section {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.policy-heading {
+  margin: 0;
+  font-size: var(--fs-h3);
+  color: var(--tpi-text);
+}
+
+.policy-meta,
+.policy-help,
+.pending-body,
+.history-line,
+.policy-status {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+/* A settings row: icon, then title over a one-line subtitle, then a compact control on the right. */
+.setting-row,
+.switch-row {
+  padding: var(--space-3);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-md, 0.5rem);
+}
+
+.setting-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+
+.switch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.setting-icon {
+  flex: none;
+  color: var(--tpi-primary);
+}
+
+.setting-text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.setting-text .policy-help {
+  font-size: var(--fs-small);
+}
+
+.setting-title {
+  color: var(--tpi-text);
+  font-weight: 600;
+}
+
+.setting-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* Two controls do not fit beside the text: they go on their own line, under the text. */
+.setting-row-stacked .setting-control {
+  grid-column: 2 / -1;
+}
+
+.cap-row generic-select {
+  min-width: 10rem;
+}
+
+/* A 2-3 digit amount does not need the whole drawer. */
+.cap-amount,
+.hold-input {
+  width: 8rem;
+}
+
+.policy-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.icon-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--tpi-primary);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-md, 0.5rem);
+}
+
+.confirm-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.confirm-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-h3);
+  color: var(--tpi-text);
+}
+
+.info-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.confirm-block {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.effective-line {
+  margin: 0;
+}
+
+.policy-history {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.history-list {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.history-item {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-md, 0.5rem);
+}
+
+.history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Same popover body as the drawer title's (i): padded, readable, below the trigger. */
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  color: var(--tpi-text-secondary);
+  cursor: help;
+}
+
+.hint-popover-content {
+  padding: var(--space-3) var(--space-4);
+}
+
+.hint-text {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  color: var(--tpi-text-secondary);
+}
