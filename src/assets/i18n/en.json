@@ -15447,6 +15447,7 @@
             "reloadFailed": "Could not refresh the list: showing the last one that loaded.",
             "emptyTitle": "No errors",
             "emptyDescription": "No errors match these filters in the period.",
+            "emptySourceDescription": "{{ source }} has no errors matching these filters in the period.",
             "withoutDetailTitle": "Earlier errors without detail",
             "withoutDetail": "There are {{ count }} earlier errors of which only the number is known: they happened before the monitor kept the detail of each one.",
             "colFailedAt": "Date",
@@ -15480,6 +15481,7 @@
             "navLabel": "Event pages",
             "reloadFailed": "Could not refresh the list: showing the last one that loaded.",
             "emptyDescription": "No events match these filters in the period.",
+            "emptySourceDescription": "No events from {{ source }} match these filters in the period.",
             "colReceivedAt": "Received",
             "colSource": "Source",
             "colEventType": "Event",
@@ -15502,6 +15504,7 @@
           },
           "views": {
             "label": "Monitor views",
+            "ofSource": "from {{ source }}",
             "sources": "Sources",
             "failures": "Errors",
             "history": "Received events"
