@@ -4,6 +4,7 @@ import {
   defaultSummaryPeriod,
   isoDay,
   summaryCourseOf,
+  summaryPeriodLimits,
   summaryPeriodProblem,
 } from './organization-summary-report';
 
@@ -49,6 +50,35 @@ describe('organization summary report', () => {
       expect(summaryPeriodProblem({ from: isoDay(tooLong), to: '2026-11-07' }, today)).toBe(
         'tooLong',
       );
+    });
+  });
+
+  describe('summaryPeriodLimits', () => {
+    it('keeps "Desde" up to "Hasta" and "Hasta" from "Desde", both up to today', () => {
+      expect(summaryPeriodLimits({ from: '2026-10-09', to: '2026-11-01' }, today)).toEqual({
+        fromMin: '2025-11-01',
+        fromMax: '2026-11-01',
+        toMin: '2026-10-09',
+        toMax: '2026-11-07',
+      });
+    });
+
+    it('never lets the period be longer than the report accepts', () => {
+      const limits = summaryPeriodLimits({ from: '2025-06-01', to: '2025-07-01' }, today);
+
+      expect(limits.toMax).toBe('2026-06-01');
+      const { from, to } = { from: '2025-06-01', to: limits.toMax };
+      expect(summaryPeriodProblem({ from, to }, today)).toBeNull();
+      expect(ORGANIZATION_SUMMARY_MAX_DAYS).toBe(366);
+    });
+
+    it('leaves a side open while the other day is missing, and never offers a future day', () => {
+      expect(summaryPeriodLimits({ from: '', to: '' }, today)).toEqual({
+        fromMin: '',
+        fromMax: '2026-11-07',
+        toMin: '',
+        toMax: '2026-11-07',
+      });
     });
   });
 

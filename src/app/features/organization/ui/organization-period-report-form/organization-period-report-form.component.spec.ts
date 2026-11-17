@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { isoDay } from '../../data-access/organization-summary-report';
 import { OrganizationPeriodReportFormComponent } from './organization-period-report-form.component';
 
 describe('OrganizationPeriodReportFormComponent', () => {
@@ -26,6 +27,14 @@ describe('OrganizationPeriodReportFormComponent', () => {
     const inputs = Array.from(element.querySelectorAll<HTMLInputElement>('input[type="date"]'));
 
     expect(inputs.map(input => input.value)).toEqual(['2026-10-09', '2026-11-07']);
+  });
+
+  it('limits each calendar so "Desde" can never be after "Hasta"', () => {
+    const [from, to] = Array.from(element.querySelectorAll<HTMLInputElement>('input[type="date"]'));
+
+    expect(from.max).toBe('2026-11-07');
+    expect(to.min).toBe('2026-10-09');
+    expect(to.max).toBe(isoDay(new Date()));
   });
 
   it('asks for the report when the button is pressed', () => {

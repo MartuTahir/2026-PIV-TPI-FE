@@ -1,9 +1,12 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import type { SummaryPeriod } from '../../data-access/organization-summary-report';
+import {
+  type SummaryPeriod,
+  summaryPeriodLimits,
+} from '../../data-access/organization-summary-report';
 
 /**
  * Period form of the organization report: the two days, the problems with them and the button
@@ -29,6 +32,12 @@ export class OrganizationPeriodReportFormComponent {
   readonly requestError = input('');
   /** Courses are being read, the export is being sent or it is still being generated. */
   readonly busy = input(false);
+
+  /**
+   * The days each calendar offers: "Desde" up to "Hasta" and today, "Hasta" from "Desde" up to
+   * today, and no wider than the longest period the report accepts.
+   */
+  protected readonly limits = computed(() => summaryPeriodLimits(this.period(), new Date()));
 
   readonly fromChange = output<string>();
   readonly toChange = output<string>();
