@@ -7,6 +7,17 @@ app-content-preview {
   gap: var(--space-3);
 }
 
+/* A file the browser cannot show: a tall panel, so the page keeps its shape around the notice. */
+app-content-preview .viewer-empty {
+  display: grid;
+  min-height: 20rem;
+  place-items: center;
+  padding: var(--space-5);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
+}
+
 app-content-preview .viewer {
   display: block;
   width: 100%;

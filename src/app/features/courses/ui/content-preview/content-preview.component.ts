@@ -116,10 +116,14 @@ const TABLE_PAGE_SIZE = 25;
         />
       }
       @default {
-        <generic-empty-state
-          [title]="'courses.preview.unsupportedTitle' | t"
-          [description]="'courses.preview.unsupportedBody' | t"
-        />
+        <div class="viewer-empty">
+          <generic-empty-state
+            appearance="plain"
+            layout="stacked"
+            [title]="'courses.preview.unsupportedTitle' | t"
+            [description]="'courses.preview.unsupportedBody' | t"
+          />
+        </div>
       }
     }
   `,
