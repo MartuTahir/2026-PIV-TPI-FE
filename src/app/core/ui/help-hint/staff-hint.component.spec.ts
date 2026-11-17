@@ -1,9 +1,26 @@
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
 import { GenericStatusIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { StaffHintComponent } from './staff-hint.component';
+
+/** A screen that gives the hint a help of several lines of its own. */
+@Component({
+  imports: [StaffHintComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-staff-hint label="Ayuda: Riesgo" [text]="text()" [content]="lines" />
+    <ng-template #lines>
+      <span class="line">Riesgo alto: más de 10 días sin actividad.</span>
+      <span class="line">Riesgo medio: más de 5 días sin actividad.</span>
+    </ng-template>
+  `,
+})
+class RichHostComponent {
+  readonly text = signal('');
+}
 
 describe('StaffHintComponent', () => {
   let fixture: ComponentFixture<StaffHintComponent>;
@@ -122,5 +139,53 @@ describe('StaffHintComponent', () => {
     await settle();
 
     expect(tooltip()).toBeNull();
+  });
+  describe('with a help of several lines', () => {
+    let host: ComponentFixture<RichHostComponent>;
+
+    beforeEach(() => {
+      host = TestBed.createComponent(RichHostComponent);
+      host.detectChanges();
+    });
+
+    afterEach(() => {
+      host.destroy();
+    });
+
+    const trigger = (): HTMLButtonElement =>
+      (host.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.trigger')!;
+
+    async function settleHost(): Promise<void> {
+      host.detectChanges();
+      await host.whenStable();
+      host.detectChanges();
+    }
+
+    it('draws the template of the screen in the tooltip, line by line, with no text', async () => {
+      trigger().focus();
+      await settleHost();
+
+      const lines = Array.from(document.querySelectorAll('[role="tooltip"] .line')).map(line =>
+        line.textContent?.trim(),
+      );
+      expect(lines).toEqual([
+        'Riesgo alto: más de 10 días sin actividad.',
+        'Riesgo medio: más de 5 días sin actividad.',
+      ]);
+    });
+
+    it('is not disabled by an empty text when it has a template', () => {
+      const tip = host.debugElement.query(By.directive(GenericTooltip))
+        .componentInstance as GenericTooltip;
+
+      expect(tip.disabled()).toBe(false);
+    });
+
+    it('describes the button with the tooltip of the template', async () => {
+      trigger().focus();
+      await settleHost();
+
+      expect(trigger().getAttribute('aria-describedby')).toContain(tooltip()!.id);
+    });
   });
 });

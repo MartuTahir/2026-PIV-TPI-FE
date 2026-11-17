@@ -47,4 +47,15 @@ describe('HudCategoryRailComponent', () => {
     tabs[1].click();
     expect(selectedSpy).toHaveBeenCalledWith('body');
   });
+
+  it('centers the category text inside each rail button', () => {
+    fixture.detectChanges();
+
+    const tab = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button.hud-rail-tab',
+    )!;
+    const computedStyle = getComputedStyle(tab);
+    expect(computedStyle.justifyContent).toBe('center');
+    expect(computedStyle.textAlign).toBe('center');
+  });
 });

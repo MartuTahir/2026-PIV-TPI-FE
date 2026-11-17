@@ -17,6 +17,13 @@ import {
 } from './audit-diff.labels';
 
 describe('audit diff labels', () => {
+  let i18n: I18nPort;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    i18n = TestBed.inject(I18nPort);
+  });
+
   it('courseFieldsAndValues_areNamedWithoutExposingProfessorIds', () => {
     for (const [field, label] of [
       ['professor_name', 'Docente'],
@@ -29,6 +36,7 @@ describe('audit diff labels', () => {
     }
     expect(auditValueLabel(i18n, 'status', 'ARCHIVED', 'ARCHIVED')).toBe('Archivado');
     for (const [role, label] of [
+      ['GESTOR', 'Gestor'],
       ['MANAGER', 'Gestor'],
       ['PROFESSOR', 'Profesor'],
       ['PROFESSOR_READ_ONLY', 'Profesor de solo lectura'],
@@ -38,14 +46,20 @@ describe('audit diff labels', () => {
     expect(auditValueLabel(i18n, 'ai_enabled', true, 'true')).toBe('Activada');
     expect(auditValueLabel(i18n, 'ai_enabled', false, 'false')).toBe('Desactivada');
     const id = '11111111-2222-4333-8444-555555555555';
-    expect(auditValueLabel(i18n, 'professor_id', id, id)).toBe('Docente desconocido');
+    const wireSnapshot = {
+      professor_id: id,
+      professor_name: null,
+      role: 'GESTOR',
+      ai_enabled: true,
+    };
+    expect(auditValueLabel(i18n, 'professor_id', id, id, wireSnapshot)).toBe('Docente desconocido');
+    expect(auditValueLabel(i18n, 'role', wireSnapshot.role, wireSnapshot.role, wireSnapshot)).toBe(
+      'Gestor',
+    );
+    expect(auditValueLabel(i18n, 'ai_enabled', wireSnapshot.ai_enabled, 'true', wireSnapshot)).toBe(
+      'Activada',
+    );
     expect(auditValueLabel(i18n, 'role', 'NEW_ROLE', 'NEW_ROLE')).toBe('NEW_ROLE');
-  });
-  let i18n: I18nPort;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
-    i18n = TestBed.inject(I18nPort);
   });
 
   it('auditFieldLabel_snakeAndCamelSpelling_resolveTheSameName', () => {

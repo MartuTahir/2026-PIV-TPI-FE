@@ -7,6 +7,40 @@ import { toAuditEntry } from '../../data-access/audit-wire';
 import { AuditDiffComponent } from './audit-diff.component';
 
 describe('AuditDiffComponent (S3-15)', () => {
+  let fixture: ComponentFixture<AuditDiffComponent>;
+
+  const render = (
+    oldValue: unknown,
+    newValue: unknown,
+    subject = '',
+    snapshotOnly = false,
+  ): HTMLElement => {
+    fixture.componentRef.setInput('oldValue', oldValue);
+    fixture.componentRef.setInput('newValue', newValue);
+    fixture.componentRef.setInput('subject', subject);
+    fixture.componentRef.setInput('snapshotOnly', snapshotOnly);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  };
+
+  const headers = (element: HTMLElement): string[] =>
+    [...element.querySelectorAll('th')].map(cell => cell.textContent?.trim() ?? '');
+
+  const cells = (element: HTMLElement): string[][] =>
+    [...element.querySelectorAll('tbody tr')].map(row =>
+      [...row.querySelectorAll('td')].map(
+        cell => cell.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      ),
+    );
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSwitchableI18n()] });
+    const i18n = TestBed.inject(I18nPort);
+    // The switchable fake translates dynamically but inherits an empty dictionary for has().
+    vi.spyOn(i18n, 'has').mockImplementation(key => i18n.t(key) !== key);
+    fixture = TestBed.createComponent(AuditDiffComponent);
+  });
+
   it.each(['assigned', 'unassigned'])('professor_%s_showsTheNameWithoutTheUuid', action => {
     const fact = {
       professor_id: '11111111-2222-4333-8444-555555555555',
@@ -19,6 +53,7 @@ describe('AuditDiffComponent (S3-15)', () => {
     expect(element.textContent).not.toContain(fact.professor_id);
     expect(fixture.componentInstance.rows()).toHaveLength(2);
   });
+
   it.each(['professor_id', 'professorId', 'professor_name', 'professorName'])(
     '%s_changedUuids_keepBothIdentitiesHidden',
     field => {
@@ -44,6 +79,7 @@ describe('AuditDiffComponent (S3-15)', () => {
     expect(element.textContent).not.toContain(id);
     expect(element.textContent).toContain(label);
   });
+
   it('courseFacts_translateStatusAndAiInEveryLanguage', async () => {
     for (const [lang, status, ai] of [
       ['es', 'Archivado', 'Desactivada'],
@@ -55,33 +91,6 @@ describe('AuditDiffComponent (S3-15)', () => {
       expect(element.textContent).toContain(status);
       expect(element.textContent).toContain(ai);
     }
-  });
-  let fixture: ComponentFixture<AuditDiffComponent>;
-
-  const render = (oldValue: unknown, newValue: unknown, subject = ''): HTMLElement => {
-    fixture.componentRef.setInput('oldValue', oldValue);
-    fixture.componentRef.setInput('newValue', newValue);
-    fixture.componentRef.setInput('subject', subject);
-    fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
-  };
-
-  const headers = (element: HTMLElement): string[] =>
-    [...element.querySelectorAll('th')].map(cell => cell.textContent?.trim() ?? '');
-
-  const cells = (element: HTMLElement): string[][] =>
-    [...element.querySelectorAll('tbody tr')].map(row =>
-      [...row.querySelectorAll('td')].map(
-        cell => cell.textContent?.replace(/\s+/g, ' ').trim() ?? '',
-      ),
-    );
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideSwitchableI18n()] });
-    const i18n = TestBed.inject(I18nPort);
-    // The switchable fake translates dynamically but inherits an empty dictionary for has().
-    vi.spyOn(i18n, 'has').mockImplementation(key => i18n.t(key) !== key);
-    fixture = TestBed.createComponent(AuditDiffComponent);
   });
 
   it('plainChange_namesBothColumnsInTextAndMarksTheChange', () => {
@@ -508,5 +517,28 @@ describe('AuditDiffComponent (S3-15)', () => {
     expect(element.querySelector('caption')?.textContent?.trim()).toBe(
       'Comparación antes y después',
     );
+  });
+
+  it('snapshotOnly_singleState_showsSnapshotNoteAndValueHeader', () => {
+    const element = render(null, { ai_enabled: true }, 'Programación IV', true);
+
+    expect(fixture.componentInstance.isSnapshot()).toBe(true);
+    expect(fixture.componentInstance.isCreation()).toBe(false);
+    expect(headers(element)).toEqual(['Campo', 'Valor']);
+    expect(element.textContent).toContain(
+      'Detalle del evento: valores registrados en el momento del cambio.',
+    );
+    expect(cells(element)).toEqual([['Inteligencia artificial', 'Activada']]);
+  });
+
+  it('professor_assignedWithNullNameAndGestorRole_hidesEmptyNameDuplicateAndShowsTeacherOnce', () => {
+    const id = '11111111-2222-4333-8444-555555555555';
+    const element = render(null, { professor_id: id, professor_name: null, role: 'GESTOR' });
+
+    expect(element.textContent).not.toContain(id);
+    expect(cells(element)).toEqual([
+      ['Docente', 'Docente desconocido'],
+      ['Rol', 'Gestor'],
+    ]);
   });
 });

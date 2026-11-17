@@ -258,6 +258,7 @@ export class AttemptFeedbackService {
                 `/engine-challenge/courses/${encode(params.courseId)}/students/` +
                   `${params.studentId ? encode(params.studentId) : 'me'}/nodes/` +
                   `${encode(params.nodeId)}/challenges/${encode(params.challengeId)}/counted-attempt`,
+                { context: quiet() },
               )
               .pipe(
                 catchError((error: unknown) => {
@@ -389,6 +390,7 @@ export class AttemptFeedbackService {
     const page = (index: number): Observable<MyAttemptsWirePage> =>
       this.http.get<MyAttemptsWirePage>(
         `/engine-challenge/attempts/me?page=${index}&size=${PAGE_SIZE}&type=PRACTICAL`,
+        { context: quiet() },
       );
     return page(0).pipe(
       expand(current =>

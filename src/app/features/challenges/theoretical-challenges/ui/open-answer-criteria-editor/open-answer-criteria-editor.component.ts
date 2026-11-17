@@ -32,6 +32,7 @@ import {
   criterionKey,
   criterionProblem,
   formatWeight,
+  addsUpToFull,
   FULL_WEIGHT_HUNDREDTHS,
   RowKind,
   WeightedRow,
@@ -176,7 +177,7 @@ export class OpenAnswerCriteriaEditorComponent {
   protected readonly sumIsValid = computed(() =>
     this.isPenalties()
       ? this.sumHundredths() <= FULL_WEIGHT_HUNDREDTHS
-      : this.sumHundredths() === FULL_WEIGHT_HUNDREDTHS,
+      : addsUpToFull(this.sumHundredths()),
   );
 
   /**
@@ -188,7 +189,9 @@ export class OpenAnswerCriteriaEditorComponent {
   );
 
   /** The weights go past 100, so the sum says how much is over instead of how much is missing. */
-  protected readonly sumIsOver = computed(() => this.sumHundredths() > FULL_WEIGHT_HUNDREDTHS);
+  protected readonly sumIsOver = computed(
+    () => this.sumHundredths() > FULL_WEIGHT_HUNDREDTHS && !addsUpToFull(this.sumHundredths()),
+  );
 
   /** The sum on screen, with the separators of the active language. */
   protected readonly sumText = computed(() => this.format(this.sumHundredths()));

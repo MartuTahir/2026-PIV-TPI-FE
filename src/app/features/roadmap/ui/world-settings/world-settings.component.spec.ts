@@ -68,9 +68,11 @@ describe('WorldSettingsComponent', () => {
       fixture.componentInstance.open.set(true);
       fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelectorAll('nav button')).toHaveLength(3);
+      expect(root.querySelectorAll('nav button')).toHaveLength(1);
       expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.wellbeing');
       expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.equipment');
+      expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.ranking');
+      expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.profile');
       const state = fixture.componentInstance as unknown as { selectSection(id: string): void };
       state.selectSection('wellbeing');
       state.selectSection('inventory');
@@ -99,6 +101,9 @@ describe('WorldSettingsComponent', () => {
     expect(root.querySelector('app-menu-equipment')).toBeNull();
     expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.wellbeing');
     expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.equipment');
+    expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.ranking');
+    expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.profile');
+    expect(root.querySelectorAll('nav button')).toHaveLength(1);
     expect(root.querySelectorAll('input[type=range]')).toHaveLength(2);
   });
 
@@ -167,11 +172,7 @@ describe('WorldSettingsComponent', () => {
     expect(root.textContent).not.toContain('worldSettings.musicHint');
     expect(root.textContent).not.toContain('worldSettings.soundEffectsHint');
     expect(root.querySelector('nav')?.textContent).toContain('worldMenu.wellbeing');
-    expect(root.querySelector('nav')?.textContent).toContain('worldMenu.ranking');
-    const rankingButton = [...root.querySelectorAll('nav button')].find(button =>
-      button.textContent?.includes('worldMenu.ranking'),
-    );
-    expect(rankingButton?.querySelector('generic-insignia-icon svg')).not.toBeNull();
+    expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.ranking');
     expect(root.querySelector('nav')?.textContent).toContain('worldMenu.profile');
     expect(root.querySelector('nav')?.textContent).toContain('worldMenu.equipment');
   });
@@ -194,7 +195,7 @@ describe('WorldSettingsComponent', () => {
     expect(sliders.length).toBe(2);
     expect(root.querySelector('generic-segmented')).not.toBeNull();
     expect(root.querySelector('generic-switch')).not.toBeNull();
-    expect(root.querySelectorAll('nav button')).toHaveLength(5);
+    expect(root.querySelectorAll('nav button')).toHaveLength(4);
     expect(root.querySelector('.world-menu-subnav')).toBeNull();
     const cameraChanges: string[] = [];
     fixture.componentInstance.cameraChange.subscribe(value => cameraChanges.push(value));
@@ -210,5 +211,25 @@ describe('WorldSettingsComponent', () => {
     sliders[0].value = '72';
     sliders[0].dispatchEvent(new Event('input', { bubbles: true }));
     expect(TestBed.inject(WorldAudioPreferences).music()).toBe(72);
+  });
+
+  it('shows only the options section when optionsOnly is enabled', async () => {
+    TestBed.configureTestingModule({ providers: [{ provide: I18nPort, useClass: FakeI18nPort }] });
+    TestBed.overrideComponent(WorldSettingsComponent, {
+      set: { styleUrl: undefined, styleUrls: [], styles: [] },
+    });
+    await TestBed.compileComponents();
+    const fixture = TestBed.createComponent(WorldSettingsComponent);
+    fixture.componentRef.setInput('optionsOnly', true);
+    fixture.componentRef.setInput('overview', true);
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const navButtons = root.querySelectorAll('nav button');
+    expect(navButtons).toHaveLength(1);
+    expect(navButtons[0]?.textContent).toContain('worldSettings.title');
+    expect(root.querySelectorAll('input[type=range]')).toHaveLength(2);
+    expect(root.querySelector('generic-segmented')).not.toBeNull();
+    expect(root.querySelector('generic-switch')).not.toBeNull();
   });
 });

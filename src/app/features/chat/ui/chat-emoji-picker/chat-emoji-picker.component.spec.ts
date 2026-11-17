@@ -43,12 +43,12 @@ describe('ChatEmojiPickerComponent', () => {
 
   function trigger(): HTMLButtonElement | null {
     return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      'button[aria-haspopup="dialog"]',
+      'generic-popover button',
     );
   }
 
   function panel(): HTMLElement | null {
-    return document.querySelector<HTMLElement>('[role="dialog"]');
+    return document.body.querySelector<HTMLElement>('.picker');
   }
 
   function cells(): HTMLButtonElement[] {
@@ -64,10 +64,15 @@ describe('ChatEmojiPickerComponent', () => {
   async function open(): Promise<void> {
     trigger()!.click();
     await settle();
+    await new Promise(resolve => queueMicrotask(() => resolve(undefined)));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await settle();
   }
 
   async function press(key: string, on: HTMLElement | null = panel()): Promise<void> {
     on!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await settle();
+    await new Promise(resolve => setTimeout(resolve, 0));
     await settle();
   }
 
@@ -79,7 +84,7 @@ describe('ChatEmojiPickerComponent', () => {
     expect(panel()).toBeNull();
   });
 
-  it('opens a dialog with the 103 agreed emojis, split in four named groups', async () => {
+  it('opens a picker with the 103 agreed emojis, split in four named groups', async () => {
     await settle();
     await open();
 
@@ -97,11 +102,11 @@ describe('ChatEmojiPickerComponent', () => {
     ).toEqual(['Caritas', 'Tristes y enojadas', 'Gestos', 'Corazones y símbolos']);
   });
 
-  it('moves the focus into the dialog, and the grid is a single tab stop', async () => {
+  it('moves the focus into the picker, and the grid is a single tab stop', async () => {
     await settle();
     await open();
 
-    expect(document.activeElement).toBe(panel());
+    expect(document.activeElement).toBe(cells()[0]);
     expect(cells().filter(cell => cell.tabIndex === 0)).toHaveLength(1);
     expect(cells()[0].tabIndex).toBe(0);
   });
@@ -110,16 +115,16 @@ describe('ChatEmojiPickerComponent', () => {
     await settle();
     await open();
 
-    await press('ArrowRight');
+    await press('ArrowRight', cells()[0]);
     expect(document.activeElement).toBe(cells()[1]);
     expect(cells()[1].tabIndex).toBe(0);
     expect(cells()[0].tabIndex).toBe(-1);
 
-    await press('ArrowDown');
-    expect(document.activeElement).toBe(cells()[9]);
+    await press('ArrowDown', cells()[1]);
+    expect(document.activeElement).toBe(cells()[10]);
 
-    await press('ArrowLeft');
-    await press('ArrowUp');
+    await press('ArrowLeft', cells()[10]);
+    await press('ArrowUp', cells()[9]);
     expect(document.activeElement).toBe(cells()[0]);
   });
 
@@ -127,16 +132,13 @@ describe('ChatEmojiPickerComponent', () => {
     await settle();
     await open();
 
-    // Down from the first row of the first group lands on its last emoji, and the right arrow
-    // cannot walk from there into the sad faces.
     const start = cells()[56];
     start.focus();
     await press('ArrowDown', start);
-    expect(document.activeElement).toBe(cells()[60 - 1]);
+    expect(document.activeElement).toBe(cells()[59]);
 
-    await press('ArrowRight', cells()[60 - 1]);
-
-    expect(document.activeElement).toBe(cells()[60 - 1]);
+    await press('ArrowRight', cells()[59]);
+    expect(document.activeElement).toBe(cells()[59]);
   });
 
   it('picks with the mouse and closes, leaving the emoji in its emoji form', async () => {
@@ -173,7 +175,7 @@ describe('ChatEmojiPickerComponent', () => {
     await settle();
     await open();
 
-    await press('Escape');
+    await press('Escape', cells()[0]);
 
     expect(panel()).toBeNull();
     expect(document.activeElement).toBe(trigger());

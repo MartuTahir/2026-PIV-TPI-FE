@@ -1,3 +1,5 @@
+<app-pending-survey-notice [survey]="surveyNotice()" />
+
 <section class="block" aria-labelledby="student-courses-title">
   <header class="head">
     <generic-title id="student-courses-title" [level]="1">
@@ -35,7 +37,9 @@
         (scroll)="updateEdges()"
       >
         @for (course of courses(); track course.id) {
-          <!-- The course colour, or a kit category fixed by the course id (same as "Mis cursos"). -->
+          <!-- The course colour, or a kit category fixed by the course id (same as "Mis cursos").
+               A pending enrollment is not a link and shows no level, progress or lives (#2708):
+               the course reads would answer 403. Its state is the text under the title. -->
           <li
             [style.--accent-primary-fill]="
               (course.color | visionColor) ?? 'var(--category-' + categoryOf(course.id) + ')'
@@ -46,13 +50,13 @@
             } @else {
               <generic-course-card
                 [title]="course.name"
-                [dates]="course.period"
-                [level]="course.stats?.level ?? 0"
-                [progress]="progressOf(course)"
+                [dates]="datesOf(course)"
+                [level]="isPending(course) ? null : (course.stats?.level ?? 0)"
+                [progress]="isPending(course) ? null : progressOf(course)"
                 [progressLabel]="progressLabelOf(course)"
-                [lives]="course.stats?.lives ?? null"
+                [lives]="isPending(course) ? null : (course.stats?.lives ?? null)"
                 [maxLives]="course.stats?.maxLives ?? null"
-                [href]="courseHref(course)"
+                [href]="isPending(course) ? null : courseHref(course)"
                 [levelLabel]="'homeSummary.student.courses.level' | t"
                 [progressAriaLabel]="
                   'homeSummary.student.courses.progressAria' | t: { course: course.name }

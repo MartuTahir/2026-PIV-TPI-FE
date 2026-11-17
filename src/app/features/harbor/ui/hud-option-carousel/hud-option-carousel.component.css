@@ -23,7 +23,6 @@ button.hud-carousel-arrow {
   line-height: 1;
   cursor: pointer;
   transition: all 0.15s ease;
-  backdrop-filter: blur(8px);
   user-select: none;
   z-index: 2;
 }
@@ -163,7 +162,6 @@ button.hud-item-card:focus-visible {
   gap: var(--space-1);
   padding: var(--hud-card-padding, var(--space-1));
   border-radius: var(--radius-control);
-  scroll-snap-align: start;
 }
 
 .compact .hud-carousel-arrow {
@@ -176,7 +174,12 @@ button.hud-item-card:focus-visible {
   min-height: 0;
   overflow: auto;
   padding: var(--space-1);
-  scroll-snap-type: y proximity;
+
+  /*
+   * No snapping in the grid: the snap point sat one padding below the top, so the
+   * first pick re-snapped the list and moved every label up.
+   */
+  scroll-snap-type: none;
   overscroll-behavior: contain;
 }
 

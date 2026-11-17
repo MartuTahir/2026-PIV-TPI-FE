@@ -48,6 +48,7 @@ export const STUDENT_KEY_REASONS = [
   'STUDENT_KEY_FAILED',
   'STUDENT_KEY_CHANGED',
   'STUDENT_KEY_SUSPENDED',
+  'STUDENT_KEY_RETENTION_NOT_ALLOWED',
 ] as const;
 
 /** Whether the value is one of the {@link STUDENT_KEY_REASONS}. */

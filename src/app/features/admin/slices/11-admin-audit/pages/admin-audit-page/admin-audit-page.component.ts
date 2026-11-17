@@ -40,6 +40,7 @@ import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../../../core/utils/persisted-view-mode.util';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../../../../core/services/export.service';
 import { ReportExportJob } from '../../../07-admin-dashboard-shell/services/report-export.models';
@@ -63,11 +64,13 @@ import {
   AUDIT_CSV_COLUMNS,
   MISSING_VALUE,
   auditActorDisplay,
+  courseCohortDisplayName,
+  meaningfulSummaryLabel,
   personIdsOf,
   toAuditExportRow,
 } from '../../data-access/audit-entry.view';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
-import { eventLabelKey } from '../../data-access/audit-event-types';
+import { NO_AUTHOR_LABEL_KEY, eventLabelKey } from '../../data-access/audit-event-types';
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit-table.component';
@@ -181,6 +184,8 @@ export class AdminAuditPageComponent {
    * history of the session's organization, so the rows and the page of the previous one must not
    * stay on screen: the query and the page start over.
    */
+  private readonly catalog = inject(AdminCourseCatalogService);
+  readonly courseNames = computed(() => this.catalog.names());
   private readonly scope = computed(() => this.tokenStore.scopeRevision());
 
   /**
@@ -415,6 +420,7 @@ export class AdminAuditPageComponent {
   );
 
   constructor() {
+    this.catalog.explainFailuresWhileOnDisplay(inject(DestroyRef));
     // No service pushes audit events: the page asks again by itself, keeping what is on screen.
     // Only the tab on screen asks: the other one stays mounted, hidden.
     refreshWhileVisible(
@@ -462,11 +468,19 @@ export class AdminAuditPageComponent {
     if (!entry) {
       return '';
     }
-    const name = [entry.summaryLabel, entry.entityKey]
-      .map(value => value?.trim() ?? '')
-      .find(value => value !== '');
-    if (name !== undefined) {
-      return name;
+    const summaryLabel = meaningfulSummaryLabel(entry);
+    if (summaryLabel !== '') {
+      return summaryLabel;
+    }
+    if (entry.entityType === 'COURSE_COHORT') {
+      const resolved = courseCohortDisplayName(entry, this.catalog.names());
+      return resolved !== ''
+        ? resolved
+        : this.i18n.t('admin.backoffice.audit.diff.values.unnamedCourse');
+    }
+    const entityKey = entry.entityKey?.trim() ?? '';
+    if (entityKey !== '') {
+      return entityKey;
     }
     const labelKey = eventLabelKey(entry.eventType);
     return labelKey ? this.i18n.t(labelKey) : entry.eventType || MISSING_VALUE;
@@ -768,7 +782,7 @@ export class AdminAuditPageComponent {
     const naming = {
       names: this.personNames(),
       unnamed: this.i18n.t('admin.backoffice.audit.table.unnamedPerson'),
-      noAuthor: this.i18n.t('admin.backoffice.audit.actor.noAuthor'),
+      noAuthor: this.i18n.t(NO_AUTHOR_LABEL_KEY),
     };
     const { timeZone } = this.systemSettings.settings();
     const rows = result.entries.map(entry =>

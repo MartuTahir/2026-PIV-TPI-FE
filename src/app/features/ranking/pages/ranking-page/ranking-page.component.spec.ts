@@ -228,11 +228,11 @@ function isOwnRow(tr: Element | null | undefined): boolean {
 }
 
 describe('RankingPageComponent', () => {
-  describe('relative 3D podium', () => {
+  describe('3D podium modes', () => {
     function render(
       list: RankingRow[],
       me: RankingRow | null,
-      visibility: 'FULL' | 'COMPACT' = 'FULL',
+      visibility: 'FULL' | 'COMPACT' = 'COMPACT',
     ) {
       signedInRole = 'STUDENT';
       const views = new BehaviorSubject<StudentRankingView>({
@@ -279,14 +279,14 @@ describe('RankingPageComponent', () => {
     }
 
     it.each([
-      { places: [86, 87, 88], own: 1, expected: [87, 86, 88] },
-      { places: [1, 2, 3], own: 0, expected: [2, 1, 3] },
-      { places: [1, 2, 3], own: 1, expected: [2, 1, 3] },
-      { places: [98, 99, 100], own: 1, expected: [99, 98, 100] },
-      { places: [98, 99, 100], own: 2, expected: [100, 99, null] },
+      { places: [86, 87, 88], own: 1, expected: [86, 87, 88] },
+      { places: [1, 2, 3], own: 0, expected: [1, 2, 3] },
+      { places: [1, 2, 3], own: 1, expected: [1, 2, 3] },
+      { places: [98, 99, 100], own: 1, expected: [98, 99, 100] },
+      { places: [98, 99, 100], own: 2, expected: [98, 99, 100] },
       { places: [1], own: 0, expected: [null, 1, null] },
-      { places: [1, 2], own: 0, expected: [2, 1, null] },
-      { places: [1, 2], own: 1, expected: [2, 1, null] },
+      { places: [1, 2], own: 0, expected: [1, 2, null] },
+      { places: [1, 2], own: 1, expected: [1, 2, null] },
       { places: [85, 87, 87, 90], own: 2, expected: [87, 87, 90] },
     ])(
       'places $places around student $own without changing global ranks',
@@ -297,6 +297,7 @@ describe('RankingPageComponent', () => {
         const { stage, positions } = render(list, list[own]);
         expect(positions()).toEqual(expected);
         expect(stage.steps().filter(step => step.isMe)).toHaveLength(1);
+        expect(stage.steps().every(step => step.variant === 'nearby')).toBe(true);
         expect(
           new Set(
             stage
@@ -308,10 +309,11 @@ describe('RankingPageComponent', () => {
       },
     );
 
-    it('keeps the classic podium separate and opens the relative occupant detail', () => {
+    it('keeps the real top three in the full view, even when the student is far below', () => {
       const list = Array.from({ length: 100 }, (_, i) => row(i + 1));
-      const { fixture, stage, positions } = render(list, list[86]);
-      expect(positions()).toEqual([87, 86, 88]);
+      const { fixture, stage, positions } = render(list, list[86], 'FULL');
+      expect(positions()).toEqual([2, 1, 3]);
+      expect(stage.steps().every(step => step.variant === 'podium')).toBe(true);
       const page = fixture.componentInstance as unknown as {
         podium(): { position: number | null }[];
         selected(): RankingRow | null;
@@ -319,7 +321,18 @@ describe('RankingPageComponent', () => {
       expect(page.podium().map(step => step.position)).toEqual([1, 2, 3]);
       stage.stepOpened.emit('silver');
       fixture.detectChanges();
-      expect(page.selected()?.studentId).toBe(list[86].studentId);
+      expect(page.selected()?.studentId).toBe(list[1].studentId);
+    });
+
+    it('opens a nearby classmate in the compact view', () => {
+      const list = [row(86), row(87), row(88)];
+      const { fixture, stage, positions } = render(list, list[1]);
+      expect(positions()).toEqual([86, 87, 88]);
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-confetti')).toBeNull();
+      stage.stepOpened.emit('silver');
+      fixture.detectChanges();
+      const page = fixture.componentInstance as unknown as { selected(): RankingRow | null };
+      expect(page.selected()?.studentId).toBe(list[0].studentId);
     });
 
     it('replaces occupants and score values when the ranking reloads', () => {
@@ -328,7 +341,7 @@ describe('RankingPageComponent', () => {
       const next = [row(4, { avgScore: 90 }), row(5, { avgScore: 80 })];
       views.next({ ...views.value, list: next, me: next[1], rankingOrder: 'SCORE' });
       fixture.detectChanges();
-      expect(positions()).toEqual([5, 4, null]);
+      expect(positions()).toEqual([4, 5, null]);
       expect(stage.steps().find(step => step.isMe)).toMatchObject({ value: 80, metric: 'score' });
     });
 
@@ -370,6 +383,20 @@ describe('RankingPageComponent', () => {
       'P90 · candidatos a promoción hasta el puesto 1 de 10',
       'P10 · inicio del 10 % inferior · puesto 10 de 10',
     ]);
+  });
+
+  it('does not show a P10 cutoff when tied rows remain outside the risk zone', () => {
+    const rows = Array.from({ length: 15 }, (_, index) => row(index + 1));
+    const tiedRows = rows.map((entry, index) => (index >= 7 ? { ...entry, position: 8 } : entry));
+    const el = create({
+      role: 'TEACHER',
+      rows: tiedRows,
+      cutoffs: { p90: 0, p10: 14 },
+      totalEnrolled: 15,
+    });
+
+    expect(el.textContent).not.toContain('P10 · inicio del 10 % inferior');
+    expect(el.textContent).not.toContain('P90 · candidatos a promoción');
   });
 
   it('places an eligible student above an ineligible student with more XP', () => {
@@ -718,6 +745,63 @@ describe('RankingPageComponent', () => {
           .map(option => option.value),
       ).toEqual(['20', '50', '100', 'custom']);
       expect(pagerOf(studentFixture).pager.pageSize()).toBe(20);
+    });
+
+    it('shows a single fixed pager below the compact student view', () => {
+      const me = row(4);
+      const el = student({
+        me,
+        visibility: 'COMPACT',
+        totalEnrolled: 12,
+        list: [anon(3), me, anon(5)],
+      });
+      const pager = el.querySelector('.pagination generic-pagination');
+
+      expect(pager).not.toBeNull();
+      expect(pager?.querySelector('select.tpi-pager-size')).toBeNull();
+      expect(pager?.querySelectorAll('button')).toHaveLength(3);
+      expect(pager?.querySelectorAll('button:not(:disabled)')).toHaveLength(1);
+    });
+
+    it('masks distant places on the compact 3D board', () => {
+      signedInRole = 'STUDENT';
+      const me = row(4);
+      const el = student({
+        me,
+        visibility: 'COMPACT',
+        totalEnrolled: 12,
+        list: [anon(3), me, anon(5)],
+      });
+      const board = el.querySelector('app-ranking-podium-3d ol[aria-label]');
+      const positions = [...(board?.querySelectorAll('li') ?? [])].map(li =>
+        li.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+
+      expect(positions).toHaveLength(5);
+      expect(positions[0]).toBe('1. Datos de este puesto ocultos');
+      expect(positions[1]).toContain('3.');
+      expect(positions[2]).toContain('4.');
+      expect(positions[3]).toContain('5.');
+      expect(positions[4]).toBe('12. Datos de este puesto ocultos');
+    });
+
+    it('blurs every hidden compact table value instead of showing dashes', () => {
+      const me = row(4);
+      const el = student({
+        me,
+        visibility: 'COMPACT',
+        totalEnrolled: 12,
+        list: [anon(3), me, anon(5)],
+      });
+      const distant = [...el.querySelectorAll('generic-table.student-table tbody tr')].filter(tr =>
+        tr.querySelector('.blurred'),
+      );
+
+      expect(distant).toHaveLength(2);
+      for (const row of distant) {
+        expect(row.querySelectorAll('.hidden-metric')).toHaveLength(5);
+        expect(row.textContent).not.toContain('—');
+      }
     });
 
     it('shows more classmates when the student selects a larger page size', () => {

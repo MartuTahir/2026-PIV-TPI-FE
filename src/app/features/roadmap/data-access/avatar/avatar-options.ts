@@ -89,15 +89,23 @@ export const BEARD_OPTIONS: AvatarOption[] = [
   { value: 'mask', label: 'avatarPanel.opt.BEARD_OPTIONS.mask' },
 ];
 
-export const SHOES_OPTIONS: AvatarOption[] = [
-  ...CHARACTER_CLASSES.map((c, i) => ({
-    ...c,
-    label: 'avatarPanel.shoes',
-    letter: 'ABCDEFGHIJK'[i],
-    cls: c.label,
-  })),
-  { value: 'sneakers', label: 'avatarPanel.opt.SHOES_OPTIONS.sneakers' },
-];
+/**
+ * Subset of character classes that own a distinct 3D footwear mesh below `cutoffY = 0.15`.
+ * Classes sharing the same geometry/UVs (`Ranger`, `Rogue`, `Skeleton_Rogue`, `Skeleton_Minion`)
+ * and the `sneakers` alias are omitted to avoid duplicate visual options in the selector.
+ */
+const UNIQUE_SHOE_CLASSES: AvatarOption[] = CHARACTER_CLASSES.filter(c =>
+  ['Knight', 'Barbarian', 'Mage', 'Skeleton_Warrior', 'Skeleton_Mage', 'Mannequin'].includes(
+    c.value,
+  ),
+);
+
+export const SHOES_OPTIONS: AvatarOption[] = UNIQUE_SHOE_CLASSES.map((c, i) => ({
+  ...c,
+  label: 'avatarPanel.shoes',
+  letter: 'ABCDEF'[i],
+  cls: c.label,
+}));
 
 export const BACK_OPTIONS: AvatarOption[] = [
   { value: 'none', label: 'avatarPanel.opt.BACK_OPTIONS.none' },
