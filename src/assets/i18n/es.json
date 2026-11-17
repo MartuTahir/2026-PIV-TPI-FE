@@ -16913,7 +16913,7 @@
           "none": "Sin límite",
           "help": "Por curso. Solo cuenta lo que gasta el respaldo.",
           "invalid": "Ingresá un monto mayor a cero o dejá el límite vacío.",
-          "organizationTitle": "Límite de gasto de la organización"
+          "organizationTitle": "Límite del respaldo por curso"
         },
         "period": {
           "MONTH": "por mes",

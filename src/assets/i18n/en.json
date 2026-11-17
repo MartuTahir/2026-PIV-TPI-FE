@@ -16913,7 +16913,7 @@
           "none": "No limit",
           "help": "Per course. It only counts what the backup spends.",
           "invalid": "Enter an amount greater than zero or leave the limit empty.",
-          "organizationTitle": "Organization spending limit"
+          "organizationTitle": "Fallback limit per course"
         },
         "period": {
           "MONTH": "per month",

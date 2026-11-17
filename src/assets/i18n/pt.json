@@ -16912,7 +16912,7 @@
           "none": "Sem limite",
           "help": "Opcional. Ao atingir o limite, a reserva é interrompida até o próximo período.",
           "invalid": "Informe um valor maior que zero ou deixe o limite vazio.",
-          "organizationTitle": "Limite de gasto da organização",
+          "organizationTitle": "Limite do respaldo por curso",
           "row": "Limite de gastos"
         },
         "period": {

@@ -205,6 +205,22 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(cmp.dirty()).toBe(true);
   });
 
+  it('explains the per-course fallback cap beside its side-layout controls', () => {
+    const host = render('TUTOR');
+    fixture.componentRef.setInput('layout', 'side');
+    cmp.onMode('TEACHER_KEY_ONLY');
+    cmp.fallback.set('yes');
+    fixture.detectChanges();
+    const view = cmp.sideLimits().createEmbeddedView(null);
+    view.detectChanges();
+    for (const node of view.rootNodes as Node[]) host.appendChild(node);
+    expect(text(host)).toContain('L\u00edmite del respaldo por curso');
+    expect(text(host)).toContain('Por curso. Solo cuenta lo que gasta el respaldo.');
+    expect(host.querySelector('.side-control.cap-row .cap-amount')).toBeTruthy();
+    expect(host.querySelector('.side-control.cap-row generic-select')).toBeTruthy();
+    view.destroy();
+  });
+
   it('sideLayoutLeavesTheLimitsToTheScreenAndFlagsWhenTheyApply', () => {
     const host = render('EVALUATOR');
     fixture.componentRef.setInput('layout', 'side');

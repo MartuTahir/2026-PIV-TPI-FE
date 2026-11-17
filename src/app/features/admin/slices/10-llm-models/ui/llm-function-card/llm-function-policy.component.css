@@ -98,10 +98,20 @@
   min-width: 10rem;
 }
 
-/* A 2-3 digit amount does not need the whole drawer. */
-.cap-amount,
+.cap-amount {
+  flex: 0 0 14rem;
+  width: 14rem;
+  max-width: 100%;
+}
+
 .hold-input {
-  width: 8rem;
+  width: 12rem;
+  max-width: 100%;
+}
+
+.cap-row {
+  flex-wrap: wrap;
+  align-items: center;
 }
 
 .policy-header {
@@ -240,7 +250,7 @@
 }
 
 .side-control.hold-input {
-  width: 8rem;
+  width: 12rem;
 }
 
 .side-control.cap-row generic-select {
