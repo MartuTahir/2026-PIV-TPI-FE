@@ -101,6 +101,14 @@ describe('CourseAiModelsComponent', () => {
     ]);
   });
 
+  it('alwaysOffersThePracticalGraderToTheCourseProfessors', () => {
+    const models = render();
+
+    // The ASSIGNMENTS of the course have no PRACTICAL_GRADER and its card is there anyway.
+    expect(models.cards().map(card => card.spec.key)).toContain('PRACTICAL_GRADER');
+    expect(host().querySelector('[data-item="PRACTICAL_GRADER"]')).not.toBeNull();
+  });
+
   // The backend lists the Code agent for every course; the card shows whenever the list brings it.
   it('showsTheCodeAgentWhenTheCourseListBringsIt', () => {
     const models = render();

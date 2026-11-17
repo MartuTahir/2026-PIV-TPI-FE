@@ -23487,7 +23487,8 @@
         "keysLoadErrorBody": "Não conseguimos verificar as keys salvas na sua conta. Tente de novo para usá-las neste curso.",
         "activated": "Sua key foi ativada",
         "stopped": "Voltou à IA da organização",
-        "modelsLoading": "Carregando os modelos das suas keys…"
+        "modelsLoading": "Carregando os modelos das suas keys…",
+        "notAllowedForGrading": "Este modelo não é mais permitido para corrigir; escolha outro"
       },
       "functions": {
         "title": "Modelos do curso",

@@ -430,6 +430,8 @@ export interface PersonalKeyActivation {
     readonly credentialId: string;
     readonly credentialName: string;
   } | null;
+  /** `false` when the model is no longer admitted for grading; the platform answers meanwhile. */
+  readonly allowed?: boolean;
   /** Last failed call with the key in the course in the last 24 h (ISO-8601), only for its owner. */
   readonly lastFailureAt?: string | null;
   readonly updatedAt: string;

@@ -1,3 +1,4 @@
+import { PracticalGraderModel } from './practical-grader-models.models';
 import {
   CourseAssignment,
   CourseDeployment,
@@ -35,14 +36,19 @@ const RECOMMENDED_ONLY: readonly LlmFunction[] = ['TUTOR', 'GENERATOR', 'MODERAT
  * @param use the use of the personal key
  * @param choice a model of one of the teacher's keys
  * @param evaluatorModelId model the course evaluator runs, or null while it is unknown
+ * @param graderAdmitted models the administration admits for grading; empty admits any
  * @returns whether the selector may offer it
  */
 export function admitsPersonalModel(
   use: PersonalKeyUse,
   choice: ModelChoice,
   evaluatorModelId: string | null,
+  graderAdmitted: readonly PracticalGraderModel[] = [],
 ): boolean {
   const fn = FUNCTION_OF_USE[use];
+  if (use === 'practical_grader' && graderAdmitted.length > 0) {
+    return graderAdmitted.some(item => item.modelId === choice.modelId);
+  }
   if (use === 'evaluator') {
     return evaluatorModelId !== null && choice.modelId === evaluatorModelId;
   }

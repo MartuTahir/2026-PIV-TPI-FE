@@ -23487,7 +23487,8 @@
         "keysLoadErrorBody": "We could not check the keys saved in your account. Try again to use them in this course.",
         "activated": "Your key is on",
         "stopped": "Back to the organization AI",
-        "modelsLoading": "Loading the models of your keys…"
+        "modelsLoading": "Loading the models of your keys…",
+        "notAllowedForGrading": "This model is no longer allowed for grading; pick another"
       },
       "functions": {
         "title": "Course models",

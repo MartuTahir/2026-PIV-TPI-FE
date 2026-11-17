@@ -9,6 +9,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   FakeResource,
+  fakeHttpResource,
   fakeResource,
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { GROQ_CARD } from '../../../admin/slices/09-llm-providers/data-access/llm-provider.fixture';
@@ -23,6 +24,11 @@ import {
   PersonalKeyActivation,
 } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
+import {
+  PracticalGraderModel,
+  PracticalGraderModelsAnswer,
+} from '../../../admin/slices/10-llm-models/data-access/practical-grader-models.models';
+import { PracticalGraderModelsService } from '../../../admin/slices/10-llm-models/data-access/practical-grader-models.service';
 import { LlmFunctionCardComponent } from '../../../admin/slices/10-llm-models/ui/llm-function-card/llm-function-card.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CourseAiPanelComponent } from './course-ai-panel.component';
@@ -46,13 +52,16 @@ describe('CourseAiPanelComponent', () => {
   let assignments: FakeResource<readonly CourseAssignment[]>;
   let providers: Record<string, ReturnType<typeof vi.fn>>;
   let models: Record<string, ReturnType<typeof vi.fn>>;
+  let graderModels: ReturnType<typeof fakeHttpResource<PracticalGraderModelsAnswer>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   function render(
     keys: readonly ProviderCard[] = [MY_KEY],
     current: readonly PersonalKeyActivation[] = [],
     test?: () => Observable<unknown>,
+    admittedForGrading: readonly PracticalGraderModel[] = [],
   ): HTMLElement {
+    graderModels = fakeHttpResource<PracticalGraderModelsAnswer>(admittedForGrading);
     activations = fakeResource<readonly PersonalKeyActivation[]>(current);
     cards = fakeResource<readonly ProviderCard[]>(keys);
     assignments = fakeResource<readonly CourseAssignment[]>([]);
@@ -85,6 +94,7 @@ describe('CourseAiPanelComponent', () => {
         provideRouter([]),
         { provide: LlmProvidersService, useValue: providers },
         { provide: FunctionModelsService, useValue: models },
+        { provide: PracticalGraderModelsService, useValue: { resource: vi.fn(() => graderModels) } },
         { provide: ToastService, useValue: toast },
       ],
     });
@@ -263,6 +273,50 @@ describe('CourseAiPanelComponent', () => {
     panel.pick('tutor', 'k1|llama-3.3-70b-versatile');
     panel.activate('tutor');
     expect(models['activatePersonalKey']).not.toHaveBeenCalled();
+  });
+
+  it('offersTheGraderOnlyTheModelsTheAdministrationAdmitsForGrading', () => {
+    render([MY_KEY], [], undefined, [
+      { providerKey: 'openai-compatible', modelId: 'llama-3.1-8b-instant' },
+    ]);
+
+    const offered = panel.optionsByUse()['practical_grader'].map(option => option.value);
+    expect(offered).toEqual(['k1|llama-3.1-8b-instant']);
+    // Every other use keeps taking any chat model.
+    expect(panel.optionsByUse()['agent'].length).toBeGreaterThan(1);
+  });
+
+  it('offersAnyChatModelToTheGraderWhenTheAdmittedListCannotBeRead', () => {
+    render([MY_KEY], [], undefined, [{ providerKey: 'x', modelId: 'only-this' }]);
+    graderModels.error.set(new Error('forbidden'));
+
+    expect(panel.optionsByUse()['practical_grader'].length).toBeGreaterThan(1);
+  });
+
+  it('flagsAnActivationWhoseModelIsNoLongerAdmittedForGrading', () => {
+    render(
+      [MY_KEY],
+      [
+        {
+          function: 'practical_grader',
+          ownerUserId: 'me',
+          mine: true,
+          status: 'ACTIVE',
+          allowed: false,
+          model: {
+            modelDeploymentId: 'd1',
+            modelId: 'llama-3.3-70b-versatile',
+            credentialId: 'k1',
+            credentialName: 'Mi Groq',
+          },
+          updatedAt: '2026-10-21T10:00:00Z',
+        },
+      ],
+    );
+
+    expect(panel.rowFor('practical_grader').summary).toBe(
+      'Este modelo ya no está permitido para corregir; elegí otro',
+    );
   });
 
   it('waitsForTheConnectionTestBeforeSayingNoModelIsRecommended', () => {

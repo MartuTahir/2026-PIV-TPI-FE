@@ -48,6 +48,8 @@ import {
   PERSONAL_KEY_USES,
   tutorFallbackOf,
 } from '../../../admin/slices/10-llm-models/data-access/personal-key-uses';
+import { practicalGraderListOf } from '../../../admin/slices/10-llm-models/data-access/practical-grader-models.models';
+import { PracticalGraderModelsService } from '../../../admin/slices/10-llm-models/data-access/practical-grader-models.service';
 import { PersonalKeyRow } from '../../data-access/personal-key-row.models';
 import { CourseAiModelsComponent } from '../../ui/course-ai-models/course-ai-models.component';
 import { PersonalKeyUseComponent } from '../../ui/personal-key-use/personal-key-use.component';
@@ -94,6 +96,8 @@ export class CourseAiPanelComponent {
   readonly assignments = this.models.courseAssignmentsResource(() => this.courseId());
   readonly deployments = this.models.courseDeploymentsResource(() => this.courseId());
   readonly activations = this.models.personalKeysResource(() => this.courseId());
+  /** Models admitted for grading; unreadable without catalog permission, which admits any here. */
+  private readonly graderAdmitted = inject(PracticalGraderModelsService).resource(() => true);
   /** The models the course can calibrate with: the evaluator places, read only. */
   private readonly calibrationModels = inject(CalibrationModelsService).modelsResource(() =>
     this.courseId(),
@@ -142,7 +146,9 @@ export class CourseAiPanelComponent {
       USES.map(use => [
         use,
         this.choices()
-          .filter(choice => admitsPersonalModel(use, choice, evaluatorModel))
+          .filter(choice =>
+            admitsPersonalModel(use, choice, evaluatorModel, this.admittedForGrading()),
+          )
           .map(choice => ({
             value: choice.ref,
             label: `${choice.providerName} · ${choice.modelId}`,
@@ -164,6 +170,10 @@ export class CourseAiPanelComponent {
       .find(item => item.function === 'EVALUATOR')?.principalModelDeploymentId;
     return this.deployments.value().find(item => item.id === id)?.modelId ?? null;
   });
+  /** The list apt for grading; empty when it cannot be read, so the server stays the authority. */
+  private readonly admittedForGrading = computed(() =>
+    this.graderAdmitted.error() ? [] : practicalGraderListOf(this.graderAdmitted.value()),
+  );
   readonly hasKeys = computed(() => !this.cards.error() && this.cards.value().length > 0);
   /** The cards wait for the assignments; the key controls only need the activations to be there. */
   readonly loading = computed(
@@ -412,7 +422,7 @@ export class CourseAiPanelComponent {
         failure: '',
       };
     }
-    const summary = this.summaryOfMine(activation);
+    const summary = this.summaryOfMine(activation, use);
     const failure = activation.lastFailureAt
       ? this.i18n.t(FAILURE_KEY[use] ?? FAILURE_KEY_DEFAULT, {
           date: this.formatAt(activation.lastFailureAt),
@@ -421,9 +431,12 @@ export class CourseAiPanelComponent {
     return { use, state: 'mine', activation, summary, failure };
   }
 
-  private summaryOfMine(activation: PersonalKeyActivation): string {
+  private summaryOfMine(activation: PersonalKeyActivation, use: PersonalKeyUse): string {
     if (activation.status === 'SUSPENDED') {
       return this.suspendedSummary(activation);
+    }
+    if (use === 'practical_grader' && activation.allowed === false) {
+      return this.i18n.t('courses.aiSettings.personal.notAllowedForGrading');
     }
     if (activation.status === 'UNAVAILABLE' || !activation.model) {
       return this.i18n.t('courses.aiSettings.personal.unavailable');

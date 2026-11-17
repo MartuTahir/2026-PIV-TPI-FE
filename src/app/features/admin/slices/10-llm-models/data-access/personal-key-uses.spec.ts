@@ -41,6 +41,18 @@ describe('personal key uses', () => {
     }
   });
 
+  it('admitsToTheGraderOnlyTheModelsOfTheAdmittedList_andAnyWhenItIsEmpty', () => {
+    const admitted = [{ providerKey: 'openai-compatible', modelId: 'm1' }];
+
+    expect(admitsPersonalModel('practical_grader', choice(), null, admitted)).toBe(true);
+    expect(admitsPersonalModel('practical_grader', choice({ modelId: 'm2' }), null, admitted)).toBe(
+      false,
+    );
+    expect(admitsPersonalModel('practical_grader', choice({ modelId: 'm2' }), null, [])).toBe(true);
+    // The list only rules the grader.
+    expect(admitsPersonalModel('agent', choice({ modelId: 'm2' }), null, admitted)).toBe(true);
+  });
+
   it('admitsToTheEvaluatorOnlyTheCalibratedModel', () => {
     expect(admitsPersonalModel('evaluator', choice(), 'm1')).toBe(true);
     expect(admitsPersonalModel('evaluator', choice({ modelId: 'other' }), 'm1')).toBe(false);
