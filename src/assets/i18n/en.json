@@ -7577,6 +7577,7 @@
       "failure": "{{ name }}: {{ reason }}",
       "partial": "{{ created }} exceptions created; {{ failed }} could not be created",
       "done": "{{ created }} exceptions created",
+      "pickPage": "Pick the students on this page",
       "pickFor": "Pick {{ name }}",
       "overwrite": "{{ count }} of the chosen students already have a reopening. If you go on, their date, attempts and reason are replaced.",
       "overwriteConfirm": "Replace and save"
@@ -7688,6 +7689,7 @@
       "clearFilters": "Clear filters",
       "selectQuestion": "Mark to add: {{ statement }}",
       "addOne": "Add to quiz",
+      "clearChecked": "Clear all marks",
       "addCheckedNone": "Mark questions to add several",
       "addChecked": "Add {{ count }} marked",
       "questionsNoun": "questions",
@@ -36624,6 +36626,7 @@
     "subtitle": "Review attempts with open alerts. The student name is shown only in this review.",
     "detailTitle": "{{ attempt }} · integrity review",
     "detailTitleShort": "Integrity detail",
+    "challengeContext": "Challenge: {{ title }}",
     "challengeFilter": "Challenge",
     "challengeFilterAll": "All challenges",
     "untitledChallenge": "Untitled challenge",
@@ -38640,6 +38643,10 @@
     }
   },
   "rectifyAnswers": {
+    "pagination": {
+      "noun": "answers",
+      "nav": "Answers pagination"
+    },
     "forbiddenTitle": "No access to this screen",
     "forbidden": "Rectifying answers is a task for the course teaching staff.",
     "filters": {
