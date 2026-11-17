@@ -1824,6 +1824,15 @@
       }
     },
     "gradingFeedback": {
+      "fileLineCount": "The file has {{ count }} lines.",
+      "fileEmpty": "The file is empty; select another file to add an observation.",
+      "selectFile": "Select a file",
+      "filesLoading": "Loading files…",
+      "filesFailed": "The submission files could not be loaded.",
+      "retryFiles": "Retry",
+      "filesEmpty": "No submission files are available.",
+      "publishNeedsComment": "To publish, add at least one observation: select a file, enter the lines and write a comment.",
+      "publishNeedsText": "Complete the required text before publishing.",
       "title": "Automatic feedback",
       "scope": "Written by the evaluator configured for the challenge. The evaluator grade and the technical correction are shown separately.",
       "grade": "Evaluator grade: {{ grade }}",
@@ -1861,6 +1870,8 @@
       "discardTitle": "Discard the draft",
       "discardBody": "Your private changes are discarded. The published feedback does not change and the student keeps seeing the same one.",
       "errors": {
+        "lineLimit": "Choose a line between 1 and {{ count }}, the last line in the file.",
+        "conflictComment": "The comment could not be added because the file, line range or criterion does not match the submission and rubric saved for this attempt. Check the range and select the relevant criterion; if it persists, contact support.",
         "validation": "Check the file, the lines and the comment.",
         "forbidden": "You do not have permission to review this submission.",
         "notFound": "We could not find the submission or the feedback. Reload the page.",
@@ -1884,6 +1895,20 @@
       }
     },
     "resultBreakdown": {
+      "selectedCriterion": "Selected",
+      "editor": {
+        "save": "Save changes",
+        "saved": "Preview saved on this page. The grade and rewards have not changed.",
+        "title": "Edit rubric",
+        "notice": "Local preview: changes are not saved and do not change the grade or rewards. XP is a proportional estimate.",
+        "feedback": "What we found",
+        "contribution": "Points contributed",
+        "scorePreview": "Estimated achievement: {{ score }} / 100",
+        "xpPreview": "Estimated XP: {{ xp }}",
+        "xpUnavailable": "XP will be calculated when the service is connected.",
+        "range": "Enter points between 0 and {{ max }}.",
+        "close": "Close preview"
+      },
       "sortBy": "Sort by {{ column }}",
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
       "aiUse": {
@@ -1977,6 +2002,7 @@
         "CUSTOM_CRITERIA": "Criteria your teacher configured for this challenge."
       },
       "total": {
+        "original": "Original criteria total",
         "quality": "Technical quality",
         "criteria": "Correction result"
       },
@@ -2073,6 +2099,7 @@
       }
     },
     "outcome": {
+      "gradeAdjustment": "Original criteria score: {{ original }}. Overall grade adjustment: {{ adjustment }}. Current grade: {{ final }}.",
       "eyebrow": "Result of the correction",
       "resultLabel": "Result",
       "rewardLabel": "Reward",
@@ -2098,24 +2125,35 @@
         "xpTotal": "{{ xp }} XP"
       },
       "boosts": {
-        "title": "Items",
-        "none": "No items were used",
+        "title": "Modifiers",
+        "none": "No modifiers",
         "activeOne": "{{ count }} active",
         "activeMany": "{{ count }} active",
-        "itemName": "Elixir of Wisdom",
+        "itemName": "XP boost",
         "itemDetail": "XP boost · x{{ multiplier }}",
+        "itemDetailCapped": "XP boost · x{{ multiplier }}. Added no XP: you already reached the challenge's max XP. The item was still consumed.",
         "dailyName": "Daily streak",
         "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "challengeName": "Challenge streak",
         "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "formula": "{{ criteria }} XP from criteria + {{ boosts }} XP from items = {{ total }} XP",
         "formulaNoBoosts": "{{ criteria }} XP from criteria = {{ total }} XP",
+        "formulaAdjustment": "{{ criteria }} XP from criteria {{ sign }} {{ adjustments }} XP from adjustments = {{ total }} XP",
+        "formulaBoostsAdjustment": "{{ criteria }} XP from criteria + {{ boosts }} XP from items {{ sign }} {{ adjustments }} XP from adjustments = {{ total }} XP",
         "reward": "Reward",
         "lockedFailed": "Not applied when failing",
         "notAppliedFailed": "Items not applied when failing",
         "notAppliedLabel": "No items applied",
         "discrepancy": "The awarded total ({{ total }} XP) includes adjustments or differences that cannot be represented as individual segments.",
         "otherAdjustment": "Other XP adjustment: {{ delta }} XP",
+        "lifeLossPenalty": "Retry penalty: life lost in an earlier attempt (−{{ percent }}%)",
+        "lifeLossPenaltySimple": "Retry penalty: life lost in an earlier attempt",
+        "recoveryPenalty": "Recovery penalty (−{{ percent }}%)",
+        "recoveryPenaltySimple": "Recovery penalty",
+        "retryPenalty": "Retry penalty ({{ count }} {{ unit }} · −{{ percent }}%)",
+        "retryPenaltySimple": "Retry penalty",
+        "retryOne": "retry",
+        "retryOther": "retries",
         "dailyGoalName": "Daily goal",
         "bonusDetail": "{{ count }} {{ unit }} · +{{ coins }} coins",
         "coinItemName": "Coin boost",
@@ -2129,6 +2167,7 @@
       "bar": {
         "criteria": "Criteria",
         "boosts": "Boosts",
+        "adjustments": "Adjustments",
         "total": "Total: {{ value }} XP",
         "totalOfMax": "Total: {{ value }} of {{ max }} XP",
         "aria": "Reward: {{ parts }}",
@@ -30007,6 +30046,9 @@
     }
   },
   "attemptRewards": {
+    "staffLifeLost": "Lives were deducted for this attempt",
+    "staffLifeKept": "No lives lost",
+    "staffLifeUnknown": "The life outcome could not be confirmed",
     "lives": "Lives",
     "lifeLost": "You lost 1 life",
     "lifeLostUnknownAmount": "You lost lives",
