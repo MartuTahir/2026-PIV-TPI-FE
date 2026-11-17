@@ -1476,7 +1476,9 @@ describe('TechnologySelectionStore', () => {
       expect(store.offeredOptions().map(entry => entry.id)).toEqual(['java', 'javascript']);
     });
 
-    it('cannot run as the frontend when no pair of the type takes a frontend', async () => {
+    // The backend accepts a standalone JavaScript refactoring as either function: the Java frontend
+    // pairs say nothing about the function of a language written alone.
+    it('keeps both functions when the Java pairs of the type take no frontend', async () => {
       fakeLanguageCatalog().options.set([
         option('java', {
           language: 'JAVA',
@@ -1492,11 +1494,7 @@ describe('TechnologySelectionStore', () => {
       await settle();
       http.match(URL);
 
-      expect(store.functionBlocks()).toEqual(['FRONTEND']);
-      store.chooseFunction('FRONTEND');
-      expect(store.chosenFunction()).toBeNull();
-      store.chooseFunction('BACKEND');
-      expect(store.chosenFunction()).toBe('BACKEND');
+      expect(store.functionBlocks()).toEqual([]);
       await settle();
       http.match(URL);
     });

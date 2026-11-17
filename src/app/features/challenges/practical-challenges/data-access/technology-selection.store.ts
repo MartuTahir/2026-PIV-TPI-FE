@@ -293,23 +293,7 @@ export class TechnologySelectionStore {
       option => option.kind === 'dual' && this.picked().has(option.id),
     );
     if (!dual) return [];
-    const blocked = new Set(blockedFunctions(this.selection(), this.options(), dual.id));
-    if (this.typeTakesNoFrontend()) blocked.add('FRONTEND');
-    return [...blocked];
-  });
-
-  /**
-   * Whether the catalog publishes pairs for the chosen type and none of them takes a frontend (a
-   * refactoring is analysed on its backend alone). A standalone JavaScript pick cannot run as the
-   * frontend there, so that function is a dead end the author is not offered.
-   */
-  private readonly typeTakesNoFrontend = computed(() => {
-    const type = this.challengeType();
-    if (!type) return false;
-    const pairs = this.options()
-      .flatMap(option => option.combinations)
-      .filter(pair => pair.challengeType === type);
-    return pairs.length > 0 && !pairs.some(pair => pair.frontendKind !== 'none' && pair.available);
+    return blockedFunctions(this.selection(), this.options(), dual.id);
   });
 
   /**
