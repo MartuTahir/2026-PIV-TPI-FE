@@ -33297,6 +33297,10 @@
         "label": "Identificador",
         "hint": "Minúsculas, números y guiones. No puede repetir el de otro componente."
       },
+      "displayName": {
+        "label": "Nombre visible (opcional)",
+        "hint": "Nombre legible que verá el alumno, por ejemplo “API de alumnos”. Hasta 60 caracteres. Si lo dejás vacío se usa el identificador."
+      },
       "rootPath": {
         "label": "Carpeta raíz",
         "hint": "Carpeta relativa, sin “..”. No puede coincidir con la de otro componente ni quedar dentro de ella."
@@ -33311,6 +33315,8 @@
       "errors": {
         "required": "Completá este campo.",
         "invalidName": "Usá solo minúsculas, números y guiones, por ejemplo “java-backend”.",
+        "displayNameTooLong": "El nombre visible puede tener como máximo 60 caracteres.",
+        "displayNameInvalid": "El nombre visible no puede contener saltos de línea, tabulaciones ni otros caracteres de control.",
         "invalidRoot": "Usá una carpeta relativa de letras, números, puntos, guiones y barras, sin “..”.",
         "nameTaken": "Ya existe un componente con este identificador. Elegí otro.",
         "rootTaken": "Otro componente ya usa esta carpeta o una contenida en ella. Elegí otra.",

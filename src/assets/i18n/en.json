@@ -33297,6 +33297,10 @@
         "label": "Identifier",
         "hint": "Lowercase letters, numbers and hyphens. It cannot repeat the identifier of another component."
       },
+      "displayName": {
+        "label": "Display name (optional)",
+        "hint": "Readable name the student sees, for example “Students API”. Up to 60 characters. Leave it empty to use the identifier."
+      },
       "rootPath": {
         "label": "Root folder",
         "hint": "A relative folder without “..”. It cannot match the folder of another component or sit inside it."
@@ -33311,6 +33315,8 @@
       "errors": {
         "required": "Fill in this field.",
         "invalidName": "Use only lowercase letters, numbers and hyphens, for example “java-backend”.",
+        "displayNameTooLong": "The display name can have at most 60 characters.",
+        "displayNameInvalid": "The display name cannot contain line breaks, tabs or other control characters.",
         "invalidRoot": "Use a relative folder of letters, numbers, dots, hyphens and slashes, without “..”.",
         "nameTaken": "A component with this identifier already exists. Choose another one.",
         "rootTaken": "Another component already uses this folder or one inside it. Choose another one.",
