@@ -558,6 +558,10 @@ describe('AssistantKeyPageComponent', () => {
       ['STUDENT_KEY_REQUIRED', 'Necesitás cargar una key para continuar.'],
       ['STUDENT_KEY_CHANGED', 'La key cambió durante el turno. Iniciá otro turno.'],
       ['STUDENT_KEY_SUSPENDED', 'La key está suspendida. Revisala o cargá otra.'],
+      [
+        'STUDENT_KEY_RETENTION_NOT_ALLOWED',
+        'solo está habilitado para el tutor. El docente o el administrador deben habilitarlo',
+      ],
     ])('tells the shared reason %s by its specific message', (reason, message) => {
       service.test.mockReturnValue(failure(409, { code: 'LLM_STUDENT_KEY', reason }));
       render(of(overview([storedKey()])));
@@ -602,7 +606,7 @@ describe('AssistantKeyPageComponent', () => {
 
       save();
 
-      expect(host.textContent).toContain('largo inválido');
+      expect(host.textContent).toContain('no tiene el largo esperado');
     });
 
     it('tells a provider that is gone (404) on save and says what to do', () => {
@@ -611,7 +615,7 @@ describe('AssistantKeyPageComponent', () => {
 
       save();
 
-      expect(host.textContent).toContain('Ese proveedor ya no está disponible para vos');
+      expect(host.textContent).toContain('Ese proveedor no está disponible');
       expect(host.textContent).toContain('Elegí otro de la lista o actualizá la pantalla');
     });
 
@@ -719,6 +723,201 @@ describe('AssistantKeyPageComponent', () => {
       facade.ensureLoaded();
       expect(service.load).toHaveBeenCalledTimes(2);
       expect(facade.keys()).toEqual([]);
+    });
+  });
+
+  describe('any provider and retention (BYOK fase 2)', () => {
+    function multiProvider(keys: AssistantKeyItem[] = []): AssistantKeyOverview {
+      return {
+        consentVersion: 'byok-v1',
+        keys,
+        admittedProviders: [
+          {
+            provider: 'openai',
+            label: 'OpenAI',
+            providerLabel: 'OpenAI',
+            retentionClass: 'FORCED_NO_STORE',
+            keyPrefix: 'sk-',
+          },
+          {
+            provider: 'api-groq-com',
+            label: 'Groq',
+            providerLabel: 'Groq',
+            retentionClass: 'UNKNOWN',
+            keyPrefix: 'gsk_',
+          },
+          {
+            provider: 'api-mistral-ai',
+            label: 'Mistral',
+            providerLabel: 'Mistral',
+            retentionClass: 'OWNER_VISIBLE_POSSIBLE',
+          },
+        ],
+      };
+    }
+
+    function selectProvider(value: string): void {
+      const select = host.querySelector<HTMLSelectElement>('generic-select select')!;
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+
+    const allProviders = ['openai', 'api-groq-com', 'api-mistral-ai'];
+
+    it('lists the providers of the backend, whatever their id', () => {
+      render(of(multiProvider()), of(view(allProviders)));
+
+      const options = Array.from(host.querySelectorAll('generic-select option')).map(option =>
+        (option.textContent ?? '').trim(),
+      );
+      expect(options).toEqual(expect.arrayContaining(['OpenAI', 'Groq', 'Mistral']));
+    });
+
+    it('tells what the provider does with the data according to its retention', () => {
+      render(of(multiProvider()), of(view(allProviders)));
+      expect(host.querySelector('.retention')?.textContent).toContain(
+        'Tu código y tus consultas se envían a OpenAI con tu key; pedimos que no se guarden.',
+      );
+
+      selectProvider('api-groq-com');
+      expect(host.querySelector('.retention')?.textContent).toContain(
+        'No sabemos cómo Groq retiene lo que se le envía.',
+      );
+
+      selectProvider('api-mistral-ai');
+      expect(host.querySelector('.retention')?.textContent).toContain(
+        'Mistral puede guardar lo que se le envía y mostrarlo a quien administra la cuenta.',
+      );
+    });
+
+    it('reads a retention the backend did not send as the least favorable one', () => {
+      const overviewWithout: AssistantKeyOverview = {
+        consentVersion: 'byok-v1',
+        keys: [],
+        admittedProviders: [{ provider: 'openai', label: 'OpenAI' }],
+      };
+      render(of(overviewWithout), of(view(['openai'])));
+
+      expect(host.querySelector('.retention')?.textContent).toContain(
+        'No sabemos cómo OpenAI retiene',
+      );
+    });
+
+    it('asks for the consent again when the provider changes', () => {
+      render(of(multiProvider()), of(view(allProviders)));
+      type(SECRET);
+      acceptConsent();
+      expect(button('Guardar key').disabled).toBe(false);
+
+      selectProvider('api-mistral-ai');
+      type(SECRET);
+
+      expect(consentInput().checked).toBe(false);
+      expect(button('Guardar key').disabled).toBe(true);
+    });
+
+    it('validates the prefix only when the backend sends one', () => {
+      render(of(multiProvider()), of(view(allProviders)));
+      selectProvider('api-groq-com');
+
+      type('not-groq-key-1234567890');
+      acceptConsent();
+      expect(host.textContent).toContain('La key de Groq empieza con gsk_.');
+      expect(button('Guardar key').disabled).toBe(true);
+
+      type('gsk_1234567890abcdef');
+      expect(host.textContent).not.toContain('La key de Groq empieza con gsk_.');
+      expect(button('Guardar key').disabled).toBe(false);
+
+      selectProvider('api-mistral-ai');
+      type('anything-without-prefix-1234');
+      acceptConsent();
+      expect(host.textContent).not.toContain('empieza con');
+      expect(button('Guardar key').disabled).toBe(false);
+    });
+
+    it('tells the prefix when the backend answers a format error', () => {
+      service.save.mockReturnValue(
+        failure(422, {
+          code: 'VALIDATION_ERROR',
+          errors: [{ field: 'api_key', code: 'STUDENT_KEY_FORMAT' }],
+        }),
+      );
+      render(of(multiProvider()), of(view(allProviders)));
+      selectProvider('api-groq-com');
+      type('gsk_1234567890abcdef');
+      acceptConsent();
+      button('Guardar key').click();
+      fixture.detectChanges();
+
+      expect(service.save).toHaveBeenCalledWith('api-groq-com', 'gsk_1234567890abcdef', 'byok-v1');
+      expect(host.textContent).toContain('La key de Groq empieza con gsk_.');
+    });
+
+    it('shows a key of a provider that is no longer offered, with a notice, and keeps it deletable', () => {
+      const gone = storedKey({
+        provider: 'api-old-com',
+        providerLabel: 'Old AI',
+        offered: false,
+        maskedKey: 'old-...1111',
+      });
+      render(of(multiProvider([gone])), of(view(allProviders)));
+
+      expect(host.textContent).toContain('Old AI');
+      expect(host.textContent).toContain('Tu organización ya no ofrece este proveedor');
+      expect(button('Eliminar').disabled).toBe(false);
+    });
+
+    it('tells the course where no key can be used and why, and offers nothing for it', () => {
+      const blocked: AssistantKeyCourse = {
+        courseId: 'c1',
+        practiceMode: 'SYSTEM_ONLY',
+        configuredPracticeMode: 'STUDENT_ONLY',
+        byokAvailable: false,
+        admittedProviders: [],
+        levels: (['SOCRATIC_TUTOR', 'ASSISTED', 'AGENT'] as const).map(assistance => ({
+          assistance,
+          source: 'NONE' as const,
+          provider: null,
+          skippedKeys: [],
+          unavailableReason: 'FUNCTION_TEACHER_KEY_ONLY' as const,
+          byokApplicable: false,
+        })),
+      };
+      render(of(multiProvider()), of({ offeredProviders: [], courses: [blocked] }));
+
+      const text = host.textContent ?? '';
+      expect(text).toContain('En este curso no se puede usar tu key');
+      expect(text).toContain('solo funciona con la key del docente');
+      expect(text).toContain(
+        'El docente configuró «solo tu key», pero hoy rige «solo la key de la plataforma»',
+      );
+      expect(host.querySelector('generic-input')).toBeNull();
+    });
+
+    it('words the skipped key whose model is not accepted for the level', () => {
+      const partial = course('c1');
+      const assisted = {
+        ...partial,
+        levels: partial.levels.map(level =>
+          level.assistance === 'ASSISTED'
+            ? {
+                ...level,
+                source: 'SYSTEM' as const,
+                provider: null,
+                skippedKeys: [
+                  { provider: 'api-groq-com', reason: 'retention_not_allowed' as const },
+                ],
+              }
+            : level,
+        ),
+      };
+      render(of(multiProvider()), of({ offeredProviders: allProviders, courses: [assisted] }));
+
+      expect(host.textContent).toContain(
+        'Groq: el modelo del curso solo está habilitado con key de alumno en el tutor socrático',
+      );
     });
   });
 });

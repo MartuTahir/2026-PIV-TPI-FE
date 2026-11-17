@@ -299,24 +299,66 @@ describe('ChatChannelStateService — channel events', () => {
       expect(lines[0]).toMatchObject({ kind: 'POLL', from: 'me' });
     });
 
-    it('keeps the vote and the close right of the viewer when the live counts arrive', () => {
+    const COUNTS = [
+      { optionId: 'a', text: 'Lunes', votes: 1 },
+      { optionId: 'b', text: 'Martes', votes: 1 },
+    ];
+
+    it('shows the live counts at once and keeps the known vote until the full poll answers', () => {
+      const answer = new Subject<ChatPoll>();
+      chat.poll.mockReturnValueOnce(answer.asObservable());
       service.upsertPoll(poll({ myOptionIds: ['a'], canClose: true }), VIEWER);
       stomp.emit(EVENTS, {
         eventType: 'POLL_UPDATED',
         channelId: CHANNEL,
-        poll: snapshot({
-          totalVoters: 2,
-          options: [
-            { optionId: 'a', text: 'Lunes', votes: 1 },
-            { optionId: 'b', text: 'Martes', votes: 1 },
-          ],
-        }),
+        poll: snapshot({ totalVoters: 2, options: COUNTS }),
       });
       const line = service.messages().find(message => message.id === 'msg-poll');
       expect(line?.poll?.totalVoters).toBe(2);
       expect(line?.poll?.myOptionIds).toEqual(['a']);
       expect(line?.poll?.canClose).toBe(true);
-      expect(chat.poll).not.toHaveBeenCalled();
+    });
+
+    it('takes the vote the viewer cast from another session', () => {
+      service.upsertPoll(poll({ myOptionIds: [], canClose: true }), VIEWER);
+      chat.poll.mockReturnValueOnce(
+        of(poll({ myOptionIds: ['b'], totalVoters: 1, canClose: true, options: COUNTS })),
+      );
+      stomp.emit(EVENTS, {
+        eventType: 'POLL_UPDATED',
+        channelId: CHANNEL,
+        poll: snapshot({ totalVoters: 1, options: COUNTS }),
+      });
+      expect(chat.poll).toHaveBeenCalledWith('poll-1');
+      const line = service.messages().find(message => message.id === 'msg-poll');
+      expect(line?.poll?.myOptionIds).toEqual(['b']);
+      expect(line?.poll?.canClose).toBe(true);
+    });
+
+    it('reads the poll again when an event arrives while a read is in flight', () => {
+      const first = new Subject<ChatPoll>();
+      const second = new Subject<ChatPoll>();
+      chat.poll
+        .mockReturnValueOnce(first.asObservable())
+        .mockReturnValueOnce(second.asObservable());
+      service.upsertPoll(poll({ myOptionIds: [] }), VIEWER);
+      const event = (totalVoters: number): unknown => ({
+        eventType: 'POLL_UPDATED',
+        channelId: CHANNEL,
+        poll: snapshot({ totalVoters }),
+      });
+      stomp.emit(EVENTS, event(1));
+      stomp.emit(EVENTS, event(1));
+      expect(chat.poll).toHaveBeenCalledTimes(1);
+      first.next(poll({ myOptionIds: ['a'], totalVoters: 1 }));
+      first.complete();
+      expect(chat.poll).toHaveBeenCalledTimes(2);
+      second.next(poll({ myOptionIds: ['b'], totalVoters: 1 }));
+      second.complete();
+      const line = service.messages().find(message => message.id === 'msg-poll');
+      expect(line?.poll?.myOptionIds).toEqual(['b']);
+      stomp.emit(EVENTS, event(2));
+      expect(chat.poll).toHaveBeenCalledTimes(3);
     });
 
     it('reads a poll it never saw and joins it to its line when the line arrives later', () => {

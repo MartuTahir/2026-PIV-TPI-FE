@@ -22,6 +22,11 @@
       [title]="'courses.settings.archiveErrorTitle' | t"
     >
       <p>{{ archiveError() }}</p>
+      @if (finalStatusMissing()) {
+        <generic-button variant="secondary" size="sm" (click)="goToFinalStatus.emit()">
+          {{ 'courses.finalStatus.goTo' | t }}
+        </generic-button>
+      }
     </generic-callout>
   }
 
@@ -64,6 +69,11 @@
   @if (archiveError()) {
     <generic-callout tone="danger" [title]="'courses.settings.archiveErrorTitle' | t">
       <p>{{ archiveError() }}</p>
+      @if (finalStatusMissing()) {
+        <generic-button variant="secondary" size="sm" (click)="goToFinalStatus.emit()">
+          {{ 'courses.finalStatus.goTo' | t }}
+        </generic-button>
+      }
     </generic-callout>
   }
 

@@ -5,6 +5,7 @@ import { GenericButton } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { primaryRole } from '../../../../core/layout/navigation/navigation';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import {
@@ -15,6 +16,7 @@ import {
   providerAlreadyLinkedMessage,
 } from '../../data-access/git-link-errors';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
+import { StudentTourService } from '../../../student-tour/student-tour.service';
 
 /** The interceptor already sent the person to /login. Do not override that. */
 const SESSION_ENDED = new Set<string>([
@@ -44,6 +46,7 @@ export class GitLinkCallbackPageComponent {
   private readonly gitLinks = inject(GitLinkService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly i18n = inject(I18nPort);
+  private readonly studentTour = inject(StudentTourService);
 
   private readonly params = this.route.snapshot.queryParamMap;
   /** Set in the constructor from the echoed state, before the first render. */
@@ -166,6 +169,7 @@ export class GitLinkCallbackPageComponent {
 
   /** Refresh writes claims from /me and would put the gate back if it ran last. */
   private finishOnboarding(): void {
+    if (primaryRole(this.tokenStore.roles()) === 'STUDENT') this.studentTour.queueAfterOnboarding();
     this.authService.patchOnboardingClaims();
     void this.router.navigateByUrl('/dashboard');
   }

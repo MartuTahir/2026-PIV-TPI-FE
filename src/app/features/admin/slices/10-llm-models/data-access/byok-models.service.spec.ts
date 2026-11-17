@@ -17,7 +17,7 @@ import { ToastService } from '../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
 import { ByokModelsService } from './byok-models.service';
-import { toByokRequest } from './byok-models.models';
+import { byokListOf, toByokRequest } from './byok-models.models';
 
 describe('ByokModelsService', () => {
   let service: ByokModelsService;
@@ -102,5 +102,64 @@ describe('ByokModelsService', () => {
       items: [{ deployment_id: 'd1', tutor_enabled: true, code_agent_enabled: true }],
     });
     expect(saved).toEqual([{ deploymentId: 'd1', tutorEnabled: true, codeAgentEnabled: true }]);
+  });
+
+  it('reads any provider with its retention, host and acceptance, and puts only the optional fields set', () => {
+    const models = TestBed.runInInjectionContext(() => service.resource(() => true));
+    TestBed.tick();
+    const read = http.expectOne('/api/llm/admin/byok-models');
+    read.flush({
+      models: [
+        {
+          deployment_id: 'd2',
+          provider: 'api-groq-com',
+          provider_label: 'Groq',
+          host: 'api.groq.com',
+          model_id: 'llama',
+          display_name: 'llama',
+          tutor_enabled: true,
+          code_agent_enabled: false,
+          retention_class: 'UNKNOWN',
+          accepted_for_assisted_levels: true,
+          accepted_by: 'Ana Admin',
+          accepted_at: '2026-11-16T12:00:00Z',
+          probe_mode: 'CHAT_1_TOKEN',
+        },
+      ],
+    });
+    return TestBed.inject(ApplicationRef)
+      .whenStable()
+      .then(() => {
+        const [model] = byokListOf(models.value());
+        expect(model.provider).toBe('api-groq-com');
+        expect(model.providerLabel).toBe('Groq');
+        expect(model.host).toBe('api.groq.com');
+        expect(model.retentionClass).toBe('UNKNOWN');
+        expect(model.acceptedForAssistedLevels).toBe(true);
+        expect(model.acceptedBy).toBe('Ana Admin');
+        expect(model.probeMode).toBe('CHAT_1_TOKEN');
+
+        service
+          .save(
+            toByokRequest(
+              [{ ...model, retentionClass: 'OWNER_VISIBLE_POSSIBLE', probeMode: 'MODELS' }],
+              [model],
+            ),
+          )
+          .subscribe();
+        const write = http.expectOne('/api/llm/admin/byok-models');
+        expect(write.request.body).toEqual({
+          models: [
+            {
+              deployment_id: 'd2',
+              tutor_enabled: true,
+              code_agent_enabled: false,
+              retention_class: 'OWNER_VISIBLE_POSSIBLE',
+              probe_mode: 'MODELS',
+            },
+          ],
+        });
+        write.flush({ models: [] });
+      });
   });
 });

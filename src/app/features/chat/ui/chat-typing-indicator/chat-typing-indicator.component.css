@@ -1,11 +1,11 @@
-/* Closed, it takes no room: --chat-typing-closed-margin lets a row cancel its own gap. */
+/* Closed, it takes no room. */
 :host {
   --chat-typing-speed: calc(var(--duration-base) * 1.5);
 
   display: inline-grid;
   grid-template-rows: 0fr;
   grid-template-columns: 0fr;
-  margin-inline-end: var(--chat-typing-closed-margin, 0);
+  margin-inline-end: 0;
   color: var(--tpi-success);
   font-size: var(--fs-small);
   font-style: italic;

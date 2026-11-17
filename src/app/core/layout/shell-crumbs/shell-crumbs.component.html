@@ -1,5 +1,5 @@
 @if (trail().length) {
-  <!-- ui-kit#304: a local trail until GenericBreadcrumb items can carry a menu. -->
+  <!-- ui-kit#504: a local trail until GenericBreadcrumb crumbs and menu entries are router links. -->
   <nav class="crumbs" [attr.aria-label]="'navbar.breadcrumb' | t">
     @if (showHome()) {
       <a class="crumb" [routerLink]="homePath()">

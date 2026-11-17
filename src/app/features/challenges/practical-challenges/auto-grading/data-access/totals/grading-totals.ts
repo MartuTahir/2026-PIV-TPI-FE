@@ -26,7 +26,9 @@ export interface GradingTotals {
 export type TotalsLimitError = 'tooManyMethods' | 'tooManyClasses' | 'tooManyTests';
 
 /**
- * Gives every card the same weight (1), so they are worth exactly the same for any number of tests.
+ * Gives every card the same weight, 100 divided by the count rounded to 2 decimals (33.33 for 3).
+ * The weights are equal, so the cards are worth exactly the same, and each one shows the same number
+ * as its effective percentage. The smallest weight is 1, at {@link MAX_TESTS} cards.
  * @param n number of cards
  * @returns the weight of each card in order, or `null` when `n` is 0 or above {@link MAX_TESTS}
  */
@@ -35,7 +37,8 @@ export function splitEvenly(n: number): number[] | null {
     return null;
   }
 
-  return Array.from({ length: n }, () => 1);
+  const weight = Math.round(10000 / n) / 100;
+  return Array.from({ length: n }, () => weight);
 }
 
 /**

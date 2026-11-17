@@ -146,6 +146,7 @@ describe('inferLifeOutcome', () => {
           kind: 'pending',
           attemptId: ATTEMPT,
           status: 'PENDING',
+          pendingReason: null,
           lifeDelta: null,
           reason: null,
           resultRevision: 1,

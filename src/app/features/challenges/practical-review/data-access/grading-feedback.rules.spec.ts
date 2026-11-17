@@ -121,7 +121,12 @@ describe('grading feedback rules', () => {
   });
 
   it('builds the working copy from a draft or a publication', () => {
-    expect(workingCopyOf(null)).toEqual({ summary: '', criteria: [], comments: [] });
+    expect(workingCopyOf(null)).toEqual({
+      summary: '',
+      language: null,
+      criteria: [],
+      comments: [],
+    });
     const working = workingCopyOf(draft());
     expect(working.summary).toBe('Buen trabajo.');
     expect(working.comments[0]?.commentId).toBe('g1');

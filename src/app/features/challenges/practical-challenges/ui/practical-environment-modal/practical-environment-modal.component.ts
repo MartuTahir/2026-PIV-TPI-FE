@@ -4,6 +4,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCodeBlock,
+  GenericDisclosure,
   GenericModal,
   GenericSkeleton,
   GenericTabItem,
@@ -37,14 +38,61 @@ const PREREQUISITES: Readonly<Record<EnvironmentOs, readonly string[]>> = {
   linux: ['linuxDocker', 'linuxGroup'],
 };
 
+/** Error codes of the install script that apply to each system, in catalog order. */
+export const ERRORS: Readonly<Record<'windows' | 'linux', readonly string[]>> = {
+  windows: ['e01', 'e02', 'e03', 'e04', 'e06', 'e07', 'e08', 'e09', 'e10', 'e12', 'e13'],
+  linux: ['e01', 'e03', 'e04', 'e05', 'e06', 'e08', 'e09', 'e10', 'e11', 'e12', 'e13'],
+};
+
+/** Error codes whose fix instructions depend on the operating system. */
+const OS_SPECIFIC_ERRORS: readonly string[] = ['e03', 'e04', 'e06'];
+
+/** Warnings of the install script that quote a recommended value: both systems, never stop the download. */
+const VALUE_WARNINGS: readonly string[] = ['w01', 'w02', 'w03'];
+
+/** Warning of the install script that needs no value; it keeps its own cause and fix. */
+const CONTAINER_WARNING = 'w04';
+
+/** Official download pages of the software the install script checks. */
+const DOCKER_INSTALL_URL: Readonly<Record<'windows' | 'linux', string>> = {
+  windows: 'https://docs.docker.com/desktop/setup/install/windows-install/',
+  linux: 'https://docs.docker.com/engine/install/',
+};
+const WSL_INSTALL_URL = 'https://learn.microsoft.com/windows/wsl/install';
+
+/** One line of the requirements list. */
+interface RequirementRow {
+  readonly label: string;
+  readonly value: string;
+}
+
+/** Software the student has to have before running the command; linked to its official page. */
+interface SoftwareItem {
+  readonly text: string;
+  readonly href?: string;
+}
+
+/** One frequent error or warning, as the disclosure shows it. */
+interface FrequentError {
+  readonly code: string;
+  readonly title: string;
+  /** Cause and fix of an error. The warnings carry the one `text` of their bundle instead. */
+  readonly cause?: string;
+  readonly solution?: string;
+  /** Text of the install script bundle, already completed with the recommended value. */
+  readonly text?: string;
+}
+
 /**
  * "Entorno de prácticos": how to download the desktop app (IDE) the student solves practical
  * challenges with. The image is the general one of the platform, shared by every practical
  * challenge, so the same command works for any course; it is pinned by digest, never `latest`.
  *
  * It is mounted only while it is open, so the environment is read when the student asks for it
- * and not on every course screen. Prerequisites come before the command because Docker has to be
- * installed and running first; the copy button is the one of `GenericCodeBlock`.
+ * and not on every course screen. Windows and Linux show the one-line install script, the
+ * requirements the backend publishes and the frequent errors of their system; when the deployment
+ * does not serve the script yet they keep the plain `docker pull` and its prerequisites. macOS is
+ * unchanged. The copy button is the one of `GenericCodeBlock`.
  */
 @Component({
   selector: 'app-practical-environment-modal',
@@ -52,6 +100,7 @@ const PREREQUISITES: Readonly<Record<EnvironmentOs, readonly string[]>> = {
     GenericButton,
     GenericCallout,
     GenericCodeBlock,
+    GenericDisclosure,
     GenericModal,
     GenericSkeleton,
     GenericTabs,
@@ -90,14 +139,48 @@ const PREREQUISITES: Readonly<Record<EnvironmentOs, readonly string[]>> = {
         <generic-tabs [tabs]="tabs()" [(activeId)]="os" align="start" />
 
         <section class="os" [attr.aria-label]="'practicalEnvironment.tabs.' + os() | t">
-          <h3 class="block-title">{{ 'practicalEnvironment.prerequisitesTitle' | t }}</h3>
-          <ul class="prerequisites">
-            @for (item of prerequisites(); track item) {
-              <li>{{ item }}</li>
-            }
-          </ul>
+          @if (showInstall()) {
+            <p class="steps">{{ 'practicalEnvironment.install.intro' | t }}</p>
+          } @else {
+            <h3 class="block-title">{{ 'practicalEnvironment.prerequisitesTitle' | t }}</h3>
+            <ul class="prerequisites">
+              @for (item of prerequisites(); track item) {
+                <li>{{ item }}</li>
+              }
+            </ul>
+            <p class="steps">{{ 'practicalEnvironment.steps' | t }}</p>
+          }
 
-          <p class="steps">{{ 'practicalEnvironment.steps' | t }}</p>
+          @if (requirements()) {
+            <h3 class="block-title">{{ 'practicalEnvironment.requirements.title' | t }}</h3>
+            <dl class="requirements">
+              @for (row of requirementRows(); track row.label) {
+                <div class="requirement">
+                  <dt>{{ row.label }}</dt>
+                  <dd>{{ row.value }}</dd>
+                </div>
+              }
+            </dl>
+
+            @if (software().length > 0) {
+              <h4 class="block-title">
+                {{ 'practicalEnvironment.requirements.softwareTitle' | t }}
+              </h4>
+              <ul class="software">
+                @for (item of software(); track item.text) {
+                  <li>
+                    @if (item.href) {
+                      <a [href]="item.href" target="_blank" rel="noopener noreferrer">
+                        {{ item.text }}
+                      </a>
+                    } @else {
+                      {{ item.text }}
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          }
 
           <generic-code-block
             [code]="command()"
@@ -106,6 +189,25 @@ const PREREQUISITES: Readonly<Record<EnvironmentOs, readonly string[]>> = {
             [copyFailedLabel]="'practicalEnvironment.copyFailed' | t"
             data-testid="environment-command"
           />
+
+          @if (showInstall() && frequentErrors().length > 0) {
+            <h3 class="block-title">{{ 'practicalEnvironment.errors.title' | t }}</h3>
+            <div class="errors">
+              @for (item of frequentErrors(); track item.code) {
+                <generic-disclosure density="compact" [title]="item.code + ' — ' + item.title">
+                  @if (item.cause && item.solution) {
+                    <p class="error-label">{{ 'practicalEnvironment.errors.cause' | t }}</p>
+                    <p class="error-text">{{ item.cause }}</p>
+                    <p class="error-label">{{ 'practicalEnvironment.errors.solution' | t }}</p>
+                    <p class="error-text error-solution">{{ item.solution }}</p>
+                  }
+                  @if (item.text) {
+                    <p class="error-text error-solution">{{ item.text }}</p>
+                  }
+                </generic-disclosure>
+              }
+            </div>
+          }
 
           <p class="version">
             {{ 'practicalEnvironment.version' | t: { image: imageName(), digest: digest() } }}
@@ -142,9 +244,55 @@ const PREREQUISITES: Readonly<Record<EnvironmentOs, readonly string[]>> = {
       color: var(--tpi-text-secondary);
     }
 
-    .prerequisites {
+    .prerequisites,
+    .software {
       margin: 0;
       padding-left: 1.25rem;
+    }
+
+    .requirements {
+      display: grid;
+      gap: var(--space-2);
+      margin: 0;
+    }
+
+    .requirement {
+      display: flex;
+      gap: var(--space-2);
+      justify-content: space-between;
+    }
+
+    .requirement dt {
+      color: var(--tpi-text-secondary);
+    }
+
+    .requirement dd {
+      margin: 0;
+      text-align: right;
+    }
+
+    .software a {
+      color: var(--tpi-primary);
+    }
+
+    .errors {
+      display: grid;
+      gap: var(--space-2);
+    }
+
+    .error-label {
+      margin: 0;
+      font-size: var(--fs-small);
+      text-transform: uppercase;
+      color: var(--tpi-text-secondary);
+    }
+
+    .error-text {
+      margin: 0;
+    }
+
+    .error-solution {
+      white-space: pre-line;
     }
 
     .steps,
@@ -181,11 +329,127 @@ export class PracticalEnvironmentModalComponent {
   /** A local image of this computer can not be pulled: it is already there. */
   protected readonly localImage = computed(() => this.imageRef().startsWith('sha256:'));
 
-  /** The `docker pull` of the system on screen, or empty while there is nothing to download. */
+  private readonly installCommands = computed(
+    () => this.service.environment.value()?.installCommands ?? null,
+  );
+  /** The backend serves the install script for the system on screen, so its command is used. */
+  protected readonly showInstall = computed(() => {
+    const os = this.os();
+    return os !== 'macos' && !!this.installCommands()?.[os];
+  });
+
+  /** The install command of the system, or the `docker pull` of the image as a fallback. */
   protected readonly command = computed(() => {
+    if (this.showInstall()) {
+      const commands = this.installCommands();
+      const os = this.os();
+      return commands && os !== 'macos' ? commands[os] : '';
+    }
     const ref = this.imageRef();
     return ref ? (buildPullCommand(ref, SHELL_OF[this.os()]) ?? '') : '';
   });
+
+  /** Requirements of the backend; macOS keeps its current instructions without them. */
+  protected readonly requirements = computed(() => {
+    if (this.os() === 'macos') return null;
+    return this.service.environment.value()?.requirements ?? null;
+  });
+
+  protected readonly requirementRows = computed<readonly RequirementRow[]>(() => {
+    this.i18n.lang();
+    const requirements = this.requirements();
+    if (!requirements) return [];
+    const { minimum, recommended } = requirements;
+    return [
+      {
+        label: this.i18n.t('practicalEnvironment.requirements.ram'),
+        value: this.range(minimum.ramGb, recommended.ramGb, 'GB'),
+      },
+      {
+        label: this.i18n.t('practicalEnvironment.requirements.disk'),
+        value: this.range(minimum.diskGb, recommended.diskGb, 'GB'),
+      },
+      {
+        label: this.i18n.t('practicalEnvironment.requirements.cpu'),
+        value: this.range(minimum.cpuCores, recommended.cpuCores),
+      },
+    ];
+  });
+
+  /** Software the command checks, with the official page of each download. */
+  protected readonly software = computed<readonly SoftwareItem[]>(() => {
+    this.i18n.lang();
+    const requirements = this.requirements();
+    if (!requirements) return [];
+    const os = this.os();
+    const items: SoftwareItem[] = [
+      {
+        text: this.i18n.t('practicalEnvironment.requirements.docker', {
+          version: requirements.dockerVersion,
+        }),
+        href: DOCKER_INSTALL_URL[os === 'linux' ? 'linux' : 'windows'],
+      },
+    ];
+    if (os === 'windows') {
+      items.push({
+        text: this.i18n.t('practicalEnvironment.requirements.windows', {
+          build: requirements.windowsBuild,
+        }),
+      });
+      items.push({
+        text: this.i18n.t('practicalEnvironment.requirements.wsl'),
+        href: WSL_INSTALL_URL,
+      });
+    } else {
+      items.push({ text: this.i18n.t('practicalEnvironment.requirements.display') });
+    }
+    return items;
+  });
+
+  /**
+   * Errors and warnings of the system on screen, closed by default. W01-W03 quote the recommended
+   * value the backend sends; without it their bundle text cannot be completed, so only W04 is listed.
+   */
+  protected readonly frequentErrors = computed<readonly FrequentError[]>(() => {
+    this.i18n.lang();
+    const os = this.os();
+    if (os === 'macos') return [];
+    const errors = ERRORS[os].map(key => ({
+      code: `APP-${key.toUpperCase()}`,
+      title: this.i18n.t(`practicalEnvironment.errors.${key}.title`),
+      cause: this.i18n.t(`practicalEnvironment.errors.${key}.cause`),
+      solution: this.solutionFor(key, os),
+    }));
+    const containerWarning: FrequentError = {
+      code: `APP-${CONTAINER_WARNING.toUpperCase()}`,
+      title: this.i18n.t(`practicalEnvironment.errors.${CONTAINER_WARNING}.title`),
+      cause: this.i18n.t(`practicalEnvironment.errors.${CONTAINER_WARNING}.cause`),
+      solution: this.i18n.t(`practicalEnvironment.errors.${CONTAINER_WARNING}.solution`),
+    };
+    const recommended = this.requirements()?.recommended;
+    if (!recommended) return [...errors, containerWarning];
+    const params = {
+      recRam: recommended.ramGb,
+      recCpu: recommended.cpuCores,
+      recDisk: recommended.diskGb,
+    };
+    const valueWarnings = VALUE_WARNINGS.map(key => ({
+      code: `APP-${key.toUpperCase()}`,
+      title: this.i18n.t(`practicalEnvironment.errors.${key}.title`),
+      text: this.i18n.t(`practicalEnvironment.errors.${key}.text`, params),
+    }));
+    return [...errors, ...valueWarnings, containerWarning];
+  });
+
+  private solutionFor(key: string, os: 'windows' | 'linux'): string {
+    const osSuffix = os === 'windows' ? 'solutionWindows' : 'solutionLinux';
+    const osSpecificKey = `practicalEnvironment.errors.${key}.${osSuffix}`;
+    const solutionKey =
+      this.i18n.has(osSpecificKey) || OS_SPECIFIC_ERRORS.includes(key)
+        ? osSpecificKey
+        : `practicalEnvironment.errors.${key}.solution`;
+    return this.i18n.t(solutionKey);
+  }
 
   /** Repository of the image, without the digest. */
   protected readonly imageName = computed(() => {
@@ -194,7 +458,7 @@ export class PracticalEnvironmentModalComponent {
     return at > 0 ? ref.slice(0, at) : '';
   });
 
-  /** Short digest, so the professor sees the version is pinned and not a moving tag. */
+  /** Short digest, so the student sees the version is pinned and not a moving tag. */
   protected readonly digest = computed(() => {
     const ref = this.imageRef();
     const at = ref.indexOf('@');
@@ -217,4 +481,12 @@ export class PracticalEnvironmentModalComponent {
       this.i18n.t(`practicalEnvironment.prerequisites.${key}`),
     );
   });
+
+  private range(minimum: number, recommended: number, unit = ''): string {
+    const format = (value: number): string => (unit ? `${value} ${unit}` : `${value}`);
+    return this.i18n.t('practicalEnvironment.requirements.range', {
+      min: format(minimum),
+      rec: format(recommended),
+    });
+  }
 }

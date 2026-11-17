@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   input,
@@ -9,7 +11,12 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericButtonStyle, GenericCallout } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericIconButton,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { CHAT_AUDIO_MAX_BYTES } from '../../data-access/chat.models';
@@ -47,7 +54,7 @@ const WAVE_BAR_COUNT = 24;
 @Component({
   selector: 'app-chat-audio-recorder',
   standalone: true,
-  imports: [GenericButton, GenericButtonStyle, GenericCallout, TPipe],
+  imports: [GenericButton, GenericButtonStyle, GenericCallout, GenericIconButton, TPipe],
   template: `
     <section
       class="recorder"
@@ -74,11 +81,36 @@ const WAVE_BAR_COUNT = 24;
 
       @switch (phase()) {
         @case ('recording') {
-          <div class="recorder__rec-header" aria-hidden="true">
-            <span class="recorder__dot"></span>
-            <span class="recorder__rec-label">
-              {{ 'chat.audio.recording' | t: { time: elapsedText() } }}
-            </span>
+          <div class="recorder__recording">
+            <div class="recorder__rec-header" aria-hidden="true">
+              <span class="recorder__dot"></span>
+              <span class="recorder__rec-label">
+                {{ 'chat.audio.recording' | t: { time: elapsedText() } }}
+              </span>
+            </div>
+            <button
+              genericIconButton
+              size="sm"
+              class="recorder__cancel"
+              type="button"
+              [attr.aria-label]="'chat.audio.cancel' | t"
+              [attr.title]="'chat.audio.cancel' | t"
+              (click)="cancel()"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
           </div>
           <div class="recorder__wave">
             @for (h of waveHeights; track $index) {
@@ -101,50 +133,81 @@ const WAVE_BAR_COUNT = 24;
             >
               {{ 'chat.audio.noPlayer' | t }}
             </audio>
-            <div class="recorder__preview-bar">
+            <div class="recorder__preview">
               <button
-                genericButton
-                variant="quiet"
-                class="recorder__play-btn"
+                genericIconButton
+                size="sm"
+                class="recorder__discard"
                 type="button"
-                (click)="togglePreview(previewAudio)"
-                [attr.aria-label]="
-                  (previewPlaying() ? 'chat.audio.previewPause' : 'chat.audio.previewPlay') | t
-                "
+                [disabled]="busy()"
+                [attr.aria-label]="'chat.audio.discard' | t"
+                [attr.title]="'chat.audio.discard' | t"
+                (click)="discard()"
               >
-                @if (previewPlaying()) {
-                  <svg
-                    width="12"
-                    height="14"
-                    viewBox="0 0 12 14"
-                    fill="currentColor"
-                    aria-hidden="true"
-                  >
-                    <rect x="0" y="0" width="4" height="14" rx="1" />
-                    <rect x="8" y="0" width="4" height="14" rx="1" />
-                  </svg>
-                } @else {
-                  <svg
-                    width="12"
-                    height="14"
-                    viewBox="0 0 12 14"
-                    fill="currentColor"
-                    aria-hidden="true"
-                  >
-                    <path d="M1 1l10 6-10 6V1z" />
-                  </svg>
-                }
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
               </button>
-              <div class="recorder__track">
-                <span class="recorder__track-time">{{ elapsedText() }}</span>
+              <div class="recorder__preview-bar">
+                <button
+                  genericButton
+                  variant="quiet"
+                  class="recorder__play-btn"
+                  type="button"
+                  (click)="togglePreview(previewAudio)"
+                  [attr.aria-label]="
+                    (previewPlaying() ? 'chat.audio.previewPause' : 'chat.audio.previewPlay') | t
+                  "
+                >
+                  @if (previewPlaying()) {
+                    <svg
+                      width="12"
+                      height="14"
+                      viewBox="0 0 12 14"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <rect x="0" y="0" width="4" height="14" rx="1" />
+                      <rect x="8" y="0" width="4" height="14" rx="1" />
+                    </svg>
+                  } @else {
+                    <svg
+                      width="12"
+                      height="14"
+                      viewBox="0 0 12 14"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path d="M1 1l10 6-10 6V1z" />
+                    </svg>
+                  }
+                </button>
+                <div class="recorder__preview-visual">
+                  <div class="recorder__wave recorder__wave--preview" aria-hidden="true">
+                    @for (h of waveHeights; track $index) {
+                      <span class="recorder__bar" [style.--bar-h.px]="h"></span>
+                    }
+                  </div>
+                  <span class="recorder__track-time">{{ elapsedText() }}</span>
+                </div>
               </div>
             </div>
           }
         }
         @default {
-          <p class="recorder__idle-hint" aria-hidden="true">
-            {{ phase() === 'starting' ? ('chat.audio.asking' | t) : ('chat.audio.idle' | t) }}
-          </p>
+          @if (phase() === 'starting') {
+            <p class="recorder__starting" aria-hidden="true">{{ 'chat.audio.asking' | t }}</p>
+          }
         }
       }
 
@@ -158,46 +221,6 @@ const WAVE_BAR_COUNT = 24;
           <p>{{ message }}</p>
         </generic-callout>
       }
-
-      <div class="recorder__actions">
-        @switch (phase()) {
-          @case ('recording') {
-            <generic-button variant="ghost" size="sm" type="button" (click)="cancel()">
-              {{ 'chat.audio.cancel' | t }}
-            </generic-button>
-            <generic-button size="sm" type="button" (click)="stop()">
-              {{ 'chat.audio.stop' | t }}
-            </generic-button>
-          }
-          @case ('preview') {
-            <generic-button
-              variant="ghost"
-              size="sm"
-              type="button"
-              [disabled]="busy()"
-              (click)="discard()"
-            >
-              {{ 'chat.audio.discard' | t }}
-            </generic-button>
-            <generic-button size="sm" type="button" [disabled]="!canSend()" (click)="send()">
-              {{ (busy() ? 'chat.audio.sending' : 'chat.audio.send') | t }}
-            </generic-button>
-          }
-          @default {
-            <generic-button variant="ghost" size="sm" type="button" (click)="closed.emit()">
-              {{ 'chat.audio.close' | t }}
-            </generic-button>
-            <generic-button
-              size="sm"
-              type="button"
-              [disabled]="phase() === 'starting' || problem() === 'unsupported'"
-              (click)="start()"
-            >
-              {{ 'chat.audio.record' | t }}
-            </generic-button>
-          }
-        }
-      </div>
     </section>
   `,
   styles: `
@@ -232,10 +255,25 @@ const WAVE_BAR_COUNT = 24;
     }
 
     /* ── Recording header: dot + label ── */
+    .recorder__recording {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
     .recorder__rec-header {
       display: flex;
       align-items: center;
       gap: var(--space-2);
+      min-width: 0;
+    }
+
+    .recorder__cancel {
+      flex: 0 0 auto;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
     }
 
     .recorder__dot {
@@ -282,6 +320,18 @@ const WAVE_BAR_COUNT = 24;
       animation: wave-bounce 0.9s ease-in-out infinite alternate;
     }
 
+    .recorder__wave--preview {
+      height: 24px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .recorder__wave--preview .recorder__bar {
+      background: var(--tpi-primary);
+      animation: none;
+      opacity: 0.85;
+    }
+
     @keyframes wave-bounce {
       from {
         transform: scaleY(1);
@@ -294,10 +344,26 @@ const WAVE_BAR_COUNT = 24;
     }
 
     /* ── Preview player row ── */
+    .recorder__preview {
+      position: relative;
+      padding-top: 0;
+    }
+
+    .recorder__discard {
+      position: absolute;
+      top: -0.375rem;
+      right: 0;
+      z-index: 1;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
     .recorder__preview-bar {
       display: flex;
       align-items: center;
       gap: var(--space-2);
+      padding-right: 2rem;
     }
 
     .recorder__play-btn {
@@ -312,38 +378,24 @@ const WAVE_BAR_COUNT = 24;
       color: var(--tpi-primary);
     }
 
-    .recorder__track {
+    .recorder__preview-visual {
       flex: 1;
-      height: 2px;
-      background: color-mix(in srgb, var(--tpi-primary) 30%, transparent);
-      border-radius: 1px;
-      position: relative;
+      min-width: 0;
       display: flex;
       align-items: center;
-      justify-content: flex-end;
+      gap: var(--space-2);
     }
 
     .recorder__track-time {
-      position: absolute;
-      right: 0;
-      top: 6px;
+      flex: 0 0 auto;
       font-size: var(--fs-micro);
       color: var(--tpi-text-secondary);
     }
 
-    /* ── Idle hint ── */
-    .recorder__idle-hint {
+    .recorder__starting {
       margin: 0;
       font-size: var(--fs-small);
       color: var(--tpi-text-secondary);
-    }
-
-    /* ── Actions row ── */
-    .recorder__actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: var(--space-2);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -385,6 +437,10 @@ export class ChatAudioRecorderComponent {
     () => this.phase() === 'preview' && this.take !== null && !this.busy() && !this.problem(),
   );
 
+  readonly isRecording = computed(
+    () => this.phase() === 'recording' || this.phase() === 'starting',
+  );
+
   /** Decorative bar heights for the recording waveform — generated once per instance. */
   readonly waveHeights = Array.from(
     { length: WAVE_BAR_COUNT },
@@ -399,6 +455,8 @@ export class ChatAudioRecorderComponent {
   private take: ChatRecordedAudio | null = null;
   /** The take was cancelled: what the recorder hands over when it stops is thrown away. */
   private cancelling = false;
+  /** When stopping, send the take immediately instead of showing preview. */
+  private sendOnStop = false;
   /**
    * Counts the microphone requests. Closing or cancelling bumps it, so a permission granted after
    * that finds a newer number and lets the microphone go instead of recording without a screen.
@@ -406,12 +464,21 @@ export class ChatAudioRecorderComponent {
   private attempt = 0;
 
   constructor() {
+    const injector = inject(Injector);
     inject(DestroyRef).onDestroy(() => {
       this.attempt++;
       this.cancelling = true;
       this.release();
       this.clearTake();
     });
+    afterNextRender(
+      () => {
+        if (this.phase() === 'idle' && !this.problem()) {
+          void this.start();
+        }
+      },
+      { injector },
+    );
   }
 
   /** Asks for the microphone and starts recording. */
@@ -465,23 +532,35 @@ export class ChatAudioRecorderComponent {
     if (this.recorder?.state === 'recording') this.recorder.stop();
   }
 
+  /** Stops recording and sends the take directly. */
+  stopAndSend(): void {
+    if (this.phase() !== 'recording') {
+      return;
+    }
+    this.sendOnStop = true;
+    this.stop();
+  }
+
   /** Throws the take away while it is being recorded. */
   cancel(): void {
     this.attempt++;
     this.cancelling = true;
+    this.sendOnStop = false;
     this.stop();
     this.release();
     this.phase.set('idle');
     this.elapsedMs.set(0);
+    this.closed.emit();
   }
 
-  /** Throws away the take already recorded. */
+  /** Throws away the take already recorded and starts a new one. */
   discard(): void {
     this.clearTake();
     this.problem.set(null);
     this.previewPlaying.set(false);
     this.phase.set('idle');
     this.elapsedMs.set(0);
+    void this.start();
   }
 
   send(): void {
@@ -505,6 +584,8 @@ export class ChatAudioRecorderComponent {
 
   private finish(mimeType: string): void {
     const durationMs = Date.now() - this.startedAt;
+    const shouldSend = this.sendOnStop;
+    this.sendOnStop = false;
     this.release();
     if (this.cancelling) {
       this.chunks = [];
@@ -519,9 +600,18 @@ export class ChatAudioRecorderComponent {
       return;
     }
     this.take = { blob, durationMs };
+    if (blob.size > CHAT_AUDIO_MAX_BYTES) {
+      this.problem.set('tooLarge');
+      this.previewUrl.set(URL.createObjectURL(blob));
+      this.phase.set('preview');
+      return;
+    }
+    if (shouldSend) {
+      this.recorded.emit(this.take);
+      return;
+    }
     this.previewUrl.set(URL.createObjectURL(blob));
     this.phase.set('preview');
-    if (blob.size > CHAT_AUDIO_MAX_BYTES) this.problem.set('tooLarge');
   }
 
   /** Lets the microphone go: the browser stops showing that it is in use. */

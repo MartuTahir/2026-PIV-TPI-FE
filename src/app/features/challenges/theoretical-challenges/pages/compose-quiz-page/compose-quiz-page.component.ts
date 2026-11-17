@@ -629,6 +629,12 @@ export class ComposeQuizPageComponent {
   );
   /** The quiz as it was loaded to edit; null when composing a new one. */
   private editSeed: QuizEditSeed | null = null;
+  /**
+   * The course the loaded quiz belongs to. The backend fixes it at creation and refuses an edit that sends
+   * another one, so the course of the page (a node of another course) never travels in its place. Undefined
+   * when the read does not say (an older backend): the course of the page goes, as before.
+   */
+  private editCohortId: string | null | undefined = undefined;
   readonly currentContentId = computed(() => {
     this.editLoad();
     return this.editSeed?.contentId;
@@ -1487,6 +1493,7 @@ export class ComposeQuizPageComponent {
   openForEdit(challengeId: string | undefined): void {
     this.editSubscription?.unsubscribe();
     this.editSeed = null;
+    this.editCohortId = undefined;
     this.editAttempts.set(null);
     this.gradeScale.set(DEFAULT_GRADE_SCALE);
     if (!challengeId || !UUID_PATTERN.test(challengeId)) {
@@ -1505,6 +1512,7 @@ export class ComposeQuizPageComponent {
           return;
         }
         this.editSeed = seed;
+        this.editCohortId = quiz.courseCohortId;
         this.gradeScale.set(gradeScaleOf(seed.preserved.gradeScale));
         const { openAttempts: open, submittedAttempts: submitted } = quiz;
         this.editAttempts.set(open + submitted > 0 ? { open, submitted } : null);
@@ -2260,6 +2268,8 @@ export class ComposeQuizPageComponent {
         return (
           saved !== undefined &&
           selection.kind === 'bank' &&
+          // A question edited in place keeps its version until saved: its pending write is the change.
+          !selection.request &&
           selection.key === saved.key &&
           selection.item.itemVersionId === saved.item.itemVersionId &&
           selection.pointsInput === saved.pointsInput
@@ -2735,7 +2745,10 @@ export class ComposeQuizPageComponent {
                     randomOrder: randomOrder || drawCount !== null,
                     showCorrection,
                     drawCount,
-                    courseCohortId: context.courseCohortId,
+                    courseCohortId:
+                      this.editCohortId === undefined
+                        ? context.courseCohortId
+                        : (this.editCohortId ?? undefined),
                   }),
                   questionEdits: copyEdits.map(write => ({
                     itemId: write.itemId,
@@ -3134,6 +3147,7 @@ export class ComposeQuizPageComponent {
     this.step.set('compose');
     this.selected.set([]);
     this.editSeed = null;
+    this.editCohortId = undefined;
     this.editAttempts.set(null);
     this.gradeScale.set(DEFAULT_GRADE_SCALE);
     this.submitting.set(false);

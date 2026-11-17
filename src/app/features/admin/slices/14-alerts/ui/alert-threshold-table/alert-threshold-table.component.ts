@@ -1,16 +1,34 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericCard,
+  GenericDropdown,
   GenericEmptyState,
+  GenericMenuItem,
   GenericTable,
   GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTablePaginationLabels,
   GenericTableRow,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
+
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { indicatorName, valueWithUnit } from '../../data-access/alert-labels';
@@ -26,7 +44,17 @@ const KEYS = 'admin.alerts.thresholdTable';
 @Component({
   selector: 'app-alert-threshold-table',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericEmptyState, GenericTable, GenericTableCell, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCard,
+    GenericDropdown,
+    GenericEmptyState,
+    GenericTable,
+    GenericTableCell,
+    GenericViewToggle,
+    TPipe,
+  ],
   templateUrl: './alert-threshold-table.component.html',
   styleUrl: './alert-threshold-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,6 +79,21 @@ export class AlertThresholdTableComponent {
 
   /** Emitted when the user requests deleting a threshold. */
   readonly delete = output<AlertThreshold>();
+
+  readonly mode = signal<ViewMode>(readPersistedViewMode('tpi.view.admin.alertThresholds', 'list'));
+
+  readonly cardActions = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'edit', label: this.i18n.t('common.actions.edit') },
+      { id: 'delete', label: this.i18n.t('common.actions.delete'), danger: true },
+    ];
+  });
+
+  setMode(mode: ViewMode): void {
+    this.mode.set(mode);
+    persistViewMode('tpi.view.admin.alertThresholds', mode);
+  }
 
   /** Pagination labels for the built-in pager in the active language. */
   readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
