@@ -42183,8 +42183,9 @@
       "nodeFailed": "O desafio foi salvo, mas não conseguimos adicioná-lo à seção. Toque em «Tentar de novo»: não se cria outro.",
       "enableFailed": "O desafio foi publicado, mas o nó não foi habilitado. Toque em «Tentar novamente»: ele não é criado nem publicado de novo.",
       "contentFailed": "O desafio e seu nó foram salvos, mas não as perguntas: revise-as em «Conteúdo» e tente de novo.",
-      "draftFailed": "O navegador não deixou guardar a página para voltar a ela. Tente de novo ou deixe o conteúdo para depois."
+      "draftFailed": "O navegador não deixou guardar a página para voltar a ela. Tente de novo."
     },
+    "leaveDraft": "O desafio já foi criado como rascunho e não é adicionado à seção. Ele fica no «Catálogo de Desafios», onde você pode continuar editando ou arquivá-lo.",
     "toast": {
       "added": "«{{ name }}» foi adicionado à seção."
     },
@@ -42214,13 +42215,13 @@
         "readyTitle": "O desafio foi gerado com sucesso",
         "readyBody": "O repositório está pronto. Siga para a revisão ou abra o editor para alterá-lo.",
         "notSavedTitle": "Falta salvar o conteúdo",
-        "notSaved": "Abra o editor, escreva o enunciado e salve as alterações com a mensagem de commit antes de continuar, ou escolha «Mais tarde».",
+        "notSaved": "Abra o editor com «Próximo», escreva o enunciado e salve as alterações com a mensagem de commit antes de continuar.",
         "provisioningTitle": "O repositório ainda está sendo criado",
         "provisioningBody": "Pode levar alguns segundos. Verifique de novo em um momento.",
         "checkAgain": "Verificar de novo",
         "failedTitle": "Não foi possível gerar o repositório",
-        "failedBody": "Abra o editor para tentar de novo ou deixe o conteúdo para depois.",
-        "required": "Gere o desafio com «Próximo» ou escolha «Depois» para continuar.",
+        "failedBody": "Abra o editor com «Próximo» para tentar de novo.",
+        "required": "Gere o desafio com «Próximo» para continuar.",
         "missing": "Falta escolher",
         "resolved": "Combinação verificada",
         "runs": "Como é executado",

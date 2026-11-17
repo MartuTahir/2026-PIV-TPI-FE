@@ -1337,7 +1337,7 @@
     destructive
     [open]="true"
     [title]="'challengeForm.unsavedLeave.title' | t"
-    [message]="'challengeForm.unsavedLeave.description' | t"
+    [message]="leaveMessageKey() | t"
     [confirmLabel]="'challengeForm.unsavedLeave.confirm' | t"
     [cancelLabel]="'challengeForm.unsavedLeave.stay' | t"
     (confirmed)="confirmLeave()"
