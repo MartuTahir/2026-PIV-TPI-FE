@@ -1,4 +1,4 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ApplicationRef,
@@ -91,7 +91,6 @@ export const COURSE_EXCEPTIONS_ID = 'course-exceptions';
 @Component({
   selector: 'app-llm-function-page',
   imports: [
-    DatePipe,
     NgTemplateOutlet,
     GenericBadge,
     PageComponent,
@@ -797,6 +796,13 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     return period ? `${name} · ${period}` : name;
   }
   /** The distinguishing line of a cohort: when it runs, as the catalog knows it. */
+  formatHistoryDate(value: string): string {
+    return new Date(value).toLocaleString(this.i18n.lang(), {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
+  }
+
   private periodOf(course: CourseCatalogEntry): string {
     const format = (value: string): string => {
       const date = new Date(value);

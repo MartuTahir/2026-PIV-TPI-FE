@@ -278,7 +278,7 @@
           @for (entry of history.value(); track entry.changedAt + entry.action) {
             <li>
               <strong>{{ 'admin.llm.policy.history.action.' + entry.action | t }}</strong>
-              · {{ entry.changedAt | date: 'short' }} · {{ entry.reason }}
+              · {{ formatHistoryDate(entry.changedAt) }} · {{ entry.reason }}
             </li>
           }
         </ol>
@@ -295,7 +295,7 @@
             @for (entry of courseHistory.value(); track entry.changedAt + entry.action) {
               <li>
                 <strong>{{ 'admin.llm.policy.history.action.' + entry.action | t }}</strong>
-                · {{ entry.changedAt | date: 'short' }} · {{ entry.reason }}
+                · {{ formatHistoryDate(entry.changedAt) }} · {{ entry.reason }}
               </li>
             }
           </ol>

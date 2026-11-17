@@ -167,6 +167,18 @@ describe('LlmFunctionPageComponent', () => {
     expect(page.tabItems().map(tab => tab.id)).toEqual(['settings', 'history']);
   });
 
+  it('formats history dates in the active language', async () => {
+    models.policyHistoryResource.mockReturnValueOnce(
+      resource([{ action: 'UPDATED', changedAt: '2026-11-17T04:29:00Z', reason: 'test' }]) as never,
+    );
+    const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=history');
+    harness.detectChanges();
+    const date = new Date('2026-11-17T04:29:00Z');
+    expect(harness.routeNativeElement?.querySelector('.history-list')?.textContent).toContain(
+      date.toLocaleString('es', { dateStyle: 'short', timeStyle: 'short' }),
+    );
+  });
+
   it('landsOnSettingsAndScrollsToTheExceptionsForTheOldCoursesUrl', async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
