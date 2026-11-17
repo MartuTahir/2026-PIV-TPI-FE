@@ -199,6 +199,28 @@ describe('findings', () => {
     expect(allFindings(data)).toHaveLength(2);
   });
 
+  it('keeps coded findings with no params when file, method, line or column differ', () => {
+    const data = correction({
+      feedbackItems: [
+        item({
+          dimension: 'COMPLEXITY',
+          file: 'A.java',
+          method: 'solve',
+          line: 10,
+          code: 'STATIC_NESTING',
+        }),
+        item({
+          dimension: 'COMPLEXITY',
+          file: 'A.java',
+          method: 'solve',
+          line: 40,
+          code: 'STATIC_NESTING',
+        }),
+      ],
+    });
+    expect(allFindings(data)).toHaveLength(2);
+  });
+
   it('drops CORRECTNESS CASE_FAILED findings covered by failedCases from the row and groupFindings, keeping BUG_FIX and uncovered cases', () => {
     const coveredByParam = item({
       source: 'CASE',

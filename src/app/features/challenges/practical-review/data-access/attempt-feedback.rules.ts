@@ -148,7 +148,15 @@ function stableValue(value: unknown): unknown {
 function identityOf(item: FeedbackItem): string {
   const code = nonBlank(item.code);
   if (code !== null) {
-    return JSON.stringify([item.dimension ?? null, code, stableValue(item.params ?? null)]);
+    return JSON.stringify([
+      item.dimension ?? null,
+      code,
+      stableValue(item.params ?? null),
+      item.file ?? null,
+      item.method ?? null,
+      item.line ?? null,
+      item.column ?? null,
+    ]);
   }
   return JSON.stringify([
     item.source,
