@@ -47,6 +47,7 @@ import {
 import { dateTimeFieldValue } from '../../ui/entity-editor-dialog/editor-mappers';
 import type {
   Challenge,
+  ChallengeVersion,
   CreateChallengeRequest,
   UpdateChallengeRequest,
 } from '../../../challenges/types/challenge-response';
@@ -68,6 +69,7 @@ import {
   type RuleGroup,
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore, nodeAiModeOf } from '../../data-access/roadmap/roadmap.store';
+import type { RecoveryJob } from '../../data-access/recovery/recovery.models';
 import { RecoveryService } from '../../data-access/recovery/recovery.service';
 import { RecoveryStore } from '../../data-access/recovery/recovery.store';
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
@@ -201,6 +203,10 @@ const success = vi.fn();
 const warning = vi.fn();
 const poolEnable = vi.fn();
 const regenerateRecovery = vi.fn(() => of({ modality: 'THEORETICAL' }));
+const recoveryJobs = signal<readonly RecoveryJob[]>([]);
+const recoveryJobsSettled = signal(true);
+const beginGeneration = vi.fn<(jobId: string) => void>();
+const getChallengeVersions = vi.fn((_id: string, _options?: unknown) => of<ChallengeVersion[]>([]));
 
 /**
  * Builds the page with every service it reads stubbed. `realTemplate` keeps the shipped markup,
@@ -212,7 +218,7 @@ async function createPage(
     realTemplate?: boolean;
     canAuthor?: boolean;
     query?: boolean;
-    recovery?: { type?: 'THEORETICAL' | 'PRACTICAL'; jobId?: string };
+    recovery?: { type?: 'THEORETICAL' | 'PRACTICAL'; jobId?: string; jobsSettled?: boolean };
   } = {},
 ): Promise<void> {
   const realTemplate = options.realTemplate ?? false;
@@ -225,6 +231,10 @@ async function createPage(
   provisioningStatus.mockClear();
   publishChallenge.mockReset().mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
   regenerateRecovery.mockReset().mockReturnValue(of({ modality: 'THEORETICAL' }));
+  recoveryJobs.set([]);
+  recoveryJobsSettled.set(options.recovery?.jobsSettled ?? true);
+  beginGeneration.mockReset();
+  getChallengeVersions.mockReset().mockReturnValue(of([]));
   updateChallenge.mockClear();
   getChallenge.mockReset().mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
   success.mockReset();
@@ -278,9 +288,10 @@ async function createPage(
         provide: RecoveryStore,
         useValue: {
           reload: vi.fn(),
-          beginGeneration: vi.fn(),
+          beginGeneration,
           generationFailed: vi.fn(),
-          jobs: signal([]),
+          jobs: recoveryJobs,
+          jobsSettled: recoveryJobsSettled,
         },
       },
       {
@@ -306,6 +317,7 @@ async function createPage(
           createChallenge,
           updateChallengeStatus: publishChallenge,
           getChallenge,
+          getChallengeVersions,
           getChallengeResource: (): unknown => ({
             value: signal(CREATED),
             isLoading: signal(false),
@@ -1453,6 +1465,91 @@ describe('ChallengeNodeCreatePageComponent — change challenge', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-searchable-select'),
     ).not.toBeNull();
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — how a recovery review starts', () => {
+  const PROPOSAL = '0f3b1c1e-2d4a-4c5b-8e6f-7a8b9c0d1e2f';
+
+  function job(
+    status: RecoveryJob['status'],
+    currentChallengeId: string | null = null,
+  ): RecoveryJob {
+    return {
+      id: 'job-1',
+      courseCohortId: COHORT_ID,
+      roadmapId: 'roadmap-1',
+      sectionId: UNIT_ID,
+      trigger: 'AUTO',
+      modality: 'THEORETICAL',
+      status,
+      currentChallengeId,
+      attempts: 0,
+      createdAt: '2026-11-17T10:00:00Z',
+      updatedAt: '2026-11-17T10:00:00Z',
+    };
+  }
+
+  it('waits for the jobs before generating, so a late answer cannot clear the proposal', async () => {
+    await createPage({ recovery: { jobId: 'job-1', jobsSettled: false } });
+
+    expect(page.recoveryStart()).toBe('pending');
+    expect(page.recoveryGenerates()).toBe(false);
+    expect(beginGeneration).not.toHaveBeenCalled();
+
+    getChallenge.mockReturnValue(of({ id: PROPOSAL, status: 'DRAFT', type: 'THEORETICAL' }));
+    getChallengeVersions.mockReturnValue(
+      of([
+        { versionNumber: 1, title: 'Primera', description: null, difficulty: 'EASY' },
+        { versionNumber: 2, title: 'Propuesta', description: 'Repaso', difficulty: 'MEDIUM' },
+      ] as ChallengeVersion[]),
+    );
+    recoveryJobs.set([job('READY_FOR_REVIEW', PROPOSAL)]);
+    recoveryJobsSettled.set(true);
+    fixture.detectChanges();
+    await settle();
+
+    expect(beginGeneration).not.toHaveBeenCalled();
+    expect(page.recoveryStart()).toBe('review');
+    expect(page.recoveryProposalId()).toBe(PROPOSAL);
+    expect(page.recoveryGenerates()).toBe(false);
+    expect(getChallenge).toHaveBeenCalledWith(PROPOSAL, expect.anything());
+    expect(page.form.title()).toBe('Propuesta');
+  });
+
+  it('starts the generation once the jobs say the job has no proposal yet', async () => {
+    await createPage({ recovery: { jobId: 'job-1', jobsSettled: false } });
+
+    recoveryJobs.set([job('QUEUED')]);
+    recoveryJobsSettled.set(true);
+    fixture.detectChanges();
+
+    expect(page.recoveryStart()).toBe('generate');
+    expect(page.recoveryGenerates()).toBe(true);
+    expect(beginGeneration).toHaveBeenCalledTimes(1);
+    expect(beginGeneration).toHaveBeenCalledWith('job-1');
+  });
+
+  it('reviews the draft chosen in the drawer without waiting for the jobs nor generating', async () => {
+    await createPage({ recovery: { jobId: 'job-1', jobsSettled: false } });
+    // The drawer's choice arrives as a query param: a fresh page reads it on its first pass.
+    const chosen = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    chosen.componentRef.setInput('cohortId', COHORT_ID);
+    chosen.componentRef.setInput('sectionId', SECTION_ID);
+    chosen.componentRef.setInput('nodeUnitId', UNIT_ID);
+    chosen.componentRef.setInput('returnUrl', RETURN_URL);
+    chosen.componentRef.setInput('recoveryOnly', '1');
+    chosen.componentRef.setInput('recoveryGenerate', '1');
+    chosen.componentRef.setInput('recoveryJobId', 'job-1');
+    chosen.componentRef.setInput('recoveryChallengeId', PROPOSAL);
+    getChallenge.mockClear();
+    chosen.detectChanges();
+
+    expect(chosen.componentInstance.recoveryStart()).toBe('review');
+    expect(chosen.componentInstance.recoveryProposalId()).toBe(PROPOSAL);
+    expect(chosen.componentInstance.recoveryGenerates()).toBe(false);
+    expect(getChallenge).toHaveBeenCalledWith(PROPOSAL, expect.anything());
+    expect(beginGeneration).not.toHaveBeenCalled();
   });
 });
 

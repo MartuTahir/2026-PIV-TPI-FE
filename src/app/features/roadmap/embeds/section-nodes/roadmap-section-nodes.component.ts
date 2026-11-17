@@ -445,8 +445,12 @@ export class RoadmapSectionNodesComponent {
     this.recoveryOpen.set(true);
   }
 
-  /** Abre la revisión del job pendiente. */
-  reviewRecovery(job: RecoveryJob | undefined): void {
+  /**
+   * Opens the review of the pending job or, with `challengeId`, of the draft chosen in the drawer.
+   * @param job job that saves and publishes the review
+   * @param challengeId draft to review instead of a new proposal
+   */
+  reviewRecovery(job: RecoveryJob | undefined, challengeId?: string): void {
     if (!job) return;
     const cohortId = this.store.courseCohortId();
     if (!cohortId) return;
@@ -459,6 +463,7 @@ export class RoadmapSectionNodesComponent {
         recoveryGenerate: '1',
         recoveryJobId: job.id,
         recoveryType: job.modality,
+        ...(challengeId ? { recoveryChallengeId: challengeId } : {}),
         returnUrl: this.router.url,
       },
     });

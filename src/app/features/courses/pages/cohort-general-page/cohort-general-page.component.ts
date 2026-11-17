@@ -566,7 +566,7 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly recoveryStore = inject(RecoveryStore);
   private readonly sectionLoads = inject(SectionLoadTracker);
   /** Una importación terminó: se ofrece la revisión secuencial de las recuperaciones pendientes. */
-  private recoveryQueuePending = false;
+  private readonly recoveryQueuePending = signal(false);
 
   /** Last time the student view revalidated its copy; throttles the visibility handler. */
   private lastRevalidationAt = 0;
@@ -1071,17 +1071,17 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     this.bindStudentRevalidation();
     // Después de importar, las recuperaciones pendientes se revisan una detrás de otra.
     effect(() => {
-      if (!this.recoveryQueuePending || !this.canWrite()) return;
+      if (!this.recoveryQueuePending() || !this.canWrite()) return;
       if (this.recoveryStore.loading()) return;
       const pending = this.recoveryStore
         .jobs()
         .filter(job => job.status === 'READY_FOR_REVIEW' || job.status === 'QUEUED');
       if (pending.length === 0) {
-        this.recoveryQueuePending = false;
+        this.recoveryQueuePending.set(false);
         return;
       }
       untracked(() => {
-        this.recoveryQueuePending = false;
+        this.recoveryQueuePending.set(false);
         this.openRecoveryQueue(pending);
       });
     });
@@ -1538,7 +1538,7 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   /** The resumed run finished: the banner is read again, so a completed import leaves it. */
   onResumedImportFinished(): void {
     this.openImports.reload();
-    this.recoveryQueuePending = true;
+    this.recoveryQueuePending.set(true);
     this.recoveryStore.reload();
   }
 

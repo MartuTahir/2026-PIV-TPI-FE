@@ -1317,17 +1317,17 @@
             <div class="cn-quiz" [class.is-hidden]="step() !== 'content'">
               <app-compose-quiz-page
                 [embedded]="true"
-                [challengeId]="nodeId() ? existingId() : undefined"
-                [edit]="nodeId() ? '1' : undefined"
+                [challengeId]="nodeId() ? existingId() : (recoveryProposalId() ?? undefined)"
+                [edit]="nodeId() || recoveryProposalId() ? '1' : undefined"
                 [hostCourseCohortId]="cohortId()"
                 [hostChallenge]="quizChallenge()"
                 [suggestedDocumentIds]="recoverySuggestedDocumentIds()"
                 [suggestedDocumentNames]="recoverySuggestedDocumentNames()"
                 [suggestedDocumentsReady]="recoveryContentsReady()"
                 [aiRetryDelaysMs]="recoveryRetryDelays()"
-                [autoGenerateAi]="recoveryIsGuided() && form.type() !== 'PRACTICAL'"
+                [autoGenerateAi]="recoveryGenerates() && form.type() !== 'PRACTICAL'"
                 [autoOpenAi]="
-                  recoveryIsGuided() && !!recoveryGeneratedTitle() && step() === 'content'
+                  recoveryGenerates() && !!recoveryGeneratedTitle() && step() === 'content'
                 "
                 (aiRetryExhausted)="onRecoveryGenerationExhausted()"
                 (saved)="onContentSaved()"

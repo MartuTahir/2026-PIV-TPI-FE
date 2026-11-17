@@ -20,10 +20,12 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
+  recoveryJobIsPending,
   recoveryJobLabel,
   type RecoveryCandidate,
   type RecoveryJob,
   type RecoveryModality,
+  type RecoveryReviewRequest,
   type RecoveryRotationItem,
 } from '../../data-access/recovery/recovery.models';
 import { RecoveryStore } from '../../data-access/recovery/recovery.store';
@@ -58,8 +60,8 @@ export class RecoveryDrawerComponent {
   /** Whether the course has the platform AI on. */
   readonly aiEnabled = input(true);
 
-  /** A pending or draft recovery needs the review screen. */
-  readonly review = output<RecoveryJob>();
+  /** A pending recovery or a chosen draft needs the review screen. */
+  readonly review = output<RecoveryReviewRequest>();
   /** Without AI, "Nuevo desafío" opens the normal challenge-node creation. */
   readonly createChallengeNode = output<void>();
 
@@ -111,15 +113,24 @@ export class RecoveryDrawerComponent {
   }
 
   /** Opens the review screen for the job. */
-  reviewJob(job: RecoveryJob | undefined): void {
+  reviewJob(job: RecoveryJob | undefined, challengeId?: string): void {
     if (!job) return;
     this.open.set(false);
-    this.review.emit(job);
+    this.review.emit(challengeId ? { job, challengeId } : { job });
   }
 
-  /** A draft row: its job owns the review screen. */
+  /**
+   * A draft row opens that draft, not a new proposal of its job. When its job already finished
+   * (published or cancelled), a new job of the section takes it: the backend links the draft's
+   * candidate to the job that publishes it.
+   */
   reviewCandidate(candidate: RecoveryCandidate): void {
-    this.reviewJob(this.activeJobs().find(job => job.id === candidate.jobId));
+    const job = this.pool()?.jobs.find(candidateJob => candidateJob.id === candidate.jobId);
+    if (job && recoveryJobIsPending(job)) {
+      this.reviewJob(job, candidate.challengeId);
+      return;
+    }
+    this.store.newChallenge(this.sectionId(), next => this.reviewJob(next, candidate.challengeId));
   }
 
   /** "Nuevo desafío": con IA genera; sin IA abre la creación de nodo de desafío. */

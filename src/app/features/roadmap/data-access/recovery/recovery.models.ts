@@ -48,6 +48,15 @@ export interface RecoveryJob {
   readonly updatedAt: string;
 }
 
+/**
+ * A review the drawer asks the course to open: the job that saves and publishes it and, for a
+ * draft chosen in the drawer, the challenge to review instead of a new proposal.
+ */
+export interface RecoveryReviewRequest {
+  readonly job: RecoveryJob;
+  readonly challengeId?: string;
+}
+
 /** Desafío generado o manual del pool. */
 export interface RecoveryCandidate {
   readonly id: string;

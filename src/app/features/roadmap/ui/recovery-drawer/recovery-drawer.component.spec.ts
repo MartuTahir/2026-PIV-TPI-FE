@@ -3,7 +3,12 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import type { RecoveryPool } from '../../data-access/recovery/recovery.models';
+import type {
+  RecoveryCandidate,
+  RecoveryJob,
+  RecoveryPool,
+  RecoveryReviewRequest,
+} from '../../data-access/recovery/recovery.models';
 import { RecoveryStore } from '../../data-access/recovery/recovery.store';
 import { RecoveryDrawerComponent } from './recovery-drawer.component';
 
@@ -14,6 +19,7 @@ describe('RecoveryDrawerComponent — a failed read or action is told', () => {
   const error = signal<string | null>(null);
   const pools = signal<ReadonlyMap<string, RecoveryPool>>(new Map());
   const loadPool = vi.fn<(sectionId: string) => void>();
+  const newChallenge = vi.fn<(sectionId: string, onDone?: (job: RecoveryJob) => void) => void>();
   let fixture: ComponentFixture<RecoveryDrawerComponent>;
 
   function text(): string {
@@ -28,6 +34,7 @@ describe('RecoveryDrawerComponent — a failed read or action is told', () => {
     error.set(null);
     pools.set(new Map());
     loadPool.mockReset();
+    newChallenge.mockReset();
     await TestBed.configureTestingModule({
       imports: [RecoveryDrawerComponent],
       providers: [
@@ -38,7 +45,7 @@ describe('RecoveryDrawerComponent — a failed read or action is told', () => {
             error,
             loadPool,
             poolFor: (sectionId: string): RecoveryPool | undefined => pools().get(sectionId),
-            newChallenge: vi.fn(),
+            newChallenge,
             resume: vi.fn(),
             defer: vi.fn(),
           },
@@ -83,5 +90,66 @@ describe('RecoveryDrawerComponent — a failed read or action is told', () => {
     expect(query('generic-spinner')).toBeNull();
     expect(query('.recovery-block')).not.toBeNull();
     expect(text()).toContain('No se pudo completar la recuperación.');
+  });
+
+  describe('reviewing a draft', () => {
+    function job(id: string, status: RecoveryJob['status']): RecoveryJob {
+      return { id, sectionId: SECTION_ID, status, modality: 'THEORETICAL' } as RecoveryJob;
+    }
+
+    function draft(challengeId: string, jobId: string): RecoveryCandidate {
+      return {
+        id: 'candidate-' + challengeId,
+        challengeId,
+        type: 'THEORETICAL',
+        source: 'GENERATED',
+        status: 'DRAFT',
+        jobId,
+        createdAt: '2026-11-17T10:00:00Z',
+      };
+    }
+
+    function poolOf(jobs: RecoveryJob[], candidates: RecoveryCandidate[]): RecoveryPool {
+      return { sectionId: SECTION_ID, sectionName: 'Unidad 1', jobs, candidates, rotation: [] };
+    }
+
+    function reviews(): RecoveryReviewRequest[] {
+      const emitted: RecoveryReviewRequest[] = [];
+      fixture.componentInstance.review.subscribe(request => emitted.push(request));
+      return emitted;
+    }
+
+    it('opens each draft of the same job, not a new proposal of that job', () => {
+      const active = job('job-1', 'DRAFT_SAVED');
+      const first = draft('challenge-a', 'job-1');
+      const second = draft('challenge-b', 'job-1');
+      pools.set(new Map([[SECTION_ID, poolOf([active], [first, second])]]));
+      fixture.detectChanges();
+      const emitted = reviews();
+
+      fixture.componentInstance.reviewCandidate(first);
+      fixture.componentInstance.reviewCandidate(second);
+
+      expect(emitted).toEqual([
+        { job: active, challengeId: 'challenge-a' },
+        { job: active, challengeId: 'challenge-b' },
+      ]);
+      expect(newChallenge).not.toHaveBeenCalled();
+    });
+
+    it('gives the draft of a finished job a new job of the section', () => {
+      const finished = job('job-1', 'DONE');
+      const next = job('job-2', 'QUEUED');
+      const kept = draft('challenge-a', 'job-1');
+      pools.set(new Map([[SECTION_ID, poolOf([finished], [kept])]]));
+      newChallenge.mockImplementation((_sectionId, onDone) => onDone?.(next));
+      fixture.detectChanges();
+      const emitted = reviews();
+
+      fixture.componentInstance.reviewCandidate(kept);
+
+      expect(newChallenge).toHaveBeenCalledWith(SECTION_ID, expect.any(Function));
+      expect(emitted).toEqual([{ job: next, challengeId: 'challenge-a' }]);
+    });
   });
 });

@@ -34,6 +34,11 @@ export class RecoveryStore {
   readonly pools = signal<ReadonlyMap<string, RecoveryPool>>(new Map());
   /** Una lectura de jobs está en curso. */
   readonly loading = signal(false);
+  /**
+   * The first read of the open cohort's jobs finished, with or without them. A review waits for
+   * it before deciding whether to generate: `generation-started` clears the job's proposal.
+   */
+  readonly jobsSettled = signal(false);
   /** Last failure of a recovery read or action, already translated; the drawer shows it. */
   readonly error = signal<string | null>(null);
 
@@ -49,6 +54,7 @@ export class RecoveryStore {
       if (!courseId || courseId === this.courseCohortId) return;
       this.courseCohortId = courseId;
       this.eventsConnected = false;
+      this.jobsSettled.set(false);
       this.reload();
     });
     this.destroyRef.onDestroy(() => this.events.disconnect());
@@ -108,9 +114,11 @@ export class RecoveryStore {
       next: jobs => {
         this.jobs.set(jobs);
         this.loading.set(false);
+        this.jobsSettled.set(true);
       },
       error: (error: unknown) => {
         this.loading.set(false);
+        this.jobsSettled.set(true);
         this.error.set(this.messageOf(error));
       },
     });
@@ -137,12 +145,13 @@ export class RecoveryStore {
    */
   beginGeneration(jobId: string): void {
     const job = this.jobs().find(candidate => candidate.id === jobId);
+    // An unknown job is never started: the backend would clear a proposal it may still hold.
     if (
-      job &&
-      job.status !== 'QUEUED' &&
-      job.status !== 'FAILED' &&
-      job.status !== 'EXHAUSTED' &&
-      job.status !== 'DEFERRED'
+      !job ||
+      (job.status !== 'QUEUED' &&
+        job.status !== 'FAILED' &&
+        job.status !== 'EXHAUSTED' &&
+        job.status !== 'DEFERRED')
     ) {
       return;
     }

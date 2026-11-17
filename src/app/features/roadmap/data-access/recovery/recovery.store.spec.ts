@@ -25,21 +25,29 @@ function backendFailure(): Error {
 describe('RecoveryStore — failures reach the teacher', () => {
   const pool = vi.fn<(sectionId: string) => Observable<RecoveryPool>>();
   const cancel = vi.fn<(jobId: string) => Observable<RecoveryJob>>();
+  const generationStarted = vi.fn<(jobId: string) => Observable<RecoveryJob>>();
+  const listJobs = vi.fn<(courseCohortId: string) => Observable<RecoveryJob[]>>();
+  const courseCohortId = signal('');
   let store: RecoveryStore;
   let fallback: string;
 
   beforeEach(() => {
     pool.mockReset().mockReturnValue(of(POOL));
     cancel.mockReset().mockReturnValue(of({ id: 'job-1', sectionId: 'section-1' } as RecoveryJob));
+    generationStarted
+      .mockReset()
+      .mockReturnValue(of({ id: 'job-1', sectionId: 'section-1' } as RecoveryJob));
+    listJobs.mockReset().mockReturnValue(of([]));
+    courseCohortId.set('');
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         RecoveryStore,
         {
           provide: RoadmapStore,
-          useValue: { courseCohortId: signal(''), reload: vi.fn(), refreshProgress: vi.fn() },
+          useValue: { courseCohortId, reload: vi.fn(), refreshProgress: vi.fn() },
         },
-        { provide: RecoveryService, useValue: { pool, cancel, listJobs: vi.fn(() => of([])) } },
+        { provide: RecoveryService, useValue: { pool, cancel, generationStarted, listJobs } },
         { provide: RecoveryEventsService, useValue: { connect: vi.fn(), disconnect: vi.fn() } },
         { provide: ToastService, useValue: { error: vi.fn(), show: vi.fn() } },
       ],
@@ -84,5 +92,70 @@ describe('RecoveryStore — failures reach the teacher', () => {
 
     store.cancel('job-1');
     expect(store.error()).toBeNull();
+  });
+});
+
+describe('RecoveryStore — opening a review never discards its proposal', () => {
+  const generationStarted = vi.fn<(jobId: string) => Observable<RecoveryJob>>();
+  const listJobs = vi.fn<(courseCohortId: string) => Observable<RecoveryJob[]>>();
+  const courseCohortId = signal('');
+  let store: RecoveryStore;
+
+  function job(status: RecoveryJob['status']): RecoveryJob {
+    return { id: 'job-1', sectionId: 'section-1', status } as RecoveryJob;
+  }
+
+  beforeEach(() => {
+    generationStarted.mockReset().mockReturnValue(of(job('GENERATING')));
+    listJobs.mockReset().mockReturnValue(of([]));
+    courseCohortId.set('');
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        RecoveryStore,
+        {
+          provide: RoadmapStore,
+          useValue: { courseCohortId, reload: vi.fn(), refreshProgress: vi.fn() },
+        },
+        {
+          provide: RecoveryService,
+          useValue: { generationStarted, listJobs, pool: vi.fn(() => of(POOL)) },
+        },
+        { provide: RecoveryEventsService, useValue: { connect: vi.fn(), disconnect: vi.fn() } },
+        { provide: ToastService, useValue: { error: vi.fn(), show: vi.fn() } },
+      ],
+    });
+    store = TestBed.inject(RecoveryStore);
+  });
+
+  it('does not start a job it has not read yet', () => {
+    store.beginGeneration('job-1');
+
+    expect(generationStarted).not.toHaveBeenCalled();
+  });
+
+  it('does not start a job whose proposal waits for review, and starts a queued one', () => {
+    store.jobs.set([job('READY_FOR_REVIEW')]);
+    store.beginGeneration('job-1');
+    expect(generationStarted).not.toHaveBeenCalled();
+
+    store.jobs.set([job('QUEUED')]);
+    store.beginGeneration('job-1');
+    expect(generationStarted).toHaveBeenCalledWith('job-1');
+  });
+
+  it('settles the jobs of the cohort once they are read, and again after a failure', () => {
+    expect(store.jobsSettled()).toBe(false);
+
+    courseCohortId.set('cohort-1');
+    TestBed.tick();
+    expect(listJobs).toHaveBeenCalledWith('cohort-1');
+    expect(store.jobsSettled()).toBe(true);
+
+    listJobs.mockReturnValue(throwError(backendFailure));
+    courseCohortId.set('cohort-2');
+    TestBed.tick();
+    expect(store.jobsSettled()).toBe(true);
+    expect(store.error()).not.toBeNull();
   });
 });

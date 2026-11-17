@@ -350,6 +350,6 @@
   [(open)]="recoveryOpen"
   [sectionId]="unit()?.id ?? ''"
   [aiEnabled]="aiEnabled()"
-  (review)="reviewRecovery($event)"
+  (review)="reviewRecovery($event.job, $event.challengeId)"
   (createChallengeNode)="createRecoveryChallenge()"
 />

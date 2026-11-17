@@ -19,6 +19,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, type UrlTree } from '@angular/router';
+import { forkJoin } from 'rxjs';
 
 import {
   GenericButton,
@@ -102,6 +103,7 @@ import type {
   Challenge,
   ChallengeDifficulty,
   ChallengeType,
+  ChallengeVersion,
   CreateChallengeRequest,
 } from '../../../challenges/types/challenge-response';
 import {
@@ -373,8 +375,17 @@ interface ReviewItem {
 }
 
 /** What is already saved, so a retry continues from the step that failed instead of repeating it. */
+/**
+ * What the page keeps of the challenge it saved or opened: a challenge created here, or the
+ * proposal of a recovery review, read from its catalog entry and its latest version.
+ */
+type SavedChallenge = Pick<
+  Challenge,
+  'id' | 'type' | 'status' | 'title' | 'description' | 'difficulty'
+>;
+
 interface Progress {
-  readonly challenge: Challenge | null;
+  readonly challenge: SavedChallenge | null;
   readonly practicalReady: boolean;
   readonly nodeId: string | null;
   /**
@@ -509,6 +520,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly recoveryJobId = input<string>();
   /** Resto de recuperaciones de una importación: `jobId:sectionId:MODALITY,...`. */
   readonly recoveryQueue = input<string>();
+  /** Query `recoveryChallengeId`: the draft chosen in the drawer, reviewed instead of a new one. */
+  readonly recoveryChallengeId = input<string>();
   /** Query `recoveryGenerate`: the guided recovery flow, which prefills the challenge from the unit. */
   readonly recoveryGenerate = input<string>();
   /** Query `recoveryType`: the modality the recovery batch chose for this unit. */
@@ -566,6 +579,41 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.recoveryJobId() ? [30_000, 120_000, 300_000] : [],
   );
   private recoveryGenerationReported = false;
+  /**
+   * How the review of a recovery job starts: waiting for the job, generating a new proposal, or
+   * reviewing one that already exists (the job's pending proposal or the draft chosen in the
+   * drawer). Nothing is generated while it waits, so opening a review never discards a proposal.
+   */
+  readonly recoveryStart = signal<'pending' | 'generate' | 'review'>('pending');
+  /** Challenge the review opens instead of generating one. */
+  readonly recoveryProposalId = signal<string | null>(null);
+  /** The guided review generates its proposal: the AI opens and runs only then. */
+  readonly recoveryGenerates = computed(
+    () => this.recoveryIsGuided() && this.recoveryStart() === 'generate',
+  );
+  private readonly decideRecoveryStart = effect(() => {
+    if (this.recoveryStart() !== 'pending') return;
+    const jobId = this.recoveryJobId();
+    const chosen = this.recoveryChallengeId();
+    if (!jobId) {
+      this.recoveryStart.set('generate');
+      return;
+    }
+    if (chosen) {
+      untracked(() => this.openRecoveryProposal(chosen));
+      return;
+    }
+    if (!this.recoveryStore.jobsSettled()) return;
+    const job = this.recoveryStore.jobs().find(candidate => candidate.id === jobId);
+    untracked(() => {
+      if (job?.status === 'READY_FOR_REVIEW' && job.currentChallengeId) {
+        this.openRecoveryProposal(job.currentChallengeId);
+        return;
+      }
+      this.recoveryStart.set('generate');
+      this.recoveryStore.beginGeneration(jobId);
+    });
+  });
   /**
    * Contents of the section the automatic recovery may use: its ready files, videos and links.
    * Repositories stay out of the automatic generation; the manual generator still lists them.
@@ -2418,10 +2466,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   ngOnInit(): void {
     if (!this.permissions.can('authorChallenges')) this.source.set('existing');
     if (this.recoveryOnly() === '1') this.livesMode.set('RECOVERY');
-    if (this.recoveryJobId()) {
-      this.recoveryGenerationReported = false;
-      this.recoveryStore.beginGeneration(this.recoveryJobId()!);
-    }
+    // The generation starts in `decideRecoveryStart`, once the job's state is known.
+    if (this.recoveryJobId()) this.recoveryGenerationReported = false;
     if (this.recoveryIsGuided()) {
       this.form.type.set(this.recoveryType() === 'PRACTICAL' ? 'PRACTICAL' : 'THEORETICAL');
       // The review is where the AI runs: the page opens on «Contenido» and the last step stays
@@ -3762,12 +3808,54 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   private restartRecoveryReview(modality: string): void {
     const target = this.router.parseUrl(this.router.url);
+    // The next review generates a new proposal: the draft chosen for this one stays behind.
+    const { recoveryChallengeId: _reviewed, ...queryParams } = target.queryParams;
     target.queryParams = {
-      ...target.queryParams,
+      ...queryParams,
       recoveryType: modality,
       recoveryAttempt: String(Date.now()),
     };
     this.reopenRecoveryReview(target);
+  }
+
+  /**
+   * Reviews a proposal that already exists: the composer opens it for editing, and saving or
+   * publishing works on that challenge instead of creating another one.
+   * @param challengeId proposal to review
+   */
+  private openRecoveryProposal(challengeId: string): void {
+    this.recoveryProposalId.set(challengeId);
+    this.recoveryStart.set('review');
+    const quiet = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    // The catalog entry carries the identity; the title and description live in the versions.
+    forkJoin({
+      catalog: this.challenges.getChallenge(challengeId, quiet),
+      versions: this.challenges.getChallengeVersions(challengeId, quiet),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ catalog, versions }) => {
+          const latest = versions.reduce<ChallengeVersion | undefined>(
+            (newest, version) =>
+              !newest || version.versionNumber > newest.versionNumber ? version : newest,
+            undefined,
+          );
+          const challenge: SavedChallenge = {
+            id: catalog.id,
+            type: catalog.type,
+            status: catalog.status,
+            title: latest?.title ?? '',
+            description: latest?.description ?? null,
+            difficulty: latest?.difficulty ?? this.form.difficulty(),
+          };
+          this.progress.update(progress => ({ ...progress, challenge }));
+          // The proposal names itself: the section's generated title is not written over it.
+          this.recoveryPrefilled = true;
+          if (challenge.title) this.form.title.set(challenge.title);
+          if (challenge.description) this.form.description.set(challenge.description);
+        },
+        error: () => this.fail(this.i18n.t('recovery.genericError')),
+      });
   }
 
   /**

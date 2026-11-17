@@ -50,6 +50,9 @@ import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadm
 import { InMemoryRoadmapAdapter } from '../../../roadmap/data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import type { RecoveryJob } from '../../../roadmap/data-access/recovery/recovery.models';
+import { RecoveryService } from '../../../roadmap/data-access/recovery/recovery.service';
+import { RecoveryStore } from '../../../roadmap/data-access/recovery/recovery.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
@@ -2335,6 +2338,30 @@ describe('CohortGeneralPageComponent', () => {
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('.recovery-hint')).toBeNull();
       expect(root.querySelector('generic-callout[data-recovery]')).toBeNull();
+    });
+
+    it('opens the first pending recovery once a resumed import finishes', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const pending = (id: string, sectionId: string): RecoveryJob =>
+        ({ id, sectionId, status: 'READY_FOR_REVIEW', modality: 'THEORETICAL' }) as RecoveryJob;
+      const jobs = [pending('job-1', 'section-1'), pending('job-2', 'section-2')];
+      vi.spyOn(TestBed.inject(RecoveryService), 'listJobs').mockReturnValue(of(jobs));
+      // Without a cohort open the store does not read; the jobs it already holds are the ones left.
+      TestBed.inject(RecoveryStore).jobs.set(jobs);
+
+      fixture.componentInstance.onResumedImportFinished();
+      fixture.detectChanges();
+
+      expect(navigate).toHaveBeenCalledWith(
+        ['/courses', mockCohort.id, 'general', 'challenge', 'new'],
+        expect.objectContaining({
+          queryParams: expect.objectContaining({
+            nodeUnitId: 'section-1',
+            recoveryJobId: 'job-1',
+            recoveryQueue: 'job-2:section-2:THEORETICAL',
+          }) as unknown,
+        }),
+      );
     });
   });
 });
