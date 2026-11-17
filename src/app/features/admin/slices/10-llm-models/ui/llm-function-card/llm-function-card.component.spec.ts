@@ -1,8 +1,14 @@
-import { Component, signal, TemplateRef, viewChild } from '@angular/core';
+import { ApplicationRef, Component, signal, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { of } from 'rxjs';
 
 import { GenericChatMessage, GenericSelectOption } from '@2026-p4-fe/ui';
 
+import { vi } from 'vitest';
+
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { FunctionModelsService } from '../../data-access/function-models.service';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   ANTHROPIC_CARD,
@@ -17,6 +23,7 @@ import {
 } from '../../data-access/function-models.models';
 import { FunctionChatState } from '../llm-chat-probe/llm-chat-probe.component';
 import { LlmFunctionCardComponent } from './llm-function-card.component';
+import { LlmFunctionPolicyComponent } from './llm-function-policy.component';
 
 const CHOICES = choicesOf(
   [GROQ_CARD, ANTHROPIC_CARD, ONNX_CARD],
@@ -415,8 +422,41 @@ describe('LlmFunctionCardComponent', () => {
     card.drawerOpen.set(true);
     fixture.detectChanges();
 
-    expect(text(host)).toContain('En uso');
-    expect(text(host)).toContain('ninguno');
+    // Nothing in use: the select says so instead of offering a bare placeholder.
+    expect(text(host)).toContain('Sin modelo asignado: elegí uno');
+    expect(text(host)).not.toContain('Elegí un modelo…');
+  });
+
+  it('platformEvaluatorSelectShowsTheModelInUse', () => {
+    const host = render('EVALUATOR', {
+      evaluator: {
+        activeLabel: 'claude-haiku-5-5 · Anthropic',
+        activeRef: 'p2|claude-haiku-5-5',
+        candidateId: null,
+        candidateLabel: null,
+      },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(card.selectValue()).toBe('p2|claude-haiku-5-5');
+    expect(card.dirty()).toBe(false);
+    // Picking the model in use again is not a candidate.
+    card.pick(0, 'p2|claude-haiku-5-5');
+    expect(card.draft().principal).toBeNull();
+    card.pick(0, 'p1|meta-llama/llama-guard-4-12b');
+    expect(card.dirty()).toBe(true);
+    expect(host.querySelector('.model-block h3.block-title')).toBeNull();
+  });
+
+  it('anInheritingAgentSaysWhoseModelItUsesInsteadOfAPlaceholder', () => {
+    render('AGENT', { inheritsFrom: 'TUTOR', inheritedLabel: 'Groq · llama-3.3-70b-versatile' });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(card.selectPlaceholder()).toBe(
+      'Usa el modelo del Tutor · Groq · llama-3.3-70b-versatile',
+    );
   });
 
   it('platformEvaluatorWithoutCandidateSavesAsCandidate', () => {
@@ -548,7 +588,7 @@ describe('LlmFunctionCardComponent', () => {
     expect(text(host)).toContain('OK · 210 ms');
   });
 
-  it('aSingleModelFunctionLooksLikeTheTutorChain_withOneBoxAndItsProbarInside', () => {
+  it('aSingleModelFunctionIsOneLabelledSelect_withItsProbarOnTheSameRow', () => {
     const probar = (host: HTMLElement): number =>
       Array.from(host.querySelectorAll('generic-button.tier-test-btn')).filter(button =>
         button.textContent?.includes('Probar'),
@@ -559,11 +599,12 @@ describe('LlmFunctionCardComponent', () => {
     card.drawerOpen.set(true);
     fixture.detectChanges();
 
-    // The title stays outside the box; the box holds the selector and its tests.
-    const boxes = Array.from(document.querySelectorAll('.tier-card'));
-    expect(boxes.length).toBe(1);
-    expect(boxes[0].querySelector('.tier-label')).toBeNull();
-    expect(document.querySelector('.tier-title .tier-label')?.textContent).toContain('Modelo');
+    // One "Modelo" label with the select under it, no framed box and no repeated heading.
+    expect(document.querySelectorAll('.tier-card').length).toBe(0);
+    expect(document.querySelector('.block-title')).toBeNull();
+    expect(document.querySelector('.model-field generic-select label')?.textContent).toContain(
+      'Modelo',
+    );
     expect(document.querySelector('.active-card')).toBeNull();
     expect(probar(host)).toBe(1);
 
@@ -745,6 +786,273 @@ describe('LlmFunctionCardComponent', () => {
 
       expect(text(host)).toContain('Pendiente de calibración del curso');
       expect(text(host)).not.toContain('Ir a Calibración');
+    });
+  });
+
+  describe('mode policy', () => {
+    const POLICY = {
+      function: 'TUTOR',
+      mode: 'ORGANIZATION',
+      fallbackToOrganization: true,
+      aiHoldHours: 72,
+      version: 1,
+      updatedAt: '2026-11-01T12:00:00Z',
+      isDefault: false,
+    } as const;
+    const IMPACT = {
+      function: 'MODERATOR',
+      mode: 'OFF',
+      coursesAffected: 12,
+      coursesWithoutTutor: 7,
+      dependentFunctions: [{ function: 'TUTOR', courses: 7 }],
+      teacherKeysAffected: 3,
+    };
+    let savePolicy: ReturnType<typeof vi.fn>;
+
+    function renderPolicy(
+      extra: Record<string, unknown>,
+      allowed = true,
+      key: FunctionSpec['key'] = 'TUTOR',
+    ): HTMLElement {
+      savePolicy = vi.fn(() => of({ ...POLICY, function: key }));
+      TestBed.configureTestingModule({
+        imports: [LlmFunctionCardComponent],
+        providers: [
+          provideSpanishI18n(),
+          {
+            provide: FunctionModelsService,
+            useValue: {
+              savePolicy,
+              policyImpact: vi.fn(() => of(IMPACT)),
+              policyHistoryResource: vi.fn(() => ({
+                value: (): never[] => [],
+                error: (): undefined => undefined,
+                isLoading: (): boolean => false,
+                reload: vi.fn(),
+              })),
+            },
+          },
+          { provide: PermissionsService, useValue: { can: (): boolean => allowed } },
+        ],
+      });
+      fixture = TestBed.createComponent(LlmFunctionCardComponent);
+      card = fixture.componentInstance;
+      fixture.componentRef.setInput('spec', spec(key));
+      fixture.componentRef.setInput('choices', CHOICES);
+      for (const [name, value] of Object.entries(extra)) {
+        fixture.componentRef.setInput(name, value);
+      }
+      card.openDrawer();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    const body = (): string => document.body.textContent?.replace(/\s+/g, ' ') ?? '';
+    const dialogButton = (label: string): HTMLButtonElement | undefined =>
+      Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find(b =>
+        b.textContent?.includes(label),
+      );
+    const policySection = (): LlmFunctionPolicyComponent =>
+      fixture.debugElement.query(By.directive(LlmFunctionPolicyComponent))
+        .componentInstance as LlmFunctionPolicyComponent;
+
+    it('showsThePolicySectionInTheDrawerWhenThePanelHandsOverThePolicy', () => {
+      renderPolicy({ policy: POLICY });
+
+      expect(body()).toContain('¿Quién paga el uso de IA?');
+      expect(document.querySelector('app-llm-function-policy')).not.toBeNull();
+    });
+
+    it('hasNoPolicySectionWithoutAPolicy', () => {
+      renderPolicy({});
+
+      expect(document.querySelector('app-llm-function-policy')).toBeNull();
+    });
+
+    it('hasNoPolicySectionInACourse', () => {
+      renderPolicy({ policy: POLICY, scopeKind: 'course' });
+
+      expect(document.querySelector('app-llm-function-policy')).toBeNull();
+    });
+
+    it('hidesThePolicyWithoutManageAiModels', () => {
+      renderPolicy({ policy: POLICY }, false);
+
+      expect(body()).not.toContain('¿Quién paga el uso de IA?');
+    });
+
+    it('savingOpensTheImpactDialogAndSavesWithTheAcknowledgement', () => {
+      renderPolicy({ policy: { ...POLICY, function: 'MODERATOR' } }, true, 'MODERATOR');
+      const section = policySection();
+      section.onMode('OFF');
+      section.reason.set('Sin presupuesto');
+
+      section.save();
+      TestBed.inject(ApplicationRef).tick();
+
+      expect(savePolicy).not.toHaveBeenCalled();
+      expect(dialogButton('Guardar el cambio')).toBeDefined();
+      Array.from(document.body.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))
+        .at(-1)!
+        .click();
+      TestBed.inject(ApplicationRef).tick();
+      dialogButton('Guardar el cambio')!.click();
+
+      expect(savePolicy).toHaveBeenCalledTimes(1);
+      const [fn, change] = savePolicy.mock.calls[0] as [
+        string,
+        { acknowledgeDependents?: boolean },
+      ];
+      expect(fn).toBe('MODERATOR');
+      expect(change.acknowledgeDependents).toBe(true);
+      expect(dialogButton('Guardar el cambio')).toBeUndefined();
+    });
+
+    it('cancellingTheImpactDialogSavesNothing', () => {
+      renderPolicy({ policy: POLICY });
+      const section = policySection();
+      section.onMode('OFF');
+      section.reason.set('Motivo');
+
+      section.save();
+      TestBed.inject(ApplicationRef).tick();
+      dialogButton('Volver')!.click();
+
+      expect(savePolicy).not.toHaveBeenCalled();
+      expect(section.saving()).toBe(false);
+    });
+
+    it('confirmChangeOpensTheDialogForTheFunctionAndMode', () => {
+      renderPolicy({ policy: POLICY });
+      const results: unknown[] = [];
+
+      card.confirmChange('TUTOR', 'OFF').subscribe(value => results.push(value));
+      TestBed.inject(ApplicationRef).tick();
+      dialogButton('Guardar el cambio')!.click();
+
+      expect(results).toEqual([{ confirmed: true, acknowledgeDependents: false }]);
+    });
+
+    it('theDrawerReadsModelThenWhoPaysWithNoStatusLine', () => {
+      renderPolicy({ policy: POLICY });
+      const model = document.querySelector('.model-block');
+      const policy = document.querySelector('app-llm-function-policy');
+
+      expect(document.querySelector('.policy-status-line')).toBeNull();
+      expect(document.body.textContent).not.toContain('respaldo sí');
+      expect(
+        model && policy && model.compareDocumentPosition(policy) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('theHistoryButtonSitsOnTheDrawerTitle', () => {
+      renderPolicy({ policy: POLICY });
+      const button = document.querySelector('.history-btn');
+
+      expect(button?.textContent?.trim()).toBe('Ver historial');
+      expect(document.querySelector('.drawer-tools')?.contains(button ?? null)).toBe(true);
+    });
+
+    it('theSaveIsOffWithoutChangesAndOnWithOne', () => {
+      renderPolicy({ policy: POLICY });
+      const saveButton = (): HTMLButtonElement | undefined =>
+        Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find(
+          b => b.textContent?.trim() === 'Guardar',
+        );
+
+      expect(saveButton()?.disabled).toBe(true);
+
+      policySection().onMode('OFF');
+      fixture.detectChanges();
+
+      expect(saveButton()?.disabled).toBe(false);
+    });
+
+    it('theDrawerSavesThePolicyAndClosesWhenOnlyThePolicyChanged', () => {
+      renderPolicy({ policy: POLICY });
+      const section = policySection();
+      section.onMode('OFF');
+      section.reason.set('Sin presupuesto');
+
+      card.save();
+      TestBed.inject(ApplicationRef).tick();
+      dialogButton('Guardar el cambio')!.click();
+
+      expect(savePolicy).toHaveBeenCalledTimes(1);
+      expect(card.drawerOpen()).toBe(false);
+    });
+
+    it('theModelWaitsForThePolicyWhenBothChanged', () => {
+      renderPolicy({ policy: POLICY });
+      const order: string[] = [];
+      savePolicy.mockImplementation(() => {
+        order.push('policy');
+        return of({ ...POLICY });
+      });
+      card.saveRequested.subscribe(() => order.push('model'));
+      card.pick(0, CHOICES[0].ref);
+      const section = policySection();
+      section.onMode('OFF');
+      section.reason.set('Motivo');
+
+      card.save();
+      TestBed.inject(ApplicationRef).tick();
+      expect(order).toEqual([]);
+
+      dialogButton('Guardar el cambio')!.click();
+
+      expect(order).toEqual(['policy', 'model']);
+    });
+
+    it('aCardSaysItsModeInWordsWithTheCapAndNoFallback', () => {
+      const host = renderPolicy({
+        saved: { principal: CHOICES[0].ref, backups: [] },
+        policy: {
+          ...POLICY,
+          mode: 'TEACHER_KEY_ONLY',
+          fallbackToOrganization: false,
+          fallbackCapUsd: 50,
+          fallbackCapPeriod: 'WEEK',
+        },
+      });
+
+      expect(text(host)).toContain('Key del docente · sin respaldo · tope 50 USD/semana');
+    });
+
+    it('aCardWithoutAnOrganizationModelSaysThereIsNoFallback', () => {
+      const host = renderPolicy({
+        policy: { ...POLICY, mode: 'TEACHER_KEY_ONLY', fallbackToOrganization: true },
+      });
+
+      expect(host.querySelector('.policy-line')?.textContent).toContain('sin respaldo');
+      expect(policySection().organizationServes()).toBe(false);
+    });
+
+    it('anOffFunctionSaysOffAndDimsItsModel', () => {
+      const host = renderPolicy({
+        policy: { ...POLICY, mode: 'OFF', fallbackToOrganization: false },
+      });
+
+      expect(host.querySelector('.policy-line')?.textContent).toContain('Apagada');
+      expect(host.querySelector('.model-row.dimmed')).not.toBeNull();
+    });
+
+    it('aScheduledChangeAddsAChipWithItsDate', () => {
+      const host = renderPolicy({
+        policy: {
+          ...POLICY,
+          pendingMode: 'OFF',
+          pendingEffectiveAt: '2026-11-18T12:00:00Z',
+        },
+      });
+
+      expect(text(host)).toContain('Pasa a Apagada el 18/11');
+    });
+
+    it('aFunctionWithoutAPolicySaysOrganization', () => {
+      const host = render('TUTOR');
+
+      expect(host.querySelector('.policy-line')?.textContent).toContain('Organización');
     });
   });
 });

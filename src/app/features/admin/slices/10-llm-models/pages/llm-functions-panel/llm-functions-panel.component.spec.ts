@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
@@ -30,6 +31,7 @@ import {
   CourseAssignment,
   CourseDeployment,
   EvaluatorDeployment,
+  FunctionPolicy,
 } from '../../data-access/function-models.models';
 import {
   ChatStreamEvent,
@@ -38,6 +40,7 @@ import {
   MAX_CHAT_MESSAGE_LENGTH,
 } from '../../data-access/chat-stream';
 import { FunctionModelsService } from '../../data-access/function-models.service';
+import { LlmFunctionCardComponent } from '../../ui/llm-function-card/llm-function-card.component';
 import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
 
 const COURSE: LlmScope = { kind: 'course', courseId: 'c1' };
@@ -48,6 +51,16 @@ const problem = (status: number): ApiError =>
     { type: 'about:blank', title: 'x', status, detail: 'x', instance: '/x', requestId: 'r1' },
     null,
   );
+
+const TUTOR_POLICY: FunctionPolicy = {
+  function: 'TUTOR',
+  mode: 'TEACHER_KEY_ONLY',
+  fallbackToOrganization: true,
+  aiHoldHours: 72,
+  version: 2,
+  updatedAt: '2026-11-01T12:00:00Z',
+  isDefault: false,
+};
 
 describe('LlmFunctionsPanelComponent', () => {
   let fixture: ComponentFixture<LlmFunctionsPanelComponent>;
@@ -88,6 +101,10 @@ describe('LlmFunctionsPanelComponent', () => {
       overrides: fakeHttpResource([
         { function: 'TUTOR', courseCohortId: 'c1', activationState: 'ACTIVE' },
       ]),
+      policies: fakeHttpResource<readonly FunctionPolicy[]>([
+        TUTOR_POLICY,
+        { ...TUTOR_POLICY, function: 'MODERATOR', mode: 'OFF' },
+      ]),
       assignments: fakeHttpResource(course.assignments ?? []),
       deployments: fakeHttpResource(course.deployments ?? []),
     };
@@ -109,6 +126,13 @@ describe('LlmFunctionsPanelComponent', () => {
       activeEvaluatorResource: vi.fn(() => resources['active']),
       evaluatorCandidateResource: vi.fn(() => resources['candidate']),
       overridesResource: vi.fn(() => resources['overrides']),
+      policiesResource: vi.fn(() => resources['policies']),
+      policyHistoryResource: vi.fn(() => ({
+        value: (): never[] => [],
+        error: (): undefined => undefined,
+        isLoading: (): boolean => false,
+        reload: vi.fn(),
+      })),
       courseAssignmentsResource: vi.fn(() => resources['assignments']),
       courseDeploymentsResource: vi.fn(() => resources['deployments']),
       saveTutor: vi.fn(() => of({})),
@@ -156,7 +180,7 @@ describe('LlmFunctionsPanelComponent', () => {
         {
           provide: PermissionsService,
           useValue: {
-            can: (flag: string) =>
+            can: (flag: string): boolean =>
               flag === 'viewAiCalibration' ? canReadCalibration : canWriteCatalog,
           },
         },
@@ -479,7 +503,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
     expect(host.textContent).not.toContain('Evaluador Práctico');
     const moderator = host.querySelector('app-chat-moderation-card');
-    expect(moderator?.nextElementSibling?.textContent).toContain('RAG');
+    expect(moderator?.nextElementSibling?.textContent).toContain('Búsqueda en el material');
   });
 
   it('thePracticalGeneratorWithoutModel_showsItsCardEmpty', () => {
@@ -1565,7 +1589,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.courseState('EVALUATOR')?.pending).toBe(true);
     panel.save('EVALUATOR', { principal: 'platform|d1', backups: [] });
     expect(toast.success).toHaveBeenCalledWith(
-      'Evaluador Tutor actualizado',
+      'Evaluador del trabajo con el tutor actualizado',
       'Queda pendiente de la calibración del curso.',
     );
   });
@@ -1653,5 +1677,54 @@ describe('LlmFunctionsPanelComponent', () => {
     pending.next({ latencyMs: 1, models: [{ modelId: 'old', displayName: 'Old', kind: 'chat' }] });
     pending.complete();
     expect(panel.discovered()).toEqual({});
+  });
+
+  describe('mode policy', () => {
+    const cardOf = (_host: HTMLElement, fn: string): LlmFunctionCardComponent =>
+      fixture.debugElement
+        .queryAll(By.directive(LlmFunctionCardComponent))
+        .map(d => d.componentInstance as LlmFunctionCardComponent)
+        .find(card => card.key() === fn)!;
+
+    it('readsThePoliciesOnlyForAnAdminWithManageAiModelsOnThePlatform', () => {
+      render();
+      const when = (models['policiesResource'].mock.calls[0] as [() => boolean])[0];
+      expect(when()).toBe(true);
+
+      canWriteCatalog = false;
+      expect(when()).toBe(false);
+      canWriteCatalog = true;
+    });
+
+    it('handsEachCardItsOwnPolicy_andNullWhenTheFunctionHasNone', () => {
+      const host = render();
+
+      expect(cardOf(host, 'TUTOR').policy()).toEqual(TUTOR_POLICY);
+      expect(cardOf(host, 'MODERATOR').policy()?.mode).toBe('OFF');
+      expect(cardOf(host, 'EMBEDDING').policy()).toBeNull();
+    });
+
+    it('doesNotHandOverPoliciesInACourse', () => {
+      const host = render(COURSE);
+
+      expect(cardOf(host, 'TUTOR').policy()).toBeNull();
+      expect(panel.policyOf('TUTOR')).toBeNull();
+    });
+
+    it('doesNotHandOverPoliciesWhenTheyFailedToLoad', () => {
+      const host = render();
+      resources['policies'].error.set(new Error('boom'));
+      fixture.detectChanges();
+
+      expect(cardOf(host, 'TUTOR').policy()).toBeNull();
+    });
+
+    it('readsThePoliciesAgainWhenACardChangesOne', () => {
+      const host = render();
+
+      cardOf(host, 'TUTOR').policyChanged.emit({ ...TUTOR_POLICY, mode: 'OFF' });
+
+      expect(resources['policies'].reload).toHaveBeenCalledTimes(1);
+    });
   });
 });

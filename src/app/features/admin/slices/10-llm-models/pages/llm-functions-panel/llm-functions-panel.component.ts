@@ -81,6 +81,7 @@ import {
   holds,
   isUnassigned,
   FUNCTIONS,
+  FunctionPolicy,
   FunctionSpec,
   LlmFunction,
   MAX_MODELS_PER_PROVIDER,
@@ -292,6 +293,10 @@ export class LlmFunctionsPanelComponent {
     () => this.isGlobal() && this.permissions.can('viewAiCalibration'),
   );
   readonly overrides = this.models.overridesResource(this.isGlobal);
+  /** Mode policy of every function: only the platform scope and an admin with `manageAiModels`. */
+  readonly policies = this.models.policiesResource(
+    () => this.isGlobal() && this.permissions.can('manageAiModels'),
+  );
   /** The classifiers assigned to the chat moderation; none until an admin picks them. */
   readonly chatModerationChain = this.models.chatModerationChainResource(this.isGlobal);
   readonly chatModerationBusy = signal(false);
@@ -593,6 +598,22 @@ export class LlmFunctionsPanelComponent {
    * @param fn a function
    * @returns how many courses override it
    */
+  /**
+   * @param fn a function
+   * @returns its policy for the card, or null in a course, without `manageAiModels` or while loading
+   */
+  policyOf(fn: LlmFunction): FunctionPolicy | null {
+    if (this.isCourse() || this.policies.error()) {
+      return null;
+    }
+    return this.policies.value().find(policy => policy.function === fn) ?? null;
+  }
+
+  /** A card saved or cancelled a policy: read them again so every card shows the stored one. */
+  onPolicyChanged(): void {
+    this.policies.reload();
+  }
+
   overridesOf(fn: LlmFunction): number {
     if (this.isCourse() || this.overrides.error()) return 0;
     return this.overrides.value().filter(item => item.function === fn).length;
