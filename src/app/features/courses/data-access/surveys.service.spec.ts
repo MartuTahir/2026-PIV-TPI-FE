@@ -120,6 +120,17 @@ describe('SurveysService', () => {
     expect(service.pendingSurveys()).toEqual([]);
   });
 
+  it('ignores a check that answers after a session reset', () => {
+    service.refreshPendingSurveys(50).subscribe();
+    const late = httpMock.expectOne('/api/course/students/me/pending-surveys');
+
+    resetSessionState();
+    late.flush([{ survey_id: 's-1', cohort_id: 'c-1', subject_name: 'X', title: 'T' }]);
+
+    expect(service.pendingSurveys()).toEqual([]);
+    expect(service.pendingSurveysKnown()).toBe(false);
+  });
+
   it('does not know the pending surveys after a failed read', () => {
     service.refreshPendingSurveys().subscribe({ error: () => undefined });
     httpMock
@@ -151,6 +162,22 @@ describe('SurveysService', () => {
 
       httpMock.expectOne('/api/course/students/me/pending-surveys').flush([found]);
       expect(results).toHaveLength(1);
+    });
+
+    it('does not emit a check that answers after a session reset', () => {
+      const results: PendingSurvey[][] = [];
+      let completed = false;
+      service.watchForNewPendingSurveys(60).subscribe({
+        next: value => results.push(value),
+        complete: () => (completed = true),
+      });
+      const late = httpMock.expectOne('/api/course/students/me/pending-surveys');
+
+      resetSessionState();
+      late.flush([found]);
+
+      expect(results).toEqual([]);
+      expect(completed).toBe(true);
     });
 
     it('completes in silence when the check fails', () => {
