@@ -28649,6 +28649,7 @@
     },
     "audience": {
       "all": "All students",
+      "hidden": "No students (hidden)",
       "someGroups": "Groups: {{ count }}",
       "field": "Who sees it",
       "allLabel": "All the students of the course",
