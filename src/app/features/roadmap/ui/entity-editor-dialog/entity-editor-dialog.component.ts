@@ -2308,6 +2308,10 @@ export class EntityEditorDialogComponent implements OnInit {
       this.externalError.set(this.i18n.t('courses.content.youtube.notAVideoBody'));
       return;
     }
+    if (this.externalResourceType() === 'VIDEO_EXTERNAL' && parseYouTubeUrl(url).kind !== 'video') {
+      this.externalError.set(this.i18n.t('entityEditor.externalVideoYouTubeError'));
+      return;
+    }
     this.externalResourceType.set(resolution.type);
     this.externalUrl.set(resolution.url);
 

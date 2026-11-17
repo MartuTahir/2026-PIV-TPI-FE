@@ -20405,7 +20405,7 @@
         "step1": "Un alumno queda en alerta cuando sus faltas llegan al límite del curso, medido en cantidad de faltas o en porcentaje de clases.",
         "step2": "El límite empieza en 3 faltas y se cambia en la configuración de asistencias.",
         "step3": "La observación que escribís en cada alerta la ve el alumno.",
-        "staff": "Salta cuando las faltas llegan al límite del curso (cantidad o porcentaje); empieza en 3 y se cambia en la configuración. El alumno ve tu observación."
+        "staff": "La alerta se activa cuando las faltas llegan al límite del curso, por cantidad o porcentaje. El límite empieza en 3 y se cambia en la configuración. El alumno ve tu observación."
       },
       "studentAttendanceHistory": {
         "title": "Estados y alerta de faltas",
@@ -21830,13 +21830,13 @@
       "types": {
         "FILE": "Archivo",
         "LINK": "Enlace",
-        "VIDEO_EXTERNAL": "Video externo",
+        "VIDEO_EXTERNAL": "Video",
         "GITHUB_REPO": "Repositorio de GitHub"
       },
       "youtube": {
         "switchedTitle": "Detectamos un enlace de YouTube",
-        "switchedBody": "Lo publicamos como Video externo para que el tutor pueda leer la transcripción. El título y el enlace no cambian.",
-        "switchedAdjustedBody": "Lo publicamos como Video externo para que el tutor pueda leer la transcripción. El título no cambia y reescribimos el enlace al formato youtube.com/watch para que el tutor pueda procesarlo.",
+        "switchedBody": "Lo publicamos como Video para que el alumno pueda verlo en el reproductor integrado. El título y el enlace no cambian.",
+        "switchedAdjustedBody": "Lo publicamos como Video para que el alumno pueda verlo en el reproductor integrado. El título no cambia y reescribimos el enlace al formato youtube.com/watch.",
         "notAVideoTitle": "Ese enlace de YouTube no es un video",
         "notAVideoBody": "Pegá el enlace de un video (youtube.com/watch?v=…, youtu.be/… o un Short). La página principal, un canal o una lista no se pueden indexar."
       },
@@ -22011,7 +22011,7 @@
       "urlPlaceholder": "https://…",
       "type": "Tipo de recurso",
       "videoTypeOption": "Video externo (YouTube)",
-      "videoTypeHint": "Enlace de YouTube con vista previa y transcripción.",
+      "videoTypeHint": "Enlace de YouTube con vista previa.",
       "chooseFile": "Elegir archivo",
       "dropOrSelect": "Arrastrá y soltá un archivo aquí, o",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG o WEBP. Máximo 20 MB.",
@@ -27572,6 +27572,7 @@
     },
     "material": {
       "FILE": "Archivo",
+      "video": "Video",
       "other": "Material complementario",
       "LINK": "Enlace",
       "GITHUB_REPO": "Repositorio de GitHub",
@@ -28282,7 +28283,7 @@
     "materialSourceLink": "Enlace",
     "materialSourceLinkHint": "Una página web (que no sea de YouTube) que el alumno abre en otra pestaña.",
     "materialSourceVideo": "Video externo",
-    "materialSourceVideoHint": "Enlace de YouTube con vista previa y transcripción.",
+    "materialSourceVideoHint": "Enlace de YouTube con vista previa.",
     "singleResourceLimitTitle": "Ya hay contenido vinculado",
     "singleResourceLimit": "Cada contenido teórico admite un solo archivo o recurso. Eliminá el actual antes de agregar otro.",
     "externalResourceSubtitle": "El recurso se publicará en esta sección.",
@@ -28290,6 +28291,7 @@
     "externalResourceUrl": "URL",
     "externalResourceUrlPlaceholder": "https://…",
     "externalResourceError": "Ingresá una URL válida (http o https).",
+    "externalVideoYouTubeError": "Para publicar un video, pegá un enlace de YouTube válido. Si es otro sitio, elegí «Enlace».",
     "linkedResourceMark": "Recurso enlazado",
     "linkedResourceToast": "Recurso enlazado con éxito",
     "missingResourceTitle": "No encontramos el recurso nuevo",

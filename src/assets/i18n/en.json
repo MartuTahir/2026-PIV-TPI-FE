@@ -20405,7 +20405,7 @@
         "step1": "A student is on alert when their absences reach the course limit, measured as a number of absences or a percentage of classes.",
         "step2": "The limit starts at 3 absences and is changed in the attendance settings.",
         "step3": "The note you write on each alert is shown to the student.",
-        "staff": "Triggers when absences reach the course limit (number or percentage); it starts at 3 and is changed in settings. The student sees your note."
+        "staff": "The alert activates when absences reach the course limit, by count or percentage. The limit starts at 3 and can be changed in settings. The student sees your note."
       },
       "studentAttendanceHistory": {
         "title": "Attendance statuses and absence alert",
@@ -21830,13 +21830,13 @@
       "types": {
         "FILE": "File",
         "LINK": "Link",
-        "VIDEO_EXTERNAL": "External video",
+        "VIDEO_EXTERNAL": "Video",
         "GITHUB_REPO": "GitHub repository"
       },
       "youtube": {
         "switchedTitle": "We detected a YouTube link",
-        "switchedBody": "We publish it as External video so the tutor can read the transcript. The title and the link stay the same.",
-        "switchedAdjustedBody": "We publish it as External video so the tutor can read the transcript. The title stays the same, and we rewrote the link in the youtube.com/watch format so the tutor can process it.",
+        "switchedBody": "We publish it as Video so the student can watch it in the embedded player. The title and link stay the same.",
+        "switchedAdjustedBody": "We publish it as Video so the student can watch it in the embedded player. The title stays the same, and we rewrite the link in the youtube.com/watch format.",
         "notAVideoTitle": "That YouTube link is not a video",
         "notAVideoBody": "Paste a video link (youtube.com/watch?v=…, youtu.be/… or a Short). The home page, a channel or a playlist cannot be indexed."
       },
@@ -22011,7 +22011,7 @@
       "urlPlaceholder": "https://…",
       "type": "Resource type",
       "videoTypeOption": "External video (YouTube)",
-      "videoTypeHint": "YouTube link with preview and transcript.",
+      "videoTypeHint": "YouTube link with preview.",
       "chooseFile": "Choose file",
       "dropOrSelect": "Drag and drop a file here, or",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG or WEBP. Up to 20 MB.",
@@ -27572,6 +27572,7 @@
     },
     "material": {
       "FILE": "File",
+      "video": "Video",
       "other": "Additional material",
       "LINK": "Link",
       "GITHUB_REPO": "GitHub repository",
@@ -28282,7 +28283,7 @@
     "materialSourceLink": "Link",
     "materialSourceLinkHint": "A web page (not from YouTube) that the student opens in another tab.",
     "materialSourceVideo": "External video",
-    "materialSourceVideoHint": "YouTube link with preview and transcript.",
+    "materialSourceVideoHint": "YouTube link with preview.",
     "singleResourceLimitTitle": "Content is already linked",
     "singleResourceLimit": "Each theoretical content item allows only one file or resource. Remove the current one before adding another.",
     "externalResourceSubtitle": "The resource will be published in this section.",
@@ -28290,6 +28291,7 @@
     "externalResourceUrl": "URL",
     "externalResourceUrlPlaceholder": "https://…",
     "externalResourceError": "Enter a valid URL (http or https).",
+    "externalVideoYouTubeError": "To publish a video, paste a valid YouTube link. For another site, choose “Link”.",
     "linkedResourceMark": "Resource linked",
     "linkedResourceToast": "Resource linked successfully",
     "missingResourceTitle": "We could not find the new resource",

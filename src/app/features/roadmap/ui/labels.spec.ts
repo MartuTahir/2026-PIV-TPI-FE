@@ -43,6 +43,7 @@ describe('SELECTABLE_BIOMES', () => {
 describe('materialTypeLabel', () => {
   it('names the known types and gives an unknown one a neutral name', () => {
     expect(materialTypeLabel(i18n, 'FILE')).toBe('Archivo');
+    expect(materialTypeLabel(i18n, 'VIDEO_EXTERNAL')).toBe('Video');
     expect(materialTypeLabel(i18n, 'GITHUB_REPO')).toBe('Repositorio de GitHub');
     expect(materialTypeLabel(i18n, 'WEIRD')).toBe('Material complementario');
   });
