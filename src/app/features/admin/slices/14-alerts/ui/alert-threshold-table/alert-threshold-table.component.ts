@@ -117,7 +117,7 @@ export class AlertThresholdTableComponent {
     return [
       { key: 'indicator', header: this.i18n.t(`${KEYS}.columns.indicator`), sortable: true },
       { key: 'scope', header: this.i18n.t(`${KEYS}.columns.scope`), sortable: true },
-      { key: 'range', header: this.i18n.t(`${KEYS}.columns.range`), sortable: true },
+      { key: 'range', header: this.i18n.t(`${KEYS}.columns.range`) },
       { key: 'status', header: this.i18n.t(`${KEYS}.columns.status`), sortable: true },
     ];
   });

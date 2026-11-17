@@ -2460,6 +2460,20 @@ describe('SystemSettingsPageComponent', () => {
       expect(preview()).toMatch(/Tipo de gráfico predeterminado\s*Torta/);
       expect(element.textContent).toContain('No hay cambios sin guardar.');
     });
+
+    it('opens viewMode group automatically when backend rejects SYS-09', async () => {
+      choose(chartTypeSelect(), 'bar');
+      vi.spyOn(settings, 'update').mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 400, error: { key: 'SYS-09' } })),
+      );
+
+      await submit();
+
+      const viewModeToggle = element.querySelector<HTMLButtonElement>(
+        'fieldset[data-settings-group="viewMode"] h2 button[aria-expanded]',
+      )!;
+      expect(viewModeToggle.getAttribute('aria-expanded')).toBe('true');
+    });
   });
 
   it('maps each failed save to the message the admin can act on', () => {
