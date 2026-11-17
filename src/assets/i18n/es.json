@@ -2165,6 +2165,53 @@
         "HIT_LIMITS": "Tropezaste {{ count }} veces con los límites del asistente. Revisá qué permite este ejercicio para sacarle más provecho.",
         "NO_AI_USED": "No usaste el asistente en este intento."
       }
+    },
+    "package": {
+      "title": "Paquete de entrega",
+      "commit": "Commit de la entrega",
+      "commitSummary": "Commit {{ sha }}",
+      "tests": "Pruebas",
+      "testsSummary": "{{ passed }} de {{ total }} pruebas",
+      "failed": "Fallidas",
+      "skipped": "Omitidas",
+      "testsNote": "Solo mostramos el resumen que informa la entrega: las pruebas no se ejecutan desde acá.",
+      "summaryFallback": "Detalle de la entrega congelada",
+      "desktopSummary": "Ejecución en Desktop",
+      "notAvailable": "—",
+      "loading": "Cargando el paquete de la entrega...",
+      "errorTitle": "No pudimos cargar el paquete de la entrega",
+      "errorBody": "El detalle de la entrega no está disponible. Podés seguir revisando el código y la corrección.",
+      "emptyTitle": "Todavía no hay una entrega para revisar",
+      "emptyBody": "Cuando el alumno entregue, el paquete de revisión va a estar disponible acá.",
+      "desktop": {
+        "title": "Ejecución en la app de escritorio",
+        "action": "Ver ejecución",
+        "actionHint": "Abre la entrega en la app de escritorio con un código de un solo uso. La ejecución no se abre en el navegador.",
+        "actionInSentence": "Abrir la ejecución",
+        "preparing": "Preparando la ejecución...",
+        "preparingHint": "Estamos generando el código para abrir la entrega en la app.",
+        "readyBody": "Intentamos abrir la app de escritorio. Si no se abrió, ejecutá el comando de abajo o usá «Abrir Desktop» con el código.",
+        "codeLabel": "Código de un solo uso",
+        "copy": "Copiar el código",
+        "copied": "Código copiado",
+        "copyFailed": "No se pudo copiar el código",
+        "validity": "Vence en",
+        "countdownLabel": "Tiempo del código",
+        "open": "Abrir Desktop",
+        "download": "Descargar la entrega",
+        "helpTitle": "¿No se abrió la app?",
+        "helpHint": "Ejecutá el comando de tu sistema: descarga la app Desktop y abre esta revisión con el código ya cargado.",
+        "helpUnavailable": "El lanzador de la app todavía no está publicado. Mientras tanto, podés revisar la entrega desde este panel.",
+        "regenerate": "Generar otro código",
+        "expiredTitle": "El código venció",
+        "expiredBody": "Generá otro código para volver a abrir la ejecución.",
+        "errorTitle": "No pudimos preparar la ejecución",
+        "announcementReady": "Código de ejecución listo.",
+        "announcementExpired": "El código de ejecución venció."
+      },
+      "errors": {
+        "generic": "Volvé a intentarlo en unos minutos."
+      }
     }
   },
   "challengeForm": {
@@ -34054,13 +34101,6 @@
         "step2": "La vista previa muestra solo el enunciado y las opciones de respuesta, sin exponer las respuestas correctas.",
         "step3": "Si el autor modificó el contenido después de compartirlo, las preguntas se ocultan hasta que vuelva a publicar el desafío.",
         "staff": "Preguntas que ve el alumno en la versión compartida, sin las respuestas correctas. Si el autor cambia el contenido, se ocultan hasta republicar."
-      },
-      "studentAttempts": {
-        "title": "Intentos de alumnos",
-        "step1": "Muestra el registro de todos los intentos iniciados y entregados por los estudiantes en este desafío.",
-        "step2": "Detalla el resultado obtenido, el tiempo empleado, el número de intento y las fechas de apertura y entrega.",
-        "step3": "Usá el buscador y el selector de estado para encontrar alumnos por nombre o legajo y filtrar según el resultado de la entrega.",
-        "staff": "Registro de los intentos iniciados y entregados por los estudiantes: resultado, tiempo, número de intento y fechas. Se filtra por nombre o legajo y por estado."
       }
     },
     "descriptionShownAsText": "El enunciado se muestra sin formato porque no pasó la verificación de seguridad. Avisale a tu docente."
@@ -34509,120 +34549,6 @@
     },
     "limitOtherTimeout": "Otro tiempo límite",
     "limitOtherMemory": "Otra memoria límite"
-  },
-  "studentAttempts": {
-    "manageInTracking": "Gestionar intentos (anular)",
-    "title": "Intentos por alumno",
-    "noun": "intentos",
-    "loadingAttempts": "Cargando intentos de los alumnos...",
-    "filterResultsAnnouncement": "{{ count }} intentos encontrados",
-    "courseLabel": "Curso",
-    "challengeIdLabel": "ID del desafío",
-    "filtersLabel": "Filtros y búsqueda de intentos",
-    "searchPlaceholder": "Buscar por nombre o legajo...",
-    "unknownStudent": "Alumno desconocido",
-    "unnamedCourse": "Curso sin nombre",
-    "legajo": "Legajo",
-    "versionAria": "Versión {{ version }}",
-    "namesUnavailableTitle": "Nombres no disponibles",
-    "namesUnavailableMessage": "No pudimos cargar la nómina del curso, así que algunos alumnos aparecen sin nombre. Los intentos se muestran igual.",
-    "enrollmentsUnavailableTitle": "Alumnos inscriptos no disponibles",
-    "enrollmentsUnavailableMessage": "No pudimos consultar los alumnos inscriptos en este curso. Reintentá la consulta.",
-    "rosterUnavailableTitle": "Padrón no disponible",
-    "rosterUnavailableMessage": "No pudimos obtener el padrón de alumnos del curso. Reintentá la carga.",
-    "late": "Entrega tardía",
-    "baseScoreAbbr": "base: {{ score }}",
-    "durationMinutes": "{{ count }} min",
-    "tableAriaLabel": "Tabla de intentos por alumno",
-    "noAttemptsTitle": "No se encontraron intentos",
-    "noAttemptsDescription": "No hay intentos registrados para los filtros seleccionados.",
-    "selectCoursePlaceholder": "Seleccionar curso...",
-    "selectCoursePromptTitle": "Seleccioná un curso",
-    "selectCoursePromptDescription": "Elegí uno de los cursos asignados para ver el seguimiento de intentos de los estudiantes.",
-    "noCoursesAssigned": "Sin cursos asignados",
-    "noCoursesAssignedTitle": "Desafío sin cursos asignados",
-    "noCoursesAssignedDescription": "Este desafío todavía no fue asignado a ningún curso.",
-    "modal": {
-      "title": "Seleccionar curso",
-      "subtitle": "Elige el curso para consultar los intentos del desafío",
-      "close": "Cerrar",
-      "challengeLabel": "Desafío",
-      "loadError": "Error al cargar los cursos asignados",
-      "errorTitle": "Error",
-      "loadingCohorts": "Cargando cursos...",
-      "noCoursesTitle": "Sin cursos asignados",
-      "noCoursesMessage": "No tienes cursos asignados con permisos docentes.",
-      "selectCourseLabel": "Curso",
-      "selectCoursePlaceholder": "Selecciona un curso",
-      "manualCourseIdLabel": "ID del curso",
-      "manualCourseIdPlaceholder": "Código del curso",
-      "switchToSelect": "Volver a la lista de cursos",
-      "switchToManual": "Cargar el ID manualmente",
-      "cancel": "Cancelar",
-      "confirm": "Ver intentos"
-    },
-    "filters": {
-      "statusLabel": "Filtrar por estado",
-      "allStatuses": "Todos los estados"
-    },
-    "filterStatuses": {
-      "ALL": "Todos los estados",
-      "PASSED": "Aprobado",
-      "NOT_PASSED": "No aprobado",
-      "AWAITING_CORRECTION": "Esperando corrección",
-      "STARTED": "En curso",
-      "CLOSED": "Cerrado"
-    },
-    "closureReasons": {
-      "CANCELLED": "Anulado",
-      "EXPIRED": "Vencido",
-      "TIMEOUT": "Tiempo agotado",
-      "ABANDONED": "Abandonado"
-    },
-    "statuses": {
-      "PROVISIONING": "En curso",
-      "STARTED": "En curso",
-      "SUBMITTED": "Esperando corrección",
-      "EVALUATING": "Esperando corrección",
-      "COMPLETED": "Aprobado",
-      "PENDING_MANUAL": "Esperando corrección",
-      "FAILED": "Cerrado",
-      "CLOSED": "Cerrado",
-      "PASSED": "Aprobado",
-      "NOT_PASSED": "No aprobado",
-      "AWAITING_CORRECTION": "Esperando corrección",
-      "CLOSED_WITHOUT_RESULT": "Cerrado"
-    },
-    "verdicts": {
-      "PASSED": "Aprobado",
-      "FAILED": "Desaprobado",
-      "PENDING": "Pendiente",
-      "CLOSED_EXTRAORDINARY": "Cierre extraordinario"
-    },
-    "dates": {
-      "opened": "Apertura",
-      "submitted": "Entrega",
-      "started": "Apertura",
-      "finished": "Entrega"
-    },
-    "columns": {
-      "student": "Alumno",
-      "attemptNumber": "Intento",
-      "status": "Estado",
-      "score": "Calificación",
-      "verdict": "Veredicto",
-      "duration": "Duración",
-      "dates": "Fechas"
-    },
-    "errors": {
-      "title": "No pudimos cargar los intentos",
-      "forbidden": "No tenés permisos para consultar los intentos de este curso. Pedí acceso al titular del curso o a un administrador.",
-      "notFound": "No encontramos el desafío o el curso. Volvé al catálogo de desafíos para continuar.",
-      "serviceUnavailable": "Volvé a intentarlo en unos minutos.",
-      "network": "Revisá tu conexión y volvé a intentarlo.",
-      "generic": "Volvé a intentarlo en unos minutos.",
-      "sessionExpired": "Tu sesión ha vencido. Iniciá sesión nuevamente para consultar los intentos de los estudiantes."
-    }
   },
   "courseSwitcher": {
     "label": "Curso",

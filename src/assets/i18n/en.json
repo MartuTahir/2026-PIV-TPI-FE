@@ -2165,6 +2165,53 @@
         "HIT_LIMITS": "You ran into the assistant limits {{ count }} times. Check what this exercise allows to get more out of it.",
         "NO_AI_USED": "You did not use the assistant in this attempt."
       }
+    },
+    "package": {
+      "title": "Delivery package",
+      "commit": "Submission commit",
+      "commitSummary": "Commit {{ sha }}",
+      "tests": "Tests",
+      "testsSummary": "{{ passed }} of {{ total }} tests",
+      "failed": "Failed",
+      "skipped": "Skipped",
+      "testsNote": "Only the summary the submission reports is shown: the tests are not run from here.",
+      "summaryFallback": "Frozen submission details",
+      "desktopSummary": "Run in Desktop",
+      "notAvailable": "—",
+      "loading": "Loading the delivery package...",
+      "errorTitle": "We couldn't load the delivery package",
+      "errorBody": "The delivery details are not available. You can keep reviewing the code and the correction.",
+      "emptyTitle": "There is no submission to review yet",
+      "emptyBody": "Once the student submits, the review package will be available here.",
+      "desktop": {
+        "title": "Run in the desktop app",
+        "action": "View run",
+        "actionHint": "Opens the submission in the desktop app with a one-time code. The run never opens in the browser.",
+        "actionInSentence": "Open the run",
+        "preparing": "Preparing the run...",
+        "preparingHint": "We are generating the code that opens the submission in the app.",
+        "readyBody": "We tried to open the desktop app. If it did not open, run the command below or use “Open Desktop” with the code.",
+        "codeLabel": "One-time code",
+        "copy": "Copy the code",
+        "copied": "Code copied",
+        "copyFailed": "The code could not be copied",
+        "validity": "Expires in",
+        "countdownLabel": "Code time",
+        "open": "Open Desktop",
+        "download": "Download the submission",
+        "helpTitle": "The app did not open?",
+        "helpHint": "Run the command for your system: it downloads the Desktop app and opens this review with the code already loaded.",
+        "helpUnavailable": "The app launcher is not published yet. You can still review the submission from this panel.",
+        "regenerate": "Generate another code",
+        "expiredTitle": "The code expired",
+        "expiredBody": "Generate another code to open the run again.",
+        "errorTitle": "We couldn't prepare the run",
+        "announcementReady": "Run code ready.",
+        "announcementExpired": "The run code expired."
+      },
+      "errors": {
+        "generic": "Try again in a few minutes."
+      }
     }
   },
   "challengeForm": {
@@ -34054,13 +34101,6 @@
         "step2": "The preview shows only the statement and answer options, without exposing the correct answers.",
         "step3": "If the author modified the content after sharing it, the questions stay hidden until the challenge is republished.",
         "staff": "Questions students see in the shared version, with type, points and options, no correct answers. If the author changes the content, they stay hidden until republished."
-      },
-      "studentAttempts": {
-        "title": "Student attempts",
-        "step1": "Displays the record of all attempts started and submitted by students for this challenge.",
-        "step2": "Details the score obtained, time spent, attempt number, and opened and submitted dates.",
-        "step3": "Use the search bar and status selector to find students by name or student ID and filter by submission result.",
-        "staff": "Record of the attempts started and submitted by students: score, time, attempt number and dates. Filter by name or student ID and by status."
       }
     },
     "descriptionShownAsText": "The statement is shown without formatting because it did not pass the security check. Let your teacher know."
@@ -34509,120 +34549,6 @@
     },
     "limitOtherTimeout": "Other time limit",
     "limitOtherMemory": "Other memory limit"
-  },
-  "studentAttempts": {
-    "manageInTracking": "Manage attempts (annul)",
-    "title": "Student Attempts",
-    "noun": "attempts",
-    "loadingAttempts": "Loading student attempts...",
-    "filterResultsAnnouncement": "{{ count }} attempts found",
-    "courseLabel": "Course",
-    "challengeIdLabel": "Challenge ID",
-    "filtersLabel": "Attempt filters and search",
-    "searchPlaceholder": "Search by name or student ID...",
-    "unknownStudent": "Unknown student",
-    "unnamedCourse": "Unnamed course",
-    "legajo": "Student ID",
-    "versionAria": "Version {{ version }}",
-    "namesUnavailableTitle": "Names unavailable",
-    "namesUnavailableMessage": "We couldn't load the course roster, so some students are shown without a name. Attempts are still listed.",
-    "enrollmentsUnavailableTitle": "Enrolled students unavailable",
-    "enrollmentsUnavailableMessage": "We could not load the students enrolled in this course. Try again.",
-    "rosterUnavailableTitle": "Student roster unavailable",
-    "rosterUnavailableMessage": "We could not load the course student roster. Try again.",
-    "late": "Late submission",
-    "baseScoreAbbr": "base: {{ score }}",
-    "durationMinutes": "{{ count }} min",
-    "tableAriaLabel": "Student attempts table",
-    "noAttemptsTitle": "No attempts found",
-    "noAttemptsDescription": "There are no attempts registered for the selected filters.",
-    "selectCoursePlaceholder": "Select course...",
-    "selectCoursePromptTitle": "Select a course",
-    "selectCoursePromptDescription": "Choose one of the assigned courses to view student attempts.",
-    "noCoursesAssigned": "No courses assigned",
-    "noCoursesAssignedTitle": "Challenge has no assigned courses",
-    "noCoursesAssignedDescription": "This challenge is not yet assigned to any course.",
-    "modal": {
-      "title": "Select Course",
-      "subtitle": "Choose the course to view attempts for this challenge",
-      "close": "Close",
-      "challengeLabel": "Challenge",
-      "loadError": "Error loading assigned courses",
-      "errorTitle": "Error",
-      "loadingCohorts": "Loading courses...",
-      "noCoursesTitle": "No assigned courses",
-      "noCoursesMessage": "You have no assigned courses with teaching permissions.",
-      "selectCourseLabel": "Course",
-      "selectCoursePlaceholder": "Select a course",
-      "manualCourseIdLabel": "Course ID",
-      "manualCourseIdPlaceholder": "Course code",
-      "switchToSelect": "Back to the course list",
-      "switchToManual": "Enter the ID manually",
-      "cancel": "Cancel",
-      "confirm": "View attempts"
-    },
-    "filters": {
-      "statusLabel": "Filter by status",
-      "allStatuses": "All statuses"
-    },
-    "filterStatuses": {
-      "ALL": "All statuses",
-      "PASSED": "Passed",
-      "NOT_PASSED": "Not passed",
-      "AWAITING_CORRECTION": "Awaiting review",
-      "STARTED": "In progress",
-      "CLOSED": "Closed"
-    },
-    "closureReasons": {
-      "CANCELLED": "Cancelled",
-      "EXPIRED": "Expired",
-      "TIMEOUT": "Timed out",
-      "ABANDONED": "Abandoned"
-    },
-    "statuses": {
-      "PROVISIONING": "In progress",
-      "STARTED": "In progress",
-      "SUBMITTED": "Awaiting review",
-      "EVALUATING": "Awaiting review",
-      "COMPLETED": "Passed",
-      "PENDING_MANUAL": "Awaiting review",
-      "FAILED": "Closed",
-      "CLOSED": "Closed",
-      "PASSED": "Passed",
-      "NOT_PASSED": "Not passed",
-      "AWAITING_CORRECTION": "Awaiting review",
-      "CLOSED_WITHOUT_RESULT": "Closed"
-    },
-    "verdicts": {
-      "PASSED": "Passed",
-      "FAILED": "Failed",
-      "PENDING": "Pending",
-      "CLOSED_EXTRAORDINARY": "Extraordinary closure"
-    },
-    "dates": {
-      "opened": "Opened",
-      "submitted": "Submitted",
-      "started": "Opened",
-      "finished": "Submitted"
-    },
-    "columns": {
-      "student": "Student",
-      "attemptNumber": "Attempt",
-      "status": "Status",
-      "score": "Score",
-      "verdict": "Verdict",
-      "duration": "Duration",
-      "dates": "Dates"
-    },
-    "errors": {
-      "title": "We could not load the attempts",
-      "forbidden": "You do not have permission to view the attempts of this course. Ask the course owner or an administrator for access.",
-      "notFound": "We could not find the challenge or course. Return to the challenge catalog to continue.",
-      "serviceUnavailable": "Try again in a few minutes.",
-      "network": "Check your connection and try again.",
-      "generic": "Try again in a few minutes.",
-      "sessionExpired": "Your session has expired. Sign in again to view the students' attempts."
-    }
   },
   "courseSwitcher": {
     "label": "Course",
