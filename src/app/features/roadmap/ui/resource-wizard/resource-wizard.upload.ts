@@ -59,7 +59,11 @@ export function uploadResourceFile(
                 rowVersion: content.rowVersion,
               })),
             );
-            return concat(of<ResourceUploadEvent>({ kind: 'created', contentId }), bytes$, confirmed$);
+            return concat(
+              of<ResourceUploadEvent>({ kind: 'created', contentId }),
+              bytes$,
+              confirmed$,
+            );
           });
           return afterCreate$.pipe(
             catchError((error: unknown) =>
