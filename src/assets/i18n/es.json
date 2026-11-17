@@ -847,6 +847,15 @@
     "noAccessToScreen": "No tenés acceso a esa pantalla."
   },
   "auth": {
+    "stage": {
+      "preferences": "Preferencias",
+      "theme": "Tema",
+      "dark": "Oscuro",
+      "light": "Claro",
+      "style": "Estilo",
+      "arcade": "Arcade",
+      "fabio": "Sobrio"
+    },
     "gates": {
       "accountPending": "Tu cuenta todavía no está activa. Hasta que se active no podés entrar a esa sección.",
       "passwordChange": "Antes de continuar tenés que cambiar tu contraseña.",
@@ -857,15 +866,6 @@
       "alreadySignedIn": "Ya iniciaste sesión en la plataforma.",
       "renewFailed": "No pudimos renovar tu sesión. Comprobá tu conexión a internet.",
       "logoutNotConfirmed": "No pudimos revocar la sesión en el servidor, pero cerramos tu sesión en este dispositivo."
-    },
-    "stage": {
-      "theme": "Tema",
-      "style": "Estilo",
-      "preferences": "Preferencias",
-      "dark": "Oscuro",
-      "light": "Claro",
-      "arcade": "Arcade",
-      "fabio": "Sobrio"
     }
   },
   "profile": {
@@ -2612,6 +2612,11 @@
       "channels": "Configuración de canales",
       "invitations": "{{ count }} invitaciones a grupos"
     },
+    "page": {
+      "tabs": {
+        "channels": "Configuración de canales"
+      }
+    },
     "codes": {
       "CHAT_MESSAGE_SENT": {
         "direct": "{{ name }} te envió un mensaje",
@@ -2648,11 +2653,6 @@
       "WELLBEING_STATE_CHANGED": {
         "title": "Bienestar",
         "body": "Tu estado de bienestar cambió en {{ course_name }}."
-      }
-    },
-    "page": {
-      "tabs": {
-        "channels": "Configuración de canales"
       }
     }
   },

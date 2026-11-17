@@ -564,6 +564,7 @@
     },
     "material": {
       "FILE": "Archivo",
+      "video": "Video",
       "other": "Material complementario",
       "LINK": "Enlace",
       "GITHUB_REPO": "Repositorio de GitHub",

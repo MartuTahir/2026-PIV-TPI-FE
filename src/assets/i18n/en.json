@@ -847,6 +847,15 @@
     "noAccessToScreen": "You do not have access to that screen."
   },
   "auth": {
+    "stage": {
+      "preferences": "Preferences",
+      "theme": "Theme",
+      "dark": "Dark",
+      "light": "Light",
+      "style": "Style",
+      "arcade": "Arcade",
+      "fabio": "Sober"
+    },
     "gates": {
       "accountPending": "Your account is not active yet. You cannot open that section until it is.",
       "passwordChange": "You need to change your password before you continue.",
@@ -857,15 +866,6 @@
       "alreadySignedIn": "You are already signed in to the platform.",
       "renewFailed": "We could not renew your session. Check your internet connection.",
       "logoutNotConfirmed": "We could not revoke the session on the server, but we signed you out on this device."
-    },
-    "stage": {
-      "theme": "Theme",
-      "style": "Style",
-      "preferences": "Preferences",
-      "dark": "Dark",
-      "light": "Light",
-      "arcade": "Arcade",
-      "fabio": "Sober"
     }
   },
   "profile": {
@@ -2612,6 +2612,11 @@
       "channels": "Channel settings",
       "invitations": "{{ count }} group invitations"
     },
+    "page": {
+      "tabs": {
+        "channels": "Channel settings"
+      }
+    },
     "codes": {
       "CHAT_MESSAGE_SENT": {
         "direct": "{{ name }} sent you a message",
@@ -2648,11 +2653,6 @@
       "WELLBEING_STATE_CHANGED": {
         "title": "Wellbeing",
         "body": "Your wellbeing status changed in {{ course_name }}."
-      }
-    },
-    "page": {
-      "tabs": {
-        "channels": "Channel settings"
       }
     }
   },

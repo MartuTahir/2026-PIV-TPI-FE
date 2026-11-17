@@ -256,7 +256,7 @@
           "challenges": "Desafios",
           "materialType": {
             "LINK": "Link",
-            "VIDEO_EXTERNAL": "Vídeo externo",
+            "VIDEO_EXTERNAL": "Vídeo",
             "GITHUB_REPO": "Repositório GitHub"
           },
           "quiz": "Questionário",
@@ -470,7 +470,7 @@
         "step1": "O aluno fica em alerta quando suas faltas atingem o limite do curso, medido em número de faltas ou em percentual de aulas.",
         "step2": "O limite começa em 3 faltas e é alterado na configuração de presença.",
         "step3": "A observação que você escreve em cada alerta é vista pelo aluno.",
-        "staff": "Dispara quando as faltas atingem o limite do curso (número ou percentual); começa em 3 e muda na configuração. O aluno vê sua observação."
+        "staff": "O alerta é ativado quando as faltas chegam ao limite do curso, por quantidade ou porcentagem. O limite começa em 3 e pode ser alterado nas configurações. O aluno vê sua observação."
       },
       "studentAttendanceHistory": {
         "title": "Estados e alerta de faltas",
@@ -1856,13 +1856,13 @@
       "types": {
         "FILE": "Arquivo",
         "LINK": "Link",
-        "VIDEO_EXTERNAL": "Vídeo externo",
+        "VIDEO_EXTERNAL": "Vídeo",
         "GITHUB_REPO": "Repositório do GitHub"
       },
       "youtube": {
         "switchedTitle": "Detectamos um link do YouTube",
-        "switchedBody": "Publicamos como Vídeo externo para que o tutor possa ler a transcrição. O título e o link não mudam.",
-        "switchedAdjustedBody": "Publicamos como Vídeo externo para que o tutor possa ler a transcrição. O título não muda e reescrevemos o link no formato youtube.com/watch para que o tutor possa processá-lo.",
+        "switchedBody": "Publicamos como Vídeo para que o aluno possa assistir no reprodutor integrado. O título e o link não mudam.",
+        "switchedAdjustedBody": "Publicamos como Vídeo para que o aluno possa assistir no reprodutor integrado. O título não muda e reescrevemos o link no formato youtube.com/watch.",
         "notAVideoTitle": "Esse link do YouTube não é um vídeo",
         "notAVideoBody": "Cole o link de um vídeo (youtube.com/watch?v=…, youtu.be/… ou um Short). A página inicial, um canal ou uma lista não podem ser indexados."
       },
@@ -2037,7 +2037,7 @@
       "urlPlaceholder": "https://…",
       "type": "Tipo de recurso",
       "videoTypeOption": "Vídeo externo (YouTube)",
-      "videoTypeHint": "Link do YouTube com pré-visualização e transcrição.",
+      "videoTypeHint": "Link do YouTube com pré-visualização.",
       "chooseFile": "Escolher arquivo",
       "dropOrSelect": "Arraste e solte um arquivo aqui, ou",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG ou WEBP. Máximo 20 MB.",

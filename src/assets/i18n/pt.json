@@ -859,11 +859,11 @@
       "logoutNotConfirmed": "Não conseguimos revogar a sessão no servidor, mas encerramos sua sessão neste dispositivo."
     },
     "stage": {
-      "theme": "Tema",
-      "style": "Estilo",
       "preferences": "Preferências",
+      "theme": "Tema",
       "dark": "Escuro",
       "light": "Claro",
+      "style": "Estilo",
       "arcade": "Arcade",
       "fabio": "Sóbrio"
     }
@@ -2612,6 +2612,11 @@
       "channels": "Configurações do canal",
       "invitations": "{{ count }} convites de grupo"
     },
+    "page": {
+      "tabs": {
+        "channels": "Configurações do canal"
+      }
+    },
     "codes": {
       "CHAT_MESSAGE_SENT": {
         "direct": "{{ name }} enviou uma mensagem para você",
@@ -2648,11 +2653,6 @@
       "WELLBEING_STATE_CHANGED": {
         "title": "Bem-estar",
         "body": "Seu estado de bem-estar mudou em {{ course_name }}."
-      }
-    },
-    "page": {
-      "tabs": {
-        "channels": "Configurações do canal"
       }
     }
   },
