@@ -55,21 +55,47 @@
   list-style: none;
 }
 
-/* D24: one row per criterion, the name first and its numbers beside it. */
+/* The breakdown: the criteria, then the penalties, then the final points, apart by a rule. */
+.breakdown-body {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.breakdown-body > * + * {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--tpi-border);
+}
+
+/* D24: one row per criterion, its name and points on a line, the bar and the reason below. */
 .criteria {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
+}
+
+/* A title or a label on the left and its number on the right, wrapping on a narrow column. */
+.block-head,
+.criterion-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
 }
 
 .criteria-title {
   margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
+  font-size: var(--fs-body);
+}
+
+.block-total {
+  font-size: var(--fs-h3);
+  font-variant-numeric: tabular-nums;
 }
 
 .criteria-list {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -78,16 +104,6 @@
 .criterion {
   display: grid;
   gap: var(--space-1);
-  padding-left: var(--space-3);
-  border-left: 2px solid var(--tpi-border);
-}
-
-.criterion-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin: 0;
 }
 
 .criterion-name {
@@ -95,8 +111,13 @@
 }
 
 .criterion-numbers {
+  margin: 0;
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
+}
+
+.criterion-reason {
+  font-size: var(--fs-small);
 }
 
 /* What a criterion gave, of the most it gives. */
@@ -110,20 +131,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The total the penalties took off closes their list, as the subtotal closes the criteria. */
-.taken {
-  padding-left: var(--space-3);
+/* The suggested points close the breakdown: the number the professor takes or changes. */
+.final {
+  display: grid;
+  gap: var(--space-1);
 }
 
-/* The rubric's subtotal and the final points: the two numbers the breakdown adds up to. */
-.total-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--tpi-surface-alt);
+.final-points {
+  font-size: var(--fs-h2);
   font-variant-numeric: tabular-nums;
+}
+
+.final-points.met {
+  color: var(--tpi-success);
 }

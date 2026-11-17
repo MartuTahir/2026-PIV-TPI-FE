@@ -371,7 +371,9 @@ describe('correction suggestion rules (HU123)', () => {
           'es-AR',
         );
 
-        expect(view).toMatchObject({ criteria: [{ weight: '33,3', score: '75,5' }] });
+        expect(view).toMatchObject({
+          criteria: [{ weight: '33,3', score: '75,5', percent: 75.5 }],
+        });
       });
 
       it('shows no breakdown for a rubric of one text, null or absent', () => {

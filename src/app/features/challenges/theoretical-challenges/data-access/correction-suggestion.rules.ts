@@ -14,6 +14,8 @@ export interface CriterionScoreView {
   readonly weight: string;
   /** The share of the criterion the answer meets, on 100, e.g. "80". */
   readonly score: string;
+  /** The same share as a number from 0 to 100, for the bar that draws it. */
+  readonly percent: number;
   /**
    * What the criterion gave and the most it gives, in points on the content's scale, e.g. "23,33"
    * of "33,33". Worked out here only to show it: the back sends the weight and the score, never
@@ -266,6 +268,7 @@ const criterionScoreView = (
     name: criterion.name,
     weight: formatOn100(criterion.weight, locale),
     score: formatOn100(criterion.score * 100, locale),
+    percent: Math.min(100, Math.max(0, criterion.score * 100)),
     points: max == null ? null : formatInScale(max * criterion.score, scale, locale),
     max: max == null ? null : formatInScale(max, scale, locale),
     justification: criterion.justification,

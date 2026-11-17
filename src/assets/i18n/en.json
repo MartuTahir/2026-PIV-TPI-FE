@@ -26878,7 +26878,7 @@
       "challengeGraded": "It was the last one of that submission: the challenge grade is now calculated."
     },
     "suggestion": {
-      "title": "AI suggestion",
+      "title": "AI evaluation",
       "rubricSource": "The AI, with your rubric:",
       "termsSource": "By key terms:",
       "rubricMet": "Meets the rubric",
@@ -26886,8 +26886,8 @@
       "criteria": {
         "title": "Breakdown by criterion",
         "numbers": "weight {{ weight }}% · meets {{ score }}%",
-        "points": "{{ points }} of {{ max }}",
-        "score": "(meets {{ score }}%)"
+        "points": "{{ points }} / {{ max }}",
+        "score": "Meets {{ score }}% of the criterion"
       },
       "correct": "Correct",
       "incorrect": "Incorrect",
@@ -26907,15 +26907,17 @@
         "subtotal": "Rubric subtotal",
         "outOf": "{{ points }} / {{ scale }}",
         "minus": "−{{ points }}",
-        "applied": "(breaks {{ breach }}% · takes off up to {{ max }})",
-        "appliedOn100": "(breaks {{ breach }}% · takes off up to {{ weight }}% of the question)",
-        "kept": "kept · takes nothing off (up to {{ max }})",
-        "keptOn100": "kept · takes nothing off (up to {{ weight }}% of the question)",
+        "applied": "Breaks {{ breach }}% · takes off up to {{ max }}",
+        "appliedOn100": "Breaks {{ breach }}% · takes off up to {{ weight }}% of the question",
+        "kept": "Keeps the rule · could take off up to {{ max }}",
+        "keptOn100": "Keeps the rule · could take off up to {{ weight }}% of the question",
         "taken": "Total taken off",
-        "final": "Final score: {{ points }} / {{ scale }}",
-        "finalSum": "Final score: {{ rubric }} − {{ taken }} = {{ points }} / {{ scale }}",
-        "floored": "The penalties take off more than the rubric gave: the score does not go below 0."
-      }
+        "finalSum": "{{ rubric }} − {{ taken }} = {{ points }}",
+        "floored": "The penalties take off more than the rubric gave: the score does not go below 0.",
+        "none": "Takes nothing off",
+        "finalTitle": "Suggested final score"
+      },
+      "breakdown": "See the evaluation breakdown"
     },
     "reanalysis": {
       "request": "Ask for a new analysis",
@@ -40338,12 +40340,12 @@
     "answerHidden": "This delivery does not show the answer key.",
     "question": "Question {{ number }}",
     "studentAnswer": "Student answer",
-    "answerKey": "Correct answer",
+    "answerKey": "Expected answer / Rubric",
     "points": "{{ obtained }} of {{ possible }}",
     "pointsPending": "No points out of {{ possible }}",
     "noCorrection": "There is no correction to change on this question.",
     "feedback": "Feedback to the student",
-    "pointsLabel": "Points (maximum {{ max }})",
+    "pointsLabel": "Assigned score",
     "preview": {
       "title": "Grade preview",
       "applyHint": "They are applied with “Save changes”, at the bottom of the page.",
@@ -40364,7 +40366,8 @@
     "suggestion": {
       "use": "Use the suggestion ({{ points }})",
       "useAll": "Use the {{ count }} suggestions",
-      "useAllHint": "Fills in the scores the AI suggested. Check them and save them with “Save changes”."
+      "useAllHint": "Fills in the scores the AI suggested. Check them and save them with “Save changes”.",
+      "recommends": "The AI recommends {{ points }} points. You can change this value."
     },
     "totalLabel": "Total grade (out of {{ max }})",
     "reasonLabel": "Reason for the change",
@@ -40401,7 +40404,20 @@
       "message": "You have changes you did not correct. If you leave now they are lost.",
       "confirm": "Leave anyway",
       "cancel": "Keep editing"
-    }
+    },
+    "header": {
+      "pending": "Submission pending grading",
+      "graded": "Submission graded",
+      "questions": "Questions",
+      "toGrade": "To grade"
+    },
+    "indicators": {
+      "title": "Activity indicators",
+      "hint": "Signals detected during the attempt. On their own they are not proof of misconduct.",
+      "detected": "Detected"
+    },
+    "questionGrade": "Question grade",
+    "attemptTotal": "Total grade of the attempt"
   },
   "challengeRetest": {
     "routeTitle": "Retest attempts",

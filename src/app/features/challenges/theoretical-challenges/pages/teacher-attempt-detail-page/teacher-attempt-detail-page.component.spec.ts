@@ -302,6 +302,55 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     expect(text()).toContain('Alumno sin nombre disponible');
   });
 
+  it('sums up the attempt in its header: the grade, how many questions and how many to grade', async () => {
+    const body = reviewBody();
+    const questions = body['questions'] as Record<string, unknown>[];
+    questions[1] = { ...questions[1], points_obtained: null, outcome: 'PENDING' };
+    await open(body);
+
+    const flat = (element: Element | null): string =>
+      element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    const stats = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.summary-stats > div'),
+    ).map(stat => [flat(stat.querySelector('dt')), flat(stat.querySelector('dd'))]);
+    expect(stats).toEqual([
+      ['Nota total efectiva', '72,50/ 100'],
+      ['Preguntas', `${questions.length}`],
+      ['Por corregir', '1'],
+    ]);
+    expect(text()).toContain('Entrega pendiente de corrección');
+  });
+
+  it('keeps the activity signals in a closed section that counts them and says they are no proof', async () => {
+    await open(
+      reviewBody({
+        integrity_flags: [
+          { flag_id: 'f-1', code: 'EXTERNAL_PASTE', severity: 'REVIEW', status: 'OPEN' },
+          { flag_id: 'f-2', code: 'TYPING_TOO_FAST', severity: 'REVIEW', status: 'OPEN' },
+        ],
+      }),
+    );
+
+    const host = fixture.nativeElement as HTMLElement;
+    const section = host.querySelector('.indicators');
+    const rows = Array.from(section?.querySelectorAll('.flag') ?? []).map(row =>
+      row.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(section?.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
+    expect(section?.textContent).toContain('Indicadores de actividad');
+    expect(section?.textContent).toContain('No constituyen por sí solas una prueba');
+    expect(rows).toEqual([
+      'Pegado desde afuera Detectado',
+      'Escritura a velocidad inusual Detectado',
+    ]);
+  });
+
+  it('leaves the activity section out when the attempt has no signals', async () => {
+    await open();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.indicators')).toBeNull();
+  });
+
   it('refuses a points value above the question maximum without calling the backend', async () => {
     await open();
 
@@ -507,7 +556,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
   /** Opens the "Historial de rectificaciones" disclosure of the card. */
   const openHistory = (): void => {
     (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLElement>('generic-disclosure button')!
+      .querySelector<HTMLElement>('.rectify generic-disclosure button')!
       .click();
     fixture.detectChanges();
     TestBed.tick();
@@ -520,7 +569,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     // Closed: the authors are not asked for until the professor opens it.
     expect(
       (fixture.nativeElement as HTMLElement)
-        .querySelector('generic-disclosure button')
+        .querySelector('.rectify generic-disclosure button')
         ?.getAttribute('aria-expanded'),
     ).toBe('false');
     http.expectNone(NAMES_URL);
@@ -589,7 +638,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       queueAnswers.set([suggested('c-1', 45)]);
       await open();
 
-      expect(text()).toContain('Sugerencia de la IA');
+      expect(text()).toContain('Evaluación de la IA');
       expect(text()).toContain('Justificación de c-1');
       click('Usar la sugerencia');
       // Nothing is sent until «Guardar cambios».
@@ -680,7 +729,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       queueAnswers.set([byTerms]);
       await open(reviewBody({ answers_revealed: false }));
 
-      expect(text()).toContain('Sugerencia de la IA');
+      expect(text()).toContain('Evaluación de la IA');
       expect(text()).not.toContain('clave-encontrada');
       expect(text()).not.toContain('clave-faltante');
     });
@@ -729,7 +778,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       queueAnswers.set([suggested('c-1', 45, { suggestion: null })]);
       await open();
 
-      expect(text()).not.toContain('Sugerencia de la IA');
+      expect(text()).not.toContain('Evaluación de la IA');
       expect(host().querySelector('app-correction-suggestion')).toBeNull();
     });
   });
@@ -761,7 +810,9 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
 
       expect(heading()).toBe('Corregir el intento');
       expect(text()).not.toContain('Historial de rectificaciones');
-      expect((fixture.nativeElement as HTMLElement).querySelector('generic-disclosure')).toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.rectify generic-disclosure'),
+      ).toBeNull();
       expect(text()).toContain(
         'Opcional. Si cambiás un puntaje ya asentado, el cambio queda en el historial de rectificaciones.',
       );
@@ -792,7 +843,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
 
       expect(heading()).toBe('Corregir el intento');
       expect(
-        (fixture.nativeElement as HTMLElement).querySelector('generic-disclosure'),
+        (fixture.nativeElement as HTMLElement).querySelector('.rectify generic-disclosure'),
       ).not.toBeNull();
     });
 
@@ -834,7 +885,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       }),
     );
 
-    expect(text()).toContain('Respuesta correcta');
+    expect(text()).toContain('Respuesta esperada / Rúbrica');
     expect(text()).toContain('Opción B');
   });
 
@@ -886,7 +937,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
         ),
       ).toBe(false);
       // The history is for everyone.
-      expect(root.querySelector('generic-disclosure')).not.toBeNull();
+      expect(root.querySelector('.rectify generic-disclosure')).not.toBeNull();
     });
 
     it('does not claim read-only while the course loads', async () => {

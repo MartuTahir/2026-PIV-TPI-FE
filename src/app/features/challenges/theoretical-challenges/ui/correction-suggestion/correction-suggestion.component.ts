@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 
-import { GenericBadge, GenericCallout } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCallout, GenericDisclosure, GenericProgress } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 import { SuggestionView } from '../../data-access/correction-suggestion.rules';
@@ -28,7 +28,7 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
  */
 @Component({
   selector: 'app-correction-suggestion',
-  imports: [GenericBadge, GenericCallout, TPipe],
+  imports: [GenericBadge, GenericCallout, GenericDisclosure, GenericProgress, TPipe],
   template: `
     @if (suspect()) {
       <generic-callout
@@ -61,133 +61,172 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
         @if (rubric.justification) {
           <p class="justification">{{ rubric.justification }}</p>
         }
-        @if (rubric.criteria.length > 0) {
-          <!-- D24 (T-R3): the AI's reading of each criterion; the points above already add them up. -->
-          <section class="criteria" [attr.aria-labelledby]="criteriaTitleId">
-            <h4 class="criteria-title" [id]="criteriaTitleId">
-              {{ 'manualCorrection.suggestion.criteria.title' | t }}
-            </h4>
-            <ul class="criteria-list">
-              @for (criterion of rubric.criteria; track criterion.key) {
-                <li class="criterion">
-                  <p class="criterion-head">
-                    <strong class="criterion-name">{{ criterion.name }}</strong>
-                    @if (criterion.points !== null && criterion.max !== null) {
-                      <span class="criterion-points">
-                        {{
-                          'manualCorrection.suggestion.criteria.points'
-                            | t: { points: criterion.points, max: criterion.max }
-                        }}
-                      </span>
-                      <span class="criterion-numbers">
-                        {{
-                          'manualCorrection.suggestion.criteria.score'
-                            | t: { score: criterion.score }
-                        }}
-                      </span>
-                    } @else {
-                      <span class="criterion-numbers">
-                        {{
-                          'manualCorrection.suggestion.criteria.numbers'
-                            | t: { weight: criterion.weight, score: criterion.score }
-                        }}
-                      </span>
-                    }
-                  </p>
-                  <p class="justification">{{ criterion.justification }}</p>
-                </li>
-              }
-            </ul>
-          </section>
-        }
-        @if (rubric.penalties; as penalties) {
-          @if (penalties.rubricPoints; as rubricPoints) {
-            <!-- What the rubric gave closes the breakdown, before the penalties take their part. -->
-            <p class="total-line">
-              <span>{{ 'manualCorrection.suggestion.penalties.subtotal' | t }}</span>
-              <strong>
-                {{
-                  'manualCorrection.suggestion.penalties.outOf'
-                    | t: { points: rubricPoints, scale: scale() }
-                }}
-              </strong>
-            </p>
-          }
+        @if (rubric.criteria.length > 0 || rubric.penalties) {
           <!--
-            Each broken rule and what it took off, then the total and the final points. They are the
-            back's numbers: the subtraction is shown only when it adds up to the cent as written.
+            How the AI reached its points, closed until asked for: the verdict and its reason above
+            are enough to grade, the breakdown justifies them. Its content stays in the page, so the
+            browser's search finds it and opens it.
           -->
-          <section class="criteria penalties" [attr.aria-labelledby]="penaltiesTitleId">
-            <h4 class="criteria-title" [id]="penaltiesTitleId">
-              {{ 'manualCorrection.suggestion.penalties.title' | t }}
-            </h4>
-            <ul class="criteria-list">
-              @for (penalty of penalties.rows; track penalty.key) {
-                <li class="criterion">
-                  <p class="criterion-head">
-                    <strong class="criterion-name">{{ penalty.name }}</strong>
-                    @if (penalty.applied) {
-                      <strong class="deduction">
-                        {{
-                          'manualCorrection.suggestion.penalties.minus'
-                            | t: { points: penalty.points }
-                        }}
-                      </strong>
+          <generic-disclosure
+            class="breakdown"
+            density="compact"
+            [title]="'manualCorrection.suggestion.breakdown' | t"
+            [(open)]="breakdownOpen"
+          >
+            <div class="breakdown-body">
+              <!-- What the rubric gave: the criteria add up to it, before any penalty. -->
+              <section class="criteria" [attr.aria-labelledby]="criteriaTitleId">
+                <div class="block-head">
+                  <h4 class="criteria-title" [id]="criteriaTitleId">
+                    {{
+                      (rubric.criteria.length > 0
+                        ? 'manualCorrection.suggestion.criteria.title'
+                        : 'manualCorrection.suggestion.penalties.subtotal'
+                      ) | t
+                    }}
+                  </h4>
+                  <strong class="block-total subtotal">
+                    {{
+                      'manualCorrection.suggestion.penalties.outOf'
+                        | t
+                          : {
+                              points: rubric.penalties?.rubricPoints ?? rubric.points,
+                              scale: scale(),
+                            }
+                    }}
+                  </strong>
+                </div>
+                @if (rubric.criteria.length > 0) {
+                  <ul class="criteria-list">
+                    @for (criterion of rubric.criteria; track criterion.key) {
+                      <li class="criterion">
+                        <p class="criterion-head">
+                          <strong class="criterion-name">{{ criterion.name }}</strong>
+                          @if (criterion.points !== null && criterion.max !== null) {
+                            <strong class="criterion-points">
+                              {{
+                                'manualCorrection.suggestion.criteria.points'
+                                  | t: { points: criterion.points, max: criterion.max }
+                              }}
+                            </strong>
+                          }
+                        </p>
+                        <generic-progress
+                          size="sm"
+                          [value]="criterion.percent"
+                          [max]="100"
+                          [tone]="criterion.percent >= 100 ? 'success' : 'primary'"
+                          [ariaLabel]="criterion.name"
+                          [valueText]="
+                            'manualCorrection.suggestion.criteria.score'
+                              | t: { score: criterion.score }
+                          "
+                        />
+                        <p class="criterion-numbers">
+                          {{
+                            (criterion.points !== null
+                              ? 'manualCorrection.suggestion.criteria.score'
+                              : 'manualCorrection.suggestion.criteria.numbers'
+                            ) | t: { weight: criterion.weight, score: criterion.score }
+                          }}
+                        </p>
+                        <p class="justification criterion-reason">{{ criterion.justification }}</p>
+                      </li>
                     }
-                    <span class="criterion-numbers">
+                  </ul>
+                }
+              </section>
+              @if (rubric.penalties; as penalties) {
+                <!--
+                  Each broken rule and what it took off, then the final points. They are the back's
+                  numbers: the subtraction is shown only when it adds up to the cent as written.
+                -->
+                <section class="criteria penalties" [attr.aria-labelledby]="penaltiesTitleId">
+                  <h4 class="criteria-title" [id]="penaltiesTitleId">
+                    {{ 'manualCorrection.suggestion.penalties.title' | t }}
+                  </h4>
+                  <ul class="criteria-list">
+                    @for (penalty of penalties.rows; track penalty.key) {
+                      <li class="criterion">
+                        <p class="criterion-head">
+                          <strong class="criterion-name">{{ penalty.name }}</strong>
+                          @if (penalty.applied) {
+                            <strong class="deduction">
+                              {{
+                                'manualCorrection.suggestion.penalties.minus'
+                                  | t: { points: penalty.points }
+                              }}
+                            </strong>
+                          } @else {
+                            <span class="criterion-numbers">
+                              {{ 'manualCorrection.suggestion.penalties.none' | t }}
+                            </span>
+                          }
+                        </p>
+                        <p class="criterion-numbers">
+                          {{
+                            (penalty.applied
+                              ? penalty.max === null
+                                ? 'manualCorrection.suggestion.penalties.appliedOn100'
+                                : 'manualCorrection.suggestion.penalties.applied'
+                              : penalty.max === null
+                                ? 'manualCorrection.suggestion.penalties.keptOn100'
+                                : 'manualCorrection.suggestion.penalties.kept'
+                            )
+                              | t
+                                : {
+                                    max: penalty.max ?? '',
+                                    weight: penalty.weight,
+                                    breach: penalty.breach,
+                                  }
+                          }}
+                        </p>
+                        <p class="justification criterion-reason">{{ penalty.justification }}</p>
+                      </li>
+                    }
+                  </ul>
+                  <p class="block-head taken">
+                    <span>{{ 'manualCorrection.suggestion.penalties.taken' | t }}</span>
+                    <strong class="deduction">
                       {{
-                        (penalty.applied
-                          ? penalty.max === null
-                            ? 'manualCorrection.suggestion.penalties.appliedOn100'
-                            : 'manualCorrection.suggestion.penalties.applied'
-                          : penalty.max === null
-                            ? 'manualCorrection.suggestion.penalties.keptOn100'
-                            : 'manualCorrection.suggestion.penalties.kept'
-                        )
+                        'manualCorrection.suggestion.penalties.minus'
+                          | t: { points: penalties.taken }
+                      }}
+                    </strong>
+                  </p>
+                </section>
+                <div class="final">
+                  <p class="block-head">
+                    <strong>{{ 'manualCorrection.suggestion.penalties.finalTitle' | t }}</strong>
+                    <strong class="final-points" [class.met]="rubric.met">
+                      {{
+                        'manualCorrection.suggestion.penalties.outOf'
+                          | t: { points: rubric.points, scale: scale() }
+                      }}
+                    </strong>
+                  </p>
+                  @if (penalties.closes && penalties.rubricPoints) {
+                    <p class="criterion-numbers final-sum">
+                      {{
+                        'manualCorrection.suggestion.penalties.finalSum'
                           | t
                             : {
-                                max: penalty.max ?? '',
-                                weight: penalty.weight,
-                                breach: penalty.breach,
+                                rubric: penalties.rubricPoints,
+                                taken: penalties.taken,
+                                points: rubric.points,
                               }
                       }}
-                    </span>
-                  </p>
-                  <p class="justification">{{ penalty.justification }}</p>
-                </li>
+                    </p>
+                  }
+                  @if (penalties.floored) {
+                    <p class="private">
+                      {{ 'manualCorrection.suggestion.penalties.floored' | t }}
+                    </p>
+                  }
+                </div>
               }
-            </ul>
-            <p class="criterion-head taken">
-              <span>{{ 'manualCorrection.suggestion.penalties.taken' | t }}</span>
-              <strong class="deduction">
-                {{ 'manualCorrection.suggestion.penalties.minus' | t: { points: penalties.taken } }}
-              </strong>
-            </p>
-          </section>
-          <p class="total-line">
-            <strong>
-              @if (penalties.closes && penalties.rubricPoints) {
-                {{
-                  'manualCorrection.suggestion.penalties.finalSum'
-                    | t
-                      : {
-                          rubric: penalties.rubricPoints,
-                          taken: penalties.taken,
-                          points: rubric.points,
-                          scale: scale(),
-                        }
-                }}
-              } @else {
-                {{
-                  'manualCorrection.suggestion.penalties.final'
-                    | t: { points: rubric.points, scale: scale() }
-                }}
-              }
-            </strong>
-          </p>
-          @if (penalties.floored) {
-            <p class="private">{{ 'manualCorrection.suggestion.penalties.floored' | t }}</p>
-          }
+            </div>
+          </generic-disclosure>
         }
         <p class="private">{{ 'manualCorrection.suggestion.private' | t }}</p>
       </div>
@@ -259,6 +298,8 @@ export class CorrectionSuggestionComponent {
   readonly scale = input.required<GradeScale>();
   /** Whether the answer seems to carry instructions for a model. */
   readonly suspect = input(false);
+  /** Whether the breakdown of the evaluation is open; closed until the professor asks for it. */
+  readonly breakdownOpen = model(false);
 
   /** Names the breakdown by criterion for screen readers; one per suggestion on the page. */
   protected readonly criteriaTitleId = `suggestion-criteria-${nextId++}`;

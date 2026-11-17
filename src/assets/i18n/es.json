@@ -26878,7 +26878,7 @@
       "challengeGraded": "Era la última de esa entrega: la nota del desafío ya quedó calculada."
     },
     "suggestion": {
-      "title": "Sugerencia de la IA",
+      "title": "Evaluación de la IA",
       "rubricSource": "La IA, con tu rúbrica:",
       "termsSource": "Por términos clave:",
       "rubricMet": "Cumple la rúbrica",
@@ -26886,8 +26886,8 @@
       "criteria": {
         "title": "Desglose por criterio",
         "numbers": "peso {{ weight }} % · logra {{ score }} %",
-        "points": "{{ points }} de {{ max }}",
-        "score": "(logra {{ score }} %)"
+        "points": "{{ points }} / {{ max }}",
+        "score": "Logra el {{ score }} % del criterio"
       },
       "correct": "Correcta",
       "incorrect": "Incorrecta",
@@ -26907,15 +26907,17 @@
         "subtotal": "Subtotal de la rúbrica",
         "outOf": "{{ points }} / {{ scale }}",
         "minus": "−{{ points }}",
-        "applied": "(incumple {{ breach }} % · descuenta hasta {{ max }})",
-        "appliedOn100": "(incumple {{ breach }} % · descuenta hasta el {{ weight }} % de la pregunta)",
-        "kept": "cumple · no descuenta (hasta {{ max }})",
-        "keptOn100": "cumple · no descuenta (hasta el {{ weight }} % de la pregunta)",
+        "applied": "Incumple el {{ breach }} % · descuenta hasta {{ max }}",
+        "appliedOn100": "Incumple el {{ breach }} % · descuenta hasta el {{ weight }} % de la pregunta",
+        "kept": "Cumple la regla · podía descontar hasta {{ max }}",
+        "keptOn100": "Cumple la regla · podía descontar hasta el {{ weight }} % de la pregunta",
         "taken": "Total descontado",
-        "final": "Puntaje final: {{ points }} / {{ scale }}",
-        "finalSum": "Puntaje final: {{ rubric }} − {{ taken }} = {{ points }} / {{ scale }}",
-        "floored": "Las penalizaciones descuentan más de lo que dio la rúbrica: el puntaje no baja de 0."
-      }
+        "finalSum": "{{ rubric }} − {{ taken }} = {{ points }}",
+        "floored": "Las penalizaciones descuentan más de lo que dio la rúbrica: el puntaje no baja de 0.",
+        "none": "No descuenta",
+        "finalTitle": "Puntaje final sugerido"
+      },
+      "breakdown": "Ver desglose de evaluación"
     },
     "reanalysis": {
       "request": "Pedir nuevo análisis",
@@ -40338,12 +40340,12 @@
     "answerHidden": "Esta entrega no muestra la clave de las respuestas.",
     "question": "Pregunta {{ number }}",
     "studentAnswer": "Respuesta del alumno",
-    "answerKey": "Respuesta correcta",
+    "answerKey": "Respuesta esperada / Rúbrica",
     "points": "{{ obtained }} de {{ possible }}",
     "pointsPending": "Sin puntaje de {{ possible }}",
     "noCorrection": "No hay una corrección para cambiar en esta pregunta.",
     "feedback": "Devolución al alumno",
-    "pointsLabel": "Puntaje (máximo {{ max }})",
+    "pointsLabel": "Puntaje asignado",
     "preview": {
       "title": "Vista previa de la nota",
       "applyHint": "Se aplican con «Guardar cambios», al final de la página.",
@@ -40364,7 +40366,8 @@
     "suggestion": {
       "use": "Usar la sugerencia ({{ points }})",
       "useAll": "Usar las {{ count }} sugerencias",
-      "useAllHint": "Completa los puntajes con lo que sugirió la IA. Revisalos y guardalos con «Guardar cambios»."
+      "useAllHint": "Completa los puntajes con lo que sugirió la IA. Revisalos y guardalos con «Guardar cambios».",
+      "recommends": "La IA recomienda {{ points }} puntos. Podés modificar este valor."
     },
     "totalLabel": "Nota total (de {{ max }})",
     "reasonLabel": "Motivo del cambio",
@@ -40401,7 +40404,20 @@
       "message": "Tenés cambios que no corregiste. Si salís ahora se pierden.",
       "confirm": "Salir igual",
       "cancel": "Seguir editando"
-    }
+    },
+    "header": {
+      "pending": "Entrega pendiente de corrección",
+      "graded": "Entrega corregida",
+      "questions": "Preguntas",
+      "toGrade": "Por corregir"
+    },
+    "indicators": {
+      "title": "Indicadores de actividad",
+      "hint": "Señales detectadas durante el intento. No constituyen por sí solas una prueba de irregularidad.",
+      "detected": "Detectado"
+    },
+    "questionGrade": "Calificación de la pregunta",
+    "attemptTotal": "Nota total del intento"
   },
   "challengeRetest": {
     "routeTitle": "Reevaluar intentos",

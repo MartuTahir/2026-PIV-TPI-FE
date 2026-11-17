@@ -26878,7 +26878,7 @@
       "challengeGraded": "Era a última dessa entrega: a nota do desafio já foi calculada."
     },
     "suggestion": {
-      "title": "Sugestão da IA",
+      "title": "Avaliação da IA",
       "rubricSource": "A IA, com a sua rubrica:",
       "termsSource": "Por termos-chave:",
       "rubricMet": "Atende à rubrica",
@@ -26886,8 +26886,8 @@
       "criteria": {
         "title": "Detalhamento por critério",
         "numbers": "peso {{ weight }}% · atinge {{ score }}%",
-        "points": "{{ points }} de {{ max }}",
-        "score": "(atinge {{ score }}%)"
+        "points": "{{ points }} / {{ max }}",
+        "score": "Atinge {{ score }}% do critério"
       },
       "correct": "Correta",
       "incorrect": "Incorreta",
@@ -26907,15 +26907,17 @@
         "subtotal": "Subtotal da rubrica",
         "outOf": "{{ points }} / {{ scale }}",
         "minus": "−{{ points }}",
-        "applied": "(descumpre {{ breach }}% · desconta até {{ max }})",
-        "appliedOn100": "(descumpre {{ breach }}% · desconta até {{ weight }}% da questão)",
-        "kept": "cumpre · não desconta (até {{ max }})",
-        "keptOn100": "cumpre · não desconta (até {{ weight }}% da questão)",
+        "applied": "Descumpre {{ breach }}% · desconta até {{ max }}",
+        "appliedOn100": "Descumpre {{ breach }}% · desconta até {{ weight }}% da questão",
+        "kept": "Cumpre a regra · podia descontar até {{ max }}",
+        "keptOn100": "Cumpre a regra · podia descontar até {{ weight }}% da questão",
         "taken": "Total descontado",
-        "final": "Nota final: {{ points }} / {{ scale }}",
-        "finalSum": "Nota final: {{ rubric }} − {{ taken }} = {{ points }} / {{ scale }}",
-        "floored": "As penalidades descontam mais do que a rubrica deu: a nota não fica abaixo de 0."
-      }
+        "finalSum": "{{ rubric }} − {{ taken }} = {{ points }}",
+        "floored": "As penalidades descontam mais do que a rubrica deu: a nota não fica abaixo de 0.",
+        "none": "Não desconta",
+        "finalTitle": "Nota final sugerida"
+      },
+      "breakdown": "Ver o detalhamento da avaliação"
     },
     "reanalysis": {
       "request": "Pedir nova análise",
@@ -40337,12 +40339,12 @@
     "answerHidden": "Esta entrega não mostra a chave das respostas.",
     "question": "Pergunta {{ number }}",
     "studentAnswer": "Resposta do aluno",
-    "answerKey": "Resposta correta",
+    "answerKey": "Resposta esperada / Rubrica",
     "points": "{{ obtained }} de {{ possible }}",
     "pointsPending": "Sem pontuação de {{ possible }}",
     "noCorrection": "Não há correção para alterar nesta pergunta.",
     "feedback": "Devolução ao aluno",
-    "pointsLabel": "Pontuação (máximo {{ max }})",
+    "pointsLabel": "Nota atribuída",
     "preview": {
       "title": "Prévia da nota",
       "applyHint": "São aplicadas com “Salvar alterações”, no final da página.",
@@ -40363,7 +40365,8 @@
     "suggestion": {
       "use": "Usar a sugestão ({{ points }})",
       "useAll": "Usar as {{ count }} sugestões",
-      "useAllHint": "Preenche as pontuações que a IA sugeriu. Revise e salve com “Salvar alterações”."
+      "useAllHint": "Preenche as pontuações que a IA sugeriu. Revise e salve com “Salvar alterações”.",
+      "recommends": "A IA recomenda {{ points }} pontos. Você pode alterar este valor."
     },
     "totalLabel": "Nota total (de {{ max }})",
     "reasonLabel": "Motivo da alteração",
@@ -40400,7 +40403,20 @@
       "message": "Você tem alterações que não corrigiu. Se sair agora, elas se perdem.",
       "confirm": "Sair mesmo assim",
       "cancel": "Continuar editando"
-    }
+    },
+    "header": {
+      "pending": "Entrega pendente de correção",
+      "graded": "Entrega corrigida",
+      "questions": "Questões",
+      "toGrade": "A corrigir"
+    },
+    "indicators": {
+      "title": "Indicadores de atividade",
+      "hint": "Sinais detectados durante a tentativa. Sozinhos, não são prova de irregularidade.",
+      "detected": "Detectado"
+    },
+    "questionGrade": "Nota da questão",
+    "attemptTotal": "Nota total da tentativa"
   },
   "challengeRetest": {
     "routeTitle": "Reavaliar tentativas",

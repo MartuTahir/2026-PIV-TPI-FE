@@ -18,6 +18,7 @@ import { NavigationCancel, NavigationError, Router, RouterLink } from '@angular/
 import { Observable, concat, filter, of, switchMap, toArray } from 'rxjs';
 
 import {
+  GenericAvatar,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -25,6 +26,7 @@ import {
   GenericConfirmModal,
   GenericDisclosure,
   GenericIcon,
+  type GenericIconName,
   GenericInput,
   GenericNavTabLink,
   GenericNavTabs,
@@ -163,6 +165,16 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
   );
 };
 
+/** The icon of each integrity alert the attempt can carry, to tell them apart at a glance. */
+const FLAG_ICONS: Readonly<Record<string, GenericIconName>> = {
+  ANSWER_AFTER_LEAVING: 'undo',
+  LEFT_EXAM: 'logout',
+  EXTERNAL_PASTE: 'copy',
+  STATEMENT_COPIED: 'copy',
+  INSERTION_BURST: 'edit',
+  TYPING_TOO_FAST: 'clock',
+};
+
 /** #2428: what a question shows of the AI suggestion of its answer. */
 interface QuestionSuggestion {
   readonly view: SuggestionView;
@@ -184,6 +196,7 @@ interface QuestionSuggestion {
     PageComponent,
     PendingCorrectionBarComponent,
     RouterLink,
+    GenericAvatar,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -264,41 +277,102 @@ interface QuestionSuggestion {
               </generic-callout>
             }
           }
-          <section class="summary" aria-labelledby="teacher-summary">
-            <h2 id="teacher-summary" class="visually-hidden">
-              {{ 'teacherAttempt.summary' | t }}
-            </h2>
-            <p class="student">
-              <strong>{{ 'teacherAttempt.student' | t }}:</strong>
-              {{ displayName() || ('teacherAttempt.studentUnknown' | t) }}
-              @if (data.status; as status) {
-                <generic-badge tone="neutral" appearance="outline" size="sm">
-                  {{ 'teacherAttempt.status.' + status | t }}
-                </generic-badge>
-              }
-            </p>
-            <p class="grade">
-              <span>{{ 'teacherAttempt.effectiveGrade' | t }}</span>
-              <strong>{{ scaleLabel(effectiveShown()) }}</strong>
-              <span class="scale">/ {{ scale() }}</span>
-            </p>
-            @if (data.manuallyAdjusted) {
-              <p>
-                <generic-badge tone="gold" appearance="soft">
-                  {{ 'teacherAttempt.manuallyAdjusted' | t }}
-                </generic-badge>
-              </p>
-            }
-            @if (data.integrityFlags.length) {
-              <p class="flags">
-                @for (flag of data.integrityFlags; track $index) {
-                  <generic-badge tone="gold" appearance="outline">
-                    {{ flagLabel(flag.code) }}
+          <!-- Who and where it stands, in one card: what the professor is grading, at a glance. -->
+          <generic-card padding="md">
+            <section class="summary" aria-labelledby="teacher-summary">
+              <div class="summary-top">
+                <h2 id="teacher-summary" class="summary-title">
+                  {{ 'teacherAttempt.summary' | t }}
+                </h2>
+                <div class="summary-badges">
+                  @if (data.status; as status) {
+                    <generic-badge
+                      [tone]="status === 'UNDER_REVIEW' ? 'primary' : 'neutral'"
+                      appearance="soft"
+                      size="sm"
+                    >
+                      {{ 'teacherAttempt.status.' + status | t }}
+                    </generic-badge>
+                  }
+                  @if (attemptNumber(); as number) {
+                    <generic-badge tone="neutral" appearance="outline" size="sm">
+                      {{ 'teacherAttempt.attemptN' | t: { number } }}
+                    </generic-badge>
+                  }
+                </div>
+              </div>
+              <div class="student">
+                <generic-avatar size="md" [name]="studentLabel()" />
+                <div class="student-text">
+                  <p class="student-name">{{ studentLabel() }}</p>
+                  <p class="muted">
+                    {{
+                      (pendingQuestions() > 0
+                        ? 'teacherAttempt.header.pending'
+                        : 'teacherAttempt.header.graded'
+                      ) | t
+                    }}
+                  </p>
+                </div>
+              </div>
+              <dl class="summary-stats">
+                <div class="grade">
+                  <dt>{{ 'teacherAttempt.effectiveGrade' | t }}</dt>
+                  <dd>
+                    <strong>{{ scaleLabel(effectiveShown()) }}</strong>
+                    <span class="scale">/ {{ scale() }}</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{{ 'teacherAttempt.header.questions' | t }}</dt>
+                  <dd>
+                    <strong>{{ data.questions.length }}</strong>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{{ 'teacherAttempt.header.toGrade' | t }}</dt>
+                  <dd>
+                    <strong>{{ pendingQuestions() }}</strong>
+                  </dd>
+                </div>
+              </dl>
+              @if (data.manuallyAdjusted) {
+                <p>
+                  <generic-badge tone="gold" appearance="soft">
+                    {{ 'teacherAttempt.manuallyAdjusted' | t }}
                   </generic-badge>
-                }
-              </p>
-            }
-          </section>
+                </p>
+              }
+            </section>
+          </generic-card>
+
+          <!--
+            The signals the attempt left, closed until asked for: they are not a verdict, so they do
+            not compete with the grading. The count says there are some without opening it.
+          -->
+          @if (data.integrityFlags.length) {
+            <generic-card padding="none">
+              <generic-disclosure
+                class="indicators"
+                density="compact"
+                [title]="'teacherAttempt.indicators.title' | t"
+                [count]="data.integrityFlags.length"
+              >
+                <p class="muted">{{ 'teacherAttempt.indicators.hint' | t }}</p>
+                <ul class="flags" [attr.aria-label]="'teacherAttempt.indicators.title' | t">
+                  @for (flag of data.integrityFlags; track $index) {
+                    <li class="flag">
+                      <generic-icon [name]="flagIcon(flag.code)" [size]="18" label="" />
+                      <span class="flag-label">{{ flagLabel(flag.code) }}</span>
+                      <generic-badge tone="gold" appearance="soft" size="sm">
+                        {{ 'teacherAttempt.indicators.detected' | t }}
+                      </generic-badge>
+                    </li>
+                  }
+                </ul>
+              </generic-disclosure>
+            </generic-card>
+          }
 
           @if (data.annulled) {
             <generic-callout tone="danger" [title]="'teacherAttempt.annulled.attemptTitle' | t">
@@ -392,7 +466,10 @@ interface QuestionSuggestion {
                       }
 
                       <div class="answer-box">
-                        <h4 class="part-title">{{ 'teacherAttempt.studentAnswer' | t }}</h4>
+                        <h4 class="part-title">
+                          <generic-icon name="user" [size]="16" label="" />
+                          {{ 'teacherAttempt.studentAnswer' | t }}
+                        </h4>
                         @if (question.answered) {
                           <ul class="lines">
                             @for (line of question.lines; track $index) {
@@ -410,17 +487,22 @@ interface QuestionSuggestion {
                       </div>
 
                       @if (question.answerKey.length) {
-                        <h4 class="part-title">{{ 'teacherAttempt.answerKey' | t }}</h4>
-                        <ul class="lines">
-                          @for (line of question.answerKey; track $index) {
-                            <li>
-                              @if (line.label !== null) {
-                                <span class="part-label">{{ line.label }}:</span>
-                              }
-                              {{ line.text }}
-                            </li>
-                          }
-                        </ul>
+                        <div class="key-box">
+                          <h4 class="part-title">
+                            <generic-icon name="book" [size]="16" label="" />
+                            {{ 'teacherAttempt.answerKey' | t }}
+                          </h4>
+                          <ul class="lines">
+                            @for (line of question.answerKey; track $index) {
+                              <li>
+                                @if (line.label !== null) {
+                                  <span class="part-label">{{ line.label }}:</span>
+                                }
+                                {{ line.text }}
+                              </li>
+                            }
+                          </ul>
+                        </div>
                       }
 
                       <!-- #2428: the AI suggestion of the answer, the same the correction queue shows. -->
@@ -438,37 +520,56 @@ interface QuestionSuggestion {
                             [scale]="scale()"
                             [suspect]="suggestion.suspect"
                           />
-                          @if (canEdit() && suggestion.points; as points) {
-                            <generic-button
-                              variant="secondary"
-                              size="sm"
-                              [disabled]="saving()"
-                              (click)="useSuggestion(question.itemVersionId, points)"
-                            >
-                              {{ 'teacherAttempt.suggestion.use' | t: { points } }}
-                            </generic-button>
-                          }
                         </section>
                       }
 
                       @if (question.correctionId && canEdit()) {
-                        <generic-input
-                          class="points-input"
-                          inputmode="decimal"
-                          [label]="
-                            'teacherAttempt.pointsLabel'
-                              | t: { max: scaleLabel(scaled(question.pointsPossible)) }
-                          "
-                          [value]="pointsValue(question)"
-                          (valueChange)="typePoints(question.itemVersionId, $event)"
-                          [error]="pointsError(question)"
-                        />
-                        <p class="save-hint">
-                          {{ 'teacherAttempt.saveHint' | t }}
-                          <generic-button variant="ghost" size="sm" (click)="goToCorrect()">
-                            {{ 'teacherAttempt.saveHintAction' | t }}
-                          </generic-button>
-                        </p>
+                        <!-- The points of this question; the attempt's grade is set at the end. -->
+                        <section
+                          class="question-grade"
+                          [attr.aria-labelledby]="'tg-' + question.itemVersionId"
+                        >
+                          <h4 class="part-title" [id]="'tg-' + question.itemVersionId">
+                            {{ 'teacherAttempt.questionGrade' | t }}
+                          </h4>
+                          <div class="points-row">
+                            <generic-input
+                              class="points-input"
+                              inputmode="decimal"
+                              [label]="
+                                'teacherAttempt.pointsLabel'
+                                  | t: { max: scaleLabel(scaled(question.pointsPossible)) }
+                              "
+                              [value]="pointsValue(question)"
+                              (valueChange)="typePoints(question.itemVersionId, $event)"
+                              [error]="pointsError(question)"
+                            />
+                            <span class="points-of">
+                              / {{ scaleLabel(scaled(question.pointsPossible)) }}
+                            </span>
+                          </div>
+                          @if (suggestions().get(question.itemVersionId)?.points; as points) {
+                            <p class="muted suggestion-hint">
+                              {{ 'teacherAttempt.suggestion.recommends' | t: { points } }}
+                              @if (canEdit()) {
+                                <generic-button
+                                  variant="secondary"
+                                  size="sm"
+                                  [disabled]="saving()"
+                                  (click)="useSuggestion(question.itemVersionId, points)"
+                                >
+                                  {{ 'teacherAttempt.suggestion.use' | t: { points } }}
+                                </generic-button>
+                              }
+                            </p>
+                          }
+                          <p class="save-hint">
+                            {{ 'teacherAttempt.saveHint' | t }}
+                            <generic-button variant="ghost" size="sm" (click)="goToCorrect()">
+                              {{ 'teacherAttempt.saveHintAction' | t }}
+                            </generic-button>
+                          </p>
+                        </section>
                       } @else if (!question.correctionId) {
                         <p class="muted">{{ 'teacherAttempt.noCorrection' | t }}</p>
                       }
@@ -532,6 +633,14 @@ interface QuestionSuggestion {
               </h2>
               <generic-card padding="md">
                 @if (canEdit()) {
+                  <!-- The attempt's grade, apart from each question's points: what the student gets. -->
+                  <p class="attempt-total">
+                    <span class="muted">{{ 'teacherAttempt.attemptTotal' | t }}</span>
+                    <span class="attempt-total-value">
+                      <strong>{{ scaleLabel(previewLine()?.to ?? effectiveShown()) }}</strong>
+                      <span class="scale">/ {{ scale() }}</span>
+                    </span>
+                  </p>
                   <div class="total-row">
                     <generic-input
                       class="total-input"
@@ -675,17 +784,76 @@ interface QuestionSuggestion {
         white-space: nowrap;
       }
 
-      .summary p,
       .preview p {
         margin: 0 0 var(--space-2);
       }
 
-      .grade {
+      /* 1. The header: what is being graded, its state and its numbers in one card. */
+      .summary {
+        display: grid;
+        gap: var(--space-4);
+      }
+
+      .summary p {
+        margin: 0;
+      }
+
+      .summary-top,
+      .student {
         display: flex;
         flex-wrap: wrap;
-        align-items: baseline;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+      }
+
+      .summary-top {
+        justify-content: space-between;
+        padding-bottom: var(--space-3);
+        border-bottom: 1px solid var(--tpi-border);
+      }
+
+      .summary-title {
+        margin: 0;
+        font-size: var(--fs-h3);
+      }
+
+      .summary-badges {
+        display: flex;
+        flex-wrap: wrap;
         gap: var(--space-2);
+      }
+
+      .student-text {
+        display: grid;
+        gap: var(--space-1);
+        min-width: 0;
+      }
+
+      .student-name {
         font-size: var(--fs-lead);
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+
+      .summary-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+        gap: var(--space-3);
+        margin: 0;
+      }
+
+      .summary-stats dt {
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+      }
+
+      .summary-stats dd {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-1);
+        margin: var(--space-1) 0 0;
+        font-size: var(--fs-h3);
+        font-variant-numeric: tabular-nums;
       }
 
       .scale,
@@ -694,10 +862,29 @@ interface QuestionSuggestion {
         font-size: var(--fs-small);
       }
 
+      /* 2. The activity signals: one row each, its icon, its name and that it was detected. */
+      .indicators .muted {
+        margin: 0 0 var(--space-3);
+      }
+
       .flags {
+        display: grid;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .flag {
         display: flex;
-        flex-wrap: wrap;
+        align-items: center;
         gap: var(--space-2);
+        padding: var(--space-2) 0;
+        border-top: 1px solid var(--tpi-border);
+      }
+
+      .flag-label {
+        flex: 1;
+        min-width: 0;
       }
 
       .section-title {
@@ -741,9 +928,12 @@ interface QuestionSuggestion {
         font-size: var(--fs-body);
       }
 
+      /* 3. The statement is the card's title: what the answer is about. */
       .statement {
         grid-area: statement;
         min-width: 0;
+        font-size: var(--fs-lead);
+        font-weight: 600;
       }
 
       .status {
@@ -770,21 +960,26 @@ interface QuestionSuggestion {
         }
       }
 
-      /* The student's answer, set apart from the key and the statement (the look of the correction boxes). */
-      .answer-box {
-        margin-top: var(--space-3);
-        padding: 0.75rem;
-        border-left: 3px solid var(--tpi-primary);
-        background: var(--tpi-surface-alt);
+      /*
+        The answer and the key read as text under their titles; the AI evaluation and the points
+        follow, each apart by a rule, so the three parts keep their order of importance.
+      */
+      .answer-box,
+      .key-box {
+        margin-top: var(--space-4);
       }
 
-      .answer-box .part-title {
-        margin-top: 0;
+      .answer-box .lines,
+      .key-box .lines {
+        padding-left: var(--space-6);
       }
 
       .part-title {
-        margin: var(--space-3) 0 var(--space-1);
-        font-size: var(--fs-small);
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        margin: 0 0 var(--space-2);
+        font-size: var(--fs-body);
       }
 
       .part-label {
@@ -834,23 +1029,54 @@ interface QuestionSuggestion {
         gap: var(--space-2);
       }
 
-      /* #2428: the AI suggestion under the answer, set apart like the answer box. */
-      .ai-suggestion {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
+      /* #2428: the AI evaluation under the answer and the key, apart by a rule. */
+      .ai-suggestion,
+      .question-grade {
+        display: grid;
         gap: var(--space-2);
-        margin-top: var(--space-3);
-        padding: 0.75rem;
-        border-left: 3px solid var(--tpi-border);
-        background: var(--tpi-surface-alt);
+        margin-top: var(--space-4);
+        padding-top: var(--space-4);
+        border-top: 1px solid var(--tpi-border);
       }
 
-      .ai-suggestion .ai-title {
-        display: inline-flex;
+      /* 5. The points of this question: the field, its maximum and what the AI recommends. */
+      .points-row {
+        display: flex;
+        align-items: flex-end;
+        gap: var(--space-2);
+      }
+
+      .points-of {
+        padding-bottom: var(--space-2);
+        color: var(--tpi-text-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .suggestion-hint {
+        display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: var(--space-1);
+        gap: var(--space-2);
         margin: 0;
+      }
+
+      /* The attempt's grade, apart from the points of each question. */
+      .attempt-total {
+        display: grid;
+        gap: var(--space-1);
+        margin: 0 0 var(--space-3);
+        font-size: var(--fs-h2);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .attempt-total .muted {
+        font-size: var(--fs-small);
+      }
+
+      .attempt-total-value {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-1);
       }
 
       .use-all {
@@ -947,6 +1173,25 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     const id = this.studentId();
     return this.studentName ?? (id ? this.accountName.value()?.get(id) : null) ?? null;
   });
+
+  /** The student's name for the header and its avatar, or the text that says it is not known. */
+  protected readonly studentLabel = computed(() => {
+    this.i18n.lang();
+    return this.displayName() ?? this.i18n.t('teacherAttempt.studentUnknown');
+  });
+
+  /** The questions still without points: what is left to grade in this attempt. */
+  protected readonly pendingQuestions = computed(
+    () =>
+      this.current()?.questions.filter(
+        question => !question.annulled && question.pointsObtained === null,
+      ).length ?? 0,
+  );
+
+  /** The number of this attempt among the student's, when the page knows them. */
+  protected readonly attemptNumber = computed(
+    () => this.attemptTabs().find(item => item.attemptId === this.attemptId())?.number ?? null,
+  );
 
   private readonly courseAttempts = this.reviews.courseAttempts(() => ({
     cohortId: this.cohortId(),
@@ -1457,6 +1702,11 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** The label of an integrity alert code, in the language of the interface. */
   protected flagLabel(code: string): string {
     return this.i18n.t(`integrity.codes.${code}`);
+  }
+
+  /** The icon of an integrity alert code; one this front does not know reads as an alert. */
+  protected flagIcon(code: string): GenericIconName {
+    return FLAG_ICONS[code] ?? 'alert';
   }
 
   /** Converts a value on 100 to the scale of the content. */
