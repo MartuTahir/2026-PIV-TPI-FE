@@ -33,6 +33,7 @@ import {
   firstValueFrom,
   of,
   takeUntil,
+  timer,
   throwError,
 } from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
@@ -43,6 +44,7 @@ import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
   defaultIconKeyOf,
   freeLivesOf,
+  isCountableStudentActivity,
   isEditableActivity,
   prerequisiteModeOf,
   type Activity,
@@ -129,9 +131,17 @@ import { ReservedLivesService } from '../../data-access/lives/reserved-lives.ser
 import {
   NodeFeedbackService,
   itemRecapItems,
+  ITEM_RECAP_KINDS,
+  type AttemptItemRecapItem,
   type AttemptFeedbackSummary,
   type NodeCountedAttempt,
 } from '../../../challenges/data-access/node-feedback.service';
+import type {
+  AttemptEconomicBreakdown,
+  EconomicItemSummary,
+} from '../../../challenges/data-access/attempt-economic-breakdown.models';
+import { hasPendingEconomicBlocks } from '../../../challenges/data-access/attempt-economic-breakdown.models';
+import { AttemptEconomicBreakdownService } from '../../../challenges/data-access/attempt-economic-breakdown.service';
 import { AttemptItemRecapComponent } from '../../../challenges/ui/attempt-item-recap/attempt-item-recap.component';
 import { RegionalFormatService } from '../../../../core/format';
 import {
@@ -189,6 +199,7 @@ type TalkStep = number | { read: string } | 'going';
 
 import { MaterialAccessComponent } from '../../ui/material-access/material-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
+import type { UnitContent } from '../../data-access/roadmap/unit-content';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import type { RoadmapIconKey } from '../../ui/icon-3d/icon-3d-geometries';
 import {
@@ -209,9 +220,11 @@ import {
   effectiveAvailabilityWindowOf,
   type AvailabilityNotice,
   isUnitLocked,
-  loadUnitContent,
+  loadUnitContentFromRoadmapRead,
+  loadUnitContentFromRoadmap,
   unitNodeEntriesOf,
   visibleNodeNamesOf,
+  type UnitNodeEntry,
 } from '../../data-access/roadmap/unit-content';
 
 import {
@@ -254,7 +267,7 @@ const CAMERA_KEYS: Record<string, View> = {
 /**
  * Whether a failed read says nothing about the unit, so it is worth a retry: network down, a
  * timeout (408, 425), throttling (429), a server error or any other unexpected answer. Only an
- * explicit 404 (it is not there) or 403 (it is not yours) means «missing». The port's deliberate
+ * explicit 400/404 (malformed or absent id) or 403 (it is not yours) means «missing». The port's deliberate
  * `courses.not-owned-by-roadmap` (courses are listed by Courses, not by Roadmap) is not a
  * failure either.
  */
@@ -262,7 +275,7 @@ function isLookupFailure(err: unknown): boolean {
   if (typeof err !== 'object' || err === null) return true;
   if ('code' in err && err.code === 'courses.not-owned-by-roadmap') return false;
   const status = 'status' in err && typeof err.status === 'number' ? err.status : 0;
-  return status !== 404 && status !== 403;
+  return status !== 400 && status !== 404 && status !== 403;
 }
 
 @Component({
@@ -347,6 +360,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly challengeIntro = inject(ChallengeIntroService);
   private readonly nodeFeedback = inject(NodeFeedbackService);
   private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
+  private readonly economicBreakdownService = inject(AttemptEconomicBreakdownService);
   private readonly cancelFeedbackRead = new Subject<void>();
   private feedbackGeneration = 0;
   private readonly accounting = inject(AccountingApiService);
@@ -364,6 +378,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** The student enters with the items the challenge reserves. */
   confirmEntry(): void {
     this.challengeAttempts.confirmEntry();
+  }
+  /** The student enters without the items: nothing is equipped or reserved. */
+  enterWithoutItems(): void {
+    this.challengeAttempts.enterWithoutItems();
   }
   /** The student does not enter: no attempt is asked for. */
   cancelEntry(): void {
@@ -384,7 +402,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private auth = inject(AuthService);
   /** The charges left of the items an attempt entered with: read only once a recap shows them. */
   private readonly myItems = this.accounting.myItemsResource(() =>
-    this.auth.roles() === 'student' && this.feedback()?.recapSummary?.result?.reservedItems?.length
+    this.auth.roles() === 'student' &&
+    !this.feedback()?.economicItems &&
+    this.feedback()?.recapSummary?.result?.reservedItems?.length
       ? this.aid()
       : undefined,
   );
@@ -948,6 +968,47 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * endpoint, so the list applies the same unlock rule as the chest detail. Idle until the world
    * knows its course and unit.
    */
+  private readonly loadUnitContentForPage = (params: {
+    courseCohortId: string;
+    sectionId: string;
+    groupId: string | undefined;
+  }): Observable<UnitContent> => {
+    const roadmap = this.heldPrimaryRoadmapOf(params.courseCohortId);
+    if (roadmap) {
+      return loadUnitContentFromRoadmap(
+        this.port,
+        roadmap,
+        params.courseCohortId,
+        params.sectionId,
+      );
+    }
+    return this.loadUnitContentFromRoadmapFallback(params);
+  };
+
+  /**
+   * The primary roadmap the store already holds for this course, read with the group the page
+   * would ask for; null otherwise. A roadmap opened by `?roadmap=` or still loading is never reused
+   * in place of the course's primary one.
+   */
+  private heldPrimaryRoadmapOf(courseCohortId: string): Roadmap | null {
+    const store = this.store;
+    if (store.courseCohortId() !== courseCohortId || store.roadmapId() !== null) return null;
+    return store.roadmapStatus() === 'ready' ? store.roadmap() : null;
+  }
+
+  private loadUnitContentFromRoadmapFallback(params: {
+    courseCohortId: string;
+    sectionId: string;
+    groupId: string | undefined;
+  }): Observable<UnitContent> {
+    return loadUnitContentFromRoadmapRead(
+      this.port.getRoadmap(params.courseCohortId, params.groupId, { quiet: true }),
+      this.port,
+      params.courseCohortId,
+      params.sectionId,
+    );
+  }
+
   protected readonly unitContent = rxResource({
     params: () =>
       this.aid() && this.activeUnitId()
@@ -959,8 +1020,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             groupId: this.store.chosenGroupId() ?? undefined,
           }
         : undefined,
-    stream: ({ params }) =>
-      loadUnitContent(this.port, params.courseCohortId, params.sectionId, params.groupId),
+    stream: ({ params }) => this.loadUnitContentForPage(params),
   });
 
   /**
@@ -1016,7 +1076,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!section) return [];
     // A teacher/gestor preview sees every node as available: nothing is locked for them.
     if (!this.isStudentSession()) {
-      return section.activities.filter(isEditableActivity).map(activity => ({
+      return section.activities.filter(isEditableActivity).map((activity): UnitNodeEntry => ({
         id: activity.id,
         type: activity.type,
         status: 'enabled' as const,
@@ -1143,6 +1203,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const progress = this.store.progress();
     return progress ? freeLivesOf(progress) : null;
   });
+  /** Unit entries that belong in learning-progress totals; waiting recovery nodes remain visible. */
+  protected readonly countableUnitEntries = computed(() =>
+    this.unitEntries().filter(
+      entry =>
+        entry.completionCountable ??
+        isCountableStudentActivity(entry, this.store.progress()?.recoveryPending),
+    ),
+  );
   /**
    * What the unit still waits for in words (HU-58, T-58.4): the units to complete and the XP missing,
    * for the node list. Null when the student can enter it, or for a teacher preview.
@@ -1264,7 +1332,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Unit completion includes every read content and completed challenge. */
   protected readonly unitProgress = computed(() => {
-    const entries = this.unitEntries();
+    const entries = this.countableUnitEntries();
     return { done: entries.filter(isDone).length, total: entries.length };
   });
 
@@ -1279,10 +1347,25 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     summary?: AttemptFeedbackSummary;
     /** The attempt just finished, for its item recap: the counted one may be an older attempt. */
     recapSummary?: AttemptFeedbackSummary;
+    /** Authoritative item snapshot, present when Motor serves the economic breakdown. */
+    economicItems?: readonly EconomicItemSummary[];
   } | null>(null);
-  protected readonly feedbackItems = computed(() => {
+  protected readonly feedbackItems = computed<AttemptItemRecapItem[]>(() => {
     const fb = this.feedback();
     if (fb?.status !== 'ready') return [];
+    if (fb.economicItems) {
+      return fb.economicItems.map(item => ({
+        id: item.itemInstanceId,
+        effect: item.itemEffect ?? '',
+        kind: ITEM_RECAP_KINDS[item.itemEffect ?? ''] ?? 'chest',
+        used: item.netChargesSpent > 0,
+        pending: false,
+        remainingUses: item.remainingUsesAfter,
+        maxCharges: item.maxCharges,
+        bonusXp: null,
+        name: item.itemName,
+      }));
+    }
     return itemRecapItems(
       fb.recapSummary,
       this.myItems.hasValue() ? (this.myItems.value()?.items ?? []) : null,
@@ -1676,9 +1759,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       sectionId = id;
       id = '';
     }
-    if (id) {
-      this.store.open(id, inputRoadmap);
-    }
     const found = await this.findSection(id, sectionId);
     if (!isCurrent()) return;
     // Leaving for the group picker is not a missing unit: no "unit not found" flash meanwhile.
@@ -1703,7 +1783,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const forcedBiome = inputBiome || null;
     const u = isWorldBiome(forcedBiome) ? { ...found.section, biome: forcedBiome } : found.section;
     this.aid.set(id);
-    this.store.open(id, inputRoadmap);
+    if (inputRoadmap) {
+      // `found.roadmap` is the course's primary roadmap: another one is read by its own id.
+      this.store.open(id, inputRoadmap);
+    } else {
+      this.store.openWithRoadmap(id, found.roadmap);
+    }
     // Coming back from a challenge attempt in this same tab reuses the store, which keeps its
     // progress unless asked again; refresh it so the completed node's fog and towers update.
     this.store.refreshProgress();
@@ -2700,7 +2785,52 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const attempts = [
         ...new Set([counted.countedAttemptId, recapAttemptId].filter((id): id is string => !!id)),
       ];
+      const breakdowns = new Map<string, AttemptEconomicBreakdown>();
+      const legacyAttempts = new Set<string>();
       for (const attemptId of attempts) {
+        const state = await firstValueFrom(
+          this.economicBreakdownService.resolve(attemptId).pipe(takeUntil(this.cancelFeedbackRead)),
+        );
+        if (generation !== this.feedbackGeneration) return;
+        if (state.kind === 'parsed' && state.breakdown.source === 'ACCOUNTING') {
+          if (state.breakdown.lives?.status === 'PENDING') {
+            this.retryFeedbackWhenSettled(tower, recapAttemptId, generation);
+            return;
+          }
+          breakdowns.set(attemptId, state.breakdown);
+          continue;
+        }
+        if (state.kind === 'parsed' && state.breakdown.source === 'PENDING_CLOSURE') {
+          this.retryFeedbackWhenSettled(tower, recapAttemptId, generation);
+          return;
+        }
+        if (
+          state.kind === 'timeout' &&
+          state.lastBreakdown &&
+          hasPendingEconomicBlocks(state.lastBreakdown)
+        ) {
+          this.retryFeedbackWhenSettled(tower, recapAttemptId, generation);
+          return;
+        }
+        if (
+          state.kind === 'parsed' &&
+          (state.breakdown.source === 'UNAVAILABLE' || state.breakdown.source === 'MISMATCH')
+        ) {
+          this.feedback.set({ tower, status: 'error', step: 'summary', recapAttemptId });
+          return;
+        }
+        if (
+          (state.kind === 'unavailable' &&
+            (state.reason === 'not-found' || state.reason === 'unimplemented')) ||
+          (state.kind === 'parsed' && state.breakdown.source === 'DISABLED')
+        ) {
+          legacyAttempts.add(attemptId);
+          continue;
+        }
+        this.feedback.set({ tower, status: 'error', step: 'summary', recapAttemptId });
+        return;
+      }
+      for (const attemptId of legacyAttempts) {
         const outcome = await firstValueFrom(
           this.lifeOutcomeService.resolve(attemptId).pipe(takeUntil(this.cancelFeedbackRead)),
         );
@@ -2712,13 +2842,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       }
       this.countedAttempts.update(current => new Map(current).set(tower.moduleId, counted));
       // Right after the attempt, its items may still be settling: the recap waits for them.
-      const recapSummary = recapAttemptId
-        ? await firstValueFrom(
-            this.nodeFeedback
-              .settledSummary(recapAttemptId)
-              .pipe(takeUntil(this.cancelFeedbackRead)),
-          )
-        : undefined;
+      const recapUsesLegacy = !!recapAttemptId && legacyAttempts.has(recapAttemptId);
+      const recapSummary =
+        recapAttemptId && recapUsesLegacy
+          ? await firstValueFrom(
+              this.nodeFeedback
+                .settledSummary(recapAttemptId)
+                .pipe(takeUntil(this.cancelFeedbackRead)),
+            )
+          : undefined;
       const summary =
         recapSummary && recapAttemptId === counted.countedAttemptId
           ? recapSummary
@@ -2735,8 +2867,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         counted,
         summary,
         recapSummary,
+        economicItems: recapAttemptId
+          ? (breakdowns.get(recapAttemptId)?.items?.summary ?? undefined)
+          : undefined,
       });
-      if (recapSummary && this.feedbackItems().length > 0) {
+      if (
+        (recapSummary || breakdowns.has(recapAttemptId ?? '')) &&
+        this.feedbackItems().length > 0
+      ) {
         this.feedback.update(current => (current ? { ...current, step: 'items' } : current));
       }
     } catch {
@@ -2744,6 +2882,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.feedback.set({ tower, status: 'error', step: 'summary', recapAttemptId });
       }
     }
+  }
+
+  /** Keep the recap loading while settlement is pending, then re-read the same attempt snapshot. */
+  private retryFeedbackWhenSettled(
+    tower: ModulePlaced,
+    recapAttemptId: string | undefined,
+    generation: number,
+  ): void {
+    timer(1000)
+      .pipe(takeUntil(this.cancelFeedbackRead))
+      .subscribe(() => {
+        if (generation === this.feedbackGeneration) void this.viewFeedback(tower, recapAttemptId);
+      });
   }
 
   /**
@@ -2843,10 +2994,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return this.countedAttempts().get(tower.moduleId)?.state ?? null;
   }
 
+  /**
+   * Reads the counted attempt of a tower the avatar is near, so its start button is ready. It does not
+   * mark the challenge as visited: only `openChallenge` does, when the student really opens it.
+   */
   private prefetchCountedAttempt(tower: ModulePlaced): void {
-    if (this.isStudentSession()) {
-      this.visits.openChallenge(this.aid(), tower.moduleId);
-    }
     const activity = this.activityOf(tower.moduleId);
     if (
       !this.isStudentSession() ||
@@ -3163,7 +3315,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     courseCohortId: string,
     sectionId: string,
   ): Promise<
-    { courseCohortId: string; section: WorldSection } | 'group-picker' | 'lookup-failed' | null
+    | { courseCohortId: string; section: WorldSection; roadmap: Roadmap }
+    | 'group-picker'
+    | 'lookup-failed'
+    | null
   > {
     // Courses whose roadmap (or the course list itself) could not be read for a reason other than
     // "it is not there": with the unit missing, that is a failure to retry, not a missing unit.
@@ -3188,13 +3343,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           ? (this.store.selectedGroupId() ?? undefined)
           : undefined;
       // The page explains a failure itself (the group picker, "unit not found"): no global toast.
-      const roadmap = await firstValueFrom(
-        this.port.getRoadmap(id, groupId, { quiet: true }),
-      ).catch((err: unknown) => {
-        if (groupChoicesOf(err)) groupNeededIn.push(id);
-        else if (isLookupFailure(err)) failedIds.push(id);
-        return null;
-      });
+      const existing = this.heldPrimaryRoadmapOf(id);
+      const roadmap =
+        existing ??
+        (await firstValueFrom(this.port.getRoadmap(id, groupId, { quiet: true })).catch(
+          (err: unknown) => {
+            if (groupChoicesOf(err)) groupNeededIn.push(id);
+            else if (isLookupFailure(err)) failedIds.push(id);
+            return null;
+          },
+        ));
       if (roadmap) roadmaps.push(roadmap);
     }
     // The course of the route needs a group: pick it in the archipelago first (a link straight to
@@ -3220,6 +3378,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const section = path[path.length - 1];
       return {
         courseCohortId: exact.courseCohortId,
+        roadmap: exact,
         section:
           path.length === 1
             ? this.worldUnitOf(section, exact.connections)

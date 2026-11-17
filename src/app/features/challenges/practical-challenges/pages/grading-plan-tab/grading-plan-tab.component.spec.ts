@@ -803,54 +803,91 @@ describe('GradingPlanTabComponent', () => {
     expect(tab().isDirty()).toBe(true);
   });
 
-  describe('the base rules of the prompt', () => {
-    const pendingState = (promptInstructions?: string): GradingPlanState =>
-      stateOf(documentOf([ai('names', 100)], promptInstructions ? { promptInstructions } : {}), {
+  describe('the private guidance edited in the prompt', () => {
+    const pendingState = (extra: Partial<GradingPlanDocument> = {}): GradingPlanState =>
+      stateOf(documentOf([ai('names', 100)], extra), {
         active: null,
         pendingPromptItemIds: ['names'],
       });
+    const guidance = [{ sectionId: 'tone', title: 'Tono', content: 'Sé amable.' }];
 
-    it('counts an edit of the rules as a change and goes back to nothing when restored', () => {
+    it('counts an edit of the guidance as a change and goes back to nothing when undone', () => {
       render(pendingState());
       expect(tab().isDirty()).toBe(false);
 
-      tab().changePromptInstructions('Grade only the supplied criteria.');
-      expect(tab().draft()?.promptInstructions).toBe('Grade only the supplied criteria.');
+      tab().changeInstructionSections(guidance);
+      expect(tab().draft()?.instructionSections).toEqual(guidance);
       expect(tab().isDirty()).toBe(true);
 
-      tab().changePromptInstructions(null);
-      expect(tab().draft()?.promptInstructions).toBeNull();
+      tab().changeInstructionSections([]);
+      expect(tab().draft()?.instructionSections).toEqual([]);
       expect(tab().isDirty()).toBe(false);
     });
 
-    it('offers the saved prompt to approve until the rules are edited, then shows the draft', () => {
+    it('offers the saved prompt to approve until the guidance is edited, then shows the draft', () => {
       render(pendingState());
       tab().focusPromptReview();
       expect(tab().showReview()).toBe(true);
       expect(tab().showPromptPanel()).toBe(true);
 
-      tab().changePromptInstructions('Another text.');
+      tab().changeInstructionSections(guidance);
       expect(tab().showReview()).toBe(false);
       // The same panel keeps going as the draft, which can be approved at once.
       expect(tab().showPromptPanel()).toBe(true);
 
-      tab().changePromptInstructions(null);
+      tab().changeInstructionSections([]);
       expect(tab().showReview()).toBe(true);
     });
 
-    it('shows the saved prompt again when the saved plan already carries the same rules', () => {
-      render(pendingState('Own rules.'));
-      expect(tab().showReview()).toBe(true);
-      tab().changePromptInstructions('Own rules.');
-      expect(tab().showReview()).toBe(true);
+    it('keeps the own rules a stored plan carries, unchanged, when the guidance is edited', () => {
+      render(pendingState({ promptInstructions: 'Own rules.' }));
+
+      tab().changeInstructionSections(guidance);
+      tab().saveChanges();
+
+      const sentDocument = service['save'].mock.calls.at(-1)?.[2] as GradingPlanDocument;
+      expect(sentDocument.promptInstructions).toBe('Own rules.');
+      expect(sentDocument.instructionSections).toEqual(guidance);
+    });
+
+    it('shows the issues of the guidance on the prompt, not on any row', () => {
+      render(pendingState());
+
+      tab().changeInstructionSections([{ sectionId: 'tone', title: '', content: 'x' }]);
+
+      expect(
+        tab()
+          .promptIssues()
+          .map(issue => `${issue.target}:${issue.index}:${issue.field}:${issue.key}`),
+      ).toEqual(['section:0:title:sectionTitleRequired']);
+    });
+
+    it('edits the name and the description of an AI criterion in place from the prompt', () => {
+      render(pendingState());
+
+      tab().changeCriterionText({ itemId: 'names', description: 'Nombres que dicen qué guardan.' });
+      tab().changeCriterionText({ itemId: 'names', label: 'Nombres claros' });
+
+      const edited = tab()
+        .draft()
+        ?.items.find(item => item.itemId === 'names');
+      expect(edited?.configuration.label).toBe('Nombres claros');
+      expect(edited?.configuration.description).toBe('Nombres que dicen qué guardan.');
+      expect(tab().isDirty()).toBe(true);
+      const criterion = tab().promptCriteria()[0];
+      expect([criterion.itemId, criterion.index, criterion.label]).toEqual([
+        'names',
+        0,
+        'Nombres claros',
+      ]);
     });
 
     it('keeps the text and says so when the backend answers a plan without the rules that were sent', () => {
-      render(pendingState());
+      render(pendingState({ promptInstructions: 'Own rules.' }));
       // The backend ignores the field it does not know and answers the plan it already had.
       service['save'].mockReturnValue(of(pendingState()));
 
-      tab().changePromptInstructions('Own rules.');
+      tab().changeInstructionSections(guidance);
       tab().saveChanges();
 
       expect(tab().draft()?.promptInstructions).toBe('Own rules.');
@@ -862,9 +899,9 @@ describe('GradingPlanTabComponent', () => {
     it('approving a draft saves the plan and approves it in one request', () => {
       render(pendingState());
       service['approvePrompt'].mockClear();
-      service['save'].mockReturnValue(of(pendingState('Own rules.')));
+      service['save'].mockReturnValue(of(pendingState({ instructionSections: guidance })));
 
-      tab().changePromptInstructions('Own rules.');
+      tab().changeInstructionSections(guidance);
       tab().approvePrompts([entry]);
 
       expect(service['save']).toHaveBeenCalledTimes(1);
@@ -873,12 +910,11 @@ describe('GradingPlanTabComponent', () => {
     });
 
     it('never approves by itself when it saves: the teacher approves the saved prompt', () => {
-      const state = pendingState();
-      render(state);
+      render(pendingState());
       service['approvePrompt'].mockClear();
-      service['save'].mockReturnValue(of(pendingState('Own rules.')));
+      service['save'].mockReturnValue(of(pendingState({ instructionSections: guidance })));
 
-      tab().changePromptInstructions('Own rules.');
+      tab().changeInstructionSections(guidance);
       tab().saveChanges();
 
       expect(service['save']).toHaveBeenCalledTimes(1);
@@ -1461,9 +1497,11 @@ describe('GradingPlanTabComponent', () => {
       expect(tab().saveSentence()).toContain('Names');
     });
 
-    it('says the save waits when the prompt instructions change, for every AI criterion', () => {
+    it('says the save waits when the rubric guidance changes, for every AI criterion', () => {
       render(approved());
-      tab().changePromptInstructions('Mis reglas');
+      tab().changeInstructionSections([
+        { sectionId: 'tone', title: 'Tono', content: 'Sé amable.' },
+      ]);
       expect(tab().preview()?.aiItemIds).toEqual(['names']);
     });
 
@@ -1513,10 +1551,13 @@ describe('GradingPlanTabComponent', () => {
   });
 
   describe('retest fixes', () => {
-    /** Active: platform rules, approved. Candidate: the same plan with own rules, pending. */
+    /** Active: no guidance, approved. Candidate: the same plan with a guidance section, pending. */
     const restoredCase = (): GradingPlanState => {
       const active = documentOf([item('correctness', 90), ai('names', 10)]);
-      const candidate = { ...active, promptInstructions: 'Mis reglas' };
+      const candidate = {
+        ...active,
+        instructionSections: [{ sectionId: 'tone', title: 'Tono', content: 'Sé amable.' }],
+      };
       return {
         candidate: {
           planVersionId: 'v-2',
@@ -1529,12 +1570,12 @@ describe('GradingPlanTabComponent', () => {
       };
     };
 
-    it('says the save activates at once after restoring the platform rules', () => {
+    it('says the save activates at once after taking the guidance back to the approved one', () => {
       render(restoredCase());
       expect(tab().preview()?.activatesNow).toBe(false);
       expect(tab().aiRows()[0].prompt).toBe('pending');
 
-      tab().changePromptInstructions(null);
+      tab().changeInstructionSections([]);
       expect(tab().preview()?.activatesNow).toBe(true);
       expect(tab().saveSentence()).toContain('Se activa ahora mismo');
       expect(tab().aiRows()[0].prompt).toBe('approved');

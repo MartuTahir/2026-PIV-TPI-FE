@@ -129,7 +129,11 @@ type SideTab = 'statement' | 'answer';
       <ng-content select="[attemptNotice]" />
 
       @if (!focusMode()) {
-        <nav class="flow" [attr.aria-label]="'inlineWorkbench.attempt.stepsLabel' | t">
+        <nav
+          class="flow"
+          [class.flow-reading]="reading()"
+          [attr.aria-label]="'inlineWorkbench.attempt.stepsLabel' | t"
+        >
           <generic-stepper
             [steps]="steps()"
             [currentIndex]="stepIndex()"

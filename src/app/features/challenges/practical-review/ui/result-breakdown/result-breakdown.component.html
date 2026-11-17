@@ -5,16 +5,20 @@
 }
 
 <div class="breakdown">
-  <div class="panel-head">
-    <p class="hint" id="result-breakdown-hint">{{ textKey() + '.hint' | t }}</p>
-    @if (experienceRows() !== null && variant() === 'result') {
-      <p class="hint">{{ 'practicalReview.resultBreakdown.xpExact' | t }}</p>
-    }
-  </div>
+  @if (variant() === 'aiUse') {
+    <div class="panel-head">
+      <p class="hint" id="result-breakdown-hint">{{ textKey() + '.hint' | t }}</p>
+    </div>
+  }
 
   <div class="table-fill">
     <!-- ui-kit#270: GenericTable has no header help, footer row nor in-place detail yet. -->
-    <table class="table" aria-describedby="result-breakdown-hint">
+    <table
+      #breakdownTable
+      class="table"
+      tabindex="-1"
+      [attr.aria-describedby]="variant() === 'aiUse' ? 'result-breakdown-hint' : null"
+    >
       <caption class="visually-hidden">
         {{ textKey() + '.caption' | t }}
       </caption>
@@ -27,20 +31,42 @@
         @if (showContribution()) {
           <col class="w-contrib" />
         }
+        @if (showXp()) {
+          <col class="w-xp" />
+        }
       </colgroup>
       <thead>
         <tr>
           @for (column of columns(); track column.key) {
-            <th scope="col" [class.r]="column.numeric">
-              <span class="th-content">
-                {{ column.header }}
-              </span>
+            <th scope="col" [class.r]="column.numeric" [attr.aria-sort]="ariaSort(column.key)">
+              @if (column.sortable) {
+                <!-- ui-kit#270: GenericTable has no sortable header yet. -->
+                <button
+                  type="button"
+                  genericButton
+                  variant="quiet"
+                  size="sm"
+                  class="sort-button"
+                  [attr.aria-label]="sortLabel(column.header)"
+                  (click)="sortBy(column.key)"
+                >
+                  <span class="th-content">{{ column.header }}</span>
+                  <generic-icon
+                    class="tpi-sort-icon"
+                    [name]="sortIcon(column.key)"
+                    [size]="14"
+                    aria-hidden="true"
+                  />
+                </button>
+              } @else {
+                <span class="th-content">{{ column.header }}</span>
+              }
             </th>
           }
         </tr>
       </thead>
       <tbody>
-        @for (item of views(); track item.id) {
+        @for (item of sortedViews(); track item.id) {
           <tr
             #criterionRow
             class="row"
@@ -66,6 +92,11 @@
                   <span class="dot" aria-hidden="true" [style.background-color]="item.color"></span>
                   <span class="eval-name">{{ item.name }}</span>
                 </button>
+                @if (activeRowId() === item.id) {
+                  <generic-badge tone="primary" size="sm">
+                    {{ 'practicalReview.resultBreakdown.selectedCriterion' | t }}
+                  </generic-badge>
+                }
                 @if (item.tone === 'danger') {
                   <generic-badge tone="danger" size="sm">
                     {{ 'practicalReview.resultBreakdown.belowMinimum' | t }}
@@ -78,7 +109,7 @@
               </span>
             </td>
             @if (showWeight()) {
-              <td class="r num">
+              <td class="r num cell-weight">
                 {{ item.weightText ?? ('practicalReview.resultBreakdown.state.unavailable' | t) }}
               </td>
             }
@@ -98,6 +129,9 @@
                       [style.width.%]="item.row.score"
                       [style.background-color]="item.row.belowMinimum ? null : item.color"
                     ></i>
+                    @if (item.row.minimum !== null) {
+                      <span class="mini-min" [style.left.%]="item.row.minimum"></span>
+                    }
                   </span>
                 </span>
               }
@@ -116,9 +150,27 @@
                     }}
                   </span>
                 }
+              </td>
+            }
+            @if (showXp()) {
+              <td class="r xp-cell">
                 @if (item.experienceText; as xp) {
-                  <span class="row-xp num">
+                  <span class="xp-value num">
                     {{ 'practicalReview.resultSummary.xpRow' | t: { value: xp } }}
+                  </span>
+                } @else if (item.experienceSuppressed) {
+                  <span
+                    class="xp-missing"
+                    [attr.aria-label]="'practicalReview.resultBreakdown.xpBelowMinimum' | t"
+                  >
+                    —
+                  </span>
+                } @else {
+                  <span
+                    class="xp-missing"
+                    [attr.aria-label]="'practicalReview.resultBreakdown.xpMissing' | t"
+                  >
+                    ?
                   </span>
                 }
               </td>
@@ -132,6 +184,84 @@
                   [class.is-pass]="item.tone === 'success'"
                   [class.is-fail]="item.tone === 'danger'"
                 >
+                  @if (
+                    teacherPreview() &&
+                    breakdown().kind === 'criteria' &&
+                    item.row.weight &&
+                    item.row.contribution !== null
+                  ) {
+                    @if (editing()?.id === item.id) {
+                      <section
+                        class="criterion-preview"
+                        [attr.aria-label]="'practicalReview.resultBreakdown.editor.title' | t"
+                      >
+                        <generic-callout tone="info">
+                          {{ 'practicalReview.resultBreakdown.editor.notice' | t }}
+                        </generic-callout>
+                        <generic-textarea
+                          [label]="'practicalReview.resultBreakdown.editor.feedback' | t"
+                          [value]="editing()?.feedback ?? ''"
+                          [rows]="4"
+                          (valueChange)="changePreview({ feedback: $event })"
+                        />
+                        <generic-input
+                          type="number"
+                          [stepper]="false"
+                          [label]="'practicalReview.resultBreakdown.editor.contribution' | t"
+                          [value]="editing()?.contribution ?? ''"
+                          [min]="0"
+                          [max]="item.row.weight"
+                          (valueChange)="changePreview({ contribution: $event })"
+                        />
+                        @if (previewNumbers(item); as preview) {
+                          <p>
+                            {{
+                              'practicalReview.resultBreakdown.editor.scorePreview'
+                                | t: { score: preview.score }
+                            }}
+                          </p>
+                          @if (preview.xp; as xp) {
+                            <p>
+                              {{ 'practicalReview.resultBreakdown.editor.xpPreview' | t: { xp } }}
+                            </p>
+                          } @else {
+                            <p>{{ 'practicalReview.resultBreakdown.editor.xpUnavailable' | t }}</p>
+                          }
+                        } @else {
+                          <p>
+                            {{
+                              'practicalReview.resultBreakdown.editor.range'
+                                | t: { max: item.weightText ?? '' }
+                            }}
+                          </p>
+                        }
+                        <div class="criterion-actions">
+                          <generic-button variant="secondary" size="sm" (click)="editing.set(null)">
+                            {{ 'practicalReview.resultBreakdown.editor.close' | t }}
+                          </generic-button>
+                          <generic-button
+                            variant="primary"
+                            size="sm"
+                            [disabled]="!previewNumbers(item)"
+                            (click)="savePreview(item)"
+                          >
+                            {{ 'practicalReview.resultBreakdown.editor.save' | t }}
+                          </generic-button>
+                        </div>
+                      </section>
+                    }
+                  }
+                  @if (item.description; as description) {
+                    <section
+                      class="guidance"
+                      [attr.aria-labelledby]="'breakdown-evaluated-' + item.id"
+                    >
+                      <h3 class="evidence-title" [id]="'breakdown-evaluated-' + item.id">
+                        {{ 'practicalReview.resultBreakdown.whatIsEvaluated' | t }}
+                      </h3>
+                      <p class="guidance-text">{{ description }}</p>
+                    </section>
+                  }
                   <section class="evidence" [attr.aria-labelledby]="'breakdown-found-' + item.id">
                     <h3 class="evidence-title" [id]="'breakdown-found-' + item.id">
                       {{ textKey() + '.found' | t }}
@@ -182,6 +312,12 @@
                             }
                             <span class="line-body">
                               <span class="line-text">{{ line.text }}</span>
+                              @if (
+                                line.key === 'feedback' && item.feedbackLanguageNote;
+                                as langNote
+                              ) {
+                                <span class="language-note">{{ langNote }}</span>
+                              }
                               @if (line.location) {
                                 <span class="location">{{ line.location }}</span>
                               }
@@ -199,8 +335,25 @@
                       }
                     }
                   </section>
+                  @if (item.scoringGuidance; as guidance) {
+                    <section
+                      class="guidance"
+                      [attr.aria-labelledby]="'breakdown-guidance-' + item.id"
+                    >
+                      <h3 class="evidence-title" [id]="'breakdown-guidance-' + item.id">
+                        {{ 'practicalReview.resultBreakdown.howToScoreMore' | t }}
+                      </h3>
+                      <p class="guidance-text">{{ guidance }}</p>
+                    </section>
+                  }
                   @if (item.facts.length > 0) {
-                    <generic-data-list class="facts" [items]="item.facts" [columns]="1" dense>
+                    <generic-data-list
+                      class="facts"
+                      [class.facts-compact]="item.facts.length === 1"
+                      [items]="item.facts"
+                      [columns]="4"
+                      dense
+                    >
                       <ng-template genericDataValue="grader">
                         @if (item.graderText) {
                           <generic-badge
@@ -214,6 +367,22 @@
                       </ng-template>
                     </generic-data-list>
                   }
+                  @if (
+                    teacherPreview() &&
+                    breakdown().kind === 'criteria' &&
+                    item.row.weight &&
+                    item.row.contribution !== null &&
+                    editing()?.id !== item.id
+                  ) {
+                    @if (savedPreviews().has(item.id)) {
+                      <p>{{ 'practicalReview.resultBreakdown.editor.saved' | t }}</p>
+                    }
+                    <div class="criterion-actions">
+                      <generic-button variant="secondary" size="sm" (click)="editCriterion(item)">
+                        {{ 'practicalReview.resultBreakdown.editor.title' | t }}
+                      </generic-button>
+                    </div>
+                  }
                 </div>
               </td>
             </tr>
@@ -224,12 +393,32 @@
         <tfoot>
           <tr>
             <th class="foot" scope="row">{{ totalLabelKey() | t }}</th>
-            @for (column of columns().slice(1, -1); track column.key) {
-              <td class="foot"></td>
+            @for (column of columns().slice(1); track column.key; let last = $last) {
+              @if (column.key === 'contribution') {
+                <td class="foot foot-total">
+                  <span class="total num">{{ total }}</span>
+                </td>
+              } @else if (column.key === 'xp') {
+                <td class="foot foot-total">
+                  @if (experienceTotalText(); as xpTotal) {
+                    <span class="total xp-cell num">{{ xpTotal }}</span>
+                  } @else {
+                    <span
+                      class="xp-missing"
+                      [attr.aria-label]="'practicalReview.resultBreakdown.xpMissing' | t"
+                    >
+                      ?
+                    </span>
+                  }
+                </td>
+              } @else if (last && !showContribution()) {
+                <td class="foot foot-total">
+                  <span class="total num">{{ total }}</span>
+                </td>
+              } @else {
+                <td class="foot"></td>
+              }
             }
-            <td class="foot foot-total">
-              <span class="total num">{{ total }}</span>
-            </td>
           </tr>
         </tfoot>
       }

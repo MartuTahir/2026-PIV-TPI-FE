@@ -4,7 +4,9 @@ import {
 } from './sample-refactoring.fixture';
 import { WorkspaceFileDto } from './practical-challenges.models';
 import {
+  keepDraftGradingHeader,
   replaceOwnedFiles,
+  springBootHiddenTests,
   springBootSampleOwnership,
 } from './sample-spring-boot-bug-fixing.fixture';
 import { sampleLines } from './sample-java-scaffold';
@@ -12,7 +14,6 @@ import { sampleLines } from './sample-java-scaffold';
 const TICKETS_MAIN = 'src/main/java/ar/edu/utn/tickets/TicketPricer.java';
 const TICKETS_VISIBLE = 'src/test/java/ar/edu/utn/visible/TicketPricerVisibleTest.java';
 const GRADING_PATH = 'tests/grading.yml';
-const HIDDEN_PREFIX = 'tests/src/test/java/ar/edu/utn/hidden/';
 
 /**
  * File the editor opens after the sample is loaded: the one the student has to refactor.
@@ -45,14 +46,13 @@ export function buildSpringBootRefactoringSample(
     if (!file) throw new Error(`The plain refactoring sample lost ${path}`);
     return file.content;
   };
-  const hidden = plain.filter(file => file.path.startsWith(HIDDEN_PREFIX));
   return [
     { path: `${root}/README.md`, content: readme },
     { path: `${root}/${TICKETS_MAIN}`, content: contentOf(TICKETS_MAIN) },
     { path: `${root}/${TICKETS_VISIBLE}`, content: contentOf(TICKETS_VISIBLE) },
     { path: GRADING_PATH, content: springGrading() },
     { path: REFACTORING_SAMPLE_POLICY_PATH, content: contentOf(REFACTORING_SAMPLE_POLICY_PATH) },
-    ...hidden.map(file => ({ path: file.path, content: file.content })),
+    ...springBootHiddenTests(plain, root),
   ];
 }
 
@@ -72,10 +72,14 @@ export function replaceSpringBootRefactoringExercise(
   readme: string,
 ): readonly WorkspaceFileDto[] {
   const owned = springBootSampleOwnership(root);
-  return replaceOwnedFiles(draft, buildSpringBootRefactoringSample(root, readme), {
-    exact: [...owned.exact, REFACTORING_SAMPLE_POLICY_PATH],
-    prefixes: owned.prefixes,
-  });
+  return replaceOwnedFiles(
+    draft,
+    keepDraftGradingHeader(draft, buildSpringBootRefactoringSample(root, readme)),
+    {
+      exact: [...owned.exact, REFACTORING_SAMPLE_POLICY_PATH],
+      prefixes: owned.prefixes,
+    },
+  );
 }
 
 function springGrading(): string {
@@ -83,8 +87,8 @@ function springGrading(): string {
     'schemaVersion: 1',
     'profile: java21-spring',
     'limits:',
-    '  timeoutSec: 120',
-    '  memoryMb: 1024',
+    '  timeoutSec: 60',
+    '  memoryMb: 512',
     'suites:',
     '  - id: prices',
     '    name: "Price table"',

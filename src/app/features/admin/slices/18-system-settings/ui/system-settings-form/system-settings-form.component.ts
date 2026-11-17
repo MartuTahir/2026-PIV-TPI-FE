@@ -42,6 +42,7 @@ import {
 } from '../../../../../../core/config/system-settings';
 import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { mascotLabel } from '../../../../../../core/mascot/mascot-label';
 import { MASCOT_OPTIONS, MascotSettings } from '../../../../../../core/mascot/mascot.models';
 import { DEFAULT_FAVICON_SVG } from '../../../../../../core/services/favicon.service';
 import { MAX_PAGE_SIZE } from '../../../../../../core/pagination';
@@ -480,7 +481,10 @@ export class SystemSettingsFormComponent {
   protected readonly regionOpen = this.openOnProblem(false, () =>
     anyProblem(this.errors().language, this.errors().timeZone),
   );
-  protected readonly viewModeOpen = this.openOnProblem(false, () => this.pageSize().error !== null);
+  protected readonly viewModeOpen = this.openOnProblem(
+    false,
+    () => this.pageSize().error !== null || Boolean(this.errors().defaultChartType),
+  );
   protected readonly maxPageSize = MAX_PAGE_SIZE;
 
   /** The select shows "Other..." while the admin types a custom amount. */
@@ -574,7 +578,7 @@ export class SystemSettingsFormComponent {
       mascot.forStaff ? this.i18n.t('mascot.settings.summary.forStaff') : null,
     ].filter(place => place !== null);
     return [
-      option ? this.i18n.t(option.labelKey) : mascot.mascot,
+      option ? mascotLabel(this.i18n, option) : mascot.mascot,
       places.length > 0 ? places.join(', ') : this.i18n.t('mascot.settings.summary.noPlaces'),
     ];
   }

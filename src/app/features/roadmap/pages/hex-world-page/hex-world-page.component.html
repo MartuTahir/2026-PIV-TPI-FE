@@ -48,7 +48,8 @@
     </a>
   </generic-empty-state>
 } @else {
-  <div class="hex rm-dark" data-theme="dark">
+  <!-- Keep kit text tokens and roadmap surface aliases on the same selected app theme. -->
+  <div class="hex">
     <!-- The page heading: the HUD shows the unit name in its own style, so the h1 is for screen
          readers; each HUD panel is a level 2 heading below it. -->
     <div class="visually-hidden">
@@ -192,7 +193,7 @@
       <aside
         #contentsPanel
         id="unit-contents-panel"
-        class="node-menu-surface rm-dark"
+        class="node-menu-surface"
         [attr.aria-label]="'hexWorld.contentsTitle' | t"
       >
         <!-- Titled like the toggle that opens it, with the close control on the same row. -->
@@ -248,6 +249,7 @@
                     genericButton
                     variant="ghost"
                     size="sm"
+                    class="hud-zone-link"
                     [routerLink]="['/roadmap/play', aid(), parent.id]"
                   >
                     ↩ {{ 'hexWorld.zoneLinkBack' | t: { name: parent.name } }}
@@ -257,15 +259,16 @@
               @for (zone of links.zones; track zone.id) {
                 <li>
                   @if (zone.lock; as lock) {
-                    <generic-button variant="ghost" size="sm" [disabled]="true">
+                    <button genericButton variant="ghost" size="sm" class="hud-zone-link" disabled>
                       {{ 'hexWorld.zoneLinkLocked' | t: { name: zone.name } }}
-                    </generic-button>
+                    </button>
                     <p class="hud-hint">{{ lock }}</p>
                   } @else {
                     <a
                       genericButton
                       variant="ghost"
                       size="sm"
+                      class="hud-zone-link"
                       [routerLink]="['/roadmap/play', aid(), zone.id]"
                     >
                       🌀
@@ -1005,6 +1008,7 @@
   [exact]="entryConfirmation()?.exact ?? false"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
+  (enteredWithoutItems)="enterWithoutItems()"
   (cancelled)="cancelEntry()"
 />
 

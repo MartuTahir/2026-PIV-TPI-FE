@@ -1518,6 +1518,19 @@ function cohortYear(startDate: string): number {
                 }}
               </li>
             </ul>
+
+            @if (importHasChallenges()) {
+              <h4 class="import-title" id="import-publish-label">
+                {{ 'courses.import.ui.content.publishTitle' | t }}
+              </h4>
+              <generic-switch
+                [label]="'courses.import.ui.content.publishSwitch' | t"
+                aria-labelledby="import-publish-label"
+                [disabled]="submitting()"
+                [(checked)]="publishImportedChallenges"
+              />
+              <p class="import-sub">{{ 'courses.import.ui.content.publishHint' | t }}</p>
+            }
           </div>
         }
 
@@ -2292,6 +2305,11 @@ export class CourseCohortFormModalComponent {
   readonly importOpen = signal(false);
   /** The document the form was filled from; null when the course is typed by hand. */
   readonly importedDocument = signal<CourseImportDocument | null>(null);
+  /** Review switch of an import: publish the challenges and enable their nodes. On by default. */
+  readonly publishImportedChallenges = signal(true);
+  readonly importHasChallenges = computed(
+    () => this.importedDocument()?.units.some(unit => unit.challenges.length > 0) ?? false,
+  );
   /** Language the teacher wrote each object's keys in, to name the server's paths in their keys. */
   readonly importKeyLanguages = signal<Readonly<Record<string, CourseImportKeyLanguage>>>({});
   /** How the document matched the subjects and professors the form offers. */
@@ -3387,7 +3405,7 @@ export class CourseCohortFormModalComponent {
 
   /** The logged-in user is the platform Gestor, who joins the courses it creates as GESTOR. */
   private isGestor(): boolean {
-    return this.authService?.currentUser()?.role === 'gestor';
+    return this.authService?.currentUser()?.role?.toUpperCase() === 'GESTOR';
   }
   removeProfessor(profId: string): void {
     this.assignedProfessors.update(list => list.filter(p => p.id !== profId));
@@ -3697,6 +3715,7 @@ export class CourseCohortFormModalComponent {
         document: importDocument,
         subject: importSubject,
         cohort: this.buildCohortRequest(),
+        publishChallenges: this.publishImportedChallenges(),
       } satisfies CourseImportSubmission);
       return;
     }

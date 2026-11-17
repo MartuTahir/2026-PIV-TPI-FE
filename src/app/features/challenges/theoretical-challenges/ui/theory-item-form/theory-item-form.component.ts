@@ -16,8 +16,9 @@ import {
 import { draftIdsFor, newDraftId } from './draft-ids';
 import { MAX_CRITERION_DESCRIPTION, RubricRef } from '../../data-access/open-answer-rubric.models';
 import {
-  FULL_WEIGHT_HUNDREDTHS,
+  addsUpToFull,
   formatWeight,
+  penaltiesFit,
   weightFitsHundredths,
   weightIsValid,
   weightsSumHundredths,
@@ -99,6 +100,7 @@ import {
   normalizeTypedBlanks,
   OpenAnswerCriterion,
   OpenAnswerGradingCriterion,
+  OpenAnswerPenalty,
   OpenAnswerPayload,
   PENALTY_FLOOR,
   QuestionScoring,
@@ -301,8 +303,10 @@ const replaceAt = (items: readonly string[], index: number, value: string): stri
  * @param text the value as typed
  * @returns the number, or null when it is blank or not a number
  */
-const parseNumber = (text: string): number | null =>
-  text.trim() === '' || !Number.isFinite(Number(text)) ? null : Number(text);
+const parseNumber = (text: string): number | null => {
+  const value = Number(text.trim().replace(',', '.'));
+  return text.trim() === '' || !Number.isFinite(value) ? null : value;
+};
 
 /**
  * The draft of one blank from what the item stores: its payload (the options
@@ -527,6 +531,8 @@ interface FormSeed {
   openRubricRef: RubricRef | null;
   openCriteria: OpenAnswerGradingCriterion[];
   openSavedRubricRef: RubricRef | null;
+  openPenalties: OpenAnswerPenalty[];
+  openSavedPenaltySetRef: RubricRef | null;
   aiCorrection: boolean;
   clozeText: string;
   clozeBlanks: ClozeBlankDraft[];
@@ -580,6 +586,8 @@ const BLANK_SEED: FormSeed = {
   openRubricRef: null,
   openCriteria: [],
   openSavedRubricRef: null,
+  openPenalties: [],
+  openSavedPenaltySetRef: null,
   aiCorrection: false,
   clozeText: '',
   clozeBlanks: [],
@@ -711,6 +719,10 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
       seed.openCriteria = (criterion?.criteria ?? []).map(each => ({ ...each }));
       seed.openSavedRubricRef = criterion?.criteria?.length
         ? (criterion.savedRubricRef ?? null)
+        : null;
+      seed.openPenalties = (criterion?.penalties ?? []).map(each => ({ ...each }));
+      seed.openSavedPenaltySetRef = criterion?.penalties?.length
+        ? (criterion.savedPenaltySetRef ?? null)
         : null;
       seed.aiCorrection = item.aiCorrection === true;
       break;
@@ -955,6 +967,14 @@ export class TheoryItemFormComponent {
   /** The saved rubric of the course library the criteria were copied from (T-R4), if any. */
   readonly openSavedRubricRef = linkedSignal(() => this.seed().openSavedRubricRef);
   /**
+   * The penalties of the question: rules whose breach the AI takes off the rubric's points, up to
+   * their weight of the question and never below 0. Empty when it has none; only sent while the
+   * AI corrects the question. The student never sees them.
+   */
+  readonly openPenalties = linkedSignal(() => this.seed().openPenalties);
+  /** The saved penalty set of the course library the penalties were copied from, if any. */
+  readonly openSavedPenaltySetRef = linkedSignal(() => this.seed().openSavedPenaltySetRef);
+  /**
    * Whether the question already carries what the student reads or the corrector's texts, as one
    * made by AI, an import or an earlier save does. Such a question shows them in a folded section;
    * a question made by hand does not, its statement is the whole prompt. The model answer is not
@@ -965,21 +985,25 @@ export class TheoryItemFormComponent {
     return (
       seed.openInstructions.trim() !== '' ||
       seed.openGradingInstructions.trim() !== '' ||
-      seed.openCriteria.length > 0
+      seed.openCriteria.length > 0 ||
+      seed.openPenalties.length > 0
     );
   });
   /** Whether the AI suggests a score and feedback for each answer; a new question starts off. */
   readonly aiCorrection = linkedSignal(() => this.seed().aiCorrection);
-  /** Whether the question uses AI correction and the three-step editing flow. */
+  /**
+   * The AI corrects this question: the course has AI and the switch is on. Only then are its
+   * criterion and steps shown.
+   */
   protected readonly aiCorrects = computed(() => this.courseHasAi() && this.aiCorrection());
 
   // --- Steps of an open question corrected by AI ---
 
   /**
-   * An open question the AI corrects is written in three steps: the question, what the AI looks at
-   * and the weighted criteria. Any other question is a single step, with no stepper.
+   * An open question the AI corrects is written in four steps: the question, what the AI looks at,
+   * the weighted criteria and the penalties. Any other question is a single step, with no stepper.
    */
-  readonly stepCount = computed(() => (this.type() === 'OPEN_ANSWER' && this.aiCorrects() ? 3 : 1));
+  readonly stepCount = computed(() => (this.type() === 'OPEN_ANSWER' && this.aiCorrects() ? 4 : 1));
   /** Whether the form is shown in steps; the host then shows "Next" until the last one. */
   readonly hasSteps = computed(() => this.stepCount() > 1);
   /** The step asked for; turning the AI off leaves only the first. */
@@ -1001,7 +1025,7 @@ export class TheoryItemFormComponent {
 
   protected readonly steps = computed<GenericStep[]>(() => {
     this.i18n.lang();
-    return (['question', 'criterion', 'criteria'] as const).map(id => ({
+    return (['question', 'criterion', 'criteria', 'penalties'] as const).map(id => ({
       id,
       label: this.i18n.t('theoryForm.steps.' + id),
     }));
@@ -1077,18 +1101,82 @@ export class TheoryItemFormComponent {
     this.openCriteria().filter(each => each.name.trim() !== '' || each.description.trim() !== ''),
   );
 
+  /** The penalties that count: a row with neither a name nor a rule is dropped, as with criteria. */
+  protected readonly effectivePenalties = computed(() =>
+    this.openPenalties().filter(each => each.name.trim() !== '' || each.description.trim() !== ''),
+  );
+
+  /**
+   * What the penalties still need before the question is added: each one its name and rule, a
+   * valid weight, and all the weights adding up to at most 100. Only while the AI corrects the
+   * question: otherwise they are not sent, so they block nothing.
+   */
+  readonly penaltiesProblems = computed((): string[] => {
+    const i18n = this.i18n;
+    i18n.lang();
+    const rows = this.openPenalties();
+    const penalties = this.effectivePenalties();
+    if (this.type() !== 'OPEN_ANSWER' || !this.aiCorrects() || penalties.length === 0) {
+      return [];
+    }
+    const found: string[] = [];
+    for (const each of penalties) {
+      const n = rows.indexOf(each) + 1;
+      if (each.name.trim() === '' || each.description.trim() === '') {
+        found.push(i18n.t('theoryForm.problem.penaltiesIncomplete', { n }));
+      }
+      if (!weightIsValid(each.weight) || !weightFitsHundredths(each.weight)) {
+        found.push(i18n.t('theoryForm.problem.penaltiesWeight', { n }));
+      }
+    }
+    if (!penaltiesFit(penalties)) {
+      const sum = weightsSumHundredths(penalties);
+      found.push(
+        i18n.t('theoryForm.problem.penaltiesSum', { sum: formatWeight(sum / 100, i18n.locale()) }),
+      );
+    }
+    return found;
+  });
+
   /**
    * What the weighted criteria still need before the question is added: each one its name and what
-   * is expected, a valid weight, and all the weights adding up to 100, with or without AI correction.
+   * is expected, a valid weight, and all the weights adding up to 100. Hidden criteria (AI off) are
+   * still sent and the backend checks them all the same, so they block too, with one message that
+   * says where to fix them instead of naming fields the professor cannot see. A course without AI
+   * has no switch to turn on: there the criteria show to be fixed (see {@link criteriaNeedRepair}),
+   * so their problems are told field by field.
    */
   readonly criteriaProblems = computed((): string[] => {
     const i18n = this.i18n;
     i18n.lang();
-    const criteria = this.effectiveCriteria();
+    const found = this.criteriaProblemsOf(this.openCriteria());
+    return found.length > 0 && !this.aiCorrects() && this.courseHasAi()
+      ? [i18n.t('theoryForm.problem.criteriaHidden')]
+      : found;
+  });
+
+  /**
+   * A course without AI shows no AI rubric, unless the question came with criteria the backend
+   * would refuse (saved before they were checked): then they show, so the professor can fix or clear
+   * them. It looks at the saved criteria, not the edited ones, so the block does not vanish while
+   * they are being fixed.
+   */
+  protected readonly criteriaNeedRepair = computed(
+    () => !this.courseHasAi() && this.criteriaProblemsOf(this.seed().openCriteria).length > 0,
+  );
+
+  /**
+   * The problems of some weighted criteria, field by field, as the criteria step shows them.
+   * @param rows the criteria rows, the blank ones included
+   * @returns the problems, empty when they are valid or there are none
+   */
+  private criteriaProblemsOf(rows: readonly OpenAnswerGradingCriterion[]): string[] {
+    const i18n = this.i18n;
+    i18n.lang();
+    const criteria = rows.filter(each => each.name.trim() !== '' || each.description.trim() !== '');
     if (this.type() !== 'OPEN_ANSWER' || criteria.length === 0) {
       return [];
     }
-    const rows = this.openCriteria();
     const found: string[] = [];
     for (const each of criteria) {
       const n = rows.indexOf(each) + 1;
@@ -1100,13 +1188,13 @@ export class TheoryItemFormComponent {
       }
     }
     const sum = weightsSumHundredths(criteria);
-    if (sum !== FULL_WEIGHT_HUNDREDTHS) {
+    if (!addsUpToFull(sum)) {
       found.push(
         i18n.t('theoryForm.problem.criteriaSum', { sum: formatWeight(sum / 100, i18n.locale()) }),
       );
     }
     return found;
-  });
+  }
 
   /**
    * Whether the request carries the switch: always on a new question, and on a saved one only when
@@ -1124,8 +1212,19 @@ export class TheoryItemFormComponent {
   /** The default rubric the criterion filled in by itself on a new question, or null. */
   private readonly autoCriterion = signal<{ text: string; ref: RubricRef | null } | null>(null);
 
+  /**
+   * Whether the default rubric was already offered for this question. The criterion block is
+   * created again each time AI correction is turned on, so without this it would fill the
+   * instruction again after the professor emptied it.
+   */
+  protected readonly defaultCriterionOffered = linkedSignal(() => {
+    this.seed();
+    return false;
+  });
+
   /** The criterion applied the default rubric: that alone does not count as an edit. */
   protected onDefaultCriterion(): void {
+    this.defaultCriterionOffered.set(true);
     this.autoCriterion.set({ text: this.openGradingInstructions(), ref: this.openRubricRef() });
   }
 
@@ -1293,6 +1392,8 @@ export class TheoryItemFormComponent {
       // The blank row of the criteria step is not a change until the professor writes in it.
       openCriteria: this.effectiveCriteria(),
       openSavedRubricRef: this.openSavedRubricRef(),
+      openPenalties: this.effectivePenalties(),
+      openSavedPenaltySetRef: this.openSavedPenaltySetRef(),
       aiCorrection: this.aiCorrection(),
       clozeText: this.clozeText(),
       clozeBlanks: this.clozeBlanks(),
@@ -1411,7 +1512,7 @@ export class TheoryItemFormComponent {
         found.push(...this.clozeProblems());
         break;
       case 'OPEN_ANSWER':
-        found.push(...this.criteriaProblems());
+        found.push(...this.criteriaProblems(), ...this.penaltiesProblems());
         break;
       case 'CALCULATED':
       case 'CALCULATED_SIMPLE':
@@ -2016,7 +2117,7 @@ export class TheoryItemFormComponent {
       case 'NUMERIC':
         return this.numericProblems().join(' ') || null;
       case 'OPEN_ANSWER':
-        return this.criteriaProblems().join(' ') || null;
+        return [...this.criteriaProblems(), ...this.penaltiesProblems()].join(' ') || null;
       default:
         return null;
     }
@@ -2135,17 +2236,31 @@ export class TheoryItemFormComponent {
           ...(each.savedCriterionRef ? { savedCriterionRef: each.savedCriterionRef } : {}),
         }));
         const savedRubricRef = this.openSavedRubricRef();
+        // The penalties only travel while the AI corrects the question: without AI nothing applies
+        // them. Like the criteria they are trimmed and left out when there are none (never []).
+        const penalties = this.aiCorrects()
+          ? this.effectivePenalties().map(each => ({
+              key: each.key,
+              name: each.name.trim(),
+              description: each.description.trim(),
+              weight: each.weight,
+              ...(each.savedPenaltyRef ? { savedPenaltyRef: each.savedPenaltyRef } : {}),
+            }))
+          : [];
+        const savedPenaltySetRef = this.openSavedPenaltySetRef();
         // The instructions are optional: without them the student reads the statement. Left out, not empty.
         const instructions = this.openInstructions().trim();
         payload = (instructions ? { instructions } : {}) satisfies OpenAnswerPayload;
         criterion =
-          rubric || gradingInstructions || criteria.length
+          rubric || gradingInstructions || criteria.length || penalties.length
             ? ({
                 ...(rubric ? { rubric } : {}),
                 ...(gradingInstructions ? { gradingInstructions } : {}),
                 ...(gradingInstructions && rubricRef ? { rubricRef } : {}),
                 ...(criteria.length ? { criteria } : {}),
                 ...(criteria.length && savedRubricRef ? { savedRubricRef } : {}),
+                ...(penalties.length ? { penalties } : {}),
+                ...(penalties.length && savedPenaltySetRef ? { savedPenaltySetRef } : {}),
               } satisfies OpenAnswerCriterion)
             : undefined;
         break;

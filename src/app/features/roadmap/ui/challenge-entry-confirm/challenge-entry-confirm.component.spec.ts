@@ -1,7 +1,10 @@
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { EntryItem } from '../../data-access/challenge-attempt/challenge-entry-items.service';
@@ -86,6 +89,104 @@ describe('ChallengeEntryConfirmComponent', () => {
     expect(link?.getAttribute('href')).toContain('/accounting/inventory?course=c-1');
     link?.click();
     expect(cancelled).toHaveBeenCalledOnce();
+  });
+
+  function clickButton(label: string): void {
+    const button = [...(dialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      candidate => candidate.textContent?.trim() === label,
+    );
+    expect(button).toBeTruthy();
+    button?.click();
+  }
+
+  it.each(['withItems', 'noItems', 'blocked', 'otherRow', 'unknown'])(
+    'cancels without starting an entry for %s',
+    variant => {
+      const entered = vi.fn();
+      const confirmed = vi.fn();
+      const cancelled = vi.fn();
+      fixture.componentInstance.enteredWithoutItems.subscribe(entered);
+      fixture.componentInstance.confirmed.subscribe(confirmed);
+      fixture.componentInstance.cancelled.subscribe(cancelled);
+      if (variant === 'otherRow') {
+        fixture.componentRef.setInput('row', 'THEORETICAL');
+        fixture.componentRef.setInput('otherRow', [shield]);
+      }
+      render(
+        variant === 'unknown' ? null : variant === 'withItems' ? [shield] : [],
+        variant === 'blocked' ? [booster] : [],
+      );
+
+      clickButton('Ahora no');
+
+      expect(cancelled).toHaveBeenCalledOnce();
+      expect(confirmed).not.toHaveBeenCalled();
+      expect(entered).not.toHaveBeenCalled();
+    },
+  );
+
+  it('enters without items only through the explicit action', () => {
+    const entered = vi.fn();
+    const confirmed = vi.fn();
+    const cancelled = vi.fn();
+    fixture.componentInstance.enteredWithoutItems.subscribe(entered);
+    fixture.componentInstance.confirmed.subscribe(confirmed);
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    render([shield]);
+
+    clickButton('Entrar sin ítems');
+
+    expect(entered).toHaveBeenCalledOnce();
+    expect(confirmed).not.toHaveBeenCalled();
+    expect(cancelled).not.toHaveBeenCalled();
+  });
+
+  it.each([{ items: [] }, { items: null }])(
+    'does not offer entering without items when none are known: $items',
+    ({ items }) => {
+      render(items);
+      expect(text()).not.toContain('Entrar sin ítems');
+    },
+  );
+
+  it('declines entry with Esc', () => {
+    const entered = vi.fn();
+    const cancelled = vi.fn();
+    fixture.componentInstance.enteredWithoutItems.subscribe(entered);
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    render([shield]);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(cancelled).toHaveBeenCalledOnce();
+    expect(entered).not.toHaveBeenCalled();
+  });
+
+  it('treats every modal cancellation as declining entry', () => {
+    const entered = vi.fn();
+    const cancelled = vi.fn();
+    fixture.componentInstance.enteredWithoutItems.subscribe(entered);
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    render([shield]);
+    const modal = fixture.debugElement.query(By.directive(GenericConfirmModal))
+      .componentInstance as GenericConfirmModal;
+
+    modal.cancel();
+
+    expect(cancelled).toHaveBeenCalledOnce();
+    expect(entered).not.toHaveBeenCalled();
+  });
+
+  it('keeps confirmation separate from entering without items', () => {
+    const entered = vi.fn();
+    const confirmed = vi.fn();
+    fixture.componentInstance.enteredWithoutItems.subscribe(entered);
+    fixture.componentInstance.confirmed.subscribe(confirmed);
+    render([shield]);
+    clickButton('Entrar con los ítems');
+
+    expect(confirmed).toHaveBeenCalledOnce();
+    expect(entered).not.toHaveBeenCalled();
   });
 
   it('says what the inventory is for when there are no items, and that it does not enter', () => {

@@ -8,7 +8,7 @@
   margin-bottom: var(--space-3);
   margin-inline: calc(-1 * var(--shell-pad-inline));
   padding-inline: var(--shell-pad-inline);
-  background: var(--bg-app);
+  background: var(--bg-surface);
 }
 
 /* Only where there is room to read under it: on a very short screen or at a high zoom it scrolls away. */

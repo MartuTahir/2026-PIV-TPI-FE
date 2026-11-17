@@ -519,14 +519,13 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(component.difficulty()).toBe('BASIC');
   });
 
-  it('keeps the difficulty carousel out of reach while the card is read only', () => {
+  it('shows the difficulty as plain text, with no carousel, while the card is read only', () => {
     fixture.componentRef.setInput('readOnly', true);
     fixture.detectChanges();
 
-    const next = elementOf(fixture).querySelector<HTMLButtonElement>(
-      'generic-carousel .arrow.next',
-    )!;
-    expect(next.disabled).toBe(true);
+    const root = elementOf(fixture);
+    expect(root.querySelector('generic-carousel')).toBeNull();
+    expect(root.querySelector('.difficulty-read')?.textContent?.trim()).toBeTruthy();
     expect(component.difficulty()).toBe('MEDIUM');
   });
 

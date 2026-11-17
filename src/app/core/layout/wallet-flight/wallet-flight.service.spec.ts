@@ -49,6 +49,57 @@ describe('WalletFlightService', () => {
     expect(animate).toHaveBeenCalledTimes(2);
   });
 
+  it('lands on the account chip when there is no inventory tab, as for a student', () => {
+    const { animate } = setUp(0);
+    const chip = document.createElement('button');
+    chip.setAttribute('data-wallet-target', '');
+    document.body.append(chip);
+    vi.spyOn(chip, 'getBoundingClientRect').mockReturnValue({
+      left: 300,
+      top: 8,
+      width: 40,
+      height: 40,
+    } as DOMRect);
+
+    fly();
+
+    expect(token()).not.toBeNull();
+    const frames = animate.mock.calls[0]?.[0] as unknown as Keyframe[];
+    expect(frames.at(-1)?.['transform']).toContain('translate(292px, 0px)');
+  });
+
+  it('takes off from the given card when it is on screen, and from the centre when it is not', () => {
+    const { animate } = setUp(40);
+    const card = document.createElement('div');
+    const rect = vi.spyOn(card, 'getBoundingClientRect');
+    const firstFrame = (call: number): string =>
+      String((animate.mock.calls[call]?.[0] as unknown as Keyframe[])[0]?.['transform']);
+
+    rect.mockReturnValue({
+      left: 100,
+      top: 200,
+      right: 160,
+      bottom: 260,
+      width: 60,
+      height: 60,
+    } as DOMRect);
+    TestBed.inject(WalletFlightService).fly({ kind: 'shield' }, card);
+    expect(firstFrame(0)).toContain('translate(102px, 202px)');
+
+    rect.mockReturnValue({
+      left: 100,
+      top: -500,
+      right: 160,
+      bottom: -440,
+      width: 60,
+      height: 60,
+    } as DOMRect);
+    TestBed.inject(WalletFlightService).fly({ kind: 'shield' }, card);
+    expect(firstFrame(1)).toContain(
+      `translate(${innerWidth / 2 - 28}px, ${innerHeight / 2 - 28}px)`,
+    );
+  });
+
   it('does nothing when the wallet link is hidden', () => {
     const { animate } = setUp(0);
 

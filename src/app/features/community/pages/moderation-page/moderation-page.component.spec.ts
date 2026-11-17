@@ -338,7 +338,7 @@ describe('ModerationPageComponent', () => {
   it('tells a reader without the permission why, without firing the report list', () => {
     grant({ permissions: { ...PERMISSIONS, canManageReports: false } });
 
-    expect(callout('danger')?.textContent).toContain('No tenés permisos para moderar esta cohorte');
+    expect(callout('danger')?.textContent).toContain('No tenés permisos para moderar este curso');
     expect(host.querySelector('app-community-moderation-table')).toBeNull();
     expect(pageQuery()).toBeUndefined();
   });
@@ -349,8 +349,8 @@ describe('ModerationPageComponent', () => {
     fixture.detectChanges();
 
     const text = callout('danger')?.textContent ?? '';
-    expect(text).toContain('No pudimos cargar tus permisos en esta cohorte');
-    expect(text).not.toContain('No tenés permisos para moderar esta cohorte');
+    expect(text).toContain('No pudimos cargar tus permisos en este curso');
+    expect(text).not.toContain('No tenés permisos para moderar este curso');
     expect(
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-callout button')).some(
         button => button.textContent?.trim() === 'Reintentar',

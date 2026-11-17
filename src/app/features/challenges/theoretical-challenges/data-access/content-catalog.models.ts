@@ -211,6 +211,8 @@ export interface EditableContent {
   openAttempts: number;
   /** Submissions, in any version of the quiz. */
   submittedAttempts: number;
+  /** The course the quiz was created in, fixed for every later edit; null when it has none. */
+  courseCohortId?: string | null;
 }
 
 export interface ChallengeHistoryEntry {

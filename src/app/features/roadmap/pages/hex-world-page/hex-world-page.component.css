@@ -132,7 +132,7 @@
   top: var(--hex-panel-top);
   right: 0.5rem;
   width: 18rem;
-  max-height: calc(100% - var(--hex-panel-top) - 0.5rem);
+  max-height: calc(100% - var(--hex-panel-top) - var(--assistant-chat-reserve));
   padding: var(--space-4);
   overflow: hidden auto;
   overflow-wrap: anywhere;
@@ -181,6 +181,18 @@
   margin: 0 0 var(--space-2);
   padding: 0;
   list-style: none;
+}
+
+/* Keep long zone names readable inside the fixed-width contents popover. */
+.hud-zone-link {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .hud-contents-close {

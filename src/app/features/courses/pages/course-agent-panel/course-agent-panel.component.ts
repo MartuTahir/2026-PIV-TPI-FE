@@ -21,10 +21,8 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
 
 /**
- * Switch of the course @agente (2026-10-22): the teacher decides whether the agent answers the
- * mentions of the course channel and the forums. It answers only with the course material
- * that every student can see; it is on until the teacher turns it off, and then the chat and the
- * forums stop offering it.
+ * The teacher decides whether students can chat with the agent about course material.
+ * The agent answers using the material each student can see.
  */
 @Component({
   selector: 'app-course-agent-panel',

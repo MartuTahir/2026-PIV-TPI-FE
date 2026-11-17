@@ -196,7 +196,7 @@ const HEALTHY: Responses = {
   ]),
   [AUDIT]: {
     items: [
-      { event_id: 'e1', event_type: 'PARAMETER_CONFIRMED', occurred_at: '2026-10-09T10:42:00Z' },
+      { event_id: 'e1', event_type: 'PARAMETER_DELETED', occurred_at: '2026-10-09T10:42:00Z' },
       { event_id: 'e2', event_type: 'MODEL_RETIRED', occurred_at: '2026-10-09T09:15:00Z' },
     ],
     total: 2,
@@ -337,7 +337,7 @@ describe('AdminDashboardHomeComponent', () => {
       await settle();
 
       expect(host().querySelector('.changes')).not.toBeNull();
-      expect(feed()).toEqual(['Parámetro confirmado', 'MODEL_RETIRED']);
+      expect(feed()).toEqual(['Eliminación de parámetro', 'MODEL_RETIRED']);
       expect(auditLink()).toBe('/admin/audit');
     });
 
@@ -1052,7 +1052,7 @@ describe('AdminDashboardHomeComponent', () => {
             },
             {
               event_id: 'p2',
-              event_type: 'PARAMETER_CONFIRMED',
+              event_type: 'PARAMETER_DELETED',
               occurred_at: '2026-10-09T10:30:00Z',
               payload: { resource: 'PAR-13' },
             },
@@ -1072,7 +1072,7 @@ describe('AdminDashboardHomeComponent', () => {
       );
       expect(feed).toEqual([
         'Actualización de parámetro «PAR-01»',
-        'Parámetro «PAR-13» confirmado',
+        'Eliminación de parámetro',
         'Actualización de parámetro',
       ]);
     });
@@ -1110,8 +1110,8 @@ describe('AdminDashboardHomeComponent', () => {
       const feed = Array.from(host().querySelectorAll('.feed li span'), span =>
         span.textContent?.trim(),
       );
-      expect(feed).toEqual(['Parámetro confirmado', 'MODEL_RETIRED']);
-      expect(text()).not.toContain('PARAMETER_CONFIRMED');
+      expect(feed).toEqual(['Eliminación de parámetro', 'MODEL_RETIRED']);
+      expect(text()).not.toContain('PARAMETER_DELETED');
     });
 
     it('draws the risk of the course in a donut by default, without the cards beside it', async () => {

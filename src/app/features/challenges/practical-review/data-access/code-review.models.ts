@@ -43,6 +43,8 @@ export interface CodeReviewList {
 export interface GradingFeedbackCriterion {
   readonly criterionId: string;
   readonly feedback: string;
+  /** Actionable guidance on how to score higher; null on legacy/v4 publications. */
+  readonly scoringGuidance?: string | null;
 }
 
 /** One published observation of the automatic feedback, anchored to a file range. */
@@ -59,6 +61,8 @@ export interface GradingFeedbackComment {
 /** Public guidance of the automatic feedback: no private instructions, ever. */
 export interface GradingFeedbackContent {
   readonly summary: string | null;
+  /** Language of the stored LLM feedback (`es` | `en` | `pt`); null on legacy publications. */
+  readonly language?: string | null;
   readonly criteria: readonly GradingFeedbackCriterion[];
   readonly comments: readonly GradingFeedbackComment[];
 }
@@ -206,6 +210,11 @@ export interface GradeAdjustment {
   readonly codeReviewId: string | null;
   /** The revision waived the failed required minimums of the attempt. */
   readonly minimumsWaived: boolean;
+  /**
+   * Who appended it: MANUAL (a professor), RECALCULATION, RETEST or INTEGRITY (the automatic 0 of an
+   * attempt whose capture was proven disabled). Absent on an older backend.
+   */
+  readonly origin?: string | null;
 }
 
 /** The current grade of the attempt and its confirmed revisions, newest first. */

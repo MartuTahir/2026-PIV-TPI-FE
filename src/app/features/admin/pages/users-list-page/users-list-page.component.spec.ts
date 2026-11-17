@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { OverlayContainer } from '@angular/cdk/overlay';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
@@ -11,6 +12,7 @@ import { API } from '../../../../core/config/api.config';
 import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AdminUser } from '../../data-access/admin-users.model';
 import { SEARCH_DEBOUNCE_MS, UsersListPageComponent } from './users-list-page.component';
 
@@ -73,6 +75,8 @@ describe('UsersListPageComponent', () => {
     await fixture.whenStable();
   }
 
+  const isAdmin = signal(true);
+
   beforeEach(() => {
     canEdit = true;
     deniedCapability = null;
@@ -96,6 +100,8 @@ describe('UsersListPageComponent', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    isAdmin.set(true);
+    Object.assign(TestBed.inject(TokenStoreService), { isAdmin: () => isAdmin() });
     fixture = TestBed.createComponent(UsersListPageComponent);
     const router = TestBed.inject(Router);
     routerNavigateSpy = vi.spyOn(router, 'navigate');
@@ -141,7 +147,7 @@ describe('UsersListPageComponent', () => {
     expect(table?.querySelector('caption')?.textContent?.trim()).toBe('Usuarios');
     expect(
       Array.from(table?.querySelectorAll('thead th') ?? []).map(th => th.textContent?.trim()),
-    ).toEqual(['Usuario', 'Email', 'Rol', 'Estado', 'Alta', 'Acciones']);
+    ).toEqual(['Usuario', 'Rol', 'Estado', 'Alta', 'Acciones']);
   });
 
   it('renders one page of 10 rows out of 25 users', async () => {
@@ -198,6 +204,18 @@ describe('UsersListPageComponent', () => {
       .map(button => (button.componentInstance as GenericButton).size());
     expect(sizes.length).toBeGreaterThan(0);
     expect(sizes.every(size => size === 'md')).toBe(true);
+  });
+
+  it('drops ADMIN from the URL filter for someone who cannot see administrators', async () => {
+    isAdmin.set(false);
+    await load(buildUsers(25));
+    fixture.componentRef.setInput('role', 'ADMIN');
+    await fixture.whenStable();
+    // The select does not offer ADMIN, so the filter is empty and nothing hides the other users.
+    expect(
+      (fixture.componentInstance as unknown as { roleFilter: () => string[] }).roleFilter(),
+    ).toEqual([]);
+    expect(rows().length).toBe(10);
   });
 
   it('ignores unknown role values from the URL', async () => {
@@ -332,11 +350,12 @@ describe('UsersListPageComponent', () => {
     });
   });
 
-  it('puts the email in its own cell, with the full address as a tooltip', async () => {
+  it('puts the email below the name in the user cell, with the full address as a tooltip', async () => {
     await load(buildUsers(25));
     const email = rows()[0].querySelector<HTMLElement>('.email');
     expect(email?.textContent?.trim()).toBe('user24@example.com');
     expect(email?.getAttribute('title')).toBe('user24@example.com');
+    expect(email?.closest('td')?.querySelector('.user-name')).not.toBeNull();
   });
 
   it('says which rows are on screen, left of the page numbers', async () => {

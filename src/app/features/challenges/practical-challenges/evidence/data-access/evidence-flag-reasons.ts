@@ -37,7 +37,11 @@ export function evidenceFlagReasons(flags: readonly EvidenceFlag[]): readonly Ev
       category: evidenceSignalCategory(flag),
       titleKey: `${I18N}.types.${key}`,
       verbatimTitle: isKnownEvidenceSignal(flag.code) ? null : flag.code,
-      factsKey: params ? `${I18N}.facts.${key}` : null,
+      factsKey: params
+        ? flag.code === 'CAPTURE_DISABLED'
+          ? `${I18N}.facts.${key}.${params['reason']}`
+          : `${I18N}.facts.${key}`
+        : null,
       params: params ?? {},
       whyKey: `${I18N}.explain.${key}.why`,
       limitKey: `${I18N}.explain.${key}.limit`,

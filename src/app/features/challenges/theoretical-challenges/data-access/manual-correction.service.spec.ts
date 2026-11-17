@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of } from 'rxjs';
-import { Mock, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -19,8 +20,10 @@ import {
   QUEUE_WITH_GRADED_PATH,
   acceptSuggestionEndpoint,
   correctionHistoryEndpoint,
+  reanalyzeEndpoint,
   settleCorrectionEndpoint,
 } from './manual-correction.service';
+import { OWN_THEORETICAL_CHALLENGES_PATH } from './integrity-review.service';
 
 /**
  * Builds the service over a fake HTTP whose `post` answers a settled grade.
@@ -182,8 +185,7 @@ describe('ManualCorrectionService.settle (HU34)', () => {
 
     TestBed.inject(ManualCorrectionService).settle('c-1', 80).subscribe();
 
-    const options = postSpy.mock.calls[0][2] as
-      { context: import('@angular/common/http').HttpContext } | undefined;
+    const options = postSpy.mock.calls[0][2] as { context: HttpContext } | undefined;
     expect(options?.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });
@@ -268,8 +270,62 @@ describe('ManualCorrectionService.acceptSuggestion (HU123)', () => {
 
     service.acceptSuggestion('c-1').subscribe();
 
-    const options = postSpy.mock.calls[0][2] as
-      { context: import('@angular/common/http').HttpContext } | undefined;
+    const options = postSpy.mock.calls[0][2] as { context: HttpContext } | undefined;
+    expect(options?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+});
+
+describe('ManualCorrectionService.reanalyze', () => {
+  const ENDPOINT = '/theoretical-challenge/corrections/c-1/reanalyze';
+
+  it('asks for a new analysis by the correctionId alone', () => {
+    expect(reanalyzeEndpoint('5b1f0c2e')).toBe(
+      '/theoretical-challenge/corrections/5b1f0c2e/reanalyze',
+    );
+  });
+
+  it('sends the trimmed context for the AI and returns the registered analysis', () => {
+    const { service, postSpy } = serviceWithPost();
+    const registered = {
+      status: 'REQUESTED',
+      count: 1,
+      max: 3,
+      available: false,
+      unavailableReason: 'IN_PROGRESS',
+    };
+    postSpy.mockReturnValue(of(registered));
+    let result: unknown;
+
+    service.reanalyze('c-1', '  Pedía solo dos ejemplos.  ').subscribe(res => (result = res));
+
+    expect(postSpy).toHaveBeenCalledWith(
+      ENDPOINT,
+      { teacherContext: 'Pedía solo dos ejemplos.' },
+      expect.anything(),
+    );
+    expect(result).toEqual(registered);
+  });
+
+  it('sends an empty body without a context, or with a blank one', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.reanalyze('c-1').subscribe();
+    service.reanalyze('c-1', '   ').subscribe();
+    service.reanalyze('c-1', null).subscribe();
+
+    for (const call of postSpy.mock.calls) {
+      expect(call[0]).toBe(ENDPOINT);
+      expect(call[1]).toEqual({});
+    }
+    expect(postSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the global toast quiet when the request fails: the page shows its own error', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.reanalyze('c-1').subscribe();
+
+    const options = postSpy.mock.calls[0][2] as { context: HttpContext } | undefined;
     expect(options?.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });
@@ -304,5 +360,56 @@ describe('ManualCorrectionService.history (HU34)', () => {
     const options = getSpy.mock.calls[0][1] as { context: HttpContext };
     expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toEqual(historyEntries);
+  });
+});
+
+describe('ManualCorrectionService challenge titles (HU123)', () => {
+  let service: ManualCorrectionService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [ManualCorrectionService, provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(ManualCorrectionService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  /** Answers the queue with one graded answer of a challenge, so the titles are asked. */
+  const queueWithChallenge = async (): Promise<void> => {
+    TestBed.tick();
+    http
+      .expectOne(`/api${QUEUE_WITH_GRADED_PATH}`)
+      .flush([{ correctionId: 'c-1', challengeId: 'challenge-1' }]);
+    http.match(`/api${PENDING_BY_CONTENT_PATH}`).forEach(request => request.flush([]));
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+  };
+
+  it('pide los títulos con el contexto que silencia el cartel global', async () => {
+    await queueWithChallenge();
+
+    const titles = http.expectOne(`/api${OWN_THEORETICAL_CHALLENGES_PATH}`);
+    expect(titles.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    titles.flush({ content: [{ id: 'challenge-1', title: 'Parcial de Java' }] });
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+
+    expect(service.challengesById().get('challenge-1')?.title).toBe('Parcial de Java');
+  });
+
+  it('no rompe el render cuando el motor falla al dar los títulos', async () => {
+    await queueWithChallenge();
+
+    http
+      .expectOne(`/api${OWN_THEORETICAL_CHALLENGES_PATH}`)
+      .flush({ title: 'Unavailable' }, { status: 503, statusText: 'Service Unavailable' });
+    TestBed.tick();
+
+    expect(() => service.challengesById()).not.toThrow();
+    expect(service.challengesById().size).toBe(0);
   });
 });

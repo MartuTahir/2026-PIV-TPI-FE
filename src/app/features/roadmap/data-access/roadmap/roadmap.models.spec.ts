@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   isBoundaryNode,
+  isCountableActivity,
+  isCountableStudentActivity,
   isEditableActivity,
+  minXpRuleCountOf,
   prerequisiteModeOf,
   type Activity,
+  type Section,
 } from './roadmap.models';
 import { roadmapSeed } from '../mocks/seed';
 
@@ -50,5 +54,66 @@ describe('boundary nodes (HU-64)', () => {
     expect(isEditableActivity(activity({ boundary: 'end', type: 'theory' }))).toBe(false);
     // An untyped node is not an activity the front can edit or index either.
     expect(isEditableActivity(activity())).toBe(false);
+  });
+
+  it('counts editable objectives but excludes recovery utilities', () => {
+    expect(isCountableActivity(activity({ type: 'theory' }))).toBe(true);
+    expect(
+      isCountableActivity(activity({ type: 'practical-challenge', livesPolicy: 'RECOVERY' })),
+    ).toBe(false);
+    expect(isCountableActivity(activity({ boundary: 'end', type: 'theory' }))).toBe(false);
+  });
+});
+
+describe('minXpRuleCountOf', () => {
+  const node = (id: string, minXp?: number): Activity => ({
+    id,
+    name: id,
+    isMandatory: true,
+    allowedRetries: 0,
+    positionX: 0,
+    positionY: 0,
+    ...(minXp === undefined ? {} : { rule: { op: 'AND', operands: [], minXp } }),
+  });
+  const unit = (id: string, activities: Activity[], extra: Partial<Section> = {}): Section => ({
+    id,
+    name: id,
+    xpThreshold: 0,
+    order: 0,
+    activities,
+    ...extra,
+  });
+
+  it('counts each node and unit, zones included, that asks for a minimum XP', () => {
+    const zone = unit('z', [node('z1', 50)]);
+    const sections = [
+      unit('u1', [node('a', 1), node('b'), node('c', 0)], {
+        rule: { op: 'AND', operands: [], minXp: 300 },
+        subsections: [zone],
+      }),
+      unit('u2', [node('d')]),
+    ];
+
+    // «a», «z1» and the unit «u1»; a minimum of 0 asks nothing.
+    expect(minXpRuleCountOf(sections)).toBe(3);
+  });
+
+  it('is zero for a roadmap without XP rules', () => {
+    expect(minXpRuleCountOf([unit('u1', [node('a')])])).toBe(0);
+  });
+});
+
+describe('isCountableStudentActivity', () => {
+  it('counts a recovery node only while a recovery is pending, like the backend', () => {
+    const recovery = { livesPolicy: 'RECOVERY' as const };
+
+    expect(isCountableStudentActivity(recovery, true)).toBe(true);
+    expect(isCountableStudentActivity(recovery, false)).toBe(false);
+    expect(isCountableStudentActivity(recovery, undefined)).toBe(false);
+  });
+
+  it('excludes boundaries and keeps ordinary activities countable', () => {
+    expect(isCountableStudentActivity({ boundary: 'start' }, true)).toBe(false);
+    expect(isCountableStudentActivity({}, false)).toBe(true);
   });
 });

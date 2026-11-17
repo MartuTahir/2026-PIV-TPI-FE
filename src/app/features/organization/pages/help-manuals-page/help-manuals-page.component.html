@@ -3,15 +3,6 @@
   [subtitle]="'organization.helpManuals.subtitle' | t"
 >
   <div actions class="head-tools">
-    <generic-view-toggle
-      [groupLabel]="'organization.helpManuals.view.label' | t"
-      [cardsLabel]="'organization.helpManuals.view.cards' | t"
-      [cardsTitle]="'organization.helpManuals.view.cardsTitle' | t"
-      [listLabel]="'organization.helpManuals.view.list' | t"
-      [listTitle]="'organization.helpManuals.view.listTitle' | t"
-      [mode]="view()"
-      (modeChange)="onViewChange($event)"
-    />
     <generic-button variant="primary" size="md" (click)="openUpload(null)">
       {{ 'organization.helpManuals.actions.upload' | t }}
     </generic-button>
@@ -38,6 +29,21 @@
         </generic-button>
       </generic-callout>
     }
+    <div class="list-head">
+      <h2 class="list-title">
+        {{ 'organization.helpManuals.list.title' | t }}
+        <span class="list-count">{{ rows().length }}</span>
+      </h2>
+      <generic-view-toggle
+        [groupLabel]="'organization.helpManuals.view.label' | t"
+        [cardsLabel]="'organization.helpManuals.view.cards' | t"
+        [cardsTitle]="'organization.helpManuals.view.cardsTitle' | t"
+        [listLabel]="'organization.helpManuals.view.list' | t"
+        [listTitle]="'organization.helpManuals.view.listTitle' | t"
+        [mode]="view()"
+        (modeChange)="onViewChange($event)"
+      />
+    </div>
     @if (view() === 'list') {
       <generic-table
         [columns]="columns()"
@@ -51,17 +57,26 @@
         <ng-template genericTableCell="audience" let-row>
           <div class="audience-cell">
             {{ row['audienceName'] }}
-            <code class="audience-code">{{ row['audienceCode'] }}</code>
           </div>
         </ng-template>
         <ng-template genericTableCell="version" let-row>
           {{ row['version'] }}
+          @if (activatedAtFor(row); as activatedAt) {
+            <span class="file-size">
+              {{
+                'organization.helpManuals.status.activeSince'
+                  | t: { date: (activatedAt | appDateTime) }
+              }}
+            </span>
+          }
         </ng-template>
         <ng-template genericTableCell="status" let-row>
           <div class="status-cell">
             <generic-badge [tone]="row['statusTone']">{{ row['statusLabel'] }}</generic-badge>
-            @if (row['failureHint']) {
-              <p class="status-hint">{{ row['failureHint'] }}</p>
+            @if (row['statusTone'] === 'success' && row['failureHint']) {
+              <generic-badge tone="danger">
+                {{ 'organization.helpManuals.status.failed' | t }}
+              </generic-badge>
             }
           </div>
         </ng-template>
@@ -70,9 +85,11 @@
             <span class="file-name-line">
               {{ row['fileName'] }}
             </span>
-            @if (row['hasFile']) {
-              <span class="file-size">{{ row['fileSize'] }}</span>
-            }
+            <span class="file-meta">
+              @if (row['hasFile']) {
+                <span class="file-size">{{ row['fileSize'] }}</span>
+              }
+            </span>
           </div>
         </ng-template>
         <!-- ui-review: las acciones dependen de cada fila (sin manual no hay ninguna; Borrar solo con un intento fallido) y el `actions` de la tabla es igual para todas las filas (UI-044); se renderizan con la plantilla compartida #rowActions -->
@@ -89,30 +106,60 @@
           <li>
             <generic-card [fill]="true" [stack]="true">
               <div class="card-body">
+                <div
+                  class="audience-strip"
+                  [attr.data-audience]="row['audience']"
+                  aria-hidden="true"
+                >
+                  <generic-icon [name]="audienceIcon(row['audience'])" [size]="28" />
+                </div>
                 <div class="card-head">
                   <div class="audience-cell">
-                    <strong>{{ row['audienceName'] }}</strong>
-                    <code class="audience-code">{{ row['audienceCode'] }}</code>
+                    <h3 class="audience-name">{{ row['audienceName'] }}</h3>
                   </div>
-                  <generic-badge [tone]="$any(row['statusTone'])">
-                    {{ row['statusLabel'] }}
-                  </generic-badge>
+                  <div class="status-cell">
+                    <generic-badge [tone]="$any(row['statusTone'])">
+                      {{ row['statusLabel'] }}
+                    </generic-badge>
+                    @if (row['statusTone'] === 'success' && row['failureHint']) {
+                      <generic-badge tone="danger">
+                        {{ 'organization.helpManuals.status.failed' | t }}
+                      </generic-badge>
+                    }
+                  </div>
                 </div>
-                @if (row['failureHint']) {
-                  <p class="status-hint">{{ row['failureHint'] }}</p>
-                }
                 <dl class="card-facts">
                   <div>
                     <dt>{{ 'organization.helpManuals.table.version' | t }}</dt>
-                    <dd>{{ row['version'] }}</dd>
+                    <dd>
+                      {{ row['version'] }}
+                      @if (activatedAtFor(row); as activatedAt) {
+                        <span class="file-size">
+                          {{
+                            'organization.helpManuals.status.activeSince'
+                              | t: { date: (activatedAt | appDateTime) }
+                          }}
+                        </span>
+                      } @else {
+                        <!-- Keeps the line, so «Archivo» sits at the same height in every card. -->
+                        <span class="file-size since-placeholder" aria-hidden="true">&nbsp;</span>
+                      }
+                    </dd>
                   </div>
                   <div>
                     <dt>{{ 'organization.helpManuals.table.file' | t }}</dt>
                     <dd>
                       {{ row['fileName'] }}
-                      @if (row['hasFile']) {
-                        <span class="file-size">{{ row['fileSize'] }}</span>
-                      }
+                      <span class="file-meta">
+                        @if (row['hasFile']) {
+                          <span class="file-size">{{ row['fileSize'] }}</span>
+                        }
+                        @if (row['isMarkdown']) {
+                          <span class="file-size">
+                            {{ 'organization.helpManuals.file.formatMarkdown' | t }}
+                          </span>
+                        }
+                      </span>
                     </dd>
                   </div>
                 </dl>
@@ -126,6 +173,12 @@
         }
       </ul>
     }
+    <p class="list-footer" aria-live="polite">
+      {{
+        'organization.helpManuals.list.footer'
+          | t: { from: rows().length ? 1 : 0, to: rows().length, total: rows().length }
+      }}
+    </p>
   }
 </app-page>
 
@@ -133,9 +186,33 @@
 <ng-template #rowActions let-row>
   <div class="actions-cell">
     @if (row['hasFile']) {
-      <generic-button variant="secondary" (click)="openPreview(row)">
-        {{ 'organization.helpManuals.actions.preview' | t }}
-      </generic-button>
+      @if (row['previewable']) {
+        <generic-button variant="secondary" (click)="openPreview(row)">
+          {{ 'organization.helpManuals.actions.preview' | t }}
+        </generic-button>
+      } @else {
+        <!-- No preview for this format: the button stays, disabled, and the tooltip says why. -->
+        <span class="visually-hidden" [id]="'preview-reason-' + row['audience']">
+          {{ previewUnavailableText(row) }}
+        </span>
+        <generic-tooltip
+          class="preview-disabled"
+          tabindex="0"
+          role="group"
+          [attr.aria-label]="'organization.helpManuals.actions.preview' | t"
+          [attr.aria-describedby]="'preview-reason-' + row['audience']"
+          [text]="previewUnavailableText(row)"
+          [describe]="false"
+        >
+          <generic-button
+            variant="secondary"
+            [disabled]="true"
+            [ariaDescribedBy]="'preview-reason-' + row['audience']"
+          >
+            {{ 'organization.helpManuals.actions.preview' | t }}
+          </generic-button>
+        </generic-tooltip>
+      }
     }
     @if (menuItems(row).length) {
       <generic-dropdown
@@ -144,12 +221,37 @@
         [menuLabel]="menuLabel(row)"
         [items]="menuItems(row)"
         align="right"
-        [disabled]="row['indexing']"
         (itemSelect)="runMenu(row, $event)"
       />
     }
   </div>
 </ng-template>
+
+@if (detailRow(); as row) {
+  <generic-drawer
+    [open]="true"
+    (openChange)="onDetailOpenChange($event)"
+    [ariaLabel]="'organization.helpManuals.detail.label' | t: { audience: detailName() }"
+    [closeLabel]="'common.actions.close' | t"
+  >
+    @if (detail()?.kind === 'error') {
+      <h2 class="detail-title">
+        {{ 'organization.helpManuals.detail.errorTitle' | t: { audience: detailName() } }}
+      </h2>
+      <generic-callout tone="danger">{{ row['failureHint'] }}</generic-callout>
+      <div class="detail-actions">
+        <generic-button variant="primary" (click)="uploadFromDetail(row)">
+          {{ 'organization.helpManuals.detail.uploadFixed' | t }}
+        </generic-button>
+      </div>
+    } @else if (reportFor(row); as report) {
+      <h2 class="detail-title">
+        {{ 'organization.helpManuals.detail.reportTitle' | t: { audience: detailName() } }}
+      </h2>
+      <app-help-manual-report [report]="report" />
+    }
+  </generic-drawer>
+}
 
 @if (previewOpen()) {
   <app-help-manual-preview-modal
@@ -177,6 +279,7 @@
     [manual]="uploadManual()"
     [uploading]="uploading()"
     [uploadError]="uploadError()"
+    [uploadProgress]="uploadProgress()"
     (uploadRequested)="onUploadRequested($event)"
     (previewRequested)="onPreviewFile($event)"
   />

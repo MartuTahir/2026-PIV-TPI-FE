@@ -381,8 +381,18 @@ export function refactoringDraftPreviewProblem(
   const hasDescriptor = files.some(
     file => normalizePath(file.path) === descriptor && file.content.trim().length > 0,
   );
-  if (backendRoot && language.descriptor && !hasDescriptor) {
+  if (language.descriptor && !hasDescriptor) {
     return { key: `${KEY}.previewMissingDescriptor`, params: { path: descriptor } };
+  }
+  const requiredFiles = language.requiredDraftFiles ?? [];
+  const missingRequired = requiredFiles.find(
+    path =>
+      !files.some(
+        file => normalizePath(file.path) === normalizePath(path) && file.content.trim().length > 0,
+      ),
+  );
+  if (missingRequired) {
+    return { key: `${KEY}.previewMissingRequiredFile`, params: { path: missingRequired } };
   }
   const nestedProductionTest = files.find(file => {
     const normalized = normalizePath(file.path).toLowerCase();

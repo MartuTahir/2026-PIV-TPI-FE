@@ -38,7 +38,21 @@
     @switch (editLoad()) {
       @case ('ready') {
         @if (editAttempts(); as attempts) {
-          <generic-callout tone="info" [title]="'myQuiz.edit.attemptsTitle' | t">
+          <!-- A thin line that opens on demand: the warning matters, but it should not push the quiz down. -->
+          <generic-disclosure
+            class="attempts-notice"
+            density="compact"
+            icon="alert"
+            [title]="'myQuiz.edit.attemptsTitle' | t"
+            [summary]="
+              attempts.submitted > 0
+                ? ((attempts.submitted === 1
+                    ? 'myQuiz.edit.submittedCountOne'
+                    : 'myQuiz.edit.submittedCount'
+                  ) | t: { count: attempts.submitted })
+                : ''
+            "
+          >
             @if (attempts.submitted > 0) {
               <p>
                 {{
@@ -59,7 +73,7 @@
             }
             <p>{{ 'myQuiz.edit.addingQuestions' | t }}</p>
             <p>{{ 'myQuiz.edit.correctingKey' | t }}</p>
-          </generic-callout>
+          </generic-disclosure>
         }
       }
       @case ('forbidden') {
@@ -105,7 +119,8 @@
           genericButton
           variant="secondary"
           [routerLink]="['/challenges/theoretical/history', challengeId()]"
-          [queryParams]="authoringContext()"
+          [queryParams]="historyQuery()"
+          (click)="leaveForHistory()"
         >
           {{ 'quizHistory.action' | t }}
         </a>
@@ -243,7 +258,8 @@
                   genericButton
                   variant="secondary"
                   [routerLink]="['/challenges/theoretical/history', challengeId()]"
-                  [queryParams]="authoringContext()"
+                  [queryParams]="historyQuery()"
+                  (click)="leaveForHistory()"
                 >
                   {{ 'quizHistory.action' | t }}
                 </a>
@@ -449,25 +465,40 @@
       />
     } @else {
       <!-- Step 2: everything the student gets, at a glance, and the only save. -->
-      <app-quiz-review-step
-        [rows]="questionRows()"
-        [navigationLabel]="navigationLabel()"
-        [randomOrderLabel]="randomOrderLabel()"
-        [showCorrectionLabel]="showCorrectionLabel()"
-        [scoreLabel]="
-          'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() }
-        "
-        [details]="reviewDetails()"
-        [openDetails]="openDetails()"
-        [gradeScale]="gradeScale()"
-        [canSave]="canSave()"
-        [submitting]="submitting()"
-        [submitError]="submitError()"
-        (toggleDetail)="toggleDetail($event)"
-        (retryDetail)="retryPreview($event)"
-        (back)="goToStep(0)"
-        (save)="save()"
-      />
+      @if (audienceSaveFailed()) {
+        <generic-callout tone="danger" [title]="'challengeAudience.saveFailed' | t">
+          <generic-button variant="primary" (click)="continueAfterAudienceFailure()">
+            {{ 'challengeAudience.continue' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        @if (audienceCohortId(); as cohortId) {
+          <app-challenge-audience-picker
+            [courseCohortId]="cohortId"
+            [initial]="audienceSelection()"
+            (changed)="onAudienceChange($event)"
+          />
+        }
+        <app-quiz-review-step
+          [rows]="questionRows()"
+          [navigationLabel]="navigationLabel()"
+          [randomOrderLabel]="randomOrderLabel()"
+          [showCorrectionLabel]="showCorrectionLabel()"
+          [scoreLabel]="
+            'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() }
+          "
+          [details]="reviewDetails()"
+          [openDetails]="openDetails()"
+          [gradeScale]="gradeScale()"
+          [canSave]="canSave()"
+          [submitting]="submitting()"
+          [submitError]="submitError()"
+          (toggleDetail)="toggleDetail($event)"
+          (retryDetail)="retryPreview($event)"
+          (back)="goToStep(0)"
+          (save)="save()"
+        />
+      }
     }
   }
 </section>
@@ -513,6 +544,7 @@
     (add)="addItem($event)"
     (checkChange)="onBankCheck($event.item, $event.checked)"
     (addChecked)="addChecked()"
+    (clearChecked)="clearBankChecked()"
     (previewChange)="onPreviewChange($event.item, $event.open)"
     (fitChange)="onBankFit($event)"
     (pageChange)="goToBankPage($event)"

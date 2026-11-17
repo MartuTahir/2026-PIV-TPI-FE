@@ -54,6 +54,7 @@ import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.co
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { provideOpenAnswerRubricStub } from '../../ui/open-answer-criterion/open-answer-criterion.testing';
 import { AiQuizDraft, AiQuizResult } from '../../data-access/ai-quiz.rules';
+import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
 import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
 import {
   BreadcrumbService,
@@ -303,6 +304,15 @@ describe('ComposeQuizPageComponent', () => {
       // so their pending read is answered here instead of in each one of them.
       for (const request of courseRequests()) {
         request.flush({ id: courseCohortId, ai_enabled: courseAiEnabled });
+      }
+      // The audience picker of a new challenge reads the groups and the students of its cohort.
+      for (const request of http.match(req =>
+        /\/course-cohorts\/[^/]+\/(groups|participants)/.test(req.url),
+      )) {
+        // A request of a picker already left the review is cancelled: nothing to answer.
+        if (!request.cancelled) {
+          request.flush(request.request.url.includes('/groups') ? [] : { content: [] });
+        }
       }
       http.verify();
     } finally {
@@ -699,6 +709,67 @@ describe('ComposeQuizPageComponent', () => {
         ?.querySelector('button')
         ?.click();
       expect(compose).toHaveBeenCalled();
+    });
+
+    it('offers the audience picker on the review of a new challenge of a cohort', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.goToStep(1);
+      fixture.detectChanges();
+
+      expect(element.querySelector('app-challenge-audience-picker')).not.toBeNull();
+    });
+
+    it('shows the audience already picked when the review step is opened again', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.goToStep(1);
+      fixture.detectChanges();
+      page.onAudienceChange({ groups: ['g-1'], students: [] });
+      page.goToStep(0);
+      fixture.detectChanges();
+      page.goToStep(1);
+      fixture.detectChanges();
+
+      const picker = fixture.debugElement.query(By.directive(ChallengeAudiencePickerComponent))
+        .componentInstance as ChallengeAudiencePickerComponent;
+      expect(picker.mode()).toBe('RESTRICTED');
+      expect(picker.groupIds()).toEqual(['g-1']);
+    });
+
+    it('writes the audience of the quiz just saved, and leaves once it is written', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.goToStep(1);
+      page.onAudienceChange({ groups: ['g-1'], students: [] });
+      page.save();
+
+      const put = http.expectOne(
+        req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${challengeId}/audience`),
+      );
+      expect(put.request.body).toEqual({ groups: ['g-1'], students: [] });
+      put.flush({ mode: 'RESTRICTED', groups: [], students: [], updatedBy: null, updatedAt: null });
+
+      expect(page.audienceSaveFailed()).toBe(false);
+      expect(compose).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the page without saving the quiz again when the audience write fails', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.goToStep(1);
+      page.onAudienceChange({ groups: ['g-1'], students: [] });
+      page.save();
+
+      http
+        .expectOne(
+          req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${challengeId}/audience`),
+        )
+        .flush('boom', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(page.audienceSaveFailed()).toBe(true);
+      expect(compose).toHaveBeenCalledTimes(1);
     });
 
     it('always composes in the classic view: the student picks the view (HU97)', async () => {
@@ -1725,6 +1796,10 @@ describe('ComposeQuizPageComponent', () => {
 
         form.nextStep();
         fixture.detectChanges();
+        expect(footerLabels()).toEqual(['Anterior', 'Siguiente']);
+
+        form.nextStep();
+        fixture.detectChanges();
         expect(footerLabels()).toEqual([
           'Anterior',
           'Agregar y crear otra',
@@ -1734,6 +1809,7 @@ describe('ComposeQuizPageComponent', () => {
 
       it('adds it from the last step, without the criterion left blank', async () => {
         const form = await steppedQuestion();
+        form.nextStep();
         form.nextStep();
         form.nextStep();
         fixture.detectChanges();
@@ -1750,6 +1826,7 @@ describe('ComposeQuizPageComponent', () => {
 
       it('does not add it while the weights do not add up to 100, and says so', async () => {
         const form = await steppedQuestion();
+        form.nextStep();
         form.nextStep();
         form.nextStep();
         form.openCriteria.set([
@@ -2322,6 +2399,29 @@ describe('ComposeQuizPageComponent', () => {
       expect(saved).toHaveBeenCalledWith(created);
       expect(navigate).not.toHaveBeenCalled();
       expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('embedded, the history comes back to «Contenido» of the steps, by link and by browser back', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('hostCourseCohortId', courseCohortId);
+      await start();
+      const replaceState = vi.spyOn(TestBed.inject(Location), 'replaceState');
+      const ui = page as unknown as {
+        historyQuery(): { returnUrl?: string; returnTo?: string };
+        leaveForHistory(): void;
+      };
+
+      expect(ui.historyQuery().returnTo).toBe('content');
+      expect(ui.historyQuery().returnUrl).toContain('resume=content');
+      ui.leaveForHistory();
+      expect(replaceState.mock.calls[0]?.[0]).toContain('resume=content');
+    });
+
+    it('on its own page, the history goes back to the quiz as before', async () => {
+      await start();
+      const ui = page as unknown as { historyQuery(): { returnTo?: string } };
+
+      expect(ui.historyQuery().returnTo).toBeUndefined();
     });
 
     it('embedded, it does not ask for the recalculation conflicts of the course', async () => {
@@ -3416,6 +3516,22 @@ describe('ComposeQuizPageComponent', () => {
       expect(element.textContent).toContain('¿Qué es un puerto?');
     });
 
+    it('counts a question edited in the drawer as an unsaved change of the quiz', async () => {
+      loadForEdit.mockReturnValue(loaded());
+      await startEditing();
+      expect(page.hasUnsavedComposition()).toBe(false);
+
+      getItem.mockReturnValue(
+        of({ ...firstDetail, itemId: 7, itemVersionId: 71, statement: '¿Qué es un puerto?' }),
+      );
+      page.editQuestion('bank-71');
+      editorForm().statement.set('¿Qué es un puerto de red?');
+      page.confirmEditor();
+
+      expect(page.questionRows()[0].pendingBankWrite).toBe(true);
+      expect(page.hasUnsavedComposition()).toBe(true);
+    });
+
     it('offers the steps of 0,50 and the shares of a quiz graded on 10 up to what is left of it', async () => {
       loadForEdit.mockReturnValue(loaded());
 
@@ -3577,6 +3693,26 @@ describe('ComposeQuizPageComponent', () => {
       const sent = update.mock.calls[0]?.[1] as EditContentRequest | undefined;
       expect(sent?.content.items.map(item => item.drawRule)).toEqual([1, 1]);
       expect(sent?.content.drawRules).toEqual([{ rule: 1, drawCount: 1 }]);
+    });
+
+    it('sends the course the quiz belongs to, not the course of the page', async () => {
+      const quizCohortId = '33333333-3333-4333-8333-333333333333';
+      loadForEdit.mockReturnValue(
+        of({
+          challengeId,
+          openAttempts: 0,
+          submittedAttempts: 0,
+          content: savedQuiz,
+          courseCohortId: quizCohortId,
+        }),
+      );
+      await startEditing();
+      page.onRandomOrderChange(false);
+
+      page.save();
+
+      const sent = update.mock.calls[0]?.[1] as EditContentRequest | undefined;
+      expect(sent?.content.courseCohortId).toBe(quizCohortId);
     });
 
     it('guarda solo los puntajes por /points después de consultar el impacto', async () => {

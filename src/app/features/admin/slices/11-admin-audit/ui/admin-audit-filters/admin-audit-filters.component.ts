@@ -6,6 +6,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -25,7 +26,9 @@ import {
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { MultiSelectDropdownComponent } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
   PERIOD_TOO_LONG_KEY,
   PERIOD_TOO_SHORT_KEY,
@@ -36,7 +39,11 @@ import {
   weekAgoIsoDate,
 } from '../../../../utils/date-range.util';
 import { AuditFilters } from '../../data-access/admin-audit.models';
-import { GROUPED_EVENT_CATEGORIES } from '../../data-access/audit-event-types';
+import {
+  GROUPED_EVENT_CATEGORIES,
+  canonicalEntityTypes,
+  entityTypesForGroup,
+} from '../../data-access/audit-event-types';
 
 /** i18n prefix of the filter texts. */
 const FILTER_KEYS = 'admin.backoffice.audit.filters';
@@ -97,6 +104,7 @@ export const PERIOD_OPTIONS: { value: string; labelKey: string }[] = [
     GenericButton,
     GenericButtonStyle,
     MultiSelectDropdownComponent,
+    CoursePickerComponent,
     TPipe,
   ],
   templateUrl: './admin-audit-filters.component.html',
@@ -140,7 +148,19 @@ export class AdminAuditFiltersComponent {
   });
 
   readonly search = signal('');
+  /** Selected course cohort identifier, or empty for all courses; resets on organization change. */
+  private readonly tokenStore = inject(TokenStoreService);
+  private readonly scope = computed(() => this.tokenStore.scopeRevision());
+  readonly courseId = linkedSignal({ source: this.scope, computation: () => '' });
   readonly selectedEvents = signal<string[]>([]);
+  readonly selectedEntityTypes = signal<string[]>([]);
+  readonly entityTypeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return entityTypesForGroup(this.entity()).map(({ value, labelKey }) => ({
+      value,
+      label: this.i18n.t(labelKey),
+    }));
+  });
   readonly period = signal(DEFAULT_PERIOD);
   /** Period the filter falls back to if its dropdown reports no choice. */
   protected readonly defaultPeriod = DEFAULT_PERIOD;
@@ -201,7 +221,15 @@ export class AdminAuditFiltersComponent {
     const hasEvents = this.selectedEvents().length > 0;
     const hasNonDefaultPeriod = this.period() !== DEFAULT_PERIOD && this.period() !== '';
     const hasCustomDates = this.customFrom() !== '' || this.customTo() !== '';
-    return hasSearch || hasEntity || hasEvents || hasNonDefaultPeriod || hasCustomDates;
+    return (
+      hasSearch ||
+      this.courseId() !== '' ||
+      hasEntity ||
+      hasEvents ||
+      this.selectedEntityTypes().length > 0 ||
+      hasNonDefaultPeriod ||
+      hasCustomDates
+    );
   });
 
   @HostListener('document:click', ['$event'])
@@ -233,6 +261,10 @@ export class AdminAuditFiltersComponent {
       const allowed = category ? category.events.map(e => e.value) : [];
       this.selectedEvents.update(prev => prev.filter(t => allowed.includes(t)));
     }
+    const allowedEntityTypes = entityTypesForGroup(value).map(option => option.value);
+    this.selectedEntityTypes.update(prev =>
+      canonicalEntityTypes(prev.filter(t => allowedEntityTypes.includes(t))),
+    );
   }
 
   toggleEvent(value: string): void {
@@ -288,7 +320,9 @@ export class AdminAuditFiltersComponent {
       resource: '',
       q: this.search().trim(),
       actorId: '',
+      courseId: this.courseId(),
       eventType: this.eventTypesFor(entity),
+      entityType: canonicalEntityTypes(this.selectedEntityTypes()).join(','),
       entity,
       from,
       to,
@@ -324,8 +358,10 @@ export class AdminAuditFiltersComponent {
   /** Goes back to the start: no text, no theme, no events and the last 7 days. */
   clear(): void {
     this.search.set('');
+    this.courseId.set('');
     this.entity.set('all');
     this.selectedEvents.set([]);
+    this.selectedEntityTypes.set([]);
     this.period.set(DEFAULT_PERIOD);
     this.customRange.clear();
   }
@@ -358,8 +394,11 @@ function sameFilters(a: AuditFilters, b: AuditFilters | null): boolean {
     a.resource === b.resource &&
     (a.q ?? '') === (b.q ?? '') &&
     a.actorId === b.actorId &&
+    (a.courseId ?? '') === (b.courseId ?? '') &&
     a.eventType === b.eventType &&
+    (a.entityType ?? '') === (b.entityType ?? '') &&
     a.entity === b.entity &&
+    (a.courseId ?? '') === (b.courseId ?? '') &&
     a.from === b.from &&
     a.to === b.to
   );

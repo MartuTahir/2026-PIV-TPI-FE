@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
@@ -73,10 +73,16 @@ describe('TopbarComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('shows the initials, short name and role of the user', () => {
-    expect(trigger().textContent).toContain('FB');
-    expect(trigger().textContent).toContain('Fabio B.');
-    expect(trigger().textContent).toContain('Profesor');
+  it('shows only the avatar in the bar, and the name and role inside the account menu', () => {
+    expect(trigger().textContent?.trim()).toBe('FB');
+    expect(trigger().querySelector('svg')).toBeNull();
+    expect(host().querySelector('app-quick-search')).toBeNull();
+
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()?.textContent).toContain('Fabio');
+    expect(menu()?.textContent).toContain('Profesor');
   });
 
   it('does not instantiate chat polling or render notification controls for a platform session', () => {
@@ -127,17 +133,6 @@ describe('TopbarComponent', () => {
     fixture.detectChanges();
 
     expect(menu()?.querySelector('a[href="/platform/profile"]')).not.toBeNull();
-  });
-
-  describe('brand in topbar', () => {
-    it('renders the organization brand with route prefix', () => {
-      fixture.componentRef.setInput('routePrefix', '/o/tup');
-      fixture.componentRef.setInput('brandName', 'Tecnicatura Universitaria en Programación');
-      fixture.detectChanges();
-
-      const brand = host().querySelector('app-organization-brand.brand');
-      expect(brand).not.toBeNull();
-    });
   });
 
   describe('profile photo', () => {
@@ -228,6 +223,47 @@ describe('TopbarComponent', () => {
     expect(menu()!.querySelector('a[href="/profile/ai-keys"]')).toBeNull();
   });
 
+  it('offers "Mi key de IA" to a student and not to a professor', () => {
+    trigger().click();
+    fixture.detectChanges();
+    expect(menu()!.querySelector('a[href="/profile/assistant-key"]')).toBeNull();
+
+    TestBed.inject(TokenStoreService).setFromMe({
+      ...meWithRole('STUDENT'),
+      organizationId: 'org-tup',
+      organizationSlug: 'tup',
+    });
+    fixture.componentRef.setInput('user', {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      role: 'STUDENT',
+    });
+    fixture.detectChanges();
+
+    expect(menu()!.querySelector('a[href="/profile/assistant-key"]')).not.toBeNull();
+  });
+
+  it('hides the student key entry after a 404', () => {
+    TestBed.inject(TokenStoreService).setFromMe({
+      ...meWithRole('STUDENT'),
+      organizationId: 'org-tup',
+      organizationSlug: 'tup',
+    });
+    fixture.componentRef.setInput('user', {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      role: 'STUDENT',
+    });
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const request = http.expectOne(req => req.url.endsWith('/llm/me/assistant-key'));
+    request.flush({}, { status: 404, statusText: 'Not Found' });
+    fixture.detectChanges();
+    trigger().click();
+    fixture.detectChanges();
+    expect(menu()!.querySelector('a[href="/profile/assistant-key"]')).toBeNull();
+  });
+
   it('offers the light and dark theme in the account menu, with no color blind or dyslexia switch', () => {
     trigger().click();
     fixture.detectChanges();
@@ -245,7 +281,7 @@ describe('TopbarComponent', () => {
   });
 
   it('puts the chat panel trigger next to the notifications for students and professors only', () => {
-    const chatLink = (): Element | null => host().querySelector('.actions > generic-popover');
+    const chatLink = (): Element | null => host().querySelector('.inbox > generic-popover');
     expect(chatLink()).not.toBeNull();
 
     for (const role of ['GESTOR', 'ADMIN'] as const) {
@@ -257,9 +293,9 @@ describe('TopbarComponent', () => {
 
   describe('chat panel wiring', () => {
     const chatBadge = (): HTMLElement | null =>
-      host().querySelector('.actions > generic-popover generic-badge');
+      host().querySelector('.inbox > generic-popover generic-badge');
     const chatTrigger = (): HTMLElement | null =>
-      host().querySelector('.actions > generic-popover button');
+      host().querySelector('.inbox > generic-popover button');
 
     it('starts the unread polling for roles that have the chat', () => {
       expect(polling.start).toHaveBeenCalled();
@@ -435,7 +471,7 @@ describe('TopbarComponent', () => {
     expect(menu()?.querySelector('a[href^="/accounting"]')).toBeNull();
   });
 
-  it('offers the character modal button to professors and opens it when clicked', () => {
+  it('offers the character modal button to professors and opens it when clicked', async () => {
     trigger().click();
     fixture.detectChanges();
 
@@ -446,8 +482,11 @@ describe('TopbarComponent', () => {
 
     charBtn?.click();
     fixture.detectChanges();
-
-    expect(host().querySelector('app-character-modal')).not.toBeNull();
+    // The modal is deferred: its code loads on the first opening.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host().querySelector('app-character-modal')).not.toBeNull();
+    });
   });
 
   it('offers the character and inventory shortcuts to students', () => {
@@ -593,5 +632,14 @@ describe('TopbarComponent', () => {
 
       expect(host().querySelector('app-notice-dot')).toBeNull();
     });
+  });
+
+  it('links the terms from the account menu, scoped to the organization', () => {
+    fixture.componentRef.setInput('routePrefix', '/o/tup');
+    fixture.detectChanges();
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()?.querySelector('a[href="/o/tup/terms"]')).not.toBeNull();
   });
 });

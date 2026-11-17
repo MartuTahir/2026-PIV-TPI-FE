@@ -299,6 +299,7 @@
         {{ 'admin.llm.chatModeration.noClassifiers' | t }}
       </generic-callout>
     }
+    @if (!loading() && !failed()) {}
   </div>
 
   <div footer class="drawer-actions">

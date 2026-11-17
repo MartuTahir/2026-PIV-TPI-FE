@@ -33,7 +33,7 @@ const ADVANCED_FIELDS: HelpField[] = [
 ];
 
 /** The AI block of the rules card: one help for the challenge and one for a single node. */
-const AI_FIELDS: HelpField[] = ['llmAllowed', 'llmAllowedNode'];
+const AI_FIELDS: HelpField[] = ['llmAllowed'];
 
 /** Options rewritten as a plain explanation instead of the "Qué hace / Cuándo / Ojo" outline. */
 const REWRITTEN_FIELDS: HelpField[] = [
@@ -186,13 +186,13 @@ describe('FieldHelpService', () => {
     expect(help.text('aiAdjustmentEnabled')).toContain('PAR-05): bono o penalización de 20 %');
   });
 
-  it('explains the whole AI block in one help: the Tutor, the exam level, each level and the Evaluator', () => {
+  it('explains the whole AI block in one help: the Tutor, the tutor type, each type and the Evaluator', () => {
     const { help } = setup();
 
     expect(help.name('llmAllowed')).toBe('Uso de IA');
     expect(help.steps('llmAllowed').map(step => step.slice(0, step.indexOf(':')))).toEqual([
       'Tutor',
-      'Nivel máximo de IA en un examen',
+      'Tipo de tutor',
       'Tutor socrático',
       'Asistido',
       'Agéntico',
@@ -201,16 +201,6 @@ describe('FieldHelpService', () => {
     // The XP by complexity (PAR-02) is not something this block decides.
     expect(help.text('llmAllowed')).not.toContain('PAR-02');
     expect(help.text('llmAllowed')).not.toContain('Sin IA');
-  });
-
-  it('leaves the levels out of the AI help of a node, where the level is not chosen', () => {
-    const { help } = setup();
-
-    const text = help.text('llmAllowedNode');
-    expect(text).toContain('Tutor:');
-    expect(text).toContain('Evaluador:');
-    expect(text).not.toContain('Asistido');
-    expect(text).toContain('se define en las reglas del desafío, no en el nodo');
   });
 
   it('leaves out the Backoffice line for options that have no Backoffice figure', () => {

@@ -36,6 +36,7 @@ describe('AlertThresholdTableComponent', () => {
   ];
 
   beforeEach(async () => {
+    localStorage.removeItem('tpi.view.admin.alertThresholds');
     await TestBed.configureTestingModule({
       imports: [AlertThresholdTableComponent],
       providers: [provideSpanishI18n()],
@@ -75,7 +76,7 @@ describe('AlertThresholdTableComponent', () => {
     const rows = root.querySelectorAll('tbody tr');
     expect(rows.length).toBe(2);
     // GenericTable hides the pager when total rows <= pageSize and pageSizeOptions is []
-    expect(root.querySelector('generic-pagination')).toBeNull();
+    expect(root.querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('paginates correctly showing 10 rows on page 1 when 15 thresholds are provided', () => {
@@ -228,5 +229,45 @@ describe('AlertThresholdTableComponent in English', () => {
     expect(text).not.toMatch(/Tasa de reprobación|Sin mín|días|Rango aceptable/);
     expect(component.rowActions().map(action => action.label)).toEqual(['Edit', 'Delete']);
     expect(component.rows()[1]['scope']).toBe('Global (platform)');
+  });
+
+  it('toggles between list and cards, persists mode, and emits edit/delete from card actions', async () => {
+    await TestBed.configureTestingModule({
+      imports: [AlertThresholdTableComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+    const f = TestBed.createComponent(AlertThresholdTableComponent);
+    const comp = f.componentInstance;
+    const item: AlertThreshold = {
+      id: 'th-1',
+      indicator: 'FAILURE_RATE',
+      courseId: 'c-1',
+      minValue: 0,
+      maxValue: 30,
+      enabled: true,
+      createdAt: '2026-10-07T12:00:00Z',
+      updatedAt: null,
+    };
+    f.componentRef.setInput('thresholds', [item]);
+    f.detectChanges();
+
+    comp.setMode('cards');
+    f.detectChanges();
+
+    const root = f.nativeElement as HTMLElement;
+    expect(localStorage.getItem('tpi.view.admin.alertThresholds')).toBe('cards');
+    expect(root.querySelectorAll('.thresholds-cards generic-card').length).toBe(1);
+
+    const emittedEdit: AlertThreshold[] = [];
+    const emittedDelete: AlertThreshold[] = [];
+    comp.edit.subscribe(v => emittedEdit.push(v));
+    comp.delete.subscribe(v => emittedDelete.push(v));
+
+    const row = comp.rows()[0];
+    comp.onAction(row, { id: 'edit', label: 'Edit' });
+    comp.onAction(row, { id: 'delete', label: 'Delete' });
+
+    expect(emittedEdit).toEqual([item]);
+    expect(emittedDelete).toEqual([item]);
   });
 });

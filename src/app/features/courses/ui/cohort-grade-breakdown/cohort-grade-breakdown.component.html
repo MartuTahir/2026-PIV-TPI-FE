@@ -255,7 +255,7 @@
                         {{ action.key | t }}
                       </a>
                     }
-                  } @else if (challenge.practical && cohortId()) {
+                  } @else if (challenge.practical && cohortId() && canReviewPractical()) {
                     <!-- The delivery opens the teacher review (code, comments and grade). -->
                     <div class="attempt-actions">
                       <a

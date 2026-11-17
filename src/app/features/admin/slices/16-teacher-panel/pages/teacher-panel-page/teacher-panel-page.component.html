@@ -64,7 +64,7 @@
   } @else if (failure(); as problem) {
     <!-- Red callouts use an empty kit title: its default "Error" fails WCAG AA contrast on the
          dark theme, so the message carries its own bold heading instead. -->
-    <generic-callout tone="danger" [title]="''">
+    <generic-callout tone="danger" [title]="''" [live]="false">
       <p role="alert">
         <strong>{{ problem.title }}.</strong>
         {{ problem.message }}
@@ -92,14 +92,6 @@
         }
       </generic-callout>
     }
-
-    <app-teacher-panel-risk-summary
-      [distribution]="data.riskDistribution"
-      [total]="data.students.length"
-      [approvalRate]="data.courseApprovalRate"
-      [worsened]="trendCounts().WORSENED"
-      [improved]="trendCounts().IMPROVED"
-    />
 
     @if (directoryUnavailable()) {
       <generic-callout
@@ -227,9 +219,22 @@
           <!-- These cells hold what their column sorts by; the words shown live in `<key>Text`. -->
           <ng-template genericTableCell="legajo" let-row>{{ row['legajoText'] }}</ng-template>
 
-          <ng-template genericTableCell="student" let-row>{{ row['studentText'] }}</ng-template>
+          <ng-template genericTableCell="student" let-row>
+            @if (studentRow(row); as student) {
+              <span class="student-identity">
+                <span>{{ row['studentText'] }}</span>
+                @if (row['email']) {
+                  <span class="student-email" [title]="row['email']">{{ row['email'] }}</span>
+                }
+              </span>
+            } @else {
+              {{ row['studentText'] }}
+            }
+          </ng-template>
 
-          <ng-template genericTableCell="challenges" let-row>
+          <!-- The attempts are three columns: all of them (a plain number), the passed ones as a
+               share of all, and the failed ones (a plain number). -->
+          <ng-template genericTableCell="passed" let-row>
             @if (studentRow(row); as student) {
               <div class="table-challenges-cell">
                 <generic-progress
@@ -238,8 +243,10 @@
                   [max]="student.progressMax"
                   [tone]="student.progressTone"
                   [label]="
-                    'admin.teacherPanel.attemptsPassedRatio'
-                      | t: { passed: student.passed, total: student.attempts }
+                    (student.attempts === 1
+                      ? 'admin.teacherPanel.attemptsPassedRatioOne'
+                      : 'admin.teacherPanel.attemptsPassedRatio'
+                    ) | t: { passed: student.passed, total: student.attempts }
                   "
                   [showPercent]="true"
                 />
@@ -289,6 +296,32 @@
           </ng-template>
         </generic-table>
       }
+
+      <!-- Who to look at first and why, under the whole list. A row opens the same detail. -->
+      <app-teacher-panel-attention-list
+        [rows]="attentionRows()"
+        [total]="attentionTotal()"
+        [loading]="attentionNamesPending()"
+        (opened)="openDetail($event)"
+      />
+    }
+
+    <!-- Course aggregates under the list of students: first who to look at, then the whole picture. -->
+    <app-teacher-panel-risk-summary
+      [distribution]="data.riskDistribution"
+      [total]="data.students.length"
+      [approvalRate]="data.courseApprovalRate"
+      [worsened]="trendCounts().WORSENED"
+      [improved]="trendCounts().IMPROVED"
+    />
+
+    <!-- The blocks of the report engine read on their own: a failure there never reaches the
+         table. They are about one course, so the panel of the whole platform has none. -->
+    @if (course(); as courseOnScreen) {
+      <app-teacher-panel-course-insights
+        [courseId]="courseOnScreen"
+        [totalStudents]="data.students.length"
+      />
     }
   }
 

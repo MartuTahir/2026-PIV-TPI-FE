@@ -41,10 +41,13 @@ export class MarketHeaderDataService {
       do {
         const result = await firstValueFrom(
           this.http
-            .get<CourseCohortPageResponse>(`/course/course-cohorts/me?page=${page}&size=100`, {
-              // The header sits on every market screen: a failure must not toast on each one.
-              context: skipErrorToast(),
-            })
+            .get<CourseCohortPageResponse>(
+              `/course/course-cohorts/me?page=${page}&size=100&status=ACTIVE`,
+              {
+                // The header sits on every market screen: a failure must not toast on each one.
+                context: skipErrorToast(),
+              },
+            )
             .pipe(takeUntil(fromEvent(abortSignal, 'abort'))),
         );
         courses.push(...result.content);

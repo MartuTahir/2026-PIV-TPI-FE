@@ -45,6 +45,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CourseContentService } from '../../data-access/course-content.service';
+import type { CourseContent } from '../../data-access/course-content.models';
 import { countReadyResourcesBySection } from '../../data-access/section-resource-counts';
 import {
   actionErrorMessage,
@@ -166,12 +167,11 @@ const STUDENT_REVALIDATION_MS = 45_000;
   host: { '(keydown)': 'onSectionKeydown($event)' },
   template: `
     <div class="course-columns" [class.student-view]="isStudent()">
-      @if (cardSections().length > 0 || canWrite()) {
+      <!-- The roadmap selector lives in this header: a roadmap with no units yet must not hide it,
+           or the student has no way back to the other roadmaps. -->
+      @if (cardSections().length > 0 || canWrite() || hasMultipleRoadmaps()) {
         <app-course-tab-header
-          [hideHeading]="isStudent()"
-          [heading]="
-            (isStudent() ? 'courses.studentOverview.sections' : 'courses.general.contentTitle') | t
-          "
+          [heading]="'courses.general.contentTitle' | t"
           [description]="isStudent() ? '' : contentSummary()"
         >
           <span titleExtra>
@@ -272,15 +272,6 @@ const STUDENT_REVALIDATION_MS = 45_000;
 
         <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
 
-        @if (canWrite() && roadmapStore.needsRecoveryNode()) {
-          <generic-callout density="compact" tone="warning" [title]="'recoveryRequired.title' | t">
-            {{ 'recoveryRequired.body' | t }}
-            <generic-button action variant="secondary" size="sm" (click)="openRecoveryNode()">
-              {{ 'recoveryRequired.action' | t }}
-            </generic-button>
-          </generic-callout>
-        }
-
         @if (sectionPrerequisitesPending()) {
           <generic-callout
             class="prerequisites-pending"
@@ -363,10 +354,12 @@ const STUDENT_REVALIDATION_MS = 45_000;
                   [mutatingId]="mutatingSectionId()"
                   [isDragging]="isDraggingSection()"
                   [resourceCounts]="resourceCounts()"
+                  [contentsBySection]="contentsBySection()"
                   [bulkExpanded]="bulkExpanded()"
                   [collapsedForStudent]="isStudent() && section.id !== currentSectionId()"
                   (action)="handleSectionAction($event.section, $event.item)"
                   (completionRequested)="toggleSectionCompletion($event)"
+                  (contentsChanged)="reloadSectionContents()"
                 />
               </div>
             }
@@ -606,9 +599,9 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
       : roadmapsVisibleToGroup(this.roadmaps(), this.selectedGroupId()),
   );
 
-  /** Students and a commission filter depend on the roadmap list to know what to show. */
+  /** Only viewers who request the list can derive an empty state from its response. */
   private readonly dependsOnRoadmapList = computed(
-    () => this.isStudent() || !!this.selectedGroupId(),
+    () => !!this.roadmapCourseIdSignal() && (this.isStudent() || !!this.selectedGroupId()),
   );
 
   /** Only the list can say there is no roadmap: its empty answer, or a404 that says so by
@@ -880,11 +873,41 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   });
   private readonly contentService = inject(CourseContentService);
 
+  /**
+   * Whether the contents of every section can be read in one request: Courses answers that to the
+   * teaching staff only. Undefined until the role of the user in the cohort is known, so a
+   * teacher does not start one request per section before the single one.
+   */
+  private readonly readsAllSectionContentsAtOnce = computed<boolean | undefined>(() => {
+    if (this.canListGroups()) return true;
+    if (this.isStudent()) return false;
+    return this.facade.membership() || this.cohort() ? false : undefined;
+  });
+
   /** Contents of every section, read once: the cards and the summary count its resources. */
   private readonly sectionContents = this.contentService.listContentsBySection(
     () => this.cohortId(),
     () => this.allSections().map(section => section.id),
+    { allSections: () => this.readsAllSectionContentsAtOnce() },
   );
+
+  /**
+   * Shares the overview's section reads with the expanded resource cards, so they do not repeat
+   * them: `null` while loading. After a failure it is `undefined` and each card reads its own
+   * files, with its own retry.
+   */
+  readonly contentsBySection = computed<
+    ReadonlyMap<string, readonly CourseContent[]> | null | undefined
+  >(() => {
+    if (this.sectionContents.error()) return undefined;
+    const contents = this.sectionContents.value();
+    return contents ? new Map(Object.entries(contents)) : null;
+  });
+
+  /** A card deleted or published a material: read the shared contents (and counts) again. */
+  reloadSectionContents(): void {
+    this.sectionContents.reload();
+  }
 
   /** Published resources per section id; null while they load or after a failure. */
   readonly resourceCounts = computed<ReadonlyMap<string, number> | null>(() => {

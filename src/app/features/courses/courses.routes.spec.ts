@@ -401,7 +401,7 @@ describe('COURSES_ROUTES', () => {
     expect((await groups.loadComponent()) as Type<unknown>).toBe(CohortGroupsPageComponent);
   });
 
-  it('lazy loads the attendance shell with its six screens', async () => {
+  it('lazy loads the attendance shell with its seven screens', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const attendance = children.find(child => child.path === 'attendance');
     if (!attendance?.loadComponent) {
@@ -414,6 +414,7 @@ describe('COURSES_ROUTES', () => {
       '',
       'manual',
       'qr/:classId',
+      'exit/:classId',
       'history',
       'settings',
       'ranking',
@@ -699,6 +700,16 @@ describe('COURSES_ROUTES', () => {
     expect(editor('questions/new')?.canDeactivate).toEqual([unsavedChangesGuard]);
     expect(editor('')?.canDeactivate).toBeUndefined();
   });
+
+  it.each(['community', 'progress'])(
+    'shows %s as a tab of the course, with the course header, for every role',
+    path => {
+      const route = (routeAt(':cohortId').children ?? []).find(child => child.path === path);
+
+      expect(route).toBeDefined();
+      expect(route?.data?.['outsideCourse']).toBeUndefined();
+    },
+  );
 
   it('hands the cohort id as courseId to both market screens, each under its own guard', () => {
     // Two routes share the path: the managing one (professor) and the student one, shown outside

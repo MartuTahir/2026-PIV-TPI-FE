@@ -240,6 +240,21 @@ describe('roadmap-mapper', () => {
     expect('aiMode' in off).toBe(false);
   });
 
+  it('reads the read-only AI lock, and treats an absent or false one as unlocked', () => {
+    const node = {
+      id: 'n-1',
+      type: 'PRACTICAL_CHALLENGE' as const,
+      name: 'Exam',
+      sortOrder: 1,
+      mandatory: true,
+    };
+
+    expect(backendNodeToActivity({ ...node, aiLocked: true }).aiLocked).toBe(true);
+    expect('aiLocked' in backendNodeToActivity({ ...node, aiLocked: false })).toBe(false);
+    expect('aiLocked' in backendNodeToActivity({ ...node, aiLocked: null })).toBe(false);
+    expect('aiLocked' in backendNodeToActivity(node)).toBe(false);
+  });
+
   it('carries the linked Courses material of a content node (HU-04)', () => {
     const linked = backendNodeToActivity({
       id: 'n-1',
@@ -749,6 +764,31 @@ describe('roadmap-mapper', () => {
         nodeId: 'n-1',
         status: 'locked',
       });
+    });
+
+    it('preserves the backend completion-countability decision', () => {
+      expect(
+        progressWith({
+          nodeId: 'recovery',
+          status: 'locked',
+          completionCountable: false,
+        }).nodes[0]?.completionCountable,
+      ).toBe(false);
+    });
+
+    it('maps the enrollment recovery-pending flag and leaves it absent when omitted', () => {
+      const base = {
+        studentId: 'stu-1',
+        courseId: 'c-1',
+        xpTotal: 0,
+        currentLives: 0,
+        nodes: [],
+      };
+
+      expect(backendProgressToProgress({ ...base, recoveryPending: true }).recoveryPending).toBe(
+        true,
+      );
+      expect('recoveryPending' in backendProgressToProgress(base)).toBe(false);
     });
 
     it('maps what is missing of the node rule and of its unit rule (T-59.5)', () => {

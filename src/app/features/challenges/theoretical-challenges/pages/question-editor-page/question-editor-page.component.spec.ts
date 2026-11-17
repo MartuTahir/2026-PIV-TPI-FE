@@ -852,9 +852,9 @@ describe('QuestionEditorPageComponent', () => {
 
         expect(query('.editor-body', card).querySelector('app-theory-item-form')).not.toBeNull();
         expect(foot.querySelector('app-theory-item-form')).toBeNull();
-        // Cancel and, when editing, the retirement on the left; on the right the save, which a new
-        // question has beside "save and create another".
-        expect(foot.querySelectorAll('button')).toHaveLength(3);
+        // On the left the cancel and, when editing, the retirement; on the right the save, which
+        // creating a question names "save and create another" (it is the only way to create).
+        expect(foot.querySelectorAll('button')).toHaveLength(mode === 'edit' ? 3 : 2);
       });
 
       it(`puts the statement full width above the answer, with no type select (${mode})`, () => {
@@ -2403,8 +2403,8 @@ describe('QuestionEditorPageComponent', () => {
       previewImpact.mockReturnValue(of(RECALCULATION));
       updateItem.mockReturnValue(of(SAVED));
       render('7');
-      // The criteria are the last step of a question the AI corrects: it is saved from there.
-      form().goToStep(2);
+      // A question the AI corrects is saved from its last step, the penalties: the criteria stay rendered.
+      form().goToStep(3);
       fixture.detectChanges();
 
       weightSelects()[0].triggerEventHandler('valueChange', '60.5');
@@ -2848,8 +2848,9 @@ describe('QuestionEditorPageComponent', () => {
       form().aiCorrection.set(true);
       fixture.detectChanges();
 
-      // In steps: "Siguiente" twice, then the button that creates it.
+      // In steps: "Siguiente" three times, then the button that creates it.
       expect(saveButton().textContent?.trim()).toBe('Siguiente');
+      submitForm();
       submitForm();
       submitForm();
       expect(createItem).not.toHaveBeenCalled();
@@ -2879,7 +2880,7 @@ describe('QuestionEditorPageComponent', () => {
       chooseType('OPEN_ANSWER');
       form().statement.set('Explain dependency inversion');
       form().aiCorrection.set(true);
-      form().goToStep(2);
+      form().goToStep(3);
       form().openCriteria.set([
         { key: 'a', name: 'A', description: 'a', weight: 70 },
         { key: 'b', name: 'B', description: 'b', weight: 40 },

@@ -50,12 +50,16 @@
 
   /* Columns follow the width available to the grid, not the viewport. */
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+
+  /* Every card as tall as the tallest one, so the grid keeps its symmetry. */
+  grid-auto-rows: 1fr;
   gap: var(--space-4);
 }
 
 /* List: one card per row, so the order reads from top to bottom. */
 .grid.is-list {
   grid-template-columns: 1fr;
+  grid-auto-rows: auto;
   gap: var(--space-2);
 }
 
@@ -75,4 +79,38 @@
   .cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
     transition: none;
   }
+}
+
+/* BYOK models: one row per model, name first and the two switches after it. */
+.byok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.byok-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The row component lays out the model; this only separates one model from the next. */
+.byok-row {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.byok-row:last-child {
+  border-bottom: 0;
+}
+
+/* Key count and the "mixed" notice for the group, above the shared row component. */
+.byok-model {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
 }

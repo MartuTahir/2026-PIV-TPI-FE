@@ -126,6 +126,84 @@ describe('EvidenceTimelineComponent', () => {
     );
   });
 
+  it('names the provider, the model and the credential of an AI answer in its row', async () => {
+    render([
+      item({
+        type: 'AI_RESPONSE',
+        preview: { ...preview, provider: 'gemini', model: 'gem-y', credentialScope: 'STUDENT' },
+      }),
+    ]);
+    await renderRows();
+
+    const qualifier = (fixture.nativeElement as HTMLElement).querySelector('.timeline__qualifier');
+    expect(qualifier?.textContent).toContain('gemini');
+    expect(qualifier?.textContent).toContain('gem-y');
+    expect(qualifier?.textContent).toContain('Key del alumno');
+  });
+
+  it('says in the row of a terminal command whether the student or the agent ran it', async () => {
+    render([
+      item({
+        type: 'PTY_COMMAND',
+        preview: { ...preview, subject: 'tpi-run dotnet run', launchedBy: 'AGENT' },
+      }),
+    ]);
+    await renderRows();
+
+    const qualifier = (fixture.nativeElement as HTMLElement).querySelector('.timeline__qualifier');
+    expect(qualifier?.textContent).toContain('Agente');
+  });
+
+  it('shows the skipped key, the classifier mark and the token cap in the row', async () => {
+    render([
+      item({
+        type: 'AI_RESPONSE',
+        preview: {
+          ...preview,
+          skippedKeys: [{ provider: 'gemini', reason: 'provider_not_admitted' }],
+          classifierStatus: 'UNREADABLE',
+        },
+      }),
+      item({
+        eventId: 'e2',
+        type: 'AI_POLICY_DENIED',
+        preview: {
+          ...preview,
+          detail: 'TOKEN_CAP',
+          tokenCap: { usedTokens: 5200, capTokens: 5000, assistance: 'AGENT' },
+        },
+      }),
+      item({
+        eventId: 'e3',
+        type: 'AI_POLICY_DENIED',
+        preview: {
+          ...preview,
+          detail: 'ASSISTANT_CLASSIFIER_UNAVAILABLE',
+          classifierStatus: 'UNAVAILABLE',
+        },
+      }),
+    ]);
+    await renderRows();
+
+    const qualifiers = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.timeline__qualifier'),
+    ).map(node => node.textContent ?? '');
+    expect(qualifiers[0]).toContain('Se salteó la key de Gemini: el curso no admite ese proveedor');
+    expect(qualifiers[0]).toContain('intención ilegible, se aplicó el filtro');
+    expect(qualifiers[1]).toContain('Tope de tokens alcanzado');
+    expect(qualifiers[1]).toContain('usó 5200 de 5000');
+    expect(qualifiers[1]).toContain('Agente');
+    expect(qualifiers[2]).toContain('Clasificador de intención no disponible');
+    expect(qualifiers[2]).toContain('sin clasificar');
+  });
+
+  it('adds nothing about the origin when the preview of an AI answer has none', async () => {
+    render([item({ type: 'AI_RESPONSE', preview: { ...preview } })]);
+    await renderRows();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.timeline__qualifier')).toBeNull();
+  });
+
   it('falls back to the event type when the record carries no preview', async () => {
     render([item({ preview: null })]);
     await renderRows();
@@ -135,6 +213,48 @@ describe('EvidenceTimelineComponent', () => {
       'Cambio de archivo capturado',
     );
     expect(row?.querySelector('.timeline__kind')).toBeNull();
+  });
+
+  describe('agent turns', () => {
+    /** The AI requests of one agent turn: its question first, then one continuation per further step. */
+    const turnRequests = (count: number, turnId = 'turn-1'): TimelineItem[] =>
+      Array.from({ length: count }, (_, index) =>
+        item({
+          eventId: `req-${turnId}-${index}`,
+          type: 'AI_REQUEST',
+          serverTs: `2026-01-01T00:00:0${index}Z`,
+          preview: { ...preview, turnId, continuation: index > 0 },
+        }),
+      );
+
+    it('folds the continuation requests into the turn of their question', async () => {
+      render(turnRequests(5));
+      await renderRows(5);
+
+      expect(component.rows().length).toBe(1);
+      const toggle = (fixture.nativeElement as HTMLElement).querySelector('.timeline__turn-toggle');
+      expect(toggle?.getAttribute('aria-label')).toBe('Mostrar los 4 eventos del turno');
+
+      component.toggleTurn('turn-1');
+      fixture.detectChanges();
+
+      expect(component.rows().length).toBe(5);
+    });
+
+    it('keeps the requests without a turn flat and still folds a turn whose question is not loaded', () => {
+      render([
+        ...turnRequests(3).map(request => ({ ...request, preview: { ...preview } })),
+        ...turnRequests(3, 'turn-2').slice(1),
+      ]);
+
+      expect(component.rows().length).toBe(4);
+    });
+
+    it('does not mix the steps of two turns', () => {
+      render([...turnRequests(3), ...turnRequests(2, 'turn-2')]);
+
+      expect(component.rows().length).toBe(2);
+    });
   });
 
   it('hides the capture bookkeeping by default and shows it with the switch, losing nothing', () => {
@@ -1000,5 +1120,158 @@ describe('EvidenceTimelineComponent', () => {
 
     // Picking a dot is the professor navigating on their own: the mark must go.
     expect(selected).toBe(1);
+  });
+
+  describe('agent turns and actions', () => {
+    const turn = 'turn-1';
+    const agentItems = (): TimelineItem[] => [
+      item({
+        eventId: 'req',
+        type: 'AI_REQUEST',
+        serverTs: '2026-01-01T00:00:00Z',
+        preview: { ...preview, turnId: turn },
+      }),
+      item({
+        eventId: 'list',
+        type: 'AI_TOOL_CALL',
+        serverTs: '2026-01-01T00:00:03Z',
+        preview: {
+          ...preview,
+          subject: '.',
+          detail: 'list_dir',
+          turnId: turn,
+          toolKind: 'LIST',
+          toolCallId: 'c1',
+        },
+      }),
+      item({
+        eventId: 'edit',
+        type: 'AI_TOOL_CALL',
+        serverTs: '2026-01-01T00:00:10Z',
+        preview: {
+          ...preview,
+          subject: 'src/A.js',
+          turnId: turn,
+          toolKind: 'EDIT',
+          toolCallId: 'c2',
+        },
+      }),
+      item({
+        eventId: 'resolved',
+        type: 'AGENT_EDIT_RESOLVED',
+        serverTs: '2026-01-01T00:00:12Z',
+        preview: {
+          ...preview,
+          subject: 'src/A.js',
+          detail: 'ACCEPTED',
+          turnId: turn,
+          toolCallId: 'c2',
+        },
+      }),
+      item({
+        eventId: 'changed',
+        type: 'FILE_CHANGED',
+        serverTs: '2026-01-01T00:00:13Z',
+        preview: {
+          ...preview,
+          subject: 'src/A.js',
+          detail: 'MODIFY',
+          addedLines: 3,
+          removedLines: 1,
+        },
+      }),
+      item({
+        eventId: 'resp',
+        type: 'AI_RESPONSE',
+        serverTs: '2026-01-01T00:00:20Z',
+        preview: { ...preview, turnId: turn },
+      }),
+    ];
+    const rowIds = (): string[] =>
+      component.rows().map(row => (row.kind === 'item' ? row.item.eventId : 'gap'));
+
+    it('shows a turn as its request with what it did, and opens it under the request', async () => {
+      render(agentItems());
+
+      expect(rowIds()).toEqual(['req']);
+      await renderRows();
+      const row = (fixture.nativeElement as HTMLElement).querySelector('.timeline__row');
+      expect(row?.textContent).toContain('Turno del agente');
+      expect(row?.textContent).toContain('1 paso');
+      expect(row?.textContent).toContain('2 herramientas');
+      expect(row?.textContent).toContain('1 edición');
+      const toggle = row?.querySelector<HTMLButtonElement>('.timeline__turn-toggle');
+      expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+
+      toggle?.click();
+      fixture.detectChanges();
+
+      expect(rowIds()).toEqual(['req', 'list', 'edit', 'resp']);
+    });
+
+    it('shows an accepted agent edit, its resolution and the file it wrote as one row', async () => {
+      render(agentItems());
+      component.toggleTurn(turn);
+      fixture.detectChanges();
+      await renderRows(4);
+
+      const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('.timeline__row');
+      expect(rows[2].textContent).toContain('src/A.js');
+      expect(rows[2].textContent).toContain('Edición del agente');
+      expect(rows[2].textContent).toContain('+3');
+      expect(rows[2].classList.contains('timeline__row--member')).toBe(true);
+      expect(text()).not.toContain('aplicado en el editor');
+    });
+
+    it('lists the events of the action in the inspector, one click away', async () => {
+      render(agentItems());
+      component.toggleTurn(turn);
+      fixture.detectChanges();
+      await renderRows(4);
+
+      component.selectRow(2);
+      fixture.detectChanges();
+
+      expect(component.inspectedFolded()).toEqual(['resolved', 'changed']);
+      expect(text()).toContain('Eventos de esta acción');
+    });
+
+    it('shows the events one by one when the professor turns the grouping off or searches', () => {
+      render(agentItems());
+      component.groupActions.set(false);
+      fixture.detectChanges();
+      expect(rowIds()).toEqual(['req', 'list', 'edit', 'resolved', 'changed', 'resp']);
+
+      component.groupActions.set(true);
+      component.query.set('src/A.js');
+      fixture.detectChanges();
+      expect(rowIds()).toEqual(['edit', 'resolved', 'changed']);
+    });
+  });
+
+  it('splits the tutor into requests and answers and asks the server only for the chosen ones', () => {
+    fixture.componentRef.setInput('availableTypes', ['AI_REQUEST', 'AI_RESPONSE', 'AI_TOOL_CALL']);
+    render([item()]);
+    const emitted: { types?: readonly string[] }[] = [];
+    component.filtersChanged.subscribe(value => emitted.push(value));
+
+    component.onCategory(['ai']);
+    fixture.componentRef.setInput('typeSelections', ['AI_REQUEST']);
+    fixture.detectChanges();
+    expect(component.subfilterOptions().map(option => option.label)).toEqual([
+      'Pedidos',
+      'Respuestas',
+      'Herramientas',
+    ]);
+
+    component.onSubfilter(['aiResponses']);
+    expect(emitted.at(-1)?.types).toEqual(['AI_RESPONSE']);
+    component.onSubfilter(['aiRequests', 'aiResponses']);
+    expect(emitted.at(-1)?.types).toEqual(['AI_REQUEST', 'AI_RESPONSE']);
+    component.onSubfilter([]);
+    expect(emitted.at(-1)?.types).toContain('AI_TOOL_CALL');
+
+    component.onCategory(['files']);
+    expect(component.subfilter()).toEqual([]);
   });
 });

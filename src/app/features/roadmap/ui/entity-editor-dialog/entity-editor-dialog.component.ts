@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -14,6 +15,7 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, firstValueFrom, map } from 'rxjs';
+import { Marked } from 'marked';
 
 import {
   GenericBadge,
@@ -93,6 +95,13 @@ import {
 import { ContentPreviewComponent } from '../../../courses/ui/content-preview/content-preview.component';
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
+import {
+  AI_TUTOR_MODES,
+  DEFAULT_TUTOR_MODE,
+  INHERIT_TUTOR,
+  isAiTutorMode,
+  type AiTutorMode,
+} from '../../../challenges/types/challenge-settings';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import { toNodeDifficulty } from '../../data-access/challenge-pool/challenge-pool-mapper';
 import { ROADMAP_HELP_TOPICS } from '../../help-topics';
@@ -118,12 +127,8 @@ import {
   AI_ROLES,
   ITEM_EFFECTS,
   type AiRole,
-  AGENT_LEVELS,
-  AI_MODES,
   type AgentLevel,
   type AiMode,
-  isAgentLevel,
-  isAiMode,
   type LivesPolicy,
   type MaterialChoices,
   type NodeEditLogEntry,
@@ -132,6 +137,7 @@ import {
   type RuleGroup,
   type RuleNode,
 } from '../../data-access/roadmap/roadmap.models';
+import { nodeAiForTutorMode, tutorModeForNodeAi } from '../../data-access/roadmap/node-ai-tutor';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
   addDraftLeaf,
@@ -198,6 +204,7 @@ import {
   localDateTimeToIso,
   windowClosesBeforeItOpens,
 } from './editor-mappers';
+import { StickyActionsDirective } from '../../../../core/ui/sticky-actions/sticky-actions.directive';
 
 /** Value of the "no material" option of the selector (HU-04). */
 const NO_MATERIAL = '';
@@ -412,6 +419,7 @@ const CHALLENGE_CHANGE_LABELS: Readonly<Record<string, string>> = {
   selector: 'app-entity-editor-dialog',
   standalone: true,
   imports: [
+    StickyActionsDirective,
     NgTemplateOutlet,
     AppDateTimePipe,
     AllowedItemsPickerComponent,
@@ -494,6 +502,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly initialAiMode = input<AiMode | null>(null);
   /** How far the saved node's agent goes (backend `agent_level`). */
   readonly initialAgentLevel = input<AgentLevel | null>(null);
+  /** A student already started an attempt on the node: its AI options are read only. */
+  readonly initialAiLocked = input(false);
   /** An administrator manages every challenge, as in the catalog. */
   readonly isAdmin = input(false);
   readonly initialIconKey = input<IconKey | undefined>(undefined);
@@ -598,6 +608,15 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly courseSectionId = input<string>();
   /** The reading comes back from uploading its resource: link it once it is listed. */
   readonly pendingLink = input<PendingLink | null>(null);
+
+  /**
+   * Batch mode: the page owns the steps, so a step change is asked for through `stepRequested`
+   * instead of changing `activeTab` here.
+   */
+  readonly batchMode = input(false);
+  readonly stepRequested = output<NodeEditorTab>();
+  /** Replaces the label of the save button when set. */
+  readonly saveLabelOverride = input<string | null>(null);
 
   readonly saveResult = output<EditorResult>();
   /** The teacher leaves to upload the resource: carries what was typed, to come back to it. */
@@ -815,10 +834,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly livesPolicy = signal<LivesPolicy>('STANDARD');
   /** Whether the node uses the platform AI; forced off while the course has the AI disabled. */
   readonly usesAi = signal(false);
-  /** Chosen way the AI helps; `undefined` until the docent picks one (no preselection). */
-  readonly aiModeChoice = signal<string | undefined>(undefined);
-  /** Chosen level of the agent; `undefined` until the docent picks one. */
-  readonly agentLevelChoice = signal<string | undefined>(undefined);
+  /** Chosen exam AI level: the one pill of the rules card, which also decides the node's mode. */
+  readonly aiTutorChoice = signal<AiTutorMode>(DEFAULT_TUTOR_MODE);
   readonly available = signal(true);
   readonly iconKey = signal<IconKey | undefined>(undefined);
   readonly contentId = signal(NO_MATERIAL);
@@ -914,6 +931,32 @@ export class EntityEditorDialogComponent implements OnInit {
     markdown: '',
   });
   readonly richContentSource = computed(() => this.richContentSources()[this.richContentFormat()]);
+  /** Format the teacher asked for while the current one has text and the target is empty. */
+  readonly pendingFormatSwitch = signal<RichContentFormat | null>(null);
+  /** A file the teacher picked that would replace text the format already has: waits for the OK. */
+  readonly pendingFileImport = signal<{
+    format: RichContentFormat;
+    source: string;
+    file: File;
+  } | null>(null);
+  /** Values for the replace-file question: the format as the teacher reads it and the file name. */
+  readonly fileImportParams = computed(() => {
+    const pending = this.pendingFileImport();
+    return {
+      format: pending?.format === 'markdown' ? 'Markdown' : 'HTML',
+      name: pending?.file.name ?? '',
+    };
+  });
+  /** What the format selector shows: the real format, or the target while the switch is asked. */
+  readonly formatSelection = linkedSignal<string>(() => this.richContentFormat());
+  /** HTML the last Markdown conversion wrote: while the teacher leaves it untouched it counts as empty. */
+  private lastGeneratedHtml: string | null = null;
+  /** Names the other format when it still holds a draft, so the teacher knows it is kept. */
+  readonly otherFormatKeptName = computed(() => {
+    const other: RichContentFormat = this.richContentFormat() === 'html' ? 'markdown' : 'html';
+    if (!this.richContentSources()[other].trim()) return null;
+    return other === 'html' ? 'HTML' : 'Markdown';
+  });
   readonly hasUnsavedRichContent = computed(() => {
     const sources = this.richContentSources();
     const baseline = this.richContentBaseline();
@@ -976,7 +1019,9 @@ export class EntityEditorDialogComponent implements OnInit {
   }));
   /** Resource currently linked to an existing reading; fall back to its node name while loading. */
   readonly currentLinkedResource = computed<PublishedResource | null>(() => {
-    if (this.isNew() || this.contentId() === NO_MATERIAL) return null;
+    if (this.contentId() === NO_MATERIAL) return null;
+    // A new node that arrives with a preloaded resource shows it; without one there is nothing to show.
+    if (this.isNew() && !this.initialContentId()) return null;
     const material = this.materials().materials.find(entry => entry.contentId === this.contentId());
     const externalType = this.initialResourceType();
     const richContentFormat = this.initialResourceFormat();
@@ -1025,6 +1070,14 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Offers every resource source when the hosting Courses section can publish it. */
   readonly offerResourceChoice = computed(() => this.kind() === 'node' && this.canAddResource());
+  /** Opens the confirmation before the node's one resource is replaced. */
+  readonly replaceConfirmOpen = signal(false);
+  /** The teacher confirmed the replacement: the source cards show again to pick the new one. */
+  readonly replaceChoiceOpen = signal(false);
+  /** A node shows one resource: the cards pick it, or appear to replace the one it has. */
+  readonly showSourceCards = computed(
+    () => this.offerResourceChoice() && (!this.hasAssociatedResource() || this.replaceChoiceOpen()),
+  );
 
   /** Existing readings keep their chosen file visible; new ones reveal it after the source choice. */
   readonly materialSourceOptions = computed<GenericOptionCard[]>(() => {
@@ -1510,14 +1563,23 @@ export class EntityEditorDialogComponent implements OnInit {
       editor.save();
       return;
     }
-    this.activeTab.set(tab.id as NodeEditorTab);
+    this.goToTab(tab.id as NodeEditorTab);
+  }
+
+  /** Changes the step here, or asks the page to do it in batch mode. */
+  private goToTab(id: NodeEditorTab): void {
+    if (this.batchMode()) {
+      this.stepRequested.emit(id);
+      return;
+    }
+    this.activeTab.set(id);
   }
 
   /** The inline repository editor has saved its selection at the pinned commit. */
   onRepositorySaved(): void {
     const next = this.pendingRepositoryTab;
     this.pendingRepositoryTab = null;
-    if (next) this.activeTab.set(next);
+    if (next) this.goToTab(next);
     if (this.pendingRepositoryNodeSave) {
       this.pendingRepositoryNodeSave = false;
       queueMicrotask(() => this.save());
@@ -1536,7 +1598,7 @@ export class EntityEditorDialogComponent implements OnInit {
   previousStep(): void {
     if (this.isFirstStep()) return;
     const previous = this.tabs()[this.stepIndex() - 1];
-    if (previous) this.activeTab.set(previous.id as NodeEditorTab);
+    if (previous) this.goToTab(previous.id as NodeEditorTab);
   }
 
   /** Label of a tab by id, so a panel heading reads exactly like the tab that opened it. */
@@ -1929,6 +1991,10 @@ export class EntityEditorDialogComponent implements OnInit {
     this.richContentFormat.set(format);
     this.richContentEditorTab.set('edit');
     this.htmlEditorOpen.set(true);
+    this.pendingFormatSwitch.set(null);
+    this.pendingFileImport.set(null);
+    this.formatSelection.set(format);
+    this.lastGeneratedHtml = null;
 
     if (mode === 'create') {
       this.editingResource.set(null);
@@ -1963,11 +2029,63 @@ export class EntityEditorDialogComponent implements OnInit {
     return 'create';
   }
 
-  /** Sets the syntax and publication format chosen explicitly by the teacher. */
+  /**
+   * Sets the syntax and publication format chosen explicitly by the teacher. Moving onto an empty
+   * format while the current one has text asks first, so the switch never looks like lost work.
+   */
   setRichContentFormat(format: string): void {
-    if (this.htmlSaving()) return;
-    if (format !== 'html' && format !== 'markdown') return;
+    if (this.htmlSaving()) {
+      this.formatSelection.set(this.richContentFormat());
+      return;
+    }
+    if (format !== 'html' && format !== 'markdown') {
+      this.formatSelection.set(this.richContentFormat());
+      return;
+    }
+    if (format === this.richContentFormat()) {
+      this.formatSelection.set(this.richContentFormat());
+      return;
+    }
+    const hasCurrentText = !!this.richContentSources()[this.richContentFormat()].trim();
+    if (hasCurrentText && this.formatBufferIsEmpty(format)) {
+      this.formatSelection.set(format);
+      this.pendingFormatSwitch.set(format);
+      return;
+    }
     this.richContentFormat.set(format);
+  }
+
+  /** The selector already shows what the teacher clicked: the format is then set or asked for. */
+  onFormatSelected(format: string): void {
+    this.formatSelection.set(format);
+    this.setRichContentFormat(format);
+  }
+
+  /** An empty format, or the untouched HTML the last conversion wrote, takes a switch without losing work. */
+  private formatBufferIsEmpty(format: RichContentFormat): boolean {
+    const text = this.richContentSources()[format];
+    if (!text.trim()) return true;
+    return format === 'html' && text === this.lastGeneratedHtml;
+  }
+
+  /** Applies the format the teacher confirmed: Markdown becomes HTML, HTML only changes syntax. */
+  confirmFormatSwitch(): void {
+    const target = this.pendingFormatSwitch();
+    this.pendingFormatSwitch.set(null);
+    if (!target) return;
+    if (target === 'html') {
+      const html = new Marked().parse(this.richContentSources().markdown, { async: false });
+      this.lastGeneratedHtml = html;
+      this.setRichContentSource(html, 'html');
+    }
+    this.richContentFormat.set(target);
+    this.formatSelection.set(target);
+  }
+
+  /** Closing the modal in any way (button or Esc) leaves the real format and the selector on it. */
+  cancelFormatSwitch(): void {
+    this.pendingFormatSwitch.set(null);
+    this.formatSelection.set(this.richContentFormat());
   }
 
   /** Writes only the draft of the selected format, preserving the other syntax untouched. */
@@ -2013,6 +2131,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.pendingRichContentExit = null;
     this.richContentLeaveConfirmationOpen.set(false);
     this.richContentSources.set({ ...this.richContentBaseline() });
+    this.lastGeneratedHtml = null;
     if (exit === 'dialog') {
       this.cancelled.emit();
       return;
@@ -2040,12 +2159,14 @@ export class EntityEditorDialogComponent implements OnInit {
   private closeHtmlEditor(): void {
     this.htmlEditorOpen.set(false);
     this.replacingResource.set(null);
+    this.replaceChoiceOpen.set(false);
     this.editingResource.set(null);
     this.clearMaterialSourceSelection();
   }
 
   /** Loads a local HTML file into the inline editor without leaving the node drawer. */
   async selectHtmlFile(files: File[]): Promise<void> {
+    if (this.htmlSaving()) return;
     const file = files[0];
     this.htmlFileError.set('');
     if (!file) return;
@@ -2065,9 +2186,35 @@ export class EntityEditorDialogComponent implements OnInit {
     }
     const source = await file.text();
     const format: RichContentFormat = markdown ? 'markdown' : 'html';
-    this.richContentFormat.set(format);
-    this.setRichContentSource(markdown ? source : htmlPageFragment(source), format);
-    this.adoptTitleFromFile(file);
+    const pending = { format, source: markdown ? source : htmlPageFragment(source), file };
+    if (!this.formatBufferIsEmpty(format)) {
+      this.pendingFileImport.set(pending);
+      return;
+    }
+    this.applyFileImport(pending);
+  }
+
+  /** The teacher confirmed replacing the text of the format with the picked file. */
+  confirmFileImport(): void {
+    if (this.htmlSaving()) return;
+    const pending = this.pendingFileImport();
+    this.pendingFileImport.set(null);
+    if (pending) this.applyFileImport(pending);
+  }
+
+  /** Closing the question in any way leaves the text, the format and the selector as they were. */
+  cancelFileImport(): void {
+    this.pendingFileImport.set(null);
+  }
+
+  private applyFileImport(pending: {
+    format: RichContentFormat;
+    source: string;
+    file: File;
+  }): void {
+    this.richContentFormat.set(pending.format);
+    this.setRichContentSource(pending.source, pending.format);
+    this.adoptTitleFromFile(pending.file);
   }
 
   saveHtmlEditor(): void {
@@ -2154,6 +2301,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.isUploadDragging.set(false);
     this.selectedUploadFiles.set([]);
     this.replacingResource.set(null);
+    this.replaceChoiceOpen.set(false);
     this.uploadError.set('');
     this.clearMaterialSourceSelection();
   }
@@ -2200,6 +2348,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.autoSwitched = false;
     this.editingResource.set(null);
     this.replacingResource.set(null);
+    this.replaceChoiceOpen.set(false);
     this.externalUrlNotice.set(null);
     this.clearMaterialSourceSelection();
   }
@@ -2266,6 +2415,7 @@ export class EntityEditorDialogComponent implements OnInit {
               this.url.set('');
               this.recordPublishedResource(content, editingResource.id);
               this.replacingResource.set(null);
+              this.replaceChoiceOpen.set(false);
               this.editingResource.set(null);
               this.externalModalOpen.set(false);
               this.autoSwitched = false;
@@ -2302,6 +2452,10 @@ export class EntityEditorDialogComponent implements OnInit {
       this.externalError.set(this.i18n.t('courses.content.youtube.notAVideoBody'));
       return;
     }
+    if (this.externalResourceType() === 'VIDEO_EXTERNAL' && parseYouTubeUrl(url).kind !== 'video') {
+      this.externalError.set(this.i18n.t('entityEditor.externalVideoYouTubeError'));
+      return;
+    }
     this.externalResourceType.set(resolution.type);
     this.externalUrl.set(resolution.url);
 
@@ -2335,6 +2489,7 @@ export class EntityEditorDialogComponent implements OnInit {
           });
         }
         this.replacingResource.set(null);
+        this.replaceChoiceOpen.set(false);
         this.externalModalOpen.set(false);
         this.autoSwitched = false;
         this.clearMaterialSourceSelection();
@@ -2436,6 +2591,7 @@ export class EntityEditorDialogComponent implements OnInit {
           });
         }
         this.replacingResource.set(null);
+        this.replaceChoiceOpen.set(false);
         // The success callback runs before `finalize` clears the busy flag, so close directly.
         this.uploadModalOpen.set(false);
         this.selectedUploadFiles.set([]);
@@ -2453,6 +2609,25 @@ export class EntityEditorDialogComponent implements OnInit {
   /** A source card is a launcher, not a persistent selection: clear it when its flow ends. */
   private clearMaterialSourceSelection(): void {
     this.materialSource.set(undefined);
+  }
+
+  askReplaceResource(): void {
+    this.replaceConfirmOpen.set(true);
+  }
+
+  confirmReplaceResource(): void {
+    this.replaceConfirmOpen.set(false);
+    this.replaceChoiceOpen.set(true);
+  }
+
+  cancelReplaceResource(): void {
+    this.replaceConfirmOpen.set(false);
+  }
+
+  cancelReplaceChoice(): void {
+    this.replaceChoiceOpen.set(false);
+    this.replacingResource.set(null);
+    this.clearMaterialSourceSelection();
   }
 
   /** Keeps newly published resources visible and manageable until the drawer is saved or closed. */
@@ -2621,7 +2796,6 @@ export class EntityEditorDialogComponent implements OnInit {
     if (!this.title().trim() || this.titleError()) return false;
     if (this.descriptionError()) return false;
     if (this.windowError() || this.retriesError() || this.timeLimitError()) return false;
-    if (this.aiChoiceIncomplete()) return false;
     if (this.kind() !== 'node') return true;
     if (this.supportsChallengeConfig()) return !!this.challengeId();
     return this.nodeType() !== 'theory' || this.hasMaterial();
@@ -3296,6 +3470,8 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Turns the AI of the node on for itself, or back to whatever the challenge says. */
   setAiOrigin(origin: SettingOrigin): void {
+    // A student already started an attempt: the backend refuses any change of the AI options.
+    if (this.initialAiLocked()) return;
     this.aiOrigin.set(origin);
     // Choosing an origin for the group covers the assistants too: the switch and the checkboxes
     // the teacher sees are saved as they are, never half inherited.
@@ -3305,6 +3481,7 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Turns one assistant on or off for an AI-enabled node. */
   toggleAiRole(role: AiRole): void {
+    if (this.initialAiLocked()) return;
     const turningOn = !this.aiRoles().includes(role);
     this.aiRolesOrigin.set('own');
     this.aiRoles.update(roles =>
@@ -3391,6 +3568,7 @@ export class EntityEditorDialogComponent implements OnInit {
         this.difficultyOrigin.set('own');
         break;
       case 'ai':
+        if (this.initialAiLocked()) break;
         this.aiOrigin.set('own');
         // Turning the switch on makes the visible assistants the node's own, so an empty set is
         // saved as «none» instead of inheriting a list the teacher never saw.
@@ -3759,8 +3937,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.aiOrigin.set('own');
     this.aiRolesOrigin.set('own');
     this.usesAi.set(false);
-    this.aiModeChoice.set(undefined);
-    this.agentLevelChoice.set(undefined);
+    this.aiTutorChoice.set(DEFAULT_TUTOR_MODE);
     this.aiRoles.set([]);
     this.itemEffects.set([]);
   }
@@ -3790,93 +3967,93 @@ export class EntityEditorDialogComponent implements OnInit {
     ];
   });
 
-  /** The way the AI helps that the docent picked, or `null` while there is none. */
-  readonly aiMode = computed<AiMode | null>(() => {
-    const value = this.aiModeChoice();
-    return isAiMode(value) ? value : null;
-  });
+  /** The node fields of the chosen tutor: the backend still stores `ai_mode` and `agent_level`. */
+  private readonly aiFields = computed(() => nodeAiForTutorMode(this.aiTutorChoice()));
 
-  /** The level of the agent that the docent picked, or `null` while there is none. */
-  readonly agentLevel = computed<AgentLevel | null>(() => {
-    const value = this.agentLevelChoice();
-    return this.aiMode() === 'AGENT' && isAgentLevel(value) ? value : null;
-  });
-
-  /** Whether the AI section asks how the AI helps: the node uses it and the course allows it. */
-  readonly asksAiMode = computed(
-    () => this.supportsAiConfig() && this.aiAllowed() && this.usesAi(),
+  /**
+   * Whether the AI section offers the tutor type: the course allows the AI and the node either
+   * inherits the challenge's tutor (shown as chosen) or uses its own. Off is the switch.
+   */
+  readonly asksAiTutor = computed(
+    () =>
+      this.supportsAiConfig() &&
+      this.aiAllowed() &&
+      (this.usesAi() || this.aiOrigin() === 'inherit'),
   );
 
-  /** Whether the AI choice is half done: a node that uses the AI needs a mode (and a level). */
-  readonly aiChoiceIncomplete = computed(
-    () =>
-      this.asksAiMode() &&
-      (this.aiMode() === null || (this.aiMode() === 'AGENT' && this.agentLevel() === null)),
+  /**
+   * «Inherit» (this dialog may not know the challenge's tutor, so it does not name it) and the
+   * three tutor types, as on the rules card; locked with the rest of the AI.
+   */
+  readonly aiTutorOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    const disabled = this.initialAiLocked();
+    return [
+      {
+        value: INHERIT_TUTOR,
+        label: this.i18n.t('challengeCreate.rules.tutorInherit'),
+        disabled,
+      },
+      ...AI_TUTOR_MODES.map(mode => ({
+        value: mode,
+        label: this.i18n.t(`challengeCreate.rules.tutorMode.${mode}`),
+        disabled,
+      })),
+    ];
+  });
+
+  /** The tutor pill's value: «inherit» while the node takes the challenge's, else its own type. */
+  readonly aiTutorValue = computed(() =>
+    this.aiOrigin() === 'inherit' ? INHERIT_TUTOR : this.aiTutorChoice(),
   );
 
   /** Whether the result carries the mode: a practical challenge in a course that allows the AI. */
   private aiResultActive(): boolean {
-    return this.supportsAiConfig() && this.aiAllowed() && this.aiOrigin() === 'own';
+    return (
+      this.supportsAiConfig() &&
+      this.aiAllowed() &&
+      this.aiOrigin() === 'own' &&
+      !this.initialAiLocked()
+    );
   }
 
-  /** The mode and level as the dirty check reads them. */
+  /** The level as the dirty check reads it. */
   private currentAiChoice(): string {
-    return `${this.aiMode() ?? ''}:${this.agentLevel() ?? ''}`;
+    return this.aiTutorChoice();
   }
 
-  /** The saved mode and level, read the same way as {@link currentAiChoice}. */
+  /** The saved level, read the same way as {@link currentAiChoice}. */
   private savedAiChoice(): string | null {
     if (this.initialUsesAi() !== true) return null;
-    const mode = this.initialAiMode() ?? 'TUTOR';
-    return `${mode}:${mode === 'AGENT' ? (this.initialAgentLevel() ?? '') : ''}`;
+    // A node that uses the AI and has no mode was saved before the modes existed: the tutor.
+    return (
+      tutorModeForNodeAi(this.initialAiMode() ?? 'TUTOR', this.initialAgentLevel()) ??
+      DEFAULT_TUTOR_MODE
+    );
   }
 
   /**
-   * Fills the choice from a saved node. A node that uses the AI and has no mode was saved before
-   * the modes existed: it was the tutor, which is what the backend backfills too. A new node has
-   * no choice at all.
+   * Fills the tutor type from a saved node. Anything that does not read as a level (an agent saved
+   * without one, a new node) starts at the engine's default, which is also what the pill shows.
    */
   private setAiChoicesFrom(usesAi: boolean, mode: AiMode | null, level: AgentLevel | null): void {
-    if (!usesAi) {
-      this.aiModeChoice.set(undefined);
-      this.agentLevelChoice.set(undefined);
+    const saved = usesAi ? tutorModeForNodeAi(mode ?? 'TUTOR', level) : null;
+    this.aiTutorChoice.set(saved ?? DEFAULT_TUTOR_MODE);
+  }
+
+  /**
+   * Picks the tutor type of the node, or hands the choice back to the challenge. Picking a type
+   * turns the node's own tutor on; turning it off is the switch.
+   */
+  pickAiTutor(value: string | undefined): void {
+    if (this.initialAiLocked()) return;
+    if (value === INHERIT_TUTOR) {
+      this.setAiOrigin('inherit');
       return;
     }
-    const effective = mode ?? 'TUTOR';
-    this.aiModeChoice.set(effective);
-    this.agentLevelChoice.set(effective === 'AGENT' ? (level ?? undefined) : undefined);
-  }
-
-  /** Cards of the «How does the AI help?» choice. */
-  readonly aiModeOptions = computed<GenericOptionCard[]>(() => {
-    this.i18n.lang();
-    return AI_MODES.map(mode => ({
-      value: mode,
-      title: this.i18n.t(`entityEditor.ai.mode.${mode}.label`),
-      description: this.i18n.t(`entityEditor.ai.mode.${mode}.description`),
-    }));
-  });
-
-  /** Cards of the agent level choice. */
-  readonly agentLevelOptions = computed<GenericOptionCard[]>(() => {
-    this.i18n.lang();
-    return AGENT_LEVELS.map(level => ({
-      value: level,
-      title: this.i18n.t(`entityEditor.ai.level.${level}.label`),
-      description: this.i18n.t(`entityEditor.ai.level.${level}.description`),
-    }));
-  });
-
-  /** Picks how the AI helps; leaving the agent drops its level. */
-  pickAiMode(value: string | undefined): void {
-    this.aiModeChoice.set(value);
-    if (value !== 'AGENT') this.agentLevelChoice.set(undefined);
-    this.markOwn('ai');
-  }
-
-  /** Picks how far the agent goes. */
-  pickAgentLevel(value: string | undefined): void {
-    this.agentLevelChoice.set(value);
+    if (!isAiTutorMode(value)) return;
+    this.aiTutorChoice.set(value);
+    this.usesAi.set(true);
     this.markOwn('ai');
   }
 
@@ -4422,7 +4599,7 @@ export class EntityEditorDialogComponent implements OnInit {
   }
 
   /** What the form holds right now, as the host saves it. */
-  private snapshot(): EditorResult {
+  snapshot(): EditorResult {
     return {
       title: this.title().trim(),
       description: this.description(),
@@ -4470,24 +4647,30 @@ export class EntityEditorDialogComponent implements OnInit {
       // `null` gives the decision back to the challenge (the course still forbids it); a node saved
       // with the AI off keeps `false`, which is not the same as inheriting. A course without AI
       // sends nothing, so saving the node never pins it off for good.
+      // A locked node sends no AI field at all, so saving something else never reaches the AI endpoint.
       usesAi:
-        this.supportsAiConfig() && this.aiAllowed()
+        this.supportsAiConfig() && this.aiAllowed() && !this.initialAiLocked()
           ? this.aiOrigin() === 'own'
             ? this.usesAi()
             : null
           : undefined,
       // How the AI helps travels with the flag; only a node that uses it carries a mode.
-      aiMode: this.aiResultActive() ? (this.aiMode() ?? null) : undefined,
-      agentLevel: this.aiResultActive() ? (this.agentLevel() ?? null) : undefined,
+      aiMode: this.aiResultActive() ? (this.usesAi() ? this.aiFields().aiMode : null) : undefined,
+      agentLevel: this.aiResultActive()
+        ? this.usesAi()
+          ? this.aiFields().agentLevel
+          : null
+        : undefined,
       // Always explicit for a practical challenge: `null` inherits the challenge's assistants and
       // `[]` allows none. The assistants have their own origin, so a node that inherits the flag
       // keeps the override it already saved instead of erasing it. A theoretical challenge never
       // sends AI fields: its correction is configured per open-answer question.
-      aiRoles: this.supportsAiConfig()
-        ? this.aiRolesOrigin() === 'inherit'
-          ? null
-          : [...this.aiRoles()]
-        : undefined,
+      aiRoles:
+        this.supportsAiConfig() && !this.initialAiLocked()
+          ? this.aiRolesOrigin() === 'inherit'
+            ? null
+            : [...this.aiRoles()]
+          : undefined,
     };
   }
 

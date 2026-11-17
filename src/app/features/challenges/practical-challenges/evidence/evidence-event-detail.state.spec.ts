@@ -1,10 +1,18 @@
+import { expect } from 'vitest';
+
 import {
+  AiResponseEventDetail,
+  COMMAND_OUTPUT_LIMIT,
+  commandOutputCandidates,
+  commandOutputOf,
   EVENT_NOT_FOUND,
   EvidenceDetailStateInput,
   isErasedPayloadMarker,
   resolveEvidenceDetailState,
   toEventDetail,
 } from './evidence-event-detail.state';
+import { EVIDENCE_EVENT_CATALOG } from './evidence-catalog';
+import { TimelineItem } from './evidence-panel.models';
 
 /**
  * Builds a valid detail input, overridable per test.
@@ -222,6 +230,48 @@ describe('Event detail view model', () => {
     });
   });
 
+  it('maps the turn of an AI_REQUEST and tells a continuation from the question', () => {
+    const step = toEventDetail('AI_REQUEST', { turnId: 't-1', continuation: true, message: '' });
+    expect(step.kind === 'ai-request' && step.turnId).toBe('t-1');
+    expect(step.kind === 'ai-request' && step.continuation).toBe(true);
+    const question = toEventDetail('AI_REQUEST', {
+      turnId: 't-1',
+      continuation: false,
+      message: 'hola',
+    });
+    expect(question.kind === 'ai-request' && question.continuation).toBe(false);
+    const old = toEventDetail('AI_REQUEST', { message: 'hola' });
+    expect(old.kind === 'ai-request' && old.continuation).toBeUndefined();
+  });
+
+  it('maps an AI_TOOL_CALL with its diff and its command', () => {
+    expect(
+      toEventDetail('AI_TOOL_CALL', {
+        toolName: 'apply_patch',
+        path: 'src/Main.java',
+        linesAdded: 3,
+        linesRemoved: 1,
+        patch: '@@ -1 +1 @@\n-a\n+b',
+        patchTruncated: true,
+        turnId: 't-1',
+      }),
+    ).toMatchObject({
+      kind: 'ai-tool-call',
+      toolName: 'apply_patch',
+      path: 'src/Main.java',
+      linesAdded: 3,
+      linesRemoved: 1,
+      patch: '@@ -1 +1 @@\n-a\n+b',
+      patchTruncated: true,
+      turnId: 't-1',
+    });
+    const terminal = toEventDetail('AI_TOOL_CALL', {
+      toolName: 'run_in_terminal',
+      command: 'tpi-run test',
+    });
+    expect(terminal.kind === 'ai-tool-call' && terminal.command).toBe('tpi-run test');
+  });
+
   it('maps who launched a run', () => {
     expect(
       toEventDetail('RUN_STARTED', { runId: 'r1', kind: 'TEST', launchedBy: 'AGENT' }),
@@ -276,6 +326,96 @@ describe('Event detail view model', () => {
       tokens: 120,
       guardAction: 'REDACT',
     });
+  });
+
+  it('maps the provider and the credential scope of an AI_RESPONSE when present', () => {
+    const full = toEventDetail('AI_RESPONSE', {
+      provider: 'openai',
+      model: 'gpt-x',
+      credentialScope: 'STUDENT',
+    }) as AiResponseEventDetail;
+    expect([full.provider, full.model, full.credentialScope]).toEqual([
+      'openai',
+      'gpt-x',
+      'STUDENT',
+    ]);
+    const bare = toEventDetail('AI_RESPONSE', { model: 'gpt-x' }) as AiResponseEventDetail;
+    expect([bare.provider, bare.credentialScope]).toEqual([undefined, undefined]);
+  });
+
+  it('reads the credential scope from credential_scope and falls back to the historical field', () => {
+    const snake = toEventDetail('AI_RESPONSE', {
+      credential_scope: 'COURSE',
+      credentialScope: 'STUDENT',
+    }) as AiResponseEventDetail;
+    const historical = toEventDetail('AI_RESPONSE', {
+      credentialScope: 'STUDENT',
+    }) as AiResponseEventDetail;
+    expect([snake.credentialScope, historical.credentialScope]).toEqual(['COURSE', 'STUDENT']);
+  });
+
+  it('keeps only provider and reason of the skipped keys, in either casing', () => {
+    const fromRead = toEventDetail('AI_RESPONSE', {
+      skipped_keys: [{ provider: 'gemini', reason: 'provider_not_admitted', mask: 'sk-****1234' }],
+      classifier_status: 'UNREADABLE',
+    }) as AiResponseEventDetail;
+    const fromStore = toEventDetail('AI_RESPONSE', {
+      skippedKeys: [{ provider: 'openai', reason: 'failing', key: 'sk-secret' }, { provider: 1 }],
+    }) as AiResponseEventDetail;
+    const none = toEventDetail('AI_RESPONSE', { skipped_keys: [] }) as AiResponseEventDetail;
+
+    expect(fromRead.skippedKeys).toEqual([{ provider: 'gemini', reason: 'provider_not_admitted' }]);
+    expect(fromRead.classifierStatus).toBe('UNREADABLE');
+    expect(fromStore.skippedKeys).toEqual([{ provider: 'openai', reason: 'failing' }]);
+    expect(JSON.stringify([fromRead, fromStore])).not.toContain('sk-');
+    expect(none.skippedKeys).toBeUndefined();
+  });
+
+  it('maps an AI_POLICY_DENIED token cap block with used, cap and level', () => {
+    expect(
+      toEventDetail('AI_POLICY_DENIED', {
+        aiPolicy: 'AGENT',
+        reason: 'TOKEN_CAP',
+        client: 'copilot',
+        toolName: null,
+        assistance: 'AGENT',
+        usedTokens: 5200,
+        capTokens: 5000,
+      }),
+    ).toEqual({
+      kind: 'ai-policy-denied',
+      aiPolicy: 'AGENT',
+      reason: 'TOKEN_CAP',
+      client: 'copilot',
+      assistance: 'AGENT',
+      tokenCap: { usedTokens: 5200, capTokens: 5000, assistance: 'AGENT' },
+    });
+    const snake = toEventDetail('AI_POLICY_DENIED', {
+      reason: 'TOKEN_CAP',
+      assistance: 'ASSISTED',
+      used_tokens: 10,
+      cap_tokens: 5,
+    }) as { tokenCap?: unknown };
+    expect(snake.tokenCap).toEqual({ usedTokens: 10, capTokens: 5, assistance: 'ASSISTED' });
+  });
+
+  it('maps the classifier block and leaves other denials without a token cap', () => {
+    expect(
+      toEventDetail('AI_POLICY_DENIED', {
+        reason: 'ASSISTANT_CLASSIFIER_UNAVAILABLE',
+        assistance: 'SOCRATIC_TUTOR',
+        classifierStatus: 'UNAVAILABLE',
+      }),
+    ).toEqual({
+      kind: 'ai-policy-denied',
+      reason: 'ASSISTANT_CLASSIFIER_UNAVAILABLE',
+      assistance: 'SOCRATIC_TUTOR',
+      classifierStatus: 'UNAVAILABLE',
+    });
+    expect(
+      (toEventDetail('AI_POLICY_DENIED', { reason: 'TURN_CAP' }) as { tokenCap?: unknown })
+        .tokenCap,
+    ).toBeUndefined();
   });
 
   it('maps GIT_PUSH_ACCEPTED and keeps the full shas in the model', () => {
@@ -393,12 +533,12 @@ describe('Event detail view model', () => {
     );
   });
 
-  it('falls back to the generic field list for unknown types, AI_REJECTED included', () => {
-    expect(toEventDetail('AI_REJECTED', { reasonCode: 'LIMIT' })).toEqual({
+  it('falls back to the generic field list for a type the catalog does not know', () => {
+    expect(toEventDetail('FUTURE_UNKNOWN_TYPE', { reasonCode: 'LIMIT' })).toEqual({
       kind: 'fields',
       fields: [{ key: 'reasonCode', value: 'LIMIT', json: false }],
     });
-    expect(toEventDetail('SESSION_STARTED', { state: 'ACTIVE' })).toEqual({
+    expect(toEventDetail('FUTURE_OTHER_TYPE', { state: 'ACTIVE' })).toEqual({
       kind: 'fields',
       fields: [{ key: 'state', value: 'ACTIVE', json: false }],
     });
@@ -406,7 +546,7 @@ describe('Event detail view model', () => {
 
   it('renders every generic primitive as text and every nested value as compact JSON', () => {
     expect(
-      toEventDetail('HEARTBEAT', {
+      toEventDetail('FUTURE_UNKNOWN_TYPE', {
         note: 'alive',
         count: 3,
         ok: true,
@@ -426,22 +566,22 @@ describe('Event detail view model', () => {
   });
 
   it('never throws for null, arrays, scalars or unknown types', () => {
-    expect(() => toEventDetail('SESSION_STARTED', null)).not.toThrow();
-    expect(() => toEventDetail('SESSION_STARTED', [1, 2])).not.toThrow();
-    expect(() => toEventDetail('SESSION_STARTED', 'text')).not.toThrow();
+    expect(() => toEventDetail('FUTURE_UNKNOWN_TYPE', null)).not.toThrow();
+    expect(() => toEventDetail('FUTURE_UNKNOWN_TYPE', [1, 2])).not.toThrow();
+    expect(() => toEventDetail('FUTURE_UNKNOWN_TYPE', 'text')).not.toThrow();
     expect(() => toEventDetail('FUTURE_UNKNOWN_TYPE', { any: 'thing' })).not.toThrow();
   });
 
   it('keeps a non-object payload in a single payload field, never dropping it', () => {
-    expect(toEventDetail('HEARTBEAT', 'text')).toEqual({
+    expect(toEventDetail('FUTURE_UNKNOWN_TYPE', 'text')).toEqual({
       kind: 'fields',
       fields: [{ key: 'payload', value: 'text', json: false }],
     });
-    expect(toEventDetail('HEARTBEAT', [1, 2])).toEqual({
+    expect(toEventDetail('FUTURE_UNKNOWN_TYPE', [1, 2])).toEqual({
       kind: 'fields',
       fields: [{ key: 'payload', value: '[1,2]', json: true }],
     });
-    expect(toEventDetail('HEARTBEAT', null)).toEqual({ kind: 'fields', fields: [] });
+    expect(toEventDetail('FUTURE_UNKNOWN_TYPE', null)).toEqual({ kind: 'fields', fields: [] });
   });
 
   it('reads the events of the preview with their own views', () => {
@@ -528,6 +668,404 @@ describe('Event detail view model', () => {
       kind: 'console-log',
       entries: [],
       dropped: 0,
+    });
+  });
+
+  it('reads the expression typed in the DevTools console and what it returned', () => {
+    expect(
+      toEventDetail('DEVTOOLS_CONSOLE_COMMAND', {
+        expression: 'window.answer * 2',
+        truncated: true,
+        resultType: 'number',
+        resultPreview: '42',
+        droppedBefore: 3,
+      }),
+    ).toEqual({
+      kind: 'devtools-command',
+      expression: 'window.answer * 2',
+      truncated: true,
+      resultType: 'number',
+      resultPreview: '42',
+      exception: false,
+      droppedBefore: 3,
+    });
+  });
+
+  it('every catalog type has a dedicated view', () => {
+    /** Minimal payloads taken from the real attempt dump or the event contract, per type. */
+    const payloads: Readonly<Record<string, unknown>> = {
+      AI_TOOL_CALL: { toolName: 'read_file', path: 'src/A.cs', allowed: true },
+      AI_TURN_FINISHED: { steps: 4, toolCalls: 7, durationMs: 68086, reason: 'end' },
+      AGENT_EDIT_PROPOSED: { path: 'src/A.cs', linesAdded: 12, linesRemoved: 3 },
+      AGENT_EDIT_RESOLVED: { path: 'src/A.cs', resolution: 'ACCEPTED', hunksAccepted: 1 },
+      AGENT_EDIT_APPLIED: { path: 'src/A.cs', turnId: 't1', toolCallId: 'c1', patchSha256: 'abc' },
+      AGENT_EDIT_REVERTED: {
+        path: 'src/A.cs',
+        fingerprint: 'sha256:1',
+        linesRemoved: 1,
+        via: 'undo',
+      },
+      IDE_AI_SETTINGS_CHANGED: { scope: 'user', settingKey: 'a.json', newValueHash: 'sha256:1' },
+      TUTOR_INTERACTION: { modality: 'HINT', outcome: 'ANSWERED', riskLevel: 'LOW' },
+      AI_REJECTED: { reasonCode: 'UPSTREAM_ERROR' },
+      SESSION_STARTED: { os: 'Linux', appVersion: '0.0.0', deviceKeyId: 'b10a158e5643' },
+      SESSION_ENDED: { reason: 'SUBMIT' },
+      SESSION_REVOKED: { reason: 'ADMIN', actorId: 'prof-1' },
+      SESSION_SUPERSEDED: { reason: 'NEW_PAIRING', deviceChanged: true },
+      SESSION_STATE_CHANGED: { from: 'ONLINE', to: 'OFFLINE' },
+      CLIENT_LOGOUT: {},
+      APP_QUIT: { quitAt: '2026-11-13T22:41:07.931Z', during: 'attempt' },
+      HEARTBEAT: { intervalSec: 20, bufferedEvents: 0 },
+      ATTEMPT_FROZEN: {
+        mode: 'MANUAL',
+        submittedSha: '0123456789abcdef',
+        frozenAt: '2026-11-13T22:41:07Z',
+      },
+      GIT_FETCH: {},
+      PUSH_ACCEPTED: { ref: 'refs/heads/main', commitCount: 1 },
+      RUN_OBSERVED: { command: 'dotnet run' },
+      SESSION_CONSENT_RECORDED: { consentVersion: '6', acceptedAt: '2026-11-13T22:38:24Z' },
+      CAPTURE_INTERRUPTED: { component: 'watcher', reason: 'error' },
+      CAPTURE_RESUMED: { component: 'watcher' },
+      BUFFER_RESUMED: { bufferedCount: 3, outageStart: 'a', outageEnd: 'b', cause: 'DISK_FULL' },
+      REDACTION_APPLIED: { patternIds: ['aws-key'], count: 1, inEventId: 'e1' },
+      ANCHOR_PUBLISHED: { day: '2026-11-13' },
+      CHAIN_VERDICT: { status: 'OK' },
+      GAP_VERDICT: { kind: 'SEQ_GAP', from: 4, to: 7, status: 'UNEXPLAINED' },
+      BATCH_REJECTED: { reasonCode: 'CHAIN_BREAK', firstSeq: 8, lastSeq: 9 },
+      INGESTION_REJECTED: { reasonCode: 'malformed' },
+      PAYLOAD_ERASED: { targetEventIds: ['e1'], actorId: 'prof-1', reason: 'CREDENTIAL_EXPOSURE' },
+      APP_FOCUS_LOST: { observedAt: '2026-11-13T22:41:07.931Z' },
+      APP_FOCUS_GAINED: { lostAt: '2026-11-13T22:41:07.931Z', durationMs: 100267 },
+      ENV_REPORTED: { os: 'Linux', dockerVersion: '29.7.2', stackHash: 'abc' },
+      DEVTOOLS_CONSOLE_COMMAND: { expression: 'window.answer * 2', resultType: 'number' },
+      EDITOR_INSERTION: { file: 'src/A.cs', lines: 2, characters: 40 },
+    };
+    const types = Object.keys(EVIDENCE_EVENT_CATALOG);
+    expect(types.length).toBeGreaterThan(50);
+    const unviewed = types.filter(
+      type => toEventDetail(type, payloads[type] ?? {}).kind === 'fields',
+    );
+    expect(unviewed).toEqual([]);
+    for (const type of types) {
+      expect(() => toEventDetail(type, null)).not.toThrow();
+      expect(toEventDetail(type, null).kind).not.toBe('fields');
+    }
+  });
+
+  it('reads the tool call, the turn summary and the edits of the agent', () => {
+    expect(
+      toEventDetail('AI_TOOL_CALL', {
+        kind: 'COMMAND',
+        toolName: 'run_in_terminal',
+        command: 'tpi-run dotnet run',
+        turnId: 't1',
+        toolCallId: 'c1',
+        patchSha256: 'abc',
+      }),
+    ).toEqual({
+      kind: 'ai-tool-call',
+      toolName: 'run_in_terminal',
+      toolKind: 'COMMAND',
+      path: undefined,
+      command: 'tpi-run dotnet run',
+      linesAdded: undefined,
+      linesRemoved: undefined,
+      allowed: undefined,
+      turnId: 't1',
+      toolCallId: 'c1',
+      technical: [{ key: 'patchSha256', value: 'abc' }],
+    });
+    expect(toEventDetail('AGENT_EDIT_REVERTED', { path: 'a.cs', via: 'undo' })).toMatchObject({
+      kind: 'agent-edit',
+      stage: 'reverted',
+      revertedVia: 'undo',
+    });
+  });
+
+  it('sends hashes and digests to the technical detail, never to the rows', () => {
+    const env = toEventDetail('ENV_REPORTED', {
+      os: 'Linux',
+      stackHash: 'c24e',
+      ideImageDigest: 'sha256:f4f1',
+      toolchainImageDigests: ['sha256:e8f8'],
+    });
+    expect(env).toMatchObject({
+      kind: 'environment',
+      os: 'Linux',
+      technical: [
+        { key: 'stackHash', value: 'c24e' },
+        { key: 'ideImageDigest', value: 'sha256:f4f1' },
+        { key: 'toolchainImageDigests', value: 'sha256:e8f8' },
+      ],
+    });
+    const verdict = toEventDetail('CHAIN_VERDICT', {
+      status: 'OK',
+      checkedEvents: 12,
+      headHash: 'abcd',
+    });
+    expect(verdict).toMatchObject({
+      kind: 'integrity-verdict',
+      verdict: 'OK',
+      counts: [{ key: 'checkedEvents', value: 12 }],
+      technical: [{ key: 'headHash', value: 'abcd' }],
+    });
+  });
+
+  it('tells who ran a terminal command and which agent turn it belongs to', () => {
+    expect(
+      toEventDetail('PTY_COMMAND', {
+        command: 'tpi-run dotnet run',
+        launchedBy: 'AGENT',
+        turnId: 't1',
+        toolCallId: 'c1',
+      }),
+    ).toMatchObject({
+      kind: 'terminal-command',
+      launchedBy: 'AGENT',
+      turnId: 't1',
+      toolCallId: 'c1',
+    });
+    expect(toEventDetail('PTY_COMMAND', { command: 'ls' })).toMatchObject({
+      launchedBy: undefined,
+      turnId: undefined,
+    });
+  });
+
+  it('reuses the push and run views for PUSH_ACCEPTED and RUN_OBSERVED', () => {
+    expect(toEventDetail('PUSH_ACCEPTED', { ref: 'refs/heads/main' }).kind).toBe('push-accepted');
+    expect(toEventDetail('RUN_OBSERVED', { command: 'dotnet test' })).toMatchObject({
+      kind: 'run-started',
+      command: 'dotnet test',
+    });
+  });
+
+  it('keeps the command a PTY_OUTPUT chunk belongs to', () => {
+    expect(toEventDetail('PTY_OUTPUT', { commandEventId: 'cmd-1', chunk: 'ok' })).toMatchObject({
+      kind: 'terminal-output',
+      commandEventId: 'cmd-1',
+    });
+  });
+});
+
+/** A minimal timeline item of a terminal event. */
+const termItem = (eventId: string, type: string, second: number): TimelineItem => ({
+  eventId,
+  sessionId: 's-1',
+  type,
+  serverTs: `2026-01-01T00:00:${String(second).padStart(2, '0')}Z`,
+  clientTs: null,
+  confidence: 'ATTESTED',
+  confidenceExplanation: '',
+  confidenceReferences: [],
+  source: 'CLIENT',
+  summary: '',
+  payloadAvailable: true,
+  payloadErased: false,
+  flagCodes: [],
+});
+
+describe('the output of a terminal command', () => {
+  const timeline = [
+    termItem('cmd-1', 'PTY_COMMAND', 1),
+    termItem('out-1a', 'PTY_OUTPUT', 2),
+    termItem('other', 'FILE_CHANGED', 3),
+    termItem('out-1b', 'PTY_OUTPUT', 4),
+    termItem('cmd-2', 'PTY_COMMAND', 5),
+    termItem('out-2a', 'PTY_OUTPUT', 6),
+  ];
+
+  it('takes the chunks after the command and before the next command, oldest first', () => {
+    expect(commandOutputCandidates([...timeline].reverse(), 'cmd-1')).toEqual(['out-1a', 'out-1b']);
+    expect(commandOutputCandidates(timeline, 'cmd-2')).toEqual(['out-2a']);
+  });
+
+  it('has no candidates for a command that is not in the loaded page', () => {
+    expect(commandOutputCandidates(timeline, 'missing')).toEqual([]);
+  });
+
+  it('caps the candidates', () => {
+    const many = [
+      termItem('cmd', 'PTY_COMMAND', 0),
+      ...Array.from({ length: COMMAND_OUTPUT_LIMIT + 5 }, (_, i) =>
+        termItem(`o${i}`, 'PTY_OUTPUT', i + 1),
+      ),
+    ];
+    expect(commandOutputCandidates(many, 'cmd')).toHaveLength(COMMAND_OUTPUT_LIMIT);
+  });
+
+  it('shows only the two chunks of the command, in order, not the one of another command', () => {
+    const output = commandOutputOf('cmd-1', [
+      { commandEventId: 'cmd-1', chunk: 'first ', truncated: false },
+      { commandEventId: 'cmd-2', chunk: 'someone else', truncated: true },
+      { commandEventId: 'cmd-1', chunk: 'second', truncated: false },
+      undefined,
+      { chunk: 'no link' },
+    ]);
+    expect(output).toEqual({ chunks: ['first ', 'second'], truncated: false });
+  });
+
+  it('states the truncation when one of its chunks was cut', () => {
+    expect(
+      commandOutputOf('cmd-1', [
+        { commandEventId: 'cmd-1', chunk: 'a' },
+        { commandEventId: 'cmd-1', chunk: 'b', truncated: true },
+      ]).truncated,
+    ).toBe(true);
+  });
+});
+
+describe('the real payload fields of session, freeze, agent edit and capture events', () => {
+  it('reads SESSION_STARTED and SESSION_REVOKED with the keys the back writes', () => {
+    expect(
+      toEventDetail('SESSION_STARTED', {
+        os: 'Linux',
+        attemptId: 'a1',
+        installId: 'i1',
+        studentId: 's1',
+        appVersion: '0.9.0',
+        deviceKeyId: 'k1',
+        deviceChanged: false,
+      }),
+    ).toMatchObject({ kind: 'session', os: 'Linux', appVersion: '0.9.0', deviceKeyId: 'k1' });
+    expect(toEventDetail('SESSION_REVOKED', { reason: 'ADMIN', actorId: 'prof-1' })).toMatchObject({
+      reason: 'ADMIN',
+      actor: 'prof-1',
+    });
+    expect(toEventDetail('SESSION_STATE_CHANGED', { from: 'ONLINE', to: 'OFFLINE' })).toMatchObject(
+      {
+        previousState: 'ONLINE',
+        newState: 'OFFLINE',
+      },
+    );
+    expect(
+      toEventDetail('APP_QUIT', { quitAt: '2026-11-13T22:41:07.931Z', during: 'setup' }),
+    ).toMatchObject({ during: 'setup', quitAt: '2026-11-13T22:41:07.931Z' });
+  });
+
+  it('does not read a key the back never writes', () => {
+    expect(toEventDetail('SESSION_REVOKED', { by: 'x', reasonCode: 'y' })).toMatchObject({
+      reason: undefined,
+      actor: undefined,
+    });
+    expect(toEventDetail('ATTEMPT_FROZEN', { commitSha: 'abc', observedAt: 't' })).toMatchObject({
+      submittedSha: undefined,
+      frozenAt: undefined,
+    });
+    expect(toEventDetail('GIT_FETCH', { ref: 'refs/heads/main' })).toEqual({ kind: 'git-fetch' });
+  });
+
+  it('reads ATTEMPT_FROZEN as mode, frozenAt and submittedSha', () => {
+    expect(
+      toEventDetail('ATTEMPT_FROZEN', {
+        mode: 'MANUAL',
+        submittedSha: '0123456789abcdef',
+        frozenAt: '2026-11-13T22:41:07Z',
+      }),
+    ).toEqual({
+      kind: 'attempt-frozen',
+      mode: 'MANUAL',
+      submittedSha: '0123456789abcdef',
+      frozenAt: '2026-11-13T22:41:07Z',
+    });
+  });
+
+  it('reads an AGENT_EDIT_REVERTED as path, lines removed and the way it was reverted', () => {
+    expect(
+      toEventDetail('AGENT_EDIT_REVERTED', {
+        path: 'src/Main.java',
+        fingerprint: 'sha256:abc',
+        linesRemoved: 2,
+        via: 'manual',
+      }),
+    ).toMatchObject({
+      stage: 'reverted',
+      path: 'src/Main.java',
+      linesRemovedAgain: 2,
+      linesRemoved: undefined,
+      revertedVia: 'manual',
+      technical: [{ key: 'fingerprint', value: 'sha256:abc' }],
+    });
+  });
+
+  it('reads an AGENT_EDIT_APPLIED as turn, tool call, path and patch hash', () => {
+    expect(
+      toEventDetail('AGENT_EDIT_APPLIED', {
+        turnId: 't1',
+        toolCallId: 'c1',
+        path: 'a.cs',
+        patchSha256: 'abc',
+        matchedInsertionSeq: null,
+      }),
+    ).toMatchObject({
+      stage: 'applied',
+      turnId: 't1',
+      path: 'a.cs',
+      technical: [{ key: 'patchSha256', value: 'abc' }],
+    });
+  });
+
+  it('reads the tutor risk from risk_level or riskLevel', () => {
+    expect(toEventDetail('TUTOR_INTERACTION', { riskLevel: 'HIGH' })).toMatchObject({
+      risk: 'HIGH',
+    });
+    expect(toEventDetail('TUTOR_INTERACTION', { risk_level: 'LOW' })).toMatchObject({
+      risk: 'LOW',
+    });
+    expect(toEventDetail('TUTOR_INTERACTION', { risk: 'HIGH' })).toMatchObject({ risk: undefined });
+  });
+
+  it('reads the capture events with their own keys', () => {
+    expect(
+      toEventDetail('CAPTURE_INTERRUPTED', { component: 'watcher', reason: 'eacces' }),
+    ).toMatchObject({
+      component: 'watcher',
+      reason: 'eacces',
+    });
+    expect(
+      toEventDetail('BUFFER_RESUMED', {
+        bufferedCount: 12,
+        outageStart: '2026-11-13T22:00:00Z',
+        outageEnd: '2026-11-13T22:05:00Z',
+        cause: 'DISK_FULL',
+      }),
+    ).toMatchObject({
+      count: 12,
+      outageStart: '2026-11-13T22:00:00Z',
+      outageEnd: '2026-11-13T22:05:00Z',
+      cause: 'DISK_FULL',
+    });
+    expect(
+      toEventDetail('REDACTION_APPLIED', { patternIds: ['aws-key'], count: 2, inEventId: 'e1' }),
+    ).toMatchObject({ count: 2, patternIds: ['aws-key'] });
+  });
+
+  it('reads GAP_VERDICT, BATCH_REJECTED and PAYLOAD_ERASED with the keys the back writes', () => {
+    expect(
+      toEventDetail('GAP_VERDICT', { kind: 'SEQ_GAP', from: 4, to: 7, status: 'RECONCILED' }),
+    ).toMatchObject({
+      event: 'gapVerdict',
+      gapKind: 'SEQ_GAP',
+      firstSeq: 4,
+      lastSeq: 7,
+      verdict: 'RECONCILED',
+      counts: [],
+    });
+    expect(
+      toEventDetail('BATCH_REJECTED', { reasonCode: 'CHAIN_BREAK', firstSeq: 8, lastSeq: 9 }),
+    ).toMatchObject({ reason: 'CHAIN_BREAK', firstSeq: 8, lastSeq: 9, counts: [] });
+    expect(
+      toEventDetail('PAYLOAD_ERASED', {
+        targetEventIds: ['e1', 'e2'],
+        actorId: 'prof-1',
+        reason: 'CREDENTIAL_EXPOSURE',
+        erasedAt: '2026-11-13T22:00:00.000Z',
+      }),
+    ).toMatchObject({
+      reason: 'CREDENTIAL_EXPOSURE',
+      actorId: 'prof-1',
+      erasedCount: 2,
+      erasedAt: '2026-11-13T22:00:00.000Z',
     });
   });
 });

@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { describe, expect, it, vi } from 'vitest';
 
 import type {
   BackendInventoryItem,
@@ -9,7 +11,10 @@ import type { AttemptItemRecapItem } from '../../data-access/node-feedback.servi
 import {
   attemptItemsOf,
   durationParts,
+  ITEMS_CONFIRMING_MAX_MS,
   inferLifeOutcome,
+  itemsPendingNoteKey,
+  itemsWaitExpired,
   lifeOutcomeWithItems,
   resolveConfirmedLifeOutcome,
   shieldAbsorbedFailure,
@@ -141,6 +146,7 @@ describe('inferLifeOutcome', () => {
           kind: 'pending',
           attemptId: ATTEMPT,
           status: 'PENDING',
+          pendingReason: null,
           lifeDelta: null,
           reason: null,
           resultRevision: 1,
@@ -244,5 +250,64 @@ describe('durationParts', () => {
     expect(durationParts(null)).toBeNull();
     expect(durationParts(undefined)).toBeNull();
     expect(durationParts(-3)).toBeNull();
+  });
+});
+
+describe('the note under the items while Accounting settles them', () => {
+  it('says the items are still confirmed only while the attempt has no final result', () => {
+    expect(itemsPendingNoteKey(true, true, false)).toBe('attemptResult.reward.items.pending');
+  });
+
+  it('says there is no news once the attempt is final, whatever Accounting still holds', () => {
+    expect(itemsPendingNoteKey(true, false, false)).toBe('attemptResult.reward.items.noNews');
+  });
+
+  it('stops saying it is confirmed when the wait ran out', () => {
+    expect(itemsPendingNoteKey(true, true, true)).toBe('attemptResult.reward.items.noNews');
+  });
+
+  it('shows no note when no item is pending', () => {
+    expect(itemsPendingNoteKey(false, true, false)).toBeNull();
+    expect(itemsPendingNoteKey(false, false, true)).toBeNull();
+  });
+
+  it('expires the wait after the time cap while the attempt keeps waiting', () => {
+    vi.useFakeTimers();
+    try {
+      const waiting = signal(true);
+      const expired = TestBed.runInInjectionContext(() => itemsWaitExpired(waiting));
+      TestBed.flushEffects();
+      expect(expired()).toBe(false);
+
+      vi.advanceTimersByTime(ITEMS_CONFIRMING_MAX_MS - 1);
+      expect(expired()).toBe(false);
+
+      vi.advanceTimersByTime(1);
+      expect(expired()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('starts the wait again when a new wait begins after a final result', () => {
+    vi.useFakeTimers();
+    try {
+      const waiting = signal(true);
+      const expired = TestBed.runInInjectionContext(() => itemsWaitExpired(waiting));
+      TestBed.flushEffects();
+      vi.advanceTimersByTime(ITEMS_CONFIRMING_MAX_MS);
+      expect(expired()).toBe(true);
+
+      waiting.set(false);
+      TestBed.flushEffects();
+      expect(expired()).toBe(false);
+
+      waiting.set(true);
+      TestBed.flushEffects();
+      vi.advanceTimersByTime(ITEMS_CONFIRMING_MAX_MS - 1);
+      expect(expired()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

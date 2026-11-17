@@ -74,6 +74,9 @@ export class ComponentAddStore {
     return toWebStacks(this.capabilities.hasValue() ? this.capabilities.value() : undefined, names);
   });
 
+  /** Components added to the draft and not saved yet. */
+  readonly addedComponents = this.pending.asReadonly();
+
   /** Components of the composition plus those added to the draft and not saved yet. */
   readonly existing = computed(() =>
     toExistingComponents(
@@ -208,5 +211,13 @@ export class ComponentAddStore {
   /** Forgets the unsaved components: the draft was saved, discarded or replaced. */
   clearAdded(): void {
     this.pending.set([]);
+  }
+
+  /**
+   * Puts back the unsaved components a snapshot held, when an addition is undone.
+   * @param list components that were pending before the addition
+   */
+  restoreAdded(list: readonly ExistingComponentRef[]): void {
+    this.pending.set([...list]);
   }
 }

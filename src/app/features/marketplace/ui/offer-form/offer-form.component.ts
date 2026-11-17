@@ -67,6 +67,7 @@ import {
   MAX_ITEM_CHARGES,
   MAX_ITEM_LIVES,
   AI_CREDITS_STEP,
+  aiCreditsPackageOf,
   MAX_AI_CREDITS_PACKAGE,
 } from '../../data-access/market-input-limits';
 import { describeItemType } from '../../data-access/offer-effect.text';
@@ -77,13 +78,10 @@ import {
 } from '../../data-access/offer-price';
 import {
   cohortPublicationCutoff,
+  publicationExpiryForDisplay,
   remainingPublicationMinutes,
 } from '../../data-access/cohort-publication-cutoff';
-import {
-  formatPublicationExpiry,
-  isPublicationExpired,
-  publicationState,
-} from '../../data-access/offer-publication';
+import { isPublicationExpired, publicationState } from '../../data-access/offer-publication';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   CatalogOfferView,
@@ -126,6 +124,19 @@ function toFieldValue(value: string | number | null | undefined): string {
 function withOneDecimal(value: string): string {
   const match = /^(\d+)\.?$/.exec(value.trim());
   return match ? `${match[1]}.0` : value;
+}
+
+/**
+ * The key of a preview line that has a singular and a plural: `<base>One` for exactly one,
+ * `<base>Many` otherwise. The field text is compared as a number, and one that is not a number
+ * takes the plural.
+ *
+ * @param base key under `marketplace.offerForm`, without the `One`/`Many` suffix
+ * @param count text of the field that holds the count
+ * @returns the key to translate
+ */
+function pluralKey(base: string, count: string): string {
+  return `${base}${Number(count) === 1 ? 'One' : 'Many'}`;
 }
 
 /**
@@ -575,18 +586,27 @@ let nextLegendGroup = 0;
                         class="tpi-num"
                         [appCodeField]="digitChar"
                         [maxlength]="fieldLength.aiCredits"
-                        [hint]="'marketplace.offerForm.aiCreditsHint' | t"
+                        [hint]="aiCreditsHint()"
                         [required]="true"
                         [value]="creditsQuantity()"
                         (valueChange)="onIntFieldChange('creditsQuantity', creditsQuantity, $event)"
                         [error]="visibleError('creditsQuantity', creditsQuantityRawError())"
                       />
-                      <generic-callout
-                        tone="info"
-                        [title]="'marketplace.offerForm.aiCreditsPoolTitle' | t"
-                      >
-                        {{ 'marketplace.offerForm.aiCreditsPool' | t }}
-                      </generic-callout>
+                      @if (aiCreditsSimulated()) {
+                        <generic-callout
+                          tone="info"
+                          [title]="'marketplace.offerForm.aiCreditsMockPoolTitle' | t"
+                        >
+                          {{ 'marketplace.offerForm.aiCreditsMockPool' | t }}
+                        </generic-callout>
+                      } @else {
+                        <generic-callout
+                          tone="info"
+                          [title]="'marketplace.offerForm.aiCreditsPoolTitle' | t"
+                        >
+                          {{ 'marketplace.offerForm.aiCreditsPool' | t }}
+                        </generic-callout>
+                      }
                     }
                     @default {
                       <generic-input
@@ -813,6 +833,11 @@ export class OfferFormComponent {
   readonly serverErrors = input<Record<string, string>>({});
   /** A publish or save request is in flight: the final action waits for it. */
   readonly saving = input(false);
+  /**
+   * The AI credits template on screen is the mock of a review build: saving it creates nothing, so
+   * the pool notice says that instead of "saved paused".
+   */
+  readonly aiCreditsSimulated = input(false);
   /** The professor left the editor from the first step. */
   readonly cancelled = output<void>();
   readonly formSubmit = output<CatalogOfferPublishRequest | CatalogOfferUpdateRequest>();
@@ -831,8 +856,7 @@ export class OfferFormComponent {
       publicationState(this.initialValue()!, this.now()) === 'EXPIRED',
   );
   readonly publicationExpiry = computed(() =>
-    formatPublicationExpiry(
-      this.format,
+    this.formatExpiry(
       this.initialValue()?.publicationExpiresAt ?? this.initialValue()?.publicationExpiredAt,
     ),
   );
@@ -1198,7 +1222,9 @@ export class OfferFormComponent {
     switch (this.itemType()) {
       case 'SHIELD': {
         const c = this.charges().trim();
-        return c ? this.i18n.t('marketplace.offerForm.summaryShield', { n: c }) : '';
+        return c
+          ? this.i18n.t(`marketplace.offerForm.${pluralKey('summaryShield', c)}`, { n: c })
+          : '';
       }
       case 'BOOST_XP':
       case 'BOOST_COINS': {
@@ -1211,7 +1237,9 @@ export class OfferFormComponent {
         if (this.boostMode() === 'TTL' && minutes) {
           mode = this.i18n.t('marketplace.offerForm.summaryMinutes', { n: minutes });
         } else if (this.boostMode() === 'PER_EXAM' && attempts) {
-          mode = this.i18n.t('marketplace.offerForm.summaryAttempts', { n: attempts });
+          mode = this.i18n.t(`marketplace.offerForm.${pluralKey('summaryAttempts', attempts)}`, {
+            n: attempts,
+          });
         }
         const target = this.i18n.t(
           this.itemType() === 'BOOST_XP'
@@ -1222,7 +1250,9 @@ export class OfferFormComponent {
       }
       case 'LIFE': {
         const l = this.livesGranted().trim();
-        return l ? this.i18n.t('marketplace.offerForm.summaryLife', { n: l }) : '';
+        return l
+          ? this.i18n.t(`marketplace.offerForm.${pluralKey('summaryLife', l)}`, { n: l })
+          : '';
       }
       case 'AI_CREDITS': {
         const c = this.creditsQuantity().trim();
@@ -1537,17 +1567,23 @@ export class OfferFormComponent {
       : this.i18n.t('marketplace.offerForm.error.livesInvalid', { max: MAX_ITEM_LIVES });
   });
 
+  /** Says what one purchase gives the student, with the typed amount once it is a valid one. */
+  readonly aiCreditsHint = computed(() => {
+    this.i18n.lang();
+    const n = aiCreditsPackageOf(this.creditsQuantity());
+    const limits = { step: AI_CREDITS_STEP, max: MAX_AI_CREDITS_PACKAGE };
+    return n === null
+      ? this.i18n.t('marketplace.offerForm.aiCreditsHint', limits)
+      : this.i18n.t('marketplace.offerForm.aiCreditsHintValue', { n, ...limits });
+  });
+
   /** A whole positive multiple of 10 up to the front-end ceiling, as tpi-market accepts it. */
   readonly creditsQuantityRawError = computed(() => {
     this.i18n.lang();
     if (this.isEdit() || this.itemType() !== 'AI_CREDITS') return '';
     const raw = this.creditsQuantity().trim();
     if (!raw) return this.i18n.t('marketplace.offerForm.error.aiCreditsRequired');
-    const value = Number(raw);
-    return Number.isInteger(value) &&
-      value > 0 &&
-      value % AI_CREDITS_STEP === 0 &&
-      value <= MAX_AI_CREDITS_PACKAGE
+    return aiCreditsPackageOf(raw) !== null
       ? ''
       : this.i18n.t('marketplace.offerForm.error.aiCreditsInvalid', {
           step: AI_CREDITS_STEP,
@@ -1827,15 +1863,22 @@ export class OfferFormComponent {
     });
   }
 
+  /**
+   * A deadline as the form shows it: one that reaches the cohort's exclusive cutoff reads as
+   * the last minute on sale, the same instant `cohortDeadlineText` shows.
+   */
+  private formatExpiry(expiresAt: string | Date | null | undefined): string {
+    const shown = publicationExpiryForDisplay(expiresAt, this.cohortEndDate());
+    return shown ? this.formatDurationDate(shown) : '';
+  }
+
   private expiryAfter(minutes: number): string {
-    const cutoff = cohortPublicationCutoff(this.cohortEndDate());
-    const instant = this.now().getTime() + minutes * 60000;
-    return this.formatDurationDate(new Date(Math.min(instant, cutoff?.getTime() ?? instant)));
+    return this.formatExpiry(new Date(this.now().getTime() + minutes * 60000));
   }
 
   private balanceExpiry(): string {
     return this.active() && this.initialValue()?.publicationExpiresAt
-      ? formatPublicationExpiry(this.format, this.initialValue()?.publicationExpiresAt)
+      ? this.formatExpiry(this.initialValue()?.publicationExpiresAt)
       : this.active()
         ? this.expiryAfter(this.initialValue()?.publicationRemainingMinutes ?? 0)
         : this.i18n.t('marketplace.offerForm.duration.fromActivation');

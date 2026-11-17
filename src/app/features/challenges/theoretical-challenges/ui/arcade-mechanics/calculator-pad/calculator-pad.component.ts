@@ -17,7 +17,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { MachineSkin, calculatorCasing } from '../machine-skin';
-import { MechanicSound } from '../mechanic-sound';
+import { MechanicSound } from '../../../../../../core/services/mechanic-sound';
 
 /** The display is empty (shows 0) at this value. */
 const EMPTY = '0';

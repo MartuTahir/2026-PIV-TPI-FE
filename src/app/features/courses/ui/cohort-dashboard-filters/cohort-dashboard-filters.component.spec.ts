@@ -52,7 +52,7 @@ describe('CohortDashboardFiltersComponent', () => {
 
     // THEN
     const options = Array.from(select().options).map(option => option.textContent?.trim());
-    expect(options).toEqual(['Toda la cohorte', 'Ada Lovelace', 'Alan Turing']);
+    expect(options).toEqual(['Todo el curso', 'Ada Lovelace', 'Alan Turing']);
     expect(select().value).toBe('');
     expect(text()).toContain('Desde');
     expect(text()).toContain('Hasta');
@@ -143,7 +143,7 @@ describe('CohortDashboardFiltersComponent', () => {
 
     // THEN
     const callout = el().querySelector('generic-callout');
-    expect(callout?.textContent).toContain('El alumno del enlace no está en esta cohorte');
+    expect(callout?.textContent).toContain('El alumno del enlace no está en este curso');
     expect(
       callout?.getAttribute('role') ?? callout?.querySelector('[role]')?.getAttribute('role'),
     ).not.toBe('alert');
@@ -157,7 +157,7 @@ describe('CohortDashboardFiltersComponent', () => {
     // THEN
     const callout = el().querySelector('generic-callout.upcoming-start');
     const date = TestBed.inject(RegionalFormatService).date('2026-11-10', 'UTC');
-    expect(callout?.textContent).toContain(`La cohorte empieza el ${date}.`);
+    expect(callout?.textContent).toContain(`El curso empieza el ${date}.`);
     expect(callout?.textContent).toContain('la matrícula y el equipo ya se ven');
     expect(
       callout?.getAttribute('role') ?? callout?.querySelector('[role]')?.getAttribute('role'),
@@ -171,7 +171,7 @@ describe('CohortDashboardFiltersComponent', () => {
 
     // THEN
     expect(el().querySelector('generic-callout')).toBeNull();
-    expect(text()).not.toContain('La cohorte empieza');
+    expect(text()).not.toContain('El curso empieza');
   });
 
   it('filters_reset_emitsTheDefaultsAndIsOffWhileTheyAreShown', () => {

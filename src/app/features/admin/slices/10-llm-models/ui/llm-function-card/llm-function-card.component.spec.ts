@@ -1,8 +1,16 @@
-import { Component, signal, TemplateRef, viewChild } from '@angular/core';
+import { ApplicationRef, Component, signal, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
+import { EMPTY, of, throwError } from 'rxjs';
 
 import { GenericChatMessage, GenericSelectOption } from '@2026-p4-fe/ui';
 
+import { expect, type Mock, vi } from 'vitest';
+
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
+import { FunctionModelsService } from '../../data-access/function-models.service';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   ANTHROPIC_CARD,
@@ -10,6 +18,7 @@ import {
   ONNX_CARD,
 } from '../../../09-llm-providers/data-access/llm-provider.fixture';
 import {
+  CourseFunctionPolicy,
   choicesOf,
   FunctionDraft,
   FUNCTIONS,
@@ -17,6 +26,7 @@ import {
 } from '../../data-access/function-models.models';
 import { FunctionChatState } from '../llm-chat-probe/llm-chat-probe.component';
 import { LlmFunctionCardComponent } from './llm-function-card.component';
+import { LlmFunctionPolicyComponent } from './llm-function-policy.component';
 
 const CHOICES = choicesOf(
   [GROQ_CARD, ANTHROPIC_CARD, ONNX_CARD],
@@ -46,11 +56,53 @@ const chatState = (overrides: Partial<FunctionChatState> = {}): FunctionChatStat
 describe('LlmFunctionCardComponent', () => {
   let fixture: ComponentFixture<LlmFunctionCardComponent>;
   let card: LlmFunctionCardComponent;
+  const testData: {
+    courseExceptions: readonly CourseFunctionPolicy[];
+    catalogEntries: readonly { id: string; name: string }[];
+  } = { courseExceptions: [], catalogEntries: [] };
+  let removeCoursePolicy: Mock<FunctionModelsService['removeCoursePolicy']>;
+
+  beforeEach(() => {
+    testData.courseExceptions = [];
+    testData.catalogEntries = [];
+  });
 
   function render(key: FunctionSpec['key'], extra: Record<string, unknown> = {}): HTMLElement {
+    removeCoursePolicy = vi.fn<FunctionModelsService['removeCoursePolicy']>(() => EMPTY);
     TestBed.configureTestingModule({
       imports: [LlmFunctionCardComponent, ExtraHostComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: PermissionsService, useValue: { can: () => true } },
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            entries: () => testData.catalogEntries,
+            state: () => 'ready',
+            ensureLoaded: vi.fn(),
+          },
+        },
+        {
+          provide: FunctionModelsService,
+          useValue: {
+            removeCoursePolicy,
+            coursePoliciesResource: () => ({
+              value: () => testData.courseExceptions,
+              hasValue: () => true,
+              error: () => undefined,
+              isLoading: () => false,
+              reload: vi.fn(),
+            }),
+            policyHistoryResource: () => ({
+              value: () => [],
+              error: () => undefined,
+              isLoading: () => false,
+              reload: vi.fn(),
+            }),
+          },
+        },
+      ],
     });
     fixture = TestBed.createComponent(LlmFunctionCardComponent);
     card = fixture.componentInstance;
@@ -92,6 +144,198 @@ describe('LlmFunctionCardComponent', () => {
     expect(card.options().map(option => option.label)).toContain('Groq · llama-3.3-70b-versatile');
     expect(card.options().some(option => option.label.includes('all-MiniLM'))).toBe(false);
     expect(card.status().text).toBe('Activo');
+  });
+
+  it('globalEditableCardUsesAnAccessibleFunctionLink_andCourseCardsKeepTheDrawerTrigger', () => {
+    const globalHost = render('TUTOR', { scopeKind: 'global', linkToFunctionPage: true });
+    const link = globalHost.querySelector<HTMLAnchorElement>('a.title-btn');
+    expect(link?.getAttribute('href')).toBe('/admin/llm/models/tutor');
+    expect(link?.getAttribute('aria-label')).toBeTruthy();
+
+    fixture.componentRef.setInput('scopeKind', 'course');
+    fixture.detectChanges();
+    expect(globalHost.querySelector('a.title-btn')).toBeNull();
+    globalHost.querySelector<HTMLButtonElement>('button.title-btn')?.click();
+    expect(card.drawerOpen()).toBe(true);
+
+    fixture.componentRef.setInput('scopeKind', 'global');
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges();
+    expect(globalHost.querySelector('a.title-btn')).toBeNull();
+    expect(globalHost.querySelector('button.title-btn')).toBeTruthy();
+  });
+
+  it('showsTheModelChainInlineOnTheFunctionPageWithoutPolicyOrDrawer', () => {
+    const host = render('TUTOR', {
+      scopeKind: 'global',
+      inlineModelEditor: true,
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: ['p2|llama-3.1-8b-instant'] },
+    });
+
+    expect(host.querySelector('.inline-model-editor')).toBeTruthy();
+    expect(host.querySelector('.pipeline')).toBeTruthy();
+    expect(host.querySelector('generic-drawer')).toBeNull();
+    expect(host.querySelector('app-llm-function-policy')).toBeNull();
+    expect(host.querySelector('a.title-btn, button.title-btn')).toBeNull();
+  });
+
+  it('showsTheCourseExceptionCountOnlyWhenItIsPositive', () => {
+    const host = render('TUTOR', {
+      policy: {
+        function: 'TUTOR',
+        mode: 'ORGANIZATION',
+        fallbackToOrganization: true,
+        aiHoldHours: 72,
+        version: 1,
+        updatedAt: '2026-11-13T12:00:00Z',
+        isDefault: false,
+        courseExceptions: 2,
+      },
+    });
+    expect(text(host)).toContain('2 cursos personalizados');
+
+    fixture.componentRef.setInput('policy', {
+      function: 'TUTOR',
+      mode: 'ORGANIZATION',
+      fallbackToOrganization: true,
+      aiHoldHours: 72,
+      version: 1,
+      updatedAt: '2026-11-13T12:00:00Z',
+      isDefault: false,
+      courseExceptions: 1,
+    });
+    fixture.detectChanges();
+    expect(text(host)).toContain('1 curso personalizado');
+
+    fixture.componentRef.setInput('policy', {
+      function: 'TUTOR',
+      mode: 'ORGANIZATION',
+      fallbackToOrganization: true,
+      aiHoldHours: 72,
+      version: 1,
+      updatedAt: '2026-11-13T12:00:00Z',
+      isDefault: false,
+      courseExceptions: 0,
+    });
+    fixture.detectChanges();
+    expect(text(host)).not.toContain('cursos personalizados');
+  });
+
+  it('listsCourseExceptionsAndDoesNotOfferAnAlreadyExceptedCourse', () => {
+    testData.courseExceptions = [
+      {
+        function: 'TUTOR',
+        courseId: 'course-1',
+        courseName: null,
+        mode: 'OFF',
+        fallbackToOrganization: false,
+        aiHoldHours: 72,
+        pendingRemoval: false,
+        version: 1,
+        updatedAt: '2026-11-13T12:00:00Z',
+      },
+    ];
+    testData.catalogEntries = [
+      { id: 'course-1', name: 'Curso uno' },
+      { id: 'course-2', name: 'Curso dos' },
+    ];
+    render('TUTOR', {
+      policy: {
+        function: 'TUTOR',
+        mode: 'ORGANIZATION',
+        fallbackToOrganization: true,
+        aiHoldHours: 72,
+        version: 1,
+        updatedAt: '2026-11-13T12:00:00Z',
+        isDefault: false,
+      },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(card.availableExceptionCourses()).toEqual(['course-2']);
+    expect(card.courseExceptionName(testData.courseExceptions[0])).toBe('Curso uno');
+    expect(text(fixture.nativeElement as HTMLElement)).toContain('Cursos personalizados');
+  });
+
+  it('requiresAReasonAndSchedulesCourseExceptionRemovalWhenTheOrganizationModeNeedsIt', () => {
+    const exception: CourseFunctionPolicy = {
+      function: 'TUTOR',
+      courseId: 'course-1',
+      courseName: 'Curso uno',
+      mode: 'OFF',
+      fallbackToOrganization: false,
+      aiHoldHours: 72,
+      pendingRemoval: false,
+      version: 4,
+      updatedAt: '2026-11-13T12:00:00Z',
+    };
+    render('TUTOR', {
+      policy: {
+        function: 'TUTOR',
+        mode: 'TEACHER_KEY_ONLY',
+        fallbackToOrganization: false,
+        aiHoldHours: 72,
+        version: 2,
+        updatedAt: '2026-11-13T12:00:00Z',
+        isDefault: false,
+      },
+    });
+    card.startRemovingCourseException(exception);
+    card.removeCourseException();
+    expect(removeCoursePolicy).not.toHaveBeenCalled();
+
+    card.removalReason.set('Restaurar la política institucional');
+    card.setRemovalChoice('scheduled');
+    card.removeCourseException();
+    expect(removeCoursePolicy).not.toHaveBeenCalled();
+
+    card.removalEffectiveAt.set('2026-11-20T12:00');
+    card.removeCourseException();
+    const removal = removeCoursePolicy.mock.calls[0];
+    expect(removal?.[0]).toBe('TUTOR');
+    expect(removal?.[1]).toBe('course-1');
+    expect(removal?.[2]).toMatchObject({
+      reason: 'Restaurar la política institucional',
+      version: 4,
+    });
+    expect(typeof removal?.[2].effectiveAt).toBe('string');
+  });
+
+  it('showsTheCourseExceptionRemovalFailure', () => {
+    testData.courseExceptions = [
+      {
+        function: 'TUTOR',
+        courseId: 'course-1',
+        courseName: 'Curso uno',
+        mode: 'OFF',
+        fallbackToOrganization: false,
+        aiHoldHours: 72,
+        pendingRemoval: false,
+        version: 1,
+        updatedAt: '2026-11-13T12:00:00Z',
+      },
+    ];
+    const host = render('TUTOR', {
+      policy: {
+        function: 'TUTOR',
+        mode: 'ORGANIZATION',
+        fallbackToOrganization: true,
+        aiHoldHours: 72,
+        version: 1,
+        updatedAt: '2026-11-13T12:00:00Z',
+        isDefault: false,
+      },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    removeCoursePolicy.mockReturnValue(throwError(() => new Error('conflict')));
+    card.startRemovingCourseException(testData.courseExceptions[0]);
+    card.removalReason.set('Motivo');
+    card.removeCourseException();
+    fixture.detectChanges();
+    expect(card.removalFailure()).toBe(true);
+    expect(text(host)).toContain('No se pudo volver a la configuración general');
   });
 
   it('aCourseFunctionSaysWhoAssignedItAndWhen', () => {
@@ -468,8 +712,36 @@ describe('LlmFunctionCardComponent', () => {
     card.drawerOpen.set(true);
     fixture.detectChanges();
 
-    expect(text(host)).toContain('En uso');
-    expect(text(host)).toContain('ninguno');
+    // Nothing in use: the select says so instead of offering a bare placeholder.
+    expect(text(host)).toContain('Sin modelo asignado: elegí uno');
+    expect(text(host)).not.toContain('Elegí un modelo…');
+  });
+
+  it('platformEvaluatorSelectShowsTheModelInUse', () => {
+    const host = render('EVALUATOR', {
+      evaluator: {
+        activeLabel: 'claude-haiku-5-5 · Anthropic',
+        activeRef: 'p2|claude-haiku-5-5',
+        candidateId: null,
+        candidateLabel: null,
+      },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(card.selectValue()).toBe('p2|claude-haiku-5-5');
+    expect(card.dirty()).toBe(false);
+    // Picking the model in use again is not a candidate.
+    card.pick(0, 'p2|claude-haiku-5-5');
+    expect(card.draft().principal).toBeNull();
+    card.pick(0, 'p1|meta-llama/llama-guard-4-12b');
+    expect(card.dirty()).toBe(true);
+    expect(host.querySelector('.model-block h3.block-title')).toBeNull();
+  });
+
+  it('anAgentWithoutAModelOffersAnEmptySelector', () => {
+    render('AGENT');
+    expect(card.selectPlaceholder()).toBe('Sin modelo asignado: elegí uno…');
   });
 
   it('platformEvaluatorWithoutCandidateSavesAsCandidate', () => {
@@ -529,43 +801,30 @@ describe('LlmFunctionCardComponent', () => {
     expect(resets).toBe(1);
   });
 
-  it('platformAgentWithoutAModelOfItsOwn_saysItUsesTheTutorsAndOffersNoWayBack', () => {
-    const host = render('AGENT', { inheritsFrom: 'TUTOR' });
-
-    expect(text(host)).toContain('Agente');
-    expect(text(host)).toContain('Usa el modelo del Tutor');
-    expect(text(host)).not.toContain('Sin modelo asignado');
-    card.drawerOpen.set(true);
-    fixture.detectChanges();
-    expect(text(host)).not.toContain('Volver a usar el del Tutor');
+  it('platformAgentWithoutAModelSaysItIsOff', () => {
+    const host = render('AGENT');
+    expect(text(host)).toContain('Sin modelo asignado: el agente del curso está apagado');
+    expect(text(host)).not.toContain('Usa el modelo del Tutor');
   });
 
-  it('platformAgentWithoutAModelOfItsOwn_showsTheTutorsModelInTheDrawer', () => {
-    const host = render('AGENT', {
-      inheritsFrom: 'TUTOR',
-      inheritedLabel: 'Groq · llama-3.3-70b-versatile',
-    });
+  it('platformAgentWithoutAModelShowsTheOffStateInTheDrawer', () => {
+    const host = render('AGENT');
     card.drawerOpen.set(true);
     fixture.detectChanges();
-
-    expect(text(host)).toContain('Groq · llama-3.3-70b-versatile');
-    expect(text(host)).not.toContain('Sin modelo asignado');
+    expect(text(host)).toContain('Sin modelo asignado');
   });
 
-  it('platformAgentInheritingAModelNotInTheList_saysItIsUnknownNotThatThereIsNone', () => {
-    const host = render('AGENT', { inheritsFrom: 'TUTOR', inheritedLabel: '' });
+  it('platformAgentWithoutAModelHasNoRemovalAction', () => {
+    const host = render('AGENT');
     card.drawerOpen.set(true);
     fixture.detectChanges();
-
-    expect(text(host)).toContain('Usa el modelo del Tutor');
-    expect(text(host)).toContain('El modelo del Tutor no figura en la lista');
-    expect(text(host)).not.toContain('Sin modelo asignado');
+    expect(text(host)).not.toContain('Quitar modelo');
   });
 
-  it('platformAgentWithAModelOfItsOwn_canGoBackToTheTutorsOne', () => {
+  it('platformAgentWithAModelCanRemoveIt', () => {
     const host = render('AGENT', {
       saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
-      canInherit: true,
+      canRemoveAgentModel: true,
     });
     card.drawerOpen.set(true);
     fixture.detectChanges();
@@ -573,7 +832,7 @@ describe('LlmFunctionCardComponent', () => {
     card.resetRequested.subscribe(() => resets++);
 
     const back = Array.from(host.querySelectorAll('generic-button')).find(button =>
-      button.textContent?.includes('Volver a usar el del Tutor'),
+      button.textContent?.includes('Quitar modelo'),
     );
     (back as HTMLElement)?.click();
 
@@ -601,7 +860,7 @@ describe('LlmFunctionCardComponent', () => {
     expect(text(host)).toContain('OK · 210 ms');
   });
 
-  it('aSingleModelFunctionLooksLikeTheTutorChain_withOneBoxAndItsProbarInside', () => {
+  it('aSingleModelFunctionIsOneLabelledSelect_withItsProbarOnTheSameRow', () => {
     const probar = (host: HTMLElement): number =>
       Array.from(host.querySelectorAll('generic-button.tier-test-btn')).filter(button =>
         button.textContent?.includes('Probar'),
@@ -612,11 +871,12 @@ describe('LlmFunctionCardComponent', () => {
     card.drawerOpen.set(true);
     fixture.detectChanges();
 
-    // The title stays outside the box; the box holds the selector and its tests.
-    const boxes = Array.from(document.querySelectorAll('.tier-card'));
-    expect(boxes.length).toBe(1);
-    expect(boxes[0].querySelector('.tier-label')).toBeNull();
-    expect(document.querySelector('.tier-title .tier-label')?.textContent).toContain('Modelo');
+    // One "Modelo" label with the select under it, no framed box and no repeated heading.
+    expect(document.querySelectorAll('.tier-card').length).toBe(0);
+    expect(document.querySelector('.block-title')).toBeNull();
+    expect(document.querySelector('.model-field generic-select label')?.textContent).toContain(
+      'Modelo',
+    );
     expect(document.querySelector('.active-card')).toBeNull();
     expect(probar(host)).toBe(1);
 
@@ -800,6 +1060,294 @@ describe('LlmFunctionCardComponent', () => {
       expect(text(host)).not.toContain('Ir a Calibración');
     });
   });
+
+  describe('mode policy', () => {
+    const POLICY = {
+      function: 'TUTOR',
+      mode: 'ORGANIZATION',
+      fallbackToOrganization: true,
+      aiHoldHours: 72,
+      version: 1,
+      updatedAt: '2026-11-01T12:00:00Z',
+      isDefault: false,
+    } as const;
+    const IMPACT = {
+      function: 'MODERATOR',
+      mode: 'OFF',
+      coursesAffected: 12,
+      coursesWithoutTutor: 7,
+      dependentFunctions: [{ function: 'TUTOR', courses: 7 }],
+      teacherKeysAffected: 3,
+    };
+    let savePolicy: ReturnType<typeof vi.fn>;
+
+    function renderPolicy(
+      extra: Record<string, unknown>,
+      allowed = true,
+      key: FunctionSpec['key'] = 'TUTOR',
+    ): HTMLElement {
+      savePolicy = vi.fn(() => of({ ...POLICY, function: key }));
+      TestBed.configureTestingModule({
+        imports: [LlmFunctionCardComponent],
+        providers: [
+          provideSpanishI18n(),
+          {
+            provide: FunctionModelsService,
+            useValue: {
+              savePolicy,
+              policyImpact: vi.fn(() => of(IMPACT)),
+              coursePoliciesResource: vi.fn(() => ({
+                value: (): CourseFunctionPolicy[] => [],
+                hasValue: (): boolean => true,
+                error: (): undefined => undefined,
+                isLoading: (): boolean => false,
+                reload: vi.fn(),
+              })),
+              policyHistoryResource: vi.fn(() => ({
+                value: (): never[] => [],
+                error: (): undefined => undefined,
+                isLoading: (): boolean => false,
+                reload: vi.fn(),
+              })),
+            },
+          },
+          {
+            provide: AdminCourseCatalogService,
+            useValue: { entries: () => [], ensureLoaded: vi.fn() },
+          },
+          { provide: PermissionsService, useValue: { can: (): boolean => allowed } },
+        ],
+      });
+      fixture = TestBed.createComponent(LlmFunctionCardComponent);
+      card = fixture.componentInstance;
+      fixture.componentRef.setInput('spec', spec(key));
+      fixture.componentRef.setInput('choices', CHOICES);
+      for (const [name, value] of Object.entries(extra)) {
+        fixture.componentRef.setInput(name, value);
+      }
+      card.openDrawer();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    const body = (): string => document.body.textContent?.replace(/\s+/g, ' ') ?? '';
+    const dialogButton = (label: string): HTMLButtonElement | undefined =>
+      Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find(b =>
+        b.textContent?.includes(label),
+      );
+    const policySection = (): LlmFunctionPolicyComponent =>
+      fixture.debugElement.query(By.directive(LlmFunctionPolicyComponent))
+        .componentInstance as LlmFunctionPolicyComponent;
+
+    it('showsThePolicySectionInTheDrawerWhenThePanelHandsOverThePolicy', () => {
+      renderPolicy({ policy: POLICY });
+
+      expect(body()).toContain('Credencial de API');
+      expect(document.querySelector('app-llm-function-policy')).not.toBeNull();
+    });
+
+    it('hasNoPolicySectionWithoutAPolicy', () => {
+      renderPolicy({});
+
+      expect(document.querySelector('app-llm-function-policy')).toBeNull();
+    });
+
+    it('hasNoPolicySectionInACourse', () => {
+      renderPolicy({ policy: POLICY, scopeKind: 'course' });
+
+      expect(document.querySelector('app-llm-function-policy')).toBeNull();
+    });
+
+    it('hidesThePolicyWithoutManageAiModels', () => {
+      renderPolicy({ policy: POLICY }, false);
+
+      expect(body()).not.toContain('Credencial de API');
+    });
+
+    it('savingOpensTheImpactDialogAndSavesWithTheAcknowledgement', () => {
+      renderPolicy({ policy: { ...POLICY, function: 'MODERATOR' } }, true, 'MODERATOR');
+      const section = policySection();
+      section.onMode('OFF');
+      section.reason.set('Sin presupuesto');
+
+      section.save();
+      TestBed.inject(ApplicationRef).tick();
+
+      expect(savePolicy).not.toHaveBeenCalled();
+      expect(dialogButton('Guardar el cambio')).toBeDefined();
+      Array.from(document.body.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))
+        .at(-1)!
+        .click();
+      TestBed.inject(ApplicationRef).tick();
+      dialogButton('Guardar el cambio')!.click();
+
+      expect(savePolicy).toHaveBeenCalledTimes(1);
+      const [fn, change] = savePolicy.mock.calls[0] as [
+        string,
+        { acknowledgeDependents?: boolean },
+      ];
+      expect(fn).toBe('MODERATOR');
+      expect(change.acknowledgeDependents).toBe(true);
+      expect(dialogButton('Guardar el cambio')).toBeUndefined();
+    });
+
+    it('cancellingTheImpactDialogSavesNothing', () => {
+      renderPolicy({ policy: POLICY });
+      const section = policySection();
+      section.onMode('OFF');
+      section.reason.set('Motivo');
+
+      section.save();
+      TestBed.inject(ApplicationRef).tick();
+      dialogButton('Volver')!.click();
+
+      expect(savePolicy).not.toHaveBeenCalled();
+      expect(section.saving()).toBe(false);
+    });
+
+    it('confirmChangeOpensTheDialogForTheFunctionAndMode', () => {
+      renderPolicy({ policy: POLICY });
+      const results: unknown[] = [];
+
+      card.confirmChange('TUTOR', 'OFF').subscribe(value => results.push(value));
+      TestBed.inject(ApplicationRef).tick();
+      dialogButton('Guardar el cambio')!.click();
+
+      expect(results).toEqual([{ confirmed: true, acknowledgeDependents: false }]);
+    });
+
+    it('theDrawerReadsModelThenWhoPaysWithNoStatusLine', () => {
+      renderPolicy({ policy: POLICY });
+      const model = document.querySelector('.model-block');
+      const policy = document.querySelector('app-llm-function-policy');
+
+      expect(document.querySelector('.policy-status-line')).toBeNull();
+      expect(document.body.textContent).not.toContain('respaldo sí');
+      expect(
+        model && policy && model.compareDocumentPosition(policy) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('theAgentOffersHistoryAndCourseExceptionsLikeTheTutor', () => {
+      renderPolicy({ policy: { ...POLICY, function: 'AGENT' } }, true, 'AGENT');
+      expect(document.querySelector('.history-btn')).toBeTruthy();
+      expect(document.querySelector('.course-exceptions')).toBeTruthy();
+      const api = TestBed.inject(FunctionModelsService);
+      const call = vi.mocked(api.coursePoliciesResource).mock.calls[0];
+      expect(call[0]()).toBe('AGENT');
+    });
+
+    it('theHistoryButtonSitsOnTheDrawerTitle', () => {
+      renderPolicy({ policy: POLICY });
+      const button = document.querySelector('.history-btn');
+
+      expect(button?.textContent?.trim()).toBe('Ver historial');
+      expect(document.querySelector('.drawer-tools')?.contains(button ?? null)).toBe(true);
+    });
+
+    it('theSaveIsOffWithoutChangesAndOnWithOne', () => {
+      renderPolicy({ policy: POLICY });
+      const saveButton = (): HTMLButtonElement | undefined =>
+        Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find(
+          b => b.textContent?.trim() === 'Guardar',
+        );
+
+      expect(saveButton()?.disabled).toBe(true);
+
+      policySection().onMode('OFF');
+      fixture.detectChanges();
+
+      expect(saveButton()?.disabled).toBe(false);
+    });
+
+    it('theDrawerSavesThePolicyAndClosesWhenOnlyThePolicyChanged', () => {
+      renderPolicy({ policy: POLICY });
+      const section = policySection();
+      section.onMode('OFF');
+      section.reason.set('Sin presupuesto');
+
+      card.save();
+      TestBed.inject(ApplicationRef).tick();
+      dialogButton('Guardar el cambio')!.click();
+
+      expect(savePolicy).toHaveBeenCalledTimes(1);
+      expect(card.drawerOpen()).toBe(false);
+    });
+
+    it('theModelWaitsForThePolicyWhenBothChanged', () => {
+      renderPolicy({ policy: POLICY });
+      const order: string[] = [];
+      savePolicy.mockImplementation(() => {
+        order.push('policy');
+        return of({ ...POLICY });
+      });
+      card.saveRequested.subscribe(() => order.push('model'));
+      card.pick(0, CHOICES[0].ref);
+      const section = policySection();
+      section.onMode('OFF');
+      section.reason.set('Motivo');
+
+      card.save();
+      TestBed.inject(ApplicationRef).tick();
+      expect(order).toEqual([]);
+
+      dialogButton('Guardar el cambio')!.click();
+
+      expect(order).toEqual(['policy', 'model']);
+    });
+
+    it('aCardSaysItsModeInWordsWithTheCapAndNoFallback', () => {
+      const host = renderPolicy({
+        saved: { principal: CHOICES[0].ref, backups: [] },
+        policy: {
+          ...POLICY,
+          mode: 'TEACHER_KEY_ONLY',
+          fallbackToOrganization: false,
+          fallbackCapUsd: 50,
+          fallbackCapPeriod: 'WEEK',
+        },
+      });
+
+      expect(text(host)).toContain('API key del docente · sin respaldo · límite 50 USD/semana');
+    });
+
+    it('aCardWithoutAnOrganizationModelSaysThereIsNoFallback', () => {
+      const host = renderPolicy({
+        policy: { ...POLICY, mode: 'TEACHER_KEY_ONLY', fallbackToOrganization: true },
+      });
+
+      expect(host.querySelector('.policy-line')?.textContent).toContain('sin respaldo');
+      expect(policySection().organizationServes()).toBe(false);
+    });
+
+    it('anOffFunctionSaysOffAndDimsItsModel', () => {
+      const host = renderPolicy({
+        policy: { ...POLICY, mode: 'OFF', fallbackToOrganization: false },
+      });
+
+      expect(host.querySelector('.policy-line')?.textContent).toContain('Desactivada');
+      expect(host.querySelector('.model-row.dimmed')).not.toBeNull();
+    });
+
+    it('aScheduledChangeAddsAChipWithItsDate', () => {
+      const host = renderPolicy({
+        policy: {
+          ...POLICY,
+          pendingMode: 'OFF',
+          pendingEffectiveAt: '2026-11-18T12:00:00Z',
+        },
+      });
+
+      expect(text(host)).toContain('Pasa a Desactivada el 18/11');
+    });
+
+    it('theUsualOrganizationKeyIsNotRepeatedOnTheCard', () => {
+      const host = render('TUTOR');
+
+      expect(host.querySelector('.policy-line')).toBeNull();
+    });
+  });
+
   describe('evaluator places', () => {
     const places = [
       { id: 'a', label: 'm-a · Groq', role: 'inUse', slot: 1, chatVerified: true, chosen: false },
@@ -873,6 +1421,14 @@ describe('LlmFunctionCardComponent', () => {
       expect(text(host)).toContain('Los cambia el administrador de la plataforma');
       expect(text(host)).not.toContain('Descartar');
       expect(card.proposalBlocked()).toBe(false);
+    });
+  });
+
+  describe('models of the keys', () => {
+    it('givenTheModelEditor_whenItRenders_thenThereIsNoStepToAskAKeyForItsModels', () => {
+      const host = render('TUTOR', { scopeKind: 'global', inlineModelEditor: true });
+
+      expect(text(host)).not.toContain('Buscar más modelos en una credencial');
     });
   });
 });

@@ -63,6 +63,8 @@ const DB_PATH = path.join(__dirname, 'db.json');
 // MOCK_SERVER_PORT (launch preview) or MOCK_AUTH_PORT (authoring preview) let a second mock run
 // beside the default one; see mock-port.mjs. 8001 when neither is set.
 const PORT = resolveMockPort();
+// MOCK_FRONT_ORIGIN: where the front runs when it is not on the default port (provider link return).
+const FRONT_ORIGIN = process.env.MOCK_FRONT_ORIGIN ?? 'http://localhost:4200';
 const SESSION_COOKIE = 'tpi_session';
 const BYPASS_2FA_CODE = '000000';
 const SESSION_TTL_SECONDS = 60 * 60;
@@ -79,6 +81,18 @@ let db;
 async function loadDb() {
   const raw = await readFile(DB_PATH, 'utf-8');
   db = JSON.parse(raw);
+  // ONBOARDING_EMAILS=a@x,b@y starts those users on their first login, so the onboarding wizard
+  // can be walked again on every restart without registering a new account.
+  const pending = (process.env.ONBOARDING_EMAILS ?? '')
+    .split(',')
+    .map(e => e.trim())
+    .filter(Boolean);
+  for (const user of db.users) {
+    if (pending.includes(user.email)) {
+      user.first_login = true;
+      user.guided_tour_completed = false;
+    }
+  }
 }
 
 function saveUser(user) {
@@ -89,8 +103,10 @@ function saveUser(user) {
 
 function toMeResponse(user) {
   const { password: _password, ...rest } = user;
+  // MOCK_MASCOT=ROBOT (or any kit mascot) gives the organization a mascot; without it there is none.
+  const me = process.env.MOCK_MASCOT ? { ...rest, mascot: process.env.MOCK_MASCOT } : rest;
   // Organization capabilities need an organization: the calibration mock gives every user one.
-  return CALIBRATION_MOCK ? { ...rest, organization_id: 'org-mock' } : rest;
+  return CALIBRATION_MOCK ? { ...me, organization_id: 'org-mock' } : me;
 }
 
 function toAdminUser(user) {
@@ -181,6 +197,41 @@ if (SQL_ATTEMPTS_MOCK) {
   });
   registerSqlAttemptMock(app, { requireSession });
 }
+
+// Public environment of the practical IDE, with the same shape as the real backend: the image, the
+// requirements the install script checks and the one-line commands of Windows and Linux. It is
+// public, so it goes before the launch fixtures that require a session.
+app.get('/api/practical-challenge/public/assessment/environment', (req, res) => {
+  const requested = String(req.query.lang ?? '')
+    .trim()
+    .toUpperCase();
+  const lang = ['ES', 'PT'].includes(requested) ? requested : 'EN';
+  res.json({
+    image_ref: `ghcr.io/example/tpi-preview@sha256:${'a'.repeat(64)}`,
+    requirements: {
+      minimum: { ram_gb: 8, disk_gb: 4, cpu_cores: 2 },
+      recommended: { ram_gb: 16, disk_gb: 15, cpu_cores: 4 },
+      docker_version: '24.0',
+      windows_build: 19044,
+    },
+    install_commands: {
+      windows: `irm 'https://preview.invalid/assessment/launch/install.ps1?lang=${lang}' | iex`,
+      linux: `curl -fsSL 'https://preview.invalid/assessment/launch/install.sh?lang=${lang}' | bash`,
+    },
+    open_commands: {
+      windows: `irm 'https://preview.invalid/assessment/launch/open.ps1?lang=${lang}' | iex`,
+      linux: `curl -fsSL 'https://preview.invalid/assessment/launch/open.sh?lang=${lang}' | bash`,
+    },
+    toolchains: {
+      java: { status: 'ready', image_ref: `ghcr.io/example/tpi-java@sha256:${'b'.repeat(64)}` },
+      node: { status: 'ready', image_ref: `ghcr.io/example/tpi-node@sha256:${'c'.repeat(64)}` },
+      csharp: {
+        status: 'not-configured',
+        missing_property: 'app.assessment.toolchains.csharp.image-ref',
+      },
+    },
+  });
+});
 
 if (process.env.PRACTICAL_LAUNCH_MOCK === '1') {
   registerPracticalLaunchMock(app, requireSession);
@@ -365,7 +416,7 @@ app.post('/api/users/me/git-links/:provider/start', (req, res) => {
   if (!user) return;
   const provider = req.params.provider;
   res.status(200).json({
-    authorization_url: `http://localhost:4200/vinculacion/callback?code=${GIT_LINK_SUCCESS_CODE}&state=${user.id}.${provider}`,
+    authorization_url: `${FRONT_ORIGIN}/vinculacion/callback?code=${GIT_LINK_SUCCESS_CODE}&state=${user.id}.${provider}`,
   });
 });
 

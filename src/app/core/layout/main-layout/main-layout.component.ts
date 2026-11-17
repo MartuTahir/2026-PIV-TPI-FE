@@ -10,11 +10,18 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 
 import { filter, fromEvent, skip } from 'rxjs';
 
-import { GenericCallout } from '@2026-p4-fe/ui';
+import {
+  GenericAppShell,
+  GenericCallout,
+  GenericShellItem,
+  GenericShellItemIcon,
+} from '@2026-p4-fe/ui';
+
+import { environment } from '../../../../environments/environment';
 
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { signOutLoginPath } from '../../auth/auth-navigation.util';
@@ -25,7 +32,7 @@ import { AgentChatBubbleService } from '../../../features/courses/ui/course-agen
 import { HelpAssistantComponent } from '../../../features/help/pages/help-assistant/help-assistant.component';
 import { NotificationsService } from '../../../features/notifications/data-access/services/notifications.service';
 import { BadgeAwardCelebrationHostComponent } from '../../../features/roadmap/ui/badge-award-celebration-host/badge-award-celebration-host.component';
-import { TPipe } from '../../i18n';
+import { I18nPort, TPipe } from '../../i18n';
 import { OrganizationContextService } from '../../organization/organization-context.service';
 import { organizationBrandName } from '../../organization/organization.models';
 import {
@@ -39,36 +46,42 @@ import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { NavIconSpriteComponent } from '../nav-icon-sprite/nav-icon-sprite.component';
 import {
   injectCurrentUrl,
+  isNavItemActive,
+  NavItem,
   navigationForRole,
+  navItemLink,
   platformNavigation,
   primaryRole,
 } from '../navigation/navigation';
+import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
 import { ShellCrumbsComponent } from '../shell-crumbs/shell-crumbs.component';
-import { SidebarStateService } from '../sidebar/sidebar-state.service';
-import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
+/** Help lives at the bottom of the rail, outside the role's navigation. */
+const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 'help' };
+
 /**
- * Shell for every authenticated route: the sidebar on the left with the destinations of the role
- * (collapsible to an icon rail), the top bar with notifications and the account menu, the
- * breadcrumb line under it and the active feature underneath. On small screens the sidebar
- * becomes a bottom tab bar.
+ * Shell for every authenticated route, built on the kit's `generic-app-shell`: a rail with the
+ * destinations of the role (it unfolds into a floating panel), a header with chat, notifications
+ * and the avatar that opens the account menu, and the rounded content panel with the breadcrumb line and
+ * the active feature. On small screens the bottom tab bar still carries the navigation.
  */
 @Component({
   selector: 'app-main-layout',
   host: {
     '[style.--shell-side-panel-width]': "panelWidthPercent() + 'vw'",
-    '[style.--shell-header-height.px]': 'headerHeight()',
-    '[class.sidebar-collapsed]': 'sidebarState.collapsed()',
   },
   standalone: true,
   imports: [
+    RouterLink,
     RouterOutlet,
+    GenericAppShell,
+    GenericShellItemIcon,
     GenericCallout,
     TPipe,
     NavIconSpriteComponent,
+    OrganizationBrandComponent,
     ShellCrumbsComponent,
-    SidebarComponent,
     TopbarComponent,
     BottomNavComponent,
     BadgeAwardCelebrationHostComponent,
@@ -84,50 +97,91 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
       class="shell"
       [class.market-fixed-viewport]="marketFixedViewport() && !courseMarketRoute()"
     >
-      <app-sidebar
-        [navigation]="navigation()"
-        [brandName]="brandName()"
-        [brandLogoUrl]="brandLogoUrl()"
-        [routePrefix]="organizationRoutePrefix()"
-        [courseId]="currentCourseId()"
-        (signOut)="signOut()"
-      />
-      <div class="shell-col">
-        <div class="shell-header" #header>
-          <app-topbar
-            [user]="user()"
+      <generic-app-shell
+        [items]="railItems()"
+        [secondaryItems]="railSecondaryItems()"
+        [activeId]="activeId()"
+        [(expanded)]="railExpanded"
+        [nativeNavigation]="false"
+        [navLabel]="'navbar.mainNav' | t"
+        [expandLabel]="'navbar.sidebar.expand' | t"
+        [collapseLabel]="'navbar.sidebar.collapse' | t"
+        (itemSelected)="openItem($event)"
+      >
+        <!-- Rail items use the shell's own line glyphs (nav-icon-sprite), as the bottom nav does. -->
+        <ng-template genericShellItemIcon let-item>
+          <svg class="tpi-icon" width="20" height="20" focusable="false">
+            <use [attr.href]="'#nav-' + item.icon" />
+          </svg>
+        </ng-template>
+        @if (organizationRoutePrefix()) {
+          <app-organization-brand
+            shellBrand
             [homePath]="homePath()"
-            [brandName]="brandName()"
-            [brandLogoUrl]="brandLogoUrl()"
-            [routePrefix]="organizationRoutePrefix()"
-            [isPlatform]="isPlatform()"
-            [destinations]="destinations()"
-            [termsPending]="termsPending()"
-            (signOut)="signOut()"
-            (photoExpired)="refreshAvatar()"
+            [customBrand]="true"
+            [organizationName]="brandName()"
+            [organizationLogoUrl]="brandLogoUrl()"
           />
-          <app-shell-crumbs
-            [homePath]="homePath()"
-            [routePrefix]="organizationRoutePrefix()"
-            [showHome]="!isPlatform()"
-          />
-        </div>
-        @if (showOrganizationSessionNotice()) {
-          <generic-callout
-            class="organization-session-notice"
-            tone="warning"
-            [title]="'organization.sessionMismatch.title' | t"
+        } @else if (isPlatform()) {
+          <a
+            shellBrand
+            [routerLink]="homePath()"
+            [attr.aria-label]="'organization.platform.navigation.brand' | t"
           >
-            {{ 'organization.sessionMismatch.description' | t }}
-          </generic-callout>
+            <img src="assets/favicon.svg" width="24" height="24" alt="" />
+          </a>
+        } @else if (logoEnabled) {
+          <app-organization-brand shellBrand [homePath]="homePath()" />
+        } @else {
+          <a shellBrand [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">
+            {{ brandName() || ('organization.platform.navigation.brand' | t) }}
+          </a>
         }
-        <main id="main" class="content" tabindex="-1" #main>
-          <router-outlet />
-        </main>
-        @if (!isPlatform() && !agentBubbleShown()) {
-          <app-help-assistant />
-        }
-      </div>
+        <app-topbar
+          shellActions
+          [user]="user()"
+          [routePrefix]="organizationRoutePrefix()"
+          [isPlatform]="isPlatform()"
+          [termsPending]="termsPending()"
+          (signOut)="signOut()"
+          (photoExpired)="refreshAvatar()"
+        />
+        <!-- The topbar already carries the account menu; this empty slot keeps the kit's default
+             account button out. TODO(ui-kit#499): an input to hide it. -->
+        <span shellAccount hidden></span>
+
+        <div class="shell-body">
+          <!-- The student's screens carry no breadcrumb (redesign mock). -->
+          @if (!isStudentShell()) {
+            <app-shell-crumbs
+              [homePath]="homePath()"
+              [routePrefix]="organizationRoutePrefix()"
+              [showHome]="!isPlatform()"
+            />
+          } @else {
+            <!-- Only the worlds map shows it: the room behind the floating header actions. -->
+            <div class="header-band" aria-hidden="true"></div>
+          }
+          @if (showOrganizationSessionNotice()) {
+            <generic-callout
+              class="organization-session-notice"
+              tone="warning"
+              [title]="'organization.sessionMismatch.title' | t"
+            >
+              {{ 'organization.sessionMismatch.description' | t }}
+            </generic-callout>
+          }
+          <main id="main" class="content" tabindex="-1" #main>
+            <router-outlet />
+          </main>
+          @if (!isPlatform() && !agentBubbleShown()) {
+            <!-- Not on screen when the shell paints: its code arrives once the browser is idle. -->
+            @defer (on idle) {
+              <app-help-assistant />
+            }
+          }
+        </div>
+      </generic-app-shell>
       <div
         class="shell-panel-resize"
         role="separator"
@@ -158,44 +212,66 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
       [secondary]="navigation().secondary"
       [routePrefix]="organizationRoutePrefix()"
     />
-    <app-badge-award-celebration-host />
+    <!-- Celebrations happen after an attempt, never at load: the host arrives when idle. -->
+    @defer (on idle) {
+      <app-badge-award-celebration-host />
+    }
   `,
   styles: [
     `
       :host {
+        /* Height of the kit header; pages that lock to the viewport subtract it. */
         --shell-header-height: 3.5rem;
-        /* Width the sidebar takes beside the content; pages that center on the viewport read it. */
-        --shell-rail-width: 232px;
+        /* Width the rail takes beside the content (it unfolds above the content, never pushes it). */
+        --shell-rail-width: 96px;
         /* Gap between the top-level blocks of a page (the Ranking margins); pages inherit it. */
         --page-gap: 1.25rem;
         display: block;
-        min-height: 100vh;
+        height: 100dvh;
+        /* The kit panel scrolls but is not positioned, so an absolute element of the page (a
+           screen-reader-only status near the end) takes the shell as its box and is not clipped
+           by the panel: it stretched the document and the whole shell scrolled away. The shell
+           is the only scroller, so nothing past the viewport is shown. */
+        overflow: hidden;
         background-color: var(--bg-app);
       }
 
-      :host(.sidebar-collapsed) {
-        --shell-rail-width: 64px;
-      }
-
       .shell {
-        display: flex;
-        width: 100%;
-        min-height: 100vh;
+        height: 100%;
       }
 
-      .shell-col {
+      /* The kit's content panel is the scroll container: this column fills it. */
+      .shell-body {
         display: flex;
-        flex: 1;
         flex-direction: column;
-        min-width: 0;
+        min-height: 100%;
       }
 
-      /* Bar and breadcrumb stay together, so --shell-header-height covers both on fixed-height pages. */
-      .shell-header {
-        position: sticky;
-        top: 0;
-        z-index: 30;
-        flex: 0 0 auto;
+      /* The kit header (chat, bell, avatar) floats over the top 56px of the panel: every page
+         (breadcrumb included) starts below that band, so nothing lines up with the header actions.
+         Full-bleed screens keep the whole panel. */
+      .shell:not(
+          :has([data-shell-mode='fullbleed'], [data-shell-fullbleed], [data-editor-viewport])
+        )
+        .shell-body {
+        padding-top: var(--shell-header-height);
+      }
+
+      /* The breadcrumb climbs into that band, on the line of the header actions, and leaves their
+         corner free (chat, bell and avatar take about 12rem). It stays in normal flow, unpositioned,
+         so the floating kit header keeps painting over it and its buttons stay clickable.
+         TODO(ui-kit#499): read the header height and a header-line slot from the kit. */
+      .shell:not(
+          :has([data-shell-mode='fullbleed'], [data-shell-fullbleed], [data-editor-viewport])
+        )
+        .shell-body
+        > app-shell-crumbs {
+        margin-top: calc(-1 * var(--shell-header-height));
+        margin-right: 12rem;
+        display: flex;
+        align-items: center;
+        min-height: var(--shell-header-height);
+        background: none;
       }
 
       /* Routed inspectors opt in to a reserved column without blocking the shell. */
@@ -210,14 +286,10 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         }
       }
 
-      .shell:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) {
-        height: 100vh;
-        height: 100dvh;
-        overflow: hidden;
-      }
-
-      .shell:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) .shell-col {
+      .shell:has([data-shell-mode='fullbleed'], [data-shell-fullbleed], [data-editor-viewport])
+        .shell-body {
         height: 100%;
+        min-height: 0;
         overflow: hidden;
       }
 
@@ -228,6 +300,29 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         display: flex;
         flex-direction: column;
         overflow: hidden;
+      }
+
+      /* The worlds map is full-bleed, so the floating kit header would sit over the map.
+         The breadcrumb row grows to the header's height and keeps its own background behind chat,
+         bell and avatar (the room on the right is theirs); the map starts below it. */
+      .shell:has([data-worlds-header]) .shell-body > app-shell-crumbs {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        min-height: var(--shell-header-height);
+        padding-right: 12rem;
+      }
+
+      .header-band {
+        display: none;
+      }
+
+      /* The student has no breadcrumb row, so the worlds map gets a band of the header's height. */
+      .shell:has([data-worlds-header]) .shell-body > .header-band {
+        display: block;
+        flex: 0 0 auto;
+        height: var(--shell-header-height);
+        background: var(--bg-surface);
       }
 
       .shell-panel-resize {
@@ -281,6 +376,13 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         min-height: 0;
       }
 
+      /* The node's challenge wizard is challenge authoring too: the same width, so its cards and its
+         bar of actions run to the edges. Only the width: the wizard manages its own height. */
+      .content:has(app-challenge-node-create-page) {
+        max-width: none;
+        margin-inline: 0;
+      }
+
       .content:has([data-editor-viewport]) {
         max-width: none;
         margin-inline: 0;
@@ -291,28 +393,10 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         );
       }
 
-      .shell:has([data-editor-viewport]) {
-        height: 100dvh;
-        min-height: 0;
-        overflow: hidden;
-      }
-
-      .shell:has([data-editor-viewport]) .shell-col {
-        height: 100%;
-        min-height: 0;
-        overflow: hidden;
-      }
-
       @media (width <= 70rem), (height <= 44rem) {
-        .shell:has([data-editor-viewport]) {
+        .shell:has([data-editor-viewport]) .shell-body {
           height: auto;
-          min-height: 100dvh;
-          overflow: visible;
-        }
-
-        .shell:has([data-editor-viewport]) .shell-col {
-          height: auto;
-          min-height: 100dvh;
+          min-height: 100%;
           overflow: visible;
         }
       }
@@ -342,27 +426,15 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
       /* Shell breakpoint. The mobile --shell-pad-* values in src/styles.css use the same 820px:
          change both. */
       @media (width <= 820px) {
-        .shell {
-          display: block;
-        }
-
-        :host,
-        :host(.sidebar-collapsed) {
-          --shell-rail-width: 0px;
-        }
-
         .shell:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) .content {
           padding: 0;
         }
       }
 
-      .shell.market-fixed-viewport:has([data-market-viewport]) {
-        height: 100dvh;
+      .shell.market-fixed-viewport:has([data-market-viewport]) .shell-body {
+        height: 100%;
         min-height: 0;
         overflow: hidden;
-      }
-      .shell.market-fixed-viewport:has([data-market-viewport]) .shell-col {
-        min-height: 0;
       }
       .shell.market-fixed-viewport:has([data-market-viewport]) .content {
         display: flex;
@@ -384,7 +456,7 @@ export class MainLayoutComponent {
   private readonly notifications = inject(NotificationsService);
   private readonly cohortContext = inject(CohortContextFacade);
   private readonly router = inject(Router);
-  protected readonly sidebarState = inject(SidebarStateService);
+  private readonly i18n = inject(I18nPort);
   private readonly agentBubble = inject(AgentChatBubbleService);
 
   /** The course agent's bubble is on screen: the help assistant waits so both never overlap. */
@@ -392,9 +464,7 @@ export class MainLayoutComponent {
     () => this.agentBubble.available() && !this.agentBubble.hidden(),
   );
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
-  private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
   protected readonly panelWidthPercent = signal(36);
-  protected readonly headerHeight = signal(56);
   protected readonly marketFixedViewport = signal(false);
   private readonly currentUrl = injectCurrentUrl();
   /** Embedded market pages scroll with the course instead of locking the shell's height. */
@@ -432,6 +502,10 @@ export class MainLayoutComponent {
   /** A newer terms version is waiting: the account menu points the user to the profile. */
   protected readonly termsPending = this.tokenStore.termsNoticePending;
   protected resizing = false;
+  /** The rail is unfolded into the floating panel. */
+  protected readonly railExpanded = signal(false);
+  /** The organization logo replaces the text brand only when its flag is on (SYS-07). */
+  protected readonly logoEnabled = environment.organizationLogoEnabled;
 
   protected startPanelResize(event: PointerEvent): void {
     if (event.button !== 0) return;
@@ -478,10 +552,47 @@ export class MainLayoutComponent {
     return navigationForRole(role, capability => this.permissions.can(capability));
   });
 
-  protected readonly destinations = computed(() => {
-    const { primary, secondary } = this.navigation();
-    return [...primary, ...secondary];
+  /** The shell shows the student's navigation (its most privileged role is STUDENT). */
+  protected readonly isStudentShell = computed(
+    () => !this.isPlatform() && primaryRole(this.tokenStore.roles()) === 'STUDENT',
+  );
+
+  /** Help sits at the bottom of the rail for organization sessions. */
+  private readonly secondaryNavItems = computed<readonly NavItem[]>(() => [
+    ...this.navigation().secondary,
+    ...(this.isPlatform() ? [] : [HELP_ITEM]),
+  ]);
+
+  /** The destination on screen, by path: the first item that owns the current route. */
+  protected readonly activeId = computed(() => {
+    const url = this.currentUrl();
+    const all = [...this.navigation().primary, ...this.secondaryNavItems()];
+    return all.find(item => isNavItemActive(item, url))?.path ?? null;
   });
+
+  protected readonly railItems = computed(() =>
+    this.navigation().primary.map(item => this.toShellItem(item)),
+  );
+  protected readonly railSecondaryItems = computed(() =>
+    this.secondaryNavItems().map(item => this.toShellItem(item)),
+  );
+
+  private toShellItem(item: NavItem): GenericShellItem {
+    return {
+      id: item.path,
+      label: this.i18n.t(item.labelKey),
+      icon: item.icon,
+      href: scopeOrganizationPath(
+        this.organizationRoutePrefix(),
+        navItemLink(item, this.currentCourseId()),
+      ),
+    };
+  }
+
+  /** The kit prevents the native navigation, so the router keeps it a single-page one. */
+  protected openItem(item: GenericShellItem): void {
+    if (item.href) void this.router.navigateByUrl(item.href);
+  }
 
   protected readonly homePath = computed(() => {
     const path =
@@ -518,15 +629,6 @@ export class MainLayoutComponent {
         .pipe(takeUntilDestroyed())
         .subscribe(event => this.marketFixedViewport.set(event.matches));
     }
-    effect(onCleanup => {
-      const header = this.header().nativeElement;
-      if (typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(() =>
-        this.headerHeight.set(header.getBoundingClientRect().height),
-      );
-      observer.observe(header);
-      onCleanup(() => observer.disconnect());
-    });
     // After each in-app navigation, start keyboard and screen reader users at the new content.
     this.router.events
       .pipe(

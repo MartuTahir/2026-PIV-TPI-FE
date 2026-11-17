@@ -13,6 +13,7 @@ import { PermissionsService } from '../services/permissions.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { onboardingGuard } from '../../features/onboarding/onboarding.guard';
+import { OnboardingShellComponent } from '../../features/onboarding/ui/onboarding-shell/onboarding-shell.component';
 
 /**
  * Tab title of a section whose pages have none of their own, named like its sidebar entry. It is
@@ -79,12 +80,43 @@ export const teacherPanelOutsideBackofficeGuard: CanMatchFn = () => {
   return capabilities.ensureLoaded().pipe(defaultIfEmpty('error' as const), map(outside));
 };
 
+/**
+ * The OAuth return is not a first-login screen: it also serves the links made from the profile,
+ * where a failed link must leave the person with the menu to go on.
+ */
+const outsideOAuthReturn: CanMatchFn = (_route, segments: UrlSegment[]) =>
+  !segments
+    .map(segment => segment.path)
+    .join('/')
+    .startsWith('onboarding/github/callback');
+
+/**
+ * First-login screens, full screen: the side menu and the top bar would only show entries that
+ * cannot be opened yet. Mount it before `AUTHENTICATED_SHELL_ROUTE`; with no match the router
+ * backtracks to it.
+ */
+export const ONBOARDING_SCREEN_ROUTE: Route = {
+  path: '',
+  component: OnboardingShellComponent,
+  canActivate: [authGuard, organizationSessionGuard],
+  children: [
+    {
+      path: 'onboarding',
+      canMatch: [outsideOAuthReturn],
+      canActivate: [onboardingGuard],
+      loadChildren: () =>
+        import('../../features/onboarding/onboarding.routes').then(m => m.ONBOARDING_ROUTES),
+    },
+  ],
+};
+
 /** Shared authenticated feature tree for the legacy and organization URL namespaces. */
 export const AUTHENTICATED_SHELL_ROUTE: Route = {
   path: '',
   component: MainLayoutComponent,
   canActivate: [authGuard, organizationSessionGuard],
   children: [
+    // Only the OAuth return gets here: `ONBOARDING_SCREEN_ROUTE` takes the rest of onboarding.
     {
       path: 'onboarding',
       canActivate: [onboardingGuard],
@@ -127,6 +159,18 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
             import('../ui/terms-page/terms-page.component').then(m => m.TermsPageComponent),
         },
         {
+          // "Preparar mi equipo": outside /onboarding on purpose, so the onboarding guard never
+          // sees it; gatesGuard (parent) keeps it closed until the onboarding is done.
+          path: 'desktop-setup',
+          // Students only (the profile card uses the same capability); others get the 404.
+          canMatch: [hiddenPermissionGuard('viewOwnAttempts')],
+          title: () => inject(I18nPort).t('desktopSetup.title'),
+          loadComponent: () =>
+            import('../../features/desktop-setup/pages/desktop-setup-page/desktop-setup-page.component').then(
+              m => m.DesktopSetupPageComponent,
+            ),
+        },
+        {
           path: 'courses',
           title: sectionTitle('courses'),
           data: { preload: true },
@@ -153,7 +197,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
           path: 'accounting',
           title: sectionTitle('wallet'),
           // The sidebar item (Billetera) and the page's own section name the trail.
-          data: { preload: true, breadcrumbHidden: true },
+          data: { breadcrumbHidden: true },
           canMatch: [permissionGuard('viewOwnWallet')],
           loadChildren: () =>
             import('../../features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),
@@ -161,7 +205,6 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'marketplace',
           title: sectionTitle('marketplace'),
-          data: { preload: true },
           loadChildren: () =>
             import('../../features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
         },

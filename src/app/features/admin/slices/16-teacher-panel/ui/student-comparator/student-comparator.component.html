@@ -125,8 +125,10 @@
               [max]="studentA()!.progressMax"
               [tone]="studentA()!.progressTone"
               [label]="
-                'admin.teacherPanel.attemptsPassedRatio'
-                  | t: { passed: studentA()!.passed, total: studentA()!.attempts }
+                (studentA()!.attempts === 1
+                  ? 'admin.teacherPanel.attemptsPassedRatioOne'
+                  : 'admin.teacherPanel.attemptsPassedRatio'
+                ) | t: { passed: studentA()!.passed, total: studentA()!.attempts }
               "
               [showPercent]="true"
             />
@@ -245,8 +247,10 @@
               [max]="studentB()!.progressMax"
               [tone]="studentB()!.progressTone"
               [label]="
-                'admin.teacherPanel.attemptsPassedRatio'
-                  | t: { passed: studentB()!.passed, total: studentB()!.attempts }
+                (studentB()!.attempts === 1
+                  ? 'admin.teacherPanel.attemptsPassedRatioOne'
+                  : 'admin.teacherPanel.attemptsPassedRatio'
+                ) | t: { passed: studentB()!.passed, total: studentB()!.attempts }
               "
               [showPercent]="true"
             />

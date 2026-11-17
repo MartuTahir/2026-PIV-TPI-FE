@@ -48,7 +48,6 @@ import {
   patchGradingRetiredIds,
   patchGradingSuites,
 } from '../../data-access/grading-yaml.util';
-import { selectorKindForLanguage } from '../../data-access/test-tree/class-methods-validation';
 import { errorsForTarget } from '../../data-access/validation/field-error-map';
 import {
   ExecutionServerErrorField,
@@ -175,10 +174,12 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     }));
   });
   /**
-   * Name of the target jobs go to, for the summary: the one picked in the form while it is open,
-   * else the effective one; null until the assignment is loaded.
+   * CI the jobs go to, for the summary: the one picked in the form while it is open, else the
+   * effective one; null until the assignment is loaded. Shows the CI kind (Jenkins, GitHub Actions)
+   * and not the registered target's name, which the backend may decorate (e.g. "(default)").
    */
   readonly targetSummary = computed(() => {
+    this.i18n.lang();
     const effective = this.executionTarget.effectiveTarget();
     if (effective === null) {
       return null;
@@ -186,7 +187,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     const draft = this.draftTarget();
     const picked =
       draft === '' ? null : this.executionTarget.targetOfKind(draft as ExecutionTargetKind);
-    return (picked ?? effective).name;
+    return this.i18n.t(`autoGrading.target.kind.${(picked ?? effective).kind}`);
   });
   readonly targetLockedReason = computed(() =>
     this.executionTarget.locked() ? this.i18n.t('autoGrading.target.locked') : '',
@@ -221,6 +222,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   );
   readonly timeoutMax = computed(() => this.selectedProfile()?.limits.maxTimeoutSec ?? null);
   readonly memoryMax = computed(() => this.selectedProfile()?.limits.maxMemoryMb ?? null);
+  readonly timeoutMin = computed(() => this.selectedProfile()?.limits.minTimeoutSec ?? null);
+  readonly memoryMin = computed(() => this.selectedProfile()?.limits.minMemoryMb ?? null);
   readonly selectedProfileName = computed(
     () =>
       this.store.profiles().find(p => p.id === this.store.selectedProfileId())?.displayName ?? null,
@@ -296,10 +299,15 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
    * cambios") and renewed on every save. `null` until then, so nothing is dirty before the load.
    */
   private readonly savedYaml = signal<string | null>(null);
+  /**
+   * Whether the load raised a saved limit to the profile minimum: what is saved then differs from
+   * the baseline compiled after the load, so the page keeps a pending change until it is saved.
+   */
+  private readonly limitsRaisedOnLoad = signal(false);
 
   /** Whether working copy has unsaved changes. */
   readonly isDirty = computed(() => {
-    if (this.limitsDirty()) {
+    if (this.limitsDirty() || this.limitsRaisedOnLoad()) {
       return true;
     }
     const saved = this.savedYaml();
@@ -391,46 +399,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     return null;
   });
 
-  /** Unified note in section 1 when the user changes execution profile. */
-  readonly profileNote = computed<{ lines: string[] } | null>(() => {
-    this.i18n.lang();
-    const snapshot = this.limitsSnapshot();
-    if (snapshot === null) {
-      return null;
-    }
-    const currentProfileId = this.store.selectedProfileId();
-    if (!currentProfileId || currentProfileId === snapshot.profileId) {
-      return null;
-    }
-    const profile = this.selectedProfile();
-    if (!profile) {
-      return null;
-    }
-    // The store keeps the limits that still fit the new profile, so say what really happened.
-    const limitsChanged =
-      snapshot.timeoutSec !== this.store.timeoutSec() ||
-      snapshot.memoryMb !== this.store.memoryMb();
-    const line1 = this.i18n.t(
-      limitsChanged
-        ? 'autoGrading.saveBar.profileResetLimits'
-        : 'autoGrading.saveBar.profileKeptLimits',
-      {
-        profile: profile.displayName,
-        timeout: this.store.timeoutSec() ?? profile.limits.defaultTimeoutSec,
-        memory: this.store.memoryMb() ?? profile.limits.defaultMemoryMb,
-      },
-    );
-    const lines = [line1];
-    if (this.store.cards().length > 0) {
-      const line2 =
-        selectorKindForLanguage(this.selectorLanguage()) === 'java'
-          ? this.i18n.t('autoGrading.saveBar.profileAvailableClasses')
-          : this.i18n.t('autoGrading.saveBar.profileAvailableFiles');
-      lines.push(line2);
-    }
-    return { lines };
-  });
-
   /** Save blocker key and human-readable explanation when saving cannot proceed. */
   readonly saveBlocker = computed<{
     key: 's1' | 'errors' | 'empty' | 'unsupported' | 'profile' | 'store';
@@ -511,6 +479,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       untracked(() => {
         this.patchError.set(null);
         this.savedYaml.set(null);
+        this.limitsRaisedOnLoad.set(false);
         this.store.reset();
         this.store.setLanguage(this.languageCode());
         this.applyGradingYaml(this.gradingYaml());
@@ -565,7 +534,10 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     effect(() => {
       if (this.store.profilesStatus() === 'loaded' && this.savedYaml() === null) {
         const compiled = this.store.compiledYaml();
-        untracked(() => this.savedYaml.set(compiled));
+        untracked(() => {
+          this.savedYaml.set(compiled);
+          this.limitsRaisedOnLoad.set(this.store.limitsRaised());
+        });
       }
     });
 
@@ -696,6 +668,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
             // What was sent is the base to retire ids from, also for cards added this session.
             this.store.markSaved(sentIds);
             this.savedYaml.set(baseline);
+            this.limitsRaisedOnLoad.set(false);
             this.justSaved.set(true);
           }
         });

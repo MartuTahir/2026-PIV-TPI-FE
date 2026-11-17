@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericBadge, GenericConfirmModal, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericConfirmModal,
+  GenericIcon,
+  GenericItemIcon,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { sectionOfRow } from '../../../accounting/data-access/accounting.models';
@@ -20,9 +26,9 @@ interface EntryItemGroup {
 
 /**
  * Asks the student to confirm entering a challenge, before the attempt is created, naming the
- * equipped items it would reserve: once in, they are spent by the result. Declining creates
- * nothing; the way to enter without the items is to unequip them in the inventory, and the way
- * to enter with some is to equip them there, so the link to it is always shown.
+ * equipped items it would reserve: once in, they are spent by the result. Cancelling never enters;
+ * entering without items is a separate, explicit action offered only when there are items.
+ * Leaving for the inventory also declines entry, so items can be changed there first.
  * When the inventory could not be read it says so, instead of telling the student they enter
  * without items while the Motor may still reserve some. Equipped items the challenge's rules leave
  * out are listed apart, marked as blocked by the challenge, so the student does not expect them.
@@ -33,6 +39,7 @@ interface EntryItemGroup {
   selector: 'app-challenge-entry-confirm',
   imports: [
     GenericBadge,
+    GenericButton,
     GenericConfirmModal,
     GenericIcon,
     GenericItemIcon,
@@ -76,6 +83,9 @@ interface EntryItemGroup {
             }
             <p>{{ 'attemptEntry.unequipHint' | t }}</p>
           </div>
+          <generic-button variant="secondary" (click)="enteredWithoutItems.emit()">
+            {{ 'attemptEntry.withoutItems' | t }}
+          </generic-button>
         </div>
       } @else if (!unknown() && acceptsItems() && otherRowGroups().length === 0) {
         <!-- Only when the challenge takes some item: otherwise equipping is not the way in. With
@@ -194,7 +204,9 @@ export class ChallengeEntryConfirmComponent {
 
   /** The student enters with the items. */
   readonly confirmed = output<void>();
-  /** The student does not enter, with the button, Esc or by leaving for the inventory. */
+  /** The student explicitly chooses to enter without items. Nothing is reserved. */
+  readonly enteredWithoutItems = output<void>();
+  /** The student does not enter: cancel button, Esc, or leaving for the inventory. */
   readonly cancelled = output<void>();
 
   protected readonly hasItems = computed(() => (this.items()?.length ?? 0) > 0);

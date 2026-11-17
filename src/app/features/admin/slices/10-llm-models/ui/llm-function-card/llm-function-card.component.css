@@ -129,6 +129,44 @@ section {
   font-weight: 600;
 }
 
+.course-exception-count {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.course-exceptions {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.course-exceptions h3,
+.course-exceptions p {
+  margin: 0;
+}
+
+.course-exception-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-exception-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.course-exception-row > span:first-child {
+  flex: 1 1 10rem;
+  font-weight: 600;
+}
+
 .body {
   display: grid;
   gap: var(--space-3);
@@ -256,24 +294,21 @@ section {
   padding: var(--space-4);
 }
 
-.drawer-head-custom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--tpi-border);
+.inline-model-editor {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 48rem;
 }
 
-.drawer-title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+.inline-model-editor .drawer-body {
+  padding: 0;
 }
 
-.drawer-title {
-  margin: 0;
-  font-size: var(--fs-h2);
-  color: var(--tpi-text);
+/* "Ver historial" sits right under the kit's head, on the right edge. */
+.drawer-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: calc(-1 * var(--space-2));
 }
 
 .active-card {
@@ -578,13 +613,13 @@ generic-select {
   flex: 1 1 200px;
 }
 
+/* No padding of our own: the drawer's footer already pads it, and the two stacked. */
 .drawer-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
   justify-content: flex-end;
-  padding: var(--space-3) var(--space-4);
 }
 
 .cdk-drag-preview {
@@ -701,4 +736,63 @@ generic-select {
 
 .inherit-note {
   margin: var(--space-2) 0 0;
+}
+
+/* The mode of the function, as text with an icon, under the model of a platform card. */
+.policy-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* In the grid the mode badge sits on the card's bottom edge, at the same height in every card. */
+.function:not(.is-row) .policy-line {
+  margin-top: auto;
+}
+
+.policy-badge {
+  max-width: 100%;
+}
+
+/* The function is off: its model is still named, but it reads as not in use. */
+.model-row.dimmed .model-name,
+.model-row.dimmed .provider-badge {
+  color: var(--tpi-text-secondary);
+  opacity: 0.7;
+}
+
+.history-btn {
+  margin-inline-start: auto;
+}
+
+/* The model block: the model in use and the one to switch to, one section. */
+.model-block {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.block-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+  color: var(--tpi-text);
+}
+
+/* The model in use, as the value of one select with its tests on the same row. */
+.model-field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.model-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.model-select {
+  flex: 1 1 14rem;
+  min-width: 0;
 }

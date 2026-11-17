@@ -73,6 +73,7 @@ import {
   joinStaffTransactions,
   matchingStudentIds,
   matchingStudents,
+  withAccountLegajos,
   periodDays,
   periodSalesWindow,
   toStaffMovements,
@@ -242,6 +243,8 @@ export class StaffEconomyPageComponent {
 
   protected readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+  /** Fed to the notice of a cut search, so its text says the same number the code uses. */
+  protected readonly maxStudentIds = MAX_STUDENT_IDS;
 
   private readonly canView = computed(() => this.permissions.can('viewCohortEconomy'));
   private readonly course = computed(() => (this.canView() ? this.courseId() : undefined));
@@ -370,7 +373,16 @@ export class StaffEconomyPageComponent {
   // --- Roster ---
 
   protected readonly roster = this.economy.rosterResource(this.course);
-  protected readonly students = computed(() => valueOr(this.roster, undefined) ?? []);
+  private readonly rosterStudents = computed(() => valueOr(this.roster, undefined) ?? []);
+  /** The legajo of each account, read once per roster: it does not move with the filters. */
+  private readonly legajos = this.economy.legajosResource(() => {
+    const courseId = this.course();
+    const studentIds = this.rosterStudents().map(student => student.userId);
+    return courseId && studentIds.length ? { courseId, studentIds } : undefined;
+  });
+  protected readonly students = computed(() =>
+    withAccountLegajos(this.rosterStudents(), valueOr(this.legajos, undefined) ?? new Map()),
+  );
   private readonly studentById = computed(
     () => new Map(this.students().map(student => [student.userId, student])),
   );
@@ -390,9 +402,14 @@ export class StaffEconomyPageComponent {
     () => !!this.roster.error() && !!this.applied().search.trim(),
   );
 
-  /** More students match than the endpoint takes, so the list leaves some of them out. */
+  /**
+   * More students match than the endpoint takes, so the list leaves some of them out. Only with a
+   * search: an empty term matches the whole roster, but then the list is not filtered by student.
+   */
   protected readonly searchCut = computed(
-    () => matchingStudents(this.students(), this.applied().search).length > MAX_STUDENT_IDS,
+    () =>
+      this.studentIds() !== undefined &&
+      matchingStudents(this.students(), this.applied().search).length > MAX_STUDENT_IDS,
   );
 
   // --- Movements ---

@@ -1,13 +1,13 @@
 :host {
-  display: block;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
-/* Same column as the attempt launch page: centered and capped, as in the mock. */
-.preparing-page {
-  display: grid;
-  gap: var(--space-6);
-  width: 100%;
-  max-width: 66.25rem;
-  min-width: 0;
-  margin-inline: auto;
+/* Waiting note projected into the summary column of the wizard. */
+.opening-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }

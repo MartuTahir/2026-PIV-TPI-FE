@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  AI_TUTOR_MODES,
+  isAiTutorMode,
   CHALLENGE_RESULTS_VISIBILITY_OPTIONS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeSettings,
   hidesResultsUntilClose,
   resolveChallengeSettings,
-  SELECTABLE_AI_CEILINGS,
   withWritableSettings,
   withoutRetiredAiCeiling,
   unknownItemEffects,
@@ -253,24 +254,29 @@ describe('a stored AFTER_CLOSE', () => {
   });
 });
 
-describe('exam AI ceiling', () => {
+describe('challenge tutor type', () => {
   const withAi = (
     llmAllowed: boolean,
+    tutorMode: ChallengeSettings['tutorMode'],
+  ): ChallengeSettings => ({ ...CHALLENGE_SETTINGS_DEFAULTS, llmAllowed, tutorMode });
+  const legacy = (
+    llmAllowed: boolean,
     assessmentAiCeiling: ChallengeSettings['assessmentAiCeiling'],
-  ): ChallengeSettings => ({ ...CHALLENGE_SETTINGS_DEFAULTS, llmAllowed, assessmentAiCeiling });
-
-  it('offers three levels to choose, lowest first, and never "no AI"', () => {
-    expect(SELECTABLE_AI_CEILINGS).toEqual(['SOCRATIC_TUTOR', 'ASSISTED', 'AGENT']);
+    tutorMode?: ChallengeSettings['tutorMode'],
+  ): ChallengeSettings => ({
+    ...CHALLENGE_SETTINGS_DEFAULTS,
+    llmAllowed,
+    assessmentAiCeiling,
+    ...(tutorMode === undefined ? {} : { tutorMode }),
   });
 
-  it('reads a saved "no AI" ceiling as a challenge without AI', () => {
-    const loaded = withoutRetiredAiCeiling(withAi(true, 'NONE'));
-
-    expect(loaded.llmAllowed).toBe(false);
-    expect(loaded.assessmentAiCeiling).toBeNull();
+  it('offers three tutor types to choose, never "no AI"', () => {
+    expect(AI_TUTOR_MODES).toEqual(['SOCRATIC_TUTOR', 'ASSISTED', 'AGENT']);
+    expect(isAiTutorMode('ASSISTED')).toBe(true);
+    expect(isAiTutorMode('NONE')).toBe(false);
   });
 
-  it('leaves every other saved value as it is', () => {
+  it('reads the tutor type from a payload that carries it, whatever the challenge kind', () => {
     const assisted = withAi(true, 'ASSISTED');
     const off = withAi(false, null);
 
@@ -279,11 +285,47 @@ describe('exam AI ceiling', () => {
     expect(withoutRetiredAiCeiling(CHALLENGE_SETTINGS_DEFAULTS)).toBe(CHALLENGE_SETTINGS_DEFAULTS);
   });
 
+  it('falls back to the deprecated ceiling when tutor_mode is absent', () => {
+    const loaded = withoutRetiredAiCeiling(legacy(true, 'AGENT'));
+
+    expect(loaded.tutorMode).toBe('AGENT');
+    expect('assessmentAiCeiling' in loaded).toBe(false);
+  });
+
+  it('prefers tutor_mode over the deprecated ceiling when both arrive', () => {
+    const loaded = withoutRetiredAiCeiling(legacy(true, 'AGENT', 'ASSISTED'));
+
+    expect(loaded.tutorMode).toBe('ASSISTED');
+    expect('assessmentAiCeiling' in loaded).toBe(false);
+  });
+
+  it('reads a saved "no AI" ceiling as a challenge without AI', () => {
+    const loaded = withoutRetiredAiCeiling(legacy(true, 'NONE'));
+
+    expect(loaded.llmAllowed).toBe(false);
+    expect(loaded.tutorMode).toBeNull();
+  });
+
+  it('round-trips: a legacy payload is written back with tutor_mode only', () => {
+    const loaded = withoutRetiredAiCeiling(legacy(true, 'SOCRATIC_TUTOR'));
+    const written = withWritableSettings({ title: 'T', settings: loaded });
+
+    expect(written.settings?.tutorMode).toBe('SOCRATIC_TUTOR');
+    expect('assessmentAiCeiling' in (written.settings ?? {})).toBe(false);
+  });
+
+  it('never writes the deprecated ceiling, even if a payload still carries it', () => {
+    const written = withWritableSettings({ title: 'T', settings: legacy(true, 'AGENT', 'AGENT') });
+
+    expect(written.settings?.tutorMode).toBe('AGENT');
+    expect('assessmentAiCeiling' in (written.settings ?? {})).toBe(false);
+  });
+
   it('is never written with the AI off, which the engine refuses', () => {
     const written = withWritableSettings({ title: 'T', settings: withAi(false, 'ASSISTED') });
 
     expect(written.settings?.llmAllowed).toBe(false);
-    expect(written.settings?.assessmentAiCeiling).toBeNull();
+    expect(written.settings?.tutorMode).toBeNull();
   });
 
   it('is written as chosen with the AI on', () => {

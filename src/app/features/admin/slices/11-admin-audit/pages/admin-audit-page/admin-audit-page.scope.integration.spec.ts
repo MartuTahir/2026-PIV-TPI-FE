@@ -1,6 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +10,10 @@ import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { MeResponse } from '../../../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
+import {
+  AdminCourseCatalogService,
+  CourseCatalogEntry,
+} from '../../../../data-access/admin-course-catalog.service';
 import { EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
 import { AUDIT_URL } from '../../data-access/admin-audit.service';
 import { AUDIT_REFRESH_MS } from '../../data-access/audit-live-refresh';
@@ -73,6 +77,16 @@ describe('AdminAuditPageComponent scope and real failures', () => {
     TestBed.configureTestingModule({
       imports: [AdminAuditPageComponent],
       providers: [
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            entries: signal<readonly CourseCatalogEntry[]>([]),
+            names: signal<ReadonlyMap<string, string>>(new Map()),
+            state: signal('ready'),
+            ensureLoaded: vi.fn(),
+            explainFailuresWhileOnDisplay: vi.fn(),
+          },
+        },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideSpanishI18n(),

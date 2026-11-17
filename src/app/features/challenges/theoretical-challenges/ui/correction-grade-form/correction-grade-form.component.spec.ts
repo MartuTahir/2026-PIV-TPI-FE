@@ -65,11 +65,17 @@ describe('CorrectionGradeFormComponent', () => {
     expect(settled).toBe(0);
   });
 
-  it('labels the grade field visibly with its range', () => {
+  it('labels the grade field visibly, with its maximum beside the value', () => {
     const label = host().querySelector('.grade-field label')!;
 
     expect(label.textContent).toContain('Nota');
-    expect(label.textContent).toContain('40,00');
+    expect(host().querySelector('.grade-field')?.textContent).toContain('/ 40,00');
+  });
+
+  it('titles the card and says the student reads the feedback', () => {
+    expect(host().querySelector('.form-title')?.textContent).toContain('Tu corrección');
+    expect(host().querySelector('.feedback-seen')?.textContent).toContain('La ve el alumno');
+    expect(host().textContent).not.toContain('Ctrl + Enter');
   });
 
   it('puts the grade first, then the feedback, the reason and the save button', () => {

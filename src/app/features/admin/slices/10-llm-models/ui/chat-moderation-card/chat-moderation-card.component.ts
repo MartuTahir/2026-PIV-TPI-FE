@@ -90,6 +90,7 @@ export class ChatModerationCardComponent {
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
+  /** The keys the person can ask for the classifiers they offer but have not registered. */
   /** "Reintentar" after the assignment failed to load. */
   readonly retry = output<void>();
 

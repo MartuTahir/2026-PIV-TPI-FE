@@ -4,6 +4,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import type { DraftAccounts } from './coin-adjustment';
 import { MAX_MOVEMENT_PAGES, StaffEconomyService, type SalesRead } from './staff-economy.service';
 
 describe('StaffEconomyService', () => {
@@ -30,6 +31,24 @@ describe('StaffEconomyService', () => {
       'MANUAL_GRANT_CREDIT',
       'MANUAL_GRANT_DEBIT',
     ]);
+  });
+
+  it('reads the legajo of each student from Users, quietly, and leaves out who has none or fails', () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.legajosResource(() => ({ courseId: 'c1', studentIds: ['a', 'b', 'c'] })),
+    );
+    TestBed.tick();
+    const requests = ['a', 'b', 'c'].map(id =>
+      http.expectOne(r => r.url.endsWith(`/users/profile/${id}/cohorts/c1`)),
+    );
+    expect(requests.every(({ request }) => request.context.get(SKIP_ERROR_TOAST))).toBe(true);
+
+    requests[0].flush({ legajo: '421489' });
+    requests[1].flush({ legajo: null });
+    requests[2].flush(null, { status: 403, statusText: 'Forbidden' });
+    TestBed.tick();
+
+    expect([...(resource.value() ?? [])]).toEqual([['a', '421489']]);
   });
 
   it('asks the policy of the adjustments quietly, for the course', () => {
@@ -201,5 +220,28 @@ describe('StaffEconomyService', () => {
       .expectOne(r => r.url.endsWith('/sales/history'))
       .flush({}, { status: 503, statusText: 'Unavailable' });
     expect(failed).toBe(true);
+  });
+
+  it('reads the accounts of an adjustment in batches of 75 students, so the URL fits the gateway', () => {
+    const ids = Array.from({ length: 76 }, (_, i) => `s${i}`);
+    let read: DraftAccounts | undefined;
+    service.draftAccounts('c1', ids).subscribe(value => (read = value));
+
+    const asked = http.match(r => r.url.endsWith('/accounts/balances'));
+    const batches = (status: string): number[] =>
+      asked
+        .filter(request => request.request.params.get('status') === status)
+        .map(request => (request.request.params.getAll('student_id') ?? []).length);
+    expect(batches('ACTIVE')).toEqual([75, 1]);
+    expect(batches('INACTIVE')).toEqual([75, 1]);
+
+    for (const request of asked) {
+      const [first] = request.request.params.getAll('student_id') ?? [];
+      const active = request.request.params.get('status') === 'ACTIVE';
+      request.flush({ content: active ? [{ studentId: first }] : [] });
+    }
+    expect(read?.active.size).toBe(2);
+    expect(read?.active.has('s0')).toBe(true);
+    expect(read?.active.has('s75')).toBe(true);
   });
 });

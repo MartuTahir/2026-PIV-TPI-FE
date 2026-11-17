@@ -70,9 +70,14 @@
             <generic-segmented
               [label]="'entityEditor.richContentFormat' | t"
               [options]="richContentFormatOptions()"
-              [value]="richContentFormat()"
-              (valueChange)="setRichContentFormat($event)"
+              [value]="formatSelection()"
+              (valueChange)="onFormatSelected($event)"
             />
+            @if (otherFormatKeptName(); as otherName) {
+              <p class="field-hint">
+                {{ 'entityEditor.otherFormatKept' | t: { format: otherName } }}
+              </p>
+            }
             @if (htmlLoading()) {
               <div class="html-editor-loading" aria-live="polite" aria-busy="true">
                 <generic-spinner size="sm" [label]="'courses.htmlPage.loadingEditor' | t" />
@@ -422,8 +427,19 @@
         @if (kind() === 'node' && nodeType() === 'theory' && !repositoryContentId()) {
           <fieldset class="editor-section">
             <legend>{{ 'entityEditor.sections.theoryContent' | t }}</legend>
-            @if (offerResourceChoice()) {
+            @if (showSourceCards()) {
               <div class="material-source-picker">
+                @if (!hasAssociatedResource()) {
+                  <h3 class="material-source-heading">
+                    {{ 'entityEditor.chooseNodeResourceTitle' | t }}
+                  </h3>
+                }
+                @if (replaceChoiceOpen()) {
+                  <p class="field-hint">{{ 'entityEditor.replaceChoiceHint' | t }}</p>
+                  <generic-button variant="quiet" size="sm" (click)="cancelReplaceChoice()">
+                    {{ 'entityEditor.cancelReplaceChoice' | t }}
+                  </generic-button>
+                }
                 <!-- The kit cards make every path and its selected state visible. -->
                 <generic-option-cards
                   class="material-source"
@@ -458,7 +474,7 @@
             @if (visibleResources().length > 0) {
               <section class="uploaded-resources" aria-labelledby="uploaded-resources-title">
                 <h3 id="uploaded-resources-title">
-                  {{ 'entityEditor.uploadedResources' | t }}
+                  {{ 'entityEditor.resourceOfNodeTitle' | t }}
                 </h3>
                 <ul>
                   @for (resource of visibleResources(); track resource.id) {
@@ -482,6 +498,16 @@
                             <generic-icon name="edit" [size]="16" />
                           </generic-button>
                         }
+                        @if (offerResourceChoice() && !replaceChoiceOpen()) {
+                          <generic-button
+                            variant="quiet"
+                            size="sm"
+                            [disabled]="uploadingResource()"
+                            (click)="askReplaceResource()"
+                          >
+                            {{ 'entityEditor.replaceResource' | t }}
+                          </generic-button>
+                        }
                         <generic-button
                           variant="quiet"
                           size="sm"
@@ -499,6 +525,9 @@
                     </li>
                   }
                 </ul>
+                @if (offerResourceChoice()) {
+                  <p class="field-hint">{{ 'entityEditor.oneResourceHint' | t }}</p>
+                }
               </section>
             }
             @if (resourceRemovalError()) {
@@ -643,6 +672,20 @@
             [cancelLabel]="'entityEditor.cancel' | t"
             (confirmed)="confirmRemovePublishedResource()"
             (cancelled)="cancelRemovePublishedResource()"
+          />
+
+          <generic-confirm-modal
+            [(open)]="replaceConfirmOpen"
+            destructive
+            [title]="'entityEditor.replaceResourceConfirmTitle' | t"
+            [message]="
+              'entityEditor.replaceResourceConfirmBody'
+                | t: { name: visibleResources()[0]?.title ?? '' }
+            "
+            [confirmLabel]="'entityEditor.replaceResourceConfirmLabel' | t"
+            [cancelLabel]="'entityEditor.cancel' | t"
+            (confirmed)="confirmReplaceResource()"
+            (cancelled)="cancelReplaceResource()"
           />
         }
 
@@ -1125,39 +1168,22 @@
                 <div class="group-field">
                   <generic-switch
                     [label]="'entityEditor.usesAi' | t"
-                    [disabled]="!aiAllowed()"
+                    [disabled]="!aiAllowed() || initialAiLocked()"
                     [(checked)]="usesAi"
                     (checkedChange)="markOwn('ai')"
                   />
-                  @if (asksAiMode()) {
-                    <generic-option-cards
-                      name="node-ai-mode"
-                      density="compact"
-                      [label]="'entityEditor.ai.modeLabel' | t"
-                      [options]="aiModeOptions()"
-                      [value]="aiModeChoice()"
-                      (valueChange)="pickAiMode($event)"
+                  @if (asksAiTutor()) {
+                    <generic-segmented
+                      [label]="'challengeCreate.rules.tutorLabel' | t"
+                      [options]="aiTutorOptions()"
+                      [value]="aiTutorValue()"
+                      (valueChange)="pickAiTutor($event)"
                     />
-                    @if (aiMode() === 'AGENT') {
-                      <generic-option-cards
-                        name="node-agent-level"
-                        density="compact"
-                        [label]="'entityEditor.ai.levelLabel' | t"
-                        [options]="agentLevelOptions()"
-                        [value]="agentLevelChoice()"
-                        (valueChange)="pickAgentLevel($event)"
-                      />
-                    }
-                    @if (aiChoiceIncomplete()) {
-                      <p class="ai-choice-required" role="status">
-                        {{
-                          (aiMode() === null
-                            ? 'entityEditor.ai.modeRequired'
-                            : 'entityEditor.ai.levelRequired'
-                          ) | t
-                        }}
-                      </p>
-                    }
+                  }
+                  @if (initialAiLocked()) {
+                    <p class="ai-locked-note" role="status">
+                      {{ 'challengeCreate.rules.aiEditLocked' | t }}
+                    </p>
                   }
                   @if (usesAi() || aiRolesOrigin() === 'own') {
                     <div
@@ -1170,6 +1196,7 @@
                           [label]="role.label"
                           [description]="role.description"
                           [checked]="hasAiRole(role.value)"
+                          [disabled]="initialAiLocked()"
                           (checkedChange)="toggleAiRole(role.value)"
                         />
                       }
@@ -1216,7 +1243,7 @@
                       </generic-popover>
                     }
                   }
-                  @if (isGroupOwn('ai')) {
+                  @if (isGroupOwn('ai') && !initialAiLocked()) {
                     <div class="group-reset">
                       <generic-button variant="ghost" size="sm" (click)="resetGroup('ai')">
                         {{ 'entityEditor.overrides.reset' | t }}
@@ -1485,7 +1512,11 @@
 </ng-template>
 
 <ng-template #editorFooter>
-  <div class="dialog-actions" [class.html-editor-actions]="htmlEditorOpen()">
+  <div
+    class="dialog-actions"
+    [class.html-editor-actions]="htmlEditorOpen()"
+    [appStickyActions]="hostedOnPage()"
+  >
     @if (htmlEditorOpen()) {
       <p class="field-hint">
         {{ (htmlCanSave() ? 'courses.htmlPage.readyNote' : 'courses.htmlPage.pendingNote') | t }}
@@ -1553,7 +1584,10 @@
           </generic-button>
         }
         <generic-button size="sm" [disabled]="saveBlocked()" (click)="save()">
-          {{ (saving() ? 'courses.htmlPage.saving' : 'entityEditor.save') | t }}
+          {{
+            saveLabelOverride() ??
+              ((saving() ? 'courses.htmlPage.saving' : 'entityEditor.save') | t)
+          }}
         </generic-button>
       }
     }
@@ -1580,4 +1614,34 @@
   [destructive]="true"
   (confirmed)="confirmDiscardRichContent()"
   (cancelled)="keepEditingRichContent()"
+/>
+
+<generic-confirm-modal
+  [open]="pendingFormatSwitch() === 'html'"
+  [title]="'entityEditor.formatSwitchToHtmlTitle' | t"
+  [message]="'entityEditor.formatSwitchToHtmlBody' | t"
+  [confirmLabel]="'entityEditor.formatSwitchToHtmlConfirm' | t"
+  [cancelLabel]="'entityEditor.cancel' | t"
+  (confirmed)="confirmFormatSwitch()"
+  (cancelled)="cancelFormatSwitch()"
+/>
+
+<generic-confirm-modal
+  [open]="pendingFormatSwitch() === 'markdown'"
+  [title]="'entityEditor.formatSwitchToMarkdownTitle' | t"
+  [message]="'entityEditor.formatSwitchToMarkdownBody' | t"
+  [confirmLabel]="'entityEditor.formatSwitchToMarkdownConfirm' | t"
+  [cancelLabel]="'entityEditor.cancel' | t"
+  (confirmed)="confirmFormatSwitch()"
+  (cancelled)="cancelFormatSwitch()"
+/>
+
+<generic-confirm-modal
+  [open]="pendingFileImport() !== null"
+  [title]="'entityEditor.fileImportReplaceTitle' | t"
+  [message]="'entityEditor.fileImportReplaceBody' | t: fileImportParams()"
+  [confirmLabel]="'entityEditor.fileImportReplaceConfirm' | t"
+  [cancelLabel]="'entityEditor.cancel' | t"
+  (confirmed)="confirmFileImport()"
+  (cancelled)="cancelFileImport()"
 />

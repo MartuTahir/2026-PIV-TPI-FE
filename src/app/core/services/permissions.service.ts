@@ -25,6 +25,17 @@ const RULES = {
    */
   managePersonalAiKeys: ['PROFESSOR', 'GESTOR'],
   /**
+   * "Mi key de IA": the student's own assistant key (llm-service `/me/assistant-key`,
+   * `llm.assistant-key.manage`, legacy role STUDENT). A teacher uses `managePersonalAiKeys` instead.
+   */
+  manageOwnAssistantKey: ['STUDENT'],
+  /**
+   * The course policy for student keys and the status of the students' keys
+   * (`/courses/{courseId}/student-key-policy` and `/student-keys`,
+   * `llm.student-key-policy.manage`): PROFESSOR, GESTOR and ADMIN.
+   */
+  manageStudentKeyPolicy: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
    * Practical authoring and its catalogue: only PROFESSOR. The course question bank uses
    * `readTheoreticalBank`, independently of the practical payload service's authoring rule.
    */
@@ -237,8 +248,8 @@ const RULES = {
   /**
    * Writing the global AI providers, the evaluator models and the global key funds. llm-service
    * asks the human ADMIN role AND `llm.provider.write` / `llm.catalog.write` /
-   * `llm.consumption.write`, which only the platform pack holds today: an organization ADMIN reads
-   * those screens but every write answers 403, so the actions stay hidden without the code.
+   * `llm.consumption.write`. The ADMIN pack holds `llm.catalog.write` (tpi-users V202), so the
+   * organization ADMIN also writes the function policies; the actions stay hidden without the code.
    */
   manageAiProviders: ['ADMIN'],
   manageAiModels: ['ADMIN'],
@@ -249,6 +260,29 @@ const RULES = {
    * writes; the service itself checks the code alone for a person.
    */
   manageCourseAiBudget: ['ADMIN'],
+  /**
+   * Credit economy V2 of a course (llm-service `/v2/credits/courses/{cohort}`, see
+   * `credit-economy-authorization.md` of tpi-llm). The checkpoint, the readiness and the MANAGED
+   * activation take `llm.budget-admin.write` with the ADMIN role. Every funding operation asks its own
+   * `llm.funding-*` capability on top: Identity may not grant them yet, and then the service answers
+   * 403 to everyone, so the screens say which one is missing instead of offering the operation.
+   */
+  manageCourseCreditEconomy: ['ADMIN'],
+  /** Funding sources, limits and the institutional position (`llm.funding-origin.read`). */
+  readCourseCreditFunding: ['ADMIN'],
+  /** Approving or rejecting a teacher contribution (`llm.funding.approve`). */
+  approveCourseCreditFunding: ['ADMIN'],
+  /** Freezing, reviewing, reactivating or substituting a backing (`llm.funding-backing.write`). */
+  backCourseCreditFunding: ['ADMIN'],
+  /** The cohort contribution limit (`llm.funding-limits.write`). */
+  limitCourseCreditFunding: ['ADMIN'],
+  /** The institutional contribution total (`llm.funding-admin.write`). */
+  contributeCourseCreditFunding: ['ADMIN'],
+  /**
+   * A teacher asking to back a course with a personal key, and reading their own requests
+   * (`llm.funding.request`). The screen also needs write membership in the cohort.
+   */
+  requestCourseCreditFunding: ['PROFESSOR'],
   /**
    * Starting an institutional calibration run: `llm.calibration-admin.write` plus the human ADMIN role
    * (`requireHumanAdmin`). PROFESSOR holds the code and still gets 403, so both are required.
@@ -501,6 +535,9 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
 const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'openSystemSettings',
   'managePersonalAiKeys',
+  // The student endpoints also ask for the STUDENT role in code; a teacher must not be offered them.
+  'manageOwnAssistantKey',
+  'manageStudentKeyPolicy',
   'manageAiProviders',
   'manageAiModels',
   'manageAiFunds',
@@ -636,6 +673,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   ],
   requestWhitelist: ['users.whitelist-requests.write'],
   managePersonalAiKeys: ['llm.personal-key.write'],
+  manageOwnAssistantKey: ['llm.assistant-key.manage'],
+  manageStudentKeyPolicy: ['llm.student-key-policy.manage'],
   correctAttempts: ['engine-challenge.attempt.grade'],
   annulAttempts: ['engine-challenge.attempt.annul'],
   readTheoreticalChallenges: [
@@ -693,6 +732,13 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageAiModels: ['llm.catalog.write'],
   manageAiFunds: ['llm.consumption.write'],
   manageCourseAiBudget: ['llm.budget-admin.write'],
+  manageCourseCreditEconomy: ['llm.budget-admin.write'],
+  readCourseCreditFunding: ['llm.funding-origin.read'],
+  approveCourseCreditFunding: ['llm.funding.approve'],
+  backCourseCreditFunding: ['llm.funding-backing.write'],
+  limitCourseCreditFunding: ['llm.funding-limits.write'],
+  contributeCourseCreditFunding: ['llm.funding-admin.write'],
+  requestCourseCreditFunding: ['llm.funding.request'],
   startInstitutionalCalibration: ['llm.calibration-admin.write'],
   manageBadges: ['roadmap.badges.read'],
   readGoalContributors: ['market.goal-contributors.read'],
