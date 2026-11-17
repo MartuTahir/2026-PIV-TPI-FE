@@ -46,6 +46,15 @@
   (retry)="retry()"
 />
 
+<!-- The course cards leave Embeddings out (infrastructure): the teacher's key for it has its own section. -->
+<section
+  class="embedding"
+  [attr.aria-label]="'courses.aiSettings.personal.uses.embedding.title' | t"
+>
+  <h3 class="embedding-title">{{ 'courses.aiSettings.personal.uses.embedding.title' | t }}</h3>
+  <ng-container [ngTemplateOutlet]="extras()['EMBEDDING'] ?? null" />
+</section>
+
 @for (use of uses; track use) {
   <ng-template #slot>
     <app-personal-key-use
@@ -67,6 +76,11 @@
       [isManager]="isManager()"
       [errorCode]="errorCodes()[use] ?? null"
       (retryTerms)="retryTerms()"
+      [estimate]="use === 'embedding' ? estimate() : null"
+      [estimateLoading]="use === 'embedding' && estimateResource.isLoading()"
+      [estimateFailed]="use === 'embedding' && estimateFailed()"
+      [dimensionError]="use === 'embedding' ? dimensionError() : null"
+      (retryEstimate)="retryEstimate()"
       (activate)="activate(use, $event)"
       (updateCap)="updateStudentCap(use, $event)"
       (deactivate)="deactivate(use)"

@@ -21385,6 +21385,7 @@
         "changeModel": "Change model",
         "noKeys": "You have not added a personal key yet. Add it in the Providers tab. It stays in your account and works for all your courses, but it is used only where you turn it on.",
         "noModels": "Your keys do not offer chat models yet.",
+        "noEmbeddingModels": "Your keys do not offer embedding models yet.",
         "model": "Model of your key",
         "modelPlaceholder": "Pick a model",
         "use": "Use my key",
@@ -21455,6 +21456,10 @@
         "embeddingDimensions": "The model must give 768-dimension vectors.",
         "embeddingReindex": "Activating it reindexes the course documents with your key, which uses your provider balance.",
         "embeddingLexical": "While it reindexes, the tutor searches by text.",
+        "embeddingEstimate": "{{ chunks }} chunks of the course documents will be reindexed. Current index model: {{ model }}.",
+        "embeddingEstimateNoModel": "{{ chunks }} chunks of the course documents will be indexed.",
+        "embeddingEstimateFailed": "The reindexing estimate could not be loaded. Retry before turning your key on.",
+        "embeddingDimensionsMismatch": "That model returns {{ actual }}-dimension vectors and the index needs {{ expected }}. Pick another model.",
         "terms": {
           "title": "Data-use terms",
           "intro": "Read and accept these terms before you activate your key.",

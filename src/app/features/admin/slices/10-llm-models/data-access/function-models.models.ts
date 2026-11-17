@@ -438,10 +438,25 @@ export interface PersonalKeyTerms {
   readonly publishedAt?: string | null;
 }
 
+/**
+ * `GET .../personal-keys/embedding/reindex-estimate`: what turning the embedding key on (or off)
+ * re-embeds, always with the new key. No money amount: the contract sends none.
+ */
+export interface EmbeddingReindexEstimate {
+  /** Text chunks of the active documents of the course. */
+  readonly chunksToReindex: number;
+  /** `provider:model` the index is tied to now; null when the course has no index model. */
+  readonly currentModel?: string | null;
+}
+
+/** Contract code of a model that does not give the vectors the index needs (or is not that kind). */
+export const DEPLOYMENT_KIND_MISMATCH = 'LLM_DEPLOYMENT_KIND_MISMATCH';
+
 /** Uses that carry no student, so a per-student cap makes no sense there. */
 export const PERSONAL_KEY_USES_WITHOUT_STUDENT_CAP: readonly PersonalKeyUse[] = [
   'generator',
   'authoring',
+  'embedding',
 ];
 
 /** What a teacher sends with the model to activate a key: the terms and, optionally, the cap. */

@@ -121,3 +121,8 @@
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-control);
 }
+
+.embedding {
+  display: grid;
+  gap: var(--space-2);
+}
