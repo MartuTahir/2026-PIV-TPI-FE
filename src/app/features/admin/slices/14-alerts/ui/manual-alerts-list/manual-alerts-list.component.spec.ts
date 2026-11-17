@@ -31,6 +31,7 @@ describe('ManualAlertsListComponent', () => {
   }
 
   beforeEach(async () => {
+    localStorage.removeItem('tpi.view.admin.manualAlerts');
     await TestBed.configureTestingModule({
       imports: [ManualAlertsListComponent],
       providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
@@ -293,5 +294,24 @@ describe('ManualAlertsListComponent', () => {
     expect(component.pageSize()).toBe(20);
     expect(component.page()).toBe(0);
     expect(focusSpy).toHaveBeenCalled();
+  });
+
+  it('toggles to cards view, persists mode, and renders the same alert data as the table', () => {
+    fixture.componentRef.setInput('alerts', [alert(1)]);
+    fixture.componentRef.setInput('total', 1);
+    fixture.componentRef.setInput('courseNames', new Map([['c-1', 'Algoritmos']]));
+    fixture.componentRef.setInput('authorNames', new Map([['usr-1', 'Prof. Ana']]));
+    fixture.detectChanges();
+
+    component.setMode('cards');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(localStorage.getItem('tpi.view.admin.manualAlerts')).toBe('cards');
+    const cardText = root.querySelector('.manual-alerts-cards')?.textContent ?? '';
+    expect(cardText).toContain('Aviso 1');
+    expect(cardText).toContain('Mensaje 1');
+    expect(cardText).toContain('Algoritmos');
+    expect(cardText).toContain('Prof. Ana');
   });
 });
