@@ -1856,6 +1856,47 @@ describe('summarizeMovements', () => {
       vi.useRealTimers();
     });
 
+    it('keeps confirmed lives when the wait ends only on pending coins', async () => {
+      const coinsPending = {
+        attempt_id: ATTEMPT,
+        source: 'ACCOUNTING',
+        result_revision: null,
+        settlement_status: 'PENDING',
+        reversed: false,
+        lives: { status: 'CONFIRMED', net_life_delta: 0, life_reason: 'PASSED' },
+        coins: { status: 'PENDING', net_amount: null },
+        items: { status: 'CONFIRMED', summary: [], entries: [] },
+        account_now: null,
+      };
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence(motor('COMPLETED', 10, { verdict: 'PASSED' })),
+        [BREAKDOWN_PATH]: (): Observable<unknown> => of(coinsPending),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: vi.fn() } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      const last = steps.at(-1) as { coinsStatus?: string; lifeOutcomeState?: { kind: string } };
+      expect(last.coinsStatus).toBe('PENDING');
+      // Lives were settled in the last answer: the pending coins do not turn them into a timeout.
+      expect(last.lifeOutcomeState?.kind).toBe('confirmed');
+      vi.useRealTimers();
+    });
+
     it('marks adjusted true when settlement_status is RECTIFIED even with reversed false', async () => {
       const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
         [MOTOR_PATH]: sequence(motor('COMPLETED', 10, { verdict: 'PASSED' })),

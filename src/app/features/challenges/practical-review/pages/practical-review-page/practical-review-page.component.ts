@@ -916,8 +916,16 @@ export class PracticalReviewPageComponent {
       switch (state.kind) {
         case 'parsed':
           return lifeOutcomeStateFromBreakdown(state.breakdown);
-        case 'timeout':
-          return { kind: 'timeout', retryable: state.retryable };
+        case 'timeout': {
+          // The wait also ends on coins or items still pending: lives confirmed in the last answer
+          // still open the review, and the pending blocks show as such in their own sections.
+          const last = state.lastBreakdown
+            ? lifeOutcomeStateFromBreakdown(state.lastBreakdown)
+            : null;
+          return last?.kind === 'confirmed'
+            ? last
+            : { kind: 'timeout', retryable: state.retryable };
+        }
         case 'rejected':
           return { kind: 'rejected', reason: state.reason, retryable: state.retryable };
         case 'stale-revision':
@@ -966,7 +974,13 @@ export class PracticalReviewPageComponent {
     switch (this.gate()) {
       case 'visible': {
         if (this.isTeacher) return 'ready';
-        if (this.economicBreakdownResource.isLoading()) return 'lifePending';
+        // Only the first read waits: a background re-read keeps the review on screen.
+        if (
+          this.economicBreakdownResource.isLoading() &&
+          !this.economicBreakdownResource.hasValue()
+        ) {
+          return 'lifePending';
+        }
         if (this.isLegacyEconomicFallback() && this.lifeOutcomeResource.isLoading()) {
           return 'lifePending';
         }
@@ -1015,6 +1029,28 @@ export class PracticalReviewPageComponent {
           injector: this.injector,
         },
       ),
+    );
+    onCleanup(stop);
+  });
+
+  /**
+   * Coins or consumed items Accounting has not settled yet, on a review that is already open. They
+   * do not hold the grade or the feedback; only the breakdown is read again until they settle.
+   */
+  private readonly economyPending = computed(
+    () =>
+      this.view() === 'ready' &&
+      (this.coinsStatus() === 'PENDING' || this.itemsStatus() === 'PENDING'),
+  );
+
+  private readonly economyPoll = effect(onCleanup => {
+    if (!this.economyPending()) return;
+    const stop = untracked(() =>
+      pollEvery(() => this.economicBreakdownResource.reload(), {
+        intervalMs: RESULT_POLL_MS,
+        isBusy: () => this.economicBreakdownResource.isLoading(),
+        injector: this.injector,
+      }),
     );
     onCleanup(stop);
   });

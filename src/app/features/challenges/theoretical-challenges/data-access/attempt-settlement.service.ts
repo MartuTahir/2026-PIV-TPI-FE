@@ -735,9 +735,15 @@ export class AttemptSettlementService {
         }
         if (state.kind === 'timeout') {
           if (state.lastBreakdown) {
+            // The wait also ends on coins or items still pending: lives already confirmed in the
+            // last answer stay confirmed, so the pending blocks do not hold the result.
+            const lives = lifeOutcomeStateFromBreakdown(state.lastBreakdown);
             return of({
               ...this.settlementFromBreakdown(state.lastBreakdown, motor),
-              lifeOutcomeState: { kind: 'timeout', retryable: state.retryable },
+              lifeOutcomeState:
+                lives.kind === 'confirmed'
+                  ? lives
+                  : { kind: 'timeout', retryable: state.retryable },
             });
           }
           return of({

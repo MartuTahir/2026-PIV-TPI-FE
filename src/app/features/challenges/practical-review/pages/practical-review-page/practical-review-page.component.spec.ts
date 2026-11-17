@@ -4982,6 +4982,44 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.canRetryLife()).toBe(true);
     });
 
+    it('opens the review when lives are confirmed and only coins stay pending, and keeps reading them', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+      deferEconomicBreakdown = true;
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ score: 85, verdict: 'PASSED' }));
+      await answerList([listRow('a1', 1, 85)]);
+
+      // Lives settled, coins not: the breakdown read gives up on the pending coins with a timeout.
+      const coinsPending = accountingBreakdown({ coins: { status: 'PENDING', net_amount: null } });
+      for (const delay of [0, 500, 1000, 1500, 2000, 3000]) {
+        vi.advanceTimersByTime(delay);
+        await tick();
+        http.expectOne(ECONOMIC_BREAKDOWN('a1')).flush(coinsPending);
+        await tick();
+      }
+
+      const page = fixture.componentInstance;
+      expect(page.view()).toBe('ready');
+      expect(page.lifeOutcomeState()?.kind).toBe('confirmed');
+      expect(page.coinsStatus()).toBe('PENDING');
+      expect(text()).toContain('attemptResult.reward.confirming');
+      http.expectNone(LIFE_OUTCOME('a1'));
+
+      // The open review keeps reading the breakdown, and stays on screen meanwhile.
+      vi.advanceTimersByTime(5000);
+      await tick();
+      expect(page.view()).toBe('ready');
+      http.expectOne(ECONOMIC_BREAKDOWN('a1')).flush(accountingBreakdown());
+      await tick();
+
+      expect(page.view()).toBe('ready');
+      expect(page.coins()).toBe(15);
+      expect(page.earnedCoins()).toBe('+15');
+      http
+        .match(PRACTICAL('a1', 'submission'))
+        .forEach(req => req.flush({ attempt_id: 'a1', files_available: true }));
+    });
+
     it('never requests economic-breakdown in teacher mode', async () => {
       await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
       http.expectOne(REVIEW('a1')).flush(review({ coins: 10 }));
