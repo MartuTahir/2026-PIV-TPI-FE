@@ -1600,6 +1600,20 @@
       }
     },
     "resultBreakdown": {
+      "selectedCriterion": "Selected",
+      "editor": {
+        "save": "Save changes",
+        "saved": "Preview saved on this page. The grade and rewards have not changed.",
+        "title": "Edit rubric",
+        "notice": "Local preview: changes are not saved and do not change the grade or rewards. XP is a proportional estimate.",
+        "feedback": "What we found",
+        "contribution": "Points contributed",
+        "scorePreview": "Estimated achievement: {{ score }} / 100",
+        "xpPreview": "Estimated XP: {{ xp }}",
+        "xpUnavailable": "XP will be calculated when the service is connected.",
+        "range": "Enter points between 0 and {{ max }}.",
+        "close": "Close preview"
+      },
       "sortBy": "Sort by {{ column }}",
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
       "aiUse": {
@@ -1693,6 +1707,7 @@
         "CUSTOM_CRITERIA": "Criteria your teacher configured for this challenge."
       },
       "total": {
+        "original": "Original criteria total",
         "quality": "Technical quality",
         "criteria": "Correction result"
       },
@@ -1789,6 +1804,7 @@
       }
     },
     "outcome": {
+      "gradeAdjustment": "Original criteria score: {{ original }}. Overall grade adjustment: {{ adjustment }}. Current grade: {{ final }}.",
       "eyebrow": "Result of the correction",
       "resultLabel": "Result",
       "rewardLabel": "Reward",
@@ -1818,7 +1834,7 @@
         "none": "No modifiers",
         "activeOne": "{{ count }} active",
         "activeMany": "{{ count }} active",
-        "itemName": "Elixir of Wisdom",
+        "itemName": "XP boost",
         "itemDetail": "XP boost · x{{ multiplier }}",
         "itemDetailCapped": "XP boost · x{{ multiplier }}. Added no XP: you already reached the challenge's max XP. The item was still consumed.",
         "dailyName": "Daily streak",
@@ -1835,6 +1851,10 @@
         "notAppliedLabel": "No items applied",
         "discrepancy": "The awarded total ({{ total }} XP) includes adjustments or differences that cannot be represented as individual segments.",
         "otherAdjustment": "Other XP adjustment: {{ delta }} XP",
+        "lifeLossPenalty": "Retry penalty: life lost in an earlier attempt (−{{ percent }}%)",
+        "lifeLossPenaltySimple": "Retry penalty: life lost in an earlier attempt",
+        "recoveryPenalty": "Recovery penalty (−{{ percent }}%)",
+        "recoveryPenaltySimple": "Recovery penalty",
         "retryPenalty": "Retry penalty ({{ count }} {{ unit }} · −{{ percent }}%)",
         "retryPenaltySimple": "Retry penalty",
         "retryOne": "retry",
@@ -29529,6 +29549,9 @@
     }
   },
   "attemptRewards": {
+    "staffLifeLost": "Lives were deducted for this attempt",
+    "staffLifeKept": "No lives lost",
+    "staffLifeUnknown": "The life outcome could not be confirmed",
     "lives": "Lives",
     "lifeLost": "You lost 1 life",
     "lifeLostUnknownAmount": "You lost lives",

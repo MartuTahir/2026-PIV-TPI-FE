@@ -161,27 +161,6 @@
                 <ng-container [ngTemplateOutlet]="reviewMarkContent" />
               }
               <ng-container [ngTemplateOutlet]="evaluationContent" />
-              <!-- The student sees the published summary and code observations here, without repeating
-                   criterion explanations already in the table; the teacher also uses it to edit and publish. -->
-              @if (showGradingFeedback()) {
-                <app-grading-feedback
-                  class="subsection"
-                  [view]="gradingFeedback()"
-                  [criteria]="gradingCriteria()"
-                  [files]="feedbackFiles.hasValue() ? feedbackFiles.value().files : []"
-                  [filesLoading]="feedbackFiles.isLoading()"
-                  [filesFailed]="!!feedbackFiles.error()"
-                  (retryFiles)="feedbackFiles.reload()"
-                  [showCriteria]="!criteriaInTable()"
-                  [editable]="isTeacher"
-                  [busy]="feedbackBusy()"
-                  [error]="feedbackError()"
-                  (openDraft)="openFeedbackDraft()"
-                  (saveDraft)="saveFeedback($event)"
-                  (addComment)="addFeedbackComment($event)"
-                  (discardDraft)="discardFeedbackDraft()"
-                />
-              }
               @if (
                 !isSqlReview() &&
                 (correctionData() ||
@@ -380,7 +359,8 @@
              row keeps its shape. -->
         <div
           class="summary-earned"
-          [class.has-items]="(consumedItems()?.length ?? 0) > 0"
+          [class.has-items]="(summaryConsumedItems()?.length ?? 0) > 0"
+          [class.has-lives]="!!attemptId()"
           role="group"
           [attr.aria-label]="'attemptResult.attempt.earned.label' | t"
         >
@@ -410,12 +390,14 @@
               <span>{{ 'attemptResult.reward.notConfirmed' | t }}</span>
             }
           </span>
-          @if (!isTeacher && attemptId(); as id) {
+          @if (attemptId(); as id) {
             <app-attempt-life
               class="earned-lives"
               [summary]="true"
               [inline]="true"
               [courseId]="current()?.courseId ?? null"
+              [staffView]="isTeacher"
+              [studentId]="current()?.studentId ?? null"
               [attemptId]="id"
               [ready]="view() === 'ready'"
               [startedAt]="current()?.startedAt ?? null"
@@ -427,16 +409,23 @@
             />
           }
           <div class="earned-items" [attr.aria-label]="'attemptResult.reward.items.heading' | t">
-            @if (consumedItems(); as items) {
+            @if (summaryConsumedItems(); as items) {
               @if (items.length === 0) {
                 <span class="earned-item is-empty">
                   <generic-icon name="inbox" [size]="18" aria-hidden="true" />
                   {{ 'attemptResult.attempt.earned.noItems' | t }}
                 </span>
               } @else {
+                <span class="summary-earned-label">
+                  {{ 'attemptResult.reward.items.heading' | t }}
+                </span>
                 <ul class="earned-chips">
                   @for (item of items; track item.id) {
-                    <li class="earned-chip">
+                    <li
+                      class="earned-chip"
+                      [class.is-xp]="item.art.kind === 'xp-boost'"
+                      [class.is-coins]="item.art.kind === 'coins-boost'"
+                    >
                       <generic-item-icon
                         [kind]="item.art.kind"
                         [tier]="item.art.tier"
@@ -744,6 +733,7 @@
       }
       <!-- One card: the verdict, how the reward was computed, and the criteria/boosts breakdown. -->
       <app-result-outcome
+        [teacherPreview]="isTeacher"
         [aiEvaluation]="true"
         [breakdown]="breakdown()"
         [rectified]="!!current()?.rectification"

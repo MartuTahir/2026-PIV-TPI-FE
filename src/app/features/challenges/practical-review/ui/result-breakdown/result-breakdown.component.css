@@ -47,6 +47,12 @@
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-body);
+  scroll-margin-top: 5.5rem;
+}
+
+.table:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+  outline-offset: -2px;
 }
 
 .w-weight {
@@ -309,7 +315,7 @@
 }
 
 .contrib {
-  font-size: var(--fs-h3);
+  font-size: var(--fs-h2);
   font-weight: 700;
 }
 
@@ -336,6 +342,22 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-5) var(--space-4);
   background: var(--tpi-bg);
+}
+
+.criterion-preview {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.criterion-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.criterion-preview p {
+  margin: 0;
 }
 
 .eval-detail.is-pass {

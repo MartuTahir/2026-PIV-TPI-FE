@@ -1600,6 +1600,20 @@
       }
     },
     "resultBreakdown": {
+      "selectedCriterion": "Selecionado",
+      "editor": {
+        "save": "Salvar alterações",
+        "saved": "Prévia salva nesta página. A nota e as recompensas não mudaram.",
+        "title": "Editar rubrica",
+        "notice": "Prévia local: as alterações não são salvas e não mudam a nota ou as recompensas. O XP é uma estimativa proporcional.",
+        "feedback": "O que encontramos",
+        "contribution": "Pontuação contribuída",
+        "scorePreview": "Desempenho estimado: {{ score }} / 100",
+        "xpPreview": "XP estimado: {{ xp }}",
+        "xpUnavailable": "O XP será calculado quando o serviço estiver conectado.",
+        "range": "Insira uma pontuação entre 0 e {{ max }}.",
+        "close": "Fechar prévia"
+      },
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abra uma avaliação para ver o que a correção encontrou e como ela soma ao seu resultado.",
       "aiUse": {
@@ -1693,6 +1707,7 @@
         "CUSTOM_CRITERIA": "Critérios que seu professor configurou para este desafio."
       },
       "total": {
+        "original": "Total original dos critérios",
         "quality": "Qualidade técnica",
         "criteria": "Resultado da correção"
       },
@@ -1789,6 +1804,7 @@
       }
     },
     "outcome": {
+      "gradeAdjustment": "Pontuação original dos critérios: {{ original }}. Ajuste geral da nota: {{ adjustment }}. Nota atual: {{ final }}.",
       "eyebrow": "Resultado da correção",
       "resultLabel": "Resultado",
       "rewardLabel": "Recompensa",
@@ -1818,7 +1834,7 @@
         "none": "Sem modificadores",
         "activeOne": "{{ count }} ativo",
         "activeMany": "{{ count }} ativos",
-        "itemName": "Elixir da Sabedoria",
+        "itemName": "Potencializador de XP",
         "itemDetail": "Boost de XP · x{{ multiplier }}",
         "itemDetailCapped": "Boost de XP · x{{ multiplier }}. Não somou XP: você já alcançou o XP máximo do desafio. O item foi consumido mesmo assim.",
         "dailyName": "Sequência diária",
@@ -1835,6 +1851,10 @@
         "notAppliedLabel": "Sem itens aplicados",
         "discrepancy": "O total concedido ({{ total }} XP) inclui ajustes ou diferenças que não podem ser representados em segmentos individuais.",
         "otherAdjustment": "Outro ajuste de XP: {{ delta }} XP",
+        "lifeLossPenalty": "Penalidade por tentativas: vida perdida em uma tentativa anterior (−{{ percent }}%)",
+        "lifeLossPenaltySimple": "Penalidade por tentativas: vida perdida em uma tentativa anterior",
+        "recoveryPenalty": "Penalidade por recuperações (−{{ percent }}%)",
+        "recoveryPenaltySimple": "Penalidade por recuperações",
         "retryPenalty": "Penalidade por novas tentativas ({{ count }} {{ unit }} · −{{ percent }}%)",
         "retryPenaltySimple": "Penalidade por novas tentativas",
         "retryOne": "nova tentativa",
@@ -29528,6 +29548,9 @@
     }
   },
   "attemptRewards": {
+    "staffLifeLost": "O intento descontou vidas",
+    "staffLifeKept": "Não perdeu vidas",
+    "staffLifeUnknown": "Não foi possível confirmar o resultado de vidas",
     "lives": "Vidas",
     "lifeLost": "Você perdeu 1 vida",
     "lifeLostUnknownAmount": "Você perdeu vidas",

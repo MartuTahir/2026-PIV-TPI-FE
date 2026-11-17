@@ -97,6 +97,36 @@ const render = (patch: Record<string, unknown> = {}): ComponentFixture<ResultOut
 };
 
 describe('ResultOutcomeComponent', () => {
+  it('explains life-loss and recovery penalties by their reported cause', () => {
+    const fixture = render({
+      experienceBreakdown: {
+        totalAwarded: 60,
+        rows: [],
+        modifiers: [
+          { type: 'LIFE_LOSS_PENALTY', bonusXp: -40, penaltyPercent: 15 },
+          { type: 'RECOVERY_PENALTY', bonusXp: -10, penaltyPercent: 5 },
+        ],
+      },
+    });
+    const labels = fixture.componentInstance.adjustmentLines().map(item => item.label);
+    expect(labels[0]).toContain('reintentos: vida perdida en un intento anterior');
+    expect(labels[0]).toContain('15');
+    expect(labels[1]).toContain('recuperaciones');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('#outcome-boosts-panel generic-card'),
+    ).not.toBeNull();
+  });
+  it('explains a rectified grade only when the original contributions account for the total', () => {
+    const fixture = render({ rectified: true, score: 70, breakdown: { ...passed, total: 70 } });
+    expect(fixture.componentInstance.gradeAdjustment()).toEqual({
+      original: '86,5',
+      adjustment: '-16,5',
+      final: '70',
+    });
+    fixture.componentRef.setInput('breakdown', { ...passed, rows: [row({ contribution: null })] });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.gradeAdjustment()).toBeNull();
+  });
   it('states the verdict and the reward of a passed attempt', () => {
     const component = render().componentInstance;
 
@@ -507,20 +537,18 @@ describe('ResultOutcomeComponent', () => {
       expect(styleSegment.classList.contains('is-active')).toBe(false);
       expect(host.querySelector('[data-testid="bar-active"]')).toBeNull();
 
-      // Clicking the segment directly opens Criterios, expands & scrolls to STYLE, and focuses it.
+      // Clicking a segment opens the table, marks STYLE and focuses the table.
       styleSegment.click();
       fixture.detectChanges();
       expect(component.criteriaOpen()).toBe(true);
-      expect(component.selectedCriterionId()).toBe('STYLE');
+      expect(component.markedCriterionId()).toBe('STYLE');
       expect(rowScrollSpy).toHaveBeenCalledTimes(1);
 
       const directRow = host.querySelector<HTMLTableRowElement>('tr[data-row-id="STYLE"]');
       expect(directRow).not.toBeNull();
       expect(directRow!.classList.contains('is-linked')).toBe(true);
-      expect(directRow!.classList.contains('is-open')).toBe(true);
-      expect(document.activeElement).toBe(
-        directRow!.querySelector<HTMLButtonElement>('button.row-toggle'),
-      );
+      expect(directRow!.classList.contains('is-open')).toBe(false);
+      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
 
       // Clicking a boost segment directly opens Boosts and focuses the boost entry.
       component.boostsOpen.set(false);
@@ -548,15 +576,14 @@ describe('ResultOutcomeComponent', () => {
       fixture.detectChanges();
 
       expect(component.criteriaOpen()).toBe(true);
-      expect(component.selectedCriterionId()).toBe('STYLE');
+      expect(component.markedCriterionId()).toBe('STYLE');
       expect(rowScrollSpy).toHaveBeenCalledTimes(3);
 
       const styleRow = host.querySelector<HTMLTableRowElement>('tr[data-row-id="STYLE"]');
       expect(styleRow).not.toBeNull();
       expect(styleRow!.classList.contains('is-linked')).toBe(true);
-      expect(styleRow!.classList.contains('is-open')).toBe(true);
-      const rowToggle = styleRow!.querySelector<HTMLButtonElement>('button.row-toggle');
-      expect(document.activeElement).toBe(rowToggle);
+      expect(styleRow!.classList.contains('is-open')).toBe(false);
+      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
     } finally {
       HTMLElement.prototype.scrollIntoView = originalScroll;
     }
@@ -810,7 +837,7 @@ describe('ResultOutcomeComponent', () => {
     expect(component.rewardFormula()).toBe('267 XP de criterios = 267 XP');
 
     const item = host.querySelector('.boost-list li.boost');
-    expect(item?.textContent).toContain('Elixir de Sabiduría');
+    expect(item?.textContent).toContain('Potenciador de XP');
     expect(item?.textContent).toContain('x6,7');
     expect(item?.textContent).toContain(
       'No sumó XP: ya alcanzaste el XP máximo del desafío. El ítem se consumió igual.',

@@ -797,6 +797,20 @@ describe('PracticalReviewPageComponent', () => {
           { item_instance_id: 'shield-1', item_effect: 'ABSORB_FAILURE' },
         ],
         consumed_item_ids: ['xp-1', 'coin-1'],
+        experience_breakdown: {
+          total_awarded: 100,
+          rows: [],
+          modifiers: [
+            { type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 2, bonus_xp: 20 },
+            {
+              type: 'ITEM_COINS_BOOST',
+              effect: 'BOOST_COINS',
+              multiplier: 3,
+              bonus_xp: 0,
+              bonus_coins: 30,
+            },
+          ],
+        },
       });
       expect(fixture.componentInstance.consumedItems()?.map(item => item.id)).toEqual([
         'xp-1',
@@ -806,6 +820,12 @@ describe('PracticalReviewPageComponent', () => {
         'xp-boost',
         'coins-boost',
       ]);
+      const boosts = fixture.componentInstance
+        .summaryXpBar()
+        .boosts.filter(boost => boost.kind === 'item');
+      expect(fixture.componentInstance.summaryConsumedItems()?.map(item => item.name)).toEqual(
+        boosts.map(boost => boost.name),
+      );
       http.expectNone(req => req.url.includes('/accounting/'));
       await answerDelivery();
       await answerSummary();
@@ -4894,7 +4914,7 @@ describe('PracticalReviewPageComponent', () => {
         'app-result-outcome tr[data-row-id="CORRECTNESS"] button.row-toggle',
       );
       expect(rowToggle).not.toBeNull();
-      expect(document.activeElement).toBe(rowToggle);
+      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
 
       flushReviewReads();
     });
@@ -4957,7 +4977,7 @@ describe('PracticalReviewPageComponent', () => {
         'app-result-outcome tr[data-row-id="CORRECTNESS"] button.row-toggle',
       );
       expect(rowToggle).not.toBeNull();
-      expect(document.activeElement).toBe(rowToggle);
+      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
 
       flushReviewReads();
     });

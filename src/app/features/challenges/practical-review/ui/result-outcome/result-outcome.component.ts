@@ -89,6 +89,7 @@ export class ResultOutcomeComponent {
 
   /** Draws the section of the AI-use evaluation, whose texts the host projects into it. */
   readonly aiEvaluation = input(false);
+  readonly teacherPreview = input(false);
   readonly aiOpen = signal(true);
   protected readonly help = PRACTICAL_REVIEW_HELP_TOPICS;
 
@@ -101,6 +102,30 @@ export class ResultOutcomeComponent {
   readonly coins = input<number | null>(null);
   readonly experienceBreakdown = input<MotorExperienceBreakdown | null>(null);
   readonly rectified = input(false);
+  readonly originalCriteriaTotal = computed(() => {
+    const result = this.breakdown();
+    if (!this.rectified() || result?.kind !== 'criteria' || this.maxScore() !== 100) return null;
+    const rows = result.rows.filter(row => row.state !== 'notApplicable' && row.weight !== 0);
+    if (
+      !rows.length ||
+      rows.some(row => row.state !== 'graded' || row.contribution === null || row.weight === null)
+    )
+      return null;
+    const weight = rows.reduce((total, row) => total + (row.weight ?? 0), 0);
+    if (Math.abs(weight - 100) > 0.1) return null;
+    return Math.round(rows.reduce((total, row) => total + (row.contribution ?? 0), 0) * 100) / 100;
+  });
+  readonly gradeAdjustment = computed(() => {
+    const original = this.originalCriteriaTotal();
+    const score = this.score();
+    if (original === null || score === null) return null;
+    const delta = Math.round((score - original) * 100) / 100;
+    return {
+      original: this.regional.number(original, '1.0-2'),
+      adjustment: `${delta > 0 ? '+' : ''}${this.regional.number(delta, '1.0-2')}`,
+      final: this.regional.number(score, '1.0-2'),
+    };
+  });
   readonly breakdownLoading = input(false);
   readonly breakdownFailed = input(false);
   readonly labelsLoading = input(false);
@@ -115,6 +140,7 @@ export class ResultOutcomeComponent {
   readonly retryLabels = output<void>();
 
   readonly selectedCriterionId = signal<string | null>(null);
+  readonly markedCriterionId = signal<string | null>(null);
   readonly activeBoostId = signal<string | null>(null);
   private readonly activeBoostRequest = signal<{ id: string; seq: number } | null>(null);
   readonly focusRowRequest = signal<{ id: string; seq: number } | null>(null);
@@ -138,6 +164,7 @@ export class ResultOutcomeComponent {
   private readonly attemptResetEffect = effect(() => {
     this.animationKey();
     this.selectedCriterionId.set(null);
+    this.markedCriterionId.set(null);
     this.activeBoostId.set(null);
     this.activeBoostRequest.set(null);
     this.focusRowRequest.set(null);
@@ -378,6 +405,7 @@ export class ResultOutcomeComponent {
     if (target.kind === 'boost') {
       this.boostsOpen.set(true);
       this.selectedCriterionId.set(null);
+      this.markedCriterionId.set(null);
       this.activeBoostId.set(target.id);
       this.activeBoostRequest.set({ id: target.id, seq: ++this.focusSeq });
       return;
@@ -385,12 +413,14 @@ export class ResultOutcomeComponent {
     this.criteriaOpen.set(true);
     this.activeBoostId.set(null);
     this.activeBoostRequest.set(null);
-    this.selectedCriterionId.set(target.id);
+    this.selectedCriterionId.set(null);
+    this.markedCriterionId.set(target.id);
     this.focusRowRequest.set({ id: target.id, seq: ++this.focusSeq });
   }
 
   onCriterionToggled(rowId: string | null): void {
     this.selectedCriterionId.set(rowId);
+    this.markedCriterionId.set(rowId);
   }
 
   private modifierLabel(modifier: ExperienceModifier): string {
@@ -415,6 +445,15 @@ export class ResultOutcomeComponent {
           });
         }
         return this.t('boosts.retryPenaltySimple');
+      }
+      case 'LIFE_LOSS_PENALTY':
+      case 'RECOVERY_PENALTY': {
+        const key = modifier.type === 'LIFE_LOSS_PENALTY' ? 'lifeLossPenalty' : 'recoveryPenalty';
+        return typeof modifier.penaltyPercent === 'number'
+          ? this.t(`boosts.${key}`, {
+              percent: this.regional.number(modifier.penaltyPercent, '1.0-2'),
+            })
+          : this.t(`boosts.${key}Simple`);
       }
       case 'DAILY_GOAL':
         return this.i18n.t('practicalReview.resultSummary.dailyGoalBonus', {

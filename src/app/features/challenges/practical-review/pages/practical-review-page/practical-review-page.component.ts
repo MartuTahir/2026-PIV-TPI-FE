@@ -138,10 +138,7 @@ import {
   isFixedPlanSummary,
 } from '../../data-access/grading-feedback.rules';
 import { LlmGradingRubricService } from '../../../practical-challenges/data-access/llm-grading-rubric.service';
-import {
-  GradingFeedbackComponent,
-  GradingFeedbackSave,
-} from '../../ui/grading-feedback/grading-feedback.component';
+import { GradingFeedbackSave } from '../../ui/grading-feedback/grading-feedback.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiUsageFeedbackComponent } from '../../ui/ai-usage-feedback/ai-usage-feedback.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
@@ -308,7 +305,6 @@ interface SummaryKpi {
     HelpHintComponent,
     AiEvaluationComponent,
     AiUsageFeedbackComponent,
-    GradingFeedbackComponent,
     ResultOutcomeComponent,
     XpBarComponent,
     FindingsListComponent,
@@ -1302,9 +1298,6 @@ export class PracticalReviewPageComponent {
   );
   readonly files = this.service.files(this.filesId);
   readonly diff = this.service.diff(this.diffId);
-  readonly feedbackFiles = this.service.files(() =>
-    this.isTeacher && this.gradingFeedback().draft ? this.projectId() : undefined,
-  );
 
   // ---- teacher only: the code review of the attempt (draft comments and published rounds) ----
   /**
@@ -2018,6 +2011,29 @@ export class PracticalReviewPageComponent {
           effect && Object.hasOwn(ITEM_RECAP_KINDS, effect)
             ? 'challengeItemRecap.itemNames.' + effect
             : 'challengeItemRecap.itemUsed',
+      };
+    });
+  });
+  readonly summaryConsumedItems = computed(() => {
+    const items = this.consumedItems();
+    if (!items) return null;
+    const reserved = this.current()?.reservedItems ?? [];
+    const boosts = this.summaryXpBar().boosts.filter(boost => boost.kind === 'item');
+    return items.map(item => {
+      const effect = reserved.find(entry => entry.itemInstanceId === item.id)?.itemEffect;
+      const icon =
+        effect === 'BOOST_XP' ? 'xp-boost' : effect === 'BOOST_COINS' ? 'coins-boost' : null;
+      if (!icon) return item;
+      const sameEffect = items.filter(other =>
+        reserved.some(entry => entry.itemInstanceId === other.id && entry.itemEffect === effect),
+      );
+      const matches = boosts.filter(boost => boost.icon === icon);
+      if (sameEffect.length !== 1 || matches.length !== 1) return item;
+      const boost = matches[0];
+      return {
+        ...item,
+        name: boost.name,
+        art: { kind: boost.icon, tier: boost.tier, variant: undefined },
       };
     });
   });
