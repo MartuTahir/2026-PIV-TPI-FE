@@ -11,6 +11,7 @@ const choice = (patch: Partial<ModelChoice> = {}): ModelChoice => ({
   ref: 'k1|m1',
   credentialId: 'k1',
   providerName: 'Mi Groq',
+  providerKey: 'openai-compatible',
   modelId: 'm1',
   kind: 'chat',
   deploymentId: null,
@@ -51,6 +52,15 @@ describe('personal key uses', () => {
     expect(admitsPersonalModel('practical_grader', choice({ modelId: 'm2' }), null, [])).toBe(true);
     // The list only rules the grader.
     expect(admitsPersonalModel('agent', choice({ modelId: 'm2' }), null, admitted)).toBe(true);
+  });
+
+  it('a model id admitted under another provider is not offered', () => {
+    const admitted = [{ providerKey: 'anthropic', modelId: 'm1' }];
+
+    expect(admitsPersonalModel('practical_grader', choice(), null, admitted)).toBe(false);
+    expect(
+      admitsPersonalModel('practical_grader', choice({ providerKey: 'anthropic' }), null, admitted),
+    ).toBe(true);
   });
 
   it('admitsToTheEvaluatorOnlyTheCalibratedModel', () => {

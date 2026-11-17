@@ -115,6 +115,8 @@ export interface ModelChoice {
   readonly ref: string;
   readonly credentialId: string;
   readonly providerName: string;
+  /** Protocol of the provider (`openai-compatible`...), which with `modelId` tells a model apart. */
+  readonly providerKey: string;
   readonly modelId: string;
   /** Unknown for platform models seen from a course (the course list does not say it). */
   readonly kind: ModelKind | null;
@@ -227,6 +229,7 @@ export function choicesOf(
       ref: choiceRef(card.id, model.modelId),
       credentialId: card.id,
       providerName: card.displayName,
+      providerKey: card.providerKey,
       modelId: model.modelId,
       kind: model.kind,
       deploymentId: model.id,
@@ -241,6 +244,7 @@ export function choicesOf(
         ref: choiceRef(card.id, model.modelId),
         credentialId: card.id,
         providerName: card.displayName,
+        providerKey: card.providerKey,
         modelId: model.modelId,
         kind: model.kind,
         deploymentId: null,

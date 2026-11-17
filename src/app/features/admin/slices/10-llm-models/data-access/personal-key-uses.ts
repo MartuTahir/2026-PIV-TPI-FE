@@ -2,7 +2,7 @@ import { map, Observable, of } from 'rxjs';
 
 import { MINE_SCOPE } from '../../09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersService } from '../../09-llm-providers/data-access/llm-providers.service';
-import { PracticalGraderModel } from './practical-grader-models.models';
+import { isAdmittedForGrading, PracticalGraderModel } from './practical-grader-models.models';
 import {
   CourseAssignment,
   CourseDeployment,
@@ -51,7 +51,7 @@ export function admitsPersonalModel(
 ): boolean {
   const fn = FUNCTION_OF_USE[use];
   if (use === 'practical_grader' && graderAdmitted.length > 0) {
-    return graderAdmitted.some(item => item.modelId === choice.modelId);
+    return isAdmittedForGrading(graderAdmitted, choice);
   }
   if (use === 'evaluator') {
     return evaluatorModelId !== null && choice.modelId === evaluatorModelId;
