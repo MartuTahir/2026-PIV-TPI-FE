@@ -1605,7 +1605,11 @@
         "generic": "The AI use of this attempt was not evaluated.",
         "withReason": "The AI use was not evaluated: {{ reason }}.",
         "reasons": {
-          "NO_CHAT": "the attempt had no conversation with the tutor"
+          "NO_CHAT": "the attempt had no conversation with the tutor",
+          "NO_USABLE_TUTOR_RESPONSE": "the tutor gave no responses that could be evaluated",
+          "AI_NOT_ALLOWED": "AI use was not allowed in this attempt",
+          "EVALUATION_FAILED": "the automatic evaluation could not be completed",
+          "EVALUATION_TIMED_OUT": "the evaluation took too long and was not completed"
         }
       },
       "title": "AI-use evaluation",

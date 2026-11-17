@@ -1605,7 +1605,11 @@
         "generic": "O uso de IA desta tentativa não foi avaliado.",
         "withReason": "O uso de IA não foi avaliado: {{ reason }}.",
         "reasons": {
-          "NO_CHAT": "a tentativa não teve conversa com o tutor"
+          "NO_CHAT": "a tentativa não teve conversa com o tutor",
+          "NO_USABLE_TUTOR_RESPONSE": "o tutor não deu respostas que pudessem ser avaliadas",
+          "AI_NOT_ALLOWED": "o uso de IA não era permitido nesta tentativa",
+          "EVALUATION_FAILED": "a avaliação automática não pôde ser concluída",
+          "EVALUATION_TIMED_OUT": "a avaliação demorou demais e não foi concluída"
         }
       },
       "title": "Avaliação do uso de IA",
