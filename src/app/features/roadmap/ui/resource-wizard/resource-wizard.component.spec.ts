@@ -32,7 +32,13 @@ describe('ResourceWizardComponent', () => {
   }
 
   function stepButtons(fixture: ComponentFixture<ResourceWizardComponent>): DebugElement[] {
-    return fixture.debugElement.queryAll(By.css('.stepper button'));
+    return fixture.debugElement.queryAll(By.css('.stepper generic-button'));
+  }
+
+  // The kit's GenericButton renders the native <button> inside its host: state classes and
+  // `aria-current` sit on the host, while `disabled` and `aria-expanded` sit on the native control.
+  function control(step: DebugElement): HTMLButtonElement {
+    return el(step).querySelector('button')!;
   }
 
   function nextButton(
@@ -49,16 +55,16 @@ describe('ResourceWizardComponent', () => {
     expect(steps).toHaveLength(3);
     expect(el(steps[0]).classList).toContain('active');
     expect(el(steps[0]).getAttribute('aria-current')).toBe('step');
-    expect((el(steps[1]) as HTMLButtonElement).disabled).toBe(true);
-    expect((el(steps[2]) as HTMLButtonElement).disabled).toBe(true);
+    expect(control(steps[1]).disabled).toBe(true);
+    expect(control(steps[2]).disabled).toBe(true);
   });
 
-  it('draws the steps as plain tabs, not as boxed kit buttons', async () => {
+  it('draws each step with the kit ghost button and the step styling on its host', async () => {
     const fixture = await create();
     const steps = stepButtons(fixture);
     steps.forEach(step => {
-      expect(el(step).classList).not.toContain('tpi-btn');
       expect(el(step).classList).toContain('step');
+      expect(control(step).classList).toContain('tpi-btn-ghost');
     });
     expect(el(steps[0]).querySelector('.num')?.textContent?.trim()).toBe('1');
   });
@@ -115,7 +121,7 @@ describe('ResourceWizardComponent', () => {
     expect(state.step()).toBe(2);
     const steps = stepButtons(fixture);
     expect(el(steps[1]).classList).toContain('active');
-    expect((el(steps[1]) as HTMLButtonElement).disabled).toBe(false);
+    expect(control(steps[1]).disabled).toBe(false);
     expect(el(fixture.debugElement).textContent).toContain('resourceWizard.availability.question');
   });
 

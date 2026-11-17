@@ -93,7 +93,8 @@ describe('ResourceWizardComponent: the batch', () => {
     fixture.componentInstance.batch.add();
     fixture.detectChanges();
     const list = el(fixture.debugElement.query(By.css('.resource-list')));
-    const toggle = el(fixture.debugElement.query(By.css('.list-toggle')));
+    // aria-expanded lives on the native control inside the kit button; a click there bubbles to the host.
+    const toggle = el(fixture.debugElement.query(By.css('.list-toggle button')));
 
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     toggle.click();
