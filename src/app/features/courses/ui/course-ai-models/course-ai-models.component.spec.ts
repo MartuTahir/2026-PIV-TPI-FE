@@ -211,6 +211,24 @@ describe('CourseAiModelsComponent', () => {
     expect(summary('MODERATOR')).toEqual(['GLOBAL', 'Modelo de la organización', null, false]);
   });
 
+  it('does not show the organization model when the function is off or requires a key without fallback', () => {
+    const models = render();
+    for (const mode of ['OFF', 'TEACHER_KEY_ONLY']) {
+      fixture.componentRef.setInput('aiFunctions', [
+        {
+          function: 'TUTOR',
+          effectiveMode: mode,
+          effectiveStatus: 'UNAVAILABLE',
+          fallback: { enabled: false },
+        },
+      ]);
+      fixture.detectChanges();
+      const tutor = models.cards().find(card => card.spec.key === 'TUTOR')!.state;
+      expect(tutor.currentModel).not.toBe('gpt-oss-120b');
+      expect(tutor.currentProvider).toBeNull();
+    }
+  });
+
   it('aTutorWithATeachersPersonalKeySaysSo', () => {
     const models = render();
     fixture.componentRef.setInput('activations', [

@@ -37,6 +37,7 @@
 
 <app-course-ai-models
   [assignments]="assignments.value()"
+  [aiFunctions]="aiFunctionsFailed() ? [] : aiFunctions.value()"
   [deployments]="deployments.value()"
   [activations]="activations.value()"
   [drawerExtras]="extras()"

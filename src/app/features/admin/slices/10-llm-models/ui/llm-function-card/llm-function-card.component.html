@@ -54,12 +54,13 @@
             <!-- The card itself opens the drawer: this tag only says who answers. -->
             <generic-badge [tone]="course()?.keyOwner ? 'primary' : 'neutral'" size="sm">
               {{
-                (course()?.keyOwner === 'mine'
-                  ? 'admin.llm.functions.byMyKey'
-                  : course()?.keyOwner === 'other'
-                    ? 'admin.llm.functions.byOtherKey'
-                    : 'admin.llm.functions.originPlatform'
-                ) | t
+                course()?.policyLabel ||
+                  ((course()?.keyOwner === 'mine'
+                    ? 'admin.llm.functions.byMyKey'
+                    : course()?.keyOwner === 'other'
+                      ? 'admin.llm.functions.byOtherKey'
+                      : 'admin.llm.functions.originPlatform'
+                  ) | t)
               }}
             </generic-badge>
           }

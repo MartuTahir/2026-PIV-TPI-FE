@@ -33,6 +33,7 @@ import {
   PersonalKeyActivation,
   PersonalKeyUse,
 } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
+import { CourseAiFunction } from '../../data-access/personal-key-row.models';
 import { EvaluatorSlot } from '../../../admin/slices/10-llm-models/data-access/evaluator-slots';
 import { FUNCTION_OF_USE } from '../../../admin/slices/10-llm-models/data-access/personal-key-uses';
 import {
@@ -108,6 +109,7 @@ export class CourseAiModelsComponent {
   private readonly injector = inject(Injector);
 
   readonly assignments = input.required<readonly CourseAssignment[]>();
+  readonly aiFunctions = input<readonly CourseAiFunction[]>([]);
   readonly deployments = input<readonly CourseDeployment[]>([]);
   /** The personal keys turned on in the course (the teacher's own, or whoever runs the tutor). */
   readonly activations = input<readonly PersonalKeyActivation[]>([]);
@@ -198,7 +200,29 @@ export class CourseAiModelsComponent {
   }
 
   private stateOf(fn: LlmFunction): CourseFunctionState {
+    const policy = this.aiFunctions().find(item => item.function === fn);
     const personal = this.personalKeyOf(fn);
+    if (
+      policy?.effectiveMode === 'OFF' ||
+      (policy?.effectiveMode === 'TEACHER_KEY_ONLY' && !policy.fallback.enabled && !personal)
+    ) {
+      return {
+        source: 'GLOBAL',
+        pending: false,
+        currentLabel: '',
+        currentProvider: null,
+        currentModel: this.i18n.t(
+          policy.effectiveMode === 'OFF'
+            ? 'courses.aiPolicy.status.off'
+            : 'courses.aiPolicy.status.requiresKey',
+        ),
+        policyLabel: this.i18n.t(
+          policy.effectiveMode === 'OFF'
+            ? 'courses.aiPolicy.status.off'
+            : 'courses.aiPolicy.status.requiresKey',
+        ),
+      };
+    }
     const assignment = this.assignments().find(item => item.function === fn);
     const pending = assignment?.activationState === 'PENDING_CALIBRATION';
     if (personal) {

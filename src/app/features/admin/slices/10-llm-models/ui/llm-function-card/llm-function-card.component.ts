@@ -97,6 +97,7 @@ const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TO
 /** How a course stands on a function, for the course variant of the card. */
 export interface CourseFunctionState {
   readonly source: 'COURSE' | 'GLOBAL';
+  readonly policyLabel?: string;
   readonly pending: boolean;
   /** What the course uses today, readable ("Groq · llama-3.3-70b-versatile"). */
   readonly currentLabel: string;
