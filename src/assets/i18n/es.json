@@ -864,7 +864,12 @@
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Una sección no puede exigir a la que la contiene ni a una de sus subsecciones.",
       "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "Retiraste tu oferta, ya no podés pujar en esta subasta.",
       "MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS": "Todavía estamos procesando una operación con tu oferta. Probá de nuevo en unos instantes.",
-      "LLM_MODEL_NOT_ASSIGNED": "Tu organización no tiene IA configurada para esta función. Pedile a un administrador que cargue la clave de un proveedor y elija un modelo."
+      "LLM_MODEL_NOT_ASSIGNED": "Tu organización no tiene IA configurada para esta función. Pedile a un administrador que cargue la clave de un proveedor y elija un modelo.",
+      "NOT_AN_EXIT_CLASS": "Esta clase no usa QR de salida.",
+      "PASS_NOT_FOUND": "Este pase no es de esta clase.",
+      "PAIRING_CODE_INVALID": "El código venció o ya se usó. Pedile al profe uno nuevo.",
+      "SCANNER_NOT_ENABLED": "Este celular no está habilitado para escanear pases.",
+      "SCANNER_NOT_FOUND": "Ese celular ya no está habilitado."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -23023,6 +23028,12 @@
           "labelHint": "Por ejemplo, «Antes del descanso» o «Después del descanso».",
           "continue": "Usar la existente",
           "createAnother": "Crear clase"
+        },
+        "qrExit": {
+          "title": "QR de salida",
+          "body": "Cada alumno muestra su pase desde la app. Vos o tus ayudantes lo escanean al salir y recién ahí queda presente.",
+          "action": "Iniciar clase con QR de salida",
+          "opening": "Abriendo clase…"
         }
       },
       "observation": {
@@ -23355,7 +23366,103 @@
         "expiredBody": "Volvé a escanear el QR del proyector.",
         "errorTitle": "No pudimos registrar tu asistencia"
       },
-      "description": "Registrá y consultá la asistencia del curso."
+      "description": "Registrá y consultá la asistencia del curso.",
+      "exit": {
+        "tabPanel": "Panel del docente",
+        "tabProjector": "Vista del proyector",
+        "close": "Cerrar clase",
+        "reopen": "Reabrir clase",
+        "closedToast": "Clase cerrada",
+        "reopenedToast": "Clase reabierta",
+        "closeConfirm": {
+          "title": "¿Cerrar la clase?",
+          "body": "Los alumnos ya no van a poder pedir su pase y los celulares van a dejar de dar presente hasta que la reabras.",
+          "confirm": "Cerrar clase"
+        },
+        "loadErrorTitle": "No pudimos abrir la clase",
+        "loadErrorBody": "Volvé al inicio de asistencia e intentá de nuevo.",
+        "progress": {
+          "title": "Salida",
+          "issued": "Con pase",
+          "redeemed": "Salieron",
+          "pendingTitle": "Todavía no pasaron por la salida ({{ count }})",
+          "noPendingTitle": "Nadie espera para salir",
+          "noPendingBody": "Cuando un alumno pida su pase, aparece acá hasta que lo escaneen."
+        },
+        "scanners": {
+          "title": "Celulares para escanear",
+          "hint": "Vos y tus ayudantes pueden escanear los pases desde el celular. Habilitá uno por persona.",
+          "enable": "Habilitar un celular",
+          "enabling": "Generando código…",
+          "useThisDevice": "Escanear con este dispositivo",
+          "codeTitle": "Escanealo con el celular que vas a habilitar",
+          "codeWarning": "No lo proyectes: sirve para un solo celular.",
+          "codeAlt": "Código para habilitar un celular",
+          "expiresIn": "Vence en {{ seconds }} s",
+          "phone": "Celular {{ number }}",
+          "statuses": {
+            "PENDING": "Esperando que lo escaneen",
+            "ENABLED": "Habilitado",
+            "EXPIRED": "Venció sin usarse",
+            "REVOKED": "Quitado"
+          },
+          "remove": "Quitar",
+          "removedToast": "Celular {{ number }} quitado",
+          "empty": "Todavía no habilitaste ningún celular.",
+          "closedNotice": "Reabrí la clase para habilitar celulares."
+        },
+        "projector": {
+          "title": "Escaneá para ver tu pase de salida",
+          "body": "Abrilo con tu cuenta de la app y mostrale el pase al profe cuando salgas.",
+          "codeAlt": "Código para ver el pase de salida",
+          "issued": "con pase",
+          "redeemed": "salieron",
+          "closedTitle": "La clase está cerrada",
+          "closedBody": "Reabrila para que los alumnos vuelvan a pedir su pase."
+        },
+        "manualMark": "Marcar a mano",
+        "manualHint": "¿Alguien no tiene celular o se le apagó? Marcalo con «Marcar a mano», antes o después de cerrar la clase."
+      },
+      "exitPass": {
+        "title": "Tu pase de salida",
+        "loginBody": "Iniciá sesión para ver tu pase de salida.",
+        "login": "Iniciar sesión",
+        "body": "Mostráselo al profe o a un ayudante cuando salgas del aula.",
+        "codeAlt": "Pase de salida de {{ name }}",
+        "keepOpen": "Dejá esta pantalla abierta: cuando lo escaneen vas a ver tu asistencia registrada.",
+        "registered": "Asistencia registrada",
+        "closedBody": "La clase está cerrada: si no te escanearon, hablá con el profe.",
+        "errorTitle": "No pudimos mostrar tu pase",
+        "missingOrganization": "No pudimos saber de qué institución es esta clase. Volvé a escanear el código."
+      },
+      "scanner": {
+        "title": "Escanear pases de salida",
+        "phoneLine": "Celular {{ number }} · {{ classLine }}",
+        "notEnabledTitle": "Este celular no está habilitado",
+        "notEnabledBody": "Pedile al profe que te muestre el código desde su computadora y escanealo con la cámara.",
+        "startCamera": "Abrir la cámara",
+        "stopCamera": "Pausar la cámara",
+        "cameraHint": "Apuntá al pase que te muestra el alumno.",
+        "unsupported": "Este navegador no puede leer códigos desde acá. Escaneá cada pase con la cámara del celular: se va a abrir en esta misma pantalla.",
+        "cameraDenied": "No pudimos usar la cámara. Revisá los permisos del navegador o escaneá con la cámara del celular.",
+        "notAPass": "Ese código no es un pase de salida.",
+        "checkPerson": "Comprobá que sea la persona que tenés enfrente.",
+        "studentNumber": "Legajo {{ number }}",
+        "redeem": "Dar presente",
+        "redeeming": "Registrando…",
+        "cancel": "Cancelar",
+        "registered": "{{ name }} quedó presente",
+        "next": "Escanear el siguiente",
+        "closedTitle": "La clase está cerrada",
+        "closedBody": "El profe tiene que reabrirla para seguir tomando la salida.",
+        "errorTitle": "No pudimos leer el pase",
+        "unknownStudent": "Alumno sin nombre",
+        "errors": {
+          "ATTENDANCE_ALREADY_SET": "Este alumno ya tiene otro estado en la clase. El profe lo puede cambiar desde la lista.",
+          "CLASS_CLOSED": "La clase está cerrada. El profe tiene que reabrirla para seguir.",
+          "NOT_IN_ROSTER": "El alumno ya no está habilitado en este curso."
+        }
+      }
     },
     "harbor": {
       "title": "Muelle del archipiélago",

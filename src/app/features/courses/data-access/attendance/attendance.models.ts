@@ -8,8 +8,11 @@ export type AttendanceEntryMode = 'KEYS' | 'CHECKS';
 /** How the absence alert threshold is read. */
 export type AbsenceThresholdType = 'COUNT' | 'PERCENT';
 
-/** How a class takes attendance. */
-export type AttendanceMethod = 'MANUAL' | 'QR';
+/**
+ * How a class takes attendance. In a `QR_EXIT` class each logged-in student shows a personal exit
+ * pass and the professor, or a phone the professor enabled, scans it to set them present.
+ */
+export type AttendanceMethod = 'MANUAL' | 'QR' | 'QR_EXIT';
 
 /** Whether a class is open. */
 export type AttendanceClassStatus = 'OPEN' | 'CLOSED';

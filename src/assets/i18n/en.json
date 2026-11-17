@@ -864,7 +864,12 @@
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections.",
       "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction.",
       "MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS": "We are still processing an operation with your bid. Try again in a few moments.",
-      "LLM_MODEL_NOT_ASSIGNED": "Your organization has no AI configured for this feature. Ask an administrator to add a provider key and choose a model."
+      "LLM_MODEL_NOT_ASSIGNED": "Your organization has no AI configured for this feature. Ask an administrator to add a provider key and choose a model.",
+      "NOT_AN_EXIT_CLASS": "This class does not use an exit QR.",
+      "PASS_NOT_FOUND": "This pass does not belong to this class.",
+      "PAIRING_CODE_INVALID": "The code expired or was already used. Ask the professor for a new one.",
+      "SCANNER_NOT_ENABLED": "This phone is not enabled to scan passes.",
+      "SCANNER_NOT_FOUND": "That phone is no longer enabled."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -23023,6 +23028,12 @@
           "labelHint": "For example, “Before the break” or “After the break”.",
           "continue": "Use the existing one",
           "createAnother": "Create class"
+        },
+        "qrExit": {
+          "title": "Exit QR",
+          "body": "Each student shows their pass from the app. You or your assistants scan it at the door, and only then they are present.",
+          "action": "Start class with exit QR",
+          "opening": "Opening class…"
         }
       },
       "observation": {
@@ -23355,7 +23366,103 @@
         "expiredBody": "Scan the QR on the projector again.",
         "errorTitle": "We could not register your attendance"
       },
-      "description": "Record and review the course attendance."
+      "description": "Record and review the course attendance.",
+      "exit": {
+        "tabPanel": "Professor panel",
+        "tabProjector": "Projector view",
+        "close": "Close class",
+        "reopen": "Reopen class",
+        "closedToast": "Class closed",
+        "reopenedToast": "Class reopened",
+        "closeConfirm": {
+          "title": "Close the class?",
+          "body": "Students will no longer get their pass and the phones will stop setting attendance until you reopen it.",
+          "confirm": "Close class"
+        },
+        "loadErrorTitle": "We could not open the class",
+        "loadErrorBody": "Go back to the attendance start and try again.",
+        "progress": {
+          "title": "Exit",
+          "issued": "With a pass",
+          "redeemed": "Left",
+          "pendingTitle": "Not through the exit yet ({{ count }})",
+          "noPendingTitle": "Nobody is waiting to leave",
+          "noPendingBody": "When a student asks for their pass, they show up here until it is scanned."
+        },
+        "scanners": {
+          "title": "Phones that scan",
+          "hint": "You and your assistants can scan the passes from a phone. Enable one per person.",
+          "enable": "Enable a phone",
+          "enabling": "Creating code…",
+          "useThisDevice": "Scan with this device",
+          "codeTitle": "Scan it with the phone you are enabling",
+          "codeWarning": "Don't project it: it works for one phone only.",
+          "codeAlt": "Code that enables a phone",
+          "expiresIn": "Expires in {{ seconds }} s",
+          "phone": "Phone {{ number }}",
+          "statuses": {
+            "PENDING": "Waiting to be scanned",
+            "ENABLED": "Enabled",
+            "EXPIRED": "Expired unused",
+            "REVOKED": "Removed"
+          },
+          "remove": "Remove",
+          "removedToast": "Phone {{ number }} removed",
+          "empty": "You have not enabled any phone yet.",
+          "closedNotice": "Reopen the class to enable phones."
+        },
+        "projector": {
+          "title": "Scan to see your exit pass",
+          "body": "Open it with your app account and show the pass to the professor when you leave.",
+          "codeAlt": "Code to see the exit pass",
+          "issued": "with a pass",
+          "redeemed": "left",
+          "closedTitle": "The class is closed",
+          "closedBody": "Reopen it so students can ask for their pass again."
+        },
+        "manualMark": "Mark by hand",
+        "manualHint": "Someone has no phone or it ran out of battery? Mark them with «Mark by hand», before or after closing the class."
+      },
+      "exitPass": {
+        "title": "Your exit pass",
+        "loginBody": "Sign in to see your exit pass.",
+        "login": "Sign in",
+        "body": "Show it to the professor or an assistant when you leave the classroom.",
+        "codeAlt": "Exit pass of {{ name }}",
+        "keepOpen": "Keep this screen open: once it is scanned you will see your attendance registered.",
+        "registered": "Attendance registered",
+        "closedBody": "The class is closed: if nobody scanned you, talk to the professor.",
+        "errorTitle": "We could not show your pass",
+        "missingOrganization": "We could not tell which institution this class belongs to. Scan the code again."
+      },
+      "scanner": {
+        "title": "Scan exit passes",
+        "phoneLine": "Phone {{ number }} · {{ classLine }}",
+        "notEnabledTitle": "This phone is not enabled",
+        "notEnabledBody": "Ask the professor to show you the code on their computer and scan it with the camera.",
+        "startCamera": "Open the camera",
+        "stopCamera": "Pause the camera",
+        "cameraHint": "Point at the pass the student shows you.",
+        "unsupported": "This browser cannot read codes here. Scan each pass with the phone camera: it will open on this same screen.",
+        "cameraDenied": "We could not use the camera. Check the browser permissions or scan with the phone camera.",
+        "notAPass": "That code is not an exit pass.",
+        "checkPerson": "Check this is the person in front of you.",
+        "studentNumber": "Student number {{ number }}",
+        "redeem": "Set present",
+        "redeeming": "Registering…",
+        "cancel": "Cancel",
+        "registered": "{{ name }} is present",
+        "next": "Scan the next one",
+        "closedTitle": "The class is closed",
+        "closedBody": "The professor has to reopen it to keep taking the exit.",
+        "errorTitle": "We could not read the pass",
+        "unknownStudent": "Student without a name",
+        "errors": {
+          "ATTENDANCE_ALREADY_SET": "This student already has another status in the class. The professor can change it from the list.",
+          "CLASS_CLOSED": "The class is closed. The professor has to reopen it to continue.",
+          "NOT_IN_ROSTER": "The student is no longer enabled in this course."
+        }
+      }
     },
     "harbor": {
       "title": "Archipelago harbor",
