@@ -88,6 +88,7 @@ const fileRequest = vi.fn((): Observable<Blob> => of(new Blob(['%PDF'])));
 const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
 
 interface Internals {
+  downloading: WritableSignal<boolean>;
   uploadOpen: WritableSignal<boolean>;
   uploadAudience: WritableSignal<HelpManualAudience>;
   uploadError: WritableSignal<string | null>;
@@ -315,6 +316,28 @@ describe('HelpManualsPageComponent', () => {
     const instance = internals();
     instance.retry();
     expect(resource.reload).toHaveBeenCalled();
+  });
+
+  it('keeps read actions available while a new version indexes', () => {
+    manualsValue([
+      markdownManual('STUDENT'),
+      indexingManual('STUDENT'),
+      sampleManual('STUDENT', { status: 'FAILED' }),
+    ]);
+    const dropdown = root().querySelector<HTMLButtonElement>('generic-dropdown button')!;
+    expect(dropdown.disabled).toBe(false);
+    const row = { audience: 'STUDENT' as const, indexing: true, hasFile: true, isMarkdown: true };
+    const items = internals().menuItems(row);
+    expect(items.find(item => item.id === 'downloadMarkdown')?.disabled).toBe(false);
+    expect(items.find(item => item.id === 'viewReport')?.disabled).not.toBe(true);
+    expect(items.find(item => item.id === 'update')?.disabled).toBe(true);
+    expect(items.find(item => item.id === 'discard')?.disabled).toBe(true);
+    internals().downloading.set(true);
+    expect(
+      internals()
+        .menuItems(row)
+        .find(item => item.id === 'downloadMarkdown')?.disabled,
+    ).toBe(true);
   });
 
   it('shows the indexing of a new version next to the active one', () => {
