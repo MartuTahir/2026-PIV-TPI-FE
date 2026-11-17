@@ -88,6 +88,7 @@ const fileRequest = vi.fn((): Observable<Blob> => of(new Blob(['%PDF'])));
 const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
 
 interface Internals {
+  onViewChange: (view: 'list' | 'cards') => void;
   downloading: WritableSignal<boolean>;
   uploadOpen: WritableSignal<boolean>;
   uploadAudience: WritableSignal<HelpManualAudience>;
@@ -338,6 +339,26 @@ describe('HelpManualsPageComponent', () => {
         .menuItems(row)
         .find(item => item.id === 'downloadMarkdown')?.disabled,
     ).toBe(true);
+  });
+
+  it('shows a failure badge alongside the active status in both views without duplicating failed status', () => {
+    const failed = sampleManual('STUDENT', {
+      status: 'FAILED',
+      failureReason: 'Invalid structure',
+    });
+    manualsValue([sampleManual('STUDENT'), failed]);
+    for (const view of ['cards', 'list'] as const) {
+      internals().onViewChange(view);
+      fixture.detectChanges();
+      const statuses = root().querySelector('.status-cell')!;
+      expect(statuses.textContent).toContain('Activo');
+      expect(statuses.textContent).toContain('Error');
+      manualsValue([failed]);
+      expect(root().querySelector('.status-cell')!.querySelectorAll('generic-badge').length).toBe(
+        1,
+      );
+      manualsValue([sampleManual('STUDENT'), failed]);
+    }
   });
 
   it('shows the indexing of a new version next to the active one', () => {

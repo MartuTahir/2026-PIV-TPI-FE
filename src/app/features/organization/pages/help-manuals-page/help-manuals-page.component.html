@@ -73,6 +73,11 @@
         <ng-template genericTableCell="status" let-row>
           <div class="status-cell">
             <generic-badge [tone]="row['statusTone']">{{ row['statusLabel'] }}</generic-badge>
+            @if (row['statusTone'] === 'success' && row['failureHint']) {
+              <generic-badge tone="danger">
+                {{ 'organization.helpManuals.status.failed' | t }}
+              </generic-badge>
+            }
           </div>
         </ng-template>
         <ng-template genericTableCell="file" let-row>
@@ -112,9 +117,16 @@
                   <div class="audience-cell">
                     <h3 class="audience-name">{{ row['audienceName'] }}</h3>
                   </div>
-                  <generic-badge [tone]="$any(row['statusTone'])">
-                    {{ row['statusLabel'] }}
-                  </generic-badge>
+                  <div class="status-cell">
+                    <generic-badge [tone]="$any(row['statusTone'])">
+                      {{ row['statusLabel'] }}
+                    </generic-badge>
+                    @if (row['statusTone'] === 'success' && row['failureHint']) {
+                      <generic-badge tone="danger">
+                        {{ 'organization.helpManuals.status.failed' | t }}
+                      </generic-badge>
+                    }
+                  </div>
                 </div>
                 <dl class="card-facts">
                   <div>
