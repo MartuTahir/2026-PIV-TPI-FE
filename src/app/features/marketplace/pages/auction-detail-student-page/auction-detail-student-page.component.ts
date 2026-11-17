@@ -28,6 +28,7 @@ import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
+import { auctionView } from '../../data-access/auction-bid-rules';
 import { auctionStage } from '../../data-access/auction-stage';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
@@ -174,7 +175,7 @@ const WITHDRAW_SUCCESS_DETAIL_KEYS = {
                   [now]="now()"
                   [myBid]="ownBidSummary()"
                   [ranking]="ranking()"
-                  [flash]="changeFlash.active()"
+                  [flash]="flash()"
                 />
               </generic-card>
             </div>
@@ -185,7 +186,7 @@ const WITHDRAW_SUCCESS_DETAIL_KEYS = {
                   variant="clock"
                   [auction]="a"
                   [now]="now()"
-                  [attr.data-flash]="changeFlash.active().has('status') ? 'true' : null"
+                  [attr.data-flash]="flash().has('status') ? 'true' : null"
                 >
                   <p class="span">{{ spanText() }}</p>
                 </app-auction-time>
@@ -200,7 +201,7 @@ const WITHDRAW_SUCCESS_DETAIL_KEYS = {
                   [isSubmitting]="submitting()"
                   [isExcluded]="isExcluded()"
                   [isRefundPending]="rebidBlockedUntilRefund()"
-                  [flash]="changeFlash.active()"
+                  [flash]="flash()"
                   (bid)="placeBid($event)"
                   (withdraw)="requestWithdraw()"
                 />
@@ -382,52 +383,75 @@ export class AuctionDetailStudentPageComponent {
    */
   private backgroundRead = false;
 
-  /**
-   * The student's place among the bidders, as far as the screen knows it: from the ranking when the
-   * server tells positions, otherwise first (1) or not (`null`) by the own bid against the leader.
-   */
-  private readonly place = computed((): number | null => {
-    const ranking = this.ranking();
-    if (ranking && ranking.totalBidders !== null) return ranking.myPosition;
-    const auction = this.auction();
-    const mine = this.myBidAmount();
-    if (auction?.mode !== 'VISIBLE' || auction.bestBid == null || mine === undefined) return null;
-    return mine >= auction.bestBid ? 1 : null;
-  });
+  private readonly auctionScope = (): string => `${this.courseId()}/${this.auctionId()}`;
 
-  /**
-   * What a background read may change on this screen: the leading bid (bid panel), the student's
-   * standing (ranking banner), the top row of the ranking and the status (clock card).
-   */
-  protected readonly changeFlash = createMarketChangeFlash<string>({
-    // Whether the ranking could be read is part of the scope: a read that fails (or recovers)
-    // switches `place` between the ranking and the own-bid fallback, which is not a change made by
-    // anyone, so it must not flash nor announce "outbid". A ranking that never loads still flashes.
-    scope: () =>
-      `${this.courseId()}/${this.auctionId()}/${this.ranking() === undefined ? 'fallback' : 'ranking'}`,
+  private readonly detailFlash = createMarketChangeFlash<string>({
+    scope: this.auctionScope,
     fromBackground: () => this.backgroundRead,
     snapshot: () => {
       const auction = this.auction();
-      if (!auction) return null;
-      const ranking = this.ranking();
-      const top = ranking?.entries[0];
-      return new Map<string, FlashValue>([
-        ['leader', auction.bestBid ?? null],
-        ['status', auction.status],
-        ['standing', `${this.place() ?? '-'}/${ranking?.totalBidders ?? '-'}`],
-        ['top', top ? `${top.displayName ?? ''}:${top.amount}` : null],
-        ['place', this.place()],
-      ]);
-    },
-    changed: (keys, previous, next) => {
-      if (keys.includes('place')) {
-        this.announcePlace(
-          previous.get('place') as number | null,
-          next.get('place') as number | null,
-        );
-      }
+      return auction
+        ? new Map<string, FlashValue>([
+            ['leader', auction.bestBid],
+            ['status', auction.status],
+          ])
+        : null;
     },
   });
+
+  /** A missing detail can recover; only a known private phase or ranking hides standings. */
+  private readonly rankSource = computed(() => {
+    const auction = this.auction();
+    if (auction && auctionView(auction, this.now()) !== 'VISIBLE') return 'private';
+    const ranking = this.ranking();
+    if (!ranking) return 'fallback';
+    return ranking.mode === 'VISIBLE' && ranking.totalBidders !== null ? 'ranking' : 'private';
+  });
+
+  /** Compare a reported position only with another position from the same source. */
+  private readonly standing = computed(() => {
+    const auction = this.auction();
+    if (!auction || this.rankSource() === 'private') return null;
+    const ranking = this.ranking();
+    if (ranking) {
+      const top = ranking.entries[0];
+      return {
+        place: ranking.myPosition,
+        total: ranking.totalBidders,
+        leader: top?.position === 1 ? top.amount : null,
+        top: top ? `${top.displayName ?? ''}:${top.amount}` : null,
+      };
+    }
+    const mine = this.myBidAmount();
+    if (auction.bestBid == null || mine === undefined) return null;
+    return {
+      place: mine >= auction.bestBid ? 1 : ('outbid' as const),
+      total: null,
+      leader: auction.bestBid,
+      top: null,
+    };
+  });
+
+  private readonly rankFlash = createMarketChangeFlash<string>({
+    scope: () => `${this.auctionScope()}/${this.rankSource()}`,
+    fromBackground: () => this.backgroundRead,
+    snapshot: () => {
+      const standing = this.standing();
+      if (!standing) return null;
+      return new Map<string, FlashValue>([
+        ['standing', `${standing.place}/${standing.total}`],
+        ['top', standing.top],
+        ['place', standing.place],
+      ]);
+    },
+    changed: (keys, previous) => {
+      if (keys.includes('place')) this.announcePlace(previous.get('place') === 1);
+    },
+  });
+
+  protected readonly flash = computed(
+    () => new Set([...this.detailFlash.active(), ...this.rankFlash.active()]),
+  );
 
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
@@ -488,23 +512,22 @@ export class AuctionDetailStudentPageComponent {
    * A rank change is told to screen readers too, politely and once per change (accessibility skill
    * §2.3): losing or taking back the first place, or moving to another place.
    */
-  private announcePlace(previous: number | null, next: number | null): void {
+  private announcePlace(wasLeading: boolean): void {
+    const standing = this.standing();
+    if (standing?.place == null) return;
+    const { place, total, leader } = standing;
     let message = '';
-    if (previous === 1 && next !== 1) {
-      const leader = this.auction()?.bestBid;
+    if (wasLeading && place !== 1) {
       message =
         leader == null
           ? this.i18n.t(KEY + 'ranking.banner.OUTBID')
           : this.i18n.t(KEY + 'ranking.announce.outbid', {
               n: formatCoinAmount(this.i18n, leader),
             });
-    } else if (next === 1) {
+    } else if (place === 1) {
       message = this.i18n.t(KEY + 'ranking.announce.leading');
-    } else if (next !== null) {
-      const total = this.ranking()?.totalBidders;
-      if (total != null) {
-        message = this.i18n.t(KEY + 'ranking.announce.position', { position: next, total });
-      }
+    } else if (typeof place === 'number' && total !== null) {
+      message = this.i18n.t(KEY + 'ranking.announce.position', { position: place, total });
     }
     if (message) void this.announcer.announce(message, 'polite');
   }

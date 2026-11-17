@@ -621,8 +621,8 @@ export class AuctionDetailManagePageComponent {
     includeAdded: true,
     holdMs: NEW_BID_MARK_MS,
     snapshot: () => {
+      if (!this.bids.hasValue()) return null;
       const page = this.bids.value();
-      if (this.bids.error() || !page) return null;
       return new Map<string, FlashValue>(page.content.map(bid => [String(bid.bidId), true]));
     },
   });

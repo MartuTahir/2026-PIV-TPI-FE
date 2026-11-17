@@ -135,6 +135,24 @@ describe('createMarketChangeFlash', () => {
     expect(flash.active().size).toBe(0);
   });
 
+  it('clears active keys and their timers when a new auction starts loading', () => {
+    const flash = create();
+    show([['bid', 50]]);
+    show([['bid', 65]]);
+    vi.advanceTimersByTime(500);
+    scope.set('auction-2');
+    show(null);
+    expect(flash.active().size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    show([['bid', 100]]);
+    expect(flash.active().size).toBe(0);
+    show([['bid', 120]]);
+    vi.advanceTimersByTime(CHANGE_FLASH_MS - 500);
+    expect(flash.active().has('bid')).toBe(true);
+    vi.advanceTimersByTime(500);
+    expect(flash.active().size).toBe(0);
+  });
+
   it('keeps comparing with the last data while there is none to show', () => {
     const flash = create();
     show([['bid', 50]]);

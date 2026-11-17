@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -448,9 +449,18 @@ export class AuctionsManagePageComponent {
   private readonly modeParam = (): AuctionMode | undefined =>
     AUCTION_MODES.find(mode => mode === this.modeFilter());
 
+  private readonly filtersKey = computed(() =>
+    JSON.stringify([
+      this.course(),
+      this.statusParam(),
+      this.modeParam(),
+      this.appliedSearch(),
+      this.sort(),
+      this.pageSize(),
+    ]),
+  );
   readonly requestedPage = linkedSignal({
-    source: () =>
-      `${this.courseId()}|${this.statusFilter()}|${this.modeFilter()}|${this.appliedSearch()}|${this.sort()}|${this.pageSize()}`,
+    source: this.filtersKey,
     computation: () => 0,
   });
 
@@ -571,20 +581,27 @@ export class AuctionsManagePageComponent {
     );
   });
 
-  /** The reads in flight come from the poll, not from a command or a retry of the professor. */
-  private backgroundRead = false;
+  /** The page and filters of the last poll. A user query, command or retry starts a new baseline. */
+  private readonly listQuery = computed(() =>
+    JSON.stringify([this.filtersKey(), this.requestedPage()]),
+  );
+  private polledQuery: string | null = null;
 
   /**
    * What a background read may change in a card or row: its best bid and its status. Compared by
    * auction, so another page, filter or sort never flashes; a command's own result does not either.
    */
   protected readonly changeFlash = createMarketChangeFlash<string>({
-    scope: () => this.courseId(),
-    fromBackground: () => this.backgroundRead,
+    scope: this.listQuery,
+    fromBackground: () => {
+      const polled = this.polledQuery === this.listQuery();
+      this.polledQuery = null;
+      return polled;
+    },
     snapshot: () => {
-      if (!this.loaded()) return null;
+      if (this.list.status() !== 'resolved') return null;
       const values = new Map<string, FlashValue>();
-      for (const auction of this.pageItems()) {
+      for (const auction of untracked(this.pageItems)) {
         values.set(`${auction.id}:bid`, auction.bidAmount ?? auction.bidText);
         values.set(`${auction.id}:status`, auction.status);
       }
@@ -693,13 +710,13 @@ export class AuctionsManagePageComponent {
 
   /** Reads the list and its totals again after something the professor did (a command, a retry). */
   reloadAll(): void {
-    this.backgroundRead = false;
+    this.polledQuery = null;
     this.reloadLists();
   }
 
   /** One tick of the poll: what it changes was done by someone else and flashes. */
   private reloadInBackground(): void {
-    this.backgroundRead = true;
+    this.polledQuery = this.listQuery();
     this.reloadLists();
   }
 

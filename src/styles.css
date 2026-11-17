@@ -1,3 +1,4 @@
+@import '@angular/cdk/a11y-prebuilt.css';
 @import '@2026-p4-fe/ui/theme/tokens.css';
 @import '@2026-p4-fe/ui/theme.css';
 @import 'driver.js/dist/driver.css';
@@ -691,11 +692,11 @@ app-professor-home .stats a:hover .tpi-v {
   }
 }
 
-/* Reduced motion: no fade. The same tint stands still while the attribute is on (3 s), then goes. */
+/* With reduced motion, the inset tint stays over the component background for 3 s without fading. */
 @media (prefers-reduced-motion: reduce) {
   [data-flash='true'] {
     animation: none;
-    background-color: color-mix(in srgb, var(--accent-primary-fill) 16%, transparent);
+    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--accent-primary-fill) 16%, transparent);
   }
 }
 

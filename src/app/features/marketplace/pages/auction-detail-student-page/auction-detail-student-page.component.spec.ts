@@ -1139,6 +1139,115 @@ describe('AuctionDetailStudentPageComponent', () => {
         expect(announce).toHaveBeenCalledTimes(1);
       });
 
+      const myEntry = {
+        position: 1,
+        displayName: 'Student',
+        amount: 60,
+        placedAt: '2026-10-24T12:00:00',
+        isMe: true,
+      };
+      const leading: AuctionRanking = {
+        mode: 'VISIBLE',
+        totalBidders: 1,
+        myPosition: 1,
+        myAmount: 60,
+        myPlacedAt: '2026-10-24T12:00:00',
+        missingToLead: 0,
+        entries: [myEntry],
+      };
+      function pollFromFirstPlace(): void {
+        rankingResource.value.set(leading);
+        openPolling('auc-1');
+        auctionResource.value.set({ ...auctions[0], bestBid: 60 });
+        fixture.detectChanges();
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+      }
+
+      it.each(['ranking', 'detail'])(
+        'announces the new leader price when %s lands first',
+        first => {
+          const translate = vi.spyOn(TestBed.inject(I18nPort), 't');
+          pollFromFirstPlace();
+          const rank = (): void =>
+            rankingResource.value.set({
+              ...leading,
+              totalBidders: 2,
+              myPosition: 2,
+              entries: [
+                { ...myEntry, displayName: 'Competitor', amount: 135, isMe: false },
+                { ...myEntry, position: 2 },
+              ],
+            });
+          const detail = (): void => auctionResource.value.set({ ...auctions[0], bestBid: 135 });
+          for (const update of first === 'ranking' ? [rank, detail] : [detail, rank]) {
+            update();
+            fixture.detectChanges();
+          }
+          expect(announce).toHaveBeenCalledTimes(1);
+          expect(
+            translate.mock.calls.filter(([key]) => key.endsWith('ranking.announce.outbid')),
+          ).toEqual([['marketplace.studentAuctions.ranking.announce.outbid', { n: '135' }]]);
+          expect(host().querySelector('.ranking-card li.row')?.getAttribute('data-flash')).toBe(
+            'true',
+          );
+        },
+      );
+
+      it.each(['ranking', 'detail'])('keeps private rankings quiet when %s lands first', first => {
+        pollFromFirstPlace();
+        const rank = (): void =>
+          rankingResource.value.set({
+            ...leading,
+            totalBidders: null,
+            myPosition: null,
+            missingToLead: null,
+            entries: [{ ...myEntry, position: null }],
+          });
+        const detail = (): void =>
+          auctionResource.value.set({
+            ...auctions[0],
+            bestBid: undefined,
+            inFinalPhase: true,
+            status: 'EVALUATING_WINNER',
+          });
+        for (const update of first === 'ranking' ? [rank, detail] : [detail, rank]) {
+          update();
+          fixture.detectChanges();
+          expect(announce).not.toHaveBeenCalled();
+        }
+        expect(
+          host().querySelector('.clock-card app-auction-time')?.getAttribute('data-flash'),
+        ).toBe('true');
+      });
+
+      it('announces a confirmed rank change once detail recovers from a failed poll', () => {
+        const translate = vi.spyOn(TestBed.inject(I18nPort), 't');
+        pollFromFirstPlace();
+        auctionResource.error.set(new HttpErrorResponse({ status: 500 }));
+        fixture.detectChanges();
+        rankingResource.value.set({
+          ...leading,
+          myPosition: 2,
+          totalBidders: 2,
+          entries: [
+            { ...myEntry, displayName: 'Competitor', amount: 135, isMe: false },
+            { ...myEntry, position: 2 },
+          ],
+        });
+        fixture.detectChanges();
+        expect(announce).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        auctionResource.value.set({ ...auctions[0], bestBid: 135 });
+        auctionResource.error.set(undefined);
+        fixture.detectChanges();
+        expect(announce).toHaveBeenCalledTimes(1);
+        expect(translate).toHaveBeenCalledWith(
+          'marketplace.studentAuctions.ranking.announce.outbid',
+          { n: '135' },
+        );
+      });
+
       it('ends the tint after the fade', () => {
         openPolling('auc-1');
         fixture.detectChanges();
@@ -1165,9 +1274,9 @@ describe('AuctionDetailStudentPageComponent', () => {
       });
 
       it('says nothing when a background read of the ranking fails and then recovers', () => {
-        // A blind auction the student leads: only the ranking knows the place.
+        // The ranking reports first place; the visible fallback would say outbid.
         rankingResource.value.set({
-          mode: 'BLIND',
+          mode: 'VISIBLE',
           totalBidders: 3,
           myPosition: 1,
           myAmount: 60,
@@ -1175,7 +1284,8 @@ describe('AuctionDetailStudentPageComponent', () => {
           missingToLead: 0,
           entries: [],
         });
-        openPolling('auc-2');
+        openPolling('auc-1');
+        auctionResource.value.set({ ...auctions[0], bestBid: 135 });
         fixture.detectChanges();
 
         vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);

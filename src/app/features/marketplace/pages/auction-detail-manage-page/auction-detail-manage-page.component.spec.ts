@@ -436,19 +436,20 @@ describe('AuctionDetailManagePageComponent', () => {
     }
   });
 
+  const bid = (id: number, amount: number, status: string): object => ({
+    bid_id: id,
+    student_id: `s-${id}`,
+    display_name: `Alumno ${id}`,
+    amount,
+    placed_at: '2026-10-20T12:00:00',
+    status,
+  });
+  const page = (content: object[]): object => ({
+    content,
+    page: { size: 100, number: 0, total_elements: content.length, total_pages: 1 },
+  });
+
   it('tints the best bid and marks the new bid when a background read brings them', async () => {
-    const bid = (id: number, amount: number, status: string): object => ({
-      bid_id: id,
-      student_id: `s-${id}`,
-      display_name: `Alumno ${id}`,
-      amount,
-      placed_at: '2026-10-20T12:00:00',
-      status,
-    });
-    const page = (content: object[]): object => ({
-      content,
-      page: { size: 100, number: 0, total_elements: content.length, total_pages: 1 },
-    });
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     try {
       await render(false, page([bid(1, 260, 'WINNING')]));
@@ -483,6 +484,49 @@ describe('AuctionDetailManagePageComponent', () => {
       expect(rows[0].getAttribute('data-row-tone')).toBe('primary');
       expect(rows[0].textContent).toContain('Puja nueva');
       expect(rows[1].getAttribute('data-row-tone')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the auction and retries failed bids, marking only new bids on the next poll', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await render();
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      await settle();
+      const poll = (): void => {
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        TestBed.tick();
+        http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      };
+      poll();
+      http
+        .expectOne(request => request.url === BIDS_URL)
+        .flush({}, { status: 500, statusText: 'Internal Server Error' });
+      await settle();
+      expect(text()).toContain('Escudo del final');
+      expect(text()).toContain('No pudimos cargar las pujas.');
+
+      const root = fixture.nativeElement as HTMLElement;
+      const retry = Array.from(root.querySelectorAll('button')).find(button =>
+        button.textContent.includes('Reintentar'),
+      );
+      expect(retry).toBeDefined();
+      retry?.click();
+      TestBed.tick();
+      http.expectOne(request => request.url === BIDS_URL).flush(page([bid(1, 260, 'WINNING')]));
+      await settle();
+      expect(root.querySelector('tr[data-row-tone]')).toBeNull();
+      poll();
+      http
+        .expectOne(request => request.url === BIDS_URL)
+        .flush(page([bid(2, 300, 'WINNING'), bid(1, 260, 'ACTIVE')]));
+      await settle();
+      const marked = root.querySelectorAll('tr[data-row-tone="primary"]');
+      expect(marked.length).toBe(1);
+      expect(marked[0].textContent).toContain('Puja nueva');
+      expect(marked[0].textContent).toContain('300');
     } finally {
       vi.useRealTimers();
     }

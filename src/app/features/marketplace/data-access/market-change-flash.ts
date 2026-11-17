@@ -102,12 +102,17 @@ export function createMarketChangeFlash<K extends string>(
     const next = options.snapshot();
     const scope = options.scope?.();
     untracked(() => {
+      if (scope !== previousScope) {
+        timers.forEach(timer => clearTimeout(timer));
+        timers.clear();
+        active.set(new Set());
+        previous = null;
+        previousScope = scope;
+      }
       if (next === null) return;
-      const sameScope = scope === previousScope;
       const last = previous;
       previous = next;
-      previousScope = scope;
-      if (!last || !sameScope || !options.fromBackground()) return;
+      if (!last || !options.fromBackground()) return;
       const keys = changedKeys(last, next, options.includeAdded);
       if (keys.length === 0) return;
       flash(keys);
