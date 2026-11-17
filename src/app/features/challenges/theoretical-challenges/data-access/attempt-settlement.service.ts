@@ -48,6 +48,7 @@ import {
   EconomicBlockStatus,
   EconomicBreakdownSource,
   EconomicItemSummary,
+  lifeOutcomeStateFromBreakdown,
 } from '../../data-access/attempt-economic-breakdown.models';
 import {
   AttemptEconomicBreakdownService,
@@ -576,53 +577,6 @@ function timeoutOf(motor: MotorAttemptResult | undefined): AttemptSettlementTime
 /** Context of a settlement call: the screen explains a delay itself, so no global toast. */
 function quietContext(): HttpContext {
   return new HttpContext().set(SKIP_ERROR_TOAST, true);
-}
-
-/**
- * Derives the {@link AttemptLifeOutcomeState} gate from Motor's shared economic breakdown so
- * `attempt-page` does not make a redundant `/life-outcome` request when breakdown is enabled.
- */
-export function lifeOutcomeStateFromBreakdown(
-  breakdown: AttemptEconomicBreakdown,
-): AttemptLifeOutcomeState {
-  if (breakdown.source === 'UNAVAILABLE' || breakdown.source === 'MISMATCH') {
-    return { kind: 'error', statusCode: null, retryable: true };
-  }
-  if (breakdown.source === 'PENDING_CLOSURE' || breakdown.lives?.status === 'PENDING') {
-    return {
-      kind: 'pending',
-      attemptId: breakdown.attemptId,
-      status: 'PENDING',
-      pendingReason: null,
-      lifeDelta: null,
-      reason: null,
-      resultRevision: breakdown.resultRevision,
-      confirmedAt: null,
-    };
-  }
-  if (breakdown.lives?.status === 'UNKNOWN') {
-    return {
-      kind: 'confirmed',
-      attemptId: breakdown.attemptId,
-      status: 'UNVERIFIED',
-      outcome: 'unknown',
-      lifeDelta: null,
-      reason: null,
-      resultRevision: breakdown.resultRevision,
-      confirmedAt: null,
-    };
-  }
-  const delta = breakdown.lives?.netLifeDelta ?? 0;
-  return {
-    kind: 'confirmed',
-    attemptId: breakdown.attemptId,
-    status: delta < 0 ? 'CONFIRMED_LOSS' : 'CONFIRMED_NO_LOSS',
-    outcome: delta < 0 ? 'loss' : 'no-loss',
-    lifeDelta: delta,
-    reason: breakdown.lives?.lifeReason ?? null,
-    resultRevision: breakdown.resultRevision,
-    confirmedAt: null,
-  };
 }
 
 /**

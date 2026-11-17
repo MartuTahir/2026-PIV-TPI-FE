@@ -60,6 +60,14 @@ import { itemArt } from '../../../../accounting/data-access/item-art';
 import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/attempt-life.component';
 
 import {
+  AttemptEconomicBreakdown,
+  AttemptEconomicBreakdownState,
+  EconomicBlockStatus,
+  lifeOutcomeStateFromBreakdown,
+  spentBreakdownItems,
+} from '../../../data-access/attempt-economic-breakdown.models';
+import { AttemptEconomicBreakdownService } from '../../../data-access/attempt-economic-breakdown.service';
+import {
   AttemptLifeOutcomeState,
   canRetryLifeOutcome,
   lifeOutcomePendingBodyKey,
@@ -794,13 +802,86 @@ export class PracticalReviewPageComponent {
     ),
   );
 
+  private readonly economicBreakdownService = inject(AttemptEconomicBreakdownService);
   private readonly lifeOutcomeReloadNonce = signal(0);
   readonly expectedResultRevision = computed(
     () => this.current()?.rectification?.resultRevision ?? this.current()?.resultRevision ?? null,
   );
-  private readonly lifeOutcomeTarget = computed(() => {
+  private readonly economicBreakdownTarget = computed(() => {
     const attemptId = this.attemptId();
     if (this.isTeacher || !attemptId || this.gate() !== 'visible') {
+      return undefined;
+    }
+    return {
+      attemptId,
+      expectedRevision: this.expectedResultRevision(),
+      nonce: this.lifeOutcomeReloadNonce(),
+    };
+  });
+  readonly economicBreakdownResource = rxResource<
+    AttemptEconomicBreakdownState | null,
+    | {
+        readonly attemptId: string;
+        readonly expectedRevision: number | null;
+        readonly nonce: number;
+      }
+    | undefined
+  >({
+    params: () => this.economicBreakdownTarget(),
+    stream: ({ params }) =>
+      params
+        ? this.economicBreakdownService.resolve(params.attemptId, {
+            expectedRevision: params.expectedRevision,
+          })
+        : of(null),
+  });
+  readonly economicBreakdownState = computed<AttemptEconomicBreakdownState | null>(() => {
+    const target = this.economicBreakdownTarget();
+    if (!target) return null;
+    if (this.economicBreakdownResource.error()) {
+      return { kind: 'error', statusCode: null, retryable: true };
+    }
+    if (!this.economicBreakdownResource.hasValue()) return null;
+    const value = this.economicBreakdownResource.value();
+    if (!value) return null;
+    if (value.kind === 'parsed' && value.breakdown.attemptId !== target.attemptId) {
+      return null;
+    }
+    if (value.kind === 'stale-revision' && value.attemptId !== target.attemptId) {
+      return null;
+    }
+    return value;
+  });
+  private readonly isLegacyEconomicFallback = computed(() => {
+    const state = this.economicBreakdownState();
+    if (!state) return false;
+    return (
+      (state.kind === 'parsed' && state.breakdown.source === 'DISABLED') ||
+      (state.kind === 'unavailable' && state.reason === 'not-found')
+    );
+  });
+  private readonly activeBreakdown = computed<AttemptEconomicBreakdown | null>(() => {
+    const state = this.economicBreakdownState();
+    if (state?.kind === 'parsed' && state.breakdown.source !== 'DISABLED') {
+      return state.breakdown;
+    }
+    if (
+      state?.kind === 'timeout' &&
+      state.lastBreakdown &&
+      state.lastBreakdown.source !== 'DISABLED'
+    ) {
+      return state.lastBreakdown;
+    }
+    return null;
+  });
+  private readonly lifeOutcomeTarget = computed(() => {
+    const attemptId = this.attemptId();
+    if (
+      this.isTeacher ||
+      !attemptId ||
+      this.gate() !== 'visible' ||
+      !this.isLegacyEconomicFallback()
+    ) {
       return undefined;
     }
     return {
@@ -827,6 +908,32 @@ export class PracticalReviewPageComponent {
         : of(null),
   });
   readonly lifeOutcomeState = computed<AttemptLifeOutcomeState | null>(() => {
+    const breakdownTarget = this.economicBreakdownTarget();
+    if (!breakdownTarget) return null;
+    if (!this.isLegacyEconomicFallback()) {
+      const state = this.economicBreakdownState();
+      if (!state) return null;
+      switch (state.kind) {
+        case 'parsed':
+          return lifeOutcomeStateFromBreakdown(state.breakdown);
+        case 'timeout':
+          return { kind: 'timeout', retryable: state.retryable };
+        case 'rejected':
+          return { kind: 'rejected', reason: state.reason, retryable: state.retryable };
+        case 'stale-revision':
+          return {
+            kind: 'stale-revision',
+            attemptId: state.attemptId,
+            expectedRevision: state.expectedRevision,
+            actualRevision: state.actualRevision,
+            retryable: state.retryable,
+          };
+        case 'unavailable':
+          return { kind: 'unavailable', reason: state.reason, retryable: state.retryable };
+        case 'error':
+          return { kind: 'error', statusCode: state.statusCode, retryable: state.retryable };
+      }
+    }
     const target = this.lifeOutcomeTarget();
     if (!target) return null;
     if (this.lifeOutcomeResource.error()) {
@@ -843,7 +950,10 @@ export class PracticalReviewPageComponent {
   readonly canRetryLife = computed(() => canRetryLifeOutcome(this.lifeOutcomeState()));
   readonly lifePendingBodyKey = computed(() =>
     lifeOutcomePendingBodyKey(
-      this.lifeOutcomeResource.isLoading() ? null : this.lifeOutcomeState(),
+      this.economicBreakdownResource.isLoading() ||
+        (this.isLegacyEconomicFallback() && this.lifeOutcomeResource.isLoading())
+        ? null
+        : this.lifeOutcomeState(),
     ),
   );
 
@@ -856,7 +966,10 @@ export class PracticalReviewPageComponent {
     switch (this.gate()) {
       case 'visible': {
         if (this.isTeacher) return 'ready';
-        if (this.lifeOutcomeResource.isLoading()) return 'lifePending';
+        if (this.economicBreakdownResource.isLoading()) return 'lifePending';
+        if (this.isLegacyEconomicFallback() && this.lifeOutcomeResource.isLoading()) {
+          return 'lifePending';
+        }
         const outcome = this.lifeOutcomeState();
         if (!outcome || outcome.kind === 'pending') return 'lifePending';
         if (outcome.kind === 'confirmed') return 'ready';
@@ -890,11 +1003,15 @@ export class PracticalReviewPageComponent {
       pollEvery(
         () => {
           this.review.reload();
+          if (this.economicBreakdownTarget()) this.economicBreakdownResource.reload();
           if (this.lifeOutcomeTarget()) this.lifeOutcomeResource.reload();
         },
         {
           intervalMs: RESULT_POLL_MS,
-          isBusy: () => this.review.isLoading() || this.lifeOutcomeResource.isLoading(),
+          isBusy: () =>
+            this.review.isLoading() ||
+            this.economicBreakdownResource.isLoading() ||
+            this.lifeOutcomeResource.isLoading(),
           injector: this.injector,
         },
       ),
@@ -1769,6 +1886,7 @@ export class PracticalReviewPageComponent {
   private readonly itemMovements = this.accountingApi.myItemsMovementsResource(() => {
     const result = this.current();
     return !this.isTeacher &&
+      this.isLegacyEconomicFallback() &&
       result?.courseId &&
       (result.reservedItems?.length || result.consumedItemIds?.length)
       ? { courseId: result.courseId, size: 100 }
@@ -1776,11 +1894,42 @@ export class PracticalReviewPageComponent {
   });
   private readonly summaryInventory = this.accountingApi.myItemsResource(() => {
     const result = this.current();
-    return !this.isTeacher && (result?.reservedItems?.length || result?.consumedItemIds?.length)
+    return !this.isTeacher &&
+      this.isLegacyEconomicFallback() &&
+      (result?.reservedItems?.length || result?.consumedItemIds?.length)
       ? (result?.courseId ?? undefined)
       : undefined;
   });
+  readonly itemsStatus = computed<EconomicBlockStatus | null>(() =>
+    !this.isTeacher && !this.isLegacyEconomicFallback()
+      ? (this.activeBreakdown()?.items?.status ?? null)
+      : null,
+  );
+  readonly breakdownAccountNow = computed(() =>
+    !this.isTeacher && !this.isLegacyEconomicFallback()
+      ? (this.activeBreakdown()?.accountNow ?? null)
+      : null,
+  );
   readonly consumedItems = computed(() => {
+    if (!this.isTeacher && !this.isLegacyEconomicFallback()) {
+      const itemsBlock = this.activeBreakdown()?.items;
+      if (itemsBlock?.status !== 'CONFIRMED') return null;
+      return spentBreakdownItems(itemsBlock.summary).map(item => {
+        const effect = item.itemEffect ?? null;
+        return {
+          id: item.itemInstanceId,
+          art: itemArt(item.itemType ?? undefined, item.maxCharges ?? undefined, {
+            shape: item.iconShape ?? undefined,
+            variant: item.iconVariant ?? undefined,
+          }),
+          name: item.itemName,
+          nameKey:
+            effect && Object.hasOwn(ITEM_RECAP_KINDS, effect)
+              ? 'challengeItemRecap.itemNames.' + effect
+              : 'challengeItemRecap.itemUsed',
+        };
+      });
+    }
     const result = this.current();
     if (result?.consumedItemIds == null) return null;
     if (result.reservedItems?.length === 0 && result.consumedItemIds.length === 0) return [];
@@ -1833,7 +1982,18 @@ export class PracticalReviewPageComponent {
       { hours: Math.floor(rounded / 60), minutes: rounded % 60 },
     );
   });
-  readonly coins = computed(() => toNumber(this.current()?.coins));
+  readonly coinsStatus = computed<EconomicBlockStatus | null>(() =>
+    !this.isTeacher && !this.isLegacyEconomicFallback()
+      ? (this.activeBreakdown()?.coins?.status ?? null)
+      : null,
+  );
+  readonly coins = computed(() => {
+    if (!this.isTeacher && !this.isLegacyEconomicFallback()) {
+      const coinsBlock = this.activeBreakdown()?.coins;
+      return coinsBlock?.status === 'CONFIRMED' ? coinsBlock.netAmount : null;
+    }
+    return toNumber(this.current()?.coins);
+  });
   readonly coinBoost = computed(() => {
     const modifier = this.current()?.experienceBreakdown?.modifiers.find(
       item => item.type === 'ITEM_COINS_BOOST',
