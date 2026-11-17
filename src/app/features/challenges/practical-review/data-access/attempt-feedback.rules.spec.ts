@@ -1323,6 +1323,28 @@ describe('resultBreakdown with a provisional grade', () => {
     });
   });
 
+  it('shows a rectified AI criterion with its score', () => {
+    // After a late AI answer Practical's plan item is applicable again and carries the score.
+    const rectified = plan({
+      provisional: false,
+      items: [
+        { itemId: 'correctness', source: 'DETERMINISTIC' },
+        {
+          itemId: 'design',
+          source: 'NON_DETERMINISTIC',
+          notApplicable: false,
+          aiPending: false,
+          score: 85,
+        },
+      ],
+    });
+    const view = resultBreakdown(correction(), result({ criteria }), [], null, rectified);
+    const rows = view?.rows.filter(row => row.id === 'design');
+
+    expect(rows).toHaveLength(1);
+    expect(rows?.[0]).toMatchObject({ state: 'graded', grader: 'ai', score: 85 });
+  });
+
   it('marks a criterion Motor carries without score as pending when the plan says so', () => {
     const view = resultBreakdown(
       correction(),
