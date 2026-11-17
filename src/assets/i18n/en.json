@@ -1956,7 +1956,7 @@
       "noEvidence": "The correction reported no details for this evaluation.",
       "reason": {
         "WEIGHT_ZERO": "This evaluation does not add to the score: the rubric gave it weight 0.",
-        "PARSE_FAILURE": "We could not read the submitted code to analyze it, so this evaluation has no score.",
+        "PARSE_FAILURE": "We could not read all of the submitted code to analyze it, so this evaluation may be partial or have no score.",
         "STATIC_ANALYSIS_UNAVAILABLE": "The automatic analysis was not available for this submission.",
         "NO_STATIC_ANALYZER": "This language has no automatic analysis, so this evaluation does not apply."
       },

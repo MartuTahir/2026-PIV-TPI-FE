@@ -209,7 +209,7 @@ describe('ResultBreakdownComponent', () => {
     fixture.detectChanges();
     const [explained, plain] = component.views();
     expect(explained.reasonText).toBe(
-      'No pudimos leer el código entregado para analizarlo, por eso no hay puntaje en esta evaluación.',
+      'No pudimos leer todo el código entregado para analizarlo, por eso esta evaluación puede ser parcial o no tener puntaje.',
     );
     expect(explained.lines).toEqual([]);
     expect(plain.reasonText).toBeNull();

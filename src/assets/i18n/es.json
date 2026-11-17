@@ -1956,7 +1956,7 @@
       "noEvidence": "La corrección no informó detalles para esta evaluación.",
       "reason": {
         "WEIGHT_ZERO": "Esta evaluación no suma al puntaje: la rúbrica le dio peso 0.",
-        "PARSE_FAILURE": "No pudimos leer el código entregado para analizarlo, por eso no hay puntaje en esta evaluación.",
+        "PARSE_FAILURE": "No pudimos leer todo el código entregado para analizarlo, por eso esta evaluación puede ser parcial o no tener puntaje.",
         "STATIC_ANALYSIS_UNAVAILABLE": "El análisis automático no estuvo disponible para esta entrega.",
         "NO_STATIC_ANALYZER": "Este lenguaje no tiene análisis automático, por eso esta evaluación no aplica."
       },
