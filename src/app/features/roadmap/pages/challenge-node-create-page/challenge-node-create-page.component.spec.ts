@@ -476,6 +476,21 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(page.reviewShowsName()).toBe(true);
   });
 
+  it('walks the steps with «Siguiente» while editing, until the review only saves', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const nextButton = (): HTMLElement | null =>
+      host.querySelector('[data-testid="edit-next-step"]');
+    expect(page.step()).toBe('challenge');
+
+    nextButton()?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.stepIndex()).toBeGreaterThan(0);
+    page.goTo(4);
+    fixture.detectChanges();
+    expect(nextButton()).toBeNull();
+  });
+
   it('does not ask to discard an untouched existing challenge after opening its steps', () => {
     expect(page.hasUnsavedChanges()).toBe(false);
     page.goTo(1);
