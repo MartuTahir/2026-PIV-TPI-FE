@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
@@ -7,6 +8,12 @@ const monacoStylesPath = resolve(
   projectRoot,
   'node_modules/monaco-editor/min/vs/editor/editor.main.css',
 );
+
+// An install without Monaco (a partial or filtered install) has nothing to patch: never fail it.
+if (!existsSync(monacoStylesPath)) {
+  console.log('Monaco is not installed; there is no codicon font to strip.');
+  process.exit(0);
+}
 
 const styles = await readFile(monacoStylesPath, 'utf8');
 const embeddedCodiconFont =
