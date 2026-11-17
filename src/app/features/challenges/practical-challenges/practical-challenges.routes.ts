@@ -35,25 +35,10 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'attempts/:attemptId',
-    // The screen where the attempt is solved, not its review: that has its own route below.
+    // The screen where the attempt is solved. A VPCR attempt opens the review screen here
+    // (isReview branch on PracticalAttemptPageComponent); no separate review route is needed.
     title: () => inject(I18nPort).t('practicalAttempt.routeTitle'),
     component: PracticalAttemptPageComponent,
-  },
-  {
-    path: 'attempts/:attemptId/review-challenge',
-    title: () => inject(I18nPort).t('vpcr.reviewTitle'),
-    loadComponent: () =>
-      import('./pages/review-attempt-page/review-attempt-page.component').then(
-        m => m.ReviewAttemptPageComponent,
-      ),
-  },
-  {
-    path: 'attempts/:attemptId/review-submission',
-    title: () => inject(I18nPort).t('vpcr.reviewTitle'),
-    loadComponent: () =>
-      import('./pages/review-attempt-page/review-attempt-page.component').then(
-        m => m.ReviewAttemptPageComponent,
-      ),
   },
   {
     path: 'attempts/:intentoId/evidence',
@@ -82,16 +67,6 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/sokoban-play-page/sokoban-play-page.component').then(
         m => m.SokobanPlayPageComponent,
-      ),
-  },
-  {
-    path: 'review-authoring/:challengeId',
-    title: () => inject(I18nPort).t('vpcr.authoring.title'),
-    canMatch: [permissionGuard('authorChallenges')],
-    canDeactivate: [unsavedChangesGuard],
-    loadComponent: () =>
-      import('./pages/review-challenge-authoring-page/review-challenge-authoring-page.component').then(
-        m => m.ReviewChallengeAuthoringPageComponent,
       ),
   },
   {

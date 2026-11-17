@@ -127,6 +127,7 @@ import {
   toSqlAnswerKeyFile,
 } from '../../data-access/sql-answer-key';
 import { InlineAuthoringWorkbenchComponent } from '../../ui/inline-authoring-workbench/inline-authoring-workbench.component';
+import { ReviewAuthoringWorkbenchComponent } from '../../ui/review-authoring-workbench/review-authoring-workbench.component';
 import {
   ChallengeTitleUnavailableError,
   injectChallengeTitleEditor,
@@ -323,6 +324,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     GenericTitle,
     InlineAuthoringWorkbenchComponent,
     SqlSetupWizardComponent,
+    ReviewAuthoringWorkbenchComponent,
     GenericPageLoading,
     GenericSpinner,
     MarkdownViewerComponent,
@@ -539,6 +541,8 @@ const writeEditorHeight = (key: string, height: number): void => {
             {{ 'contentPage.retry' | t }}
           </generic-button>
         </generic-callout>
+      } @else if (reviewWizard()) {
+        <app-review-authoring-workbench [challengeId]="challengeId()!" (back)="returnToOrigin()" />
       } @else if (sqlWizard()) {
         <app-sql-setup-wizard
           [exerciseName]="sqlTitle()"
@@ -1409,6 +1413,17 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
 
   /** Whether the challenge is an SQL query, authored with its answer key and no project. */
   readonly isSql = computed(() => this.challengeDetail()?.type === ChallengeType.SqlQuery);
+
+  /** Whether the challenge is a virtual peer code review, authored through the VPCR workbench. */
+  readonly isReview = computed(
+    () => this.challengeDetail()?.type === ChallengeType.VirtualPeerCodeReview,
+  );
+
+  /** Whether the VPCR authoring workbench takes the page. */
+  readonly reviewWizard = computed(() => this.isReview() && !!this.challengeDetail());
+
+  /** Child workbench used when authoring VPCR content. */
+  readonly reviewWorkbench = viewChild(ReviewAuthoringWorkbenchComponent);
 
   /** Content of the SQL answer key file, if any. */
   private readonly sqlKeyFile = computed(
@@ -2495,6 +2510,9 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * @param targetUrl the URL the router was heading to
    */
   canLeave(targetUrl: string): boolean {
+    if (this.isReview()) {
+      return this.reviewWorkbench()?.canLeave() ?? true;
+    }
     if (this.leave.isBypassed() || !this.hasUnsavedWork()) return true;
     if (this.leave.hold(targetUrl)) {
       this.leaveScope.set(this.savingContent() ? 'saving' : 'statement');
