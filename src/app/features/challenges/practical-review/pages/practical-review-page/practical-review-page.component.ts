@@ -1302,6 +1302,9 @@ export class PracticalReviewPageComponent {
   );
   readonly files = this.service.files(this.filesId);
   readonly diff = this.service.diff(this.diffId);
+  readonly feedbackFiles = this.service.files(() =>
+    this.isTeacher && this.gradingFeedback().draft ? this.projectId() : undefined,
+  );
 
   // ---- teacher only: the code review of the attempt (draft comments and published rounds) ----
   /**
@@ -1969,7 +1972,26 @@ export class PracticalReviewPageComponent {
     const result = this.current();
     if (result?.consumedItemIds == null) return null;
     if (result.reservedItems?.length === 0 && result.consumedItemIds.length === 0) return [];
-    if (this.isTeacher || !this.itemMovements.hasValue()) return null;
+    if (this.isTeacher) {
+      if (!result.reservedItems) return null;
+      const consumed = result.consumedItemIds.map(id =>
+        result.reservedItems?.find(item => item.itemInstanceId === id),
+      );
+      if (consumed.some(item => !item)) return null;
+      return consumed.map(item => {
+        const effect = item?.itemEffect ?? null;
+        return {
+          id: item?.itemInstanceId ?? '',
+          art: itemArt(effect ?? undefined),
+          name: null,
+          nameKey:
+            effect && Object.hasOwn(ITEM_RECAP_KINDS, effect)
+              ? 'challengeItemRecap.itemNames.' + effect
+              : 'challengeItemRecap.itemUsed',
+        };
+      });
+    }
+    if (!this.itemMovements.hasValue()) return null;
     const ledger = this.itemMovements.value();
     if (!ledger || ledger.content.length < ledger.totalElements) return null;
     const movements = consumedItemsFromLedger(ledger.content, result.attemptId);

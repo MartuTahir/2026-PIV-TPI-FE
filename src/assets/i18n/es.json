@@ -1529,6 +1529,15 @@
       }
     },
     "gradingFeedback": {
+      "fileLineCount": "El archivo tiene {{ count }} líneas.",
+      "fileEmpty": "El archivo está vacío; elegí otro para agregar una observación.",
+      "selectFile": "Seleccioná un archivo",
+      "filesLoading": "Cargando archivos…",
+      "filesFailed": "No se pudieron cargar los archivos de la entrega.",
+      "retryFiles": "Reintentar",
+      "filesEmpty": "La entrega no tiene archivos disponibles.",
+      "publishNeedsComment": "Para publicar, agregá al menos una observación: seleccioná un archivo, indicá las líneas y escribí el comentario.",
+      "publishNeedsText": "Completá los textos obligatorios antes de publicar.",
       "title": "Devolución automática",
       "scope": "La escribe el evaluador configurado para el desafío. La nota del evaluador y la corrección técnica se muestran por separado.",
       "grade": "Nota del evaluador: {{ grade }}",
@@ -1566,6 +1575,8 @@
       "discardTitle": "Descartar el borrador",
       "discardBody": "Se descartan tus cambios privados. La devolución publicada no cambia y el alumno sigue viendo la misma.",
       "errors": {
+        "lineLimit": "Elegí una línea entre 1 y {{ count }}, la última del archivo.",
+        "conflictComment": "No se pudo agregar el comentario porque el archivo, las líneas o el criterio no coinciden con la entrega y la rúbrica guardadas para este intento. Revisá el rango y elegí el criterio correspondiente; si persiste, contactá al equipo de soporte.",
         "validation": "Revisá el archivo, las líneas y el comentario.",
         "forbidden": "No tenés permiso para revisar esta entrega.",
         "notFound": "No encontramos la entrega o la devolución. Recargá la página.",

@@ -415,6 +415,9 @@ describe('PracticalReviewPageComponent', () => {
             confirmed_at: '2026-10-09T12:00:00Z',
           }),
       );
+    http
+      .match(req => req.url === PRACTICAL('a1', 'submission/files'))
+      .forEach(req => req.cancelled || req.flush({ attempt_id: 'a1', files: [] }));
     try {
       http.verify({ ignoreCancelled: true });
     } finally {
@@ -780,6 +783,30 @@ describe('PracticalReviewPageComponent', () => {
           req.url.includes('/review-mark') ||
           (req.url.includes('/progress') && !req.url.includes('studentId=')),
       );
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+    });
+
+    it('shows consumed reserved item effects without reading the teacher inventory', async () => {
+      await openTeacher({
+        ...DELIVERED,
+        reserved_items: [
+          { item_instance_id: 'xp-1', item_effect: 'BOOST_XP' },
+          { item_instance_id: 'coin-1', item_effect: 'BOOST_COINS' },
+          { item_instance_id: 'shield-1', item_effect: 'ABSORB_FAILURE' },
+        ],
+        consumed_item_ids: ['xp-1', 'coin-1'],
+      });
+      expect(fixture.componentInstance.consumedItems()?.map(item => item.id)).toEqual([
+        'xp-1',
+        'coin-1',
+      ]);
+      expect(fixture.componentInstance.consumedItems()?.map(item => item.art.kind)).toEqual([
+        'xp-boost',
+        'coins-boost',
+      ]);
+      http.expectNone(req => req.url.includes('/accounting/'));
       await answerDelivery();
       await answerSummary();
       await answerName();

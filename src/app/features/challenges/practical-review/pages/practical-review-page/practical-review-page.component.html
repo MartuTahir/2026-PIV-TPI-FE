@@ -168,6 +168,10 @@
                   class="subsection"
                   [view]="gradingFeedback()"
                   [criteria]="gradingCriteria()"
+                  [files]="feedbackFiles.hasValue() ? feedbackFiles.value().files : []"
+                  [filesLoading]="feedbackFiles.isLoading()"
+                  [filesFailed]="!!feedbackFiles.error()"
+                  (retryFiles)="feedbackFiles.reload()"
                   [showCriteria]="!criteriaInTable()"
                   [editable]="isTeacher"
                   [busy]="feedbackBusy()"
@@ -404,9 +408,6 @@
               <span>{{ 'attemptResult.attempt.earned.noCoins' | t }}</span>
             } @else {
               <span>{{ 'attemptResult.reward.notConfirmed' | t }}</span>
-            }
-            @if (coinBoost(); as boost) {
-              <small class="earned-unit">{{ 'attemptResult.reward.coinBoost' | t: boost }}</small>
             }
           </span>
           @if (!isTeacher && attemptId(); as id) {

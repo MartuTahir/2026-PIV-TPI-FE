@@ -313,10 +313,12 @@
   font-weight: 700;
 }
 
-/* The weight (13 %) reads as large as the points it produces. */
+/* Keep the criterion weight easy to distinguish from supporting values. */
 .cell-weight {
-  font-size: var(--fs-h3);
+  color: var(--tpi-text);
+  font-size: var(--fs-h2);
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .contrib.zero {

@@ -1529,6 +1529,15 @@
       }
     },
     "gradingFeedback": {
+      "fileLineCount": "The file has {{ count }} lines.",
+      "fileEmpty": "The file is empty; select another file to add an observation.",
+      "selectFile": "Select a file",
+      "filesLoading": "Loading files…",
+      "filesFailed": "The submission files could not be loaded.",
+      "retryFiles": "Retry",
+      "filesEmpty": "No submission files are available.",
+      "publishNeedsComment": "To publish, add at least one observation: select a file, enter the lines and write a comment.",
+      "publishNeedsText": "Complete the required text before publishing.",
       "title": "Automatic feedback",
       "scope": "Written by the evaluator configured for the challenge. The evaluator grade and the technical correction are shown separately.",
       "grade": "Evaluator grade: {{ grade }}",
@@ -1566,6 +1575,8 @@
       "discardTitle": "Discard the draft",
       "discardBody": "Your private changes are discarded. The published feedback does not change and the student keeps seeing the same one.",
       "errors": {
+        "lineLimit": "Choose a line between 1 and {{ count }}, the last line in the file.",
+        "conflictComment": "The comment could not be added because the file, line range or criterion does not match the submission and rubric saved for this attempt. Check the range and select the relevant criterion; if it persists, contact support.",
         "validation": "Check the file, the lines and the comment.",
         "forbidden": "You do not have permission to review this submission.",
         "notFound": "We could not find the submission or the feedback. Reload the page.",

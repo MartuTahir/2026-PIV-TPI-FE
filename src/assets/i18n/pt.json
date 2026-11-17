@@ -1529,6 +1529,15 @@
       }
     },
     "gradingFeedback": {
+      "selectFile": "Selecione um arquivo",
+      "filesLoading": "Carregando arquivos…",
+      "filesFailed": "Não foi possível carregar os arquivos da entrega.",
+      "retryFiles": "Tentar novamente",
+      "filesEmpty": "A entrega não possui arquivos disponíveis.",
+      "publishNeedsComment": "Para publicar, adicione uma observação: selecione um arquivo, informe as linhas e escreva o comentário.",
+      "publishNeedsText": "Preencha os textos obrigatórios antes de publicar.",
+      "fileLineCount": "O arquivo tem {{ count }} linhas.",
+      "fileEmpty": "O arquivo está vazio; escolha outro para adicionar uma observação.",
       "title": "Retorno automático",
       "scope": "É escrita pelo avaliador configurado para o desafio. A nota do avaliador e a correção técnica são mostradas separadamente.",
       "grade": "Nota do avaliador: {{ grade }}",
@@ -1566,6 +1575,8 @@
       "discardTitle": "Descartar o rascunho",
       "discardBody": "Suas alterações privadas são descartadas. A devolutiva publicada não muda e o aluno continua vendo a mesma.",
       "errors": {
+        "lineLimit": "Escolha uma linha entre 1 e {{ count }}, a última do arquivo.",
+        "conflictComment": "Não foi possível adicionar o comentário porque o arquivo, as linhas ou o critério não correspondem à entrega e à rubrica salvas para esta tentativa. Confira o intervalo e selecione o critério correspondente; se persistir, contate o suporte.",
         "validation": "Revise o arquivo, as linhas e o comentário.",
         "forbidden": "Você não tem permissão para revisar esta entrega.",
         "notFound": "Não conseguimos encontrar entrega ou devolução. Recarregue a página.",
