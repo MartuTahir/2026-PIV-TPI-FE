@@ -23,7 +23,11 @@ export type CopilotStage = (typeof COPILOT_STAGES)[number];
 /** The stages that can still take a message. */
 export const OPEN_COPILOT_STAGES: readonly CopilotStage[] = COPILOT_STAGES.slice(0, 7);
 
-export type SkillsDecision = 'PENDING' | 'USE' | 'SKIP';
+/**
+ * What the teacher decided about the evaluator skills. `INHERIT` only exists in a challenge: the
+ * skills of the course rule (the exact versions), and choosing others replaces them.
+ */
+export type SkillsDecision = 'PENDING' | 'USE' | 'SKIP' | 'INHERIT';
 export type TurnAuthor = 'TEACHER' | 'COPILOT';
 export type TurnStatus = 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
 
@@ -145,6 +149,42 @@ export function levelFocusPath(key: string, level: CopilotLevelName): string {
   return `dimensions[${key}].levels.${level}`;
 }
 
+/** A skill from the catalog, by key. */
+export interface CopilotCatalogSkill {
+  key: string;
+  name?: never;
+  markdown?: never;
+}
+
+/** A skill the teacher wrote in the draft: a name and its Markdown. */
+export interface CopilotInlineSkill {
+  name: string;
+  markdown: string;
+  key?: never;
+}
+
+/** One entry of `bundle_draft.skills`: a catalog key, or an inline skill (never both). */
+export type CopilotDraftSkill = CopilotCatalogSkill | CopilotInlineSkill;
+
+/** @returns whether a draft skill is an inline one (it has a Markdown text). */
+export function isInlineSkill(skill: CopilotDraftSkill): skill is CopilotInlineSkill {
+  return typeof skill.markdown === 'string' && typeof skill.name === 'string';
+}
+
+/** Limits of the bundle v2: one inline skill, the sum of the inline ones, and a name. */
+export const SKILL_MARKDOWN_MAX = 4000;
+export const SKILL_INLINE_TOTAL_MAX = 12000;
+export const SKILL_NAME_MAX = 120;
+
+/** The reasons the server gives for one skill of the draft (`errors[].code`, path `skills[i]`). */
+export const SKILL_ERROR_CODES = [
+  'SKILL_UNKNOWN',
+  'SKILL_KEY_UNAVAILABLE',
+  'SKILL_CONTENT_REJECTED',
+  'SKILL_NOT_SELECTED',
+] as const;
+export type SkillErrorCode = (typeof SKILL_ERROR_CODES)[number];
+
 /**
  * The partial bundle v2 the copilot is building. Only the fields the copilot can set are typed;
  * the rest is validated by the bundle v2 validator on the server.
@@ -154,7 +194,7 @@ export interface CopilotBundleDraft {
   kind?: 'CHALLENGE' | 'COURSE' | null;
   challenge_id?: string | null;
   teacher_prompt?: string;
-  skills?: readonly unknown[];
+  skills?: readonly CopilotDraftSkill[];
   dimensions?: readonly CopilotDimension[];
   golden_cases?: readonly Readonly<Record<string, unknown>>[];
 }
@@ -224,12 +264,15 @@ export type CopilotPatchOp =
   | { op: 'set_teacher_prompt'; text: string }
   | { op: 'select_skill'; key: string }
   | { op: 'attach_skill_markdown'; name: string; markdown: string }
+  | { op: 'remove_skill'; key: string }
+  | { op: 'remove_skill'; name: string }
   | { op: 'request_cases'; cases: readonly { targets: Readonly<Record<string, number>> }[] }
   | { op: 'set_case_note'; case: number; key: string; score: number }
   | { op: 'confirm_case_notes'; case: number }
   | { op: 'skip_rehearsal'; case: number }
   | { op: 'approve_summary' }
-  | { op: 'set_skills_decision'; use_skills: boolean };
+  | { op: 'set_skills_decision'; use_skills: boolean }
+  | { op: 'set_skills_decision'; inherit: true };
 
 /** The `set_levels` operation that writes one grade of a dimension (the other two stay as they are). */
 export function setLevelOp(

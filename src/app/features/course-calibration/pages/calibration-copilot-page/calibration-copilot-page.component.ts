@@ -23,10 +23,16 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { CopilotPatchOp, CopilotStage, setLevelOp } from '../../data-access/copilot/copilot.models';
+import {
+  CopilotPatchOp,
+  CopilotStage,
+  setLevelOp,
+  SkillsDecision,
+} from '../../data-access/copilot/copilot.models';
 import { CopilotStore } from '../../data-access/copilot/copilot.store';
+import { CourseEvaluatorSkillsService } from '../../data-access/evaluator-skills-api';
 import { CopilotAssistantPanelComponent } from '../../ui/copilot/copilot-assistant-panel.component';
-import { CopilotItemEvent } from '../../ui/copilot/copilot-items.models';
+import { CopilotItemEvent, CopilotLoadState } from '../../ui/copilot/copilot-items.models';
 import { CopilotJourneyMapComponent } from '../../ui/copilot/copilot-journey-map.component';
 import { CopilotPhaseBarComponent } from '../../ui/copilot/copilot-phase-bar.component';
 import {
@@ -47,6 +53,7 @@ import {
   caseRows,
   caseTargets,
   chatMessages,
+  chooseSkillOps,
   chatTarget,
   dimensionRows,
   failureOf,
@@ -55,10 +62,22 @@ import {
   missingKeyOf,
   progressText,
   quickOptionsOf,
+  SkillsSource,
   summariesOf,
   summaryDimensions,
   upsertDimension,
 } from './copilot-page.view';
+
+/** A read of the skills as the task shows it: loading (nothing yet), failed (nothing yet) or ready. */
+function loadStateOf(resource: {
+  value(): unknown;
+  isLoading(): boolean;
+  error(): unknown;
+}): CopilotLoadState {
+  if (resource.value() !== undefined) return 'ready';
+  if (resource.error()) return 'error';
+  return resource.isLoading() ? 'loading' : 'ready';
+}
 
 /** Longest message the server takes (contract v1). */
 const MAX_MESSAGE_LENGTH = 2000;
@@ -99,6 +118,7 @@ export class CalibrationCopilotPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly skillsApi = inject(CourseEvaluatorSkillsService);
 
   /** Query param `challengeId`: the copilot works on that challenge; absent means the whole course. */
   readonly challengeId = input<string | undefined>(undefined);
@@ -130,8 +150,22 @@ export class CalibrationCopilotPageComponent {
     caseRows(this.session(), this.session()?.bundle_draft.dimensions ?? [], this.translate),
   );
   readonly canSend = this.store.canSend;
+  /** Only the skills task needs the catalog and the course skills, so they are read on that task. */
+  private readonly inSkills = computed(() => this.stage() === 'SKILLS');
+  private readonly catalog = this.skillsApi.catalogResource(() => this.inSkills());
+  private readonly courseSkills = this.skillsApi.courseSkillsResource(() =>
+    this.inSkills() && this.session()?.challenge_id ? (this.courseId() ?? undefined) : undefined,
+  );
+  readonly skillsSource = computed<SkillsSource>(() => ({
+    catalog: [...(this.catalog.value() ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
+    catalogState: loadStateOf(this.catalog),
+    courseSkills: this.courseSkills.value() ?? [],
+    courseState: loadStateOf(this.courseSkills),
+    problems: this.store.skillProblems(),
+    busy: this.store.saving() || this.store.hasPendingTurn(),
+  }));
   readonly items = computed(() =>
-    itemsFor(this.session(), this.dimensions(), this.cases(), this.canSend()),
+    itemsFor(this.session(), this.dimensions(), this.cases(), this.canSend(), this.skillsSource()),
   );
   readonly summaries = computed(() =>
     summariesOf(this.session(), this.dimensions(), this.cases(), this.translate),
@@ -279,13 +313,44 @@ export class CalibrationCopilotPageComponent {
       case 'skipRehearsal':
         this.store.editDraft([{ op: 'skip_rehearsal', case: event.index }]);
         return;
-      case 'skills':
-        this.store.editDraft([{ op: 'set_skills_decision', use_skills: event.useSkills }]);
+      case 'skillSelect':
+        this.store.editDraft(
+          chooseSkillOps(this.decision(), { op: 'select_skill', key: event.key }),
+        );
+        return;
+      case 'skillAttach':
+        this.store.editDraft(
+          chooseSkillOps(this.decision(), {
+            op: 'attach_skill_markdown',
+            name: event.name,
+            markdown: event.markdown,
+          }),
+        );
+        return;
+      case 'skillRemove':
+        if (event.key !== null) this.store.editDraft([{ op: 'remove_skill', key: event.key }]);
+        else if (event.name !== null) {
+          this.store.editDraft([{ op: 'remove_skill', name: event.name }]);
+        }
+        return;
+      case 'skillsNone':
+        this.store.editDraft([{ op: 'set_skills_decision', use_skills: false }]);
+        return;
+      case 'skillsInherit':
+        this.store.editDraft([{ op: 'set_skills_decision', inherit: true }]);
+        return;
+      case 'skillsReload':
+        this.catalog.reload();
+        this.courseSkills.reload();
         return;
       case 'ask':
         this.askChange(event.path, event.label);
         return;
     }
+  }
+
+  private decision(): SkillsDecision {
+    return this.session()?.skills_decision ?? 'PENDING';
   }
 
   /** "Pedir cambio": the composer gets the focus and the next message carries the path. */

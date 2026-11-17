@@ -15,7 +15,6 @@ import {
   CaseRehearsal,
   CopilotLevelName,
   levelFocusPath,
-  SkillsDecision,
 } from '../../data-access/copilot/copilot.models';
 import {
   CopilotCaseRow,
@@ -24,6 +23,7 @@ import {
   CopilotItemsView,
   CopilotLevelRow,
   CopilotScoreRow,
+  CopilotSkillsView,
   LEVEL_TEXT_MAX,
   SCORE_MAX,
   SCORE_MIN,
@@ -31,6 +31,7 @@ import {
   WEIGHT_MIN,
   WEIGHTS_TOTAL,
 } from './copilot-items.models';
+import { CopilotSkillsTaskComponent } from './copilot-skills-task.component';
 
 /** Translation keys of the labels that depend on the state (kept here, next to their use). */
 const SOURCE_KEY: Readonly<Record<'teacher' | 'copilot', string>> = {
@@ -54,13 +55,13 @@ const REHEARSAL_KEY: Readonly<Record<CaseRehearsal, string>> = {
 
 /**
  * The sublist of the current task of the guide: dimensions (name and weight), criteria, trial
- * conversations (notes, confirmation, generation, rehearsal) or the skills decision. Every row can be
+ * conversations (notes, confirmation, generation, rehearsal) or the skills task. Every row can be
  * edited in place and can ask the assistant for a change. It only emits: the page owns the store.
  */
 @Component({
   selector: 'app-copilot-draft-items',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericButtonStyle, GenericInput, GenericTextarea, TPipe],
+  imports: [CopilotSkillsTaskComponent, GenericButtonStyle, GenericInput, GenericTextarea, TPipe],
   templateUrl: './copilot-draft-items.component.html',
   styleUrl: './copilot-draft-items.component.scss',
 })
@@ -132,9 +133,10 @@ export class CopilotDraftItemsComponent {
     return scores?.find(score => score.key === key)?.score ?? null;
   }
 
-  skillsDecision(): SkillsDecision | null {
+  /** The skills task, when that is the current one. */
+  skillsView(): CopilotSkillsView | null {
     const view = this.view();
-    return view.kind === 'skills' ? view.decision : null;
+    return view.kind === 'skills' ? view : null;
   }
 
   /** Opens the edit of a dimension: name and weight. */
