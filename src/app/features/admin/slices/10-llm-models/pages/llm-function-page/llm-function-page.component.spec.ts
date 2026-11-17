@@ -1,3 +1,4 @@
+import { ApiError, type ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, input, output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -181,7 +182,13 @@ describe('LlmFunctionPageComponent', () => {
 
   it('tells a course without its own exception apart from a failed history', async () => {
     const missing = resource([]);
-    missing.error.set(new HttpErrorResponse({ status: 404 }));
+    // The interceptor turns the 404 into an ApiError, as in the live page.
+    missing.error.set(
+      new ApiError(
+        { status: 404, code: 'LLM_COURSE_COHORT_NOT_FOUND' } as unknown as ProblemDetails,
+        null,
+      ),
+    );
     models.policyHistoryResource.mockReturnValueOnce(resource([])).mockReturnValueOnce(missing);
     const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=history');
     const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;

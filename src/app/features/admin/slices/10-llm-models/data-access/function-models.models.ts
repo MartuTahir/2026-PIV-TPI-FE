@@ -94,6 +94,17 @@ export function isCodeAgentUnassigned(error: unknown): boolean {
   return statusOf(error) === 404;
 }
 
+/**
+ * A course that never had an exception answers 404 `LLM_COURSE_COHORT_NOT_FOUND` on its policy
+ * history: it follows the organization, it is not a load error.
+ *
+ * @param error what the course history read failed with
+ * @returns whether the course simply has no exception of its own
+ */
+export function isCourseWithoutException(error: unknown): boolean {
+  return statusOf(error) === 404;
+}
+
 function statusOf(error: unknown): number | null {
   if (error instanceof ApiError) {
     return error.problem.status;

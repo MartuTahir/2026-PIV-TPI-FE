@@ -65,6 +65,7 @@ import {
   COURSE_FUNCTIONS,
   FUNCTIONS,
   SCHEDULED_MODES,
+  isCourseWithoutException,
   type CourseFunctionPolicy,
   type FunctionPolicy,
   type LlmFunction,
@@ -191,10 +192,9 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     () => this.historyCourseId(),
   );
   /** A course that never had an exception answers 404: it is not a failure. */
-  readonly courseHistoryMissing = computed(() => {
-    const error = this.courseHistory.error();
-    return error instanceof HttpErrorResponse && error.status === 404;
-  });
+  readonly courseHistoryMissing = computed(() =>
+    isCourseWithoutException(this.courseHistory.error()),
+  );
   /** Each cohort with its period: the same course name repeats from one cohort to the next. */
   readonly historyCourseOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('admin.llm.functionPage.historyAllCourses') },
