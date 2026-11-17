@@ -187,16 +187,18 @@ describe('ResultBreakdownComponent', () => {
     expect(notMeasured.lines).toEqual([]);
   });
 
-  it('explains a row without a usable score with the reason of the back', () => {
+  it('explains a visible row without a usable score with the reason of the back', () => {
+    // A not applicable row or one with weight 0 is not drawn at all, so the reason is for the rows that are:
+    // a dimension that is completed but could not be scored, as when the code could not be parsed.
     fixture.componentRef.setInput('breakdown', {
       ...breakdown,
       rows: [
         row({
           id: 'COMPLEXITY',
           dimension: 'COMPLEXITY',
-          state: 'notApplicable',
+          state: 'graded',
           score: null,
-          reason: 'NO_STATIC_ANALYZER',
+          reason: 'PARSE_FAILURE',
           testsPassed: null,
           testsTotal: null,
           failedCases: [],
@@ -207,7 +209,7 @@ describe('ResultBreakdownComponent', () => {
     fixture.detectChanges();
     const [explained, plain] = component.views();
     expect(explained.reasonText).toBe(
-      'Este lenguaje no tiene análisis automático, por eso esta evaluación no aplica.',
+      'No pudimos leer el código entregado para analizarlo, por eso no hay puntaje en esta evaluación.',
     );
     expect(explained.lines).toEqual([]);
     expect(plain.reasonText).toBeNull();
