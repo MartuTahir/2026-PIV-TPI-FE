@@ -709,6 +709,7 @@ describe('PlayComponent', () => {
     const { fixture } = await mountStudentWorld(() => new Promise<void>(() => undefined));
     const el = fixture.nativeElement as HTMLElement;
 
+    expect(el.hasAttribute('data-worlds-header')).toBe(true);
     const loader = el.querySelector('.hex-overlay app-avatar-run-loader');
     expect(loader?.getAttribute('aria-busy')).toBe('true');
     expect(loader?.querySelector('.message')?.textContent?.trim()).toBe('Cargando…');
