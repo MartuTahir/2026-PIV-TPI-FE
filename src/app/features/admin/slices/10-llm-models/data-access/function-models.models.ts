@@ -511,6 +511,7 @@ export function courseChoicesOf(
     ref: `platform|${deployment.id}`,
     credentialId: keyOf(deployment),
     providerName: deployment.credentialName ?? deployment.provider,
+    providerKey: deployment.provider,
     modelId: deployment.modelId,
     kind: deployment.kind ?? null,
     deploymentId: deployment.id,
