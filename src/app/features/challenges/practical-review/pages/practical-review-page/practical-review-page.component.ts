@@ -138,7 +138,10 @@ import {
   isFixedPlanSummary,
 } from '../../data-access/grading-feedback.rules';
 import { LlmGradingRubricService } from '../../../practical-challenges/data-access/llm-grading-rubric.service';
-import { GradingFeedbackSave } from '../../ui/grading-feedback/grading-feedback.component';
+import {
+  GradingFeedbackComponent,
+  GradingFeedbackSave,
+} from '../../ui/grading-feedback/grading-feedback.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiUsageFeedbackComponent } from '../../ui/ai-usage-feedback/ai-usage-feedback.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
@@ -305,6 +308,7 @@ interface SummaryKpi {
     HelpHintComponent,
     AiEvaluationComponent,
     AiUsageFeedbackComponent,
+    GradingFeedbackComponent,
     ResultOutcomeComponent,
     XpBarComponent,
     FindingsListComponent,
@@ -1275,21 +1279,28 @@ export class PracticalReviewPageComponent {
     source: this.attemptId,
     computation: () => 'changes',
   });
-  private readonly codeReadable = computed(() => {
-    if (!this.codeOpen() || this.submission.isLoading()) return false;
+  /** Whether the submitted repository can be read at all, whatever tab is open. */
+  private readonly submissionReadable = computed(() => {
+    if (this.submission.isLoading()) return false;
     // An inline attempt has no repository: its delivery is the answer, read from inline/review.
     if (!this.gitDelivery()) return false;
     // An SQL attempt frozen without a commit has nothing to read from Git: it is shown as absent.
     if (this.sqlGitWithoutDelivery()) return false;
     return !(this.submission.hasValue() && !this.submission.value().filesAvailable);
   });
+  private readonly codeReadable = computed(() => this.codeOpen() && this.submissionReadable());
   /** Set when a "show more lines" control of the changes needs the whole file. */
   readonly filesNeeded = linkedSignal<string | null, boolean>({
     source: this.attemptId,
     computation: () => false,
   });
+  /** The teacher's observation composer picks a file and checks its line range against it. */
+  private readonly feedbackNeedsFiles = computed(
+    () => this.isTeacher && !!this.gradingFeedback().draft && this.submissionReadable(),
+  );
   private readonly filesId = computed(() =>
-    this.codeReadable() && (this.codeView() === 'files' || this.filesNeeded())
+    (this.codeReadable() && (this.codeView() === 'files' || this.filesNeeded())) ||
+    this.feedbackNeedsFiles()
       ? this.projectId()
       : undefined,
   );
@@ -2272,6 +2283,11 @@ export class PracticalReviewPageComponent {
     if (this.files.hasValue() && this.filesList().length === 0) return 'noFiles';
     return null;
   });
+  /** The composer waits for the files it offers, and a read failure lets the teacher retry. */
+  readonly feedbackFilesLoading = computed(
+    () => this.feedbackNeedsFiles() && this.files.isLoading(),
+  );
+  readonly feedbackFilesFailed = computed(() => this.feedbackNeedsFiles() && !!this.files.error());
   readonly codeState = computed<CodeState>(() =>
     stateOf(this.codeFailure(), this.files.hasValue()),
   );

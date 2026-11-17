@@ -161,6 +161,27 @@
                 <ng-container [ngTemplateOutlet]="reviewMarkContent" />
               }
               <ng-container [ngTemplateOutlet]="evaluationContent" />
+              <!-- The student sees the published summary and code observations here, without repeating
+                   criterion explanations already in the table; the teacher also uses it to edit and publish. -->
+              @if (showGradingFeedback()) {
+                <app-grading-feedback
+                  class="subsection"
+                  [view]="gradingFeedback()"
+                  [criteria]="gradingCriteria()"
+                  [showCriteria]="!criteriaInTable()"
+                  [editable]="isTeacher"
+                  [busy]="feedbackBusy()"
+                  [error]="feedbackError()"
+                  [files]="filesList()"
+                  [filesLoading]="feedbackFilesLoading()"
+                  [filesFailed]="feedbackFilesFailed()"
+                  (retryFiles)="reloadFiles()"
+                  (openDraft)="openFeedbackDraft()"
+                  (saveDraft)="saveFeedback($event)"
+                  (addComment)="addFeedbackComment($event)"
+                  (discardDraft)="discardFeedbackDraft()"
+                />
+              }
               @if (
                 !isSqlReview() &&
                 (correctionData() ||

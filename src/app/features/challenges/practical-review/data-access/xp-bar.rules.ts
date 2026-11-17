@@ -78,6 +78,9 @@ export function buildOutcomeBoosts(
 ): readonly OutcomeBoostView[] {
   const modifiers = experienceBreakdown?.modifiers ?? [];
   const views: OutcomeBoostView[] = [];
+  // A zero-XP boost on a passed attempt means the cap absorbed it, which `itemDetailCapped` explains.
+  // On a failed attempt there was no XP to multiply, so a boost row would read as a lost bonus; the
+  // consumed item still shows in the "items used" chips of the summary.
   const itemBoosts = modifiers.filter(
     (modifier): modifier is Extract<ExperienceModifier, { type: 'ITEM_XP_BOOST' }> =>
       modifier.type === 'ITEM_XP_BOOST' &&
