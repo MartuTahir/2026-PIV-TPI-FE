@@ -46,6 +46,13 @@ export function formatOutcomeXp(regional: RegionalFormatService, value: number):
   return regional.number(value, '1.0-2');
 }
 
+export function formatSignedOutcomeXp(regional: RegionalFormatService, value: number): string {
+  const formatted = formatOutcomeXp(regional, Math.abs(value));
+  if (value > 0) return `+${formatted}`;
+  if (value < 0) return `−${formatted}`;
+  return formatted;
+}
+
 function t(i18n: I18nPort, tail: string, params?: I18nParams): string {
   return i18n.t(`${KEY}.${tail}`, params);
 }
@@ -62,17 +69,22 @@ export function experienceForRow(
   return entry ? entry.xpAwarded : null;
 }
 
-/** Builds the positive boost views from backend modifiers. */
+/** Builds the boost views from backend modifiers; zero-XP item boosts are shown only when passed. */
 export function buildOutcomeBoosts(
   experienceBreakdown: MotorExperienceBreakdown | null,
   i18n: I18nPort,
   regional: RegionalFormatService,
+  passed = false,
 ): readonly OutcomeBoostView[] {
   const modifiers = experienceBreakdown?.modifiers ?? [];
   const views: OutcomeBoostView[] = [];
+  // A zero-XP boost on a passed attempt means the cap absorbed it, which `itemDetailCapped` explains.
+  // On a failed attempt there was no XP to multiply, so a boost row would read as a lost bonus; the
+  // consumed item still shows in the "items used" chips of the summary.
   const itemBoosts = modifiers.filter(
     (modifier): modifier is Extract<ExperienceModifier, { type: 'ITEM_XP_BOOST' }> =>
-      modifier.type === 'ITEM_XP_BOOST' && modifier.bonusXp > 0,
+      modifier.type === 'ITEM_XP_BOOST' &&
+      (modifier.bonusXp > 0 || (passed && modifier.bonusXp === 0)),
   );
   itemBoosts.forEach((item, index) => {
     views.push({
@@ -81,7 +93,7 @@ export function buildOutcomeBoosts(
       icon: 'xp-boost',
       tier: Math.max(1, Math.min(3, Math.round(item.multiplier))),
       name: t(i18n, 'boosts.itemName'),
-      detail: t(i18n, 'boosts.itemDetail', {
+      detail: t(i18n, item.bonusXp > 0 ? 'boosts.itemDetail' : 'boosts.itemDetailCapped', {
         multiplier: regional.number(item.multiplier, '1.0-2'),
       }),
       xp: item.bonusXp,
@@ -195,7 +207,7 @@ export function buildOutcomeXpBar(params: {
   const visibleRows = (breakdown?.rows ?? []).filter(
     row => row.state !== 'notApplicable' && row.weight !== 0,
   );
-  const boosts = buildOutcomeBoosts(experienceBreakdown, i18n, regional);
+  const boosts = buildOutcomeBoosts(experienceBreakdown, i18n, regional, passed);
   const modifiers = experienceBreakdown?.modifiers ?? [];
   const otherModifiers = modifiers.filter(modifier => {
     if (modifier.type === 'ITEM_XP_BOOST' && modifier.bonusXp > 0) return false;
@@ -235,18 +247,16 @@ export function buildOutcomeXpBar(params: {
   const unmatchedRows = (rows ?? []).filter(
     item => item.xpAwarded !== 0 && !matchedIds.has(item.rowId),
   );
-  const hasNegative =
-    (rows ?? []).some(item => item.xpAwarded < 0) ||
-    otherModifiers.some(modifier => modifier.bonusXp < 0);
+  const hasNegativeRow = (rows ?? []).some(item => item.xpAwarded < 0);
 
   const boostsSum = boosts.reduce((sum, boost) => sum + boost.xp, 0);
+  const adjustmentsSum = otherModifiers.reduce((sum, modifier) => sum + modifier.bonusXp, 0);
   const exactBarMatch =
     criteriaXp !== null &&
     awardedExperience !== null &&
     unmatchedRows.length === 0 &&
-    !hasNegative &&
-    otherModifiers.length === 0 &&
-    Math.abs(criteriaXp + boostsSum - awardedExperience) <= 0.015;
+    !hasNegativeRow &&
+    Math.abs(criteriaXp + boostsSum + adjustmentsSum - awardedExperience) <= 0.015;
 
   const namers = rowNamers(i18n);
   const segments: XpBarSegment[] = [];
@@ -298,6 +308,14 @@ export function buildOutcomeXpBar(params: {
         xpText: `+${formatOutcomeXp(regional, sum)}`,
       });
     }
+    if (adjustmentsSum !== 0) {
+      groups.push({
+        key: 'adjustments',
+        label: t(i18n, 'bar.adjustments'),
+        xp: adjustmentsSum,
+        xpText: formatSignedOutcomeXp(regional, adjustmentsSum),
+      });
+    }
   }
 
   const hasValidMax =
@@ -314,6 +332,11 @@ export function buildOutcomeXpBar(params: {
   const parts = segments.map(
     segment => `${segment.name}: ${segment.striped ? '+' : ''}${segment.xpText} XP`,
   );
+  if (segments.length > 0 && adjustmentsSum !== 0) {
+    parts.push(
+      `${t(i18n, 'bar.adjustments')}: ${formatSignedOutcomeXp(regional, adjustmentsSum)} XP`,
+    );
+  }
   if (awardedExperience !== null) {
     parts.push(
       hasValidMax

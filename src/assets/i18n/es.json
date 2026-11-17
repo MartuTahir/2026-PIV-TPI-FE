@@ -1824,6 +1824,15 @@
       }
     },
     "gradingFeedback": {
+      "fileLineCount": "El archivo tiene {{ count }} líneas.",
+      "fileEmpty": "El archivo está vacío; elegí otro para agregar una observación.",
+      "selectFile": "Seleccioná un archivo",
+      "filesLoading": "Cargando archivos…",
+      "filesFailed": "No se pudieron cargar los archivos de la entrega.",
+      "retryFiles": "Reintentar",
+      "filesEmpty": "La entrega no tiene archivos disponibles.",
+      "publishNeedsComment": "Para publicar, agregá al menos una observación: seleccioná un archivo, indicá las líneas y escribí el comentario.",
+      "publishNeedsText": "Completá los textos obligatorios antes de publicar.",
       "title": "Devolución automática",
       "scope": "La escribe el evaluador configurado para el desafío. La nota del evaluador y la corrección técnica se muestran por separado.",
       "grade": "Nota del evaluador: {{ grade }}",
@@ -1861,6 +1870,8 @@
       "discardTitle": "Descartar el borrador",
       "discardBody": "Se descartan tus cambios privados. La devolución publicada no cambia y el alumno sigue viendo la misma.",
       "errors": {
+        "lineLimit": "Elegí una línea entre 1 y {{ count }}, la última del archivo.",
+        "conflictComment": "No se pudo agregar el comentario porque el archivo, las líneas o el criterio no coinciden con la entrega y la rúbrica guardadas para este intento. Revisá el rango y elegí el criterio correspondiente; si persiste, contactá al equipo de soporte.",
         "validation": "Revisá el archivo, las líneas y el comentario.",
         "forbidden": "No tenés permiso para revisar esta entrega.",
         "notFound": "No encontramos la entrega o la devolución. Recargá la página.",
@@ -1884,6 +1895,20 @@
       }
     },
     "resultBreakdown": {
+      "selectedCriterion": "Seleccionado",
+      "editor": {
+        "save": "Guardar cambios",
+        "saved": "Vista previa guardada en esta página. La nota y las recompensas no cambiaron.",
+        "title": "Editar rúbrica",
+        "notice": "Vista previa local: los cambios no se guardan ni modifican la nota o las recompensas. La XP es una estimación proporcional.",
+        "feedback": "Qué encontramos",
+        "contribution": "Puntaje que aporta",
+        "scorePreview": "Logro estimado: {{ score }} / 100",
+        "xpPreview": "XP estimada: {{ xp }}",
+        "xpUnavailable": "La XP se calculará al conectar el servicio.",
+        "range": "Ingresá un puntaje entre 0 y {{ max }}.",
+        "close": "Cerrar vista previa"
+      },
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
       "aiUse": {
@@ -1977,6 +2002,7 @@
         "CUSTOM_CRITERIA": "Criterios que configuró tu profesor para este desafío."
       },
       "total": {
+        "original": "Total original de criterios",
         "quality": "Calidad técnica",
         "criteria": "Resultado de la corrección"
       },
@@ -2073,6 +2099,7 @@
       }
     },
     "outcome": {
+      "gradeAdjustment": "Puntaje original de los criterios: {{ original }}. Ajuste global de la nota: {{ adjustment }}. Nota vigente: {{ final }}.",
       "eyebrow": "Resultado de la corrección",
       "resultLabel": "Resultado",
       "rewardLabel": "Recompensa",
@@ -2098,24 +2125,35 @@
         "xpTotal": "{{ xp }} XP"
       },
       "boosts": {
-        "title": "Ítems",
-        "none": "No se utilizaron ítems",
+        "title": "Modificadores",
+        "none": "Sin modificadores",
         "activeOne": "{{ count }} activo",
         "activeMany": "{{ count }} activos",
-        "itemName": "Elixir de Sabiduría",
+        "itemName": "Potenciador de XP",
         "itemDetail": "Boost de XP · x{{ multiplier }}",
+        "itemDetailCapped": "Boost de XP · x{{ multiplier }}. No sumó XP: ya alcanzaste el XP máximo del desafío. El ítem se consumió igual.",
         "dailyName": "Racha diaria",
         "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "challengeName": "Racha de desafíos",
         "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "formula": "{{ criteria }} XP de criterios + {{ boosts }} XP de ítems = {{ total }} XP",
         "formulaNoBoosts": "{{ criteria }} XP de criterios = {{ total }} XP",
+        "formulaAdjustment": "{{ criteria }} XP de criterios {{ sign }} {{ adjustments }} XP de ajustes = {{ total }} XP",
+        "formulaBoostsAdjustment": "{{ criteria }} XP de criterios + {{ boosts }} XP de ítems {{ sign }} {{ adjustments }} XP de ajustes = {{ total }} XP",
         "reward": "Recompensa",
         "lockedFailed": "No aplican al desaprobar",
         "notAppliedFailed": "Ítems no aplicados al desaprobar",
         "notAppliedLabel": "Sin ítems aplicados",
         "discrepancy": "El total otorgado ({{ total }} XP) incluye ajustes o diferencias que no se representan en segmentos individuales.",
         "otherAdjustment": "Otro ajuste de XP: {{ delta }} XP",
+        "lifeLossPenalty": "Penalización por reintentos: vida perdida en un intento anterior (−{{ percent }} %)",
+        "lifeLossPenaltySimple": "Penalización por reintentos: vida perdida en un intento anterior",
+        "recoveryPenalty": "Penalización por recuperaciones (−{{ percent }} %)",
+        "recoveryPenaltySimple": "Penalización por recuperaciones",
+        "retryPenalty": "Penalización por reintentos ({{ count }} {{ unit }} · −{{ percent }} %)",
+        "retryPenaltySimple": "Penalización por reintentos",
+        "retryOne": "reintento",
+        "retryOther": "reintentos",
         "dailyGoalName": "Meta diaria",
         "bonusDetail": "{{ count }} {{ unit }} · +{{ coins }} monedas",
         "coinItemName": "Boost de monedas",
@@ -2129,6 +2167,7 @@
       "bar": {
         "criteria": "Criterios",
         "boosts": "Boosts",
+        "adjustments": "Ajustes",
         "total": "Total: {{ value }} XP",
         "totalOfMax": "Total: {{ value }} de {{ max }} XP",
         "aria": "Recompensa: {{ parts }}",
@@ -30013,6 +30052,9 @@
     }
   },
   "attemptRewards": {
+    "staffLifeLost": "El intento descontó vidas",
+    "staffLifeKept": "No perdió vidas",
+    "staffLifeUnknown": "No se pudo confirmar el resultado de vidas",
     "lives": "Vidas",
     "lifeLost": "Perdiste 1 vida",
     "lifeLostUnknownAmount": "Perdiste vidas",
@@ -39437,6 +39479,16 @@
     "helpManuals": {
       "title": "Manuales de ayuda",
       "subtitle": "4 manuales · Catálogo global, visible para todas las organizaciones según el rol",
+      "detail": {
+        "label": "Detalle de {{ audience }}",
+        "errorTitle": "Error al cargar · {{ audience }}",
+        "reportTitle": "Informe de publicación · {{ audience }}",
+        "uploadFixed": "Subir versión corregida"
+      },
+      "list": {
+        "title": "Manuales",
+        "footer": "Mostrando {{ from }}–{{ to }} de {{ total }} manuales"
+      },
       "navigation": {
         "helpManuals": "Manuales de ayuda"
       },
@@ -39485,7 +39537,7 @@
         "activeVersion": "v{{ version }}",
         "indexing": "Indexando…",
         "indexingTooltip": "Una versión se está indexando para esta audiencia. Mientras tanto sigue respondiendo la actual.",
-        "failed": "Error al cargar",
+        "failed": "Error",
         "none": "Sin manual",
         "noneDescription": "Esta audiencia todavía no tiene ningún manual cargado.",
         "failedTooltip": "La versión activa se sigue usando. La última carga falló: {{ reason }}",
@@ -39496,9 +39548,16 @@
         "size": "{{ size }}",
         "none": "Sin archivo cargado",
         "loadError": "Error al cargar.",
-        "formatMarkdown": "Markdown (convertido desde Google Docs)"
+        "formatMarkdown": "Markdown (convertido desde Google Docs)",
+        "formatName": {
+          "PDF": "PDF",
+          "MARKDOWN": "Markdown"
+        }
       },
       "actions": {
+        "previewUnavailable": "No hay vista previa porque el manual es de formato {{ format }}.",
+        "viewError": "Ver error",
+        "viewReport": "Ver informe",
         "upload": "Subir manual",
         "preview": "Vista previa",
         "previewDisabled": "No hay archivo para previsualizar",
