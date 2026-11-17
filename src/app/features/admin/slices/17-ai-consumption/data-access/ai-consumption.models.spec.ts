@@ -36,6 +36,13 @@ describe('ai-consumption.models', () => {
       expect(withAllDomains([]).map(item => item.domain)).not.toContain('unattributed');
     });
 
+    it('givenNoChatModerationNorPersonalizedChallenges_whenListed_thenTheyAreNotShown', () => {
+      const domains = withAllDomains([]).map(item => item.domain);
+
+      expect(domains).not.toContain('moderation');
+      expect(domains).not.toContain('personalized_challenge');
+    });
+
     it('givenCallsWithoutAFunctionality_whenListed_thenThatRowIsShown', () => {
       const unattributed: DomainConsumption = { ...tutor, domain: 'unattributed' };
 

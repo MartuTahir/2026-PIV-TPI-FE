@@ -21,7 +21,6 @@ function lookup(dictionary: unknown, key: string): unknown {
 const FUNCTION_BY_DOMAIN: Readonly<Record<string, string>> = {
   tutor: 'TUTOR',
   agent: 'AGENT',
-  moderation: 'MODERATOR',
   evaluator: 'EVALUATOR',
   generator: 'GENERATOR',
   open_answer_grader: 'OPEN_ANSWER_GRADER',
@@ -57,6 +56,18 @@ describe('domainLabelKey', () => {
       expect(lookup(es, domainLabelKey(domain))).toBe(lookup(es, functionNameKey));
       expect(lookup(en, domainLabelKey(domain))).toBe(lookup(en, functionNameKey));
     }
+  });
+});
+
+describe('the chat moderation domain', () => {
+  it('isNamedAsTheChatModerator_notAsTheTutorClassifier', () => {
+    // The tutor classifier is counted inside the domain that asked for it (tutor, assistant).
+    expect(lookup(es, domainLabelKey('moderation'))).toBe(
+      lookup(es, 'admin.llm.chatModeration.name'),
+    );
+    expect(lookup(en, domainLabelKey('moderation'))).toBe(
+      lookup(en, 'admin.llm.chatModeration.name'),
+    );
   });
 });
 

@@ -40,11 +40,19 @@ export const AI_DOMAINS = [
 export type AiDomain = (typeof AI_DOMAINS)[number];
 
 /**
- * The domains a screen lists even without usage. `unattributed` is left out: it is not a
- * functionality but the bucket of calls that came without one, so it only shows when it has any.
+ * Domains shown only when they have calls: `unattributed` is the bucket of calls that came without
+ * a functionality, `personalized_challenge` has no caller in llm-service yet, and `moderation` (the
+ * chat moderation) does not reach the AI Gateway while the chat uses its local classifier.
  */
+const ON_USE_DOMAINS: ReadonlySet<AiDomain> = new Set<AiDomain>([
+  'unattributed',
+  'personalized_challenge',
+  'moderation',
+]);
+
+/** The domains a screen lists even without usage. */
 export const LISTED_DOMAINS: readonly AiDomain[] = AI_DOMAINS.filter(
-  domain => domain !== 'unattributed',
+  domain => !ON_USE_DOMAINS.has(domain),
 );
 
 /**
@@ -264,7 +272,7 @@ export interface DomainsConsumption {
 /**
  * The ranking with every functionality of the closed list: the service only sends the domains with
  * calls, so the missing ones are added in zero, after the ones that came and in the order of the
- * list. Calls without a functionality (`unattributed`) show only when there are some.
+ * list. The domains outside `LISTED_DOMAINS` show only when they have calls.
  *
  * @param items domains as the service sent them, sorted by cost.
  * @returns the same items followed by the domains without usage.

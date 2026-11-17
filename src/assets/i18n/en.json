@@ -13813,7 +13813,7 @@
         "personalizedChallenge": "Personalized challenges",
         "evaluator": "Tutor work evaluator",
         "rag": "Material search",
-        "moderation": "Tutor classifier",
+        "moderation": "Chat moderator",
         "generator": "Theory generator",
         "authoring": "Practical generator",
         "openAnswerGrader": "Theory evaluator",

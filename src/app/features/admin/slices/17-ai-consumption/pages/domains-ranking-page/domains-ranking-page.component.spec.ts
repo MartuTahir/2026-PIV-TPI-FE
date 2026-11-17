@@ -278,10 +278,12 @@ describe('DomainsRankingPageComponent', () => {
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/admin/ai-consumption/domains', DomainsRankingPageComponent);
 
-    // GIVEN twelve functionalities and twenty per page: they all fit, so there is no pager
+    // GIVEN ten functionalities and twenty per page: they all fit, so there is no pager
     const text = harness.routeNativeElement!.textContent;
     expect(text).toContain('Búsqueda en el material');
-    expect(text).toContain('Clasificador del tutor');
+    // Without calls, the chat moderator and the personalized challenges are not listed either.
+    expect(text).not.toContain('Moderador del chat');
+    expect(text).not.toContain('Desafíos personalizados');
     expect(text).toContain('Plataforma');
     expect(harness.routeNativeElement!.querySelector('generic-pagination')).toBeNull();
     // Calls without a functionality are a bucket, not a functionality: no row while it has none.
@@ -351,11 +353,7 @@ describe('DomainsRankingPageComponent', () => {
     expect(component.filteredItems().length).toBe(LISTED_DOMAINS.length);
 
     component.onSearchChange('tutor');
-    expect(component.filteredItems().map(item => item.domain)).toEqual([
-      'tutor',
-      'evaluator',
-      'moderation',
-    ]);
+    expect(component.filteredItems().map(item => item.domain)).toEqual(['tutor', 'evaluator']);
 
     component.onSearchChange('inexistente');
     expect(component.filteredItems().length).toBe(0);
@@ -369,11 +367,11 @@ describe('DomainsRankingPageComponent', () => {
       '/admin/ai-consumption/domains?page=1',
       DomainsRankingPageComponent,
     );
-    // Ten per page leaves a second page for the twelve domains
-    component.pageSize.set(10);
+    // Five per page leaves a second page for the ten functionalities
+    component.pageSize.set(5);
     expect(component.page()).toBe(1);
 
-    // "a" still matches more than ten domains: it must show the first ten, not the leftover
+    // "a" still matches more than five domains: it must show the first five, not the leftover
     component.onSearchChange('a');
     await harness.fixture.whenStable();
 
