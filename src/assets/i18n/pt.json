@@ -34021,6 +34021,13 @@
     "limitMaxTimeout": "O máximo do perfil é {{ n }} s.",
     "limitMaxMemory": "O máximo do perfil é {{ n }} MB.",
     "limitMaxHint": "máx. {{ n }} {{ unit }}",
+    "limitMinTimeout": "O mínimo do perfil é {{ n }} s: com menos, os testes não chegariam a ser executados.",
+    "limitMinMemory": "O mínimo do perfil é {{ n }} MB: com menos, os testes não chegariam a ser executados.",
+    "limitMinHint": "mín. {{ n }} {{ unit }}",
+    "limitsRaised": {
+      "title": "Limites ajustados",
+      "body": "Um limite salvo estava abaixo do mínimo do perfil e foi elevado ao valor padrão. Revise-o e salve novamente."
+    },
     "limitWholeNumber": "Escreva um número inteiro de 1 ou mais.",
     "validation": {
       "profileRequired": "Escolha um perfil de execução.",
@@ -34358,10 +34365,6 @@
       "review": "Revisar",
       "toTop": "Voltar ao topo",
       "cannotSaveBlocked": "Ainda não é possível salvar: {{ reason }}.",
-      "profileResetLimits": "Você mudou o perfil para {{ profile }}: os limites passaram para {{ timeout }} s e {{ memory }} MB.",
-      "profileKeptLimits": "Você mudou o perfil para {{ profile }}: os limites continuam em {{ timeout }} s e {{ memory }} MB.",
-      "profileAvailableClasses": "Os testes com classes que este perfil não tem ficam marcados com erro.",
-      "profileAvailableFiles": "Os testes com arquivos que este perfil não tem ficam marcados com erro.",
       "blockedLimits": "Termine de editar Perfil e limites: aplique ou cancele as alterações",
       "blockedEmpty": "Adicione pelo menos um teste"
     },
@@ -36221,6 +36224,7 @@
       "UNSUPPORTED_PROFILE": "O perfil não está disponível no Sandbox.",
       "NON_POSITIVE": "Precisa ser pelo menos {{ min }}.",
       "LIMIT_EXCEEDED": "Supera o máximo de {{ max }}.",
+      "LIMIT_BELOW_MINIMUM": "Está abaixo do mínimo de {{ min }}.",
       "UNKNOWN_SCORING": "Modo de pontuação inválido. Opções: {{ allowed }}.",
       "UNKNOWN_VISIBILITY": "Visibilidade inválida. Opções: {{ allowed }}.",
       "DUPLICATE_ID": "O id já é usado pelo teste {{ otherSuiteIndex }}.",
