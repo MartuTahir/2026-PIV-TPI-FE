@@ -137,11 +137,11 @@ interface RequirementRow {
             }
           </section>
         </generic-card>
-      }
 
-      <generic-callout tone="info" density="compact" data-testid="desktop-setup-update-note">
-        <p>{{ 'desktopSetup.updateNote' | t }}</p>
-      </generic-callout>
+        <generic-callout tone="info" density="compact" data-testid="desktop-setup-update-note">
+          <p>{{ 'desktopSetup.updateNote' | t }}</p>
+        </generic-callout>
+      }
 
       <footer class="actions">
         <generic-button
