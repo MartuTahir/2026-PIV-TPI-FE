@@ -1091,6 +1091,42 @@
     "authErrorBody": "Você não tem permissão para visualizar essas tentativas ou sua sessão expirou. Entre novamente.",
     "relogin": "Fazer login"
   },
+  "desktopSetup": {
+    "title": "Preparar meu computador",
+    "lead": "Deixe seu computador pronto para os desafios práticos antes de precisar dele.",
+    "what": {
+      "title": "O que é e para que serve",
+      "body": "Os desafios práticos usam uma IDE e várias ferramentas que são baixadas uma única vez. Se você fizer isso agora, em casa e com boa conexão, não depende da rede da universidade na hora de praticar.",
+      "stepOpen": "Abra o app com o comando abaixo.",
+      "stepReview": "Toque em «Preparar meu computador para praticar» e revise o que será baixado, com o tamanho real.",
+      "stepHello": "Baixe, abra o hello-world em Java que o app sugere e termine.",
+      "size": "O app mostra quanto espaço tudo ocupa antes de começar. Convém fazer isso com boa conexão."
+    },
+    "unavailable": {
+      "title": "Ainda não disponível",
+      "body": "Esta plataforma ainda não oferece a preparação do computador. Você pode continuar e voltar a esta tela mais tarde pelo seu perfil."
+    },
+    "error": {
+      "title": "Não conseguimos carregar os dados",
+      "body": "Não conseguimos consultar o ambiente de práticas. Tente novamente."
+    },
+    "command": {
+      "title": "Abrir o app",
+      "lead": "Cole este comando no terminal. Ele abre o app sem pedir um código de vinculação.",
+      "osLabel": "Sistema operacional",
+      "missingForOs": "Ainda não há um comando para este sistema."
+    },
+    "updateNote": "Se no app você não vir «Preparar meu computador para praticar», atualize o app.",
+    "actions": {
+      "skip": "Pular",
+      "done": "Já terminei"
+    },
+    "profile": {
+      "title": "Preparar meu computador",
+      "lead": "Baixe em casa o que você precisa para os desafios práticos.",
+      "action": "Preparar meu computador"
+    }
+  },
   "practicalEnvironment": {
     "open": "IDE",
     "tooltip": "Instale o IDE para resolver os desafios práticos deste curso.",

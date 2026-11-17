@@ -129,6 +129,7 @@ describe('GithubLinkPageComponent', () => {
   });
 
   it('shows a loading state and enters when a provider is already linked', async () => {
+    roles.set(['STUDENT']);
     onboardingPending = false;
     links = [{ provider: 'GITHUB', username: 'ana', linkedAt: '2026-10-10T00:00:00Z' }];
     await setup();
@@ -136,7 +137,7 @@ describe('GithubLinkPageComponent', () => {
     expect(host.querySelector('generic-spinner')).not.toBeNull();
     expect(host.textContent).toContain(t('onboarding.entering'));
     expect(host.textContent).not.toContain(t('onboarding.welcomeTitle'));
-    expect(navigate).toHaveBeenCalledWith('/dashboard');
+    expect(navigate).toHaveBeenCalledWith('/desktop-setup');
   });
 
   it('goes on with the tour when the links cannot be read', async () => {
@@ -149,13 +150,24 @@ describe('GithubLinkPageComponent', () => {
     expect(host.textContent).toContain(t('onboarding.stepCount', { current: 1, total: 4 }));
   });
 
+  it('sends a professor who must link Git to the dashboard, not to /desktop-setup', async () => {
+    roles.set(['PROFESSOR']);
+    onboardingPending = false;
+    links = [{ provider: 'GITHUB', username: 'ana', linkedAt: '2026-10-10T00:00:00Z' }];
+    await setup();
+
+    expect(navigate).toHaveBeenCalledWith('/dashboard');
+    expect(navigate).not.toHaveBeenCalledWith('/desktop-setup');
+  });
+
   it('enters when the tour alone already closed onboarding', async () => {
+    roles.set(['STUDENT']);
     onboardingPending = false;
     links = [];
     await setup();
     finishTour();
 
-    expect(navigate).toHaveBeenCalledWith('/dashboard');
+    expect(navigate).toHaveBeenCalledWith('/desktop-setup');
     expect(host.textContent).not.toContain(t('onboarding.wizard.repositories.body'));
   });
 
