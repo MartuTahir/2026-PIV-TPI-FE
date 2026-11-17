@@ -57,6 +57,7 @@
     "verify:push": "npm run verify && node scripts/harness/report-status.mjs",
     "pre-push": "npm run verify",
     "prepare": "husky",
+    "postinstall": "node scripts/patch-monaco-codicon-font.mjs",
     "dev:community": "ng serve --port 4200 --proxy-config proxy.conf.community-local.cjs"
   },
   "dependencies": {
@@ -75,6 +76,7 @@
     "@ngrx/signals": "^22.0.0",
     "@tinymce/tinymce-angular": "^9.1.2",
     "@vscode/codicons": "0.0.36",
+    "@vscode/codicons-full": "npm:@vscode/codicons@0.0.46-51",
     "dompurify": "3.4.17",
     "driver.js": "^1.10.2",
     "echarts": "^6.1.0",
