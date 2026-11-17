@@ -11411,6 +11411,13 @@
       "dev": {
         "restart": "Play again (dev)"
       },
+      "practice": {
+        "title": "Practice challenge",
+        "backHome": "Back to home",
+        "banner": "Practice — it does not count toward your course. It gives no XP or coins and costs no lives.",
+        "resultNote": "In a real challenge, passing earns you XP and coins. Nothing was credited here: it is only so you can get to know the screen.",
+        "restart": "Try again"
+      },
       "walkway": {
         "outcomeLabel": "Question {{ number }}: {{ outcome }}"
       },
@@ -20437,7 +20444,7 @@
         "step1": "A student is on alert when their absences reach the course limit, measured as a number of absences or a percentage of classes.",
         "step2": "The limit starts at 3 absences and is changed in the attendance settings.",
         "step3": "The note you write on each alert is shown to the student.",
-        "staff": "Triggers when absences reach the course limit (number or percentage); it starts at 3 and is changed in settings. The student sees your note."
+        "staff": "The alert activates when absences reach the course limit, by count or percentage. The limit starts at 3 and can be changed in settings. The student sees your note."
       },
       "studentAttendanceHistory": {
         "title": "Attendance statuses and absence alert",
@@ -21862,13 +21869,13 @@
       "types": {
         "FILE": "File",
         "LINK": "Link",
-        "VIDEO_EXTERNAL": "External video",
+        "VIDEO_EXTERNAL": "Video",
         "GITHUB_REPO": "GitHub repository"
       },
       "youtube": {
         "switchedTitle": "We detected a YouTube link",
-        "switchedBody": "We publish it as External video so the tutor can read the transcript. The title and the link stay the same.",
-        "switchedAdjustedBody": "We publish it as External video so the tutor can read the transcript. The title stays the same, and we rewrote the link in the youtube.com/watch format so the tutor can process it.",
+        "switchedBody": "We publish it as Video so the student can watch it in the embedded player. The title and link stay the same.",
+        "switchedAdjustedBody": "We publish it as Video so the student can watch it in the embedded player. The title stays the same, and we rewrite the link in the youtube.com/watch format.",
         "notAVideoTitle": "That YouTube link is not a video",
         "notAVideoBody": "Paste a video link (youtube.com/watch?v=…, youtu.be/… or a Short). The home page, a channel or a playlist cannot be indexed."
       },
@@ -22043,7 +22050,7 @@
       "urlPlaceholder": "https://…",
       "type": "Resource type",
       "videoTypeOption": "External video (YouTube)",
-      "videoTypeHint": "YouTube link with preview and transcript.",
+      "videoTypeHint": "YouTube link with preview.",
       "chooseFile": "Choose file",
       "dropOrSelect": "Drag and drop a file here, or",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG or WEBP. Up to 20 MB.",
@@ -27605,6 +27612,7 @@
     },
     "material": {
       "FILE": "File",
+      "video": "Video",
       "other": "Additional material",
       "LINK": "Link",
       "GITHUB_REPO": "GitHub repository",
@@ -28315,7 +28323,7 @@
     "materialSourceLink": "Link",
     "materialSourceLinkHint": "A web page (not from YouTube) that the student opens in another tab.",
     "materialSourceVideo": "External video",
-    "materialSourceVideoHint": "YouTube link with preview and transcript.",
+    "materialSourceVideoHint": "YouTube link with preview.",
     "singleResourceLimitTitle": "Content is already linked",
     "singleResourceLimit": "Each theoretical content item allows only one file or resource. Remove the current one before adding another.",
     "externalResourceSubtitle": "The resource will be published in this section.",
@@ -28323,6 +28331,7 @@
     "externalResourceUrl": "URL",
     "externalResourceUrlPlaceholder": "https://…",
     "externalResourceError": "Enter a valid URL (http or https).",
+    "externalVideoYouTubeError": "To publish a video, paste a valid YouTube link. For another site, choose “Link”.",
     "linkedResourceMark": "Resource linked",
     "linkedResourceToast": "Resource linked successfully",
     "missingResourceTitle": "We could not find the new resource",
@@ -33978,6 +33987,13 @@
     "limitMaxTimeout": "The profile maximum is {{ n }} s.",
     "limitMaxMemory": "The profile maximum is {{ n }} MB.",
     "limitMaxHint": "max. {{ n }} {{ unit }}",
+    "limitMinTimeout": "The profile minimum is {{ n }} s: with less, the tests would not get to run.",
+    "limitMinMemory": "The profile minimum is {{ n }} MB: with less, the tests would not get to run.",
+    "limitMinHint": "min. {{ n }} {{ unit }}",
+    "limitsRaised": {
+      "title": "Limits adjusted",
+      "body": "A saved limit was below the profile minimum and was raised to the default value. Review it and save again."
+    },
     "limitWholeNumber": "Enter a whole number of 1 or more.",
     "validation": {
       "profileRequired": "Choose an execution profile.",
@@ -34315,10 +34331,6 @@
       "review": "Review",
       "toTop": "Back to top",
       "cannotSaveBlocked": "Cannot save yet: {{ reason }}.",
-      "profileResetLimits": "You changed the profile to {{ profile }}: the limits are now {{ timeout }} s and {{ memory }} MB.",
-      "profileKeptLimits": "You changed the profile to {{ profile }}: the limits stay at {{ timeout }} s and {{ memory }} MB.",
-      "profileAvailableClasses": "Tests with classes this profile does not have are marked with an error.",
-      "profileAvailableFiles": "Tests with files this profile does not have are marked with an error.",
       "blockedLimits": "Finish editing Profile and limits: apply or cancel the changes",
       "blockedEmpty": "Add at least one test"
     },
@@ -36178,6 +36190,7 @@
       "UNSUPPORTED_PROFILE": "The profile is not available in the Sandbox.",
       "NON_POSITIVE": "It must be at least {{ min }}.",
       "LIMIT_EXCEEDED": "It exceeds the maximum of {{ max }}.",
+      "LIMIT_BELOW_MINIMUM": "It is below the minimum of {{ min }}.",
       "UNKNOWN_SCORING": "Invalid scoring mode. Options: {{ allowed }}.",
       "UNKNOWN_VISIBILITY": "Invalid visibility. Options: {{ allowed }}.",
       "DUPLICATE_ID": "The id is already used by test {{ otherSuiteIndex }}.",
