@@ -212,7 +212,7 @@ interface QuestionSuggestion {
         <generic-page-loading
           [title]="'teacherAttempt.loading' | t"
           [level]="2"
-          [loading]="review.isLoading()"
+          [loading]="firstLoad()"
         />
         <!-- Outside the review branch: when an attempt fails to open, the other ones stay reachable. -->
         @if (attemptTabs().length > 1) {
@@ -235,8 +235,8 @@ interface QuestionSuggestion {
             </ng-template>
           </generic-nav-tabs>
         }
-        @if (review.isLoading()) {
-          <!-- The page loading above covers the first load. -->
+        @if (firstLoad()) {
+          <!-- The page loading above covers the first load; a reload keeps the review on screen (and the scroll). -->
         } @else if (review.error()) {
           <generic-callout tone="danger" [title]="'teacherAttempt.loadErrorTitle' | t">
             <p>{{ 'teacherAttempt.loadError' | t }}</p>
@@ -937,6 +937,9 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
    * The review the screen reads: the readable answers and keys, the corrections to change and the
    * history of grade changes. Undefined while the review is not loaded.
    */
+  /** Only the first read of an attempt hides the page: a reload after saving keeps it, so the scroll stays put. */
+  protected readonly firstLoad = computed(() => this.review.isLoading() && !this.review.hasValue());
+
   protected readonly current = computed<TeacherAttemptReview | undefined>(() => {
     this.i18n.lang();
     const wire = this.review.value();

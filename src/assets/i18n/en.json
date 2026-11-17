@@ -874,7 +874,12 @@
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections.",
       "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction.",
       "MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS": "We are still processing an operation with your bid. Try again in a few moments.",
-      "LLM_MODEL_NOT_ASSIGNED": "Your organization has no AI configured for this feature. Ask an administrator to add a provider key and choose a model."
+      "LLM_MODEL_NOT_ASSIGNED": "Your organization has no AI configured for this feature. Ask an administrator to add a provider key and choose a model.",
+      "NOT_AN_EXIT_CLASS": "This class does not use an exit QR.",
+      "PASS_NOT_FOUND": "This pass does not belong to this class.",
+      "PAIRING_CODE_INVALID": "The code expired or was already used. Ask the professor for a new one.",
+      "SCANNER_NOT_ENABLED": "This phone is not enabled to scan passes.",
+      "SCANNER_NOT_FOUND": "That phone is no longer enabled."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -1834,6 +1839,15 @@
       }
     },
     "gradingFeedback": {
+      "fileLineCount": "The file has {{ count }} lines.",
+      "fileEmpty": "The file is empty; select another file to add an observation.",
+      "selectFile": "Select a file",
+      "filesLoading": "Loading files…",
+      "filesFailed": "The submission files could not be loaded.",
+      "retryFiles": "Retry",
+      "filesEmpty": "No submission files are available.",
+      "publishNeedsComment": "To publish, add at least one observation: select a file, enter the lines and write a comment.",
+      "publishNeedsText": "Complete the required text before publishing.",
       "title": "Automatic feedback",
       "scope": "Written by the evaluator configured for the challenge. The evaluator grade and the technical correction are shown separately.",
       "grade": "Evaluator grade: {{ grade }}",
@@ -1871,6 +1885,8 @@
       "discardTitle": "Discard the draft",
       "discardBody": "Your private changes are discarded. The published feedback does not change and the student keeps seeing the same one.",
       "errors": {
+        "lineLimit": "Choose a line between 1 and {{ count }}, the last line in the file.",
+        "conflictComment": "The comment could not be added because the file, line range or criterion does not match the submission and rubric saved for this attempt. Check the range and select the relevant criterion; if it persists, contact support.",
         "validation": "Check the file, the lines and the comment.",
         "forbidden": "You do not have permission to review this submission.",
         "notFound": "We could not find the submission or the feedback. Reload the page.",
@@ -1894,6 +1910,20 @@
       }
     },
     "resultBreakdown": {
+      "selectedCriterion": "Selected",
+      "editor": {
+        "save": "Save changes",
+        "saved": "Preview saved on this page. The grade and rewards have not changed.",
+        "title": "Edit rubric",
+        "notice": "Local preview: changes are not saved and do not change the grade or rewards. XP is a proportional estimate.",
+        "feedback": "What we found",
+        "contribution": "Points contributed",
+        "scorePreview": "Estimated achievement: {{ score }} / 100",
+        "xpPreview": "Estimated XP: {{ xp }}",
+        "xpUnavailable": "XP will be calculated when the service is connected.",
+        "range": "Enter points between 0 and {{ max }}.",
+        "close": "Close preview"
+      },
       "sortBy": "Sort by {{ column }}",
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
       "aiUse": {
@@ -1987,6 +2017,7 @@
         "CUSTOM_CRITERIA": "Criteria your teacher configured for this challenge."
       },
       "total": {
+        "original": "Original criteria total",
         "quality": "Technical quality",
         "criteria": "Correction result"
       },
@@ -2083,6 +2114,7 @@
       }
     },
     "outcome": {
+      "gradeAdjustment": "Original criteria score: {{ original }}. Overall grade adjustment: {{ adjustment }}. Current grade: {{ final }}.",
       "eyebrow": "Result of the correction",
       "resultLabel": "Result",
       "rewardLabel": "Reward",
@@ -2108,24 +2140,35 @@
         "xpTotal": "{{ xp }} XP"
       },
       "boosts": {
-        "title": "Items",
-        "none": "No items were used",
+        "title": "Modifiers",
+        "none": "No modifiers",
         "activeOne": "{{ count }} active",
         "activeMany": "{{ count }} active",
-        "itemName": "Elixir of Wisdom",
+        "itemName": "XP boost",
         "itemDetail": "XP boost · x{{ multiplier }}",
+        "itemDetailCapped": "XP boost · x{{ multiplier }}. Added no XP: you already reached the challenge's max XP. The item was still consumed.",
         "dailyName": "Daily streak",
         "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "challengeName": "Challenge streak",
         "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "formula": "{{ criteria }} XP from criteria + {{ boosts }} XP from items = {{ total }} XP",
         "formulaNoBoosts": "{{ criteria }} XP from criteria = {{ total }} XP",
+        "formulaAdjustment": "{{ criteria }} XP from criteria {{ sign }} {{ adjustments }} XP from adjustments = {{ total }} XP",
+        "formulaBoostsAdjustment": "{{ criteria }} XP from criteria + {{ boosts }} XP from items {{ sign }} {{ adjustments }} XP from adjustments = {{ total }} XP",
         "reward": "Reward",
         "lockedFailed": "Not applied when failing",
         "notAppliedFailed": "Items not applied when failing",
         "notAppliedLabel": "No items applied",
         "discrepancy": "The awarded total ({{ total }} XP) includes adjustments or differences that cannot be represented as individual segments.",
         "otherAdjustment": "Other XP adjustment: {{ delta }} XP",
+        "lifeLossPenalty": "Retry penalty: life lost in an earlier attempt (−{{ percent }}%)",
+        "lifeLossPenaltySimple": "Retry penalty: life lost in an earlier attempt",
+        "recoveryPenalty": "Recovery penalty (−{{ percent }}%)",
+        "recoveryPenaltySimple": "Recovery penalty",
+        "retryPenalty": "Retry penalty ({{ count }} {{ unit }} · −{{ percent }}%)",
+        "retryPenaltySimple": "Retry penalty",
+        "retryOne": "retry",
+        "retryOther": "retries",
         "dailyGoalName": "Daily goal",
         "bonusDetail": "{{ count }} {{ unit }} · +{{ coins }} coins",
         "coinItemName": "Coin boost",
@@ -2139,6 +2182,7 @@
       "bar": {
         "criteria": "Criteria",
         "boosts": "Boosts",
+        "adjustments": "Adjustments",
         "total": "Total: {{ value }} XP",
         "totalOfMax": "Total: {{ value }} of {{ max }} XP",
         "aria": "Reward: {{ parts }}",
@@ -7587,6 +7631,7 @@
       "failure": "{{ name }}: {{ reason }}",
       "partial": "{{ created }} exceptions created; {{ failed }} could not be created",
       "done": "{{ created }} exceptions created",
+      "pickPage": "Pick the students on this page",
       "pickFor": "Pick {{ name }}",
       "overwrite": "{{ count }} of the chosen students already have a reopening. If you go on, their date, attempts and reason are replaced.",
       "overwriteConfirm": "Replace and save"
@@ -7698,6 +7743,7 @@
       "clearFilters": "Clear filters",
       "selectQuestion": "Mark to add: {{ statement }}",
       "addOne": "Add to quiz",
+      "clearChecked": "Clear all marks",
       "addCheckedNone": "Mark questions to add several",
       "addChecked": "Add {{ count }} marked",
       "questionsNoun": "questions",
@@ -23199,6 +23245,12 @@
           "labelHint": "For example, “Before the break” or “After the break”.",
           "continue": "Use the existing one",
           "createAnother": "Create class"
+        },
+        "qrExit": {
+          "title": "Exit QR",
+          "body": "Each student shows their pass from the app. You or your assistants scan it at the door, and only then they are present.",
+          "action": "Start class with exit QR",
+          "opening": "Opening class…"
         }
       },
       "observation": {
@@ -23531,7 +23583,106 @@
         "expiredBody": "Scan the QR on the projector again.",
         "errorTitle": "We could not register your attendance"
       },
-      "description": "Record and review the course attendance."
+      "description": "Record and review the course attendance.",
+      "exit": {
+        "tabPanel": "Professor panel",
+        "tabProjector": "Projector view",
+        "close": "Close class",
+        "reopen": "Reopen class",
+        "closedToast": "Class closed",
+        "reopenedToast": "Class reopened",
+        "closeConfirm": {
+          "title": "Close the class?",
+          "body": "Students will no longer get their pass and the phones will stop setting attendance until you reopen it.",
+          "confirm": "Close class"
+        },
+        "loadErrorTitle": "We could not open the class",
+        "loadErrorBody": "Go back to the attendance start and try again.",
+        "progress": {
+          "title": "Exit",
+          "issued": "With a pass",
+          "redeemed": "Left",
+          "pendingTitle": "Not through the exit yet ({{ count }})",
+          "noPendingTitle": "Nobody is waiting to leave",
+          "noPendingBody": "When a student asks for their pass, they show up here until it is scanned.",
+          "loadError": "The exit could not be refreshed. It is tried again in a few seconds."
+        },
+        "scanners": {
+          "title": "Phones that scan",
+          "hint": "You and your assistants can scan the passes from a phone. Enable one per person.",
+          "enable": "Enable a phone",
+          "enabling": "Creating code…",
+          "useThisDevice": "Scan with this device",
+          "codeTitle": "Scan it with the phone you are enabling",
+          "codeWarning": "Don't project it: it works for one phone only.",
+          "codeAlt": "Code that enables a phone",
+          "expiresIn": "Expires in {{ seconds }} s",
+          "phone": "Phone {{ number }}",
+          "statuses": {
+            "PENDING": "Waiting to be scanned",
+            "ENABLED": "Enabled",
+            "EXPIRED": "Expired unused",
+            "REVOKED": "Removed"
+          },
+          "remove": "Remove",
+          "removedToast": "Phone {{ number }} removed",
+          "empty": "You have not enabled any phone yet.",
+          "closedNotice": "Reopen the class to enable phones.",
+          "loadError": "The phones could not be refreshed. They are tried again in a few seconds."
+        },
+        "projector": {
+          "title": "Scan to see your exit pass",
+          "body": "Open it with your app account and show the pass to the professor when you leave.",
+          "codeAlt": "Code to see the exit pass",
+          "issued": "with a pass",
+          "redeemed": "left",
+          "closedTitle": "The class is closed",
+          "closedBody": "Reopen it so students can ask for their pass again."
+        },
+        "manualMark": "Mark by hand",
+        "manualHint": "Someone has no phone or it ran out of battery? Mark them with «Mark by hand», before or after closing the class."
+      },
+      "exitPass": {
+        "title": "Your exit pass",
+        "loginBody": "Sign in to see your exit pass.",
+        "login": "Sign in",
+        "body": "Show it to the professor or an assistant when you leave the classroom.",
+        "codeAlt": "Exit pass of {{ name }}",
+        "keepOpen": "Keep this screen open: once it is scanned you will see your attendance registered.",
+        "registered": "Attendance registered",
+        "closedBody": "The class is closed: if nobody scanned you, talk to the professor.",
+        "errorTitle": "We could not show your pass",
+        "missingOrganization": "We could not tell which institution this class belongs to. Scan the code again."
+      },
+      "scanner": {
+        "title": "Scan exit passes",
+        "phoneLine": "Phone {{ number }} · {{ classLine }}",
+        "notEnabledTitle": "This phone is not enabled",
+        "notEnabledBody": "Ask the professor to show you the code on their computer and scan it with the camera.",
+        "startCamera": "Open the camera",
+        "stopCamera": "Pause the camera",
+        "cameraHint": "Point at the pass the student shows you.",
+        "unsupported": "This browser cannot read codes here. Scan each pass with the phone camera: it will open on this same screen.",
+        "cameraDenied": "We could not use the camera. Check the browser permissions or scan with the phone camera.",
+        "notAPass": "That code is not an exit pass.",
+        "checkPerson": "Check this is the person in front of you.",
+        "studentNumber": "Student number {{ number }}",
+        "redeem": "Set present",
+        "redeeming": "Registering…",
+        "cancel": "Cancel",
+        "registered": "{{ name }} is present",
+        "next": "Scan the next one",
+        "closedTitle": "The class is closed",
+        "closedBody": "The professor has to reopen it to keep taking the exit.",
+        "errorTitle": "We could not read the pass",
+        "unknownStudent": "Student without a name",
+        "errors": {
+          "ATTENDANCE_ALREADY_SET": "This student already has another status in the class. The professor can change it from the list.",
+          "CLASS_CLOSED": "The class is closed. The professor has to reopen it to continue.",
+          "NOT_IN_ROSTER": "The student is no longer enabled in this course."
+        },
+        "otherClass": "That pass belongs to another class."
+      }
     },
     "harbor": {
       "title": "Archipelago harbor",
@@ -30015,6 +30166,9 @@
     }
   },
   "attemptRewards": {
+    "staffLifeLost": "Lives were deducted for this attempt",
+    "staffLifeKept": "No lives lost",
+    "staffLifeUnknown": "The life outcome could not be confirmed",
     "lives": "Lives",
     "lifeLost": "You lost 1 life",
     "lifeLostUnknownAmount": "You lost lives",
@@ -36634,6 +36788,7 @@
     "subtitle": "Review attempts with open alerts. The student name is shown only in this review.",
     "detailTitle": "{{ attempt }} · integrity review",
     "detailTitleShort": "Integrity detail",
+    "challengeContext": "Challenge: {{ title }}",
     "challengeFilter": "Challenge",
     "challengeFilterAll": "All challenges",
     "untitledChallenge": "Untitled challenge",
@@ -38650,6 +38805,10 @@
     }
   },
   "rectifyAnswers": {
+    "pagination": {
+      "noun": "answers",
+      "nav": "Answers pagination"
+    },
     "forbiddenTitle": "No access to this screen",
     "forbidden": "Rectifying answers is a task for the course teaching staff.",
     "filters": {
@@ -39434,6 +39593,16 @@
     "helpManuals": {
       "title": "Help manuals",
       "subtitle": "4 manuals · Global catalog, visible to all organizations by role",
+      "detail": {
+        "label": "Details of {{ audience }}",
+        "errorTitle": "Upload failed · {{ audience }}",
+        "reportTitle": "Publish report · {{ audience }}",
+        "uploadFixed": "Upload a corrected version"
+      },
+      "list": {
+        "title": "Manuals",
+        "footer": "Showing {{ from }}–{{ to }} of {{ total }} manuals"
+      },
       "navigation": {
         "helpManuals": "Help manuals"
       },
@@ -39482,7 +39651,7 @@
         "activeVersion": "v{{ version }}",
         "indexing": "Indexing…",
         "indexingTooltip": "A version is being indexed for this audience. Meanwhile it keeps answering with the current one.",
-        "failed": "Upload failed",
+        "failed": "Error",
         "none": "No manual",
         "noneDescription": "This audience has no manual uploaded yet.",
         "failedTooltip": "The active version is still in use. The last upload failed: {{ reason }}",
@@ -39493,9 +39662,16 @@
         "size": "{{ size }}",
         "none": "No file uploaded",
         "loadError": "Load error.",
-        "formatMarkdown": "Markdown (converted from Google Docs)"
+        "formatMarkdown": "Markdown (converted from Google Docs)",
+        "formatName": {
+          "PDF": "PDF",
+          "MARKDOWN": "Markdown"
+        }
       },
       "actions": {
+        "previewUnavailable": "There is no preview because this manual is in {{ format }} format.",
+        "viewError": "View error",
+        "viewReport": "View report",
         "upload": "Upload manual",
         "preview": "Preview",
         "previewDisabled": "No file to preview",

@@ -2,7 +2,7 @@
   @if (groups().length > 0) {
     <div class="bar-labels" aria-hidden="true">
       @for (group of groups(); track group.key) {
-        <span class="bar-label" [style.flex-grow]="group.xp">
+        <span class="bar-label" [style.flex-grow]="group.xp > 0 ? group.xp : 0">
           {{ group.label }} · {{ group.xpText }} XP
         </span>
       }
