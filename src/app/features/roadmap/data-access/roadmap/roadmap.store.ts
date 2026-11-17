@@ -37,6 +37,7 @@ import {
   PrerequisiteMode,
   RuleGroup,
   isEditableActivity,
+  countableActivityCountOf,
   prerequisiteModeOf,
   Progress,
   RetiredUnit,
@@ -102,6 +103,11 @@ export function groupChoicesOf(err: unknown): GroupOption[] | null {
   );
   // No valid group to offer is not "pick a group": the student would be left with an empty picker.
   return groups.length > 0 ? groups : null;
+}
+
+/** A plain 400 from a roadmap read means the route id is malformed; group-selection 400s are handled separately. */
+function isMissingRoadmap(err: unknown): boolean {
+  return isNotFound(err) || (statusOf(err) === 400 && !groupChoicesOf(err));
 }
 
 function statusOf(err: unknown): number | undefined {
@@ -646,6 +652,29 @@ export class RoadmapStore {
     this.reload();
   }
 
+  /** Opens the course from a roadmap already read by the same navigation. */
+  openWithRoadmap(courseCohortId: string, roadmap: Roadmap, roadmapId: string | null = null): void {
+    this._hasOpened.set(true);
+    this.badgeAwards.setActiveCourse(courseCohortId);
+    const sameCourse = this._courseCohortId() === courseCohortId && this._roadmapId() === roadmapId;
+    if (!sameCourse) {
+      this.materialsRequest?.unsubscribe();
+      this.materialsSeq++;
+      this._chosenGroupId.set(null);
+      this._materials.set({});
+      this._materialsStatus.set('idle');
+      this._sectionSync.set({ status: 'idle' });
+      this._retiredUnits.set([]);
+    }
+    this._courseCohortId.set(courseCohortId);
+    this._roadmapId.set(roadmapId);
+    this._groupSelection.set(roadmap.groupSelection ?? null);
+    this._roadmap.set(roadmap);
+    this._roadmapMissing.set(false);
+    this._roadmapStatus.set('ready');
+    this.selection?.select(courseCohortId, roadmapId);
+  }
+
   /**
    * Opens the course only if it is not the one already open: lets several widgets of one page ask
    * for the same course without each one clearing and refetching the roadmap.
@@ -857,8 +886,8 @@ export class RoadmapStore {
             this._roadmapStatus.set('group-required');
             return;
           }
-          this._roadmapMissing.set(isNotFound(err));
-          this._roadmapStatus.set(isNotFound(err) ? 'missing' : 'error');
+          this._roadmapMissing.set(isMissingRoadmap(err));
+          this._roadmapStatus.set(isMissingRoadmap(err) ? 'missing' : 'error');
         },
       });
   }
@@ -877,6 +906,20 @@ export class RoadmapStore {
     this._chosenGroupId.set(groupId);
     this._roadmapStatus.set('loading');
     this.reload();
+  }
+
+  /**
+   * Staff only: reads the open roadmap with just the units one commission sees, so a course with
+   * a single roadmap can still be looked at per commission. The backend keeps the hidden units for
+   * the teacher. `null` goes back to the whole roadmap. The current roadmap stays on screen while
+   * the filtered one loads, and every later reload keeps the filter until it is cleared.
+   */
+  filterByGroup(groupId: string | null): void {
+    // The «all commissions» option of the picker is an empty string: it means no filter.
+    const next = groupId === '' ? null : groupId;
+    if (next === this._chosenGroupId()) return;
+    this._chosenGroupId.set(next);
+    if (this.courseCohortId()) this.reload();
   }
 
   /**
@@ -2370,10 +2413,7 @@ export class RoadmapStore {
       map(roadmap => ({
         ...course,
         sections: roadmap.sections.length,
-        nodes: roadmap.sections.reduce(
-          (n, s) => n + s.activities.filter(isEditableActivity).length,
-          0,
-        ),
+        nodes: countableActivityCountOf(roadmap.sections),
         firstBiome: roadmap.sections[0]?.biome,
       })),
       // A course without a roadmap yet is really empty; any other failure is not "0 units".

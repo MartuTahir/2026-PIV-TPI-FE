@@ -471,6 +471,49 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     fixture.detectChanges();
   });
 
+  it('does not ask to discard an untouched existing challenge after opening its steps', () => {
+    expect(page.hasUnsavedChanges()).toBe(false);
+    page.goTo(1);
+    fixture.detectChanges();
+    page.goTo(2);
+    fixture.detectChanges();
+    expect(page.hasUnsavedChanges()).toBe(false);
+    expect(page.canLeave('/back-to-course')).toBe(true);
+    expect(page.pendingNavigation()).toBeNull();
+  });
+
+  it('detects a changed challenge title and becomes pristine when it is restored', () => {
+    const title = page.form.title();
+    page.form.title.set(title + ' edited');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    page.form.title.set(title);
+    expect(page.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('detects availability date edits and becomes pristine after restoring them', () => {
+    const opening = page.availableFrom();
+    page.availableFrom.set('2026-12-01T10:00');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    page.availableFrom.set(opening);
+    expect(page.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('detects publication changes independently of the challenge title', () => {
+    const visible = page.publishVisible();
+    page.publishVisible.set(!visible);
+    expect(page.hasUnsavedChanges()).toBe(true);
+    page.publishVisible.set(visible);
+    expect(page.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('detects prerequisite edits without touching the linked challenge', () => {
+    const rule = page.ruleDraft();
+    page.ruleDraft.set({ ...rule, minXpText: '100' });
+    expect(page.hasUnsavedChanges()).toBe(true);
+    page.ruleDraft.set(rule);
+    expect(page.hasUnsavedChanges()).toBe(false);
+  });
+
   it('shows the linked challenge definition pre-filled and locks its type', () => {
     const card = (fixture.nativeElement as HTMLElement).querySelector(
       'app-challenge-definition-card',
@@ -1808,7 +1851,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(call[6]).toEqual({ silent: true });
   });
 
-  it('offers an exam only whole units and subsections, without their challenges', () => {
+  it('offers an exam the same units and challenges as any other challenge', () => {
     const node = (id: string, blocked = false): object => ({
       id,
       kind: 'node',
@@ -1853,12 +1896,12 @@ describe('ChallengeNodeCreatePageComponent', () => {
     page.setExamMode(true);
 
     expect(shape(page.prerequisiteTree())).toEqual([
-      ['unit-1', [], [['sub-1', [], []]]],
+      ['unit-1', ['node-a', 'node-b'], [['sub-1', ['node-c'], []]]],
       ['unit-2', [], []],
     ]);
   });
 
-  it('saves an exam: whole units only, as an EXAM node with its time per attempt', async () => {
+  it('saves an exam with units and challenges, as an EXAM node with its time per attempt', async () => {
     const options = {
       sections: [],
       elements: [
@@ -1875,7 +1918,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     page.prerequisiteIds.set(['node-a', 'unit-b']);
 
     page.setExamMode(true);
-    expect(page.prerequisiteIds()).toEqual(['unit-b']);
+    expect(page.prerequisiteIds()).toEqual(['node-a', 'unit-b']);
     expect(page.reviewNode().some(item => item.key === 'exam')).toBe(true);
 
     page.submit();
@@ -1883,7 +1926,11 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     const [, dto, , , , rule] = store.addActivityAt.mock.calls[0];
     expect(dto).toMatchObject({ type: 'boss', timeLimitMinutes: 45 });
-    expect(rule?.operands).toEqual([{ elementId: 'unit-b', elementType: 'SECTION' }]);
+    expect(rule?.operands).toEqual([
+      expect.objectContaining({ elementId: 'node-a' }),
+      { elementId: 'unit-b', elementType: 'SECTION' },
+    ]);
+    expect(rule?.operands[0]).not.toMatchObject({ elementType: 'SECTION' });
   });
 
   it('does not claim the unit is missing when the roadmap failed to load', () => {
@@ -1947,16 +1994,20 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.livesPolicy()).toBe('RECOVERY');
   });
 
-  it('asks an exam for at least one whole unit instead of the node before it', () => {
+  it('lets an exam without prerequisites go after the previous node', async () => {
     readyExam();
+    reachReview();
     page.setExamMode(true);
 
-    expect(page.examUnitsMissing()).toBe(true);
-    expect(page.courseStepValid()).toBe(false);
-
-    page.prerequisiteIds.set(['unit-b']);
-    expect(page.examUnitsMissing()).toBe(false);
+    expect(page.prerequisiteIds()).toEqual([]);
     expect(page.courseStepValid()).toBe(true);
+
+    page.submit();
+    await settle();
+
+    expect(store.addActivityAt).not.toHaveBeenCalled();
+    const [, dto] = store.addActivityAfterPrevious.mock.calls[0];
+    expect(dto).toMatchObject({ type: 'boss', timeLimitMinutes: 45 });
   });
 
   it('adds an existing challenge to the course without creating one or opening its content', async () => {

@@ -3,7 +3,8 @@
     [card]="card()"
     [protocolName]="'profile.assistantKey.item.kind' | t"
     [destination]="storedKey().maskedKey"
-    [needsKey]="offered()"
+    [needsKey]="offered() && keyOffered()"
+    [editable]="keyOffered()"
     [builtin]="true"
     [test]="health()"
     [detailOpen]="detailOpen()"
@@ -21,7 +22,9 @@
         {{ 'profile.assistantKey.status.ACTIVE' | t }}
       </generic-badge>
     }
-    @if (!offered()) {
+    @if (!keyOffered()) {
+      <span class="note">{{ 'profile.assistantKey.item.providerGone' | t }}</span>
+    } @else if (!offered()) {
       <span class="note">{{ 'profile.assistantKey.item.notOffered' | t }}</span>
     }
     <span class="spacer"></span>

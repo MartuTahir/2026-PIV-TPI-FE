@@ -2,12 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   afterRenderEffect,
   computed,
   effect,
   inject,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { HttpContext } from '@angular/common/http';
@@ -18,6 +20,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
+  GenericStat,
+  GenericStatusIcon,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -48,6 +52,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { pollEvery } from '../../../../../core/utils/poll-every';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
 import { aiUsageVerdictOf } from '../../data-access/ai-usage-feedback.rules';
 import { AccountingApiService } from '../../../../accounting/data-access/accounting-http/accounting-api.service';
@@ -57,6 +62,7 @@ import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/
 import {
   AttemptLifeOutcomeState,
   canRetryLifeOutcome,
+  lifeOutcomePendingBodyKey,
 } from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { consumedItemsFromLedger } from '../../../data-access/consumed-item-ledger';
@@ -149,6 +155,9 @@ import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.c
 
 /** How often a pending re-correction is asked again. */
 const REGRADE_POLL_MS = 5000;
+
+/** How often a result that is still pending is read again: a correction lands while the page is open. */
+const RESULT_POLL_MS = 5000;
 
 /** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
 export type ReviewView =
@@ -252,6 +261,18 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
  * review. A `challengeId` query parameter from older links is ignored. This screen only reads; it
  * never opens, creates or resumes an attempt.
  */
+/** One figure of the result card: a big value with its unit and a small line under it. */
+interface SummaryKpi {
+  readonly key: 'score' | 'time' | 'attempt' | 'delivered';
+  readonly label: string;
+  readonly value: string;
+  /** Unit or total next to the value ("/ 100", "min", "de 3"); empty when it has none. */
+  readonly of: string;
+  /** Line under the value; a blank one keeps the height so the four columns stay level. */
+  readonly hint: string;
+  readonly tone: 'success' | 'danger' | 'neutral';
+}
+
 @Component({
   selector: 'app-practical-review-page',
   providers: [AttemptFeedbackService],
@@ -269,6 +290,8 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
     GenericCard,
     GenericItemIcon,
     GenericIcon,
+    GenericStat,
+    GenericStatusIcon,
     GenericCodeBlock,
     GenericEmptyState,
     GenericSkeleton,
@@ -299,6 +322,7 @@ export class PracticalReviewPageComponent {
   protected readonly help = PRACTICAL_REVIEW_HELP_TOPICS;
   protected readonly challengeType = ChallengeType;
   private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(AttemptFeedbackService);
   private readonly httpService = inject(HttpGenericService);
@@ -817,6 +841,11 @@ export class PracticalReviewPageComponent {
     return value;
   });
   readonly canRetryLife = computed(() => canRetryLifeOutcome(this.lifeOutcomeState()));
+  readonly lifePendingBodyKey = computed(() =>
+    lifeOutcomePendingBodyKey(
+      this.lifeOutcomeResource.isLoading() ? null : this.lifeOutcomeState(),
+    ),
+  );
 
   readonly view = computed<ReviewView>(() => {
     if (!this.attemptId()) return 'unavailable';
@@ -838,6 +867,39 @@ export class PracticalReviewPageComponent {
       default:
         return 'notCorrected';
     }
+  });
+
+  /**
+   * States that a correction or an Accounting settlement is about to change on its own. A result
+   * hidden by the teacher or a life outcome that could not be confirmed can stay so indefinitely,
+   * so they are not read again on a timer.
+   */
+  private readonly resultPending = computed(() => {
+    const view = this.view();
+    return view === 'notCorrected' || view === 'lifePending';
+  });
+
+  /**
+   * Reads a pending result again while the page is open: the teacher grades, or Accounting settles,
+   * on another screen. The poll runs only while the result is pending. The review cache only keeps
+   * available reviews, so a pending one is really read again.
+   */
+  private readonly resultPoll = effect(onCleanup => {
+    if (!this.resultPending()) return;
+    const stop = untracked(() =>
+      pollEvery(
+        () => {
+          this.review.reload();
+          if (this.lifeOutcomeTarget()) this.lifeOutcomeResource.reload();
+        },
+        {
+          intervalMs: RESULT_POLL_MS,
+          isBusy: () => this.review.isLoading() || this.lifeOutcomeResource.isLoading(),
+          injector: this.injector,
+        },
+      ),
+    );
+    onCleanup(stop);
   });
 
   /** Teachers can inspect a saved delivery before grading; students still need a visible grade. */
@@ -1784,6 +1846,105 @@ export class PracticalReviewPageComponent {
       : null;
   });
   readonly maxScore = computed(() => toNumber(this.current()?.maxScore));
+
+  /**
+   * The four figures of the result card: grade, time, attempt and delivery. Each reads as a big
+   * value with its unit and a small line under it, and keeps that line (a blank one) so the four
+   * columns stay level.
+   */
+  readonly summaryKpis = computed<readonly SummaryKpi[]>(() => {
+    this.i18n.lang();
+    const t = (key: string, params?: Record<string, string | number>): string =>
+      this.i18n.t(`attemptResult.attempt.kpi.${key}`, params);
+    const blank = ' ';
+    const result = this.current();
+    const verdict = result?.verdict ?? null;
+    const decided = verdict === 'PASSED' || verdict === 'FAILED';
+    const score = this.attemptScore() ?? this.originalScore();
+    const minimum = this.breakdown()?.passingThreshold ?? null;
+    const minimumText = minimum === null ? null : this.regional.number(minimum, '1.0-2');
+    let gradeHint = blank;
+    if (decided) {
+      const passed = verdict === 'PASSED';
+      gradeHint =
+        minimumText === null
+          ? t(passed ? 'passed' : 'failed')
+          : t(passed ? 'passedMin' : 'failedMin', { min: minimumText });
+    }
+
+    const parts = durationParts(result?.resolutionDurationSeconds);
+    const pad = (value: number): string => String(value).padStart(2, '0');
+    let time = { value: '—', unit: '' };
+    if (parts && parts.hours > 0) {
+      time = {
+        value: `${parts.hours}:${pad(parts.minutes)}:${pad(parts.seconds)}`,
+        unit: t('unitHours'),
+      };
+    } else if (parts) {
+      time = { value: `${parts.minutes}:${pad(parts.seconds)}`, unit: t('unitMinutes') };
+    }
+    const limit = this.summaryLimit();
+
+    const used = this.attemptsUsed();
+    const left = this.attemptsLeft();
+    const total = used !== null && left !== null ? used + left : null;
+    const number = this.attemptNumber();
+    const submitted = result?.submittedAt ? new Date(result.submittedAt) : null;
+    const delivery = submitted && !Number.isNaN(submitted.getTime()) ? submitted : null;
+
+    return [
+      {
+        key: 'score',
+        // The grade after the retry penalty, or, when the history has not it, the original one.
+        label: this.i18n.t(
+          this.attemptScore() !== null
+            ? 'practicalReview.metrics.attempt.label'
+            : 'practicalReview.metrics.original.label',
+        ),
+        value: score === null ? '—' : this.regional.number(score, '1.0-2'),
+        of: score === null ? '' : `/ ${this.regional.number(this.maxScore() ?? 100, '1.0-2')}`,
+        hint: gradeHint,
+        tone: verdict === 'PASSED' ? 'success' : verdict === 'FAILED' ? 'danger' : 'neutral',
+      },
+      {
+        key: 'time',
+        label: t('time'),
+        value: time.value,
+        of: time.unit,
+        hint: limit ? this.i18n.t('attemptResult.summary.ofLimit', { limit }) : blank,
+        tone: 'neutral',
+      },
+      {
+        key: 'attempt',
+        label: t('attempt'),
+        value: number === null ? '—' : String(number),
+        of: total === null ? '' : t('ofTotal', { total }),
+        hint: left === null ? blank : left > 0 ? t('leftCount', { count: left }) : t('noneLeft'),
+        tone: 'neutral',
+      },
+      {
+        key: 'delivered',
+        label: t('delivered'),
+        // The whole date as every other date of the screen; the clock goes in the line under it.
+        value: delivery ? this.regional.date(delivery) : '—',
+        of: '',
+        hint: delivery ? t('clock', { time: this.regional.time(delivery) }) : blank,
+        tone: 'neutral',
+      },
+    ];
+  });
+
+  /** What the student earned with this attempt; null when there is nothing (or nothing confirmed). */
+  readonly earnedXp = computed(() => {
+    const xp = this.current()?.experience;
+    return typeof xp === 'number' && xp > 0 ? `+${this.regional.number(xp, '1.0-2')} XP` : null;
+  });
+  readonly earnedCoins = computed(() => {
+    const coins = this.coins();
+    if (coins === null || coins === 0) return null;
+    const formatted = this.regional.number(Math.abs(coins), '1.0-2');
+    return coins > 0 ? `+${formatted}` : `−${formatted}`;
+  });
   readonly telemetry = computed(() => {
     const data = this.correctionData();
     return data ? telemetryOf(data) : null;

@@ -449,7 +449,11 @@ export class ChallengeAttemptService {
       this.toast.error(this.i18n.t('attemptGate.sessionRequired'));
       return;
     }
-    this.begin(pending.command, studentId, withoutItems ? [] : (pending.items ?? []));
+    if (withoutItems) {
+      this.begin(pending.command, studentId, [], undefined, true);
+    } else {
+      this.begin(pending.command, studentId, pending.items ?? []);
+    }
   }
 
   /**
@@ -499,6 +503,7 @@ export class ChallengeAttemptService {
     studentId: string,
     entryItems: readonly EntryItem[] = [],
     known?: { eligibility: ChallengeEligibility | null },
+    declineItems = false,
   ): void {
     command.entering?.();
     this._opening.set(true);
@@ -537,6 +542,9 @@ export class ChallengeAttemptService {
             nodeId: command.nodeId,
             attemptType:
               eligibility?.attemptType ?? attemptKindOf(command.livesPolicy, command.isExam),
+            // Only an explicit «Entrar sin ítems» says it: otherwise the Motor reserves the
+            // equipped items as before.
+            ...(declineItems ? { useItems: false } : {}),
           };
           this.request = { challengeId, payload, entryItems };
           if (gateFirst) {

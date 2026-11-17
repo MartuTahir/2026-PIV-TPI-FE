@@ -23,12 +23,18 @@ export class NotificationMuteService {
       const muted = new Set<NotificationGroupId>();
       for (const [code, enabled] of Object.entries(categories)) {
         if (enabled === false) {
-          const tab = tabForCategory(code);
-          muted.add(tab);
-          if (tab === 'GRADES') {
-            muted.add('ALERTS');
-          }
+          muted.add(tabForCategory(code));
         }
+      }
+      // NOTAS covers both grades and alerts in backend preferences.
+      if (categories['NOTAS'] === false) {
+        muted.add('GRADES');
+        muted.add('ALERTS');
+      }
+      // SISTEMA covers both system and bienestar in backend preferences.
+      if (categories['SISTEMA'] === false) {
+        muted.add('SYSTEM');
+        muted.add('BIENESTAR');
       }
       this.mutedState.set(muted);
     });
@@ -40,11 +46,70 @@ export class NotificationMuteService {
   }
 
   toggle(category: string | null | undefined): void {
+    const tab = tabForCategory(category);
     const code = preferenceCode(category);
     const nextEnabled = this.isMuted(category);
+    this.mutedState.update(current => {
+      const next = new Set(current);
+      if (nextEnabled) {
+        next.delete(tab);
+      } else {
+        next.add(tab);
+      }
+      // GRADES and ALERTS share the same backend preference (NOTAS).
+      if (code === 'NOTAS') {
+        if (nextEnabled) {
+          next.delete('GRADES');
+          next.delete('ALERTS');
+        } else {
+          next.add('GRADES');
+          next.add('ALERTS');
+        }
+      }
+      // SYSTEM and BIENESTAR share the same backend preference (SISTEMA).
+      if (code === 'SISTEMA') {
+        if (nextEnabled) {
+          next.delete('SYSTEM');
+          next.delete('BIENESTAR');
+        } else {
+          next.add('SYSTEM');
+          next.add('BIENESTAR');
+        }
+      }
+      return next;
+    });
     this.preferences.setCategoryEnabled(code, nextEnabled);
     this.preferences.updatePreferences({ categories: { [code]: nextEnabled } }).subscribe({
-      error: () => this.preferences.setCategoryEnabled(code, !nextEnabled),
+      error: () => {
+        this.preferences.setCategoryEnabled(code, !nextEnabled);
+        this.mutedState.update(current => {
+          const next = new Set(current);
+          if (nextEnabled) {
+            next.add(tab);
+          } else {
+            next.delete(tab);
+          }
+          if (code === 'NOTAS') {
+            if (nextEnabled) {
+              next.add('GRADES');
+              next.add('ALERTS');
+            } else {
+              next.delete('GRADES');
+              next.delete('ALERTS');
+            }
+          }
+          if (code === 'SISTEMA') {
+            if (nextEnabled) {
+              next.add('SYSTEM');
+              next.add('BIENESTAR');
+            } else {
+              next.delete('SYSTEM');
+              next.delete('BIENESTAR');
+            }
+          }
+          return next;
+        });
+      },
     });
   }
 
@@ -67,6 +132,8 @@ function preferenceCode(category: string | null | undefined): NotificationPrefer
       return 'MENSAJES';
     case 'COMMUNITY':
       return 'COMUNIDAD';
+    case 'BIENESTAR':
+      return 'SISTEMA';
     default:
       return 'SISTEMA';
   }

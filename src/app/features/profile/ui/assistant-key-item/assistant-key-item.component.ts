@@ -42,6 +42,8 @@ export class AssistantKeyItemComponent {
   readonly label = input.required<string>();
   /** Whether some course admits the provider, so the key can be replaced here. */
   readonly offered = input(true);
+  /** `false` when the organization no longer offers the provider: the key stays, is not used. */
+  readonly keyOffered = input(true);
   /** How many of the student's courses use this key right now. */
   readonly courseCount = input(0);
   /** Whether the card shows its drag handle (there is another key to swap places with). */

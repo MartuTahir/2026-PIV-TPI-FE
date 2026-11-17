@@ -7,6 +7,8 @@ import type { AvatarDanceId } from '../../../harbor/data-access/avatar-dances';
 import type { CelebrationLook } from '../../data-access/ranking.models';
 
 export interface RankingPodiumStageStep {
+  /** Nearby classmates stand on equal platforms; the full ranking keeps the medal podium. */
+  variant?: 'podium' | 'nearby';
   /** Public aggregates already permitted in the ranking; no private badge records are fetched. */
   badges?: number;
   level?: number | null;
@@ -31,6 +33,10 @@ export interface RankingPodiumStageStep {
 /** A row of the ranking list that stands beside the podium (the places after it). */
 export interface RankingPodiumListRow {
   position: number;
+  /** A position outside the compact student's visible neighborhood; no private fields are sent. */
+  hidden?: boolean;
+  /** Peer columns omitted by Roadmap and represented as blurred marks on the board. */
+  blurredFields?: readonly ('NAME' | 'LEVEL' | 'XP' | 'BADGES' | 'PERCENTILE' | 'STATE')[];
   /** The name the role may see: an alias for anonymous rows (RF-RNK-03). */
   label: string;
   value: number | null;
@@ -44,9 +50,9 @@ export interface RankingPodiumListRow {
   gapBefore: boolean;
   /** Node of the map where the student stands; null when the level is not available. */
   level: number | null;
-  badges: number;
+  badges: number | null;
   /** Share of the mandatory challenges passed, 0 to 100. */
-  mandatoryPct: number;
+  mandatoryPct: number | null;
   /** Percentile of the student in the course (RF-RNK-02); null while the zones are off (RF-RNK-09). */
   percentile: number | null;
 }

@@ -47,6 +47,22 @@ const ISSUE_KEYS: Record<AssistantTokenCapIssue, string> = {
 
       @if (loading()) {
         <generic-skeleton variant="card" [lines]="3" />
+      } @else if (loadFailed() && loadStatus() === 403) {
+        <generic-callout
+          class="load-forbidden"
+          tone="warning"
+          [title]="'assistantTokenCaps.errors.loadForbidden' | t"
+        >
+          <p>{{ 'assistantTokenCaps.errors.loadForbiddenBody' | t }}</p>
+        </generic-callout>
+      } @else if (loadFailed() && loadStatus() === 404) {
+        <generic-callout
+          class="load-not-found"
+          tone="warning"
+          [title]="'assistantTokenCaps.errors.loadNotFound' | t"
+        >
+          <p>{{ 'assistantTokenCaps.errors.loadNotFoundBody' | t }}</p>
+        </generic-callout>
       } @else if (loadFailed()) {
         <generic-callout tone="danger" [title]="'assistantTokenCaps.errors.load' | t">
           <p>{{ 'assistantTokenCaps.errors.loadBody' | t }}</p>
@@ -59,6 +75,12 @@ const ISSUE_KEYS: Record<AssistantTokenCapIssue, string> = {
           tone="info"
           density="compact"
           [title]="'assistantTokenCaps.socraticNotice' | t"
+        />
+        <generic-callout
+          class="context-note"
+          tone="info"
+          density="compact"
+          [title]="'assistantTokenCaps.contextNote' | t"
         />
 
         <form class="fields" novalidate (submit)="submit($event)">
@@ -97,6 +119,8 @@ export class AssistantTokenCapsSectionComponent {
   readonly caps = input<AssistantTokenCaps | undefined>();
   readonly loading = input(false);
   readonly loadFailed = input(false);
+  /** HTTP status of the failed read (403 and 404 get their own message, no retry); null otherwise. */
+  readonly loadStatus = input<number | null>(null);
   readonly saving = input(false);
 
   /** The teacher asked to save these three values. */
