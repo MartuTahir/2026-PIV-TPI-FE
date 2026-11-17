@@ -8,7 +8,7 @@
     <span class="line" [class.is-personal]="current.kind === 'personal'">
       @switch (current.kind) {
         @case ('personal') {
-          {{ 'rubricAuthoring.gradingKey.chip.personal' | t: { model: current.model } }}
+          {{ 'rubricAuthoring.gradingKey.chip.personal' | t: { model: current.model ?? '' } }}
         }
         @case ('other') {
           {{ 'rubricAuthoring.gradingKey.chip.other' | t }}

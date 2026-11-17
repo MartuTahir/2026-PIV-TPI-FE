@@ -33,7 +33,7 @@
               [options]="keyOptions()"
               [infoLabel]="'admin.llm.providers.drawer.optionInfo' | t"
               [value]="pickedKey() ?? undefined"
-              (valueChange)="pickKey($event)"
+              (valueChange)="$event && pickKey($event)"
             />
           }
           <div>
