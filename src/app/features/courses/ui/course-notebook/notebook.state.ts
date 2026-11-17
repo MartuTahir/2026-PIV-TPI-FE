@@ -5,6 +5,7 @@ import { AgentChat, AgentChatMessage, AgentChatTurn } from '../../data-access/ag
 import {
   DEFAULT_NOTEBOOK_LIMITS,
   NOTEBOOK_MAX_QUESTION_OWN_SOURCES,
+  NotebookInfo,
   NotebookLabel,
   NotebookLimits,
   NotebookSource,
@@ -51,7 +52,8 @@ export interface NotebookPending {
  */
 export class NotebookState {
   readonly messages = signal<readonly AgentChatMessage[]>([]);
-  readonly remaining = signal(0);
+  /** Questions left today; `null` until the server tells, so nothing claims they ran out. */
+  readonly remaining = signal<number | null>(null);
   readonly limits = signal<NotebookLimits>(DEFAULT_NOTEBOOK_LIMITS);
   readonly sources = signal<readonly NotebookSource[]>([]);
   readonly labels = signal<readonly NotebookLabel[]>([]);
@@ -61,6 +63,11 @@ export class NotebookState {
   readonly labelFilter = signal<string | null>(null);
   readonly draft = signal('');
   readonly sending = signal(false);
+  /**
+   * The question is waiting the few seconds the student has to undo it: nothing was sent yet, so
+   * undoing costs no question. `sending` is true meanwhile, so nothing else can be sent.
+   */
+  readonly queued = signal(false);
   readonly failure = signal<NotebookFailure | null>(null);
   readonly pending = signal<NotebookPending | null>(null);
 
@@ -100,7 +107,10 @@ export class NotebookState {
   readonly tooManySources = computed(
     () => this.ownSourceIds().length > NOTEBOOK_MAX_QUESTION_OWN_SOURCES,
   );
-  readonly outOfQuestions = computed(() => this.remaining() <= 0);
+  readonly outOfQuestions = computed(() => {
+    const remaining = this.remaining();
+    return remaining !== null && remaining <= 0;
+  });
   readonly canSend = computed(
     () =>
       !this.sending() &&
@@ -118,7 +128,7 @@ export class NotebookState {
   /** Back to zero, for another course. */
   reset(): void {
     this.messages.set([]);
-    this.remaining.set(0);
+    this.remaining.set(null);
     this.limits.set(DEFAULT_NOTEBOOK_LIMITS);
     this.sources.set([]);
     this.labels.set([]);
@@ -126,6 +136,7 @@ export class NotebookState {
     this.labelFilter.set(null);
     this.draft.set('');
     this.sending.set(false);
+    this.queued.set(false);
     this.failure.set(null);
     this.pending.set(null);
   }
@@ -134,6 +145,45 @@ export class NotebookState {
   load(chat: AgentChat): void {
     this.messages.set(chat.messages);
     this.remaining.set(chat.remainingQuestions);
+  }
+
+  /**
+   * Takes the limits and, until a history says otherwise, the questions left: a history that is
+   * slow or failed never leaves the composer saying they ran out.
+   */
+  loadInfo(info: NotebookInfo): void {
+    // A backend before 4.87.0 does not send every limit: the missing ones keep their default.
+    this.limits.set({ ...DEFAULT_NOTEBOOK_LIMITS, ...info.limits });
+    if (this.remaining() === null) this.remaining.set(info.remainingQuestions);
+  }
+
+  /**
+   * Leaves the conversation on screen: its log, its failure and its pending question go, so a
+   * retry in the next one never reuses a key whose turn the server stored in this one.
+   */
+  leaveConversation(): void {
+    this.messages.set([]);
+    this.failure.set(null);
+    this.sending.set(false);
+    this.queued.set(false);
+    this.pending.set(null);
+  }
+
+  /** The checklist of the conversation now on screen, kept apart from the other ones. */
+  restoreSelection(unselected: Iterable<string>): void {
+    this.choose(new Set(unselected));
+  }
+
+  /**
+   * Takes back a question still waiting to be sent: it never reached the server, and its text
+   * stays in the box to fix it.
+   */
+  undo(): boolean {
+    if (!this.queued()) return false;
+    this.queued.set(false);
+    this.sending.set(false);
+    this.pending.set(null);
+    return true;
   }
 
   /**
@@ -225,7 +275,7 @@ export class NotebookState {
         ...messages,
         ...[turn.question, turn.reply].filter(message => !known.has(message.id)),
       ]);
-      this.remaining.update(count => Math.max(0, count - 1));
+      this.remaining.update(count => (count === null ? null : Math.max(0, count - 1)));
     }
     this.draft.set('');
     this.pending.set(null);

@@ -1,57 +1,116 @@
 <aside class="panel" [attr.aria-label]="'courses.notebook.sources.region' | t">
   <header class="panel-head">
     <h2 class="panel-title">{{ 'courses.notebook.sources.title' | t }}</h2>
-    <generic-button
-      variant="primary"
-      size="sm"
-      icon="plus"
-      [disabled]="!canAdd()"
-      [ariaLabel]="'courses.notebook.sources.addAria' | t"
-      (click)="add.emit()"
-    >
-      {{ 'courses.notebook.sources.add' | t }}
-    </generic-button>
+    <div class="head-actions">
+      <generic-button
+        variant="secondary"
+        size="sm"
+        icon="edit"
+        [disabled]="!canAdd()"
+        [ariaLabel]="'courses.notebook.sources.noteAria' | t"
+        (click)="startAdding('note')"
+      >
+        {{ 'courses.notebook.sources.note' | t }}
+      </generic-button>
+      <generic-button
+        variant="primary"
+        size="sm"
+        icon="plus"
+        [disabled]="!canAdd()"
+        [ariaLabel]="'courses.notebook.sources.addAria' | t"
+        (click)="startAdding('source')"
+      >
+        {{ 'courses.notebook.sources.add' | t }}
+      </generic-button>
+    </div>
   </header>
 
-  <div class="panel-body" role="group" [attr.aria-label]="'courses.notebook.sources.region' | t">
-    @if (loading()) {
+  @if (loading()) {
+    <div class="panel-body">
       <generic-skeleton variant="text" [lines]="5" />
-    } @else {
+    </div>
+  } @else {
+    <div class="panel-tabs">
+      <generic-tabs
+        idPrefix="notebook-sources"
+        [tabs]="tabs()"
+        [activeId]="tab()"
+        (activeIdChange)="onTab($event)"
+      />
       <generic-checkbox
+        class="select-all"
         [label]="'courses.notebook.sources.selectAll' | t"
+        [description]="
+          'courses.notebook.sources.inUse'
+            | t
+              : {
+                  used: courseInUse().used + ownInUse().used,
+                  total: courseInUse().total + ownInUse().total,
+                }
+        "
         [checked]="allChecked()"
         (checkedChange)="allChange.emit($event)"
       />
+    </div>
 
-      @for (group of groups(); track $index) {
-        <fieldset class="group">
-          <legend class="group-title">
-            <generic-checkbox
-              [label]="group.unit ?? ('courses.notebook.sources.noUnit' | t)"
-              [checked]="unitChecked(group.sources)"
-              (checkedChange)="unitChange.emit({ unit: group.unit, selected: $event })"
-            />
-            <generic-badge tone="neutral" size="sm">{{ group.sources.length }}</generic-badge>
-          </legend>
-          @for (source of group.sources; track source.id) {
-            <app-notebook-source-item
-              [source]="source"
-              [checked]="isChecked(source)"
-              (checkedChange)="sourceChange.emit({ id: source.id, selected: $event })"
-            />
-          }
-        </fieldset>
-      } @empty {
-        <p class="note">{{ 'courses.notebook.sources.none' | t }}</p>
-      }
-
-      <fieldset class="group">
-        <legend class="group-title">
+    @if (tab() === 'course') {
+      <section
+        class="panel-body"
+        role="tabpanel"
+        id="notebook-sources-panel-course"
+        aria-labelledby="notebook-sources-tab-course"
+      >
+        @for (group of groups(); track group.unit) {
+          @let use = inUse(group.sources);
+          <generic-disclosure
+            flush
+            density="compact"
+            [title]="group.unit ?? ('courses.notebook.sources.noUnit' | t)"
+            [open]="isUnitOpen(group.unit)"
+            (openChange)="setUnitOpen(group.unit, $event)"
+          >
+            <generic-badge
+              disclosureStats
+              size="sm"
+              [attr.aria-label]="'courses.notebook.sources.unitInUse' | t: use"
+              [tone]="use.used === use.total ? 'success' : use.used === 0 ? 'neutral' : 'gold'"
+            >
+              {{ use.used }}/{{ use.total }}
+            </generic-badge>
+            <div class="unit-body">
+              <generic-checkbox
+                class="unit-all"
+                [label]="'courses.notebook.sources.wholeUnit' | t"
+                [checked]="unitChecked(group.sources)"
+                (checkedChange)="unitChange.emit({ unit: group.unit, selected: $event })"
+              />
+              @for (source of group.sources; track source.id) {
+                <app-notebook-source-item
+                  [source]="source"
+                  [checked]="isChecked(source)"
+                  (checkedChange)="sourceChange.emit({ id: source.id, selected: $event })"
+                  (action)="request.emit({ source, action: $event })"
+                />
+              }
+            </div>
+          </generic-disclosure>
+        } @empty {
+          <p class="note">{{ 'courses.notebook.sources.none' | t }}</p>
+        }
+      </section>
+    } @else {
+      <section
+        class="panel-body"
+        role="tabpanel"
+        id="notebook-sources-panel-own"
+        aria-labelledby="notebook-sources-tab-own"
+      >
+        <div class="own-head">
           <span class="own-title">{{ 'courses.notebook.sources.own' | t }}</span>
           <generic-badge tone="neutral" size="sm">
             {{ ownSources().length }}/{{ maxOwnSources() }}
           </generic-badge>
-        </legend>
+        </div>
         <generic-progress
           size="sm"
           tone="primary"
@@ -91,7 +150,7 @@
             />
           }
         }
-      </fieldset>
+      </section>
     }
-  </div>
+  }
 </aside>

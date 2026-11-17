@@ -1,8 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { NotebookSource } from '../../../data-access/notebook.models';
-import { NotebookSourceItemComponent } from './notebook-source-item.component';
+import {
+  NotebookSourceAction,
+  NotebookSourceItemComponent,
+} from './notebook-source-item.component';
 
 function source(overrides: Partial<NotebookSource> = {}): NotebookSource {
   return {
@@ -82,5 +88,18 @@ describe('NotebookSourceItemComponent', () => {
     render(source({ origin: 'course', labels: [] }));
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-dropdown')).toBeNull();
     expect(text()).toContain('Curso');
+  });
+
+  it('offers to open the real material of a course source that says where it is in Cursos', () => {
+    render(source({ origin: 'course', labels: [], contentId: 'content-1' }));
+    const dropdown = fixture.debugElement.query(By.directive(GenericDropdown));
+    const items: readonly GenericMenuItem[] = (
+      dropdown.componentInstance as GenericDropdown
+    ).items();
+    expect(items.map(item => item.label)).toEqual(['Ver material']);
+    const picked: NotebookSourceAction[] = [];
+    fixture.componentInstance.action.subscribe(action => picked.push(action));
+    dropdown.triggerEventHandler('itemSelect', items[0]);
+    expect(picked).toEqual(['view']);
   });
 });

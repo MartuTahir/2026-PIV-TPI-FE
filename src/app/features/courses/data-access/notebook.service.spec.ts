@@ -30,6 +30,10 @@ class HttpStub {
     this.calls.push({ method: 'POST', url, body, options });
     return of({});
   }
+  put(url: string, body: unknown, options?: RequestOptions): Observable<object> {
+    this.calls.push({ method: 'PUT', url, body, options });
+    return of({});
+  }
   patch(url: string, body: unknown, options?: RequestOptions): Observable<object> {
     this.calls.push({ method: 'PATCH', url, body, options });
     return of({});
@@ -156,5 +160,22 @@ describe('NotebookService', () => {
       'PATCH /llm/courses/c1/agent/notebook/labels/l%201',
     );
     expect(http.calls[1].body).toEqual({ name: 'TP', color: null });
+  });
+
+  it('writes, opens and edits a note quietly', () => {
+    const { http, service } = setup();
+    const note = { title: 'Resumen', content: 'x'.repeat(120), format: 'md' as const };
+
+    service.createNote('c1', note).subscribe();
+    service.note('c1', 'n 1').subscribe();
+    service.updateNote('c1', 'n 1', note).subscribe();
+
+    const base = '/llm/courses/c1/agent/notebook/sources/notes';
+    expect(http.calls.map(({ method, url, body }) => ({ method, url, body }))).toEqual([
+      { method: 'POST', url: base, body: note },
+      { method: 'GET', url: `${base}/n%201`, body: undefined },
+      { method: 'PUT', url: `${base}/n%201`, body: note },
+    ]);
+    expect(http.calls.every(call => call.options?.context?.get(SKIP_ERROR_TOAST))).toBe(true);
   });
 });

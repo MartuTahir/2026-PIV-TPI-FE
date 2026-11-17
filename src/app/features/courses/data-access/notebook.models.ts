@@ -7,11 +7,20 @@ export const NOTEBOOK_MAX_FILE_BYTES = 20 * 1024 * 1024;
 /** Most own sources a single question can be asked from; the backend answers 400 over it. */
 export const NOTEBOOK_MAX_QUESTION_OWN_SOURCES = 10;
 
+/** Longest own note, in characters (the default until `GET /` answers). */
+export const NOTEBOOK_MAX_NOTE_CHARS = 100_000;
+
+/** Shortest own note, in characters; the backend answers 422 under it. */
+export const NOTEBOOK_MIN_NOTE_CHARS = 100;
+
 /** Where a source comes from: the course material, or something the student added. */
 export type NotebookSourceOrigin = 'course' | 'own';
 
-/** What a source is. Course sources report `file`, `link` or `video` too; `other` is the rest. */
-export type NotebookSourceKind = 'file' | 'link' | 'video' | 'other';
+/**
+ * What a source is. Course sources report `file`, `link` or `video` too; `note` is a text the
+ * student wrote in the notebook; `other` is the rest.
+ */
+export type NotebookSourceKind = 'file' | 'link' | 'video' | 'note' | 'other';
 
 /** Where an own source stands: only `ready` ones can be asked from. */
 export type NotebookSourceState = 'queued' | 'running' | 'ready' | 'failed';
@@ -42,6 +51,11 @@ export interface NotebookSource {
   readonly labels: readonly string[];
   /** Only set when `state` is `failed`. */
   readonly failure: NotebookSourceFailure | null;
+  /**
+   * Id of a course source in Cursos, to open the real material in its viewer. Only course sources
+   * carry it, and a backend that does not send it yet leaves it out: then there is no way to open it.
+   */
+  readonly contentId?: string | null;
 }
 
 /** `GET /llm/courses/{cohortId}/agent/notebook/sources`. */
@@ -55,6 +69,8 @@ export interface NotebookLimits {
   readonly maxOwnSources: number;
   readonly maxFileBytes: number;
   readonly acceptedTypes: readonly string[];
+  /** Longest own note, in characters. */
+  readonly maxNoteChars: number;
 }
 
 /** `GET /llm/courses/{cohortId}/agent/notebook`. */
@@ -71,6 +87,7 @@ export const DEFAULT_NOTEBOOK_LIMITS: NotebookLimits = {
   maxOwnSources: NOTEBOOK_MAX_OWN_SOURCES,
   maxFileBytes: NOTEBOOK_MAX_FILE_BYTES,
   acceptedTypes: [],
+  maxNoteChars: NOTEBOOK_MAX_NOTE_CHARS,
 };
 
 /** Whether a source can be asked from now. */
@@ -93,3 +110,25 @@ export interface NotebookConversation {
 
 /** Longest title of a conversation, in characters. */
 export const NOTEBOOK_CONVERSATION_TITLE_MAX = 120;
+
+/** How the text of a note is written. `html` is only ever read as text, never rendered. */
+export type NotebookNoteFormat = 'txt' | 'md' | 'html';
+
+/** What a student writes to create or edit a note. */
+export interface NotebookNoteRequest {
+  readonly title: string;
+  readonly content: string;
+  readonly format: NotebookNoteFormat;
+}
+
+/** `GET .../sources/notes/{id}`: an own note with its text, exactly as written. */
+export interface NotebookNote {
+  readonly id: string;
+  readonly title: string;
+  /** Shown as plain text, never as HTML. */
+  readonly content: string;
+  readonly format: NotebookNoteFormat;
+  readonly state: NotebookSourceState;
+  readonly labels: readonly string[];
+  readonly failure: NotebookSourceFailure | null;
+}

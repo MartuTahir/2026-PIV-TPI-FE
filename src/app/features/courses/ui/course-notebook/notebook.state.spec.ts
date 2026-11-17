@@ -2,7 +2,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
 import { AgentChatMessage } from '../../data-access/agent-chat.models';
-import { NotebookSource } from '../../data-access/notebook.models';
+import {
+  NOTEBOOK_MAX_NOTE_CHARS,
+  NotebookLimits,
+  NotebookSource,
+} from '../../data-access/notebook.models';
 import { NotebookState, notebookAddFailure, notebookFailure } from './notebook.state';
 
 const source = (id: string, patch: Partial<NotebookSource> = {}): NotebookSource => ({
@@ -105,7 +109,7 @@ describe('NotebookState sources', () => {
 
   it('knows when the notebook is full', () => {
     const state = new NotebookState();
-    state.limits.set({ maxOwnSources: 2, maxFileBytes: 1, acceptedTypes: [] });
+    state.limits.set({ ...state.limits(), maxOwnSources: 2, maxFileBytes: 1 });
     state.loadSources([own('a'), own('b')], []);
     expect(state.canAddSource()).toBe(false);
   });
@@ -168,7 +172,76 @@ describe('NotebookState questions', () => {
     state.reset();
     expect(state.sources()).toEqual([]);
     expect(state.draft()).toBe('');
-    expect(state.remaining()).toBe(0);
+    // The questions left of the next course are unknown until it answers, not zero.
+    expect(state.remaining()).toBeNull();
+    expect(state.outOfQuestions()).toBe(false);
+  });
+
+  it('does not say the questions ran out before the server tells', () => {
+    const state = new NotebookState();
+    expect(state.remaining()).toBeNull();
+    expect(state.outOfQuestions()).toBe(false);
+  });
+
+  it('takes the questions left from the info until a history answers', () => {
+    const state = new NotebookState();
+    const limits = {
+      maxOwnSources: 3,
+      maxFileBytes: 10,
+      acceptedTypes: ['pdf'],
+      maxNoteChars: 500,
+    };
+    state.loadInfo({ available: true, remainingQuestions: 7, dailyQuota: 10, limits });
+    expect(state.limits()).toEqual(limits);
+    expect(state.remaining()).toBe(7);
+
+    state.load({ available: true, messages: [], remainingQuestions: 6 });
+    state.loadInfo({ available: true, remainingQuestions: 7, dailyQuota: 10, limits });
+    expect(state.remaining()).toBe(6);
+  });
+
+  it('keeps the default of a limit an older backend does not send', () => {
+    const state = new NotebookState();
+    const limits = {
+      maxOwnSources: 3,
+      maxFileBytes: 10,
+      acceptedTypes: [],
+    } as unknown as NotebookLimits;
+    state.loadInfo({ available: true, remainingQuestions: 7, dailyQuota: 10, limits });
+    expect(state.limits().maxNoteChars).toBe(NOTEBOOK_MAX_NOTE_CHARS);
+    expect(state.limits().maxOwnSources).toBe(3);
+  });
+
+  it('undoes a question still waiting, keeping its text, and nothing else', () => {
+    const state = ready();
+    expect(state.undo()).toBe(false);
+    state.begin();
+    state.queued.set(true);
+    expect(state.canSend()).toBe(false);
+    expect(state.undo()).toBe(true);
+    expect([state.queued(), state.sending(), state.pending()]).toEqual([false, false, null]);
+    expect(state.draft()).toBe('Hola');
+    expect(state.canSend()).toBe(true);
+  });
+
+  it('takes the checklist of another conversation as a whole', () => {
+    const state = ready();
+    state.setSource('c1', false);
+    state.restoreSelection(['c2']);
+    expect(state.documentIds()).toEqual(['c1']);
+    state.restoreSelection([]);
+    expect(state.documentIds()).toBeUndefined();
+  });
+
+  it('leaving a conversation drops its pending question, so the next one gets a new key', () => {
+    const state = ready();
+    const first = state.begin();
+    state.fail('failed');
+    state.leaveConversation();
+    expect(state.pending()).toBeNull();
+    expect(state.failure()).toBeNull();
+    expect(state.messages()).toEqual([]);
+    expect(state.begin()?.key).not.toBe(first?.key);
   });
 });
 

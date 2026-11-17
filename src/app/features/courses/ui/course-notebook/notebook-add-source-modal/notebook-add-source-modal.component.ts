@@ -15,18 +15,20 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericImportButton,
   GenericInput,
   GenericModal,
   GenericTabItem,
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
-  NOTEBOOK_ACCEPT,
   NotebookUploadProblem,
   checkNotebookFile,
   isNotebookUrl,
+  notebookAccept,
 } from '../../../data-access/notebook-upload';
 import { NotebookLabel, NotebookLimits } from '../../../data-access/notebook.models';
 import { NotebookAddFailure } from '../notebook.state';
@@ -57,9 +59,11 @@ const MB = 1024 * 1024;
   selector: 'app-notebook-add-source-modal',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericImportButton,
     GenericInput,
     GenericModal,
     GenericTabs,
@@ -82,7 +86,10 @@ export class NotebookAddSourceModalComponent {
   readonly addFile = output<NotebookNewFile>();
   readonly addLink = output<NotebookNewLink>();
 
-  protected readonly accept = NOTEBOOK_ACCEPT;
+  /** The `accept` of the picker, from the types the backend takes. */
+  protected get accept(): string {
+    return notebookAccept(this.limits().acceptedTypes);
+  }
   protected readonly tab = signal<'file' | 'link'>('file');
   protected readonly file = signal<File | null>(null);
   protected readonly url = signal('');
@@ -130,10 +137,8 @@ export class NotebookAddSourceModalComponent {
     });
   }
 
-  protected pickFile(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.file.set(input.files?.item(0) ?? null);
-    input.value = '';
+  protected pickFile(files: readonly File[]): void {
+    this.file.set(files[0] ?? null);
   }
 
   protected setLabel(id: string, selected: boolean): void {

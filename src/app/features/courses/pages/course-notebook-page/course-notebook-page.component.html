@@ -30,9 +30,10 @@
       [canAdd]="state.canAddSource()"
       [loading]="firstLoad()"
       (add)="openAdd()"
+      (writeNote)="writeNote()"
       (sourceChange)="onSourceChange($event)"
-      (allChange)="state.setAllSources($event)"
-      (unitChange)="state.setUnit($event.unit, $event.selected)"
+      (allChange)="onAllChange($event)"
+      (unitChange)="onUnitChange($event)"
       (filterChange)="state.labelFilter.set($event)"
       (request)="onSourceRequest($event)"
     />
@@ -70,31 +71,53 @@
         [messages]="state.messages()"
         [pendingText]="state.pending()?.text ?? null"
         [sending]="state.sending()"
+        [queued]="state.queued()"
         [failure]="chatFailure()"
         [canRetry]="state.canRetry()"
         [canSend]="state.canSend()"
-        [remaining]="state.remaining()"
+        [remaining]="state.remaining() ?? 0"
         [dailyQuota]="info.value()?.dailyQuota ?? 0"
         [selectedCount]="state.selectedCount()"
         [outOfQuestions]="state.outOfQuestions()"
         [noSourceSelected]="state.noSourceSelected()"
         [tooManySources]="state.tooManySources()"
         [maxOwnSources]="state.limits().maxOwnSources"
-        [creditsLink]="creditsLink"
-        [conversations]="conversations()"
+        [creditsLink]="creditsLink()"
         [conversationId]="conversationId()"
+        [conversationTitle]="currentConversation()?.title ?? ''"
+        [historyCount]="conversations().length + 1"
+        [historyOpen]="historyOpen()"
         [conversationBusy]="conversationBusy()"
         [conversationFailed]="conversationFailed()"
         [draft]="state.draft()"
         (draftChange)="state.setDraft($event)"
         (send)="send()"
-        (retry)="send()"
-        (conversationChange)="pickConversation($event)"
+        (retry)="retry()"
+        (undo)="undoSend()"
+        (openHistory)="historyOpen.set(true)"
         (newConversation)="newConversation()"
+        (renameConversation)="openRename()"
         (deleteConversation)="askDeleteConversation()"
       />
     </div>
   </div>
+
+  <generic-drawer
+    side="right"
+    size="md"
+    [open]="historyOpen()"
+    (openChange)="historyOpen.set($event)"
+    [title]="'courses.notebook.history.title' | t"
+    [closeLabel]="'courses.notebook.history.close' | t"
+  >
+    <app-notebook-history
+      [conversations]="conversations()"
+      [activeId]="conversationId()"
+      [disabled]="conversationBusy() || state.sending()"
+      (pick)="pickFromHistory($event)"
+      (request)="onHistoryRequest($event)"
+    />
+  </generic-drawer>
 
   <app-notebook-add-source-modal
     [(open)]="addOpen"
@@ -106,6 +129,50 @@
     (addFile)="addFile($event)"
     (addLink)="addLink($event)"
   />
+
+  <app-notebook-note-modal
+    [(open)]="noteOpen"
+    [note]="noteEditing()"
+    [loading]="noteLoading()"
+    [maxChars]="state.limits().maxNoteChars"
+    [busy]="noteBusy()"
+    [failure]="noteFailure()"
+    (saved)="saveNote($event)"
+  />
+
+  <generic-modal
+    size="sm"
+    [open]="renameOpen()"
+    (openChange)="renameOpen.set($event)"
+    [title]="'courses.notebook.rename.title' | t"
+  >
+    <div class="rename">
+      <generic-input
+        [label]="'courses.notebook.rename.name' | t"
+        [required]="true"
+        [value]="renameTitle()"
+        (valueChange)="renameTitle.set($event.slice(0, titleMax))"
+        (keydown.enter)="saveRename()"
+      />
+      @if (renameFailed()) {
+        <generic-callout tone="danger" density="compact" [live]="true">
+          {{ 'courses.notebook.rename.failed' | t }}
+        </generic-callout>
+      }
+    </div>
+    <div footer class="rename-actions">
+      <generic-button variant="secondary" [disabled]="renameBusy()" (click)="renameOpen.set(false)">
+        {{ 'courses.notebook.rename.cancel' | t }}
+      </generic-button>
+      <generic-button
+        variant="primary"
+        [disabled]="renameBusy() || renameTitle().trim() === ''"
+        (click)="saveRename()"
+      >
+        {{ 'courses.notebook.rename.save' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
 
   <app-notebook-source-edit-modal
     [(open)]="editOpen"
@@ -130,7 +197,10 @@
   <generic-confirm-modal
     destructive
     [(open)]="deletingConversation"
-    [title]="'courses.notebook.confirm.conversationTitle' | t: { name: conversationTitle() }"
+    [title]="
+      'courses.notebook.confirm.conversationTitle'
+        | t: { name: conversationToDelete()?.title ?? '' }
+    "
     [message]="'courses.notebook.confirm.conversationMessage' | t"
     [confirmLabel]="'courses.notebook.confirm.confirm' | t"
     [cancelLabel]="'courses.notebook.confirm.cancel' | t"

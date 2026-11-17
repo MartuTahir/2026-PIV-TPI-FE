@@ -1,16 +1,20 @@
 <section class="chat" [attr.aria-label]="'courses.notebook.chat.region' | t">
   <header class="chat-head">
-    <h2 class="chat-title">{{ 'courses.notebook.title' | t: { course: courseName() } }}</h2>
+    <div class="heading">
+      <h2 class="chat-title">{{ heading() }}</h2>
+      <p class="chat-course">{{ 'courses.notebook.title' | t: { course: courseName() } }}</p>
+    </div>
     <div class="head-controls">
-      <generic-select
-        size="md"
-        [inline]="true"
-        [label]="'courses.notebook.chat.conversation' | t"
-        [options]="conversationOptions()"
-        [value]="conversationId()"
+      <generic-button
+        variant="secondary"
+        size="sm"
+        icon="clock"
+        [attr.aria-expanded]="historyOpen()"
         [disabled]="conversationBusy() || sending()"
-        (valueChange)="pickConversation($event)"
-      />
+        (click)="openHistory.emit()"
+      >
+        {{ 'courses.notebook.chat.history' | t: { count: historyCount() } }}
+      </generic-button>
       <generic-button
         variant="secondary"
         size="sm"
@@ -21,6 +25,16 @@
         {{ 'courses.notebook.chat.new' | t }}
       </generic-button>
       @if (canDelete()) {
+        <button
+          genericIconButton
+          type="button"
+          size="sm"
+          [disabled]="conversationBusy() || sending()"
+          [attr.aria-label]="'courses.notebook.chat.rename' | t"
+          (click)="renameConversation.emit()"
+        >
+          <generic-icon name="edit" aria-hidden="true" />
+        </button>
         <button
           genericIconButton
           type="button"
@@ -94,18 +108,28 @@
     }
     @if (sending()) {
       @if (pendingText(); as text) {
-        <li class="message is-student">
+        <li class="message is-student" [class.is-queued]="queued()">
           <span class="who">{{ 'courses.notebook.chat.you' | t }}</span>
           <p class="text">{{ text }}</p>
+          @if (queued()) {
+            <div class="queued">
+              <span>{{ 'courses.notebook.chat.queued' | t }}</span>
+              <generic-button variant="secondary" size="sm" icon="undo" (click)="undo.emit()">
+                {{ 'courses.notebook.chat.undo' | t }}
+              </generic-button>
+            </div>
+          }
         </li>
       }
-      <li class="message" aria-busy="true">
-        <span class="who">{{ 'courses.notebook.chat.agent' | t }}</span>
-        <p class="text thinking">
-          <generic-spinner size="sm" />
-          {{ 'courses.notebook.chat.thinking' | t }}
-        </p>
-      </li>
+      @if (!queued()) {
+        <li class="message" aria-busy="true">
+          <span class="who">{{ 'courses.notebook.chat.agent' | t }}</span>
+          <p class="text thinking">
+            <generic-spinner size="sm" />
+            {{ 'courses.notebook.chat.thinking' | t }}
+          </p>
+        </li>
+      }
     }
   </ol>
 
