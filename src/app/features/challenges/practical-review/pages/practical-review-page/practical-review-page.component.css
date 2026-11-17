@@ -465,6 +465,11 @@ app-review-metrics {
   grid-column: 2;
 }
 
+/* The shield sits in the lives column: it protects the life shown right above it. */
+.summary-earned.has-lives .earned-chip.is-shield {
+  grid-column: 3;
+}
+
 @media (width <= 48rem) {
   .summary-earned,
   .summary-earned.has-lives {
