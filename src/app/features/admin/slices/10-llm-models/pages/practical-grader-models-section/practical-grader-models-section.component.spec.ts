@@ -9,7 +9,6 @@ import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   FakeHttpResource,
   fakeHttpResource,
-  fakeResource,
 } from '../../../09-llm-providers/data-access/fake-resource.testing';
 import { GROQ_CARD } from '../../../09-llm-providers/data-access/llm-provider.fixture';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
@@ -36,7 +35,7 @@ describe('PracticalGraderModelsSectionComponent', () => {
         { provide: PracticalGraderModelsService, useValue: api },
         {
           provide: LlmProvidersService,
-          useValue: { cardsResource: vi.fn(() => fakeResource([GROQ_CARD])) },
+          useValue: { cardsResource: vi.fn(() => fakeHttpResource([GROQ_CARD])) },
         },
         { provide: PermissionsService, useValue: { can: () => true } },
         { provide: ToastService, useValue: toast },
