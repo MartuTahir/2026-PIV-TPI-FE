@@ -2,13 +2,20 @@ import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable, of, shareReplay } from 'rxjs';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
-import { DiscoveredModel, LlmScope, ProviderCard } from './llm-provider.models';
+import { DiscoveredModel, LlmScope, ProviderCard, toProviderProblem } from './llm-provider.models';
 import { LlmProvidersService } from './llm-providers.service';
+
+/** What listing the models of a key gave: its models, and whether the provider refused the key. */
+export interface DiscoveryOutcome {
+  readonly models: readonly DiscoveredModel[];
+  /** The provider answered 4xx (a wrong or revoked key); a 5xx or a network error is not a refusal. */
+  readonly rejected: boolean;
+}
 
 /** Discovery is advisory: cache recent answers in memory, never credentials or browser storage. */
 interface DiscoveryEntry {
   readonly revision: string;
-  readonly models: Observable<readonly DiscoveredModel[]>;
+  readonly outcome: Observable<DiscoveryOutcome>;
   expiresAt: number;
 }
 
@@ -32,6 +39,17 @@ export class ProviderModelDiscoveryService {
    * @returns recently discovered models, or an empty list if discovery fails
    */
   discover(scope: LlmScope, card: ProviderCard): Observable<readonly DiscoveredModel[]> {
+    return this.discoverOutcome(scope, card).pipe(map(outcome => outcome.models));
+  }
+
+  /**
+   * Same as {@link discover}, and also says whether the provider refused the key.
+   *
+   * @param scope the keys visible to this panel
+   * @param card the current credential, without its secret
+   * @returns the discovered models and whether the key was refused
+   */
+  discoverOutcome(scope: LlmScope, card: ProviderCard): Observable<DiscoveryOutcome> {
     const owner = this.auth.currentUser()?.id;
     if (owner !== this.owner) {
       this.entries.clear();
@@ -52,22 +70,23 @@ export class ProviderModelDiscoveryService {
     ]);
     const cached = this.entries.get(key);
     if (cached?.revision === revision) {
-      return cached.models;
+      return cached.outcome;
     }
     const entry: DiscoveryEntry = {
       revision,
       expiresAt: now + DISCOVERY_TTL_MS,
-      models: this.providers.testExisting(scope, card.id, { quiet: true }).pipe(
-        map(result => result.models),
-        catchError(() => {
+      outcome: this.providers.testExisting(scope, card.id, { quiet: true }).pipe(
+        map((result): DiscoveryOutcome => ({ models: result.models, rejected: false })),
+        catchError((failure: unknown) => {
           entry.expiresAt = Date.now() + FAILURE_TTL_MS;
-          return of<readonly DiscoveredModel[]>([]);
+          const status = toProviderProblem(failure).status;
+          return of<DiscoveryOutcome>({ models: [], rejected: status >= 400 && status < 500 });
         }),
         // A panel destroyed while discovery is pending must not cancel it: re-entering would ask again.
         shareReplay({ bufferSize: 1, refCount: false }),
       ),
     };
     this.entries.set(key, entry);
-    return entry.models;
+    return entry.outcome;
   }
 }

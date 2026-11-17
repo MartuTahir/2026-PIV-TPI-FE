@@ -520,6 +520,14 @@ export class LlmFunctionsPanelComponent {
 
   /** Models each provider offers, from one model listing of every active key. */
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
+  /** Active keys the provider refused when listing their models: their models are missing. */
+  private readonly rejected = signal<ReadonlySet<string>>(new Set());
+  /** Names of those keys, for the notice above the functions. */
+  readonly rejectedKeys = computed(() =>
+    this.cardList()
+      .filter(card => card.state === 'ACTIVE' && this.rejected().has(card.id))
+      .map(card => card.displayName),
+  );
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
   /**
@@ -662,6 +670,7 @@ export class LlmFunctionsPanelComponent {
         this.discoveryContext = context;
         untracked(() => {
           this.discovered.set({});
+          this.rejected.set(new Set());
           this.tests.set({});
         });
       }
@@ -1385,12 +1394,21 @@ export class LlmFunctionsPanelComponent {
     const request = Symbol();
     this.discoveryRequests.set(card.id, request);
     this.discovery
-      .discover(scope, card)
+      .discoverOutcome(scope, card)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(models => {
+      .subscribe(({ models, rejected }) => {
         // An earlier course's response must not populate the current course's selectors.
         if (context === this.discoveryContext && this.discoveryRequests.get(card.id) === request) {
           this.discovered.update(current => ({ ...current, [card.id]: models }));
+          this.rejected.update(current => {
+            const next = new Set(current);
+            if (rejected) {
+              next.add(card.id);
+            } else {
+              next.delete(card.id);
+            }
+            return next;
+          });
         }
       });
   }

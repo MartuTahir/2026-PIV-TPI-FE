@@ -69,6 +69,13 @@
         </a>
       </generic-callout>
     }
+    @if (rejectedKeys().length > 0) {
+      <generic-callout class="rejected-keys" tone="warning" data-part="rejected-keys">
+        <p>
+          {{ 'admin.llm.functions.keyRejected' | t: { keys: rejectedKeys().join(', ') } }}
+        </p>
+      </generic-callout>
+    }
     <div
       class="grid"
       [class.is-list]="view() === 'list'"

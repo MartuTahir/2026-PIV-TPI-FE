@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
@@ -93,6 +93,7 @@ describe('LlmFunctionsPanelComponent', () => {
     scope: LlmScope = GLOBAL_SCOPE,
     cards: readonly ProviderCard[] = [GROQ_CARD, ANTHROPIC_CARD],
     course: { assignments?: CourseAssignment[]; deployments?: CourseDeployment[] } = {},
+    test?: (id: string) => Observable<unknown>,
   ): HTMLElement {
     resources = {
       cards: fakeHttpResource<readonly ProviderCard[]>(cards),
@@ -155,11 +156,13 @@ describe('LlmFunctionsPanelComponent', () => {
     };
     providers = {
       cardsResource: vi.fn(() => resources['cards']),
-      testExisting: vi.fn(() =>
-        of({
-          latencyMs: 50,
-          models: [{ modelId: 'llama-3.1-8b-instant', displayName: 'x', kind: 'chat' }],
-        }),
+      testExisting: vi.fn((_scope: unknown, id: string): Observable<unknown> =>
+        test
+          ? test(id)
+          : of({
+              latencyMs: 50,
+              models: [{ modelId: 'llama-3.1-8b-instant', displayName: 'x', kind: 'chat' }],
+            }),
       ),
       registerModel: vi.fn(() => of({ id: 'd9', modelId: 'llama-3.1-8b-instant', kind: 'chat' })),
     };
@@ -343,6 +346,19 @@ describe('LlmFunctionsPanelComponent', () => {
       ],
     });
   }
+
+  it('namesTheKeysTheProviderRefused_aboveTheFunctions', () => {
+    const host = render(GLOBAL_SCOPE, [GROQ_CARD, ANTHROPIC_CARD], {}, id =>
+      id === 'p1'
+        ? throwError(() => new HttpErrorResponse({ status: 422 }))
+        : throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+
+    expect(panel.rejectedKeys()).toEqual(['Groq']);
+    expect(host.querySelector('[data-part="rejected-keys"]')?.textContent).toContain(
+      'El proveedor rechazó Groq',
+    );
+  });
 
   it('givenTheModelsScreen_whenItLoads_thenEachActiveKeyListsItsModelsOnce', () => {
     const host = render();

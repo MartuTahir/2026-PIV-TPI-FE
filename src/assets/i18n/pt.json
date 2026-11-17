@@ -16847,6 +16847,7 @@
           "evaluatorGone": "Esse modelo não está mais disponível na sua organização. Atualizamos a tela: escolha outro.",
           "evaluatorChanged": "O avaliador mudou enquanto você escolhia. Atualizamos a tela: confira qual está em uso e tente novamente."
         },
+        "keyRejected": "O provedor recusou {{ keys }}: os modelos dela não aparecem para escolher. Revise a chave em Provedores LLM, teste-a ou cadastre-a de novo.",
         "noAi": {
           "title": "Sua organização não tem IA configurada",
           "body": "Cada organização usa apenas suas próprias chaves. Até você cadastrar a chave de um provedor, o tutor, a avaliação e as demais funções da sua organização não usam IA.",
