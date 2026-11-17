@@ -30,6 +30,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { indicatorName, unitText } from '../../data-access/alert-labels';
+import { DURATION_STEP_MINUTES, stepDurationMinutes } from '../../data-access/alert-duration';
 
 /**
  * Presentational form to create or edit an alert threshold, shown in a drawer over the page
@@ -85,6 +86,9 @@ export class AlertThresholdModalComponent {
   readonly modalClosed = output<void>();
 
   readonly indicators = ALERT_INDICATORS;
+
+  /** Shortest duration and distance between two valid ones, for the native min and step. */
+  readonly durationStep = DURATION_STEP_MINUTES;
 
   readonly isEditing = computed(() => this.initialThreshold() !== null);
 
@@ -233,6 +237,17 @@ export class AlertThresholdModalComponent {
     this.durationMinutes.set(parsed);
   }
 
+  /**
+   * Moves the duration to the next (`1`) or previous (`-1`) multiple of 15, never below 15, for the
+   * − and + buttons and the arrow keys of the field: a value typed off the step goes to the
+   * multiple on that side, so a step always leaves a valid duration.
+   *
+   * @param direction `1` for +, `-1` for −.
+   */
+  stepDuration(direction: 1 | -1): void {
+    this.onDurationChange(String(stepDurationMinutes(this.durationMinutes(), direction)));
+  }
+
   readonly currentUnit = computed(() => ALERT_INDICATOR_UNITS[this.indicator()] ?? null);
 
   /** The unit of the indicator as the user reads it, for the labels of the limits. */
@@ -333,7 +348,7 @@ export class AlertThresholdModalComponent {
     if (!Number.isFinite(duration) || !Number.isInteger(duration)) {
       return this.t('invalidNumber');
     }
-    if (duration < 15 || duration % 15 !== 0) {
+    if (duration < DURATION_STEP_MINUTES || duration % DURATION_STEP_MINUTES !== 0) {
       return this.t('durationMinMultiple');
     }
     return '';

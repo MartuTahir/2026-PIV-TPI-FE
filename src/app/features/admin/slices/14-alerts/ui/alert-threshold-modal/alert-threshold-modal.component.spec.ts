@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { expect, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
@@ -646,6 +646,179 @@ describe('AlertThresholdModalComponent', () => {
       // THEN
       expect(component.durationError()).toBe('');
       expect(payload?.durationMinutes).toBeNull();
+    });
+  });
+
+  describe('duration − and + (move between multiples of 15)', () => {
+    const DURATION_ERROR = 'La duración debe ser de al menos 15 minutos y múltiplo de 15.';
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const durationField = (): HTMLInputElement =>
+      root().querySelector<HTMLInputElement>('.duration-input input')!;
+    const stepButton = (label: string): HTMLButtonElement =>
+      root().querySelector<HTMLButtonElement>(`.duration-row button[aria-label="${label}"]`)!;
+    const plus = (): HTMLButtonElement => stepButton('Aumentar la duración');
+    const minus = (): HTMLButtonElement => stepButton('Disminuir la duración');
+
+    function openCreating(): void {
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.componentRef.setInput('initialThreshold', null);
+      fixture.detectChanges();
+    }
+
+    function typeDuration(text: string): void {
+      const field = durationField();
+      field.value = text;
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    function press(button: HTMLButtonElement): void {
+      button.click();
+      fixture.detectChanges();
+    }
+
+    /** The duration the form holds, the number on screen and the error under the field. */
+    function shown(): { minutes: number | null; displayed: string; error: string } {
+      return {
+        minutes: component.durationMinutes(),
+        displayed: durationField().value,
+        error: root().querySelector('.duration-input .tpi-err')?.textContent?.trim() ?? '',
+      };
+    }
+
+    it.each([
+      ['7', 15],
+      ['9', 15],
+      ['15', 30],
+      ['16', 30],
+      ['0', 15],
+    ])('plus_from%s_goesToTheNextMultipleOf15 (%s)', (typed, expected) => {
+      // GIVEN a duration typed by hand
+      openCreating();
+      typeDuration(typed);
+
+      // WHEN + is pressed
+      press(plus());
+
+      // THEN the form value, the number on screen and the validity all show the next multiple
+      expect(shown()).toEqual({ minutes: expected, displayed: String(expected), error: '' });
+      expect(component.durationError()).toBe('');
+    });
+
+    it.each([
+      ['31', 30],
+      ['30', 15],
+      ['16', 15],
+      ['15', 15],
+      ['7', 15],
+    ])('minus_from%s_goesToThePreviousValidMultipleOf15 (%s)', (typed, expected) => {
+      // GIVEN a duration typed by hand
+      openCreating();
+      typeDuration(typed);
+
+      // WHEN − is pressed
+      press(minus());
+
+      // THEN it lands on the previous multiple of 15 and never below the minimum 15
+      expect(shown()).toEqual({ minutes: expected, displayed: String(expected), error: '' });
+    });
+
+    it('plusAndMinus_onAnEmptyField_giveTheMinimum15', () => {
+      // GIVEN the duration field is empty (no duration)
+      openCreating();
+      expect(component.durationMinutes()).toBeNull();
+
+      // WHEN + is pressed
+      press(plus());
+
+      // THEN it starts at 15
+      expect(shown()).toEqual({ minutes: 15, displayed: '15', error: '' });
+
+      // AND WHEN the field is emptied again and − is pressed
+      typeDuration('');
+      press(minus());
+
+      // THEN − also leaves the shortest valid duration, never 0
+      expect(shown()).toEqual({ minutes: 15, displayed: '15', error: '' });
+    });
+
+    it('typedNonMultiple_keepsShowingTheErrorUntilAStepFixesIt', () => {
+      // GIVEN a duration typed by hand off the step
+      openCreating();
+      component.onMinChange('5');
+      typeDuration('20');
+
+      // THEN the existing validation error is shown and the save is blocked
+      expect(shown().error).toBe(DURATION_ERROR);
+      expect(component.validationError()).toBe(DURATION_ERROR);
+
+      // WHEN + is pressed
+      press(plus());
+
+      // THEN the duration becomes valid and the form can be saved
+      expect(shown()).toEqual({ minutes: 30, displayed: '30', error: '' });
+      expect(component.validationError()).toBeNull();
+    });
+
+    it('editing_stepsFromTheStoredDuration', () => {
+      // GIVEN a threshold being edited with a 45 minute duration
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.componentRef.setInput('initialThreshold', {
+        id: 'th-1',
+        indicator: 'INACTIVITY_DAYS',
+        courseId: 'CURS-1',
+        minValue: 1,
+        maxValue: 10,
+        durationMinutes: 45,
+        enabled: true,
+        createdAt: '2026-10-07T12:00:00Z',
+        updatedAt: null,
+      } satisfies AlertThreshold);
+      fixture.detectChanges();
+
+      // WHEN − is pressed
+      press(minus());
+
+      // THEN the edit form holds the previous multiple
+      expect(shown()).toEqual({ minutes: 30, displayed: '30', error: '' });
+    });
+
+    it('arrowKeys_inTheField_stepBetweenMultiplesOf15', () => {
+      // GIVEN a duration typed by hand off the step
+      openCreating();
+      typeDuration('7');
+
+      // WHEN ArrowUp is pressed in the field
+      const up = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true });
+      durationField().dispatchEvent(up);
+      fixture.detectChanges();
+
+      // THEN it goes to the next multiple instead of the browser's one-minute step
+      expect(up.defaultPrevented).toBe(true);
+      expect(shown()).toEqual({ minutes: 15, displayed: '15', error: '' });
+
+      // WHEN ArrowDown is pressed twice from 30
+      typeDuration('30');
+      durationField().dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+      );
+      durationField().dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+      );
+      fixture.detectChanges();
+
+      // THEN it stops at the minimum 15
+      expect(shown()).toEqual({ minutes: 15, displayed: '15', error: '' });
+    });
+
+    it('nativeField_keepsTheBrowserSpinArrowsOnMultiplesOf15', () => {
+      // GIVEN the form is open
+      openCreating();
+
+      // THEN the native field steps by 15 from 15, and the form validates itself on Enter
+      expect(durationField().getAttribute('min')).toBe('15');
+      expect(durationField().getAttribute('step')).toBe('15');
+      expect(root().querySelector('form')!.hasAttribute('novalidate')).toBe(true);
     });
   });
 
