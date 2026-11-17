@@ -548,8 +548,7 @@
                     stack
                   >
                     <div class="cn-stack cn-fill">
-                      <!-- The same picker as the «Prerrequisitos» step of a content node; an exam offers only
-                         whole units. -->
+                      <!-- The same picker as the «Prerrequisitos» step of a content node, exam or not. -->
                       <app-prerequisite-finder
                         [sections]="prerequisiteTree()"
                         [selected]="prerequisiteIds()"
@@ -581,12 +580,7 @@
                             </button>
                           </p>
                         }
-                        <!-- An exam never falls back to «after the previous node»: it asks for a unit. -->
-                        @if (examUnitsMissing()) {
-                          <p class="cn-rule-error" role="alert">
-                            {{ 'challengeNodeCreate.course.examUnitsMissing' | t }}
-                          </p>
-                        } @else if (prerequisiteSummary().length === 0) {
+                        @if (prerequisiteSummary().length === 0) {
                           <p class="cn-rule-empty">
                             {{
                               (publishVisible()

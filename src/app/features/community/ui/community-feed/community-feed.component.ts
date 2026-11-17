@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
@@ -30,14 +31,15 @@ import { FeedTab } from '../../data-access/feed.models';
 import { FeedCard, FeedQuery, viewOfTab } from '../../data-access/feed-view';
 import { ThreadViewerContext } from '../../data-access/thread-permissions';
 import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
+import { tagTone } from '../tag-tone/tag-tone';
 
 /** Cards shown while the first page loads. */
 const SKELETON_CARDS = [0, 1, 2];
 
 /**
  * The feed of a forum: the Recientes/Populares sort (only in the «Todas» view; the views live in
- * the left column), the active tag, the cards/list toggle, the posts and the pagination. The page
- * projects its search above them (`feedSearch`). Presentational: the
+ * the left column), the active tags (same color as in the post cards), the cards/list toggle, the
+ * posts and the pagination. The page projects its search above them (`feedSearch`). Presentational: the
  * filters arrive as a {@link FeedQuery} and every other change goes out as an output, so the URL
  * stays the only state.
  * Cards is the default view (list-views skill: content to browse).
@@ -47,6 +49,7 @@ const SKELETON_CARDS = [0, 1, 2];
   imports: [
     CommunityPostCardComponent,
     ErrorStateComponent,
+    GenericBadge,
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
@@ -60,6 +63,9 @@ const SKELETON_CARDS = [0, 1, 2];
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CommunityFeedComponent {
+  /** Tone of an active tag filter: the same one its chips have in the post cards. */
+  protected readonly tone = tagTone;
+
   readonly cohortId = input.required<string>();
   readonly query = input.required<FeedQuery>();
   readonly cards = input.required<FeedCard[]>();

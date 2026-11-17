@@ -240,16 +240,25 @@ describe('KpiDashboardPageComponent · S3-25 Cursos tab (cross-testing Joaquin)'
       return page;
     }
 
-    it('shows one card per course, each in its own list item', async () => {
-      // GIVEN sixty courses with KPIs
+    it('shows one card per course, each in its own list item across paginated pages', async () => {
+      // GIVEN sixty courses with KPIs (12 per page across 5 pages)
       const page = await mountLongList();
+      const pageSize = page.component.coursesPageSize();
+      const totalPages = Math.ceil(COURSES / pageSize);
+      let renderedCards = 0;
 
-      // WHEN the Cursos tab renders
-      const items = page.host().querySelectorAll('ul.course-cards > li');
+      // WHEN every page of the Cursos tab renders
+      for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
+        page.component.coursesPage.set(pageIndex);
+        page.fixture.detectChanges();
+        const items = page.host().querySelectorAll('ul.course-cards > li');
+        const cards = page.host().querySelectorAll('app-course-kpi-card');
+        expect(items).toHaveLength(cards.length);
+        renderedCards += cards.length;
+      }
 
-      // THEN every course has a card and the cards are the items of a list
-      expect(items).toHaveLength(COURSES);
-      expect(page.host().querySelectorAll('app-course-kpi-card')).toHaveLength(COURSES);
+      // THEN every course has a card and sits inside a list item across the paginated list
+      expect(renderedCards).toBe(COURSES);
     });
 
     it('gives every card the same structure: one heading and one download button', async () => {
@@ -267,14 +276,21 @@ describe('KpiDashboardPageComponent · S3-25 Cursos tab (cross-testing Joaquin)'
       }
     });
 
-    it('titles each card with its own course, so no two cards repeat a title', async () => {
+    it('titles each card with its own course across all pages, so no two cards repeat a title', async () => {
       // GIVEN sixty courses, each with a name the lookup gives
       const page = await mountLongList();
+      const pageSize = page.component.coursesPageSize();
+      const totalPages = Math.ceil(COURSES / pageSize);
+      const titles: string[] = [];
 
-      // WHEN the titles are read
-      const titles = Array.from(page.host().querySelectorAll('app-course-kpi-card')).map(card =>
-        (card.querySelector('[role="heading"]')?.textContent ?? '').trim(),
-      );
+      // WHEN the titles are read across every page
+      for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
+        page.component.coursesPage.set(pageIndex);
+        page.fixture.detectChanges();
+        for (const card of Array.from(page.host().querySelectorAll('app-course-kpi-card'))) {
+          titles.push((card.querySelector('[role="heading"]')?.textContent ?? '').trim());
+        }
+      }
 
       // THEN there is a title per course and none is repeated
       expect(titles).toHaveLength(COURSES);

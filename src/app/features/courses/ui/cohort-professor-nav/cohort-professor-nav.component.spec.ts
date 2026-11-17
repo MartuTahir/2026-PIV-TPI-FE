@@ -301,6 +301,26 @@ describe('CohortProfessorNavComponent', () => {
     expect(el.textContent).toContain('Panel docente');
   });
 
+  it('offers the review queue tab only with the evidence capability, right after Grades', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const hrefs = (): (string | null)[] =>
+      Array.from(el.querySelectorAll('a.nav-link')).map(link => link.getAttribute('href'));
+
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/review-queue');
+
+    fixture.componentRef.setInput('canViewAttemptEvidence', true);
+    fixture.detectChanges();
+    const all = hrefs();
+    expect(all[all.indexOf('/courses/test-cohort-123/grades') + 1]).toBe(
+      '/courses/test-cohort-123/review-queue',
+    );
+    expect(el.textContent).toContain('Entregas a revisar');
+
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/review-queue');
+  });
+
   it('never offers the teacher panel tab to a student', () => {
     // GIVEN / WHEN
     fixture.componentRef.setInput('canViewTeacherPanel', true);

@@ -14,6 +14,7 @@ import {
 import { toLocalDateTimeInput, toMarketDateTime } from './goal-closes-at';
 import { LOT_ICON_CHOICE_AVAILABLE, type ItemIconColor, itemIconOf } from './item-icon';
 import {
+  aiCreditsPackageOf,
   isBoostMultiplierWithinCap,
   MAX_AUCTION_AMOUNT,
   MAX_BOOST_DURATION_MINUTES,
@@ -49,6 +50,8 @@ export interface AuctionFormValue {
   readonly boostDuration: string;
   readonly attempts: string;
   readonly consumption: ConsumptionRule;
+  /** AI credits in the package of an `AI_CREDITS` lot. */
+  readonly credits: string;
   readonly mode: AuctionMode;
   /** Blind auctions only: a student who withdrew can bid again once the coins are released. */
   readonly allowRebidAfterWithdrawal: boolean;
@@ -84,6 +87,7 @@ export function emptyAuctionForm(): AuctionFormValue {
     boostDuration: '120',
     attempts: '1',
     consumption: 'ALWAYS_CONSUME',
+    credits: '',
     mode: 'VISIBLE',
     allowRebidAfterWithdrawal: false,
     closes: closesOf(now.getTime(), 3 * 1440),
@@ -152,6 +156,11 @@ export function auctionFormErrors(value: AuctionFormValue, step: number): Auctio
       if (charges === null || charges < 1 || charges > MAX_ITEM_CHARGES) {
         errors.charges = 'charges';
       }
+    } else if (value.itemType === 'AI_CREDITS') {
+      // Keys of `marketplace.offerForm.error`: the same rules and texts as the offer form.
+      if (aiCreditsPackageOf(value.credits) === null) {
+        errors.credits = value.credits.trim() ? 'aiCreditsInvalid' : 'aiCreditsRequired';
+      }
     } else {
       const multiplier = numberOf(value.multiplier);
       if (multiplier === null || multiplier < 1.1 || !isBoostMultiplierWithinCap(multiplier)) {
@@ -213,22 +222,24 @@ function lotOf(value: AuctionFormValue): AuctionLaunchLot {
   // Shields and boosts share where they apply and whether they work in exams.
   const scope = { applicableChallenges: value.applies, usableInExams: value.usableInExams };
   const configuration =
-    value.itemType === 'SHIELD'
-      ? { charges: numberOf(value.charges) ?? 1, ...scope }
-      : value.boostMode === 'TTL'
-        ? {
-            multiplier: numberOf(value.multiplier) ?? undefined,
-            boostMode: 'TTL' as const,
-            durationMinutes: numberOf(value.boostDuration) ?? undefined,
-            ...scope,
-          }
-        : {
-            multiplier: numberOf(value.multiplier) ?? undefined,
-            boostMode: 'PER_EXAM' as const,
-            attempts: numberOf(value.attempts) ?? undefined,
-            consumptionRule: value.consumption,
-            ...scope,
-          };
+    value.itemType === 'AI_CREDITS'
+      ? { creditsQuantity: numberOf(value.credits) ?? undefined }
+      : value.itemType === 'SHIELD'
+        ? { charges: numberOf(value.charges) ?? 1, ...scope }
+        : value.boostMode === 'TTL'
+          ? {
+              multiplier: numberOf(value.multiplier) ?? undefined,
+              boostMode: 'TTL' as const,
+              durationMinutes: numberOf(value.boostDuration) ?? undefined,
+              ...scope,
+            }
+          : {
+              multiplier: numberOf(value.multiplier) ?? undefined,
+              boostMode: 'PER_EXAM' as const,
+              attempts: numberOf(value.attempts) ?? undefined,
+              consumptionRule: value.consumption,
+              ...scope,
+            };
   return {
     templateId: value.templateId,
     ...(name ? { name } : {}),
@@ -327,6 +338,7 @@ export function formFromAuction(auction: AuctionResponse): AuctionFormValue {
     boostDuration: text(config?.durationMinutes, empty.boostDuration),
     attempts: text(config?.attempts, empty.attempts),
     consumption: config?.consumptionRule ?? empty.consumption,
+    credits: text(config?.creditsQuantity, empty.credits),
     mode: auction.mode,
     allowRebidAfterWithdrawal: auction.allowRebidAfterWithdrawal ?? empty.allowRebidAfterWithdrawal,
     closes: auction.durationMinutes ? closesOf(opening, auction.durationMinutes) : '',

@@ -67,6 +67,7 @@ import {
   MAX_ITEM_CHARGES,
   MAX_ITEM_LIVES,
   AI_CREDITS_STEP,
+  aiCreditsPackageOf,
   MAX_AI_CREDITS_PACKAGE,
 } from '../../data-access/market-input-limits';
 import { describeItemType } from '../../data-access/offer-effect.text';
@@ -588,18 +589,27 @@ let nextLegendGroup = 0;
                         class="tpi-num"
                         [appCodeField]="digitChar"
                         [maxlength]="fieldLength.aiCredits"
-                        [hint]="'marketplace.offerForm.aiCreditsHint' | t"
+                        [hint]="aiCreditsHint()"
                         [required]="true"
                         [value]="creditsQuantity()"
                         (valueChange)="onIntFieldChange('creditsQuantity', creditsQuantity, $event)"
                         [error]="visibleError('creditsQuantity', creditsQuantityRawError())"
                       />
-                      <generic-callout
-                        tone="info"
-                        [title]="'marketplace.offerForm.aiCreditsPoolTitle' | t"
-                      >
-                        {{ 'marketplace.offerForm.aiCreditsPool' | t }}
-                      </generic-callout>
+                      @if (aiCreditsSimulated()) {
+                        <generic-callout
+                          tone="info"
+                          [title]="'marketplace.offerForm.aiCreditsMockPoolTitle' | t"
+                        >
+                          {{ 'marketplace.offerForm.aiCreditsMockPool' | t }}
+                        </generic-callout>
+                      } @else {
+                        <generic-callout
+                          tone="info"
+                          [title]="'marketplace.offerForm.aiCreditsPoolTitle' | t"
+                        >
+                          {{ 'marketplace.offerForm.aiCreditsPool' | t }}
+                        </generic-callout>
+                      }
                     }
                     @default {
                       <generic-input
@@ -826,6 +836,11 @@ export class OfferFormComponent {
   readonly serverErrors = input<Record<string, string>>({});
   /** A publish or save request is in flight: the final action waits for it. */
   readonly saving = input(false);
+  /**
+   * The AI credits template on screen is the mock of a review build: saving it creates nothing, so
+   * the pool notice says that instead of "saved paused".
+   */
+  readonly aiCreditsSimulated = input(false);
   /** The professor left the editor from the first step. */
   readonly cancelled = output<void>();
   readonly formSubmit = output<CatalogOfferPublishRequest | CatalogOfferUpdateRequest>();
@@ -1556,17 +1571,23 @@ export class OfferFormComponent {
       : this.i18n.t('marketplace.offerForm.error.livesInvalid', { max: MAX_ITEM_LIVES });
   });
 
+  /** Says what one purchase gives the student, with the typed amount once it is a valid one. */
+  readonly aiCreditsHint = computed(() => {
+    this.i18n.lang();
+    const n = aiCreditsPackageOf(this.creditsQuantity());
+    const limits = { step: AI_CREDITS_STEP, max: MAX_AI_CREDITS_PACKAGE };
+    return n === null
+      ? this.i18n.t('marketplace.offerForm.aiCreditsHint', limits)
+      : this.i18n.t('marketplace.offerForm.aiCreditsHintValue', { n, ...limits });
+  });
+
   /** A whole positive multiple of 10 up to the front-end ceiling, as tpi-market accepts it. */
   readonly creditsQuantityRawError = computed(() => {
     this.i18n.lang();
     if (this.isEdit() || this.itemType() !== 'AI_CREDITS') return '';
     const raw = this.creditsQuantity().trim();
     if (!raw) return this.i18n.t('marketplace.offerForm.error.aiCreditsRequired');
-    const value = Number(raw);
-    return Number.isInteger(value) &&
-      value > 0 &&
-      value % AI_CREDITS_STEP === 0 &&
-      value <= MAX_AI_CREDITS_PACKAGE
+    return aiCreditsPackageOf(raw) !== null
       ? ''
       : this.i18n.t('marketplace.offerForm.error.aiCreditsInvalid', {
           step: AI_CREDITS_STEP,

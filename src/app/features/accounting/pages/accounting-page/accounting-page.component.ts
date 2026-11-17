@@ -76,6 +76,7 @@ import {
   recordCourseAccess,
 } from '../../../courses/data-access/course-access.util';
 import { courseSwitcherNames } from './course-switcher-names';
+import { scrollContainerOf } from '../../../../core/utils/scroll-to-top';
 import { toItemLedgerEntries, withItemOrigins } from '../../data-access/item-ledger';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
 import {
@@ -210,6 +211,7 @@ export class AccountingPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly logger = inject(LoggerService);
   private readonly storage = inject(OrganizationScopedStorageService);
 
@@ -309,13 +311,14 @@ export class AccountingPageComponent {
       this.storage.setSessionItem(COURSE_STORAGE_FEATURE, COURSE_STORAGE_KEY, courseId);
     });
 
-    // One page draws the three views, so the window keeps the scroll of the view left behind
+    // One page draws the three views, so the shell keeps the scroll of the view left behind
     // (e.g. "Ver más" at the bottom of the wallet): each new view starts at its top.
     let shownView: AccountingView | null = null;
     effect(() => {
       const view = this.view();
-      if (shownView !== null && shownView !== view && typeof window.scrollTo === 'function') {
-        window.scrollTo({ top: 0 });
+      const scroller = scrollContainerOf(this.host.nativeElement);
+      if (shownView !== null && shownView !== view && typeof scroller.scrollTo === 'function') {
+        scroller.scrollTo({ top: 0 });
       }
       shownView = view;
     });

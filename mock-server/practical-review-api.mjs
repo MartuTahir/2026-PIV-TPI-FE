@@ -131,7 +131,43 @@ const criteria = [
   },
 ];
 
+// A dense result to preview a long rubric together with every supported XP boost.
+const extensiveCriteria = [
+  ['correctness', 'Correctitud', 20, 90],
+  ['edge-cases', 'Casos límite', 15, 80],
+  ['design', 'Diseño y legibilidad', 15, 90],
+  ['efficiency', 'Eficiencia', 10, 80],
+  ['testing', 'Pruebas', 10, 90],
+  ['validation', 'Validación de datos', 10, 80],
+  ['documentation', 'Documentación', 10, 90],
+  ['maintainability', 'Mantenibilidad', 10, 90],
+].map(([criterion_id, label, weight, score]) => ({
+  criterion_id,
+  label,
+  description: `Evaluación de ${label.toLowerCase()} de la solución.`,
+  source: 'NON_DETERMINISTIC',
+  weight,
+  effective_weight: weight,
+  minimum: 60,
+  score,
+  feedback: `La solución cumple el criterio de ${label.toLowerCase()}.`,
+}));
+
 const scenarios = {
+  'passed-many-rubrics-boosts': {
+    score: 86.5,
+    verdict: 'PASSED',
+    experience: 100,
+    criteria: extensiveCriteria,
+    baseRowExperience: [12, 9, 9, 6, 6, 6, 6, 6],
+    criteriaScores: [90, 80, 90, 80, 90, 80, 90, 90],
+    modifiers: [
+      { type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 1.25, bonus_xp: 15 },
+      { type: 'DAILY_STREAK_BOOST', bonus_xp: 10, streak_length: 12, boost_percent: 10 },
+      { type: 'CHALLENGE_STREAK_BOOST', bonus_xp: 15, streak_length: 6, boost_percent: 15 },
+    ],
+    extraItems: [{ item_instance_id: 'demo-coins-boost', item_effect: 'BOOST_COINS' }],
+  },
   'completion-zero': {
     score: 0,
     verdict: 'FAILED',
@@ -243,7 +279,7 @@ const livesLedger = () => [
 
 const resultFor = attemptId => {
   const scenario = scenarioFor(attemptId);
-  const scenarioCriteria = criteria.map((item, index) => {
+  const scenarioCriteria = (scenario.criteria ?? criteria).map((item, index) => {
     const score = scenario.criteriaScores[index];
     const weight = item.effective_weight;
     return {
@@ -283,11 +319,10 @@ const resultFor = attemptId => {
     experience: scenario.experience,
     experience_breakdown: {
       total_awarded: scenario.experience,
-      rows: [
-        { row_id: 'criterion-correctness', xp_awarded: scenario.baseRowExperience[0] },
-        { row_id: 'criterion-design', xp_awarded: scenario.baseRowExperience[1] },
-        { row_id: 'criterion-efficiency', xp_awarded: scenario.baseRowExperience[2] },
-      ],
+      rows: scenarioCriteria.map((item, index) => ({
+        row_id: `criterion-${item.criterion_id}`,
+        xp_awarded: scenario.baseRowExperience[index],
+      })),
       modifiers: scenario.modifiers,
     },
     coins: 4,
@@ -352,6 +387,18 @@ function requireMockSession(req, res, requireSession) {
 }
 
 export function registerPracticalReviewMock(app, { requireSession }) {
+  app.get(`${ENGINE}/attempts/:attemptId/life-outcome`, (req, res) => {
+    if (!requireMockSession(req, res, requireSession)) return;
+    const lifeLost = !!scenarioFor(req.params.attemptId).lifeLost;
+    res.json({
+      attempt_id: req.params.attemptId,
+      status: lifeLost ? 'CONFIRMED_LOSS' : 'CONFIRMED_NO_LOSS',
+      life_delta: lifeLost ? -1 : 0,
+      result_revision: null,
+      confirmed_at: SUBMITTED_AT,
+    });
+  });
+
   app.get(`${ENGINE}/attempts/:attemptId/review`, (req, res) => {
     if (!requireMockSession(req, res, requireSession)) return;
     const attemptId = req.params.attemptId;
@@ -362,7 +409,9 @@ export function registerPracticalReviewMock(app, { requireSession }) {
       correction_id: CORRECTION_ID,
       feedback_state: isInlineModality(attemptId) ? 'NO_HISTORICAL_REFERENCE' : 'AVAILABLE',
       result,
-      correction: isInlineModality(attemptId) ? null : correction,
+      correction: isInlineModality(attemptId)
+        ? null
+        : { ...correction, technical_verdict: result.verdict, technical_quality: result.score },
     });
   });
 

@@ -30,6 +30,7 @@ import type {
   Roadmap,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
+import { countableActivityCountOf } from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
@@ -2178,6 +2179,10 @@ describe('PlayComponent', () => {
         }
       }
       const fixture = await openSection('u1', ChangedRule);
+      // The store opens with the roadmap the world already looked up, so the progress read only
+      // starts then: one more round lets it answer.
+      fixture.detectChanges();
+      await settle();
       const component = fixture.componentInstance;
       const store = TestBed.inject(RoadmapStore);
 
@@ -2482,7 +2487,7 @@ describe('PlayComponent', () => {
       expect(progress?.previousElementSibling?.classList).toContain('hud-contents-head');
       expect(progress?.firstElementChild?.tagName.toLowerCase()).toBe('generic-progress');
       expect(progress?.lastElementChild?.textContent?.trim()).toBe(
-        `0/${roadmapSeed().sections[0].activities.length} nodos`,
+        `0/${countableActivityCountOf([roadmapSeed().sections[0]])} nodos`,
       );
       expect(progress?.textContent).not.toContain('%');
       // The bar carries no visible label: the count under it already says what it measures.
@@ -2735,7 +2740,9 @@ describe('PlayComponent', () => {
       ]);
       // A locked zone says so and why, with no way in
       expect(nav?.textContent).toContain('Cueva (cerrada)');
-      expect(nav?.querySelector('button')?.disabled).toBe(true);
+      const locked = nav?.querySelector<HTMLButtonElement>('button.hud-zone-link');
+      expect(locked).toBeTruthy();
+      expect(locked?.disabled).toBe(true);
     });
 
     it('links a zone back to the section that holds it and to its own zones (HU-58)', async () => {
@@ -2747,6 +2754,7 @@ describe('PlayComponent', () => {
         `/roadmap/play/${COURSE_SEED_ID}/u1`,
         `/roadmap/play/${COURSE_SEED_ID}/zone-a1`,
       ]);
+      expect(links[0].classList.contains('hud-zone-link')).toBe(true);
       expect(links[0].textContent).toContain(`Volver a ${roadmapSeed().sections[0].name}`);
     });
 
@@ -4644,6 +4652,21 @@ describe('HexWorldPageComponent — unit lookup failures (audit ERR-303, ERR-304
 
     expect(comp.missing()).toBe(true);
     expect(comp.lookupFailed()).toBe(false);
+  });
+
+  it('shows not found for a malformed section id (400), with a way back to the archipelago', async () => {
+    const { comp, root } = await open(COURSE_SEED_ID, 'not-a-uuid', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('bad request'), { status: 400 })),
+      );
+    });
+
+    expect(comp.missing()).toBe(true);
+    expect(comp.lookupFailed()).toBe(false);
+    expect(root.textContent).toContain('Mundo no encontrado');
+    expect(root.querySelector('generic-empty-state a')?.textContent).toContain(
+      'Volver al archipiélago',
+    );
   });
 
   it('says the lookup failed when the course list cannot be read and the unit is not in the route course', async () => {

@@ -176,6 +176,19 @@ describe('WorldsComponent (island map)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  it('keeps the ranking shortcut for students and drops it for a professor', async () => {
+    const student = await create();
+    const studentRoot = student.nativeElement as HTMLElement;
+    expect(studentRoot.querySelector('.worlds-hud-right a.worlds-action')).not.toBeNull();
+    expect(studentRoot.hasAttribute('data-worlds-header')).toBe(true);
+    TestBed.resetTestingModule();
+
+    const professor = await create({ role: 'teacher' });
+    const professorRoot = professor.nativeElement as HTMLElement;
+    expect(professorRoot.querySelector('.worlds-hud-right a.worlds-action')).toBeNull();
+    expect(professorRoot.hasAttribute('data-worlds-header')).toBe(true);
+  });
+
   it('opens Menú without duplicate inventory with a text button and closes it with Escape', async () => {
     const fixture = await create();
     const root = fixture.nativeElement as HTMLElement;
@@ -612,6 +625,14 @@ describe('WorldsComponent (island map)', () => {
       const fixture = await create({ port: portAnswering(throwError(() => ({ status: 404 }))) });
 
       expect(text(fixture)).toContain('Archipiélago no encontrado');
+      expect(fixture.debugElement.query(By.css('generic-spinner'))).toBeNull();
+    });
+
+    it('shows the not-found state for a malformed course id (400)', async () => {
+      const fixture = await create({ port: portAnswering(throwError(() => ({ status: 400 }))) });
+
+      expect(text(fixture)).toContain('Archipiélago no encontrado');
+      expect(text(fixture)).not.toContain('No pudimos cargar el archipiélago');
       expect(fixture.debugElement.query(By.css('generic-spinner'))).toBeNull();
     });
 

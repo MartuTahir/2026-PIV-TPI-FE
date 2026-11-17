@@ -40,13 +40,14 @@ import type {
 } from '../../data-access/ranking-http/backend-ranking.dto';
 import { RANKING_PROVIDERS } from '../../ranking.providers';
 import type { RankingOrder } from '../../data-access/ranking.models';
-import { meetsPromotionRequirements } from '../../domain/ranking.rules';
+import {
+  normalizeRankingSettings,
+  sameRankingSettings,
+  type RankingField,
+  type RankingSettings,
+} from '../../data-access/ranking-settings.transport';
 
-type Visibility = 'COMPACT' | 'FULL';
-interface Settings {
-  visibility: Visibility;
-  order: RankingOrder;
-}
+type Settings = RankingSettings;
 
 @Component({
   selector: 'app-ranking-settings-page',
@@ -98,13 +99,29 @@ export class RankingSettingsPageComponent {
     stream: ({ params }) =>
       this.http
         .get<ApiResponse<Settings>>(params, { context: skipErrorToast() })
-        .pipe(map(response => response.data)),
+        .pipe(map(response => normalizeRankingSettings(response.data))),
   });
   private readonly draft = linkedSignal(() =>
     this.stored.hasValue() ? { ...this.stored.value() } : undefined,
   );
   protected readonly visibility = computed(() => this.draft()?.visibility ?? 'COMPACT');
   protected readonly published = computed(() => this.visibility() === 'FULL');
+  protected readonly fieldOptions: readonly { field: RankingField; label: string }[] = [
+    { field: 'NAME', label: 'ranking.settings.field.name' },
+    { field: 'LEVEL', label: 'ranking.settings.field.level' },
+    { field: 'XP', label: 'ranking.settings.field.xp' },
+    { field: 'BADGES', label: 'ranking.settings.field.badges' },
+    { field: 'PERCENTILE', label: 'ranking.settings.field.percentile' },
+    { field: 'STATE', label: 'ranking.settings.field.state' },
+  ];
+  protected readonly hiddenFields = computed(
+    () =>
+      new Set(
+        this.visibility() === 'COMPACT'
+          ? (this.draft()?.compactHiddenFields ?? [])
+          : (this.draft()?.fullHiddenFields ?? []),
+      ),
+  );
   protected readonly roster = rxResource({
     params: () => this.courseId() ?? undefined,
     stream: ({ params }) => this.ranking.getRanking(params),
@@ -205,6 +222,23 @@ export class RankingSettingsPageComponent {
     return userErrorMessage(error, this.i18n, this.i18n.t(fallback));
   });
   protected readonly details = ['level', 'metric', 'badges', 'percentile', 'standing'] as const;
+  protected fieldVisible(field: RankingField): boolean {
+    return !this.hiddenFields().has(field);
+  }
+
+  protected previewFieldHidden(row: GenericTableRow, key: string): boolean {
+    if (row['id'] === 'self' || row['hidden']) return false;
+    const field: Record<string, RankingField> = {
+      name: 'NAME',
+      level: 'LEVEL',
+      metric: 'XP',
+      badges: 'BADGES',
+      percentile: 'PERCENTILE',
+      standing: 'STATE',
+    };
+    const hiddenField = field[key];
+    return !!hiddenField && this.hiddenFields().has(hiddenField);
+  }
   protected readonly previewPosition = computed(
     () => this.displayedPreview()?.me?.position ?? null,
   );
@@ -250,25 +284,20 @@ export class RankingSettingsPageComponent {
       name:
         [row.profile?.firstNames, row.profile?.lastNames].filter(Boolean).join(' ') ||
         this.i18n.t('ranking.page.hidden.student'),
-      metric: this.metric(row, view.rankingOrder),
-      level: row.stats.level,
-      badges: row.stats.badges,
-      percentile:
-        row.zone === 'p90' &&
-        !meetsPromotionRequirements({
-          lostLives: row.stats.lostLives,
-          mandatoryPassedPct: row.stats.mandatoryPassedPct,
-          mandatoryTotal: row.stats.mandatoryTotal,
-        })
-          ? Math.min(row.percentile, 89)
-          : row.percentile,
-      standing: this.i18n.t(
-        row.zone === 'p90' && row.stats.lostLives === 0 && row.stats.mandatoryPassedPct === 100
-          ? 'ranking.page.state.promo'
-          : row.zone === 'p10' && row.stats.mandatoryPassedPct < 100
-            ? 'ranking.page.state.risk'
-            : 'ranking.page.state.regular',
-      ),
+      metric: row.xpTotal == null ? '' : this.metric(row, view.rankingOrder),
+      level: row.stats.level ?? '',
+      badges: row.stats.badges ?? '',
+      percentile: row.percentile ?? '',
+      standing:
+        row.zone == null
+          ? ''
+          : this.i18n.t(
+              row.zone === 'p90'
+                ? 'ranking.page.state.promo'
+                : row.zone === 'p10'
+                  ? 'ranking.page.state.risk'
+                  : 'ranking.page.state.regular',
+            ),
     }));
     if (view.visibility === 'COMPACT' && items.length) {
       if (Number(items[0]['position']) > 1)
@@ -281,6 +310,7 @@ export class RankingSettingsPageComponent {
       for (const id of ['p90', 'p10'] as const) {
         const row = view.cutoffs[id];
         if (!row) continue;
+        if (id === 'p10' && row.zone !== 'p10') continue;
         const cutPlace = row.position;
         if (!cutPlace) continue;
         const index = items.findIndex(
@@ -322,6 +352,16 @@ export class RankingSettingsPageComponent {
     }
   }
 
+  protected selectFieldVisibility(field: RankingField, value: string | undefined): void {
+    const draft = this.draft();
+    if (!draft || this.saving() || (value !== 'VISIBLE' && value !== 'HIDDEN')) return;
+    const key = this.visibility() === 'COMPACT' ? 'compactHiddenFields' : 'fullHiddenFields';
+    const hidden = new Set(draft[key] ?? []);
+    if (value === 'HIDDEN') hidden.add(field);
+    else hidden.delete(field);
+    this.draft.set({ ...draft, [key]: [...hidden] });
+  }
+
   protected save(): void {
     const draft = this.draft();
     const endpoint = this.endpoint();
@@ -329,7 +369,9 @@ export class RankingSettingsPageComponent {
     this.saving.set(true);
     this.saveError.set(null);
     this.http
-      .put<ApiResponse<Settings>>(endpoint, draft, { context: skipErrorToast() })
+      .put<ApiResponse<Settings>>(endpoint, draft, {
+        context: skipErrorToast(),
+      })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.saving.set(false)),
@@ -337,7 +379,12 @@ export class RankingSettingsPageComponent {
       .subscribe({
         next: response => {
           if (this.endpoint() !== endpoint) return;
-          this.stored.set(response.data);
+          const saved = normalizeRankingSettings(response.data);
+          if (!sameRankingSettings(saved, draft)) {
+            this.saveError.set(new Error('Roadmap did not persist the requested ranking settings'));
+            return;
+          }
+          this.stored.set(saved);
           this.toast.success(this.i18n.t('ranking.settings.saved'));
         },
         error: error => {

@@ -182,7 +182,7 @@ describe('TestTotalsComponent', () => {
     splitButton()?.click();
 
     expect(splitButton()?.disabled).toBe(false);
-    expect(emitted).toEqual([[1, 1, 1]]);
+    expect(emitted).toEqual([[33.33, 33.33, 33.33]]);
   });
 
   it('shows a text error when the methods exceed the Sandbox cap', () => {

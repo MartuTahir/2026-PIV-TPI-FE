@@ -93,6 +93,19 @@ export function technicalState(correction: Correction): TechnicalState {
   }
 }
 
+/**
+ * Why a correction that ended in `ERROR` has no result: the reason it gives (an environment failure, for
+ * example `ENVIRONMENT_UNEXPECTED_EXIT`), or null when the backend gives none. Undefined for any other state,
+ * so a screen can tell "failed" from "not corrected yet".
+ */
+export function correctionErrorOf(
+  correction: Correction | undefined,
+): { reason: string | null } | undefined {
+  if (correction?.status !== 'ERROR') return undefined;
+  const reason = correction.reason?.trim() ?? '';
+  return { reason: reason.length > 0 ? reason : null };
+}
+
 /** Technical quality 0-100, or null while it is not graded. Zero is a real score. */
 export function qualityOf(correction: Correction): number | null {
   return toNumber(correction.quality);

@@ -64,4 +64,33 @@ describe('RetestNoticeComponent', () => {
 
     expect(text).toContain('2 intentos entregados');
   });
+
+  it('shows nothing without submitted attempts', () => {
+    candidates.mockReturnValue(of({ candidates: [] }));
+    const text = render();
+
+    expect(text.trim()).toBe('');
+    expect((fixture.nativeElement as HTMLElement).querySelector('a')).toBeNull();
+  });
+
+  it('hides the link while there are unsaved changes', () => {
+    candidates.mockReturnValue(
+      of({ candidates: [{ ...outdatedCandidate('a1'), outdated: false }] }),
+    );
+    render();
+    expect((fixture.nativeElement as HTMLElement).querySelector('a')).not.toBeNull();
+
+    fixture.componentRef.setInput('dirty', true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('a')).toBeNull();
+  });
+
+  it('reads the candidates again after a save', () => {
+    render();
+    expect(candidates).toHaveBeenCalledTimes(1);
+
+    fixture.componentRef.setInput('revision', 1);
+    fixture.detectChanges();
+    expect(candidates).toHaveBeenCalledTimes(2);
+  });
 });

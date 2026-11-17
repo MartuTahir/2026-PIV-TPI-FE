@@ -62,3 +62,32 @@
   align-items: center;
   gap: var(--space-2);
 }
+
+.field-controls,
+.field-heading {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.field-heading p {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.field-list {
+  display: grid;
+  border-block: 1px solid var(--tpi-border);
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+
+.field-row + .field-row {
+  border-block-start: 1px solid var(--tpi-border);
+}

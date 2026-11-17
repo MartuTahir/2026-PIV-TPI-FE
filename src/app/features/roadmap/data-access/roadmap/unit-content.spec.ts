@@ -19,6 +19,7 @@ import {
   effectiveAvailabilityWindowOf,
   isUnitLocked,
   loadUnitContent,
+  loadUnitContentFromRoadmap,
   readingSummaryOf,
   UnitNotFoundError,
   unitNodeEntriesOf,
@@ -60,6 +61,18 @@ describe('unit content (HU-05, T-05.4)', () => {
 
     const progress = await firstValueFrom(adapter.getProgress(DEMO_STUDENT_ID, COURSE_SEED_ID));
     expect(isUnitLocked(unitNodeEntriesOf(section, progress, unit.nodes))).toBe(false);
+  });
+
+  it('loads node details from an existing roadmap without reading that roadmap again', async () => {
+    const section = seed.sections[0];
+    const getRoadmap = vi.spyOn(adapter, 'getRoadmap');
+
+    const unit = await firstValueFrom(
+      loadUnitContentFromRoadmap(adapter, seed, COURSE_SEED_ID, section.id),
+    );
+
+    expect(unit.unitId).toBe(section.id);
+    expect(getRoadmap).not.toHaveBeenCalled();
   });
 
   it('lists a node as read once the student marked it', async () => {

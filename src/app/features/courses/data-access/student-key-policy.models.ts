@@ -1,3 +1,4 @@
+import type { RetentionClass } from '../../../core/models/llm-retention.model';
 import type {
   AssistanceLevel,
   EffectiveReason,
@@ -30,6 +31,15 @@ export interface StudentKeyPolicyModel {
 /** A model the teacher can pick for a provider. */
 export interface StudentKeyAvailableModel extends StudentKeyPolicyModel {
   readonly displayName: string;
+  /** Name of the provider; the id is dynamic, so a missing label falls back to it. */
+  readonly providerLabel?: string;
+  readonly retentionClass?: RetentionClass;
+  readonly acceptedForAssistedLevels?: boolean;
+  /**
+   * `false` in a `code_agent` model: with a student's key it only serves the Socratic tutor until
+   * the admin accepts it for the Assisted and Agent levels. A missing value is read as allowed.
+   */
+  readonly assistedAllowed?: boolean;
 }
 
 /** What the server says about one assistance level: does the function answer, and why not. */
@@ -38,6 +48,8 @@ export interface StudentKeyEffectiveLevel {
   readonly function: StudentKeyFunction;
   readonly available: boolean;
   readonly reason: EffectiveReason | null;
+  /** `false`: even with models pinned, the student's key is not used at this level. */
+  readonly byokApplicable?: boolean;
 }
 
 /** `GET/PUT /llm/courses/{courseId}/student-key-policy`. */

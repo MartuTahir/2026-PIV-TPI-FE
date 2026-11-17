@@ -55,8 +55,6 @@ export class PendingCorrectionQueue {
     this.refreshing?.unsubscribe();
     this.refreshing = this.service.load(scope).subscribe({
       next: result => {
-        // A partial read must not make attempts vanish just because their challenge failed.
-        if (result.failedChallenges > 0) return;
         this.pending.set(result.items);
         this.members.update(
           current => new Set([...current, ...result.items.map(item => item.attemptId)]),

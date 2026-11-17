@@ -109,6 +109,7 @@ function supportsWebgl(): boolean {
   host: {
     '[attr.data-shell-mode]': "'fullbleed'",
     '[attr.data-shell-fullbleed]': "''",
+    '[attr.data-worlds-header]': "''",
   },
   imports: [
     RouterLink,
@@ -188,18 +189,20 @@ function supportsWebgl(): boolean {
                 <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
               }
             </div>
-            <!-- The course's ranking, one step from the map, straight into its 3D podium. -->
-            <a
-              genericIconButton
-              size="sm"
-              class="worlds-action"
-              [routerLink]="rankingLink()"
-              [attr.aria-label]="'courses.nav.ranking' | t"
-              [attr.title]="'courses.nav.ranking' | t"
-              (click)="requestRankingScene()"
-            >
-              <generic-icon name="trophy" [size]="18" rendering="line" />
-            </a>
+            @if (!professor()) {
+              <!-- The course's ranking, one step from the map, straight into its 3D podium. -->
+              <a
+                genericIconButton
+                size="sm"
+                class="worlds-action"
+                [routerLink]="rankingLink()"
+                [attr.aria-label]="'courses.nav.ranking' | t"
+                [attr.title]="'courses.nav.ranking' | t"
+                (click)="requestRankingScene()"
+              >
+                <generic-icon name="trophy" [size]="18" rendering="line" />
+              </a>
+            }
             <generic-button
               variant="secondary"
               [ariaLabel]="'worldMenu.title' | t"
@@ -457,6 +460,8 @@ export class WorldsPageComponent implements OnDestroy {
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   readonly store = inject(RoadmapStore);
   protected readonly student = computed(() => this.auth.currentUser()?.role === 'STUDENT');
+  /** Teacher view (professor, gestor, admin): no ranking shortcut. */
+  protected readonly professor = computed(() => this.roles.role() === 'TEACHER');
   protected readonly activeRoadmapId = signal('');
   protected readonly roadmapChoicesResource = this.courseRoadmaps.listResource(() =>
     this.student() ? this.courseId : '',

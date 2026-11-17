@@ -397,8 +397,8 @@ describe('CatalogManagePageComponent', () => {
       expect(linkNamed('Metas colaborativas')?.getAttribute('href')).toBe(
         '/courses/C1/market/goals',
       );
-      // Movimientos has its own entry in the shell sidebar, not a tab of the market header.
-      expect(linkNamed('Movimientos')).toBeUndefined();
+      // Movimientos is a tab of the market header: nothing else in the app leads to it.
+      expect(linkNamed('Movimientos')?.getAttribute('href')).toBe('/courses/C1/market/movements');
       // The catalog totals moved to Análisis.
       expect(element().querySelector('dl.stats')).toBeNull();
     });
