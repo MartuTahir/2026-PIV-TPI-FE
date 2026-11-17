@@ -14,6 +14,7 @@ import {
   RefactoringEvidence,
 } from './attempt-feedback.models';
 import {
+  allFindings,
   attemptsOfChallenge,
   BreakdownRow,
   correctionOfReview,
@@ -134,6 +135,131 @@ describe('findings', () => {
     expect(feedbackKind(correction({ feedbackItems: [item({})] }))).toBe('items');
     expect(feedbackKind(correction({ feedback: ['texto'] }))).toBe('legacy');
     expect(feedbackKind(correction({ feedback: [' '], feedbackItems: [] }))).toBe('none');
+  });
+
+  it('deduplicates coded findings across feedbackItems and evidence.issues regardless of params key order or extra evidence fields', () => {
+    const data = correction({
+      feedbackItems: [
+        item({
+          source: 'CASE',
+          category: 'CASE_FAILED',
+          severity: 'ERROR',
+          dimension: 'CORRECTNESS',
+          message: 'No pasó el caso «A».',
+          code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+          params: { caseName: 'A' },
+        }),
+        item({
+          source: 'CASE',
+          category: 'BUG_FIX',
+          severity: 'ERROR',
+          dimension: 'CORRECTNESS',
+          message: 'Todavía no arreglaste el bug.',
+          code: 'PRACTICAL_FEEDBACK_BUG_NOT_FIXED',
+          params: { fixed: 0, required: 2 },
+        }),
+      ],
+      dimensions: [
+        {
+          dimension: 'CORRECTNESS',
+          state: 'COMPLETED',
+          subScore: 50,
+          weight: 100,
+          contribution: 50,
+          evidence: {
+            issues: [
+              item({
+                source: 'CASE',
+                category: 'CASE_FAILED',
+                severity: 'ERROR',
+                dimension: 'CORRECTNESS',
+                caseName: 'A',
+                messageKey: 'feedback.case_failed',
+                messageArgs: ['A'],
+                message: 'No pasó el caso «A».',
+                code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+                params: { caseName: 'A' },
+              }),
+              item({
+                source: 'CASE',
+                category: 'BUG_FIX',
+                severity: 'ERROR',
+                dimension: 'CORRECTNESS',
+                messageKey: 'feedback.bug_not_fixed',
+                messageArgs: [0, 2],
+                message: 'Todavía no arreglaste el bug.',
+                code: 'PRACTICAL_FEEDBACK_BUG_NOT_FIXED',
+                params: { required: 2, fixed: 0 },
+              }),
+            ],
+          },
+        },
+      ],
+    });
+    expect(allFindings(data)).toHaveLength(2);
+  });
+
+  it('drops CORRECTNESS CASE_FAILED findings covered by failedCases from the row and groupFindings, keeping BUG_FIX and uncovered cases', () => {
+    const coveredByParam = item({
+      source: 'CASE',
+      category: 'CASE_FAILED',
+      severity: 'ERROR',
+      dimension: 'CORRECTNESS',
+      message: 'No pasó el caso «A».',
+      code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+      params: { caseName: 'A' },
+    });
+    const coveredByCaseName = item({
+      source: 'CASE',
+      category: 'CASE_FAILED',
+      severity: 'ERROR',
+      dimension: 'CORRECTNESS',
+      caseName: 'B',
+      message: 'No pasó el caso «B».',
+      code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+      params: { caseName: 'B' },
+    });
+    const uncoveredCase = item({
+      source: 'CASE',
+      category: 'CASE_FAILED',
+      severity: 'ERROR',
+      dimension: 'CORRECTNESS',
+      caseName: 'C',
+      message: 'No pasó el caso «C».',
+      code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+      params: { caseName: 'C' },
+    });
+    const bugFix = item({
+      source: 'CASE',
+      category: 'BUG_FIX',
+      severity: 'ERROR',
+      dimension: 'CORRECTNESS',
+      message: 'Todavía no arreglaste el bug.',
+      code: 'PRACTICAL_FEEDBACK_BUG_NOT_FIXED',
+      params: { fixed: 0, required: 2 },
+    });
+    const data = correction({
+      feedbackItems: [coveredByParam, coveredByCaseName, uncoveredCase, bugFix],
+      dimensions: [
+        {
+          dimension: 'CORRECTNESS',
+          state: 'COMPLETED',
+          subScore: 50,
+          weight: 100,
+          contribution: 50,
+          evidence: { failedCases: ['A', 'B'] },
+        },
+      ],
+    });
+
+    const row = resultBreakdown(data, result())?.rows.find(r => r.id === 'CORRECTNESS');
+    expect(row?.findings).toEqual([uncoveredCase, bugFix]);
+
+    expect(groupFindings(data, row?.findings)).toEqual([]);
+    expect(groupFindings(data).flatMap(g => g.buckets.flatMap(b => b.items))).toEqual([
+      uncoveredCase,
+      bugFix,
+    ]);
   });
 });
 
