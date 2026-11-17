@@ -11656,6 +11656,8 @@
       "loadingMaterial": "Cargando el material del curso…",
       "noMaterialTitle": "Este curso no tiene material",
       "noMaterial": "Para generar preguntas hace falta material en el curso. Subí documentos y volvé a intentarlo.",
+      "noSectionMaterialTitle": "Esta sección no tiene material que la IA pueda leer",
+      "noSectionMaterial": "La recuperación solo usa los contenidos de esta sección, sean documentos, repositorios, videos o enlaces. Sumá material legible o esperá a que termine de procesarse.",
       "progressLabel": "Avance de la creación del cuestionario",
       "steps": {
         "requesting": "Enviando el pedido",
@@ -11667,6 +11669,9 @@
       },
       "cancel": "Cancelar",
       "cancelHint": "Si cancelás, el generador sigue con el pedido y lo podés retomar desde «Tus pedidos».",
+      "autoPreparing": "Preparando una propuesta con los contenidos de la sección…",
+      "autoAdjusting": "El material no alcanzó; ajustando la cantidad de preguntas…",
+      "autoRetry": "Reintentar",
       "failedTitle": "No se pudo crear el cuestionario",
       "back": "Volver al pedido",
       "reviewDraft": "Revisar el borrador",
@@ -40276,6 +40281,26 @@
     "active": "Activo",
     "rotation": "En rotación",
     "draft": "Borrador",
+    "steps": {
+      "challenge": "Tipo",
+      "content": "Contenido",
+      "review": "Revisión"
+    },
+    "type": {
+      "title": "Tipo de recuperación",
+      "label": "Modalidad",
+      "hint": "La recuperación automática genera un cuestionario teórico con los contenidos de la sección. El práctico automático estará disponible más adelante.",
+      "rules": "La IA elige el material, la cantidad de preguntas (5 a 10), los tipos y las dificultades. Solo revisás el resultado."
+    },
+    "actions": {
+      "review": "Revisar propuesta",
+      "reviewBlocked": "Agregá las preguntas generadas para continuar."
+    },
+    "reviewStep": {
+      "next": "Al publicar, el desafío se publica y se crea o amplía la recuperación de la sección.",
+      "rulesTitle": "Reglas fijas de la recuperación",
+      "rulesBody": "El nodo es obligatorio, no consume vidas y no tiene prerrequisitos. Al publicar se crea o amplía la recuperación de la sección."
+    },
     "modality": {
       "theoretical": "Teórico",
       "practical": "Práctico"
@@ -41522,6 +41547,7 @@
     },
     "review": {
       "name": "Nombre",
+      "description": "Descripción",
       "type": "Tipo",
       "difficulty": "Dificultad",
       "threshold": "Nota para aprobar",

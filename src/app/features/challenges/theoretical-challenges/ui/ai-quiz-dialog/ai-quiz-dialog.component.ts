@@ -32,6 +32,7 @@ import {
   AI_QUIZ_GENERATION_STAGES,
   AiQuizContext,
   AiQuizDraft,
+  AiQuizError,
   AiQuizErrorView,
   AiQuizProgress,
   AiQuizStage,
@@ -39,12 +40,14 @@ import {
   withChallengeContext,
 } from '../../data-access/ai-quiz.rules';
 import { AiQuizService } from '../../data-access/ai-quiz.service';
+import { buildAutoQuizForm, normalizeDocumentName } from '../../data-access/auto-quiz-preset';
 import {
   DEFAULT_GENERATION_FORM,
   withDrawnPlans,
   GenerationFormErrors,
   GenerationFormValue,
   toGenerationPayload,
+  totalQuestionsOf,
   validateGenerationForm,
 } from '../../data-access/question-generator.rules';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
@@ -68,15 +71,6 @@ interface StepLine {
  * It opens in a side panel the whole height of the screen, as the bank of the quiz does: both add
  * questions to the same quiz, so the professor finds them in the same place.
  */
-/** Case-insensitive, accent-insensitive name used to match Courses titles with generator documents. */
-function normalizeDocumentName(name: string): string {
-  return name
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '');
-}
-
 @Component({
   selector: 'app-ai-quiz-dialog',
   imports: [
@@ -114,6 +108,9 @@ function normalizeDocumentName(name: string): string {
               </li>
             }
           </ol>
+          @if (autoAdjusting()) {
+            <p class="hint" role="status">{{ 'theoretical.aiQuiz.autoAdjusting' | t }}</p>
+          }
           <p class="hint">{{ 'theoretical.aiQuiz.cancelHint' | t }}</p>
           <p class="visually-hidden" role="status">{{ announcement() }}</p>
         }
@@ -136,6 +133,20 @@ function normalizeDocumentName(name: string): string {
             <generic-callout tone="warning" [title]="'theoretical.aiQuiz.noMaterialTitle' | t">
               <p>{{ 'theoretical.aiQuiz.noMaterial' | t }}</p>
             </generic-callout>
+          } @else if (
+            autoGenerate() && suggestedDocumentsReady() && sectionDocuments().length === 0
+          ) {
+            <generic-callout
+              tone="warning"
+              [title]="'theoretical.aiQuiz.noSectionMaterialTitle' | t"
+            >
+              <p>{{ 'theoretical.aiQuiz.noSectionMaterial' | t }}</p>
+            </generic-callout>
+          } @else if (autoGenerate()) {
+            <div aria-busy="true">
+              <generic-skeleton variant="text" [lines]="3" />
+              <p class="hint" role="status">{{ 'theoretical.aiQuiz.autoPreparing' | t }}</p>
+            </div>
           } @else {
             <app-generation-request-form
               [(value)]="form"
@@ -173,9 +184,18 @@ function normalizeDocumentName(name: string): string {
               {{ 'theoretical.aiQuiz.reviewDraft' | t }}
             </generic-button>
           }
-          <generic-button variant="primary" (click)="backToForm()">
-            {{ 'theoretical.aiQuiz.back' | t }}
-          </generic-button>
+          @if (autoGenerate()) {
+            <generic-button variant="secondary" (click)="retryAuto()">
+              {{ 'theoretical.aiQuiz.autoRetry' | t }}
+            </generic-button>
+            <generic-button variant="primary" (click)="closeAuto()">
+              {{ 'theoretical.aiQuiz.close' | t }}
+            </generic-button>
+          } @else {
+            <generic-button variant="primary" (click)="backToForm()">
+              {{ 'theoretical.aiQuiz.back' | t }}
+            </generic-button>
+          }
         </div>
       }
     </generic-drawer>
@@ -204,6 +224,15 @@ export class AiQuizDialogComponent {
   /** Backoff between automatic retries, in ms. Empty keeps the manual retry only. */
   readonly retryDelaysMs = input<readonly number[]>([]);
 
+  /**
+   * Whether the dialog builds the request by itself: a random preset from the suggested contents,
+   * no form. The recovery review uses it so the professor only reviews the draft.
+   */
+  readonly autoGenerate = input(false);
+
+  /** Whether the section contents behind the suggested material are already loaded. */
+  readonly suggestedDocumentsReady = input(true);
+
   /** Every retry failed (or the failure was not retryable): the recovery job must be marked. */
   readonly retryExhausted = output<void>();
 
@@ -225,8 +254,23 @@ export class AiQuizDialogComponent {
     this.material.hasValue() ? (this.material.value()?.items ?? []) : [],
   );
 
+  /**
+   * Material the automatic preset may use: only the documents that belong to the suggested
+   * section. A repository, video or link without a readable document leaves the section empty.
+   */
+  protected readonly sectionDocuments = computed(() => {
+    const ids = new Set(this.suggestedDocumentIds());
+    const names = new Set(this.suggestedDocumentNames().map(normalizeDocumentName));
+    if (ids.size === 0 && names.size === 0) return [];
+    return this.documents().filter(
+      document => ids.has(document.id) || names.has(normalizeDocumentName(document.name)),
+    );
+  });
+
   private suggestedApplied = false;
   private readonly applySuggestedDocuments = effect(() => {
+    // The automatic preset picks its own subset; this effect is for the form the professor fills.
+    if (this.autoGenerate()) return;
     if (this.suggestedApplied || !this.open()) return;
     const ids = new Set(this.suggestedDocumentIds());
     const names = new Set(this.suggestedDocumentNames().map(normalizeDocumentName));
@@ -250,6 +294,16 @@ export class AiQuizDialogComponent {
 
   private readonly resetSuggestedDocuments = effect(() => {
     if (!this.open()) this.suggestedApplied = false;
+  });
+
+  /** The automatic request starts once the material and the suggested contents are ready. */
+  private autoStarted = false;
+  private readonly autoGenerateWhenReady = effect(() => {
+    if (!this.autoGenerate() || this.autoStarted || !this.open()) return;
+    if (!this.suggestedDocumentsReady() || !this.material.hasValue()) return;
+    if (this.phase() !== 'form' || this.sectionDocuments().length === 0) return;
+    this.autoStarted = true;
+    untracked(() => this.startAuto());
   });
 
   private readonly formSource = computed(() => ({
@@ -290,6 +344,9 @@ export class AiQuizDialogComponent {
   protected readonly phase = signal<DialogPhase>('form');
   protected readonly progress = signal<AiQuizProgress | null>(null);
   protected readonly failure = signal<AiQuizErrorView | null>(null);
+  /** The automatic request is retrying with fewer questions because the material ran short. */
+  protected readonly autoAdjusting = signal(false);
+  private autoAdjustAttempts = 0;
 
   private readonly requestForm = viewChild(GenerationRequestFormComponent);
 
@@ -359,8 +416,10 @@ export class AiQuizDialogComponent {
           this.generated.emit(draft);
         },
         error: (error: unknown) => {
+          if (this.retryInsufficient(error)) return;
           const view = aiQuizErrorView(error, (name, params) => this.i18n.t(name, params));
           if (this.scheduleRetry(view.retryable, key, form)) return;
+          this.autoAdjusting.set(false);
           this.phase.set('failed');
           this.failure.set(view);
           // A request that failed or ended with nothing usable would fail the same way: a new key.
@@ -370,6 +429,71 @@ export class AiQuizDialogComponent {
           if (this.retryDelaysMs().length > 0) this.retryExhausted.emit();
         },
       });
+  }
+
+  /**
+   * Builds a random preset and starts it: the material of the section, 5 to 10 questions, automatic
+   * types and a drawn difficulty. A forced total comes from the insufficient-material fallback.
+   * @param totalQuestions the total to ask for, or undefined for a random one
+   */
+  private startAuto(totalQuestions?: number): void {
+    const preset = buildAutoQuizForm({
+      material: this.documents(),
+      suggestedIds: this.suggestedDocumentIds(),
+      suggestedNames: this.suggestedDocumentNames(),
+      sectionScoped: true,
+      context: this.context(),
+      ...(totalQuestions === undefined ? {} : { totalQuestions }),
+    });
+    this.form.set(preset);
+    this.attempted.set(true);
+    if (Object.keys(this.errors()).length > 0) {
+      this.autoAdjusting.set(false);
+      this.phase.set('failed');
+      this.failure.set({
+        message: this.i18n.t('theoretical.generator.failure.generic'),
+        retryable: true,
+      });
+      return;
+    }
+    const form = this.form();
+    this.submission = { form, key: crypto.randomUUID() };
+    this.retryAttempt = 0;
+    this.start(this.submission.key, form);
+  }
+
+  /**
+   * The generator could not cover the asked questions with the material: ask for fewer with a new
+   * request. It only runs for the automatic preset; the form asks the professor to adjust.
+   * @param error what failed
+   * @returns true when a smaller request was started
+   */
+  private retryInsufficient(error: unknown): boolean {
+    if (!this.autoGenerate() || !(error instanceof AiQuizError)) return false;
+    if (error.failureCode !== 'INSUFFICIENT_MATERIAL') return false;
+    if (this.autoAdjustAttempts >= 3) return false;
+    const total = totalQuestionsOf(this.form());
+    const next = Math.max(1, total - 2);
+    if (next >= total) return false;
+    this.autoAdjustAttempts += 1;
+    this.autoAdjusting.set(true);
+    untracked(() => this.startAuto(next));
+    return true;
+  }
+
+  /** From the failure message: another random preset, with the full range again. */
+  protected retryAuto(): void {
+    this.autoAdjustAttempts = 0;
+    this.autoAdjusting.set(false);
+    this.phase.set('form');
+    this.failure.set(null);
+    this.progress.set(null);
+    this.startAuto();
+  }
+
+  /** Closes the panel from the failure message; the parent removes it from the page. */
+  protected closeAuto(): void {
+    this.open.set(false);
   }
 
   /**
@@ -402,6 +526,14 @@ export class AiQuizDialogComponent {
     this.subscription = undefined;
     this.clearRetryTimer();
     this.retryAttempt = 0;
+    this.autoAdjusting.set(false);
+    this.autoAdjustAttempts = 0;
+    if (this.autoGenerate()) {
+      // There is no form to go back to: the automatic request is the whole dialog.
+      this.open.set(false);
+      this.reset();
+      return;
+    }
     this.phase.set('form');
     this.progress.set(null);
   }
@@ -428,6 +560,8 @@ export class AiQuizDialogComponent {
     this.failure.set(null);
     this.progress.set(null);
     this.attempted.set(false);
+    this.autoAdjusting.set(false);
+    this.autoAdjustAttempts = 0;
   }
 
   private stepLabel(stage: AiQuizStage, current: AiQuizProgress | null): string {

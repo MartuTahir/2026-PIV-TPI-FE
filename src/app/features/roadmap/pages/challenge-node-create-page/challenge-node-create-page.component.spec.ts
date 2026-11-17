@@ -76,9 +76,10 @@ import { ChallengeNodeCreatePageComponent } from './challenge-node-create-page.c
 const COHORT_ID = '865d70ba-e2e5-44d0-9f13-95e1bc70c65a';
 const SECTION_ID = 'bee7aff8-0a62-4b01-bea1-f29f7a188376';
 const UNIT_ID = 'unit-1';
+const COURSE_SECTION_ID = 'course-section-1';
 const RETURN_URL = `/courses/${COHORT_ID}/general`;
 /** Session key of the page draft for this course and unit. */
-const DRAFT_KEY = `challenge-node-create:${COHORT_ID}:${UNIT_ID}`;
+const DRAFT_KEY = `challenge-node-create:${COHORT_ID}:${UNIT_ID}:node`;
 
 const CREATED: Challenge = {
   id: 'challenge-1',
@@ -115,9 +116,9 @@ type AddActivityAt = (
 
 class RoadmapStoreStub {
   readonly roadmapStatus = signal<'ready' | 'loading' | 'error'>('ready');
-  readonly sections = signal<{ id: string; name: string; activities: Activity[] }[]>([
-    { id: UNIT_ID, name: 'Unidad 1', activities: [] },
-  ]);
+  readonly sections = signal<
+    { id: string; name: string; activities: Activity[]; courseSectionId?: string }[]
+  >([{ id: UNIT_ID, name: 'Unidad 1', activities: [] }]);
   readonly connections = signal([]);
   readonly ensureOpen = vi.fn();
   readonly open = vi.fn();
@@ -199,6 +200,7 @@ const urls = new DefaultUrlSerializer();
 const success = vi.fn();
 const warning = vi.fn();
 const poolEnable = vi.fn();
+const regenerateRecovery = vi.fn(() => of({ modality: 'THEORETICAL' }));
 
 /**
  * Builds the page with every service it reads stubbed. `realTemplate` keeps the shipped markup,
@@ -206,7 +208,12 @@ const poolEnable = vi.fn();
  * because the suites below drive the page's logic through its signals.
  */
 async function createPage(
-  options: { realTemplate?: boolean; canAuthor?: boolean; query?: boolean } = {},
+  options: {
+    realTemplate?: boolean;
+    canAuthor?: boolean;
+    query?: boolean;
+    recovery?: { type?: 'THEORETICAL' | 'PRACTICAL'; jobId?: string };
+  } = {},
 ): Promise<void> {
   const realTemplate = options.realTemplate ?? false;
   store = new RoadmapStoreStub();
@@ -217,6 +224,7 @@ async function createPage(
   ensureFromMotor.mockClear();
   provisioningStatus.mockClear();
   publishChallenge.mockReset().mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
+  regenerateRecovery.mockReset().mockReturnValue(of({ modality: 'THEORETICAL' }));
   updateChallenge.mockClear();
   getChallenge.mockReset().mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
   success.mockReset();
@@ -266,13 +274,22 @@ async function createPage(
       provideSpanishI18n(),
       { provide: PermissionsService, useValue: { can: (): boolean => options.canAuthor ?? true } },
       { provide: RoadmapStore, useValue: store },
-      { provide: RecoveryStore, useValue: { reload: vi.fn() } },
+      {
+        provide: RecoveryStore,
+        useValue: {
+          reload: vi.fn(),
+          beginGeneration: vi.fn(),
+          generationFailed: vi.fn(),
+          jobs: signal([]),
+        },
+      },
       {
         provide: RecoveryService,
         useValue: {
           saveDraft: (): Observable<unknown> => of({}),
           publish: (): Observable<unknown> => of({}),
           candidate: (): Observable<unknown> => of({}),
+          regenerate: regenerateRecovery,
         },
       },
       {
@@ -378,6 +395,14 @@ async function createPage(
   fixture.componentRef.setInput('sectionId', SECTION_ID);
   fixture.componentRef.setInput('nodeUnitId', UNIT_ID);
   fixture.componentRef.setInput('returnUrl', RETURN_URL);
+  if (options.recovery) {
+    fixture.componentRef.setInput('recoveryOnly', '1');
+    fixture.componentRef.setInput('recoveryGenerate', '1');
+    fixture.componentRef.setInput('recoveryType', options.recovery.type ?? 'THEORETICAL');
+    if (options.recovery.jobId) {
+      fixture.componentRef.setInput('recoveryJobId', options.recovery.jobId);
+    }
+  }
   if (options.query) {
     fixture.componentRef.setInput('roadmapId', 'roadmap-1');
     fixture.componentRef.setInput('type', 'PRACTICAL');
@@ -2030,6 +2055,111 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(guided.componentInstance.form.type()).toBe('PRACTICAL');
     expect(guided.componentInstance.form.title()).toBe('Recuperación: Unidad 1');
     expect(guided.componentInstance.form.description()).toContain('sección');
+  });
+
+  it('opens the guided recovery on its content with three steps and a locked review', () => {
+    const guided = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    guided.componentRef.setInput('cohortId', COHORT_ID);
+    guided.componentRef.setInput('sectionId', SECTION_ID);
+    guided.componentRef.setInput('nodeUnitId', UNIT_ID);
+    guided.componentRef.setInput('returnUrl', RETURN_URL);
+    guided.componentRef.setInput('recoveryOnly', '1');
+    guided.componentRef.setInput('recoveryGenerate', '1');
+    guided.componentRef.setInput('recoveryType', 'THEORETICAL');
+    guided.componentRef.setInput('recoveryJobId', 'job-1');
+    guided.detectChanges();
+    const instance = guided.componentInstance;
+
+    expect(instance.steps().map(step => step.id)).toEqual(['challenge', 'content', 'review']);
+    expect(instance.step()).toBe('content');
+    expect(instance.stepIndex()).toBe(1);
+    expect(instance.steps()[2]?.locked).toBe(true);
+    expect(instance.contentStepValid()).toBe(false);
+    expect(
+      instance.recoveryTypeOptions().find(option => option.value === 'PRACTICAL')?.disabled,
+    ).toBe(true);
+  });
+
+  it('moves an existing practical recovery to theoretical by regenerating it', () => {
+    const guided = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    guided.componentRef.setInput('cohortId', COHORT_ID);
+    guided.componentRef.setInput('sectionId', SECTION_ID);
+    guided.componentRef.setInput('nodeUnitId', UNIT_ID);
+    guided.componentRef.setInput('returnUrl', RETURN_URL);
+    guided.componentRef.setInput('recoveryOnly', '1');
+    guided.componentRef.setInput('recoveryGenerate', '1');
+    guided.componentRef.setInput('recoveryType', 'PRACTICAL');
+    guided.componentRef.setInput('recoveryJobId', 'job-1');
+    guided.detectChanges();
+
+    guided.componentInstance.setRecoveryType('THEORETICAL');
+
+    expect(regenerateRecovery).toHaveBeenCalledWith('job-1', 'OTHER', false);
+  });
+
+  it('suggests every ready content of the section, whatever its type', async () => {
+    store.sections.set([
+      { id: UNIT_ID, name: 'Unidad 1', activities: [], courseSectionId: COURSE_SECTION_ID },
+    ]);
+    fixture.detectChanges();
+    await settle();
+    const http = TestBed.inject(HttpTestingController);
+    const request = http.expectOne(request =>
+      request.url.includes(`/contents?course_section_id=${COURSE_SECTION_ID}`),
+    );
+    request.flush([
+      {
+        id: 'file-1',
+        title: 'Apuntes',
+        type: 'FILE',
+        status: 'READY',
+        fileName: 'apuntes.pdf',
+        courseSectionId: COURSE_SECTION_ID,
+      },
+      {
+        id: 'repo-1',
+        title: 'Repositorio',
+        type: 'GITHUB_REPO',
+        status: 'READY',
+        repository: {
+          owner: 'utn',
+          name: 'tpi',
+          ref: 'main',
+          commitSha: 'abc123',
+          description: null,
+          treeTruncated: false,
+        },
+        courseSectionId: COURSE_SECTION_ID,
+      },
+      {
+        id: 'video-1',
+        title: 'Video',
+        type: 'VIDEO_EXTERNAL',
+        status: 'READY',
+        courseSectionId: COURSE_SECTION_ID,
+      },
+      {
+        id: 'link-1',
+        title: 'Enlace',
+        type: 'LINK',
+        status: 'READY',
+        courseSectionId: COURSE_SECTION_ID,
+      },
+      {
+        id: 'pending-1',
+        title: 'Pendiente',
+        type: 'FILE',
+        status: 'PENDING',
+        courseSectionId: COURSE_SECTION_ID,
+      },
+    ]);
+    await settle();
+    fixture.detectChanges();
+
+    expect(page.recoverySuggestedDocumentIds()).toEqual(['file-1', 'repo-1', 'video-1', 'link-1']);
+    expect(page.recoverySuggestedDocumentNames()).toEqual(
+      expect.arrayContaining(['Apuntes', 'apuntes.pdf', 'Repositorio', 'tpi', 'utn/tpi']),
+    );
   });
 
   it('saves an exam with the standard lives, even with recovery chosen before (review of #2125)', async () => {
@@ -4164,5 +4294,38 @@ describe('ChallengeNodeCreatePageComponent first step (issue #2284)', () => {
     fixture.detectChanges();
 
     expect(card()).toBeNull();
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent recovery actions', () => {
+  beforeEach(async () => {
+    await createPage({
+      realTemplate: true,
+      recovery: { type: 'THEORETICAL', jobId: 'job-1' },
+    });
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({}));
+  });
+
+  const footerText = (): string =>
+    (fixture.nativeElement as HTMLElement).querySelector('.cn-actions')?.textContent ?? '';
+
+  it('keeps the recovery actions for the last step and removes «Cambiar»', () => {
+    expect(footerText()).toContain('Revisar propuesta');
+    expect(footerText()).not.toContain('Publicar y crear recuperación');
+    expect(footerText()).not.toContain('Cambiar');
+
+    page.step.set('review');
+    fixture.detectChanges();
+
+    expect(footerText()).toContain('Regenerar');
+    expect(footerText()).toContain('Guardar como borrador');
+    expect(footerText()).toContain('Publicar y crear recuperación');
+    expect(footerText()).not.toContain('Cambiar');
   });
 });

@@ -513,6 +513,10 @@ export class ComposeQuizPageComponent {
   readonly suggestedDocumentNames = input<readonly string[]>([]);
   /** Opens «Crear con IA» once the course allows it, for the guided recovery flow. */
   readonly autoOpenAi = input(false);
+  /** Whether the AI dialog builds its request by itself, for the guided recovery flow. */
+  readonly autoGenerateAi = input(false);
+  /** Whether the section contents behind the suggested material are already loaded. */
+  readonly suggestedDocumentsReady = input(true);
   /** Backoff for automatic retries of the AI request; empty keeps the manual retry only. */
   readonly aiRetryDelaysMs = input<readonly number[]>([]);
   /** Every automatic retry of the AI request failed. */

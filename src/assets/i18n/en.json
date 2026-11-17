@@ -11656,6 +11656,8 @@
       "loadingMaterial": "Loading the course material…",
       "noMaterialTitle": "This course has no material",
       "noMaterial": "Generating questions needs material in the course. Upload documents and try again.",
+      "noSectionMaterialTitle": "This section has no material that AI can read",
+      "noSectionMaterial": "The recovery only uses the contents of this section, whether documents, repositories, videos or links. Add readable material or wait for it to finish processing.",
       "progressLabel": "Progress of the quiz creation",
       "steps": {
         "requesting": "Sending the request",
@@ -11667,6 +11669,9 @@
       },
       "cancel": "Cancel",
       "cancelHint": "If you cancel, the generator keeps working on the request and you can pick it up from \"Your requests\".",
+      "autoPreparing": "Preparing a proposal from the section contents…",
+      "autoAdjusting": "The material ran short; adjusting the number of questions…",
+      "autoRetry": "Retry",
       "failedTitle": "The quiz could not be created",
       "back": "Back to the request",
       "reviewDraft": "Review the draft",
@@ -40276,6 +40281,26 @@
     "active": "Active",
     "rotation": "In rotation",
     "draft": "Draft",
+    "steps": {
+      "challenge": "Type",
+      "content": "Content",
+      "review": "Review"
+    },
+    "type": {
+      "title": "Recovery type",
+      "label": "Modality",
+      "hint": "The automatic recovery creates a theoretical quiz from the section contents. The automatic practical one will be available later.",
+      "rules": "AI chooses the material, the number of questions (5 to 10), the types and the difficulties. You only review the result."
+    },
+    "actions": {
+      "review": "Review proposal",
+      "reviewBlocked": "Add the generated questions to continue."
+    },
+    "reviewStep": {
+      "next": "When published, the challenge is published and the section recovery is created or extended.",
+      "rulesTitle": "Fixed recovery rules",
+      "rulesBody": "The node is mandatory, does not consume lives and has no prerequisites. Publishing creates or extends the section recovery."
+    },
     "modality": {
       "theoretical": "Theoretical",
       "practical": "Practical"
@@ -41522,6 +41547,7 @@
     },
     "review": {
       "name": "Name",
+      "description": "Description",
       "type": "Type",
       "difficulty": "Difficulty",
       "threshold": "Passing grade",

@@ -235,6 +235,8 @@ import {
  */
 export type ChallengeNodeStep = 'challenge' | 'rules' | 'course' | 'content' | 'review';
 const STEPS: readonly ChallengeNodeStep[] = ['challenge', 'rules', 'course', 'content', 'review'];
+/** The guided recovery only asks for the type, the generated content and the final review. */
+const RECOVERY_STEPS: readonly ChallengeNodeStep[] = ['challenge', 'content', 'review'];
 /** Steps a challenge the teacher already has does not go through. */
 const EXISTING_SKIPS: readonly ChallengeNodeStep[] = ['content'];
 
@@ -551,6 +553,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (!sectionId || this.sectionContents.error()) return [];
     return this.sectionContents.value()?.[sectionId] ?? [];
   });
+  /** The section contents are read before the automatic preset picks the material to use. */
+  readonly recoveryContentsReady = computed(() => {
+    if (!this.unit()?.courseSectionId) return true;
+    return !this.sectionContents.isLoading();
+  });
   readonly recoveryIsGuided = computed(
     () => this.recoveryOnly() === '1' && this.recoveryGenerate() === '1',
   );
@@ -559,17 +566,24 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.recoveryJobId() ? [30_000, 120_000, 300_000] : [],
   );
   private recoveryGenerationReported = false;
-  /** Documents of the section llm-service can read: its ready Courses files. */
-  private readonly recoveryDocuments = computed(() =>
-    this.recoveryContents().filter(
-      content => content.status === 'READY' && content.type === 'FILE',
-    ),
+  /**
+   * Contents of the section the generator may read, of any type: files, repositories, videos or
+   * links. The generator material is matched by id or title; nothing outside the section is used.
+   */
+  private readonly recoveryMaterials = computed(() =>
+    this.recoveryContents().filter(content => content.status === 'READY'),
   );
   readonly recoverySuggestedDocumentIds = computed(() =>
-    this.recoveryDocuments().map(content => content.id),
+    this.recoveryMaterials().map(content => content.id),
   );
   readonly recoverySuggestedDocumentNames = computed(() =>
-    this.recoveryDocuments().map(content => content.title),
+    this.recoveryMaterials().flatMap(content => [
+      content.title,
+      ...(content.fileName ? [content.fileName] : []),
+      ...(content.repository
+        ? [content.repository.name, `${content.repository.owner}/${content.repository.name}`]
+        : []),
+    ]),
   );
   private readonly recoverySectionName = computed(() => this.unit()?.name ?? '');
   private readonly recoveryTopics = computed(() =>
@@ -617,6 +631,42 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     });
   });
 
+  /**
+   * Types the recovery offers. The practical one is shown but disabled while its automatic flow
+   * does not exist yet; the type still travels in the job so the control is ready when it returns.
+   */
+  readonly recoveryTypeOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'THEORETICAL', label: this.i18n.t('recovery.modality.theoretical') },
+      {
+        value: 'PRACTICAL',
+        label: this.i18n.t('recovery.modality.practical'),
+        disabled: true,
+      },
+    ];
+  });
+
+  /**
+   * Changes the recovery type from the first step. The practical type is disabled while its
+   * automatic flow is hidden; an existing practical job can still move to the theoretical one.
+   * @param value the type chosen
+   */
+  setRecoveryType(value: string): void {
+    const type = value === 'PRACTICAL' ? 'PRACTICAL' : 'THEORETICAL';
+    if (this.saving() || type === this.form.type() || type === 'PRACTICAL') return;
+    if (!this.recoveryJobId()) {
+      this.form.type.set(type);
+      return;
+    }
+    // A ready proposal is saved before the modality changes; an empty one is just discarded.
+    if (this.contentStepValid()) {
+      this.openRecoveryChange();
+      return;
+    }
+    this.regenerateRecovery('OTHER', false);
+  }
+
   readonly loading = computed(
     () => this.store.roadmapStatus() !== 'ready' && this.store.roadmapStatus() !== 'error',
   );
@@ -661,30 +711,29 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   // ---- Steps.
   readonly step = signal<ChallengeNodeStep>('challenge');
-  readonly stepIndex = computed(() => STEPS.indexOf(this.step()));
+  /** The steps this flow shows: the guided recovery hides the Motor rules and the node course. */
+  private readonly wizardSteps = computed<readonly ChallengeNodeStep[]>(() =>
+    this.recoveryIsGuided() ? RECOVERY_STEPS : STEPS,
+  );
+  readonly stepIndex = computed(() => this.wizardSteps().indexOf(this.step()));
   /** Steps reached so far: a later one opens only once the ones before it are valid. */
   private readonly reached = signal(0);
   readonly steps = computed<GenericStep[]>(() => {
     this.i18n.lang();
-    return STEPS.map((id, index) => ({
+    return this.wizardSteps().map((id, index) => ({
       id,
-      label:
-        id === 'rules' && (this.source() !== 'new' || !!this.nodeId())
-          ? this.i18n.t(
-              this.ruleScope() === 'node'
-                ? 'challengeNodeCreate.scope.nodeTitle'
-                : 'challengeNodeCreate.scope.challengeTitle',
-            )
-          : this.i18n.t('challengeNodeCreate.steps.' + id),
+      label: this.stepLabel(id),
       locked: this.skipped(id) || (!this.nodeId() && index > this.reached()),
     }));
   });
   /** The step the page asks for a value it still lacks; null when every step is valid. */
   private readonly firstInvalidStep = computed<ChallengeNodeStep | null>(() => {
-    if (!this.challengeStepValid()) return 'challenge';
-    if (this.ownsChallenge() && !this.rulesStepValid()) return 'rules';
-    if (!this.courseStepValid()) return 'course';
-    if (!this.skipped('content') && !this.contentStepValid()) return 'content';
+    for (const step of this.wizardSteps()) {
+      if (step === 'review' || this.skipped(step)) continue;
+      // An existing challenge keeps the rules it already has; the page never edits them.
+      if (step === 'rules' && !this.ownsChallenge()) continue;
+      if (!this.stepValid(step)) return step;
+    }
     return null;
   });
 
@@ -927,7 +976,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly quizChallenge = computed((): AiQuizContext => ({
     title: this.nodeName(),
     description: descriptionToPlain(this.form.description()).trim(),
-    difficulty: this.form.difficulty(),
+    // The recovery preset draws each question's difficulty; the challenge level must not force them.
+    difficulty: this.recoveryIsGuided() ? null : this.form.difficulty(),
   }));
   /** «Teórico · Medio» under the node preview: what students will open. */
   readonly previewMeta = computed(() => {
@@ -953,7 +1003,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.source() === 'existing'
       ? !!this.existing() ||
         (!!this.nodeId() && !!this.existingId() && this.existingId() === this.node()?.challengeId)
-      : this.form.definitionValid() && !this.nodeNameError(),
+      : this.form.definitionValid() && (this.recoveryIsGuided() || !this.nodeNameError()),
   );
   /**
    * The challenge already exists in the Motor (it was created to generate its practical content):
@@ -1398,6 +1448,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   readonly contentStepValid = computed(() => {
     if (this.source() === 'existing') return true;
+    // The recovery review never saves an empty proposal: the last step stays locked until the
+    // generated content is added and valid.
+    if (this.recoveryIsGuided()) return this.contentReady();
     if (this.nodeId() && this.form.type() === 'PRACTICAL') return true;
     if (this.nodeId()) {
       const composer = this.composer();
@@ -1753,9 +1806,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.step() === 'content' && !this.nodeId() && !this.composesQuiz() && !this.contentReady(),
   );
   /** The footer's action: it names the generation while it runs, and goes on otherwise. */
-  readonly nextLabelKey = computed(() =>
-    this.generating() ? 'challengeNodeCreate.content.practical.generating' : 'common.actions.next',
-  );
+  readonly nextLabelKey = computed(() => {
+    if (this.generating()) return 'challengeNodeCreate.content.practical.generating';
+    if (this.recoveryIsGuided() && this.step() === 'content') return 'recovery.actions.review';
+    return 'common.actions.next';
+  });
   /** Why «Contenido» cannot go on yet, once the teacher tried: a practical challenge still to generate or save. */
   readonly contentError = computed(() => {
     this.i18n.lang();
@@ -1836,6 +1891,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * while the challenge keeps the platform amount, which this page cannot know.
    */
   readonly reviewCoins = computed(() => this.form.settings().coins);
+  /** The generated description, as plain text, so the recovery review shows what the AI wrote. */
+  readonly reviewDescription = computed(() => descriptionToPlain(this.form.description()).trim());
   /** The rest of the challenge's rules; items and AI show as icons and badges. */
   readonly reviewChallenge = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
@@ -1863,6 +1920,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         : [];
     return [
       ...practical,
+      ...(this.recoveryIsGuided() && this.reviewDescription()
+        ? [
+            {
+              label: t('challengeNodeCreate.review.description'),
+              value: this.reviewDescription(),
+              wide: true,
+            },
+          ]
+        : []),
       { label: t('challengeNodeCreate.review.timeLimit'), value: reviewTimeLimit(settings, t) },
       { key: 'ai', label: t('challengeNodeCreate.review.ai'), value: '-' },
       ...rules,
@@ -2343,8 +2409,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.recoveryGenerationReported = false;
       this.recoveryStore.beginGeneration(this.recoveryJobId()!);
     }
-    if (this.recoveryIsGuided())
+    if (this.recoveryIsGuided()) {
       this.form.type.set(this.recoveryType() === 'PRACTICAL' ? 'PRACTICAL' : 'THEORETICAL');
+      // The review is where the AI runs: the page opens on «Contenido» and the last step stays
+      // locked until the generated questions are added.
+      const contentIndex = this.wizardSteps().indexOf('content');
+      if (contentIndex > 0) {
+        this.reached.update(reached => Math.max(reached, contentIndex));
+        this.step.set('content');
+      }
+    }
     const type = this.type();
     if (type === 'PRACTICAL' || type === 'THEORETICAL') this.form.type.set(type);
     const prerequisiteId = this.prerequisiteId();
@@ -2396,8 +2470,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   generatePractical(): void {
     if (this.saving()) return;
-    const invalid = (['challenge', 'rules', 'course'] as const).find(
-      step => !this.skipped(step) && !this.stepValid(step),
+    const invalid = this.wizardSteps().find(
+      step =>
+        step !== 'content' && step !== 'review' && !this.skipped(step) && !this.stepValid(step),
     );
     if (invalid) {
       this.show(invalid);
@@ -2494,9 +2569,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     return resumeUrl;
   }
 
-  /** Session key of this page's draft: one per course and unit. */
+  /** Session key of this page's draft: one per course, unit and flow (a recovery has its own). */
   private draftKey(): string {
-    return `challenge-node-create:${this.cohortId()}:${this.nodeUnitId() ?? ''}`;
+    const flow = this.recoveryIsGuided()
+      ? `recovery-${this.recoveryJobId() ?? this.recoveryType() ?? 'guided'}`
+      : 'node';
+    return `challenge-node-create:${this.cohortId()}:${this.nodeUnitId() ?? ''}:${flow}`;
   }
 
   /** Keeps the whole page in the browser session; false when the browser refuses to. */
@@ -2579,7 +2657,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.prerequisiteMode.set(draft.prerequisiteMode);
     this.examMode.set(draft.examMode ?? false);
     this.lastItemEffects = draft.lastItemEffects;
-    this.reached.set(Math.max(draft.reached, STEPS.indexOf('content')));
+    this.reached.set(Math.max(draft.reached, Math.max(0, this.wizardSteps().indexOf('content'))));
     this.progress.set(draft.progress);
     this.step.set('content');
   }
@@ -2771,9 +2849,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /** The step before, on the bar's left; the step numbers above jump anywhere already reached. */
   back(): void {
+    const steps = this.wizardSteps();
     let index = this.stepIndex() - 1;
-    while (index > 0 && this.skipped(STEPS[index])) index -= 1;
-    if (index >= 0) this.show(STEPS[index]);
+    while (index > 0 && this.skipped(steps[index])) index -= 1;
+    if (index >= 0) this.show(steps[index]);
   }
 
   /** A step this challenge does not go through: an existing one skips its rules and content. */
@@ -2836,7 +2915,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /** Jumps to a step the stepper offers (reached and not locked). */
   goTo(index: number): void {
-    const target = STEPS[index];
+    const target = this.wizardSteps()[index];
     if (!target || (!this.nodeId() && index > this.reached())) return;
     this.show(target);
   }
@@ -2851,10 +2930,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.focusFirstInvalidField();
       return;
     }
+    const steps = this.wizardSteps();
     let index = this.stepIndex() + 1;
-    while (index < STEPS.length - 1 && this.skipped(STEPS[index])) index += 1;
+    if (index >= steps.length) return;
+    while (index < steps.length - 1 && this.skipped(steps[index])) index += 1;
     this.reached.update(reached => Math.max(reached, index));
-    this.show(STEPS[index]);
+    this.show(steps[index]);
   }
 
   /**
@@ -3953,6 +4034,19 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (step === 'course') return this.courseStepValid();
     if (step === 'content') return this.contentStepValid();
     return true;
+  }
+
+  /** Label of a step: the recovery flow names the first one «Tipo» and hides the Motor's rules. */
+  private stepLabel(step: ChallengeNodeStep): string {
+    if (this.recoveryIsGuided()) return this.i18n.t('recovery.steps.' + step);
+    if (step === 'rules' && (this.source() !== 'new' || !!this.nodeId())) {
+      return this.i18n.t(
+        this.ruleScope() === 'node'
+          ? 'challengeNodeCreate.scope.nodeTitle'
+          : 'challengeNodeCreate.scope.challengeTitle',
+      );
+    }
+    return this.i18n.t('challengeNodeCreate.steps.' + step);
   }
 
   private show(step: ChallengeNodeStep): void {
