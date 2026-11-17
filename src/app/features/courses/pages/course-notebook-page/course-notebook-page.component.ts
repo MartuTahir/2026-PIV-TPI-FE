@@ -789,8 +789,17 @@ export class CourseNotebookPageComponent {
           // The cancel did not take: never claim the question was given back. A turn that already
           // finished was answered and spent, so its text leaves the box; on any other failure the
           // history and the questions left tell what really happened.
-          this.state.failure.set(null);
-          if (errorCode(error) === 'LLM_NOTEBOOK_TURN_ALREADY_COMPLETED') this.state.draft.set('');
+          // Only while this question is still the one on screen: a late answer never touches a
+          // question the student sent or started writing after the cancel.
+          const untouched = !this.state.sending() && this.state.pending() === null;
+          if (untouched && this.state.failure() === 'cancelled') this.state.failure.set(null);
+          if (
+            untouched &&
+            errorCode(error) === 'LLM_NOTEBOOK_TURN_ALREADY_COMPLETED' &&
+            this.state.draft().trim() === pending.text
+          ) {
+            this.state.draft.set('');
+          }
           this.history.reload();
           this.info.reload();
         },
