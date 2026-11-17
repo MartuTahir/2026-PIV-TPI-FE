@@ -1580,6 +1580,14 @@
       },
       "requiredText": "Este texto no puede quedar vacío."
     },
+    "feedbackLanguage": {
+      "note": "Explicación en {{ language }}",
+      "names": {
+        "es": "español",
+        "en": "inglés",
+        "pt": "portugués"
+      }
+    },
     "resultBreakdown": {
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
@@ -1614,6 +1622,8 @@
         "unavailable": "No disponible"
       },
       "found": "Qué encontramos",
+      "whatIsEvaluated": "Qué se evalúa",
+      "howToScoreMore": "Cómo sumar más puntaje",
       "noEvidence": "La corrección no informó detalles para esta evaluación.",
       "xpExact": "XP de cada fila antes de aplicar ajustes y el boost del ítem.",
       "showMore": "Ver {{ count }} más",
@@ -1652,7 +1662,6 @@
       "facts": {
         "grader": "Corrección",
         "measuredBy": "Cómo se mide",
-        "criterion": "Criterio",
         "minimum": "Mínimo",
         "minimumValue": "{{ value }} / 100",
         "minimumCorrectness": "{{ value }} / 100 para que sumen las demás evaluaciones",
@@ -18124,7 +18133,6 @@
     "welcomeTitle": "¡Bienvenido!",
     "welcomeSubtitle": "Un par de pasos antes de arrancar",
     "stepCount": "Paso {{ current }} de {{ total }}",
-    "highlightsTitle": "A tener en cuenta",
     "next": "Siguiente",
     "continue": "Continuar",
     "back": "Volver",
@@ -18133,52 +18141,18 @@
     "stepper": {
       "account": "Tu cuenta",
       "security": "Seguridad",
-      "repositories": "Repositorios"
+      "repositories": "Repositorios",
+      "style": "Tu estilo"
     },
     "steps": {
       "account": {
-        "title": "Tu identidad, un solo lugar",
-        "body": "Iniciás sesión una vez y esa cuenta te sigue por toda la plataforma.",
-        "highlights": {
-          "challenges": "Resolvé desafíos para poner en práctica lo que aprendés.",
-          "roadmap": "Seguí tu recorrido y tu avance en el roadmap.",
-          "explore": "Consultá el ranking, la tienda y tus notificaciones."
-        },
-        "staffHighlights": {
-          "professor": {
-            "authoring": "Creá desafíos y cuestionarios para tus cursos.",
-            "roadmap": "Armá el roadmap de cada curso y seguí el avance de tus alumnos.",
-            "correction": "Corregí las entregas y respondé las apelaciones."
-          },
-          "gestor": {
-            "users": "Administrá usuarios, invitaciones y solicitudes de acceso.",
-            "courses": "Creá materias y configurá los cursos que gestionás.",
-            "followUp": "Seguí las estadísticas, las alertas y el ranking de los cursos."
-          },
-          "admin": {
-            "organization": "Gestioná los usuarios, roles y permisos de tu organización.",
-            "reports": "Consultá los reportes, las alertas y la auditoría de tu organización.",
-            "config": "Configurá los parámetros y ajustes del sistema, y supervisá el uso de IA."
-          }
-        }
+        "title": "Tu identidad, un solo lugar"
       },
       "security": {
-        "title": "Doble verificación",
-        "body": "Cada login pide un código que te llega por email, además de tu contraseña.",
-        "highlights": {
-          "password": "Tu contraseña protege el acceso a la cuenta.",
-          "emailCode": "Cada inicio de sesión también pide un código enviado por email.",
-          "notifications": "Revisá tus notificaciones para seguir las novedades."
-        }
+        "title": "Doble verificación"
       },
       "repositories": {
-        "title": "Vinculá un proveedor",
-        "body": "Vinculá al menos un proveedor para continuar.",
-        "highlights": {
-          "providers": "Podés vincular GitHub, Bitbucket o GitLab.",
-          "oneIsEnough": "Con uno alcanza para ingresar; los otros podés vincularlos más tarde desde tu perfil.",
-          "invitationEmail": "El email del proveedor debe coincidir con el email de la invitación."
-        }
+        "title": "Vinculá un proveedor"
       }
     },
     "tour": {
@@ -18211,6 +18185,52 @@
         "emailMismatch": "El mail de tu {{ provider }} no coincide con el de tu cuenta.",
         "emailMismatchDetail": "El {{ provider }} @{{ username }} tiene el mail {{ providerEmail }}, pero tu cuenta usa {{ accountEmail }}.",
         "emailMismatchAdvice": "Cambiá el mail principal verificado de tu {{ provider }} (o usá otra cuenta de {{ provider }}) y reintentá."
+      }
+    },
+    "wizard": {
+      "account": {
+        "body": "Una sola cuenta te acompaña por toda la plataforma.",
+        "chips": {
+          "student": {
+            "challenges": "Desafíos",
+            "roadmap": "Tu recorrido",
+            "ranking": "Ranking"
+          },
+          "professor": {
+            "challenges": "Desafíos",
+            "roadmaps": "Roadmaps",
+            "grading": "Correcciones"
+          },
+          "gestor": {
+            "users": "Usuarios",
+            "courses": "Cursos",
+            "followUp": "Seguimiento"
+          },
+          "admin": {
+            "organization": "Organización",
+            "reports": "Reportes",
+            "config": "Configuración"
+          }
+        }
+      },
+      "security": {
+        "body": "Cada vez que entrás te pedimos tu contraseña y un código que te llega por mail.",
+        "chips": {
+          "password": "Contraseña",
+          "emailCode": "Código en cada login"
+        }
+      },
+      "style": {
+        "title": "Elegí cómo se ve",
+        "body": "Lo podés cambiar cuando quieras desde tu cuenta.",
+        "label": "Estilo de la plataforma",
+        "arcade": "Arcade",
+        "arcadeHint": "Pixel, color y un robot que vuela.",
+        "sober": "Sobrio",
+        "soberHint": "Simple y sin distracciones."
+      },
+      "repositories": {
+        "body": "Con uno alcanza. Usá la cuenta con el mismo mail de tu invitación."
       }
     }
   },
@@ -28696,6 +28716,7 @@
     },
     "audience": {
       "all": "Todos los alumnos",
+      "hidden": "Ningún alumno (oculto)",
       "someGroups": "Comisiones: {{ count }}",
       "field": "Quién lo ve",
       "allLabel": "Todos los alumnos del curso",
@@ -40202,7 +40223,11 @@
       "badge": "Anulada",
       "reasonLabel": "Motivo",
       "attemptTitle": "Intento anulado",
-      "attempt": "El profesor anuló este intento por integridad."
+      "attempt": "El profesor anuló este intento por integridad.",
+      "rectifyTitle": "¿Rectificar la nota de un intento anulado?",
+      "rectifyMessage": "Este intento está anulado por integridad. Al rectificar la nota se levanta la anulación.",
+      "rectifyConfirm": "Rectificar",
+      "rectifyCancel": "Cancelar"
     },
     "loading": "Cargando la entrega...",
     "loadErrorTitle": "No pudimos abrir la entrega",
@@ -41398,9 +41423,6 @@
       "ai": "Uso de IA",
       "aiOff": "Sin IA",
       "existingRules": "Usa las reglas que ya tiene el desafío: nota, intentos que no consumen vidas, tiempo y recompensas.",
-      "editChallenge": "Editar desafío",
-      "editRules": "Editar reglas",
-      "editNode": "Editar nodo",
       "statThreshold": "Aprueba",
       "statXp": "XP",
       "from": "Desde",
@@ -41423,18 +41445,60 @@
       "livesRecoverOne": "Recupera {{ count }} vida",
       "livesRecoverMany": "Recupera {{ count }} vidas",
       "contentLabel": "Contenido",
-      "editContent": "Editar contenido",
       "content": {
-        "configured": "Configurado · {{ count }} preguntas · {{ total }} pts",
-        "configuredDraw": "Configurado · cada alumno recibe {{ draw }} de {{ count }} preguntas · {{ total }} pts",
-        "invalid": "Sin terminar: revisá los puntos de las preguntas",
-        "empty": "Sin configurar: no tiene preguntas todavía",
-        "generated": "Generado en el editor práctico",
-        "unsaved": "Generado, falta guardar el contenido en el editor",
-        "notGenerated": "Sin generar todavía"
+        "configured": {
+          "label": "Configurado",
+          "detail": "{{ count }} preguntas · {{ total }} pts",
+          "detailOne": "1 pregunta · {{ total }} pts",
+          "detailDraw": "Cada alumno recibe {{ draw }} de {{ count }} preguntas · {{ total }} pts"
+        },
+        "invalid": {
+          "label": "Sin terminar",
+          "detail": "Revisá los puntos de las preguntas"
+        },
+        "empty": {
+          "label": "Sin configurar",
+          "detail": "Todavía no tiene preguntas"
+        },
+        "generated": {
+          "label": "Generado",
+          "detail": "En el editor práctico"
+        },
+        "unsaved": {
+          "label": "Sin guardar",
+          "detail": "Falta guardar el contenido en el editor"
+        },
+        "notGenerated": {
+          "label": "Sin generar",
+          "detail": "Todavía no se generó en el editor práctico"
+        }
       },
       "modality": "Modalidad",
-      "technologies": "Tecnologías"
+      "technologies": "Tecnologías",
+      "rules": {
+        "grading": "Corrección",
+        "countedAttempt": "Intento que cuenta",
+        "withCooldown": "{{ attempt }} · {{ minutes }} min entre intentos",
+        "retryPenalty": "Penalización por reintento",
+        "percentOff": "−{{ percent }} % en cada reintento",
+        "late": "Entregas tardías",
+        "lateReject": "No se aceptan",
+        "latePenalty": "Se aceptan con −{{ percent }} %",
+        "timeWithAction": "{{ time }} · {{ action }}",
+        "onTimeLimit": {
+          "SUBMIT": "al vencer se entrega",
+          "CLOSE": "al vencer se cierra",
+          "MARK_LATE": "al vencer queda como tardío"
+        }
+      },
+      "quiz": {
+        "label": "Cuestionario",
+        "questionType": "{{ type }} · {{ count }}",
+        "navigationFree": "Navegación libre",
+        "navigationForward": "Navegación secuencial",
+        "correctionShown": "Muestra la corrección al terminar",
+        "correctionHidden": "Solo muestra la nota"
+      }
     },
     "actions": {
       "addToCourse": "Agregar al curso",
@@ -43011,6 +43075,79 @@
       "unavailable": "Ahora no puedo responderte desde acá. Probá de nuevo más tarde.",
       "blocked": "No pude procesar ese mensaje. Revisalo y probá de nuevo.",
       "failed": "No se pudo enviar tu mensaje. Probá de nuevo."
+    }
+  },
+  "studentTour": {
+    "progress": "{{ current }} de {{ total }}",
+    "next": "Siguiente",
+    "previous": "Anterior",
+    "done": "¡A jugar!",
+    "close": "Cerrar recorrido",
+    "steps": {
+      "welcome": {
+        "title": "¡Bienvenido a AulaQuest!",
+        "body": "Acá aprendés jugando. Soy tu guía: te muestro lo básico en un minuto."
+      },
+      "homeCourses": {
+        "title": "Tus cursos",
+        "body": "Cada tarjeta es un curso, con tu nivel, tu XP y tus vidas."
+      },
+      "summary": {
+        "title": "Tu resumen",
+        "body": "Tus notas, tu asistencia y tu mochila. Podés ordenarlo y elegir qué ver."
+      },
+      "inbox": {
+        "title": "Mensajes y avisos",
+        "body": "Acá chateás con docentes y compañeros, y te llegan las novedades de tus cursos."
+      },
+      "account": {
+        "title": "Tu cuenta",
+        "body": "Tu perfil, tu personaje, tus ítems y cómo se ve la plataforma."
+      },
+      "courses": {
+        "title": "Entremos a un curso",
+        "body": "Tocá la tarjeta de un curso para entrar."
+      },
+      "noCourses": {
+        "title": "Tus cursos",
+        "body": "Cuando te sumen a un curso, va a aparecer acá. Mientras, armá tu personaje desde tu cuenta."
+      },
+      "hud": {
+        "title": "Tus recursos",
+        "body": "Vidas, monedas y XP de este curso: los desafíos las ponen en juego y te premian."
+      },
+      "sections": {
+        "title": "Secciones",
+        "body": "Entrá a una sección para ver su contenido y resolver los desafíos."
+      },
+      "adventure": {
+        "title": "Modo Aventura",
+        "body": "El mismo curso, como un mapa para recorrer."
+      },
+      "courseNav": {
+        "title": "Más del curso",
+        "body": "Acá están tu progreso, el ranking y la comunidad."
+      },
+      "goShop": {
+        "title": "Vamos a la tienda",
+        "body": "Tocá Tienda en el menú."
+      },
+      "shop": {
+        "title": "La tienda",
+        "body": "Acá podés comprar ítems con las monedas que ganás."
+      },
+      "backpack": {
+        "title": "Tu mochila",
+        "body": "Tocá Mochila en el menú para ver tus ítems."
+      },
+      "equip": {
+        "title": "Equipate",
+        "body": "Estos son tus ítems: los podés usar en los desafíos. Para equipar uno, arrastralo a un espacio o tocalo dos veces."
+      },
+      "help": {
+        "title": "¿Te quedó alguna duda?",
+        "body": "Tocá este ícono para preguntarle al asistente cómo usar la plataforma. También tenés el Centro de ayuda en el menú. ¡Ya sabés lo básico!"
+      }
     }
   }
 }

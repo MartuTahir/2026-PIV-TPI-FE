@@ -3497,6 +3497,45 @@ describe('AttemptPageComponent', () => {
         expect(page.arcadeLifeWait()).toBe(false);
       });
 
+      for (const { review, shown } of [
+        { review: { correctionVisible: false }, shown: false },
+        { review: { correctionVisible: true }, shown: true },
+      ]) {
+        it(`tells the walkway whether the professor shows the correction (shown=${shown})`, async () => {
+          service.view.mockReturnValue(
+            of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+          );
+          service.submit.mockReturnValue(
+            of({
+              ...open,
+              status: 'GRADED',
+              submitted: true,
+              grade: 66.67,
+              items: [{ itemVersionId: 7, pointsObtained: 66.67, pointsPossible: 100 }],
+            }),
+          );
+          service.review.mockReturnValue(of({ answersRevealed: true, questions: [], ...review }));
+          const page = render();
+          await settleArt();
+          fixture.detectChanges();
+
+          fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+          vi.advanceTimersByTime(ANIMATION_MS);
+          fixture.detectChanges();
+
+          expect(page.correctionVisible()).toBe(shown);
+          // The sign of the walkway: the grade and the score only with the correction shown; the
+          // items (the reward's part) always. The spec's i18n stub prints keys, so presence is checked.
+          vi.advanceTimersByTime(ANIMATION_MS * 10);
+          fixture.detectChanges();
+          const sign = host().querySelector('.finish-sign');
+          expect(sign).not.toBeNull();
+          expect(sign?.querySelector('.finish-grade') !== null).toBe(shown);
+          expect(sign?.querySelector('.finish-score') !== null).toBe(shown);
+          expect(sign?.querySelector('.finish-items')).not.toBeNull();
+        });
+      }
+
       it('keeps every mark waiting while the attempt is under review, the corrected ones too (#2547)', async () => {
         vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(
           of({ kind: 'timeout', retryable: true }),
@@ -3529,6 +3568,34 @@ describe('AttemptPageComponent', () => {
 
         // The ending still starts (#2519), with no mark that tells how a question went.
         expect(page.walkwayOutcomes()).toEqual({ 7: 'pending', 8: 'pending' });
+      });
+
+      it('reads whether the professor shows the correction while the attempt is under review', async () => {
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(
+          of({
+            ...open,
+            status: 'UNDER_REVIEW',
+            submitted: true,
+            correction: 'DEFERRED',
+            grade: null,
+            items: [{ itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 }],
+          }),
+        );
+        service.review.mockReturnValue(
+          of({ answersRevealed: true, questions: [], correctionVisible: true }),
+        );
+        const page = render();
+        await settleArt();
+        fixture.detectChanges();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        expect(page.correctionVisible()).toBe(true);
       });
 
       it('marks the questions as they went once the attempt is graded', async () => {

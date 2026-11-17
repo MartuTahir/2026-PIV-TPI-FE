@@ -1580,6 +1580,14 @@
       },
       "requiredText": "This text cannot be left empty."
     },
+    "feedbackLanguage": {
+      "note": "Explanation in {{ language }}",
+      "names": {
+        "es": "Spanish",
+        "en": "English",
+        "pt": "Portuguese"
+      }
+    },
     "resultBreakdown": {
       "sortBy": "Sort by {{ column }}",
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
@@ -1614,6 +1622,8 @@
         "unavailable": "Unavailable"
       },
       "found": "What we found",
+      "whatIsEvaluated": "What is evaluated",
+      "howToScoreMore": "How to score higher",
       "noEvidence": "The correction reported no details for this evaluation.",
       "xpExact": "XP per row before applying adjustments and the item boost.",
       "showMore": "Show {{ count }} more",
@@ -1652,7 +1662,6 @@
       "facts": {
         "grader": "Grading",
         "measuredBy": "How it is measured",
-        "criterion": "Criterion",
         "minimum": "Minimum",
         "minimumValue": "{{ value }} / 100",
         "minimumCorrectness": "{{ value }} / 100 for the other evaluations to count",
@@ -18124,7 +18133,6 @@
     "welcomeTitle": "Welcome!",
     "welcomeSubtitle": "Just a couple of steps before you get started",
     "stepCount": "Step {{ current }} of {{ total }}",
-    "highlightsTitle": "Keep in mind",
     "next": "Next",
     "continue": "Continue",
     "back": "Back",
@@ -18133,52 +18141,18 @@
     "stepper": {
       "account": "Your account",
       "security": "Security",
-      "repositories": "Repositories"
+      "repositories": "Repositories",
+      "style": "Your style"
     },
     "steps": {
       "account": {
-        "title": "Your identity, all in one place",
-        "body": "Sign in once and use that account across the platform.",
-        "highlights": {
-          "challenges": "Solve challenges to put what you learn into practice.",
-          "roadmap": "Follow your path and progress on the roadmap.",
-          "explore": "Check the ranking, shop, and your notifications."
-        },
-        "staffHighlights": {
-          "professor": {
-            "authoring": "Create challenges and quizzes for your courses.",
-            "roadmap": "Build each course's roadmap and follow your students' progress.",
-            "correction": "Grade submissions and answer appeals."
-          },
-          "gestor": {
-            "users": "Manage users, invitations, and access requests.",
-            "courses": "Create subjects and configure the courses you manage.",
-            "followUp": "Follow course statistics, alerts, and rankings."
-          },
-          "admin": {
-            "organization": "Manage your organization's users, roles, and permissions.",
-            "reports": "Check your organization's reports, alerts, and audit history.",
-            "config": "Configure system parameters and settings, and oversee AI usage."
-          }
-        }
+        "title": "Your identity, all in one place"
       },
       "security": {
-        "title": "Two-step verification",
-        "body": "Every login asks for a code sent to your email, in addition to your password.",
-        "highlights": {
-          "password": "Your password protects access to your account.",
-          "emailCode": "Each sign-in also requires a code sent by email.",
-          "notifications": "Check your notifications to keep up with updates."
-        }
+        "title": "Two-step verification"
       },
       "repositories": {
-        "title": "Link a provider",
-        "body": "Link at least one provider to continue.",
-        "highlights": {
-          "providers": "You can link GitHub, Bitbucket or GitLab.",
-          "oneIsEnough": "One is enough to enter; you can link the others later from your profile.",
-          "invitationEmail": "The provider email must match the invitation email."
-        }
+        "title": "Link a provider"
       }
     },
     "tour": {
@@ -18211,6 +18185,52 @@
         "emailMismatch": "The email of your {{ provider }} does not match the one of your account.",
         "emailMismatchDetail": "The {{ provider }} @{{ username }} has the email {{ providerEmail }}, but your account uses {{ accountEmail }}.",
         "emailMismatchAdvice": "Change the verified primary email of your {{ provider }} (or use another {{ provider }} account) and try again."
+      }
+    },
+    "wizard": {
+      "account": {
+        "body": "One account goes with you across the whole platform.",
+        "chips": {
+          "student": {
+            "challenges": "Challenges",
+            "roadmap": "Your path",
+            "ranking": "Ranking"
+          },
+          "professor": {
+            "challenges": "Challenges",
+            "roadmaps": "Roadmaps",
+            "grading": "Grading"
+          },
+          "gestor": {
+            "users": "Users",
+            "courses": "Courses",
+            "followUp": "Follow-up"
+          },
+          "admin": {
+            "organization": "Organization",
+            "reports": "Reports",
+            "config": "Settings"
+          }
+        }
+      },
+      "security": {
+        "body": "Every time you sign in we ask for your password and a code sent to your email.",
+        "chips": {
+          "password": "Password",
+          "emailCode": "Code on every sign-in"
+        }
+      },
+      "style": {
+        "title": "Choose how it looks",
+        "body": "You can change it any time from your account.",
+        "label": "Platform style",
+        "arcade": "Arcade",
+        "arcadeHint": "Pixels, color and a flying robot.",
+        "sober": "Sober",
+        "soberHint": "Simple and distraction-free."
+      },
+      "repositories": {
+        "body": "One is enough. Use the account with the same email as your invitation."
       }
     }
   },
@@ -28696,6 +28716,7 @@
     },
     "audience": {
       "all": "All students",
+      "hidden": "No students (hidden)",
       "someGroups": "Groups: {{ count }}",
       "field": "Who sees it",
       "allLabel": "All the students of the course",
@@ -40202,7 +40223,11 @@
       "badge": "Annulled",
       "reasonLabel": "Reason",
       "attemptTitle": "Attempt annulled",
-      "attempt": "The professor annulled this attempt for integrity reasons."
+      "attempt": "The professor annulled this attempt for integrity reasons.",
+      "rectifyTitle": "Rectify the grade of an annulled attempt?",
+      "rectifyMessage": "This attempt is annulled for integrity reasons. Rectifying the grade lifts the annulment.",
+      "rectifyConfirm": "Rectify",
+      "rectifyCancel": "Cancel"
     },
     "loading": "Loading the delivery...",
     "loadErrorTitle": "We could not open the delivery",
@@ -41398,9 +41423,6 @@
       "ai": "AI use",
       "aiOff": "No AI",
       "existingRules": "It keeps the rules the challenge already has: grade, attempts that do not consume lives, time and rewards.",
-      "editChallenge": "Edit challenge",
-      "editRules": "Edit rules",
-      "editNode": "Edit node",
       "statThreshold": "Pass",
       "statXp": "XP",
       "from": "From",
@@ -41423,18 +41445,60 @@
       "livesRecoverOne": "Gives back {{ count }} life",
       "livesRecoverMany": "Gives back {{ count }} lives",
       "contentLabel": "Content",
-      "editContent": "Edit content",
       "content": {
-        "configured": "Configured · {{ count }} questions · {{ total }} pts",
-        "configuredDraw": "Configured · each student gets {{ draw }} of {{ count }} questions · {{ total }} pts",
-        "invalid": "Unfinished: check the points of the questions",
-        "empty": "Not configured: it has no questions yet",
-        "generated": "Generated in the practical editor",
-        "unsaved": "Generated, its content is not saved in the editor yet",
-        "notGenerated": "Not generated yet"
+        "configured": {
+          "label": "Configured",
+          "detail": "{{ count }} questions · {{ total }} pts",
+          "detailOne": "1 question · {{ total }} pts",
+          "detailDraw": "Each student gets {{ draw }} of {{ count }} questions · {{ total }} pts"
+        },
+        "invalid": {
+          "label": "Unfinished",
+          "detail": "Check the points of the questions"
+        },
+        "empty": {
+          "label": "Not configured",
+          "detail": "It has no questions yet"
+        },
+        "generated": {
+          "label": "Generated",
+          "detail": "In the practical editor"
+        },
+        "unsaved": {
+          "label": "Not saved",
+          "detail": "Its content still has to be saved in the editor"
+        },
+        "notGenerated": {
+          "label": "Not generated",
+          "detail": "It has not been generated in the practical editor yet"
+        }
       },
       "modality": "Modality",
-      "technologies": "Technologies"
+      "technologies": "Technologies",
+      "rules": {
+        "grading": "Grading",
+        "countedAttempt": "Attempt that counts",
+        "withCooldown": "{{ attempt }} · {{ minutes }} min between attempts",
+        "retryPenalty": "Retry penalty",
+        "percentOff": "−{{ percent }}% on each retry",
+        "late": "Late submissions",
+        "lateReject": "Not accepted",
+        "latePenalty": "Accepted with −{{ percent }}%",
+        "timeWithAction": "{{ time }} · {{ action }}",
+        "onTimeLimit": {
+          "SUBMIT": "submitted when time runs out",
+          "CLOSE": "closed when time runs out",
+          "MARK_LATE": "marked late when time runs out"
+        }
+      },
+      "quiz": {
+        "label": "Quiz",
+        "questionType": "{{ type }} · {{ count }}",
+        "navigationFree": "Free navigation",
+        "navigationForward": "Sequential navigation",
+        "correctionShown": "Shows the correction at the end",
+        "correctionHidden": "Shows only the grade"
+      }
     },
     "actions": {
       "addToCourse": "Add to the course",
@@ -43011,6 +43075,79 @@
       "unavailable": "I cannot answer from here right now. Try again later.",
       "blocked": "I could not process that message. Check it and try again.",
       "failed": "Your message could not be sent. Try again."
+    }
+  },
+  "studentTour": {
+    "progress": "{{ current }} of {{ total }}",
+    "next": "Next",
+    "previous": "Back",
+    "done": "Let's play!",
+    "close": "Close tour",
+    "steps": {
+      "welcome": {
+        "title": "Welcome to AulaQuest!",
+        "body": "Here you learn by playing. I'm your guide: let me show you the basics in a minute."
+      },
+      "homeCourses": {
+        "title": "Your courses",
+        "body": "Each card is a course, with your level, XP and lives."
+      },
+      "summary": {
+        "title": "Your summary",
+        "body": "Your grades, attendance and backpack. You can reorder it and choose what to see."
+      },
+      "inbox": {
+        "title": "Messages and notifications",
+        "body": "Chat with teachers and classmates here, and get the news from your courses."
+      },
+      "account": {
+        "title": "Your account",
+        "body": "Your profile, your character, your items and how the platform looks."
+      },
+      "courses": {
+        "title": "Let's open a course",
+        "body": "Click a course card to go in."
+      },
+      "noCourses": {
+        "title": "Your courses",
+        "body": "When you join a course, it will show up here. Meanwhile, set up your character from your account."
+      },
+      "hud": {
+        "title": "Your resources",
+        "body": "Lives, coins and XP in this course: challenges put them at stake and reward you."
+      },
+      "sections": {
+        "title": "Sections",
+        "body": "Open a section to see its content and solve its challenges."
+      },
+      "adventure": {
+        "title": "Adventure Mode",
+        "body": "The same course, as a map to explore."
+      },
+      "courseNav": {
+        "title": "More in the course",
+        "body": "Your progress, the ranking and the community are here."
+      },
+      "goShop": {
+        "title": "Let's go to the shop",
+        "body": "Click Shop in the menu."
+      },
+      "shop": {
+        "title": "The shop",
+        "body": "Here you can buy items with the coins you earn."
+      },
+      "backpack": {
+        "title": "Your backpack",
+        "body": "Click Backpack in the menu to see your items."
+      },
+      "equip": {
+        "title": "Gear up",
+        "body": "These are your items: you can use them in challenges. To equip one, drag it to a slot or click it twice."
+      },
+      "help": {
+        "title": "Any questions left?",
+        "body": "Click this icon to ask the assistant how to use the platform. You also have the Help center in the menu. You know the basics now!"
+      }
     }
   }
 }

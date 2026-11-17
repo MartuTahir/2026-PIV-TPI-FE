@@ -177,6 +177,17 @@
                   [class.is-pass]="item.tone === 'success'"
                   [class.is-fail]="item.tone === 'danger'"
                 >
+                  @if (item.description; as description) {
+                    <section
+                      class="guidance"
+                      [attr.aria-labelledby]="'breakdown-evaluated-' + item.id"
+                    >
+                      <h3 class="evidence-title" [id]="'breakdown-evaluated-' + item.id">
+                        {{ 'practicalReview.resultBreakdown.whatIsEvaluated' | t }}
+                      </h3>
+                      <p class="guidance-text">{{ description }}</p>
+                    </section>
+                  }
                   <section class="evidence" [attr.aria-labelledby]="'breakdown-found-' + item.id">
                     <h3 class="evidence-title" [id]="'breakdown-found-' + item.id">
                       {{ textKey() + '.found' | t }}
@@ -227,6 +238,12 @@
                             }
                             <span class="line-body">
                               <span class="line-text">{{ line.text }}</span>
+                              @if (
+                                line.key === 'feedback' && item.feedbackLanguageNote;
+                                as langNote
+                              ) {
+                                <span class="language-note">{{ langNote }}</span>
+                              }
                               @if (line.location) {
                                 <span class="location">{{ line.location }}</span>
                               }
@@ -244,6 +261,17 @@
                       }
                     }
                   </section>
+                  @if (item.scoringGuidance; as guidance) {
+                    <section
+                      class="guidance"
+                      [attr.aria-labelledby]="'breakdown-guidance-' + item.id"
+                    >
+                      <h3 class="evidence-title" [id]="'breakdown-guidance-' + item.id">
+                        {{ 'practicalReview.resultBreakdown.howToScoreMore' | t }}
+                      </h3>
+                      <p class="guidance-text">{{ guidance }}</p>
+                    </section>
+                  }
                   @if (item.facts.length > 0) {
                     <generic-data-list
                       class="facts"

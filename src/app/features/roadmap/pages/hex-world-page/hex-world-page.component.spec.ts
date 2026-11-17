@@ -198,6 +198,26 @@ describe('PlayComponent', () => {
     sessionStorage.clear();
   });
 
+  it.each(['light', 'dark'])(
+    'keeps building and Menu surfaces on the %s app theme',
+    async theme => {
+      const documentRoot = document.documentElement;
+      const previous = documentRoot.dataset['theme'];
+      documentRoot.dataset['theme'] = theme;
+      try {
+        const fixture = await mountWorldForFeedback();
+        const root = html(fixture).querySelector<HTMLElement>('.hex')!;
+        expect(root.dataset['theme']).toBeUndefined();
+        expect(root.classList.contains('rm-dark')).toBe(false);
+        expect(root.querySelector('.node-menu-surface.rm-dark')).toBeNull();
+        expect(documentRoot.dataset['theme']).toBe(theme);
+      } finally {
+        if (previous === undefined) delete documentRoot.dataset['theme'];
+        else documentRoot.dataset['theme'] = previous;
+      }
+    },
+  );
+
   it('allows a challenge while its content chests remain unread', async () => {
     const fixture = await mountWorldForFeedback();
     const comp = fixture.componentInstance;

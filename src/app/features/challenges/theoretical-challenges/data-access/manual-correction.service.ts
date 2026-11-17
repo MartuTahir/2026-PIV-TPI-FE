@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, InjectionToken, computed, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, valueOr, withSkipErrorToast } from '../../../../core/http';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
 import { ChallengeResponse } from '../../types/challenge-response';
@@ -134,8 +134,8 @@ export class ManualCorrectionService {
    * engine; it is asked only once some answer carries one.
    */
   private readonly challenges = this.httpService.resource<ChallengeResponse>(() =>
-    (this.pending.value() ?? []).some(item => item.challengeId)
-      ? OWN_THEORETICAL_CHALLENGES_PATH
+    (valueOr(this.pending, undefined) ?? []).some(item => item.challengeId)
+      ? withSkipErrorToast(OWN_THEORETICAL_CHALLENGES_PATH)
       : undefined,
   );
 
@@ -145,7 +145,12 @@ export class ManualCorrectionService {
    */
   readonly challengesById = computed(
     () =>
-      new Map((this.challenges.value()?.content ?? []).map(challenge => [challenge.id, challenge])),
+      new Map(
+        (valueOr(this.challenges, undefined)?.content ?? []).map(challenge => [
+          challenge.id,
+          challenge,
+        ]),
+      ),
   );
 
   /**

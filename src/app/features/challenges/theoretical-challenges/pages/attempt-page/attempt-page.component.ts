@@ -637,6 +637,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
               [hasCourse]="courseLink() !== null"
               [gradeLabel]="gradeLabel()"
+              [correctionVisible]="correctionVisible() === true"
               [reward]="confirmedReward()"
               [items]="attemptItems()"
               [navigation]="view()?.navigation ?? 'FREE'"
@@ -1858,6 +1859,13 @@ export class AttemptPageComponent {
    */
   readonly answerKeys = signal<Record<number, unknown> | null>(null);
 
+  /**
+   * Whether the professor shows the correction, as the review says it. Null until the review
+   * answers: the arcade then shows no mark, no score and no way to the answers, so a hidden
+   * correction never shows for a moment.
+   */
+  readonly correctionVisible = signal<boolean | null>(null);
+
   /** Reads the keys the back reveals when the correction ends; the arcade review marks the options. */
   private loadAnswerKeys(): void {
     if (this.answerKeys() !== null) return;
@@ -1866,6 +1874,7 @@ export class AttemptPageComponent {
       .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: review => {
+          this.correctionVisible.set(review.correctionVisible !== false);
           // A professor who hid the correction gets no keys here either, even when revealed.
           if (!review.answersRevealed || review.correctionVisible === false) return;
           const keys: Record<number, unknown> = {};
@@ -2141,8 +2150,11 @@ export class AttemptPageComponent {
       if (!this.deliveryArrived() || this.delivery() !== 'sending') return;
       untracked(() => this.tickWhenReady());
     });
+    // Under review the arcade already shows what was corrected, so it needs the review's visibility
+    // too; without it the score and the detail stay hidden even when the professor shows them.
     effect(() => {
-      if (this.arcade() && this.result()?.status === 'GRADED') {
+      const status = this.result()?.status;
+      if (this.arcade() && (status === 'GRADED' || status === 'UNDER_REVIEW')) {
         untracked(() => this.loadAnswerKeys());
       }
     });
@@ -2844,6 +2856,7 @@ export class AttemptPageComponent {
     this.deliveryArrived.set(false);
     this.recapSeen.set(false);
     this.answerKeys.set(null);
+    this.correctionVisible.set(null);
     this.answers.set({});
     this.committed.set(new Set());
     this.showDetail.set(false);

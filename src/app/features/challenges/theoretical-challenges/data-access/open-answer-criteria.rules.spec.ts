@@ -58,8 +58,14 @@ describe('open answer criteria rules (D24)', () => {
       expect(weightsAddUp(weighted(33.4, 33.3, 33.3))).toBe(true);
     });
 
-    it('rejects 99.99 and a weight that is not a number', () => {
-      expect(weightsAddUp(weighted(50, 49.99))).toBe(false);
+    it('accepts three shares of 33,33 as 100, within the 0,05 the back accepts', () => {
+      expect(weightsAddUp(weighted(33.33, 33.33, 33.33))).toBe(true);
+      expect(weightsAddUp(weighted(50, 49.95))).toBe(true);
+    });
+
+    it('rejects 99,90 and a weight that is not a number', () => {
+      expect(weightsAddUp(weighted(50, 49.9))).toBe(false);
+      expect(weightsAddUp(weighted(33.3, 33.3, 33.3))).toBe(false);
       expect(weightsAddUp(weighted(100, Number.NaN))).toBe(true);
       expect(weightsAddUp(weighted(Number.NaN))).toBe(false);
     });

@@ -926,6 +926,22 @@ describe('BadgesCatalogPageComponent', () => {
       ]);
     });
 
+    it('keeps a three-digit reward value visible in the editor control', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+      comp.showForm.set(true);
+      comp.changeReward('MIN_XP');
+      comp.valueCriterion.set(150);
+      harness.detectChanges();
+
+      const input = harness.routeNativeElement!.querySelector<HTMLInputElement>(
+        '.field-input-number input',
+      );
+      expect(input?.value).toBe('150');
+      expect(input?.closest('.field-input-number')?.classList.contains('field-input-number')).toBe(
+        true,
+      );
+    });
+
     it('asks the ranking reward for a top percentage of 1 to 50', async () => {
       const comp = await open([SAMPLE_BADGE]);
       comp.changeReward('ZONE_P90');

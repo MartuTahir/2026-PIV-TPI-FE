@@ -401,6 +401,10 @@
             @if (earnedCoins(); as amount) {
               <strong class="earned-value">{{ amount }}</strong>
               <span class="earned-unit">{{ 'attemptResult.attempt.earned.coinsUnit' | t }}</span>
+            } @else if (coinsStatus() === 'UNKNOWN') {
+              <span>{{ 'attemptResult.reward.notVerifiable' | t }}</span>
+            } @else if (coinsStatus() === 'PENDING') {
+              <span>{{ 'attemptResult.reward.confirming' | t }}</span>
             } @else if (coins() === 0) {
               <span>{{ 'attemptResult.attempt.earned.noCoins' | t }}</span>
             } @else {
@@ -423,6 +427,7 @@
               [approved]="current()?.verdict === 'PASSED'"
               [expectedRevision]="expectedResultRevision()"
               [lifeOutcome]="lifeOutcomeState()"
+              [accountNow]="breakdownAccountNow()"
             />
           }
           <div class="earned-items" [attr.aria-label]="'attemptResult.reward.items.heading' | t">
@@ -448,6 +453,14 @@
                   }
                 </ul>
               }
+            } @else if (itemsStatus() === 'UNKNOWN') {
+              <span class="earned-item is-empty">
+                {{ 'attemptResult.reward.notVerifiable' | t }}
+              </span>
+            } @else if (itemsStatus() === 'PENDING') {
+              <span class="earned-item is-empty">
+                {{ 'attemptResult.reward.items.pending' | t }}
+              </span>
             } @else {
               <span class="earned-item is-empty">
                 {{ 'attemptResult.reward.items.unavailable' | t }}

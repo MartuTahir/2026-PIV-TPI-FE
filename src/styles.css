@@ -1,5 +1,6 @@
 @import '@2026-p4-fe/ui/theme/tokens.css';
 @import '@2026-p4-fe/ui/theme.css';
+@import 'driver.js/dist/driver.css';
 
 /* Only @font-face rules: the files download the first time dyslexia mode uses them. */
 @import '@fontsource/opendyslexic/400.css';
@@ -675,4 +676,125 @@ app-professor-home .stats a:hover .tpi-v {
   [data-celebrate='true'] generic-badge {
     animation: none;
   }
+}
+
+/* Onboarding step titles use the UI face in arcade, but the kit's arcade title rule still sets
+   the pixel face's 400 weight. Component CSS can't reach the inner heading, so it lives here. */
+app-github-link-page .step-heading .tpi-t-title {
+  font-weight: 700;
+}
+
+/* Student tour (driver.js): its popover lives on <body>, so it is themed here with kit tokens. */
+.driver-popover.student-tour {
+  box-sizing: border-box;
+  max-width: min(26rem, calc(100vw - 1.5rem));
+  padding: 1.5rem 1.25rem 1rem;
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+  color: var(--tpi-text);
+  font-family: var(--font-ui);
+  box-shadow: var(--shadow-card);
+}
+
+.student-tour .driver-popover-title {
+  font-family: var(--font-ui);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+}
+
+.student-tour .driver-popover-description {
+  margin-top: 0.5rem;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-body);
+}
+
+.student-tour .driver-popover-footer {
+  margin-top: 1.25rem;
+}
+
+.student-tour .driver-popover-progress-text {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.student-tour .driver-popover-navigation-btns {
+  gap: 0.5rem;
+}
+
+.student-tour .driver-popover-footer-btn {
+  padding: 0.5rem 0.875rem;
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
+  color: var(--tpi-text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.student-tour .driver-popover-next-btn {
+  border-color: var(--tpi-primary);
+  background: var(--tpi-primary);
+  color: var(--on-accent-primary);
+}
+
+.student-tour .driver-popover-close-btn {
+  color: var(--tpi-text-secondary);
+}
+
+.student-tour .driver-popover-footer-btn:focus-visible,
+.student-tour .driver-popover-close-btn:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.student-tour .driver-popover-arrow-side-left.driver-popover-arrow {
+  border-left-color: var(--tpi-surface);
+}
+
+.student-tour .driver-popover-arrow-side-right.driver-popover-arrow {
+  border-right-color: var(--tpi-surface);
+}
+
+.student-tour .driver-popover-arrow-side-top.driver-popover-arrow {
+  border-top-color: var(--tpi-surface);
+}
+
+.student-tour .driver-popover-arrow-side-bottom.driver-popover-arrow {
+  border-bottom-color: var(--tpi-surface);
+}
+
+/* The exact spot a tour step asks the student to click. */
+.student-tour-click-here {
+  border-radius: var(--radius-control);
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 3px;
+  animation: student-tour-click-here 1.4s ease-in-out infinite;
+}
+
+@keyframes student-tour-click-here {
+  0%,
+  100% {
+    outline-offset: 3px;
+  }
+
+  50% {
+    outline-offset: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-tour-click-here {
+    animation: none;
+  }
+}
+
+/* The robot peeks over the popover: one layer under it, so the popover hides its lower edge. */
+.student-tour-robot {
+  position: fixed;
+  z-index: 999999999;
+  width: 9rem;
+  pointer-events: none;
 }
