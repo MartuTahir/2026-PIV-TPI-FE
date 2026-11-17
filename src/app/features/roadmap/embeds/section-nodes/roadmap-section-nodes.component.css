@@ -163,6 +163,25 @@ li.empty {
   white-space: nowrap;
 }
 
+/* Availability and requirement of the row, under its type: «Sin límite de tiempo» · «Sin requisito». */
+.node-when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+.node-when > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.node-avail-limited {
+  color: var(--tpi-warning);
+}
+
 .node-actions {
   display: flex;
   flex-wrap: wrap;
@@ -171,7 +190,7 @@ li.empty {
   gap: calc(var(--space-1) * 1.5);
 }
 
-/* The two arrows sit together, as one small control, just before the row's ⋮ menu. */
+/* The two arrows sit together, as one small control, between «Editar» and the row's ✕. */
 .move-arrows {
   display: inline-flex;
   gap: calc(var(--space-1) / 2);

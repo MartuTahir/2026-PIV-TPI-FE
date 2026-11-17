@@ -61,6 +61,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
@@ -374,6 +375,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
     GenericIcon,
@@ -440,6 +442,30 @@ export class ComposeQuizPageComponent {
     const map = this.queryParamSignal?.() ?? this.route?.snapshot.queryParamMap ?? null;
     return this.withHostCourse(readChallengeAuthoringContext(map));
   });
+
+  /**
+   * Embedded in the challenge steps, the address of that page asking it to reopen «Contenido»
+   * (its `resume=content`); null on the quiz's own page.
+   */
+  private hostResumeUrl(): string | null {
+    if (!this.embedded()) return null;
+    const tree = this.router.parseUrl(this.router.url);
+    tree.queryParams = { ...tree.queryParams, resume: 'content' };
+    return this.router.serializeUrl(tree);
+  }
+
+  /** The history link's query: embedded, its way back is the step the professor left, not the quiz page. */
+  protected readonly historyQuery = computed<ChallengeAuthoringContext>(() => {
+    const context = this.authoringContext();
+    const returnUrl = this.hostResumeUrl();
+    return returnUrl ? { ...context, returnUrl, returnTo: 'content' } : context;
+  });
+
+  /** Embedded, the browser back from the history lands on «Contenido» too, not on the first step. */
+  protected leaveForHistory(): void {
+    const returnUrl = this.hostResumeUrl();
+    if (returnUrl) this.location?.replaceState(returnUrl, '', this.location.getState());
+  }
 
   readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
 
@@ -1708,6 +1734,11 @@ export class ComposeQuizPageComponent {
     this.addItems([...this.bankChecked().values()]);
     this.bankChecked.set(new Map());
     this.bankOpen.set(false);
+  }
+
+  /** Unmarks every bank question, on every page; nothing is added. */
+  clearBankChecked(): void {
+    this.bankChecked.set(new Map());
   }
 
   onBankCheck(item: TheoryItemSummary, checked: boolean): void {

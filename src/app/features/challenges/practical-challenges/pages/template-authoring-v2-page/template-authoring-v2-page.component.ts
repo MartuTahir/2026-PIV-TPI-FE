@@ -698,21 +698,19 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                       </generic-popover>
                     </div>
                   } @else {
-                    <!-- Opened from «Contenido»: the way out is the dialog a save shows, not a
-                         second button for the same destination. -->
-                    @if (!opensFromContent()) {
-                      <generic-tooltip position="bottom" [text]="exitHint()">
-                        <generic-button
-                          data-testid="exit-without-saving"
-                          variant="ghost"
-                          size="md"
-                          [disabled]="headerSaving()"
-                          (click)="cancelHeader()"
-                        >
-                          {{ exitLabel() }}
-                        </generic-button>
-                      </generic-tooltip>
-                    }
+                    <!-- Also opened from «Contenido»: without it, a teacher who does not save
+                         has no way back to the wizard (#2736). A landed commit still asks. -->
+                    <generic-tooltip position="bottom" [text]="exitHint()">
+                      <generic-button
+                        data-testid="exit-without-saving"
+                        variant="ghost"
+                        size="md"
+                        [disabled]="headerSaving()"
+                        (click)="cancelHeader()"
+                      >
+                        {{ exitLabel() }}
+                      </generic-button>
+                    </generic-tooltip>
                   }
                   @if (canOpenCloneDrawer()) {
                     <generic-button
@@ -1800,8 +1798,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
 
   /**
-   * Whether the challenge was opened from «Contenido», which is the flow that leaves through the
-   * dialog a landed commit shows instead of a second button for the same destination.
+   * Whether the challenge was opened from «Contenido»: besides the exit button, a landed commit asks
+   * whether to go back to the wizard.
    */
   readonly opensFromContent = computed(() => this.authoringContext().returnTo === 'content');
 
@@ -4886,8 +4884,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Leaves through the destination the removed «Volver a Contenido» button had, after a landed
-   * commit. A pending prompt keeps holding the exit, as it does everywhere else.
+   * Leaves through the same destination as «Volver a «Contenido»», after a landed commit. A pending
+   * prompt keeps holding the exit, as it does everywhere else.
    */
   leaveAfterCommit(): void {
     this.postCommitOpen.set(false);
@@ -5054,8 +5052,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.clearPendingSave();
     this.commitMessageError.set(null);
     this.savePromptOpen.set(false);
-    // Only the Contenido step lost its exit button to this dialog; every other entry keeps the
-    // header exit, so asking there would interrupt the save and name a destination it is not.
+    // Only the Contenido step asks after the commit: the wizard is waiting for it. Elsewhere asking
+    // would interrupt the save and name a destination it is not.
     this.askExitAfterCommit = this.opensFromContent();
     this.saveWithMessage(message, onSettled);
   }

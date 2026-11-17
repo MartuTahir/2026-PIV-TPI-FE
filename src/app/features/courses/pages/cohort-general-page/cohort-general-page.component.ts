@@ -879,10 +879,22 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   });
   private readonly contentService = inject(CourseContentService);
 
+  /**
+   * Whether the contents of every section can be read in one request: Courses answers that to the
+   * teaching staff only. Undefined until the role of the user in the cohort is known, so a
+   * teacher does not start one request per section before the single one.
+   */
+  private readonly readsAllSectionContentsAtOnce = computed<boolean | undefined>(() => {
+    if (this.canListGroups()) return true;
+    if (this.isStudent()) return false;
+    return this.facade.membership() || this.cohort() ? false : undefined;
+  });
+
   /** Contents of every section, read once: the cards and the summary count its resources. */
   private readonly sectionContents = this.contentService.listContentsBySection(
     () => this.cohortId(),
     () => this.allSections().map(section => section.id),
+    { allSections: () => this.readsAllSectionContentsAtOnce() },
   );
 
   /**

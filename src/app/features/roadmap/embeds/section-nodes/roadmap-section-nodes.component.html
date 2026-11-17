@@ -108,9 +108,10 @@
             } @else {
               <span class="node-title">{{ node?.name }}</span>
             }
-            @if (node && node.livesPolicy !== 'RECOVERY') {
+            @let typeText = node ? nodeTypeText(node) : '';
+            @if (typeText && node?.livesPolicy !== 'RECOVERY') {
               <span class="node-type">
-                {{ nodeTypeText(node) }}
+                {{ typeText }}
                 @if (resource?.kindLabel; as kind) {
                   · {{ kind }}
                 }
@@ -118,6 +119,19 @@
             } @else if (resource?.kindLabel; as kind) {
               <span class="node-type node-kind">{{ kind }}</span>
             }
+            <!-- When the row can be seen and when it is unlocked, in the words of the unit list. -->
+            <span class="node-when">
+              <span class="node-avail" [class.node-avail-limited]="isLimited(row)">
+                <generic-icon name="clock" [size]="12" aria-hidden="true" />
+                {{ availabilityText(row) }}
+              </span>
+              @if (requirementText(row); as requirement) {
+                <span class="node-req">
+                  <generic-icon name="lock" [size]="12" aria-hidden="true" />
+                  {{ requirement }}
+                </span>
+              }
+            </span>
             <!-- A file or link of the section that no node reads yet: not a node, so it says so. -->
             @if (!node) {
               <generic-badge class="node-flag" tone="gold" size="sm">
@@ -135,8 +149,7 @@
                 <generic-badge tone="neutral" size="sm">{{ connections.ruleText }}</generic-badge>
               } @else if (connections.requirements.length) {
                 <generic-badge tone="neutral" size="sm">
-                  {{ 'roadmap.sectionNodes.requirements.label' | t }}:
-                  {{ connections.requirements.join(', ') }}
+                  {{ requirementWords(connections.requirements) }}
                 </generic-badge>
               }
             }
@@ -161,57 +174,58 @@
             }
           </div>
           @if (canWrite()) {
+            <!-- The same row for every material and node: «Editar», the two order arrows, then ✕. -->
             <span class="node-actions">
-              @if (resource?.richContentFormat) {
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="!un"
+                [ariaLabel]="'roadmapNodes.editAria' | t: { name: titleOf(row) }"
+                (click)="edit(row)"
+              >
+                {{ 'roadmapNodes.edit' | t }}
+              </generic-button>
+              <!-- Single-pointer alternative to dragging (WCAG 2.5.7): two small arrows. A material without
+                   node cannot be ordered: its arrows stay disabled and say why. -->
+              <span class="move-arrows">
                 <generic-button
+                  class="move-up"
                   variant="ghost"
                   size="sm"
                   [iconOnly]="true"
-                  [ariaLabel]="'roadmapNodes.editHtmlAria' | t: { name: titleOf(row) }"
-                  (click)="editRichContent(row, resource!.richContentFormat)"
+                  [disabled]="!canMoveUp(row) || isDropping()"
+                  [attr.title]="node ? null : ('roadmapNodes.moveNeedsNode' | t)"
+                  [ariaLabel]="'roadmapNodes.moveUpAria' | t: { name: titleOf(row) }"
+                  (click)="onMoveClick(row, 'up')"
                 >
-                  <generic-icon name="edit" [size]="16" />
+                  <generic-icon name="arrow-up" [size]="14" />
                 </generic-button>
-              }
-              @if (node && un && (canMoveUp(row) || canMoveDown(row))) {
-                <!-- Single-pointer alternative to dragging (WCAG 2.5.7): two small arrows. -->
-                <span class="move-arrows">
-                  <generic-button
-                    class="move-up"
-                    variant="ghost"
-                    size="sm"
-                    [iconOnly]="true"
-                    [disabled]="!canMoveUp(row) || isDropping()"
-                    [ariaLabel]="'roadmapNodes.moveUpAria' | t: { name: titleOf(row) }"
-                    (click)="onMoveClick(row, 'up')"
-                  >
-                    <generic-icon name="arrow-up" [size]="14" />
-                  </generic-button>
-                  <generic-button
-                    class="move-down"
-                    variant="ghost"
-                    size="sm"
-                    [iconOnly]="true"
-                    [disabled]="!canMoveDown(row) || isDropping()"
-                    [ariaLabel]="'roadmapNodes.moveDownAria' | t: { name: titleOf(row) }"
-                    (click)="onMoveClick(row, 'down')"
-                  >
-                    <generic-icon name="arrow-down" [size]="14" />
-                  </generic-button>
-                </span>
-              }
-              <!-- Editing and removing live in the row's ⋮ menu, at the right end of the card. -->
-              <generic-dropdown
-                class="row-menu"
-                iconOnly
-                align="right"
-                [label]="
-                  (node ? 'roadmapNodes.actionsAria' : 'roadmapNodes.actionsResourceAria')
-                    | t: { name: titleOf(row) }
-                "
-                [items]="rowMenus().get(rowKey(row)) ?? []"
-                (itemSelect)="onRowMenuPick($event, row)"
-              />
+                <generic-button
+                  class="move-down"
+                  variant="ghost"
+                  size="sm"
+                  [iconOnly]="true"
+                  [disabled]="!canMoveDown(row) || isDropping()"
+                  [attr.title]="node ? null : ('roadmapNodes.moveNeedsNode' | t)"
+                  [ariaLabel]="'roadmapNodes.moveDownAria' | t: { name: titleOf(row) }"
+                  (click)="onMoveClick(row, 'down')"
+                >
+                  <generic-icon name="arrow-down" [size]="14" />
+                </generic-button>
+              </span>
+              <generic-button
+                class="row-remove"
+                variant="ghost"
+                size="sm"
+                [iconOnly]="true"
+                [destructive]="true"
+                [disabled]="!!node && !un"
+                [attr.title]="removeLabelKeysOf(row).title | t"
+                [ariaLabel]="removeLabelKeysOf(row).aria | t: { name: titleOf(row) }"
+                (click)="removeRow(row)"
+              >
+                <generic-icon name="close" [size]="14" />
+              </generic-button>
             </span>
           }
           @if (resource && expands(resource) && expandedResources().has(resource.id)) {
@@ -318,11 +332,16 @@
     }
   }
 
-  @if (replacingResource(); as resource) {
-    <app-content-replace-dialog
-      [resource]="resource"
-      (replaced)="onResourceReplaced()"
-      (closed)="replacingResource.set(null)"
+  @if (resourceWizardOpen() && unit(); as un) {
+    <app-resource-wizard-host
+      [unitId]="un.id"
+      [courseSectionId]="roadmapOnly() ? '' : courseSectionId()"
+      [unitRows]="wizardPanelRows()"
+      [edit]="resourceEdit()"
+      (finished)="onResourceWizardFinished()"
+      (progressed)="onResourceUploaded()"
+      (closed)="closeResourceWizard()"
+      (deleteRequested)="onResourceEditDelete()"
     />
   }
 </ng-template>

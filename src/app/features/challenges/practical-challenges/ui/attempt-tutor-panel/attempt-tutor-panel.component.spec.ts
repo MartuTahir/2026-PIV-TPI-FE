@@ -217,7 +217,7 @@ describe('AttemptTutorPanelComponent', () => {
       '.tutor-panel-limit generic-callout',
     );
     expect(warning).not.toBeNull();
-    expect(warning?.textContent).toContain('Límite de consultas alcanzado');
+    expect(warning?.textContent).toContain('El tutor no puede responder por ahora');
     expect(warning?.textContent).toContain('continuar resolviendo');
     expect(fixture.componentInstance.canSubmit()).toBe(false);
     expect(submitted).toBeUndefined();

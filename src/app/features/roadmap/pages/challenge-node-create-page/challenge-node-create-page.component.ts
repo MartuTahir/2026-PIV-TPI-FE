@@ -2165,6 +2165,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     });
   }
 
+  /**
+   * Leaving now leaves behind a challenge already created as a draft, without its node (#2736): the
+   * confirmation says it stays in the challenge catalog, where it can be edited or archived.
+   */
+  readonly leaveMessageKey = computed(() =>
+    this.progress().challenge && !this.progress().nodeId
+      ? 'challengeNodeCreate.leaveDraft'
+      : 'challengeForm.unsavedLeave.description',
+  );
+
   readonly hasUnsavedChanges = computed(() => {
     if (this.progress() !== NOTHING_SAVED || this.composer()?.hasUnsavedComposition() === true) {
       return true;

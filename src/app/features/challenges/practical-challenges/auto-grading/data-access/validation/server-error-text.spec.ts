@@ -64,4 +64,17 @@ describe('server-error-text', () => {
       'Ese id lo usó una prueba eliminada y no se puede reutilizar.',
     );
   });
+
+  it('includes LIMIT_BELOW_MINIMUM in KNOWN_SERVER_RULES and maps it to its own text', () => {
+    const error: ServerFieldError = {
+      field: 'limits.timeoutSec',
+      rule: 'LIMIT_BELOW_MINIMUM',
+      params: { min: 30 },
+      target: { kind: 'execution', field: 'timeoutSec' },
+    };
+
+    expect(KNOWN_SERVER_RULES).toContain('LIMIT_BELOW_MINIMUM');
+    expect(serverErrorKey(error)).toBe('grading.errors.LIMIT_BELOW_MINIMUM');
+    expect(serverErrorParams(error)['min']).toBe(30);
+  });
 });

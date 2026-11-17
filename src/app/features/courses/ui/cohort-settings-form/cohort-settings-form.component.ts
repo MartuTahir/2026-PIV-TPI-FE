@@ -429,6 +429,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
              only consumed on the General tab. Integrations keeps the technical connections. -->
         <app-cohort-settings-section
           data-section="links"
+          [redStateDot]="true"
           [state]="sectionState('links')"
           [icon]="icons.links"
           [title]="'courses.settings.sections.links.title' | t"
@@ -457,6 +458,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
 
         <app-cohort-settings-section
           data-section="integrations"
+          [redStateDot]="true"
           [state]="sectionState('integrations')"
           [icon]="icons.integrations"
           [title]="'courses.settings.sections.integrations.title' | t"

@@ -12,7 +12,9 @@ import {
   backofficeEntryGuard,
   teacherPanelOutsideBackofficeGuard,
 } from './authenticated-shell.routes';
+import { gatesGuard } from '../guards/gates.guard';
 import { hiddenPermissionGuard, permissionGuard } from '../guards/permission.guard';
+import { onboardingGuard } from '../../features/onboarding/onboarding.guard';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { TokenStoreService } from '../services/token-store.service';
 
@@ -421,5 +423,30 @@ describe('ONBOARDING_SCREEN_ROUTE', () => {
     const shellPaths = AUTHENTICATED_SHELL_ROUTE.children?.map(route => route.path) ?? [];
     expect(shellPaths).toContain('onboarding');
     expect(shellPaths).toContain('vinculacion/callback');
+  });
+});
+
+describe('desktop-setup route', () => {
+  const gated = (): Route | undefined =>
+    AUTHENTICATED_SHELL_ROUTE.children?.find(
+      child => child.canActivate?.some(guard => guard === gatesGuard) && child.path === '',
+    );
+
+  it('sits under the gatesGuard parent of the shell, outside onboarding', () => {
+    const desktopSetup = gated()?.children?.find(child => child.path === 'desktop-setup');
+
+    expect(desktopSetup).toBeDefined();
+    expect(
+      ONBOARDING_SCREEN_ROUTE.children?.some(child => child.path === 'desktop-setup'),
+    ).toBeFalsy();
+    expect(
+      AUTHENTICATED_SHELL_ROUTE.children?.some(child => child.path === 'desktop-setup'),
+    ).toBeFalsy();
+  });
+
+  it('is not guarded by the onboardingGuard, so the two guards cannot send each other around', () => {
+    const desktopSetup = gated()?.children?.find(child => child.path === 'desktop-setup');
+
+    expect(desktopSetup?.canActivate ?? []).not.toContain(onboardingGuard);
   });
 });

@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -14,6 +15,7 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, firstValueFrom, map } from 'rxjs';
+import { Marked } from 'marked';
 
 import {
   GenericBadge,
@@ -607,6 +609,15 @@ export class EntityEditorDialogComponent implements OnInit {
   /** The reading comes back from uploading its resource: link it once it is listed. */
   readonly pendingLink = input<PendingLink | null>(null);
 
+  /**
+   * Batch mode: the page owns the steps, so a step change is asked for through `stepRequested`
+   * instead of changing `activeTab` here.
+   */
+  readonly batchMode = input(false);
+  readonly stepRequested = output<NodeEditorTab>();
+  /** Replaces the label of the save button when set. */
+  readonly saveLabelOverride = input<string | null>(null);
+
   readonly saveResult = output<EditorResult>();
   /** The teacher leaves to upload the resource: carries what was typed, to come back to it. */
   readonly addResource = output<EditorResult>();
@@ -920,6 +931,32 @@ export class EntityEditorDialogComponent implements OnInit {
     markdown: '',
   });
   readonly richContentSource = computed(() => this.richContentSources()[this.richContentFormat()]);
+  /** Format the teacher asked for while the current one has text and the target is empty. */
+  readonly pendingFormatSwitch = signal<RichContentFormat | null>(null);
+  /** A file the teacher picked that would replace text the format already has: waits for the OK. */
+  readonly pendingFileImport = signal<{
+    format: RichContentFormat;
+    source: string;
+    file: File;
+  } | null>(null);
+  /** Values for the replace-file question: the format as the teacher reads it and the file name. */
+  readonly fileImportParams = computed(() => {
+    const pending = this.pendingFileImport();
+    return {
+      format: pending?.format === 'markdown' ? 'Markdown' : 'HTML',
+      name: pending?.file.name ?? '',
+    };
+  });
+  /** What the format selector shows: the real format, or the target while the switch is asked. */
+  readonly formatSelection = linkedSignal<string>(() => this.richContentFormat());
+  /** HTML the last Markdown conversion wrote: while the teacher leaves it untouched it counts as empty. */
+  private lastGeneratedHtml: string | null = null;
+  /** Names the other format when it still holds a draft, so the teacher knows it is kept. */
+  readonly otherFormatKeptName = computed(() => {
+    const other: RichContentFormat = this.richContentFormat() === 'html' ? 'markdown' : 'html';
+    if (!this.richContentSources()[other].trim()) return null;
+    return other === 'html' ? 'HTML' : 'Markdown';
+  });
   readonly hasUnsavedRichContent = computed(() => {
     const sources = this.richContentSources();
     const baseline = this.richContentBaseline();
@@ -982,7 +1019,9 @@ export class EntityEditorDialogComponent implements OnInit {
   }));
   /** Resource currently linked to an existing reading; fall back to its node name while loading. */
   readonly currentLinkedResource = computed<PublishedResource | null>(() => {
-    if (this.isNew() || this.contentId() === NO_MATERIAL) return null;
+    if (this.contentId() === NO_MATERIAL) return null;
+    // A new node that arrives with a preloaded resource shows it; without one there is nothing to show.
+    if (this.isNew() && !this.initialContentId()) return null;
     const material = this.materials().materials.find(entry => entry.contentId === this.contentId());
     const externalType = this.initialResourceType();
     const richContentFormat = this.initialResourceFormat();
@@ -1031,6 +1070,14 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Offers every resource source when the hosting Courses section can publish it. */
   readonly offerResourceChoice = computed(() => this.kind() === 'node' && this.canAddResource());
+  /** Opens the confirmation before the node's one resource is replaced. */
+  readonly replaceConfirmOpen = signal(false);
+  /** The teacher confirmed the replacement: the source cards show again to pick the new one. */
+  readonly replaceChoiceOpen = signal(false);
+  /** A node shows one resource: the cards pick it, or appear to replace the one it has. */
+  readonly showSourceCards = computed(
+    () => this.offerResourceChoice() && (!this.hasAssociatedResource() || this.replaceChoiceOpen()),
+  );
 
   /** Existing readings keep their chosen file visible; new ones reveal it after the source choice. */
   readonly materialSourceOptions = computed<GenericOptionCard[]>(() => {
@@ -1516,14 +1563,23 @@ export class EntityEditorDialogComponent implements OnInit {
       editor.save();
       return;
     }
-    this.activeTab.set(tab.id as NodeEditorTab);
+    this.goToTab(tab.id as NodeEditorTab);
+  }
+
+  /** Changes the step here, or asks the page to do it in batch mode. */
+  private goToTab(id: NodeEditorTab): void {
+    if (this.batchMode()) {
+      this.stepRequested.emit(id);
+      return;
+    }
+    this.activeTab.set(id);
   }
 
   /** The inline repository editor has saved its selection at the pinned commit. */
   onRepositorySaved(): void {
     const next = this.pendingRepositoryTab;
     this.pendingRepositoryTab = null;
-    if (next) this.activeTab.set(next);
+    if (next) this.goToTab(next);
     if (this.pendingRepositoryNodeSave) {
       this.pendingRepositoryNodeSave = false;
       queueMicrotask(() => this.save());
@@ -1542,7 +1598,7 @@ export class EntityEditorDialogComponent implements OnInit {
   previousStep(): void {
     if (this.isFirstStep()) return;
     const previous = this.tabs()[this.stepIndex() - 1];
-    if (previous) this.activeTab.set(previous.id as NodeEditorTab);
+    if (previous) this.goToTab(previous.id as NodeEditorTab);
   }
 
   /** Label of a tab by id, so a panel heading reads exactly like the tab that opened it. */
@@ -1935,6 +1991,10 @@ export class EntityEditorDialogComponent implements OnInit {
     this.richContentFormat.set(format);
     this.richContentEditorTab.set('edit');
     this.htmlEditorOpen.set(true);
+    this.pendingFormatSwitch.set(null);
+    this.pendingFileImport.set(null);
+    this.formatSelection.set(format);
+    this.lastGeneratedHtml = null;
 
     if (mode === 'create') {
       this.editingResource.set(null);
@@ -1969,11 +2029,63 @@ export class EntityEditorDialogComponent implements OnInit {
     return 'create';
   }
 
-  /** Sets the syntax and publication format chosen explicitly by the teacher. */
+  /**
+   * Sets the syntax and publication format chosen explicitly by the teacher. Moving onto an empty
+   * format while the current one has text asks first, so the switch never looks like lost work.
+   */
   setRichContentFormat(format: string): void {
-    if (this.htmlSaving()) return;
-    if (format !== 'html' && format !== 'markdown') return;
+    if (this.htmlSaving()) {
+      this.formatSelection.set(this.richContentFormat());
+      return;
+    }
+    if (format !== 'html' && format !== 'markdown') {
+      this.formatSelection.set(this.richContentFormat());
+      return;
+    }
+    if (format === this.richContentFormat()) {
+      this.formatSelection.set(this.richContentFormat());
+      return;
+    }
+    const hasCurrentText = !!this.richContentSources()[this.richContentFormat()].trim();
+    if (hasCurrentText && this.formatBufferIsEmpty(format)) {
+      this.formatSelection.set(format);
+      this.pendingFormatSwitch.set(format);
+      return;
+    }
     this.richContentFormat.set(format);
+  }
+
+  /** The selector already shows what the teacher clicked: the format is then set or asked for. */
+  onFormatSelected(format: string): void {
+    this.formatSelection.set(format);
+    this.setRichContentFormat(format);
+  }
+
+  /** An empty format, or the untouched HTML the last conversion wrote, takes a switch without losing work. */
+  private formatBufferIsEmpty(format: RichContentFormat): boolean {
+    const text = this.richContentSources()[format];
+    if (!text.trim()) return true;
+    return format === 'html' && text === this.lastGeneratedHtml;
+  }
+
+  /** Applies the format the teacher confirmed: Markdown becomes HTML, HTML only changes syntax. */
+  confirmFormatSwitch(): void {
+    const target = this.pendingFormatSwitch();
+    this.pendingFormatSwitch.set(null);
+    if (!target) return;
+    if (target === 'html') {
+      const html = new Marked().parse(this.richContentSources().markdown, { async: false });
+      this.lastGeneratedHtml = html;
+      this.setRichContentSource(html, 'html');
+    }
+    this.richContentFormat.set(target);
+    this.formatSelection.set(target);
+  }
+
+  /** Closing the modal in any way (button or Esc) leaves the real format and the selector on it. */
+  cancelFormatSwitch(): void {
+    this.pendingFormatSwitch.set(null);
+    this.formatSelection.set(this.richContentFormat());
   }
 
   /** Writes only the draft of the selected format, preserving the other syntax untouched. */
@@ -2019,6 +2131,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.pendingRichContentExit = null;
     this.richContentLeaveConfirmationOpen.set(false);
     this.richContentSources.set({ ...this.richContentBaseline() });
+    this.lastGeneratedHtml = null;
     if (exit === 'dialog') {
       this.cancelled.emit();
       return;
@@ -2046,12 +2159,14 @@ export class EntityEditorDialogComponent implements OnInit {
   private closeHtmlEditor(): void {
     this.htmlEditorOpen.set(false);
     this.replacingResource.set(null);
+    this.replaceChoiceOpen.set(false);
     this.editingResource.set(null);
     this.clearMaterialSourceSelection();
   }
 
   /** Loads a local HTML file into the inline editor without leaving the node drawer. */
   async selectHtmlFile(files: File[]): Promise<void> {
+    if (this.htmlSaving()) return;
     const file = files[0];
     this.htmlFileError.set('');
     if (!file) return;
@@ -2071,9 +2186,35 @@ export class EntityEditorDialogComponent implements OnInit {
     }
     const source = await file.text();
     const format: RichContentFormat = markdown ? 'markdown' : 'html';
-    this.richContentFormat.set(format);
-    this.setRichContentSource(markdown ? source : htmlPageFragment(source), format);
-    this.adoptTitleFromFile(file);
+    const pending = { format, source: markdown ? source : htmlPageFragment(source), file };
+    if (!this.formatBufferIsEmpty(format)) {
+      this.pendingFileImport.set(pending);
+      return;
+    }
+    this.applyFileImport(pending);
+  }
+
+  /** The teacher confirmed replacing the text of the format with the picked file. */
+  confirmFileImport(): void {
+    if (this.htmlSaving()) return;
+    const pending = this.pendingFileImport();
+    this.pendingFileImport.set(null);
+    if (pending) this.applyFileImport(pending);
+  }
+
+  /** Closing the question in any way leaves the text, the format and the selector as they were. */
+  cancelFileImport(): void {
+    this.pendingFileImport.set(null);
+  }
+
+  private applyFileImport(pending: {
+    format: RichContentFormat;
+    source: string;
+    file: File;
+  }): void {
+    this.richContentFormat.set(pending.format);
+    this.setRichContentSource(pending.source, pending.format);
+    this.adoptTitleFromFile(pending.file);
   }
 
   saveHtmlEditor(): void {
@@ -2160,6 +2301,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.isUploadDragging.set(false);
     this.selectedUploadFiles.set([]);
     this.replacingResource.set(null);
+    this.replaceChoiceOpen.set(false);
     this.uploadError.set('');
     this.clearMaterialSourceSelection();
   }
@@ -2206,6 +2348,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.autoSwitched = false;
     this.editingResource.set(null);
     this.replacingResource.set(null);
+    this.replaceChoiceOpen.set(false);
     this.externalUrlNotice.set(null);
     this.clearMaterialSourceSelection();
   }
@@ -2272,6 +2415,7 @@ export class EntityEditorDialogComponent implements OnInit {
               this.url.set('');
               this.recordPublishedResource(content, editingResource.id);
               this.replacingResource.set(null);
+              this.replaceChoiceOpen.set(false);
               this.editingResource.set(null);
               this.externalModalOpen.set(false);
               this.autoSwitched = false;
@@ -2308,6 +2452,10 @@ export class EntityEditorDialogComponent implements OnInit {
       this.externalError.set(this.i18n.t('courses.content.youtube.notAVideoBody'));
       return;
     }
+    if (this.externalResourceType() === 'VIDEO_EXTERNAL' && parseYouTubeUrl(url).kind !== 'video') {
+      this.externalError.set(this.i18n.t('entityEditor.externalVideoYouTubeError'));
+      return;
+    }
     this.externalResourceType.set(resolution.type);
     this.externalUrl.set(resolution.url);
 
@@ -2341,6 +2489,7 @@ export class EntityEditorDialogComponent implements OnInit {
           });
         }
         this.replacingResource.set(null);
+        this.replaceChoiceOpen.set(false);
         this.externalModalOpen.set(false);
         this.autoSwitched = false;
         this.clearMaterialSourceSelection();
@@ -2442,6 +2591,7 @@ export class EntityEditorDialogComponent implements OnInit {
           });
         }
         this.replacingResource.set(null);
+        this.replaceChoiceOpen.set(false);
         // The success callback runs before `finalize` clears the busy flag, so close directly.
         this.uploadModalOpen.set(false);
         this.selectedUploadFiles.set([]);
@@ -2459,6 +2609,25 @@ export class EntityEditorDialogComponent implements OnInit {
   /** A source card is a launcher, not a persistent selection: clear it when its flow ends. */
   private clearMaterialSourceSelection(): void {
     this.materialSource.set(undefined);
+  }
+
+  askReplaceResource(): void {
+    this.replaceConfirmOpen.set(true);
+  }
+
+  confirmReplaceResource(): void {
+    this.replaceConfirmOpen.set(false);
+    this.replaceChoiceOpen.set(true);
+  }
+
+  cancelReplaceResource(): void {
+    this.replaceConfirmOpen.set(false);
+  }
+
+  cancelReplaceChoice(): void {
+    this.replaceChoiceOpen.set(false);
+    this.replacingResource.set(null);
+    this.clearMaterialSourceSelection();
   }
 
   /** Keeps newly published resources visible and manageable until the drawer is saved or closed. */
@@ -4435,7 +4604,7 @@ export class EntityEditorDialogComponent implements OnInit {
   }
 
   /** What the form holds right now, as the host saves it. */
-  private snapshot(): EditorResult {
+  snapshot(): EditorResult {
     return {
       title: this.title().trim(),
       description: this.description(),

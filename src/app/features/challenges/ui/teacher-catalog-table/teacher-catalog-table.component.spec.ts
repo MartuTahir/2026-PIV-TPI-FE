@@ -180,14 +180,7 @@ describe('TeacherCatalogTableComponent', () => {
     await fixture.whenStable();
 
     const items = component.rowActionsFor(draft);
-    expect(items.map(i => i.id)).toEqual([
-      'preview',
-      'studentAttempts',
-      'content',
-      'publish',
-      'history',
-      'remove',
-    ]);
+    expect(items.map(i => i.id)).toEqual(['preview', 'content', 'publish', 'history', 'remove']);
 
     let publishFired = false;
     component.publish.subscribe(() => {
@@ -195,13 +188,6 @@ describe('TeacherCatalogTableComponent', () => {
     });
     component.onActionSelect(draft, 'publish');
     expect(publishFired).toBe(true);
-
-    let attemptsFired = false;
-    component.viewStudentAttempts.subscribe(() => {
-      attemptsFired = true;
-    });
-    component.onActionSelect(draft, 'studentAttempts');
-    expect(attemptsFired).toBe(true);
 
     let historyFired = false;
     component.openHistory.subscribe(() => {
@@ -243,7 +229,7 @@ describe('TeacherCatalogTableComponent', () => {
     await fixture.whenStable();
 
     const nonAuthorActions = component.rowActionsFor(draft);
-    expect(nonAuthorActions.map(i => i.id)).toEqual(['preview', 'studentAttempts', 'history']);
+    expect(nonAuthorActions.map(i => i.id)).toEqual(['preview', 'history']);
     expect(component.canEdit(draft)).toBe(false);
 
     fixture.componentRef.setInput('isAdmin', true);
@@ -389,8 +375,7 @@ describe('TeacherCatalogTableComponent', () => {
 
       const actions = component.rowActionsFor(published);
       expect(actions.some(a => a.id === 'tracking')).toBe(true);
-      // A single attempts entry: tracking replaces the plain attempts page here.
-      expect(actions.filter(a => a.id === 'tracking' || a.id === 'studentAttempts').length).toBe(1);
+      expect(actions.filter(a => a.id === 'tracking').length).toBe(1);
 
       let tracked: Challenge | null = null;
       component.tracking.subscribe(item => {
@@ -406,7 +391,6 @@ describe('TeacherCatalogTableComponent', () => {
 
       const actions = component.rowActionsFor(draft);
       expect(actions.some(a => a.id === 'tracking')).toBe(false);
-      expect(actions.some(a => a.id === 'studentAttempts')).toBe(true);
     });
 
     it('omits tracking when the viewer has no own cohorts', async () => {
@@ -415,7 +399,6 @@ describe('TeacherCatalogTableComponent', () => {
 
       const actions = component.rowActionsFor(published);
       expect(actions.some(a => a.id === 'tracking')).toBe(false);
-      expect(actions.some(a => a.id === 'studentAttempts')).toBe(true);
     });
   });
 
