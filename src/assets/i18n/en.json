@@ -26933,8 +26933,7 @@
       "why": "Why",
       "good": "Good",
       "missingPart": "Missing",
-      "total": "Total",
-      "reasonsToggle": "See the reasons by criterion"
+      "total": "Total"
     },
     "reanalysis": {
       "request": "Ask for a new analysis",

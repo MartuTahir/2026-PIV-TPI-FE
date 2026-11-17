@@ -146,7 +146,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       expect(host.querySelector('.breakdown')).toBeNull();
     });
 
-    it('in the queue layout, shows the points on a bar, why beside the score of each criterion', () => {
+    it('in the queue layout, shows the points on a bar, and why beside the score of each criterion folded', () => {
       const fixture = TestBed.createComponent(CorrectionSuggestionComponent);
       fixture.componentRef.setInput('view', withCriteria());
       fixture.componentRef.setInput('scale', 10);
@@ -154,21 +154,25 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
 
-      expect(host.querySelector('.breakdown')).toBeNull();
       expect(host.querySelector('.score-value')?.textContent).toContain('6,00');
       expect(
         host.querySelector('.score-strip [role="progressbar"]')?.getAttribute('aria-valuenow'),
       ).toBe('60');
-      const why = host.querySelector('.panel.why')!;
-      expect(why.textContent).toContain('Por qué');
-      expect(why.textContent).toContain('Define bien, sin ejemplo.');
-      // The reason of each criterion waits closed behind its toggle; opening it shows them.
-      const toggle = why.querySelector<HTMLButtonElement>('.why-reasons button.toggle')!;
-      expect(toggle.textContent).toContain('Ver motivos por criterio');
+      // Why and the score by criterion wait together, closed, behind one toggle.
+      const breakdown = host.querySelector('generic-disclosure.breakdown')!;
+      const toggle = breakdown.querySelector<HTMLButtonElement>('button.toggle')!;
+      expect(host.querySelectorAll('generic-disclosure').length).toBe(1);
+      expect(toggle.textContent).toContain('Ver desglose de evaluación');
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(breakdown.querySelector('.panel.why')).not.toBeNull();
+      expect(breakdown.querySelector('.panel.score')).not.toBeNull();
+      expect(host.querySelector('.score-strip')?.closest('generic-disclosure')).toBeNull();
       toggle.click();
       fixture.detectChanges();
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      const why = host.querySelector('.panel.why')!;
+      expect(why.textContent).toContain('Por qué');
+      expect(why.textContent).toContain('Define bien, sin ejemplo.');
       expect(why.querySelector('.why-label.good')?.textContent).toContain('Bien');
       expect(why.textContent).toContain('Concepto: Lo define.');
       expect(why.querySelector('.why-label.missing')?.textContent).toContain('Falta');

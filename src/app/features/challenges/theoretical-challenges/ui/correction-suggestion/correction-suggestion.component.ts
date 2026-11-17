@@ -96,144 +96,141 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
             </div>
           }
         </div>
-        <div class="panels">
-          <section class="panel why" [attr.aria-labelledby]="whyTitleId">
-            <h4 class="panel-title" [id]="whyTitleId">
-              {{ 'manualCorrection.suggestion.why' | t }}
-            </h4>
-            @if (rubric.justification) {
-              <p class="justification">{{ rubric.justification }}</p>
-            }
-            @if (reasons(rubric); as reasons) {
-              @if (reasons.good.length > 0 || reasons.missing.length > 0) {
-                <!-- The reason of each criterion, closed until asked for: the summary above is enough. -->
-                <generic-disclosure
-                  class="why-reasons"
-                  density="compact"
-                  [title]="'manualCorrection.suggestion.reasonsToggle' | t"
-                  [(open)]="reasonsOpen"
-                >
-                  @if (reasons.good.length > 0) {
-                    <p class="why-label good">{{ 'manualCorrection.suggestion.good' | t }}</p>
-                    <ul class="why-list">
-                      @for (reason of reasons.good; track reason.key) {
-                        <li>
-                          <generic-icon class="why-mark good" name="check" [size]="16" label="" />
-                          <span>
-                            <strong>{{ reason.name }}:</strong>
-                            {{ reason.justification }}
-                          </span>
-                        </li>
-                      }
-                    </ul>
-                  }
-                  @if (reasons.missing.length > 0) {
-                    <p class="why-label missing">
-                      {{ 'manualCorrection.suggestion.missingPart' | t }}
-                    </p>
-                    <ul class="why-list">
-                      @for (reason of reasons.missing; track reason.key) {
-                        <li>
-                          <generic-icon
-                            class="why-mark missing"
-                            name="minus"
-                            [size]="16"
-                            label=""
-                          />
-                          <span>
-                            <strong>{{ reason.name }}:</strong>
-                            {{ reason.justification }}
-                          </span>
-                        </li>
-                      }
-                    </ul>
-                  }
-                </generic-disclosure>
+        <!--
+          Why the AI gave those points and how each criterion scored, closed until asked for: the
+          points and the actions above are enough to grade. Its content stays in the page.
+        -->
+        <generic-disclosure
+          class="breakdown"
+          density="compact"
+          [title]="'manualCorrection.suggestion.breakdown' | t"
+          [(open)]="breakdownOpen"
+        >
+          <div class="panels">
+            <section class="panel why" [attr.aria-labelledby]="whyTitleId">
+              <h4 class="panel-title" [id]="whyTitleId">
+                {{ 'manualCorrection.suggestion.why' | t }}
+              </h4>
+              @if (rubric.justification) {
+                <p class="justification">{{ rubric.justification }}</p>
               }
-            }
-          </section>
-          <section class="panel score" [attr.aria-labelledby]="criteriaTitleId">
-            <h4 class="panel-title" [id]="criteriaTitleId">
-              {{ 'manualCorrection.suggestion.criteria.byCriterion' | t }}
-            </h4>
-            @if (rubric.criteria.length > 0) {
-              <ul class="criteria-list">
-                @for (criterion of rubric.criteria; track criterion.key) {
-                  <li class="criterion">
-                    <p class="criterion-head">
-                      <span class="criterion-name">{{ criterion.name }}</span>
-                      <span class="criterion-points">
-                        {{
-                          criterion.points !== null && criterion.max !== null
-                            ? ('manualCorrection.suggestion.criteria.points'
-                              | t: { points: criterion.points, max: criterion.max })
-                            : ('manualCorrection.suggestion.criteria.score'
-                              | t: { score: criterion.score })
-                        }}
-                      </span>
-                    </p>
-                    <generic-progress
-                      size="sm"
-                      [value]="criterion.percent"
-                      [max]="100"
-                      [tone]="toneOf(criterion.percent)"
-                      [ariaLabel]="criterion.name"
-                      [valueText]="
-                        'manualCorrection.suggestion.criteria.score' | t: { score: criterion.score }
-                      "
-                      [showValue]="false"
-                    />
-                  </li>
+              @if (reasons(rubric); as reasons) {
+                @if (reasons.good.length > 0) {
+                  <p class="why-label good">{{ 'manualCorrection.suggestion.good' | t }}</p>
+                  <ul class="why-list">
+                    @for (reason of reasons.good; track reason.key) {
+                      <li>
+                        <generic-icon class="why-mark good" name="check" [size]="16" label="" />
+                        <span>
+                          <strong>{{ reason.name }}:</strong>
+                          {{ reason.justification }}
+                        </span>
+                      </li>
+                    }
+                  </ul>
                 }
-              </ul>
-            }
-            @if (rubric.penalties; as penalties) {
-              <p class="block-head subtotal-row">
-                <span>{{ 'manualCorrection.suggestion.penalties.subtotal' | t }}</span>
-                <span class="subtotal">
+                @if (reasons.missing.length > 0) {
+                  <p class="why-label missing">
+                    {{ 'manualCorrection.suggestion.missingPart' | t }}
+                  </p>
+                  <ul class="why-list">
+                    @for (reason of reasons.missing; track reason.key) {
+                      <li>
+                        <generic-icon class="why-mark missing" name="minus" [size]="16" label="" />
+                        <span>
+                          <strong>{{ reason.name }}:</strong>
+                          {{ reason.justification }}
+                        </span>
+                      </li>
+                    }
+                  </ul>
+                }
+              }
+            </section>
+            <section class="panel score" [attr.aria-labelledby]="criteriaTitleId">
+              <h4 class="panel-title" [id]="criteriaTitleId">
+                {{ 'manualCorrection.suggestion.criteria.byCriterion' | t }}
+              </h4>
+              @if (rubric.criteria.length > 0) {
+                <ul class="criteria-list">
+                  @for (criterion of rubric.criteria; track criterion.key) {
+                    <li class="criterion">
+                      <p class="criterion-head">
+                        <span class="criterion-name">{{ criterion.name }}</span>
+                        <span class="criterion-points">
+                          {{
+                            criterion.points !== null && criterion.max !== null
+                              ? ('manualCorrection.suggestion.criteria.points'
+                                | t: { points: criterion.points, max: criterion.max })
+                              : ('manualCorrection.suggestion.criteria.score'
+                                | t: { score: criterion.score })
+                          }}
+                        </span>
+                      </p>
+                      <generic-progress
+                        size="sm"
+                        [value]="criterion.percent"
+                        [max]="100"
+                        [tone]="toneOf(criterion.percent)"
+                        [ariaLabel]="criterion.name"
+                        [valueText]="
+                          'manualCorrection.suggestion.criteria.score'
+                            | t: { score: criterion.score }
+                        "
+                        [showValue]="false"
+                      />
+                    </li>
+                  }
+                </ul>
+              }
+              @if (rubric.penalties; as penalties) {
+                <p class="block-head subtotal-row">
+                  <span>{{ 'manualCorrection.suggestion.penalties.subtotal' | t }}</span>
+                  <span class="subtotal">
+                    {{
+                      'manualCorrection.suggestion.penalties.outOf'
+                        | t: { points: penalties.rubricPoints ?? rubric.points, scale: scale() }
+                    }}
+                  </span>
+                </p>
+                <ul class="criteria-list penalties">
+                  @for (penalty of penalties.rows; track penalty.key) {
+                    <li class="criterion">
+                      <p class="criterion-head">
+                        <span class="criterion-name">{{ penalty.name }}</span>
+                        @if (penalty.applied) {
+                          <strong class="deduction">
+                            {{
+                              'manualCorrection.suggestion.penalties.minus'
+                                | t: { points: penalty.points }
+                            }}
+                          </strong>
+                        } @else {
+                          <span class="criterion-numbers">
+                            {{ 'manualCorrection.suggestion.penalties.none' | t }}
+                          </span>
+                        }
+                      </p>
+                      <p class="criterion-numbers">{{ penalty.justification }}</p>
+                    </li>
+                  }
+                </ul>
+              }
+              <p class="block-head total-row">
+                <strong>{{ 'manualCorrection.suggestion.total' | t }}</strong>
+                <strong class="final-points">
                   {{
                     'manualCorrection.suggestion.penalties.outOf'
-                      | t: { points: penalties.rubricPoints ?? rubric.points, scale: scale() }
+                      | t: { points: rubric.points, scale: scale() }
                   }}
-                </span>
+                </strong>
               </p>
-              <ul class="criteria-list penalties">
-                @for (penalty of penalties.rows; track penalty.key) {
-                  <li class="criterion">
-                    <p class="criterion-head">
-                      <span class="criterion-name">{{ penalty.name }}</span>
-                      @if (penalty.applied) {
-                        <strong class="deduction">
-                          {{
-                            'manualCorrection.suggestion.penalties.minus'
-                              | t: { points: penalty.points }
-                          }}
-                        </strong>
-                      } @else {
-                        <span class="criterion-numbers">
-                          {{ 'manualCorrection.suggestion.penalties.none' | t }}
-                        </span>
-                      }
-                    </p>
-                    <p class="criterion-numbers">{{ penalty.justification }}</p>
-                  </li>
-                }
-              </ul>
-            }
-            <p class="block-head total-row">
-              <strong>{{ 'manualCorrection.suggestion.total' | t }}</strong>
-              <strong class="final-points">
-                {{
-                  'manualCorrection.suggestion.penalties.outOf'
-                    | t: { points: rubric.points, scale: scale() }
-                }}
-              </strong>
-            </p>
-            @if (rubric.penalties?.floored) {
-              <p class="private">{{ 'manualCorrection.suggestion.penalties.floored' | t }}</p>
-            }
-          </section>
-        </div>
+              @if (rubric.penalties?.floored) {
+                <p class="private">{{ 'manualCorrection.suggestion.penalties.floored' | t }}</p>
+              }
+            </section>
+          </div>
+        </generic-disclosure>
       </div>
     } @else if (rubric(); as rubric) {
       <div class="suggestion">
@@ -511,9 +508,6 @@ export class CorrectionSuggestionComponent {
   readonly layout = input<'stacked' | 'panels'>('stacked');
   /** In `panels`, what the professor can do with the suggestion, next to its points. */
   readonly actions = input<TemplateRef<unknown> | null>(null);
-
-  /** Whether the reasons by criterion of the queue layout are open; closed until asked for. */
-  readonly reasonsOpen = model(false);
 
   /** Names the panel with the reasons of the suggestion for screen readers. */
   protected readonly whyTitleId = `suggestion-why-${nextId++}`;
