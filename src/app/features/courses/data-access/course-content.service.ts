@@ -378,7 +378,7 @@ export class CourseContentService {
   /**
    * Changes the title and the description of a content without replacing it, so its id and the
    * reading nodes that use it stay as they are. The revision read with {@link getContent} travels
-   * as a quoted `If-Match`; a 409 means someone else saved first.
+   * as a quoted `If-Match`; a 412 means someone else saved first.
    */
   updateContent(
     courseContentId: string,

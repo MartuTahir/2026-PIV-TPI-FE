@@ -522,7 +522,8 @@ export class ResourceWizardHostComponent implements OnInit {
 
   /** What a failed edit says: a revision that moved (someone saved first) or the reason of the failure. */
   private editMessageOf(error: unknown): string {
-    if (errorStatus(error) === 409) return this.i18n.t('resourceWizard.errors.conflict');
+    if ([409, 412].includes(errorStatus(error)))
+      return this.i18n.t('resourceWizard.errors.conflict');
     return this.store.failureMessage(error, this.i18n.t('resourceWizard.errors.unknownReason'));
   }
 
