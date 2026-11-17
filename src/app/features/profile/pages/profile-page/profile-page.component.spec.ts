@@ -760,7 +760,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     /** Opens the current version's drawer from the "Versiones" list. */
     function openCurrentVersion(): Element | null {
       const history = host.querySelector('app-terms-history');
-      history?.querySelector<HTMLButtonElement>('generic-list-item button')?.click();
+      history?.querySelector<HTMLButtonElement>('.version-link')?.click();
       fixture.detectChanges();
       return history;
     }
@@ -1122,16 +1122,16 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(host.querySelector('#profile-terms-title app-notice-dot')).toBeNull();
   });
 
-  it('lists the current version first in "Versiones", with no withdraw button until it is opened', () => {
+  it('lists the current version first in "Versiones", with its withdraw button on the same row and no drawer open', () => {
     createFixture(me);
     openSecurityTab();
 
     const history = host.querySelector('app-terms-history');
-    const rows = Array.from(history?.querySelectorAll('generic-list-item') ?? []);
+    const rows = Array.from(history?.querySelectorAll('.srow') ?? []);
 
     expect(rows[0]?.textContent).toContain('Versión v1 (vigente)');
     expect(history?.querySelector('generic-drawer')).toBeNull();
-    expect(findButton('Retirar mi aceptación', history ?? host)).toBeUndefined();
+    expect(findButton('Retirar mi aceptación', rows[0] as HTMLElement)).toBeDefined();
   });
 
   it('withdraws the current acceptance from the current version drawer, closing it first', () => {
@@ -1139,11 +1139,11 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     openSecurityTab();
     const history = host.querySelector('app-terms-history');
 
-    history?.querySelector<HTMLButtonElement>('generic-list-item button')?.click();
+    history?.querySelector<HTMLButtonElement>('.version-link')?.click();
     fixture.detectChanges();
     expect(history?.querySelector('generic-drawer')?.textContent).toContain('Texto vigente');
 
-    findButton('Retirar mi aceptación', history ?? host)?.click();
+    findButton('Retirar mi aceptación', history?.querySelector('generic-drawer') ?? host)?.click();
     fixture.detectChanges();
 
     expect(history?.querySelector('generic-drawer')).toBeNull();

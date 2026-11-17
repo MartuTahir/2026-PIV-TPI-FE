@@ -65,7 +65,7 @@ const FEW_CODES = 3;
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './totp-card.component.html',
-  styleUrls: ['./totp-card.component.css', '../security-row.css'],
+  styleUrls: ['./totp-card.component.css', '../../../../shared/ui/security-row.css'],
 })
 export class TotpCardComponent {
   protected readonly help = PROFILE_HELP_TOPICS;

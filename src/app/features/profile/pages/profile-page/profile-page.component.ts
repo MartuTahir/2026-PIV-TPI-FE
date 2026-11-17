@@ -175,7 +175,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   styleUrls: [
     './profile-page.component.css',
     '../../ui/profile-panel.css',
-    '../../ui/security-row.css',
+    '../../../../shared/ui/security-row.css',
   ],
 })
 export class ProfilePageComponent {

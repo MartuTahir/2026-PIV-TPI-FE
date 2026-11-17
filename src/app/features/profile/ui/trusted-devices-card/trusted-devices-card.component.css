@@ -1,5 +1,5 @@
 /* The list takes the content column; the bulk action sits at its top right. */
-.body {
+.srow-body.body {
   display: flex;
   flex-direction: column;
   align-items: stretch;

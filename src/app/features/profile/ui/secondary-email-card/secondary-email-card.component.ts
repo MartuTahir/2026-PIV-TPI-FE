@@ -48,7 +48,7 @@ export type SecondaryEmailOutcome = SecondaryEmailResult | 'confirmed';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './secondary-email-card.component.html',
-  styleUrl: '../security-row.css',
+  styleUrl: '../../../../shared/ui/security-row.css',
 })
 export class SecondaryEmailCardComponent {
   protected readonly help = PROFILE_HELP_TOPICS;

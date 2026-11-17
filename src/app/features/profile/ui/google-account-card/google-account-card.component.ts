@@ -31,7 +31,7 @@ import { GoogleButtonComponent } from '../../../../core/google/google-button.com
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './google-account-card.component.html',
-  styleUrl: '../security-row.css',
+  styleUrl: '../../../../shared/ui/security-row.css',
 })
 export class GoogleAccountCardComponent {
   protected readonly help = PROFILE_HELP_TOPICS;
