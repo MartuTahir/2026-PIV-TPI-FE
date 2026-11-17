@@ -11,6 +11,7 @@ import {
   ProblemDetails,
 } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { StudentTourService } from '../../../student-tour/student-tour.service';
 import { GitLinkNotice, GitLinkService } from '../../data-access/git-link.service';
 import { GitLinkCallbackPageComponent } from './git-link-callback-page.component';
 
@@ -28,6 +29,7 @@ function apiError(slug: ErrorTypeSlug, extra: Record<string, unknown> = {}): Api
 }
 
 describe('GitLinkCallbackPageComponent', () => {
+  const queueAfterOnboarding = vi.fn();
   let navigate: ReturnType<typeof vi.fn>;
   let rememberNotice: ReturnType<typeof vi.fn>;
   let rememberReturn: ReturnType<typeof vi.fn>;
@@ -66,6 +68,7 @@ describe('GitLinkCallbackPageComponent', () => {
           },
         },
         { provide: Router, useValue: { navigateByUrl: navigate } },
+        { provide: StudentTourService, useValue: { queueAfterOnboarding } },
         {
           provide: GitLinkService,
           useValue: {
@@ -87,7 +90,10 @@ describe('GitLinkCallbackPageComponent', () => {
         },
         {
           provide: TokenStoreService,
-          useValue: { onboardingPending: (): boolean => onboardingPending },
+          useValue: {
+            onboardingPending: (): boolean => onboardingPending,
+            roles: (): string[] => ['STUDENT'],
+          },
         },
       ],
     });
@@ -166,6 +172,8 @@ describe('GitLinkCallbackPageComponent', () => {
 
     expect(navigate).toHaveBeenCalledWith('/dashboard');
     expect(rememberNotice).not.toHaveBeenCalled();
+    // The provider redirect skipped the wizard's own exit: the student tour is queued here.
+    expect(queueAfterOnboarding).toHaveBeenCalled();
   });
 
   it('shows the mismatch message with the masked emails and a retry button', () => {
@@ -343,6 +351,8 @@ describe('GitLinkCallbackPageComponent', () => {
     expect(patchOnboardingClaims).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/dashboard');
     expect(rememberNotice).not.toHaveBeenCalled();
+    // The provider redirect skipped the wizard's own exit: the student tour is queued here.
+    expect(queueAfterOnboarding).toHaveBeenCalled();
   });
 
   it('returns to onboarding with the GitLab error notice when the link failed there', () => {

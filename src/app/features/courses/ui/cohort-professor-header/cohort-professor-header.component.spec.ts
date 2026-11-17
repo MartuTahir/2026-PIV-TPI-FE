@@ -55,17 +55,14 @@ describe('CohortProfessorHeaderComponent', () => {
     );
   });
 
-  it('offers the practical environment to the teacher only with a GitHub organization', () => {
+  it('never shows the practical environment in the header: it belongs to the student HUD', () => {
     const button = (): Element | null =>
       compiled().querySelector('.top-nav-bar app-practical-environment-button');
 
-    expect(button()).toBeNull();
-
     fixture.componentRef.setInput('hasGitOrganization', true);
     fixture.detectChanges();
-    expect(button()).not.toBeNull();
+    expect(button()).toBeNull();
 
-    // The student panel has its own copy: the header does not repeat it for students.
     fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
     expect(button()).toBeNull();
@@ -140,31 +137,17 @@ describe('CohortProfessorHeaderComponent', () => {
     });
 
     it('puts the bank first and Adventure Mode right before the admin menu', () => {
-      fixture.componentRef.setInput('hasGitOrganization', true);
-      fixture.detectChanges();
-
       const order = [...compiled().querySelectorAll('.top-nav-bar > *')].map(element =>
         element.classList.contains('question-bank-button')
           ? 'bank'
-          : element.tagName === 'APP-PRACTICAL-ENVIRONMENT-BUTTON'
-            ? 'ide'
-            : element.getAttribute('variant') === 'gold'
-              ? 'roadmap'
-              : element.tagName === 'GENERIC-DROPDOWN'
-                ? 'admin'
-                : element.tagName,
+          : element.getAttribute('variant') === 'gold'
+            ? 'roadmap'
+            : element.tagName === 'GENERIC-DROPDOWN'
+              ? 'admin'
+              : element.tagName,
       );
 
-      expect(order).toEqual(['bank', 'ide', 'roadmap', 'admin']);
-    });
-
-    it('gives the IDE the same look as the bank, not the one of the student HUD', () => {
-      fixture.componentRef.setInput('hasGitOrganization', true);
-      fixture.detectChanges();
-
-      const ide = compiled().querySelector('.top-nav-bar app-practical-environment-button');
-      expect(ide).not.toBeNull();
-      expect(ide?.classList).not.toContain('in-hud');
+      expect(order).toEqual(['bank', 'roadmap', 'admin']);
     });
 
     it('never shows the bank to a student', () => {

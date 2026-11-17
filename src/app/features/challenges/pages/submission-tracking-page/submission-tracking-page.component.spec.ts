@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
-import { Subject, of } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -124,6 +124,9 @@ describe('SubmissionTrackingPageComponent', () => {
     origin: 'ENVIRONMENT',
   });
   const annul = vi.fn();
+  const refreshAttempts = vi.fn((snapshot: TrackingSnapshot): Observable<TrackingSnapshot> =>
+    of(snapshot),
+  );
   const success = vi.fn();
   const resource = {
     value: response,
@@ -139,6 +142,8 @@ describe('SubmissionTrackingPageComponent', () => {
     error.set(undefined);
     reload.mockReset();
     annul.mockReset();
+    refreshAttempts.mockReset();
+    refreshAttempts.mockImplementation(snapshot => of(snapshot));
     success.mockReset();
     TestBed.configureTestingModule({
       providers: [
@@ -157,7 +162,7 @@ describe('SubmissionTrackingPageComponent', () => {
         },
         {
           provide: SubmissionTrackingService,
-          useValue: { resource: (): typeof resource => resource, annul },
+          useValue: { resource: (): typeof resource => resource, annul, refreshAttempts },
         },
         { provide: IntegrityBoardService, useValue: { board: () => boardRead } },
         { provide: ToastService, useValue: { success } },
@@ -176,6 +181,39 @@ describe('SubmissionTrackingPageComponent', () => {
     fixture.detectChanges();
     return fixture;
   }
+  describe('background refresh', () => {
+    it('reads only the attempts again and shows a delivery that just arrived', () => {
+      vi.useFakeTimers();
+      refreshAttempts.mockImplementation(snapshot =>
+        of({
+          ...snapshot,
+          attempts: [{ ...snapshot.attempts[0], status: 'SUBMITTED', submittedAt: '2026-10-03' }],
+        }),
+      );
+      const page = render().componentInstance;
+
+      vi.advanceTimersByTime(10_000);
+
+      expect(reload).not.toHaveBeenCalled();
+      expect(page.rows()[0].attempt?.status).toBe('SUBMITTED');
+      vi.useRealTimers();
+    });
+
+    it('keeps the table on screen when the background read fails', () => {
+      vi.useFakeTimers();
+      refreshAttempts.mockImplementation(() => throwError(() => new Error('offline')));
+      const fixture = render();
+
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+
+      expect(refreshAttempts).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.rows()[0].attempt?.status).toBe('STARTED');
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).toBeNull();
+      vi.useRealTimers();
+    });
+  });
+
   it('renders the real context, student identity and pending score without mock placeholders', () => {
     const fixture = render();
     const text = (fixture.nativeElement as HTMLElement).textContent;

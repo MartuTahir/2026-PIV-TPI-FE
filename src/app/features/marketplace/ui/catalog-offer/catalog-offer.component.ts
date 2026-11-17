@@ -18,6 +18,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OfferPublicationState } from '../../data-access/offer-publication';
 import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
@@ -173,7 +174,7 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
             <dt class="tpi-sr-only">{{ 'marketplace.shop.priceTerm' | t }}</dt>
             <dd>
               <ng-container [ngTemplateOutlet]="coin" />
-              {{ offer().price }}
+              {{ priceText() }}
             </dd>
           </div>
           <div>
@@ -220,7 +221,7 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
             <dt class="tpi-sr-only">{{ 'marketplace.shop.priceTerm' | t }}</dt>
             <dd>
               <ng-container [ngTemplateOutlet]="coin" />
-              <span class="tpi-num">{{ offer().price }}</span>
+              <span class="tpi-num">{{ priceText() }}</span>
             </dd>
           </div>
           <div>
@@ -243,6 +244,7 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
 })
 export class CatalogOfferComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly offer = input.required<CatalogOfferView>();
   readonly view = input<ViewMode>('cards');
@@ -306,6 +308,8 @@ export class CatalogOfferComponent {
     soldOut: false,
     unavailable: false,
   }));
+  /** Price grouped by thousands with the system number locale, as the student's shop card does. */
+  protected readonly priceText = computed(() => this.regionalFormat.number(this.offer().price));
   /** Whether the art is the 3D item on trial or the kit's sprite (see item-icon-3d.component.ts). */
   protected readonly art3d = MARKET_ART_3D;
   protected readonly statusMarker = computed(() => STATUS_MARKERS[this.offer().state]);

@@ -258,10 +258,10 @@ describe('ChatNotesComponent interactions', () => {
 
   it('prevents invalid or duplicate publication and clears the draft only after confirmation', () => {
     component.select(OWNER);
-    component.changeDraft('x'.repeat(81));
+    component.changeDraft('x'.repeat(41));
     component.submit();
     expect(session.publish).not.toHaveBeenCalled();
-    component.changeDraft('👩🏽‍💻'.repeat(80));
+    component.changeDraft('👩🏽‍💻'.repeat(40));
     component.submit();
     component.submit();
     expect(session.publish).toHaveBeenCalledTimes(1);
@@ -362,7 +362,7 @@ describe('ChatNotesComponent interactions', () => {
       typeDraft('<b>Hello</b>\nworld');
       const parses = (): number =>
         createElement.mock.calls.filter(([tag]) => tag === 'template').length;
-      expect(component.counter()).toBe('11/80');
+      expect(component.counter()).toBe('11/40');
       expect(component.validDraft()).toBe(true);
       expect(parses()).toBe(1);
       fixture.detectChanges();
@@ -374,7 +374,7 @@ describe('ChatNotesComponent interactions', () => {
       publication.error(new Error('Retry allowed'));
       component.changeDraft('<i>Changed</i>');
       fixture.detectChanges();
-      expect(component.counter()).toBe('7/80');
+      expect(component.counter()).toBe('7/40');
       expect(component.validDraft()).toBe(true);
       expect(parses()).toBe(2);
     } finally {
@@ -388,8 +388,8 @@ describe('ChatNotesComponent interactions', () => {
     ['<script>hidden()</script><div>Visible</div>', 'Visible', 7, true],
     ['2 < 3 and 5 > 4', '2 < 3 and 5 > 4', 15, true],
     ['<script>hidden()</script>', '', 0, false],
-    ['👨‍👩‍👧‍👦'.repeat(80), '👨‍👩‍👧‍👦'.repeat(80), 80, true],
-    ['e\u0301'.repeat(81), 'e\u0301'.repeat(81), 81, false],
+    ['👨‍👩‍👧‍👦'.repeat(40), '👨‍👩‍👧‍👦'.repeat(40), 40, true],
+    ['e\u0301'.repeat(41), 'e\u0301'.repeat(41), 41, false],
     [' '.repeat(4096) + 'x', 'x', 1, false],
     ['<b>Good\u0000</b>', 'Good', 4, false],
   ] as const)(
@@ -399,7 +399,7 @@ describe('ChatNotesComponent interactions', () => {
       fixture.detectChanges();
       typeDraft(raw);
       expect(component.draftLength()).toBe(length);
-      expect(component.counter()).toBe(`${length}/80`);
+      expect(component.counter()).toBe(`${length}/40`);
       expect(component.validDraft()).toBe(valid);
       component.submit();
       if (valid) expect(session.publish).toHaveBeenCalledExactlyOnceWith(normalized);
@@ -478,20 +478,20 @@ describe('ChatNotesComponent interactions', () => {
       const textarea = element.querySelector('textarea')!;
       const footer = (): string =>
         element.querySelector('generic-textarea .foot')!.textContent.trim();
-      expect(footer()).toBe('0/80');
+      expect(footer()).toBe('0/40');
       expect(textarea.getAttribute('aria-invalid')).not.toBe('true');
       expect(textarea.hasAttribute('maxlength')).toBe(false);
       key(textarea, 'Enter');
       fixture.detectChanges();
       expect(textarea.getAttribute('aria-invalid')).toBe('true');
-      expect(footer()).toBe('0/80');
+      expect(footer()).toBe('0/40');
       expect(session.publish).not.toHaveBeenCalled();
-      typeDraft('<b>' + '👨‍👩‍👧‍👦'.repeat(80) + '</b>');
-      expect(footer()).toBe('80/80');
+      typeDraft('<b>' + '👨‍👩‍👧‍👦'.repeat(40) + '</b>');
+      expect(footer()).toBe('40/40');
       expect(textarea.getAttribute('aria-invalid')).not.toBe('true');
       expect(element.querySelector<HTMLButtonElement>('[type="submit"]')?.disabled).toBe(false);
-      typeDraft('a'.repeat(81));
-      expect(footer()).toBe('81/80');
+      typeDraft('a'.repeat(41));
+      expect(footer()).toBe('41/40');
       expect(textarea.getAttribute('aria-invalid')).toBe('true');
       expect(element.querySelector<HTMLButtonElement>('[type="submit"]')?.disabled).toBe(true);
       key(textarea, 'Enter');
@@ -500,7 +500,7 @@ describe('ChatNotesComponent interactions', () => {
       expect(textarea.getAttribute('aria-invalid')).not.toBe('true');
       typeDraft(' ');
       expect(textarea.getAttribute('aria-invalid')).toBe('true');
-      expect(footer()).toBe('0/80');
+      expect(footer()).toBe('0/40');
       expect(element.querySelector('generic-callout')).toBeNull();
       expect(element.textContent).not.toMatch(
         /emojis compuestos|combined emojis|sin etiquetas|without tags|Nueva nota|New note/,
@@ -525,8 +525,8 @@ describe('ChatNotesComponent interactions', () => {
     return element.querySelector<HTMLButtonElement>(`[data-note-author="${PEER}"]`)!;
   }
 
-  it.each(['x'.repeat(80), '👩🏽‍💻'.repeat(80), 'e\u0301'.repeat(80)])(
-    'preserves all 80 graphemes in the viewer and the immediate two-activation Chat flow (%s)',
+  it.each(['x'.repeat(40), '👩🏽‍💻'.repeat(40), 'e\u0301'.repeat(40)])(
+    'preserves all 40 graphemes in the viewer and the immediate two-activation Chat flow (%s)',
     text => {
       notes.set([{ ...note(PEER), text }]);
       fixture.detectChanges();

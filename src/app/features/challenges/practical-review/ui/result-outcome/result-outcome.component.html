@@ -156,7 +156,11 @@
               </button>
             </h2>
           } @else {
-            <h2 class="section-title">{{ 'practicalReview.outcome.boosts.title' | t }}</h2>
+            <!-- Nothing to open: the title keeps the place the arrow of Criterios gives it. -->
+            <h2 class="section-title section-title-static">
+              <span class="section-chevron-spacer" aria-hidden="true"></span>
+              <span>{{ 'practicalReview.outcome.boosts.title' | t }}</span>
+            </h2>
           }
         </div>
         <div class="section-meta">
@@ -246,5 +250,48 @@
         </div>
       }
     </section>
+
+    @if (aiEvaluation()) {
+      <!-- The evaluation of how the student used the AI, set under the items like the rest. -->
+      <section
+        id="ai-evaluation-section"
+        class="outcome-section"
+        aria-labelledby="ai-evaluation-title"
+        data-testid="ai-evaluation-section"
+      >
+        <div class="section-head">
+          <div class="section-title-group">
+            <h2 id="ai-evaluation-title" class="section-title" tabindex="-1">
+              <!-- ui-kit#270: GenericDisclosure header flex-wrap: nowrap splits titles at 390px -->
+              <button
+                type="button"
+                class="section-toggle"
+                aria-controls="outcome-ai-panel"
+                [attr.aria-expanded]="aiOpen()"
+                (click)="aiOpen.set(!aiOpen())"
+              >
+                <generic-icon
+                  class="section-chevron"
+                  [class.is-open]="aiOpen()"
+                  name="chevron"
+                  [size]="16"
+                  aria-hidden="true"
+                />
+                <span>{{ 'practicalReview.aiEvaluation.title' | t }}</span>
+              </button>
+            </h2>
+            <app-help-hint [topic]="help.aiEvaluation" />
+          </div>
+          <div class="section-meta">
+            <ng-content select="[outcomeAiMeta]" />
+          </div>
+        </div>
+        <div id="outcome-ai-panel" class="section-panel" [hidden]="!aiOpen()">
+          <div class="section-body">
+            <ng-content select="[outcomeAiBody]" />
+          </div>
+        </div>
+      </section>
+    }
   </div>
 </generic-card>

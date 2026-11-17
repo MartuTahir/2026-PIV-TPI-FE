@@ -158,6 +158,9 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
               [routePrefix]="organizationRoutePrefix()"
               [showHome]="!isPlatform()"
             />
+          } @else {
+            <!-- Only the worlds map shows it: the room behind the floating header actions. -->
+            <div class="header-band" aria-hidden="true"></div>
           }
           @if (showOrganizationSessionNotice()) {
             <generic-callout
@@ -299,6 +302,29 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
         overflow: hidden;
       }
 
+      /* The worlds map is full-bleed, so the floating kit header would sit over the map.
+         The breadcrumb row grows to the header's height and keeps its own background behind chat,
+         bell and avatar (the room on the right is theirs); the map starts below it. */
+      .shell:has([data-worlds-header]) .shell-body > app-shell-crumbs {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        min-height: var(--shell-header-height);
+        padding-right: 12rem;
+      }
+
+      .header-band {
+        display: none;
+      }
+
+      /* The student has no breadcrumb row, so the worlds map gets a band of the header's height. */
+      .shell:has([data-worlds-header]) .shell-body > .header-band {
+        display: block;
+        flex: 0 0 auto;
+        height: var(--shell-header-height);
+        background: var(--bg-surface);
+      }
+
       .shell-panel-resize {
         display: none;
         position: fixed;
@@ -348,6 +374,13 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
       .content:has(app-challenge-create-page) > app-challenge-create-page {
         flex: 1;
         min-height: 0;
+      }
+
+      /* The node's challenge wizard is challenge authoring too: the same width, so its cards and its
+         bar of actions run to the edges. Only the width: the wizard manages its own height. */
+      .content:has(app-challenge-node-create-page) {
+        max-width: none;
+        margin-inline: 0;
       }
 
       .content:has([data-editor-viewport]) {

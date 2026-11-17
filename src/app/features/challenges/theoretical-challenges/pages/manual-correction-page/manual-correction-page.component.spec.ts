@@ -780,7 +780,30 @@ describe('ManualCorrectionPageComponent', () => {
 
       const card = host(render('content-1')).querySelector('[data-correction]')?.textContent ?? '';
       expect(card).toContain('Hay una nota sugerida por términos clave');
-      expect(card).not.toContain('Aceptar 25,00 / 100');
+      expect(card).not.toContain('Aceptar 25,00 / 25,00');
+    });
+
+    it('divides the suggestion, the accept button and the rail chip by the points of the question (50, not 100)', () => {
+      // The bug: a 50-point question with three AI criteria (33,33 % + 33,33 % + 33,34 %), two met.
+      // The back sends the suggested points in the question's points: 33,34 of 50.
+      pendingValue.set([
+        answer({ correctionId: 'a', statement: 'Primera', points: 50, currentScore: 0 }),
+        answer({
+          correctionId: 'b',
+          statement: 'Segunda',
+          points: 50,
+          suggestion: suggestion({ suggestedPoints: 33.34, score: 0.6668 }),
+        }),
+      ]);
+
+      const fixture = render('content-1');
+      const ai = host(fixture).querySelector('.ai-block')?.textContent ?? '';
+
+      expect(ai).toContain('sugiere 33,34 / 50,00');
+      expect(ai).toContain('Aceptar 33,34 / 50,00');
+      expect(ai).not.toContain('/ 100');
+      expect(rows(fixture)[0].textContent).toContain('0,00/50,00');
+      expect(rows(fixture)[0].textContent).not.toContain('/100');
     });
 
     it('says a handed answer without a suggestion has none', () => {
@@ -806,12 +829,12 @@ describe('ManualCorrectionPageComponent', () => {
       expect(rubric.textContent).toContain('Menciona polimorfismo');
       expect(rubric.querySelector('app-correction-suggestion')).toBeNull();
       expect(ai.querySelector('app-correction-suggestion')).not.toBeNull();
-      expect(ai.textContent).toContain('Aceptar 25,00 / 100');
+      expect(ai.textContent).toContain('Aceptar 25,00 / 25,00');
       // The suggestion sits in the centre column, under the answer; the grade card has none of it.
       expect(ai.closest('[data-correction-content]')).not.toBeNull();
       expect(root.querySelector('[data-grading-panel] .ai-block')).toBeNull();
       expect(ai.textContent).toContain('Usar la justificación de la IA como base');
-      expect(card.querySelector('.grade-row')?.textContent).not.toContain('Aceptar 25,00 / 100');
+      expect(card.querySelector('.grade-row')?.textContent).not.toContain('Aceptar 25,00 / 25,00');
       // The answer comes first, then what the AI says about it; the rubric closes the grade card.
       expect(written.compareDocumentPosition(ai) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(rubric.closest('.correction-editor')).not.toBeNull();
@@ -1213,7 +1236,7 @@ describe('ManualCorrectionPageComponent', () => {
       const fixture = render('content-1');
 
       // The graded answer shows as a chip with its points; the workspace has the pending one.
-      expect(rows(fixture)[0].textContent).toContain('20,00/100');
+      expect(rows(fixture)[0].textContent).toContain('20,00/25,00');
       expect(
         host(fixture).querySelector('[data-correction]')?.getAttribute('data-correction'),
       ).toBe('b');
@@ -1232,7 +1255,7 @@ describe('ManualCorrectionPageComponent', () => {
       await fixture.whenStable();
 
       expect(host(fixture).querySelectorAll('[data-correction]').length).toBe(1);
-      expect(rows(fixture)[0].textContent).toContain('10,00/100');
+      expect(rows(fixture)[0].textContent).toContain('10,00/25,00');
       const focused = document.activeElement as HTMLElement;
       expect(focused.tagName).toBe('INPUT');
       expect(focused.closest('[data-correction]')?.getAttribute('data-correction')).toBe('b');
@@ -1288,7 +1311,7 @@ describe('ManualCorrectionPageComponent', () => {
 
       expect(all.length).toBe(3);
       expect(all[0].textContent).toContain('Respuesta 1');
-      expect(all[0].textContent).toContain('20,00/100');
+      expect(all[0].textContent).toContain('20,00/25,00');
       expect(all[0].getAttribute('aria-label')).toContain('corregida');
       expect(all[0].getAttribute('data-state')).toBe('done');
       expect(all[1].textContent).not.toContain('/100');
@@ -1422,7 +1445,7 @@ describe('ManualCorrectionPageComponent', () => {
       expect(service.settle).toHaveBeenCalledWith('a', 15, 'Corregí la nota', 'Bien');
       // The edited answer stays on screen with its new points.
       expect(shown(fixture)).toBe('a');
-      expect(rows(fixture)[0].textContent).toContain('15,00/100');
+      expect(rows(fixture)[0].textContent).toContain('15,00/25,00');
     });
 
     it('confirms a save in a polite live region and says which answer comes next', () => {
@@ -1579,11 +1602,11 @@ describe('ManualCorrectionPageComponent', () => {
 
       const fixture = render('content-1');
       typeFeedback(fixture, 'Muy bien.');
-      click(fixture, 'Aceptar 25,00 / 100');
+      click(fixture, 'Aceptar 25,00 / 25,00');
 
       expect(service.acceptSuggestion).not.toHaveBeenCalled();
       expect(text(fixture)).toContain('¿Asentar la nota que sugiere la IA?');
-      expect(text(fixture)).toContain('Se asienta 25,00 / 100');
+      expect(text(fixture)).toContain('Se asienta 25,00 / 25,00');
 
       confirmModal(fixture)?.confirmed.emit();
       fixture.detectChanges();
@@ -1597,7 +1620,7 @@ describe('ManualCorrectionPageComponent', () => {
       pendingValue.set([answer({ suggestion: suggestion() })]);
 
       const fixture = render('content-1');
-      click(fixture, 'Aceptar 25,00 / 100');
+      click(fixture, 'Aceptar 25,00 / 25,00');
       confirmModal(fixture)?.cancelled.emit();
       fixture.detectChanges();
 
@@ -1623,7 +1646,7 @@ describe('ManualCorrectionPageComponent', () => {
 
       expect(text(fixture)).toContain('Por términos clave');
       expect(text(fixture)).toContain('pila');
-      expect(text(fixture)).not.toContain('Aceptar 25,00 / 100');
+      expect(text(fixture)).not.toContain('Aceptar 25,00 / 25,00');
       expect(text(fixture)).not.toContain('Usar la justificación de la IA como base');
     });
 
@@ -1633,7 +1656,7 @@ describe('ManualCorrectionPageComponent', () => {
       const fixture = render('content-1');
 
       expect(text(fixture)).toContain('La IA no pudo decidir: revisala vos.');
-      expect(text(fixture)).not.toContain('Aceptar 25,00 / 100');
+      expect(text(fixture)).not.toContain('Aceptar 25,00 / 25,00');
     });
 
     it('copies the justification into an empty feedback, and asks first when there is text', () => {
@@ -1684,7 +1707,7 @@ describe('ManualCorrectionPageComponent', () => {
       fixture: ComponentFixture<ManualCorrectionPageComponent>,
     ): HTMLButtonElement | null | undefined =>
       [...host(fixture).querySelectorAll('generic-button')]
-        .find(element => element.textContent?.includes('Aceptar 25,00 / 100'))
+        .find(element => element.textContent?.includes('Aceptar 25,00 / 25,00'))
         ?.querySelector('button');
 
     const conflict = (code: string, params?: Record<string, unknown>): ApiError => {

@@ -28,6 +28,12 @@ export interface StartAttemptRequest {
   courseId: string;
   nodeId: string;
   attemptType: AttemptType;
+  /**
+   * `false` when the student chose to enter without items: the Motor stores the choice and asks
+   * Accounting to reserve none (attempt-opening 2.6.0, engine #407). Absent keeps the default,
+   * which reserves the equipped items the challenge allows.
+   */
+  useItems?: boolean;
 }
 
 export interface StartAttemptResponse {

@@ -254,10 +254,31 @@ describe('editorUnitsOf', () => {
     ]);
 
     expect(units).toEqual([
-      { id: 'u1', name: 'Unidad u1', biome: undefined, nodeIds: ['a'] },
-      { id: 'z', name: 'Unidad z', biome: 'Forest', nodeIds: ['b'] },
-      { id: 'empty', name: 'Unidad empty', biome: undefined, nodeIds: [] },
+      {
+        id: 'u1',
+        name: 'Unidad u1',
+        biome: undefined,
+        nodeIds: ['a'],
+        countableNodeCount: 1,
+      },
+      { id: 'z', name: 'Unidad z', biome: 'Forest', nodeIds: ['b'], countableNodeCount: 1 },
+      { id: 'empty', name: 'Unidad empty', biome: undefined, nodeIds: [], countableNodeCount: 0 },
     ]);
+  });
+
+  it('keeps recovery nodes on the map but leaves them out of learning-objective totals', () => {
+    const units = editorUnitsOf([
+      section('u', [
+        node('objective'),
+        node('recovery', { livesPolicy: 'RECOVERY' }),
+        boundary('end'),
+      ]),
+    ]);
+
+    expect(units[0]).toMatchObject({
+      nodeIds: ['objective', 'recovery'],
+      countableNodeCount: 1,
+    });
   });
 
   // Rule: regions and cards come from the same deduplicated list, so both name the same units in
@@ -629,8 +650,24 @@ describe('editor canvas projections', () => {
         n => n.id,
       ),
     ).toEqual([
-      { id: 'u', name: 'Unidad u', parentId: null, depth: 0, icon: 'icon', nodes: ['a'] },
-      { id: 'empty', name: 'Unidad empty', parentId: null, depth: 0, icon: 'icon', nodes: [] },
+      {
+        id: 'u',
+        name: 'Unidad u',
+        parentId: null,
+        depth: 0,
+        icon: 'icon',
+        nodes: ['a'],
+        countableNodeCount: 2,
+      },
+      {
+        id: 'empty',
+        name: 'Unidad empty',
+        parentId: null,
+        depth: 0,
+        icon: 'icon',
+        nodes: [],
+        countableNodeCount: 0,
+      },
     ]);
   });
 

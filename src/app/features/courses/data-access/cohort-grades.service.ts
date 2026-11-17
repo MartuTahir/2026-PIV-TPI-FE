@@ -56,6 +56,9 @@ import {
 /** Page size used to walk the whole cohort roster. */
 const ROSTER_PAGE_SIZE = 100;
 
+/** Motor's default (and maximum) roster page of the grades matrix without `student_ids`. */
+const MATRIX_ROSTER_PAGE_SIZE = 200;
+
 /** Scope of a grade read in the body of Motor's POST form (at most 200 ids per list). */
 interface GradebookScopeBody {
   studentIds?: string[];
@@ -440,7 +443,7 @@ export class CohortGradesService {
   }
 
   /**
-   * Roadmap and roster in parallel, then the whole cohort matrix in one request. The matrix is
+   * Roadmap and roster in parallel, then the whole cohort matrix, page by page. The matrix is
    * never narrowed to a group: obligatoriness is course-wide and the group filter is local.
    */
   loadGradebook(context: GradebookContext): Observable<GradebookSnapshot> {
@@ -449,7 +452,7 @@ export class CohortGradesService {
       students: this.students(context.cohortId),
     }).pipe(
       switchMap(({ columns, students }) =>
-        this.matrix(context.cohortId, columns).pipe(
+        this.wholeCohortMatrix(context.cohortId, columns).pipe(
           map(matrix => ({
             columns: gradedColumns(columns, matrix),
             students,
@@ -510,11 +513,39 @@ export class CohortGradesService {
       );
   }
 
+  /**
+   * Without `student_ids` Motor answers one roster page of `MATRIX_ROSTER_PAGE_SIZE` students and
+   * reports the whole roster in `totalElements`; the next pages are asked until it is covered.
+   * A Motor that answers the whole roster at once sends no `totalElements`: one request.
+   */
+  private wholeCohortMatrix(
+    cohortId: string,
+    columns: GradebookColumn[],
+  ): Observable<CourseGradeMatrix | null> {
+    const read = (page: number): Observable<{ page: number; matrix: CourseGradeMatrix | null }> =>
+      this.matrix(cohortId, columns, undefined, page).pipe(map(matrix => ({ page, matrix })));
+    return read(0).pipe(
+      expand(({ page, matrix }) =>
+        matrix?.totalElements != null &&
+        matrix.rows.length > 0 &&
+        (page + 1) * MATRIX_ROSTER_PAGE_SIZE < matrix.totalElements
+          ? read(page + 1)
+          : EMPTY,
+      ),
+      reduce<{ page: number; matrix: CourseGradeMatrix | null }, CourseGradeMatrix | null>(
+        (all, { matrix }) =>
+          all && matrix ? { ...all, rows: [...all.rows, ...matrix.rows] } : (all ?? matrix),
+        null,
+      ),
+    );
+  }
+
   /** Without challenges there is nothing to grade, so Motor is not asked. */
   private matrix(
     cohortId: string,
     columns: GradebookColumn[],
     studentIds?: string[],
+    page = 0,
   ): Observable<CourseGradeMatrix | null> {
     if (!columns.length) {
       return of(null);
@@ -524,6 +555,8 @@ export class CohortGradesService {
     }
     const endpoint = GRADEBOOK_MATRIX_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
     return this.http.post<CourseGradeMatrix>(endpoint, this.scopeBody(columns, studentIds), {
+      // The first page keeps Motor's defaults, so the request is the same as before paging.
+      ...(page > 0 ? { params: { page } } : {}),
       context: this.quiet(),
     });
   }

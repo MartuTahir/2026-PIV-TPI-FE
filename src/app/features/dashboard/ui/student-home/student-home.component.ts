@@ -77,6 +77,7 @@ import {
   nextWidgetSize,
   parseWidgetLayout,
 } from '../../data-access/home-widgets';
+import { StudentTourService } from '../../../student-tour/student-tour.service';
 
 const STORAGE_FEATURE = 'student-home';
 const LAYOUT_KEY = 'widgets';
@@ -130,6 +131,7 @@ export class StudentHomeComponent {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly tour = inject(StudentTourService);
 
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
 
@@ -155,6 +157,16 @@ export class StudentHomeComponent {
   protected readonly atEnd = signal(true);
 
   constructor() {
+    afterNextRender(() => {
+      const hasCourses = this.cohorts().length > 0;
+      if (this.tour.startIfPending(hasCourses)) return;
+      // `?tour=1` opens it on demand (manual testing, links from help), then leaves the URL.
+      const url = this.router.parseUrl(this.router.url);
+      if (url.queryParams['tour'] !== '1') return;
+      delete url.queryParams['tour'];
+      void this.router.navigateByUrl(url, { replaceUrl: true });
+      this.tour.start(hasCourses);
+    });
     // The arrows only show when the row overflows, and each one dims at its end.
     // A resize changes the cards per view, so it is watched too.
     afterRenderEffect(onCleanup => {
@@ -207,9 +219,14 @@ export class StudentHomeComponent {
    * approval, that it does. Such a course has no level, lives or XP to show yet.
    */
   protected datesOf(course: StudentCourse): string {
-    return this.statsService.pendingCourseIds()?.has(course.id)
+    return this.isPending(course)
       ? this.i18n.t(`${KEY}.courses.pendingEnrollment`, { period: course.period })
       : course.period;
+  }
+
+  /** The enrollment still waits for approval: the student is not a member of the course yet. */
+  protected isPending(course: StudentCourse): boolean {
+    return this.statsService.pendingCourseIds()?.has(course.id) === true;
   }
 
   protected progressOf(course: StudentCourse): number {

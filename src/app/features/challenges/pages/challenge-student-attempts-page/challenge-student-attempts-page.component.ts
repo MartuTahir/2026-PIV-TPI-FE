@@ -32,6 +32,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
+import { valueOr } from '../../../../core/http/safe-resource';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
@@ -170,7 +171,9 @@ export class ChallengeStudentAttemptsPageComponent {
    * True when the backend answered with a page, an empty one (`totalElements: 0`) included. A
    * backend that still returns the whole list keeps the in-memory filter and slice as a fallback.
    */
-  readonly isServerPaged = computed(() => this.attemptsResource.value()?.totalElements != null);
+  readonly isServerPaged = computed(
+    () => valueOr(this.attemptsResource, undefined)?.totalElements != null,
+  );
 
   readonly isLoadingTable = computed(
     () =>
@@ -209,11 +212,9 @@ export class ChallengeStudentAttemptsPageComponent {
     if (this.assignedCourses().length !== 1 || !this.selectedCourseId()) {
       return false;
     }
-    const versionsLoading =
-      this.versionsResource.isLoading() && this.versionsResource.value() === undefined;
+    const versionsLoading = this.versionsResource.isLoading() && !this.versionsResource.hasValue();
     const courseLoading = this.isLoadingCourse();
-    const attemptsLoading =
-      this.attemptsResource.isLoading() && this.attemptsResource.value() === undefined;
+    const attemptsLoading = this.attemptsResource.isLoading() && !this.attemptsResource.hasValue();
     const studentsLoading = this.isLoadingStudents();
 
     return versionsLoading || courseLoading || attemptsLoading || studentsLoading;
@@ -236,8 +237,7 @@ export class ChallengeStudentAttemptsPageComponent {
     if (this.errorMessage() != null) {
       return false;
     }
-    const versionsLoading =
-      this.versionsResource.isLoading() && this.versionsResource.value() === undefined;
+    const versionsLoading = this.versionsResource.isLoading() && !this.versionsResource.hasValue();
     if (versionsLoading) {
       return true;
     }
@@ -252,7 +252,7 @@ export class ChallengeStudentAttemptsPageComponent {
 
   readonly challengeTitle = computed(() => {
     this.i18n.lang();
-    const versions = this.versionsResource.value();
+    const versions = valueOr(this.versionsResource, undefined);
     // A blank title falls back too, so the heading never comes out empty. Written as an
     // `if` because `??` only catches null/undefined and `||` is not allowed here.
     const title = versions?.[0]?.title?.trim();
@@ -261,7 +261,7 @@ export class ChallengeStudentAttemptsPageComponent {
   });
 
   readonly challengeVersion = computed<number | null>(() => {
-    const versions = this.versionsResource.value();
+    const versions = valueOr(this.versionsResource, undefined);
     return versions?.[0]?.versionNumber ?? null;
   });
 
@@ -325,7 +325,7 @@ export class ChallengeStudentAttemptsPageComponent {
 
   readonly enrichedAttempts = computed<EnrichedCourseAttempt[]>(() => {
     this.i18n.lang();
-    const attempts = this.attemptsResource.value()?.items ?? [];
+    const attempts = valueOr(this.attemptsResource, undefined)?.items ?? [];
     const map = this.studentsMap();
     const serverPaged = this.isServerPaged();
     const query = serverPaged ? '' : this.searchQuery().trim().toLowerCase();
@@ -378,7 +378,8 @@ export class ChallengeStudentAttemptsPageComponent {
   });
 
   readonly totalAttempts = computed(
-    () => this.attemptsResource.value()?.totalElements ?? this.enrichedAttempts().length,
+    () =>
+      valueOr(this.attemptsResource, undefined)?.totalElements ?? this.enrichedAttempts().length,
   );
   readonly filterResultAnnouncement = computed(() => {
     this.i18n.lang();

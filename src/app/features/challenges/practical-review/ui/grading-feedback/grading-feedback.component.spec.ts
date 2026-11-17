@@ -433,4 +433,76 @@ describe('GradingFeedbackComponent', () => {
     expect(fixture.componentInstance.canSave()).toBe(false);
     expect(fixture.componentInstance.canPublish()).toBe(false);
   });
+
+  it('shows Qué se evalúa, Cómo sumar más puntaje, and language note when present and hides missing ones', () => {
+    fixture = TestBed.createComponent(GradingFeedbackComponent);
+    fixture.componentRef.setInput('view', {
+      published: {
+        ...published,
+        content: {
+          summary: 'Summary.',
+          language: 'en',
+          criteria: [
+            {
+              criterionId: 'code_quality',
+              feedback: 'Improve naming.',
+              scoringGuidance: 'Rename single-letter variables.',
+            },
+            {
+              criterionId: 'legacy_criterion',
+              feedback: 'Legacy feedback.',
+              scoringGuidance: null,
+            },
+          ],
+          comments: [],
+        },
+      },
+      draft: null,
+    });
+    fixture.componentRef.setInput('criteria', [
+      {
+        criterionId: 'code_quality',
+        label: 'Calidad de código',
+        description: 'Evalúa claridad y nombres.',
+      },
+      {
+        criterionId: 'legacy_criterion',
+        label: 'Criterio legado',
+        description: null,
+      },
+    ]);
+    fixture.detectChanges();
+
+    const text = host().textContent ?? '';
+    expect(text).toContain('Qué se evalúa');
+    expect(text).toContain('Evalúa claridad y nombres.');
+    expect(text).toContain('Cómo sumar más puntaje');
+    expect(text).toContain('Rename single-letter variables.');
+    expect(text).toContain('Explicación en inglés');
+
+    const items = host().querySelectorAll('.criterion-item');
+    expect(items[1].textContent).not.toContain('Qué se evalúa');
+    expect(items[1].textContent).not.toContain('Cómo sumar más puntaje');
+    expect(items[1].textContent).toContain('Explicación en inglés');
+  });
+
+  it('hides the language note when content language is null or matches the active UI language', () => {
+    render({
+      published: {
+        ...published,
+        content: { ...published.content, language: 'es' },
+      },
+      draft: null,
+    });
+    expect(host().textContent).not.toContain('Explicación en');
+
+    render({
+      published: {
+        ...published,
+        content: { ...published.content, language: null },
+      },
+      draft: null,
+    });
+    expect(host().textContent).not.toContain('Explicación en');
+  });
 });
