@@ -193,6 +193,7 @@ import {
 import {
   bugFixFrontendScope,
   evaluationExcludesBackend,
+  gradedFrontend,
 } from '../../data-access/bug-fix-frontend-scope';
 import { fitSampleToComposition } from '../../data-access/bug-fix-graded-frontend-sample';
 import { mergeSampleGitignores } from '../../data-access/sample-gitignore-merge';
@@ -2585,8 +2586,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly sampleAvailable = computed(() => {
     if (!this.sampleLanguageSupported() || this.sampleBackendExcluded()) return false;
     const composed = this.draftFiles().some(file => file.path.startsWith('components/'));
+    // A bug-fixing draft with a graded frontend keeps its Java project under its component root
+    // (`components/api`), and the sample is fitted there by `fitSampleToComposition`.
+    const gradedFrontendLayout =
+      this.isBugFixing() && !!this.frontendKind() && !!gradedFrontend(this.draftFiles());
     return this.language().code === 'JAVA'
-      ? this.springSampleRoot() !== null || !composed
+      ? this.springSampleRoot() !== null || !composed || gradedFrontendLayout
       : !composed;
   });
   /**

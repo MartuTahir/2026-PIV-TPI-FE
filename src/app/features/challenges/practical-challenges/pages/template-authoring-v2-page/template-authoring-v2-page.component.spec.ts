@@ -8258,6 +8258,49 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ).not.toContain('- id: frontend');
     });
 
+    it('offers the Java sample over a graded frontend whose backend lives in components/api', async () => {
+      const composed = [
+        {
+          path: '.tpi/composition.json',
+          content: JSON.stringify({
+            composition_version: 2,
+            components: [
+              { id: 'api', function: 'BACKEND', root: 'components/api' },
+              {
+                id: 'web',
+                function: 'FRONTEND',
+                root: 'frontend',
+                stack_id: 'typescript-frontend',
+              },
+            ],
+          }),
+        },
+        {
+          path: 'tests/composition-evaluation.json',
+          content: JSON.stringify({ selected_components: ['api', 'web'] }),
+        },
+        { path: 'components/api/pom.xml', content: '<project/>' },
+        { path: 'tests/components/web/tests/hidden/bug-fix.test.ts', content: 'web test' },
+        { path: 'frontend/src/main.ts', content: 'export {};' },
+      ];
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(composed, { type: 'BUG_FIXING', frontendKind: 'typescript' });
+      const component = fixture.componentInstance;
+
+      expect(component.sampleAvailable()).toBe(true);
+      await component.loadSample();
+
+      const loaded = paths(component.draftFiles());
+      expect(loaded).toContain('components/api/pom.xml');
+      expect(loaded.some(path => path.startsWith('components/api/src/main/java/'))).toBe(true);
+      expect(loaded.some(path => path.startsWith('src/'))).toBe(false);
+      const grading =
+        component.draftFiles().find(file => file.path === 'tests/grading.yml')?.content ?? '';
+      expect(grading).toContain('- id: frontend');
+      const points = [...grading.matchAll(/^\s*points:\s*(\d+)/gm)].map(match => Number(match[1]));
+      expect(points.reduce((sum, value) => sum + value, 0)).toBe(100);
+    });
+
     it('does not offer the Java sample when the evaluation selects only the frontend, and says why', async () => {
       const composed = [
         {
