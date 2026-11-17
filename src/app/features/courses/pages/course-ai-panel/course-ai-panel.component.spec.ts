@@ -1006,6 +1006,19 @@ describe('CourseAiPanelComponent', () => {
       expect(text).not.toContain('SECRET');
       expect(item('TUTOR', root)).toBeNull();
     });
+
+    it('offersAKitStyledRetryThatReloadsTheFunctionStatus', () => {
+      const root = render([MY_KEY], [], undefined, [base]);
+      aiFunctions.error.set({ status: 500, message: 'boom' });
+      fixture.detectChanges();
+      aiFunctions.reload.mockClear();
+
+      const retry = root.querySelector<HTMLButtonElement>('.ai-status [role="alert"] button');
+      expect(retry?.textContent).toContain('Reintentar');
+      expect(retry?.classList).toContain('tpi-btn');
+      retry?.click();
+      expect(aiFunctions.reload).toHaveBeenCalledTimes(1);
+    });
   });
   describe('embedding use', () => {
     const mismatch = (params?: Record<string, unknown>): ApiError =>

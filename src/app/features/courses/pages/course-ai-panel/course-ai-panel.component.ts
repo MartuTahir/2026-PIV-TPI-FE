@@ -18,7 +18,7 @@ import { finalize, map, Observable, of, switchMap } from 'rxjs';
 
 import {
   GenericBadge,
-  GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
@@ -168,7 +168,7 @@ const LOCAL_EMBEDDINGS = 'onnx-local';
   imports: [
     CourseAiModelsComponent,
     GenericBadge,
-    GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     NgTemplateOutlet,
     PersonalKeyUseComponent,
