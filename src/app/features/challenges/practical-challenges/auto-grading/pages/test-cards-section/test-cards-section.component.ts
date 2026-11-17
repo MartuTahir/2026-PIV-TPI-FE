@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   Injector,
   afterNextRender,
   computed,
@@ -25,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
+import { TOAST_DURATION_MS } from '../../../../../../core/services/toast.service';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
@@ -74,6 +76,12 @@ import { TestTotalsComponent } from '../../ui/test-totals/test-totals.component'
 import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
 
 let nextSectionId = 0;
+
+/** The undo notice closes by itself like the platform toasts, after the same time. */
+export const UNDO_NOTICE_DURATION_MS = TOAST_DURATION_MS;
+
+/** What can hold the countdown of the undo notice. */
+type UndoCountdownHolder = 'pointer' | 'focus';
 
 /** Card field whose Sandbox errors an edit of each patch key clears. */
 const PATCH_FIELDS: Partial<Record<keyof TestCardPatch, CardServerErrorField>> = {
@@ -381,6 +389,34 @@ export class TestCardsSectionComponent {
 
   /** The action that Deshacer would undo now, or null when there is none. */
   readonly pendingUndo = computed<UndoEntry | null>(() => this.undoStack().at(-1) ?? null);
+
+  /** Pending close of the undo notice, or null while it waits or there is nothing to undo. */
+  private undoTimer: ReturnType<typeof setTimeout> | null = null;
+  /** When the running countdown started, to know what is left when it waits. */
+  private undoTimerStartedAt = 0;
+  /** Time the countdown has left when it starts or resumes. */
+  private undoRemainingMs = UNDO_NOTICE_DURATION_MS;
+  /** What is on the notice now, the pointer and/or the focus (WCAG 2.2.1: the countdown waits). */
+  private readonly undoCountdownHolders = new Set<UndoCountdownHolder>();
+
+  /**
+   * Like the platform toasts, the notice closes by itself: every new action to undo starts the
+   * countdown again, and closing it leaves nothing to undo.
+   */
+  private readonly undoCountdown = effect(() => {
+    const entry = this.pendingUndo();
+    untracked(() => {
+      this.clearUndoTimer();
+      this.undoRemainingMs = UNDO_NOTICE_DURATION_MS;
+      if (entry !== null && this.undoCountdownHolders.size === 0) {
+        this.startUndoTimer();
+      }
+    });
+  });
+
+  private readonly stopUndoCountdownOnDestroy = inject(DestroyRef).onDestroy(() =>
+    this.clearUndoTimer(),
+  );
 
   readonly undoText = computed(() => {
     this.i18n.lang();
@@ -699,6 +735,49 @@ export class TestCardsSectionComponent {
   /** Closes the notice: what it could undo is no longer offered. */
   dismissUndo(): void {
     this.undoStack.set([]);
+  }
+
+  /**
+   * Holds the countdown while the pointer or the focus is on the notice.
+   * @param holder what came onto the notice
+   */
+  holdUndoCountdown(holder: UndoCountdownHolder): void {
+    this.undoCountdownHolders.add(holder);
+    if (this.undoTimer !== null) {
+      this.undoRemainingMs = Math.max(
+        0,
+        this.undoRemainingMs - (Date.now() - this.undoTimerStartedAt),
+      );
+      this.clearUndoTimer();
+    }
+  }
+
+  /**
+   * Restarts the countdown with the time it had left once the pointer and the focus have left.
+   * @param holder what left the notice
+   */
+  releaseUndoCountdown(holder: UndoCountdownHolder): void {
+    if (!this.undoCountdownHolders.delete(holder) || this.undoCountdownHolders.size > 0) {
+      return;
+    }
+    if (this.pendingUndo() !== null) {
+      this.startUndoTimer();
+    }
+  }
+
+  private startUndoTimer(): void {
+    this.undoTimerStartedAt = Date.now();
+    this.undoTimer = setTimeout(() => {
+      this.undoTimer = null;
+      this.dismissUndo();
+    }, this.undoRemainingMs);
+  }
+
+  private clearUndoTimer(): void {
+    if (this.undoTimer !== null) {
+      clearTimeout(this.undoTimer);
+      this.undoTimer = null;
+    }
   }
 
   private markUndoBaseline(): void {

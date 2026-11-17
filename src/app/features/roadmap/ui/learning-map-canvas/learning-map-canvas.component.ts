@@ -125,6 +125,8 @@ export interface LearningMapUnit {
   readonly accent: RegionAccent;
   /** Every node of the unit in display order; the region's view decides which ones get a card. */
   readonly nodes: readonly LearningMapNode[];
+  /** Count of learning objectives, excluding system boundaries and recovery utilities. */
+  readonly countableNodeCount?: number;
   readonly parentId?: string | null;
   readonly depth?: number;
 }

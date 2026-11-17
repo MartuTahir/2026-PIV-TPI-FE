@@ -97,10 +97,15 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     expect(text(fixture)).not.toContain('Los pesos tienen que sumar 100');
   });
 
-  it('warns while the sum is 99,99', () => {
-    const fixture = render([row('a', 50), row('b', 49.99)]);
+  it('accepts three shares of 33,33 as 100, within the 0,05 tolerance', () => {
+    const fixture = render([row('a', 33.33), row('b', 33.33), row('c', 33.33)]);
 
-    expect(text(fixture)).toContain('Suma: 99,99 / 100');
+    expect(text(fixture)).not.toContain('Los pesos tienen que sumar 100');
+  });
+
+  it('warns while the sum is 99,9', () => {
+    const fixture = render([row('a', 50), row('b', 49.9)]);
+
     expect(text(fixture)).toContain('Los pesos tienen que sumar 100');
   });
 
@@ -109,6 +114,9 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     const editor = fixture.componentInstance;
 
     editor.weigh(0, '33.33');
+    expect(editor.criteria()[0].weight).toBe(33.33);
+
+    editor.weigh(0, '33,33');
     expect(editor.criteria()[0].weight).toBe(33.33);
 
     editor.weigh(0, '0');

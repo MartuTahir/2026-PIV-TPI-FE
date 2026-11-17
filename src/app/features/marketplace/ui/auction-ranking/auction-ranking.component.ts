@@ -18,6 +18,7 @@ import {
   AuctionRanking,
   StudentAuctionItem,
 } from '../../data-access/course-auctions-student.models';
+import { parseMarketDateTime } from '../../data-access/offer-publication';
 
 /** The student's own bid in an auction. */
 export interface OwnBidSummary {
@@ -334,7 +335,7 @@ export class AuctionRankingComponent {
   }
 
   protected dateText(placedAt: string): string {
-    return this.regionalFormat.dateTime(placedAt);
+    return this.regionalFormat.dateTime(parseMarketDateTime(placedAt));
   }
 
   protected format(amount: number): string {

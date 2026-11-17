@@ -92,6 +92,7 @@ import { ChatPanelRequestsComponent } from '../../ui/chat-panel-requests/chat-pa
 import { ChatBroadcastIconComponent } from '../../ui/chat-broadcast-icon/chat-broadcast-icon.component';
 import { ChatComposeListComponent } from '../../ui/chat-compose-list/chat-compose-list.component';
 import { ChatFirstMessageComponent } from '../../ui/chat-first-message/chat-first-message.component';
+import { ChatMuteToggleComponent } from '../../ui/chat-mute-toggle/chat-mute-toggle.component';
 import { PickablePerson } from '../../ui/chat-people-picker/chat-people-picker.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
@@ -124,6 +125,7 @@ interface PanelTabOption extends GenericSegmentedOption {
     ChatPanelRequestsComponent,
     ChatComposeListComponent,
     ChatFirstMessageComponent,
+    ChatMuteToggleComponent,
     ChatNotesComponent,
     ChatPanelListComponent,
     ChatPanelSearchResultsComponent,
@@ -414,6 +416,77 @@ export class ChatPanelPageComponent {
   readonly friendGroup = computed(() => {
     const target = this.state.target();
     return target?.kind === 'friend' ? target : null;
+  });
+
+  private readonly panelCoursePage = viewChild<CourseChannelPageComponent>('panelCoursePage');
+  private readonly panelDirectPage = viewChild<DirectConversationPageComponent>('panelDirectPage');
+
+  /** Conversation open in the dropdown panel (not the expanded overlay). */
+  readonly panelConversationTarget = computed(() => {
+    if (!this.state.isOpen() || this.expanded() || this.state.view() !== 'conversation') {
+      return null;
+    }
+    return this.state.target();
+  });
+
+  readonly panelIsDirectIndividual = computed(() => {
+    const target = this.panelConversationTarget();
+    if (target?.kind !== 'direct') return false;
+    return !this.panelDirectPage()?.isFriendGroup();
+  });
+
+  readonly panelSubheading = computed<string | null>(() => {
+    const target = this.panelConversationTarget();
+    this.i18n.lang();
+    const courseTyping = this.panelCoursePage()?.typingUserIds()?.length ?? 0;
+    const directTyping = this.panelDirectPage()?.typingUserIds()?.length ?? 0;
+    if (target?.kind === 'course') {
+      if (courseTyping > 0) {
+        return this.i18n.t('chat.receipt.typing');
+      }
+      const channelId = this.panelCoursePage()?.channelId() ?? null;
+      const count = channelId ? this.presence.countOf(channelId) : null;
+      if (!count?.available) return null;
+      const key =
+        count.online === 0
+          ? 'chat.presence.count.none'
+          : count.online === 1
+            ? 'chat.presence.count.one'
+            : 'chat.presence.count.many';
+      return this.i18n.t(key, { count: count.online });
+    }
+    if (target?.kind === 'friend') {
+      if (directTyping > 0) {
+        return this.i18n.t('chat.receipt.typing');
+      }
+      const count = this.presence.countOf(target.conversationId);
+      if (!count.available) return null;
+      const key =
+        count.online === 0
+          ? 'chat.presence.count.none'
+          : count.online === 1
+            ? 'chat.presence.count.one'
+            : 'chat.presence.count.many';
+      return this.i18n.t(key, { count: count.online });
+    }
+    if (this.panelIsDirectIndividual()) {
+      if (directTyping > 0) {
+        return this.i18n.t('chat.receipt.typing');
+      }
+      const status = this.panelDirectPage()?.peerPresence();
+      if (status === 'ONLINE') return this.i18n.t('chat.presence.online');
+      if (status === 'OFFLINE') return this.i18n.t('chat.presence.offline');
+      return null;
+    }
+    return null;
+  });
+
+  readonly panelPresenceDot = computed<boolean | null>(() => {
+    if (!this.panelIsDirectIndividual()) return null;
+    const status = this.panelDirectPage()?.peerPresence();
+    if (status === 'ONLINE') return true;
+    if (status === 'OFFLINE') return false;
+    return null;
   });
 
   /** Message of the group room a mention notification asked to show, if any (HU3/16). */
@@ -805,6 +878,14 @@ export class ChatPanelPageComponent {
    * Opens or closes the full-screen chat. The dropdown stays mounted while the dialog is open
    * (the dialog belongs to it) but is hidden; closing the dialog closes the dropdown too.
    */
+  /** Panel to open in the expanded conversation when expanding from a composer tool. */
+  readonly expandedOpenPoll = signal(false);
+
+  onExpandRequested(): void {
+    this.expandedOpenPoll.set(true);
+    this.setExpanded(true);
+  }
+
   setExpanded(open: boolean): void {
     this.expanded.set(open);
     this.expandedChange.emit(open);
@@ -812,6 +893,7 @@ export class ChatPanelPageComponent {
       this.hideDropdown();
       return;
     }
+    this.expandedOpenPoll.set(false);
     // The popover reuses one overlay pane for every opening, so the class that hid it has to go
     // now, or the dropdown would stay invisible the next time the chat button opens it.
     this.showDropdown();

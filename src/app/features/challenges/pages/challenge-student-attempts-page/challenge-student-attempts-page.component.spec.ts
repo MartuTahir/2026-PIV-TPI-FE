@@ -73,6 +73,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   const mockStudentAttemptsService = {
     getAttemptsResource: (): {
       value: Signal<CourseAttemptsPage | undefined>;
+      hasValue: () => boolean;
       error: typeof mockAttemptsError;
       isLoading: typeof mockAttemptsLoading;
       reload: () => void;
@@ -82,6 +83,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
         const items = mockAttempts();
         return items === undefined ? undefined : { items, totalElements: null };
       }),
+      hasValue: () => mockAttempts() !== undefined && mockAttemptsError() === undefined,
       error: mockAttemptsError,
       isLoading: mockAttemptsLoading,
       reload: (): void => {
@@ -102,11 +104,13 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   const mockChallengesService = {
     getChallengeVersionsResource: (): {
       value: typeof mockVersions;
+      hasValue: () => boolean;
       error: typeof mockVersionsError;
       isLoading: typeof mockVersionsLoading;
       reload: typeof reloadVersions;
     } => ({
       value: mockVersions,
+      hasValue: () => mockVersions() !== undefined && mockVersionsError() === undefined,
       error: mockVersionsError,
       isLoading: mockVersionsLoading,
       reload: reloadVersions,

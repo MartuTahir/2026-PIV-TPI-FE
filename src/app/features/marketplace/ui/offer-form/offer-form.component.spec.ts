@@ -527,6 +527,49 @@ describe('OfferFormComponent', () => {
     });
   });
 
+  describe('preview effect line: singular and plural', () => {
+    const lifeCases: readonly (readonly [string, string])[] = [
+      ['1', 'Restaura +1 vida para desafíos'],
+      ['3', 'Restaura +3 vidas para desafíos'],
+    ];
+    for (const [lives, text] of lifeCases) {
+      it(`writes a life offer of ${lives} as "${text}"`, () => {
+        component.itemType.set('LIFE');
+        component.livesGranted.set(lives);
+
+        expect(component.previewEffectSummary()).toBe(text);
+      });
+    }
+
+    const shieldCases: readonly (readonly [string, string])[] = [
+      ['1', 'Absorbe hasta 1 fallo de pruebas'],
+      ['2', 'Absorbe hasta 2 fallos de pruebas'],
+    ];
+    for (const [charges, text] of shieldCases) {
+      it(`writes a shield of ${charges} charge(s) as "${text}"`, () => {
+        component.itemType.set('SHIELD');
+        component.charges.set(charges);
+
+        expect(component.previewEffectSummary()).toBe(text);
+      });
+    }
+
+    const attemptCases: readonly (readonly [string, string])[] = [
+      ['1', '(1 intento)'],
+      ['3', '(3 intentos)'],
+    ];
+    for (const [attempts, text] of attemptCases) {
+      it(`writes a per-exam boost of ${attempts} attempt(s) as "${text}"`, () => {
+        component.itemType.set('BOOST_XP');
+        component.multiplier.set('2');
+        component.boostMode.set('PER_EXAM');
+        component.attempts.set(attempts);
+
+        expect(component.previewEffectSummary()).toContain(text);
+      });
+    }
+  });
+
   describe('unsaved changes tracking (US-11556)', () => {
     const loaded: CourseCatalogManageOffer = {
       id: 7,

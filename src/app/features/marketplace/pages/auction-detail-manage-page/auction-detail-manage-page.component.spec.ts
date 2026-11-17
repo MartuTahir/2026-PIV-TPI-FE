@@ -461,10 +461,18 @@ describe('AuctionDetailManagePageComponent', () => {
 
       vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
       TestBed.tick();
+      // The two reads run in parallel: the detail lands first and the bids a moment later.
+      const bids = http.expectOne(request => request.url === BIDS_URL);
       http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, best_bid: 300 });
-      http
-        .expectOne(request => request.url === BIDS_URL)
-        .flush(page([bid(2, 300, 'WINNING'), bid(1, 260, 'ACTIVE')]));
+      // Let the detail land alone (whenStable would wait for the pending bids).
+      await new Promise(resolve => setTimeout(resolve));
+      TestBed.tick();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.detail.isLoading()).toBe(false);
+      expect(root.querySelector('.stats > div:first-child')?.getAttribute('data-flash')).toBe(
+        'true',
+      );
+      bids.flush(page([bid(2, 300, 'WINNING'), bid(1, 260, 'ACTIVE')]));
       await settle();
 
       expect(root.querySelector('.stats > div:first-child')?.getAttribute('data-flash')).toBe(
@@ -475,6 +483,47 @@ describe('AuctionDetailManagePageComponent', () => {
       expect(rows[0].getAttribute('data-row-tone')).toBe('primary');
       expect(rows[0].textContent).toContain('Puja nueva');
       expect(rows[1].getAttribute('data-row-tone')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops reading the detail and the bids once the auction no longer changes', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await render();
+      http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'CLOSED', version: 5 });
+      await settle();
+
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS * 3);
+      TestBed.tick();
+
+      http.expectNone(DETAIL_URL);
+      http.expectNone(request => request.url === BIDS_URL);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('locks the actions on a reload of the professor once a background read landed', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await render();
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      await settle();
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+      TestBed.tick();
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
+      await settle();
+
+      // A reload that is not a background tick (the retry of the page) locks them again.
+      fixture.componentInstance.detail.reload();
+      TestBed.tick();
+      expect(fixture.componentInstance.locked()).toBe(true);
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      await settle();
+      expect(fixture.componentInstance.locked()).toBe(false);
     } finally {
       vi.useRealTimers();
     }

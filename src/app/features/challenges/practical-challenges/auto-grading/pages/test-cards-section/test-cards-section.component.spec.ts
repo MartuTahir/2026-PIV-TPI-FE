@@ -172,7 +172,7 @@ describe('TestCardsSectionComponent', () => {
     expect(host.textContent).not.toContain('movida a la posición');
   });
 
-  it('gives every card the same weight when splitting evenly, and shows what each is worth', async () => {
+  it('gives every card the same weight when splitting evenly, and shows the same number as its percentage', async () => {
     await loadProfiles();
     store.addCard('methods', 'Uno');
     store.addCard('methods', 'Dos');
@@ -183,7 +183,12 @@ describe('TestCardsSectionComponent', () => {
 
     fixture.detectChanges();
 
-    expect(store.cards().map(card => card.points)).toEqual([1, 1, 1]);
+    expect(store.cards().map(card => card.points)).toEqual([33.33, 33.33, 33.33]);
+    const weights = Array.from(
+      host.querySelectorAll<HTMLInputElement>('.field-weight-input input'),
+      input => input.value,
+    );
+    expect(weights).toEqual(['33.33', '33.33', '33.33']);
     const percentages = Array.from(
       host.querySelectorAll('[data-testid="points-percentage"]'),
       element => element.textContent?.trim(),

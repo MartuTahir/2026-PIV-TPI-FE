@@ -1,5 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { switchMap } from 'rxjs';
@@ -27,7 +36,7 @@ import { pollEvery } from '../../../../core/utils/poll-every';
 import { statusView } from '../../../../core/ui/status/status-tone';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
-import { AUCTION_DETAIL_POLL_MS } from '../../data-access/auction-live-refresh';
+import { AUCTION_DETAIL_POLL_MS, auctionIsSettled } from '../../data-access/auction-live-refresh';
 import { FlashValue, createMarketChangeFlash } from '../../data-access/market-change-flash';
 import {
   formatAuctionDateTime,
@@ -332,7 +341,7 @@ function isPendingBidsConflict(error: unknown): boolean {
                   [title]="'marketplace.professor.auctions.bids.error' | t"
                   [live]="false"
                 >
-                  <generic-button variant="ghost" size="sm" (click)="bids.reload()">
+                  <generic-button variant="ghost" size="sm" (click)="reloadBids()">
                     {{ 'marketplace.professor.auctions.bids.retry' | t }}
                   </generic-button>
                 </generic-callout>
@@ -576,10 +585,17 @@ export class AuctionDetailManagePageComponent {
     () => this.busy() || (this.detail.isLoading() && !this.backgroundRead()),
   );
   /**
-   * True from a background read until the next command: that read does not change what the
-   * professor may do, so it does not lock the actions while it runs.
+   * True only while a background read of the detail runs: that read does not change what the
+   * professor may do, so it does not lock the actions. Any other reload (a command, a retry) locks
+   * them as before.
    */
   private readonly backgroundRead = signal(false);
+  /**
+   * The bids on screen came from a background read. Kept apart from `backgroundRead`, which ends as
+   * soon as the detail lands: the two reads run in parallel and the bids may land later. It is only
+   * cleared by a read the professor asked for (a command, the retry of the bids).
+   */
+  private readonly bidsBackgroundRead = signal(false);
 
   /** What a background read may change in the summary: the best bid and the status. */
   protected readonly changeFlash = createMarketChangeFlash<'bid' | 'status'>({
@@ -601,7 +617,7 @@ export class AuctionDetailManagePageComponent {
    */
   protected readonly newBids = createMarketChangeFlash<string>({
     scope: () => `${this.courseId()}/${this.auctionId()}`,
-    fromBackground: () => this.backgroundRead(),
+    fromBackground: () => this.bidsBackgroundRead(),
     includeAdded: true,
     holdMs: NEW_BID_MARK_MS,
     snapshot: () => {
@@ -612,20 +628,36 @@ export class AuctionDetailManagePageComponent {
   });
 
   constructor() {
+    // The background read landed (or failed): the next reload is someone else's and locks again.
+    effect(() => {
+      if (!this.detail.isLoading()) untracked(() => this.backgroundRead.set(false));
+    });
+
     // Students keep bidding and the auction may end while the professor looks at it: the detail
-    // and the bids are read again in the background. A tick is skipped while a command runs or a
-    // read is still in flight.
+    // and the bids are read again in the background. A tick is skipped while a command runs, while
+    // a read is still in flight and once the auction is in a state that no longer changes.
     pollEvery(
       () => {
         this.backgroundRead.set(true);
+        this.bidsBackgroundRead.set(true);
         this.detail.reload();
         this.bids.reload();
       },
       {
         intervalMs: AUCTION_DETAIL_POLL_MS,
-        isBusy: () => this.busy() || this.detail.isLoading() || this.bids.isLoading(),
+        isBusy: () =>
+          auctionIsSettled(this.auction()?.status) ||
+          this.busy() ||
+          this.detail.isLoading() ||
+          this.bids.isLoading(),
       },
     );
+  }
+
+  /** The retry of the bids table: a read the professor asked for, so nothing in it is marked. */
+  reloadBids(): void {
+    this.bidsBackgroundRead.set(false);
+    this.bids.reload();
   }
 
   readonly closeOpen = signal(false);
@@ -640,6 +672,7 @@ export class AuctionDetailManagePageComponent {
     if (auction?.status !== 'OPEN' || this.readOnly() || this.locked()) return;
     this.busy.set(true);
     this.backgroundRead.set(false);
+    this.bidsBackgroundRead.set(false);
     this.closing.set(true);
     const course = this.courseId();
     this.service
@@ -697,6 +730,7 @@ export class AuctionDetailManagePageComponent {
     const draft = auction.status === 'DRAFT';
     this.busy.set(true);
     this.backgroundRead.set(false);
+    this.bidsBackgroundRead.set(false);
     const course = this.courseId();
     // `/detail` may come without the version: it is read from `GET /{id}` first, never guessed.
     this.service

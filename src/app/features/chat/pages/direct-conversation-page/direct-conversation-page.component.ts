@@ -110,6 +110,7 @@ const PRESENCE_OWNER = 'direct-conversation';
       [audioError]="audioError()"
       (sendAudio)="sendAudio($event)"
       (loadAudio)="audioPlayback.load($event)"
+      (soundEffect)="sendSoundEffect($event)"
       (send)="send($event)"
       (reply)="startReply($event)"
       (replyCancel)="cancelReply()"
@@ -581,6 +582,10 @@ export class DirectConversationPageComponent {
     }
     this.sendError.set(null);
     this.channelState.sendMessage(actorId, text);
+  }
+
+  sendSoundEffect(soundId: string): void {
+    this.channelState.sendSoundEffect(soundId);
   }
 
   /**

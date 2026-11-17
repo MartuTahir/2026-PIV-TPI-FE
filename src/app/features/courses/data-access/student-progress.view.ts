@@ -151,9 +151,10 @@ export function roadmapProgress(progress: Progress | null | undefined): RoadmapP
   if (!progress) {
     return null;
   }
-  const totalNodes = progress.nodes.length;
-  const completedNodes = progress.nodes.filter(node => node.status === 'completed').length;
-  const lockedNodes = progress.nodes.filter(node => node.status === 'locked').length;
+  const countableNodes = progress.nodes.filter(node => node.completionCountable !== false);
+  const totalNodes = countableNodes.length;
+  const completedNodes = countableNodes.filter(node => node.status === 'completed').length;
+  const lockedNodes = countableNodes.filter(node => node.status === 'locked').length;
   return {
     xpTotal: progress.xpTotal,
     currentStreak: progress.currentStreak,

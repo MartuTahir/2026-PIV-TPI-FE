@@ -199,6 +199,11 @@ export interface AiRequestEventDetail {
   readonly contextDigest?: string;
   /** The agent turn this request belongs to. */
   readonly turnId?: string;
+  /**
+   * A later step of an agent turn: it carries no text of the student, who asked in the first request of the
+   * turn. Absent (false) for the question itself and for every request recorded before this field existed.
+   */
+  readonly continuation?: boolean;
 }
 
 /** `AI_RESPONSE` — the tutor's answer, with its state and model metadata. */
@@ -382,6 +387,10 @@ export interface AiToolCallEventDetail {
   readonly command?: string;
   readonly linesAdded?: number;
   readonly linesRemoved?: number;
+  /** Unified diff of an edit, or the content of a created file (secrets redacted). */
+  readonly patch?: string;
+  /** The stored diff was cut at the limit, so it is not the whole edit. */
+  readonly patchTruncated?: boolean;
   readonly allowed?: boolean;
   readonly turnId?: string;
   readonly toolCallId?: string;
@@ -1007,6 +1016,7 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         message: asString(record['message']),
         contextDigest: asString(record['contextDigest']),
         turnId: asString(record['turnId']),
+        continuation: asBoolean(record['continuation']),
       };
     case 'AI_RESPONSE':
       return {
@@ -1153,6 +1163,8 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         command: asString(record['command']),
         linesAdded: asNumber(record['linesAdded']),
         linesRemoved: asNumber(record['linesRemoved']),
+        patch: asString(record['patch']),
+        patchTruncated: asBoolean(record['patchTruncated']),
         allowed: asBoolean(record['allowed']),
         turnId: asString(record['turnId']),
         toolCallId: asString(record['toolCallId']),

@@ -8,8 +8,10 @@ import {
   awaitsManualCorrection,
   canRetryLifeOutcome,
   isLifeOutcomeConfirmed,
+  lifeOutcomePendingBodyKey,
   parseAttemptLifeOutcome,
 } from './attempt-life-outcome.models';
+import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { AttemptLifeOutcomeService } from './attempt-life-outcome.service';
 
 describe('awaitsManualCorrection (#2433)', () => {
@@ -50,6 +52,7 @@ describe('parseAttemptLifeOutcome', () => {
       kind: 'pending',
       attemptId: 'att-1',
       status: 'PENDING',
+      pendingReason: null,
       lifeDelta: null,
       reason: 'HOLD_IN_FLIGHT',
       resultRevision: 1,
@@ -57,6 +60,27 @@ describe('parseAttemptLifeOutcome', () => {
     });
     expect(isLifeOutcomeConfirmed(state)).toBe(false);
     expect(canRetryLifeOutcome(state)).toBe(true);
+    expect(lifeOutcomePendingBodyKey(state)).toBe('practicalReview.states.lifePending.body');
+  });
+
+  it('parses pending_reason values from Motor AttemptLifeOutcomePendingReason', () => {
+    for (const reason of ['AWAITING_MANUAL_CORRECTION', 'RESULTS_HIDDEN', 'NOT_SETTLED'] as const) {
+      const state = parseAttemptLifeOutcome({
+        attempt_id: 'att-1',
+        status: 'PENDING',
+        pending_reason: reason,
+        life_delta: null,
+        result_revision: null,
+      });
+      expect(state).toMatchObject({
+        kind: 'pending',
+        status: 'PENDING',
+        pendingReason: reason,
+      });
+      expect(lifeOutcomePendingBodyKey(state)).toBe(
+        `practicalReview.states.lifePending.reasons.${reason}`,
+      );
+    }
   });
 
   it('confirms CONFIRMED_NO_LOSS with zero delta (e.g. FAILED without hold or rewards_suppressed)', () => {
@@ -88,12 +112,12 @@ describe('parseAttemptLifeOutcome', () => {
 
   it('confirms CONFIRMED_LOSS with negative delta', () => {
     const state = parseAttemptLifeOutcome({
-      attemptId: 'att-3',
+      attempt_id: 'att-3',
       status: 'CONFIRMED_LOSS',
-      lifeDelta: -1,
+      life_delta: -1,
       reason: 'ATTEMPT_FAILED',
-      resultRevision: 1,
-      confirmedAt: '2026-04-19T12:05:00Z',
+      result_revision: 1,
+      confirmed_at: '2026-04-19T12:05:00Z',
     });
 
     expect(state).toEqual({
@@ -117,20 +141,15 @@ describe('parseAttemptLifeOutcome', () => {
     }
   });
 
-  it('accepts the camelCase shape the case-converter interceptor delivers as well as the wire snake_case', () => {
-    const camel = parseAttemptLifeOutcome({
-      attemptId: 'att-1',
-      status: 'CONFIRMED_LOSS',
-      lifeDelta: -1,
-      resultRevision: 3,
-    });
-    const snake = parseAttemptLifeOutcome({
-      attempt_id: 'att-1',
-      status: 'CONFIRMED_LOSS',
-      life_delta: -1,
-      result_revision: 3,
-    });
-    expect(camel).toEqual(snake);
+  it('accepts snake_case only and rejects camelCase-only payloads', () => {
+    expect(
+      parseAttemptLifeOutcome({
+        attemptId: 'att-1',
+        status: 'CONFIRMED_LOSS',
+        lifeDelta: -1,
+        resultRevision: 3,
+      }),
+    ).toEqual({ kind: 'rejected', reason: 'invalid-payload', retryable: false });
   });
 
   it('shows UNVERIFIED (historical closure) as a final result with no lives data', () => {
@@ -228,6 +247,7 @@ describe('AttemptLifeOutcomeService', () => {
     const promise = firstValueFrom(service.resolve('att-1', { retryDelaysMs: [0, 200] }));
 
     const first = httpMock.expectOne('/api/engine-challenge/attempts/att-1/life-outcome');
+    expect(first.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
     first.flush({
       attempt_id: 'att-1',
       status: 'PENDING',
@@ -352,5 +372,25 @@ describe('AttemptLifeOutcomeService', () => {
       .expectOne('/api/engine-challenge/attempts/att-409/life-outcome')
       .flush('Conflict', { status: 409, statusText: 'Conflict' });
     expect(await conflictPromise).toEqual({ kind: 'error', statusCode: 409, retryable: true });
+  });
+
+  it('stops polling immediately when pending_reason is AWAITING_MANUAL_CORRECTION or RESULTS_HIDDEN', async () => {
+    const promise = firstValueFrom(service.resolve('att-manual', { retryDelaysMs: [0, 200] }));
+
+    httpMock.expectOne('/api/engine-challenge/attempts/att-manual/life-outcome').flush({
+      attempt_id: 'att-manual',
+      status: 'PENDING',
+      pending_reason: 'AWAITING_MANUAL_CORRECTION',
+      life_delta: null,
+      reason: null,
+      result_revision: null,
+      confirmed_at: null,
+    });
+
+    const result = await promise;
+    expect(result).toMatchObject({
+      kind: 'pending',
+      pendingReason: 'AWAITING_MANUAL_CORRECTION',
+    });
   });
 });

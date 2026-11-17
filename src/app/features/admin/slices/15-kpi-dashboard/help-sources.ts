@@ -28,6 +28,16 @@ const OWNER = 'defined by Joaquín Cortez (Group 06, Backoffice), 2026-10-21, re
 const ANONYMITY_OWNER =
   'anonymity wording defined by Damián Baigorria (Group 06, Backoffice), 2026-10-28';
 
+/** Backend NPS calculation and privacy rules for counts, PAR-18 threshold, and platform rollup. */
+const NPS_BE =
+  'tpi-backoffice@7ca6bb96aa:src/main/java/ar/edu/utn/frc/tup/p4/reporting/services/kpi';
+
+/** Frontend NPS model and chart points builder. */
+const NPS_FE = '2026-PIV-TPI-FE@1c0dc17687:src/app/features/admin/slices/15-kpi-dashboard';
+
+/** Approval record for the NPS distribution help text. */
+const NPS_OWNER = 'defined by Luciano Paz (Group 06, Architect), 2026-11-16';
+
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
  * nothing here travels in the bundle. The type asks for one entry per topic of
@@ -47,4 +57,13 @@ export const KPI_DASHBOARD_HELP_SOURCES: Readonly<
     ANONYMITY_OWNER,
   ],
   starDistribution: [`${CSAT_DOC} (L104)`, `${PAGE_HTML} (L155-176)`, OWNER],
+  npsDistribution: [
+    `${NPS_BE}/NpsCounts.java (L41-66)`,
+    `${NPS_BE}/CsatKpiCalculator.java (L58-72, L143-165)`,
+    `${NPS_BE}/PlatformCsatAggregator.java (L39-56)`,
+    `${NPS_FE}/data-access/csat-kpi.models.ts (L32-50)`,
+    `${NPS_FE}/pages/kpi-dashboard-page/kpi-dashboard-page.component.ts (L69-73, L212-238)`,
+    `${NPS_FE}/pages/kpi-dashboard-page/kpi-dashboard-page.component.html (L211-224)`,
+    NPS_OWNER,
+  ],
 };

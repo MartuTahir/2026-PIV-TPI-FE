@@ -186,6 +186,8 @@ export class LlmFunctionCardComponent {
   readonly modeLoading = input(false);
   /** The mode is being saved. */
   readonly modeBusy = input(false);
+  /** The person cannot change the mode (no `llm.catalog.write`): the selector is disabled and says why. */
+  readonly modeReadOnly = input(false);
   /** The handle was used with the keyboard: the panel moves the card one place. */
   readonly modeChange = output<FunctionModeValue>();
   readonly moveRequested = output<-1 | 1>();
@@ -320,6 +322,18 @@ export class LlmFunctionCardComponent {
           label: this.i18n.t(`admin.llm.functions.mode.${value}`),
         }))
       : [];
+  });
+
+  /**
+   * "Only with the teacher's key" never serves the IDE assistant (the teacher's key does not apply
+   * to it), so on the tutor and the code agent it switches the assistant off for every course.
+   */
+  readonly teacherKeyOnlyWarning = computed(() => {
+    const current = this.mode();
+    return (
+      current?.mode === 'TEACHER_KEY_ONLY' &&
+      (current.function === 'tutor' || current.function === 'code_agent')
+    );
   });
 
   onModePick(value: string): void {

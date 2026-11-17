@@ -47,6 +47,7 @@ import {
   sameCopy,
   workingCopyOf,
 } from '../../data-access/grading-feedback.rules';
+import { feedbackLanguageNote, nonBlank } from '../../data-access/feedback-language';
 
 /** What the editor asks the page to do: save the texts and, optionally, publish right after. */
 export interface GradingFeedbackSave {
@@ -192,9 +193,30 @@ interface ServerCopy {
             </h3>
             <dl class="criteria">
               @for (row of criteriaRows(); track row.criterionId) {
-                <div>
+                <div class="criterion-item">
                   <dt>{{ row.label }}</dt>
-                  <dd class="preserve">{{ row.feedback }}</dd>
+                  @if (row.description; as description) {
+                    <dd class="criterion-section">
+                      <span class="criterion-section-title">
+                        {{ 'practicalReview.resultBreakdown.whatIsEvaluated' | t }}
+                      </span>
+                      <p class="preserve">{{ description }}</p>
+                    </dd>
+                  }
+                  <dd class="criterion-feedback">
+                    <p class="preserve">{{ row.feedback }}</p>
+                    @if (row.languageNote; as langNote) {
+                      <p class="muted language-note">{{ langNote }}</p>
+                    }
+                  </dd>
+                  @if (row.scoringGuidance; as guidance) {
+                    <dd class="criterion-section">
+                      <span class="criterion-section-title">
+                        {{ 'practicalReview.resultBreakdown.howToScoreMore' | t }}
+                      </span>
+                      <p class="preserve">{{ guidance }}</p>
+                    </dd>
+                  }
                 </div>
               }
             </dl>
@@ -379,7 +401,9 @@ export class GradingFeedbackComponent {
   /** Published feedback and the caller's draft; a student always receives a null draft. */
   readonly view = input.required<GradingFeedbackView>();
   /** Public criteria of the attempt, to show and pick human-readable labels. */
-  readonly criteria = input<readonly { criterionId: string; label: string }[]>([]);
+  readonly criteria = input<
+    readonly { criterionId: string; label: string; description?: string | null }[]
+  >([]);
   readonly editable = input(false);
   /**
    * Whether the explanation of each criterion is listed here. The page turns it off when the
@@ -471,13 +495,17 @@ export class GradingFeedbackComponent {
     const summary = this.source().summary.trim();
     return summary && !isFixedPlanSummary(summary) ? summary : null;
   });
-  readonly criteriaRows = computed(() =>
-    this.source().criteria.map(criterion => ({
+  readonly criteriaRows = computed(() => {
+    const langNote = feedbackLanguageNote(this.i18n, this.source().language);
+    return this.source().criteria.map(criterion => ({
       criterionId: criterion.criterionId,
       label: this.labelOf(criterion.criterionId),
+      description: this.descriptionOf(criterion.criterionId),
       feedback: criterion.feedback,
-    })),
-  );
+      scoringGuidance: nonBlank(criterion.scoringGuidance),
+      languageNote: langNote,
+    }));
+  });
   readonly comments = computed(() =>
     this.source().comments.filter(comment => !this.removed().includes(comment.commentId)),
   );
@@ -522,6 +550,11 @@ export class GradingFeedbackComponent {
   labelOf(criterionId: string): string {
     const found = this.criteria().find(criterion => criterion.criterionId === criterionId);
     return found?.label ?? criterionId;
+  }
+
+  private descriptionOf(criterionId: string): string | null {
+    const found = this.criteria().find(criterion => criterion.criterionId === criterionId);
+    return nonBlank(found?.description);
   }
 
   positionOf(comment: { path: string; startLine: number; endLine: number }): string {

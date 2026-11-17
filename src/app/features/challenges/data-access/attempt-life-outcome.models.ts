@@ -1,20 +1,26 @@
 export type MotorLifeOutcomeStatus =
   'PENDING' | 'CONFIRMED_NO_LOSS' | 'CONFIRMED_LOSS' | 'UNVERIFIED';
 
+export type AttemptLifeOutcomePendingReason =
+  'AWAITING_MANUAL_CORRECTION' | 'RESULTS_HIDDEN' | 'NOT_SETTLED';
+
+const PENDING_REASONS: ReadonlySet<string> = new Set<AttemptLifeOutcomePendingReason>([
+  'AWAITING_MANUAL_CORRECTION',
+  'RESULTS_HIDDEN',
+  'NOT_SETTLED',
+]);
+
 /**
- * Motor sends snake_case, but the case-converter interceptor hands the service camelCase, so both
- * spellings reach the parser (camelCase in the app, snake_case in raw payloads and unit specs).
+ * Motor `/attempts/{attemptId}/life-outcome` wire payload (`snake_case` only; the service sets
+ * `SKIP_CASE_CONVERSION`).
  */
 export interface AttemptLifeOutcomeDto {
-  readonly attemptId?: string;
   readonly attempt_id?: string;
   readonly status?: unknown;
-  readonly lifeDelta?: number | null;
+  readonly pending_reason?: unknown;
   readonly life_delta?: number | null;
   readonly reason?: string | null;
-  readonly resultRevision?: number | null;
   readonly result_revision?: number | null;
-  readonly confirmedAt?: string | null;
   readonly confirmed_at?: string | null;
 }
 
@@ -34,6 +40,7 @@ export interface PendingAttemptLifeOutcome {
   readonly kind: 'pending';
   readonly attemptId: string;
   readonly status: 'PENDING';
+  readonly pendingReason: AttemptLifeOutcomePendingReason | null;
   readonly lifeDelta: number | null;
   readonly reason: string | null;
   readonly resultRevision: number | null;
@@ -64,7 +71,7 @@ export interface UnavailableAttemptLifeOutcome {
 export interface ErrorAttemptLifeOutcome {
   readonly kind: 'error';
   readonly statusCode: number | null;
-  readonly retryable: true;
+  readonly retryable: boolean;
 }
 
 export interface TimeoutAttemptLifeOutcome {
@@ -145,7 +152,7 @@ export function parseAttemptLifeOutcome(
     return { kind: 'rejected', reason: 'invalid-payload', retryable: false };
   }
 
-  const rawAttemptId = readOptionalString(record['attemptId'] ?? record['attempt_id']);
+  const rawAttemptId = readOptionalString(record['attempt_id']);
   const expectedAttemptId = readOptionalString(options.expectedAttemptId);
   if (rawAttemptId === undefined) {
     return { kind: 'rejected', reason: 'invalid-payload', retryable: false };
@@ -164,14 +171,14 @@ export function parseAttemptLifeOutcome(
     return { kind: 'rejected', reason: 'unknown-status', retryable: false };
   }
 
-  const lifeDelta = readOptionalFiniteNumber(record['lifeDelta'] ?? record['life_delta']);
+  const rawPendingReason = readOptionalString(record['pending_reason']);
+  const lifeDelta = readOptionalFiniteNumber(record['life_delta']);
   const reason = readOptionalString(record['reason']);
-  const resultRevision = readOptionalIntegerRevision(
-    record['resultRevision'] ?? record['result_revision'],
-  );
-  const confirmedAt = readOptionalString(record['confirmedAt'] ?? record['confirmed_at']);
+  const resultRevision = readOptionalIntegerRevision(record['result_revision']);
+  const confirmedAt = readOptionalString(record['confirmed_at']);
 
   if (
+    rawPendingReason === undefined ||
     lifeDelta === undefined ||
     reason === undefined ||
     resultRevision === undefined ||
@@ -180,11 +187,17 @@ export function parseAttemptLifeOutcome(
     return { kind: 'rejected', reason: 'invalid-payload', retryable: false };
   }
 
+  const pendingReason =
+    rawPendingReason && PENDING_REASONS.has(rawPendingReason)
+      ? (rawPendingReason as AttemptLifeOutcomePendingReason)
+      : null;
+
   if (status === 'PENDING') {
     return {
       kind: 'pending',
       attemptId,
       status: 'PENDING',
+      pendingReason,
       lifeDelta,
       reason,
       resultRevision,
@@ -295,4 +308,18 @@ export function awaitsManualCorrection(
   attemptId: string,
 ): boolean {
   return result?.attemptId === attemptId && result.status === 'UNDER_REVIEW';
+}
+
+/**
+ * Returns the i18n key for the pending life-outcome explanation, using Motor's `pending_reason`
+ * when present (`AWAITING_MANUAL_CORRECTION`, `RESULTS_HIDDEN`, `NOT_SETTLED`) and falling back to
+ * the generic pending body otherwise.
+ */
+export function lifeOutcomePendingBodyKey(
+  state: AttemptLifeOutcomeState | null | undefined,
+): string {
+  if (state?.kind === 'pending' && state.pendingReason) {
+    return `practicalReview.states.lifePending.reasons.${state.pendingReason}`;
+  }
+  return 'practicalReview.states.lifePending.body';
 }

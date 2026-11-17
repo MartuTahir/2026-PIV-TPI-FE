@@ -57,7 +57,7 @@ describe('shared market header', () => {
     fixture.componentRef.setInput('showInventory', showInventory);
     fixture.detectChanges();
     http
-      .expectOne('/api/course/course-cohorts/me?page=0&size=100')
+      .expectOne('/api/course/course-cohorts/me?page=0&size=100&status=ACTIVE')
       .flush({ content: [], totalPages: 1 });
     if (showInventory) {
       const request = http.expectOne(ACCOUNT_URL);
