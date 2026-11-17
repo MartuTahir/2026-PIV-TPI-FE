@@ -50,6 +50,7 @@ export class AssistantKeyCoursesComponent {
   }
 
   private linesOf(course: AssistantKeyCourseRow): CourseKeyLine[] {
+    if (course.byokAvailable === false) return this.unavailableLines(course);
     const byLevel = LEVELS.map(assistance => {
       const level = course.levels.find(item => item.assistance === assistance);
       return { assistance, ...this.describe(course, level) };
@@ -63,6 +64,33 @@ export class AssistantKeyCoursesComponent {
       : byLevel.map(item => ({ level: item.assistance, text: item.text, reasons: item.reasons }));
   }
 
+  /**
+   * A course where no key of the student can be used: one line that says so, why (what the teacher
+   * configured or what each level lacks) and, if the mode in force differs from the configured one,
+   * which one rules today.
+   */
+  private unavailableLines(course: AssistantKeyCourseRow): CourseKeyLine[] {
+    const configured = course.configuredPracticeMode ?? course.practiceMode;
+    const reasons: string[] = [];
+    if (configured === 'SYSTEM_ONLY') {
+      reasons.push(this.i18n.t(`${ROOT}.unavailable.configuredSystemOnly`));
+    } else {
+      const motives = new Set(
+        course.levels.flatMap(level => (level.unavailableReason ? [level.unavailableReason] : [])),
+      );
+      for (const motive of motives) reasons.push(this.i18n.t(`${ROOT}.none.${motive}`));
+    }
+    if (configured !== course.practiceMode) {
+      reasons.push(
+        this.i18n.t(`${ROOT}.unavailable.modeOverridden`, {
+          configured: this.i18n.t(`${ROOT}.modes.${configured}`),
+          effective: this.i18n.t(`${ROOT}.modes.${course.practiceMode}`),
+        }),
+      );
+    }
+    return [{ level: null, text: this.i18n.t(`${ROOT}.unavailable.text`), reasons }];
+  }
+
   private describe(
     course: AssistantKeyCourseRow,
     level: AssistantKeyCourseRow['levels'][number] | undefined,
@@ -72,6 +100,9 @@ export class AssistantKeyCoursesComponent {
     const reasons = level.skippedKeys.map(skipped =>
       this.i18n.t(`${ROOT}.skipped.${skipped.reason}`, { provider: label(skipped.provider) }),
     );
+    if (level.byokApplicable === false && level.source !== 'NONE' && level.unavailableReason) {
+      reasons.push(this.i18n.t(`${ROOT}.none.${level.unavailableReason}`));
+    }
     switch (level.source) {
       case 'STUDENT_PRIMARY':
         return {

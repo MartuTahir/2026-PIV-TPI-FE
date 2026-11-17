@@ -879,7 +879,10 @@ describe('LlmFunctionCardComponent', () => {
 });
 
 describe('LlmFunctionCardComponent platform mode', () => {
-  const modeOf = (fn: 'tutor' | 'moderator', mode = 'ORGANIZATION'): FunctionMode => ({
+  const modeOf = (
+    fn: 'tutor' | 'code_agent' | 'moderator',
+    mode = 'ORGANIZATION',
+  ): FunctionMode => ({
     function: fn,
     mode: mode as FunctionModeValue,
     updatedAt: null,
@@ -928,6 +931,37 @@ describe('LlmFunctionCardComponent platform mode', () => {
     card.onModePick('OFF');
     card.onModePick('nope');
     expect(emitted).toEqual(['OFF']);
+  });
+
+  for (const [key, fn] of [
+    ['TUTOR', 'tutor'],
+    ['CODE_AGENT', 'code_agent'],
+  ] as const) {
+    it('warnsThatTheIdeAssistantGoesOffWhenTeacherKeyOnlyIsOn_' + key, () => {
+      const fixture = create(key, { mode: modeOf(fn, 'TEACHER_KEY_ONLY') });
+      const warning = (fixture.nativeElement as HTMLElement).querySelector('.mode-warning');
+
+      expect(warning?.textContent).toContain('El asistente del IDE quedará no disponible');
+      expect(warning?.textContent).toContain('todos los cursos');
+    });
+  }
+
+  for (const mode of ['ORGANIZATION', 'OFF']) {
+    it('showsNoTeacherKeyWarningInTheMode_' + mode, () => {
+      const fixture = create('TUTOR', { mode: modeOf('tutor', mode) });
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.mode-warning')).toBeNull();
+    });
+  }
+
+  it('disablesTheSelectorAndSaysWhyWithoutTheCatalogWritePermission', () => {
+    const fixture = create('TUTOR', { mode: modeOf('tutor'), modeReadOnly: true });
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.mode-row button[role="combobox"]')?.hasAttribute('disabled')).toBe(
+      true,
+    );
+    expect(host.querySelector('.mode-row')?.textContent).toContain('llm.catalog.write');
   });
 
   it('theModeratorDoesNotOfferTeacherKeyOnly', () => {

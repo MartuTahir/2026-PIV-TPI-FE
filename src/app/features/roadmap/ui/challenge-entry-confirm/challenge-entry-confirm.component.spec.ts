@@ -91,24 +91,65 @@ describe('ChallengeEntryConfirmComponent', () => {
     expect(cancelled).toHaveBeenCalledOnce();
   });
 
-  it('enters without the items when the student declines them with «Ahora no»', () => {
+  function clickButton(label: string): void {
+    const button = [...(dialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      candidate => candidate.textContent?.trim() === label,
+    );
+    expect(button).toBeTruthy();
+    button?.click();
+  }
+
+  it.each(['withItems', 'noItems', 'blocked', 'otherRow', 'unknown'])(
+    'cancels without starting an entry for %s',
+    variant => {
+      const entered = vi.fn();
+      const confirmed = vi.fn();
+      const cancelled = vi.fn();
+      fixture.componentInstance.enteredWithoutItems.subscribe(entered);
+      fixture.componentInstance.confirmed.subscribe(confirmed);
+      fixture.componentInstance.cancelled.subscribe(cancelled);
+      if (variant === 'otherRow') {
+        fixture.componentRef.setInput('row', 'THEORETICAL');
+        fixture.componentRef.setInput('otherRow', [shield]);
+      }
+      render(
+        variant === 'unknown' ? null : variant === 'withItems' ? [shield] : [],
+        variant === 'blocked' ? [booster] : [],
+      );
+
+      clickButton('Ahora no');
+
+      expect(cancelled).toHaveBeenCalledOnce();
+      expect(confirmed).not.toHaveBeenCalled();
+      expect(entered).not.toHaveBeenCalled();
+    },
+  );
+
+  it('enters without items only through the explicit action', () => {
     const entered = vi.fn();
+    const confirmed = vi.fn();
     const cancelled = vi.fn();
     fixture.componentInstance.enteredWithoutItems.subscribe(entered);
+    fixture.componentInstance.confirmed.subscribe(confirmed);
     fixture.componentInstance.cancelled.subscribe(cancelled);
     render([shield]);
 
-    const decline = [...(dialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
-      button => button.textContent?.includes('Ahora no'),
-    );
-    expect(decline).toBeTruthy();
-    decline?.click();
+    clickButton('Entrar sin ítems');
 
     expect(entered).toHaveBeenCalledOnce();
+    expect(confirmed).not.toHaveBeenCalled();
     expect(cancelled).not.toHaveBeenCalled();
   });
 
-  it('declines the entry with Esc, and enters without the items only with «Ahora no»', () => {
+  it.each([{ items: [] }, { items: null }])(
+    'does not offer entering without items when none are known: $items',
+    ({ items }) => {
+      render(items);
+      expect(text()).not.toContain('Entrar sin ítems');
+    },
+  );
+
+  it('declines entry with Esc', () => {
     const entered = vi.fn();
     const cancelled = vi.fn();
     fixture.componentInstance.enteredWithoutItems.subscribe(entered);
@@ -121,7 +162,7 @@ describe('ChallengeEntryConfirmComponent', () => {
     expect(entered).not.toHaveBeenCalled();
   });
 
-  it('treats any cancellation that is not the «Ahora no» button as declining the entry', () => {
+  it('treats every modal cancellation as declining entry', () => {
     const entered = vi.fn();
     const cancelled = vi.fn();
     fixture.componentInstance.enteredWithoutItems.subscribe(entered);
@@ -130,43 +171,19 @@ describe('ChallengeEntryConfirmComponent', () => {
     const modal = fixture.debugElement.query(By.directive(GenericConfirmModal))
       .componentInstance as GenericConfirmModal;
 
-    // A click elsewhere in the dialog, then a cancellation the buttons did not cause.
-    dialog()?.querySelector<HTMLElement>('h2')?.click();
     modal.cancel();
 
     expect(cancelled).toHaveBeenCalledOnce();
     expect(entered).not.toHaveBeenCalled();
   });
 
-  it('does not let a past «Ahora no» turn the next cancellation into an entry', () => {
-    const entered = vi.fn();
-    const cancelled = vi.fn();
-    fixture.componentInstance.enteredWithoutItems.subscribe(entered);
-    fixture.componentInstance.cancelled.subscribe(cancelled);
-    render([shield]);
-    const modal = fixture.debugElement.query(By.directive(GenericConfirmModal))
-      .componentInstance as GenericConfirmModal;
-
-    [...(dialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
-      .find(button => button.textContent?.includes('Ahora no'))
-      ?.click();
-    modal.open.set(true);
-    modal.cancel();
-
-    expect(entered).toHaveBeenCalledOnce();
-    expect(cancelled).toHaveBeenCalledOnce();
-  });
-
-  it('does not enter without items when the confirm button is used', () => {
+  it('keeps confirmation separate from entering without items', () => {
     const entered = vi.fn();
     const confirmed = vi.fn();
     fixture.componentInstance.enteredWithoutItems.subscribe(entered);
     fixture.componentInstance.confirmed.subscribe(confirmed);
     render([shield]);
-
-    [...(dialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
-      .find(button => !button.textContent?.includes('Ahora no'))
-      ?.click();
+    clickButton('Entrar con los ítems');
 
     expect(confirmed).toHaveBeenCalledOnce();
     expect(entered).not.toHaveBeenCalled();

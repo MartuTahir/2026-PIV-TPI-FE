@@ -4,7 +4,6 @@
   "src/app/features/challenges/practical-challenges/pages/challenge-content-page/challenge-content-page.component.ts": 1,
   "src/app/features/challenges/practical-challenges/pages/grading-plan-tab/grading-plan-tab.component.ts": 1,
   "src/app/features/challenges/practical-challenges/pages/grading-recalculation-page/grading-recalculation-page.component.ts": 1,
-  "src/app/features/challenges/practical-challenges/pages/template-authoring-v2-page/template-authoring-v2-page.component.ts": 1,
   "src/app/features/challenges/practical-challenges/retest/ui/grade-review-notice/grade-review-notice.component.ts": 1,
   "src/app/features/challenges/practical-challenges/retest/ui/retest-notice/retest-notice.component.ts": 1,
   "src/app/features/challenges/theoretical-challenges/pages/attempt-page/attempt-page.component.ts": 2,

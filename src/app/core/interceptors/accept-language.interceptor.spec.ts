@@ -81,4 +81,34 @@ describe('acceptLanguageInterceptor', () => {
     expect(req.request.headers.get('X-Trace-Id')).toBe('abc');
     req.flush({});
   });
+
+  it('attaches Accept-Language for es, en, pt and language changes on practical submit routes', async () => {
+    for (const lang of ['es', 'en', 'pt'] as const) {
+      await fakeI18n.setLang(lang);
+
+      http.post('/api/practical-challenge/attempts/123/submit', {}).subscribe();
+      const repoReq = controller.expectOne('/api/practical-challenge/attempts/123/submit');
+      expect(repoReq.request.headers.get('Accept-Language')).toBe(lang);
+      repoReq.flush({});
+
+      http.post('/api/practical-challenge/attempts/123/answer/submit', null).subscribe();
+      const inlineReq = controller.expectOne('/api/practical-challenge/attempts/123/answer/submit');
+      expect(inlineReq.request.headers.get('Accept-Language')).toBe(lang);
+      inlineReq.flush({});
+    }
+  });
+
+  it('does not attach Accept-Language to non-submit practical routes', () => {
+    for (const url of [
+      '/api/practical-challenge/attempts/123/workspace/sync',
+      '/api/practical-challenge/attempts/123/answer',
+      '/api/practical-challenge/attempts/123/sql/run',
+      '/api/practical-challenge/challenges/c1',
+    ]) {
+      http.post(url, {}).subscribe();
+      const req = controller.expectOne(url);
+      expect(req.request.headers.has('Accept-Language')).toBe(false);
+      req.flush({});
+    }
+  });
 });

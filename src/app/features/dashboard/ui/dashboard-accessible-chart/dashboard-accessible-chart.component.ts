@@ -45,10 +45,17 @@ export interface DashboardAccessibleChartTableData {
 export type DashboardChartView = 'donut' | 'bar' | 'bar-horizontal' | 'line' | 'table';
 
 /**
- * Pixels the kit chart takes under its drawing for a caption of one line and its spacing. A
- * caption that wraps takes a line more.
+ * Pixels the kit chart takes around its drawing for a caption of one line: the padding and the
+ * border of its card, the space above the caption and one line of it.
  */
 const CHART_CAPTION_ROOM = 53;
+
+/**
+ * Pixels of one more line of the caption (13 px text at the 1.6 line height of the page). With a
+ * fixed height the drawing leaves room for it, so a caption that wraps on a narrow screen still
+ * fits in the height of the view instead of making the chart taller than the other views.
+ */
+const CHART_CAPTION_EXTRA_LINE = 21;
 
 /** Least height of the drawing, so a small fixed height never leaves a chart nobody can read. */
 const MIN_DRAWING_HEIGHT = 120;
@@ -91,13 +98,22 @@ export class DashboardAccessibleChartComponent {
   readonly height = input<number | undefined>(undefined);
 
   /**
-   * Fixed height in pixels of the whole view under the heading, whichever view is shown: the chart
-   * is drawn smaller to leave room for its caption, and the horizontal bars and the table keep to
-   * it and scroll inside it, so changing the view does not move what is under the chart. Without
-   * it the horizontal bars and the table are as tall as their content. A `height` given too still
-   * sets the drawing of the chart.
+   * Fixed height in pixels of the whole view under the heading, whichever view is shown, so
+   * changing the view does not move what is under the chart. Every view takes exactly that height,
+   * even with little to show: the chart is drawn smaller to leave room for a caption of up to two
+   * lines and its card fills the rest, and the horizontal bars and the table keep to it and scroll
+   * inside it when they hold more. Only a caption of three lines or more makes the chart taller
+   * (it is never cut). Without it every view is as tall as its content. A `height` given too
+   * still sets the drawing of the chart.
    */
   readonly viewHeight = input<number | undefined>(undefined);
+
+  /**
+   * Starts in `chartType` whatever the platform default view says (SYS-09). For a time series:
+   * the default is a categorical view (a donut, bars or the table) and a line drawn as a donut adds
+   * up its weeks as if they were parts of a whole. The person can still pick any view.
+   */
+  readonly ignoreDefaultView = input(false, { transform: booleanAttribute });
 
   /**
    * Draws a value axis with a few ticks, formatted like the values. Same default as the kit chart.
@@ -163,7 +179,7 @@ export class DashboardAccessibleChartComponent {
       return manual;
     }
     const fallback = this.chartType();
-    if (!this.systemSettings?.isLoaded()) {
+    if (this.ignoreDefaultView() || !this.systemSettings?.isLoaded()) {
       return fallback;
     }
     const configured = this.systemSettings.settings().defaultChartType;
@@ -246,7 +262,7 @@ export class DashboardAccessibleChartComponent {
 
   /**
    * Height of the drawing of the kit chart: the `height` given, or the height of the view less
-   * the room its caption takes.
+   * the room of its card and of a caption of two lines.
    */
   protected readonly drawingHeight = computed<number | undefined>(() => {
     const height = this.height();
@@ -254,7 +270,7 @@ export class DashboardAccessibleChartComponent {
     if (height !== undefined || view === undefined) {
       return height;
     }
-    return Math.max(view - CHART_CAPTION_ROOM, MIN_DRAWING_HEIGHT);
+    return Math.max(view - CHART_CAPTION_ROOM - CHART_CAPTION_EXTRA_LINE, MIN_DRAWING_HEIGHT);
   });
 
   /** CSS max height of the table, empty when the view has no fixed height. */

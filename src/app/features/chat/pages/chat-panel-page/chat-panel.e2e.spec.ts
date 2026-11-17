@@ -66,6 +66,21 @@ const ARCHIVE = {
 })
 class DirectConversationPageStub {
   readonly conversationId = input<string | undefined>();
+  readonly typingUserIds = signal<readonly string[]>([]);
+  readonly blockable = signal(false);
+  readonly blockState = signal('NONE');
+  readonly blockBusy = signal(false);
+  readonly confirmingBlock = signal(false);
+  readonly readOnly = signal(false);
+  readonly clearing = signal(false);
+  readonly confirmingClear = signal(false);
+  readonly confirmingLeave = signal(false);
+  readonly muted = signal(false);
+  readonly muteBusy = signal(false);
+  readonly isFriendGroup = signal(false);
+  readonly peerPresence = signal<string>('UNKNOWN');
+  readonly setMuted = vi.fn();
+  readonly openInvite = vi.fn();
 }
 
 @Component({
@@ -76,6 +91,14 @@ class DirectConversationPageStub {
 class CourseChannelPageStub {
   readonly courseId = input<string | undefined>();
   readonly focusMessageId = input<string | null>(null);
+  readonly typingUserIds = signal<readonly string[]>([]);
+  readonly channelId = signal<string | null>(null);
+  readonly readOnly = signal(false);
+  readonly clearing = signal(false);
+  readonly confirmingClear = signal(false);
+  readonly muted = signal(false);
+  readonly muteBusy = signal(false);
+  readonly setMuted = vi.fn();
 }
 
 class CoursesServiceStub {

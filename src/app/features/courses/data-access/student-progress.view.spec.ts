@@ -214,6 +214,25 @@ describe('roadmapProgress', () => {
     });
   });
 
+  it('roadmapProgress_excludesStructuralAndWaitingRecoveryNodes', () => {
+    const mapped = roadmapProgress({
+      ...progress,
+      nodes: [
+        { nodeId: 'start', status: 'enabled', completionCountable: false },
+        { nodeId: 'objective', status: 'completed', completionCountable: true },
+        { nodeId: 'recovery', status: 'locked', completionCountable: false },
+        { nodeId: 'next', status: 'locked', completionCountable: true },
+      ],
+    });
+
+    expect(mapped).toMatchObject({
+      totalNodes: 2,
+      completedNodes: 1,
+      lockedNodes: 1,
+      completionPercent: 50,
+    });
+  });
+
   it('roadmapProgress_keepsStreakCountsAboveOneHundred', () => {
     expect(roadmapProgress({ ...progress, currentStreak: 150, maxStreak: 180 })).toMatchObject({
       currentStreak: 150,

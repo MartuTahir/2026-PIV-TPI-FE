@@ -843,7 +843,22 @@ export class ChallengeIntroPageComponent {
 
   retry(): void {
     this.intro.reload();
+    // The refusal that blocked the start may be gone (a restored life, a prerequisite now met).
+    this.gate.reload();
   }
+
+  /**
+   * A refusal read when the page opened can be stale: lives are restored, a prerequisite is met, or
+   * the node opens, all on other screens. Coming back to the tab asks the gate again, so a student
+   * who fixed the reason elsewhere can enter without reloading the page.
+   */
+  private readonly refreshGateOnReturn = effect(onCleanup => {
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible' && !this.gate.isLoading()) this.gate.reload();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    onCleanup(() => document.removeEventListener('visibilitychange', onVisible));
+  });
 
   /** Reads the practical statement again after it failed. */
   retryStatement(): void {
