@@ -1,7 +1,24 @@
+import { InjectionToken } from '@angular/core';
+
 import type { MonacoCore } from './monaco-setup';
 
-/** The one load of Monaco, shared by every editor; dropped when it fails so a later editor retries. */
-let pending: Promise<MonacoCore> | undefined;
+/** Creates a shared, retryable lazy loader for an asynchronously imported module. */
+export function createMonacoLoader<T>(
+  importModule: () => Promise<{ default: T }>,
+): () => Promise<T> {
+  let pending: Promise<T> | undefined;
+
+  return () => {
+    pending ??= importModule().then(
+      module => module.default,
+      (error: unknown) => {
+        pending = undefined;
+        throw error;
+      },
+    );
+    return pending;
+  };
+}
 
 /**
  * Loads Monaco, its languages and its workers the first time an editor opens (#2723). The core and
@@ -9,13 +26,9 @@ let pending: Promise<MonacoCore> | undefined;
  * downloads them. Every caller gets the same promise.
  * @returns Monaco, ready to create editors
  */
-export function loadMonaco(): Promise<MonacoCore> {
-  pending ??= import('./monaco-setup').then(
-    module => module.default,
-    (error: unknown) => {
-      pending = undefined;
-      throw error;
-    },
-  );
-  return pending;
-}
+export const loadMonaco = createMonacoLoader(() => import('./monaco-setup'));
+
+/** Injection seam so editor components can cover failed downloads without module mocks. */
+export const MONACO_LOADER = new InjectionToken<() => Promise<MonacoCore>>('MONACO_LOADER', {
+  factory: (): (() => Promise<MonacoCore>) => loadMonaco,
+});

@@ -5,15 +5,19 @@ import { beforeEach, expect, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { MonacoEditorComponent } from './monaco-editor.component';
-
-import { loadMonaco } from './monaco-loader';
+import { MONACO_LOADER } from './monaco-loader';
 import monaco from './monaco-setup';
 
+const loadMonacoMock = vi.fn<() => Promise<typeof monaco>>();
+
 /** The editor is created once Monaco loaded: the component's own load resolves first. */
-const monacoReady = (): Promise<unknown> => loadMonaco();
+const monacoReady = (): Promise<unknown> => loadMonacoMock();
 
 beforeEach(() => {
-  TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+  loadMonacoMock.mockReset().mockResolvedValue(monaco);
+  TestBed.configureTestingModule({
+    providers: [provideSpanishI18n(), { provide: MONACO_LOADER, useValue: loadMonacoMock }],
+  });
 });
 
 const mocked = { updateOptions: vi.fn(), setModelLanguage: vi.fn() };
@@ -23,6 +27,21 @@ const layoutEvents = (): Record<string, () => { dispose: () => void }> => ({
   onDidScrollChange: vi.fn(() => ({ dispose: vi.fn() })),
   onDidLayoutChange: vi.fn(() => ({ dispose: vi.fn() })),
   onDidChangeConfiguration: vi.fn(() => ({ dispose: vi.fn() })),
+});
+
+describe('MonacoEditorComponent download failure', () => {
+  it('shows the fallback message when Monaco cannot be downloaded', async () => {
+    loadMonacoMock.mockRejectedValueOnce(new Error('download failed'));
+
+    const fixture = TestBed.createComponent(MonacoEditorComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const fallback = (fixture.nativeElement as HTMLElement).querySelector('generic-empty-state');
+      expect(fallback).not.toBeNull();
+      expect(fallback?.textContent).toContain('No se pudo cargar el editor');
+    });
+  });
 });
 
 describe('MonacoEditorComponent reactive options', () => {

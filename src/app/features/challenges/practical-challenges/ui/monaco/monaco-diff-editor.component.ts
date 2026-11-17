@@ -5,6 +5,7 @@ import {
   Component,
   OnDestroy,
   effect,
+  inject,
   input,
   signal,
   viewChild,
@@ -12,7 +13,7 @@ import {
 
 import { TPipe } from '../../../../../core/i18n';
 import type * as Monaco from 'monaco-editor/editor/editor.api';
-import { loadMonaco } from './monaco-loader';
+import { MONACO_LOADER } from './monaco-loader';
 import type { MonacoCore } from './monaco-setup';
 
 /** Monaco once loaded (#2723): it is only read after the editor's `loadMonaco` resolved. */
@@ -57,6 +58,8 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MonacoDiffEditorComponent implements AfterViewInit, OnDestroy {
+  private readonly loadMonaco = inject(MONACO_LOADER);
+
   /**
    * Content of the saved version, shown on the original side.
    */
@@ -133,7 +136,7 @@ export class MonacoDiffEditorComponent implements AfterViewInit, OnDestroy {
       return;
     }
     // Monaco is downloaded the first time an editor opens (#2723).
-    void loadMonaco().then(
+    void this.loadMonaco().then(
       core => {
         if (this.destroyed) return;
         monaco = core;

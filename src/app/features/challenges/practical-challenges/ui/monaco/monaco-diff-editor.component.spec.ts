@@ -3,13 +3,15 @@ import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { loadMonaco } from './monaco-loader';
-import monaco from './monaco-setup';
-
-/** The comparison is created once Monaco loaded: the component's own load resolves first. */
-const monacoReady = (): Promise<unknown> => loadMonaco();
 
 import { MonacoDiffEditorComponent } from './monaco-diff-editor.component';
+import { MONACO_LOADER } from './monaco-loader';
+import monaco from './monaco-setup';
+
+const loadMonacoMock = vi.fn<() => Promise<typeof monaco>>();
+
+/** The comparison is created once Monaco loaded: the component's own load resolves first. */
+const monacoReady = (): Promise<unknown> => loadMonacoMock();
 
 const modelStub = {
   getValue: (): string => '',
@@ -20,7 +22,10 @@ const editorStub = { setModel: vi.fn(), dispose: vi.fn() };
 
 describe('MonacoDiffEditorComponent', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    loadMonacoMock.mockReset().mockResolvedValue(monaco);
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n(), { provide: MONACO_LOADER, useValue: loadMonacoMock }],
+    });
     modelStub.setValue.mockClear();
     modelStub.dispose.mockClear();
     editorStub.setModel.mockClear();
@@ -128,5 +133,23 @@ describe('MonacoDiffEditorComponent', () => {
     const fallback = (fixture.nativeElement as HTMLElement).querySelector('.monaco-diff-fallback');
     expect(fallback).not.toBeNull();
     expect(fallback?.textContent?.trim()).toBe('No se pudo cargar el comparador de cambios.');
+  });
+
+  it('shows a fallback message when downloading Monaco fails', async () => {
+    loadMonacoMock.mockRejectedValueOnce(new Error('download failed'));
+
+    const fixture = TestBed.createComponent(MonacoDiffEditorComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.monaco-diff-fallback'),
+      ).not.toBeNull();
+    });
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.monaco-diff-fallback')
+        ?.textContent?.trim(),
+    ).toBe('No se pudo cargar el comparador de cambios.');
   });
 });

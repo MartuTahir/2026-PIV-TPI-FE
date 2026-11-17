@@ -5,6 +5,7 @@ import {
   Component,
   OnDestroy,
   effect,
+  inject,
   input,
   model,
   output,
@@ -16,7 +17,7 @@ import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 import type * as Monaco from 'monaco-editor/editor/editor.api';
-import { loadMonaco } from './monaco-loader';
+import { MONACO_LOADER } from './monaco-loader';
 import type { MonacoCore } from './monaco-setup';
 
 /** Monaco once loaded (#2723): it is only read after the editor's `loadMonaco` resolved. */
@@ -138,6 +139,8 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
+  private readonly loadMonaco = inject(MONACO_LOADER);
+
   /**
    * Code content, two-way bound with the parent.
    */
@@ -376,7 +379,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     }
     // Monaco is downloaded the first time an editor opens; a failed download is the same error
     // state as a failed initialization.
-    void loadMonaco().then(
+    void this.loadMonaco().then(
       core => {
         if (this.destroyed) return;
         monaco = core;
