@@ -6,10 +6,20 @@
   [closeLabel]="'common.actions.close' | t"
   (closed)="close()"
 >
+  @if (error(); as message) {
+    <generic-callout tone="danger" density="compact" [title]="message">
+      <generic-button action variant="ghost" size="sm" (click)="retry()">
+        {{ 'common.actions.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
+
   @if (!pool()) {
-    <div class="recovery-loading">
-      <generic-spinner />
-    </div>
+    @if (!error()) {
+      <div class="recovery-loading">
+        <generic-spinner />
+      </div>
+    }
   } @else {
     @if (activeJobs().length > 0) {
       <section class="recovery-block" [attr.aria-label]="'recovery.pendingSection' | t">

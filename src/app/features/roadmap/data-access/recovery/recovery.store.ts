@@ -3,6 +3,7 @@ import type { Observable } from 'rxjs';
 
 import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { roadmapErrorMessage } from '../roadmap/roadmap-error-message';
 import { RoadmapStore } from '../roadmap/roadmap.store';
 import { RecoveryEventsService, type RecoveryStreamEvent } from './recovery-events.service';
 import {
@@ -33,7 +34,7 @@ export class RecoveryStore {
   readonly pools = signal<ReadonlyMap<string, RecoveryPool>>(new Map());
   /** Una lectura de jobs está en curso. */
   readonly loading = signal(false);
-  /** Último error mostrado por el drawer. */
+  /** Last failure of a recovery read or action, already translated; the drawer shows it. */
   readonly error = signal<string | null>(null);
 
   /** Jobs activos por sección, para la fila y el badge. */
@@ -117,6 +118,7 @@ export class RecoveryStore {
 
   /** Relee el pool de una sección. */
   loadPool(sectionId: string): void {
+    this.error.set(null);
     this.service.pool(sectionId).subscribe({
       next: pool => this.pools.update(pools => new Map(pools).set(sectionId, pool)),
       error: (error: unknown) => this.error.set(this.messageOf(error)),
@@ -201,6 +203,7 @@ export class RecoveryStore {
   }
 
   private run(request: Observable<RecoveryJob>, onDone?: (job: RecoveryJob) => void): void {
+    this.error.set(null);
     request.subscribe({
       next: job => {
         this.replace(job);
@@ -221,14 +224,11 @@ export class RecoveryStore {
     });
   }
 
-  /** Texto del error para el drawer; el problem+json ya trae `detail`. */
+  /**
+   * Error text for the drawer, translated from its code. Never the backend `detail` nor the
+   * adapter's technical message: backend texts are not shown to the user (AGENTS #12).
+   */
   private messageOf(error: unknown): string {
-    if (error && typeof error === 'object' && 'detail' in error) {
-      const detail = (error as { detail?: unknown }).detail;
-      if (typeof detail === 'string' && detail) return detail;
-    }
-    return error instanceof Error && error.message
-      ? error.message
-      : this.i18n.t('recovery.genericError');
+    return roadmapErrorMessage(error, this.i18n.t('recovery.genericError'), this.i18n);
   }
 }

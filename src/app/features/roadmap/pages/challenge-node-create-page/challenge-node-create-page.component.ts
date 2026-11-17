@@ -18,7 +18,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, type UrlTree } from '@angular/router';
 
 import {
   GenericButton,
@@ -3767,6 +3767,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       recoveryType: modality,
       recoveryAttempt: String(Date.now()),
     };
+    this.reopenRecoveryReview(target);
+  }
+
+  /**
+   * Opens `target` (another recovery review on the same route) with a fresh instance of the page.
+   * Angular reuses the component when only the query params change, which would keep `saving`,
+   * the generation flags and the prefill of the previous job. So it goes through the course page
+   * first, without changing the visible URL.
+   * @param target review to open
+   */
+  private reopenRecoveryReview(target: UrlTree): void {
     const exit = this.router.parseUrl(this.exitUrl());
     void this.router
       .navigateByUrl(exit, { skipLocationChange: true })
@@ -3842,19 +3853,24 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     }
     this.leaveConfirmed = true;
     this.clearDraft();
-    void this.router.navigate(['/courses', cohortId, 'general', 'challenge', 'new'], {
-      queryParams: {
-        nodeUnitId: sectionId,
-        roadmapId: this.roadmapId(),
-        group: this.group(),
-        recoveryOnly: '1',
-        recoveryGenerate: '1',
-        recoveryJobId: jobId,
-        recoveryType: modality,
-        ...(remaining.length > 0 ? { recoveryQueue: remaining.join(',') } : {}),
-        returnUrl: this.exitUrl(),
-      },
-    });
+    const target = this.router.parseUrl(
+      `/courses/${encodeURIComponent(cohortId)}/general/challenge/new`,
+    );
+    const roadmapId = this.roadmapId();
+    const group = this.group();
+    target.queryParams = {
+      nodeUnitId: sectionId,
+      ...(roadmapId ? { roadmapId } : {}),
+      ...(group ? { group } : {}),
+      recoveryOnly: '1',
+      recoveryGenerate: '1',
+      recoveryJobId: jobId,
+      recoveryType: modality,
+      recoveryAttempt: String(Date.now()),
+      ...(remaining.length > 0 ? { recoveryQueue: remaining.join(',') } : {}),
+      returnUrl: this.exitUrl(),
+    };
+    this.reopenRecoveryReview(target);
   }
 
   /** Challenge of a node already stored, for a page reopened without its draft. */

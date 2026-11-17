@@ -1456,6 +1456,68 @@ describe('ChallengeNodeCreatePageComponent — change challenge', () => {
   });
 });
 
+describe('ChallengeNodeCreatePageComponent — the recovery queue of an import', () => {
+  /** Publishes the job under review, as «Publicar y crear recuperación» does once saved. */
+  function publish(): void {
+    (page as unknown as { publishRecoveryJob: (challengeId: string) => void }).publishRecoveryJob(
+      'challenge-1',
+    );
+  }
+
+  it('opens the next job on a fresh page instance, through the course page', async () => {
+    await createPage({ recovery: { jobId: 'job-1' } });
+    fixture.componentRef.setInput(
+      'recoveryQueue',
+      'job-2:section-2:THEORETICAL,job-3:section-3:PRACTICAL',
+    );
+    page.saving.set(true);
+
+    publish();
+    await vi.waitFor(() => expect(page.saving()).toBe(false));
+
+    // The course page first, with the visible URL untouched: that is what discards the instance.
+    expect(navigateByUrl).toHaveBeenCalledTimes(2);
+    const [exit, exitOptions] = navigateByUrl.mock.calls[0] as [
+      UrlTree,
+      { skipLocationChange?: boolean },
+    ];
+    expect(urls.serialize(exit)).toBe(RETURN_URL);
+    expect(exitOptions).toEqual({ skipLocationChange: true });
+
+    const next = urls.serialize(navigateByUrl.mock.calls[1][0] as UrlTree);
+    expect(next).toContain(`/courses/${COHORT_ID}/general/challenge/new`);
+    expect(next).toContain('recoveryJobId=job-2');
+    expect(next).toContain('nodeUnitId=section-2');
+    expect(next).toContain('recoveryType=THEORETICAL');
+    expect(next).toContain('recoveryQueue=job-3:section-3:PRACTICAL');
+    expect(next).toContain('recoveryAttempt=');
+    // The previous job's saving flag must not follow the user to the next review.
+    expect(page.saving()).toBe(false);
+  });
+
+  it('leaves the queue out of the URL of the last job', async () => {
+    await createPage({ recovery: { jobId: 'job-1' } });
+    fixture.componentRef.setInput('recoveryQueue', 'job-2:section-2:THEORETICAL');
+
+    publish();
+    await vi.waitFor(() => expect(navigateByUrl).toHaveBeenCalledTimes(2));
+
+    expect(urls.serialize(navigateByUrl.mock.calls[1][0] as UrlTree)).not.toContain(
+      'recoveryQueue',
+    );
+  });
+
+  it('goes back to the course when no job is left in the queue', async () => {
+    await createPage({ recovery: { jobId: 'job-1' } });
+
+    publish();
+    await settle();
+
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+});
+
 describe('ChallengeNodeCreatePageComponent — route context and authoring permission', () => {
   it('opens the primary roadmap on entry so a reused store cannot leave stale node data', async () => {
     await createPage();

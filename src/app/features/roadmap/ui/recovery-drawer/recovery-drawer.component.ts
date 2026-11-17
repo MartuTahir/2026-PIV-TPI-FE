@@ -9,7 +9,13 @@ import {
   output,
 } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericDrawer, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericDrawer,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -31,6 +37,7 @@ import { RecoveryStore } from '../../data-access/recovery/recovery.store';
   imports: [
     GenericBadge,
     GenericButton,
+    GenericCallout,
     GenericDrawer,
     GenericSpinner,
     OverlayFocusDirective,
@@ -56,6 +63,9 @@ export class RecoveryDrawerComponent {
   /** Without AI, "Nuevo desafío" opens the normal challenge-node creation. */
   readonly createChallengeNode = output<void>();
 
+  /** Last failure of a read or action, already translated; null while everything works. */
+  readonly error = this.store.error;
+
   /** Pool read for the section, or undefined while it loads. */
   readonly pool = computed(() => this.store.poolFor(this.sectionId()));
 
@@ -75,6 +85,11 @@ export class RecoveryDrawerComponent {
         this.store.loadPool(this.sectionId());
       }
     });
+  }
+
+  /** Reads the section's pool again after a failure; clears the error as it starts. */
+  retry(): void {
+    this.store.loadPool(this.sectionId());
   }
 
   /** Text of the modality badge. */
