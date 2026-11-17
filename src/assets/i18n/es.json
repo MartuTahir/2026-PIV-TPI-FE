@@ -6030,7 +6030,9 @@
       "manageSessions": "Administrar sesiones",
       "mustChangeTitle": "Actualizá tu contraseña",
       "mustChange": "Te pedimos actualizar tu contraseña para asegurar tu cuenta antes del próximo ingreso.",
-      "lead": "Gestioná la contraseña de tu cuenta institucional."
+      "lead": "Gestioná la contraseña de tu cuenta institucional.",
+      "accessTitle": "Acceso a la cuenta",
+      "sessionTitle": "Sesión"
     },
     "notificationPreferences": {
       "title": "Notificaciones de solicitudes de acceso",

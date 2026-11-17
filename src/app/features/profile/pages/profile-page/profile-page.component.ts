@@ -172,7 +172,11 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
-  styleUrls: ['./profile-page.component.css', '../../ui/profile-panel.css'],
+  styleUrls: [
+    './profile-page.component.css',
+    '../../ui/profile-panel.css',
+    '../../ui/security-row.css',
+  ],
 })
 export class ProfilePageComponent {
   protected readonly help = PROFILE_HELP_TOPICS;

@@ -82,7 +82,7 @@ interface DeviceRow {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './trusted-devices-card.component.html',
-  styleUrl: './trusted-devices-card.component.css',
+  styleUrls: ['./trusted-devices-card.component.css', '../security-row.css'],
 })
 export class TrustedDevicesCardComponent {
   private readonly i18n = inject(I18nPort);

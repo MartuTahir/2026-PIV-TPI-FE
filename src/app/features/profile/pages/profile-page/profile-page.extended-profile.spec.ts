@@ -234,7 +234,7 @@ describe('ProfilePageComponent (extended profile)', () => {
 
       expect(root.textContent).toContain('Cambiar contraseña');
       expect(root.textContent).not.toContain('Gestioná la contraseña de tu cuenta institucional.');
-      expect(root.querySelector('.security-row.compact app-help-hint')).not.toBeNull();
+      expect(root.querySelector('.sec-group app-help-hint')).not.toBeNull();
       expect(root.textContent).toContain('Cerrar sesión');
       expect(root.textContent).not.toContain('Datos del perfil');
     });

@@ -6030,7 +6030,9 @@
       "manageSessions": "Manage sessions",
       "mustChangeTitle": "Update your password",
       "mustChange": "Please update your password to secure your account before your next sign-in.",
-      "lead": "Manage the password of your institutional account."
+      "lead": "Manage the password of your institutional account.",
+      "accessTitle": "Account access",
+      "sessionTitle": "Session"
     },
     "notificationPreferences": {
       "title": "Access request notifications",
