@@ -93,9 +93,11 @@
           </p>
           <div class="summary-actions">
             @if (canEditAudience()) {
-              <generic-button variant="secondary" (click)="openAudience()">
-                {{ 'challengeAudience.action' | t }}
-              </generic-button>
+              <generic-tooltip [text]="'challengeAudience.actionTooltip' | t">
+                <generic-button variant="secondary" (click)="openAudience()">
+                  {{ 'challengeAudience.action' | t }}
+                </generic-button>
+              </generic-tooltip>
             }
             <generic-button variant="secondary" (click)="openIntegrity()">
               {{ 'theoryNav.integrity' | t }}
@@ -501,6 +503,7 @@
               [courseCohortId]="cohortId"
               [initial]="audienceToSelection(current)"
               (changed)="onAudiencePicked($event)"
+              (validChanged)="audiencePickValid.set($event)"
             />
           }
         }
@@ -514,7 +517,7 @@
         </generic-button>
         <generic-button
           variant="primary"
-          [disabled]="!audience.hasValue() || audienceSaving()"
+          [disabled]="!audience.hasValue() || audienceSaving() || !audiencePickValid()"
           (click)="saveAudience()"
         >
           {{ 'challengeAudience.save' | t }}

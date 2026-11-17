@@ -37,6 +37,7 @@ const PARTICIPANTS: CohortParticipant[] = [
       [courseCohortId]="cohort"
       [initial]="initial"
       (changed)="last = $event"
+      (validChanged)="valid = $event"
     />
   `,
 })
@@ -44,6 +45,7 @@ class HostComponent {
   readonly cohort = 'cohort';
   initial: ChallengeAudienceSelection = { groups: [], students: [] };
   last: ChallengeAudienceSelection | null = null;
+  valid: boolean | null = null;
 }
 
 describe('ChallengeAudiencePickerComponent', () => {
@@ -185,5 +187,41 @@ describe('ChallengeAudiencePickerComponent', () => {
     const pickerInstance = fixture.debugElement.children[0]
       .componentInstance as ChallengeAudiencePickerComponent;
     expect(pickerInstance.loadFailed()).toBe(true);
+  });
+
+  it('warns and flags as not savable when "some" has nobody picked', () => {
+    create();
+    const pickerInstance = fixture.debugElement.children[0]
+      .componentInstance as ChallengeAudiencePickerComponent;
+    pickerInstance.setMode('RESTRICTED');
+    fixture.detectChanges();
+    expect(picker().textContent).toContain('Elegí al menos un grupo o alumno');
+    expect(host.valid).toBe(false);
+  });
+
+  it('stops warning and is savable again once a group or student is picked', () => {
+    create();
+    const pickerInstance = fixture.debugElement.children[0]
+      .componentInstance as ChallengeAudiencePickerComponent;
+    pickerInstance.setMode('RESTRICTED');
+    pickerInstance.toggleGroup('g-1', true);
+    fixture.detectChanges();
+    expect(picker().textContent).not.toContain('Elegí al menos un grupo o alumno');
+    expect(host.valid).toBe(true);
+  });
+
+  it('is savable as "all students" without picks, and again once picks are removed', () => {
+    create({ groups: ['g-1'], students: [] });
+    const pickerInstance = fixture.debugElement.children[0]
+      .componentInstance as ChallengeAudiencePickerComponent;
+    pickerInstance.setMode('ALL');
+    fixture.detectChanges();
+    expect(host.valid).toBe(true);
+    expect(picker().textContent).not.toContain('Elegí al menos un grupo o alumno');
+
+    pickerInstance.setMode('RESTRICTED');
+    pickerInstance.toggleGroup('g-1', false);
+    fixture.detectChanges();
+    expect(host.valid).toBe(false);
   });
 });

@@ -1615,6 +1615,27 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(navigate).toHaveBeenCalledTimes(1);
     });
 
+    it('tells a student outside the audience on the preparing screen with the audience text', async () => {
+      openConfirmed(command);
+      await Promise.resolve();
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: '/errors/challenge-not-available-for-student',
+          title: 'Challenge not available',
+          status: 403,
+          code: 'CHALLENGE_NOT_AVAILABLE_FOR_STUDENT',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(handoff.progress()?.phase).toBe('failed');
+      expect(handoff.progress()?.failure).toBe(
+        'Este desafío no está habilitado para vos. Consultá con tu profesor.',
+      );
+      expect(toastError).not.toHaveBeenCalled();
+    });
+
     it('shows a refusal on the preparing screen, with no toast, and retries only the Motor call', async () => {
       openConfirmed(command);
       await Promise.resolve();

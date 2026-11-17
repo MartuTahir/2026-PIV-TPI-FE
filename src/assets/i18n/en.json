@@ -7138,6 +7138,8 @@
     "saveFailed": "We could not save who can take it. You can try again from Audience.",
     "notEnabled": "This challenge is not enabled for you. Check with your teacher.",
     "action": "Audience",
+    "actionTooltip": "Choose which students can start this challenge",
+    "nobodyPicked": "Pick at least one group or student, or go back to «Everyone».",
     "modifiedBy": "Modified by {{ name }} on {{ date }}",
     "modifiedAt": "Modified on {{ date }}",
     "modifiedNobody": "Unchanged since it was created",

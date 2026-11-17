@@ -1013,6 +1013,9 @@ export class ChallengeAttemptService {
 
   /** The same messages as {@link showOpenFailure}, as text for the preparing screen. */
   private describeOpenFailure(error: unknown, courseId?: string): string {
+    if (error instanceof ApiError && error.problem.code === CHALLENGE_NOT_AVAILABLE_FOR_STUDENT) {
+      return this.i18n.t('challengeAudience.notEnabled');
+    }
     if (error instanceof ApiError && error.slug === 'student-not-eligible') {
       const reason = toGateReason(error.problem.reason) ?? 'unknown';
       return this.gateRefusalText(reason, courseId);

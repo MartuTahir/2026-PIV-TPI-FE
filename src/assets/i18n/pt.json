@@ -7138,6 +7138,8 @@
     "saveFailed": "Não conseguimos salvar quem pode fazer. Você pode tentar de novo em Audiência.",
     "notEnabled": "Este desafio não está habilitado para você. Consulte seu professor.",
     "action": "Audiência",
+    "actionTooltip": "Escolha quais alunos podem começar este desafio",
+    "nobodyPicked": "Escolha pelo menos um grupo ou aluno, ou volte para «Todos».",
     "modifiedBy": "Modificado por {{ name }} em {{ date }}",
     "modifiedAt": "Modificado em {{ date }}",
     "modifiedNobody": "Sem alterações desde a criação",

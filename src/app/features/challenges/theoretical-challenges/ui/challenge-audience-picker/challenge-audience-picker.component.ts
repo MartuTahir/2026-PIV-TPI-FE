@@ -72,6 +72,8 @@ export class ChallengeAudiencePickerComponent implements OnInit {
   readonly initial = input<ChallengeAudienceSelection>(EVERYONE_AUDIENCE);
   /** Emits every change of the audience, as the backend will store it. */
   readonly changed = output<ChallengeAudienceSelection>();
+  /** Emits false while "some" has nobody picked: that audience cannot be saved. */
+  readonly validChanged = output<boolean>();
 
   private readonly groupsService = inject(CohortGroupsService);
   private readonly i18n = inject(I18nPort);
@@ -151,6 +153,11 @@ export class ChallengeAudiencePickerComponent implements OnInit {
       : EVERYONE_AUDIENCE,
   );
 
+  /** "Some" with no group and no student picked: the empty selection would mean every student. */
+  readonly nobodyPicked = computed(
+    () => this.mode() === 'RESTRICTED' && !isRestricted(this.selection()),
+  );
+
   /** Starts from the audience the page holds, once its inputs are set: picks open in "some". */
   ngOnInit(): void {
     const initial = this.initial();
@@ -188,5 +195,6 @@ export class ChallengeAudiencePickerComponent implements OnInit {
 
   private emit(): void {
     this.changed.emit(this.selection());
+    this.validChanged.emit(!this.nobodyPicked());
   }
 }
