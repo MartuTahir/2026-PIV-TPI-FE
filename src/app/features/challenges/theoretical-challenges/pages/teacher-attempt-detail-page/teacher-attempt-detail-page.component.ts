@@ -666,6 +666,17 @@ interface QuestionSuggestion {
                     [rows]="3"
                     [error]="reasonFieldError()"
                   />
+                  @if (aiJustification()) {
+                    <generic-button
+                      class="use-justification"
+                      variant="secondary"
+                      size="sm"
+                      [disabled]="saving()"
+                      (click)="useAiJustification()"
+                    >
+                      {{ 'teacherAttempt.useAiJustification' | t }}
+                    </generic-button>
+                  }
                   <div class="actions" #correctActions>
                     <generic-button
                       variant="ghost"
@@ -1094,6 +1105,11 @@ interface QuestionSuggestion {
       .annulled-reason {
         margin: 0;
         font-size: var(--fs-small);
+      }
+
+      .use-justification {
+        display: inline-block;
+        margin-top: var(--space-2);
       }
 
       .actions {
@@ -1558,11 +1574,18 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       : { from: before, to: after, delta };
   });
 
-  /** The total as the field shows it: the typed text, or the grade in force. */
+  /**
+   * The total as the field shows it: the typed text, else the total the card shows above it (the
+   * preview of the edits, or the grade in force). Showing it does not set it: only typing does.
+   */
   protected readonly totalDisplay = computed(() => {
     const typed = this.typedTotal();
     if (typed !== null) {
       return typed;
+    }
+    const preview = this.previewLine();
+    if (preview) {
+      return this.scaleLabel(preview.to);
     }
     const effective = this.current()?.effectiveGrade;
     return effective === null || effective === undefined
@@ -1664,6 +1687,33 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   protected useSuggestion(itemVersionId: number, points: string): void {
     this.setTyped(itemVersionId, points);
     this.usedSuggestions.update(used => new Set(used).add(itemVersionId));
+  }
+
+  /**
+   * The AI's justification the reason can take: the one of the only question that has it, or each
+   * one after its question's label when there are several. Null when no suggestion has one.
+   */
+  protected readonly aiJustification = computed<string | null>(() => {
+    const suggestions = this.suggestions();
+    const parts = (this.current()?.questions ?? []).flatMap(question => {
+      const view = suggestions.get(question.itemVersionId)?.view;
+      const text = view?.kind === 'rubric' ? view.justification?.trim() : undefined;
+      return text ? [{ position: question.position, text }] : [];
+    });
+    if (parts.length === 0) return null;
+    if (parts.length === 1) return parts[0].text;
+    return parts
+      .map(
+        part =>
+          `${this.i18n.t('teacherAttempt.question', { number: part.position })}: ${part.text}`,
+      )
+      .join('\n\n');
+  });
+
+  /** Puts the AI's justification in the reason, where the professor can still edit it. */
+  protected useAiJustification(): void {
+    const text = this.aiJustification();
+    if (text) this.reason.set(text.slice(0, this.reasonMaxLength));
   }
 
   /** Types the suggested points of every question the professor has not typed in yet. */

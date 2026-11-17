@@ -40369,7 +40369,7 @@
       "recommends": "A IA recomenda {{ points }} pontos. Você pode alterar este valor."
     },
     "totalLabel": "Nota total (de {{ max }})",
-    "reasonLabel": "Motivo da alteração",
+    "reasonLabel": "Motivo",
     "reasonHint": "Opcional. Fica no histórico de retificações.",
     "actions": {
       "discard": "Descartar",
@@ -40416,7 +40416,8 @@
       "detected": "Detectado"
     },
     "questionGrade": "Nota da questão",
-    "attemptTotal": "Nota total da tentativa"
+    "attemptTotal": "Nota total da tentativa",
+    "useAiJustification": "Usar a justificativa da IA"
   },
   "challengeRetest": {
     "routeTitle": "Reavaliar tentativas",

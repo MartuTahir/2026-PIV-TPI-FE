@@ -40370,7 +40370,7 @@
       "recommends": "The AI recommends {{ points }} points. You can change this value."
     },
     "totalLabel": "Total grade (out of {{ max }})",
-    "reasonLabel": "Reason for the change",
+    "reasonLabel": "Reason",
     "reasonHint": "Optional. It is kept in the rectification history.",
     "actions": {
       "discard": "Discard",
@@ -40417,7 +40417,8 @@
       "detected": "Detected"
     },
     "questionGrade": "Question grade",
-    "attemptTotal": "Total grade of the attempt"
+    "attemptTotal": "Total grade of the attempt",
+    "useAiJustification": "Use the AI justification"
   },
   "challengeRetest": {
     "routeTitle": "Retest attempts",

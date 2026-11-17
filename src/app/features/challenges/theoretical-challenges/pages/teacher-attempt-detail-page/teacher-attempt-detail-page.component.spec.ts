@@ -162,7 +162,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
   const ui = (): {
     typePoints(itemVersionId: number, text: string): void;
     typeTotal(text: string): void;
-    reason: { set(value: string): void };
+    reason: { set(value: string): void; (): string };
     correct(): void;
     useAllSuggestions(): void;
     canLeave(url: string): boolean;
@@ -400,6 +400,14 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
 
     expect(text()).toContain('Con estos puntajes la nota total quedaría en 75,00.');
     expect(text()).not.toContain('Sin cambios en los puntajes.');
+    // The total field starts on the total the card shows, without setting it by hand.
+    const total = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '.total-input input',
+    );
+    expect(total?.value).toBe('75,00');
+    ui().correct();
+    http.expectNone(TOTAL_URL);
+    await answerPending(reviewBody());
   });
 
   it('keeps the grade still and warns when the grade is adjusted by hand', async () => {
@@ -780,6 +788,30 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
 
       expect(text()).not.toContain('Evaluación de la IA');
       expect(host().querySelector('app-correction-suggestion')).toBeNull();
+      expect(hasButton('Usar la justificación de la IA')).toBe(false);
+    });
+
+    it('puts the AI justification in the reason, where it can still be edited', async () => {
+      queueAnswers.set([suggested('c-1', 45)]);
+      await open();
+
+      expect(text()).toContain('Motivo');
+      click('Usar la justificación de la IA');
+
+      expect(ui().reason()).toBe('Justificación de c-1');
+      http.match(() => true);
+    });
+
+    it('labels each justification with its question when several answers have one', async () => {
+      queueAnswers.set([suggested('c-1', 45), suggested('c-2', 40)]);
+      await open();
+
+      click('Usar la justificación de la IA');
+
+      expect(ui().reason()).toBe(
+        'Pregunta 1: Justificación de c-1\n\nPregunta 2: Justificación de c-2',
+      );
+      http.match(() => true);
     });
   });
 
