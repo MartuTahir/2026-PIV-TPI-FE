@@ -139,6 +139,12 @@
   }
 }
 
+/* While the batch is being added the wizard is inert: nothing can be clicked or focused. */
+.content[inert] {
+  opacity: 0.6;
+  transition: opacity 180ms ease;
+}
+
 .inline-options generic-button.selected {
   background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
   color: var(--accent-primary);

@@ -5,6 +5,7 @@
       size="sm"
       type="button"
       class="back"
+      [disabled]="busy()"
       [ariaLabel]="'resourceWizard.actions.cancel' | t"
       (click)="cancel()"
     >
@@ -32,7 +33,7 @@
         [class.active]="state.step() === step.number"
         [class.done]="isDone"
         [class.err]="step.number === 1 && state.contentErrorsShown() && !state.contentValid()"
-        [disabled]="step.number > state.reached()"
+        [disabled]="busy() || step.number > state.reached()"
         [attr.aria-current]="state.step() === step.number ? 'step' : null"
         (click)="goTo(step.number)"
       >
@@ -43,7 +44,7 @@
   </nav>
 </header>
 
-<section class="content">
+<section class="content" [attr.inert]="busy() ? '' : null" [attr.aria-busy]="busy()">
   @switch (state.step()) {
     @case (1) {
       <div class="content-grid" [class.single]="editing()">
@@ -832,7 +833,7 @@
       {{ 'resourceWizard.actions.back' | t }}
     </generic-button>
     @if (state.step() < 3) {
-      <generic-button variant="primary" (click)="next()">
+      <generic-button variant="primary" [disabled]="busy()" (click)="next()">
         {{ 'resourceWizard.actions.next' | t }}
       </generic-button>
     } @else {
