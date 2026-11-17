@@ -186,6 +186,7 @@ export class CourseBudgetManagerComponent {
   readonly budgetPhase = signal<BudgetPhase>('idle');
   readonly budgetEditorOpen = signal(false);
   readonly budgetDirty = signal(false);
+  readonly dirty = computed(() => this.budgetDirty() || !!this.budgetChange());
   readonly budgetInitialTotal = signal('0.0000');
   readonly budgetNotice = signal('');
   readonly budgetMinimum = signal<string | null>(null);

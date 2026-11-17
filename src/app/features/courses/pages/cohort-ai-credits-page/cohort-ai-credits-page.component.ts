@@ -500,6 +500,13 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
     return ['students', studentId];
   }
   constructor() {
+    effect(() => {
+      const available = this.tabs();
+      const current = this.activeTab();
+      if (!available.some(tab => tab.id === current)) {
+        untracked(() => this.activeTab.set('balances'));
+      }
+    });
     // Another cohort starts at the first page of its Market pools.
     effect(() => {
       this.context.cohortId();
@@ -655,6 +662,9 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
    */
   canLeave(): Promise<boolean> {
     const manager = this.budgetManager();
+    if (manager?.dirty()) {
+      this.activeTab.set('institutional');
+    }
     return (manager ? manager.canLeave() : Promise.resolve(true)).then(allow =>
       allow ? this.confirmDiscard() : false,
     );
