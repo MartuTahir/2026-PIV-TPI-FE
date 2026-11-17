@@ -14,6 +14,15 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { COURSE_CREDITS_POLL_MS } from '../../data-access/course-ai-credit-context';
 import { MyAiCreditsPageComponent, RANGE_APPLY_DELAY_MS } from './my-ai-credits-page.component';
+import { HttpErrorResponse } from '@angular/common/http';
+import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
+import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import {
+  CreditEconomyV2Service,
+  type CreditEconomyScope,
+} from '../../../../shared/ai-credits/data-access/credit-economy-v2.service';
+import type { StudentCreditPosition } from '../../../../shared/ai-credits/data-access/credit-economy-v2.models';
+import { MANAGED_FROZEN_POSITION } from '../../../../shared/ai-credits/testing/credit-economy-v2.fixtures';
 
 const COHORT = '11111111-1111-4111-8111-111111111111';
 const URL = '/api/llm/me/ai-consumption';
@@ -127,9 +136,14 @@ describe('MyAiCreditsPageComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<MyAiCreditsPageComponent>>;
   let http: HttpTestingController;
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  /** The V2 position, driven by each test; none read means the V1 screen alone. */
+  let position: ReturnType<typeof fakeHttpResource<StudentCreditPosition | undefined>>;
+  let positionScope: (() => CreditEconomyScope | undefined) | undefined;
 
   beforeEach(async () => {
     params = new BehaviorSubject(convertToParamMap({ cohortId: COHORT }));
+    position = fakeHttpResource<StudentCreditPosition | undefined>(undefined);
+    positionScope = undefined;
     const part = {
       paramMap: params,
       snapshot: { paramMap: convertToParamMap({ cohortId: COHORT }) },
@@ -151,6 +165,15 @@ describe('MyAiCreditsPageComponent', () => {
           },
         },
         { provide: TokenStoreService, useValue: { userId: signal('student') } },
+        {
+          provide: CreditEconomyV2Service,
+          useValue: {
+            myPositionResource: (scope: () => CreditEconomyScope | undefined): typeof position => {
+              positionScope = scope;
+              return position;
+            },
+          },
+        },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -199,6 +222,123 @@ describe('MyAiCreditsPageComponent', () => {
     expect(history.request.params.keys().sort()).toEqual(['course_cohort_id', 'limit', 'view']);
     expect(history.request.params.get('view')).toBe('MOVEMENTS');
     history.flush(historyPage());
+  });
+
+  it('shows where the own credits come from and the own purchases, linking only to the course market', async () => {
+    expect(positionScope).toBeDefined();
+    position.value.set(
+      transformKeys(MANAGED_FROZEN_POSITION, snakeToCamel) as StudentCreditPosition,
+    );
+    await load(summary());
+    expect(positionScope?.()).toEqual({ cohortId: COHORT });
+    const host = fixture.nativeElement as HTMLElement;
+    expect(text()).toContain('Origen de los créditos');
+    expect(text()).toContain('Docente · Compra directa');
+    expect(text()).toContain('Compras en el Mercado');
+    expect(host.querySelector('app-student-credit-economy a')?.getAttribute('href')).toBe(
+      `/courses/${COHORT}/market`,
+    );
+    // The V1 balance stays first, and the movements stay below.
+    expect(host.querySelector('#my-credits-balance')).not.toBeNull();
+    expect(host.querySelector('#my-credits-history')).not.toBeNull();
+  });
+
+  it('leads the MANAGED balance with what can be spent now, and shows the accounting one apart', async () => {
+    // 100.000 accounting credits, of which only 20.000 are spendable: the rest is frozen.
+    position.value.set(
+      transformKeys(MANAGED_FROZEN_POSITION, snakeToCamel) as StudentCreditPosition,
+    );
+    await load(summary());
+    const balance = (fixture.nativeElement as HTMLElement).querySelector('section.balance');
+    const main = balance?.querySelector('.main')?.textContent ?? '';
+    expect(main).toContain('Disponible para usar');
+    expect(main).toContain('20.000');
+    expect(main).not.toContain('Créditos que todavía podés usar');
+    expect(main).not.toContain('37.400');
+    const secondary = balance?.querySelector('.secondary')?.textContent ?? '';
+    expect(secondary).toContain('Saldo contable');
+    expect(secondary).toContain('100.000');
+    expect(secondary).toContain('Incluye créditos congelados o restringidos');
+  });
+
+  it('says the spendable balance is unknown instead of zero when MANAGED cannot read it', async () => {
+    const managed = transformKeys(MANAGED_FROZEN_POSITION, snakeToCamel) as StudentCreditPosition;
+    position.value.set({ ...managed, balance: { ...managed.balance, usable: 'n/a' } });
+    await load(summary());
+    const main =
+      (fixture.nativeElement as HTMLElement).querySelector('section.balance .main')?.textContent ??
+      '';
+    expect(main).toContain('Disponible para usar');
+    expect(main).toContain('Sin datos');
+  });
+
+  it('keeps the spendable balance unknown when a MANAGED course fails to answer, never the V1 one', async () => {
+    position.value.set(
+      transformKeys(MANAGED_FROZEN_POSITION, snakeToCamel) as StudentCreditPosition,
+    );
+    await load(summary());
+    expect(text()).toContain('Disponible para usar');
+    // The next read of the V2 position fails: the course was MANAGED a moment ago.
+    position.value.set(undefined);
+    position.error.set(new HttpErrorResponse({ status: 503 }));
+    tick();
+    const main =
+      (fixture.nativeElement as HTMLElement).querySelector('section.balance .main')?.textContent ??
+      '';
+    expect(main).toContain('Disponible para usar');
+    expect(main).toContain('Sin datos');
+    expect(main).not.toContain('37.400');
+    expect(main).not.toContain('Créditos que todavía podés usar');
+  });
+
+  it('does not present the V1 figure as spendable before the course mode is known', async () => {
+    // The V2 position is still on its way: the course may be MANAGED, where the V1 figure is the
+    // accounting balance and may hold frozen rights.
+    position.isLoading.set(true);
+    await load(summary());
+    const main = (): string =>
+      (fixture.nativeElement as HTMLElement).querySelector('section.balance .main')?.textContent ??
+      '';
+    expect(fixture.componentInstance.availableState()).toBe('checking');
+    expect(main()).toContain('Consultando…');
+    // It fails without a known mode: the figure is shown, with the caveat it may hold restrictions.
+    position.isLoading.set(false);
+    position.error.set(new HttpErrorResponse({ status: 503 }));
+    tick();
+    expect(fixture.componentInstance.availableState()).toBe('unverified');
+    expect(main()).not.toContain('Consultando…');
+    expect(main()).toContain('puede incluir créditos restringidos');
+  });
+
+  it('keeps the V1 balance when the V2 economy is not enabled, and stops asking for it', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      fixture.destroy();
+      fixture = TestBed.createComponent(MyAiCreditsPageComponent);
+      position.error.set(
+        new HttpErrorResponse({ status: 404, error: { code: 'ROUTE_NOT_FOUND', status: 404 } }),
+      );
+      await load(summary());
+      // A course without a V2 economy shows nothing of it: no permanent notice.
+      expect(text()).not.toContain('Origen de los créditos');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('#my-credits-balance'),
+      ).not.toBeNull();
+      vi.advanceTimersByTime(COURSE_CREDITS_POLL_MS);
+      tick();
+      http.expectOne(req => req.url === URL).flush(summary());
+      await fixture.whenStable();
+      expect(position.reload).not.toHaveBeenCalled();
+      // A failure that may pass is read again on the next poll.
+      position.error.set(new HttpErrorResponse({ status: 503 }));
+      vi.advanceTimersByTime(COURSE_CREDITS_POLL_MS);
+      tick();
+      http.expectOne(req => req.url === URL).flush(summary());
+      await fixture.whenStable();
+      expect(position.reload).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows what is left first, then what was received and used, and nothing technical', async () => {

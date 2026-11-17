@@ -5,8 +5,9 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { ApplicationRef, signal } from '@angular/core';
+import { ApplicationRef, Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 
@@ -23,7 +24,14 @@ import { creditUsdText } from '../../data-access/admin-ai-credit-format';
 import course from '../../testing/credits/course-summary.json';
 import policy from '../../testing/credits/admin-policy.json';
 import { budgetFixture, poolFixture } from '../../testing/course-budget.fixture';
+import { CourseCreditEconomyAdminComponent } from '../course-credit-economy-admin/course-credit-economy-admin.component';
 import { AiCreditsCoursePageComponent } from './ai-credits-course-page.component';
+
+/** The economy block reads the V2 funding position on its own and has its own spec. */
+@Component({ selector: 'app-course-credit-economy-admin', template: '' })
+class EconomyAdminStub {
+  readonly cohortId = input<string>();
+}
 
 const COURSE = course.course_cohort_id;
 const SUMMARY_URL = `/api/llm/courses/${COURSE}/ai-consumption/credits`;
@@ -70,6 +78,9 @@ describe('AiCreditsCoursePageComponent', () => {
           },
         },
       ],
+    }).overrideComponent(AiCreditsCoursePageComponent, {
+      remove: { imports: [CourseCreditEconomyAdminComponent] },
+      add: { imports: [EconomyAdminStub] },
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AiCreditsCoursePageComponent);
@@ -133,6 +144,15 @@ describe('AiCreditsCoursePageComponent', () => {
       course_cohort_id: other,
     });
     await settle();
+  });
+
+  it('gives the economy block the course being administered', async () => {
+    setup({ course: COURSE });
+    expectOne(SUMMARY_URL).flush(course);
+    await settle();
+    const block = fixture.debugElement.query(By.directive(EconomyAdminStub))
+      .componentInstance as EconomyAdminStub;
+    expect(block.cohortId()).toBe(COURSE);
   });
 
   it('asks for nothing until a course is picked, and never for a student', () => {

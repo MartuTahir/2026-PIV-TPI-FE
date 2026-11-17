@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, Component, signal } from '@angular/core';
+import { ApplicationRef, Component, input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -14,7 +14,10 @@ import {
 import { Subject } from 'rxjs';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { CourseBudgetManagerComponent } from '../../../admin/slices/17-ai-consumption/pages/course-budget-manager/course-budget-manager.component';
+import { CourseCreditEconomyAdminComponent } from '../../../admin/slices/17-ai-consumption/pages/course-credit-economy-admin/course-credit-economy-admin.component';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -24,11 +27,32 @@ import summary from '../../testing/credits/professor-summary.json';
 import students from '../../testing/credits/professor-students.json';
 import student from '../../testing/credits/professor-student.json';
 import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
-import { CohortAiCreditsPageComponent } from './cohort-ai-credits-page.component';
+import { CourseCreditFundingComponent } from '../course-credit-funding/course-credit-funding.component';
+import { CohortAiCreditsPageComponent, initialTab } from './cohort-ai-credits-page.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
 const BASE = '/api/llm/courses/' + summary.course_cohort_id + '/ai-consumption/credits';
 @Component({ selector: 'app-course-ai-header', template: '' })
 class HeaderStub {}
+/** The funding block reads the V2 economy on its own and has its own spec. */
+@Component({ selector: 'app-course-credit-funding', template: '' })
+class FundingStub {
+  readonly cohortId = input<string>();
+  readonly canWrite = input(false);
+}
+
+/** The budget manager reads and writes the budget on its own and has its own spec. */
+@Component({ selector: 'app-course-budget-manager', template: '' })
+class BudgetManagerStub {
+  readonly cohortId = input('');
+  readonly courseLabel = input('');
+  readonly managed = input(false);
+  readonly teacherFunded = input(false);
+}
+/** The ADMIN credit economy panel reads the V2 funding on its own and has its own spec. */
+@Component({ selector: 'app-course-credit-economy-admin', template: '' })
+class EconomyAdminStub {
+  readonly cohortId = input<string>();
+}
 
 describe('CohortAiCreditsPageComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<CohortAiCreditsPageComponent>>;
@@ -36,6 +60,8 @@ describe('CohortAiCreditsPageComponent', () => {
   const cohort = signal({ id: summary.course_cohort_id, aiEnabled: true });
   const subject = signal<string | null>('teacher');
   const canWrite = signal(false);
+  /** Capabilities of the session; a teacher holds none of the course budget or funding ones. */
+  const granted = signal<ReadonlySet<string>>(new Set());
   let poolConfigured = true;
   let params: Subject<ParamMap>;
   let roster: ReturnType<typeof fakeResource<CourseAiRoster | undefined>>;
@@ -45,6 +71,7 @@ describe('CohortAiCreditsPageComponent', () => {
     cohort.set({ id: summary.course_cohort_id, aiEnabled: true });
     subject.set('teacher');
     canWrite.set(false);
+    granted.set(new Set());
     poolConfigured = true;
     params = new Subject<ParamMap>();
     snapshot = {
@@ -88,14 +115,25 @@ describe('CohortAiCreditsPageComponent', () => {
         { provide: CohortContextFacade, useValue: { cohort, isStudent: signal(false), canWrite } },
         { provide: TokenStoreService, useValue: { userId: subject } },
         {
+          provide: PermissionsService,
+          useValue: { can: (capability: string): boolean => granted().has(capability) },
+        },
+        {
           provide: CourseAiConsumptionService,
           useValue: { studentsRosterResource: (): typeof rosterResource => rosterResource },
         },
       ],
     })
       .overrideComponent(CohortAiCreditsPageComponent, {
-        remove: { imports: [CourseAiHeaderComponent] },
-        add: { imports: [HeaderStub] },
+        remove: {
+          imports: [
+            CourseAiHeaderComponent,
+            CourseCreditFundingComponent,
+            CourseBudgetManagerComponent,
+            CourseCreditEconomyAdminComponent,
+          ],
+        },
+        add: { imports: [HeaderStub, FundingStub, BudgetManagerStub, EconomyAdminStub] },
       })
       .compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -397,6 +435,124 @@ describe('CohortAiCreditsPageComponent', () => {
     await load();
     expect(text()).not.toContain('Acciones');
     expect(text()).not.toContain('Cargar créditos');
+  });
+  it('gives the funding block the course and the write membership of the page', async () => {
+    await load();
+    const funding = (): FundingStub =>
+      fixture.debugElement.query(By.directive(FundingStub)).componentInstance as FundingStub;
+    expect(funding().cohortId()).toBe(summary.course_cohort_id);
+    expect(funding().canWrite()).toBe(false);
+    canWrite.set(true);
+    fixture.detectChanges();
+    expect(funding().canWrite()).toBe(true);
+  });
+  it('lets whoever writes the course budget edit it here, with the cohort of the route', async () => {
+    granted.set(new Set(['manageCourseAiBudget']));
+    await load();
+    const manager = fixture.debugElement.query(By.directive(BudgetManagerStub));
+    expect(manager).not.toBeNull();
+    expect((manager.componentInstance as BudgetManagerStub).cohortId()).toBe(
+      summary.course_cohort_id,
+    );
+    // The editor replaces the read-only pool; the cohort write membership plays no part.
+    expect(canWrite()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('#pool-title')).toBeNull();
+  });
+  it('keeps the course budget read-only for a teacher, who distributes it', async () => {
+    canWrite.set(true);
+    await load();
+    expect(fixture.debugElement.query(By.directive(BudgetManagerStub))).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('#pool-title')).not.toBeNull();
+  });
+  it('shows the credit economy panel instead of the teacher block to who decides the funding', async () => {
+    granted.set(new Set(['readCourseCreditFunding', 'manageCourseCreditEconomy']));
+    await load();
+    const panel = fixture.debugElement.query(By.directive(EconomyAdminStub));
+    expect((panel.componentInstance as EconomyAdminStub).cohortId()).toBe(summary.course_cohort_id);
+    expect(fixture.debugElement.query(By.directive(FundingStub))).toBeNull();
+  });
+  it('asks before leaving with an amount typed in the distribution, and lets go without one', async () => {
+    canWrite.set(true);
+    await load();
+    const page = fixture.componentInstance;
+    await expect(page.canLeave()).resolves.toBe(true);
+    const administration = fixture.debugElement.query(
+      By.directive(CourseCreditAdministrationComponent),
+    ).componentInstance as CourseCreditAdministrationComponent;
+    administration.credits.set('500');
+    const leaving = page.canLeave();
+    // The budget answers first (nothing to check for a teacher), then the drafts are asked about.
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+    expect(page.discardOpen()).toBe(true);
+    page.decideDiscard(false);
+    await expect(leaving).resolves.toBe(false);
+    const again = page.canLeave();
+    await new Promise(resolve => setTimeout(resolve));
+    page.decideDiscard(true);
+    await expect(again).resolves.toBe(true);
+  });
+  it('splits the page into tabs whose panels stay mounted, so a switch keeps every draft', async () => {
+    canWrite.set(true);
+    await load();
+    const page = fixture.componentInstance;
+    expect(page.tabs().map(tab => tab.id)).toEqual([
+      'balances',
+      'distribution',
+      'institutional',
+      'contributions',
+    ]);
+    const host = fixture.nativeElement as HTMLElement;
+    const panels = [...host.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    expect(panels).toHaveLength(4);
+    expect(panels.filter(panel => !panel.hidden)).toHaveLength(1);
+    const administration = fixture.debugElement.query(
+      By.directive(CourseCreditAdministrationComponent),
+    ).componentInstance as CourseCreditAdministrationComponent;
+    administration.credits.set('500');
+    page.selectTab('institutional');
+    fixture.detectChanges();
+    page.selectTab('distribution');
+    fixture.detectChanges();
+    // The same instance, with its draft: nothing was destroyed by switching.
+    expect(
+      fixture.debugElement.query(By.directive(CourseCreditAdministrationComponent))
+        .componentInstance,
+    ).toBe(administration);
+    expect(administration.credits()).toBe('500');
+    page.selectTab('not-a-tab');
+    expect(page.activeTab()).toBe('distribution');
+  });
+  it('leaves the teacher contributions tab out for who administers the economy', async () => {
+    granted.set(new Set(['manageCourseCreditEconomy']));
+    await load();
+    expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('contributions');
+  });
+  it('opens the distribution when credits are added from a row', async () => {
+    canWrite.set(true);
+    await load();
+    const page = fixture.componentInstance;
+    expect(page.activeTab()).toBe('balances');
+    page.charge(student.student_id);
+    expect(page.activeTab()).toBe('distribution');
+  });
+  it('shows no Market pools section without a V2 position, so V1 keeps working as it is', async () => {
+    canWrite.set(true);
+    await load();
+    const page = fixture.componentInstance;
+    expect(page.cohortFinances()).toBeNull();
+    expect(page.marketPoolDetail()).toEqual({ kind: 'pending' });
+    // Without the section no pool is read: a V1 cohort makes no V2 Market request.
+    expect(page.marketPoolsVisible()).toBe(false);
+    http.expectNone(request => request.url.includes('/market/pools'));
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-credit-market-pools'),
+    ).toBeNull();
+  });
+  it('opens the tab a link asks for, and the balances otherwise', () => {
+    expect(initialTab('institutional')).toBe('institutional');
+    expect(initialTab('elsewhere')).toBe('balances');
+    expect(initialTab(null)).toBe('balances');
   });
   it('leaves the row actions out in a course without budget, which the administration explains', async () => {
     canWrite.set(true);

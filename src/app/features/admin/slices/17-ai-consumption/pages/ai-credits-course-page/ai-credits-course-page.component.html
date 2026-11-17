@@ -1,6 +1,6 @@
 @if (usageDetail) {
   <app-page
-    [title]="budgetCourseLabel() || ('admin.aiConsumption.users.courseUnnamed' | t)"
+    [title]="courseLabel() || ('admin.aiConsumption.users.courseUnnamed' | t)"
     backLink="/admin/ai-consumption/users"
     [backLabel]="'admin.aiConsumption.users.title' | t"
   >
@@ -33,147 +33,13 @@
     />
   } @else {
     @if (!usageDetail) {
-      <generic-section-card
-        [title]="'admin.aiConsumption.credits.budget.title' | t"
-        [headingLevel]="2"
-        [attr.aria-busy]="budgetLoading() || budgetBusy()"
-      >
-        <div class="block">
-          @if (budgetLoading() && !budgetReady() && !budgetProblem()) {
-            <span class="tpi-sr-only" role="status">
-              {{ 'admin.aiConsumption.credits.budget.loading' | t }}
-            </span>
-            <div class="stats" aria-hidden="true">
-              <generic-skeleton variant="card" />
-              <generic-skeleton variant="card" />
-            </div>
-          } @else if (budgetLoading()) {
-            <p class="meta" role="status">{{ 'admin.aiConsumption.credits.budget.loading' | t }}</p>
-          }
-          @if (budgetProblem()) {
-            <app-error-state
-              [title]="'admin.aiConsumption.credits.budget.readError' | t"
-              [description]="'admin.aiConsumption.credits.budget.readFailed' | t"
-              [retryLabel]="'common.actions.retry' | t"
-              [retryDisabled]="budgetBusy()"
-              (retry)="reloadBudget()"
-            />
-          } @else if (budgetReady()) {
-            @if (!budgetPool()?.configured) {
-              @if (budgetEditorOpen()) {
-                <p class="meta" role="status">
-                  {{ 'admin.aiConsumption.credits.budget.notConfiguredNote' | t }}
-                </p>
-              } @else {
-                <generic-empty-state
-                  [title]="'admin.aiConsumption.credits.budget.notConfigured' | t"
-                  [description]="'admin.aiConsumption.credits.budget.notConfiguredDescription' | t"
-                >
-                  <generic-button
-                    action
-                    size="sm"
-                    variant="primary"
-                    [disabled]="!budgetWritable() || budgetBusy() || budgetLoading()"
-                    (click)="openBudgetEditor()"
-                    data-budget-action
-                  >
-                    {{ 'admin.aiConsumption.credits.budget.configure' | t }}
-                  </generic-button>
-                </generic-empty-state>
-              }
-            } @else {
-              <div class="stats">
-                <generic-stat
-                  [label]="'admin.aiConsumption.credits.budget.total' | t"
-                  [value]="budgetTotalText()"
-                  [hint]="budgetTotalCredits()"
-                />
-                <generic-stat
-                  [label]="'admin.aiConsumption.credits.budget.distributable' | t"
-                  [value]="budgetDistributable()"
-                  [hint]="'admin.aiConsumption.credits.budget.distributableHint' | t"
-                />
-              </div>
-              @if (budgetRevision(); as revision) {
-                <p class="meta">{{ revision }}</p>
-              }
-            }
-            @if (!budgetEditorOpen()) {
-              @if (budgetPool()?.configured) {
-                <div class="toolbar">
-                  <generic-button
-                    size="sm"
-                    variant="primary"
-                    [disabled]="!budgetWritable() || budgetBusy() || budgetLoading()"
-                    (click)="openBudgetEditor()"
-                    data-budget-action
-                  >
-                    {{ 'admin.aiConsumption.credits.budget.modify' | t }}
-                  </generic-button>
-                </div>
-              }
-              @if (!budgetCourseLabel()) {
-                <p class="meta">{{ 'admin.aiConsumption.credits.budget.courseUnavailable' | t }}</p>
-              }
-            }
-          }
-          @if (budgetNotice()) {
-            <generic-callout
-              [tone]="budgetPhase() === 'reconciling' ? 'info' : 'warning'"
-              [title]="budgetMessage()"
-            />
-          }
-          <!-- When the read failed, the error state already offers the same check as its retry. -->
-          @if (budgetPhase() === 'uncertain' && !budgetProblem()) {
-            <generic-button variant="ghost" size="sm" (click)="reloadBudget()">
-              {{ 'admin.aiConsumption.credits.budget.checkResult' | t }}
-            </generic-button>
-          }
-          @if (budgetEditorOpen()) {
-            <app-course-budget-editor
-              [initialTotal]="budgetInitialTotal()"
-              [configured]="!!budgetPool()?.configured"
-              [locked]="budgetLocked()"
-              (dirtyChange)="budgetDirty.set($event)"
-              (reviewed)="reviewBudget($event)"
-              (cancelled)="cancelBudgetEditor()"
-            />
-          }
-          @if (budgetReady() && budgetPool()?.configured) {
-            @if (budgetZero()) {
-              <generic-callout
-                tone="info"
-                [title]="'admin.aiConsumption.credits.budget.zero' | t"
-              />
-            }
-            @if (budgetNegative()) {
-              <generic-callout
-                tone="warning"
-                [title]="'admin.aiConsumption.credits.budget.negative' | t"
-              />
-            }
-            <generic-disclosure
-              [flush]="true"
-              [title]="'admin.aiConsumption.credits.budget.pool.title' | t"
-            >
-              <generic-data-list [items]="budgetPoolDetail()" [columns]="2" [dense]="true">
-                <ng-template genericDataValue="committed" let-item>
-                  <div class="title-row">
-                    <span>{{ item.value }}</span>
-                    <app-help-hint [topic]="help.creditsCommitments" />
-                  </div>
-                </ng-template>
-                <ng-template genericDataValue="available" let-item>
-                  <span>{{ item.value }}</span>
-                  <p class="meta">
-                    {{ 'admin.aiConsumption.credits.budget.pool.availableHint' | t }}
-                  </p>
-                </ng-template>
-              </generic-data-list>
-            </generic-disclosure>
-          }
-        </div>
-      </generic-section-card>
+      <app-course-budget-manager
+        [cohortId]="courseCohortId()"
+        [courseLabel]="courseLabel()"
+        [managed]="economyManaged()"
+        [teacherFunded]="economyTeacherFunded()"
+        (saved)="reloadSummary()"
+      />
 
       <!-- Policy stays secondary to selecting and administering the student budget. -->
       <generic-disclosure
@@ -195,6 +61,11 @@
           </app-consumption-state>
         }
       </generic-disclosure>
+
+      <app-course-credit-economy-admin
+        [cohortId]="courseCohortId()"
+        (changed)="onEconomyChanged()"
+      />
     }
 
     @if (usageDetail) {
@@ -374,49 +245,16 @@
         }
       }
     </app-consumption-state>
-    @if (!usageDetail && budgetReady() && budgetPool()?.configured) {
-      <generic-disclosure
-        [flush]="true"
-        [title]="'admin.aiConsumption.credits.budget.pool.auditTitle' | t"
-      >
-        <generic-data-list [items]="budgetAuditDetail()" [columns]="2" [dense]="true" />
-        <p class="meta">{{ 'admin.aiConsumption.credits.budget.pool.auditHint' | t }}</p>
-      </generic-disclosure>
-    }
   }
 </ng-template>
 
 <generic-confirm-modal
-  [open]="budgetPhase() === 'confirming' || budgetPhase() === 'saving'"
-  [title]="
-    (budgetChange()?.previousVersion === 0
-      ? 'admin.aiConsumption.credits.budget.configure'
-      : 'admin.aiConsumption.credits.budget.modify'
-    ) | t
-  "
-  [confirmLabel]="
-    (budgetPhase() === 'saving'
-      ? 'common.actions.saving'
-      : 'admin.aiConsumption.credits.budget.confirm'
-    ) | t
-  "
-  [cancelLabel]="'common.actions.cancel' | t"
-  [closeOnConfirm]="false"
-  [confirmDisabled]="budgetPhase() === 'saving' || !budgetWritable()"
-  [cancelDisabled]="budgetPhase() === 'saving'"
-  (confirmed)="confirmBudgetChange()"
-  (cancelled)="cancelBudgetConfirmation()"
->
-  <generic-data-list [items]="budgetConfirmation()" [columns]="1" />
-</generic-confirm-modal>
-
-<generic-confirm-modal
-  [open]="budgetDiscardOpen()"
-  [title]="'admin.aiConsumption.credits.budget.discardTitle' | t"
-  [message]="'admin.aiConsumption.credits.budget.discardMessage' | t"
+  [open]="economyDiscardOpen()"
+  [title]="'admin.aiConsumption.credits.economy.discardTitle' | t"
+  [message]="'admin.aiConsumption.credits.economy.discardMessage' | t"
   [confirmLabel]="'admin.aiConsumption.credits.budget.discard' | t"
   [cancelLabel]="'admin.aiConsumption.credits.budget.keepEditing' | t"
   [destructive]="true"
-  (confirmed)="decideBudgetDiscard(true)"
-  (cancelled)="decideBudgetDiscard(false)"
+  (confirmed)="decideEconomyDiscard(true)"
+  (cancelled)="decideEconomyDiscard(false)"
 />

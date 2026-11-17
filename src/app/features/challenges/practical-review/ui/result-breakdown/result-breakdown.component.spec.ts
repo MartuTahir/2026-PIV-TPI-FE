@@ -115,6 +115,26 @@ describe('ResultBreakdownComponent', () => {
     expect(host.textContent).toContain('Bajo el mínimo');
   });
 
+  it('previews a criterion score and estimated XP without changing the source', () => {
+    fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
+    fixture.componentRef.setInput('teacherPreview', true);
+    fixture.componentRef.setInput('experienceRows', [
+      { rowId: 'dimension-CORRECTNESS', xpAwarded: 40 },
+    ]);
+    fixture.detectChanges();
+    const view = component.views()[0];
+    component.editCriterion(view);
+    component.changePreview({ contribution: '10', feedback: 'Preview only' });
+    expect(component.previewNumbers(view)).toEqual({ score: '20', xp: '16' });
+    expect(component.breakdown().rows[0].contribution).toBe(25);
+    component.savePreview(view);
+    expect(component.editing()).toBeNull();
+    component.editCriterion(view);
+    expect(component.editing()?.feedback).toBe('Preview only');
+    component.changePreview({ contribution: '51' });
+    expect(component.previewNumbers(view)).toBeNull();
+  });
+
   it('names grading-plan rows without a label through the criterion dictionary', () => {
     const plan = (id: string): BreakdownRow =>
       row({ id, dimension: null, label: id, state: 'graded', weight: 10, score: 80 });
@@ -525,7 +545,7 @@ describe('ResultBreakdownComponent', () => {
     );
   });
 
-  it('scrolls only for an explicit row navigation request and focuses its toggle', () => {
+  it('scrolls to and focuses the table for an explicit criterion navigation', () => {
     const originalScroll = HTMLElement.prototype.scrollIntoView;
     const scrollCalls: unknown[] = [];
     HTMLElement.prototype.scrollIntoView = function (
@@ -555,10 +575,7 @@ describe('ResultBreakdownComponent', () => {
 
       expect(scrollCalls.length).toBe(1);
       expect((scrollCalls[0] as ScrollIntoViewOptions).block).toBe('start');
-      const toggle = host.querySelector<HTMLButtonElement>(
-        'tr[data-row-id="c2"] button.row-toggle',
-      );
-      expect(document.activeElement).toBe(toggle);
+      expect(document.activeElement).toBe(host.querySelector('table'));
     } finally {
       HTMLElement.prototype.scrollIntoView = originalScroll;
     }

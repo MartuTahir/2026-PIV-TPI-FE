@@ -210,3 +210,44 @@ describe('Spring Boot bug-fixing sample over the JPA and H2 template', () => {
     );
   });
 });
+
+describe('Spring Boot sample grading.yml', () => {
+  const draftWith = (grading: string): WorkspaceFileDto[] =>
+    TEMPLATE.map(file =>
+      file.path === 'tests/grading.yml' ? { ...file, content: grading } : file,
+    );
+  const gradingOf = (files: readonly WorkspaceFileDto[]): string =>
+    files.find(file => file.path === 'tests/grading.yml')?.content ?? '';
+
+  it('keeps the profile, the limits and the other keys of the draft grading and replaces the suites', () => {
+    const header = [
+      'schemaVersion: 1',
+      'profile: java21-spring',
+      'limits:',
+      '  timeoutSec: 30',
+      '  memoryMb: 256',
+      'suites:',
+      '  - id: old',
+      '    name: "Old"',
+      '    points: 100',
+      '',
+    ].join('\n');
+
+    const grading = gradingOf(replaceSpringBootExercise(draftWith(header), ROOT, 'r'));
+
+    expect(grading).toContain('timeoutSec: 30');
+    expect(grading).toContain('memoryMb: 256');
+    expect(grading).not.toContain('id: old');
+    expect(grading).toContain('ar.edu.utn.hidden.ShippingBoundaryTest');
+  });
+
+  it('uses 60 s and 512 MB when the draft has no grading file', () => {
+    const draft = TEMPLATE.filter(file => file.path !== 'tests/grading.yml');
+
+    const grading = gradingOf(replaceSpringBootExercise(draft, ROOT, 'r'));
+
+    expect(grading).toContain('profile: java21-spring');
+    expect(grading).toContain('timeoutSec: 60');
+    expect(grading).toContain('memoryMb: 512');
+  });
+});

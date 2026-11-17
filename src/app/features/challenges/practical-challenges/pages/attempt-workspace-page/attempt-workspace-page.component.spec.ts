@@ -344,7 +344,7 @@ describe('AttemptWorkspacePageComponent', () => {
           .tutorMessages()
           .some(message => message.text === '¿Podés darme otra pista?' && message.from === 'me'),
       ).toBe(true);
-      expect(nativeText()).toContain('Límite de consultas alcanzado');
+      expect(nativeText()).toContain('El tutor no puede responder por ahora');
       expect(nativeText()).toContain('continuar resolviendo');
       expect(nativeText()).not.toContain('No se pudo enviar la consulta');
 

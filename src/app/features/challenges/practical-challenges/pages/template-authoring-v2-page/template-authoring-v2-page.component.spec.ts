@@ -2057,12 +2057,23 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const button = (testId: string): HTMLButtonElement | null =>
       host().querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`);
 
-    it('hides the back-to-content button the dialog replaces', async () => {
+    it('goes back to «Contenido» without saving, so the wizard is never a dead end (#2736)', async () => {
       openFromContent();
       await fixture.whenStable();
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
 
+      const exit = button('exit-without-saving');
       expect(fixture.componentInstance.opensFromContent()).toBe(true);
-      expect(button('exit-without-saving')).toBeNull();
+      expect(exit?.textContent?.trim()).toBe('Volver a «Contenido»');
+      exit?.click();
+      fixture.detectChanges();
+
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      expect(navigateByUrl.mock.calls[0][0].toString()).toBe(
+        RETURN_URL + '?editedChallenge=challenge-1',
+      );
     });
 
     it('asks whether to stay or leave once the commit lands', () => {
@@ -8256,6 +8267,49 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(
         component.draftFiles().find(file => file.path === 'tests/grading.yml')?.content,
       ).not.toContain('- id: frontend');
+    });
+
+    it('offers the Java sample over a graded frontend whose backend lives in components/api', async () => {
+      const composed = [
+        {
+          path: '.tpi/composition.json',
+          content: JSON.stringify({
+            composition_version: 2,
+            components: [
+              { id: 'api', function: 'BACKEND', root: 'components/api' },
+              {
+                id: 'web',
+                function: 'FRONTEND',
+                root: 'frontend',
+                stack_id: 'typescript-frontend',
+              },
+            ],
+          }),
+        },
+        {
+          path: 'tests/composition-evaluation.json',
+          content: JSON.stringify({ selected_components: ['api', 'web'] }),
+        },
+        { path: 'components/api/pom.xml', content: '<project/>' },
+        { path: 'tests/components/web/tests/hidden/bug-fix.test.ts', content: 'web test' },
+        { path: 'frontend/src/main.ts', content: 'export {};' },
+      ];
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(composed, { type: 'BUG_FIXING', frontendKind: 'typescript' });
+      const component = fixture.componentInstance;
+
+      expect(component.sampleAvailable()).toBe(true);
+      await component.loadSample();
+
+      const loaded = paths(component.draftFiles());
+      expect(loaded).toContain('components/api/pom.xml');
+      expect(loaded.some(path => path.startsWith('components/api/src/main/java/'))).toBe(true);
+      expect(loaded.some(path => path.startsWith('src/'))).toBe(false);
+      const grading =
+        component.draftFiles().find(file => file.path === 'tests/grading.yml')?.content ?? '';
+      expect(grading).toContain('- id: frontend');
+      const points = [...grading.matchAll(/^\s*points:\s*(\d+)/gm)].map(match => Number(match[1]));
+      expect(points.reduce((sum, value) => sum + value, 0)).toBe(100);
     });
 
     it('does not offer the Java sample when the evaluation selects only the frontend, and says why', async () => {

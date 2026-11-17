@@ -261,6 +261,29 @@ const RULES = {
    */
   manageCourseAiBudget: ['ADMIN'],
   /**
+   * Credit economy V2 of a course (llm-service `/v2/credits/courses/{cohort}`, see
+   * `credit-economy-authorization.md` of tpi-llm). The checkpoint, the readiness and the MANAGED
+   * activation take `llm.budget-admin.write` with the ADMIN role. Every funding operation asks its own
+   * `llm.funding-*` capability on top: Identity may not grant them yet, and then the service answers
+   * 403 to everyone, so the screens say which one is missing instead of offering the operation.
+   */
+  manageCourseCreditEconomy: ['ADMIN'],
+  /** Funding sources, limits and the institutional position (`llm.funding-origin.read`). */
+  readCourseCreditFunding: ['ADMIN'],
+  /** Approving or rejecting a teacher contribution (`llm.funding.approve`). */
+  approveCourseCreditFunding: ['ADMIN'],
+  /** Freezing, reviewing, reactivating or substituting a backing (`llm.funding-backing.write`). */
+  backCourseCreditFunding: ['ADMIN'],
+  /** The cohort contribution limit (`llm.funding-limits.write`). */
+  limitCourseCreditFunding: ['ADMIN'],
+  /** The institutional contribution total (`llm.funding-admin.write`). */
+  contributeCourseCreditFunding: ['ADMIN'],
+  /**
+   * A teacher asking to back a course with a personal key, and reading their own requests
+   * (`llm.funding.request`). The screen also needs write membership in the cohort.
+   */
+  requestCourseCreditFunding: ['PROFESSOR'],
+  /**
    * Starting an institutional calibration run: `llm.calibration-admin.write` plus the human ADMIN role
    * (`requireHumanAdmin`). PROFESSOR holds the code and still gets 403, so both are required.
    */
@@ -709,6 +732,13 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageAiModels: ['llm.catalog.write'],
   manageAiFunds: ['llm.consumption.write'],
   manageCourseAiBudget: ['llm.budget-admin.write'],
+  manageCourseCreditEconomy: ['llm.budget-admin.write'],
+  readCourseCreditFunding: ['llm.funding-origin.read'],
+  approveCourseCreditFunding: ['llm.funding.approve'],
+  backCourseCreditFunding: ['llm.funding-backing.write'],
+  limitCourseCreditFunding: ['llm.funding-limits.write'],
+  contributeCourseCreditFunding: ['llm.funding-admin.write'],
+  requestCourseCreditFunding: ['llm.funding.request'],
   startInstitutionalCalibration: ['llm.calibration-admin.write'],
   manageBadges: ['roadmap.badges.read'],
   readGoalContributors: ['market.goal-contributors.read'],
