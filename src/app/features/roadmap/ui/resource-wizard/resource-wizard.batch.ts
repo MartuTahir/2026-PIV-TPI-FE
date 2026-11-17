@@ -17,8 +17,8 @@ import {
 } from './resource-wizard.state';
 import type { ResourceUploadEvent } from './resource-wizard.upload';
 
-/** A batch adds up to this many resources at once, as the boceto's list says. */
-export const MAX_BATCH_RESOURCES = 8;
+/** A batch adds up to this many resources at once; they are still created one by one. */
+export const MAX_BATCH_RESOURCES = 25;
 
 /** Where a file of the batch stands in Courses. `ready` keeps the confirmed content to reuse. */
 export type UploadStatus =
