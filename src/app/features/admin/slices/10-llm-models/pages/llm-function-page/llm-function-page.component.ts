@@ -56,6 +56,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import type { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
+import { organizationPathPrefix } from '../../../../../../core/organization/organization-route.util';
 import {
   AdminCourseCatalogService,
   type CourseCatalogEntry,
@@ -161,6 +162,15 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   readonly saving = signal(false);
   readonly acknowledgeDependents = signal(false);
   readonly policy = this.models.policiesResource(() => true);
+  /**
+   * The policies for the model editor, which would otherwise read them a second time; null while
+   * they cannot be read (`value()` throws in the error state).
+   */
+  readonly policyList = computed<readonly FunctionPolicy[] | null>(() =>
+    this.policy.error() ? null : this.policy.value(),
+  );
+  /** The URL the router landed on: the tabs link to this same path, organization prefix included. */
+  private readonly currentUrl = signal(this.router.url);
   /** Only the functions with course overrides have the exceptions section (never the Agent). */
   readonly hasCourseSection = computed(
     () =>
@@ -185,21 +195,24 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     () => this.activeTab() === 'history' && !!this.historyCourseId(),
     () => this.historyCourseId(),
   );
+  /** Each cohort with its period: the same course name repeats from one cohort to the next. */
   readonly historyCourseOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('admin.llm.functionPage.historyAllCourses') },
     ...this.catalog.entries().map(course => ({
       value: course.id,
-      label: course.name || this.i18n.t('admin.courseCatalog.unnamed'),
+      label: this.courseLabel(course),
     })),
   ]);
-  readonly historyCourseName = computed(
-    () =>
-      this.catalog.entries().find(course => course.id === this.historyCourseId())?.name ??
-      this.i18n.t('admin.courseCatalog.unnamed'),
-  );
+  readonly historyCourseName = computed(() => {
+    const course = this.catalog.entries().find(item => item.id === this.historyCourseId());
+    return course ? this.courseLabel(course) : this.i18n.t('admin.courseCatalog.unnamed');
+  });
   readonly tabItems = computed<GenericNavTabItem[]>(() => {
     const key = this.functionKey();
-    const base = `/admin/llm/models/${key.toLowerCase()}`;
+    // The path the router is on, not the one without the organization: a link without `/o/<org>`
+    // is redirected, and `?tab=` must change on the URL the person is looking at.
+    const prefix = organizationPathPrefix(this.currentUrl());
+    const base = `${prefix}/admin/llm/models/${key.toLowerCase()}`;
     const items: GenericNavTabItem[] = [
       {
         id: 'settings',
@@ -307,6 +320,33 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     Math.max(0, this.catalog.entries().length - this.exceptionCount()),
   );
   readonly showCourseSearch = computed(() => this.catalog.entries().length > this.pageSize());
+  /**
+   * Why the table is empty. "Personalizados" with no course of its own rule is not a search that
+   * found nothing: no course has a rule yet, and the way out is the list of every course.
+   */
+  readonly emptyCourses = computed(() => {
+    const noneOwn =
+      this.courseFilter() === 'own' && this.exceptionCount() === 0 && !this.query().trim();
+    return noneOwn
+      ? {
+          title: this.i18n.t('admin.llm.functionPage.noOwnRulesTitle'),
+          description: this.i18n.t('admin.llm.functionPage.noOwnRulesDescription'),
+          action: this.i18n.t('admin.llm.functionPage.showAllCourses'),
+        }
+      : {
+          title: this.i18n.t('admin.llm.functionPage.filteredEmptyTitle'),
+          description: this.i18n.t('admin.llm.functionPage.filteredEmptyDescription'),
+          action: this.i18n.t('common.actions.clearFilters'),
+        };
+  });
+  /** The name of a row checkbox: the course and its period, never the id of the row. */
+  readonly selectRowLabel = (row: GenericTableRow): string => {
+    const detail = typeof row['detail'] === 'string' ? row['detail'] : '';
+    const course = String(row['course'] ?? '');
+    return this.i18n.t('admin.llm.functionPage.selectCourse', {
+      course: detail ? `${course} (${detail})` : course,
+    });
+  };
   /** Todos / Personalizados / Generales, each with how many courses it holds. */
   readonly filterOptions = computed<GenericSegmentedOption[]>(() => {
     const own = this.exceptionCount();
@@ -424,6 +464,9 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
           event instanceof NavigationError)
       ) {
         this.leaveApproved = false;
+      }
+      if (event instanceof NavigationEnd) {
+        this.currentUrl.set(event.urlAfterRedirects);
       }
     });
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
@@ -754,6 +797,12 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     return ids
       .map(id => this.catalog.entries().find(course => course.id === id)?.name ?? id)
       .join(', ');
+  }
+  /** A cohort as a single line: its name and, when the catalog knows it, when it runs. */
+  private courseLabel(course: CourseCatalogEntry): string {
+    const name = course.name || this.i18n.t('admin.courseCatalog.unnamed');
+    const period = this.periodOf(course);
+    return period ? `${name} · ${period}` : name;
   }
   /** The distinguishing line of a cohort: when it runs, as the catalog knows it. */
   private periodOf(course: CourseCatalogEntry): string {

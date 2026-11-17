@@ -96,6 +96,7 @@
             [scope]="scope"
             [functionFilter]="functionKey()"
             [inlineModelEditor]="true"
+            [hostPolicies]="policyList()"
             (modelSaved)="onModelSaved($event)"
           />
         </generic-card>
@@ -175,11 +176,11 @@
               }
               @if (tableRows().length === 0) {
                 <generic-empty-state
-                  [title]="'admin.llm.functionPage.filteredEmptyTitle' | t"
-                  [description]="'admin.llm.functionPage.filteredEmptyDescription' | t"
+                  [title]="emptyCourses().title"
+                  [description]="emptyCourses().description"
                 >
                   <generic-button action variant="ghost" (click)="clearCourseFilters()">
-                    {{ 'common.actions.clearFilters' | t }}
+                    {{ emptyCourses().action }}
                   </generic-button>
                 </generic-empty-state>
               } @else {
@@ -190,6 +191,7 @@
                   rowKey="id"
                   selectable
                   [selectAllLabel]="'admin.llm.functionPage.selectVisible' | t"
+                  [selectRowLabel]="selectRowLabel"
                   [selectedRowKeys]="selected()"
                   (selectedRowKeysChange)="setSelected($event)"
                   [pageSize]="pageSize()"

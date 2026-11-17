@@ -29,6 +29,7 @@ class FunctionsPanelStub {
   readonly scope = input<unknown>();
   readonly functionFilter = input<unknown>();
   readonly inlineModelEditor = input<boolean>(false);
+  readonly hostPolicies = input<unknown>();
   readonly modelSaved = output<boolean>();
   readonly principalLabel = signal('llama-3.3-70b');
   readonly modelDirty = signal(false);
@@ -133,6 +134,7 @@ describe('LlmFunctionPageComponent', () => {
       providers: [
         provideFakeI18n({
           'admin.llm.functionPage.errors.coursesMissing': 'Courses missing: {{ courses }}',
+          'admin.llm.functionPage.selectCourse': 'Select {{ course }}',
         }),
         provideRouter([
           { path: 'admin/llm/models', component: FunctionsPageStub },
@@ -677,5 +679,143 @@ describe('LlmFunctionPageComponent', () => {
     const second = page.canLeave() as Promise<boolean>;
     page.answerLeave(true);
     await expect(second).resolves.toBe(true);
+  });
+
+  describe('theAuditOfTheCourseTable', () => {
+    it('givenTheCourseTable_whenARowCheckboxIsNamed_thenItSaysTheCourseAndItsPeriod_notItsId', async () => {
+      const { page, root } = await settings();
+      const row = page.courseRows()[0];
+
+      const label = page.selectRowLabel(row);
+
+      expect(label).toContain('Select Algebra (');
+      expect(label).toContain('2026');
+      expect(label).not.toContain('c1');
+      const box = root.querySelector<HTMLInputElement>(
+        '#course-exceptions tbody input[type="checkbox"]',
+      );
+      expect(box?.getAttribute('aria-label')).toBe(label);
+    });
+
+    it('givenNoCourseWithItsOwnRule_whenFilteringThePersonalizedOnes_thenItSaysNoneHasARuleYet', async () => {
+      models.coursePoliciesResource.mockReturnValueOnce(resource([]));
+      const { harness, page, root } = await settings();
+
+      page.setCourseFilter('own');
+      harness.detectChanges();
+
+      const section = root.querySelector('#course-exceptions')!;
+      expect(section.textContent).toContain('functionPage.noOwnRulesTitle');
+      expect(section.textContent).toContain('functionPage.noOwnRulesDescription');
+      expect(section.textContent).toContain('functionPage.showAllCourses');
+      expect(section.textContent).not.toContain('functionPage.filteredEmptyTitle');
+
+      section.querySelector<HTMLButtonElement>('generic-empty-state button')!.click();
+      harness.detectChanges();
+
+      expect(page.courseFilter()).toBe('all');
+      expect(section.querySelector('generic-table')).toBeTruthy();
+    });
+
+    it('givenCoursesWithTheirOwnRule_whenASearchFindsNone_thenItStillSaysTheFiltersFoundNothing', async () => {
+      const { harness, page, root } = await settings();
+
+      page.setCourseFilter('own');
+      page.setQuery('nothing matches this');
+      harness.detectChanges();
+
+      const section = root.querySelector('#course-exceptions')!;
+      expect(section.textContent).toContain('functionPage.filteredEmptyTitle');
+      expect(section.textContent).not.toContain('functionPage.noOwnRulesTitle');
+    });
+
+    it('givenTwoCohortsOfTheSameCourse_whenTheHistoryFilterListsThem_thenThePeriodTellsThemApart', async () => {
+      const before = catalog.entries();
+      catalog.entries.set([
+        {
+          id: 'a1',
+          name: 'Programming',
+          status: 'ACTIVE',
+          startDate: '2026-03-01',
+          endDate: '2026-07-01',
+        },
+        {
+          id: 'a2',
+          name: 'Programming',
+          status: 'ACTIVE',
+          startDate: '2027-03-01',
+          endDate: '2027-07-01',
+        },
+        { id: 'a3', name: 'No dates', status: 'ACTIVE', startDate: '', endDate: '' },
+      ]);
+      const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=history');
+      const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
+
+      const labels = page.historyCourseOptions().map(option => option.label);
+
+      expect(labels[1]).toContain('Programming · ');
+      expect(labels[1]).toContain('2026');
+      expect(labels[2]).toContain('2027');
+      expect(labels[1]).not.toBe(labels[2]);
+      expect(labels[3]).toBe('No dates');
+      page.historyCourseId.set('a2');
+      expect(page.historyCourseName()).toBe(labels[2]);
+      catalog.entries.set(before);
+    });
+  });
+
+  describe('theTabsAndTheUrl', () => {
+    it('givenTheHistoryTab_whenGoingBackToSettings_thenTheUrlSaysSettings', async () => {
+      const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=history');
+      harness.detectChanges();
+      const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
+      const router = TestBed.inject(Router);
+      const links =
+        harness.routeNativeElement!.querySelectorAll<HTMLAnchorElement>('generic-nav-tabs a');
+
+      links[0].click();
+      await harness.fixture.whenStable();
+
+      expect(router.url).toBe('/admin/llm/models/tutor?tab=settings');
+      expect(page.activeTab()).toBe('settings');
+    });
+
+    it('givenAnOrganizationUrl_whenTheTabsAreBuilt_thenTheyStayOnThatSamePath', async () => {
+      TestBed.inject(Router).resetConfig([
+        { path: 'o/:slug/admin/llm/models/:function', component: LlmFunctionPageComponent },
+      ]);
+      const harness = await RouterTestingHarness.create(
+        '/o/tup/admin/llm/models/tutor?tab=history',
+      );
+      harness.detectChanges();
+      const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
+      const router = TestBed.inject(Router);
+
+      // A link without `/o/<org>` is redirected: the tab must change on the URL being looked at.
+      expect(page.tabItems().map(tab => tab.link)).toEqual([
+        '/o/tup/admin/llm/models/tutor',
+        '/o/tup/admin/llm/models/tutor',
+      ]);
+      expect(page.tabItems().map(tab => tab.href)).toEqual([
+        '/o/tup/admin/llm/models/tutor?tab=settings',
+        '/o/tup/admin/llm/models/tutor?tab=history',
+      ]);
+
+      harness
+        .routeNativeElement!.querySelectorAll<HTMLAnchorElement>('generic-nav-tabs a')[0]
+        .click();
+      await harness.fixture.whenStable();
+
+      expect(router.url).toBe('/o/tup/admin/llm/models/tutor?tab=settings');
+      expect(page.activeTab()).toBe('settings');
+    });
+  });
+
+  it('givenThePoliciesOfThePage_whenTheModelEditorRenders_thenItReceivesThemInsteadOfReadingAgain', async () => {
+    const { page, stub } = await settings();
+
+    expect(stub.hostPolicies()).toBe(page.policyList());
+    expect(page.policyList()).toEqual([{ function: 'TUTOR', mode: 'OFF', version: 1 }]);
+    expect(models.policiesResource).toHaveBeenCalledTimes(1);
   });
 });
