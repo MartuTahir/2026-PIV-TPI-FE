@@ -678,12 +678,17 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
       });
   }
 
-  /** The table's own selection (UI Kit): every row of a picked student is ticked. */
-  readonly selectedRowKeys = computed(() =>
-    this.rows()
-      .filter(row => this.batchPicked().has(row.studentId))
-      .map(row => row.id),
-  );
+  /**
+   * The table's own selection (UI Kit): every row the table shows of a picked student is ticked. Rows
+   * hidden as not started are left out, so what the table reports back never drops their pick.
+   */
+  readonly selectedRowKeys = computed(() => {
+    const picked = this.batchPicked();
+    const shown = new Set(this.tableRows().map(row => String(row['id'])));
+    return this.rows()
+      .filter(row => picked.has(row.studentId) && shown.has(row.id))
+      .map(row => row.id);
+  });
 
   /** Names the checkbox of each row by its student, without repeating the name on screen. */
   readonly selectRowLabel = (row: GenericTableRow): string =>
