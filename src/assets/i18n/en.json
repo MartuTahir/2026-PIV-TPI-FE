@@ -32293,6 +32293,7 @@
       "previewRequestFailed": "The draft test could not be requested. Try again.",
       "previewRejected": "The draft was rejected. Check that it has code, the private test, tests/grading.yml and tests/refactoring.yml, and the file paths and limits. Nothing was saved.",
       "previewMissingDescriptor": "The draft needs the project descriptor at {{ path }} to be tested.",
+      "previewMissingRequiredFile": "The draft needs the file {{ path }} to be tested.",
       "previewMissingPrivateTest": "The draft needs at least one private test under {{ path }} to be tested.",
       "previewUnsafePath": "The file {{ path }} does not have a safe path for the draft preview. Check its name and location.",
       "previewTestPath": "The file {{ path }} is inside a tests folder, which the backend reserves for tests. Move it outside tests/ before testing the draft.",
