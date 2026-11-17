@@ -4846,6 +4846,8 @@
     "publication": {
       "invalidState": "O estado atual do desafio não permite a sua publicação. Atualize a página para verificar seu status.",
       "freezeRejected": "A configuração do desafio ainda não pode ser publicada: o serviço prático recusou congelar o conteúdo. Revise a configuração do prático e salve novamente.",
+      "baselineNotReady": "A execução base do conteúdo ainda está em andamento: aguarde alguns segundos e tente publicar novamente.",
+      "compositionNotPublishable": "A composição do desafio não pode ser publicada como está. Revise os componentes e a composição; se for um desafio de Java com frontend avaliado criado antes da última atualização, ele precisa ser recriado.",
       "forbidden": "Você não tem permissão para publicar este desafio.",
       "success": "«{{ title }}» foi publicado com sucesso.",
       "incomplete": "Para publicar o desafio, preencha o enunciado e o conteúdo obrigatório.",
@@ -12538,7 +12540,10 @@
       "versionUnsupported": "Esta tela está desatualizada em relação à plataforma. Recarregue a página e tente de novo.",
       "versionRequired": "Esta tela está desatualizada em relação à plataforma. Recarregue a página e tente de novo.",
       "functionRequired": "Indique se o desafio de JavaScript executa como backend ou frontend.",
-      "functionNotApplicable": "A função de execução só se aplica a um desafio de JavaScript sozinho."
+      "functionNotApplicable": "A função de execução só se aplica a um desafio de JavaScript sozinho.",
+      "stackUnavailable": "Esse stack não está disponível para este tipo de desafio: escolha outro stack ou remova-o.",
+      "frontendNotSupported": "Este tipo de desafio não aceita frontend: remova o frontend ou mude o tipo.",
+      "frontendUnavailable": "Esse frontend não está disponível no momento: escolha outro ou remova-o."
     },
     "sqlConfirm": {
       "title": "Mudar para somente SQL",
@@ -33007,6 +33012,11 @@
       },
       "previewFailedTitle": "Não foi possível concluir a validação",
       "previewMisplaced": "Não foi possível testar o rascunho porque há testes fora das pastas permitidas. Revise as pastas de testes da linguagem do desafio e teste o rascunho novamente.",
+      "previewSuiteSpansComponents": "Não foi possível testar o rascunho porque uma suíte de tests/grading.yml tem classes em mais de um componente. Mova essas classes ou divida a suíte em uma por componente e teste o rascunho novamente.",
+      "previewSuiteWithoutComponent": "Não foi possível testar o rascunho porque uma suíte de tests/grading.yml seleciona classes que não estão na pasta de nenhum componente. Mova-as para a pasta de testes ocultos do componente e teste o rascunho novamente.",
+      "previewSuiteInSupportComponent": "Não foi possível testar o rascunho porque uma suíte de tests/grading.yml tem as classes em um componente que não está selecionado para avaliação. Selecione esse componente ou mova as classes e teste o rascunho novamente.",
+      "hiddenTestsUnselected": "Há testes privados do componente {{component}}, que a avaliação não seleciona: selecione-o novamente ou remova esses testes e a suíte deles.",
+      "hiddenTestsUnselectedUnnamed": "Há testes privados de um componente que a avaliação não seleciona: selecione-o novamente ou remova esses testes e a suíte deles.",
       "previewInvalidVisibleOnly": "Só falham testes públicos: nenhum teste privado detecta o bug no rascunho. Adicione ou corrija um teste privado e valide novamente."
     },
     "refactoringBaseline": {

@@ -4845,6 +4845,8 @@
     "publication": {
       "invalidState": "El estado actual del desafío no permite publicarlo. Actualiza la página para consultar su estado.",
       "freezeRejected": "La configuración del desafío todavía no se puede publicar: el servicio práctico rechazó congelar su contenido. Revisá la configuración del práctico y volvé a guardar.",
+      "baselineNotReady": "La corrida base del contenido todavía está en curso: esperá unos segundos y volvé a intentar publicar.",
+      "compositionNotPublishable": "La composición del desafío no se puede publicar tal como está. Revisá los componentes y la composición; si es un desafío de Java con frontend evaluado creado antes de la última actualización, hay que volver a crearlo.",
       "forbidden": "No tienes permisos para publicar este desafío.",
       "success": "«{{ title }}» se publicó correctamente.",
       "incomplete": "Para publicar el desafío, completa la consigna y el contenido requerido.",
@@ -12557,7 +12559,10 @@
       "versionUnsupported": "Esta pantalla quedó desactualizada respecto de la plataforma. Recargá la página y probá de nuevo.",
       "versionRequired": "Esta pantalla quedó desactualizada respecto de la plataforma. Recargá la página y probá de nuevo.",
       "functionRequired": "Indicá si el desafío de JavaScript se ejecuta como backend o como frontend.",
-      "functionNotApplicable": "La función de ejecución solo aplica a un desafío de JavaScript solo."
+      "functionNotApplicable": "La función de ejecución solo aplica a un desafío de JavaScript solo.",
+      "stackUnavailable": "Ese stack no está disponible para este tipo de desafío: elegí otro stack o quitalo.",
+      "frontendNotSupported": "Este tipo de desafío no admite un frontend: quitá el frontend o cambiá el tipo.",
+      "frontendUnavailable": "Ese frontend no está disponible por ahora: elegí otro o quitalo."
     },
     "blocks": {
       "STANDS_ALONE": "No se combina con la tecnología elegida.",
@@ -32835,6 +32840,11 @@
       "previewLocalUnsupported": "La ejecución local no admite borradores completos con tests/grading.yml. Usá un entorno conectado a Sandbox para probarlos. No se guardó nada.",
       "previewCompilationFailed": "El código o los tests del desafío no compilan. Corregilos y volvé a probar el borrador.",
       "previewMisplaced": "No se pudo probar el borrador porque hay tests fuera de las carpetas admitidas. Revisá las carpetas de tests del lenguaje del desafío y volvé a probar el borrador.",
+      "previewSuiteSpansComponents": "No se pudo probar el borrador porque una suite de tests/grading.yml tiene clases en más de un componente. Mové esas clases o dividí la suite en una por componente, y volvé a probar el borrador.",
+      "previewSuiteWithoutComponent": "No se pudo probar el borrador porque una suite de tests/grading.yml selecciona clases que no están en la carpeta de ningún componente. Movelas a la carpeta de tests ocultos del componente y volvé a probar el borrador.",
+      "previewSuiteInSupportComponent": "No se pudo probar el borrador porque una suite de tests/grading.yml tiene sus clases en un componente que no está seleccionado para evaluación. Seleccioná ese componente o mové las clases, y volvé a probar el borrador.",
+      "hiddenTestsUnselected": "Hay tests privados del componente {{component}}, que la evaluación no selecciona: volvé a seleccionarlo o quitá esos tests y su suite.",
+      "hiddenTestsUnselectedUnnamed": "Hay tests privados de un componente que la evaluación no selecciona: volvé a seleccionarlo o quitá esos tests y su suite.",
       "previewNoPrivateTests": "No se ejecutó ningún test privado. Revisá su selección en tests/grading.yml y volvé a validar.",
       "previewFailed": "No se pudo ejecutar la vista previa de los tests.",
       "markFailing": "✗ Detecta el bug",
