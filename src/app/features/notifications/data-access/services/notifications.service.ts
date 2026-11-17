@@ -476,7 +476,7 @@ export class NotificationsService {
       notification.notificationType,
     ]
       .filter((value): value is string => typeof value === 'string')
-      .some(value => value.trim().toUpperCase().includes('BLOCKED'));
+      .some(value => value.trim().toUpperCase() === 'BLOCKED');
   }
 
   private isActiveFocusedChat(notification: UserNotification): boolean {

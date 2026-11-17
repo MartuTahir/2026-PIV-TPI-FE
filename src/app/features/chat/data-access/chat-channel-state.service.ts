@@ -516,6 +516,8 @@ export class ChatChannelStateService {
             id: newCorrelationId,
             clientMessageId: newCorrelationId,
             status: 'SENDING',
+            moderationStatus: undefined,
+            conductBlock: undefined,
             createdAt: nowIso,
             displayMessage: undefined,
             blockedAt: undefined,
@@ -567,6 +569,8 @@ export class ChatChannelStateService {
             clientMessageId: newCorrelationId,
             text: trimmed,
             status: 'SENDING',
+            moderationStatus: undefined,
+            conductBlock: undefined,
             createdAt: nowIso,
             displayMessage: undefined,
             blockedAt: undefined,
@@ -641,7 +645,10 @@ export class ChatChannelStateService {
   markDelivered(clientMessageId: string): void {
     this.messages.update(list =>
       list.map(msg => {
-        if (msg.clientMessageId === clientMessageId && msg.status === 'SENDING') {
+        if (
+          msg.clientMessageId === clientMessageId &&
+          (msg.status === 'SENDING' || msg.status === 'PENDING_REVIEW')
+        ) {
           return { ...msg, status: 'DELIVERED' };
         }
         return msg;
