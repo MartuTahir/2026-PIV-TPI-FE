@@ -15,7 +15,12 @@ import {
 import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
-import monaco from './monaco-setup';
+import type * as Monaco from 'monaco-editor/editor/editor.api';
+import { loadMonaco } from './monaco-loader';
+import type { MonacoCore } from './monaco-setup';
+
+/** Monaco once loaded (#2723): it is only read after the editor's `loadMonaco` resolved. */
+let monaco: MonacoCore;
 
 /** A text selection of the editor, as offsets of the whole text. */
 export interface EditorSelection {
@@ -283,24 +288,26 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
 
   private readonly editorHost = viewChild<ElementRef<HTMLDivElement>>('editorHost');
   private readonly selectionMenu = viewChild<ElementRef<HTMLDivElement>>('selectionMenu');
-  private editor?: monaco.editor.IStandaloneCodeEditor;
-  private model?: monaco.editor.ITextModel;
+  private editor?: Monaco.editor.IStandaloneCodeEditor;
+  private model?: Monaco.editor.ITextModel;
   private observer: MutationObserver | null = null;
   private lastTheme: string | undefined;
-  private readonly disposables: monaco.IDisposable[] = [];
+  /** Destroyed before Monaco loaded: the editor is never created. */
+  private destroyed = false;
+  private readonly disposables: Monaco.IDisposable[] = [];
   /** Listeners of the current editor, disposed when it is recreated. */
-  private editorDisposables: monaco.IDisposable[] = [];
-  private highlights?: monaco.editor.IEditorDecorationsCollection;
+  private editorDisposables: Monaco.IDisposable[] = [];
+  private highlights?: Monaco.editor.IEditorDecorationsCollection;
   /** One tracked decoration per line mark, so an edit moves it. */
-  private markRanges?: monaco.editor.IEditorDecorationsCollection;
+  private markRanges?: Monaco.editor.IEditorDecorationsCollection;
   /** The pending line. */
-  private markTags?: monaco.editor.IEditorDecorationsCollection;
+  private markTags?: Monaco.editor.IEditorDecorationsCollection;
   /** The line whose number the pointer is over, when picking line numbers. */
-  private hoveredLine?: monaco.editor.IEditorDecorationsCollection;
+  private hoveredLine?: Monaco.editor.IEditorDecorationsCollection;
   /** One tag per line mark, at the right edge of its first line. */
-  private tagWidgets: monaco.editor.IOverlayWidget[] = [];
-  private menuWidget?: monaco.editor.IContentWidget;
-  private menuPosition: monaco.IPosition | null = null;
+  private tagWidgets: Monaco.editor.IOverlayWidget[] = [];
+  private menuWidget?: Monaco.editor.IContentWidget;
+  private menuPosition: Monaco.IPosition | null = null;
   private resizeAutoHeight?: () => void;
 
   private readonly highlightSync = effect(() => {
@@ -367,6 +374,19 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
       this.editorUnavailable.set(true);
       return;
     }
+    // Monaco is downloaded the first time an editor opens; a failed download is the same error
+    // state as a failed initialization.
+    void loadMonaco().then(
+      core => {
+        if (this.destroyed) return;
+        monaco = core;
+        this.initEditor(host);
+      },
+      () => this.editorUnavailable.set(true),
+    );
+  }
+
+  private initEditor(host: HTMLElement): void {
     try {
       this.ensureModel();
       this.refreshErrorMarker();
@@ -506,7 +526,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   }
 
   /** Height of the text itself: its lines, with no empty space under the last one. */
-  private textHeight(editor: monaco.editor.IStandaloneCodeEditor): number {
+  private textHeight(editor: Monaco.editor.IStandaloneCodeEditor): number {
     const lineHeight = editor.getOption(monaco.editor.EditorOption.lineHeight);
     return (this.model?.getLineCount() ?? 1) * lineHeight + TEXT_PADDING;
   }
@@ -515,7 +535,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
    * Makes the editor as tall as its text, within the limits the parent set.
    * @param editor the editor just created
    */
-  private wireAutoHeight(editor: monaco.editor.IStandaloneCodeEditor): void {
+  private wireAutoHeight(editor: Monaco.editor.IStandaloneCodeEditor): void {
     const fit = (): void => {
       const limits = this.autoHeight();
       if (!limits) {
@@ -569,7 +589,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
    * the editor (suggestions, find, hints, rename) is open, so those still close first.
    * @param editor the editor just created
    */
-  private wireKeyboardExits(editor: monaco.editor.IStandaloneCodeEditor): void {
+  private wireKeyboardExits(editor: Monaco.editor.IStandaloneCodeEditor): void {
     if (this.escapeLeaves()) {
       editor.addCommand(
         monaco.KeyCode.Escape,
@@ -589,7 +609,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
    * line whose number the pointer is over, so it reads as something that can be picked.
    * @param editor the editor just created
    */
-  private wireLineNumberPicking(editor: monaco.editor.IStandaloneCodeEditor): void {
+  private wireLineNumberPicking(editor: Monaco.editor.IStandaloneCodeEditor): void {
     if (!this.pickLineNumbers()) {
       return;
     }
@@ -670,13 +690,13 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
    * @param editor the editor
    * @param marks the marked ranges
    */
-  private drawTags(editor: monaco.editor.IStandaloneCodeEditor, marks: readonly LineMark[]): void {
+  private drawTags(editor: Monaco.editor.IStandaloneCodeEditor, marks: readonly LineMark[]): void {
     this.tagWidgets.forEach(widget => editor.removeOverlayWidget(widget));
     this.tagWidgets = marks.map((mark, index) => {
       const tag = document.createElement('span');
       tag.className = `monaco-line-mark-label tone-${mark.tone ?? 'warning'}`;
       tag.textContent = mark.label;
-      const widget: monaco.editor.IOverlayWidget = {
+      const widget: Monaco.editor.IOverlayWidget = {
         getId: () => LINE_MARK_TAG_ID + index,
         getDomNode: () => tag,
         getPosition: () => ({
@@ -698,7 +718,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
    * a no-op.
    * @param editor the editor just created
    */
-  private wireTagLayout(editor: monaco.editor.IStandaloneCodeEditor): void {
+  private wireTagLayout(editor: Monaco.editor.IStandaloneCodeEditor): void {
     this.editorDisposables.push(
       editor.onDidScrollChange(() => this.layoutTags()),
       editor.onDidLayoutChange(() => this.layoutTags()),
@@ -717,7 +737,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     if (!editor || !model || this.tagWidgets.length === 0) {
       return;
     }
-    const font = editor.getOption(monaco.editor.EditorOption.fontInfo) as monaco.editor.FontInfo;
+    const font = editor.getOption(monaco.editor.EditorOption.fontInfo) as Monaco.editor.FontInfo;
     const layout = editor.getLayoutInfo();
     const ranges = this.markRanges?.getRanges() ?? [];
     const marks = this.lineMarks();
@@ -802,13 +822,13 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
    * selection, the context menu entry and the keyboard shortcut.
    * @param editor the editor just created
    */
-  private wireSelectionAction(editor: monaco.editor.IStandaloneCodeEditor): void {
+  private wireSelectionAction(editor: Monaco.editor.IStandaloneCodeEditor): void {
     const label = this.selectionActionLabel();
     const menu = this.selectionMenu()?.nativeElement;
     if (!label || !menu) {
       return;
     }
-    const widget: monaco.editor.IContentWidget = {
+    const widget: Monaco.editor.IContentWidget = {
       getId: () => SELECTION_ACTION_ID,
       getDomNode: () => menu,
       getPosition: () =>
@@ -920,6 +940,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.observer?.disconnect();
     this.observer = null;
     this.editorDisposables.forEach(disposable => disposable.dispose());
