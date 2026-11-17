@@ -21346,8 +21346,8 @@
       },
       "youtube": {
         "switchedTitle": "We detected a YouTube link",
-        "switchedBody": "We publish it as External video so the tutor can read the transcript. The title and the link stay the same.",
-        "switchedAdjustedBody": "We publish it as External video so the tutor can read the transcript. The title stays the same, and we rewrote the link in the youtube.com/watch format so the tutor can process it.",
+        "switchedBody": "We publish it as Video so the student can watch it in the embedded player. The title and link stay the same.",
+        "switchedAdjustedBody": "We publish it as Video so the student can watch it in the embedded player. The title stays the same, and we rewrite the link in the youtube.com/watch format.",
         "notAVideoTitle": "That YouTube link is not a video",
         "notAVideoBody": "Paste a video link (youtube.com/watch?v=…, youtu.be/… or a Short). The home page, a channel or a playlist cannot be indexed."
       },
@@ -21522,7 +21522,7 @@
       "urlPlaceholder": "https://…",
       "type": "Resource type",
       "videoTypeOption": "External video (YouTube)",
-      "videoTypeHint": "YouTube link with preview and transcript.",
+      "videoTypeHint": "YouTube link with preview.",
       "chooseFile": "Choose file",
       "dropOrSelect": "Drag and drop a file here, or",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG or WEBP. Up to 20 MB.",
@@ -27041,7 +27041,6 @@
       "video": "Video",
       "other": "Additional material",
       "LINK": "Link",
-      "VIDEO_EXTERNAL": "Video",
       "GITHUB_REPO": "GitHub repository",
       "QUIZ": "Quiz"
     }
@@ -27750,7 +27749,7 @@
     "materialSourceLink": "Link",
     "materialSourceLinkHint": "A web page (not from YouTube) that the student opens in another tab.",
     "materialSourceVideo": "External video",
-    "materialSourceVideoHint": "YouTube link with preview and transcript.",
+    "materialSourceVideoHint": "YouTube link with preview.",
     "singleResourceLimitTitle": "Content is already linked",
     "singleResourceLimit": "Each theoretical content item allows only one file or resource. Remove the current one before adding another.",
     "externalResourceSubtitle": "The resource will be published in this section.",

@@ -19637,7 +19637,7 @@
           "challenges": "Desafios",
           "materialType": {
             "LINK": "Link",
-            "VIDEO_EXTERNAL": "Vídeo externo",
+            "VIDEO_EXTERNAL": "Vídeo",
             "GITHUB_REPO": "Repositório GitHub"
           },
           "quiz": "Questionário",
@@ -21341,13 +21341,13 @@
       "types": {
         "FILE": "Arquivo",
         "LINK": "Link",
-        "VIDEO_EXTERNAL": "Vídeo externo",
+        "VIDEO_EXTERNAL": "Vídeo",
         "GITHUB_REPO": "Repositório do GitHub"
       },
       "youtube": {
         "switchedTitle": "Detectamos um link do YouTube",
-        "switchedBody": "Publicamos como Vídeo externo para que o tutor possa ler a transcrição. O título e o link não mudam.",
-        "switchedAdjustedBody": "Publicamos como Vídeo externo para que o tutor possa ler a transcrição. O título não muda e reescrevemos o link no formato youtube.com/watch para que o tutor possa processá-lo.",
+        "switchedBody": "Publicamos como Vídeo para que o aluno possa assistir no reprodutor integrado. O título e o link não mudam.",
+        "switchedAdjustedBody": "Publicamos como Vídeo para que o aluno possa assistir no reprodutor integrado. O título não muda e reescrevemos o link no formato youtube.com/watch.",
         "notAVideoTitle": "Esse link do YouTube não é um vídeo",
         "notAVideoBody": "Cole o link de um vídeo (youtube.com/watch?v=…, youtu.be/… ou um Short). A página inicial, um canal ou uma lista não podem ser indexados."
       },
@@ -21522,7 +21522,7 @@
       "urlPlaceholder": "https://…",
       "type": "Tipo de recurso",
       "videoTypeOption": "Vídeo externo (YouTube)",
-      "videoTypeHint": "Link do YouTube com pré-visualização e transcrição.",
+      "videoTypeHint": "Link do YouTube com pré-visualização.",
       "chooseFile": "Escolher arquivo",
       "dropOrSelect": "Arraste e solte um arquivo aqui, ou",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG ou WEBP. Máximo 20 MB.",
@@ -27040,6 +27040,7 @@
       "FILE": "Arquivo",
       "other": "Material suplementar",
       "LINK": "Link",
+      "VIDEO_EXTERNAL": "Vídeo",
       "GITHUB_REPO": "Repositório GitHub",
       "QUIZ": "Questionário"
     }
@@ -27738,7 +27739,7 @@
     "materialSourceLink": "Link",
     "materialSourceLinkHint": "Uma página web (que não seja do YouTube) que o aluno abre em outra aba.",
     "materialSourceVideo": "Vídeo externo",
-    "materialSourceVideoHint": "Link do YouTube com pré-visualização e transcrição.",
+    "materialSourceVideoHint": "Link do YouTube com pré-visualização.",
     "singleResourceLimitTitle": "Já há conteúdo vinculado",
     "singleResourceLimit": "Cada conteúdo teórico aceita um único arquivo ou recurso. Exclua o atual antes de adicionar outro.",
     "externalResourceSubtitle": "O recurso será publicado nesta seção.",
@@ -27746,6 +27747,7 @@
     "externalResourceUrl": "URL",
     "externalResourceUrlPlaceholder": "https://…",
     "externalResourceError": "Insira um URL válido (http ou https).",
+    "externalVideoYouTubeError": "Para publicar um vídeo, cole um link válido do YouTube. Para outro site, escolha «Link».",
     "linkedResourceMark": "Recurso vinculado",
     "linkedResourceToast": "Recurso vinculado com sucesso",
     "missingResourceTitle": "Não encontramos o novo recurso",
