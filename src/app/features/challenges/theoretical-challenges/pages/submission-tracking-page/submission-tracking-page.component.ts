@@ -698,22 +698,25 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     this.i18n.t('studentException.batch.selected', { count });
 
   /**
-   * The table ticked or unticked rows: a student is picked when one of their rows is ticked. Students
-   * the table does not show (hidden as not started) keep their pick.
+   * The table ticked or unticked rows. A student has one row per attempt and the table ticks them all
+   * together, so the click is read against the ticks it started from: a row that was ticked and is not
+   * any more unpicks its student, a row that was not and is now picks them. Reading the ticks that remain
+   * would keep a student with two attempts picked whichever row is unticked. Students the table does not
+   * show (hidden as not started) keep their pick.
    * @param keys the ticked row keys, as the table reports them
    */
   selectTableRows(keys: string[]): void {
     const ticked = new Set(keys);
-    const shown = new Set(this.tableRows().map(row => String(row['id'])));
+    const before = new Set(this.selectedRowKeys());
+    const studentOf = new Map(this.rows().map(row => [row.id, row.studentId]));
     const next = new Set(this.batchPicked());
-    const withTick = new Set(
-      this.rows()
-        .filter(row => ticked.has(row.id))
-        .map(row => row.studentId),
-    );
-    for (const row of this.rows()) {
-      if (withTick.has(row.studentId)) next.add(row.studentId);
-      else if (shown.has(row.id)) next.delete(row.studentId);
+    for (const key of ticked) {
+      const studentId = studentOf.get(key);
+      if (studentId && !before.has(key)) next.add(studentId);
+    }
+    for (const key of before) {
+      const studentId = studentOf.get(key);
+      if (studentId && !ticked.has(key)) next.delete(studentId);
     }
     this.batchPicked.set(next);
   }
