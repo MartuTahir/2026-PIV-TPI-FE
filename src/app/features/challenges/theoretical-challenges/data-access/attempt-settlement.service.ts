@@ -783,12 +783,12 @@ export class AttemptSettlementService {
           if (state.lastBreakdown) {
             return of({
               ...this.settlementFromBreakdown(state.lastBreakdown, motor),
-              lifeOutcomeState: { kind: 'timeout', retryable: true },
+              lifeOutcomeState: { kind: 'timeout', retryable: state.retryable },
             });
           }
           return of({
             ...unconfirmedOf(motor),
-            lifeOutcomeState: { kind: 'timeout', retryable: true },
+            lifeOutcomeState: { kind: 'timeout', retryable: state.retryable },
           });
         }
         if (state.kind === 'rejected') {
@@ -801,12 +801,34 @@ export class AttemptSettlementService {
             },
           });
         }
+        if (state.kind === 'stale-revision') {
+          return of({
+            ...unconfirmedOf(motor),
+            lifeOutcomeState: {
+              kind: 'stale-revision',
+              attemptId: state.attemptId,
+              expectedRevision: state.expectedRevision,
+              actualRevision: state.actualRevision,
+              retryable: state.retryable,
+            },
+          });
+        }
+        if (state.kind === 'unavailable') {
+          return of({
+            ...unconfirmedOf(motor),
+            lifeOutcomeState: {
+              kind: 'unavailable',
+              reason: state.reason,
+              retryable: state.retryable,
+            },
+          });
+        }
         return of({
           ...unconfirmedOf(motor),
           lifeOutcomeState: {
             kind: 'error',
-            statusCode: state.kind === 'error' ? state.statusCode : null,
-            retryable: true,
+            statusCode: state.statusCode,
+            retryable: state.retryable,
           },
         });
       }),

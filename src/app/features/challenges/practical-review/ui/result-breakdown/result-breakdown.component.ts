@@ -15,6 +15,7 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericDataList,
   GenericDataValue,
@@ -135,6 +136,7 @@ interface RowView {
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericDataList,
     GenericDataValue,
@@ -542,6 +544,12 @@ export class ResultBreakdownComponent {
     // The short facts go side by side in one row; the long texts take a full row below them.
     if (this.variant() === 'result' || row.contribution !== null) {
       facts.push({ label: this.t('facts.contribution'), value: this.accountOf(row) });
+    }
+    const description =
+      row.description ??
+      (row.dimension ? this.i18n.t(`${KEY}.description.${row.dimension}`) : null);
+    if (description) {
+      facts.push({ label: this.t('facts.criterion'), value: description, wide: true });
     }
     if (row.styleChecks !== null) {
       facts.push({

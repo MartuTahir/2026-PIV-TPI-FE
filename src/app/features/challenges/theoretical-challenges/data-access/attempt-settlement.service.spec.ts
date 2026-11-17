@@ -2019,5 +2019,132 @@ describe('summarizeMovements', () => {
       });
       vi.useRealTimers();
     });
+
+    it('propagates unavailable forbidden with retryable: false', async () => {
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence(motor('COMPLETED', 10, { verdict: 'PASSED' })),
+        [BREAKDOWN_PATH]: (): Observable<unknown> =>
+          throwError(() => new HttpErrorResponse({ status: 403, statusText: 'Forbidden' })),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: vi.fn() } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'timeout',
+        reason: 'unconfirmed',
+        lifeOutcomeState: {
+          kind: 'unavailable',
+          reason: 'forbidden',
+          retryable: false,
+        },
+      });
+      vi.useRealTimers();
+    });
+
+    it('propagates unavailable unimplemented with retryable: true', async () => {
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence(motor('COMPLETED', 10, { verdict: 'PASSED' })),
+        [BREAKDOWN_PATH]: (): Observable<unknown> =>
+          throwError(() => new HttpErrorResponse({ status: 501, statusText: 'Not Implemented' })),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: vi.fn() } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'timeout',
+        reason: 'unconfirmed',
+        lifeOutcomeState: {
+          kind: 'unavailable',
+          reason: 'unimplemented',
+          retryable: true,
+        },
+      });
+      vi.useRealTimers();
+    });
+
+    it('propagates stale-revision on a single-read reopened attempt', async () => {
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence({
+          ...motor('COMPLETED', 10, { verdict: 'PASSED' }),
+          resultRevision: 2,
+        }),
+        [BREAKDOWN_PATH]: sequence({
+          attempt_id: ATTEMPT,
+          source: 'ACCOUNTING',
+          settlement_status: 'SETTLED',
+          reversed: false,
+          result_revision: 1,
+          lives: { status: 'CONFIRMED', net_life_delta: 0, life_reason: null },
+          coins: { status: 'CONFIRMED', net_amount: 10 },
+          items: { status: 'CONFIRMED', summary: [], entries: [] },
+          account_now: null,
+        }),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: vi.fn() } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService
+        .settle(COURSE, CHALLENGE, ATTEMPT, {
+          reopened: true,
+          deliveredAt: '2026-01-01T00:00:00Z',
+        })
+        .subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'timeout',
+        reason: 'unconfirmed',
+        lifeOutcomeState: {
+          kind: 'stale-revision',
+          attemptId: ATTEMPT,
+          expectedRevision: 2,
+          actualRevision: 1,
+          retryable: true,
+        },
+      });
+      vi.useRealTimers();
+    });
   });
 });

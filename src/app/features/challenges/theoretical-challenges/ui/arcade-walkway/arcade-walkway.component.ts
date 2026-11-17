@@ -631,9 +631,13 @@ export class ArcadeWalkwayComponent {
   /** The coins won, once the sign is up: they drive the rain over the scene. Only a pass rains. */
   protected readonly rainCoins = computed(() => {
     const step = this.reward();
-    return this.tourDone() && step?.kind === 'settled' && step.passed && (step.coins ?? 0) > 0
-      ? (step.coins ?? 0)
-      : 0;
+    if (!this.tourDone() || step?.kind !== 'settled' || !step.passed) {
+      return 0;
+    }
+    if (step.coinsStatus === 'UNKNOWN' || step.coinsStatus === 'PENDING') {
+      return 0;
+    }
+    return step.coins !== null && step.coins !== undefined && step.coins > 0 ? step.coins : 0;
   });
 
   /**

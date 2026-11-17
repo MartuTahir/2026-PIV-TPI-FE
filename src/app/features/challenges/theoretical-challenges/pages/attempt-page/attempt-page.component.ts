@@ -2715,7 +2715,7 @@ export class AttemptPageComponent {
     if (!challengeId) {
       this.reward.set({
         kind: 'timeout',
-        lifeOutcomeState: { kind: 'error', statusCode: null, retryable: true },
+        lifeOutcomeState: { kind: 'error', statusCode: null, retryable: false },
       });
       return;
     }

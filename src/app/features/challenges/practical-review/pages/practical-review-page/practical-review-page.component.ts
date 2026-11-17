@@ -1878,7 +1878,9 @@ export class PracticalReviewPageComponent {
   });
   readonly earnedCoins = computed(() => {
     const coins = this.coins();
-    return coins !== null && coins > 0 ? `+${this.regional.number(coins, '1.0-2')}` : null;
+    if (coins === null || coins === 0) return null;
+    const formatted = this.regional.number(Math.abs(coins), '1.0-2');
+    return coins > 0 ? `+${formatted}` : `−${formatted}`;
   });
   readonly telemetry = computed(() => {
     const data = this.correctionData();

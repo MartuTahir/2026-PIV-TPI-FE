@@ -41,6 +41,9 @@
                 <!-- ui-kit#270: GenericTable has no sortable header yet. -->
                 <button
                   type="button"
+                  genericButton
+                  variant="quiet"
+                  size="sm"
                   class="sort-button"
                   [attr.aria-label]="sortLabel(column.header)"
                   (click)="sortBy(column.key)"

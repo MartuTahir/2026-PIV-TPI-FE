@@ -4843,7 +4843,7 @@ describe('AttemptPageComponent economic-breakdown HttpTestingController integrat
     ).toBe('CONFIRMED_NO_LOSS');
   });
 
-  it('missing challengeId sets a retryable failure instead of invoking legacy life-outcome', async () => {
+  it('missing challengeId sets a non-retryable failure instead of invoking legacy life-outcome', async () => {
     const fixture = setupPage();
     flushInitialAttempt('2026-10-01T10:00:00Z', null);
 
@@ -4853,11 +4853,11 @@ describe('AttemptPageComponent economic-breakdown HttpTestingController integrat
 
     httpMock.expectNone(LIFE_OUTCOME_URL);
     expect(fixture.componentInstance.feedbackConfirmed()).toBe(false);
-    expect(fixture.componentInstance.canRetryLife()).toBe(true);
+    expect(fixture.componentInstance.canRetryLife()).toBe(false);
     expect(fixture.componentInstance.resolvedLifeOutcome()).toEqual({
       kind: 'error',
       statusCode: null,
-      retryable: true,
+      retryable: false,
     });
   });
 

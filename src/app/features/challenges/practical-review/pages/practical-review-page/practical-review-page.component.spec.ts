@@ -833,6 +833,55 @@ describe('PracticalReviewPageComponent', () => {
     expect(card?.querySelector('.summary-action-hint')).toBeNull();
   });
 
+  it('shows negative net coins with U+2212, zero as noCoins, and null as notConfirmed', async () => {
+    const coinsText = (): string | undefined =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.earned-coins')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim();
+
+    await openReady([], review({ coins: -5 }));
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    expect(fixture.componentInstance.earnedCoins()).toBe('−5');
+    expect(coinsText()).toContain('−5');
+    expect(coinsText()).toContain('attemptResult.attempt.earned.coinsUnit');
+  });
+
+  it('shows zero coins as noCoins and null coins as notConfirmed', async () => {
+    const coinsText = (): string | undefined =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.earned-coins')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim();
+
+    await openReady([], review({ coins: 0 }));
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    expect(fixture.componentInstance.earnedCoins()).toBeNull();
+    expect(coinsText()).toContain('attemptResult.attempt.earned.noCoins');
+  });
+
+  it('shows null coins as notConfirmed', async () => {
+    const coinsText = (): string | undefined =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.earned-coins')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim();
+
+    await openReady([], review({ coins: null }));
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    expect(fixture.componentInstance.earnedCoins()).toBeNull();
+    expect(coinsText()).toContain('attemptResult.reward.notConfirmed');
+  });
+
   it('routes the summary review and delivery buttons to their matching tabs', async () => {
     await openReady();
     http
@@ -3619,7 +3668,7 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
     };
 
-    it('does not show the automatic feedback block to the student, only the teacher edits it', async () => {
+    it('shows the published summary and observations to the student, read only', async () => {
       await openReady();
       await answerStudentDelivery();
       await openReviewTab({
@@ -3630,8 +3679,9 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).toBeNull();
-      expect(text()).not.toContain('Buen trabajo en general.');
+      ).not.toBeNull();
+      expect(text()).toContain('Buen trabajo en general.');
+      expect(text()).toContain('Extraé la constante repetida.');
       expect(fixture.componentInstance.gradingFeedback().published?.content.summary).toBe(
         'Buen trabajo en general.',
       );
@@ -3668,7 +3718,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.showTechnical()).toBe(false);
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).toBeNull();
+      ).not.toBeNull();
     });
 
     it('does not show the fixed summary of a plan publication, nor its copy in the technical block', async () => {
@@ -3696,7 +3746,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(text()).not.toContain('Automatic evaluation completed');
     });
 
-    it('does not show the published summary to the student in a block of its own', async () => {
+    it('shows the published summary to the student in the automatic feedback block', async () => {
       await openReady();
       await answerStudentDelivery();
       await openReviewTab({
@@ -3717,7 +3767,8 @@ describe('PracticalReviewPageComponent', () => {
       );
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).toBeNull();
+      ).not.toBeNull();
+      expect(text()).toContain('Resumen del evaluador.');
     });
 
     it('hides the automatic feedback block from the student when the publication has nothing else to say', async () => {
@@ -3755,7 +3806,7 @@ describe('PracticalReviewPageComponent', () => {
       const host = fixture.nativeElement as HTMLElement;
       const table = host.querySelector('app-result-breakdown');
       expect(table).not.toBeNull();
-      expect(host.querySelector('app-grading-feedback')).toBeNull();
+      expect(host.querySelector('app-grading-feedback')).not.toBeNull();
       expect(fixture.componentInstance.breakdown()?.rows[0]).toMatchObject({
         label: WIRE_CRITERIA.criteria[0].label,
         weight: 100,
@@ -3786,7 +3837,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(text()).not.toContain('practicalReview.technical.evaluatedAt');
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).toBeNull();
+      ).not.toBeNull();
       expect(fixture.componentInstance.gradingFeedback().published?.content.summary).toBe(
         WIRE_FEEDBACK.content.summary,
       );
@@ -3880,7 +3931,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(text()).not.toContain('Texto original de Motor.');
     });
 
-    it('keeps the explanations out of the student view even when the row carries another text', async () => {
+    it('shows the criterion explanations in the student view when the table carries another text', async () => {
       await openReady();
       await answerStudentDelivery();
       await openReviewTab({
@@ -3892,7 +3943,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.criteriaInTable()).toBe(false);
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).toBeNull();
+      ).not.toBeNull();
     });
 
     it('shows loading, failure and retry for pinned names without hiding result rows', async () => {

@@ -11,6 +11,7 @@ import {
 import { GenericButtonStyle, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { EconomicBlockStatus } from '../../../data-access/attempt-economic-breakdown.models';
 import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
 import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
 import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
@@ -92,22 +93,76 @@ export class ArcadeFinishSignComponent {
     itemsPendingNoteKey(this.items()?.pending === true, this.calculating(), this.waitExpired()),
   );
 
-  /** The coins won; 0 unless the attempt passed, so a failed or unknown verdict shows none. */
-  protected readonly coinsWon = computed(() => {
+  /** The coins won; null when unknown/unconfirmed, 0 when failed or confirmed 0. */
+  protected readonly coinsWon = computed<number | null>(() => {
     const step = this.reward();
-    return step?.kind === 'settled' && step.passed ? (step.coins ?? 0) : 0;
+    if (!step) return 0;
+    if (step.kind === 'settled') {
+      if (!step.passed) return 0;
+      if (step.coinsStatus === 'UNKNOWN' || step.coinsStatus === 'PENDING' || step.coins == null) {
+        return null;
+      }
+      return step.coins;
+    }
+    if (step.kind === 'timeout') {
+      if (step.coinsStatus === 'CONFIRMED' && step.coins != null) {
+        return step.verdict === 'passed' ? step.coins : 0;
+      }
+      if (step.coinsStatus === 'UNKNOWN' || step.coinsStatus === 'PENDING') {
+        return null;
+      }
+    }
+    return 0;
   });
 
-  /** The lives lost or won, shown beside the coins. */
-  protected readonly livesChange = computed(() => {
+  /** The lives lost or won; null when unknown/unconfirmed, 0 when confirmed 0. */
+  protected readonly livesChange = computed<number | null>(() => {
     const step = this.reward();
-    return step?.kind === 'settled' ? (step.lives ?? 0) : 0;
+    if (!step) return 0;
+    if (step.kind === 'settled') {
+      if (step.livesStatus === 'UNKNOWN' || step.livesStatus === 'PENDING' || step.lives == null) {
+        return null;
+      }
+      return step.lives;
+    }
+    if (step.kind === 'timeout') {
+      if (step.livesStatus === 'CONFIRMED' && step.livesDelta != null) {
+        return step.livesDelta;
+      }
+      if (step.livesStatus === 'UNKNOWN' || step.livesStatus === 'PENDING') {
+        return null;
+      }
+    }
+    return 0;
   });
 
-  /** The experience Motor awarded; 0 while it does not report it, so no chip says "+0". */
-  protected readonly xpWon = computed(() => {
+  /** The experience Motor awarded; null when absent so no chip says "+0". */
+  protected readonly xpWon = computed<number | null>(() => {
     const step = this.reward();
-    return step?.kind === 'settled' ? (step.xp ?? 0) : 0;
+    if (step?.kind === 'settled' || step?.kind === 'timeout') {
+      return step.xp ?? null;
+    }
+    return 0;
+  });
+
+  /** Wording key for an unknown/unconfirmed coins block, matching the reward card. */
+  protected readonly coinsUnknownKey = computed(() => {
+    const step = this.reward();
+    const status =
+      step?.kind === 'settled' || step?.kind === 'timeout' || step?.kind === 'nothing'
+        ? step.coinsStatus
+        : undefined;
+    return this.statusTextKey(status);
+  });
+
+  /** Wording key for an unknown/unconfirmed lives block, matching the reward card. */
+  protected readonly livesUnknownKey = computed(() => {
+    const step = this.reward();
+    const status =
+      step?.kind === 'settled' || step?.kind === 'timeout' || step?.kind === 'nothing'
+        ? step.livesStatus
+        : undefined;
+    return this.statusTextKey(status);
   });
 
   /** The consumed items, with the sentence of what each did, as the classic summary words them. */
@@ -126,8 +181,8 @@ export class ArcadeFinishSignComponent {
       const reduced =
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (target <= 0 || reduced) {
-        this.shownCoins.set(target);
+      if (target === null || target <= 0 || reduced) {
+        this.shownCoins.set(target ?? 0);
         return;
       }
       const startedAt = Date.now();
@@ -148,5 +203,11 @@ export class ArcadeFinishSignComponent {
    */
   protected signed(value: number): string {
     return value > 0 ? `+${value}` : `${value}`;
+  }
+
+  private statusTextKey(status: EconomicBlockStatus | undefined): string {
+    if (status === 'UNKNOWN') return 'attemptResult.reward.notVerifiable';
+    if (status === 'PENDING') return 'attemptResult.reward.confirming';
+    return 'attemptResult.reward.notConfirmed';
   }
 }

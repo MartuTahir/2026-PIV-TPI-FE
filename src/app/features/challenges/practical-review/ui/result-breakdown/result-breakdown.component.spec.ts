@@ -201,6 +201,10 @@ describe('ResultBreakdownComponent', () => {
     expect(text).toContain('50 × 50 % = 25 puntos');
     expect(text).toContain('60 / 100 para que sumen las demás evaluaciones');
     expect(text).toContain('Ejecutando tu código con casos de prueba');
+    const criterionFact = component.views()[0].facts.find(fact => fact.label === 'Criterio');
+    expect(criterionFact).toBeDefined();
+    expect(criterionFact?.wide).toBe(true);
+    expect(criterionFact?.value).toBeTruthy();
   });
 
   it('explains a row the correctness minimum leaves out, and keeps long evidence one click away', () => {

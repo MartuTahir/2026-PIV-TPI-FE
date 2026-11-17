@@ -71,7 +71,7 @@ export interface UnavailableAttemptLifeOutcome {
 export interface ErrorAttemptLifeOutcome {
   readonly kind: 'error';
   readonly statusCode: number | null;
-  readonly retryable: true;
+  readonly retryable: boolean;
 }
 
 export interface TimeoutAttemptLifeOutcome {

@@ -150,9 +150,9 @@
                 <ng-container [ngTemplateOutlet]="reviewMarkContent" />
               }
               <ng-container [ngTemplateOutlet]="evaluationContent" />
-              <!-- The student reads the grade and each criterion's explanation in the table above;
-                   the block stays only for the teacher, who edits and publishes it. -->
-              @if (isTeacher && showGradingFeedback()) {
+              <!-- The student sees the published summary and code observations here, without repeating
+                   criterion explanations already in the table; the teacher also uses it to edit and publish. -->
+              @if (showGradingFeedback()) {
                 <app-grading-feedback
                   class="subsection"
                   [view]="gradingFeedback()"
