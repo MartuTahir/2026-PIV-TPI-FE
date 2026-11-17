@@ -215,7 +215,11 @@ export class QuizHistoryPageComponent implements OnInit {
       this.i18n.lang();
       return {
         label: this.i18n.t(QUIZ_RETURNS.editor.labelKey),
-        path: quizReturnUrl(this.router, 'editor', this.challengeId(), this.entryContext),
+        // Opened from the challenge steps, the way back is «Contenido» there, not the quiz's own page.
+        path:
+          this.entryContext.returnTo === 'content' && this.entryContext.returnUrl
+            ? this.entryContext.returnUrl
+            : quizReturnUrl(this.router, 'editor', this.challengeId(), this.entryContext),
       };
     });
   }
