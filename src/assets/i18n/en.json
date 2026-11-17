@@ -26885,7 +26885,9 @@
       "rubricNotMet": "Does not meet the rubric",
       "criteria": {
         "title": "Breakdown by criterion",
-        "numbers": "weight {{ weight }}% · meets {{ score }}%"
+        "numbers": "weight {{ weight }}% · meets {{ score }}%",
+        "points": "{{ points }} of {{ max }}",
+        "score": "(meets {{ score }}%)"
       },
       "correct": "Correct",
       "incorrect": "Incorrect",
@@ -26902,10 +26904,16 @@
       "suspectBody": "It seems to carry instructions aimed at an AI. Read it carefully before grading it.",
       "penalties": {
         "title": "Penalties",
-        "rubricPoints": "From the rubric: {{ points }} / {{ scale }}",
-        "applied": "takes off {{ points }} (breaks {{ breach }} % · up to {{ weight }} %)",
-        "kept": "kept · takes nothing off",
+        "subtotal": "Rubric subtotal",
+        "outOf": "{{ points }} / {{ scale }}",
+        "minus": "−{{ points }}",
+        "applied": "(breaks {{ breach }}% · takes off up to {{ max }})",
+        "appliedOn100": "(breaks {{ breach }}% · takes off up to {{ weight }}% of the question)",
+        "kept": "kept · takes nothing off (up to {{ max }})",
+        "keptOn100": "kept · takes nothing off (up to {{ weight }}% of the question)",
+        "taken": "Total taken off",
         "final": "Final score: {{ points }} / {{ scale }}",
+        "finalSum": "Final score: {{ rubric }} − {{ taken }} = {{ points }} / {{ scale }}",
         "floored": "The penalties take off more than the rubric gave: the score does not go below 0."
       }
     },

@@ -202,7 +202,74 @@ describe('correction suggestion rules (HU123)', () => {
           100,
         );
 
-        expect(view).toMatchObject({ points: '33,34', penalties: { floored: false } });
+        expect(view).toMatchObject({
+          points: '33,34',
+          penalties: { floored: false, closes: false, taken: '33,34' },
+        });
+      });
+
+      it('writes each criterion and penalty in points and closes the subtraction to the cent', () => {
+        const view = suggestionView(
+          suggestion({
+            correct: false,
+            reviewReason: 'RUBRIC_NOT_MET',
+            suggestedPoints: 36.67,
+            rubricPoints: 56.67,
+            criteriaScores: [
+              { key: 'a', name: 'Explicar', weight: 33.33, score: 0.7, justification: 'Bien.' },
+              { key: 'b', name: 'Ejemplo', weight: 33.33, score: 0, justification: 'No da.' },
+              { key: 'c', name: 'Simple', weight: 33.34, score: 1, justification: 'Sí.' },
+            ],
+            penaltyScores: [
+              penalty({ key: 'x', weight: 10, deduction: 0.1, deductionPoints: 10 }),
+              penalty({ key: 'y', weight: 10, deduction: 0.1, deductionPoints: 10 }),
+            ],
+          }),
+          100,
+          'es-AR',
+          100,
+        );
+
+        expect(view).toMatchObject({
+          points: '36,67',
+          criteria: [
+            { points: '23,33', max: '33,33' },
+            { points: '0,00', max: '33,33' },
+            { points: '33,34', max: '33,34' },
+          ],
+          penalties: {
+            rubricPoints: '56,67',
+            taken: '20,00',
+            closes: true,
+            rows: [
+              { points: '10,00', max: '10,00' },
+              { points: '10,00', max: '10,00' },
+            ],
+          },
+        });
+      });
+
+      it('keeps the subtotal for a rubric of one text, without a breakdown by criterion', () => {
+        const view = suggestionView(
+          suggestion({ suggestedPoints: 40, rubricPoints: 70, penaltyScores: [penalty()] }),
+          10,
+          'es-AR',
+          100,
+        );
+
+        expect(view).toMatchObject({
+          criteria: [],
+          penalties: { rubricPoints: '7,00', taken: '3,00', closes: true, rows: [{ max: '3,00' }] },
+        });
+      });
+
+      it('leaves the points of each row out when the question points are not known', () => {
+        const view = suggestionView(
+          suggestion({ suggestedPoints: 40, rubricPoints: 70, penaltyScores: [penalty()] }),
+          100,
+        );
+
+        expect(view).toMatchObject({ penalties: { rows: [{ max: null, weight: '30' }] } });
       });
 
       it('says the points stopped at 0 when the penalties take off more than the rubric gave', () => {
@@ -217,7 +284,8 @@ describe('correction suggestion rules (HU123)', () => {
           100,
         );
 
-        expect(view).toMatchObject({ points: '0,00', penalties: { floored: true } });
+        // 20 − 30 is not 0: the line shows only the final points, with the note.
+        expect(view).toMatchObject({ points: '0,00', penalties: { floored: true, closes: false } });
       });
 
       it('does not say it stopped at 0 when the penalties take off exactly what the rubric gave', () => {

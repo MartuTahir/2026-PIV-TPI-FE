@@ -55,11 +55,42 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
           name: 'Concepto',
           weight: '60',
           score: '100',
+          points: null,
+          max: null,
           justification: 'Lo define.',
         },
-        { key: 'ejemplo', name: 'Ejemplo', weight: '40', score: '0', justification: 'No da uno.' },
+        {
+          key: 'ejemplo',
+          name: 'Ejemplo',
+          weight: '40',
+          score: '0',
+          points: null,
+          max: null,
+          justification: 'No da uno.',
+        },
       ],
       penalties: null,
+    });
+
+    it('shows what each criterion gave of the most it gives, when the points are known', () => {
+      const view = withCriteria();
+      const host = render({
+        ...view,
+        criteria: [
+          { ...view.criteria[0], points: '6,00', max: '6,00' },
+          { ...view.criteria[1], points: '0,00', max: '4,00' },
+        ],
+      }).nativeElement as HTMLElement;
+      const rows = Array.from(host.querySelectorAll('.criterion')).map(
+        row => row.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      );
+
+      expect(rows).toEqual([
+        'Concepto 6,00 de 6,00 (logra 100 %) Lo define.',
+        'Ejemplo 0,00 de 4,00 (logra 0 %) No da uno.',
+      ]);
+      // Without penalties the subtotal would repeat the final points: it is not shown.
+      expect(host.querySelector('.total-line')).toBeNull();
     });
 
     it('shows one row per criterion with its name, weight, score and justification', () => {
@@ -105,6 +136,8 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       criteria: [],
       penalties: {
         rubricPoints: floored ? '2,00' : '7,00',
+        taken: '3,00',
+        closes: !floored,
         floored,
         rows: [
           {
@@ -113,6 +146,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
             weight: '30',
             breach: '100',
             points: '3,00',
+            max: '3,00',
             applied: true,
             justification: 'Pega un bloque de código.',
           },
@@ -122,6 +156,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
             weight: '10',
             breach: '0',
             points: '0,00',
+            max: '1,00',
             applied: false,
             justification: 'Es breve.',
           },
@@ -129,23 +164,72 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       },
     });
 
-    it('shows what the rubric gave, each penalty and the final points', () => {
+    const flat = (element: Element | null | undefined): string =>
+      element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+    it('shows how much each penalty takes off, their total and the final subtraction', () => {
       const host = render(withPenalties()).nativeElement as HTMLElement;
       const section = host.querySelector('section.penalties');
-      const rows = Array.from(section?.querySelectorAll('.criterion') ?? []).map(
-        row => row.textContent?.replace(/\s+/g, ' ').trim() ?? '',
-      );
+      const rows = Array.from(section?.querySelectorAll('.criterion') ?? []).map(flat);
 
-      expect(section?.textContent).toContain('Por la rúbrica: 7,00 / 10');
       expect(rows).toEqual([
-        'Sin código descuenta 3,00 (no cumple el 100 % · hasta 30 %) Pega un bloque de código.',
-        'Extensión cumple · no descuenta Es breve.',
+        'Sin código −3,00 (incumple 100 % · descuenta hasta 3,00) Pega un bloque de código.',
+        'Extensión cumple · no descuenta (hasta 1,00) Es breve.',
       ]);
-      expect(section?.textContent).toContain('Puntaje final: 4,00 / 10');
-      expect(section?.textContent).not.toContain('no baja de 0');
+      expect(flat(section?.querySelector('.taken'))).toBe('Total descontado −3,00');
+      const totals = Array.from(host.querySelectorAll('.total-line')).map(flat);
+      expect(totals).toEqual([
+        'Subtotal de la rúbrica 7,00 / 10',
+        'Puntaje final: 7,00 − 3,00 = 4,00 / 10',
+      ]);
+      expect(text(render(withPenalties()))).not.toContain('no baja de 0');
+    });
+
+    it('puts the rubric subtotal before the penalties, highlighted', () => {
+      const host = render(withPenalties()).nativeElement as HTMLElement;
+      const subtotal = host.querySelector('.total-line');
+      const section = host.querySelector('section.penalties');
+
+      expect(flat(subtotal)).toContain('Subtotal de la rúbrica');
+      expect(
+        subtotal &&
+          section &&
+          subtotal.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('shows only the final points when the rounded numbers do not add up', () => {
+      const view = withPenalties();
+      const host = render({
+        ...view,
+        penalties: view.penalties && { ...view.penalties, closes: false },
+      }).nativeElement as HTMLElement;
+      const totals = Array.from(host.querySelectorAll('.total-line')).map(flat);
+
+      expect(totals[1]).toBe('Puntaje final: 4,00 / 10');
+    });
+
+    it('writes the most a penalty takes off on 100 when the question points are not known', () => {
+      const view = withPenalties();
+      const penalties = view.penalties;
+      const host = render({
+        ...view,
+        penalties: penalties && {
+          ...penalties,
+          rows: penalties.rows.map(row => ({ ...row, max: null })),
+        },
+      }).nativeElement as HTMLElement;
+
+      expect(flat(host.querySelector('section.penalties .criterion'))).toContain(
+        'descuenta hasta el 30 % de la pregunta',
+      );
     });
 
     it('says the score does not go below 0 when the penalties take off more than the rubric gave', () => {
+      const host = render(withPenalties(true)).nativeElement as HTMLElement;
+      const totals = Array.from(host.querySelectorAll('.total-line')).map(flat);
+
+      expect(totals[1]).toBe('Puntaje final: 0,00 / 10');
       expect(text(render(withPenalties(true)))).toContain('el puntaje no baja de 0');
     });
 

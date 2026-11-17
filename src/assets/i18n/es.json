@@ -26885,7 +26885,9 @@
       "rubricNotMet": "No cumple la rúbrica",
       "criteria": {
         "title": "Desglose por criterio",
-        "numbers": "peso {{ weight }} % · logra {{ score }} %"
+        "numbers": "peso {{ weight }} % · logra {{ score }} %",
+        "points": "{{ points }} de {{ max }}",
+        "score": "(logra {{ score }} %)"
       },
       "correct": "Correcta",
       "incorrect": "Incorrecta",
@@ -26902,10 +26904,16 @@
       "suspectBody": "Parece traer instrucciones dirigidas a una IA. Leela con atención antes de corregirla.",
       "penalties": {
         "title": "Penalizaciones",
-        "rubricPoints": "Por la rúbrica: {{ points }} / {{ scale }}",
-        "applied": "descuenta {{ points }} (no cumple el {{ breach }} % · hasta {{ weight }} %)",
-        "kept": "cumple · no descuenta",
+        "subtotal": "Subtotal de la rúbrica",
+        "outOf": "{{ points }} / {{ scale }}",
+        "minus": "−{{ points }}",
+        "applied": "(incumple {{ breach }} % · descuenta hasta {{ max }})",
+        "appliedOn100": "(incumple {{ breach }} % · descuenta hasta el {{ weight }} % de la pregunta)",
+        "kept": "cumple · no descuenta (hasta {{ max }})",
+        "keptOn100": "cumple · no descuenta (hasta el {{ weight }} % de la pregunta)",
+        "taken": "Total descontado",
         "final": "Puntaje final: {{ points }} / {{ scale }}",
+        "finalSum": "Puntaje final: {{ rubric }} − {{ taken }} = {{ points }} / {{ scale }}",
         "floored": "Las penalizaciones descuentan más de lo que dio la rúbrica: el puntaje no baja de 0."
       }
     },

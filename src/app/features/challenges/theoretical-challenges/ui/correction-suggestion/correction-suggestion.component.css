@@ -99,7 +99,31 @@
   color: var(--tpi-text-secondary);
 }
 
-/* The penalties: the rubric's points, each rule, and the final points, one line each. */
-.penalties-line {
+/* What a criterion gave, of the most it gives. */
+.criterion-points {
+  font-variant-numeric: tabular-nums;
+}
+
+/* What a penalty, or all of them, took off: the minus sign carries it, the color repeats it. */
+.deduction {
+  color: var(--tpi-danger);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The total the penalties took off closes their list, as the subtotal closes the criteria. */
+.taken {
+  padding-left: var(--space-3);
+}
+
+/* The rubric's subtotal and the final points: the two numbers the breakdown adds up to. */
+.total-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
   margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface-alt);
+  font-variant-numeric: tabular-nums;
 }

@@ -26885,7 +26885,9 @@
       "rubricNotMet": "Não atende à rubrica",
       "criteria": {
         "title": "Detalhamento por critério",
-        "numbers": "peso {{ weight }}% · atinge {{ score }}%"
+        "numbers": "peso {{ weight }}% · atinge {{ score }}%",
+        "points": "{{ points }} de {{ max }}",
+        "score": "(atinge {{ score }}%)"
       },
       "correct": "Correta",
       "incorrect": "Incorreta",
@@ -26902,10 +26904,16 @@
       "suspectBody": "Parece conter instruções dirigidas a uma IA. Leia com atenção antes de corrigi-la.",
       "penalties": {
         "title": "Penalidades",
-        "rubricPoints": "Pela rubrica: {{ points }} / {{ scale }}",
-        "applied": "desconta {{ points }} (não cumpre {{ breach }} % · até {{ weight }} %)",
-        "kept": "cumpre · não desconta",
+        "subtotal": "Subtotal da rubrica",
+        "outOf": "{{ points }} / {{ scale }}",
+        "minus": "−{{ points }}",
+        "applied": "(descumpre {{ breach }}% · desconta até {{ max }})",
+        "appliedOn100": "(descumpre {{ breach }}% · desconta até {{ weight }}% da questão)",
+        "kept": "cumpre · não desconta (até {{ max }})",
+        "keptOn100": "cumpre · não desconta (até {{ weight }}% da questão)",
+        "taken": "Total descontado",
         "final": "Nota final: {{ points }} / {{ scale }}",
+        "finalSum": "Nota final: {{ rubric }} − {{ taken }} = {{ points }} / {{ scale }}",
         "floored": "As penalidades descontam mais do que a rubrica deu: a nota não fica abaixo de 0."
       }
     },

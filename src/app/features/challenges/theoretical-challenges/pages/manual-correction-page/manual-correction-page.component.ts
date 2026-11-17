@@ -2474,7 +2474,7 @@ export class ManualCorrectionPageComponent {
       new Map(
         this.items().map(item => [
           item.correctionId,
-          suggestionView(item.suggestion, item.gradeScale, this.i18n.locale()),
+          suggestionView(item.suggestion, item.gradeScale, this.i18n.locale(), item.points),
         ]),
       ),
   );

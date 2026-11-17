@@ -72,12 +72,27 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
                 <li class="criterion">
                   <p class="criterion-head">
                     <strong class="criterion-name">{{ criterion.name }}</strong>
-                    <span class="criterion-numbers">
-                      {{
-                        'manualCorrection.suggestion.criteria.numbers'
-                          | t: { weight: criterion.weight, score: criterion.score }
-                      }}
-                    </span>
+                    @if (criterion.points !== null && criterion.max !== null) {
+                      <span class="criterion-points">
+                        {{
+                          'manualCorrection.suggestion.criteria.points'
+                            | t: { points: criterion.points, max: criterion.max }
+                        }}
+                      </span>
+                      <span class="criterion-numbers">
+                        {{
+                          'manualCorrection.suggestion.criteria.score'
+                            | t: { score: criterion.score }
+                        }}
+                      </span>
+                    } @else {
+                      <span class="criterion-numbers">
+                        {{
+                          'manualCorrection.suggestion.criteria.numbers'
+                            | t: { weight: criterion.weight, score: criterion.score }
+                        }}
+                      </span>
+                    }
                   </p>
                   <p class="justification">{{ criterion.justification }}</p>
                 </li>
@@ -86,36 +101,52 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
           </section>
         }
         @if (rubric.penalties; as penalties) {
+          @if (penalties.rubricPoints; as rubricPoints) {
+            <!-- What the rubric gave closes the breakdown, before the penalties take their part. -->
+            <p class="total-line">
+              <span>{{ 'manualCorrection.suggestion.penalties.subtotal' | t }}</span>
+              <strong>
+                {{
+                  'manualCorrection.suggestion.penalties.outOf'
+                    | t: { points: rubricPoints, scale: scale() }
+                }}
+              </strong>
+            </p>
+          }
           <!--
-            The penalties: what the rubric gave, what each broken rule took off and the final points.
-            All of them are the back's numbers, each rounded on its own: nothing is subtracted here.
+            Each broken rule and what it took off, then the total and the final points. They are the
+            back's numbers: the subtraction is shown only when it adds up to the cent as written.
           -->
           <section class="criteria penalties" [attr.aria-labelledby]="penaltiesTitleId">
             <h4 class="criteria-title" [id]="penaltiesTitleId">
               {{ 'manualCorrection.suggestion.penalties.title' | t }}
             </h4>
-            @if (penalties.rubricPoints; as rubricPoints) {
-              <p class="penalties-line">
-                {{
-                  'manualCorrection.suggestion.penalties.rubricPoints'
-                    | t: { points: rubricPoints, scale: scale() }
-                }}
-              </p>
-            }
             <ul class="criteria-list">
               @for (penalty of penalties.rows; track penalty.key) {
                 <li class="criterion">
                   <p class="criterion-head">
                     <strong class="criterion-name">{{ penalty.name }}</strong>
+                    @if (penalty.applied) {
+                      <strong class="deduction">
+                        {{
+                          'manualCorrection.suggestion.penalties.minus'
+                            | t: { points: penalty.points }
+                        }}
+                      </strong>
+                    }
                     <span class="criterion-numbers">
                       {{
                         (penalty.applied
-                          ? 'manualCorrection.suggestion.penalties.applied'
-                          : 'manualCorrection.suggestion.penalties.kept'
+                          ? penalty.max === null
+                            ? 'manualCorrection.suggestion.penalties.appliedOn100'
+                            : 'manualCorrection.suggestion.penalties.applied'
+                          : penalty.max === null
+                            ? 'manualCorrection.suggestion.penalties.keptOn100'
+                            : 'manualCorrection.suggestion.penalties.kept'
                         )
                           | t
                             : {
-                                points: penalty.points,
+                                max: penalty.max ?? '',
                                 weight: penalty.weight,
                                 breach: penalty.breach,
                               }
@@ -126,18 +157,37 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
                 </li>
               }
             </ul>
-            <p class="penalties-line">
-              <strong>
+            <p class="criterion-head taken">
+              <span>{{ 'manualCorrection.suggestion.penalties.taken' | t }}</span>
+              <strong class="deduction">
+                {{ 'manualCorrection.suggestion.penalties.minus' | t: { points: penalties.taken } }}
+              </strong>
+            </p>
+          </section>
+          <p class="total-line">
+            <strong>
+              @if (penalties.closes && penalties.rubricPoints) {
+                {{
+                  'manualCorrection.suggestion.penalties.finalSum'
+                    | t
+                      : {
+                          rubric: penalties.rubricPoints,
+                          taken: penalties.taken,
+                          points: rubric.points,
+                          scale: scale(),
+                        }
+                }}
+              } @else {
                 {{
                   'manualCorrection.suggestion.penalties.final'
                     | t: { points: rubric.points, scale: scale() }
                 }}
-              </strong>
-            </p>
-            @if (penalties.floored) {
-              <p class="private">{{ 'manualCorrection.suggestion.penalties.floored' | t }}</p>
-            }
-          </section>
+              }
+            </strong>
+          </p>
+          @if (penalties.floored) {
+            <p class="private">{{ 'manualCorrection.suggestion.penalties.floored' | t }}</p>
+          }
         }
         <p class="private">{{ 'manualCorrection.suggestion.private' | t }}</p>
       </div>

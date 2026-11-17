@@ -1373,7 +1373,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     for (const question of this.current()?.questions ?? []) {
       const answer = question.correctionId ? answers.get(question.correctionId) : undefined;
       if (!answer) continue;
-      const suggested = suggestionView(answer.suggestion, scale, locale);
+      const suggested = suggestionView(answer.suggestion, scale, locale, answer.points);
       const view: SuggestionView =
         suggested.kind === 'terms' && !keyRevealed
           ? { ...suggested, matchedTerms: [], missingTerms: [] }
