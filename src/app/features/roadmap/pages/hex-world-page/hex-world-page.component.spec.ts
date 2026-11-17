@@ -1,5 +1,7 @@
 import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
 import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
+import { AttemptEconomicBreakdownService } from '../../../challenges/data-access/attempt-economic-breakdown.service';
+import type { AttemptEconomicBreakdownState } from '../../../challenges/data-access/attempt-economic-breakdown.models';
 import { Injectable, Type, computed, signal } from '@angular/core';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -121,6 +123,14 @@ async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageCom
               resultRevision: 1,
               confirmedAt: null,
             }),
+        },
+      },
+      {
+        provide: AttemptEconomicBreakdownService,
+        useValue: {
+          resolve: vi.fn(() =>
+            of({ kind: 'unavailable', reason: 'not-found', retryable: true } as const),
+          ),
         },
       },
       provideSpanishI18n(),
@@ -4265,6 +4275,165 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       });
       await pending;
       expect(comp.feedback()).toBeNull();
+      fixture.destroy();
+    });
+
+    it('uses Motor lives and item charges without legacy life-outcome or Accounting reads', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: 'tower-1',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 82,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        }),
+      );
+      const breakdown: AttemptEconomicBreakdownState = {
+        kind: 'parsed',
+        breakdown: {
+          attemptId: 'attempt-1',
+          source: 'ACCOUNTING',
+          resultRevision: 1,
+          settlementStatus: 'SETTLED',
+          reversed: false,
+          lives: { status: 'UNKNOWN', netLifeDelta: null, lifeReason: null },
+          coins: { status: 'CONFIRMED', netAmount: 0 },
+          items: {
+            status: 'CONFIRMED',
+            summary: [
+              {
+                itemInstanceId: 'shield-1',
+                itemName: 'Escudo',
+                itemType: 'SHIELD',
+                itemEffect: 'ABSORB_FAILURE',
+                iconShape: 2,
+                iconVariant: null,
+                netChargesSpent: 1,
+                remainingUsesAfter: 2,
+                maxCharges: 3,
+              },
+            ],
+            entries: [],
+          },
+          accountNow: null,
+        },
+      };
+      vi.spyOn(TestBed.inject(AttemptEconomicBreakdownService), 'resolve').mockReturnValue(
+        of(breakdown),
+      );
+      const lifeRead = vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve');
+      const feedback = TestBed.inject(NodeFeedbackService);
+      const settledSummary = vi.spyOn(feedback, 'settledSummary');
+      vi.spyOn(feedback, 'summary').mockReturnValue(
+        of({ feedbackState: 'AVAILABLE', summaryItems: [] }),
+      );
+
+      await comp.viewFeedback(tower, 'attempt-1');
+
+      expect(lifeRead).not.toHaveBeenCalled();
+      expect(settledSummary).not.toHaveBeenCalled();
+      expect(comp.feedback()?.status).toBe('ready');
+      const internal = comp as unknown as { feedbackItems(): readonly unknown[] };
+      expect(internal.feedbackItems()).toEqual([
+        expect.objectContaining({
+          id: 'shield-1',
+          used: true,
+          remainingUses: 2,
+          maxCharges: 3,
+          name: 'Escudo',
+        }),
+      ]);
+      fixture.destroy();
+    });
+
+    it('keeps feedback loading while Motor reports pending closure or lives', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: 'tower-1',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 82,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        }),
+      );
+      vi.spyOn(TestBed.inject(AttemptEconomicBreakdownService), 'resolve').mockReturnValue(
+        of({
+          kind: 'parsed',
+          breakdown: {
+            attemptId: 'attempt-1',
+            source: 'PENDING_CLOSURE',
+            resultRevision: null,
+            settlementStatus: null,
+            reversed: null,
+            lives: { status: 'PENDING', netLifeDelta: null, lifeReason: null },
+            coins: { status: 'PENDING', netAmount: null },
+            items: { status: 'PENDING', summary: null, entries: null },
+            accountNow: null,
+          },
+        }),
+      );
+
+      await comp.viewFeedback(tower);
+
+      expect(comp.feedback()?.status).toBe('loading');
+      comp.closeFeedback();
+      fixture.destroy();
+    });
+
+    it('shows the recoverable error when Motor reports an unavailable breakdown', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: 'tower-1',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 82,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        }),
+      );
+      vi.spyOn(TestBed.inject(AttemptEconomicBreakdownService), 'resolve').mockReturnValue(
+        of({
+          kind: 'parsed',
+          breakdown: {
+            attemptId: 'attempt-1',
+            source: 'UNAVAILABLE',
+            resultRevision: null,
+            settlementStatus: null,
+            reversed: null,
+            lives: null,
+            coins: null,
+            items: null,
+            accountNow: null,
+          },
+        }),
+      );
+
+      await comp.viewFeedback(tower);
+
+      expect(comp.feedback()?.status).toBe('error');
       fixture.destroy();
     });
 
