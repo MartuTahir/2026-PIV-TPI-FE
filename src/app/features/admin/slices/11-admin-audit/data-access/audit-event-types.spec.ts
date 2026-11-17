@@ -6,13 +6,16 @@ import es from '../../../../../../assets/i18n/es.json';
 import {
   ENTITY_TYPES,
   GROUPED_EVENT_CATEGORIES,
+  NO_AUTHOR_LABEL_KEY,
   auditActorLabelKey,
   auditSourceLabelKey,
   canonicalEntityTypes,
   entityTypeLabelKey,
   entityTypesForGroup,
+  eventGroup,
   eventLabelKey,
   eventTone,
+  isSnapshotAuditEvent,
   serviceRoleLabelKey,
 } from './audit-event-types';
 
@@ -41,16 +44,19 @@ describe('audit event types', () => {
   });
   it('courseSourceAndNoAuthor_haveDistinctLabelsInEveryLanguage', () => {
     for (const [dictionary, noAuthor] of [
-      [es, 'Sin autor informado'],
-      [en, 'No author reported'],
-      [pt, 'Autor não informado'],
+      [es, 'Responsable no identificado'],
+      [en, 'Responsible not identified'],
+      [pt, 'Responsável não identificado'],
     ] as const) {
       expect(textOf(auditActorLabelKey(null, 'SYSTEM'), dictionary)).toBe(noAuthor);
       expect(typeof textOf(auditSourceLabelKey('course-service'), dictionary)).toBe('string');
     }
     expect(textOf(auditSourceLabelKey('course-service'))).toBe('Cursos');
+    expect(auditActorLabelKey(null, 'SYSTEM')).toBe(NO_AUTHOR_LABEL_KEY);
     expect(auditActorLabelKey('SYSTEM', 'SYSTEM')).toBe('admin.backoffice.audit.actor.system');
-    expect(auditActorLabelKey(null, 'USER')).toBeNull();
+    expect(auditActorLabelKey(null, 'SERVICE')).toBe('admin.backoffice.audit.actor.service');
+    expect(auditActorLabelKey(null, 'PERSON')).toBeNull();
+    expect(auditActorLabelKey(null, undefined)).toBeNull();
   });
   it('eventLabelKey_knownType_returnsItsKeyAndTone', () => {
     // GIVEN / WHEN / THEN
@@ -285,8 +291,8 @@ describe('audit role, source and actor labels', () => {
   });
 
   it.each([
-    [null, ' SYSTEM ', 'admin.backoffice.audit.actor.noAuthor'],
-    ['   ', ' SYSTEM ', 'admin.backoffice.audit.actor.noAuthor'],
+    [null, ' SYSTEM ', NO_AUTHOR_LABEL_KEY],
+    ['   ', ' SYSTEM ', NO_AUTHOR_LABEL_KEY],
     ['SYSTEM', ' SYSTEM ', 'admin.backoffice.audit.actor.system'],
     ['t02-courses', ' SERVICE ', 'admin.backoffice.audit.actor.service'],
     ['person-1', ' PERSON ', null],
@@ -316,6 +322,7 @@ describe('audit role, source and actor labels', () => {
     ]);
     expect(reportTypes.map(type => type.value)).toEqual(['REPORT_EXPORT']);
     expect(integrationTypes.map(type => type.value)).toEqual(['GIT_INTEGRATION']);
+    expect(entityTypesForGroup('courses').map(type => type.value)).toEqual(['COURSE_COHORT']);
     expect(entityTypesForGroup('unknown')).toEqual([]);
 
     const lastTwoReversed = allTypes
@@ -325,5 +332,16 @@ describe('audit role, source and actor labels', () => {
     expect(canonicalEntityTypes(lastTwoReversed)).toEqual(
       allTypes.slice(-2).map(type => type.value),
     );
+  });
+
+  it('eventGroupAndSnapshotHelpers_classifyCourseSnapshotsCleanly', () => {
+    expect(eventGroup('COURSE_COHORT_AI_TOGGLED')).toBe('courses');
+    expect(eventGroup('PARAMETER_CHANGED')).toBe('parameters');
+    expect(eventGroup('UNKNOWN_EVENT')).toBeNull();
+
+    expect(isSnapshotAuditEvent('COURSE_COHORT_ACTIVATED')).toBe(true);
+    expect(isSnapshotAuditEvent('COURSE_COHORT_AI_TOGGLED')).toBe(true);
+    expect(isSnapshotAuditEvent('PARAMETER_DEFINITION_CREATED')).toBe(false);
+    expect(isSnapshotAuditEvent('UNKNOWN_EVENT')).toBe(false);
   });
 });

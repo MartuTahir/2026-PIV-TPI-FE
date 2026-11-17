@@ -164,6 +164,8 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     typeTotal(text: string): void;
     reason: { set(value: string): void };
     correct(): void;
+    confirmAnnulmentCorrect(): void;
+    cancelAnnulmentCorrect(): void;
     useAllSuggestions(): void;
     canLeave(url: string): boolean;
     confirmLeave(): void;
@@ -265,6 +267,21 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     host.querySelector<HTMLButtonElement>('.save-hint button')!.click();
 
     expect(scroll).toHaveBeenCalled();
+  });
+
+  it('keeps the review on screen while it reloads after a save, so the scroll does not jump', async () => {
+    await open();
+
+    ui().typePoints(2, '45');
+    ui().correct();
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    // The reload is still in flight: the questions stay instead of the page loading.
+    expect(live(REVIEW_URL)).toHaveLength(1);
+    expect(text()).toContain('Segunda');
+    await answerPending();
   });
 
   it('says which button applies the changes in the preview (H-62)', async () => {
@@ -385,6 +402,70 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     await settled();
 
     expect(ui().canLeave('/somewhere')).toBe(false);
+  });
+
+  it('asks before rectifying an annulled attempt, and sends nothing when the professor backs out', async () => {
+    await open(reviewBody({ annulled: true }));
+
+    ui().typeTotal('80');
+    fixture.detectChanges();
+    ui().correct();
+    fixture.detectChanges();
+
+    expect(text()).toContain(
+      'Este intento está anulado por integridad. Al rectificar la nota se levanta la anulación.',
+    );
+    http.expectNone(TOTAL_URL);
+
+    ui().cancelAnnulmentCorrect();
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('Al rectificar la nota se levanta la anulación');
+    http.expectNone(TOTAL_URL);
+    expect(manualCorrection.settle).not.toHaveBeenCalled();
+  });
+
+  it('sends the rectification of an annulled attempt once the professor confirms it', async () => {
+    await open(reviewBody({ annulled: true }));
+
+    ui().typeTotal('80');
+    fixture.detectChanges();
+    ui().correct();
+    ui().confirmAnnulmentCorrect();
+
+    const request = http.expectOne(TOTAL_URL);
+    expect(request.request.body).toEqual({ grade: 80 });
+    request.flush({ grade: 80, grade_revision: 2, audit_id: 'a-8', changed: true });
+    await answerPending(reviewBody({ annulled: true }));
+  });
+
+  it('asks before rectifying an attempt with an annulled question, and not for a plain attempt', async () => {
+    const body = reviewBody();
+    (body['questions'] as Record<string, unknown>[])[0]['annulled'] = true;
+    await open(body);
+
+    ui().typeTotal('80');
+    fixture.detectChanges();
+    ui().correct();
+    fixture.detectChanges();
+
+    expect(text()).toContain('Al rectificar la nota se levanta la anulación');
+    http.expectNone(TOTAL_URL);
+    ui().cancelAnnulmentCorrect();
+    await answerPending(body);
+  });
+
+  it('does not ask before rectifying a plain attempt', async () => {
+    await open();
+
+    ui().typeTotal('80');
+    fixture.detectChanges();
+    ui().correct();
+
+    expect(text()).not.toContain('Al rectificar la nota se levanta la anulación');
+    const request = http.expectOne(TOTAL_URL);
+    request.flush({ grade: 80, grade_revision: 2, audit_id: 'a-7', changed: true });
+    await answerPending(reviewBody());
   });
 
   it('sends each changed question through the correction, with the reason', async () => {

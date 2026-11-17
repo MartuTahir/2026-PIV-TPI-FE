@@ -495,13 +495,15 @@ export class NotificationsService {
     if (!this.isChatNotification(notification)) {
       return false;
     }
-    return [
-      notification.deliveryStatus,
-      notification.moderationStatus,
-      notification.notificationType,
-    ]
-      .filter((value): value is string => typeof value === 'string')
-      .some(value => value.trim().toUpperCase().includes('BLOCKED'));
+    const { deliveryStatus, moderationStatus, notificationType } = notification;
+    if (
+      deliveryStatus?.trim().toUpperCase() === 'BLOCKED' ||
+      moderationStatus?.trim().toUpperCase() === 'BLOCKED'
+    ) {
+      return true;
+    }
+    const type = notificationType?.trim().toUpperCase() ?? '';
+    return type === 'BLOCKED' || type.endsWith('_BLOCKED');
   }
 
   private isActiveFocusedChat(notification: UserNotification): boolean {

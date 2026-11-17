@@ -62,7 +62,14 @@ import {
   MyCohortSummary,
   SetInvitationCodeRequest,
 } from './course-cohort.models';
-import { EnrollmentPageResponse, EnrollmentResponse, EnrollmentStatus } from './enrollment.models';
+import {
+  EnrollmentPageResponse,
+  EnrollmentResponse,
+  EnrollmentStatus,
+  FinalAcademicStatusBatchRequest,
+  FinalAcademicStatusBatchResponse,
+  FinalAcademicStatusItem,
+} from './enrollment.models';
 import {
   CourseCohortProfessorItem,
   CourseCohortProfessorPageResponse,
@@ -88,6 +95,9 @@ import {
 function inlineErrorOptions(): { context: HttpContext } {
   return { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
 }
+
+/** Page size used to read every enrollment of a cohort (the size other screens already use). */
+const ENROLLMENT_PAGE_SIZE = 100;
 
 /**
  * Options for a call shared with other features: only the screens that show the failure
@@ -749,6 +759,44 @@ export class CoursesService {
         ...inlineErrorOptions(),
       };
     });
+  }
+
+  /**
+   * Every active VALIDATED enrollment of a cohort, all pages read: the archive needs a final
+   * academic status on each one, so the screen must see them all. The screen shows the failure
+   * itself, so no global toast.
+   * @param cohortId cohort whose enrollments are read
+   */
+  getValidatedEnrollments(cohortId: string): Observable<EnrollmentResponse[]> {
+    const url = `/course/course-cohorts/${encodeURIComponent(cohortId)}/enrollments`;
+    return fetchAllPages<EnrollmentResponse>(page =>
+      this.httpService
+        .get<EnrollmentPageResponse>(url, {
+          ...inlineErrorOptions(),
+          params: { status: 'VALIDATED', page, size: ENROLLMENT_PAGE_SIZE },
+        })
+        .pipe(map(result => ({ items: result.content, totalPages: result.totalPages }))),
+    ).pipe(map(rows => rows.filter(row => row.active && row.status === 'VALIDATED')));
+  }
+
+  /**
+   * Sets the final academic status of validated enrollments of an ACTIVE cohort, so it can be
+   * archived (`PUT /course-cohorts/{id}/final-academic-statuses`). The batch is atomic and can be
+   * sent again to correct a value. The screen shows the failure next to the list.
+   * @param cohortId cohort the enrollments belong to
+   * @param items one status per enrollment
+   */
+  setFinalAcademicStatuses(
+    cohortId: string,
+    items: FinalAcademicStatusItem[],
+  ): Observable<EnrollmentResponse[]> {
+    return this.httpService
+      .put<FinalAcademicStatusBatchResponse, FinalAcademicStatusBatchRequest>(
+        `/course/course-cohorts/${encodeURIComponent(cohortId)}/final-academic-statuses`,
+        { items },
+        inlineErrorOptions(),
+      )
+      .pipe(map(result => result.items));
   }
 
   /** Approves a pending enrollment by professor exception, with a mandatory reason. */

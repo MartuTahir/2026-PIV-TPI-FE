@@ -3,14 +3,16 @@ import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 
 import { TokenStoreService } from '../../../core/services/token-store.service';
+import { firstOverdueSurvey } from './survey-deadline';
 import { SurveysService } from './surveys.service';
 
 /**
- * Route guard that prevents students from advancing in the platform if they have
- * pending academic evaluation surveys for archived cohorts.
+ * Route guard that stops students who left an academic evaluation survey unanswered past its
+ * grace period (see survey-deadline.ts) after the archive of the cohort.
  *
- * Redirects the student directly to `/courses/:cohortId/survey` until all mandatory
- * questions are submitted. Non-student roles bypass this guard.
+ * Redirects the student to `/courses/:cohortId/survey` of the overdue survey until it is
+ * submitted. Within the grace period the survey is only a reminder, and the student navigates
+ * freely. Non-student roles bypass this guard.
  */
 export const pendingSurveyGuard: CanActivateFn & CanActivateChildFn = (_route, state) => {
   const tokenStore = inject(TokenStoreService);
@@ -30,11 +32,11 @@ export const pendingSurveyGuard: CanActivateFn & CanActivateChildFn = (_route, s
 
   return surveysService.refreshPendingSurveys(router.currentNavigation()?.id).pipe(
     map(pending => {
-      if (!pending || pending.length === 0) {
+      const overdue = firstOverdueSurvey(pending, new Date());
+      if (!overdue) {
         return true;
       }
-      // Proactively route student to the first pending survey
-      return router.createUrlTree(['/courses', pending[0].cohortId, 'survey']);
+      return router.createUrlTree(['/courses', overdue.cohortId, 'survey']);
     }),
     // Failing to check the pending surveys is not a missing permission: let the student through
     // and check again on the next navigation.

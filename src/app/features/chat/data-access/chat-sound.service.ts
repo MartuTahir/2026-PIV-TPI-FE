@@ -2,10 +2,7 @@ import { Injectable, InjectionToken, effect, inject, signal } from '@angular/cor
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { onSessionReset } from '../../../core/auth/session-reset';
-import {
-  NotificationSoundEngineService,
-  type NotificationSoundKind,
-} from '../../../core/services/notification-sound-engine.service';
+import { NotificationSoundEngineService } from '../../../core/services/notification-sound-engine.service';
 import { NotificationPreferencesService } from '../../notifications/data-access/services/notification-preferences.service';
 import { ChatMuteService } from './chat-mute.service';
 
@@ -102,7 +99,7 @@ export class ChatSoundService {
     channelId: string | null | undefined,
     authorId: string | null | undefined,
     messageId?: string | null,
-    isGroup = false,
+    _isGroup = false,
   ): boolean {
     if (!this.soundEnabled()) {
       return false;
@@ -132,8 +129,7 @@ export class ChatSoundService {
     }
 
     if (this.soundEngine) {
-      const soundKind: NotificationSoundKind = isGroup ? 'CHAT_GROUP' : 'CHAT_INDIVIDUAL';
-      return this.soundEngine.playSound(soundKind, messageId);
+      return this.soundEngine.playSound('Mensajes', messageId);
     }
 
     // CA4: Play wrapped in safe execution.

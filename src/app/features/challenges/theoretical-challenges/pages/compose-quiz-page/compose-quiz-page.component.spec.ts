@@ -2401,6 +2401,29 @@ describe('ComposeQuizPageComponent', () => {
       expect(navigateByUrl).not.toHaveBeenCalled();
     });
 
+    it('embedded, the history comes back to «Contenido» of the steps, by link and by browser back', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('hostCourseCohortId', courseCohortId);
+      await start();
+      const replaceState = vi.spyOn(TestBed.inject(Location), 'replaceState');
+      const ui = page as unknown as {
+        historyQuery(): { returnUrl?: string; returnTo?: string };
+        leaveForHistory(): void;
+      };
+
+      expect(ui.historyQuery().returnTo).toBe('content');
+      expect(ui.historyQuery().returnUrl).toContain('resume=content');
+      ui.leaveForHistory();
+      expect(replaceState.mock.calls[0]?.[0]).toContain('resume=content');
+    });
+
+    it('on its own page, the history goes back to the quiz as before', async () => {
+      await start();
+      const ui = page as unknown as { historyQuery(): { returnTo?: string } };
+
+      expect(ui.historyQuery().returnTo).toBeUndefined();
+    });
+
     it('embedded, it does not ask for the recalculation conflicts of the course', async () => {
       fixture.componentRef.setInput('embedded', true);
       fixture.componentRef.setInput('hostCourseCohortId', courseCohortId);
@@ -3493,6 +3516,22 @@ describe('ComposeQuizPageComponent', () => {
       expect(element.textContent).toContain('¿Qué es un puerto?');
     });
 
+    it('counts a question edited in the drawer as an unsaved change of the quiz', async () => {
+      loadForEdit.mockReturnValue(loaded());
+      await startEditing();
+      expect(page.hasUnsavedComposition()).toBe(false);
+
+      getItem.mockReturnValue(
+        of({ ...firstDetail, itemId: 7, itemVersionId: 71, statement: '¿Qué es un puerto?' }),
+      );
+      page.editQuestion('bank-71');
+      editorForm().statement.set('¿Qué es un puerto de red?');
+      page.confirmEditor();
+
+      expect(page.questionRows()[0].pendingBankWrite).toBe(true);
+      expect(page.hasUnsavedComposition()).toBe(true);
+    });
+
     it('offers the steps of 0,50 and the shares of a quiz graded on 10 up to what is left of it', async () => {
       loadForEdit.mockReturnValue(loaded());
 
@@ -3654,6 +3693,26 @@ describe('ComposeQuizPageComponent', () => {
       const sent = update.mock.calls[0]?.[1] as EditContentRequest | undefined;
       expect(sent?.content.items.map(item => item.drawRule)).toEqual([1, 1]);
       expect(sent?.content.drawRules).toEqual([{ rule: 1, drawCount: 1 }]);
+    });
+
+    it('sends the course the quiz belongs to, not the course of the page', async () => {
+      const quizCohortId = '33333333-3333-4333-8333-333333333333';
+      loadForEdit.mockReturnValue(
+        of({
+          challengeId,
+          openAttempts: 0,
+          submittedAttempts: 0,
+          content: savedQuiz,
+          courseCohortId: quizCohortId,
+        }),
+      );
+      await startEditing();
+      page.onRandomOrderChange(false);
+
+      page.save();
+
+      const sent = update.mock.calls[0]?.[1] as EditContentRequest | undefined;
+      expect(sent?.content.courseCohortId).toBe(quizCohortId);
     });
 
     it('guarda solo los puntajes por /points después de consultar el impacto', async () => {

@@ -281,7 +281,7 @@ describe('TopbarComponent', () => {
   });
 
   it('puts the chat panel trigger next to the notifications for students and professors only', () => {
-    const chatLink = (): Element | null => host().querySelector('.actions > generic-popover');
+    const chatLink = (): Element | null => host().querySelector('.inbox > generic-popover');
     expect(chatLink()).not.toBeNull();
 
     for (const role of ['GESTOR', 'ADMIN'] as const) {
@@ -293,9 +293,9 @@ describe('TopbarComponent', () => {
 
   describe('chat panel wiring', () => {
     const chatBadge = (): HTMLElement | null =>
-      host().querySelector('.actions > generic-popover generic-badge');
+      host().querySelector('.inbox > generic-popover generic-badge');
     const chatTrigger = (): HTMLElement | null =>
-      host().querySelector('.actions > generic-popover button');
+      host().querySelector('.inbox > generic-popover button');
 
     it('starts the unread polling for roles that have the chat', () => {
       expect(polling.start).toHaveBeenCalled();

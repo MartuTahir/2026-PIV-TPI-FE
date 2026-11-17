@@ -176,6 +176,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     attempts: [{ ...data.attempts[0], status, submittedAt: '2026-10-03T10:30:00' }],
   });
   const annul = vi.fn();
+  const refreshAttempts = vi.fn((snapshot: TrackingSnapshot) => of(snapshot));
   const success = vi.fn();
   const resource = {
     value: response,
@@ -238,6 +239,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     error.set(undefined);
     reload.mockReset();
     annul.mockReset();
+    refreshAttempts.mockClear();
     canEditRoadmap = true;
     reopenNodes.mockReset();
     reopenNodes.mockImplementation(() => of<string[]>(['node-1']));
@@ -287,7 +289,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
         },
         {
           provide: SubmissionTrackingService,
-          useValue: { resource: (): typeof resource => resource, annul },
+          useValue: { resource: (): typeof resource => resource, annul, refreshAttempts },
         },
         { provide: ChallengesService, useValue: challengesServiceMock },
         { provide: AppealsCountService, useValue: appealsServiceMock },
@@ -497,7 +499,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   it('ofrece la casilla de cada alumno y la barra de lote a quien puede editar el mapa', () => {
     response.set(threeStudents());
     const host = render().nativeElement as HTMLElement;
-    expect(host.querySelectorAll('.batch-check').length).toBe(3);
+    expect(host.querySelectorAll('tbody input[type="checkbox"]').length).toBe(3);
     expect(host.querySelector('.batch-bar')).toBeNull();
   });
 
@@ -506,7 +508,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     cohortGroupsValue.set([{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }]);
     response.set(threeStudents());
     const host = render().nativeElement as HTMLElement;
-    expect(host.querySelector('.batch-check')).toBeNull();
+    expect(host.querySelector('tbody input[type="checkbox"]')).toBeNull();
     expect(host.querySelector('.batch-bar')).toBeNull();
   });
 
@@ -581,10 +583,46 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(fixture.componentInstance.batchCount()).toBe(1);
   });
 
-  it('nombra al alumno en la casilla de cada fila', () => {
+  it('nombra al alumno en la casilla de cada fila, sin repetir el nombre en pantalla', () => {
     response.set(threeStudents());
     const host = render().nativeElement as HTMLElement;
-    expect(host.querySelector('.batch-check')?.textContent).toContain('Elegir a Test Student');
+    const check = host.querySelector('tbody input[type="checkbox"]');
+    expect(check?.getAttribute('aria-label')).toContain('Elegir a Test Student');
+    expect(host.querySelector('tbody')?.textContent).not.toContain('Elegir a');
+  });
+
+  it('marca al alumno con la selección de la tabla y lo desmarca al destildarlo', () => {
+    response.set(threeStudents());
+    const fixture = render();
+    const component = fixture.componentInstance;
+    const firstKey = String(component.tableRows()[0]['id']);
+
+    component.selectTableRows([firstKey]);
+    expect(component.batchCount()).toBe(1);
+    expect(component.selectedRowKeys()).toEqual([firstKey]);
+
+    component.selectTableRows([]);
+    expect(component.batchCount()).toBe(0);
+  });
+
+  it('desmarca a un alumno con dos intentos al destildar cualquiera de sus filas', () => {
+    response.set({
+      ...threeStudents(),
+      attempts: [
+        ...data.attempts,
+        { ...data.attempts[0], attemptId: 'a2', attemptNumber: 2, status: 'SUBMITTED' },
+      ],
+    });
+    const fixture = render();
+    const component = fixture.componentInstance;
+
+    component.selectTableRows(['a1']);
+    expect(component.batchCount()).toBe(1);
+    expect(component.selectedRowKeys()).toEqual(['a1', 'a2']);
+
+    component.selectTableRows(['a2']);
+    expect(component.batchCount()).toBe(0);
+    expect(component.selectedRowKeys()).toEqual([]);
   });
 
   it('cuenta los alumnos del lote que ya tienen una reapertura, para avisar que se reemplaza', () => {
@@ -778,6 +816,25 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(page.tableRows().length).toBe(total);
   });
 
+  it('al tocar el interruptor, la tabla deja de dibujar a quienes no empezaron', async () => {
+    response.set(threeStudents());
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const total = fixture.componentInstance.rows().length;
+    const started = fixture.componentInstance.rows().filter(row => row.attempt).length;
+    expect(host.querySelectorAll('.student-name').length).toBe(total);
+
+    const toggle = host.querySelector<HTMLInputElement>('.not-started-switch input[role="switch"]');
+    expect(toggle).not.toBeNull();
+    toggle!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.hideNotStarted()).toBe(true);
+    expect(host.querySelectorAll('.student-name').length).toBe(started);
+  });
+
   it('muestra el número de preguntas apeladas y tono de atención si pending > 0', () => {
     appealsValue.set({ pending: 4 });
     const fixture = render();
@@ -938,18 +995,21 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
 
       expect(queueReload).toHaveBeenCalledTimes(1);
       expect(countReload).toHaveBeenCalledTimes(1);
-      expect(reload).not.toHaveBeenCalled();
+      expect(refreshAttempts).not.toHaveBeenCalled();
     });
 
-    it('no vuelve a leer nada cuando ninguna corrección está en proceso', () => {
+    it('no vuelve a leer la cola cuando ninguna corrección está en proceso, pero sí el tablero', () => {
       vi.useFakeTimers();
       response.set(delivered());
       queueValue.set([queued('SUGGESTED')]);
       render();
 
-      vi.advanceTimersByTime(15_000);
+      // Una entrega nueva no aparece de otra forma: el tablero se relee solo.
+      vi.advanceTimersByTime(10_000);
 
       expect(queueReload).not.toHaveBeenCalled();
+      // Only the attempts are read again, never the whole tracking.
+      expect(refreshAttempts).toHaveBeenCalledTimes(1);
       expect(reload).not.toHaveBeenCalled();
     });
 
@@ -962,9 +1022,9 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       vi.advanceTimersByTime(5_000);
 
       expect(queueReload).toHaveBeenCalledTimes(1);
-      expect(reload).toHaveBeenCalledTimes(1);
+      expect(refreshAttempts).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
       // The background read keeps the table on screen instead of the skeleton.
-      loading.set(true);
       fixture.detectChanges();
       expect((fixture.nativeElement as HTMLElement).querySelector('generic-skeleton')).toBeNull();
       expect(stateText(fixture)).toBe('Corrección en proceso');

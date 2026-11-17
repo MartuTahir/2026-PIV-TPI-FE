@@ -47,16 +47,15 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Same columns and gap as .layout: the stepper ends where the editor ends, the hint sits over the side column. */
 .flow {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem);
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-2) var(--space-5);
 }
 
 .flow generic-stepper {
-  flex: 1 1 28rem;
   min-width: 0;
 }
 
@@ -145,6 +144,13 @@
   border-top: 1px solid var(--tpi-border);
 }
 
+/* The last item of a list already closes it with its bottom border: no second divider right after. */
+.panel:has(> .items:last-child) + .tip,
+.items + .settings {
+  padding-top: 0;
+  border-top: 0;
+}
+
 .undo {
   display: flex;
   flex-wrap: wrap;
@@ -206,7 +212,8 @@
 
 /* Reading mode: the side column takes the whole width above the code. */
 .layout-reading,
-.layout-focus {
+.layout-focus,
+.flow-reading {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -225,7 +232,8 @@
 }
 
 @media (width <= 40rem) {
-  .layout {
+  .layout,
+  .flow {
     grid-template-columns: minmax(0, 1fr);
   }
 

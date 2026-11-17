@@ -11,6 +11,7 @@ import {
   ProblemDetails,
 } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { StudentTourService } from '../../../student-tour/student-tour.service';
 import { GitLinkNotice, GitLinkService } from '../../data-access/git-link.service';
 import { GitLinkCallbackPageComponent } from './git-link-callback-page.component';
 
@@ -28,6 +29,7 @@ function apiError(slug: ErrorTypeSlug, extra: Record<string, unknown> = {}): Api
 }
 
 describe('GitLinkCallbackPageComponent', () => {
+  const queueAfterOnboarding = vi.fn();
   let navigate: ReturnType<typeof vi.fn>;
   let rememberNotice: ReturnType<typeof vi.fn>;
   let rememberReturn: ReturnType<typeof vi.fn>;
@@ -35,6 +37,8 @@ describe('GitLinkCallbackPageComponent', () => {
   let start: ReturnType<typeof vi.fn>;
   let callback: ReturnType<typeof vi.fn>;
   let onboardingPending = false;
+  let gitLinkRequired = true;
+  let roles: string[] = ['STUDENT'];
   let patchOnboardingClaims: ReturnType<typeof vi.fn>;
   let returnTo: 'onboarding' | 'profile' = 'profile';
   let storedProvider = 'GITHUB';
@@ -44,6 +48,8 @@ describe('GitLinkCallbackPageComponent', () => {
     storedProvider = 'GITHUB';
     returnTo = 'profile';
     onboardingPending = false;
+    gitLinkRequired = true;
+    roles = ['STUDENT'];
   });
 
   function create(
@@ -66,6 +72,7 @@ describe('GitLinkCallbackPageComponent', () => {
           },
         },
         { provide: Router, useValue: { navigateByUrl: navigate } },
+        { provide: StudentTourService, useValue: { queueAfterOnboarding } },
         {
           provide: GitLinkService,
           useValue: {
@@ -87,7 +94,11 @@ describe('GitLinkCallbackPageComponent', () => {
         },
         {
           provide: TokenStoreService,
-          useValue: { onboardingPending: (): boolean => onboardingPending },
+          useValue: {
+            onboardingPending: (): boolean => onboardingPending,
+            gitLinkRequired: (): boolean => gitLinkRequired,
+            roles: (): string[] => roles,
+          },
         },
       ],
     });
@@ -164,8 +175,10 @@ describe('GitLinkCallbackPageComponent', () => {
     );
     create('abc.GITHUB');
 
-    expect(navigate).toHaveBeenCalledWith('/dashboard');
+    expect(navigate).toHaveBeenCalledWith('/desktop-setup');
     expect(rememberNotice).not.toHaveBeenCalled();
+    // The provider redirect skipped the wizard's own exit: the student tour is queued here.
+    expect(queueAfterOnboarding).toHaveBeenCalled();
   });
 
   it('shows the mismatch message with the masked emails and a retry button', () => {
@@ -332,6 +345,32 @@ describe('GitLinkCallbackPageComponent', () => {
     });
   }
 
+  it('goes to the dashboard after an onboarding link when linking is not required', () => {
+    onboardingPending = false;
+    gitLinkRequired = false;
+    returnTo = 'onboarding';
+    callback = vi.fn((): Observable<{ provider: string; username: string }> =>
+      of({ provider: 'GITHUB', username: 'ada' }),
+    );
+    create('abc.GITHUB');
+
+    expect(navigate).toHaveBeenCalledWith('/dashboard');
+    expect(navigate).not.toHaveBeenCalledWith('/desktop-setup');
+  });
+
+  it('sends a professor who must link Git to the dashboard', () => {
+    onboardingPending = false;
+    roles = ['PROFESSOR'];
+    returnTo = 'onboarding';
+    callback = vi.fn((): Observable<{ provider: string; username: string }> =>
+      of({ provider: 'GITHUB', username: 'ada' }),
+    );
+    create('abc.GITHUB');
+
+    expect(navigate).toHaveBeenCalledWith('/dashboard');
+    expect(navigate).not.toHaveBeenCalledWith('/desktop-setup');
+  });
+
   it('goes home after an onboarding GitLab link', () => {
     onboardingPending = false;
     returnTo = 'onboarding';
@@ -341,8 +380,10 @@ describe('GitLinkCallbackPageComponent', () => {
     create('abc.GITLAB');
 
     expect(patchOnboardingClaims).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith('/dashboard');
+    expect(navigate).toHaveBeenCalledWith('/desktop-setup');
     expect(rememberNotice).not.toHaveBeenCalled();
+    // The provider redirect skipped the wizard's own exit: the student tour is queued here.
+    expect(queueAfterOnboarding).toHaveBeenCalled();
   });
 
   it('returns to onboarding with the GitLab error notice when the link failed there', () => {

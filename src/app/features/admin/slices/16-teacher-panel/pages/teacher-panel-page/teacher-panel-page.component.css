@@ -101,6 +101,20 @@
   flex-wrap: wrap;
 }
 
+.student-identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.student-email {
+  max-width: 20rem;
+  overflow: hidden;
+  color: var(--tpi-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .header-actions {
   display: flex;
   flex-wrap: wrap;

@@ -30,6 +30,7 @@ import {
   contentPreviewKindOf,
   type ContentPreview,
   type ContentPreviewKind,
+  videoEmbedUrlOf,
 } from '../../../courses/data-access/content-preview';
 import { isHtmlPage, renderHtmlPage } from '../../../courses/data-access/html-page';
 import { ContentPreviewComponent } from '../../../courses/ui/content-preview/content-preview.component';
@@ -37,6 +38,7 @@ import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html
 import type { NodeMaterial } from '../../data-access/roadmap/roadmap.models';
 import {
   embeddedViewerOf,
+  isOpenableMaterialUrl,
   isMaterialUrlExpired,
   loadMaterialHtml,
   openableUrlOf,
@@ -85,8 +87,8 @@ type MaterialMode = 'view' | 'download' | 'external';
         @switch (view()) {
           @case ('published') {
             <div class="material-head">
-              <p class="material-title">{{ m.title }}</p>
-              @if (m.type; as type) {
+              <p class="material-title">{{ title() }}</p>
+              @if (type(); as type) {
                 <generic-badge tone="primary" size="sm">{{ typeLabel(type) }}</generic-badge>
               }
             </div>
@@ -148,7 +150,7 @@ type MaterialMode = 'view' | 'download' | 'external';
                 side="right"
                 size="xl"
                 [open]="true"
-                [title]="m.title ?? ('materialAccess.material' | t)"
+                [title]="title() ?? ('materialAccess.material' | t)"
                 [closeLabel]="'materialAccess.closeViewer' | t"
                 (closed)="viewerOpen.set(false)"
               >
@@ -156,7 +158,7 @@ type MaterialMode = 'view' | 'download' | 'external';
                   @if (htmlPage.hasValue()) {
                     <app-html-page-frame
                       [document]="htmlPage.value()"
-                      [label]="m.title ?? ('materialAccess.material' | t)"
+                      [label]="title() ?? ('materialAccess.material' | t)"
                     />
                   } @else if (htmlPage.error()) {
                     <p class="material-error" role="alert">
@@ -169,10 +171,11 @@ type MaterialMode = 'view' | 'download' | 'external';
                     </div>
                   }
                 } @else if (preview.hasValue()) {
+                  <!-- ui-review: UI-058 is the preview's visible heading input, not tooltip help. -->
                   <app-content-preview
                     [preview]="preview.value()"
-                    [title]="m.title ?? ('materialAccess.material' | t)"
-                    [fileName]="m.title ?? ''"
+                    [title]="title() ?? ('materialAccess.material' | t)"
+                    [fileName]="title() ?? ''"
                   />
                 } @else if (preview.error()) {
                   <p class="material-error" role="alert">{{ 'materialAccess.viewFailed' | t }}</p>
@@ -200,7 +203,7 @@ type MaterialMode = 'view' | 'download' | 'external';
             }
           }
           @case ('draft') {
-            <generic-callout tone="warning" [title]="m.title ?? ('materialAccess.material' | t)">
+            <generic-callout tone="warning" [title]="title() ?? ('materialAccess.material' | t)">
               {{ 'materialAccess.draftBody' | t }}
             </generic-callout>
           }
@@ -243,8 +246,6 @@ export class MaterialAccessComponent {
   /** The URL is expired or about to be: the parent must fetch the node detail again and open the new one. */
   readonly renewalRequested = output<void>();
 
-  protected readonly url = computed(() => openableUrlOf(this.material()));
-
   // Per section, like the simple view: the platform answers `include_sections` with an empty list.
   private readonly contents = this.contentsService.listContentsBySection(
     () => (this.material() ? this.courseCohortId() : undefined),
@@ -259,9 +260,38 @@ export class MaterialAccessComponent {
       : undefined,
   );
 
+  /** Courses keeps external links on its content record; node details may omit their access URL. */
+  protected readonly url = computed(() => {
+    const material = this.material();
+    const nodeUrl = openableUrlOf(material);
+    if (nodeUrl) return nodeUrl;
+
+    const content = this.courseContent();
+    if (!content || content.type === 'FILE') return undefined;
+    if (content.type === 'GITHUB_REPO' && content.repository?.visibility === 'PRIVATE') {
+      return undefined;
+    }
+    const externalUrl = content.externalUrl ?? undefined;
+    return isOpenableMaterialUrl(externalUrl) ? externalUrl : undefined;
+  });
+
+  /** The node detail is authoritative when populated; otherwise use Courses' linked metadata. */
+  protected readonly title = computed(() => this.material()?.title ?? this.courseContent()?.title);
+  protected readonly type = computed(() => this.material()?.type ?? this.courseContent()?.type);
+
   /** Viewer from the URL extension, for mocks and older nodes whose URL still has one. */
   private readonly urlViewer = computed(() =>
     embeddedViewerOf(this.url(), this.document.location.origin),
+  );
+
+  /** YouTube video player for published external videos, which are not file downloads. */
+  private readonly externalVideoPreview = computed(
+    (): Extract<ContentPreview, { kind: 'video' }> | null => {
+      const material = this.material();
+      if (material?.type !== 'VIDEO_EXTERNAL') return null;
+      const embedUrl = videoEmbedUrlOf(this.url());
+      return embedUrl ? ({ kind: 'video', embedUrl } satisfies ContentPreview) : null;
+    },
   );
 
   /**
@@ -281,6 +311,7 @@ export class MaterialAccessComponent {
 
   /** Viewer kind: Courses metadata first, then the URL extension, then what the storage says. */
   protected readonly viewer = computed((): ContentPreviewKind | 'html' | undefined => {
+    if (this.externalVideoPreview()) return 'video';
     const content =
       this.courseContent() ??
       (this.storageFile.hasValue()
@@ -292,6 +323,7 @@ export class MaterialAccessComponent {
 
   /** Files with a supported preview are viewable regardless of URL origin or response headers. */
   protected readonly mode = computed((): MaterialMode => {
+    if (this.material()?.type === 'VIDEO_EXTERNAL' && this.externalVideoPreview()) return 'view';
     if (this.material()?.type !== 'FILE') return 'external';
     return this.viewer() && this.viewer() !== 'none' ? 'view' : 'download';
   });
@@ -306,19 +338,23 @@ export class MaterialAccessComponent {
     params: () => {
       const kind = this.viewer();
       const url = this.url();
+      const directVideo = this.externalVideoPreview();
+      if (this.viewerOpen() && directVideo) return directVideo;
       return this.viewerOpen() && kind && kind !== 'html' && kind !== 'none' && url
         ? { kind, url }
         : undefined;
     },
-    loader: async ({ params, abortSignal }) =>
-      this.keepObjectUrl(await this.loadPreview(params.kind, params.url, abortSignal)),
+    loader: async ({ params, abortSignal }) => {
+      if ('embedUrl' in params) return params;
+      return this.keepObjectUrl(await this.loadPreview(params.kind, params.url, abortSignal));
+    },
   });
 
   /** The HTML page the viewer shows, read only while it is open, sanitized and wrapped. */
   protected readonly htmlPage = resource({
     params: () =>
       this.viewerOpen() && this.viewer() === 'html'
-        ? { url: this.url() ?? '', title: this.material()?.title ?? '' }
+        ? { url: this.url() ?? '', title: this.title() ?? '' }
         : undefined,
     loader: async ({ params, abortSignal }) =>
       renderHtmlPage(await this.loadHtml()(params.url, abortSignal), params.title),
@@ -362,7 +398,7 @@ export class MaterialAccessComponent {
 
   protected readonly linkLabel = computed(() => {
     this.i18n.lang();
-    const title = this.material()?.title;
+    const title = this.title();
     const open = title
       ? this.i18n.t('materialAccess.openNamed', { title })
       : this.i18n.t('materialAccess.open');
@@ -371,7 +407,7 @@ export class MaterialAccessComponent {
 
   protected readonly downloadLabel = computed(() => {
     this.i18n.lang();
-    const title = this.material()?.title;
+    const title = this.title();
     return title
       ? this.i18n.t('materialAccess.downloadNamed', { title })
       : this.i18n.t('materialAccess.download');

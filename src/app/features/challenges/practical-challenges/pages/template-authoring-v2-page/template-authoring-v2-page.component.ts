@@ -698,21 +698,19 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                       </generic-popover>
                     </div>
                   } @else {
-                    <!-- Opened from «Contenido»: the way out is the dialog a save shows, not a
-                         second button for the same destination. -->
-                    @if (!opensFromContent()) {
-                      <generic-tooltip position="bottom" [text]="exitHint()">
-                        <generic-button
-                          data-testid="exit-without-saving"
-                          variant="ghost"
-                          size="md"
-                          [disabled]="headerSaving()"
-                          (click)="cancelHeader()"
-                        >
-                          {{ exitLabel() }}
-                        </generic-button>
-                      </generic-tooltip>
-                    }
+                    <!-- Also opened from «Contenido»: without it, a teacher who does not save
+                         has no way back to the wizard (#2736). A landed commit still asks. -->
+                    <generic-tooltip position="bottom" [text]="exitHint()">
+                      <generic-button
+                        data-testid="exit-without-saving"
+                        variant="ghost"
+                        size="md"
+                        [disabled]="headerSaving()"
+                        (click)="cancelHeader()"
+                      >
+                        {{ exitLabel() }}
+                      </generic-button>
+                    </generic-tooltip>
                   }
                   @if (canOpenCloneDrawer()) {
                     <generic-button
@@ -815,7 +813,11 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
             (tabChange)="selectTab($event.id)"
           />
         </header>
-        <tpi-retest-notice [challengeId]="challengeId()" />
+        <tpi-retest-notice
+          [challengeId]="challengeId()"
+          [revision]="retestRevision()"
+          [dirty]="headerDirty()"
+        />
         @if (inheritsEvaluation()) {
           <generic-callout tone="info" [title]="'challengeVariants.inherited.title' | t">
             <p>{{ 'challengeVariants.inherited.body' | t }}</p>
@@ -1795,8 +1797,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
 
   /**
-   * Whether the challenge was opened from «Contenido», which is the flow that leaves through the
-   * dialog a landed commit shows instead of a second button for the same destination.
+   * Whether the challenge was opened from «Contenido»: besides the exit button, a landed commit asks
+   * whether to go back to the wizard.
    */
   readonly opensFromContent = computed(() => this.authoringContext().returnTo === 'content');
 
@@ -3362,6 +3364,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly headerPending = computed(() => this.pendingChanges() + this.rubricPending());
   readonly headerSaving = computed(() => this.saving() || !!this.rubricTab()?.isSaving());
 
+  /** Goes up each time a save finishes, so the retest notice compares the saved tests again. */
+  readonly retestRevision = signal(0);
+  private wasSaving = false;
+
   /** Label of the save button: the retry wait is named so a long save does not look frozen. */
   readonly saveLabelKey = computed(() => {
     if (!this.headerSaving()) return 'practicalAuthoringV2.save';
@@ -3423,6 +3429,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
 
   constructor() {
+    effect(() => {
+      const saving = this.headerSaving();
+      untracked(() => {
+        if (this.wasSaving && !saving) this.retestRevision.update(revision => revision + 1);
+        this.wasSaving = saving;
+      });
+    });
     // The targets load as soon as the repository is known, so the Execution tab opens with them.
     effect(() => {
       const scope = this.testsScope();
@@ -4859,8 +4872,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Leaves through the destination the removed «Volver a Contenido» button had, after a landed
-   * commit. A pending prompt keeps holding the exit, as it does everywhere else.
+   * Leaves through the same destination as «Volver a «Contenido»», after a landed commit. A pending
+   * prompt keeps holding the exit, as it does everywhere else.
    */
   leaveAfterCommit(): void {
     this.postCommitOpen.set(false);
@@ -5027,8 +5040,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.clearPendingSave();
     this.commitMessageError.set(null);
     this.savePromptOpen.set(false);
-    // Only the Contenido step lost its exit button to this dialog; every other entry keeps the
-    // header exit, so asking there would interrupt the save and name a destination it is not.
+    // Only the Contenido step asks after the commit: the wizard is waiting for it. Elsewhere asking
+    // would interrupt the save and name a destination it is not.
     this.askExitAfterCommit = this.opensFromContent();
     this.saveWithMessage(message, onSettled);
   }

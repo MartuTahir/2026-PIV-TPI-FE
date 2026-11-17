@@ -7,9 +7,8 @@ import { PracticalEnvironmentModalComponent } from '../../../challenges/practica
 
 /**
  * Button that opens the download of the practical environment (the IDE) of a course. It is the
- * same control in the student HUD and in the teacher header: the image is the general one of the
- * platform, so both roles see the same command. The caller decides whether the course offers it
- * (a course with a Git organization), never this component.
+ * control of the student HUD: the teacher no longer shows it. The caller decides whether the
+ * course offers it (a course with a Git organization), never this component.
  *
  * The dialog is mounted only while it is open, so the environment is read on demand.
  */

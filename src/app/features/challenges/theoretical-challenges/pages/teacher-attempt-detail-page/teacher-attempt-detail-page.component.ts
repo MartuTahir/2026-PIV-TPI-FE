@@ -212,7 +212,7 @@ interface QuestionSuggestion {
         <generic-page-loading
           [title]="'teacherAttempt.loading' | t"
           [level]="2"
-          [loading]="review.isLoading()"
+          [loading]="firstLoad()"
         />
         <!-- Outside the review branch: when an attempt fails to open, the other ones stay reachable. -->
         @if (attemptTabs().length > 1) {
@@ -235,8 +235,8 @@ interface QuestionSuggestion {
             </ng-template>
           </generic-nav-tabs>
         }
-        @if (review.isLoading()) {
-          <!-- The page loading above covers the first load. -->
+        @if (firstLoad()) {
+          <!-- The page loading above covers the first load; a reload keeps the review on screen (and the scroll). -->
         } @else if (review.error()) {
           <generic-callout tone="danger" [title]="'teacherAttempt.loadErrorTitle' | t">
             <p>{{ 'teacherAttempt.loadError' | t }}</p>
@@ -435,7 +435,7 @@ interface QuestionSuggestion {
                           </h4>
                           <app-correction-suggestion
                             [view]="suggestion.view"
-                            [scale]="scale()"
+                            [max]="scaleLabel(scaled(question.pointsPossible))"
                             [suspect]="suggestion.suspect"
                           />
                           @if (canEdit() && suggestion.points; as points) {
@@ -649,6 +649,18 @@ interface QuestionSuggestion {
         [cancelLabel]="'teacherAttempt.leave.cancel' | t"
         (confirmed)="confirmLeave()"
         (cancelled)="cancelLeave()"
+      />
+    }
+
+    @if (annulmentConfirmOpen()) {
+      <generic-confirm-modal
+        [open]="true"
+        [title]="'teacherAttempt.annulled.rectifyTitle' | t"
+        [message]="'teacherAttempt.annulled.rectifyMessage' | t"
+        [confirmLabel]="'teacherAttempt.annulled.rectifyConfirm' | t"
+        [cancelLabel]="'teacherAttempt.annulled.rectifyCancel' | t"
+        (confirmed)="confirmAnnulmentCorrect()"
+        (cancelled)="cancelAnnulmentCorrect()"
       />
     }
   `,
@@ -925,6 +937,9 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
    * The review the screen reads: the readable answers and keys, the corrections to change and the
    * history of grade changes. Undefined while the review is not loaded.
    */
+  /** Only the first read of an attempt hides the page: a reload after saving keeps it, so the scroll stays put. */
+  protected readonly firstLoad = computed(() => this.review.isLoading() && !this.review.hasValue());
+
   protected readonly current = computed<TeacherAttemptReview | undefined>(() => {
     this.i18n.lang();
     const wire = this.review.value();
@@ -1112,6 +1127,9 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** Set once the professor agreed to leave; the guard then lets the navigation through. */
   private leaveConfirmed = false;
 
+  /** Open while the professor is asked to confirm a rectification that lifts an integrity annulment. */
+  protected readonly annulmentConfirmOpen = signal(false);
+
   constructor() {
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     // The same page serves every attempt of the student: what was typed for one is not for the next.
@@ -1119,6 +1137,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       this.attemptId();
       untracked(() => {
         this.discard();
+        this.annulmentConfirmOpen.set(false);
         this.savedNotice.set(false);
         this.leaveConfirmed = false;
         this.historyOpen.set(false);
@@ -1518,6 +1537,30 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
    * is sent when the fields are not valid. The reason is shared and optional.
    */
   protected correct(): void {
+    const current = this.current();
+    if (!current || !this.canSave()) {
+      return;
+    }
+    // Rectifying an annulled attempt (or one with an annulled question) lifts the annulment: ask first.
+    if (current.annulled || current.questions.some(question => question.annulled)) {
+      this.annulmentConfirmOpen.set(true);
+      return;
+    }
+    this.sendCorrections();
+  }
+
+  /** The professor confirmed the rectification of an annulled attempt: it goes on as any other save. */
+  protected confirmAnnulmentCorrect(): void {
+    this.annulmentConfirmOpen.set(false);
+    this.sendCorrections();
+  }
+
+  /** The professor backed out: nothing is sent and the changes stay on the page. */
+  protected cancelAnnulmentCorrect(): void {
+    this.annulmentConfirmOpen.set(false);
+  }
+
+  private sendCorrections(): void {
     const current = this.current();
     if (!current || !this.canSave()) {
       return;

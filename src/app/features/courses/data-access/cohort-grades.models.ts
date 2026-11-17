@@ -84,6 +84,8 @@ export interface CourseGradeMatrix {
   approvalThreshold: number;
   challenges: CourseGradeMatrixChallenge[];
   rows: CourseGradeMatrixRow[];
+  /** Students of the whole roster when Motor paged it (no `student_ids`); absent in older Motor. */
+  totalElements?: number;
 }
 
 /** One attempt of the grade breakdown. */

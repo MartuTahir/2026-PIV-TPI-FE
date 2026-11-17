@@ -11,7 +11,7 @@ import {
 
 import { RouterLink } from '@angular/router';
 
-import { Subscription } from 'rxjs';
+import { Subscription, TimeoutError, timeout } from 'rxjs';
 
 import {
   GenericButton,
@@ -31,6 +31,7 @@ import {
 import {
   describeWriteHttpError,
   describeWriteHttpResponseError,
+  retryAfterSeconds,
 } from '../../data-access/write-http-error';
 import {
   httpStatus,
@@ -617,6 +618,23 @@ export class AttemptWorkspacePageComponent {
    */
   readonly tutorUsageLimitReached = signal(false);
 
+  /** Timer that opens the composer again once the Retry-After of a 429 has passed. */
+  private tutorReopenTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * Opens the tutor composer again once Practice's Retry-After has passed. Only the composer: the
+   * question is never resent, the student asks again if they still want to.
+   * @param seconds wait Practice asked for, or null to keep the limit until the page reloads
+   */
+  private scheduleTutorReopen(seconds: number | null): void {
+    clearTimeout(this.tutorReopenTimer);
+    if (seconds === null) return;
+    this.tutorReopenTimer = setTimeout(() => {
+      this.tutorUsageLimitReached.set(false);
+      this.tutorError.set(undefined);
+    }, seconds * 1000);
+  }
+
   /**
    * Course material the student can restrict the tutor to. It stays empty
    * while loading or when the list cannot be read, so the chat never waits
@@ -974,6 +992,7 @@ export class AttemptWorkspacePageComponent {
       if (this.draftTimer !== undefined) {
         clearTimeout(this.draftTimer);
       }
+      clearTimeout(this.tutorReopenTimer);
     });
   }
 
@@ -1012,6 +1031,9 @@ export class AttemptWorkspacePageComponent {
     this.tutorSending.set(true);
     this.service
       .sendTutorMessage(question, this.buildTutorCodeContext(), this.tutorSelectedMaterialIds())
+      // Past this wait the answer is lost, not the question: it may still be processed and
+      // charged, so the student is told to check before asking again (see tutorFailureKey).
+      .pipe(timeout(TUTOR_ANSWER_TIMEOUT_MS))
       .subscribe({
         next: (response: TutorMessageResponse) => {
           this.tutorSending.set(false);
@@ -1036,8 +1058,18 @@ export class AttemptWorkspacePageComponent {
         error: (error: unknown) => {
           this.tutorSending.set(false);
           if (error instanceof WorkspaceWriteError && error.status === 429) {
+            // Practice answers 429 both for the tutor allowance and for AI credits the course
+            // or the student no longer has (llm-service LLM_AI_BUDGET_EXHAUSTED): the banner says
+            // both. With a Retry-After the composer opens again by itself; nothing is resent.
             this.tutorUsageLimitReached.set(true);
-            this.tutorError.set(undefined);
+            const seconds =
+              retryAfterSeconds(error.retryAfter, MAX_TUTOR_RETRY_AFTER_SECONDS) ?? null;
+            this.tutorError.set(
+              seconds === null
+                ? undefined
+                : this.i18n.t('attemptWorkspace.tutorRetryAfter', { seconds }),
+            );
+            this.scheduleTutorReopen(seconds);
             return;
           }
           if (error instanceof WorkspaceWriteError && error.status === 422) {
@@ -1048,11 +1080,7 @@ export class AttemptWorkspacePageComponent {
             this.tutorError.set(this.i18n.t('attemptWorkspace.tutorInvalidMaterial'));
             return;
           }
-          this.tutorError.set(
-            error instanceof WorkspaceWriteError && error.status === 409
-              ? this.i18n.t('attemptWorkspace.tutorSessionNotReady')
-              : this.i18n.t('attemptWorkspace.tutorConnection'),
-          );
+          this.tutorError.set(this.i18n.t(tutorFailureKey(error)));
         },
       });
   }
@@ -1327,4 +1355,42 @@ export class AttemptWorkspacePageComponent {
       clearDraft(this.draftStorage, attemptId);
     }
   }
+}
+
+/**
+ * Longest wait for a tutor answer. Practice keeps no client request id for a student question
+ * (each send is a new operation), so a lost answer is never resent: the student is told it may
+ * have been processed and charged, and asks again only if they choose to.
+ */
+export const TUTOR_ANSWER_TIMEOUT_MS = 90_000;
+
+/** Longest Retry-After honored before the composer opens again on its own. */
+export const MAX_TUTOR_RETRY_AFTER_SECONDS = 3600;
+
+/**
+ * The message of a failed tutor question, from the codes Practice exposes
+ * (`TutorExceptionHandler`): an uncertain result (409 `PRACTICAL_TUTOR_RESULT_UNCERTAIN`, a lost
+ * answer or a timeout) may have been processed and charged, so it is never presented as a
+ * connection problem to retry blindly.
+ * @param error failure of the tutor request
+ * @returns translation key of the message
+ */
+export function tutorFailureKey(error: unknown): string {
+  if (error instanceof TimeoutError) return 'attemptWorkspace.tutorUncertain';
+  if (!(error instanceof WorkspaceWriteError)) return 'attemptWorkspace.tutorConnection';
+  switch (error.code) {
+    case 'PRACTICAL_TUTOR_RESULT_UNCERTAIN':
+      return 'attemptWorkspace.tutorUncertain';
+    case 'PRACTICAL_TUTOR_INTERACTION_NOT_ALLOWED':
+      return 'attemptWorkspace.tutorClosed';
+    case 'TUTOR_DISABLED':
+      return 'attemptWorkspace.tutorDisabled';
+    case 'PRACTICAL_TUTOR_SESSION_NOT_INITIALIZED':
+      return 'attemptWorkspace.tutorSessionNotReady';
+  }
+  if (error.status === 0) return 'attemptWorkspace.tutorUncertain';
+  if (error.status === 403) return 'attemptWorkspace.tutorDisabled';
+  if (error.status === 409) return 'attemptWorkspace.tutorSessionNotReady';
+  if (error.status >= 500) return 'attemptWorkspace.tutorUnavailable';
+  return 'attemptWorkspace.tutorConnection';
 }

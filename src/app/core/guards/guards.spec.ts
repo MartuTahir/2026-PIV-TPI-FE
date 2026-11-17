@@ -302,6 +302,18 @@ describe('gatesGuard', () => {
     expect(tree.toString()).toBe('/accept-terms');
   });
 
+  it('keeps /desktop-setup closed while onboarding is pending, and opens it once it is done', () => {
+    setup(true, ['STUDENT'], { onboardingPending: true });
+    const closed = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(closed.toString()).toBe('/onboarding');
+
+    TestBed.resetTestingModule();
+    setup(true, ['STUDENT'], { onboardingPending: false });
+    expect(TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never))).toBe(true);
+  });
+
   it('lets an ACTIVE, gate-clear visitor through', () => {
     setup(true, ['STUDENT']);
     expect(TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never))).toBe(true);

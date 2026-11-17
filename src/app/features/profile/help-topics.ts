@@ -16,7 +16,8 @@ export const PROFILE_HELP_TOPICS: Readonly<
     | 'dyslexia'
     | 'signOut'
     | 'trustedDevices'
-    | 'whitelistRequest',
+    | 'whitelistRequest'
+    | 'gitCredentials',
     HelpTopic
   >
 > = {
@@ -86,5 +87,10 @@ export const PROFILE_HELP_TOPICS: Readonly<
     id: 'sessions',
     titleKey: 'profile.help.sessions.title',
     stepKeys: ['profile.help.sessions.step1', 'profile.help.sessions.step2'],
+  },
+  gitCredentials: {
+    id: 'gitCredentials',
+    titleKey: 'profile.help.gitCredentials.title',
+    stepKeys: ['profile.help.gitCredentials.step1', 'profile.help.gitCredentials.step2'],
   },
 };

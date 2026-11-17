@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -33,6 +34,7 @@ import {
   SHOES_COLORS,
   SHOES_OPTIONS,
   TORSO_OPTIONS,
+  canonicalShoesStyle,
   type AvatarOption,
   type ColorSwatch,
 } from '../../data-access/avatar-options';
@@ -260,6 +262,7 @@ export const MAX_DIALOGUE_LENGTH = 200;
             [options]="currentOptions()"
             [selectedValue]="selectedOption()"
             [announcement]="announcementKey()"
+            (optionHovered)="onOptionHovered($event)"
             (optionSelected)="selectOption($event)"
           />
           @if (currentCat() === 'dances') {
@@ -380,50 +383,51 @@ export const MAX_DIALOGUE_LENGTH = 200;
       }
     }
     :host {
-      /* ui-kit#11 / ui-review: specialized in-game HUD palette floating above the 3D WebGL scene */
-      --hud-glass: rgba(10, 15, 29, 0.65);
-      --hud-glass-alt: rgba(15, 23, 42, 0.55);
-      --hud-glass-card: rgba(15, 23, 42, 0.5);
-      --hud-glass-hover: rgba(30, 41, 59, 0.75);
-      --hud-glass-hover-alt: rgba(51, 65, 85, 0.7);
-      --hud-chip-bg: rgba(30, 41, 59, 0.5);
-      --hud-border: rgba(255, 255, 255, 0.12);
-      --hud-border-subtle: rgba(255, 255, 255, 0.08);
+      /* ui-kit#11 / ui-review: solid dark in-game HUD palette so labels remain legible over day/afternoon sky and sails */
+      --hud-glass: #0a0f1d;
+      --hud-glass-alt: #0f172a;
+      --hud-glass-card: #1e293b;
+      --hud-glass-hover: #334155;
+      --hud-glass-hover-alt: #475569;
+      --hud-chip-bg: #1e293b;
+      --hud-border: rgba(255, 255, 255, 0.18);
+      --hud-border-subtle: rgba(255, 255, 255, 0.14);
       --hud-border-swatch: rgba(255, 255, 255, 0.35);
       --hud-border-hover: rgba(56, 189, 248, 0.45);
       --hud-accent: #fbbf24;
       --hud-accent-light: #fde68a;
       --hud-accent-glow: rgba(251, 191, 36, 0.35);
-      --hud-accent-bg: rgba(245, 158, 11, 0.22);
+      --hud-accent-bg: #3b280c;
       --hud-selected-chip-glow: rgba(251, 191, 36, 0.25);
       --hud-accent-border: rgba(251, 191, 36, 0.4);
-      --hud-text-secondary: #cbd5e1;
-      --hud-text-muted: #94a3b8;
+      --hud-text-secondary: #e2e8f0;
+      --hud-text-muted: #cbd5e1;
       --hud-text-bright: #f8fafc;
       --hud-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
       --hud-shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.25);
       --hud-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
       --hud-shadow-swatch: 0 2px 6px rgba(0, 0, 0, 0.3);
       --hud-shadow-card-hover: 0 6px 14px rgba(0, 0, 0, 0.3);
-      --hud-active-tab-gradient: linear-gradient(
-        135deg,
-        rgba(30, 41, 59, 0.85) 0%,
-        rgba(15, 23, 42, 0.85) 100%
-      );
-      --hud-selected-card-gradient: linear-gradient(
-        180deg,
-        rgba(245, 158, 11, 0.22) 0%,
-        rgba(15, 23, 42, 0.7) 100%
-      );
+      --hud-active-tab-gradient: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      --hud-selected-card-gradient: linear-gradient(180deg, #3b280c 0%, #0f172a 100%);
       --hud-scrollbar-track: rgba(255, 255, 255, 0.04);
       --hud-scrollbar-thumb: rgba(251, 191, 36, 0.3);
+      /* Pin kit text and surface tokens to the dark HUD palette so inner buttons and labels keep light ink in light theme too. */
+      --bg-surface: var(--hud-glass-alt);
+      --bg-surface-alt: var(--hud-glass-card);
+      --text-primary: var(--hud-text-bright);
+      --text-muted: var(--hud-text-muted);
+      --border-control: var(--hud-border-swatch);
+      --border-highlight: var(--hud-accent);
+      --tpi-text: var(--hud-text-bright);
+      --tpi-text-secondary: var(--hud-text-secondary);
 
       position: absolute;
       inset: 0;
       z-index: 30;
       pointer-events: none;
       font-family: var(--font-body, var(--tpi-font-family));
-      color: var(--tpi-text);
+      color: var(--hud-text-bright);
     }
     .hud-top-bar,
     .hud-tray {
@@ -459,7 +463,6 @@ export const MAX_DIALOGUE_LENGTH = 200;
       background: var(--hud-glass-alt);
       border: 1px solid var(--hud-accent-glow);
       border-radius: 14px;
-      backdrop-filter: blur(14px);
       box-shadow: var(--hud-shadow);
     }
     .hud-title-text {
@@ -483,6 +486,12 @@ export const MAX_DIALOGUE_LENGTH = 200;
       align-items: center;
       gap: 0.65rem;
     }
+    /* Keep a solid dark backing behind the Ready button in sober mode, where .tpi-btn-gold is transparent. */
+    .hud-ready {
+      background: var(--hud-glass-alt);
+      border-radius: var(--radius-control);
+      box-shadow: var(--hud-shadow-sm);
+    }
     .hud-tray {
       position: absolute;
       bottom: 1rem;
@@ -496,7 +505,6 @@ export const MAX_DIALOGUE_LENGTH = 200;
       border: 1px solid var(--hud-border);
       border-radius: 18px;
       padding: 0.75rem 1rem 0.85rem;
-      backdrop-filter: blur(18px);
       box-shadow: var(--hud-shadow-lg);
       display: flex;
       flex-direction: column;
@@ -583,7 +591,19 @@ export class HarborAvatarHudComponent {
   readonly configChange = output<AvatarModularConfig>();
   readonly ready = output<void>();
   readonly categoryFocus = output<HudCategory>();
+  readonly subtabFocus = output<keyof AvatarModularConfig>();
+  readonly itemHover = output<{ subtab: keyof AvatarModularConfig; value: string }>();
   readonly danceRequested = output<AvatarDanceId | null>();
+
+  constructor() {
+    afterNextRender((): void => {
+      const cat = this.currentCat();
+      if (cat !== 'dialogue') {
+        this.categoryFocus.emit(cat);
+      }
+      this.subtabFocus.emit(this.currentSubtab());
+    });
+  }
 
   protected readonly categories = computed<CategoryDef[]>(() => {
     let list = this.showDances()
@@ -703,6 +723,7 @@ export class HarborAvatarHudComponent {
       const firstSub = HUD_SUBTABS[cat.id]?.[0]?.key ?? 'headStyle';
       this.currentSubtab.set(firstSub);
       this.categoryFocus.emit(cat.id);
+      this.subtabFocus.emit(firstSub);
     }
   }
 
@@ -727,12 +748,25 @@ export class HarborAvatarHudComponent {
   }
 
   protected selectSubtab(sub: string): void {
-    this.currentSubtab.set(sub as keyof AvatarModularConfig);
+    const subKey = sub as keyof AvatarModularConfig;
+    this.currentSubtab.set(subKey);
+    this.subtabFocus.emit(subKey);
   }
 
-  protected readonly selectedOption = computed(() =>
-    String(this.config()[this.currentSubtab()] ?? ''),
-  );
+  protected onOptionHovered(val: string): void {
+    this.itemHover.emit({ subtab: this.currentSubtab(), value: val });
+  }
+
+  /**
+   * Resolves the currently active option for the selected subtab.
+   * For `shoesStyle`, shared class meshes (`Ranger`, `Rogue`, `Skeleton_Rogue`, `Skeleton_Minion`)
+   * and legacy `sneakers` are normalized to their canonical unique 3D model in `SHOES_OPTIONS`.
+   */
+  protected readonly selectedOption = computed(() => {
+    const sub = this.currentSubtab();
+    const raw = String(this.config()[sub] ?? '');
+    return sub === 'shoesStyle' ? canonicalShoesStyle(raw) : raw;
+  });
 
   protected selectOption(val: string): void {
     const sub = this.currentSubtab();

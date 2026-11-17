@@ -32,13 +32,15 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { userErrorMessage } from '../../../../core/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
-import { PermissionsService } from '../../../../core/services/permissions.service';
+import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ExportService } from '../../../../core/services/export.service';
@@ -74,6 +76,7 @@ import {
 import { CohortGradesCardsComponent } from '../../ui/cohort-grades-cards/cohort-grades-cards.component';
 import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-grades-table.component';
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
+import { FinalStatusSectionComponent } from '../final-status-section/final-status-section.component';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -145,6 +148,7 @@ function isArrowKeyField(target: EventTarget | null): boolean {
     CohortGradesCardsComponent,
     CohortGradesTableComponent,
     CohortGradesToolbarComponent,
+    FinalStatusSectionComponent,
     TPipe,
   ],
   templateUrl: './cohort-grades-page.component.html',
@@ -155,7 +159,7 @@ function isArrowKeyField(target: EventTarget | null): boolean {
     '(document:keydown)': 'onDrawerKeydown($event)',
   },
 })
-export class CohortGradesPageComponent {
+export class CohortGradesPageComponent implements LeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
   private readonly gradesService = inject(CohortGradesService);
   private readonly attempts = inject(SubmissionTrackingService);
@@ -165,11 +169,18 @@ export class CohortGradesPageComponent {
   /** Saves the generated files: the shared download of core (audit #1314, B-02). */
   private readonly exportService = inject(ExportService);
   private readonly permissions = inject(PermissionsService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
+  private readonly finalStatusSection = viewChild(FinalStatusSectionComponent);
+
+  /** Asks before leaving with final statuses picked and not saved (the route holds the navigation). */
+  canLeave(): boolean | Promise<boolean> {
+    return this.finalStatusSection()?.confirmLeave() ?? true;
+  }
 
   readonly cohortId = computed<string | undefined>(() => {
     const id = this.facade.cohort()?.id?.trim();
@@ -178,6 +189,8 @@ export class CohortGradesPageComponent {
 
   readonly studentId = input<string>();
   readonly challengeId = input<string>();
+  /** `?finalStatus=open` opens the final academic status panel (link from the archive). */
+  readonly finalStatus = input<string>();
 
   /**
    * Challenge filter of the toolbar and of the student drawer, which expands that challenge. It
@@ -367,8 +380,34 @@ export class CohortGradesPageComponent {
     ];
   });
 
-  readonly canCorrectTheory = computed(() => this.permissions.can('correctTheoreticalAnswers'));
-  readonly canAnnulAttempts = computed(() => this.permissions.can('annulAttempts'));
+  readonly canCorrectTheory = computed(() => this.cohortAllowsEdits('correctTheoreticalAnswers'));
+
+  /**
+   * Whether this account may change attempts of this cohort: the capability, and then the assignment
+   * the engine will check. A read-only assignment or an archived cohort hides the action; an
+   * unanswered or failed membership read keeps it, so a slow or failing Courses never removes a
+   * button from someone who may use it.
+   *
+   * @param capability the global capability the endpoint also requires
+   * @returns whether the action is offered
+   */
+  private cohortAllowsEdits(capability: Capability): boolean {
+    if (!this.permissions.can(capability)) return false;
+    if (this.auth.currentUser()?.role?.toUpperCase() === 'ADMIN') return true;
+    if (this.facade.isArchived()) return false;
+    return (
+      this.facade.isLoading() ||
+      this.facade.membershipError() !== null ||
+      this.facade.hasWriteRole()
+    );
+  }
+  /**
+   * The engine resolves these per cohort: a read-only assignment cannot annul or correct, and the
+   * capability only says the account is a professor. Offering the action to a `PROFESSOR_READ_ONLY`
+   * meant a 403 after the click. An admin is exempt from the assignment, so it only needs the
+   * capability, and while Courses has not answered the action stays offered: the engine decides.
+   */
+  readonly canAnnulAttempts = computed(() => this.cohortAllowsEdits('annulAttempts'));
 
   readonly submissionsLink = computed(() => {
     const cohortId = this.cohortId();

@@ -28,8 +28,8 @@ const note = (id: string, authorId = OWNER): EphemeralNote => ({
 describe('Notes text guidance', () => {
   it('counts extended graphemes, not UTF-16 units, including flags and ZWJ emoji', () => {
     expect(noteLength('e\u0301🇦🇷👨‍👩‍👧‍👦')).toBe(3);
-    expect(validNoteText('👨‍👩‍👧‍👦'.repeat(80))).toBe(true);
-    expect(validNoteText('👨‍👩‍👧‍👦'.repeat(81))).toBe(false);
+    expect(validNoteText('👨‍👩‍👧‍👦'.repeat(40))).toBe(true);
+    expect(validNoteText('👨‍👩‍👧‍👦'.repeat(41))).toBe(false);
   });
   it.each([
     ' ',
@@ -38,7 +38,7 @@ describe('Notes text guidance', () => {
     '<script>hidden()</script>',
     '\ud800',
     'hello\u0000',
-    'a'.repeat(81),
+    'a'.repeat(41),
     'a' + ' '.repeat(4096),
   ])('rejects invalid plain text %j', value => {
     expect(validNoteText(value)).toBe(false);
@@ -67,9 +67,9 @@ describe('Notes text guidance', () => {
   });
 
   it('uses the effective normalized limit instead of markup and pasted whitespace length', () => {
-    expect(validNoteText('<b>' + '👩🏽‍💻'.repeat(80) + '</b>\n\n')).toBe(true);
-    expect(noteLength('<b>' + '👩🏽‍💻'.repeat(80) + '</b>\n\n')).toBe(80);
-    expect(validNoteText('<b>' + '👩🏽‍💻'.repeat(81) + '</b>')).toBe(false);
+    expect(validNoteText('<b>' + '👩🏽‍💻'.repeat(40) + '</b>\n\n')).toBe(true);
+    expect(noteLength('<b>' + '👩🏽‍💻'.repeat(40) + '</b>\n\n')).toBe(40);
+    expect(validNoteText('<b>' + '👩🏽‍💻'.repeat(41) + '</b>')).toBe(false);
     expect(document.querySelector('img[src="/never-fetch"]')).toBeNull();
   });
 });

@@ -13,6 +13,9 @@ const KIND_TO_TONE: Record<ToastKind, GenericToastTone> = {
   error: 'danger',
 };
 
+/** How long a toast stays before it closes by itself, unless it is an error. */
+export const TOAST_DURATION_MS = 6000;
+
 const MAX_VISIBLE_TOASTS = 2;
 
 function normalizeForComparison(text: string): string {
@@ -50,7 +53,7 @@ export class ToastService {
 
   readonly toasts = this.uiToast.toasts.asReadonly();
 
-  show(kind: ToastKind, title: string, detail?: string, timeoutMs = 6000): string {
+  show(kind: ToastKind, title: string, detail?: string, timeoutMs = TOAST_DURATION_MS): string {
     const normalizedTitle = title.trim();
     const normalizedDetail = detail?.trim();
     const joined = normalizedDetail

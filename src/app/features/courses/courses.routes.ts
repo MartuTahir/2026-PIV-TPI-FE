@@ -658,6 +658,14 @@ export const COURSES_ROUTES: Routes = [
               ),
           },
           {
+            path: 'exit/:classId',
+            title: () => inject(I18nPort).t('courses.attendance.start.qrExit.title'),
+            loadComponent: () =>
+              import('./pages/attendance/attendance-exit-page/attendance-exit-page.component').then(
+                m => m.AttendanceExitPageComponent,
+              ),
+          },
+          {
             path: 'history',
             title: () => inject(I18nPort).t('breadcrumb.attendanceHistory'),
             loadComponent: () =>
@@ -712,6 +720,16 @@ export const COURSES_ROUTES: Routes = [
           ),
       },
       {
+        // The student's notebook: the course agent answering only from the sources they choose.
+        path: 'notebook',
+        title: titleOf('courses.notebook.pageTitle'),
+        canActivate: [cohortStudentGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/course-notebook-page/course-notebook-page.component').then(
+            m => m.CourseNotebookPageComponent,
+          ),
+      },
+      {
         path: 'my-ai-credits',
         title: titleOf('myAiCredits.title'),
         canActivate: [cohortStudentGuard, cohortAiEnabledGuard],
@@ -725,6 +743,8 @@ export const COURSES_ROUTES: Routes = [
         path: 'grades',
         title: titleOf('courses.routes.grades.title'),
         canActivate: [cohortProfessorGuard],
+        // Asks before leaving with final statuses picked and not saved.
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/cohort-grades-page/cohort-grades-page.component').then(
             m => m.CohortGradesPageComponent,
@@ -932,7 +952,7 @@ export const COURSES_ROUTES: Routes = [
         // The layout adds the switcher of the courses the person teaches (`staffCourseSwitcher`).
         path: 'market',
         data: { preload: true, staffCourseSwitcher: true },
-        title: titleOf('courses.nav.market'),
+        title: titleOf('courses.nav.economy'),
         canActivate: [cohortProfessorGuard],
         resolve: {
           courseId: (route: ActivatedRouteSnapshot) =>

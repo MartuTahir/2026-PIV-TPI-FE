@@ -8,6 +8,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -38,6 +39,17 @@ import type {
   StudentCreditSummary,
 } from '../../../../shared/ai-credits/data-access/ai-credit.models';
 import { CreditAvailabilityComponent } from '../../../../shared/ai-credits/ui/credit-availability/credit-availability.component';
+import {
+  creditEconomyAbsent,
+  creditEconomyMode,
+  studentCreditView,
+} from '../../../../shared/ai-credits/data-access/credit-economy-presentation';
+import type { CreditEconomyMode } from '../../../../shared/ai-credits/data-access/credit-economy-v2.models';
+import { CreditEconomyV2Service } from '../../../../shared/ai-credits/data-access/credit-economy-v2.service';
+import {
+  StudentCreditEconomyComponent,
+  canRefreshCreditEconomy,
+} from '../../../../shared/ai-credits/ui/student-credit-economy/student-credit-economy.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
@@ -88,6 +100,7 @@ export const RANGE_APPLY_DELAY_MS = 400;
     HelpHintComponent,
     CreditAvailabilityComponent,
     CourseTabHeaderComponent,
+    StudentCreditEconomyComponent,
   ],
   providers: [MyAiCreditHistoryStore],
   templateUrl: './my-ai-credits-page.component.html',
@@ -102,6 +115,72 @@ export class MyAiCreditsPageComponent {
   readonly summary = inject(CourseAiCreditsService).myCreditsResource(
     () => this.context.cohortId() ?? undefined,
   );
+  /**
+   * Credit economy V2 of the signed-in student: breakdown by origin and own market purchases. It
+   * only shows in MANAGED, below the V1 balance, and is read on entry, on each refresh and when the
+   * course changes. Nothing is added to the balance on the client.
+   */
+  readonly position = inject(CreditEconomyV2Service).myPositionResource(() => {
+    const cohortId = this.context.cohortId();
+    return cohortId ? { cohortId } : undefined;
+  });
+  /**
+   * In MANAGED the balance leads with what can be spent now (`usable`) and shows the accounting
+   * balance (`available`) apart: frozen or restricted rights count in the second, never in the
+   * first. An unreadable spendable says "unknown", never zero. Undefined keeps the V1 balance.
+   */
+  readonly managedBalance = computed(() => {
+    const view = studentCreditView(this.position.hasValue() ? this.position.value() : undefined);
+    // Read on every pass, so the mode is remembered while each read succeeds.
+    const confirmed = this.confirmedMode();
+    const unknown = this.i18n.t('aiCredits.unknown');
+    if (view.view !== 'MANAGED') {
+      // A course read as MANAGED that fails to answer now keeps saying so: falling back to the V1
+      // balance would present frozen credits as spendable.
+      return this.position.error() &&
+        confirmed?.mode === 'MANAGED' &&
+        confirmed.cohortId === this.context.cohortId()
+        ? { spendable: unknown, accounting: unknown }
+        : undefined;
+    }
+    const locale = this.i18n.locale();
+    return {
+      spendable: view.spendable === null ? unknown : formatCreditDecimal(view.spendable, locale),
+      accounting: formatCreditDecimal(view.accounting, locale),
+    };
+  });
+  /**
+   * How far the V1 "available" figure can be trusted while the course mode is not known yet. Until
+   * the V2 position answers, the course may be MANAGED, where that figure is the accounting balance
+   * and may hold frozen rights: it is not shown as spendable before the answer (`checking`), and a
+   * failed or denied answer shows it with a caveat (`unverified`), since the mode stays unknown.
+   * Only V2 off or a course without a V2 economy keeps the V1 figure as it is.
+   */
+  readonly availableState = computed<'ok' | 'checking' | 'unverified'>(() => {
+    if (this.position.hasValue() || this.confirmedMode()) return 'ok';
+    const error = this.position.error();
+    if (error) return creditEconomyAbsent(error) ? 'ok' : 'unverified';
+    return this.position.isLoading() ? 'checking' : 'ok';
+  });
+  /** Last mode the V2 position confirmed for the course on screen; a failed read keeps it. */
+  private readonly confirmedMode = linkedSignal<
+    { cohortId: string | null; mode: CreditEconomyMode | null },
+    { cohortId: string; mode: CreditEconomyMode } | null
+  >({
+    source: () => ({
+      cohortId: this.context.cohortId(),
+      mode: this.position.hasValue() ? creditEconomyMode(this.position.value()?.mode) : null,
+    }),
+    computation: (read, previous) => {
+      if (read.cohortId && read.mode) return { cohortId: read.cohortId, mode: read.mode };
+      return previous?.value?.cohortId === read.cohortId ? previous.value : null;
+    },
+  });
+  /** Purchases are Market's: the link leads to the course market, never to a refund action. */
+  readonly marketLink = computed(() => {
+    const cohortId = this.context.cohortId();
+    return cohortId ? ['/courses', cohortId, 'market'] : null;
+  });
   private readonly retained = signal<StudentCreditSummary | undefined>(undefined);
   /**
    * Last balance of this course: it stays while a refresh fails, as on the professor screens, so a
@@ -244,6 +323,8 @@ export class MyAiCreditsPageComponent {
     pollEvery(
       () => {
         if (canRetryCourseCredits(this.summary.error())) this.summary.reload();
+        if (!this.position.isLoading() && canRefreshCreditEconomy(this.position.error()))
+          this.position.reload();
       },
       { intervalMs: COURSE_CREDITS_POLL_MS, isBusy: () => this.summary.isLoading() },
     );

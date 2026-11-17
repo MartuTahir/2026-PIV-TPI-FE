@@ -21,11 +21,13 @@
   overflow-x: auto;
 }
 
+/* Center the text-only label across the full width of the stretched rail column. */
 button.hud-rail-tab {
   display: flex;
   flex-direction: row;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
+  text-align: center;
   height: auto;
   min-height: 2.85rem;
   gap: var(--space-1);
@@ -38,7 +40,6 @@ button.hud-rail-tab {
   font-size: var(--fs-small);
   font-weight: 700;
   letter-spacing: 0.02em;
-  backdrop-filter: blur(14px);
   box-shadow: var(--hud-shadow-sm);
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);

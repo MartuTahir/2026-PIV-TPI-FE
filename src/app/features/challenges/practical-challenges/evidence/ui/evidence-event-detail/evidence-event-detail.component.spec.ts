@@ -249,6 +249,47 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('TUTOR');
   });
 
+  it('continuationRequestsCollapseIntoTheirTurn: a continuation says it has no question of its own', () => {
+    render('ready', { turnId: 't-1', continuation: true, message: '', aiPolicy: 'AGENT' }, null, {
+      type: 'AI_REQUEST',
+    });
+
+    expect(text()).toContain('Paso siguiente del turno del agente');
+    expect(text()).not.toContain('Pregunta registrada');
+  });
+
+  it('toolCallShowsTheDiff: shows the patch of an edit and says when it was cut', () => {
+    render(
+      'ready',
+      {
+        toolName: 'apply_patch',
+        path: 'src/Main.java',
+        linesAdded: 1,
+        linesRemoved: 1,
+        patch: '@@ -1 +1 @@\n-int a;\n+int b;',
+        patchTruncated: true,
+      },
+      null,
+      { type: 'AI_TOOL_CALL' },
+    );
+
+    expect(text()).toContain('apply_patch');
+    expect(text()).toContain('src/Main.java');
+    expect(text()).toContain('+1 / −1');
+    expect(text()).toContain('+int b;');
+    expect(text()).toContain('recortó');
+  });
+
+  it('terminalToolCallShowsTheCommand: shows the command of a terminal call', () => {
+    render('ready', { toolName: 'run_in_terminal', command: 'tpi-run test' }, null, {
+      type: 'AI_TOOL_CALL',
+    });
+
+    expect(text()).toContain('run_in_terminal');
+    expect(text()).toContain('tpi-run test');
+    expect(text()).not.toContain('recortó');
+  });
+
   it('renders an AI_RESPONSE with its localized state and model metadata', () => {
     render(
       'ready',
@@ -446,20 +487,30 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('no es actividad del alumno');
   });
 
-  it('offers the conversation of the turn only when the event has a turn and the attempt is known', () => {
-    const payload = { toolName: 'read_file', path: 'a.cs', turnId: 't-1' };
-    render('ready', payload, null, { type: 'AI_TOOL_CALL' });
+  it('offers the conversation of the turn only on the request that opened it, once the attempt is known', () => {
+    render('ready', { message: 'levantalo', turnId: 't-1' }, null, { type: 'AI_REQUEST' });
     expect(text()).not.toContain('Ver conversación del turno');
 
     fixture.componentRef.setInput('attemptId', 'a1');
     fixture.detectChanges();
     expect(text()).toContain('Ver conversación del turno');
 
-    render('ready', { toolName: 'read_file' }, null, { type: 'AI_TOOL_CALL' });
+    render('ready', { message: 'hola' }, null, { type: 'AI_REQUEST' });
+    expect(text()).not.toContain('Ver conversación del turno');
+
+    render('ready', { turnId: 't-1', continuation: true }, null, { type: 'AI_REQUEST' });
     expect(text()).not.toContain('Ver conversación del turno');
   });
 
-  it('badges a terminal command with who ran it and offers the turn of the agent', () => {
+  it('does not repeat the conversation on every other event of the turn', () => {
+    fixture.componentRef.setInput('attemptId', 'a1');
+    render('ready', { toolName: 'read_file', path: 'a.cs', turnId: 't-1' }, null, {
+      type: 'AI_TOOL_CALL',
+    });
+    expect(text()).not.toContain('Ver conversación del turno');
+  });
+
+  it('badges a terminal command with who ran it', () => {
     fixture.componentRef.setInput('attemptId', 'a1');
     render('ready', { command: 'tpi-run dotnet run', launchedBy: 'AGENT', turnId: 't-1' }, null, {
       type: 'PTY_COMMAND',
@@ -468,7 +519,8 @@ describe('EvidenceEventDetailComponent', () => {
       '[data-testid="command-launcher"]',
     );
     expect(badge?.textContent).toContain('Agente');
-    expect(text()).toContain('Ver conversación del turno');
+    // The conversation is offered on the request of the turn, not on each of its commands.
+    expect(text()).not.toContain('Ver conversación del turno');
 
     render('ready', { command: 'ls', launchedBy: 'STUDENT' }, null, { type: 'PTY_COMMAND' });
     expect(
@@ -662,7 +714,9 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('Error');
     expect(text()).toContain('Info');
     expect(text()).toContain('5 mensajes más');
-    expect(text()).toContain('no se registra si no hace que la página imprima algo');
+    expect(text()).toContain(
+      'lo que el alumno escribe en la consola de las herramientas de desarrollo',
+    );
   });
 
   it('shows the console of the preview as the text of a terminal, with the table behind a disclosure', () => {

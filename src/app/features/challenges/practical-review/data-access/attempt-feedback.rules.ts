@@ -3,6 +3,7 @@ import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { MyAttempt } from '../../data-access/my-attempts.models';
 import { LlmGradingCriterion } from '../../practical-challenges/data-access/llm-grading-rubric.models';
 import { GradingFeedback } from './code-review.models';
+import { nonBlank, normalizeLanguage } from './feedback-language';
 import {
   AttemptHistoryRow,
   ChallengeAttempt,
@@ -93,6 +94,19 @@ export function technicalState(correction: Correction): TechnicalState {
   }
 }
 
+/**
+ * Why a correction that ended in `ERROR` has no result: the reason it gives (an environment failure, for
+ * example `ENVIRONMENT_UNEXPECTED_EXIT`), or null when the backend gives none. Undefined for any other state,
+ * so a screen can tell "failed" from "not corrected yet".
+ */
+export function correctionErrorOf(
+  correction: Correction | undefined,
+): { reason: string | null } | undefined {
+  if (correction?.status !== 'ERROR') return undefined;
+  const reason = correction.reason?.trim() ?? '';
+  return { reason: reason.length > 0 ? reason : null };
+}
+
 /** Technical quality 0-100, or null while it is not graded. Zero is a real score. */
 export function qualityOf(correction: Correction): number | null {
   return toNumber(correction.quality);
@@ -118,7 +132,32 @@ function severityOf(item: FeedbackItem): FeedbackSeverity {
     : 'INFO';
 }
 
+function stableValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (value !== null && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(record).sort()) {
+      sorted[key] = stableValue(record[key]);
+    }
+    return sorted;
+  }
+  return value;
+}
+
 function identityOf(item: FeedbackItem): string {
+  const code = nonBlank(item.code);
+  if (code !== null) {
+    return JSON.stringify([
+      item.dimension ?? null,
+      code,
+      stableValue(item.params ?? null),
+      item.file ?? null,
+      item.method ?? null,
+      item.line ?? null,
+      item.column ?? null,
+    ]);
+  }
   return JSON.stringify([
     item.source,
     item.category,
@@ -132,6 +171,24 @@ function identityOf(item: FeedbackItem): string {
     item.messageArgs,
     item.messageKey ? null : item.message,
   ]);
+}
+
+function caseNameOf(item: FeedbackItem): string | null {
+  const fromItem = nonBlank(item.caseName);
+  if (fromItem !== null) return fromItem;
+  const fromParams = item.params?.['caseName'];
+  return typeof fromParams === 'string' ? nonBlank(fromParams) : null;
+}
+
+/**
+ * Whether a finding is already represented by the CORRECTNESS row's `failedCases` list,
+ * so neither the breakdown row nor the residual findings list repeats it.
+ */
+function isCoveredByFailedCases(item: FeedbackItem, failedCases: ReadonlySet<string>): boolean {
+  if (failedCases.size === 0) return false;
+  if (item.dimension !== 'CORRECTNESS' || item.category !== 'CASE_FAILED') return false;
+  const caseName = caseNameOf(item);
+  return caseName !== null && failedCases.has(caseName);
 }
 
 /** Findings of the correction plus the ones only present as dimension evidence, without repeats. */
@@ -165,9 +222,10 @@ export function groupFindings(
   displayedFindings: readonly FeedbackItem[] = [],
 ): FindingGroup[] {
   const displayed = new Set(displayedFindings);
+  const failedCases = new Set(evidenceOf(correction, 'CORRECTNESS')?.failedCases ?? []);
   const byDimension = new Map<string, FeedbackItem[]>();
   for (const item of allFindings(correction)) {
-    if (displayed.has(item)) continue;
+    if (displayed.has(item) || isCoveredByFailedCases(item, failedCases)) continue;
     const declared = item.dimension ?? '';
     const dimension = (DIMENSION_TYPES as readonly string[]).includes(declared)
       ? declared
@@ -676,6 +734,10 @@ export interface BreakdownRow {
   readonly summaries: readonly string[];
   /** Published explanation of a rubric criterion. */
   readonly feedback: string | null;
+  /** Actionable guidance on how to score higher on a criterion; null when absent. */
+  readonly scoringGuidance: string | null;
+  /** Language code of the stored criterion feedback (`es`, `en`, `pt`), or null when localized/legacy. */
+  readonly feedbackLanguage: string | null;
   /** Findings of the row, errors first. */
   readonly findings: readonly FeedbackItem[];
   /** Active style criteria; only for the style dimension. */
@@ -822,6 +884,11 @@ function dimensionBreakdown(
     const score = state === 'graded' ? toNumber(result.subScore) : null;
     const contribution = toNumber(result.contribution);
     const isCorrectness = dimension === 'CORRECTNESS';
+    const failedCases = evidence?.failedCases ?? [];
+    const failedCaseSet = isCorrectness ? new Set(failedCases) : null;
+    const rowFindings = (findings.get(dimension) ?? []).filter(
+      item => !failedCaseSet || !isCoveredByFailedCases(item, failedCaseSet),
+    );
     return [
       {
         id: dimension,
@@ -842,7 +909,7 @@ function dimensionBreakdown(
           !isCorrectness && correctnessBelow && contribution === 0 && (score ?? 0) > 0,
         testsPassed: toNumber(evidence?.testsPassed),
         testsTotal: toNumber(evidence?.testsTotal),
-        failedCases: evidence?.failedCases ?? [],
+        failedCases,
         suites: suitesOf(evidence),
         components: componentsOf(evidence),
         avgExecutionTimeMs: toNumber(evidence?.avgExecutionTimeMs),
@@ -850,7 +917,9 @@ function dimensionBreakdown(
         timedOutCount: toNumber(evidence?.timedOutCount),
         summaries: evidence?.findings ?? [],
         feedback: null,
-        findings: findings.get(dimension) ?? [],
+        scoringGuidance: null,
+        feedbackLanguage: null,
+        findings: rowFindings,
         styleChecks: dimension === 'STYLE' ? (rubric?.styleChecks ?? null) : null,
       },
     ];
@@ -878,13 +947,6 @@ function thresholdOf(result: MotorAttemptResult): number | null {
   if (threshold === null) return null;
   if (max === null || max === 100) return threshold;
   return max > 0 ? (threshold * 100) / max : null;
-}
-
-/** Empty labels and explanations carry no metadata. */
-function nonBlankText(value: string | null | undefined): string | null {
-  const text = value?.trim();
-  if (text === undefined || text.length === 0) return null;
-  return text;
 }
 
 /** Result criteria enriched only with the attempt-pinned public rubric. */
@@ -921,14 +983,14 @@ function criteriaBreakdown(
       id: criterion.criterionId,
       dimension: null,
       label:
-        nonBlankText(criterion.label) ??
-        nonBlankText(snapshot?.label) ??
-        nonBlankText(planItem?.label) ??
+        nonBlank(criterion.label) ??
+        nonBlank(snapshot?.label) ??
+        nonBlank(planItem?.label) ??
         criterion.criterionId,
       description:
-        nonBlankText(criterion.description) ??
-        nonBlankText(snapshot?.description) ??
-        nonBlankText(planItem?.description),
+        nonBlank(criterion.description) ??
+        nonBlank(snapshot?.description) ??
+        nonBlank(planItem?.description),
       grader: graderOf(criterion.source),
       measuredBy: null,
       state: criterion.notApplicable ? 'notApplicable' : score === null ? 'unavailable' : 'graded',
@@ -950,7 +1012,14 @@ function criteriaBreakdown(
       summaries: [],
       // What the student reads is the published explanation, which the teacher may have edited;
       // Motor's copy is only the original, kept for when nothing was published.
-      feedback: nonBlankText(explanation?.feedback) ?? nonBlankText(criterion.feedback),
+      feedback: nonBlank(explanation?.feedback) ?? nonBlank(criterion.feedback),
+      scoringGuidance:
+        nonBlank(criterion.scoringGuidance) ?? nonBlank(explanation?.scoringGuidance),
+      feedbackLanguage:
+        criterion.source === 'DETERMINISTIC'
+          ? null
+          : (normalizeLanguage(criterion.feedbackLanguage) ??
+            normalizeLanguage(published?.content.language)),
       findings: [],
       styleChecks: null,
     };

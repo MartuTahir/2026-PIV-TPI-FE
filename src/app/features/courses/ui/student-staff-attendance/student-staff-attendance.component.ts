@@ -85,21 +85,16 @@ export class StudentStaffAttendanceComponent {
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
-      { key: 'date', header: this.i18n.t('courses.attendance.mine.columns.date'), width: '20%' },
+      { key: 'date', header: this.i18n.t('courses.attendance.mine.columns.date'), width: '45%' },
       {
         key: 'method',
         header: this.i18n.t('courses.attendance.mine.columns.method'),
         width: '12%',
       },
       {
-        key: 'status',
-        header: this.i18n.t('courses.attendance.mine.columns.status'),
-        width: '33%',
-      },
-      {
         key: 'observation',
         header: this.i18n.t('courses.attendance.mine.columns.observation'),
-        width: '35%',
+        width: '43%',
       },
     ];
   });
