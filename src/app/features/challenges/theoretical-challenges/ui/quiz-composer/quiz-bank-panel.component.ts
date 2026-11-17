@@ -129,6 +129,8 @@ export class QuizBankPanelComponent {
   readonly add = output<TheoryItemSummary>();
   readonly checkChange = output<{ item: TheoryItemSummary; checked: boolean }>();
   readonly addChecked = output<void>();
+  /** Unmarks every marked question, so the professor can start the pick again. */
+  readonly clearChecked = output<void>();
   readonly previewChange = output<{ item: TheoryItemSummary; open: boolean }>();
   readonly pageChange = output<number>();
   /** The professor picked another page size in the pager. */

@@ -1689,6 +1689,11 @@ export class ComposeQuizPageComponent {
     this.bankOpen.set(false);
   }
 
+  /** Unmarks every bank question, on every page; nothing is added. */
+  clearBankChecked(): void {
+    this.bankChecked.set(new Map());
+  }
+
   onBankCheck(item: TheoryItemSummary, checked: boolean): void {
     this.bankChecked.update(values => {
       const next = new Map(values);

@@ -7332,6 +7332,7 @@
       "clearFilters": "Limpiar filtros",
       "selectQuestion": "Marcar para agregar: {{ statement }}",
       "addOne": "Agregar al cuestionario",
+      "clearChecked": "Deseleccionar todas",
       "addCheckedNone": "Marcá preguntas para agregar varias",
       "addChecked": "Agregar {{ count }} marcadas",
       "questionsNoun": "preguntas",

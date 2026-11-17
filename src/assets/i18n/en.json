@@ -7332,6 +7332,7 @@
       "clearFilters": "Clear filters",
       "selectQuestion": "Mark to add: {{ statement }}",
       "addOne": "Add to quiz",
+      "clearChecked": "Clear all marks",
       "addCheckedNone": "Mark questions to add several",
       "addChecked": "Add {{ count }} marked",
       "questionsNoun": "questions",
