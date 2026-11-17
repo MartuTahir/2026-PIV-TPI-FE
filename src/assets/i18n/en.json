@@ -7221,6 +7221,7 @@
       "failure": "{{ name }}: {{ reason }}",
       "partial": "{{ created }} exceptions created; {{ failed }} could not be created",
       "done": "{{ created }} exceptions created",
+      "pickPage": "Pick the students on this page",
       "pickFor": "Pick {{ name }}",
       "overwrite": "{{ count }} of the chosen students already have a reopening. If you go on, their date, attempts and reason are replaced.",
       "overwriteConfirm": "Replace and save"

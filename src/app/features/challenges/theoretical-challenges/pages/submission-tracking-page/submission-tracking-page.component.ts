@@ -17,7 +17,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCheckbox,
   GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
@@ -134,7 +133,6 @@ interface BatchReopenSummary {
     GenericEmptyState,
     GenericIcon,
     GenericModal,
-    GenericCheckbox,
     GenericSelect,
     RouterLink,
     GenericSkeleton,
@@ -678,6 +676,41 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
         },
         error: () => this.removalFailed.set(true),
       });
+  }
+
+  /** The table's own selection (UI Kit): every row of a picked student is ticked. */
+  readonly selectedRowKeys = computed(() =>
+    this.rows()
+      .filter(row => this.batchPicked().has(row.studentId))
+      .map(row => row.id),
+  );
+
+  /** Names the checkbox of each row by its student, without repeating the name on screen. */
+  readonly selectRowLabel = (row: GenericTableRow): string =>
+    this.i18n.t('studentException.batch.pickFor', { name: this.studentLabel(this.rowFor(row)) });
+
+  readonly selectionAnnouncement = (count: number): string =>
+    this.i18n.t('studentException.batch.selected', { count });
+
+  /**
+   * The table ticked or unticked rows: a student is picked when one of their rows is ticked. Students
+   * the table does not show (hidden as not started) keep their pick.
+   * @param keys the ticked row keys, as the table reports them
+   */
+  selectTableRows(keys: string[]): void {
+    const ticked = new Set(keys);
+    const shown = new Set(this.tableRows().map(row => String(row['id'])));
+    const next = new Set(this.batchPicked());
+    const withTick = new Set(
+      this.rows()
+        .filter(row => ticked.has(row.id))
+        .map(row => row.studentId),
+    );
+    for (const row of this.rows()) {
+      if (withTick.has(row.studentId)) next.add(row.studentId);
+      else if (shown.has(row.id)) next.delete(row.studentId);
+    }
+    this.batchPicked.set(next);
   }
 
   /** Whether the checkbox of a student of the table is ticked for the batch. */

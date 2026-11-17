@@ -499,7 +499,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   it('ofrece la casilla de cada alumno y la barra de lote a quien puede editar el mapa', () => {
     response.set(threeStudents());
     const host = render().nativeElement as HTMLElement;
-    expect(host.querySelectorAll('.batch-check').length).toBe(3);
+    expect(host.querySelectorAll('tbody input[type="checkbox"]').length).toBe(3);
     expect(host.querySelector('.batch-bar')).toBeNull();
   });
 
@@ -508,7 +508,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     cohortGroupsValue.set([{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }]);
     response.set(threeStudents());
     const host = render().nativeElement as HTMLElement;
-    expect(host.querySelector('.batch-check')).toBeNull();
+    expect(host.querySelector('tbody input[type="checkbox"]')).toBeNull();
     expect(host.querySelector('.batch-bar')).toBeNull();
   });
 
@@ -583,10 +583,26 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(fixture.componentInstance.batchCount()).toBe(1);
   });
 
-  it('nombra al alumno en la casilla de cada fila', () => {
+  it('nombra al alumno en la casilla de cada fila, sin repetir el nombre en pantalla', () => {
     response.set(threeStudents());
     const host = render().nativeElement as HTMLElement;
-    expect(host.querySelector('.batch-check')?.textContent).toContain('Elegir a Test Student');
+    const check = host.querySelector('tbody input[type="checkbox"]');
+    expect(check?.getAttribute('aria-label')).toContain('Elegir a Test Student');
+    expect(host.querySelector('tbody')?.textContent).not.toContain('Elegir a');
+  });
+
+  it('marca al alumno con la selección de la tabla y lo desmarca al destildarlo', () => {
+    response.set(threeStudents());
+    const fixture = render();
+    const component = fixture.componentInstance;
+    const firstKey = String(component.tableRows()[0]['id']);
+
+    component.selectTableRows([firstKey]);
+    expect(component.batchCount()).toBe(1);
+    expect(component.selectedRowKeys()).toEqual([firstKey]);
+
+    component.selectTableRows([]);
+    expect(component.batchCount()).toBe(0);
   });
 
   it('cuenta los alumnos del lote que ya tienen una reapertura, para avisar que se reemplaza', () => {

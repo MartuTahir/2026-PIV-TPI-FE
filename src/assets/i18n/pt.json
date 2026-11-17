@@ -7215,6 +7215,7 @@
       "bar": "Reabrir em lote",
       "group": "Escolher grupo da coorte",
       "groupPlaceholder": "Sem grupo",
+      "pickPage": "Escolher os alunos desta página",
       "pickFor": "Escolher {{ name }}",
       "selected": "{{ count }} alunos selecionados",
       "reopen": "Reabrir para os selecionados",
