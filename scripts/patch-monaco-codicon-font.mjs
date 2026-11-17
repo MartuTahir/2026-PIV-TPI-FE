@@ -22,7 +22,9 @@ const matches = [...styles.matchAll(embeddedCodiconFont)];
 
 if (matches.length === 0) {
   if (styles.includes('data:font/ttf;base64,') && styles.includes('font-family:codicon')) {
-    throw new Error('Monaco Codicon font rule changed; refusing to leave an unverified font in the bundle.');
+    throw new Error(
+      'Monaco Codicon font rule changed; refusing to leave an unverified font in the bundle.',
+    );
   }
 
   console.log('Monaco Codicon font is already external or absent.');
