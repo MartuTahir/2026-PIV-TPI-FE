@@ -401,11 +401,11 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
 
     expect(text()).toContain('Con estos puntajes la nota total quedaría en 75,00.');
     expect(text()).not.toContain('Sin cambios en los puntajes.');
-    // The total field starts on the total the card shows, without setting it by hand.
+    // The total field is for a rectification: it does not take the preview by itself.
     const total = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
       '.total-input input',
     );
-    expect(total?.value).toBe('75,00');
+    expect(total?.value).toBe('');
     ui().correct();
     http.expectNone(TOTAL_URL);
     await answerPending(reviewBody());
@@ -658,7 +658,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       // `accept-suggestion` keeps the exact grade suggested and the audit of an accepted
       // suggestion (HU123); it is not a manual grade.
       expect(manualCorrection.acceptSuggestion).toHaveBeenCalledTimes(1);
-      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1', 'Justificación de c-1');
+      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1', null);
       expect(manualCorrection.settle).not.toHaveBeenCalled();
       expect(queueReload).toHaveBeenCalled();
       http.match(() => true);
@@ -673,7 +673,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       ui().correct();
 
       expect(manualCorrection.acceptSuggestion).not.toHaveBeenCalled();
-      expect(manualCorrection.settle).toHaveBeenCalledWith('c-1', 40, null, 'Justificación de c-1');
+      expect(manualCorrection.settle).toHaveBeenCalledWith('c-1', 40, null, null);
       http.match(() => true);
     });
 
@@ -684,8 +684,8 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       click('Usar las 2 sugerencias');
       ui().correct();
 
-      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1', 'Justificación de c-1');
-      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-2', 'Justificación de c-2');
+      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1', null);
+      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-2', null);
       expect(manualCorrection.settle).not.toHaveBeenCalled();
       http.match(() => true);
     });
@@ -701,8 +701,8 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       ui().useAllSuggestions();
       ui().correct();
 
-      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1', 'Justificación de c-1');
-      expect(manualCorrection.settle).toHaveBeenCalledWith('c-2', 5, null, 'Justificación de c-2');
+      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1', null);
+      expect(manualCorrection.settle).toHaveBeenCalledWith('c-2', 5, null, null);
       expect(manualCorrection.acceptSuggestion).not.toHaveBeenCalledWith('c-2');
       http.match(() => true);
     });
@@ -792,36 +792,32 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       expect(hasButton('Usar la justificación de la IA')).toBe(false);
     });
 
-    it('puts the AI justification in the reason, where it can still be edited', async () => {
+    it('puts the AI justification in the field for the student only when asked, never in the reason', async () => {
       queueAnswers.set([suggested('c-1', 45)]);
       await open();
 
-      expect(text()).toContain('Motivo');
-      click('Usar la justificación de la IA');
-
-      expect(ui().reason()).toBe('Justificación de c-1');
-      http.match(() => true);
-    });
-
-    it('labels each justification with its question when several answers have one', async () => {
-      queueAnswers.set([suggested('c-1', 45), suggested('c-2', 40)]);
-      await open();
-
-      click('Usar la justificación de la IA');
-
-      expect(ui().reason()).toBe(
-        'Pregunta 1: Justificación de c-1\n\nPregunta 2: Justificación de c-2',
-      );
-      http.match(() => true);
-    });
-
-    it('drafts the justification for the student from the AI, and sends the one the professor leaves', async () => {
-      queueAnswers.set([suggested('c-1', 45)]);
-      await open();
-
-      const field = host().querySelector<HTMLTextAreaElement>('.feedback-input textarea');
-      expect(field?.value).toBe('Justificación de c-1');
+      const field = (): HTMLTextAreaElement | null =>
+        host().querySelector<HTMLTextAreaElement>('.feedback-input textarea');
       expect(text()).toContain('Justificación para el alumno');
+      expect(field()?.value).toBe('');
+      expect(host().querySelector('.rectify')?.textContent).not.toContain(
+        'Usar la justificación de la IA',
+      );
+
+      click('Usar la justificación de la IA');
+      expect(field()?.value).toBe('Justificación de c-1');
+      expect(ui().reason()).toBe('');
+
+      click('Usar la sugerencia');
+      ui().correct();
+
+      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1', 'Justificación de c-1');
+      http.match(() => true);
+    });
+
+    it('sends the justification the professor writes with the grade', async () => {
+      queueAnswers.set([suggested('c-1', 45)]);
+      await open();
 
       ui().typeFeedback(1, 'Faltó la relación con las salidas.');
       ui().typePoints(1, '40');

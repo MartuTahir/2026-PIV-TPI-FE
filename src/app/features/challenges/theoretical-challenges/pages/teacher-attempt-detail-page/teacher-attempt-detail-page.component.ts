@@ -574,6 +574,17 @@ interface QuestionSuggestion {
                             [showCount]="true"
                             [rows]="3"
                           />
+                          @if (justificationOf(question.itemVersionId)) {
+                            <generic-button
+                              class="use-justification"
+                              variant="secondary"
+                              size="sm"
+                              [disabled]="saving()"
+                              (click)="useAiJustification(question.itemVersionId)"
+                            >
+                              {{ 'teacherAttempt.useAiJustification' | t }}
+                            </generic-button>
+                          }
                           <p class="save-hint">
                             {{ 'teacherAttempt.saveHint' | t }}
                             <generic-button variant="ghost" size="sm" (click)="goToCorrect()">
@@ -681,17 +692,6 @@ interface QuestionSuggestion {
                     [rows]="3"
                     [error]="reasonFieldError()"
                   />
-                  @if (aiJustification()) {
-                    <generic-button
-                      class="use-justification"
-                      variant="secondary"
-                      size="sm"
-                      [disabled]="saving()"
-                      (click)="useAiJustification()"
-                    >
-                      {{ 'teacherAttempt.useAiJustification' | t }}
-                    </generic-button>
-                  }
                   <div class="actions" #correctActions>
                     <generic-button
                       variant="ghost"
@@ -1597,18 +1597,11 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       : { from: before, to: after, delta };
   });
 
-  /**
-   * The total as the field shows it: the typed text, else the total the card shows above it (the
-   * preview of the edits, or the grade in force). Showing it does not set it: only typing does.
-   */
+  /** The total as the field shows it: the typed text, or the grade in force. */
   protected readonly totalDisplay = computed(() => {
     const typed = this.typedTotal();
     if (typed !== null) {
       return typed;
-    }
-    const preview = this.previewLine();
-    if (preview) {
-      return this.scaleLabel(preview.to);
     }
     const effective = this.current()?.effectiveGrade;
     return effective === null || effective === undefined
@@ -1712,27 +1705,8 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     this.usedSuggestions.update(used => new Set(used).add(itemVersionId));
   }
 
-  /**
-   * The AI's justification the reason can take: the one of the only question that has it, or each
-   * one after its question's label when there are several. Null when no suggestion has one.
-   */
-  protected readonly aiJustification = computed<string | null>(() => {
-    const parts = (this.current()?.questions ?? []).flatMap(question => {
-      const text = this.justificationOf(question.itemVersionId);
-      return text ? [{ position: question.position, text }] : [];
-    });
-    if (parts.length === 0) return null;
-    if (parts.length === 1) return parts[0].text;
-    return parts
-      .map(
-        part =>
-          `${this.i18n.t('teacherAttempt.question', { number: part.position })}: ${part.text}`,
-      )
-      .join('\n\n');
-  });
-
   /** The AI's justification of one question's suggestion graded with the rubric, or null. */
-  private justificationOf(itemVersionId: number): string | null {
+  protected justificationOf(itemVersionId: number): string | null {
     const view = this.suggestions().get(itemVersionId)?.view;
     const text = view?.kind === 'rubric' ? (view.justification?.trim() ?? '') : '';
     return text.length > 0 ? text : null;
@@ -1740,16 +1714,11 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
 
   /**
    * HU121: the feedback the student reads, as the field shows it: what the professor typed, else the
-   * one the answer has, else the AI's justification as a draft. It reaches the student only when the
-   * professor saves the question's grade, so it is the professor's text, never shown as the AI's.
+   * one the answer has. The AI's justification goes in only when the professor asks for it, and it
+   * reaches the student with the question's grade as the professor's text, never shown as the AI's.
    */
   protected feedbackValue(question: TeacherReviewQuestion): string {
-    return (
-      this.typedFeedback()[question.itemVersionId] ??
-      question.teacherFeedback ??
-      this.justificationOf(question.itemVersionId) ??
-      ''
-    );
+    return this.typedFeedback()[question.itemVersionId] ?? question.teacherFeedback ?? '';
   }
 
   /** Stores the feedback the professor typed for a question. */
@@ -1758,10 +1727,10 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     this.typedFeedback.update(current => ({ ...current, [itemVersionId]: text }));
   }
 
-  /** Puts the AI's justification in the reason, where the professor can still edit it. */
-  protected useAiJustification(): void {
-    const text = this.aiJustification();
-    if (text) this.reason.set(text.slice(0, this.reasonMaxLength));
+  /** Puts the AI's justification of a question in its field for the student, still editable. */
+  protected useAiJustification(itemVersionId: number): void {
+    const text = this.justificationOf(itemVersionId);
+    if (text) this.typeFeedback(itemVersionId, text.slice(0, this.reasonMaxLength));
   }
 
   /** Types the suggested points of every question the professor has not typed in yet. */
