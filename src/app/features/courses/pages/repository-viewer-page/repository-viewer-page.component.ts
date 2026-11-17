@@ -342,7 +342,7 @@ export class RepositoryViewerPageComponent {
   refresh(content: CourseContent, repositoryToken?: string): void {
     if (!this.canWrite() || this.refreshing()) return;
     const previous = content.repository?.commitSha;
-    const wasFailed = content.indexingStatus === 'FAILED';
+    const previousIndexing = content.indexingStatus ?? null;
     this.refreshing.set(true);
     this.contentService
       .refreshRepository(content.id, repositoryToken)
@@ -351,14 +351,19 @@ export class RepositoryViewerPageComponent {
         next: updated => {
           const commit = updated.repository?.commitSha;
           const sameCommit = !commit || commit === previous;
-          // Same commit, but the AI tutor could not use it and Courses tries again: not "up to date".
-          if (sameCommit && wasFailed && updated.indexingStatus === 'PENDING') {
-            this.toast.info(this.i18n.t('courses.repository.reindexing'));
-            this.contentsResource.reload();
-            return;
-          }
           if (sameCommit) {
-            this.toast.info(this.i18n.t('courses.repository.upToDate'));
+            // Courses retries a failed indexing on the same commit, and the list on screen may be
+            // older than its answer: when the indexing state moved, the list is stale and this is
+            // not "up to date".
+            const indexingMoved = (updated.indexingStatus ?? null) !== previousIndexing;
+            if (indexingMoved) this.contentsResource.reload();
+            this.toast.info(
+              this.i18n.t(
+                indexingMoved && updated.indexingStatus === 'PENDING'
+                  ? 'courses.repository.reindexing'
+                  : 'courses.repository.upToDate',
+              ),
+            );
             return;
           }
           this.toast.success(

@@ -199,14 +199,35 @@ describe('RepositoryViewerPageComponent', () => {
     expect(service.contents.reload).toHaveBeenCalled();
   });
 
-  it('still says it is up to date when a failed repository keeps its state', () => {
+  it('says the indexing is retried when the list on screen was older than the answer', () => {
+    service.refreshRepository.mockReturnValue(of({ ...REPOSITORY, indexingStatus: 'PENDING' }));
+    host();
+
+    fixture.componentInstance.refresh({ ...REPOSITORY, indexingStatus: 'INDEXED' });
+
+    expect(toastMessages()).toContain('reintentando indexar el repositorio');
+    expect(toastMessages()).not.toContain('ya estaba en el último commit');
+    expect(service.contents.reload).toHaveBeenCalled();
+  });
+
+  it('reloads the list when the indexing state moved without becoming pending', () => {
     service.refreshRepository.mockReturnValue(of({ ...REPOSITORY, indexingStatus: 'FAILED' }));
     host();
 
-    fixture.componentInstance.refresh({ ...REPOSITORY, indexingStatus: 'FAILED' });
+    fixture.componentInstance.refresh({ ...REPOSITORY, indexingStatus: 'INDEXED' });
+
+    expect(toastMessages()).not.toContain('reintentando');
+    expect(service.contents.reload).toHaveBeenCalled();
+  });
+
+  it('keeps the list when the commit and the indexing state are the same', () => {
+    service.refreshRepository.mockReturnValue(of({ ...REPOSITORY, indexingStatus: 'INDEXED' }));
+    host();
+
+    fixture.componentInstance.refresh({ ...REPOSITORY, indexingStatus: 'INDEXED' });
 
     expect(toastMessages()).toContain('ya estaba en el último commit');
-    expect(toastMessages()).not.toContain('reintentando');
+    expect(service.contents.reload).not.toHaveBeenCalled();
   });
 
   it('goes back to the root after moving to a new commit', () => {
