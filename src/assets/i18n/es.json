@@ -15986,6 +15986,7 @@
             "titleMany": "{{ count }} alumnos en riesgo alto",
             "detail": "Curso {{ course }}",
             "action": "Ver alumnos",
+            "actionSummary": "Ver resumen académico",
             "titlePlatformOne": "1 matrícula en riesgo alto",
             "titlePlatformMany": "{{ count }} matrículas en riesgo alto",
             "detailPlatform": "Toda la plataforma"
@@ -16024,6 +16025,7 @@
           "medium": "Riesgo medio",
           "low": "Riesgo bajo",
           "link": "Ver panel docente",
+          "linkSummary": "Ver resumen académico",
           "view": {
             "label": "Vista del riesgo",
             "chart": "Gráfico",
@@ -16031,6 +16033,7 @@
           },
           "chartCaption": "Alumnos con riesgo calculado",
           "levelLink": "{{ level }}: ver {{ count }} en el panel docente",
+          "levelLinkSummary": "{{ level }}: {{ count }} alumnos, ver el resumen académico",
           "share": "{{ share }} % de los alumnos con riesgo calculado",
           "noStudentsTitle": "Sin alumnos con riesgo calculado",
           "noStudentsDescription": "El riesgo aparece cuando los alumnos del curso empiezan a resolver desafíos.",

@@ -227,6 +227,25 @@ describe('buildAttentionItems', () => {
     expect(queue.items[0].route).toBe('/admin/reports/teacher');
   });
 
+  it('sends an ADMIN to the academic summary, on the course of the figure when there is one', () => {
+    const course = buildAttentionItems(
+      input({ highRiskStudents: 2, riskCourseId: 'C-1', riskOpensSummary: true }),
+      t,
+      NOW,
+    );
+    const platform = buildAttentionItems(
+      input({ highRiskStudents: 2, riskOpensSummary: true }),
+      t,
+      NOW,
+    );
+
+    expect(course.items[0].route).toBe('/admin/reports/academic-summary');
+    expect(course.items[0].queryParams).toEqual({ courseId: 'C-1' });
+    expect(course.items[0].action).toBe('admin.backoffice.home.attention.risk.actionSummary');
+    expect(platform.items[0].route).toBe('/admin/reports/academic-summary');
+    expect(platform.items[0].queryParams).toBeUndefined();
+  });
+
   it('counts the enrollments of the whole platform when no course is selected', () => {
     const one = buildAttentionItems(input({ highRiskStudents: 1 }), t, NOW);
     const many = buildAttentionItems(input({ highRiskStudents: 4 }), t, NOW);

@@ -321,22 +321,25 @@ const RULES = {
    * legacyRoles = {ADMIN, PROFESSOR, GESTOR})`. The front only opens the door: the Backoffice asks
    * T02 whether the caller is staff of that course (403 when not) and its row-level security keeps
    * the rest out. The role table keeps develop's ADMIN and PROFESSOR; with the snapshot ready, any
-   * pack holding the code reads it.
+   * pack holding the code reads it. The panel is a screen of the course staff: an account carrying
+   * the ADMIN role never enters it (`openTeacherPanel` is closed to it) and reads its courses from
+   * the academic summary instead.
    */
   viewTeacherPanel: ['ADMIN', 'PROFESSOR'],
   /**
    * The teacher panel as a tab of the course (`courses/:cohortId/teacher-panel`): the same endpoint
    * and code as `viewTeacherPanel`, offered to the staff of the course. The route also asks the
-   * teaching membership of the cohort, and the Backoffice asks T02 again on every read. An ADMIN
-   * keeps the panel inside the Backoffice and is left out of the tab (`NOT_FOR_ADMIN_ROLE`): it
-   * enters any course of its organization as a read-only professor and holds the code too.
+   * teaching membership of the cohort, and the Backoffice asks T02 again on every read. An ADMIN is
+   * left out of the tab (`NOT_FOR_ADMIN_ROLE`), as of every other door to the panel: it enters any
+   * course of its organization as a read-only professor and holds the code too.
    */
   viewCourseTeacherPanel: ['PROFESSOR', 'GESTOR'],
   /**
    * The teacher panel of every course of the organization together (Backoffice
    * `GET /reports/platform/teacher`, `backoffice.org-reports.read`, legacy role ADMIN). A PROFESSOR
    * only ever sees their own courses; the GESTOR pack holds the code but develop gives the
-   * organization-wide report scope to ADMIN only, so the role must hold as well.
+   * organization-wide report scope to ADMIN only, so the role must hold as well. An ADMIN no longer
+   * reaches it: the entry to the panel (`openTeacherPanel`) is closed to that role.
    */
   viewPlatformTeacherPanel: ['ADMIN'],
   /**
@@ -344,8 +347,9 @@ const RULES = {
    * panel of one course (`viewTeacherPanel`) or the one of every course together
    * (`viewPlatformTeacherPanel`). Never decided on its own: `can()` asks those two, so the code and
    * the role of each stay the single source and an ADMIN that only holds the aggregate code is not
-   * left without the panel it can read. A course (`reports/teacher/:courseId`) still needs
-   * `viewTeacherPanel`. This role table is only their union.
+   * left without the panel it can read. A course (`reports/teacher/:courseId`) asks this entry and
+   * `viewTeacherPanel` too. This role table is only their union. Closed to the ADMIN role
+   * (`NOT_FOR_ADMIN_ROLE`): the panel is a screen of the PROFESSOR and the GESTOR.
    */
   openTeacherPanel: ['ADMIN', 'PROFESSOR'],
   /**
@@ -582,10 +586,13 @@ const ADMIN_WHEN_LEGACY_ROLES: readonly Capability[] = [
 
 /**
  * Capabilities closed to an account carrying the ADMIN role, whatever its codes: the screen is for
- * the staff of a course, and an ADMIN reaches the same data from the Backoffice. A role-less account
- * is decided by the permission snapshot, as everywhere else.
+ * the staff of a course (the PROFESSOR and the GESTOR), and an ADMIN reads its courses from the
+ * academic summary. It covers both doors to the teacher panel: the course tab and the entry of the
+ * Backoffice (`openTeacherPanel`, checked before its delegates, which the routes of the panel ask).
+ * The capabilities the panel reads inside stay as they are. A role-less account is decided by the
+ * permission snapshot, as everywhere else.
  */
-const NOT_FOR_ADMIN_ROLE: readonly Capability[] = ['viewCourseTeacherPanel'];
+const NOT_FOR_ADMIN_ROLE: readonly Capability[] = ['viewCourseTeacherPanel', 'openTeacherPanel'];
 
 /** Write capabilities with no role fallback: they need the permission snapshot to be ready. */
 const WRITE_NEEDS_SNAPSHOT: readonly Capability[] = ['manageInstitutionalGoldenSet'];
@@ -781,6 +788,9 @@ export class PermissionsService {
     if (capability === 'viewAcademicSummary') {
       return this.can('viewPlatformOverview') && this.can('useReportBuilder');
     }
+    if (NOT_FOR_ADMIN_ROLE.includes(capability) && this.tokenStore.hasAnyRole(['ADMIN'])) {
+      return false;
+    }
     const delegates = COMPOSED_CAPABILITIES[capability];
     if (delegates) return delegates.some(delegate => this.can(delegate));
     const permissions = PERMISSION_CODES[capability];
@@ -795,9 +805,6 @@ export class PermissionsService {
       this.tokenStore.hasAnyRole(ASSIGNABLE_ROLES) &&
       !this.tokenStore.hasAnyRole(['ADMIN'])
     ) {
-      return false;
-    }
-    if (NOT_FOR_ADMIN_ROLE.includes(capability) && this.tokenStore.hasAnyRole(['ADMIN'])) {
       return false;
     }
     // Writes fail closed: until the snapshot is ready the role table would offer them to a

@@ -19,14 +19,16 @@ const courseTabGuard = permissionGuard('viewCourseTeacherPanel');
 
 /**
  * Opens the course tab of the teacher panel to the staff of the course (`viewCourseTeacherPanel`).
- * Whoever reads the panel from the Backoffice instead (`viewTeacherPanel`), such as an ADMIN
- * following a link a professor shared, lands on the same course in the Backoffice panel, with the
- * organization prefix (`/o/:slug`) of the link kept, instead of being sent to the dashboard with no
- * way to it. Anyone else gets what `permissionGuard` gives.
+ * Whoever reads the panel from the Backoffice instead (`openTeacherPanel` and `viewTeacherPanel`,
+ * never an ADMIN), following a link a professor shared, lands on the same course in the Backoffice
+ * panel, with the organization prefix (`/o/:slug`) of the link kept, instead of being sent to the
+ * dashboard with no way to it. Anyone else gets what `permissionGuard` gives.
  */
 export const courseTeacherPanelGuard: CanMatchFn = (route, segments, currentSnapshot) => {
   const permissions = inject(PermissionsService);
-  if (permissions.can('viewCourseTeacherPanel') || !permissions.can('viewTeacherPanel')) {
+  const readsBackofficePanel =
+    permissions.can('openTeacherPanel') && permissions.can('viewTeacherPanel');
+  if (permissions.can('viewCourseTeacherPanel') || !readsBackofficePanel) {
     return courseTabGuard(route, segments, currentSnapshot);
   }
   const router = inject(Router);

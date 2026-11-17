@@ -257,7 +257,7 @@ function teacherPanelRoutes(): Routes {
     },
     {
       path: 'reports/teacher/:courseId',
-      canMatch: [permissionGuard('viewTeacherPanel')],
+      canMatch: [permissionGuard('openTeacherPanel'), permissionGuard('viewTeacherPanel')],
       component: BlankPage,
       data: { where: 'backoffice' },
     },
@@ -335,7 +335,26 @@ describe('teacherPanelOutsideBackofficeGuard', () => {
   });
 
   it('keeps the Backoffice staff on the panel inside the Backoffice shell', async () => {
-    // GIVEN: an ADMIN, who opens the Backoffice
+    // GIVEN: a GESTOR, who opens the Backoffice
+    const gestor: Account = {
+      roles: ['GESTOR'],
+      permissions: ['users.users.write', 'backoffice.reports.read'],
+    };
+
+    // WHEN
+    const url = await navigate(
+      '/o/slug-a/admin/reports/teacher/CURS-1',
+      gestor,
+      teacherPanelRoutes(),
+    );
+
+    // THEN
+    expect(url).toBe('/o/slug-a/admin/reports/teacher/CURS-1');
+    expect(openedIn()).toBe('backoffice');
+  });
+
+  it('never opens the panel to an ADMIN, who reads its courses from the academic summary', async () => {
+    // GIVEN: an ADMIN with the course report code
     const admin: Account = { permissions: ['users.users.write', 'backoffice.reports.read'] };
 
     // WHEN
@@ -345,9 +364,8 @@ describe('teacherPanelOutsideBackofficeGuard', () => {
       teacherPanelRoutes(),
     );
 
-    // THEN
-    expect(url).toBe('/o/slug-a/admin/reports/teacher/CURS-1');
-    expect(openedIn()).toBe('backoffice');
+    // THEN: neither the Backoffice panel nor the professor one
+    expect(url).not.toContain('/reports/teacher');
   });
 
   it('sends a STUDENT, who holds no report code, to the dashboard', async () => {

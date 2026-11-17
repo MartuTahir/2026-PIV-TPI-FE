@@ -41,7 +41,7 @@
           "
         />
       </a>
-      <a class="stat" [routerLink]="riskRoute()">
+      <a class="stat" [routerLink]="riskRoute()" [queryParams]="riskQueryParams()">
         <generic-stat
           icon="users"
           [label]="'admin.backoffice.home.stats.risk.label' | t"
@@ -328,8 +328,19 @@
                 <h3 id="risk-title">{{ 'admin.backoffice.home.riskChart.title' | t }}</h3>
                 <app-help-hint [topic]="help.academicRisk" />
               </div>
-              <a genericButton variant="secondary" size="sm" [routerLink]="riskRoute()">
-                {{ 'admin.backoffice.home.riskChart.link' | t }}
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="riskRoute()"
+                [queryParams]="riskQueryParams()"
+              >
+                {{
+                  (riskOpensSummary()
+                    ? 'admin.backoffice.home.riskChart.linkSummary'
+                    : 'admin.backoffice.home.riskChart.link'
+                  ) | t
+                }}
               </a>
               @if (riskState() === 'ready' && riskFacts()) {
                 <span class="meta sub" role="status">{{ riskFacts() }}</span>
@@ -410,7 +421,7 @@
                             <a
                               class="risk-level"
                               [routerLink]="riskRoute()"
-                              [queryParams]="{ risk: row.level }"
+                              [queryParams]="riskLevelQueryParams(row.level)"
                               [attr.aria-label]="row.linkLabel"
                             >
                               <ng-container *ngTemplateOutlet="levelStat" />

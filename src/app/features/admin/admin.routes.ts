@@ -287,7 +287,8 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'reports/teacher/:courseId',
-        canMatch: [permissionGuard('viewTeacherPanel')],
+        // The entry too: it is what keeps the ADMIN out of the panel, whose course code it holds.
+        canMatch: [permissionGuard('openTeacherPanel'), permissionGuard('viewTeacherPanel')],
         loadComponent: () =>
           import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,

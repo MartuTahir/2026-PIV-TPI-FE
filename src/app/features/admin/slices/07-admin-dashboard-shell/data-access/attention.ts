@@ -38,6 +38,11 @@ export interface AttentionInput {
   highRiskStudents: number;
   /** Course the risk figure belongs to, or null for the whole platform. */
   riskCourseId: string | null;
+  /**
+   * Whether the risk item leads to the academic summary (an ADMIN, who has no teacher panel)
+   * instead of the teacher panel of the course staff. Omitted, it leads to the panel.
+   */
+  riskOpensSummary?: boolean;
   /** Readable name of a course id; "unnamed course" when omitted, never the id itself. */
   courseName?: (courseId: string) => string;
   /**
@@ -149,12 +154,20 @@ export function buildAttentionItems(
         detail: input.riskCourseId
           ? t(`${KEYS}.risk.detail`, { course: courseName(input.riskCourseId) })
           : t(`${KEYS}.risk.detailPlatform`),
-        action: t(`${KEYS}.risk.action`),
-        route: scope(
-          input.riskCourseId
-            ? `/admin/reports/teacher/${encodeURIComponent(input.riskCourseId)}`
-            : '/admin/reports/teacher',
-        ),
+        ...(input.riskOpensSummary
+          ? {
+              action: t(`${KEYS}.risk.actionSummary`),
+              route: scope('/admin/reports/academic-summary'),
+              ...(input.riskCourseId ? { queryParams: { courseId: input.riskCourseId } } : {}),
+            }
+          : {
+              action: t(`${KEYS}.risk.action`),
+              route: scope(
+                input.riskCourseId
+                  ? `/admin/reports/teacher/${encodeURIComponent(input.riskCourseId)}`
+                  : '/admin/reports/teacher',
+              ),
+            }),
       },
     });
   }

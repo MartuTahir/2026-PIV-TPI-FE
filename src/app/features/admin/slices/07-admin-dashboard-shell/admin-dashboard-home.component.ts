@@ -262,8 +262,15 @@ export class AdminDashboardHomeComponent {
   readonly canReadPlatformOverview = computed(
     () => this.isAdmin() && this.permissions.can('viewPlatformOverview'),
   );
-  /** Whether the risk levels of the whole platform can open the platform teacher panel. */
-  readonly canOpenPlatformPanel = computed(() => this.permissions.can('viewPlatformTeacherPanel'));
+  /**
+   * Whether the risk links lead to the academic summary: an ADMIN reads its courses there, since the
+   * teacher panel is a screen of the course staff. The GESTOR keeps the teacher panel.
+   */
+  readonly riskOpensSummary = computed(() => this.permissions.can('viewAcademicSummary'));
+  /** Whether the risk levels of the whole platform lead somewhere: the summary or the panel. */
+  readonly canOpenPlatformPanel = computed(
+    () => this.riskOpensSummary() || this.permissions.can('viewPlatformTeacherPanel'),
+  );
   readonly canManageUsers = computed(() => this.permissions.can('manageUsers'));
   readonly canManageWhitelist = computed(() => this.permissions.can('manageWhitelist'));
   /** Ingestion freshness needs `backoffice.ingestion.read` in the organization. */
@@ -673,12 +680,33 @@ export class AdminDashboardHomeComponent {
     return counts ? counts.high + counts.medium + counts.low : 0;
   });
 
-  /** Where the risk link goes: the panel of the course on screen, or the course picker without one. */
+  /**
+   * Where the risk link goes: for an ADMIN, the academic summary; for the course staff, the panel of
+   * the course on screen, or the course picker without one.
+   */
   readonly riskRoute = computed(() => {
+    if (this.riskOpensSummary()) {
+      return [this.scopePath('/admin/reports/academic-summary')];
+    }
     const path = this.scopePath('/admin/reports/teacher');
     const course = this.selectedCourse();
     return course ? [path, course] : [path];
   });
+
+  /** The academic summary opens on the course on screen; the panel needs no query. */
+  readonly riskQueryParams = computed<Record<string, string>>(() => {
+    const course = this.selectedCourse();
+    const query: Record<string, string> = {};
+    if (this.riskOpensSummary() && course) {
+      query['courseId'] = course;
+    }
+    return query;
+  });
+
+  /** Query of the link of a risk level: the panel filters by it, the summary has no such filter. */
+  protected riskLevelQueryParams(level: string): Record<string, string> {
+    return this.riskOpensSummary() ? this.riskQueryParams() : { risk: level };
+  }
 
   /** Keeps cross-feature links within the active organization URL namespace. */
   protected scopePath(path: string): string {
@@ -735,6 +763,7 @@ export class AdminDashboardHomeComponent {
         sources: this.status.sources(),
         highRiskStudents: this.highRiskStudents() ?? 0,
         riskCourseId: this.selectedCourse(),
+        riskOpensSummary: this.riskOpensSummary(),
         courseName: id => this.courses.label(id),
         scope: path => this.scopePath(path),
       },
@@ -800,10 +829,12 @@ export class AdminDashboardHomeComponent {
             : 'admin.backoffice.home.riskChart.share',
           { share },
         ),
-        linkLabel: this.i18n.t('admin.backoffice.home.riskChart.levelLink', {
-          count: value,
-          level: label,
-        }),
+        linkLabel: this.i18n.t(
+          this.riskOpensSummary()
+            ? 'admin.backoffice.home.riskChart.levelLinkSummary'
+            : 'admin.backoffice.home.riskChart.levelLink',
+          { count: value, level: label },
+        ),
       };
     });
   });
