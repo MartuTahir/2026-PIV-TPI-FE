@@ -229,6 +229,13 @@ interface RequirementRow {
       gap: var(--space-3);
       justify-content: flex-end;
     }
+
+    /* On a phone the floating help button sits over the last button, so leave it room. */
+    @media (max-width: 40rem) {
+      .actions {
+        padding-inline-end: 4.5rem;
+      }
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
