@@ -130,6 +130,19 @@ function withOneDecimal(value: string): string {
 }
 
 /**
+ * The key of a preview line that has a singular and a plural: `<base>One` for exactly one,
+ * `<base>Many` otherwise. The field text is compared as a number, and one that is not a number
+ * takes the plural.
+ *
+ * @param base key under `marketplace.offerForm`, without the `One`/`Many` suffix
+ * @param count text of the field that holds the count
+ * @returns the key to translate
+ */
+function pluralKey(base: string, count: string): string {
+  return `${base}${Number(count) === 1 ? 'One' : 'Many'}`;
+}
+
+/**
  * A date as the picker's value: `yyyy-MM-ddTHH:mm` in local time, like `datetime-local`.
  * @param date the instant to write
  * @returns the local date and time down to the minute
@@ -1213,7 +1226,9 @@ export class OfferFormComponent {
     switch (this.itemType()) {
       case 'SHIELD': {
         const c = this.charges().trim();
-        return c ? this.i18n.t('marketplace.offerForm.summaryShield', { n: c }) : '';
+        return c
+          ? this.i18n.t(`marketplace.offerForm.${pluralKey('summaryShield', c)}`, { n: c })
+          : '';
       }
       case 'BOOST_XP':
       case 'BOOST_COINS': {
@@ -1226,7 +1241,9 @@ export class OfferFormComponent {
         if (this.boostMode() === 'TTL' && minutes) {
           mode = this.i18n.t('marketplace.offerForm.summaryMinutes', { n: minutes });
         } else if (this.boostMode() === 'PER_EXAM' && attempts) {
-          mode = this.i18n.t('marketplace.offerForm.summaryAttempts', { n: attempts });
+          mode = this.i18n.t(`marketplace.offerForm.${pluralKey('summaryAttempts', attempts)}`, {
+            n: attempts,
+          });
         }
         const target = this.i18n.t(
           this.itemType() === 'BOOST_XP'
@@ -1237,7 +1254,9 @@ export class OfferFormComponent {
       }
       case 'LIFE': {
         const l = this.livesGranted().trim();
-        return l ? this.i18n.t('marketplace.offerForm.summaryLife', { n: l }) : '';
+        return l
+          ? this.i18n.t(`marketplace.offerForm.${pluralKey('summaryLife', l)}`, { n: l })
+          : '';
       }
       case 'AI_CREDITS': {
         const c = this.creditsQuantity().trim();
