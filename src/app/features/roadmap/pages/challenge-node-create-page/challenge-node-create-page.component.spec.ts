@@ -471,6 +471,11 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     fixture.detectChanges();
   });
 
+  it('names the node in the review banner, since the page title only says it is an edit', () => {
+    expect(page.pageTitle()).not.toBe(page.nodeName());
+    expect(page.reviewShowsName()).toBe(true);
+  });
+
   it('does not ask to discard an untouched existing challenge after opening its steps', () => {
     expect(page.hasUnsavedChanges()).toBe(false);
     page.goTo(1);
@@ -2242,6 +2247,32 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.reviewItems()).toEqual([]);
   });
 
+  it('names a new node once, in the page title, and not again in the review banner', () => {
+    page.form.title.set('Recursión');
+
+    expect(page.pageTitle()).toBe('Recursión');
+    expect(page.reviewShowsName()).toBe(false);
+  });
+
+  it('tells the grading rules of a new challenge, and leaves an existing one to its scope list', () => {
+    page.form.retries.set('2');
+    page.form.settings.update(settings => ({
+      ...settings,
+      countedAttempt: 'LAST',
+      latePolicy: 'REJECT',
+    }));
+    const labels = (): string[] => page.reviewChallenge().map(item => item.label);
+
+    expect(labels()).toEqual(
+      expect.arrayContaining(['Corrección', 'Intento que cuenta', 'Entregas tardías']),
+    );
+    // The store items keep the last row, across the whole card.
+    expect(labels().at(-1)).toBe('Ítems de la tienda');
+
+    page.source.set('existing');
+    expect(labels()).not.toContain('Corrección');
+  });
+
   it('does not let the node open before the page was opened, to the minute', () => {
     page.hasWindow.set(true);
     expect(page.fromError()).toBe('');
@@ -3848,6 +3879,21 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     fixture.detectChanges();
     expect(host().querySelector('.cn-grid-review')).not.toBeNull();
     expect(host().querySelector('.cn-wizard')?.classList.contains('is-fit')).toBe(false);
+  });
+
+  it('reviews without edit buttons: the steps beside the title are the way back', () => {
+    reachQuizContent();
+    page.step.set('review');
+    fixture.detectChanges();
+
+    const labels = [
+      ...host().querySelectorAll('.cn-banner generic-button, .cn-grid-review generic-button'),
+    ].map(button => button.textContent?.trim());
+    expect(labels).toEqual([]);
+    expect(host().querySelector('.cn-banner-content generic-badge')?.textContent?.trim()).toBe(
+      page.reviewContent().label,
+    );
+    expect(host().querySelectorAll('.cn-steps button').length).toBe(page.steps().length);
   });
 });
 
