@@ -2419,31 +2419,26 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(host.querySelector('.byok-row')?.textContent).not.toContain('Mixto');
     });
 
-    it('givenTheTutorScreen_whenItLoads_thenOnlyTheTutorMarkIsShown', () => {
+    it('givenTheGeneralPage_whenItLoads_thenBothStudentKeyMarksAreShown', () => {
       const host = render();
-      fixture.componentRef.setInput('functionFilter', 'TUTOR');
-      fixture.detectChanges();
 
-      expect(panel.byokFields()).toEqual(['tutorEnabled']);
+      expect(panel.byokFields()).toEqual(['tutorEnabled', 'codeAgentEnabled']);
       const section = host.querySelector('.byok');
       expect(section?.textContent).toContain('Tutor socrático');
-      expect(section?.textContent).not.toContain('Ask/Agent');
-    });
-
-    it('givenTheCodeAgentScreen_whenItLoads_thenOnlyTheCodeAgentMarkIsShown', () => {
-      const host = render();
-      fixture.componentRef.setInput('functionFilter', 'CODE_AGENT');
-      fixture.detectChanges();
-
-      expect(panel.byokFields()).toEqual(['codeAgentEnabled']);
-      const section = host.querySelector('.byok');
       expect(section?.textContent).toContain('Ask/Agent');
-      expect(section?.textContent).not.toContain('Tutor socrático');
     });
 
-    it('givenAFunctionWithoutStudentKeys_whenItsScreenLoads_thenTheSectionIsNotShown', () => {
+    it('givenTheScreenOfAFunction_whenItLoads_thenTheStudentKeySectionIsNotShown', () => {
       const host = render();
-      for (const fn of ['EMBEDDING', 'MODERATOR', 'EVALUATOR', 'GENERATOR', 'AGENT']) {
+      for (const fn of [
+        'TUTOR',
+        'CODE_AGENT',
+        'EMBEDDING',
+        'MODERATOR',
+        'EVALUATOR',
+        'GENERATOR',
+        'AGENT',
+      ]) {
         fixture.componentRef.setInput('functionFilter', fn);
         fixture.detectChanges();
 

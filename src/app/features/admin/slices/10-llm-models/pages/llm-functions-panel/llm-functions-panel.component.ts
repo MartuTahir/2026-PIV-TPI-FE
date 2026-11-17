@@ -403,16 +403,9 @@ export class LlmFunctionsPanelComponent {
     if (!this.isGlobal()) {
       return [];
     }
-    switch (this.functionFilter()) {
-      case null:
-        return ['tutorEnabled', 'codeAgentEnabled'];
-      case 'TUTOR':
-        return ['tutorEnabled'];
-      case 'CODE_AGENT':
-        return ['codeAgentEnabled'];
-      default:
-        return [];
-    }
+    // Only the general Modelos LLM page lists them, until they get a screen
+    // of their own: the page of each function no longer repeats them.
+    return this.functionFilter() === null ? ['tutorEnabled', 'codeAgentEnabled'] : [];
   });
   readonly byokResource = this.byokApi.resource(() => this.byokFields().length > 0);
   /** The marks as the ADMIN leaves them; reset whenever the server answer changes. */
