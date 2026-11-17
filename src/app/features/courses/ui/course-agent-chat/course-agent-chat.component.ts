@@ -53,7 +53,7 @@ import {
 import { BubbleDragController } from './agent-chat-bubble-drag';
 import { messageInstant } from './agent-chat-time';
 import { AgentChatBubbleService } from './agent-chat-bubble.service';
-import { AgentChatState, agentChatFailure } from './course-agent-chat.state';
+import { AgentChatState, agentChatFailure, policyMessageKey } from './course-agent-chat.state';
 
 let nextId = 0;
 
@@ -360,11 +360,13 @@ export class CourseAgentChatComponent {
         },
         error: (error: unknown) => {
           const failure = agentChatFailure(error);
-          this.state.fail(failure, errorDetail(error));
+          this.state.fail(failure, errorDetail(error), policyMessageKey(error));
           if (failure === 'forbidden') this.forbidden.set(true);
           this.afterRender(() => this.returnFocusToComposer());
           // A 409 may mean the turn was being saved: the history then brings it back.
-          if (failure === 'unavailable' || errorStatus(error) === 409) this.chat.reload();
+          if (failure === 'unavailable' || (failure === 'failed' && errorStatus(error) === 409)) {
+            this.chat.reload();
+          }
         },
       });
   }

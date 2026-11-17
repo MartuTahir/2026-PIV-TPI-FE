@@ -1154,6 +1154,16 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
       'No hay un modelo listo para calibrar',
     ],
     [
+      'the authoring AI is off by policy',
+      new HttpErrorResponse({ status: 409, error: { code: 'LLM_FUNCTION_OFF' } }),
+      'apagó la IA',
+    ],
+    [
+      'the teacher key is unavailable (a 503 that is not an uncertain result)',
+      new HttpErrorResponse({ status: 503, error: { code: 'LLM_TEACHER_KEY_UNAVAILABLE' } }),
+      'Tu key no está disponible',
+    ],
+    [
       'the model is not a valid candidate',
       new HttpErrorResponse({
         status: 422,

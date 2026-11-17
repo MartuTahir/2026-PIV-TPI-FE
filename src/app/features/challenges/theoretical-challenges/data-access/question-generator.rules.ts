@@ -940,6 +940,23 @@ const retryAfterSeconds = (failure: HttpFailure): number | undefined => {
   return Number.isFinite(header) && header > 0 ? header : undefined;
 };
 
+/** i18n branch with the "what to do" text of each per-function policy code (ADR-032). */
+const POLICY_ERRORS_KEY = 'courses.aiPolicy.teacher';
+
+/** Per-function policy codes of llm-service: their text and whether sending again can work. */
+const POLICY_ERRORS: Readonly<Record<string, { key: string; retryable: boolean }>> = {
+  LLM_FUNCTION_OFF: { key: 'off', retryable: false },
+  LLM_FUNCTION_REQUIRES_TEACHER_KEY: { key: 'requiresTeacherKey', retryable: false },
+  LLM_TEACHER_KEY_UNAVAILABLE: { key: 'teacherKeyUnavailable', retryable: true },
+  LLM_FALLBACK_CAP_REACHED: { key: 'fallbackCapReached', retryable: false },
+  LLM_FUNCTION_DEPENDENCY_UNAVAILABLE: { key: 'dependencyUnavailable', retryable: false },
+  LLM_PERSONAL_KEY_TERMS_REQUIRED: { key: 'termsRequired', retryable: false },
+};
+
+/** The `code` of a problem (the policy codes), or its legacy `error`; empty when it has none. */
+const policyCodeOf = (problem: GeneratorProblem): string =>
+  (problem as GeneratorProblem & { code?: string }).code ?? problem.error ?? '';
+
 /**
  * Explains a failed call to the generator, deciding by `status` and `error`
  * (contract with Tema 07, section 6), never by `detail`.
@@ -970,6 +987,13 @@ export const describeGeneratorError = (
     violations: localizeViolations(problem.violations ?? [], t),
     retryable,
   });
+  // The policy codes go before the status rules: the same 409, 429 or 503 means something else
+  // here, and the teacher needs to know what to do (activate the key, ask the admin, wait).
+  const policy = POLICY_ERRORS[policyCodeOf(problem)];
+  if (policy) {
+    const area = errorsKey === GENERATOR_ERRORS_KEY ? 'generator' : 'authoring';
+    return view(t(`${POLICY_ERRORS_KEY}.${area}.${policy.key}`), policy.retryable);
+  }
   switch (failure.status) {
     case 0:
       return view(t(`${errorsKey}.offline`), true);
