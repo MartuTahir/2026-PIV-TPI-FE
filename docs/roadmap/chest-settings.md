@@ -42,3 +42,7 @@ Run `ng test --no-watch --include '**/features/roadmap/**/*.spec.ts'`, `npm run 
 ## Cross-service inventory
 
 No new Kafka events or outgoing backend calls are introduced. The existing gateway routes for chest configuration and student status carry the additional fields. No permission catalogue, roles, scopes or organization ownership rules change.
+
+### Two different periods
+
+**Wait after playing** starts when an attempt ends and determines when the next chest appears. **Expire unopened chests** optionally limits how long an available chest waits to be opened. For example, a one-hour wait and a two-hour availability window means the chest appears after about one hour, stays available for two hours and, if unopened, enters another waiting period. The first-ever attempt remains immediately available under the existing backend rules.
