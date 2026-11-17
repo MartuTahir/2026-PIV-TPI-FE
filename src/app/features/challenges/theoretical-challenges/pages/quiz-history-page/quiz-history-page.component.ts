@@ -80,7 +80,7 @@ function personName(person: CohortParticipant): string {
   template: `
     <section class="history-page" [attr.aria-busy]="history.isLoading() || restoring()">
       <header>
-        <app-back-link [to]="backUrl()" [label]="backLabelKey | t" />
+        <app-back-link [to]="backTree()" [label]="backLabelKey | t" />
         <generic-title [level]="1">{{ 'quizHistory.title' | t }}</generic-title>
       </header>
       <p class="tpi-sr-only" role="status">
@@ -219,6 +219,8 @@ export class QuizHistoryPageComponent implements OnInit {
       ? this.entryContext.returnUrl
       : quizReturnUrl(this.router, 'editor', this.challengeId(), this.entryContext),
   );
+  /** The link needs a tree: as a string, routerLink would read its query as part of the path (404). */
+  protected readonly backTree = computed(() => this.router.parseUrl(this.backUrl()));
   readonly selected = signal<ChallengeHistoryEntry | null>(null);
   readonly restoring = signal(false);
   readonly error = signal<string | null>(null);

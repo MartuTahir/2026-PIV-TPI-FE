@@ -107,6 +107,7 @@ describe('QuizHistoryPageComponent', () => {
   const cohortId = '80673be8-e9a8-4e93-a833-1228df0cfb4c';
 
   /** The crumb back from the history, opened with these query params. */
+  let lastFixture: { nativeElement: unknown } | undefined;
   function crumbFor(query: Record<string, string>): PageCrumb | null | undefined {
     TestBed.configureTestingModule({
       providers: [
@@ -156,6 +157,7 @@ describe('QuizHistoryPageComponent', () => {
       parent = answer;
     });
     const fixture = TestBed.createComponent(QuizHistoryPageComponent);
+    lastFixture = fixture;
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
 
@@ -187,6 +189,9 @@ describe('QuizHistoryPageComponent', () => {
 
     expect(crumb?.path).toBe(steps);
     expect(crumb?.label).toBe('Volver a la edición del desafío');
+    // The link above the title keeps the query as a query, not as part of the path.
+    const back = (lastFixture?.nativeElement as HTMLElement).querySelector('app-back-link a');
+    expect(back?.getAttribute('href')).toBe(steps);
   });
 
   function render(entries: ChallengeHistoryEntry[]): HTMLElement {
