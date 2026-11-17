@@ -419,8 +419,68 @@ export interface PersonalKeyActivation {
   } | null;
   /** Last failed call with the key in the course in the last 24 h (ISO-8601), only for its owner. */
   readonly lastFailureAt?: string | null;
+  /** Per-student cap in USD, only for its owner; `null` or absent: the historical rule applies. */
+  readonly studentCapUsd?: number | null;
+  /** Period the student cap is counted over, only for its owner. */
+  readonly studentCapPeriod?: FallbackCapPeriod | null;
+  /** Version of the data terms the owner accepted; `null` on activations that predate them. */
+  readonly termsVersion?: string | null;
+  /** When the owner accepted them (ISO-8601). */
+  readonly termsAcceptedAt?: string | null;
   readonly updatedAt: string;
 }
+
+/** `GET /llm/personal-keys/terms`: the data terms in force, which a teacher accepts to activate a key. */
+export interface PersonalKeyTerms {
+  readonly version: string;
+  readonly text: string;
+  /** ISO-8601; the contract may not send it. */
+  readonly publishedAt?: string | null;
+}
+
+/**
+ * `GET .../personal-keys/embedding/reindex-estimate`: what turning the embedding key on (or off)
+ * re-embeds, always with the new key. No money amount: the contract sends none.
+ */
+export interface EmbeddingReindexEstimate {
+  /** Text chunks of the active documents of the course. */
+  readonly chunksToReindex: number;
+  /** `provider:model` the index is tied to now; null when the course has no index model. */
+  readonly currentModel?: string | null;
+}
+
+/** Contract code of a model that does not give the vectors the index needs (or is not that kind). */
+export const DEPLOYMENT_KIND_MISMATCH = 'LLM_DEPLOYMENT_KIND_MISMATCH';
+
+/** Uses that carry no student, so a per-student cap makes no sense there. */
+export const PERSONAL_KEY_USES_WITHOUT_STUDENT_CAP: readonly PersonalKeyUse[] = [
+  'generator',
+  'authoring',
+  'embedding',
+];
+
+/** What a teacher sends with the model to activate a key: the terms and, optionally, the cap. */
+export interface PersonalKeyActivationOptions {
+  /** The version of the terms in force (mandatory). */
+  readonly acceptTermsVersion: string;
+  readonly studentCapUsd?: number | null;
+  /** Required with `studentCapUsd`. */
+  readonly studentCapPeriod?: FallbackCapPeriod | null;
+  /** Confirms replacing the active activation of another teacher (one per course). */
+  readonly replace?: boolean;
+}
+
+/** `PATCH .../student-cap` body: `studentCapUsd: null` removes the cap. */
+export interface PersonalKeyStudentCap {
+  readonly studentCapUsd: number | null;
+  readonly studentCapPeriod: FallbackCapPeriod | null;
+}
+
+/** Codes of the personal-key activation flow that the screen answers itself. */
+export const PERSONAL_KEY_TERMS_REQUIRED = 'LLM_PERSONAL_KEY_TERMS_REQUIRED';
+export const PERSONAL_KEY_REPLACE_CONFIRMATION_REQUIRED =
+  'LLM_PERSONAL_KEY_REPLACE_CONFIRMATION_REQUIRED';
+export const PERSONAL_KEY_DEACTIVATION_FORBIDDEN = 'LLM_PERSONAL_KEY_DEACTIVATION_FORBIDDEN';
 
 /** A course that overrides a function (`GET /llm/admin/course-model-overrides`). */
 export interface CourseOverride {

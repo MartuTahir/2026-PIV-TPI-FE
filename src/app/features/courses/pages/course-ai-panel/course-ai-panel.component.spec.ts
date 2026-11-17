@@ -5,6 +5,7 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -20,7 +21,10 @@ import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data
 import {
   CourseAssignment,
   CourseDeployment,
+  EmbeddingReindexEstimate,
   PersonalKeyActivation,
+  PersonalKeyActivationOptions,
+  PersonalKeyTerms,
 } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { LlmFunctionCardComponent } from '../../../admin/slices/10-llm-models/ui/llm-function-card/llm-function-card.component';
@@ -38,6 +42,8 @@ const MY_KEY: ProviderCard = {
   ],
 };
 
+const OPTIONS: PersonalKeyActivationOptions = { acceptTermsVersion: 'v1' };
+
 describe('CourseAiPanelComponent', () => {
   let fixture: ComponentFixture<CourseAiPanelComponent>;
   let panel: CourseAiPanelComponent;
@@ -46,9 +52,16 @@ describe('CourseAiPanelComponent', () => {
   let cards: FakeResource<readonly ProviderCard[]>;
   let assignments: FakeResource<readonly CourseAssignment[]>;
   let aiFunctions: FakeResource<readonly CourseAiFunction[]>;
+  let terms: FakeResource<PersonalKeyTerms | undefined>;
+  let estimate: FakeResource<EmbeddingReindexEstimate | undefined>;
+  let roles: string[];
   let providers: Record<string, ReturnType<typeof vi.fn>>;
   let models: Record<string, ReturnType<typeof vi.fn>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    roles = ['PROFESSOR'];
+  });
 
   function render(
     keys: readonly ProviderCard[] = [MY_KEY],
@@ -59,6 +72,11 @@ describe('CourseAiPanelComponent', () => {
     activations = fakeResource<readonly PersonalKeyActivation[]>(current);
     aiFunctions = fakeResource<readonly CourseAiFunction[]>(functions);
     cards = fakeResource<readonly ProviderCard[]>(keys);
+    terms = fakeResource<PersonalKeyTerms | undefined>({ version: 'v1', text: 'Terms' });
+    estimate = fakeResource<EmbeddingReindexEstimate | undefined>({
+      chunksToReindex: 1200,
+      currentModel: 'onnx-local:bge-small',
+    });
     assignments = fakeResource<readonly CourseAssignment[]>([]);
     deployments = fakeResource<readonly CourseDeployment[]>([]);
     providers = {
@@ -78,6 +96,9 @@ describe('CourseAiPanelComponent', () => {
       courseDeploymentsResource: vi.fn(() => deployments),
       personalKeysResource: vi.fn(() => activations),
       courseAiFunctionsResource: vi.fn(() => aiFunctions),
+      personalKeyTermsResource: vi.fn(() => terms),
+      embeddingReindexEstimateResource: vi.fn(() => estimate),
+      updatePersonalKeyStudentCap: vi.fn(() => of({})),
       activatePersonalKey: vi.fn(() => of({})),
       deactivatePersonalKey: vi.fn(() => of(undefined)),
       probePersonalKey: vi.fn(() => of({})),
@@ -91,6 +112,12 @@ describe('CourseAiPanelComponent', () => {
         { provide: LlmProvidersService, useValue: providers },
         { provide: FunctionModelsService, useValue: models },
         { provide: ToastService, useValue: toast },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            hasAnyRole: (allowed: string[]): boolean => allowed.some(r => roles.includes(r)),
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(CourseAiPanelComponent);
@@ -122,7 +149,7 @@ describe('CourseAiPanelComponent', () => {
       'Mi Groq · llama-3.3-70b-versatile',
       'Mi Groq · llama-3.1-8b-instant',
     ]);
-    expect(panel.rows().map(row => row.state)).toEqual(Array(8).fill('platform'));
+    expect(panel.rows().map(row => row.state)).toEqual(Array(9).fill('platform'));
     openKeyDrawers();
     expect(host.textContent).toContain('Generador teóricos');
     expect(host.textContent).toContain('Tutor');
@@ -234,10 +261,10 @@ describe('CourseAiPanelComponent', () => {
     panel.changed.subscribe(() => changed++);
 
     panel.pick('agent', 'k1|llama-3.3-70b-versatile');
-    panel.activate('agent');
+    panel.activate('agent', OPTIONS);
 
     expect(providers['registerModel']).not.toHaveBeenCalled();
-    expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'agent', 'd1');
+    expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'agent', 'd1', OPTIONS);
     expect(toast.success).toHaveBeenCalledWith('Tu key quedó activada', 'Agente');
     expect(activations.reload).toHaveBeenCalled();
     expect(changed).toBe(1);
@@ -266,7 +293,7 @@ describe('CourseAiPanelComponent', () => {
     // Turned on before the tutor only took recommended models: it runs, but is not offered again.
     expect(panel.pickedOf('tutor')).toBe('');
     panel.pick('tutor', 'k1|llama-3.3-70b-versatile');
-    panel.activate('tutor');
+    panel.activate('tutor', OPTIONS);
     expect(models['activatePersonalKey']).not.toHaveBeenCalled();
   });
 
@@ -302,7 +329,7 @@ describe('CourseAiPanelComponent', () => {
     render();
 
     panel.pick('authoring', 'k1|llama-3.1-8b-instant');
-    panel.activate('authoring');
+    panel.activate('authoring', OPTIONS);
 
     expect(providers['registerModel']).toHaveBeenCalledWith(
       { kind: 'mine' },
@@ -310,7 +337,7 @@ describe('CourseAiPanelComponent', () => {
       'llama-3.1-8b-instant',
       'chat',
     );
-    expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'authoring', 'd9');
+    expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'authoring', 'd9', OPTIONS);
   });
 
   it('showsMyActiveKeyItsFailureAndTheTutorOfAnotherTeacher', () => {
@@ -509,9 +536,125 @@ describe('CourseAiPanelComponent', () => {
       throwError(() => ({ status: 422, error: { detail: 'Elegí un modelo de chat' } })),
     );
     panel.pick('agent', 'k1|llama-3.3-70b-versatile');
-    panel.activate('agent');
+    panel.activate('agent', OPTIONS);
     expect(toast.error).toHaveBeenCalled();
     expect(panel.busy().agent).toBe(false);
+  });
+
+  const refusal = (status: number, code: string): ApiError =>
+    new ApiError(
+      { type: 'about:blank', title: 'x', status, detail: 'd', instance: '', requestId: '', code },
+      null,
+    );
+
+  it('givesTheKeyDrawersTheTerms_andWhetherTheTeacherManagesTheCourse', () => {
+    roles = ['GESTOR'];
+    render();
+
+    expect(panel.terms()).toEqual({ version: 'v1', text: 'Terms' });
+    expect(panel.termsFailed()).toBe(false);
+    expect(panel.isManager()).toBe(true);
+
+    terms.error.set(new Error('x'));
+    expect(panel.terms()).toBeNull();
+    expect(panel.termsFailed()).toBe(true);
+    panel.retryTerms();
+    expect(terms.reload).toHaveBeenCalled();
+  });
+
+  it('aProfessorIsNotAManager', () => {
+    render();
+
+    expect(panel.isManager()).toBe(false);
+  });
+
+  it('sendsTheTermsTheCapAndTheReplaceOkWithTheActivation', () => {
+    render();
+    const options: PersonalKeyActivationOptions = {
+      acceptTermsVersion: 'v1',
+      studentCapUsd: 3,
+      studentCapPeriod: 'WEEK',
+      replace: true,
+    };
+
+    panel.pick('agent', 'k1|llama-3.3-70b-versatile');
+    panel.activate('agent', options);
+
+    expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'agent', 'd1', options);
+  });
+
+  it('aRefusalToReplaceTellsTheDrawerWithoutAToast_andTheNextAttemptClearsIt', () => {
+    render();
+    models['activatePersonalKey'].mockReturnValueOnce(
+      throwError(() => refusal(409, 'LLM_PERSONAL_KEY_REPLACE_CONFIRMATION_REQUIRED')),
+    );
+    panel.pick('agent', 'k1|llama-3.3-70b-versatile');
+
+    panel.activate('agent', OPTIONS);
+
+    expect(panel.errorCodes().agent).toBe('LLM_PERSONAL_KEY_REPLACE_CONFIRMATION_REQUIRED');
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(panel.busy().agent).toBe(false);
+
+    panel.activate('agent', { ...OPTIONS, replace: true });
+    expect(models['activatePersonalKey'].mock.lastCall).toEqual([
+      'c1',
+      'agent',
+      'd1',
+      { ...OPTIONS, replace: true },
+    ]);
+    expect(panel.errorCodes().agent).toBeUndefined();
+  });
+
+  it('aRefusalOverTheTermsTellsTheDrawer_andReloadsThem', () => {
+    render();
+    models['activatePersonalKey'].mockReturnValueOnce(
+      throwError(() => refusal(422, 'LLM_PERSONAL_KEY_TERMS_REQUIRED')),
+    );
+    panel.pick('agent', 'k1|llama-3.3-70b-versatile');
+
+    panel.activate('agent', OPTIONS);
+
+    expect(panel.errorCodes().agent).toBe('LLM_PERSONAL_KEY_TERMS_REQUIRED');
+    expect(terms.reload).toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('aForbiddenDeactivationTellsTheDrawer', () => {
+    render();
+    models['deactivatePersonalKey'].mockReturnValueOnce(
+      throwError(() => refusal(403, 'LLM_PERSONAL_KEY_DEACTIVATION_FORBIDDEN')),
+    );
+
+    panel.deactivate('tutor');
+
+    expect(panel.errorCodes().tutor).toBe('LLM_PERSONAL_KEY_DEACTIVATION_FORBIDDEN');
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(panel.busy().tutor).toBe(false);
+  });
+
+  it('changesTheStudentCap_andReloadsTheActivations', () => {
+    render();
+    const cap = { studentCapUsd: 6, studentCapPeriod: 'COURSE' } as const;
+
+    panel.updateStudentCap('tutor', cap);
+
+    expect(models['updatePersonalKeyStudentCap']).toHaveBeenCalledWith('c1', 'tutor', cap);
+    expect(toast.success).toHaveBeenCalledWith('Se actualizó el tope por alumno', 'Tutor');
+    expect(activations.reload).toHaveBeenCalled();
+    expect(panel.busy().tutor).toBe(false);
+  });
+
+  it('aFailedCapChangeShowsTheErrorAndStopsBeingBusy', () => {
+    render();
+    models['updatePersonalKeyStudentCap'].mockReturnValue(
+      throwError(() => refusal(403, 'FORBIDDEN')),
+    );
+
+    panel.updateStudentCap('tutor', { studentCapUsd: null, studentCapPeriod: null });
+
+    expect(toast.error).toHaveBeenCalled();
+    expect(panel.busy().tutor).toBe(false);
   });
 
   it('mapsUnknownRFC7807FailuresToSafeTranslatedCopy', () => {
@@ -534,7 +677,7 @@ describe('CourseAiPanelComponent', () => {
       ),
     );
     panel.pick('agent', 'k1|llama-3.3-70b-versatile');
-    panel.activate('agent');
+    panel.activate('agent', OPTIONS);
 
     expect(toast.error.mock.calls.at(-1)).toEqual([
       'No se pudo completar la operación',
@@ -579,7 +722,7 @@ describe('CourseAiPanelComponent', () => {
     expect(host.textContent).toContain('Todavía no cargaste una key personal');
     expect(host.textContent).toContain('Cargala en la pestaña Proveedores');
     expect(host.querySelector('a[href="/profile/ai-keys"]')).toBeNull();
-    panel.activate('generator');
+    panel.activate('generator', OPTIONS);
     expect(models['activatePersonalKey']).not.toHaveBeenCalled();
   });
 
@@ -641,7 +784,7 @@ describe('CourseAiPanelComponent', () => {
     expect(hints.some(step => step.includes('mismo modelo que ya calibró la administración'))).toBe(
       true,
     );
-    expect(host.querySelectorAll('app-personal-key-use').length).toBe(8);
+    expect(host.querySelectorAll('app-personal-key-use').length).toBe(9);
   });
 
   it('anActivationOfOneUseDoesNotChangeTheOthers', () => {
@@ -761,6 +904,86 @@ describe('CourseAiPanelComponent', () => {
       expect(text).toContain('No se pudo cargar el estado de la IA del curso.');
       expect(text).not.toContain('SECRET');
       expect(item('TUTOR', root)).toBeNull();
+    });
+  });
+  describe('embedding use', () => {
+    const mismatch = (params?: Record<string, unknown>): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          detail: 'd',
+          instance: '',
+          requestId: '',
+          code: 'LLM_DEPLOYMENT_KIND_MISMATCH',
+          ...(params ? { params } : {}),
+        },
+        null,
+      );
+
+    it('offersOnlyEmbeddingModelsOfMyKeysForTheEmbeddingUse', () => {
+      render();
+
+      expect(panel.optionsByUse().embedding.map(option => option.label)).toEqual([
+        'Mi Groq · nomic-embed',
+      ]);
+      expect(panel.optionsByUse().tutor.map(option => option.label)).not.toContain(
+        'Mi Groq · nomic-embed',
+      );
+      expect(panel.noModelsKey('embedding')).toBe('courses.aiSettings.personal.noEmbeddingModels');
+    });
+
+    it('readsTheEstimateOnlyWhenTheTeacherHasKeys', () => {
+      render([]);
+
+      const when = models['embeddingReindexEstimateResource'].mock.calls[0][1] as () => boolean;
+      expect(when()).toBe(false);
+    });
+
+    it('turnsTheEmbeddingKeyOnWithItsDeploymentAndTheTerms_andReadsTheEstimateAgain', () => {
+      render();
+      panel.pick('embedding', 'k1|nomic-embed');
+
+      panel.activate('embedding', OPTIONS);
+
+      expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'embedding', 'e1', OPTIONS);
+      expect(providers['registerModel']).not.toHaveBeenCalled();
+      expect(estimate.reload).toHaveBeenCalled();
+    });
+
+    it('showsTheEstimateInItsOwnSectionBeforeTheKeyIsTurnedOn', () => {
+      const host = render();
+
+      const text = host.querySelector('[data-part="estimate"]')?.textContent ?? '';
+      expect(text).toContain('Se reindexarán 1.200 fragmentos');
+      expect(text).toContain('onnx-local:bge-small');
+    });
+
+    it('explainsAModelThatDoesNotGive768Dimensions_withoutAToast', () => {
+      render();
+      panel.pick('embedding', 'k1|nomic-embed');
+      models['activatePersonalKey'].mockReturnValue(
+        throwError(() => mismatch({ expectedDimensions: 768, actualDimensions: 1536 })),
+      );
+
+      panel.activate('embedding', OPTIONS);
+
+      expect(panel.dimensionError()).toEqual({ expected: 768, actual: 1536 });
+      expect(toast.error).not.toHaveBeenCalled();
+      panel.pick('embedding', 'k1|nomic-embed');
+      expect(panel.dimensionError()).toBeNull();
+    });
+
+    it('toastsAMismatchThatCarriesNoDimensions', () => {
+      render();
+      panel.pick('embedding', 'k1|nomic-embed');
+      models['activatePersonalKey'].mockReturnValue(throwError(() => mismatch()));
+
+      panel.activate('embedding', OPTIONS);
+
+      expect(panel.dimensionError()).toBeNull();
+      expect(toast.error).toHaveBeenCalled();
     });
   });
 });
