@@ -41588,8 +41588,9 @@
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
       "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
-      "draftFailed": "The browser did not let the page be kept to come back to it. Try again or leave the content for later."
+      "draftFailed": "The browser did not let the page be kept to come back to it. Try again."
     },
+    "leaveDraft": "The challenge was already created as a draft and is not added to the section. It stays in the «Challenge catalog», where you can keep editing or archive it.",
     "toast": {
       "added": "«{{ name }}» was added to the section."
     },
@@ -41619,13 +41620,13 @@
         "readyTitle": "The challenge was generated",
         "readyBody": "Its repository is ready. Go on to the review or open the editor to change it.",
         "notSavedTitle": "The content is not saved yet",
-        "notSaved": "Open the editor, write the statement and save the changes with their commit message before going on, or choose «Later».",
+        "notSaved": "Open the editor with «Next», write the statement and save the changes with their commit message before going on.",
         "provisioningTitle": "The repository is still being created",
         "provisioningBody": "It may take a few seconds. Check again in a moment.",
         "checkAgain": "Check again",
         "failedTitle": "The repository could not be generated",
-        "failedBody": "Open the editor to try again, or leave the content for later.",
-        "required": "Generate the challenge with «Next» or choose «Later» to go on.",
+        "failedBody": "Open the editor with «Next» to try again.",
+        "required": "Generate the challenge with «Next» to go on.",
         "missing": "Not chosen yet",
         "resolved": "Combination verified",
         "runs": "How it runs",

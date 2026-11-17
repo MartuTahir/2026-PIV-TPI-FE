@@ -41588,8 +41588,9 @@
       "nodeFailed": "El desafío se guardó, pero no pudimos agregarlo a la sección. Tocá «Reintentar»: no se crea otro.",
       "enableFailed": "El desafío quedó publicado, pero el nodo no se habilitó. Tocá «Reintentar»: no se crea ni se publica de nuevo.",
       "contentFailed": "El desafío y su nodo se guardaron, pero las preguntas no: revisalas en «Contenido» y volvé a intentar.",
-      "draftFailed": "El navegador no dejó guardar la página para volver a ella. Probá de nuevo o dejá el contenido para más tarde."
+      "draftFailed": "El navegador no dejó guardar la página para volver a ella. Probá de nuevo."
     },
+    "leaveDraft": "El desafío ya se creó en borrador y no se agrega a la sección. Queda en el «Catálogo de desafíos», donde podés seguir editándolo o archivarlo.",
     "toast": {
       "added": "«{{ name }}» se agregó a la sección."
     },
@@ -41619,13 +41620,13 @@
         "readyTitle": "El desafío se generó con éxito",
         "readyBody": "Su repositorio está listo. Seguí a la revisión o abrí el editor para cambiarlo.",
         "notSavedTitle": "Falta guardar el contenido",
-        "notSaved": "Abrí el editor, escribí la consigna y guardá los cambios con su mensaje de commit antes de seguir, o elegí «Más tarde».",
+        "notSaved": "Abrí el editor con «Siguiente», escribí la consigna y guardá los cambios con su mensaje de commit antes de seguir.",
         "provisioningTitle": "El repositorio todavía se está creando",
         "provisioningBody": "Puede tardar unos segundos. Volvé a comprobarlo en un momento.",
         "checkAgain": "Comprobar de nuevo",
         "failedTitle": "No se pudo generar el repositorio",
-        "failedBody": "Abrí el editor para reintentarlo, o dejá el contenido para más tarde.",
-        "required": "Generá el desafío con «Siguiente» o elegí «Más tarde» para seguir.",
+        "failedBody": "Abrí el editor con «Siguiente» para reintentarlo.",
+        "required": "Generá el desafío con «Siguiente» para seguir.",
         "missing": "Falta elegir",
         "resolved": "Combinación verificada",
         "runs": "Cómo se ejecuta",
