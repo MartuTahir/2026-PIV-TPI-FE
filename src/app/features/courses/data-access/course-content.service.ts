@@ -218,7 +218,7 @@ export class CourseContentService {
     draft: CourseContentDraft,
     courseSectionId?: string,
   ): Observable<CourseContent> {
-    if (draft.type === 'FILE') {
+    if (draft.type === 'FILE' || draft.type === 'HTML_INTERACTIVE') {
       return this.publishFile(courseCohortId, draft, courseSectionId);
     }
     return this.create(courseCohortId, {
@@ -554,12 +554,16 @@ export class CourseContentService {
     courseSectionId?: string,
   ): Observable<CourseContent> {
     const file = draft.file;
-    const contentType = file ? mimeTypeFor(file.name) : null;
+    const contentType = file
+      ? draft.type === 'HTML_INTERACTIVE' && /\.html?$/i.test(file.name)
+        ? 'text/html'
+        : mimeTypeFor(file.name)
+      : null;
     if (!file || !contentType) {
       return throwError(() => new Error('A file with an accepted type is required.'));
     }
     return this.create(courseCohortId, {
-      type: 'FILE',
+      type: draft.type,
       title: draft.title,
       fileName: file.name,
       contentType: contentType,

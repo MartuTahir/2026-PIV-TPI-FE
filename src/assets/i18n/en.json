@@ -21656,6 +21656,7 @@
       "aria": "Section resources",
       "title": "Resources",
       "openFileAria": "View the file {{ title }}",
+      "openInteractiveHtmlAria": "Open the interactive activity {{ title }} in a new tab",
       "newTab": "in a new tab",
       "externalLink": "External link",
       "externalVideo": "External video",
@@ -21672,6 +21673,7 @@
     "content": {
       "types": {
         "FILE": "File",
+        "HTML_INTERACTIVE": "Interactive HTML",
         "LINK": "Link",
         "VIDEO_EXTERNAL": "External video",
         "GITHUB_REPO": "GitHub repository"
@@ -21874,7 +21876,9 @@
       "htmlHint": "Write or paste a web page before publishing it. Students see the page, never the code.",
       "repositoryHint": "Choose which files and folders of a GitHub repository your students see before publishing it. It also works for private repositories.",
       "chooseRepository": "Choose the repository content",
-      "writeHtml": "Write HTML code"
+      "writeHtml": "Write HTML code",
+      "interactiveHtmlHint": "Upload a self-contained HTML file. Scripts run in an isolated frame; external resources are blocked. Maximum 20 MB.",
+      "interactiveHtmlFileType": "Choose a file with an .html or .htm extension."
     },
     "restrictionEditor": {
       "saveErrorTitle": "Couldn't save the changes",
@@ -24744,6 +24748,10 @@
         "maxSize": "Up to {{ mb }} MB",
         "rejectionMessage": "File {{ name }} exceeds the {{ mb }} MB limit. Select a smaller file or compress it before continuing."
       }
+    },
+    "interactiveHtml": {
+      "viewTitle": "Interactive HTML activity",
+      "kind": "Interactive HTML"
     },
     "aiSections": {
       "providers": "LLM providers",

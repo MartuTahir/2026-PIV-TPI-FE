@@ -7,6 +7,7 @@ import {
 } from '../../roadmap/data-access/content-relink/content-relink.service';
 import { CourseContent } from './course-content.models';
 import { CourseContentService } from './course-content.service';
+import { interactiveHtmlDocument } from './interactive-html';
 import {
   HTML_PAGE_MIME,
   htmlPageDocument,
@@ -163,6 +164,11 @@ export class CourseHtmlPageService {
    */
   render(courseContentId: string, title: string): Observable<string> {
     return this.read(courseContentId).pipe(map(text => renderHtmlPage(text, title)));
+  }
+
+  /** Reads an interactive activity without sanitizing its inline code, then applies its CSP. */
+  renderInteractive(courseContentId: string): Observable<string> {
+    return this.read(courseContentId).pipe(map(interactiveHtmlDocument));
   }
 
   /**

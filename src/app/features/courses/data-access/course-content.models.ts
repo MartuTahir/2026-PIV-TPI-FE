@@ -11,7 +11,8 @@
  * Kind of content: a file stored in the object storage, an external address, or a public
  * GitHub repository pinned to one commit.
  */
-export type CourseContentType = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO';
+export type CourseContentType =
+  'FILE' | 'HTML_INTERACTIVE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO';
 
 /** The commit a GITHUB_REPO content is pinned to; what students browse is that commit. */
 export interface CourseContentRepository {
@@ -281,6 +282,8 @@ export function contentIconName(item: CourseContent): 'pdf' | 'video' | 'link' |
       return 'folder';
     case 'FILE':
       return item.contentType === 'application/pdf' ? 'pdf' : 'folder';
+    case 'HTML_INTERACTIVE':
+      return 'folder';
   }
 }
 

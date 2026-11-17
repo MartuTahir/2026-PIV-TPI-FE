@@ -106,7 +106,9 @@ const looseContentKey = (contentId: string): string => `content:${contentId}`;
 
 /** Opened through Courses, by its id: a file or a repository, each in its own viewer. */
 function opensThroughCourses(content: CourseContent): boolean {
-  return content.type === 'FILE' || content.type === 'GITHUB_REPO';
+  return (
+    content.type === 'FILE' || content.type === 'HTML_INTERACTIVE' || content.type === 'GITHUB_REPO'
+  );
 }
 
 /** How a roadmap node reads a resource: a repository is read in Courses, like a file. */
@@ -855,7 +857,7 @@ export class SectionResourcesContainerComponent {
     const theoryNodes = unit.activities.filter(a => a.type === 'theory');
     for (const content of this.contents()) {
       const node = theoryNodes.find(n =>
-        content.type === 'FILE'
+        content.type === 'FILE' || content.type === 'HTML_INTERACTIVE'
           ? n.contentId === content.id
           : !!content.externalUrl && n.resourceUrl === content.externalUrl,
       );
@@ -1127,6 +1129,15 @@ export class SectionResourcesContainerComponent {
           returnUrl: this.router.url,
         },
       });
+      return;
+    }
+    if (content.type === 'HTML_INTERACTIVE') {
+      const tree = this.router.createUrlTree(
+        ['/courses', this.courseCohortId(), 'general', 'interactive', content.id],
+        { queryParams: { sectionId: content.courseSectionId ?? undefined } },
+      );
+      const opened = window.open(this.router.serializeUrl(tree), '_blank', 'noopener,noreferrer');
+      if (!opened) void this.router.navigateByUrl(tree);
       return;
     }
     const previewKind = contentPreviewKindOf(content);
