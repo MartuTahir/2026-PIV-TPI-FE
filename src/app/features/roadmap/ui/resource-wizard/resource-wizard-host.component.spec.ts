@@ -1,0 +1,404 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { Observable, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { I18nPort } from '../../../../core/i18n';
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
+import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
+import type { Activity, Section } from '../../data-access/roadmap/roadmap.models';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { ResourceWizardHostComponent } from './resource-wizard-host.component';
+import type { BatchItemSubmission } from './resource-wizard.batch';
+import { ResourceWizardComponent } from './resource-wizard.component';
+import { emptyResourceDraft, type ResourceDraft } from './resource-wizard.state';
+
+type AddCallback = (created: unknown) => void;
+type AddError = (error: unknown) => void;
+
+const UNIT_ID = 'unit-1';
+
+function node(id: string): Activity {
+  return { id, name: `Nodo ${id}`, type: 'theory', isMandatory: true } as Activity;
+}
+
+const unit: Section = {
+  id: UNIT_ID,
+  name: 'Unidad 1',
+  xpThreshold: 0,
+  order: 1,
+  activities: [node('a'), node('b')],
+};
+
+/** The arguments of the n-th call of a mocked service. */
+function callArgs(spy: { mock: { calls: unknown[][] } }, index: number): unknown[] {
+  return spy.mock.calls[index] ?? [];
+}
+
+function linkDraft(overrides: Partial<ResourceDraft> = {}): ResourceDraft {
+  return {
+    ...emptyResourceDraft(),
+    kind: 'link',
+    title: 'Guía de SQL',
+    linkUrl: 'https://example.com/sql',
+    ...overrides,
+  };
+}
+
+/** One resource of the batch, as the wizard hands it over; the id is the one the wizard gave it. */
+function submission(overrides: Partial<BatchItemSubmission> = {}): BatchItemSubmission {
+  return {
+    id: 1,
+    draft: linkDraft(),
+    availability: { kind: 'always', from: '', to: '' },
+    requirement: { kind: 'order', picked: [] },
+    file: null,
+    ...overrides,
+  };
+}
+
+describe('ResourceWizardHostComponent', () => {
+  let addActivityAt: ReturnType<typeof vi.fn>;
+  let publishContent: ReturnType<typeof vi.fn>;
+  let deleteContent: ReturnType<typeof vi.fn>;
+  let publishPage: ReturnType<typeof vi.fn>;
+  let updateContent: ReturnType<typeof vi.fn>;
+  let show: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    // The store answers as the roadmap does: the node is created and the reload is awaited.
+    addActivityAt = vi.fn((_sectionId: string, _dto: unknown, _pos: unknown, ok: AddCallback) =>
+      ok({ id: 'new-node' }),
+    );
+    publishContent = vi.fn((): Observable<{ id: string }> => of({ id: 'content-1' }));
+    deleteContent = vi.fn(() => of(undefined));
+    publishPage = vi.fn((): Observable<{ id: string }> => of({ id: 'page-1' }));
+    updateContent = vi.fn((): Observable<{ id: string }> => of({ id: 'up-1' }));
+    show = vi.fn();
+
+    const store = {
+      sections: signal([unit]),
+      sectionById: (id: string): Section | undefined => (id === UNIT_ID ? unit : undefined),
+      courseCohortId: (): string => 'cohort-1',
+      addActivityAt,
+      failureMessage: (error: unknown, fallback: string): string =>
+        error instanceof Error ? error.message : fallback,
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [ResourceWizardHostComponent],
+      providers: [
+        provideFakeI18n(),
+        { provide: RoadmapStore, useValue: store },
+        {
+          provide: CourseContentService,
+          useValue: { publish: publishContent, deleteContent, updateContent },
+        },
+        { provide: CourseHtmlPageService, useValue: { publish: publishPage } },
+        { provide: ToastService, useValue: { show } },
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  function create(): ComponentFixture<ResourceWizardHostComponent> {
+    const fixture = TestBed.createComponent(ResourceWizardHostComponent);
+    fixture.componentRef.setInput('unitId', UNIT_ID);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  interface HostHandle {
+    onSubmitted(value: readonly BatchItemSubmission[]): void;
+    requestClose(): void;
+    confirmLeave(): void;
+    errorMessage: () => string;
+    busy: () => boolean;
+    leaveConfirmation: () => boolean;
+  }
+
+  /** Sends one resource as a batch of one, the way the wizard sends a batch. */
+  function submitOne(
+    fixture: ComponentFixture<ResourceWizardHostComponent>,
+    item: BatchItemSubmission,
+  ): void {
+    host(fixture).onSubmitted([item]);
+  }
+
+  /** The protected members are read the way the template reads them. */
+  function host(fixture: ComponentFixture<ResourceWizardHostComponent>): HostHandle {
+    return fixture.componentInstance as unknown as {
+      onSubmitted(value: readonly BatchItemSubmission[]): void;
+      requestClose(): void;
+      confirmLeave(): void;
+      errorMessage: () => string;
+      busy: () => boolean;
+      leaveConfirmation: () => boolean;
+    };
+  }
+
+  it('publishes the link in Courses and adds its reading at the end of the unit, with its rule', () => {
+    const fixture = create();
+    const finished = vi.fn();
+    fixture.componentInstance.finished.subscribe(finished);
+
+    submitOne(fixture, submission());
+
+    expect(publishContent).toHaveBeenCalledWith(
+      'cohort-1',
+      { type: 'LINK', title: 'Guía de SQL', url: 'https://example.com/sql' },
+      undefined,
+    );
+    expect(addActivityAt).toHaveBeenCalledTimes(1);
+    const [sectionId, dto, position, , , rule, options] = callArgs(addActivityAt, 0);
+    expect(sectionId).toBe(UNIT_ID);
+    expect(position).toBe('__end');
+    expect(dto).toMatchObject({
+      name: 'Guía de SQL',
+      type: 'theory',
+      isMandatory: true,
+      contentId: 'content-1',
+      resourceUrl: 'https://example.com/sql',
+    });
+    // «Seguir el orden de la unidad»: the last resource of the unit before the new one.
+    expect(rule).toEqual({ op: 'AND', operands: [{ elementId: 'b' }] });
+    expect(options).toEqual({ silent: true, awaitReload: true });
+    expect(finished).toHaveBeenCalledTimes(1);
+    expect(show).toHaveBeenCalledWith('success', expect.any(String), undefined, 3000);
+  });
+
+  it('publishes an HTML text as a page and a Markdown text as a .md file', () => {
+    const fixture = create();
+
+    submitOne(
+      fixture,
+      submission({
+        draft: linkDraft({
+          kind: 'text',
+          textFormat: 'html',
+          html: '<p>Hola</p><script>x</script>',
+        }),
+      }),
+    );
+    expect(publishPage).toHaveBeenCalledWith(
+      'cohort-1',
+      undefined,
+      'Guía de SQL',
+      expect.not.stringContaining('<script'),
+    );
+
+    submitOne(
+      fixture,
+      submission({
+        draft: linkDraft({ kind: 'text', textFormat: 'markdown', markdown: '# Hola' }),
+      }),
+    );
+    const [, draft] = callArgs(publishContent, 0) as [unknown, { type: string; file: File }];
+    expect(draft.type).toBe('FILE');
+    expect(draft.file.name).toBe('Guía de SQL.md');
+  });
+
+  it('keeps the requirement that was picked and the availability window on the node', () => {
+    const fixture = create();
+
+    submitOne(
+      fixture,
+      submission({
+        availability: { kind: 'range', from: '2026-11-18', to: '2026-11-30' },
+        requirement: { kind: 'pick', picked: ['a'] },
+      }),
+    );
+
+    const [, dto, , , , rule] = callArgs(addActivityAt, 0);
+    expect(rule).toEqual({ op: 'AND', operands: [{ elementId: 'a' }] });
+    expect(dto).toHaveProperty('availableFrom');
+    expect(dto).toHaveProperty('availableUntil');
+  });
+
+  it('shows the error of the content and does not add the node when the upload fails', () => {
+    publishContent.mockReturnValueOnce(throwError(() => new Error('sin cuota')));
+    const fixture = create();
+
+    submitOne(fixture, submission());
+
+    expect(addActivityAt).not.toHaveBeenCalled();
+    expect(host(fixture).errorMessage()).toContain('resourceWizard.errors.contentFailed');
+    expect(host(fixture).busy()).toBe(false);
+  });
+
+  it('retries the node without uploading the content again when only the node failed', () => {
+    addActivityAt.mockImplementationOnce((_s, _d, _p, _ok, error: AddError) =>
+      error(new Error('sin conexión')),
+    );
+    const fixture = create();
+    const finished = vi.fn();
+    fixture.componentInstance.finished.subscribe(finished);
+
+    submitOne(fixture, submission());
+    expect(host(fixture).errorMessage()).toContain('resourceWizard.errors.nodeFailed');
+    expect(finished).not.toHaveBeenCalled();
+
+    submitOne(fixture, submission());
+
+    expect(publishContent).toHaveBeenCalledTimes(1);
+    expect(addActivityAt).toHaveBeenCalledTimes(2);
+    const [, retried] = callArgs(addActivityAt, 1);
+    expect(retried).toMatchObject({ contentId: 'content-1' });
+    expect(finished).toHaveBeenCalledTimes(1);
+    expect(host(fixture).errorMessage()).toBe('');
+  });
+
+  it('uploads again when the teacher changed the content before retrying', () => {
+    addActivityAt.mockImplementationOnce((_s, _d, _p, _ok, error: AddError) =>
+      error(new Error('sin conexión')),
+    );
+    const fixture = create();
+
+    submitOne(fixture, submission());
+    submitOne(fixture, submission({ draft: linkDraft({ linkUrl: 'https://example.com/otra' }) }));
+
+    expect(publishContent).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes at once when nothing was written, and asks first when a try left content behind', () => {
+    const fixture = create();
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+
+    host(fixture).requestClose();
+    expect(closed).toHaveBeenCalledTimes(1);
+
+    addActivityAt.mockImplementationOnce((_s, _d, _p, _ok, error: AddError) =>
+      error(new Error('sin conexión')),
+    );
+    submitOne(fixture, submission());
+    host(fixture).requestClose();
+    expect(host(fixture).leaveConfirmation()).toBe(true);
+    expect(closed).toHaveBeenCalledTimes(1);
+
+    host(fixture).confirmLeave();
+    expect(deleteContent).toHaveBeenCalledWith('content-1', { quiet: true });
+    expect(closed).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps going after a failed resource, names it, and retries only that one', () => {
+    addActivityAt
+      .mockImplementationOnce((_s, _d, _p, ok: AddCallback) => ok({ id: 'n-1' }))
+      .mockImplementationOnce((_s, _d, _p, _ok, error: AddError) =>
+        error(new Error('sin conexión')),
+      );
+    const fixture = create();
+    const finished = vi.fn();
+    const progressed = vi.fn();
+    fixture.componentInstance.finished.subscribe(finished);
+    fixture.componentInstance.progressed.subscribe(progressed);
+    const first = submission({
+      id: 1,
+      draft: linkDraft({ title: 'Uno', linkUrl: 'https://example.com/1' }),
+    });
+    const second = submission({
+      id: 2,
+      draft: linkDraft({ title: 'Dos', linkUrl: 'https://example.com/2' }),
+    });
+    const third = submission({
+      id: 3,
+      draft: linkDraft({ title: 'Tres', linkUrl: 'https://example.com/3' }),
+    });
+
+    host(fixture).onSubmitted([first, second, third]);
+
+    expect(addActivityAt).toHaveBeenCalledTimes(3);
+    expect(finished).not.toHaveBeenCalled();
+    expect(progressed).toHaveBeenCalledTimes(1);
+    expect(host(fixture).errorMessage()).toContain('resourceWizard.errors.partialDone');
+    expect(host(fixture).errorMessage()).toContain('resourceWizard.errors.itemFailed');
+    expect(host(fixture).errorMessage()).toContain('resourceWizard.errors.nodeFailed');
+    const itemErrors = (
+      fixture.componentInstance as unknown as { itemErrors: () => Record<number, string> }
+    ).itemErrors;
+    expect(itemErrors()[2]).toContain('resourceWizard.errors.nodeFailed');
+
+    submitOne(fixture, second);
+
+    expect(publishContent).toHaveBeenCalledTimes(3);
+    expect(addActivityAt).toHaveBeenCalledTimes(4);
+    expect(finished).toHaveBeenCalledTimes(1);
+    expect(host(fixture).errorMessage()).toBe('');
+  });
+
+  it('chains the order of the unit: each resource requires the one added just before it', () => {
+    const original = [...unit.activities];
+    let counter = 0;
+    addActivityAt.mockImplementation((_s, _d, _p, ok: AddCallback) => {
+      counter++;
+      const created = node(`created-${counter}`);
+      unit.activities.push(created);
+      ok({ id: created.id });
+    });
+    try {
+      const fixture = create();
+      host(fixture).onSubmitted([
+        submission({ id: 1, draft: linkDraft({ title: 'Uno' }) }),
+        submission({ id: 2, draft: linkDraft({ title: 'Dos', linkUrl: 'https://example.com/2' }) }),
+      ]);
+
+      expect(callArgs(addActivityAt, 0)[5]).toEqual({ op: 'AND', operands: [{ elementId: 'b' }] });
+      expect(callArgs(addActivityAt, 1)[5]).toEqual({
+        op: 'AND',
+        operands: [{ elementId: 'created-1' }],
+      });
+    } finally {
+      unit.activities.splice(0, unit.activities.length, ...original);
+    }
+  });
+
+  it('adds a file the wizard already uploaded, renamed when the teacher changed its title', () => {
+    const fixture = create();
+    const uploaded = submission({
+      id: 1,
+      draft: { ...emptyResourceDraft(), kind: 'file', title: 'Apunte nuevo', file: null },
+      file: { contentId: 'up-1', title: 'Apunte', rowVersion: 4 },
+    });
+
+    submitOne(fixture, uploaded);
+
+    expect(publishContent).not.toHaveBeenCalled();
+    expect(updateContent).toHaveBeenCalledWith('up-1', { title: 'Apunte nuevo' }, 4);
+    expect(callArgs(addActivityAt, 0)[1]).toMatchObject({
+      contentId: 'up-1',
+      name: 'Apunte nuevo',
+    });
+  });
+
+  it('opens the resource the roadmap refused on its name on step 1, with the name marked', () => {
+    const refused = Object.assign(
+      new Error('El nombre tiene que tener entre 2 y 80 caracteres..'),
+      {
+        fieldErrors: [{ field: 'name', code: 'Size', params: { min: 2, max: 80 } }],
+      },
+    );
+    addActivityAt.mockImplementationOnce((_s, _d, _p, _ok, error: AddError) => error(refused));
+    const i18n = TestBed.inject(I18nPort);
+    const translate = vi.spyOn(i18n, 't');
+    const fixture = create();
+
+    submitOne(fixture, submission({ id: 1, draft: linkDraft({ title: 'a' }) }));
+
+    // The roadmap's text loses its own full stops: the template adds one, never two.
+    expect(translate).toHaveBeenCalledWith('resourceWizard.errors.nodeFailed', {
+      reason: 'El nombre tiene que tener entre 2 y 80 caracteres',
+    });
+    const wizard = fixture.debugElement.query(By.directive(ResourceWizardComponent))
+      .componentInstance as ResourceWizardComponent;
+    expect(wizard.state.step()).toBe(1);
+    expect(wizard.batch.active().id).toBe(1);
+    expect(wizard.state.serverError()).toEqual({
+      field: 'title',
+      message: 'El nombre tiene que tener entre 2 y 80 caracteres.',
+    });
+  });
+});

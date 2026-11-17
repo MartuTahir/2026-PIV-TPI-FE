@@ -377,6 +377,8 @@ export class GithubLinkPageComponent {
   /** Refresh writes claims from /me and would put the gate back if it ran last. */
   private finishOnboarding(): void {
     this.authService.patchOnboardingClaims();
-    void this.router.navigateByUrl('/dashboard');
+    void this.router.navigateByUrl(
+      this.linkRequired() && this.role() === 'STUDENT' ? '/desktop-setup' : '/dashboard',
+    );
   }
 }

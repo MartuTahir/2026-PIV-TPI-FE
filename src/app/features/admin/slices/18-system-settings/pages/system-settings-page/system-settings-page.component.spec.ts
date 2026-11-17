@@ -359,12 +359,7 @@ describe('SystemSettingsPageComponent', () => {
       'trustedDevices',
       'region',
     ]);
-    expect(ids('.groups-wide > fieldset')).toEqual([
-      'formats',
-      'reports',
-      'viewMode',
-      'visualization',
-    ]);
+    expect(ids('.groups-wide > fieldset')).toEqual(['formats', 'reports', 'viewMode']);
     expect(element.querySelector('.summary .preview-brand-name')?.textContent).toContain(
       'Plataforma',
     );
@@ -2009,7 +2004,6 @@ describe('SystemSettingsPageComponent', () => {
         'Ayuda: Formatos',
         'Ayuda: Período de los reportes',
         'Ayuda: Modo de visualización',
-        'Ayuda: Visualización',
       ]);
     });
 
@@ -2031,7 +2025,6 @@ describe('SystemSettingsPageComponent', () => {
         'formats',
         'reports',
         'viewMode',
-        'visualization',
       ]);
 
       for (const group of groups) {
@@ -2065,7 +2058,6 @@ describe('SystemSettingsPageComponent', () => {
       'formats',
       'reports',
       'viewMode',
-      'visualization',
     ];
     const toggle = (key: string): HTMLButtonElement =>
       element.querySelector<HTMLButtonElement>(
@@ -2081,16 +2073,7 @@ describe('SystemSettingsPageComponent', () => {
       const expanded = keys.map(key => toggle(key).getAttribute('aria-expanded'));
 
       // THEN
-      expect(expanded).toEqual([
-        'true',
-        'false',
-        'false',
-        'false',
-        'false',
-        'false',
-        'false',
-        'false',
-      ]);
+      expect(expanded).toEqual(['true', 'false', 'false', 'false', 'false', 'false', 'false']);
     });
 
     it('tells the default view mode and page size under its closed title', () => {
@@ -2422,10 +2405,12 @@ describe('SystemSettingsPageComponent', () => {
   });
 
   describe('default chart type setting (SYS-09)', () => {
-    const chartTypeSelect = (): HTMLSelectElement =>
-      element.querySelector<HTMLSelectElement>(
-        'fieldset[data-settings-group="visualization"] select',
-      )!;
+    const chartTypeSelect = (): HTMLSelectElement => {
+      const selects = element.querySelectorAll<HTMLSelectElement>(
+        'fieldset[data-settings-group="viewMode"] select',
+      );
+      return selects[selects.length - 1];
+    };
     const preview = (): string =>
       (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
 
@@ -2433,11 +2418,7 @@ describe('SystemSettingsPageComponent', () => {
       const viewModeGroup = element.querySelector<HTMLElement>(
         'fieldset[data-settings-group="viewMode"]',
       )!;
-      const visualizationGroup = element.querySelector<HTMLElement>(
-        'fieldset[data-settings-group="visualization"]',
-      )!;
       expect(groupName(viewModeGroup)).toBe('Modo de visualización');
-      expect(groupName(visualizationGroup)).toBe('Visualización');
       expect(chartTypeSelect().value).toBe('donut');
       expect(
         Array.from(chartTypeSelect().options).map(option => ({
@@ -2478,6 +2459,20 @@ describe('SystemSettingsPageComponent', () => {
       expect(chartTypeSelect().value).toBe('donut');
       expect(preview()).toMatch(/Tipo de gráfico predeterminado\s*Torta/);
       expect(element.textContent).toContain('No hay cambios sin guardar.');
+    });
+
+    it('opens viewMode group automatically when backend rejects SYS-09', async () => {
+      choose(chartTypeSelect(), 'bar');
+      vi.spyOn(settings, 'update').mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 400, error: { key: 'SYS-09' } })),
+      );
+
+      await submit();
+
+      const viewModeToggle = element.querySelector<HTMLButtonElement>(
+        'fieldset[data-settings-group="viewMode"] h2 button[aria-expanded]',
+      )!;
+      expect(viewModeToggle.getAttribute('aria-expanded')).toBe('true');
     });
   });
 
