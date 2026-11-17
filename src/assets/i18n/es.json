@@ -29074,7 +29074,7 @@
     "pending": "pendiente",
     "groupDone": "grupo cumplido",
     "missing": "Te falta: {{ rule }}",
-    "missingXp": "Te faltan {{ xp }} XP",
+    "missingXp": "Necesitás {{ xp }} XP más",
     "anotherNode": "otro nodo"
   },
   "unitNodeList": {
@@ -29108,7 +29108,7 @@
     "hiddenMany": "Completá los {{ count }} nodos bloqueantes que no están visibles.",
     "hiddenAlsoOne": "También falta 1 nodo bloqueante que no está visible.",
     "hiddenAlsoMany": "También faltan {{ count }} nodos bloqueantes que no están visibles.",
-    "missingXp": "Te faltan {{ xp }} XP.",
+    "missingXp": "Necesitás {{ xp }} XP más.",
     "goTo": "Ir a {{ name }}",
     "goToInUnit": "Ir a {{ name }} ({{ unit }})",
     "recoveryWaiting": "Solo sin vidas",
@@ -29929,6 +29929,9 @@
     "unitsBadge": "{{ n }} unidades",
     "nodesBadge": "{{ n }} nodos",
     "prereqBadge": "{{ n }} prerrequisitos",
+    "unitsBadgeOne": "1 unidad",
+    "nodesBadgeOne": "1 nodo",
+    "prereqBadgeOne": "1 prerrequisito",
     "roadmapSelect": {
       "label": "Roadmap",
       "primary": "principal"
@@ -30362,7 +30365,7 @@
       "one": "Para entrar completá la unidad: {{ name }}",
       "all": "Para entrar completá las unidades: {{ names }}",
       "any": "Para entrar completá alguna de estas unidades: {{ names }}",
-      "xp": "Para entrar te faltan {{ xp }} XP",
+      "xp": "Para entrar sumá {{ xp }} XP más",
       "oneXp": "Para entrar completá la unidad {{ name }} y sumá {{ xp }} XP más",
       "allXp": "Para entrar completá las unidades {{ names }} y sumá {{ xp }} XP más",
       "anyXp": "Para entrar completá alguna de estas unidades ({{ names }}) y sumá {{ xp }} XP más",

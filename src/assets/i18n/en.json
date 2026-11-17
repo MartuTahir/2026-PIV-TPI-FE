@@ -29929,6 +29929,9 @@
     "unitsBadge": "{{ n }} units",
     "nodesBadge": "{{ n }} nodes",
     "prereqBadge": "{{ n }} prerequisites",
+    "unitsBadgeOne": "1 unit",
+    "nodesBadgeOne": "1 node",
+    "prereqBadgeOne": "1 prerequisite",
     "roadmapSelect": {
       "label": "Roadmap",
       "primary": "primary"
