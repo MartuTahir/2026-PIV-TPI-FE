@@ -78,9 +78,15 @@ describe('ContentIndexingNoticeComponent', () => {
   it('sends a platform problem to support for any kind, never to re-upload', () => {
     for (const resource of [FILE, LINK, REPOSITORY]) {
       const host = render(failed('EMBEDDING_UNAVAILABLE'), resource, LINK_TARGET);
-      expect(host.textContent).toContain('roadmapNodes.indexing.reason.embeddingUnavailable');
-      expect(host.textContent).toContain('roadmapNodes.indexing.action.contactSupport');
-      expect(host.textContent).not.toContain('reupload');
+      // Only the platform reason and the support action: no file reason, which carries the
+      // re-upload fix, and no other action. The test i18n renders each key as its own text.
+      const text = host.textContent ?? '';
+      expect(text.match(/roadmapNodes\.indexing\.reason\.\w+/g)).toEqual([
+        'roadmapNodes.indexing.reason.embeddingUnavailable',
+      ]);
+      expect(text.match(/roadmapNodes\.indexing\.action\.\w+/g)).toEqual([
+        'roadmapNodes.indexing.action.contactSupport',
+      ]);
       expect(host.querySelector('a')).toBeNull();
     }
   });

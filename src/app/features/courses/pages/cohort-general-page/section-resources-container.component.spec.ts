@@ -4,8 +4,6 @@ import { type WritableSignal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
-import { SectionResourceListComponent } from '../../ui/section-resource-list/section-resource-list.component';
-
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
@@ -30,6 +28,7 @@ import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-not
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { RoadmapSectionNodesComponent } from '../../../roadmap/embeds';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
+import { SectionResourceListComponent } from '../../ui/section-resource-list/section-resource-list.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
 const FILE_CONTENT: CourseContent = {
