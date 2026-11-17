@@ -8017,13 +8017,16 @@
       "byTimeMinutes": "Por tempo ({{ minutes }} min)",
       "perExam": "Por tentativas",
       "unspecified": "Não especificado",
-      "summaryShield": "Absorve até {{ n }} falha(s) de teste",
+      "summaryShieldOne": "Absorve até {{ n }} falha de teste",
+      "summaryShieldMany": "Absorve até {{ n }} falhas de teste",
       "summaryBoost": "Multiplicador de {{ target }} x{{ factor }}{{ mode }}",
       "summaryXp": "XP",
       "summaryCoins": "moedas",
       "summaryMinutes": "({{ n }} min)",
-      "summaryAttempts": "({{ n }} tentativas)",
-      "summaryLife": "Restaura +{{ n }} vida(s) do curso",
+      "summaryAttemptsOne": "({{ n }} tentativa)",
+      "summaryAttemptsMany": "({{ n }} tentativas)",
+      "summaryLifeOne": "Restaura +{{ n }} vida para desafios",
+      "summaryLifeMany": "Restaura +{{ n }} vidas para desafios",
       "summaryAiCredits": "Cada compra dá {{ n }} créditos para consultar os tutores de IA",
       "error": {
         "template": "Escolha um template base para continuar.",
@@ -8445,14 +8448,14 @@
         "section": {
           "showcase": "Vitrine",
           "auctions": "Leilões",
-          "goals": "Metas colaborativas",
+          "goals": "Metas coletivas",
           "inventory": "Meu inventário"
         }
       },
       "comingSoon": {
         "auctionsTitle": "Não há leilões abertos neste curso.",
         "auctionsDescription": "Quando seu professor abrir uma, você poderá dar lances com suas moedas aqui.",
-        "goalsTitle": "Ainda não há metas colaborativas.",
+        "goalsTitle": "Ainda não há metas coletivas.",
         "goalsDescription": "São objetivos que os estudantes do curso alcançam em equipe, reunindo suas moedas.",
         "defaultTitle": "Em breve neste curso",
         "defaultDescription": "Esta seção da loja ainda não está disponível."
@@ -9380,7 +9383,7 @@
         "eyebrow": "Loja do curso",
         "aria": "Seções da loja do curso",
         "store": "Catálogo",
-        "goals": "Metas colaborativas",
+        "goals": "Metas coletivas",
         "auctions": "Leilões",
         "movements": "Movimentos",
         "filters": "Filtros",
@@ -9420,7 +9423,7 @@
         "noMatch": "Não há metas com esses filtros",
         "countOne": "1 meta",
         "countMany": "{{ count }} metas",
-        "backToSection": "Voltar para Metas colaborativas",
+        "backToSection": "Voltar para Metas coletivas",
         "status": {
           "ALL": "Todos",
           "OPEN": "Aberto",

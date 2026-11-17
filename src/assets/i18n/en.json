@@ -8017,13 +8017,16 @@
       "byTimeMinutes": "By time ({{ minutes }} min)",
       "perExam": "By attempts",
       "unspecified": "Not specified",
-      "summaryShield": "Absorbs up to {{ n }} test failure(s)",
+      "summaryShieldOne": "Absorbs up to {{ n }} test failure",
+      "summaryShieldMany": "Absorbs up to {{ n }} test failures",
       "summaryBoost": "{{ target }} multiplier x{{ factor }}{{ mode }}",
       "summaryXp": "XP",
       "summaryCoins": "Coin",
       "summaryMinutes": " ({{ n }} min)",
-      "summaryAttempts": " ({{ n }} attempts)",
-      "summaryLife": "Restores +{{ n }} life/lives of the course",
+      "summaryAttemptsOne": " ({{ n }} attempt)",
+      "summaryAttemptsMany": " ({{ n }} attempts)",
+      "summaryLifeOne": "Restores +{{ n }} life for challenges",
+      "summaryLifeMany": "Restores +{{ n }} lives for challenges",
       "summaryAiCredits": "Each purchase gives {{ n }} credits to ask the AI tutors",
       "error": {
         "template": "Choose a base template to continue.",
@@ -8445,14 +8448,14 @@
         "section": {
           "showcase": "Storefront",
           "auctions": "Auctions",
-          "goals": "Collaborative goals",
+          "goals": "Collective goals",
           "inventory": "My inventory"
         }
       },
       "comingSoon": {
         "auctionsTitle": "There are no open auctions in this course.",
         "auctionsDescription": "When your teacher opens one, you will be able to bid your coins here.",
-        "goalsTitle": "There are no collaborative goals yet.",
+        "goalsTitle": "There are no collective goals yet.",
         "goalsDescription": "They are goals learners in a course reach together by pooling their coins.",
         "defaultTitle": "Coming soon to this course",
         "defaultDescription": "This section of the shop is not available yet."

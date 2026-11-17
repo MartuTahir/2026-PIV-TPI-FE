@@ -37,7 +37,7 @@ describe('ManageMarketHeaderComponent', () => {
     expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
       'Catálogo',
       'Subastas',
-      'Metas colaborativas',
+      'Metas colectivas',
       'Cofres',
       'Movimientos',
     ]);
