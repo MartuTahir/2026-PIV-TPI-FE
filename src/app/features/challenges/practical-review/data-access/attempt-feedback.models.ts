@@ -456,6 +456,10 @@ export interface MotorAttemptCriterion {
   contribution?: number | string | null;
   /** Published explanation of the criterion; null when there is none. */
   feedback?: string | null;
+  /** Actionable guidance on how to score higher on this criterion; null when absent. */
+  scoringGuidance?: string | null;
+  /** Language of the stored LLM feedback (`es` | `en` | `pt`); null for deterministic or legacy. */
+  feedbackLanguage?: string | null;
 }
 
 /** Revision of a rectified academic result. */

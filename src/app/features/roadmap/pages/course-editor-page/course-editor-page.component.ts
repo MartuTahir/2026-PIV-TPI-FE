@@ -14,6 +14,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { injectCourseName } from '../../data-access/course-name';
+import { countableActivityCountOf } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapCourseStatusComponent } from '../../embeds/course-status/roadmap-course-status.component';
 import { CourseChestSettingsComponent } from '../../ui/course-chest-settings/course-chest-settings.component';
@@ -101,7 +102,7 @@ export class CourseEditorPageComponent {
     const sections = this.store.sections();
     return {
       sections: sections.length,
-      nodes: sections.reduce((n, s) => n + s.activities.length, 0),
+      nodes: countableActivityCountOf(sections),
       prerequisites: this.store.connections().length,
     };
   });

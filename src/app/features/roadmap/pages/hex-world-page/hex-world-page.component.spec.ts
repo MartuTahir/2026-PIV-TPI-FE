@@ -1,5 +1,7 @@
 import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
 import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
+import { AttemptEconomicBreakdownService } from '../../../challenges/data-access/attempt-economic-breakdown.service';
+import type { AttemptEconomicBreakdownState } from '../../../challenges/data-access/attempt-economic-breakdown.models';
 import { Injectable, Type, computed, signal } from '@angular/core';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -30,6 +32,7 @@ import type {
   Roadmap,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
+import { countableActivityCountOf } from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
@@ -122,6 +125,14 @@ async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageCom
             }),
         },
       },
+      {
+        provide: AttemptEconomicBreakdownService,
+        useValue: {
+          resolve: vi.fn(() =>
+            of({ kind: 'unavailable', reason: 'not-found', retryable: true } as const),
+          ),
+        },
+      },
       provideSpanishI18n(),
       provideRouter([]),
       { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
@@ -186,6 +197,26 @@ describe('PlayComponent', () => {
     localStorage.clear();
     sessionStorage.clear();
   });
+
+  it.each(['light', 'dark'])(
+    'keeps building and Menu surfaces on the %s app theme',
+    async theme => {
+      const documentRoot = document.documentElement;
+      const previous = documentRoot.dataset['theme'];
+      documentRoot.dataset['theme'] = theme;
+      try {
+        const fixture = await mountWorldForFeedback();
+        const root = html(fixture).querySelector<HTMLElement>('.hex')!;
+        expect(root.dataset['theme']).toBeUndefined();
+        expect(root.classList.contains('rm-dark')).toBe(false);
+        expect(root.querySelector('.node-menu-surface.rm-dark')).toBeNull();
+        expect(documentRoot.dataset['theme']).toBe(theme);
+      } finally {
+        if (previous === undefined) delete documentRoot.dataset['theme'];
+        else documentRoot.dataset['theme'] = previous;
+      }
+    },
+  );
 
   it('allows a challenge while its content chests remain unread', async () => {
     const fixture = await mountWorldForFeedback();
@@ -2178,6 +2209,10 @@ describe('PlayComponent', () => {
         }
       }
       const fixture = await openSection('u1', ChangedRule);
+      // The store opens with the roadmap the world already looked up, so the progress read only
+      // starts then: one more round lets it answer.
+      fixture.detectChanges();
+      await settle();
       const component = fixture.componentInstance;
       const store = TestBed.inject(RoadmapStore);
 
@@ -2482,7 +2517,7 @@ describe('PlayComponent', () => {
       expect(progress?.previousElementSibling?.classList).toContain('hud-contents-head');
       expect(progress?.firstElementChild?.tagName.toLowerCase()).toBe('generic-progress');
       expect(progress?.lastElementChild?.textContent?.trim()).toBe(
-        `0/${roadmapSeed().sections[0].activities.length} nodos`,
+        `0/${countableActivityCountOf([roadmapSeed().sections[0]])} nodos`,
       );
       expect(progress?.textContent).not.toContain('%');
       // The bar carries no visible label: the count under it already says what it measures.
@@ -2735,7 +2770,9 @@ describe('PlayComponent', () => {
       ]);
       // A locked zone says so and why, with no way in
       expect(nav?.textContent).toContain('Cueva (cerrada)');
-      expect(nav?.querySelector('button')?.disabled).toBe(true);
+      const locked = nav?.querySelector<HTMLButtonElement>('button.hud-zone-link');
+      expect(locked).toBeTruthy();
+      expect(locked?.disabled).toBe(true);
     });
 
     it('links a zone back to the section that holds it and to its own zones (HU-58)', async () => {
@@ -2747,6 +2784,7 @@ describe('PlayComponent', () => {
         `/roadmap/play/${COURSE_SEED_ID}/u1`,
         `/roadmap/play/${COURSE_SEED_ID}/zone-a1`,
       ]);
+      expect(links[0].classList.contains('hud-zone-link')).toBe(true);
       expect(links[0].textContent).toContain(`Volver a ${roadmapSeed().sections[0].name}`);
     });
 
@@ -4260,6 +4298,165 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       fixture.destroy();
     });
 
+    it('uses Motor lives and item charges without legacy life-outcome or Accounting reads', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: 'tower-1',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 82,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        }),
+      );
+      const breakdown: AttemptEconomicBreakdownState = {
+        kind: 'parsed',
+        breakdown: {
+          attemptId: 'attempt-1',
+          source: 'ACCOUNTING',
+          resultRevision: 1,
+          settlementStatus: 'SETTLED',
+          reversed: false,
+          lives: { status: 'UNKNOWN', netLifeDelta: null, lifeReason: null },
+          coins: { status: 'CONFIRMED', netAmount: 0 },
+          items: {
+            status: 'CONFIRMED',
+            summary: [
+              {
+                itemInstanceId: 'shield-1',
+                itemName: 'Escudo',
+                itemType: 'SHIELD',
+                itemEffect: 'ABSORB_FAILURE',
+                iconShape: 2,
+                iconVariant: null,
+                netChargesSpent: 1,
+                remainingUsesAfter: 2,
+                maxCharges: 3,
+              },
+            ],
+            entries: [],
+          },
+          accountNow: null,
+        },
+      };
+      vi.spyOn(TestBed.inject(AttemptEconomicBreakdownService), 'resolve').mockReturnValue(
+        of(breakdown),
+      );
+      const lifeRead = vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve');
+      const feedback = TestBed.inject(NodeFeedbackService);
+      const settledSummary = vi.spyOn(feedback, 'settledSummary');
+      vi.spyOn(feedback, 'summary').mockReturnValue(
+        of({ feedbackState: 'AVAILABLE', summaryItems: [] }),
+      );
+
+      await comp.viewFeedback(tower, 'attempt-1');
+
+      expect(lifeRead).not.toHaveBeenCalled();
+      expect(settledSummary).not.toHaveBeenCalled();
+      expect(comp.feedback()?.status).toBe('ready');
+      const internal = comp as unknown as { feedbackItems(): readonly unknown[] };
+      expect(internal.feedbackItems()).toEqual([
+        expect.objectContaining({
+          id: 'shield-1',
+          used: true,
+          remainingUses: 2,
+          maxCharges: 3,
+          name: 'Escudo',
+        }),
+      ]);
+      fixture.destroy();
+    });
+
+    it('keeps feedback loading while Motor reports pending closure or lives', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: 'tower-1',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 82,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        }),
+      );
+      vi.spyOn(TestBed.inject(AttemptEconomicBreakdownService), 'resolve').mockReturnValue(
+        of({
+          kind: 'parsed',
+          breakdown: {
+            attemptId: 'attempt-1',
+            source: 'PENDING_CLOSURE',
+            resultRevision: null,
+            settlementStatus: null,
+            reversed: null,
+            lives: { status: 'PENDING', netLifeDelta: null, lifeReason: null },
+            coins: { status: 'PENDING', netAmount: null },
+            items: { status: 'PENDING', summary: null, entries: null },
+            accountNow: null,
+          },
+        }),
+      );
+
+      await comp.viewFeedback(tower);
+
+      expect(comp.feedback()?.status).toBe('loading');
+      comp.closeFeedback();
+      fixture.destroy();
+    });
+
+    it('shows the recoverable error when Motor reports an unavailable breakdown', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: 'tower-1',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 82,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        }),
+      );
+      vi.spyOn(TestBed.inject(AttemptEconomicBreakdownService), 'resolve').mockReturnValue(
+        of({
+          kind: 'parsed',
+          breakdown: {
+            attemptId: 'attempt-1',
+            source: 'UNAVAILABLE',
+            resultRevision: null,
+            settlementStatus: null,
+            reversed: null,
+            lives: null,
+            coins: null,
+            items: null,
+            accountNow: null,
+          },
+        }),
+      );
+
+      await comp.viewFeedback(tower);
+
+      expect(comp.feedback()?.status).toBe('error');
+      fixture.destroy();
+    });
+
     it('recaps the items of the attempt just finished, not the counted one, and shows the grade of the counted one', async () => {
       const fixture = await mountWorldForFeedback();
       const comp = fixture.componentInstance;
@@ -4644,6 +4841,21 @@ describe('HexWorldPageComponent — unit lookup failures (audit ERR-303, ERR-304
 
     expect(comp.missing()).toBe(true);
     expect(comp.lookupFailed()).toBe(false);
+  });
+
+  it('shows not found for a malformed section id (400), with a way back to the archipelago', async () => {
+    const { comp, root } = await open(COURSE_SEED_ID, 'not-a-uuid', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('bad request'), { status: 400 })),
+      );
+    });
+
+    expect(comp.missing()).toBe(true);
+    expect(comp.lookupFailed()).toBe(false);
+    expect(root.textContent).toContain('Mundo no encontrado');
+    expect(root.querySelector('generic-empty-state a')?.textContent).toContain(
+      'Volver al archipiélago',
+    );
   });
 
   it('says the lookup failed when the course list cannot be read and the unit is not in the route course', async () => {

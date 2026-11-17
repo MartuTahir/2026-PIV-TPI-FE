@@ -23,13 +23,13 @@ import { Router } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericCheckbox,
   GenericCoinCounter,
   GenericConfirmModal,
   GenericDataList,
   type GenericDataItem,
   GenericDateTimeField,
-  GenericIcon,
   type GenericIconName,
   GenericIconPicker,
   type GenericIconPickerOption,
@@ -125,6 +125,7 @@ import { elementFitHeight } from '../../../challenges/theoretical-challenges/ui/
 import { ChallengeDefinitionCardComponent } from '../../../challenges/ui/challenge-definition-card/challenge-definition-card.component';
 import { ChallengeRulesCardComponent } from '../../../challenges/ui/challenge-rules-card/challenge-rules-card.component';
 import { ComposeQuizPageComponent } from '../../../challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component';
+import { theoryItemTypeLabel } from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
 import {
   CREATED_CHALLENGE_STATE_KEY,
   type ChallengeAuthoringContext,
@@ -212,6 +213,15 @@ import {
 import type { EditorResult } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { ICON_KEY_LABEL } from '../../ui/labels';
+import { StickyActionsDirective } from '../../../../core/ui/sticky-actions/sticky-actions.directive';
+import {
+  countQuestionTypes,
+  formatReviewPoints,
+  questionTypeTone,
+  reviewContentStatus,
+  reviewRuleRows,
+  reviewTimeLimit,
+} from './challenge-review-summary';
 
 /**
  * Steps of the page, in order: the challenge, its rules, its place in the course, its content and
@@ -341,9 +351,11 @@ interface ReviewStat {
   readonly label: string;
   readonly value: number;
   readonly of?: string;
-  /** A line icon of the kit, coloured by `tone`: what passing, a retry and XP look like. */
+  /**
+   * A line icon of the kit: what passing, a retry and XP look like. It keeps the kit's colour: the
+   * stat's `tone` paints the value, and a red «0» retries would read as an error.
+   */
   readonly icon: GenericIconName;
-  readonly tone: 'pass' | 'retry' | 'xp';
 }
 
 /** A kind of store item the challenge allows, drawn with its sprite. */
@@ -386,6 +398,7 @@ const NOTHING_SAVED: Progress = {
   selector: 'app-challenge-node-create-page',
   standalone: true,
   imports: [
+    StickyActionsDirective,
     AllowedItemsPickerComponent,
     ErrorStateComponent,
     ChallengeDefinitionCardComponent,
@@ -393,12 +406,12 @@ const NOTHING_SAVED: Progress = {
     ComposeQuizPageComponent,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericCheckbox,
     GenericCoinCounter,
     GenericConfirmModal,
     GenericDataList,
     GenericDateTimeField,
-    GenericIcon,
     GenericIconPicker,
     GenericIconPickerPreview,
     GenericPageLoading,
@@ -1299,23 +1312,50 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.contentState() !== 'unsaved'
     );
   });
-  /** What the review says about the content, with the figures of a configured quiz. */
+  /**
+   * What the review says about the content: its state and the figures of a configured quiz. A quiz
+   * that draws says how many each student gets, so the review does not read as a fixed quiz.
+   */
   readonly reviewContent = computed(() => {
     this.i18n.lang();
-    const state = this.contentState();
     const composer = this.composer();
-    // A quiz that draws says how many each student gets, so the review does not read as a fixed quiz.
-    if (state === 'configured' && composer?.randomDraw()) {
-      return this.i18n.t('challengeNodeCreate.review.content.configuredDraw', {
-        draw: composer.drawAmount(),
-        count: this.quizQuestionCount(),
-        total: composer.totalLabel(),
-      });
-    }
-    return this.i18n.t('challengeNodeCreate.review.content.' + state, {
+    // Within the rounding tolerance the quiz is worth the full score, as the composer shows it.
+    const cents = composer
+      ? composer.sumWithinTolerance()
+        ? composer.fullScore()
+        : composer.totalCents()
+      : 0;
+    return reviewContentStatus((key, params) => this.i18n.t(key, params), {
+      state: this.contentState(),
       count: this.quizQuestionCount(),
-      total: composer?.totalLabel() ?? '',
+      draw: composer?.randomDraw() ? composer.drawAmount() : null,
+      total: formatReviewPoints(cents, this.i18n.locale()),
     });
+  });
+  /** The kinds of question of the quiz, with how many of each, the most used first, each in its colour. */
+  readonly reviewQuestionTypes = computed(() => {
+    this.i18n.lang();
+    const selection = this.composer()?.selected() ?? [];
+    return countQuestionTypes(selection).map(({ type, count }) => ({
+      label: this.i18n.t('challengeNodeCreate.review.quiz.questionType', {
+        type: theoryItemTypeLabel(this.i18n, type),
+        count,
+      }),
+      tone: questionTypeTone(type),
+    }));
+  });
+  /** How the student moves through the quiz and whether the correction is shown at the end. */
+  readonly reviewQuizMode = computed(() => {
+    this.i18n.lang();
+    const composer = this.composer();
+    if (!composer) return [];
+    const key = 'challengeNodeCreate.review.quiz.';
+    return [
+      this.i18n.t(
+        key + (composer.navigation() === 'FREE' ? 'navigationFree' : 'navigationForward'),
+      ),
+      this.i18n.t(key + (composer.showCorrection() ? 'correctionShown' : 'correctionHidden')),
+    ];
   });
 
   // ---- 4b. A practical challenge: its modality and technologies, then generated in its editor.
@@ -1650,6 +1690,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private awaitingContent = false;
 
   // ---- 5. Review: the node as students will meet it, then what the challenge and the node keep.
+  /**
+   * Whether the review banner names the node: only when the page title does not, as on an edited
+   * node, whose title is «Editar nodo». A new one is named once, by the page title.
+   */
+  readonly reviewShowsName = computed(
+    () => this.nodeName() !== '' && this.pageTitle() !== this.nodeName(),
+  );
   readonly reviewTypeLabel = computed(() => {
     this.i18n.lang();
     return this.i18n.t('teacherCatalog.types.' + (this.existing()?.type ?? this.form.type()));
@@ -1673,19 +1720,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         value: Number(this.form.approvalThreshold()),
         of: `/ ${settings.maxScore}`,
         icon: 'check',
-        tone: 'pass',
       },
       {
         label: t('challengeNodeCreate.review.retries'),
         value: Number(this.form.retries()),
         icon: 'heart',
-        tone: 'retry',
       },
       {
         label: t('challengeNodeCreate.review.statXp'),
         value: settings.xp ?? this.defaultXp(),
         icon: 'star',
-        tone: 'xp',
       },
     ];
   });
@@ -1713,15 +1757,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             },
           ]
         : [];
+    // A new challenge tells its grading rules here; an existing one lists them in its own scope list.
+    const retries = Number.parseInt(this.form.retries(), 10);
+    const rules =
+      this.source() === 'new' && !this.nodeId()
+        ? reviewRuleRows(settings, Number.isNaN(retries) ? null : retries, t)
+        : [];
     return [
       ...practical,
-      {
-        label: t('challengeNodeCreate.review.timeLimit'),
-        value: settings.timeLimitMinutes
-          ? t('challengeNodeCreate.review.minutes', { count: settings.timeLimitMinutes })
-          : t('challengeNodeCreate.review.noLimit'),
-      },
+      { label: t('challengeNodeCreate.review.timeLimit'), value: reviewTimeLimit(settings, t) },
       { key: 'ai', label: t('challengeNodeCreate.review.ai'), value: '-' },
+      ...rules,
       // A row of its own, so its items sit side by side and every column keeps its alignment.
       { key: 'items', label: t('challengeNodeCreate.review.items'), value: '-', wide: true },
     ];
@@ -2850,12 +2896,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       { ...editedNodeFromEditor(result, current), replaceBoundaries: true },
       result,
       () => {
-        if (this.source() === 'replacement' || changedChallenge || generalSaved) {
+        if (this.source() === 'replacement' || changedChallenge) {
           this.finishEditedNode();
-        } else if (this.generalEdited()) {
+        } else if (this.generalEdited() && !generalSaved) {
           this.saveEditedChallenge();
         } else {
-          this.finishEditedNode();
+          // The quiz is saved on its own: editing only questions never opens the general rules.
+          this.saveEditedQuiz();
         }
       },
       error =>
@@ -2955,13 +3002,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     const composer = this.composer();
-    if (composer && composer.editLoad() !== 'ready') {
-      this.fail(this.i18n.t('challengeNodeCreate.errors.contentFailed'));
-      this.show('content');
-      return;
-    }
+    // Nothing to write leaves at once, also when the quiz could not load (a node of someone else's challenge).
     if (this.form.type() !== 'THEORETICAL' || !composer?.hasUnsavedComposition()) {
       this.finishEditedNode();
+      return;
+    }
+    if (composer.editLoad() !== 'ready') {
+      this.fail(this.i18n.t('challengeNodeCreate.errors.contentFailed'));
+      this.show('content');
       return;
     }
     this.awaitingContent = true;

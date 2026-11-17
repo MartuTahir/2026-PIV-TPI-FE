@@ -4,7 +4,6 @@ import { GenericBadge, GenericCallout } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 import { SuggestionView } from '../../data-access/correction-suggestion.rules';
-import { GradeScale } from '../../data-access/grade-scale';
 
 type RubricView = Extract<SuggestionView, { kind: 'rubric' }>;
 type TermsView = Extract<SuggestionView, { kind: 'terms' }>;
@@ -53,9 +52,7 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
             }}
           </generic-badge>
           <strong>
-            {{
-              'manualCorrection.suggestion.points' | t: { points: rubric.points, scale: scale() }
-            }}
+            {{ 'manualCorrection.suggestion.points' | t: { points: rubric.points, scale: max() } }}
           </strong>
         </p>
         @if (rubric.justification) {
@@ -98,7 +95,7 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
               <p class="penalties-line">
                 {{
                   'manualCorrection.suggestion.penalties.rubricPoints'
-                    | t: { points: rubricPoints, scale: scale() }
+                    | t: { points: rubricPoints, scale: max() }
                 }}
               </p>
             }
@@ -130,7 +127,7 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
               <strong>
                 {{
                   'manualCorrection.suggestion.penalties.final'
-                    | t: { points: rubric.points, scale: scale() }
+                    | t: { points: rubric.points, scale: max() }
                 }}
               </strong>
             </p>
@@ -160,7 +157,7 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
             }}
           </generic-badge>
           <strong>
-            {{ 'manualCorrection.suggestion.points' | t: { points: terms.points, scale: scale() } }}
+            {{ 'manualCorrection.suggestion.points' | t: { points: terms.points, scale: max() } }}
           </strong>
         </p>
         @if (terms.matchedTerms.length > 0) {
@@ -205,8 +202,11 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
 export class CorrectionSuggestionComponent {
   /** What the professor sees of the suggestion. */
   readonly view = input.required<SuggestionView>();
-  /** The scale the professor reads grades in: the suggested points are already on it. */
-  readonly scale = input.required<GradeScale>();
+  /**
+   * The maximum of the question, already written in the content's scale (e.g. "50,00"). The
+   * suggested points are in the same unit, so every "X / Y" here divides by it, not by the scale.
+   */
+  readonly max = input.required<string>();
   /** Whether the answer seems to carry instructions for a model. */
   readonly suspect = input(false);
 

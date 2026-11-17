@@ -151,6 +151,16 @@ describe('TheoryItemFormComponent', () => {
     expect(component.validationError()).not.toBeNull();
   });
 
+  it('reads the points of a blank with a decimal comma: 33,33 and 66,67 add up to 100', () => {
+    const { component } = render('CLOZE');
+    fillJavaCloze(component);
+    component.updateClozeBlank(0, { points: '33,33' });
+    component.updateClozeBlank(1, { points: '66,67' });
+
+    expect(component.validationError() ?? '').not.toContain('Los espacios suman');
+    expect(component.validationError() ?? '').not.toContain('cantidad de puntos');
+  });
+
   it('rejects blanks whose points do not add up to 100', () => {
     const { component } = render('CLOZE');
     fillJavaCloze(component);

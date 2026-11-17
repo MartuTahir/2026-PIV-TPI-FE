@@ -278,10 +278,12 @@
 /* Short written notice on the same line as the name: it takes no extra height and no tooltip. */
 .availability-chip {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-1);
+  width: fit-content;
   min-width: 0;
   max-width: 100%;
+  box-sizing: border-box;
   padding: 0 var(--space-2);
   border: var(--border-width) solid color-mix(in srgb, var(--tpi-primary) 38%, transparent);
   border-radius: var(--radius-pill);
@@ -290,12 +292,14 @@
   font-size: var(--fs-micro);
   font-weight: 700;
   line-height: 1.5;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .availability-chip > span:not(.visually-hidden) {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .availability-chip-gold {

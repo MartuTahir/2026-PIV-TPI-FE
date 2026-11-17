@@ -2075,6 +2075,137 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(panel.byokBusy()).toBe(false);
     });
 
+    it('showsTheRetentionHostAndAcceptanceOfAModelOfAnyProvider', () => {
+      const host = render();
+      resources['byok'].value.set([
+        {
+          deploymentId: 'g1',
+          provider: 'api-groq-com',
+          providerLabel: 'Groq',
+          host: 'api.groq.com',
+          modelId: 'llama',
+          displayName: 'llama',
+          tutorEnabled: true,
+          codeAgentEnabled: false,
+          retentionClass: 'UNKNOWN',
+          acceptedForAssistedLevels: false,
+          acceptedBy: null,
+          acceptedAt: null,
+          probeMode: 'MODELS',
+        },
+      ]);
+      fixture.detectChanges();
+
+      const row = host.querySelector('app-byok-model-row')?.textContent ?? '';
+      expect(row).toContain('Groq');
+      expect(row).toContain('api.groq.com');
+      expect(row).toContain('El proveedor Groq no documenta');
+      expect(host.querySelector('.byok')?.textContent).toContain(
+        'La retención dice si el proveedor',
+      );
+    });
+
+    it('sendsOnlyTheChangedRetentionAcceptanceAndProbeMode', () => {
+      render();
+      resources['byok'].value.set([
+        {
+          deploymentId: 'g1',
+          provider: 'api-groq-com',
+          modelId: 'llama',
+          displayName: 'llama',
+          tutorEnabled: true,
+          codeAgentEnabled: false,
+          retentionClass: 'UNKNOWN',
+          acceptedForAssistedLevels: false,
+          probeMode: 'MODELS',
+        },
+      ]);
+      fixture.detectChanges();
+      expect(panel.byokDirty()).toBe(false);
+
+      panel.updateByok('g1', { acceptedForAssistedLevels: true });
+      panel.updateByok('g1', { probeMode: 'CHAT_1_TOKEN' });
+      expect(panel.byokDirty()).toBe(true);
+      panel.saveByok();
+
+      expect(byokApi['save']).toHaveBeenCalledWith({
+        models: [
+          {
+            deploymentId: 'g1',
+            tutorEnabled: true,
+            codeAgentEnabled: false,
+            acceptedForAssistedLevels: true,
+            probeMode: 'CHAT_1_TOKEN',
+          },
+        ],
+      });
+    });
+
+    it('tellsAnInvalidValueWhenTheBackendAnswers422', () => {
+      render();
+      byokApi['save'].mockReturnValue(throwError(() => problem(422)));
+      panel.toggleByok('b1', 'tutorEnabled', true);
+      panel.saveByok();
+
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Algún valor no es válido'));
+    });
+
+    it('explainsWhatToDoWhenNoModelCanBeOffered_insteadOfHidingTheSection', () => {
+      const host = render();
+      resources['byok'].value.set([]);
+      fixture.detectChanges();
+
+      expect(host.textContent).toContain('Modelos habilitados para keys de alumnos');
+      expect(host.querySelector('.byok-empty')?.textContent).toContain(
+        'Todavía no hay modelos para ofrecer a los alumnos',
+      );
+      expect(host.querySelector('.byok-empty a')?.getAttribute('href')).toBe(
+        '/admin/llm/providers',
+      );
+    });
+
+    it('showsAReadingStateWhileTheFirstReadIsInFlight', () => {
+      const host = render();
+      resources['byok'].value.set(undefined);
+      resources['byok'].isLoading.set(true);
+      fixture.detectChanges();
+
+      expect(host.querySelector('#byok-title')).not.toBeNull();
+      expect(host.querySelector('.byok-empty')).toBeNull();
+      expect(host.querySelector('.byok')?.getAttribute('aria-busy')).toBe('true');
+    });
+
+    it('aFailedByokReadSaysSo_andOffersToReadItAgain', () => {
+      const host = render();
+      resources['byok'].error.set(problem(503));
+      resources['byok'].value.set(undefined);
+      fixture.detectChanges();
+
+      const callout = host.querySelector('.byok-error');
+      expect(callout?.textContent).toContain('No pudimos cargar los modelos habilitados');
+      expect(host.querySelector('.byok-empty')).toBeNull();
+      const retry = Array.from(callout?.querySelectorAll('button') ?? []).find(button =>
+        button.textContent?.includes('Reintentar'),
+      );
+      retry?.click();
+      expect(resources['byok'].reload).toHaveBeenCalled();
+    });
+
+    it('withoutTheCatalogWriteCode_theMarksAndTheSaveAreDisabledAndTheScreenSaysWhy', () => {
+      canWriteCatalog = false;
+      const host = render();
+      canWriteCatalog = true;
+
+      expect(panel.canWriteCatalog()).toBe(false);
+      expect(host.querySelector('.read-only')?.textContent).toContain('llm.catalog.write');
+
+      panel.toggleByok('b1', 'tutorEnabled', true);
+      panel.saveByok();
+      expect(byokApi['save']).not.toHaveBeenCalled();
+      panel.setMode('TUTOR', 'OFF');
+      expect(modesApi['setMode']).not.toHaveBeenCalled();
+    });
+
     it('theByokSectionIsNotShownInACourse', () => {
       const host = render(COURSE);
       expect(host.textContent).not.toContain('Modelos habilitados para keys de alumnos');

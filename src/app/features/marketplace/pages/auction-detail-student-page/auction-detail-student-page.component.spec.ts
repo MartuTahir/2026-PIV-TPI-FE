@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { MockInstance, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nPort } from '../../../../core/i18n';
 import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
@@ -12,6 +12,7 @@ import { GenericConfirmModal } from '@2026-p4-fe/ui';
 import { ToastService } from '../../../../core/services/toast.service';
 import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
+import { AUCTION_DETAIL_POLL_MS } from '../../data-access/auction-live-refresh';
 import {
   AuctionBidResponse,
   AuctionBidWithdrawalResponse,
@@ -1045,6 +1046,88 @@ describe('AuctionDetailStudentPageComponent', () => {
         'marketplace.studentAuctions.bidErrorTitle',
         'marketplace.studentAuctions.bidErrorDetail',
       );
+    });
+  });
+
+  describe('background refresh', () => {
+    /** Opens the auction under fake timers, so its poll ticks when the test moves the clock. */
+    const openPolling = (auctionId: string): void => {
+      vi.useFakeTimers();
+      auctionResource.value.set(auctions.find(auction => auction.id === auctionId));
+      fixture = TestBed.createComponent(AuctionDetailStudentPageComponent);
+      fixture.componentRef.setInput('courseId', 'course-prog4');
+      fixture.componentRef.setInput('auctionId', auctionId);
+      fixture.detectChanges();
+    };
+
+    afterEach(() => {
+      vi.useRealTimers();
+      rankingResource.isLoading.set(false);
+    });
+
+    it('reads the auction, its ranking and the own bid again on every tick', () => {
+      openPolling('auc-1');
+      const getOwnBid = vi.spyOn(mockAuctionService, 'getOwnBid');
+      getOwnBid.mockClear();
+      auctionResource.reload.mockClear();
+      rankingResource.reload.mockClear();
+
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+
+      expect(auctionResource.reload).toHaveBeenCalledTimes(1);
+      expect(rankingResource.reload).toHaveBeenCalledTimes(1);
+      expect(getOwnBid).toHaveBeenCalledTimes(1);
+      expect(getOwnBid).toHaveBeenLastCalledWith('course-prog4', 'auc-1');
+    });
+
+    it('skips a tick while the auction or the ranking is still being read', () => {
+      openPolling('auc-1');
+      auctionResource.reload.mockClear();
+
+      auctionResource.isLoading.set(true);
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+      auctionResource.isLoading.set(false);
+      rankingResource.isLoading.set(true);
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+
+      expect(auctionResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('stops reading an auction that no longer changes, and keeps reading one being settled', () => {
+      openPolling('auc-1');
+      const getOwnBid = vi.spyOn(mockAuctionService, 'getOwnBid');
+
+      for (const status of [
+        'CANCELLED',
+        'MARKED_DESERTED',
+        'CLOSED',
+        'FAILED_SETTLEMENT',
+      ] as const) {
+        auctionResource.value.set({ ...auctions[0], status });
+        auctionResource.reload.mockClear();
+        rankingResource.reload.mockClear();
+        getOwnBid.mockClear();
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        expect(auctionResource.reload).not.toHaveBeenCalled();
+        expect(rankingResource.reload).not.toHaveBeenCalled();
+        expect(getOwnBid).not.toHaveBeenCalled();
+      }
+
+      auctionResource.value.set({ ...auctions[0], status: 'EVALUATING_WINNER' });
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+      expect(auctionResource.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps quiet when the background read of the own bid fails', () => {
+      openPolling('auc-1');
+      vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      mockToast.error.mockClear();
+
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+
+      expect(mockToast.error).not.toHaveBeenCalled();
     });
   });
 
