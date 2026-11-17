@@ -4341,6 +4341,10 @@
           "unexplained": {
             "label": "Unexplained",
             "help": "A large block that no recorded paste explains. It may come from autocomplete, formatting or a tool."
+          },
+          "agentApplied": {
+            "label": "Applied by the agent",
+            "help": "Text an AI agent edit added, accepted by the student. Nobody typed or pasted it."
           }
         },
         "columns": {
