@@ -98,6 +98,7 @@ describe('CourseAiModelsComponent', () => {
       'MODERATOR',
       'EVALUATOR',
       'GENERATOR',
+      'PRACTICAL_GRADER',
     ]);
   });
 
@@ -124,6 +125,7 @@ describe('CourseAiModelsComponent', () => {
       'MODERATOR',
       'EVALUATOR',
       'GENERATOR',
+      'PRACTICAL_GRADER',
     ]);
   });
 
@@ -157,6 +159,7 @@ describe('CourseAiModelsComponent', () => {
       'TUTOR',
       'EVALUATOR',
       'GENERATOR',
+      'PRACTICAL_GRADER',
     ]);
     expect(document.activeElement).toBe(host().querySelector('[data-item="TUTOR"] .card-handle'));
     expect(localStorage.getItem('tpi.order.courses.aiModels')).toContain('MODERATOR');
