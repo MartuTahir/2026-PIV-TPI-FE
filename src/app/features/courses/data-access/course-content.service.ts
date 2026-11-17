@@ -28,6 +28,7 @@ import {
   CourseContentDraft,
   CreateCourseContentRequest,
   ReplaceCourseContentRequest,
+  UpdateCourseContentRequest,
   mimeTypeFor,
 } from './course-content.models';
 import { RepositoryFile, RepositoryFolder } from './repository-browser.models';
@@ -44,6 +45,8 @@ const QUIET = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
  * - GET    /course/course-sections/{courseSectionId}/contents
  * - POST   /course/course-cohorts/{courseCohortId}/contents
  * - POST   /course/course-contents/{courseContentId}/confirm
+ * - GET    /course/course-contents/{courseContentId}
+ * - PATCH  /course/course-contents/{courseContentId}
  * - POST   /course/course-contents/{courseContentId}/replace
  * - GET    /course/course-contents/{courseContentId}/download-url
  * - DELETE /course/course-contents/{courseContentId}
@@ -362,6 +365,30 @@ export class CourseContentService {
           event.stage === 'done',
       ),
       map(event => event.content),
+    );
+  }
+
+  /** Reads one content with its description and current revision. */
+  getContent(courseContentId: string): Observable<CourseContent> {
+    return this.httpService.get<CourseContent>(`/course/course-contents/${courseContentId}`, {
+      context: QUIET(),
+    });
+  }
+
+  /**
+   * Changes the title and the description of a content without replacing it, so its id and the
+   * reading nodes that use it stay as they are. The revision read with {@link getContent} travels
+   * as a quoted `If-Match`; a 409 means someone else saved first.
+   */
+  updateContent(
+    courseContentId: string,
+    request: UpdateCourseContentRequest,
+    rowVersion: number,
+  ): Observable<CourseContent> {
+    return this.httpService.patch<CourseContent, UpdateCourseContentRequest>(
+      `/course/course-contents/${courseContentId}`,
+      request,
+      { headers: { 'If-Match': `"${rowVersion}"` }, context: QUIET() },
     );
   }
 
