@@ -206,6 +206,53 @@ export const ARGENTINA_UTC_OFFSET = '-03:00';
 
 const ISO_DATE_PREFIX_REGEX = /^\d{4}-\d{2}-\d{2}/;
 
+/** Cohort date bounds used to check whether a course overlaps a `[from, to]` filter. */
+export interface CourseDateRangeTarget {
+  readonly status?: string | null;
+  readonly startDate?: string | null;
+  readonly endDate?: string | null;
+}
+
+/**
+ * Extracts the leading `yyyy-MM-dd` date from an ISO string, or an empty string
+ * when missing or malformed.
+ */
+export function extractIsoDate(value?: string | null): string {
+  if (!value) {
+    return '';
+  }
+  const trimmed = value.trim();
+  return ISO_DATE_PREFIX_REGEX.test(trimmed) ? trimmed.slice(0, 10) : '';
+}
+
+/**
+ * Returns whether a course overlaps the inclusive `[from, to]` ISO-date filter.
+ * Open ends (`''` or `undefined`) leave that side unconstrained, and courses without
+ * catalog dates remain visible instead of being hidden silently.
+ */
+export function isCourseInRange(
+  course: CourseDateRangeTarget,
+  from?: string,
+  to?: string,
+): boolean {
+  const start = extractIsoDate(course.startDate);
+  const end = extractIsoDate(course.endDate);
+
+  if (!start && !end) {
+    return true;
+  }
+  if (from && end && end < from) {
+    return false;
+  }
+  if (to && start && start > to) {
+    return false;
+  }
+  if (from && !end && start && start < from && course.status === 'ARCHIVED') {
+    return false;
+  }
+  return true;
+}
+
 /** Bounds of a backend economy window: `from` included, `to` excluded; an unset end stays open. */
 export interface EconomyWindowBounds {
   readonly from?: string;

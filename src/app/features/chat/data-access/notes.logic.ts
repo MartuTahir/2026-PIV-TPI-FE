@@ -4,7 +4,7 @@ import { ApiError } from '../../../core/models/problem-details.model';
 import { EphemeralNote, NoteIdentity, NotePerson, NotesSnapshot, NoteTile } from './notes.models';
 
 export const NOTES_PEER_LIMIT = 20;
-export const NOTES_TEXT_LIMIT = 80;
+export const NOTES_TEXT_LIMIT = 40;
 
 export function reconcileNotes(
   current: NotesSnapshot,

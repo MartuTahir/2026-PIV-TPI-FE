@@ -28,6 +28,8 @@ export interface AuditEntry {
   occurredAt: string;
   correlationId?: string | null;
   actorId?: string | null;
+  /** Kind of principal recorded by the backend (`PERSON`, `SERVICE`, `SYSTEM`). */
+  actorKind?: string | null;
   /** Author name as it was when the action happened. */
   actorName?: string | null;
   reason?: string | null;
@@ -70,6 +72,7 @@ export interface AuditEntryWire {
   occurred_at?: string | null;
   correlation_id?: string | null;
   actor_id?: string | null;
+  actor_kind?: string | null;
   actor_name?: string | null;
   reason?: string | null;
   course_id?: string | null;

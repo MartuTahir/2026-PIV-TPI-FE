@@ -37,6 +37,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import {
   persistViewMode,
   readPersistedViewMode,
@@ -48,6 +49,7 @@ import {
   AuctionResponse,
 } from '../../data-access/auction-manage.models';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
+import { AUCTION_LIST_POLL_MS } from '../../data-access/auction-live-refresh';
 import {
   AUCTION_STATUS_GROUPS,
   AuctionAction,
@@ -572,6 +574,17 @@ export class AuctionsManagePageComponent {
       () => (this.list.hasValue() ? this.list.value()?.page.totalElements : undefined),
       () => this.pageSize(),
     );
+
+    // Auctions get bids, open on schedule and end while the professor looks at the list: it and
+    // its totals are read again in the background. A tick is skipped while a read runs, while a
+    // command runs or while a dialog about one auction is open, so the list never shifts under it.
+    pollEvery(() => this.reloadAll(), {
+      intervalMs: AUCTION_LIST_POLL_MS,
+      isBusy: () =>
+        this.target() !== null ||
+        this.busyId() !== null ||
+        [this.list, ...this.statusTotalRequests, ...this.modeTotals].some(r => r.isLoading()),
+    });
   }
 
   readonly countLabel = computed(() => {

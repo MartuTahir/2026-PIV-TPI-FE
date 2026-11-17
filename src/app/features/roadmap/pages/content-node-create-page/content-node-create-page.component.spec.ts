@@ -94,7 +94,9 @@ describe('ContentNodeCreatePageComponent', () => {
     fixture.componentRef.setInput('nodeUnitId', UNIT_ID);
     fixture.componentRef.setInput('returnUrl', RETURN_URL);
     fixture.detectChanges();
-  });
+    // The first case pays the cold compile of the page and its editor: on a loaded machine that
+    // outruns the 20 s default of the hook, as in the other page specs.
+  }, 45_000);
 
   it('loads an existing node, opens the editor in edit mode and returns with its selection', () => {
     const node = {

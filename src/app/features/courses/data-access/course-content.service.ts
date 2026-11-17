@@ -16,6 +16,7 @@ import {
 } from 'rxjs';
 
 import { HttpGenericService, putFileToPresignedUrl } from '../../../core/http';
+import { httpStatusOf } from '../../../core/models/problem-details.model';
 import { ContentRelinkService } from '../../roadmap/data-access/content-relink/content-relink.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
@@ -125,38 +126,89 @@ export class CourseContentService {
   }
 
   /**
-   * Query resource listing the contents of several sections at once, keyed by section id: one
-   * read per section, all in parallel. It feeds summaries, so a failure shows no toast. Paused
-   * while the cohort is unknown; without sections it holds an empty record.
+   * Query resource listing the contents of several sections at once, keyed by section id. It
+   * feeds summaries, so a failure shows no toast. Paused while the cohort is unknown; without
+   * sections it holds an empty record.
    *
    * @param courseCohortId Signal returning the cohort identifier (or undefined).
    * @param courseSectionIds Signal returning the identifiers of the sections to read.
+   * @param options `allSections` chooses how to read, see {@link readContentsBySection}; while it
+   * returns undefined (the role of the user is not known yet) nothing is requested.
    */
   listContentsBySection(
     courseCohortId: () => string | undefined,
     courseSectionIds: () => readonly string[],
+    options: { allSections?: () => boolean | undefined } = {},
   ): ResourceRef<Record<string, CourseContent[]> | undefined> {
     return rxResource({
-      params: () => ({ cohortId: courseCohortId(), sectionIds: courseSectionIds() }),
+      params: () => ({
+        cohortId: courseCohortId(),
+        sectionIds: courseSectionIds(),
+        allSections: options.allSections ? options.allSections() : false,
+      }),
       stream: ({ params }) => {
-        if (!params.cohortId) {
+        if (!params.cohortId || params.allSections === undefined) {
           return of(undefined);
         }
-        if (params.sectionIds.length === 0) {
-          return of({});
-        }
-        const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
-        const reads = params.sectionIds.map(sectionId =>
+        return this.readContentsBySection(params.cohortId, params.sectionIds, params.allSections);
+      },
+    });
+  }
+
+  /**
+   * Reads the contents of several sections, keyed by section id; a section without content gets
+   * an empty list.
+   *
+   * With `allSections` it is a single request for the whole cohort, whatever the number of
+   * sections. Courses answers it to the teaching staff only, so a student must read section by
+   * section (one request each, in parallel). If the single request is refused (403) the sections
+   * are read one by one instead, so a role the page got wrong costs requests, not content.
+   *
+   * @param courseCohortId Identifier of the cohort.
+   * @param courseSectionIds Identifiers of the sections to read.
+   * @param allSections True to read the whole cohort in one request (teaching staff only).
+   */
+  readContentsBySection(
+    courseCohortId: string,
+    courseSectionIds: readonly string[],
+    allSections = false,
+  ): Observable<Record<string, CourseContent[]>> {
+    if (courseSectionIds.length === 0) {
+      return of({});
+    }
+    const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+    const cohortUrl = `/course/course-cohorts/${courseCohortId}/contents`;
+    const sectionBySection = (): Observable<Record<string, CourseContent[]>> =>
+      forkJoin(
+        courseSectionIds.map(sectionId =>
           this.httpService
             .get<CourseContent[]>(
-              `/course/course-cohorts/${params.cohortId}/contents?course_section_id=${encodeURIComponent(sectionId)}`,
+              `${cohortUrl}?course_section_id=${encodeURIComponent(sectionId)}`,
               { context },
             )
             .pipe(map(contents => [sectionId, contents ?? []] as const)),
-        );
-        return forkJoin(reads).pipe(map(entries => Object.fromEntries(entries)));
-      },
-    });
+        ),
+      ).pipe(map(entries => Object.fromEntries(entries)));
+    if (!allSections) {
+      return sectionBySection();
+    }
+    return this.httpService
+      .get<CourseContent[]>(`${cohortUrl}?all_sections=true`, { context })
+      .pipe(
+        map(contents => {
+          const bySection: Record<string, CourseContent[]> = Object.fromEntries(
+            courseSectionIds.map(sectionId => [sectionId, []]),
+          );
+          for (const content of contents ?? []) {
+            // The cohort's own content (no section) and sections not asked for are left out.
+            if (content.courseSectionId) bySection[content.courseSectionId]?.push(content);
+          }
+          return bySection;
+        }),
+        catchError((error: unknown) =>
+          httpStatusOf(error) === 403 ? sectionBySection() : throwError(() => error),
+        ),
+      );
   }
 
   /**

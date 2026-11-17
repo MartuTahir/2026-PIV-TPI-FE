@@ -73,6 +73,8 @@ interface BackendDataState {
 export interface BackendStudentRankingView extends BackendDataState {
   role: 'STUDENT';
   visibility?: 'COMPACT' | 'FULL';
+  /** Peer columns omitted by Roadmap before this response reaches the browser. */
+  hiddenFields?: ('NAME' | 'LEVEL' | 'XP' | 'BADGES' | 'PERCENTILE' | 'STATE')[];
   /** Own row. The backend answers 403 to a student who is not enrolled; null is tolerated anyway. */
   me: BackendRankingRow | null;
   top3: BackendRankingRow[];

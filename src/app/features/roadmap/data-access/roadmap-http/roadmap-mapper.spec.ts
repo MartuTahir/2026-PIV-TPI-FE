@@ -766,6 +766,31 @@ describe('roadmap-mapper', () => {
       });
     });
 
+    it('preserves the backend completion-countability decision', () => {
+      expect(
+        progressWith({
+          nodeId: 'recovery',
+          status: 'locked',
+          completionCountable: false,
+        }).nodes[0]?.completionCountable,
+      ).toBe(false);
+    });
+
+    it('maps the enrollment recovery-pending flag and leaves it absent when omitted', () => {
+      const base = {
+        studentId: 'stu-1',
+        courseId: 'c-1',
+        xpTotal: 0,
+        currentLives: 0,
+        nodes: [],
+      };
+
+      expect(backendProgressToProgress({ ...base, recoveryPending: true }).recoveryPending).toBe(
+        true,
+      );
+      expect('recoveryPending' in backendProgressToProgress(base)).toBe(false);
+    });
+
     it('maps what is missing of the node rule and of its unit rule (T-59.5)', () => {
       const mapped = progressWith({
         nodeId: 'n-1',

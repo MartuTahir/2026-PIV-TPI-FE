@@ -32,6 +32,7 @@ import { authOrganizationInterceptor } from './core/interceptors/auth-organizati
 import { sessionNamespaceInterceptor } from './core/interceptors/session-namespace.interceptor';
 import { organizationScopeInterceptor } from './core/interceptors/organization-scope.interceptor';
 import { capabilitiesRefreshInterceptor } from './core/interceptors/capabilities-refresh.interceptor';
+import { inFlightGetDedupeInterceptor } from './core/interceptors/in-flight-get-dedupe.interceptor';
 import { caseConverterInterceptor } from './core/interceptors/case-converter.interceptor';
 import { acceptLanguageInterceptor } from './core/interceptors/accept-language.interceptor';
 import { requestConcurrencyInterceptor } from './core/interceptors/request-concurrency.interceptor';
@@ -84,6 +85,8 @@ export const appConfig: ApplicationConfig = {
         capabilitiesRefreshInterceptor,
         caseConverterInterceptor,
         acceptLanguageInterceptor,
+        // Before the concurrency limiter, so a repeated read does not take a place in its queue.
+        inFlightGetDedupeInterceptor,
         requestConcurrencyInterceptor,
       ]),
     ),
