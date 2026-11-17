@@ -3724,4 +3724,19 @@ describe('ArcadeWalkwayComponent: the coins rain, only for a pass', () => {
 
     expect(host.querySelector('app-arcade-coin-rain')).toBeNull();
   });
+
+  it('rains nothing when coins are unknown or null on a passed attempt', () => {
+    const host = renderWithReward({
+      kind: 'settled',
+      coins: null,
+      lives: 0,
+      coinsStatus: 'UNKNOWN',
+      adjusted: false,
+      passed: true,
+      verdict: 'passed',
+      ...details,
+    });
+
+    expect(host.querySelector('app-arcade-coin-rain')).toBeNull();
+  });
 });

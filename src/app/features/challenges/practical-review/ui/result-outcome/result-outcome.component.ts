@@ -28,6 +28,7 @@ import { RegionalFormatService } from '../../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
+import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
 import {
   ExperienceModifier,
@@ -85,6 +86,11 @@ interface AdjustmentView {
 export class ResultOutcomeComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
+
+  /** Draws the section of the AI-use evaluation, whose texts the host projects into it. */
+  readonly aiEvaluation = input(false);
+  readonly aiOpen = signal(true);
+  protected readonly help = PRACTICAL_REVIEW_HELP_TOPICS;
 
   readonly breakdown = input<ResultBreakdown | null>(null);
   readonly verdict = input<string | null>(null);

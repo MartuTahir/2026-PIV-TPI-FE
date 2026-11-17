@@ -1098,7 +1098,12 @@
       },
       "lifePending": {
         "title": "Confirming your lives outcome",
-        "body": "Your grade, corrections and summary are shown together as soon as we confirm whether this attempt deducted a life."
+        "body": "Your grade, corrections and summary are shown together as soon as we confirm whether this attempt deducted a life.",
+        "reasons": {
+          "AWAITING_MANUAL_CORRECTION": "Your attempt is awaiting manual correction by the teacher. Your lives outcome will be confirmed once it is graded.",
+          "RESULTS_HIDDEN": "Results for this challenge are hidden until it closes. You will see your lives status once they are published.",
+          "NOT_SETTLED": "This attempt has not finished closing yet. Your lives outcome will be confirmed in a few moments."
+        }
       },
       "lifeUnconfirmed": {
         "title": "We could not confirm your lives outcome yet",
@@ -1576,6 +1581,7 @@
       "requiredText": "This text cannot be left empty."
     },
     "resultBreakdown": {
+      "sortBy": "Sort by {{ column }}",
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
       "aiUse": {
         "hint": "Open a criterion to see why the evaluation gave it that score.",
@@ -1788,8 +1794,8 @@
         "xpTotal": "{{ xp }} XP"
       },
       "boosts": {
-        "title": "Boosts",
-        "none": "No active boosts",
+        "title": "Items",
+        "none": "No items were used",
         "activeOne": "{{ count }} active",
         "activeMany": "{{ count }} active",
         "itemName": "Elixir of Wisdom",
@@ -1798,12 +1804,12 @@
         "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "challengeName": "Challenge streak",
         "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
-        "formula": "{{ criteria }} XP from criteria + {{ boosts }} XP from boosts = {{ total }} XP",
+        "formula": "{{ criteria }} XP from criteria + {{ boosts }} XP from items = {{ total }} XP",
         "formulaNoBoosts": "{{ criteria }} XP from criteria = {{ total }} XP",
         "reward": "Reward",
         "lockedFailed": "Not applied when failing",
-        "notAppliedFailed": "Boosts not applied when failing",
-        "notAppliedLabel": "No boosts applied",
+        "notAppliedFailed": "Items not applied when failing",
+        "notAppliedLabel": "No items applied",
         "discrepancy": "The awarded total ({{ total }} XP) includes adjustments or differences that cannot be represented as individual segments.",
         "otherAdjustment": "Other XP adjustment: {{ delta }} XP",
         "dailyGoalName": "Daily goal",
@@ -30301,6 +30307,28 @@
       "title": "Your attempt",
       "number": "Attempt no.: {{ number }}",
       "deliveredAt": "Submission date: {{ date }}",
+      "kpi": {
+        "time": "Time",
+        "attempt": "Attempt",
+        "delivered": "Delivered",
+        "passedMin": "Passed · min. {{ min }}",
+        "failedMin": "Failed · min. {{ min }}",
+        "passed": "Passed",
+        "failed": "Failed",
+        "ofTotal": "of {{ total }}",
+        "noneLeft": "No attempts left",
+        "leftCount": "{{ count }} left",
+        "unitMinutes": "min",
+        "unitHours": "h",
+        "clock": "{{ time }}"
+      },
+      "earned": {
+        "label": "Rewards",
+        "noXp": "No XP",
+        "coinsUnit": "coins",
+        "noCoins": "No coins",
+        "noItems": "No items consumed"
+      },
       "duration": "Time:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
@@ -30344,7 +30372,8 @@
         "loading": "Reading the items of the attempt…",
         "pending": "We are still confirming whether any item was consumed.",
         "noNews": "No news about your items yet; the confirmation is still in progress.",
-        "used": "Used in this attempt."
+        "used": "Used in this attempt.",
+        "netSpent": "Net charges spent: {{ count }}"
       },
       "pendingManual": "Pending correction. You will see your coins and lives once the professor corrects your submission.",
       "timeout": "Your coins and lives have not arrived yet. They are added to your account as soon as they are processed.",
@@ -30352,7 +30381,11 @@
       "timeoutCoins": "Your coins have not arrived yet. They are added to your account as soon as they are processed.",
       "unconfirmedCoins": "We could not confirm your coins for this attempt. Check them in your economy.",
       "unverified": "This result is final: the attempt predates lives tracking, so it reports no effect on your lives.",
-      "notConfirmed": "Not confirmed yet."
+      "notConfirmed": "Not confirmed yet.",
+      "confirming": "Confirming…",
+      "notVerifiable": "Not verifiable.",
+      "accountNowLabel": "Current state:",
+      "accountNowBalance": "Current balance: {{ balance }} coins"
     },
     "manuallyAdjusted": "Grade adjusted by the professor"
   },
