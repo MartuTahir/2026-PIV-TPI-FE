@@ -17,7 +17,8 @@ export type ResourceUploadEvent =
  * Uploads a file of the wizard as a Courses file: create the pending content, PUT the bytes with
  * progress, then confirm it. It is the same steps as `CourseContentService.publish` for a file; only
  * the PUT reports progress (the course editor keeps its own). Nothing is created until subscribed.
- * When the bytes fail, the pending content is deleted best effort and the error goes on.
+ * If anything after creation fails, the pending content is deleted best effort and the original
+ * error goes on.
  */
 export function uploadResourceFile(
   contents: CourseContentService,
@@ -41,34 +42,32 @@ export function uploadResourceFile(
       })
       .pipe(
         switchMap(created => {
-          const upload = created.upload;
-          if (!upload)
-            return throwError(() => new Error('The backend did not return an upload URL.'));
           const contentId = created.content.id;
-          const bytes$: Observable<ResourceUploadEvent> = putFileToPresignedUrlWithProgress(
-            upload.uploadUrl,
-            file,
-            upload.contentType,
-          ).pipe(
-            map((percent): ResourceUploadEvent => ({ kind: 'progress', percent })),
+          const afterCreate$ = defer(() => {
+            const upload = created.upload;
+            if (!upload)
+              return throwError(() => new Error('The backend did not return an upload URL.'));
+            const bytes$ = putFileToPresignedUrlWithProgress(
+              upload.uploadUrl,
+              file,
+              upload.contentType,
+            ).pipe(map((percent): ResourceUploadEvent => ({ kind: 'progress', percent })));
+            const confirmed$ = defer(() => contents.confirm(contentId)).pipe(
+              map((content): ResourceUploadEvent => ({
+                kind: 'done',
+                contentId: content.id,
+                rowVersion: content.rowVersion,
+              })),
+            );
+            return concat(of<ResourceUploadEvent>({ kind: 'created', contentId }), bytes$, confirmed$);
+          });
+          return afterCreate$.pipe(
             catchError((error: unknown) =>
-              contents.deleteContent(contentId, { quiet: true }).pipe(
+              defer(() => contents.deleteContent(contentId, { quiet: true })).pipe(
                 catchError(() => of(undefined)),
                 switchMap(() => throwError(() => error)),
               ),
             ),
-          );
-          const confirmed$ = defer(() => contents.confirm(contentId)).pipe(
-            map((content): ResourceUploadEvent => ({
-              kind: 'done',
-              contentId: content.id,
-              rowVersion: content.rowVersion,
-            })),
-          );
-          return concat(
-            of<ResourceUploadEvent>({ kind: 'created', contentId }),
-            bytes$,
-            confirmed$,
           );
         }),
       );

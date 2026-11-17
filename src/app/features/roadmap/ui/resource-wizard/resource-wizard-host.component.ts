@@ -151,6 +151,8 @@ export class ResourceWizardHostComponent implements OnInit {
   private editText = '';
   /** The resource as Courses holds it when the wizard opened: what the save compares to. */
   private loaded: ResourceEditTarget | null = null;
+  /** The content revision and values read when the edit wizard opened. */
+  private loadedContent: CourseContent | null = null;
 
   protected readonly unit = computed(() => this.store.sectionById(this.unitId()));
   protected readonly unitTitle = computed(() => this.unit()?.name ?? '');
@@ -188,6 +190,7 @@ export class ResourceWizardHostComponent implements OnInit {
       );
     },
     discard: contentId => {
+      // error-toast-exempt: removing a staged upload is best effort; failure only leaves unused content behind.
       this.contents.deleteContent(contentId, { quiet: true }).subscribe({ error: () => undefined });
     },
     describe: error =>
@@ -205,7 +208,8 @@ export class ResourceWizardHostComponent implements OnInit {
     if (this.busy()) return;
     if (this.edit()) {
       const [item] = items;
-      if (item && this.loaded) this.saveEdit(this.loaded, item);
+      if (item && this.loaded && this.loadedContent)
+        this.saveEdit(this.loaded, this.loadedContent, item);
       return;
     }
     const cohortId = this.store.courseCohortId();
@@ -339,6 +343,7 @@ export class ResourceWizardHostComponent implements OnInit {
       .subscribe({
         next: ({ content, text }) => {
           // What Courses holds now: its title and description, and the text of a text resource.
+          this.loadedContent = content;
           this.loaded = { ...target, title: content.title, description: content.description ?? '' };
           this.editText = text;
           this.editSeed.set(this.seedOf(this.loaded, text));
@@ -359,10 +364,14 @@ export class ResourceWizardHostComponent implements OnInit {
 
   /**
    * Edit mode: saves what changed, in order. The title and the description go first (with the
-   * revision read just now), then the content (a new file or address, a new text), then the node
+   * revision read when the wizard opened), then the content (a new file or address, a new text), then the node
    * (name, window and requirement). A step that failed stops the rest; the ones before it stay saved.
    */
-  private saveEdit(target: ResourceEditTarget, item: BatchItemSubmission): void {
+  private saveEdit(
+    target: ResourceEditTarget,
+    base: CourseContent,
+    item: BatchItemSubmission,
+  ): void {
     const cohortId = this.store.courseCohortId();
     const unit = this.unit();
     if (!cohortId || !unit) {
@@ -373,10 +382,8 @@ export class ResourceWizardHostComponent implements OnInit {
     this.errorMessage.set('');
     const sectionId = this.courseSectionId() || undefined;
     let persisted = false;
-    this.contents
-      .getContent(target.contentId)
+    this.saveDetails(base, item)
       .pipe(
-        switchMap(base => this.saveDetails(base, item)),
         tap(() => (persisted = true)),
         switchMap(() => this.saveContent(target, item, cohortId, sectionId)),
         tap(() => (persisted = true)),
@@ -682,6 +689,7 @@ export class ResourceWizardHostComponent implements OnInit {
     const published = this.published.get(id);
     this.published.delete(id);
     if (!published) return;
+    // error-toast-exempt: this stale cached content is unused; failed cleanup only leaves an orphaned record.
     this.contents.deleteContent(published.contentId, { quiet: true }).subscribe({
       error: () => undefined,
     });
