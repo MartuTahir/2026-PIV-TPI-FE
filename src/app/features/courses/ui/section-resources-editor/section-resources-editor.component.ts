@@ -24,6 +24,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   CONTENT_FILE_ACCEPT,
   CONTENT_TITLE_MAX_LENGTH,
+  type CourseContentType,
   CourseContent,
   MAX_CONTENT_FILE_BYTES,
   contentTypeLabel,
@@ -49,8 +50,7 @@ export interface ExternalContentFormValue {
  * What the form adds: a file, a link, an external video, a public GitHub repository, or an HTML
  * page written apart.
  */
-type ResourceKind =
-  'FILE' | 'HTML_INTERACTIVE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO' | 'HTML_PAGE';
+type ResourceKind = CourseContentType | 'HTML_PAGE';
 
 const RESOURCE_KINDS: readonly ResourceKind[] = [
   'FILE',
@@ -425,7 +425,7 @@ export class SectionResourcesEditorComponent {
   }
   readonly resourceTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const kinds: ResourceKind[] = ['FILE', 'LINK', 'VIDEO_EXTERNAL'];
+    const kinds: CourseContentType[] = ['FILE', 'LINK', 'VIDEO_EXTERNAL'];
     if (this.allowRepository()) kinds.push('GITHUB_REPO');
     if (this.allowInteractiveHtml()) kinds.push('HTML_INTERACTIVE');
     return [
