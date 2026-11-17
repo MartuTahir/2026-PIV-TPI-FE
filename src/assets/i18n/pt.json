@@ -18086,7 +18086,6 @@
     "welcomeTitle": "Bem-vindo!",
     "welcomeSubtitle": "Alguns passos antes de começar",
     "stepCount": "Passo {{ current }} de {{ total }}",
-    "highlightsTitle": "Pontos a considerar",
     "next": "Próximo",
     "continue": "Continuar",
     "back": "Voltar",
@@ -18095,52 +18094,18 @@
     "stepper": {
       "account": "Sua conta",
       "security": "Segurança",
-      "repositories": "Repositórios"
+      "repositories": "Repositórios",
+      "style": "Seu estilo"
     },
     "steps": {
       "account": {
-        "title": "Sua identidade, um só lugar",
-        "body": "Você faz login uma vez e essa conta acompanha você em toda a plataforma.",
-        "highlights": {
-          "challenges": "Resolva desafios para colocar em prática o que você aprende.",
-          "roadmap": "Acompanhe seu percurso e seu progresso no roteiro.",
-          "explore": "Consulte o ranking, a loja e suas notificações."
-        },
-        "staffHighlights": {
-          "professor": {
-            "authoring": "Crie desafios e questionários para seus cursos.",
-            "roadmap": "Monte o roteiro de cada curso e acompanhe o progresso dos seus alunos.",
-            "correction": "Corrija as entregas e responda às apelações."
-          },
-          "gestor": {
-            "users": "Administre usuários, convites e solicitações de acesso.",
-            "courses": "Crie disciplinas e configure os cursos que você gerencia.",
-            "followUp": "Acompanhe as estatísticas, os alertas e o ranking dos cursos."
-          },
-          "admin": {
-            "organization": "Gerencie os usuários, papéis e permissões da sua organização.",
-            "reports": "Consulte os relatórios, os alertas e a auditoria da sua organização.",
-            "config": "Configure os parâmetros e ajustes do sistema e supervisione o uso de IA."
-          }
-        }
+        "title": "Sua identidade, um só lugar"
       },
       "security": {
-        "title": "Verificação em duas etapas",
-        "body": "Cada login requer um código que você recebe por e-mail, além de sua senha.",
-        "highlights": {
-          "password": "Sua senha protege o acesso à conta.",
-          "emailCode": "Cada login também pede um código enviado por email.",
-          "notifications": "Verifique suas notificações para acompanhar as novidades."
-        }
+        "title": "Verificação em duas etapas"
       },
       "repositories": {
-        "title": "Vincular um fornecedor",
-        "body": "Vincule pelo menos um provedor para continuar.",
-        "highlights": {
-          "providers": "Você pode vincular GitHub, Bitbucket ou GitLab.",
-          "oneIsEnough": "Basta um para entrar; os outros você pode vincular depois pelo seu perfil.",
-          "invitationEmail": "O e-mail do provedor deve coincidir com o e-mail do convite."
-        }
+        "title": "Vincular um fornecedor"
       }
     },
     "tour": {
@@ -18173,6 +18138,52 @@
         "emailMismatch": "O e-mail do seu {{ provider }} não corresponde ao da sua conta.",
         "emailMismatchDetail": "O {{ provider }} @{{ username }} tem o e-mail {{ providerEmail }}, mas sua conta usa {{ accountEmail }}.",
         "emailMismatchAdvice": "Mude o e-mail principal verificado do seu {{ provider }} (ou use outra conta do {{ provider }}) e tente de novo."
+      }
+    },
+    "wizard": {
+      "account": {
+        "body": "Uma única conta acompanha você por toda a plataforma.",
+        "chips": {
+          "student": {
+            "challenges": "Desafios",
+            "roadmap": "Seu percurso",
+            "ranking": "Ranking"
+          },
+          "professor": {
+            "challenges": "Desafios",
+            "roadmaps": "Roadmaps",
+            "grading": "Correções"
+          },
+          "gestor": {
+            "users": "Usuários",
+            "courses": "Cursos",
+            "followUp": "Acompanhamento"
+          },
+          "admin": {
+            "organization": "Organização",
+            "reports": "Relatórios",
+            "config": "Configurações"
+          }
+        }
+      },
+      "security": {
+        "body": "Sempre que você entra, pedimos sua senha e um código enviado ao seu e-mail.",
+        "chips": {
+          "password": "Senha",
+          "emailCode": "Código em cada login"
+        }
+      },
+      "style": {
+        "title": "Escolha como fica",
+        "body": "Você pode mudar quando quiser na sua conta.",
+        "label": "Estilo da plataforma",
+        "arcade": "Arcade",
+        "arcadeHint": "Pixel, cor e um robô que voa.",
+        "sober": "Sóbrio",
+        "soberHint": "Simples e sem distrações."
+      },
+      "repositories": {
+        "body": "Um basta. Use a conta com o mesmo e-mail do seu convite."
       }
     }
   },
@@ -43094,6 +43105,79 @@
       "unavailable": "Não consigo responder daqui agora. Tente novamente mais tarde.",
       "blocked": "Não consegui processar essa mensagem. Revise e tente novamente.",
       "failed": "Não foi possível enviar sua mensagem. Tente novamente."
+    }
+  },
+  "studentTour": {
+    "progress": "{{ current }} de {{ total }}",
+    "next": "Próximo",
+    "previous": "Anterior",
+    "done": "Vamos jogar!",
+    "close": "Fechar tour",
+    "steps": {
+      "welcome": {
+        "title": "Boas-vindas ao AulaQuest!",
+        "body": "Aqui você aprende jogando. Eu sou seu guia: vou te mostrar o básico em um minuto."
+      },
+      "homeCourses": {
+        "title": "Seus cursos",
+        "body": "Cada cartão é um curso, com seu nível, seu XP e suas vidas."
+      },
+      "summary": {
+        "title": "Seu resumo",
+        "body": "Suas notas, sua frequência e sua mochila. Você pode reordenar e escolher o que ver."
+      },
+      "inbox": {
+        "title": "Mensagens e avisos",
+        "body": "Aqui você conversa com professores e colegas e recebe as novidades dos seus cursos."
+      },
+      "account": {
+        "title": "Sua conta",
+        "body": "Seu perfil, seu personagem, seus itens e a aparência da plataforma."
+      },
+      "courses": {
+        "title": "Vamos entrar em um curso",
+        "body": "Toque no cartão de um curso para entrar."
+      },
+      "noCourses": {
+        "title": "Seus cursos",
+        "body": "Quando te adicionarem a um curso, ele vai aparecer aqui. Enquanto isso, monte seu personagem pela sua conta."
+      },
+      "hud": {
+        "title": "Seus recursos",
+        "body": "Vidas, moedas e XP deste curso: os desafios os colocam em jogo e te premiam."
+      },
+      "sections": {
+        "title": "Seções",
+        "body": "Abra uma seção para ver o conteúdo e resolver os desafios."
+      },
+      "adventure": {
+        "title": "Modo Aventura",
+        "body": "O mesmo curso, como um mapa para percorrer."
+      },
+      "courseNav": {
+        "title": "Mais do curso",
+        "body": "Aqui estão seu progresso, o ranking e a comunidade."
+      },
+      "goShop": {
+        "title": "Vamos à loja",
+        "body": "Toque em Loja no menu."
+      },
+      "shop": {
+        "title": "A loja",
+        "body": "Aqui você pode comprar itens com as moedas que ganha."
+      },
+      "backpack": {
+        "title": "Sua mochila",
+        "body": "Toque em Mochila no menu para ver seus itens."
+      },
+      "equip": {
+        "title": "Equipe-se",
+        "body": "Estes são seus itens: você pode usá-los nos desafios. Para equipar um, arraste-o para um espaço ou toque nele duas vezes."
+      },
+      "help": {
+        "title": "Ficou alguma dúvida?",
+        "body": "Toque neste ícone para perguntar ao assistente como usar a plataforma. Você também tem a Central de ajuda no menu. Você já sabe o básico!"
+      }
     }
   }
 }
