@@ -83,7 +83,8 @@
 }
 
 .field-input-number {
-  width: 7rem;
+  width: 9rem;
+  min-width: 9rem;
 }
 
 .field-row {

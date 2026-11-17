@@ -99,6 +99,8 @@ export class AiEvaluationComponent {
       timedOutCount: null,
       summaries: [],
       feedback: dimension.justification?.trim() ? dimension.justification : null,
+      scoringGuidance: null,
+      feedbackLanguage: null,
       findings: [],
       styleChecks: null,
     };

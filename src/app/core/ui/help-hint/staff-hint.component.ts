@@ -1,6 +1,12 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, TemplateRef, input } from '@angular/core';
 
-import { GenericButtonStyle, GenericStatusIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import {
+  GenericButtonStyle,
+  GenericStatusIcon,
+  GenericTooltip,
+  GenericTooltipContent,
+} from '@2026-p4-fe/ui';
 
 /** Side of the "i" where the tooltip opens. */
 export type StaffHintPosition = 'top' | 'right' | 'bottom' | 'left';
@@ -21,14 +27,29 @@ export type StaffHintPosition = 'top' | 'right' | 'bottom' | 'left';
 @Component({
   selector: 'app-staff-hint',
   standalone: true,
-  imports: [GenericButtonStyle, GenericStatusIcon, GenericTooltip],
+  imports: [
+    GenericButtonStyle,
+    GenericStatusIcon,
+    GenericTooltip,
+    GenericTooltipContent,
+    NgTemplateOutlet,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './staff-hint.component.html',
   styleUrl: './staff-hint.component.css',
 })
 export class StaffHintComponent {
-  /** The definition shown in the tooltip, already translated. Nothing shows when it is empty. */
-  readonly text = input.required<string>();
+  /**
+   * The definition shown in the tooltip, already translated. Nothing shows when it is empty and
+   * there is no `content` either.
+   */
+  readonly text = input('');
+
+  /**
+   * Richer help (several lines) drawn in the tooltip instead of `text`; its template belongs to
+   * the screen, which keeps the translation and the layout of its lines.
+   */
+  readonly content = input<TemplateRef<unknown> | null>(null);
 
   /** Accessible name of the button, already translated (e.g. "Ayuda: Monedas"). */
   readonly label = input.required<string>();

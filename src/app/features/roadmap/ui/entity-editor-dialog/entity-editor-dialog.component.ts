@@ -203,6 +203,7 @@ import {
   localDateTimeToIso,
   windowClosesBeforeItOpens,
 } from './editor-mappers';
+import { StickyActionsDirective } from '../../../../core/ui/sticky-actions/sticky-actions.directive';
 
 /** Value of the "no material" option of the selector (HU-04). */
 const NO_MATERIAL = '';
@@ -417,6 +418,7 @@ const CHALLENGE_CHANGE_LABELS: Readonly<Record<string, string>> = {
   selector: 'app-entity-editor-dialog',
   standalone: true,
   imports: [
+    StickyActionsDirective,
     NgTemplateOutlet,
     AppDateTimePipe,
     AllowedItemsPickerComponent,

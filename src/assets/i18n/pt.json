@@ -1580,6 +1580,14 @@
       },
       "requiredText": "Este texto não pode ficar vazio."
     },
+    "feedbackLanguage": {
+      "note": "Explicação em {{ language }}",
+      "names": {
+        "es": "espanhol",
+        "en": "inglês",
+        "pt": "português"
+      }
+    },
     "resultBreakdown": {
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abra uma avaliação para ver o que a correção encontrou e como ela soma ao seu resultado.",
@@ -1614,6 +1622,8 @@
         "unavailable": "Indisponível"
       },
       "found": "O que encontramos",
+      "whatIsEvaluated": "O que é avaliado",
+      "howToScoreMore": "Como somar mais pontuação",
       "noEvidence": "A correção não informou detalhes para esta avaliação.",
       "xpExact": "XP de cada linha antes dos ajustes e do multiplicador do item.",
       "showMore": "Ver mais {{ count }}",
@@ -1652,7 +1662,6 @@
       "facts": {
         "grader": "Correção",
         "measuredBy": "Como é medido",
-        "criterion": "Critério",
         "minimum": "Mínimo",
         "minimumValue": "{{ value }} / 100",
         "minimumCorrectness": "{{ value }} / 100 para que as outras avaliações somem",
@@ -17119,7 +17128,9 @@
         "challenges": "Tentativas",
         "status": "Status acadêmico",
         "gamification": "Gamificação",
-        "course": "Curso"
+        "course": "Curso",
+        "passed": "Aprovadas",
+        "failed": "Reprovadas"
       },
       "notice": {
         "open": "Enviar lembrete",
@@ -17230,10 +17241,23 @@
       },
       "summary": {
         "label": "Resumo do curso",
-        "students": "Alunos",
         "approvalRate": "Taxa de aprovação",
         "worsened": "Pioraram",
-        "improved": "Melhoraram"
+        "improved": "Melhoraram",
+        "helpLabel": "O que mostra o cartão {{ card }}",
+        "riskHelpLabel": "O que significa cada nível de risco",
+        "chartTitle": "Risco dos alunos",
+        "chartCaption": "Alunos por nível de risco.",
+        "help": {
+          "students": "Alunos listados neste painel.",
+          "studentsAggregate": "Alunos que o último cálculo de risco do curso conta: {{ counted }}. Este painel lista {{ listed }}.",
+          "RED": "Por padrão: mais de 10 dias sem atividade ou mais de 60% de desafios reprovados.",
+          "YELLOW": "Por padrão: entre 5 e 10 dias sem atividade ou entre 40% e 60% de desafios reprovados.",
+          "GREEN": "Alunos sem sinais de risco na última medição.",
+          "approvalRate": "Desafios concluídos com aprovação, sobre o total de desafios já resolvidos no curso.",
+          "worsened": "Alunos cujo risco subiu desde a medição anterior.",
+          "improved": "Alunos cujo risco baixou desde a medição anterior."
+        }
       },
       "riskNotComputed": "Sem cálculo",
       "noActivity": "Nenhuma atividade",
@@ -17279,6 +17303,118 @@
         "badRequestMessage": "O identificador do curso não é válido. Verifique e tente novamente.",
         "genericTitle": "Não foi possível carregar o painel",
         "genericMessage": "Ocorreu um problema ao ler o painel do curso. Você pode tentar novamente."
+      },
+      "columnHelp": {
+        "challenges": "Vezes que o aluno tentou resolver um desafio, com aprovação ou não.",
+        "passed": "Tentativas em que o aluno foi aprovado, sobre o total de suas tentativas.",
+        "failed": "Tentativas em que o aluno não foi aprovado. Conta tentativas, não desafios."
+      },
+      "attention": {
+        "title": "Alunos que precisam de atenção",
+        "note": "Os mais urgentes primeiro: risco que piorou, {{ days }} dias ou mais sem atividade, vidas esgotadas ou muitos desafios reprovados.",
+        "listLabel": "Alunos que precisam de atenção, do mais urgente ao menos urgente",
+        "empty": "Nenhum aluno precisa de atenção neste momento.",
+        "moreNote": "São mostrados os {{ shown }} mais urgentes de {{ total }}.",
+        "nameInCourse": "{{ name }} · {{ course }}",
+        "moreReasonsOne": "(e mais 1 motivo)",
+        "moreReasonsMany": "(e mais {{ count }} motivos)",
+        "reasons": {
+          "riskWorsened": "O risco piorou: passou de «{{ from }}» para «{{ to }}».",
+          "inactive": "Há {{ days }} dias sem registrar atividade.",
+          "neverActive": "Ainda não registrou atividade no curso.",
+          "livesExhausted": "Ficou sem vidas.",
+          "failureRateSevere": "Foi reprovado em mais de 60% dos desafios.",
+          "failureRateHigh": "Foi reprovado em 40% a 60% dos desafios.",
+          "highRisk": "Está em risco alto."
+        }
+      },
+      "insights": {
+        "title": "Como vai o curso",
+        "loading": "Carregando os dados do curso.",
+        "emptyTitle": "Ainda não há dados deste curso",
+        "emptyBody": "Quando os alunos resolverem desafios no período, você os verá aqui.",
+        "forbiddenTitle": "Sem acesso a estes dados",
+        "forbiddenBody": "Sua conta não tem permissão para ver este bloco. O restante do painel continua disponível.",
+        "unavailableTitle": "Indisponível para este curso",
+        "unavailableBody": "Não foi possível calcular este bloco para o curso. O restante do painel continua disponível.",
+        "errorTitle": "Não foi possível carregar este bloco",
+        "errorBody": "Houve um problema ao ler os dados. Você pode tentar de novo; o restante do painel continua disponível.",
+        "challenges": {
+          "title": "Desafios mais difíceis do curso",
+          "note": "Por padrão, do mais difícil ao mais fácil, pela taxa de reprovação.",
+          "caption": "Desafios do curso, por padrão do mais difícil ao mais fácil",
+          "search": "Buscar um desafio",
+          "clearSearch": "Limpar busca",
+          "noMatchTitle": "Nenhum desafio corresponde",
+          "noMatchBody": "Tente outro nome ou limpe a busca.",
+          "figureHelpLabel": "O que «{{ figure }}» mede em {{ challenge }}",
+          "noneQualifyTitle": "Nenhum desafio se destaca pela dificuldade",
+          "noneQualifyBody": "Nenhum desafio tentado por pelo menos {{ count }} alunos teve reprovações no período.",
+          "noun": "desafios",
+          "view": {
+            "label": "Como mostrar os desafios",
+            "cards": "Cards",
+            "list": "Lista"
+          },
+          "sort": {
+            "label": "Ordenar por",
+            "default": "Mais difíceis primeiro",
+            "nameAsc": "Desafio: de A a Z",
+            "nameDesc": "Desafio: de Z a A",
+            "asc": "{{ column }}: do menor ao maior",
+            "desc": "{{ column }}: do maior ao menor"
+          },
+          "columns": {
+            "challenge": "Desafio",
+            "failureRate": "Reprovação",
+            "approvalRate": "Aprovação",
+            "avgTime": "Tempo médio",
+            "students": "Alunos"
+          },
+          "help": {
+            "failureRate": "Porcentagem de alunos que esgotaram as tentativas do desafio sem serem aprovados, sobre os alunos que já foram aprovados ou esgotaram as tentativas.",
+            "approvalRate": "Porcentagem de alunos aprovados no desafio, sobre os alunos que já foram aprovados ou esgotaram as tentativas.",
+            "avgTime": "Tempo médio de cada tentativa do desafio.",
+            "students": "Alunos com pelo menos uma tentativa no desafio durante o período."
+          }
+        },
+        "weekly": {
+          "title": "Participação semanal",
+          "note": "Alunos com pelo menos uma tentativa em cada semana.",
+          "weekColumn": "Semana",
+          "chartCaption": "Alunos ativos por semana",
+          "participation": {
+            "caption": "Participação na última semana completa ({{ date }})",
+            "active": "Com atividade",
+            "inactive": "Sem atividade"
+          },
+          "weekOf": "Semana de {{ date }}",
+          "help": {
+            "activeStudents": "Alunos com pelo menos uma tentativa na semana.",
+            "attempts": "Tentativas encerradas na semana, aprovadas ou não.",
+            "pace": "Desafios concluídos com aprovação por aluno ativo na semana."
+          },
+          "chartPartial": "{{ date }} (parcial)",
+          "lastWeekTitle": "Última semana completa",
+          "cards": {
+            "activeStudents": "Alunos ativos",
+            "attempts": "Tentativas",
+            "pace": "Ritmo de resolução"
+          },
+          "change": {
+            "up": "+{{ value }} vs. a anterior",
+            "down": "−{{ value }} vs. a anterior",
+            "same": "Igual à anterior"
+          }
+        },
+        "duration": {
+          "seconds": "{{ seconds }} s",
+          "minutes": "{{ minutes }} min",
+          "minutesSeconds": "{{ minutes }} min {{ seconds }} s",
+          "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+        },
+        "tooLargeTitle": "Dados demais para calcular este bloco",
+        "tooLargeBody": "O curso tem mais tentativas no período do que é possível ler de uma vez. O restante do painel continua disponível."
       }
     },
     "settings": {
@@ -17950,7 +18086,6 @@
     "welcomeTitle": "Bem-vindo!",
     "welcomeSubtitle": "Alguns passos antes de começar",
     "stepCount": "Passo {{ current }} de {{ total }}",
-    "highlightsTitle": "Pontos a considerar",
     "next": "Próximo",
     "continue": "Continuar",
     "back": "Voltar",
@@ -17959,52 +18094,18 @@
     "stepper": {
       "account": "Sua conta",
       "security": "Segurança",
-      "repositories": "Repositórios"
+      "repositories": "Repositórios",
+      "style": "Seu estilo"
     },
     "steps": {
       "account": {
-        "title": "Sua identidade, um só lugar",
-        "body": "Você faz login uma vez e essa conta acompanha você em toda a plataforma.",
-        "highlights": {
-          "challenges": "Resolva desafios para colocar em prática o que você aprende.",
-          "roadmap": "Acompanhe seu percurso e seu progresso no roteiro.",
-          "explore": "Consulte o ranking, a loja e suas notificações."
-        },
-        "staffHighlights": {
-          "professor": {
-            "authoring": "Crie desafios e questionários para seus cursos.",
-            "roadmap": "Monte o roteiro de cada curso e acompanhe o progresso dos seus alunos.",
-            "correction": "Corrija as entregas e responda às apelações."
-          },
-          "gestor": {
-            "users": "Administre usuários, convites e solicitações de acesso.",
-            "courses": "Crie disciplinas e configure os cursos que você gerencia.",
-            "followUp": "Acompanhe as estatísticas, os alertas e o ranking dos cursos."
-          },
-          "admin": {
-            "organization": "Gerencie os usuários, papéis e permissões da sua organização.",
-            "reports": "Consulte os relatórios, os alertas e a auditoria da sua organização.",
-            "config": "Configure os parâmetros e ajustes do sistema e supervisione o uso de IA."
-          }
-        }
+        "title": "Sua identidade, um só lugar"
       },
       "security": {
-        "title": "Verificação em duas etapas",
-        "body": "Cada login requer um código que você recebe por e-mail, além de sua senha.",
-        "highlights": {
-          "password": "Sua senha protege o acesso à conta.",
-          "emailCode": "Cada login também pede um código enviado por email.",
-          "notifications": "Verifique suas notificações para acompanhar as novidades."
-        }
+        "title": "Verificação em duas etapas"
       },
       "repositories": {
-        "title": "Vincular um fornecedor",
-        "body": "Vincule pelo menos um provedor para continuar.",
-        "highlights": {
-          "providers": "Você pode vincular GitHub, Bitbucket ou GitLab.",
-          "oneIsEnough": "Basta um para entrar; os outros você pode vincular depois pelo seu perfil.",
-          "invitationEmail": "O e-mail do provedor deve coincidir com o e-mail do convite."
-        }
+        "title": "Vincular um fornecedor"
       }
     },
     "tour": {
@@ -18037,6 +18138,52 @@
         "emailMismatch": "O e-mail do seu {{ provider }} não corresponde ao da sua conta.",
         "emailMismatchDetail": "O {{ provider }} @{{ username }} tem o e-mail {{ providerEmail }}, mas sua conta usa {{ accountEmail }}.",
         "emailMismatchAdvice": "Mude o e-mail principal verificado do seu {{ provider }} (ou use outra conta do {{ provider }}) e tente de novo."
+      }
+    },
+    "wizard": {
+      "account": {
+        "body": "Uma única conta acompanha você por toda a plataforma.",
+        "chips": {
+          "student": {
+            "challenges": "Desafios",
+            "roadmap": "Seu percurso",
+            "ranking": "Ranking"
+          },
+          "professor": {
+            "challenges": "Desafios",
+            "roadmaps": "Roadmaps",
+            "grading": "Correções"
+          },
+          "gestor": {
+            "users": "Usuários",
+            "courses": "Cursos",
+            "followUp": "Acompanhamento"
+          },
+          "admin": {
+            "organization": "Organização",
+            "reports": "Relatórios",
+            "config": "Configurações"
+          }
+        }
+      },
+      "security": {
+        "body": "Sempre que você entra, pedimos sua senha e um código enviado ao seu e-mail.",
+        "chips": {
+          "password": "Senha",
+          "emailCode": "Código em cada login"
+        }
+      },
+      "style": {
+        "title": "Escolha como fica",
+        "body": "Você pode mudar quando quiser na sua conta.",
+        "label": "Estilo da plataforma",
+        "arcade": "Arcade",
+        "arcadeHint": "Pixel, cor e um robô que voa.",
+        "sober": "Sóbrio",
+        "soberHint": "Simples e sem distrações."
+      },
+      "repositories": {
+        "body": "Um basta. Use a conta com o mesmo e-mail do seu convite."
       }
     }
   },
@@ -32388,7 +32535,12 @@
       "nav": "Paginação",
       "previous": "Página anterior",
       "next": "Próxima página",
-      "page": "Página"
+      "page": "Página",
+      "customSizeOption": "Outro…",
+      "customSize": "Quantidade por página",
+      "customSizeInvalid": "Digite um número inteiro entre {{ min }} e {{ max }}.",
+      "decreaseSize": "Menos por página",
+      "increaseSize": "Mais por página"
     },
     "clipboard": {
       "copyFailed": "Não foi possível copiar para a área de transferência. Verifique as permissões do seu navegador ou copie o texto manualmente."
@@ -42953,6 +43105,79 @@
       "unavailable": "Não consigo responder daqui agora. Tente novamente mais tarde.",
       "blocked": "Não consegui processar essa mensagem. Revise e tente novamente.",
       "failed": "Não foi possível enviar sua mensagem. Tente novamente."
+    }
+  },
+  "studentTour": {
+    "progress": "{{ current }} de {{ total }}",
+    "next": "Próximo",
+    "previous": "Anterior",
+    "done": "Vamos jogar!",
+    "close": "Fechar tour",
+    "steps": {
+      "welcome": {
+        "title": "Boas-vindas ao AulaQuest!",
+        "body": "Aqui você aprende jogando. Eu sou seu guia: vou te mostrar o básico em um minuto."
+      },
+      "homeCourses": {
+        "title": "Seus cursos",
+        "body": "Cada cartão é um curso, com seu nível, seu XP e suas vidas."
+      },
+      "summary": {
+        "title": "Seu resumo",
+        "body": "Suas notas, sua frequência e sua mochila. Você pode reordenar e escolher o que ver."
+      },
+      "inbox": {
+        "title": "Mensagens e avisos",
+        "body": "Aqui você conversa com professores e colegas e recebe as novidades dos seus cursos."
+      },
+      "account": {
+        "title": "Sua conta",
+        "body": "Seu perfil, seu personagem, seus itens e a aparência da plataforma."
+      },
+      "courses": {
+        "title": "Vamos entrar em um curso",
+        "body": "Toque no cartão de um curso para entrar."
+      },
+      "noCourses": {
+        "title": "Seus cursos",
+        "body": "Quando te adicionarem a um curso, ele vai aparecer aqui. Enquanto isso, monte seu personagem pela sua conta."
+      },
+      "hud": {
+        "title": "Seus recursos",
+        "body": "Vidas, moedas e XP deste curso: os desafios os colocam em jogo e te premiam."
+      },
+      "sections": {
+        "title": "Seções",
+        "body": "Abra uma seção para ver o conteúdo e resolver os desafios."
+      },
+      "adventure": {
+        "title": "Modo Aventura",
+        "body": "O mesmo curso, como um mapa para percorrer."
+      },
+      "courseNav": {
+        "title": "Mais do curso",
+        "body": "Aqui estão seu progresso, o ranking e a comunidade."
+      },
+      "goShop": {
+        "title": "Vamos à loja",
+        "body": "Toque em Loja no menu."
+      },
+      "shop": {
+        "title": "A loja",
+        "body": "Aqui você pode comprar itens com as moedas que ganha."
+      },
+      "backpack": {
+        "title": "Sua mochila",
+        "body": "Toque em Mochila no menu para ver seus itens."
+      },
+      "equip": {
+        "title": "Equipe-se",
+        "body": "Estes são seus itens: você pode usá-los nos desafios. Para equipar um, arraste-o para um espaço ou toque nele duas vezes."
+      },
+      "help": {
+        "title": "Ficou alguma dúvida?",
+        "body": "Toque neste ícone para perguntar ao assistente como usar a plataforma. Você também tem a Central de ajuda no menu. Você já sabe o básico!"
+      }
     }
   }
 }

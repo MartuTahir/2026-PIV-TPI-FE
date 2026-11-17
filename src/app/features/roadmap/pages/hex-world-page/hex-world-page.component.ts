@@ -33,6 +33,7 @@ import {
   firstValueFrom,
   of,
   takeUntil,
+  timer,
   throwError,
 } from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
@@ -130,9 +131,17 @@ import { ReservedLivesService } from '../../data-access/lives/reserved-lives.ser
 import {
   NodeFeedbackService,
   itemRecapItems,
+  ITEM_RECAP_KINDS,
+  type AttemptItemRecapItem,
   type AttemptFeedbackSummary,
   type NodeCountedAttempt,
 } from '../../../challenges/data-access/node-feedback.service';
+import type {
+  AttemptEconomicBreakdown,
+  EconomicItemSummary,
+} from '../../../challenges/data-access/attempt-economic-breakdown.models';
+import { hasPendingEconomicBlocks } from '../../../challenges/data-access/attempt-economic-breakdown.models';
+import { AttemptEconomicBreakdownService } from '../../../challenges/data-access/attempt-economic-breakdown.service';
 import { AttemptItemRecapComponent } from '../../../challenges/ui/attempt-item-recap/attempt-item-recap.component';
 import { RegionalFormatService } from '../../../../core/format';
 import {
@@ -351,6 +360,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly challengeIntro = inject(ChallengeIntroService);
   private readonly nodeFeedback = inject(NodeFeedbackService);
   private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
+  private readonly economicBreakdownService = inject(AttemptEconomicBreakdownService);
   private readonly cancelFeedbackRead = new Subject<void>();
   private feedbackGeneration = 0;
   private readonly accounting = inject(AccountingApiService);
@@ -392,7 +402,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private auth = inject(AuthService);
   /** The charges left of the items an attempt entered with: read only once a recap shows them. */
   private readonly myItems = this.accounting.myItemsResource(() =>
-    this.auth.roles() === 'student' && this.feedback()?.recapSummary?.result?.reservedItems?.length
+    this.auth.roles() === 'student' &&
+    !this.feedback()?.economicItems &&
+    this.feedback()?.recapSummary?.result?.reservedItems?.length
       ? this.aid()
       : undefined,
   );
@@ -1335,10 +1347,25 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     summary?: AttemptFeedbackSummary;
     /** The attempt just finished, for its item recap: the counted one may be an older attempt. */
     recapSummary?: AttemptFeedbackSummary;
+    /** Authoritative item snapshot, present when Motor serves the economic breakdown. */
+    economicItems?: readonly EconomicItemSummary[];
   } | null>(null);
-  protected readonly feedbackItems = computed(() => {
+  protected readonly feedbackItems = computed<AttemptItemRecapItem[]>(() => {
     const fb = this.feedback();
     if (fb?.status !== 'ready') return [];
+    if (fb.economicItems) {
+      return fb.economicItems.map(item => ({
+        id: item.itemInstanceId,
+        effect: item.itemEffect ?? '',
+        kind: ITEM_RECAP_KINDS[item.itemEffect ?? ''] ?? 'chest',
+        used: item.netChargesSpent > 0,
+        pending: false,
+        remainingUses: item.remainingUsesAfter,
+        maxCharges: item.maxCharges,
+        bonusXp: null,
+        name: item.itemName,
+      }));
+    }
     return itemRecapItems(
       fb.recapSummary,
       this.myItems.hasValue() ? (this.myItems.value()?.items ?? []) : null,
@@ -2758,7 +2785,52 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const attempts = [
         ...new Set([counted.countedAttemptId, recapAttemptId].filter((id): id is string => !!id)),
       ];
+      const breakdowns = new Map<string, AttemptEconomicBreakdown>();
+      const legacyAttempts = new Set<string>();
       for (const attemptId of attempts) {
+        const state = await firstValueFrom(
+          this.economicBreakdownService.resolve(attemptId).pipe(takeUntil(this.cancelFeedbackRead)),
+        );
+        if (generation !== this.feedbackGeneration) return;
+        if (state.kind === 'parsed' && state.breakdown.source === 'ACCOUNTING') {
+          if (state.breakdown.lives?.status === 'PENDING') {
+            this.retryFeedbackWhenSettled(tower, recapAttemptId, generation);
+            return;
+          }
+          breakdowns.set(attemptId, state.breakdown);
+          continue;
+        }
+        if (state.kind === 'parsed' && state.breakdown.source === 'PENDING_CLOSURE') {
+          this.retryFeedbackWhenSettled(tower, recapAttemptId, generation);
+          return;
+        }
+        if (
+          state.kind === 'timeout' &&
+          state.lastBreakdown &&
+          hasPendingEconomicBlocks(state.lastBreakdown)
+        ) {
+          this.retryFeedbackWhenSettled(tower, recapAttemptId, generation);
+          return;
+        }
+        if (
+          state.kind === 'parsed' &&
+          (state.breakdown.source === 'UNAVAILABLE' || state.breakdown.source === 'MISMATCH')
+        ) {
+          this.feedback.set({ tower, status: 'error', step: 'summary', recapAttemptId });
+          return;
+        }
+        if (
+          (state.kind === 'unavailable' &&
+            (state.reason === 'not-found' || state.reason === 'unimplemented')) ||
+          (state.kind === 'parsed' && state.breakdown.source === 'DISABLED')
+        ) {
+          legacyAttempts.add(attemptId);
+          continue;
+        }
+        this.feedback.set({ tower, status: 'error', step: 'summary', recapAttemptId });
+        return;
+      }
+      for (const attemptId of legacyAttempts) {
         const outcome = await firstValueFrom(
           this.lifeOutcomeService.resolve(attemptId).pipe(takeUntil(this.cancelFeedbackRead)),
         );
@@ -2770,13 +2842,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       }
       this.countedAttempts.update(current => new Map(current).set(tower.moduleId, counted));
       // Right after the attempt, its items may still be settling: the recap waits for them.
-      const recapSummary = recapAttemptId
-        ? await firstValueFrom(
-            this.nodeFeedback
-              .settledSummary(recapAttemptId)
-              .pipe(takeUntil(this.cancelFeedbackRead)),
-          )
-        : undefined;
+      const recapUsesLegacy = !!recapAttemptId && legacyAttempts.has(recapAttemptId);
+      const recapSummary =
+        recapAttemptId && recapUsesLegacy
+          ? await firstValueFrom(
+              this.nodeFeedback
+                .settledSummary(recapAttemptId)
+                .pipe(takeUntil(this.cancelFeedbackRead)),
+            )
+          : undefined;
       const summary =
         recapSummary && recapAttemptId === counted.countedAttemptId
           ? recapSummary
@@ -2793,8 +2867,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         counted,
         summary,
         recapSummary,
+        economicItems: recapAttemptId
+          ? (breakdowns.get(recapAttemptId)?.items?.summary ?? undefined)
+          : undefined,
       });
-      if (recapSummary && this.feedbackItems().length > 0) {
+      if (
+        (recapSummary || breakdowns.has(recapAttemptId ?? '')) &&
+        this.feedbackItems().length > 0
+      ) {
         this.feedback.update(current => (current ? { ...current, step: 'items' } : current));
       }
     } catch {
@@ -2802,6 +2882,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.feedback.set({ tower, status: 'error', step: 'summary', recapAttemptId });
       }
     }
+  }
+
+  /** Keep the recap loading while settlement is pending, then re-read the same attempt snapshot. */
+  private retryFeedbackWhenSettled(
+    tower: ModulePlaced,
+    recapAttemptId: string | undefined,
+    generation: number,
+  ): void {
+    timer(1000)
+      .pipe(takeUntil(this.cancelFeedbackRead))
+      .subscribe(() => {
+        if (generation === this.feedbackGeneration) void this.viewFeedback(tower, recapAttemptId);
+      });
   }
 
   /**
