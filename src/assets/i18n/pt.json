@@ -25924,11 +25924,9 @@
     },
     "aiPolicy": {
       "reason": {
-        "off": "A fun??o est? desativada para este curso.",
-        "teacherKey": "? necess?rio ativar a key de um docente neste curso.",
-        "teacherKeyWithFallback": "? necess?rio ativar a key de um docente neste curso. O respaldo da organiza??o s? cobre quando uma key ativa falha.",
-        "suspended": "Sua key est? suspensa",
-        "fallbackCap": "O limite do respaldo deste per?odo foi esgotado."
+        "off": "A função está desativada para este curso.",
+        "teacherKey": "É necessário ativar a key de um docente neste curso.",
+        "teacherKeyWithFallback": "É necessário ativar a key de um docente neste curso. O respaldo da organização só cobre quando uma key ativa falha."
       },
       "student": {
         "off": "Esta função de IA está desligada por enquanto.",

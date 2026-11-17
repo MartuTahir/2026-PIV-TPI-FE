@@ -904,7 +904,7 @@ describe('CourseAiPanelComponent', () => {
         { ...base, effectiveMode: 'OFF', effectiveStatus: 'UNAVAILABLE' },
       ]);
       expect(item('TUTOR', root).querySelector('[data-part="reason"]')?.textContent).toContain(
-        'La funci?n est? desactivada para este curso.',
+        'La función está desactivada para este curso.',
       );
     });
 
@@ -925,14 +925,14 @@ describe('CourseAiPanelComponent', () => {
         },
       ]);
       expect(item('TUTOR', root).querySelector('[data-part="reason"]')?.textContent).toContain(
-        'El respaldo de la organizaci?n solo cubre cuando una key activa falla.',
+        'El respaldo de la organización solo cubre cuando una key activa falla.',
       );
       expect(item('AGENT', root).querySelector('[data-part="reason"]')?.textContent).toBe(
         'Necesita la key de un docente activada en este curso.',
       );
     });
 
-    it('explains a suspended key including its reason when present', () => {
+    it('leaves a suspended key and an exhausted fallback to their own lines', () => {
       const root = render([MY_KEY], [], undefined, [
         {
           ...base,
@@ -943,28 +943,11 @@ describe('CourseAiPanelComponent', () => {
           ...base,
           function: 'AGENT',
           effectiveStatus: 'UNAVAILABLE',
-          activation: { enabled: true, status: 'SUSPENDED' },
-        },
-      ]);
-      expect(item('TUTOR', root).querySelector('[data-part="reason"]')?.textContent).toBe(
-        'Tu key est? suspendida: quota',
-      );
-      expect(item('AGENT', root).querySelector('[data-part="reason"]')?.textContent).toBe(
-        'Tu key est? suspendida',
-      );
-    });
-
-    it('explains an exhausted fallback cap', () => {
-      const root = render([MY_KEY], [], undefined, [
-        {
-          ...base,
-          effectiveStatus: 'UNAVAILABLE',
           fallback: { enabled: true, capUsd: 10, remainingUsd: 0 },
         },
       ]);
-      expect(item('TUTOR', root).querySelector('[data-part="reason"]')?.textContent).toBe(
-        'Se agot? el l?mite del respaldo de este per?odo.',
-      );
+      expect(item('TUTOR', root).querySelector('[data-part="reason"]')).toBeNull();
+      expect(item('AGENT', root).querySelector('[data-part="reason"]')).toBeNull();
     });
 
     it('does not guess a reason or show one for an available function', () => {

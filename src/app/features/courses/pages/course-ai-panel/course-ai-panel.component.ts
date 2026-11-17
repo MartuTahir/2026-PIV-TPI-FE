@@ -634,6 +634,8 @@ export class CourseAiPanelComponent {
     };
   }
 
+  /** Why it is unavailable, only where no other line of the card says so:
+   * a suspended key and an exhausted fallback already have their own line. */
   private unavailableReason(item: CourseAiFunction): string {
     if (item.effectiveStatus !== 'UNAVAILABLE') return '';
     if (item.effectiveMode === 'OFF') return this.i18n.t('courses.aiPolicy.reason.off');
@@ -643,16 +645,6 @@ export class CourseAiPanelComponent {
           ? 'courses.aiPolicy.reason.teacherKeyWithFallback'
           : 'courses.aiPolicy.reason.teacherKey',
       );
-    }
-    if (item.activation?.status === 'SUSPENDED') {
-      const reason = this.i18n.t('courses.aiPolicy.reason.suspended');
-      return item.activation.suspendedReason
-        ? `${reason}: ${item.activation.suspendedReason}`
-        : reason;
-    }
-    const { enabled, capUsd, remainingUsd } = item.fallback;
-    if (enabled && capUsd !== undefined && remainingUsd !== undefined && remainingUsd <= 0) {
-      return this.i18n.t('courses.aiPolicy.reason.fallbackCap');
     }
     return '';
   }
