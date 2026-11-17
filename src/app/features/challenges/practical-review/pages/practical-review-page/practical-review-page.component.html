@@ -191,6 +191,11 @@
           }
           @case ('technical') {
             @if (canInspectSubmission()) {
+              @if (isTeacher) {
+                @if (attemptId(); as id) {
+                  <app-attempt-review-package [attemptId]="id" />
+                }
+              }
               <ng-container [ngTemplateOutlet]="codeContent" />
               @if (isSqlReview()) {
                 <ng-container [ngTemplateOutlet]="feedbackContent" />

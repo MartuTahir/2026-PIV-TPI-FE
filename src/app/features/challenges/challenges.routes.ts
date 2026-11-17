@@ -102,33 +102,6 @@ export const CHALLENGES_ROUTES: Routes = [
           ),
       },
       {
-        path: ':challengeId/attempts',
-        canMatch: [permissionGuard('viewCourseAttempts')],
-        title: () => inject(I18nPort).t('studentAttempts.title'),
-        loadComponent: () =>
-          import('./pages/challenge-student-attempts-page/challenge-student-attempts-page.component').then(
-            m => m.ChallengeStudentAttemptsPageComponent,
-          ),
-      },
-      {
-        path: ':challengeId/courses/:courseId/attempts',
-        canMatch: [permissionGuard('viewCourseAttempts')],
-        title: () => inject(I18nPort).t('studentAttempts.title'),
-        loadComponent: () =>
-          import('./pages/challenge-student-attempts-page/challenge-student-attempts-page.component').then(
-            m => m.ChallengeStudentAttemptsPageComponent,
-          ),
-      },
-      {
-        path: 'courses/:courseId/challenges/:challengeId/attempts',
-        canMatch: [permissionGuard('viewCourseAttempts')],
-        title: () => inject(I18nPort).t('studentAttempts.title'),
-        loadComponent: () =>
-          import('./pages/challenge-student-attempts-page/challenge-student-attempts-page.component').then(
-            m => m.ChallengeStudentAttemptsPageComponent,
-          ),
-      },
-      {
         path: ':challengeId',
         canMatch: [permissionGuard('authorChallenges')],
         canDeactivate: [unsavedChangesGuard],
