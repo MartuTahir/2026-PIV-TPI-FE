@@ -59,6 +59,14 @@
       "video": "Vídeo",
       "text": "Texto / HTML"
     },
+    "bulk": {
+      "resources": "Recursos",
+      "label": "Aplicar configuração",
+      "applyTo": "Aplicar configuração a:",
+      "all": "Todos",
+      "selected": "Selecionados",
+      "applySelected": "Aplicar esta configuração aos selecionados"
+    },
     "errors": {
       "conflict": "Alguém salvou alterações antes de você. Revise o recurso e salve de novo.",
       "loadFailed": "Não foi possível ler o recurso. Tente de novo.",
@@ -80,6 +88,8 @@
       "stepRequirements": "Complete os requisitos para adicionar.",
       "courseNotLoaded": "O curso ainda não foi carregado. Tente de novo em instantes.",
       "unknownReason": "sem detalhes",
+      "storageRefused": "o armazenamento recusou o arquivo (código {{ status }})",
+      "storageUnreachable": "não foi possível conectar ao armazenamento de arquivos",
       "contentFailed": "Não foi possível enviar o recurso: {{ reason }}. Revise o que escreveu e tente de novo.",
       "nodeFailed": "O recurso foi enviado, mas não foi possível adicioná-lo à unidade: {{ reason }}. Tente de novo: não será enviado outra vez.",
       "uploadFailed": "Não foi possível enviar o arquivo: {{ reason }}. Escolha-o de novo.",
