@@ -418,6 +418,12 @@ describe('PracticalReviewPageComponent', () => {
     http
       .match(req => req.url === PRACTICAL('a1', 'submission/files'))
       .forEach(req => req.cancelled || req.flush({ attempt_id: 'a1', files: [] }));
+    // The teacher's summary shows the student's lives, read from the student's course account.
+    http
+      .match(req =>
+        /^\/api\/accounting\/courses\/[^/]+\/accounts\/(?!me(\/|$))[^/]+$/.test(req.url),
+      )
+      .forEach(req => req.cancelled || req.flush({ currentLives: 3, maxLives: 5 }));
     try {
       http.verify({ ignoreCancelled: true });
     } finally {
@@ -826,7 +832,8 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.summaryConsumedItems()?.map(item => item.name)).toEqual(
         boosts.map(boost => boost.name),
       );
-      http.expectNone(req => req.url.includes('/accounting/'));
+      // Only the student's lives are read; the teacher's own inventory and movements never are.
+      http.expectNone(req => req.url.includes('/accounting/') && req.url.includes('/accounts/me'));
       await answerDelivery();
       await answerSummary();
       await answerName();
