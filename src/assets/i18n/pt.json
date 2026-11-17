@@ -11390,6 +11390,13 @@
       "dev": {
         "restart": "Jogar de novo (dev)"
       },
+      "practice": {
+        "title": "Desafio de prática",
+        "backHome": "Voltar ao início",
+        "banner": "Prática — não conta para a sua disciplina. Não dá XP nem moedas e não gasta vidas.",
+        "resultNote": "Em um desafio real, passar te dá XP e moedas. Aqui não se creditou nada: é só para você conhecer a tela.",
+        "restart": "Tentar de novo"
+      },
       "walkway": {
         "outcomeLabel": "Pergunta {{ number }}: {{ outcome }}"
       },
