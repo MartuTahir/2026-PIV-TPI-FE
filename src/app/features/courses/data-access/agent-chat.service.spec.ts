@@ -53,4 +53,25 @@ describe('AgentChatService', () => {
     expect(http.posted?.options?.headers).toEqual({ 'Idempotency-Key': 'key-1' });
     expect(http.posted!.options!.context!.get(SKIP_ERROR_TOAST)).toBe(true);
   });
+
+  it('reads the sources of the course quietly, and stays idle without a course', () => {
+    const { http, service } = setup();
+    const cohortId = signal<string | undefined>(undefined);
+    service.sources(cohortId);
+
+    expect(http.requestFn?.()).toBeUndefined();
+    cohortId.set('c 1');
+    const request = http.requestFn?.() as HttpResourceRequest;
+    expect(request.url).toBe('/llm/courses/c%201/agent/chat/materials');
+    expect(request.context!.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('asks from the chosen sources only when it gets them', () => {
+    const { http, service } = setup();
+    service.ask('c1', 'Hola', 'key-1', ['d1', 'd2']).subscribe();
+    expect(http.posted?.body).toEqual({ text: 'Hola', documentIds: ['d1', 'd2'] });
+
+    service.ask('c1', 'Hola', 'key-2', undefined).subscribe();
+    expect(http.posted?.body).toEqual({ text: 'Hola' });
+  });
 });

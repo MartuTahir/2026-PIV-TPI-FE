@@ -702,3 +702,8 @@ generic-select {
 .inherit-note {
   margin: var(--space-2) 0 0;
 }
+
+/* Optional platform mode selector; absent unless the host passes a mode. */
+.mode-row {
+  margin-top: var(--space-2);
+}

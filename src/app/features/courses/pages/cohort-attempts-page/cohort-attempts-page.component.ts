@@ -31,11 +31,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
   persistViewMode,
   readPersistedViewMode,
-} from '../../../challenges/utils/persisted-view-mode.util';
+} from '../../../../core/utils/persisted-view-mode.util';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import {
@@ -246,15 +247,16 @@ const SEARCH_DEBOUNCE_MS = 300;
         }
       }
 
-      @if (totalItems() > pageSize()) {
+      @if (totalItems() > pageSizeOptions()[0]) {
         <div class="pagination">
           <generic-pagination
             appAnnouncePagination
             [page]="page()"
             (pageChange)="setPage($event)"
             [pageSize]="pageSize()"
-            [pageSizeOptions]="pageSizeOptions"
-            (pageSizeChange)="onPageSizeChange($event)"
+            (pageSizeChange)="setPageSize($event)"
+            [pageSizeOptions]="pageSizeOptions()"
+            allowCustomPageSize
             [total]="totalItems()"
             [noun]="'courses.attempts.noun' | t"
             [showingLabel]="'common.pagination.showing' | t"
@@ -341,9 +343,11 @@ export class CohortAttemptsPageComponent {
   readonly stateFilter = signal<string>(ALL);
   readonly typeFilter = signal<string>(ALL);
   readonly mode = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'list'));
-  readonly pageSizeOverride = signal<number | null>(null);
-  readonly pageSize = computed(() => this.pageSizeOverride() ?? (this.mode() === 'cards' ? 6 : 8));
-  readonly pageSizeOptions = [6, 8, 12, 16, 24];
+  /** Cards use the cards profile, the list the list profile; switching the view resets the size. */
+  readonly pageSize = persistedViewPageSize(() => this.mode());
+  readonly pageSizeOptions = computed(() =>
+    this.mode() === 'cards' ? PAGE_SIZE_OPTIONS.cards : PAGE_SIZE_OPTIONS.list,
+  );
   readonly page = signal(0);
 
   /** Deep link challenge from route; reset when user explicitly pages or focus resolves. */
@@ -610,18 +614,17 @@ export class CohortAttemptsPageComponent {
     persistViewMode(VIEW_KEY, mode);
   }
 
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.pendingSelection.set(null);
+    this.deepLinkTarget.set(undefined);
+    this.page.set(0);
+  }
+
   setPage(page: number): void {
     this.pendingSelection.set(null);
     this.deepLinkTarget.set(undefined);
     this.page.set(page);
-    this.heading().nativeElement.focus();
-  }
-
-  onPageSizeChange(newSize: number): void {
-    this.pendingSelection.set(null);
-    this.deepLinkTarget.set(undefined);
-    this.pageSizeOverride.set(newSize);
-    this.page.set(0);
     this.heading().nativeElement.focus();
   }
 

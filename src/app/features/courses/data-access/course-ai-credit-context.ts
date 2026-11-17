@@ -41,9 +41,6 @@ export const COURSE_CREDITS_POLL_MS = 15_000;
 
 type CourseAiCreditCursor = InstanceType<typeof CourseAiCreditCursorStore>;
 
-/** Rows per page of the per-student tables, like the course budget table. */
-export const COURSE_CREDIT_TABLE_PAGE_SIZE = 10;
-
 /**
  * Keeps reading credit pages until the backend reports no next cursor, so the per-student tables
  * can search, sort and paginate every student. Call it in an injection context.
@@ -277,15 +274,15 @@ export function maintainCourseCreditPage(
   search: Signal<string>,
   page: WritableSignal<number>,
   total: Signal<number>,
-  pageSize: number | Signal<number>,
+  pageSize: Signal<number>,
 ): void {
   effect(() => {
     search();
+    pageSize();
     page.set(0);
   });
   effect(() => {
-    const size = typeof pageSize === 'number' ? pageSize : pageSize();
-    const last = Math.max(0, Math.ceil(total() / size) - 1);
+    const last = Math.max(0, Math.ceil(total() / pageSize()) - 1);
     page.update(current => Math.min(current, last));
   });
 }

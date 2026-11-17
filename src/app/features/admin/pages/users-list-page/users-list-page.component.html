@@ -94,11 +94,7 @@
         class="layout-main"
         [title]="'admin.usersList.noMatch.title' | t"
         [description]="'admin.usersList.noMatch.description' | t"
-      >
-        <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
-          {{ 'common.actions.clearFilters' | t }}
-        </generic-button>
-      </generic-empty-state>
+      />
     </div>
   } @else {
     <div class="results">
@@ -179,11 +175,12 @@
         <div class="pager-row">
           <generic-pagination
             appAnnouncePagination
+            allowCustomPageSize
             [noun]="'admin.usersList.noun' | t"
             [page]="visiblePageIndex()"
             [pageSizeLabel]="'common.pagination.pageSize' | t"
             [pageSize]="pageSize()"
-            [pageSizeOptions]="pageSizes"
+            [pageSizeOptions]="pageSizeOptions"
             [total]="filtered().length"
             (pageChange)="setPage($event)"
             (pageSizeChange)="setPageSize($event)"

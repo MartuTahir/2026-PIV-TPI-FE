@@ -33,8 +33,6 @@ import {
   GenericIcon,
   GenericPendingSurvey,
   GenericPendingSurveysWidget,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSkeleton,
   GenericTitle,
   GenericWidgetGrid,
@@ -51,7 +49,6 @@ import { RegionalFormatService } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
-import { DesktopViewportService } from '../../../../core/services/desktop-viewport.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import {
   AttemptLifeOutcomeService,
@@ -106,7 +103,6 @@ const WIDGET_LINKS: Partial<Record<HomeWidgetKind, string>> = {
     GenericGradedWorkWidget,
     GenericIcon,
     GenericPendingSurveysWidget,
-    GenericSegmented,
     GenericSkeleton,
     GenericTitle,
     GenericWidgetGrid,
@@ -131,7 +127,6 @@ export class StudentHomeComponent {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  protected readonly isDesktop = inject(DesktopViewportService).isDesktop;
 
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
 
@@ -151,12 +146,6 @@ export class StudentHomeComponent {
       ),
     ),
   );
-
-  /** The 3D view is the harbor, which only opens on a desktop (same rule as "Mis cursos"). */
-  protected readonly viewOptions = computed<GenericSegmentedOption[]>(() => [
-    { value: 'cards', label: this.i18n.t(`${KEY}.view.cards`) },
-    { value: '3d', label: this.i18n.t(`${KEY}.view.threeD`) },
-  ]);
 
   private readonly track = viewChild<ElementRef<HTMLElement>>('track');
   protected readonly atStart = signal(true);
@@ -190,17 +179,6 @@ export class StudentHomeComponent {
     const reduce =
       typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.scrollBy({ left: direction * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
-  }
-
-  /** Selected view; it goes back to the cards when the harbor cannot open. */
-  protected readonly view = signal('cards');
-
-  protected onViewChange(value: string): void {
-    this.view.set(value);
-    if (value !== '3d') return;
-    void this.router.navigate(['/harbor']).then(opened => {
-      if (!opened) this.view.set('cards');
-    });
   }
 
   /** Kit category of a course, fixed by its id so it matches "Mis cursos". */
@@ -382,6 +360,11 @@ export class StudentHomeComponent {
     menu: (title: string): string => this.i18n.t(`${KEY}.widgets.menu`, { title }),
     resize: this.i18n.t(`${KEY}.widgets.resize`),
     remove: this.i18n.t(`${KEY}.widgets.remove`),
+    sizes: {
+      mini: this.i18n.t(`${KEY}.widgets.sizes.mini`),
+      medium: this.i18n.t(`${KEY}.widgets.sizes.medium`),
+      large: this.i18n.t(`${KEY}.widgets.sizes.large`),
+    },
   }));
 
   protected readonly pickerLabels = computed(() => {

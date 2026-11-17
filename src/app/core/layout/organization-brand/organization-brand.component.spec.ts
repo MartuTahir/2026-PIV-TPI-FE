@@ -134,13 +134,12 @@ describe('OrganizationBrandComponent', () => {
     expect(host().querySelector('a.brand-link')?.getAttribute('aria-label')).toBe('Plataforma');
   });
 
-  it('supports overriding logo max-height and alignment via CSS custom properties', () => {
+  it('supports overriding logo max-height via a CSS custom property', () => {
     const systemLogo = 'data:image/png;base64,AAAA';
     settings.settings.set({ ...settings.settings(), organizationLogo: systemLogo });
     fixture.detectChanges();
 
     host().style.setProperty('--brand-logo-max-height', '2rem');
-    host().style.setProperty('--brand-align', 'flex-start');
     fixture.detectChanges();
 
     const brandLink = host().querySelector<HTMLElement>('a.brand-link')!;
@@ -148,6 +147,5 @@ describe('OrganizationBrandComponent', () => {
     expect(brandLink).not.toBeNull();
     expect(brandImg).not.toBeNull();
     expect(host().style.getPropertyValue('--brand-logo-max-height')).toBe('2rem');
-    expect(host().style.getPropertyValue('--brand-align')).toBe('flex-start');
   });
 });

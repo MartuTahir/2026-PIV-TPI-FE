@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  model,
   output,
   signal,
 } from '@angular/core';
@@ -23,6 +24,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 
 import { CohortGroup } from '../../data-access/cohort-groups.models';
@@ -101,7 +103,9 @@ export class CohortParticipantsTableComponent {
   readonly page = input<number>(0);
 
   /** Items per page. */
-  readonly pageSize = input<number>(10);
+  readonly pageSize = model<number>(PAGE_SIZE.dense);
+
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   /** Available page size options for the pager. */
   readonly pageSizeOptions = input<number[]>([10, 20, 50]);
@@ -377,6 +381,12 @@ export class CohortParticipantsTableComponent {
       return;
     }
     this.changeRole.emit({ participant, newRole: newRole as CohortParticipantRole });
+  }
+
+  /** A new page size always goes back to the first page. */
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.pageChange.emit(0);
   }
 
   onPageChange(nextPage: number): void {

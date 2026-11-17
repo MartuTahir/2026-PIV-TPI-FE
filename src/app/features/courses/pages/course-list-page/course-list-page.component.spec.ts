@@ -614,7 +614,7 @@ describe('CourseListPageComponent', () => {
       const facade = studentFixture.componentInstance.facade;
 
       expect(facade.selectedTab()).toBe('ACTIVE');
-      expect(facade.pageSize()).toBe(8);
+      expect(facade.pageSize()).toBe(12);
     });
 
     it('can navigate beyond the first hundred courses even when a search hides the page', () => {
@@ -727,12 +727,13 @@ describe('CourseListPageComponent', () => {
       expect(tabs).toBeTruthy();
     });
 
-    it('renders cohort cards inside the grid', () => {
-      const cards = compiled.querySelectorAll('generic-content-card');
+    it('renders the kit course card for each cohort, without student stats', () => {
+      const cards = compiled.querySelectorAll('.cohorts-grid generic-course-card');
       expect(cards.length).toBe(2);
 
-      const firstCardName = cards[0].textContent;
-      expect(firstCardName).toContain('Programación IV');
+      expect(cards[0].textContent).toContain('Programación IV');
+      // A staff member has no level, progress or lives in the course.
+      expect(cards[0].querySelector('[role="progressbar"]')).toBeNull();
     });
 
     it('updates selectedTab and resets page to 0 when onTabChange is called', () => {
@@ -774,7 +775,7 @@ describe('CourseListPageComponent', () => {
       component.facade.page.set(2);
       expect(component.page()).toBe(2);
 
-      component.onPageSizeChange(16);
+      component.onStudentPageSizeChange(16);
       expect(component.pageSize()).toBe(16);
       expect(component.page()).toBe(0);
     });

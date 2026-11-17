@@ -10,7 +10,15 @@ export type ChallengeTimeLimitAction = 'SUBMIT' | 'CLOSE' | 'MARK_LATE';
 export type ChallengeGradingMode = 'AUTOMATIC' | 'MANUAL' | 'MIXED';
 export type ChallengeScoreRounding = 'HALF_UP' | 'DOWN' | 'NONE';
 export type ChallengeCountedAttempt = 'BEST' | 'LAST' | 'FIRST_PASSED';
-export type ChallengeResultsVisibility = 'ON_CORRECTION' | 'AFTER_CLOSE';
+/**
+ * Results visibility the engine accepts on write. `AFTER_CLOSE` is declared by the engine enum but
+ * its write validation rejects it (400 VALIDATION_INVALID_VALUE): the agnostic catalog (HU39) has
+ * no close date, so the form must only offer the values listed here.
+ */
+export const CHALLENGE_RESULTS_VISIBILITY_OPTIONS = ['ON_CORRECTION'] as const;
+export type ChallengeResultsVisibility = (typeof CHALLENGE_RESULTS_VISIBILITY_OPTIONS)[number];
+/** Value the engine may still return for a version saved before the rejection; never offered. */
+export type ChallengeStoredResultsVisibility = ChallengeResultsVisibility | 'AFTER_CLOSE';
 
 /**
  * Item effects the engine accepts. The form offers the local alias; the engine also
@@ -35,6 +43,33 @@ export const ENGINE_MAX_XP = 100000;
 
 /** Product ceiling for challenge XP awards, including when the difficulty range is unavailable. */
 export const MAX_XP_FOR_HARDEST_DIFFICULTY = 50000;
+
+/**
+ * The tutor type of a challenge (wire `tutor_mode`): the AI help its attempts get, and the default
+ * its roadmap nodes inherit. It applies to every kind of challenge. No AI at all is `llmAllowed`
+ * off, never a tutor type.
+ */
+export type AiTutorMode = 'SOCRATIC_TUTOR' | 'ASSISTED' | 'AGENT';
+
+/** The tutor types a docent can choose. */
+export const AI_TUTOR_MODES: readonly AiTutorMode[] = ['SOCRATIC_TUTOR', 'ASSISTED', 'AGENT'];
+
+/** Tutor type the engine applies when none is sent; the form shows it already chosen. */
+export const DEFAULT_TUTOR_MODE: AiTutorMode = 'SOCRATIC_TUTOR';
+
+/** Narrows an untrusted value to an {@link AiTutorMode}. */
+export function isAiTutorMode(value: unknown): value is AiTutorMode {
+  return AI_TUTOR_MODES.some(mode => mode === value);
+}
+
+/** Value of the pill option that makes a node take the tutor type of its challenge. */
+export const INHERIT_TUTOR = 'INHERIT';
+
+/**
+ * Deprecated wire `assessment_ai_ceiling`: only read, as a fallback when `tutor_mode` is absent,
+ * and never written. `NONE` meant no AI at all.
+ */
+export type LegacyAiCeiling = 'NONE' | AiTutorMode;
 
 export interface ChallengeSettings {
   latePolicy: ChallengeLatePolicy;
@@ -70,7 +105,14 @@ export interface ChallengeSettings {
   /** 0 to `MAX_ITEMS_PER_ATTEMPT`; null means no limit. */
   maxItemsPerAttempt: number | null;
   llmAllowed: boolean;
-  resultsVisibility: ChallengeResultsVisibility;
+  /**
+   * Tutor type of the challenge, and the default its nodes inherit. With `llmAllowed` the form
+   * always sends one (`SOCRATIC_TUTOR` unless the docent picks another); `null` when the AI is off.
+   */
+  tutorMode?: AiTutorMode | null;
+  /** @deprecated Read only, as a fallback for `tutorMode` (see {@link withoutRetiredAiCeiling}). */
+  assessmentAiCeiling?: LegacyAiCeiling | null;
+  resultsVisibility: ChallengeStoredResultsVisibility;
 }
 
 /** Engine defaults, mirrored so a new challenge can start from them. */
@@ -125,6 +167,60 @@ export function resolveChallengeSettings(
 ): ChallengeSettings {
   const resolved = { ...CHALLENGE_SETTINGS_DEFAULTS, ...settings };
   return { ...resolved, allowedItemEffects: resolved.allowedItemEffects ?? [] };
+}
+
+/**
+ * Whether the settings still hold the retired `AFTER_CLOSE`, which hides the score and the verdict
+ * until the due date (forever without one). The next save turns it into `ON_CORRECTION`, so the
+ * settings surfaces warn the professor while it is loaded.
+ */
+export function hidesResultsUntilClose(
+  settings: Pick<ChallengeSettings, 'resultsVisibility'> | null | undefined,
+): boolean {
+  return settings?.resultsVisibility === 'AFTER_CLOSE';
+}
+
+/**
+ * The payload with its settings as the engine accepts them on write. The engine refuses any write
+ * that carries `AFTER_CLOSE`, even one that leaves it unchanged, so a version stored with it is
+ * sent as `ON_CORRECTION`. It also refuses a tutor type on a challenge without AI, so it is cleared
+ * when the AI is off, and the deprecated ceiling is never written. A payload without settings is
+ * returned as it is.
+ */
+export function withWritableSettings<Payload extends { settings?: ChallengeSettings }>(
+  payload: Payload,
+): Payload {
+  const settings = payload.settings;
+  if (!settings) return payload;
+  let writable = settings;
+  if (hidesResultsUntilClose(writable)) {
+    const [resultsVisibility] = CHALLENGE_RESULTS_VISIBILITY_OPTIONS;
+    writable = { ...writable, resultsVisibility };
+  }
+  if (!writable.llmAllowed && writable.tutorMode) {
+    writable = { ...writable, tutorMode: null };
+  }
+  if ('assessmentAiCeiling' in writable) {
+    const { assessmentAiCeiling: _retired, ...current } = writable;
+    writable = current;
+  }
+  return writable === settings ? payload : { ...payload, settings: writable };
+}
+
+/**
+ * Loaded settings as the form shows them. A payload from before `tutor_mode` carries its tutor in
+ * the deprecated ceiling: that is read as the tutor type, and `NONE` (no AI) loads with the AI off.
+ * The next save stores it with `tutor_mode` only.
+ */
+export function withoutRetiredAiCeiling(settings: ChallengeSettings): ChallengeSettings {
+  if (!('assessmentAiCeiling' in settings)) return settings;
+  const { assessmentAiCeiling: legacy, ...current } = settings;
+  if (!settings.llmAllowed) return { ...current, tutorMode: null };
+  if (legacy === 'NONE') return { ...current, llmAllowed: false, tutorMode: null };
+  if (settings.tutorMode === undefined && isAiTutorMode(legacy)) {
+    return { ...current, tutorMode: legacy };
+  }
+  return current;
 }
 
 /**

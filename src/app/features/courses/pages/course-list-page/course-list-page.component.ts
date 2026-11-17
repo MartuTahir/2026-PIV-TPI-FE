@@ -19,7 +19,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
-  GenericContentCard,
+  GenericCourseCard,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
@@ -35,7 +35,14 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { RegionalFormatService } from '../../../../core/format';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
+
+const VIEW_KEY = 'tpi.view.courses.list';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
@@ -101,11 +108,6 @@ import { TheoryBankService } from '../../../challenges/theoretical-challenges/da
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
-/** Server page size for the student course cards. */
-const STUDENT_COHORTS_PAGE_SIZE = 8;
-/** Two rows of four minimal cards. */
-const COHORTS_PAGE_SIZE = 8;
-
 /**
  * Home page "Mis Cursos".
  *
@@ -119,7 +121,7 @@ const COHORTS_PAGE_SIZE = 8;
   imports: [
     VisionColorPipe,
     CohortCardComponent,
-    GenericContentCard,
+    GenericCourseCard,
     CourseBaseFormModalComponent,
     CourseCohortFormModalComponent,
     CourseImportRunComponent,
@@ -195,18 +197,17 @@ const COHORTS_PAGE_SIZE = 8;
             (tabChange)="onStudentTabChange($event)"
             [(search)]="search"
             [(sort)]="sort"
-            [(view)]="view"
             (opened)="openStudentCourse($event)"
-            (openRoadmap)="onOpenRoadmapId($event)"
           />
-          @if (totalPages() > 1 || totalElements() > pageSizeOptions[0]) {
+          @if (totalElements() > pageSizeOptions[0]) {
             <div class="student-pagination" aria-live="polite">
               <generic-pagination
                 [page]="page()"
                 (pageChange)="goToStudentPage($event)"
-                [pageSize]="pageSize()"
+                (pageSizeChange)="goToStudentPage(0)"
+                [(pageSize)]="pageSize"
                 [pageSizeOptions]="pageSizeOptions"
-                (pageSizeChange)="onStudentPageSizeChange($event)"
+                allowCustomPageSize
                 [total]="totalElements()"
                 [noun]="'courses.list.paginationNoun' | t"
                 [showingLabel]="'common.pagination.showing' | t"
@@ -340,12 +341,19 @@ const COHORTS_PAGE_SIZE = 8;
           } @else {
             <div class="cohorts-grid" role="region" [attr.aria-label]="'courses.list.gridAria' | t">
               @for (cohort of visibleCohorts(); track cohort.id) {
-                <generic-content-card
+                <!-- The student's course card, without the level, progress and lives a staff member
+                     does not have: title, dates, course colour and link.
+                     TODO(ui-kit#497): status badge and dates anchored to the bottom of the card. -->
+                <generic-course-card
+                  [style.--accent-primary-fill]="
+                    (cohortColor(cohort) | visionColor) ?? 'var(--tpi-primary)'
+                  "
                   [headingLevel]="2"
                   [title]="nameOf(cohort)"
-                  [subtitle]="periodOf(cohort)"
-                  [color]="(cohortColor(cohort) | visionColor) ?? 'var(--tpi-primary)'"
-                  cover
+                  [dates]="periodOf(cohort)"
+                  [level]="null"
+                  [progress]="null"
+                  [lives]="null"
                   [href]="'/courses/' + cohort.id"
                   (opened)="openCohortCard($event, cohort)"
                 />
@@ -353,16 +361,15 @@ const COHORTS_PAGE_SIZE = 8;
             </div>
           }
 
-          @if (
-            !isLoading() && !error() && (totalPages() > 1 || totalElements() > pageSizeOptions[0])
-          ) {
+          @if (!isLoading() && !error() && totalElements() > pageSizeOptions[0]) {
             <generic-pagination
               class="pagination"
               [page]="page()"
               (pageChange)="goToPage($event)"
-              [pageSize]="pageSize()"
+              (pageSizeChange)="goToPage(0)"
+              [(pageSize)]="pageSize"
               [pageSizeOptions]="pageSizeOptions"
-              (pageSizeChange)="onPageSizeChange($event)"
+              allowCustomPageSize
               [total]="totalElements()"
               [noun]="'courses.list.paginationNoun' | t"
               [showingLabel]="'common.pagination.showing' | t"
@@ -572,8 +579,17 @@ const COHORTS_PAGE_SIZE = 8;
       display: grid;
       /* The cards are square: narrower columns keep them from turning into tall blocks. */
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+      grid-auto-rows: 1fr;
       gap: 1.5rem;
       align-items: stretch;
+    }
+
+    /* TODO(ui-kit#425): the grid host stretches the kit's inner card to the row height until the
+       card fills its container itself (same as the student's "Mis cursos"). */
+    .cohorts-grid generic-course-card {
+      display: grid;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .student-pagination {
@@ -743,14 +759,17 @@ export class CourseListPageComponent implements LeaveConfirmable {
       untracked(() => this.facade.page.set(0));
     });
     effect(() => {
+      persistViewMode(VIEW_KEY, this.view());
+    });
+    effect(() => {
       const isStudent = this.isStudentView();
       untracked(() => {
         if (isStudent) {
           this.studentTab.set('active');
-          this.facade.reset('ACTIVE', STUDENT_COHORTS_PAGE_SIZE);
+          this.facade.reset('ACTIVE', PAGE_SIZE.cards);
           this.checkPendingSurveys();
         } else {
-          this.facade.reset('ACTIVE', COHORTS_PAGE_SIZE);
+          this.facade.reset('ACTIVE', PAGE_SIZE.cards);
         }
       });
     });
@@ -822,6 +841,7 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly selectedTab = this.facade.selectedTab;
   readonly page = this.facade.page;
   readonly pageSize = this.facade.pageSize;
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.cards;
   readonly cohorts = this.facade.cohorts;
   readonly totalElements = this.facade.totalElements;
   readonly totalPages = this.facade.totalPages;
@@ -855,7 +875,7 @@ export class CourseListPageComponent implements LeaveConfirmable {
   // Toolbar state
   readonly search = this.facade.search;
   readonly sort = signal<'recent' | 'name'>('recent');
-  readonly view = signal<ViewMode>('cards');
+  readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY));
 
   readonly sortOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -869,13 +889,6 @@ export class CourseListPageComponent implements LeaveConfirmable {
     if (value === 'recent' || value === 'name') {
       this.sort.set(value);
     }
-  }
-
-  readonly pageSizeOptions = [8, 16, 24, 32];
-
-  onPageSizeChange(newSize: number): void {
-    this.facade.pageSize.set(newSize);
-    this.facade.page.set(0);
   }
 
   private readonly filteredCohorts = computed(() => {

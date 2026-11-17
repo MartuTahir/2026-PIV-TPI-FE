@@ -50,6 +50,62 @@ describe('AttemptLifeComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => host().textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
+  it('shows the current course balance in the summary alongside the confirmed outcome', async () => {
+    fixture.componentRef.setInput('summary', true);
+    render(true);
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/me')
+      .flush({ currentLives: 3, maxLives: 5 });
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_LOSS',
+      life_delta: -1,
+      reason: 'ATTEMPT_FAILED',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+    expect(host().querySelector('.life-value')?.textContent?.trim()).toBe('3 / 5');
+    expect(text()).toContain('Perdiste 1 vida');
+  });
+
+  it('shows a local error and retry for a 503 Accounting account failure while keeping Motor result visible, and recovers on retry', async () => {
+    fixture.componentRef.setInput('summary', true);
+    render(true);
+
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/me')
+      .flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_LOSS',
+      life_delta: -1,
+      reason: 'ATTEMPT_FAILED',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+
+    expect(host().querySelector('.life-value')?.textContent?.trim()).toBe('—');
+    expect(text()).toContain('Perdiste 1 vida');
+    const errorEl = host().querySelector('.account-error[role="alert"]');
+    expect(errorEl?.textContent).toContain('No pudimos cargar tus vidas actuales.');
+
+    const retryButton = errorEl?.querySelector<HTMLButtonElement>('generic-button button');
+    expect(retryButton).not.toBeNull();
+    retryButton?.click();
+    fixture.detectChanges();
+
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/me')
+      .flush({ currentLives: 4, maxLives: 5 });
+    http.expectNone(req => req.url === LIFE_OUTCOME_URL);
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(host().querySelector('.account-error')).toBeNull();
+    expect(host().querySelector('.life-value')?.textContent?.trim()).toBe('4 / 5');
+    expect(text()).toContain('Perdiste 1 vida');
+  });
+
   it('renders nothing and reads nothing before the result', () => {
     render(false);
 

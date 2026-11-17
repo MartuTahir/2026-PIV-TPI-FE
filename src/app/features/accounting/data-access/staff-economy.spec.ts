@@ -13,6 +13,7 @@ import {
   withoutIds,
   type BackendStaffMovement,
   type StaffMovement,
+  type StaffStudent,
 } from './staff-economy';
 
 const coinsRow = (
@@ -197,13 +198,16 @@ describe('matchingStudentIds', () => {
     expect(matchingStudentIds(roster, 'nadie')).toEqual([]);
   });
 
-  it('never asks for more students than the endpoint takes', () => {
-    const many = Array.from({ length: 150 }, (_, i) => ({
-      userId: `u${i}`,
-      name: 'Ana',
-      studentNumber: null,
-    }));
-    expect(matchingStudentIds(many, 'ana')).toHaveLength(100);
+  it('asks for 75 students at most, so the URL fits the line the gateway takes', () => {
+    const roster = (count: number): StaffStudent[] =>
+      Array.from({ length: count }, (_, i) => ({
+        userId: `u${i}`,
+        name: 'Ana',
+        studentNumber: null,
+      }));
+    expect(matchingStudentIds(roster(150), 'ana')).toHaveLength(75);
+    expect(matchingStudentIds(roster(76), 'ana')).toHaveLength(75);
+    expect(matchingStudentIds(roster(75), 'ana')).toHaveLength(75);
   });
 });
 
@@ -525,13 +529,16 @@ describe('joinStaffTransactions', () => {
         ]),
       );
 
-    it('shows under "Ítems" only the item of each order, not the coins it cost', () => {
+    it('shows under "Ítems" each order whole: the item and the coins it cost', () => {
       const shown = applyFilter(rows(), 'items', new Set());
       expect(
-        shown.map(({ movement, amounts }) => [movement.chip.label, amounts.map(a => a.resource)]),
+        shown.map(({ movement, amounts }) => [
+          movement.chip.label,
+          amounts.map(a => a.resource).sort(),
+        ]),
       ).toEqual([
-        ['purchase', ['items']],
-        ['auction', ['items']],
+        ['purchase', ['coins', 'items']],
+        ['auction', ['coins', 'items']],
       ]);
     });
 

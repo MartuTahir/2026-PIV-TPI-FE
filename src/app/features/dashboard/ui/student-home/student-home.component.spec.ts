@@ -7,7 +7,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { DesktopViewportService } from '../../../../core/services/desktop-viewport.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
 import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
@@ -80,7 +79,6 @@ describe('StudentHomeComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
-        { provide: DesktopViewportService, useValue: { isDesktop: signal(true) } },
         {
           provide: OrganizationScopedStorageService,
           useValue: {
@@ -176,16 +174,11 @@ describe('StudentHomeComponent', () => {
     expect(text()).toContain('Todavía no tenés cursos');
   });
 
-  it('sends the 3D view to the harbor', () => {
+  it('shows the courses as cards, with no view picker', () => {
     render([cohort('cohort-1', 'Programación 5')]);
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    const threeD = [
-      ...element().querySelectorAll<HTMLButtonElement>('generic-segmented button'),
-    ].find(button => button.textContent?.trim() === '3D');
-    threeD?.click();
-
-    expect(navigate).toHaveBeenCalledWith(['/harbor']);
+    expect(element().querySelector('generic-course-card')).not.toBeNull();
+    expect(element().querySelector('.head generic-segmented')).toBeNull();
   });
 
   it('starts with the empty widget box and reads no widget data', () => {

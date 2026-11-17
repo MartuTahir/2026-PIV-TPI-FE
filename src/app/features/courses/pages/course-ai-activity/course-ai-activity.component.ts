@@ -25,11 +25,11 @@ import {
 
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
-  COURSE_CREDIT_TABLE_PAGE_SIZE,
   canRetryCourseCredits,
   searchableCreditName,
   maintainCourseCreditPage,
@@ -103,8 +103,8 @@ export class CourseAiActivityComponent {
   /** Course students, listed even when they have no AI records in the period. */
   readonly rosterStudents = input<{ id: string; name: string }[]>([]);
 
-  readonly pageSize = signal(COURSE_CREDIT_TABLE_PAGE_SIZE);
-  readonly pageSizeOptions = [10, 20, 50];
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly search = signal('');
   readonly page = signal(0);
   readonly sort = signal<{ key: SortKey; direction: 'asc' | 'desc' }>({
@@ -237,11 +237,6 @@ export class CourseAiActivityComponent {
 
   setGranularity(value: string): void {
     if (value === 'day' || value === 'week' || value === 'month') this.granularity.set(value);
-  }
-
-  onPageSizeChange(newSize: number): void {
-    this.pageSize.set(newSize);
-    this.page.set(0);
   }
 
   /** Each column starts from the most relevant order: highest spend first, names A to Z. */

@@ -88,6 +88,7 @@ import {
   isRuleGroup,
   ruleLeavesTyped,
 } from '../../domain/rule-tree';
+import { dependentsOf as nodeDependentsOf, type NodeDependent } from '../../domain/node-requirers';
 import {
   NO_PREREQUISITE_OPTIONS,
   prerequisiteOptionsForNewNode,
@@ -1355,8 +1356,9 @@ export class RoadmapSectionNodesComponent {
 
   /**
    * Removes a row. A material without node is deleted from Courses, so it always asks first. A node
-   * nothing depends on leaves the roadmap at once; one other nodes require opens the dialog that
-   * names them, to edit their rules first or remove it anyway.
+   * nothing depends on leaves the roadmap at once, unless its only attached material would go with
+   * it; one that other nodes or units require opens the dialog that names them, to edit their rules
+   * first or remove it anyway.
    */
   removeRow(row: NodeRow): void {
     if (row.kind === 'node') {
@@ -1370,34 +1372,28 @@ export class RoadmapSectionNodesComponent {
     this.pendingRemoval.set(row);
   }
 
-  /** Nodes whose rule requires `nodeId`, in course order: what blocks a clean removal. */
-  dependentsOf(nodeId: string): { id: string; name: string }[] {
-    const dependents = new Set(
-      connectionsWithoutBoundary(this.store.sections(), this.store.connections())
-        .filter(connection => connection.nodeOriginId === nodeId)
-        .map(connection => connection.nodeDestinationId),
-    );
-    return activitiesOf(this.store.sections())
-      .filter(activity => dependents.has(activity.id))
-      .map(activity => ({ id: activity.id, name: activity.name }));
+  /** Nodes and units whose rule needs `nodeId`, in course order: what blocks a clean removal. */
+  dependentsOf(nodeId: string): NodeDependent[] {
+    return nodeDependentsOf(this.store.sections(), this.store.connections(), nodeId);
   }
 
   /**
-   * «Editar dependientes»: the requirements picker of each node that requires the one to remove,
-   * one after the other (each returns to the next), and finally back to this page.
+   * «Editar dependientes»: the requirements picker of each node or unit that requires the one to
+   * remove, one after the other (each returns to the next), and finally back to this page.
    */
   editDependents(row: NodeRow): void {
     if (row.kind !== 'node') return;
     const dependents = this.dependentsOf(row.node.id);
+    if (dependents.length === 0) return;
     const course = this.store.courseCohortId();
+    if (!course) return;
     this.pendingRemoval.set(null);
-    if (!course || dependents.length === 0) return;
     const first = dependents.reduceRight<string>(
       (next, dependent) =>
         this.router.serializeUrl(
           this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
             queryParams: {
-              owner: 'node',
+              owner: dependent.owner,
               id: dependent.id,
               roadmap: this.store.roadmapId(),
               returnUrl: next,
@@ -1455,7 +1451,7 @@ export class RoadmapSectionNodesComponent {
   }
 
   /** Deletes the material with its node only when no other roadmap node uses it. */
-  private shouldDeleteAttachedResource(row: Extract<NodeRow, { kind: 'node' }>): boolean {
+  shouldDeleteAttachedResource(row: Extract<NodeRow, { kind: 'node' }>): boolean {
     const resourceId = row.resource?.id;
     if (!resourceId) return false;
     return !this.rows().some(
@@ -1660,6 +1656,8 @@ export class RoadmapSectionNodesComponent {
         available: r.available,
         iconKey: r.iconKey,
         usesAi: r.usesAi,
+        aiMode: r.aiMode,
+        agentLevel: r.agentLevel,
         aiRoles: r.aiRoles,
         availableFrom: r.availableFrom,
         availableUntil: r.availableUntil,
@@ -1814,6 +1812,8 @@ export class RoadmapSectionNodesComponent {
         isMandatory: r.isMandatory ?? true,
         nodeType: e.nodeType,
         usesAi: r.usesAi,
+        aiMode: r.aiMode,
+        agentLevel: r.agentLevel,
         aiRoles: r.aiRoles,
       },
     });

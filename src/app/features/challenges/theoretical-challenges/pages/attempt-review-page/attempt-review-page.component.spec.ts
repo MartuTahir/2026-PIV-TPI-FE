@@ -19,6 +19,7 @@ import {
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { TheoryQuestionAnswerComponent } from '../../ui/theory-question-answer/theory-question-answer.component';
 import { AttemptReviewPageComponent, reviewErrorKey } from './attempt-review-page.component';
 
 describe('AttemptReviewPageComponent', () => {
@@ -644,6 +645,23 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
     expect(text()).toContain('Corregida con ayuda de IA y confirmada por tu docente');
   });
 
+  it('shows an annulled question as annulled without a reason, not as incorrect', () => {
+    render({
+      annulled: false,
+      questions: [{ itemVersionId: 4, annulled: true }],
+    });
+
+    expect(text()).toContain('Anulada');
+    expect(text()).not.toContain('Motivo de la anulación');
+    expect(text()).not.toContain('Incorrecta');
+  });
+
+  it('says the whole attempt was annulled by the professor', () => {
+    render({ annulled: true, questions: [] });
+
+    expect(text()).toContain('Este intento fue anulado por el profesor.');
+  });
+
   it('shows the AI help without a feedback section when the professor wrote nothing', () => {
     render({ questions: [{ itemVersionId: 4, teacherFeedback: null, aiAssisted: true }] });
 
@@ -928,5 +946,147 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
       expect(crumbs).toEqual([{ label: 'Mis intentos', path: '/attempts' }]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
+  });
+});
+
+describe('AttemptReviewPageComponent key view and hidden correction (S3)', () => {
+  const ATTEMPT = 'att-key';
+  const view: StudentContent = {
+    contentId: 'c-1',
+    questions: [
+      {
+        itemVersionId: 1,
+        statement: 'Java compila a bytecode',
+        type: 'TRUE_FALSE',
+        points: 50,
+        payload: {},
+      },
+      {
+        itemVersionId: 3,
+        statement: 'Elegi dos',
+        type: 'MULTIPLE_CHOICE',
+        points: 50,
+        payload: { options: ['A', 'B', 'C'], multipleAnswers: true },
+      },
+    ],
+    draft: {
+      savedAt: 'x',
+      answers: [
+        { itemVersionId: 1, response: { value: true } },
+        { itemVersionId: 3, response: { selectedIndexes: [0, 1] } },
+      ],
+    },
+  };
+  const graded: AttemptResult = {
+    attemptId: ATTEMPT,
+    status: 'GRADED',
+    submitted: true,
+    correction: 'DEFERRED',
+    grade: 50,
+    submittedAt: null,
+    items: [
+      { itemVersionId: 1, pointsObtained: 50, pointsPossible: 50 },
+      { itemVersionId: 3, pointsObtained: 0, pointsPossible: 50 },
+    ],
+    manuallyAdjusted: false,
+  };
+  const keys = {
+    answersRevealed: true,
+    questions: [
+      { itemVersionId: 1, correctAnswer: { correctValue: true } },
+      { itemVersionId: 3, correctAnswer: { correctIndexes: [1, 2] } },
+    ],
+  };
+  const service = { load: vi.fn() };
+  const appeals = { list: vi.fn(), appeal: vi.fn() };
+  let fixture: ComponentFixture<AttemptReviewPageComponent>;
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (): string => host().textContent?.replace(/\s+/g, ' ') ?? '';
+  const questionAt = (index: number): HTMLElement =>
+    host().querySelectorAll<HTMLElement>('li.question')[index];
+  const render = (feedback: unknown): void => {
+    service.load.mockImplementation((id: string) =>
+      of({ view, result: { ...graded, attemptId: id }, feedback }),
+    );
+    fixture = TestBed.createComponent(AttemptReviewPageComponent);
+    fixture.componentRef.setInput('attemptId', ATTEMPT);
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    service.load.mockReset();
+    appeals.list.mockReset();
+    appeals.appeal.mockReset();
+    appeals.list.mockReturnValue(of([]));
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AttemptLifeOutcomeService,
+          useValue: {
+            resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+              of({
+                kind: 'confirmed',
+                attemptId,
+                status: 'CONFIRMED_NO_LOSS',
+                outcome: 'no-loss',
+                lifeDelta: 0,
+                reason: null,
+                resultRevision: 1,
+                confirmedAt: null,
+              }),
+          },
+        },
+        { provide: AttemptReviewService, useValue: service },
+        { provide: StudentAppealService, useValue: appeals },
+        provideSpanishI18n(),
+        provideRouter([]),
+      ],
+    });
+  });
+
+  it('shows a choice question whole, with its key marked, when the answers are revealed', () => {
+    render(keys);
+
+    const answers = fixture.debugElement.queryAll(By.directive(TheoryQuestionAnswerComponent));
+    expect(answers.length).toBe(2);
+    expect(questionAt(0).querySelector('app-theory-question-answer')).not.toBeNull();
+    expect(questionAt(0).querySelector('ul.answer')).toBeNull();
+    // The answer component draws the statement in its own header, so the review drops its copy.
+    expect(questionAt(0).querySelector('.question-head .statement')).toBeNull();
+  });
+
+  it('keeps "Tu respuesta" for every question while the answers are not revealed', () => {
+    render({ answersRevealed: false, questions: [] });
+
+    expect(fixture.debugElement.queryAll(By.directive(TheoryQuestionAnswerComponent)).length).toBe(
+      0,
+    );
+    expect(questionAt(0).querySelector('.answer-box')?.textContent).toContain('Tu respuesta');
+    expect(text()).toContain('Por ahora no se muestra la respuesta correcta.');
+  });
+
+  it('keeps "Tu respuesta" for an answer whose type has no key view', () => {
+    render({ answersRevealed: true, questions: [{ itemVersionId: 1, correctAnswer: null }] });
+
+    expect(questionAt(0).querySelector('.answer-box')?.textContent).toContain('Tu respuesta');
+  });
+
+  it('hides the questions and says so when the professor did not enable the correction', () => {
+    render({ ...keys, correctionVisible: false });
+
+    expect(host().querySelector('ol.questions')).toBeNull();
+    expect(text()).not.toContain('Java compila a bytecode');
+    expect(text()).toContain('El profesor no habilitó la corrección de este desafío.');
+    expect(text()).not.toContain('Por ahora no se muestra la respuesta correcta.');
+  });
+
+  it('lists the questions as before when the backend does not send the field', () => {
+    render({ answersRevealed: false, questions: [] });
+
+    expect(host().querySelector('ol.questions')).not.toBeNull();
+    expect(text()).not.toContain('El profesor no habilitó la corrección');
   });
 });

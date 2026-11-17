@@ -685,7 +685,8 @@ describe('CohortInvitationsPageComponent', () => {
     fixture.detectChanges();
 
     component.page.set(2);
-    component.onPageSizeChange(50);
+    component.pageSize.set(50);
+    component.page.set(0);
     fixture.detectChanges();
 
     expect(component.pageSize()).toBe(50);

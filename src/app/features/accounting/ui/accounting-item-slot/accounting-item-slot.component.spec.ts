@@ -36,7 +36,7 @@ describe('AccountingItemSlotComponent', () => {
 
     expect(host.querySelector('generic-item-tile generic-item-icon')).not.toBeNull();
     expect(tile()?.getAttribute('aria-label')).toBe(
-      'Escudo · También sirve en exámenes, 1 unidades',
+      'Escudo · También sirve en exámenes, Todos los desafíos, 1 unidades',
     );
   });
 
@@ -55,7 +55,20 @@ describe('AccountingItemSlotComponent', () => {
     show({ ...shield, usableInExams: false });
 
     expect(host.querySelector('.exam-mark')).toBeNull();
-    expect(tile()?.getAttribute('aria-label')).toBe('Escudo, 1 unidades');
+    expect(tile()?.getAttribute('aria-label')).toBe('Escudo, Todos los desafíos, 1 unidades');
+  });
+
+  it('names the scope of the item, so the marker shape and colour are not the only clue', () => {
+    show({
+      id: 'i4',
+      scope: 'PRACTICAL_ONLY',
+      name: 'Cofre',
+      art: { kind: 'chest', tier: 1 },
+      quantity: 1,
+      usableInExams: false,
+    });
+
+    expect(tile()?.getAttribute('aria-label')).toBe('Cofre, Prácticos, 1 unidades');
   });
 
   it('paints the scope marker of the item', () => {
@@ -91,7 +104,7 @@ describe('AccountingItemSlotComponent', () => {
     });
 
     expect(tile()?.getAttribute('aria-label')).toBe(
-      'Escudo · También sirve en exámenes · 1/2 usos disponibles, 1 unidades',
+      'Escudo · También sirve en exámenes · 1/2 usos disponibles, Todos los desafíos, 1 unidades',
     );
     expect(host.textContent).not.toContain('1/2');
   });
@@ -101,7 +114,7 @@ describe('AccountingItemSlotComponent', () => {
     show({ id: 'i3', scope: 'ALL', name: 'Escudo', art: { kind: 'shield', tier: 1 }, quantity: 1 });
 
     expect(tile()?.getAttribute('aria-label')).toBe(
-      'Escudo · También sirve en exámenes · en uso en un desafío, 1 unidades',
+      'Escudo · También sirve en exámenes · en uso en un desafío, Todos los desafíos, 1 unidades',
     );
   });
 

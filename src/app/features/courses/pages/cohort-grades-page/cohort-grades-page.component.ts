@@ -37,6 +37,7 @@ import { userErrorMessage } from '../../../../core/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -48,7 +49,6 @@ import {
   CourseGradeBreakdown,
   CourseGradeStatus,
   GRADEBOOK_CSV_BATCH_SIZE,
-  GRADEBOOK_PAGE_SIZE,
   GradeBreakdownContext,
   GradeCellState,
   GradebookPage,
@@ -192,8 +192,8 @@ export class CohortGradesPageComponent {
   });
 
   readonly viewMode = signal<ViewMode>(readGradesView());
-  readonly pageSize = signal(GRADEBOOK_PAGE_SIZE);
-  readonly pageSizeOptions = [10, 20, 50];
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   readonly search = signal('');
   readonly debouncedSearch = signal('');
@@ -443,8 +443,9 @@ export class CohortGradesPageComponent {
   readonly globalIndex = computed<number>(() => {
     const index = this.selectedStudentIndex();
     if (index < 0) return -1;
-    const displayedPage = this.response()?.pagination.page ?? this.page();
-    return displayedPage * this.pageSize() + index;
+    // Use the size of the response being shown: right after a size change it can still be the old one.
+    const pagination = this.response()?.pagination;
+    return (pagination?.page ?? this.page()) * (pagination?.size ?? this.pageSize()) + index;
   });
 
   readonly hasPreviousStudent = computed(

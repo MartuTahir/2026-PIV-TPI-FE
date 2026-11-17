@@ -6,7 +6,6 @@ import {
   input,
   linkedSignal,
   output,
-  signal,
 } from '@angular/core';
 
 import {
@@ -24,12 +23,10 @@ import {
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 
 import { AttendanceClassMark, ProgressBlockState } from '../../data-access/student-progress.view';
 import { AttendanceStatusChipComponent } from '../attendance/attendance-status-chip/attendance-status-chip.component';
-
-/** Classes per page of the table. */
-const PAGE_SIZE = 10;
 
 /**
  * What one student got in every class of the course, for the professor who reads their progress:
@@ -82,8 +79,8 @@ export class StudentStaffAttendanceComponent {
     });
   });
 
-  protected readonly pageSize = signal(PAGE_SIZE);
-  protected readonly pageSizeOptions = [10, 20, 50];
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -130,11 +127,6 @@ export class StudentStaffAttendanceComponent {
     const start = this.page() * this.pageSize();
     return this.rows().slice(start, start + this.pageSize());
   });
-
-  protected onPageSizeChange(newSize: number): void {
-    this.pageSize.set(newSize);
-    this.page.set(0);
-  }
 
   protected markOf(id: unknown): AttendanceClassMark | undefined {
     return typeof id === 'string' ? this.markById().get(id) : undefined;

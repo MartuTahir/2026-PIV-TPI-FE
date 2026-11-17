@@ -4,13 +4,12 @@ How a screen tells the user where they are and how to get out of it. Applies to 
 
 ## One job each
 
-| Element            | Job                                                                     | Where it comes from                              |
-| ------------------ | ----------------------------------------------------------------------- | ------------------------------------------------ |
-| **Rail**           | Move between the sections of a role that has many. Admin and manager.   | `NAVIGATION_BY_ROLE` (`core/layout/navigation/`) |
-| **Top bar search** | Go anywhere the person may open: courses, course tabs, sections.        | `app-quick-search` (`core/layout/quick-search/`) |
-| **Breadcrumb**     | Where am I, and go up the hierarchy. On its own line under the top bar. | `BreadcrumbService` (`core/layout/breadcrumb/`)  |
-| **Page header**    | Where am I, back link, title and actions in one header.                 | `<app-page>` (`core/layout/page/`)               |
-| **Tabs**           | Move between siblings of one section. Hidden on detail screens.         | `<app-route-tabs>` / `generic-tabs`              |
+| Element         | Job                                                                     | Where it comes from                              |
+| --------------- | ----------------------------------------------------------------------- | ------------------------------------------------ |
+| **Rail**        | Move between the sections of a role that has many. Admin and manager.   | `NAVIGATION_BY_ROLE` (`core/layout/navigation/`) |
+| **Breadcrumb**  | Where am I, and go up the hierarchy. On its own line under the top bar. | `BreadcrumbService` (`core/layout/breadcrumb/`)  |
+| **Page header** | Where am I, back link, title and actions in one header.                 | `<app-page>` (`core/layout/page/`)               |
+| **Tabs**        | Move between siblings of one section. Hidden on detail screens.         | `<app-route-tabs>` / `generic-tabs`              |
 
 ## Where each destination lives
 
@@ -25,7 +24,6 @@ What belongs to one course lives inside that course, not in the global navigatio
 - **Inventario** is its own course tab, separate from Mercado, and holds the wallet, the equipment and the movements.
 - **Mi progreso** groups the student's attempts, attendance and wellbeing.
 - The rail hides by itself once a role has only the home and the courses, so moving a destination into the course is what removes it.
-- The search offers the same tabs as the course bar: a result must never send the person away.
 - The submissions to review have no tab: they open from Calificaciones. The old `integrity` URL redirects to them.
 - The permission pack is the organization's: `hiddenTabs` in `cohort-layout-page` removes the tabs it does not grant, so no tab opens on a 403.
 

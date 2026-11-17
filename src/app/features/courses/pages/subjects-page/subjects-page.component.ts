@@ -34,6 +34,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 import { formatIsoDay } from '../../../../core/format';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -57,8 +58,6 @@ import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/co
 /** Institution whose subjects are managed, the same one the course list uses. */
 // i18n-exempt: a proper noun used to look the institution up, never shown on screen.
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
-/** Subjects per page. */
-const PAGE_SIZE = 10;
 
 /** Badge tone and label of each course status inside a subject. */
 const COURSE_STATUS_TONES: Readonly<Record<string, 'success' | 'gold' | 'neutral'>> = {
@@ -171,8 +170,8 @@ export class SubjectsPageComponent {
   readonly filteredOut = computed(() => this.subjects().length > 0 && this.total() === 0);
   readonly hasFilters = computed(() => this.query().trim() !== '' || this.status() !== 'ACTIVE');
 
-  readonly pageSize = signal(PAGE_SIZE);
-  readonly pageSizeOptions = [10, 20, 50];
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /**
    * Back to the first page when the search or the filter changes; otherwise the page is kept,
    * clamped to the last one when subjects leave the list.
@@ -183,7 +182,7 @@ export class SubjectsPageComponent {
       status: CourseBaseStatusFilter;
       sort: CourseBaseSortOrder;
       total: number;
-      pageSize: number;
+      size: number;
     },
     number
   >({
@@ -192,19 +191,20 @@ export class SubjectsPageComponent {
       status: this.status(),
       sort: this.sort(),
       total: this.total(),
-      pageSize: this.pageSize(),
+      size: this.pageSize(),
     }),
     computation: (current, previous) => {
       if (!previous) return 0;
-      const { query, status, sort, pageSize } = previous.source;
+      const { query, status, sort, size } = previous.source;
       if (
         query !== current.query ||
         status !== current.status ||
         sort !== current.sort ||
-        pageSize !== current.pageSize
-      )
+        size !== current.size
+      ) {
         return 0;
-      const lastPage = Math.max(0, Math.ceil(current.total / current.pageSize) - 1);
+      }
+      const lastPage = Math.max(0, Math.ceil(current.total / current.size) - 1);
       return Math.min(previous.value, lastPage);
     },
   });
@@ -275,11 +275,6 @@ export class SubjectsPageComponent {
     this.query.set('');
     this.status.set('ACTIVE');
     this.sort.set('NAME');
-  }
-
-  onPageSizeChange(newSize: number): void {
-    this.pageSize.set(newSize);
-    this.page.set(0);
   }
 
   /** @param subject a subject @returns its name with its short name beside it, if it has one */

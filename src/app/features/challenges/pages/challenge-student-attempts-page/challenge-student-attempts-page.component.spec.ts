@@ -12,6 +12,7 @@ import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import {
@@ -37,6 +38,8 @@ function loaded(directory: Map<string, StudentInfo>): CourseStudentsResult {
 }
 
 describe('ChallengeStudentAttemptsPageComponent', () => {
+  /** Capabilities the PermissionsService stub grants in the current test. */
+  const granted = new Set<string>();
   let fixture: ComponentFixture<ChallengeStudentAttemptsPageComponent>;
   let component: ChallengeStudentAttemptsPageComponent;
 
@@ -120,6 +123,9 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   };
 
   beforeEach(async () => {
+    granted.clear();
+    granted.add('authorChallenges');
+    granted.add('listOwnCohorts');
     mockAttempts.set(undefined);
     mockAttemptsError.set(undefined);
     mockAttemptsLoading.set(false);
@@ -174,6 +180,10 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
         { provide: StudentAttemptsService, useValue: mockStudentAttemptsService },
         { provide: ChallengesService, useValue: mockChallengesService },
         { provide: CoursesService, useValue: mockCoursesService },
+        {
+          provide: PermissionsService,
+          useValue: { can: (capability: string): boolean => granted.has(capability) },
+        },
       ],
     }).compileComponents();
   }
@@ -476,7 +486,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
 
     mockAttemptsError.set(new HttpErrorResponse({ status: 503 }));
     fixture.detectChanges();
-    expect(component.errorMessage()).toContain('Volvé a intentarlo en unos momentos');
+    expect(component.errorMessage()).toContain('Volvé a intentarlo en unos minutos');
   });
 
   it('shows the English texts for 403 and 503 when the language is English', async () => {
@@ -493,9 +503,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
 
     mockAttemptsError.set(new HttpErrorResponse({ status: 503 }));
     englishFixture.detectChanges();
-    expect(englishFixture.componentInstance.errorMessage()).toBe(
-      "We could not load the students' attempts right now. Try again in a few moments.",
-    );
+    expect(englishFixture.componentInstance.errorMessage()).toBe('Try again in a few minutes.');
     englishFixture.destroy();
   });
 
@@ -543,7 +551,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     const failedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     failedFixture.detectChanges();
     expect(failedFixture.componentInstance.errorMessage()).toContain(
-      'Volvé a intentarlo en unos momentos',
+      'Volvé a intentarlo en unos minutos',
     );
     assignedCourses$ = of([{ courseId: 'course-1', courseName: 'Algorithms' }]);
     failedFixture.componentInstance.retryLoad();
@@ -896,9 +904,92 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     });
   });
 
+  it('keeps the course of the URL when the assignment list does not contain it', () => {
+    assignedCourses$ = of([]);
+    const linkedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    linkedFixture.detectChanges();
+
+    expect(linkedFixture.componentInstance.selectedCourseId()).toBe('course-1');
+    expect(linkedFixture.componentInstance.assignedCourses()).toEqual([
+      { courseId: 'course-1', courseName: 'course-1' },
+    ]);
+    expect(
+      (linkedFixture.nativeElement as HTMLElement).querySelector('.no-courses-label'),
+    ).toBeNull();
+  });
+
+  it('links to the submissions tracking of the selected course to annul attempts', () => {
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'a.tracking-link',
+    );
+    expect(link?.getAttribute('href')).toBe('/challenges/challenge-1/tracking?cohortId=course-1');
+    expect(link?.textContent).toContain('Gestionar intentos');
+  });
+
+  it('hides the tracking link without the author capability (ADMIN)', () => {
+    granted.delete('authorChallenges');
+    const adminFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    adminFixture.detectChanges();
+
+    expect(adminFixture.componentInstance.selectedCourseId()).toBe('course-1');
+    expect((adminFixture.nativeElement as HTMLElement).querySelector('a.tracking-link')).toBeNull();
+  });
+
+  it('keeps a course that only arrives as the ?courseId= query param', () => {
+    paramMap$.next(convertToParamMap({ challengeId: 'challenge-1' }));
+    queryParamMap$.next(convertToParamMap({ courseId: 'course-9' }));
+    assignedCourses$ = of([{ courseId: 'course-1', courseName: 'Algoritmos A' }]);
+    const queryFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    queryFixture.detectChanges();
+
+    expect(queryFixture.componentInstance.selectedCourseId()).toBe('course-9');
+    expect(queryFixture.componentInstance.assignedCourses().map(c => c.courseId)).toEqual([
+      'course-1',
+      'course-9',
+    ]);
+  });
+
+  it('does not duplicate a URL course that is already in the assignment list', () => {
+    assignedCourses$ = of([
+      { courseId: 'course-1', courseName: 'Algoritmos A' },
+      { courseId: 'course-2', courseName: 'Algoritmos B' },
+    ]);
+    const listedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    listedFixture.detectChanges();
+
+    expect(listedFixture.componentInstance.assignedCourses().length).toBe(2);
+    expect(listedFixture.componentInstance.selectedCourseId()).toBe('course-1');
+  });
+
+  it('labels an added URL course with its short id instead of "Curso sin nombre"', () => {
+    paramMap$.next(
+      convertToParamMap({
+        courseId: 'dafa123c-89f5-4721-922b-ac286923a11c',
+        challengeId: 'challenge-1',
+      }),
+    );
+    assignedCourses$ = of([{ courseId: 'course-1', courseName: 'Algoritmos A' }]);
+    const labelFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    labelFixture.detectChanges();
+
+    const labels = labelFixture.componentInstance.courseOptions().map(o => o.label);
+    expect(labels).toEqual(['Algoritmos A', 'dafa123c']);
+  });
+
+  it('keeps the URL course selected when the assignment lookup fails', () => {
+    assignedCourses$ = throwError(() => new HttpErrorResponse({ status: 503 }));
+    const failedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    failedFixture.detectChanges();
+
+    expect(failedFixture.componentInstance.selectedCourseId()).toBe('course-1');
+    expect(failedFixture.componentInstance.assignmentError()).not.toBeNull();
+    failedFixture.destroy();
+  });
+
   it('shows no courses assigned state when challenge has 0 assigned courses', () => {
     const cohortLookup = vi.spyOn(mockCoursesService, 'getMyCohorts');
     assignedCourses$ = of([]);
+    paramMap$.next(convertToParamMap({ challengeId: 'challenge-1' }));
     const zeroFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     zeroFixture.detectChanges();
 
@@ -924,8 +1015,11 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     const failedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     failedFixture.detectChanges();
 
-    expect(failedFixture.componentInstance.assignedCourses()).toEqual([]);
-    expect(failedFixture.componentInstance.selectedCourseId()).toBe('');
+    // Only the course in the URL is kept; no unrelated cohorts are offered.
+    expect(failedFixture.componentInstance.assignedCourses()).toEqual([
+      { courseId: 'course-1', courseName: 'course-1' },
+    ]);
+    expect(failedFixture.componentInstance.selectedCourseId()).toBe('course-1');
     expect(
       (failedFixture.nativeElement as HTMLElement).querySelector('.error-container'),
     ).not.toBeNull();
@@ -950,8 +1044,8 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     expect(switchingFixture.componentInstance.studentsMap()).toBe(currentDirectory);
   });
 
-  it('slices attempts into pages of at most 5 items and renders pagination when total > 5', () => {
-    const attempts: CourseAttempt[] = Array.from({ length: 8 }, (_, i) => ({
+  it('slices attempts into pages of at most 10 items and renders pagination when total > 10', () => {
+    const attempts: CourseAttempt[] = Array.from({ length: 13 }, (_, i) => ({
       attemptId: `att-${i + 1}`,
       studentId: `stud-${i + 1}`,
       courseId: 'course-1',
@@ -971,10 +1065,10 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     mockAttempts.set(attempts);
     fixture.detectChanges();
 
-    expect(component.pageSize()).toBe(5);
-    expect(component.totalAttempts()).toBe(8);
-    expect(component.paginatedAttempts().length).toBe(5);
-    expect(component.tableRows().length).toBe(5);
+    expect(component.pageSize()).toBe(10);
+    expect(component.totalAttempts()).toBe(13);
+    expect(component.paginatedAttempts().length).toBe(10);
+    expect(component.tableRows().length).toBe(10);
 
     const pagerEl = (fixture.nativeElement as HTMLElement).querySelector('.pagination');
     expect(pagerEl).not.toBeNull();

@@ -194,8 +194,7 @@
           [currentUserId]="currentUserId()"
           [currentUserRole]="currentUserRole()"
           [page]="page()"
-          [pageSize]="pageSize()"
-          [pageSizeOptions]="pageSizeOptions"
+          [(pageSize)]="pageSize"
           [totalPages]="totalPages()"
           [total]="totalElements()"
           [canEdit]="canWrite()"
@@ -211,7 +210,6 @@
               : 'courses.participants.emptyDescription'
           "
           (pageChange)="onPageChange($event)"
-          (pageSizeChange)="onPageSizeChange($event)"
           (changeRole)="onDirectRoleChange($event)"
           (toggleGroup)="requestParticipantGroupChange($event)"
           (viewProgress)="openProgress($event)"

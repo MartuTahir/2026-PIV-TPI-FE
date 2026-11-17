@@ -269,7 +269,24 @@ export const API = {
   adminUserStats: `${API_BASE}/api/users/admin/stats`,
   courseCohortsSummary: `${API_BASE}/api/course/course-cohorts/summary`,
   accountingEconomySummary: `${API_BASE}/api/accounting/economy/summary`,
+  accountingCourseEconomySummary: (courseId: string) =>
+    `${API_BASE}/api/accounting/courses/${encodeURIComponent(courseId)}/economy/summary`,
   marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
   marketCourseSalesSummary: (courseId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/sales/summary`,
+  // Help center: the manual of the person's audience, read-only (`llm-service /api/llm/v1/help/features`).
+  helpFeatures: `${API_BASE}/api/llm/v1/help/features`,
+  helpFeature: (number: string) =>
+    `${API_BASE}/api/llm/v1/help/features/${encodeURIComponent(number)}`,
+  helpStepImage: (id: string) =>
+    `${API_BASE}/api/llm/v1/help/step-images/${encodeURIComponent(id)}/content`,
+  // Help: global chatbot manuals, one per audience (`llm-service /api/llm/v1/help/**`).
+  helpManuals: `${API_BASE}/api/llm/v1/help/manuals`,
+  helpManual: (id: string) => `${API_BASE}/api/llm/v1/help/manuals/${encodeURIComponent(id)}`,
+  helpManualFile: (id: string) =>
+    `${API_BASE}/api/llm/v1/help/manuals/${encodeURIComponent(id)}/file`,
+  // Help chat: one turn per POST; `DELETE` closes the session and erases its history.
+  helpChat: `${API_BASE}/api/llm/v1/help/chat`,
+  helpChatSession: (sessionId: string) =>
+    `${API_BASE}/api/llm/v1/help/chat/${encodeURIComponent(sessionId)}`,
 } as const;

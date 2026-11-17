@@ -149,7 +149,7 @@ describe('offer publication duration', () => {
     fixture.componentRef.setInput('cohortEndDate', '2026-01-01');
     fixture.detectChanges();
     expect(callouts().length).toBe(1);
-    expect(callouts()[0]?.textContent).toContain('La cohorte está por finalizar');
+    expect(callouts()[0]?.textContent).toContain('El curso está por finalizar');
     load({ ...OFFER, unitsSold: 2, publicationExpiredAt: '2026-01-01T00:00:00' });
     expect(callouts().length).toBe(1);
     expect(callouts()[0]?.textContent).toContain('Publicación vencida');
@@ -264,9 +264,9 @@ describe('offer publication duration', () => {
     component.publicationDays.set('');
     fixture.detectChanges();
     expect(component.buildUpdateRequest().publicationDurationMinutes).toBe(0);
-    expect(component.durationPreview()).toContain('hasta el fin de la cohorte');
+    expect(component.durationPreview()).toContain('hasta el fin del curso');
     expect(host().querySelector('.duration-preview')?.textContent).toContain(
-      'hasta el fin de la cohorte',
+      'hasta el fin del curso',
     );
     expect(host().querySelector('generic-radio-group')).toBeNull();
   });
@@ -367,7 +367,7 @@ describe('offer publication duration', () => {
   it('describes the cohort deadline when removing an own duration', () => {
     component.publicationHours.set('');
     component.publicationMinutes.set('');
-    expect(component.durationChangeWarning()).toContain('hasta el fin de la cohorte');
+    expect(component.durationChangeWarning()).toContain('hasta el fin del curso');
     expect(component.durationChangeWarning()).toContain('23:59');
     expect(component.durationChangeWarning()).not.toContain('Corre desde que guardes');
     expect(component.buildUpdateRequest().publicationDurationMinutes).toBe(0);

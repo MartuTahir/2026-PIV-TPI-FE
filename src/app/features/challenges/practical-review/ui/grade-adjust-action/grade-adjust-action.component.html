@@ -6,6 +6,12 @@
     {{ 'practicalReview.code.review.grade.adjustAction' | t }}
   </generic-button>
 </div>
+@if (integrityGrade()) {
+  <generic-callout tone="danger" density="compact">
+    <strong>{{ 'practicalReview.code.review.grade.integrity.title' | t }}</strong>
+    {{ 'practicalReview.code.review.grade.integrity.message' | t }}
+  </generic-callout>
+}
 @if (barNotice(); as key) {
   <generic-callout tone="danger" density="compact">{{ key | t }}</generic-callout>
 }

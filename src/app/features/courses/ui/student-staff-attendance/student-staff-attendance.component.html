@@ -57,9 +57,10 @@
               <generic-pagination
                 appAnnouncePagination
                 [(page)]="page"
-                [pageSize]="pageSize()"
+                [(pageSize)]="pageSize"
+                (pageSizeChange)="page.set(0)"
                 [pageSizeOptions]="pageSizeOptions"
-                (pageSizeChange)="onPageSizeChange($event)"
+                allowCustomPageSize
                 [total]="rows().length"
                 [noun]="'courses.attendance.mine.noun' | t"
                 [showingLabel]="'common.pagination.showing' | t"

@@ -114,10 +114,23 @@
   font-size: var(--fs-small);
 }
 
-.missing {
-  display: block;
-  margin-top: var(--space-1);
-  color: var(--text-muted);
+.missing-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+/* The one student of the adjustment: shown, never picked. */
+.locked-student {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.locked-text {
+  display: grid;
+  min-width: 0;
 }
 
 /* Cancel on the left, the action on the right. */

@@ -165,14 +165,14 @@
           </li>
         }
       </ul>
-      @if (total() > pageSize()) {
+      @if (total() > pageSizeOptions[0]) {
         <div class="pagination">
           <generic-pagination
             appAnnouncePagination
             [(page)]="page"
-            [pageSize]="pageSize()"
+            [(pageSize)]="pageSize"
             [pageSizeOptions]="pageSizeOptions"
-            (pageSizeChange)="onPageSizeChange($event)"
+            allowCustomPageSize
             [total]="total()"
             [noun]="'courses.subjects.noun' | t"
             [showingLabel]="'common.pagination.showing' | t"

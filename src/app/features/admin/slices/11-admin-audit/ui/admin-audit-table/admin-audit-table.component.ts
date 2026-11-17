@@ -15,6 +15,7 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
+import { auditReasonLabel, rawReasonOf } from '../../data-access/audit-diff.labels';
 import { AUDIT_SORT_FIELDS, AuditEntry } from '../../data-access/admin-audit.models';
 import {
   changeSummary,
@@ -26,14 +27,15 @@ import {
   removedFieldCount,
 } from '../../data-access/audit-diff.view';
 import {
+  auditActorDisplay,
   formatAuditTimestamp,
   personLabel,
   resourceKeyOf,
   resourceOf,
 } from '../../data-access/audit-entry.view';
 import {
-  auditActorLabelKey,
   eventLabelKey,
+  entityTypeLabelKey,
   eventTone,
   serviceRoleLabelKey,
 } from '../../data-access/audit-event-types';
@@ -54,6 +56,8 @@ interface AuditRowView {
   actionCode: string;
   resource: string;
   resourceKey: string;
+  kind: string;
+  reason: string;
   change: string;
   hasChange: boolean;
 }
@@ -109,6 +113,14 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
                 · {{ row.role }}
               }
             </span>
+            <span class="card-line">
+              {{ 'admin.backoffice.audit.table.columns.kind' | t }}: {{ row.kind }}
+            </span>
+            @if (row.reason) {
+              <span class="card-line reason">
+                {{ 'admin.backoffice.audit.table.columns.reason' | t }}: {{ row.reason }}
+              </span>
+            }
             @if (row.change) {
               <span class="card-line change">{{ row.change }}</span>
             }
@@ -158,6 +170,9 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
         </ng-template>
         <ng-template genericTableCell="change" let-row>
           <span class="change">{{ row.change }}</span>
+        </ng-template>
+        <ng-template genericTableCell="reason" let-row>
+          <span class="reason">{{ row.reason }}</span>
         </ng-template>
         <!-- TODO(ui-kit#K3): GenericDropdown keeps the independent end pin; the built-in row menu cannot. -->
         <ng-template genericTableCell="actions" let-row>
@@ -228,16 +243,16 @@ export class AdminAuditTableComponent {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${TABLE_KEYS}.columns.${column}`);
     return [
-      // Only the columns the backend can order (AUDIT_SORT_FIELDS) sort, so a header always orders
-      // the whole history. The person, the event and the change are computed on screen: sorting
-      // them would order only the page on screen (TODO(ui-kit#K2): sort on the server). The
-      // record name is what the backend stores (`entity_name`), so it sorts there.
+      // These headers request whole-history ordering through AUDIT_SORT_FIELDS.
+      // The change is computed on screen and has no backend sort field.
       { key: 'occurredAt', header: header('occurredAt'), sortable: true },
-      { key: 'actor', header: header('user') },
-      { key: 'action', header: header('event') },
+      { key: 'actor', header: header('user'), sortable: true },
+      { key: 'action', header: header('event'), sortable: true },
       { key: 'resource', header: header('resource'), sortable: true },
       // The change has its own column, so the name stays readable at a glance.
       { key: 'change', header: header('change'), width: '12rem' },
+      { key: 'kind', header: header('kind'), sortable: true },
+      { key: 'reason', header: header('reason'), width: '14rem' },
       // The detail menu remains reachable while the table scrolls horizontally.
       { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '5rem' },
     ];
@@ -260,26 +275,42 @@ export class AdminAuditTableComponent {
     };
     const names = this.names();
     const { numberLocale, timeZone } = this.systemSettings.settings();
-    return this.entries().map(entry => ({
-      eventId: entry.eventId,
-      occurredAt: entry.occurredAt,
-      // The audit trail has one fixed format (24h, same as the exports), not the SYS-03 pattern.
-      occurredAtText:
-        formatAuditTimestamp(entry.occurredAt, numberLocale, timeZone) || MISSING_VALUE,
-      actor: auditActorLabelKey(entry.actorId)
-        ? this.named(auditActorLabelKey(entry.actorId), entry.actorId)
-        : personLabel(entry.actorId, names, naming),
-      role: this.roleName(entry.role),
-      action: this.named(eventLabelKey(entry.eventType), entry.eventType),
-      actionCode: entry.eventType,
-      resource: this.resourceName(entry, names, naming),
-      resourceKey: resourceKeyOf(entry),
-      change: this.changeText(entry),
-      hasChange: hasChange(entry),
-    }));
+    const translate = (key: string): string => this.i18n.t(key);
+    return this.entries().map(entry => {
+      const rawReason = rawReasonOf(entry);
+      return {
+        eventId: entry.eventId,
+        occurredAt: entry.occurredAt,
+        // The audit trail has one fixed format (24h, same as the exports), not the SYS-03 pattern.
+        occurredAtText:
+          formatAuditTimestamp(entry.occurredAt, numberLocale, timeZone) || MISSING_VALUE,
+        actor: auditActorDisplay(entry, { names, naming, translate }),
+        role: this.roleName(entry.role),
+        action: this.named(eventLabelKey(entry.eventType), entry.eventType),
+        actionCode: entry.eventType,
+        resource: this.resourceName(entry, names, naming),
+        resourceKey: resourceKeyOf(entry),
+        kind: this.kindName(entry.entityType),
+        reason: rawReason !== null ? auditReasonLabel(this.i18n, rawReason) : '',
+        change: this.changeText(entry),
+        hasChange: hasChange(entry),
+      };
+    });
   });
 
-  readonly rows = computed<GenericTableRow[]>(() => this.views().map(view => ({ ...view })));
+  readonly rows = computed<GenericTableRow[]>(() =>
+    this.views().map(view => ({ ...view, reason: view.reason || MISSING_VALUE })),
+  );
+
+  /** Known entity kinds are translated; unknown kinds remain distinct for traceability. */
+  private kindName(kind: string | null | undefined): string {
+    const value = kind?.trim() ?? '';
+    const key: string | null = entityTypeLabelKey(value);
+    if (value === '') {
+      return MISSING_VALUE;
+    }
+    return key !== null && this.i18n.has(key) ? this.i18n.t(key) : value;
+  }
 
   /** Current name of the entity when the backend sends one, else the resource as a person or code. */
   private resourceName(

@@ -7,6 +7,8 @@ export interface ProfessorCourseOverview {
   readonly enrolled: number | null;
   /** Challenges with at least one answer waiting for the professor. */
   readonly pendingChallenges: number | null;
+  /** The content whose answers the professor grades first; the queue of answers opens on it. */
+  readonly answersContentId: string | null;
   /** Closest deadline of the pending answers (ISO-8601 UTC). */
   readonly nextDueAt: string | null;
   readonly appeals: number | null;
@@ -23,6 +25,8 @@ export interface ProfessorTask {
   readonly count: number;
   readonly dueAt: string | null;
   readonly link: readonly string[];
+  /** Query of the link: the content the queue opens on. `null` when the link needs none. */
+  readonly queryParams: { readonly content: string } | null;
 }
 
 const TASK_PATHS: Record<ProfessorTaskKind, readonly string[]> = {
@@ -50,6 +54,7 @@ export function professorTasks(courses: readonly ProfessorCourseOverview[]): Pro
             ? course.appeals
             : course.requests;
       if (!count) return [];
+      const content = kind === 'answers' ? course.answersContentId : null;
       return [
         {
           kind,
@@ -58,6 +63,7 @@ export function professorTasks(courses: readonly ProfessorCourseOverview[]): Pro
           courseName: course.name,
           dueAt: kind === 'answers' ? course.nextDueAt : null,
           link: ['/courses', course.id, ...TASK_PATHS[kind]],
+          queryParams: content ? { content } : null,
         },
       ];
     }),

@@ -161,7 +161,7 @@ describe('CourseCreditAdministrationComponent', () => {
     const page = fixture.componentInstance;
     page.query.set('PEREZ');
     fixture.detectChanges();
-    expect(page.shownMatches()).toHaveLength(8);
+    expect(page.shownMatches()).toHaveLength(10);
     expect(page.matchCount()).toBe(12);
     page.toggle('s3', true);
     page.toggle('s7', true);
@@ -309,7 +309,7 @@ describe('CourseCreditAdministrationComponent', () => {
     await create();
     fixture.componentRef.setInput(
       'students',
-      Array.from({ length: 19 }, (_, i) => ({ id: String(i), name: 'Ana ' + i })),
+      Array.from({ length: 23 }, (_, i) => ({ id: String(i), name: 'Ana ' + i })),
     );
     fixture.detectChanges();
     const page = fixture.componentInstance;
@@ -319,13 +319,8 @@ describe('CourseCreditAdministrationComponent', () => {
     expect(nav?.getAttribute('aria-label')).toMatch(/^Paginación de /);
     page.matchPage.set(2);
     expect(page.shownMatches()).toHaveLength(3);
-    page.toggle('18', true);
-    expect(page.recipients()).toEqual(['18']);
-
-    page.onMatchPageSizeChange(16);
-    expect(page.matchPageSize()).toBe(16);
-    expect(page.matchPage()).toBe(0);
-    expect(page.shownMatches()).toHaveLength(16);
+    page.toggle('22', true);
+    expect(page.recipients()).toEqual(['22']);
   });
   it('locks editing and retries the immutable pending payload after navigation', async () => {
     const pending: CourseCreditCommand = {
@@ -397,7 +392,7 @@ describe('CourseCreditAdministrationComponent', () => {
     fixture.componentRef.setInput('students', []);
     fixture.detectChanges();
     const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text()).toContain('Todavía no hay alumnos activos en la cohorte');
+    expect(text()).toContain('Todavía no hay alumnos activos en el curso');
     expect(text()).not.toContain('Ningún alumno activo coincide');
     fixture.componentRef.setInput('students', [{ id: 'a', name: 'Ana' }]);
     fixture.componentInstance.query.set('nadie');

@@ -99,10 +99,10 @@ export class CasesEditorComponent {
     return score === null ? 'missing' : zoneOf(score);
   }
 
-  /** The teacher chooses the level of the case; an empty value leaves it without one. */
+  /** The teacher chooses the level of the case; once it has one, it cannot go back to none. */
   protected setLevel(value: string): void {
-    const hint = Object.keys(HINT_ZONE).includes(value) ? (value as LevelHint) : null;
-    this.emit({ ...this.current(), hint });
+    if (!Object.keys(HINT_ZONE).includes(value)) return;
+    this.emit({ ...this.current(), hint: value as LevelHint });
   }
 
   protected setMessage(position: number, text: string): void {

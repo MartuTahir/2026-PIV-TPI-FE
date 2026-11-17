@@ -27,7 +27,8 @@ export type ScoreTone = 'success' | 'danger' | 'gold';
 
 /**
  * Colour of the score bar for a total against the full score, both in cents. A total within the
- * tolerance the backend accepts (99,99 of 100) is green too, as the exact one.
+ * tolerance the composer accepts for rounding (99,99 of 100) is green too; the save normalizes
+ * that shortfall to an exact total.
  */
 export function scoreTone(
   totalCents: number,
@@ -78,6 +79,8 @@ export class QuizScoreFooterComponent {
   /** Whether each attempt draws its own question order (HU100). */
   readonly randomOrder = input(false);
   readonly randomOrderHint = input('');
+  /** Whether the student sees the correction when finished (on by default). */
+  readonly showCorrection = input(true);
   /**
    * Question pool: each student gets some of the questions, in their own order. The order switch and
    * the even split have nothing left to do, so they go away.
@@ -110,6 +113,7 @@ export class QuizScoreFooterComponent {
   readonly split = output<void>();
   readonly navigationChange = output<string>();
   readonly randomOrderChange = output<boolean>();
+  readonly showCorrectionChange = output<boolean>();
   /** "Revisar y guardar": on to the review. */
   readonly review = output<void>();
   /** Takes the professor to the question that blocks the save. */

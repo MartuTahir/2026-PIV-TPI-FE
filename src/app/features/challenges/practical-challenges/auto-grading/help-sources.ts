@@ -54,6 +54,10 @@ export const AUTO_GRADING_HELP_SOURCES: Readonly<
     '2026-PIV-TPI-FE@6fc4d54f4:src/app/features/challenges/practical-challenges/auto-grading/ui/class-methods-selector/class-methods-selector.component.html',
     CARDS_OWNER,
   ],
+  importFile: [
+    '2026-PIV-TPI-FE@85369af0af:src/app/features/challenges/practical-challenges/auto-grading/data-access/import/parse-import.ts (fields per row, optional id, ref updates instead of duplicating)',
+    'moved from the import panel text (autoGrading.listTools.importDrawer.help) as written before this change',
+  ],
   limits: [`${DOC} (section 4, row "Límites de Ejecución")`, OWNER_LATER],
   target: [
     `${DOC} (section 3.3 and section 4, row "Destino de Ejecución (CI)": the assignment locks once real student submissions exist)`,

@@ -27,6 +27,7 @@ import {
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import type {
   CourseCreditQuery,
@@ -41,7 +42,6 @@ import {
 import { CreditAmountComponent } from '../../../../shared/ai-credits/ui/credit-amount/credit-amount.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
-  COURSE_CREDIT_TABLE_PAGE_SIZE,
   canRetryCourseCredits,
   searchableCreditName,
   maintainCourseCreditPage,
@@ -205,8 +205,8 @@ export class CohortAiCreditsPageComponent {
   private readonly loadedStudents = computed(() =>
     this.studentsCurrent() ? this.cursor.studentItems() : [],
   );
-  readonly pageSize = signal(COURSE_CREDIT_TABLE_PAGE_SIZE);
-  readonly pageSizeOptions = [10, 20, 50];
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly page = signal(0);
   readonly sort = signal<{ key: CreditSortKey; direction: 'asc' | 'desc' }>({
     key: 'name',
@@ -344,11 +344,6 @@ export class CohortAiCreditsPageComponent {
   /** Relative to this page's route, so it does not repeat the course path. */
   studentLink(studentId: string): string[] {
     return ['students', studentId];
-  }
-
-  onPageSizeChange(newSize: number): void {
-    this.pageSize.set(newSize);
-    this.page.set(0);
   }
   constructor() {
     this.destroyRef.onDestroy(() => (this.destroyed = true));

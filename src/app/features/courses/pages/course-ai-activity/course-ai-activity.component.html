@@ -90,15 +90,15 @@
       </ng-template>
       <ng-template genericTableCell="costRank" let-row>{{ row.cost }}</ng-template>
     </generic-table>
-    @if (filtered().length > pageSize()) {
+    @if (filtered().length > pageSizeOptions[0]) {
       <div class="pagination">
         <generic-pagination
           [page]="page()"
           (pageChange)="page.set($event)"
           [pageSizeOptions]="pageSizeOptions"
-          (pageSizeChange)="onPageSizeChange($event)"
+          allowCustomPageSize
           [total]="filtered().length"
-          [pageSize]="pageSize()"
+          [(pageSize)]="pageSize"
           [noun]="'courses.aiConsumption.studentsNoun' | t"
           [navLabel]="'courses.aiConsumption.pagination' | t"
           [previousLabel]="'courses.aiConsumption.previous' | t"

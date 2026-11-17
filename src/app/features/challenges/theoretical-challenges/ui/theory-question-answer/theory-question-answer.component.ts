@@ -21,7 +21,6 @@ import {
   GenericMultipleChoice,
   GenericPopover,
   GenericRadioGroup,
-  GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
   GenericTextarea,
@@ -159,7 +158,12 @@ const CLOZE_OPTIONS_POPOVER_WIDTH = 640;
                 (valueChange)="chooseOption($event)"
               />
               @if (canClearChoice() && !toggleSelected()) {
-                <generic-button variant="ghost" size="sm" (click)="clearChoice()">
+                <generic-button
+                  class="clear-answer"
+                  variant="ghost"
+                  size="sm"
+                  (click)="clearChoice()"
+                >
                   {{ 'theoryQuestion.clearAnswer' | t }}
                 </generic-button>
               }
@@ -180,16 +184,24 @@ const CLOZE_OPTIONS_POPOVER_WIDTH = 640;
                 [correctOptionId]="correctChoice()"
               />
             } @else {
-              <generic-radio-group
+              <!-- One answer of two: generic-multiple-choice draws them as radio circles, not checkboxes. -->
+              <generic-multiple-choice
+                [correctLabel]="'kit.choice.correct' | t"
+                [incorrectLabel]="'kit.choice.incorrect' | t"
                 class="named-choice"
-                [label]="statement()"
-                [name]="'tf-' + index()"
-                [options]="trueFalseOptions()"
-                [value]="trueFalseValue()"
-                (valueChange)="chooseTrueFalse($event)"
+                [question]="statement() | statementText"
+                [options]="trueFalseChoices()"
+                [disabled]="disabled()"
+                [value]="trueFalseValue() ?? null"
+                (valueChange)="chooseTrueFalse($event ?? undefined)"
               />
               @if (canClearChoice() && !toggleSelected()) {
-                <generic-button variant="ghost" size="sm" (click)="clearChoice()">
+                <generic-button
+                  class="clear-answer"
+                  variant="ghost"
+                  size="sm"
+                  (click)="clearChoice()"
+                >
                   {{ 'theoryQuestion.clearAnswer' | t }}
                 </generic-button>
               }
@@ -627,12 +639,7 @@ export class TheoryQuestionAnswerComponent {
     this.response.set(next.length === 0 ? undefined : { selectedIndexes: next });
   }
 
-  /** `TRUE_FALSE` options, disabled after submitting. */
-  protected readonly trueFalseOptions = computed<GenericRadioOption[]>(() =>
-    this.booleanChoices().map(option => ({ ...option, disabled: this.disabled() })),
-  );
-
-  /** The chosen `TRUE_FALSE` value as the radio group needs it. */
+  /** The chosen `TRUE_FALSE` value as the choice needs it. */
   protected readonly trueFalseValue = computed<string | undefined>(() => {
     const value = responseField(this.response(), 'value');
     return typeof value === 'boolean' ? String(value) : undefined;

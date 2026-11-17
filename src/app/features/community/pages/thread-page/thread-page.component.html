@@ -191,7 +191,11 @@
                   <em>{{ 'community.thread.deletedContent' | t }}</em>
                 </div>
               } @else {
-                <app-community-markdown class="markdown-content" [source]="p.contentMarkdown" />
+                <app-community-markdown
+                  class="markdown-content"
+                  [source]="p.contentMarkdown"
+                  [format]="postMarkupFormat(p.contentFormat)"
+                />
 
                 @if (p.tags && p.tags.length > 0) {
                   <div class="tags-row" [attr.aria-label]="'community.thread.tagsAria' | t">
@@ -353,27 +357,16 @@
           </div>
 
           <div class="answer-form">
-            <!-- Same WYSIWYG editor as questions (#2294); the answer is still sent as Markdown. -->
-            <generic-markdown-editor
-              variant="wysiwyg"
+            <!-- Same editor as questions: Markdown or HTML, with a preview tab. -->
+            <app-community-content-editor
               [label]="'community.thread.yourAnswerTitle' | t"
               [placeholder]="'community.thread.answerPlaceholder' | t"
               [value]="answerText()"
-              [disabled]="isSubmitting()"
               (valueChange)="answerText.set($event)"
-              [toolbarLabel]="'community.richEditor.toolbar.label' | t"
-              [boldLabel]="'community.richEditor.toolbar.bold' | t"
-              [italicLabel]="'community.richEditor.toolbar.italic' | t"
-              [codeLabel]="'community.richEditor.toolbar.code' | t"
-              [linkLabel]="'community.richEditor.toolbar.link' | t"
-              [bulletListLabel]="'community.richEditor.toolbar.list' | t"
-              [headingLabel]="'community.richEditor.toolbar.heading' | t"
-              [quoteLabel]="'community.richEditor.toolbar.quote' | t"
-              [codeBlockLabel]="'community.richEditor.toolbar.codeBlock' | t"
-              [linkUrlLabel]="'community.richEditor.toolbar.linkUrl' | t"
-              [linkApplyLabel]="'community.richEditor.toolbar.linkApply' | t"
-              [linkCancelLabel]="'community.richEditor.toolbar.linkCancel' | t"
-              [linkInvalidLabel]="'community.richEditor.toolbar.linkInvalid' | t"
+              [format]="answerFormat()"
+              (formatChange)="answerFormat.set($event)"
+              [disabled]="isSubmitting()"
+              [topHeadingLevel]="3"
             />
 
             <app-post-attachment-upload
@@ -537,9 +530,8 @@
                             </generic-callout>
                           }
 
-                          <generic-markdown-editor
+                          <app-community-content-editor
                             #answerEditEditor
-                            variant="wysiwyg"
                             [label]="'community.thread.edit.contentLabel' | t"
                             [required]="true"
                             [showCount]="true"
@@ -552,22 +544,9 @@
                                 : ''
                             "
                             (valueChange)="editAnswerContent.set($event)"
-                            [toolbarLabel]="'community.richEditor.toolbar.label' | t"
-                            [boldLabel]="'community.richEditor.toolbar.bold' | t"
-                            [italicLabel]="'community.richEditor.toolbar.italic' | t"
-                            [codeLabel]="'community.richEditor.toolbar.code' | t"
-                            [linkLabel]="'community.richEditor.toolbar.link' | t"
-                            [bulletListLabel]="'community.richEditor.toolbar.list' | t"
-                            [headingLabel]="'community.richEditor.toolbar.heading' | t"
-                            [quoteLabel]="'community.richEditor.toolbar.quote' | t"
-                            [codeBlockLabel]="'community.richEditor.toolbar.codeBlock' | t"
-                            [linkUrlLabel]="'community.richEditor.toolbar.linkUrl' | t"
-                            [linkApplyLabel]="'community.richEditor.toolbar.linkApply' | t"
-                            [linkCancelLabel]="'community.richEditor.toolbar.linkCancel' | t"
-                            [linkInvalidLabel]="'community.richEditor.toolbar.linkInvalid' | t"
-                            [countLabel]="'community.richEditor.counter.count' | t"
-                            [limitLabel]="'community.richEditor.counter.limit' | t"
-                            [nearLimitLabel]="'community.richEditor.counter.nearLimit' | t"
+                            [format]="editAnswerFormat()"
+                            (formatChange)="editAnswerFormat.set($event)"
+                            [topHeadingLevel]="3"
                           />
 
                           @if (isAnswerReasonRequired()) {
@@ -626,6 +605,7 @@
                         <app-community-markdown
                           class="markdown-content"
                           [source]="answer.contentMarkdown"
+                          [format]="postMarkupFormat(answer.contentFormat)"
                           [topHeadingLevel]="3"
                         />
                         @if (answer.attachments && answer.attachments.length > 0) {

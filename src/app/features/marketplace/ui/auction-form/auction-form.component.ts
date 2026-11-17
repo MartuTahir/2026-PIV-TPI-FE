@@ -36,7 +36,7 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { ItemType } from '../../data-access/catalog-manage.models';
+import { ApplicableChallenges, ItemType } from '../../data-access/catalog-manage.models';
 import {
   LOT_ICON_CHOICE_AVAILABLE,
   MAX_ICON_SHAPE,
@@ -59,9 +59,12 @@ import {
   toAuctionCardView,
 } from '../../data-access/auction-manage-view';
 import {
+  AI_CREDITS_STEP,
+  aiCreditsPackageOf,
   DECIMAL_CHAR,
   DIGIT_CHAR,
   MARKET_FIELD_LENGTH,
+  MAX_AI_CREDITS_PACKAGE,
 } from '../../data-access/market-input-limits';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { FieldTipComponent } from '../field-tip/field-tip.component';
@@ -74,9 +77,15 @@ export interface AuctionTemplateOption {
   readonly itemType: ItemType;
   readonly name: string;
   readonly description?: string;
-  /** Exam eligibility the template starts a shield from; absent or null falls back to allowed. */
+  /** Where the template's shield or boost applies; absent or null falls back to all challenges. */
+  readonly defaultApplicableChallenges?: ApplicableChallenges | null;
+  /** Exam eligibility the template starts a shield or boost from; absent or null: allowed. */
   readonly defaultUsableInExams?: boolean | null;
+  /** Credits the template's AI credits package starts from. */
+  readonly defaultCreditsQuantity?: number | null;
 }
+
+const AI_CREDITS_LIMITS = { step: AI_CREDITS_STEP, max: MAX_AI_CREDITS_PACKAGE };
 
 const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY'] as const;
 
@@ -205,7 +214,22 @@ let nextLegendGroup = 0;
                 <fieldset class="group mechanics-group">
                   <legend class="group-title">{{ t('mechanicsGroup') }}</legend>
                   <div class="grid group-body">
-                    @if (value().itemType === 'SHIELD') {
+                    @if (value().itemType === 'AI_CREDITS') {
+                      <!-- Same field, rules and texts as the AI credits offer. -->
+                      <generic-input
+                        type="text"
+                        inputmode="numeric"
+                        class="tpi-num"
+                        [appCodeField]="digitChar"
+                        [maxlength]="fieldLength.aiCredits"
+                        [label]="i18n.t('marketplace.offerForm.aiCreditsTerm')"
+                        [hint]="creditsHint()"
+                        [required]="true"
+                        [error]="error('credits')"
+                        [value]="value().credits"
+                        (valueChange)="patch({ credits: $event })"
+                      />
+                    } @else if (value().itemType === 'SHIELD') {
                       <generic-input
                         type="text"
                         inputmode="numeric"
@@ -218,18 +242,6 @@ let nextLegendGroup = 0;
                         [error]="error('charges')"
                         [value]="value().charges"
                         (valueChange)="patch({ charges: $event })"
-                      />
-                      <generic-select
-                        [label]="t('applies')"
-                        [options]="appliesOptions()"
-                        [value]="value().applies"
-                        (valueChange)="patchApplies($event)"
-                      />
-                      <generic-switch
-                        [label]="i18n.t('marketplace.offerForm.usableInExamsTerm')"
-                        [hint]="i18n.t('marketplace.offerForm.usableInExamsHint')"
-                        [checked]="value().usableInExams"
-                        (checkedChange)="patch({ usableInExams: $event })"
                       />
                     } @else {
                       <generic-input
@@ -288,6 +300,21 @@ let nextLegendGroup = 0;
                           (valueChange)="patchConsumption($event)"
                         />
                       }
+                    }
+                    @if (value().itemType !== 'AI_CREDITS') {
+                      <!-- Shields and boosts both choose where they apply and whether in exams. -->
+                      <generic-select
+                        [label]="t('applies')"
+                        [options]="appliesOptions()"
+                        [value]="value().applies"
+                        (valueChange)="patchApplies($event)"
+                      />
+                      <generic-switch
+                        [label]="i18n.t('marketplace.offerForm.usableInExamsTerm')"
+                        [hint]="i18n.t('marketplace.offerForm.usableInExamsHint')"
+                        [checked]="value().usableInExams"
+                        (checkedChange)="patch({ usableInExams: $event })"
+                      />
                     }
                   </div>
                 </fieldset>
@@ -406,6 +433,16 @@ let nextLegendGroup = 0;
                       </div>
                     }
                   </div>
+                  @if (value().mode === 'BLIND') {
+                    <div class="switch-help">
+                      <generic-switch
+                        [label]="t('rebidAfterWithdrawalTerm')"
+                        [checked]="value().allowRebidAfterWithdrawal"
+                        (checkedChange)="patch({ allowRebidAfterWithdrawal: $event })"
+                      />
+                      <app-help-hint [topic]="helpTopics.auctionRebid" />
+                    </div>
+                  }
                   <generic-callout tone="info" [title]="t('reservedTitle')" [live]="false">
                     <p>{{ t('reservedBody') }}</p>
                   </generic-callout>
@@ -542,8 +579,21 @@ export class AuctionFormComponent {
 
   protected error(field: keyof AuctionFormErrors): string {
     const key = this.errors()[field];
-    return key ? this.t(`errors.${key}`) : '';
+    if (!key) return '';
+    // The credits of a package share the offer form's texts.
+    return field === 'credits'
+      ? this.i18n.t(`marketplace.offerForm.error.${key}`, AI_CREDITS_LIMITS)
+      : this.t(`errors.${key}`);
   }
+
+  /** What one purchase of the package gives the student, with the typed amount once valid. */
+  protected readonly creditsHint = computed(() => {
+    this.i18n.lang();
+    const n = aiCreditsPackageOf(this.value().credits);
+    return n === null
+      ? this.i18n.t('marketplace.offerForm.aiCreditsHint', AI_CREDITS_LIMITS)
+      : this.i18n.t('marketplace.offerForm.aiCreditsHintValue', { n, ...AI_CREDITS_LIMITS });
+  });
 
   protected readonly steps = computed((): GenericStep[] =>
     AUCTION_FORM_STEPS.map(id => ({ id, label: this.t(`steps.${id}`) })),
@@ -662,6 +712,7 @@ export class AuctionFormComponent {
       },
       baseAmount: request.baseAmount ?? null,
       minIncrement: request.minIncrement ?? null,
+      allowRebidAfterWithdrawal: value.allowRebidAfterWithdrawal,
       bestBid: null,
       inFinalPhase: false,
     });
@@ -697,7 +748,9 @@ export class AuctionFormComponent {
         itemType: template.itemType,
         iconShape: 1,
         iconVariant: 'default',
+        applies: template.defaultApplicableChallenges ?? 'ALL',
         usableInExams: template.defaultUsableInExams ?? true,
+        credits: template.defaultCreditsQuantity?.toString() ?? '',
       });
     }
   }

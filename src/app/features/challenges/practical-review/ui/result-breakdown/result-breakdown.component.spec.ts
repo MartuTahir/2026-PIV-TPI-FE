@@ -205,7 +205,7 @@ describe('ResultBreakdownComponent', () => {
 
   it('explains a row the correctness minimum leaves out, and keeps long evidence one click away', () => {
     const style = component.views()[1];
-    expect(style.facts.at(-1)?.value).toBe(
+    expect(style.facts.find(fact => fact.label === 'Aporta')?.value).toBe(
       'No suma porque la correctitud quedó por debajo de su mínimo.',
     );
     expect(style.lines[0].text).toBe('Long method');
@@ -284,6 +284,8 @@ describe('ResultBreakdownComponent', () => {
       ],
     });
     fixture.detectChanges();
+    component.toggle(component.views()[0].id);
+    fixture.detectChanges();
   };
 
   it('shows the result of every component with the points it earned and its maximum', () => {
@@ -341,5 +343,199 @@ describe('ResultBreakdownComponent', () => {
     expect(text).toContain('Agotó el tiempo');
     expect(text).toContain('Sin memoria');
     expect(text).not.toContain('No compiló');
+  });
+
+  it('draws a vertical minimum marker on the score bar and suppresses below-minimum XP as "—"', () => {
+    fixture.componentRef.setInput('breakdown', {
+      kind: 'criteria',
+      total: 55,
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      minimumsMet: false,
+      rows: [
+        row({
+          id: 'c1',
+          dimension: null,
+          label: 'C1',
+          score: 40,
+          minimum: 60,
+          belowMinimum: true,
+          contribution: 20,
+        }),
+        row({
+          id: 'c2',
+          dimension: null,
+          label: 'C2',
+          score: 70,
+          minimum: 60,
+          belowMinimum: false,
+          contribution: 35,
+        }),
+      ],
+    });
+    fixture.componentRef.setInput('experienceRows', [
+      { rowId: 'criterion-c1', xpAwarded: 0 },
+      { rowId: 'criterion-c2', xpAwarded: 35 },
+    ]);
+    fixture.detectChanges();
+
+    const markers = host.querySelectorAll<HTMLElement>('.mini-min');
+    expect(markers.length).toBe(2);
+    expect(markers[0].style.left).toBe('60%');
+
+    const xpCells = host.querySelectorAll<HTMLElement>('tbody .xp-cell');
+    expect(xpCells[0].textContent?.trim()).toBe('—');
+    expect(xpCells[1].textContent).toContain('+35 XP');
+
+    const detail = host.querySelector('.detail-row')?.textContent ?? '';
+    expect(detail).not.toContain('+0 XP');
+
+    const footerXp = host.querySelector('tfoot .xp-cell')?.textContent ?? '';
+    expect(footerXp).toContain('35 XP');
+  });
+
+  it('includes backend XP in the contribution fact when available', () => {
+    fixture.componentRef.setInput('breakdown', {
+      kind: 'criteria',
+      total: 80,
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      minimumsMet: true,
+      rows: [
+        row({
+          id: 'c1',
+          dimension: null,
+          label: 'C1',
+          score: 80,
+          weight: 100,
+          contribution: 80,
+          minimum: 60,
+        }),
+      ],
+    });
+    fixture.componentRef.setInput('experienceRows', [{ rowId: 'criterion-c1', xpAwarded: 50 }]);
+    fixture.detectChanges();
+    component.toggle('c1');
+    fixture.detectChanges();
+
+    const detail = host.querySelector('.detail-row')?.textContent ?? '';
+    expect(detail).toContain('+50 XP');
+  });
+
+  it('formats backend XP with up to 2 decimal places in cells, contribution fact, and total', () => {
+    fixture.componentRef.setInput('breakdown', {
+      kind: 'criteria',
+      total: 80,
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      minimumsMet: true,
+      rows: [
+        row({
+          id: 'c1',
+          dimension: null,
+          label: 'C1',
+          score: 80,
+          weight: 100,
+          contribution: 80,
+          minimum: 60,
+        }),
+      ],
+    });
+    fixture.componentRef.setInput('experienceRows', [{ rowId: 'criterion-c1', xpAwarded: 29.38 }]);
+    fixture.detectChanges();
+    component.toggle('c1');
+    fixture.detectChanges();
+
+    const xpCell = host.querySelector('tbody .xp-cell')?.textContent ?? '';
+    expect(xpCell).toContain('+29,38 XP');
+    expect(xpCell).not.toContain('29,4');
+
+    const detail = host.querySelector('.detail-row')?.textContent ?? '';
+    expect(detail).toContain('+29,38 XP');
+
+    const footerXp = host.querySelector('tfoot .xp-cell')?.textContent ?? '';
+    expect(footerXp).toContain('29,38 XP');
+  });
+
+  it('does not treat missing experience rows as zero or show a partial sum as the full XP total', () => {
+    fixture.componentRef.setInput('breakdown', {
+      kind: 'criteria',
+      total: 80,
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      minimumsMet: true,
+      rows: [
+        row({
+          id: 'c1',
+          dimension: null,
+          label: 'C1',
+          score: 80,
+          weight: 50,
+          contribution: 40,
+          minimum: null,
+          belowMinimum: false,
+        }),
+        row({
+          id: 'c2',
+          dimension: null,
+          label: 'C2',
+          score: 80,
+          weight: 50,
+          contribution: 40,
+          minimum: null,
+          belowMinimum: false,
+        }),
+      ],
+    });
+    fixture.componentRef.setInput('experienceRows', [{ rowId: 'criterion-c1', xpAwarded: 25 }]);
+    fixture.detectChanges();
+
+    expect(component.experienceTotalText()).toBeNull();
+    expect(host.querySelector('tfoot .xp-cell')).toBeNull();
+    const footerCells = host.querySelectorAll('tfoot td');
+    const lastFooterCell = footerCells[footerCells.length - 1];
+    expect(lastFooterCell.textContent?.trim()).toBe('?');
+    expect(lastFooterCell.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe(
+      'XP no informado',
+    );
+  });
+
+  it('scrolls only for an explicit row navigation request and focuses its toggle', () => {
+    const originalScroll = HTMLElement.prototype.scrollIntoView;
+    const scrollCalls: unknown[] = [];
+    HTMLElement.prototype.scrollIntoView = function (
+      options?: boolean | ScrollIntoViewOptions,
+    ): void {
+      scrollCalls.push(options);
+    };
+    try {
+      fixture.componentRef.setInput('breakdown', {
+        kind: 'criteria',
+        total: 80,
+        passingThreshold: 60,
+        thresholdInclusive: true,
+        minimumsMet: true,
+        rows: [
+          row({ id: 'c1', dimension: null, label: 'C1' }),
+          row({ id: 'c2', dimension: null, label: 'C2' }),
+        ],
+      });
+      fixture.componentRef.setInput('selectionControlled', true);
+      fixture.componentRef.setInput('selectedRowId', 'c2');
+      fixture.detectChanges();
+      expect(scrollCalls.length).toBe(0);
+
+      fixture.componentRef.setInput('focusRowRequest', { id: 'c2', seq: 1 });
+      fixture.detectChanges();
+
+      expect(scrollCalls.length).toBe(1);
+      expect((scrollCalls[0] as ScrollIntoViewOptions).block).toBe('start');
+      const toggle = host.querySelector<HTMLButtonElement>(
+        'tr[data-row-id="c2"] button.row-toggle',
+      );
+      expect(document.activeElement).toBe(toggle);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = originalScroll;
+    }
   });
 });

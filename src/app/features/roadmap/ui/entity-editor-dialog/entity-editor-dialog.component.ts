@@ -93,6 +93,13 @@ import {
 import { ContentPreviewComponent } from '../../../courses/ui/content-preview/content-preview.component';
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
+import {
+  AI_TUTOR_MODES,
+  DEFAULT_TUTOR_MODE,
+  INHERIT_TUTOR,
+  isAiTutorMode,
+  type AiTutorMode,
+} from '../../../challenges/types/challenge-settings';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import { toNodeDifficulty } from '../../data-access/challenge-pool/challenge-pool-mapper';
 import { ROADMAP_HELP_TOPICS } from '../../help-topics';
@@ -105,6 +112,7 @@ import {
   type ChallengePoolType,
   type MotorChallengeDefaults,
 } from '../../data-access/challenge-pool/challenge-pool.models';
+import { availableItemEffects } from '../../data-access/challenge-pool/challenge-defaults';
 import type { DifficultyOption } from '../../data-access/course-parameters/course-parameters.models';
 import {
   ICON_KEYS,
@@ -117,6 +125,8 @@ import {
   AI_ROLES,
   ITEM_EFFECTS,
   type AiRole,
+  type AgentLevel,
+  type AiMode,
   type LivesPolicy,
   type MaterialChoices,
   type NodeEditLogEntry,
@@ -125,6 +135,7 @@ import {
   type RuleGroup,
   type RuleNode,
 } from '../../data-access/roadmap/roadmap.models';
+import { nodeAiForTutorMode, tutorModeForNodeAi } from '../../data-access/roadmap/node-ai-tutor';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
   addDraftLeaf,
@@ -336,6 +347,12 @@ export interface EditorResult {
    */
   usesAi?: boolean | null;
   /**
+   * How the AI helps, saved with `usesAi` by the same endpoint: required when `usesAi` is true,
+   * `null` otherwise. `agentLevel` is only set with the `AGENT` mode.
+   */
+  aiMode?: AiMode | null;
+  agentLevel?: AgentLevel | null;
+  /**
    * Assistants of the node, saved with the node body. `null` gives the challenge's own back and an
    * empty list allows none; absent leaves the node as it is.
    */
@@ -477,6 +494,12 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengeUnavailable = input(false);
   /** Who is editing the node: the quiz questions of a challenge are offered only to its author. */
   readonly currentUserId = input<string | null>(null);
+  /** How the saved node uses the AI (backend `ai_mode`); absent on a node saved before the modes. */
+  readonly initialAiMode = input<AiMode | null>(null);
+  /** How far the saved node's agent goes (backend `agent_level`). */
+  readonly initialAgentLevel = input<AgentLevel | null>(null);
+  /** A student already started an attempt on the node: its AI options are read only. */
+  readonly initialAiLocked = input(false);
   /** An administrator manages every challenge, as in the catalog. */
   readonly isAdmin = input(false);
   readonly initialIconKey = input<IconKey | undefined>(undefined);
@@ -798,6 +821,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly livesPolicy = signal<LivesPolicy>('STANDARD');
   /** Whether the node uses the platform AI; forced off while the course has the AI disabled. */
   readonly usesAi = signal(false);
+  /** Chosen exam AI level: the one pill of the rules card, which also decides the node's mode. */
+  readonly aiTutorChoice = signal<AiTutorMode>(DEFAULT_TUTOR_MODE);
   readonly available = signal(true);
   readonly iconKey = signal<IconKey | undefined>(undefined);
   readonly contentId = signal(NO_MATERIAL);
@@ -1554,6 +1579,11 @@ export class EntityEditorDialogComponent implements OnInit {
       savedPolicy === 'RECOVERY' || savedPolicy === 'LLM' ? savedPolicy : 'STANDARD',
     );
     this.usesAi.set(this.aiEnabled() && this.initialUsesAi() === true);
+    this.setAiChoicesFrom(
+      this.initialUsesAi() === true,
+      this.initialAiMode(),
+      this.initialAgentLevel(),
+    );
     this.aiRoles.set([...(this.initialAiRoles() ?? [])]);
     // The assistants have their own origin: a node can inherit the flag from its challenge and
     // still override which assistants it asks for. `null`/`undefined` means no override.
@@ -1747,7 +1777,10 @@ export class EntityEditorDialogComponent implements OnInit {
         }
         // A course that turns the AI off turns it off on the node too: it can never be saved on.
         const allowed = aiEnabled && initialUsesAi === true;
-        if (this.usesAi() !== allowed) this.usesAi.set(allowed);
+        if (this.usesAi() !== allowed) {
+          this.usesAi.set(allowed);
+          this.setAiChoicesFrom(allowed, this.initialAiMode(), this.initialAgentLevel());
+        }
       });
     });
     // Coming back from uploading the resource: link it as soon as the unit's files show it. Only
@@ -3141,6 +3174,41 @@ export class EntityEditorDialogComponent implements OnInit {
    */
   readonly itemEffectsInherited = computed(() => this.itemEffects().length === ITEM_EFFECTS.length);
 
+  /**
+   * Effects the linked challenge lets a node allow (issue #1954): the node only narrows them, so
+   * the picker offers these and marks the rest as not available. `null` offers every effect.
+   */
+  readonly availableItemEffects = computed(() => availableItemEffects(this.challengeDefaults()));
+
+  /**
+   * What a node without an override really lets in: the effects of its challenge. The picker
+   * shows these ticked, so an untouched node never looks like it allows an effect the challenge
+   * leaves out (the attempt would not get it).
+   */
+  readonly inheritedItemEffects = computed<ItemEffect[]>(() => {
+    const available = this.availableItemEffects();
+    return available === null
+      ? [...ITEM_EFFECTS]
+      : ITEM_EFFECTS.filter(effect => available.includes(effect));
+  });
+
+  /** The effects the picker shows ticked: the challenge's own while the node inherits them. */
+  readonly shownItemEffects = computed<ItemEffect[]>(() =>
+    this.itemEffectsInherited() ? this.inheritedItemEffects() : this.itemEffects(),
+  );
+
+  /**
+   * Takes the picker's selection. Ticking exactly what the challenge allows is the same as not
+   * overriding it, so the node goes back to inheriting and saves no override.
+   * @param effects effects ticked in the picker
+   */
+  setItemEffects(effects: ItemEffect[]): void {
+    const inherited = this.inheritedItemEffects();
+    const same =
+      effects.length === inherited.length && inherited.every(effect => effects.includes(effect));
+    this.itemEffects.set(same ? [...ITEM_EFFECTS] : effects);
+  }
+
   /** Which groups set a value of their own, for the counter of the configuration panel. */
   readonly ownGroups = computed<readonly OverrideGroup[]>(() => {
     if (!this.supportsChallengeConfig()) return [];
@@ -3231,6 +3299,8 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Turns the AI of the node on for itself, or back to whatever the challenge says. */
   setAiOrigin(origin: SettingOrigin): void {
+    // A student already started an attempt: the backend refuses any change of the AI options.
+    if (this.initialAiLocked()) return;
     this.aiOrigin.set(origin);
     // Choosing an origin for the group covers the assistants too: the switch and the checkboxes
     // the teacher sees are saved as they are, never half inherited.
@@ -3240,6 +3310,7 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Turns one assistant on or off for an AI-enabled node. */
   toggleAiRole(role: AiRole): void {
+    if (this.initialAiLocked()) return;
     const turningOn = !this.aiRoles().includes(role);
     this.aiRolesOrigin.set('own');
     this.aiRoles.update(roles =>
@@ -3326,6 +3397,7 @@ export class EntityEditorDialogComponent implements OnInit {
         this.difficultyOrigin.set('own');
         break;
       case 'ai':
+        if (this.initialAiLocked()) break;
         this.aiOrigin.set('own');
         // Turning the switch on makes the visible assistants the node's own, so an empty set is
         // saved as «none» instead of inheriting a list the teacher never saw.
@@ -3586,6 +3658,7 @@ export class EntityEditorDialogComponent implements OnInit {
     localDateTimeToIso(isoToLocalDateTime(this.initialAvailableFrom())) ?? '',
     localDateTimeToIso(isoToLocalDateTime(this.initialAvailableUntil())) ?? '',
     this.initialUsesAi(),
+    this.savedAiChoice(),
     this.initialAiRoles()?.slice().sort().join(',') ?? null,
     this.initialItemEffects()?.slice().sort().join(',') ?? null,
   ]);
@@ -3607,6 +3680,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.availableFromIso() ?? '',
     this.availableUntilIso() ?? '',
     this.aiOrigin() === 'own' ? this.usesAi() : null,
+    this.aiOrigin() === 'own' && this.usesAi() ? this.currentAiChoice() : null,
     this.aiRolesOrigin() === 'own' ? this.aiRoles().slice().sort().join(',') : null,
     this.itemEffectsInherited() ? null : this.itemEffects().slice().sort().join(','),
   ]);
@@ -3692,6 +3766,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.aiOrigin.set('own');
     this.aiRolesOrigin.set('own');
     this.usesAi.set(false);
+    this.aiTutorChoice.set(DEFAULT_TUTOR_MODE);
     this.aiRoles.set([]);
     this.itemEffects.set([]);
   }
@@ -3720,6 +3795,96 @@ export class EntityEditorDialogComponent implements OnInit {
       { value: 'markdown', label: this.i18n.t('courses.sectionEditor.formatOptions.MARKDOWN') },
     ];
   });
+
+  /** The node fields of the chosen tutor: the backend still stores `ai_mode` and `agent_level`. */
+  private readonly aiFields = computed(() => nodeAiForTutorMode(this.aiTutorChoice()));
+
+  /**
+   * Whether the AI section offers the tutor type: the course allows the AI and the node either
+   * inherits the challenge's tutor (shown as chosen) or uses its own. Off is the switch.
+   */
+  readonly asksAiTutor = computed(
+    () =>
+      this.supportsAiConfig() &&
+      this.aiAllowed() &&
+      (this.usesAi() || this.aiOrigin() === 'inherit'),
+  );
+
+  /**
+   * «Inherit» (this dialog may not know the challenge's tutor, so it does not name it) and the
+   * three tutor types, as on the rules card; locked with the rest of the AI.
+   */
+  readonly aiTutorOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    const disabled = this.initialAiLocked();
+    return [
+      {
+        value: INHERIT_TUTOR,
+        label: this.i18n.t('challengeCreate.rules.tutorInherit'),
+        disabled,
+      },
+      ...AI_TUTOR_MODES.map(mode => ({
+        value: mode,
+        label: this.i18n.t(`challengeCreate.rules.tutorMode.${mode}`),
+        disabled,
+      })),
+    ];
+  });
+
+  /** The tutor pill's value: «inherit» while the node takes the challenge's, else its own type. */
+  readonly aiTutorValue = computed(() =>
+    this.aiOrigin() === 'inherit' ? INHERIT_TUTOR : this.aiTutorChoice(),
+  );
+
+  /** Whether the result carries the mode: a practical challenge in a course that allows the AI. */
+  private aiResultActive(): boolean {
+    return (
+      this.supportsAiConfig() &&
+      this.aiAllowed() &&
+      this.aiOrigin() === 'own' &&
+      !this.initialAiLocked()
+    );
+  }
+
+  /** The level as the dirty check reads it. */
+  private currentAiChoice(): string {
+    return this.aiTutorChoice();
+  }
+
+  /** The saved level, read the same way as {@link currentAiChoice}. */
+  private savedAiChoice(): string | null {
+    if (this.initialUsesAi() !== true) return null;
+    // A node that uses the AI and has no mode was saved before the modes existed: the tutor.
+    return (
+      tutorModeForNodeAi(this.initialAiMode() ?? 'TUTOR', this.initialAgentLevel()) ??
+      DEFAULT_TUTOR_MODE
+    );
+  }
+
+  /**
+   * Fills the tutor type from a saved node. Anything that does not read as a level (an agent saved
+   * without one, a new node) starts at the engine's default, which is also what the pill shows.
+   */
+  private setAiChoicesFrom(usesAi: boolean, mode: AiMode | null, level: AgentLevel | null): void {
+    const saved = usesAi ? tutorModeForNodeAi(mode ?? 'TUTOR', level) : null;
+    this.aiTutorChoice.set(saved ?? DEFAULT_TUTOR_MODE);
+  }
+
+  /**
+   * Picks the tutor type of the node, or hands the choice back to the challenge. Picking a type
+   * turns the node's own tutor on; turning it off is the switch.
+   */
+  pickAiTutor(value: string | undefined): void {
+    if (this.initialAiLocked()) return;
+    if (value === INHERIT_TUTOR) {
+      this.setAiOrigin('inherit');
+      return;
+    }
+    if (!isAiTutorMode(value)) return;
+    this.aiTutorChoice.set(value);
+    this.usesAi.set(true);
+    this.markOwn('ai');
+  }
 
   /** Whether the course allows the AI on this node: the switch is off and locked when it does not. */
   readonly aiAllowed = computed(() => this.aiEnabled());
@@ -4311,21 +4476,30 @@ export class EntityEditorDialogComponent implements OnInit {
       // `null` gives the decision back to the challenge (the course still forbids it); a node saved
       // with the AI off keeps `false`, which is not the same as inheriting. A course without AI
       // sends nothing, so saving the node never pins it off for good.
+      // A locked node sends no AI field at all, so saving something else never reaches the AI endpoint.
       usesAi:
-        this.supportsAiConfig() && this.aiAllowed()
+        this.supportsAiConfig() && this.aiAllowed() && !this.initialAiLocked()
           ? this.aiOrigin() === 'own'
             ? this.usesAi()
             : null
           : undefined,
+      // How the AI helps travels with the flag; only a node that uses it carries a mode.
+      aiMode: this.aiResultActive() ? (this.usesAi() ? this.aiFields().aiMode : null) : undefined,
+      agentLevel: this.aiResultActive()
+        ? this.usesAi()
+          ? this.aiFields().agentLevel
+          : null
+        : undefined,
       // Always explicit for a practical challenge: `null` inherits the challenge's assistants and
       // `[]` allows none. The assistants have their own origin, so a node that inherits the flag
       // keeps the override it already saved instead of erasing it. A theoretical challenge never
       // sends AI fields: its correction is configured per open-answer question.
-      aiRoles: this.supportsAiConfig()
-        ? this.aiRolesOrigin() === 'inherit'
-          ? null
-          : [...this.aiRoles()]
-        : undefined,
+      aiRoles:
+        this.supportsAiConfig() && !this.initialAiLocked()
+          ? this.aiRolesOrigin() === 'inherit'
+            ? null
+            : [...this.aiRoles()]
+          : undefined,
     };
   }
 

@@ -35,6 +35,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, persistedPageSize } from '../../../../core/pagination';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -286,8 +287,7 @@ export class CohortParticipantsPageComponent {
   readonly page = signal<number>(0);
 
   /** Items per page. */
-  readonly pageSize = signal<number>(10);
-  readonly pageSizeOptions = [10, 20, 50];
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
 
   /** Active participant being confirmed for status change (deactivate). */
   readonly statusModalParticipant = signal<CohortParticipant | null>(null);
@@ -899,11 +899,6 @@ export class CohortParticipantsPageComponent {
 
   onPageChange(newPage: number): void {
     this.page.set(newPage);
-  }
-
-  onPageSizeChange(newPageSize: number): void {
-    this.pageSize.set(newPageSize);
-    this.page.set(0);
   }
 
   onDirectRoleChange(event: {

@@ -25,6 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -211,7 +212,6 @@ const DELETE_GROUP_ACTION = 'delete';
                   [search]="search()"
                   [page]="page()"
                   [pageSize]="pageSize()"
-                  [pageSizeOptions]="pageSizeOptions"
                   [totalPages]="totalPages()"
                   [totalElements]="totalElements()"
                   [canWrite]="canWrite()"
@@ -222,7 +222,7 @@ const DELETE_GROUP_ACTION = 'delete';
                   (addParticipants)="addParticipants($event)"
                   (removeParticipants)="removeParticipants($event)"
                   (pageChange)="goToPage($event)"
-                  (pageSizeChange)="onPageSizeChange($event)"
+                  (pageSizeChange)="setPageSize($event)"
                 >
                   @if (canWrite()) {
                     <div groupActions class="group-actions">
@@ -400,8 +400,7 @@ export class CohortGroupsPageComponent {
     clearTimeout(this.searchTimer),
   );
   readonly page = signal(0);
-  readonly pageSize = signal(PARTICIPANTS_PAGE_SIZE);
-  readonly pageSizeOptions = [10, 20, 50];
+  readonly pageSize = persistedPageSize(PARTICIPANTS_PAGE_SIZE);
   readonly participantOverrides = signal<ReadonlyMap<string, CohortParticipant>>(new Map());
 
   readonly groupsResource = this.service.listGroups(() => this.activeCohortId(), { quiet: true });
@@ -424,8 +423,7 @@ export class CohortGroupsPageComponent {
     () => (this.selectedGroupId() ? this.activeCohortId() : undefined),
     () => this.page(),
     () => this.appliedSearch(),
-    () => this.pageSize(),
-    { quiet: true },
+    { quiet: true, size: () => this.pageSize() },
   );
   readonly participants = computed(() => {
     const overrides = this.participantOverrides();
@@ -702,8 +700,8 @@ export class CohortGroupsPageComponent {
     if (index >= 0 && index < this.totalPages()) this.page.set(index);
   }
 
-  onPageSizeChange(newSize: number): void {
-    this.pageSize.set(newSize);
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
     this.page.set(0);
   }
 

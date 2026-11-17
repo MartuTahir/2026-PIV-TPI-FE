@@ -79,7 +79,7 @@ describe('QuizScoreFooterComponent', () => {
     expect(scoreTone(9999, 10000, true)).toBe('success');
   });
 
-  it('lays the controls out in one row: exit, navigation, draw, random order, score, split, save', () => {
+  it('lays the controls out in one row: exit, navigation, draw, switches, score, split, save', () => {
     const row = element.querySelector('.footer-row')!;
     const order = [...row.children].map(child =>
       child.tagName === 'GENERIC-SEGMENTED' || child.classList.contains('footer-control-with-help')
@@ -91,14 +91,32 @@ describe('QuizScoreFooterComponent', () => {
       'exit-button',
       'navigation',
       'draw-field',
-      'random-order-field',
+      'switch-group',
       'score-meter',
       'split-tool',
       'save-button',
     ]);
+    // The order and the correction switches wrap together; the order one keeps its own field.
+    const switches = element.querySelector('.switch-group')!;
+    expect(switches.querySelector('.random-order-field')).not.toBeNull();
+    expect(switches.querySelector('.show-correction-field')).not.toBeNull();
     expect(element.querySelector('generic-badge')).toBeNull();
     // The hint is read by the switch and by the (i), so no native title repeats it on hover.
     expect(element.querySelector('.random-order-field')?.hasAttribute('title')).toBe(false);
+  });
+
+  it('shows the correction on by default and emits its change from the switch', () => {
+    const emitted: boolean[] = [];
+    fixture.componentInstance.showCorrectionChange.subscribe(value => emitted.push(value));
+    const toggle = element.querySelector<HTMLInputElement>(
+      '.show-correction-field input[role="switch"]',
+    );
+    expect(toggle?.checked).toBe(true);
+
+    toggle?.click();
+    fixture.detectChanges();
+
+    expect(emitted).toEqual([false]);
   });
 
   it('shows the message line only while there is a message', () => {

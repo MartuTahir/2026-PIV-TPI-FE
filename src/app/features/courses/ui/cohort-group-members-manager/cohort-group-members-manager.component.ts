@@ -20,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import {
   CohortGroup,
   CohortParticipant,
@@ -212,8 +213,9 @@ interface ParticipantOption {
             [page]="page()"
             (pageChange)="pageChange.emit($event)"
             [pageSize]="pageSize()"
-            [pageSizeOptions]="pageSizeOptions()"
             (pageSizeChange)="pageSizeChange.emit($event)"
+            [pageSizeOptions]="pageSizeOptions"
+            allowCustomPageSize
             [total]="totalElements()"
             [noun]="'courses.groupMembers.paginationNoun' | t"
             [showingLabel]="'common.pagination.showing' | t"
@@ -383,8 +385,8 @@ export class CohortGroupMembersManagerComponent {
   readonly participants = input.required<CohortParticipant[]>();
   readonly search = input('');
   readonly page = input(0);
-  readonly pageSize = input(10);
-  readonly pageSizeOptions = input<number[]>([10, 20, 50]);
+  readonly pageSize = input<number>(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly totalPages = input(0);
   readonly totalElements = input(0);
   readonly canWrite = input(false);

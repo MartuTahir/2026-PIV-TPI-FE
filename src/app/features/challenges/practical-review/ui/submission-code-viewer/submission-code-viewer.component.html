@@ -30,6 +30,12 @@
     @if (gradeLine(); as line) {
       <p class="grade-line">{{ line }}</p>
     }
+    @if (integrityGrade()) {
+      <generic-callout tone="danger" density="compact">
+        <strong>{{ 'practicalReview.code.review.grade.integrity.title' | t }}</strong>
+        {{ 'practicalReview.code.review.grade.integrity.message' | t }}
+      </generic-callout>
+    }
     <div class="review-action">
       @if (!regradeHidden()) {
         <generic-button

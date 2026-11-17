@@ -1,7 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { TeacherContent } from '../../data-access/content-catalog.models';
 import { quizEditSeed } from './quiz-edit-seed';
+
+// The points are written in es-AR; without its locale data the result depends on which spec ran first.
+beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
 
 const saved: TeacherContent = {
   contentId: 'content-1',

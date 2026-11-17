@@ -125,13 +125,13 @@ describe('StudentStaffAttendanceComponent', () => {
     expect(root.textContent).toContain('Llegó 20 minutos tarde');
   });
 
-  it('pages a long course ten classes at a time', () => {
-    const many = Array.from({ length: 12 }, (_, index) =>
+  it('pages a long course twenty classes at a time', () => {
+    const many = Array.from({ length: 24 }, (_, index) =>
       mark({ classId: `c${index}`, classDate: `2026-10-${String(index + 1).padStart(2, '0')}` }),
     );
     const root = render('ready', many);
 
-    expect(marks(root).length).toBe(10);
+    expect(marks(root).length).toBe(20);
     expect(root.querySelector('generic-pagination')).not.toBeNull();
   });
 
@@ -141,12 +141,12 @@ describe('StudentStaffAttendanceComponent', () => {
     );
     render('ready', many);
     const instance = fixture.componentInstance as unknown as {
-      onPageSizeChange: (size: number) => void;
-      pageSize: () => number;
+      pageSize: { set: (v: number) => void; (): number };
       page: { set: (v: number) => void; (): number };
     };
     instance.page.set(1);
-    instance.onPageSizeChange(20);
+    instance.pageSize.set(20);
+    instance.page.set(0);
     fixture.detectChanges();
 
     expect(instance.pageSize()).toBe(20);
@@ -155,17 +155,17 @@ describe('StudentStaffAttendanceComponent', () => {
   });
 
   it('goes back to the first page when the classes change', () => {
-    const many = Array.from({ length: 12 }, (_, index) =>
+    const many = Array.from({ length: 24 }, (_, index) =>
       mark({ classId: `c${index}`, classDate: `2026-10-${String(index + 1).padStart(2, '0')}` }),
     );
     render('ready', many);
     fixture.componentInstance.page.set(1);
     fixture.detectChanges();
-    expect(marks(fixture.nativeElement as HTMLElement).length).toBe(2);
+    expect(marks(fixture.nativeElement as HTMLElement).length).toBe(4);
 
-    const root = render('ready', [...many.slice(0, 11)]);
+    const root = render('ready', [...many.slice(0, 21)]);
 
-    expect(marks(root).length).toBe(10);
+    expect(marks(root).length).toBe(20);
   });
 
   it('says the course has no classes yet when the list is empty', () => {

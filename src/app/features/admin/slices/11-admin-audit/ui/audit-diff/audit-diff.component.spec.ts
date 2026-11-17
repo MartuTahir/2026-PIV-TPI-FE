@@ -3,9 +3,59 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
+import { toAuditEntry } from '../../data-access/audit-wire';
 import { AuditDiffComponent } from './audit-diff.component';
 
 describe('AuditDiffComponent (S3-15)', () => {
+  it.each(['assigned', 'unassigned'])('professor_%s_showsTheNameWithoutTheUuid', action => {
+    const fact = {
+      professor_id: '11111111-2222-4333-8444-555555555555',
+      professor_name: 'Ana Pérez',
+      role: 'PROFESSOR',
+    };
+    const element = action === 'assigned' ? render(null, fact) : render(fact, null);
+    expect(element.textContent).toContain('Ana Pérez');
+    expect(element.textContent).toContain('Profesor');
+    expect(element.textContent).not.toContain(fact.professor_id);
+    expect(fixture.componentInstance.rows()).toHaveLength(2);
+  });
+  it.each(['professor_id', 'professorId', 'professor_name', 'professorName'])(
+    '%s_changedUuids_keepBothIdentitiesHidden',
+    field => {
+      const before = '11111111-2222-4333-8444-555555555555';
+      const after = '22222222-2222-4333-8444-555555555555';
+      const element = render({ [field]: before }, { [field]: after });
+      expect(element.textContent).not.toContain(before);
+      expect(element.textContent).not.toContain(after);
+      expect(element.textContent).toContain('Cambiado');
+      expect(fixture.componentInstance.rows()[0]['before']).toBe('Docente desconocido');
+      expect(fixture.componentInstance.rows()[0]['after']).toBe('Docente desconocido');
+    },
+  );
+
+  it.each([
+    ['es', 'Docente desconocido'],
+    ['en', 'Unknown teacher'],
+    ['pt', 'Docente desconhecido'],
+  ] as const)('professor_withoutAName_in_%s_neverShowsTheUuid', async (lang, label) => {
+    await TestBed.inject(I18nPort).setLang(lang);
+    const id = '11111111-2222-4333-8444-555555555555';
+    const element = render(null, { professor_id: id });
+    expect(element.textContent).not.toContain(id);
+    expect(element.textContent).toContain(label);
+  });
+  it('courseFacts_translateStatusAndAiInEveryLanguage', async () => {
+    for (const [lang, status, ai] of [
+      ['es', 'Archivado', 'Desactivada'],
+      ['en', 'Archived', 'Disabled'],
+      ['pt', 'Arquivado', 'Desativada'],
+    ] as const) {
+      await TestBed.inject(I18nPort).setLang(lang);
+      const element = render(null, { status: 'ARCHIVED', ai_enabled: false });
+      expect(element.textContent).toContain(status);
+      expect(element.textContent).toContain(ai);
+    }
+  });
   let fixture: ComponentFixture<AuditDiffComponent>;
 
   const render = (oldValue: unknown, newValue: unknown, subject = ''): HTMLElement => {
@@ -45,6 +95,46 @@ describe('AuditDiffComponent (S3-15)', () => {
     expect(cells(element)).toEqual([['3', '5', 'Cambiado']]);
     expect(element.querySelector('caption')?.textContent).toContain('Intentos por desafío');
   });
+
+  it('identifierChange_keepsTheChangedBadgeButDoesNotReviveUuidsWhenLabelsMatch', () => {
+    const before = { id: '550e8400-e29b-41d4-a716-446655440000', model_name: 'gpt-x' };
+    const after = { id: '550e8400-e29b-41d4-a716-446655440001', model_name: 'gpt-x' };
+    const element = render(before, after);
+    expect(cells(element)[0]).toEqual(['Identificador', 'gpt-x', 'gpt-x', 'Cambiado']);
+    expect(element.textContent).not.toContain(before.id);
+    expect(element.textContent).not.toContain(after.id);
+  });
+
+  it.each([
+    ['es', 'Curso sin nombre'],
+    ['en', 'Unnamed course'],
+    ['pt', 'Curso sem nome'],
+  ] as const)('unnamed course snapshots never expose UUIDs in %s', async (language, label) => {
+    const before = { course_id: '550e8400-e29b-41d4-a716-446655440000', indicator: 'FAILURE_RATE' };
+    const after = { course_id: '550e8400-e29b-41d4-a716-446655440001', indicator: 'FAILURE_RATE' };
+    await TestBed.inject(I18nPort).setLang(language);
+    const element = render(before, after);
+    expect(cells(element)[0].slice(1, 3)).toEqual([label, label]);
+    expect(element.textContent).not.toContain(before.course_id);
+    expect(element.textContent).not.toContain(after.course_id);
+    expect(fixture.componentInstance.rows()[0]['changed']).toBe(true);
+  });
+
+  it.each([
+    [false, true, 'No', 'Sí'],
+    [true, false, 'Sí', 'No'],
+  ])(
+    'PARAMETER_CHANGED boolean value %s to %s is intentionally localized',
+    (before, after, previousLabel, nextLabel) => {
+      const entry = toAuditEntry({
+        event_type: 'PARAMETER_CHANGED',
+        old_value: { value: before },
+        new_value: { value: after },
+      });
+      const element = render(entry.oldValue, entry.newValue);
+      expect(cells(element)[0].slice(1)).toEqual([previousLabel, nextLabel, 'Cambiado']);
+    },
+  );
 
   it('update_keepsTheChangeStatusSeparateFromTheStoredValues', () => {
     const element = render({ github_username: null }, { github_username: 'example-user' });
@@ -279,6 +369,75 @@ describe('AuditDiffComponent (S3-15)', () => {
     expect(lines).toEqual([
       ['brand_new_flag', 'WEIRD_CODE'],
       ['Estado', 'ON_HOLD'],
+    ]);
+  });
+
+  it('reportExportSnapshot_localizesFieldsCodesAndPeriodWithoutHidingFilters', () => {
+    const filters = {
+      course_ids: ['course-1'],
+      status: 'ACTIVE',
+      custom: { include_archived: false },
+    };
+    const period = { from: '2026-01-01', to: '2026-03-31' };
+    const element = render(null, {
+      export_type: 'ORGANIZATION_SUMMARY',
+      format: 'PDF',
+      language: 'es',
+      filters,
+      period,
+    });
+    expect(cells(element)).toEqual([
+      ['Tipo de exportación', 'Resumen de organización'],
+      ['Formato', 'PDF'],
+      ['Idioma', 'Español'],
+      ['Filtros', JSON.stringify(filters)],
+      ['Período', 'Desde: 2026-01-01 · Hasta: 2026-03-31'],
+    ]);
+    expect(element.textContent).not.toContain(JSON.stringify(period));
+  });
+
+  it('periodComparison_rendersMissingAndNullBoundariesWithoutRawJson', () => {
+    expect(
+      cells(
+        render({ period: { from: null, to: '2026-03-31' } }, { period: { from: '2026-01-01' } }),
+      ),
+    ).toEqual([
+      ['Período', 'Desde: — · Hasta: 2026-03-31', 'Desde: 2026-01-01 · Hasta: —', 'Cambiado'],
+    ]);
+    expect(cells(render(null, { period: null }))).toEqual([['Período', '—']]);
+  });
+
+  it('periodComparison_doesNotReviveRawJsonWhenMissingAndNullEndpointsReadTheSame', () => {
+    expect(cells(render({ period: { from: null, to: null } }, { period: {} }))).toEqual([
+      ['Período', 'Desde: — · Hasta: —', 'Desde: — · Hasta: —', 'Cambiado'],
+    ]);
+  });
+
+  it.each([
+    ['en', 'Period', 'From: 2026-01-01 · To: 2026-03-31'],
+    ['pt', 'Período', 'De: 2026-01-01 · Até: 2026-03-31'],
+  ] as const)('periodBoundaries_useTheActiveDictionaryIn%s', async (language, field, value) => {
+    await TestBed.inject(I18nPort).setLang(language);
+    expect(cells(render(null, { period: { from: '2026-01-01', to: '2026-03-31' } }))).toEqual([
+      [field, value],
+    ]);
+  });
+
+  it('gitIntegrationSnapshot_localizesFieldsAndBooleansAndPreservesUnknownStatus', () => {
+    expect(
+      cells(
+        render(null, {
+          enabled: true,
+          status: 'VERIFIED',
+          organization: 'example-org',
+          installation_linked: true,
+        }),
+      ),
+    ).toEqual([
+      ['Habilitado', 'Sí'],
+      ['Estado', 'VERIFIED'],
+      ['Organización', 'example-org'],
+      ['Instalación vinculada', 'Sí'],
     ]);
   });
 

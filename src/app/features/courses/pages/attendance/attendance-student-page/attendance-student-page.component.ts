@@ -6,7 +6,6 @@ import {
   inject,
   input,
   linkedSignal,
-  signal,
 } from '@angular/core';
 
 import {
@@ -25,6 +24,7 @@ import {
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
@@ -37,9 +37,6 @@ import { AttendanceService } from '../../../data-access/attendance/attendance.se
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
 import { AttendanceObservationComponent } from '../../../ui/attendance/attendance-observation/attendance-observation.component';
 import { AttendanceStatusChipComponent } from '../../../ui/attendance/attendance-status-chip/attendance-status-chip.component';
-
-/** Classes per page of the table. */
-const PAGE_SIZE = 10;
 
 /** Attendance of the signed-in student: one row per class with its date, type and mark, read only. */
 @Component({
@@ -176,9 +173,10 @@ const PAGE_SIZE = 10;
             <generic-pagination
               appAnnouncePagination
               [(page)]="page"
-              [pageSize]="pageSize()"
+              [(pageSize)]="pageSize"
+              (pageSizeChange)="page.set(0)"
               [pageSizeOptions]="pageSizeOptions"
-              (pageSizeChange)="onPageSizeChange($event)"
+              allowCustomPageSize
               [total]="rows().length"
               [noun]="'courses.attendance.mine.noun' | t"
               [showingLabel]="'common.pagination.showing' | t"
@@ -340,8 +338,8 @@ export class AttendanceStudentPageComponent {
     this.formatNumber(this.history.value()?.absences ?? 0),
   );
 
-  protected readonly pageSize = signal(PAGE_SIZE);
-  protected readonly pageSizeOptions = [10, 20, 50];
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   protected readonly columns = computed<GenericTableColumn[]>(() => [
     {
@@ -386,11 +384,6 @@ export class AttendanceStudentPageComponent {
     const start = this.page() * this.pageSize();
     return this.rows().slice(start, start + this.pageSize());
   });
-
-  protected onPageSizeChange(newSize: number): void {
-    this.pageSize.set(newSize);
-    this.page.set(0);
-  }
 
   protected classOf(id: unknown): AttendanceClass | undefined {
     return typeof id === 'string' ? this.classById().get(id) : undefined;

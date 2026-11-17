@@ -8,6 +8,7 @@ import { ApiError } from '../../../core/models/problem-details.model';
 import {
   FeedItem,
   ModerationSubmission,
+  PostContentFormat,
   PostDetail,
   PostModerationPanelAction,
   ThreadAnswer,
@@ -15,6 +16,7 @@ import {
   UpdatePostRequest,
 } from './community.models';
 import { CommunityService } from './community.service';
+import { draftPostFormat } from './content-format';
 import { moderationErrorKey } from './post-moderation';
 
 /** Parses a comma-separated string into cleaned tag names. */
@@ -91,6 +93,7 @@ export class ThreadModerationCoordinator {
   readonly editPostTitle = signal('');
   readonly editPostTags = signal('');
   readonly editPostContent = signal('');
+  readonly editPostFormat = signal<PostContentFormat>('MARKDOWN');
   readonly editPostReason = signal('');
   readonly editPostSubmitted = signal(false);
   readonly isUpdatingPost = signal(false);
@@ -98,6 +101,7 @@ export class ThreadModerationCoordinator {
   // Answer Edit state
   readonly editingAnswerId = signal<string | null>(null);
   readonly editAnswerContent = signal('');
+  readonly editAnswerFormat = signal<PostContentFormat>('MARKDOWN');
   readonly editAnswerReason = signal('');
   readonly editAnswerSubmitted = signal(false);
   readonly isUpdatingAnswer = signal(false);
@@ -155,6 +159,7 @@ export class ThreadModerationCoordinator {
       this.editPostTitle() !== post.title ||
       this.editPostTags() !== originalTags ||
       this.editPostContent() !== originalContent ||
+      this.editPostFormat() !== draftPostFormat(post.contentFormat) ||
       this.editPostReason().trim() !== ''
     );
   }
@@ -163,7 +168,11 @@ export class ThreadModerationCoordinator {
     const answerId = this.editingAnswerId();
     if (!answerId || answer?.id !== answerId) return false;
     const originalContent = answer.contentMarkdown ?? '';
-    return this.editAnswerContent() !== originalContent || this.editAnswerReason().trim() !== '';
+    return (
+      this.editAnswerContent() !== originalContent ||
+      this.editAnswerFormat() !== draftPostFormat(answer.contentFormat) ||
+      this.editAnswerReason().trim() !== ''
+    );
   }
 
   startEditPost(post: PostDetail, isAnswerDirty = false, onUnsavedWarning?: () => void): boolean {
@@ -177,6 +186,7 @@ export class ThreadModerationCoordinator {
     this.editPostTitle.set(post.title);
     this.editPostTags.set(post.tags?.map(t => t.name).join(', ') ?? '');
     this.editPostContent.set(post.contentMarkdown ?? '');
+    this.editPostFormat.set(draftPostFormat(post.contentFormat));
     this.editPostReason.set('');
     this.editPostSubmitted.set(false);
     this.isEditingPost.set(true);
@@ -204,6 +214,7 @@ export class ThreadModerationCoordinator {
 
     if (canEditBody) {
       request.contentMarkdown = this.editPostContent().trim();
+      request.contentFormat = this.editPostFormat();
     }
     if (isReasonRequired) {
       request.reason = this.editPostReason().trim();
@@ -241,6 +252,7 @@ export class ThreadModerationCoordinator {
     this.cancelEditPost();
     this.editingAnswerId.set(answer.id);
     this.editAnswerContent.set(answer.contentMarkdown ?? '');
+    this.editAnswerFormat.set(draftPostFormat(answer.contentFormat));
     this.editAnswerReason.set('');
     this.editAnswerSubmitted.set(false);
     return true;
@@ -261,6 +273,7 @@ export class ThreadModerationCoordinator {
 
     const request: UpdateAnswerRequest = {
       contentMarkdown: this.editAnswerContent().trim(),
+      contentFormat: this.editAnswerFormat(),
     };
     if (isReasonRequired) {
       request.reason = this.editAnswerReason().trim();
@@ -273,7 +286,8 @@ export class ThreadModerationCoordinator {
         next: updated => {
           this.editingAnswerId.set(null);
           this.isUpdatingAnswer.set(false);
-          onSuccess(updated);
+          // If the response does not echo the format, the one that was sent still describes the body.
+          onSuccess({ contentFormat: request.contentFormat, ...updated });
         },
         error: err => {
           this.isUpdatingAnswer.set(false);

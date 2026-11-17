@@ -100,6 +100,7 @@ const EXPECTED: Record<Role, Capability[]> = {
   STUDENT: [
     'readCourseContent',
     'viewOwnInventory',
+    'manageOwnAssistantKey',
     'viewOwnWallet',
     'respondSurveys',
     'markContentRead',
@@ -109,8 +110,10 @@ const EXPECTED: Record<Role, Capability[]> = {
     'listOwnCohorts',
     'pickTeacherPanelCourse',
     'readCohortById',
+    'useHelpChat',
   ],
   PROFESSOR: [
+    'useHelpChat',
     'editRoadmap',
     'sendStudentNotices',
     'readCourseContent',
@@ -118,6 +121,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'configureCohortParameters',
     'requestWhitelist',
     'managePersonalAiKeys',
+    'manageStudentKeyPolicy',
     'authorChallenges',
     'readTheoreticalBank',
     'manageChallengeGitAuthorizations',
@@ -169,6 +173,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'startCourseCalibration',
   ],
   GESTOR: [
+    'useHelpChat',
     'readTheoreticalBank',
     'editRoadmap',
     'readCourseContent',
@@ -176,6 +181,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'configureCohortParameters',
     'readUsers',
     'managePersonalAiKeys',
+    'manageStudentKeyPolicy',
     'previewChallenges',
     'readTheoreticalChallenges',
     'writeTheoreticalQuizzes',
@@ -205,6 +211,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortPracticalSummary',
   ],
   ADMIN: [
+    'manageStudentKeyPolicy',
+    'useHelpChat',
     'editRoadmap',
     'sendStudentNotices',
     'readUsers',
@@ -254,6 +262,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewTeacherPanel',
     'followSourcesFreshness',
     'viewPlatformTeacherPanel',
+    'exportOrganizationSummary',
     'openTeacherPanel',
     'readCohortCommunityStats',
     'readCohortRiskSummary',
@@ -907,6 +916,26 @@ describe('PermissionsService · resource-level rules', () => {
     expect(permissionsFor('ADMIN', 'error', []).can('manageTerms')).toBe(false);
   });
 
+  it('gives the platform period report only to a platform account holding its code', () => {
+    expect(
+      permissionsFor('STUDENT', 'ready', ['backoffice.platform-org-reports.read'], null).can(
+        'exportPlatformOrganizationSummary',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['platform.organization.read'], null).can(
+        'exportPlatformOrganizationSummary',
+      ),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.platform-org-reports.read']).can(
+        'exportPlatformOrganizationSummary',
+      ),
+    ).toBe(false);
+  });
+
   it('does not expose platform capabilities from an organization context', () => {
     expect(
       permissionsFor('ADMIN', 'ready', ['platform.account.read'], 'org-tup').can(
@@ -1075,6 +1104,38 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     expect(permissionsFor('GESTOR', 'ready', []).can('managePersonalAiKeys')).toBe(false);
   });
 
+  it('offers the own assistant key to a student and not the personal teacher keys', () => {
+    const student = permissionsFor('STUDENT', 'ready', ['llm.assistant-key.manage']);
+    expect(student.can('manageOwnAssistantKey')).toBe(true);
+    expect(student.can('managePersonalAiKeys')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['llm.assistant-key.manage']).can(
+        'manageOwnAssistantKey',
+      ),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('STUDENT', 'ready', []).can('manageOwnAssistantKey')).toBe(false);
+  });
+
+  it('offers the student key policy to the teacher roles that hold its code', () => {
+    for (const role of ['PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+      expect(
+        permissionsFor(role, 'ready', ['llm.student-key-policy.manage']).can(
+          'manageStudentKeyPolicy',
+        ),
+      ).toBe(true);
+      TestBed.resetTestingModule();
+    }
+    expect(permissionsFor('PROFESSOR', 'ready', []).can('manageStudentKeyPolicy')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('STUDENT', 'ready', ['llm.student-key-policy.manage']).can(
+        'manageStudentKeyPolicy',
+      ),
+    ).toBe(false);
+  });
+
   const ADMIN_BOUND: readonly [Capability, string][] = [
     ['manageAiProviders', 'llm.provider.write'],
     ['manageAiModels', 'llm.catalog.write'],
@@ -1086,6 +1147,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['editGlobalConfig', 'backoffice.org-reports.read'],
     // The panel of every course of the organization rides on the same organization-wide scope.
     ['viewPlatformTeacherPanel', 'backoffice.org-reports.read'],
+    // The period report of the organization is the same organization-wide scope.
+    ['exportOrganizationSummary', 'backoffice.org-reports.read'],
   ];
 
   it('keeps the panel of every course closed to a GESTOR that holds backoffice.org-reports.read', () => {

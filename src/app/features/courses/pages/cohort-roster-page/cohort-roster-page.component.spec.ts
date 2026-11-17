@@ -317,7 +317,7 @@ describe('CohortRosterPageComponent', () => {
 
   it('updates page size and resets page when pageSize changes', () => {
     facade.page.set(2);
-    component.onPageSizeChange(20);
+    facade.setPageSize(20);
     expect(facade.pageSize()).toBe(20);
     expect(facade.page()).toBe(0);
   });

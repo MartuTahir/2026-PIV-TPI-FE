@@ -73,7 +73,7 @@ describe('CohortAttemptsPageComponent', () => {
     approvalThreshold: 60,
     calculatedAt: null,
     challenges: [
-      ...Array.from({ length: 10 }, (_, index) => challenge(String(index))),
+      ...Array.from({ length: 15 }, (_, index) => challenge(String(index))),
       challenge('empty', false),
     ],
   });
@@ -160,7 +160,7 @@ describe('CohortAttemptsPageComponent', () => {
                   return matchesSearch && matchesState && matchesType;
                 });
 
-                const pageSize = q.pageSize || 8;
+                const pageSize = q.pageSize || 10;
                 let page = q.page;
                 let focus: AttemptHistoryFocus | undefined;
 
@@ -217,12 +217,12 @@ describe('CohortAttemptsPageComponent', () => {
   it('groups the course history by challenge, hides unattempted challenges and paginates', () => {
     const page = fixture.componentInstance;
     expect(page.cohortId()).toBe('course-1');
-    expect(page.totalItems()).toBe(10);
-    expect(page.data()).toHaveLength(8);
+    expect(page.totalItems()).toBe(15);
+    expect(page.data()).toHaveLength(10);
     page.setPage(1);
     fixture.detectChanges();
-    expect(page.data().map(item => item.challengeId)).toEqual(['8', '9']);
-    page.setSearch('Challenge 2');
+    expect(page.data().map(item => item.challengeId)).toEqual(['10', '11', '12', '13', '14']);
+    page.setSearch('Challenge 14');
     vi.advanceTimersByTime(300);
     fixture.detectChanges();
     expect(page.page()).toBe(0);
@@ -328,10 +328,10 @@ describe('CohortAttemptsPageComponent', () => {
   });
 
   it('restores the challenge page when returning from feedback', () => {
-    fixture.componentRef.setInput('challengeId', '9');
+    fixture.componentRef.setInput('challengeId', '12');
     fixture.detectChanges();
     expect(fixture.componentInstance.page()).toBe(1);
-    expect(fixture.componentInstance.data().map(item => item.challengeId)).toContain('9');
+    expect(fixture.componentInstance.data().map(item => item.challengeId)).toContain('12');
   });
 
   it('gives the kit pager a full-width host instead of a shrinking flex item', () => {
@@ -348,11 +348,11 @@ describe('CohortAttemptsPageComponent', () => {
     expect(fixture.componentInstance.page()).toBe(1);
   });
 
-  it('uses six challenge groups in cards mode and resets the page after filtering', () => {
+  it('uses twelve challenge groups in cards mode and resets the page after filtering', () => {
     const page = fixture.componentInstance;
     page.setMode('cards');
     fixture.detectChanges();
-    expect(page.data()).toHaveLength(6);
+    expect(page.data()).toHaveLength(12);
     page.setPage(1);
     fixture.detectChanges();
     page.setSearch('no matching title');
@@ -372,14 +372,14 @@ describe('CohortAttemptsPageComponent', () => {
   });
 
   describe('server-side pagination and hardening (Contract & Acceptance Criteria)', () => {
-    it('a) sends first request with page=0, page_size=8 (table) / 6 (cards after setMode), no search/state/type/challenge_id', () => {
+    it('a) sends first request with page=0, page_size=10 (table) / 12 (cards after setMode), no search/state/type/challenge_id', () => {
       const page = fixture.componentInstance;
       expect(recordedQueries.length).toBeGreaterThan(0);
       const first = recordedQueries[0];
       expect(first).toEqual({
         courseId: 'course-1',
         page: 0,
-        pageSize: 8,
+        pageSize: 10,
         search: undefined,
         state: undefined,
         type: undefined,
@@ -393,7 +393,7 @@ describe('CohortAttemptsPageComponent', () => {
       expect(recordedQueries[0]).toEqual({
         courseId: 'course-1',
         page: 0,
-        pageSize: 6,
+        pageSize: 12,
         search: undefined,
         state: undefined,
         type: undefined,
@@ -486,14 +486,14 @@ describe('CohortAttemptsPageComponent', () => {
       page.setMode('cards');
       fixture.detectChanges();
       expect(page.page()).toBe(0);
-      expect(recordedQueries[0]?.pageSize).toBe(6);
+      expect(recordedQueries[0]?.pageSize).toBe(12);
     });
 
     it('d) derives pager and filtered count from response.pagination (totalItems/totalPages), not data.length', () => {
       const page = fixture.componentInstance;
       responseOverride.set({
         data: Array.from({ length: 8 }, (_, i) => challenge(`c-${i}`)),
-        pagination: { page: 0, pageSize: 8, totalItems: 23, totalPages: 3 },
+        pagination: { page: 0, pageSize: 10, totalItems: 23, totalPages: 3 },
         summary: summary(),
         success: true,
         timestamp: new Date().toISOString(),
@@ -511,10 +511,10 @@ describe('CohortAttemptsPageComponent', () => {
       expect(pageButtons?.length).toBeGreaterThanOrEqual(3);
     });
 
-    it('updates page size and resets page when onPageSizeChange is called', () => {
+    it('updates page size and resets page when setPageSize is called', () => {
       const page = fixture.componentInstance;
       page.page.set(2);
-      page.onPageSizeChange(16);
+      page.setPageSize(16);
       fixture.detectChanges();
 
       expect(page.pageSize()).toBe(16);
@@ -541,7 +541,7 @@ describe('CohortAttemptsPageComponent', () => {
 
       responseOverride.set({
         data: Array.from({ length: 8 }, (_, i) => challenge(`c-${i}`)),
-        pagination: { page: 0, pageSize: 8, totalItems: 12, totalPages: 2 },
+        pagination: { page: 0, pageSize: 10, totalItems: 12, totalPages: 2 },
         summary: customSummary,
         success: true,
         timestamp: new Date().toISOString(),
@@ -557,7 +557,7 @@ describe('CohortAttemptsPageComponent', () => {
       // Second response on page 1 with different data keeps the same summary totals
       responseOverride.set({
         data: [challenge('c-99')],
-        pagination: { page: 1, pageSize: 8, totalItems: 12, totalPages: 2 },
+        pagination: { page: 1, pageSize: 10, totalItems: 12, totalPages: 2 },
         summary: customSummary,
         success: true,
         timestamp: new Date().toISOString(),
@@ -574,14 +574,14 @@ describe('CohortAttemptsPageComponent', () => {
     it('f) resolves deep link target, requests page with challenge_id, removes challenge_id on follow-up, retries without filters once when not found, or closes quietly', () => {
       const page = fixture.componentInstance;
 
-      // 1. Target on page 1 (since 10 items, 8 per page, '9' is on page 1)
+      // 1. Target on page 1 (since 15 items, 10 per page, '12' is on page 1)
       recordedQueries.length = 0;
-      fixture.componentRef.setInput('challengeId', '9');
+      fixture.componentRef.setInput('challengeId', '12');
       fixture.detectChanges();
 
-      expect(recordedQueries[0]?.challengeId).toBe('9');
+      expect(recordedQueries[0]?.challengeId).toBe('12');
       expect(page.page()).toBe(1);
-      expect(page.selectedId()).toBe('9');
+      expect(page.selectedId()).toBe('12');
 
       // Follow-up query does not carry challengeId
       expect(recordedQueries.length).toBe(2);
@@ -618,33 +618,33 @@ describe('CohortAttemptsPageComponent', () => {
 
     it('g) steps drawer across page boundaries and disables navigation at global ends', () => {
       const page = fixture.componentInstance;
-      // Open last item of page 0 ('7')
-      page.open('7');
+      // Open last item of page 0 ('9')
+      page.open('9');
       fixture.detectChanges();
-      expect(page.selectedIndex()).toBe(7);
+      expect(page.selectedIndex()).toBe(9);
       expect(page.page()).toBe(0);
 
-      // Next on last row of page 0 loads page 1 and selects its first row ('8')
+      // Next on last row of page 0 loads page 1 and selects its first row ('10')
       page.step(1);
       fixture.detectChanges();
       expect(page.page()).toBe(1);
-      expect(page.selectedId()).toBe('8');
+      expect(page.selectedId()).toBe('10');
 
-      // Previous on first row of page 1 loads page 0 and selects its last row ('7')
+      // Previous on first row of page 1 loads page 0 and selects its last row ('9')
       page.step(-1);
       fixture.detectChanges();
       expect(page.page()).toBe(0);
-      expect(page.selectedId()).toBe('7');
+      expect(page.selectedId()).toBe('9');
 
       // Global first item ('0') has previous disabled
       page.open('0');
       fixture.detectChanges();
       expect(page.canStepPrev()).toBe(false);
 
-      // Global last item ('9' on page 1) has next disabled
+      // Global last item ('14' on page 1) has next disabled
       page.setPage(1);
       fixture.detectChanges();
-      page.open('9');
+      page.open('14');
       fixture.detectChanges();
       expect(page.canStepNext()).toBe(false);
     });
@@ -663,7 +663,7 @@ describe('CohortAttemptsPageComponent', () => {
       // Response with empty data, totalItems 9, totalPages 2
       responseOverride.set({
         data: [],
-        pagination: { page: 2, pageSize: 8, totalItems: 9, totalPages: 2 },
+        pagination: { page: 2, pageSize: 10, totalItems: 9, totalPages: 2 },
         summary: summary(),
         success: true,
         timestamp: new Date().toISOString(),
@@ -676,7 +676,7 @@ describe('CohortAttemptsPageComponent', () => {
       // Response with totalItems 0 does not request another page
       responseOverride.set({
         data: [],
-        pagination: { page: 1, pageSize: 8, totalItems: 0, totalPages: 0 },
+        pagination: { page: 1, pageSize: 10, totalItems: 0, totalPages: 0 },
         summary: summary(),
         success: true,
         timestamp: new Date().toISOString(),
@@ -699,7 +699,7 @@ describe('CohortAttemptsPageComponent', () => {
       const page = fixture.componentInstance;
 
       // Refreshing keeps previous rows and summary visible with aria-busy
-      expect(page.data()).toHaveLength(8);
+      expect(page.data()).toHaveLength(10);
       loading.set(true);
       responseOverride.set(undefined);
       fixture.detectChanges();
@@ -707,7 +707,7 @@ describe('CohortAttemptsPageComponent', () => {
       expect(page.isRefreshing()).toBe(true);
       expect(page.state()).toBe('ready');
       expect(root.querySelector('section')?.getAttribute('aria-busy')).toBe('true');
-      expect(root.querySelectorAll('tbody tr')).toHaveLength(8);
+      expect(root.querySelectorAll('tbody tr')).toHaveLength(10);
       expect(root.querySelector('.course-summary')).not.toBeNull();
 
       // Restore
@@ -730,7 +730,7 @@ describe('CohortAttemptsPageComponent', () => {
 
       expect(page.page()).toBe(0);
       expect(page.filtering()).toBe(false);
-      expect(page.data()).toHaveLength(8);
+      expect(page.data()).toHaveLength(10);
 
       // Error state shows role=alert and retry calls reload
       error.set(new Error('Network error'));
@@ -750,7 +750,7 @@ describe('CohortAttemptsPageComponent', () => {
       const page = fixture.componentInstance;
       page.setPage(0);
       fixture.detectChanges();
-      page.open('7');
+      page.open('9');
       fixture.detectChanges();
       page.step(1);
       expect(page.pendingSelection()).toBe('first');
@@ -765,7 +765,7 @@ describe('CohortAttemptsPageComponent', () => {
       // Filter change cancels pendingSelection
       page.setPage(0);
       fixture.detectChanges();
-      page.open('7');
+      page.open('9');
       fixture.detectChanges();
       page.step(1);
       expect(page.pendingSelection()).toBe('first');
@@ -781,14 +781,14 @@ describe('CohortAttemptsPageComponent', () => {
       page.setMode('cards');
       fixture.detectChanges();
 
-      expect(page.pageSize()).toBe(6);
+      expect(page.pageSize()).toBe(12);
       expect(page.page()).toBe(0);
 
       vi.advanceTimersByTime(300);
       fixture.detectChanges();
 
       const lastQuery = recordedQueries[recordedQueries.length - 1];
-      expect(lastQuery?.pageSize).toBe(6);
+      expect(lastQuery?.pageSize).toBe(12);
       expect(lastQuery?.search).toBe('Challenge');
       expect(lastQuery?.page).toBe(0);
     });
@@ -832,7 +832,7 @@ describe('CohortAttemptsPageComponent', () => {
 
     it('shows one table row per attempted challenge instead of the attempts themselves', () => {
       expect(root().querySelector('app-student-attempts-table')).not.toBeNull();
-      expect(root().querySelectorAll('tbody tr')).toHaveLength(8);
+      expect(root().querySelectorAll('tbody tr')).toHaveLength(10);
       expect(root().querySelector('section app-cohort-grade-breakdown')).toBeNull();
     });
 
@@ -840,7 +840,7 @@ describe('CohortAttemptsPageComponent', () => {
       fixture.componentInstance.setMode('cards');
       fixture.detectChanges();
       expect(root().querySelector('table')).toBeNull();
-      expect(root().querySelectorAll('ul.cards > li')).toHaveLength(6);
+      expect(root().querySelectorAll('ul.cards > li')).toHaveLength(12);
     });
 
     it('keeps the chosen view for the next visit', () => {
@@ -894,22 +894,22 @@ describe('CohortAttemptsPageComponent', () => {
       expect(page.selectedId()).toBe('0');
       page.setPage(1);
       fixture.detectChanges();
-      page.open('9');
+      page.open('14');
       page.step(1);
-      expect(page.selectedId()).toBe('9');
+      expect(page.selectedId()).toBe('14');
     });
 
     it('moves the table to the page of the challenge reached from the drawer', () => {
       const page = fixture.componentInstance;
-      page.open('7');
+      page.open('9');
       page.step(1);
       fixture.detectChanges();
       expect(page.page()).toBe(1);
-      expect(page.selectedId()).toBe('8');
+      expect(page.selectedId()).toBe('10');
       page.step(-1);
       fixture.detectChanges();
       expect(page.page()).toBe(0);
-      expect(page.selectedId()).toBe('7');
+      expect(page.selectedId()).toBe('9');
     });
 
     it('shows the selected challenge name in the drawer navigation', () => {
@@ -967,14 +967,14 @@ describe('CohortAttemptsPageComponent', () => {
       page.clearFilters();
       fixture.detectChanges();
       expect(page.filtering()).toBe(false);
-      expect(page.totalItems()).toBe(10);
+      expect(page.totalItems()).toBe(15);
     });
 
     describe('filters and pagination (review #1745)', () => {
-      /** Ten attempted challenges: 0-3 theoretical and failed, the rest practical and running. */
+      /** Fifteen attempted challenges: 0-3 theoretical and failed, the rest practical and running. */
       const mixed = (): void =>
         useChallenges(
-          Array.from({ length: 10 }, (_, index) =>
+          Array.from({ length: 15 }, (_, index) =>
             index < 4
               ? rich(String(index), {
                   contentType: 'THEORETICAL',

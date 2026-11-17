@@ -5,9 +5,9 @@
   padding: var(--space-6);
 }
 
-/* Inside the shell the topbar already takes part of the screen: the page only fills its area. */
+/* Inside the shell the topbar already takes part of the screen: the card is centered in what is left. */
 :host-context(app-main-layout) .not-found {
-  min-height: 0;
+  min-height: calc(100dvh - var(--shell-header-height, 3.5rem) - var(--space-7));
 }
 
 .not-found-card {

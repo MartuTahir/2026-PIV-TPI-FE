@@ -19,12 +19,46 @@ const PRIVATE_TESTS = 'tests/';
 const SHIPPING_MAIN = 'src/main/java/ar/edu/utn/shipping/ShippingCalculator.java';
 const SHIPPING_VISIBLE = 'src/test/java/ar/edu/utn/visible/ShippingCalculatorVisibleTest.java';
 const GRADING_PATH = 'tests/grading.yml';
+/** Folder of the private tests of the plain Java samples, which a composed draft no longer grades from. */
 const HIDDEN_PREFIX = 'tests/src/test/java/ar/edu/utn/hidden/';
+
+/**
+ * Folder of the private tests of a Spring Boot component. The Sandbox grades a composition per component and only
+ * gives a component the tests under `tests/components/<id>/`, so the backend moves the template's hidden tests here
+ * when it lays the stack out; the sample ships its own here too.
+ *
+ * @param root component folder, such as `components/api`
+ * @returns the folder prefix, with a trailing slash
+ */
+export function springBootHiddenTestPrefix(root: string): string {
+  return `${PRIVATE_TESTS}${root}/src/test/java/ar/edu/utn/hidden/`;
+}
+
+/**
+ * Moves the private tests of a plain Java sample under the Spring Boot component, keeping their package.
+ *
+ * @param files files of a plain Java sample
+ * @param root component folder, such as `components/api`
+ * @returns its private tests, at the component's folder
+ */
+export function springBootHiddenTests(
+  files: readonly WorkspaceFileDto[],
+  root: string,
+): WorkspaceFileDto[] {
+  return files
+    .filter(file => file.path.startsWith(HIDDEN_PREFIX))
+    .map(file => ({
+      path: springBootHiddenTestPrefix(root) + file.path.slice(HIDDEN_PREFIX.length),
+      content: file.content,
+    }));
+}
 
 /**
  * What the sample owns in a Spring Boot draft: these paths are replaced, everything else (the composition
  * documents, `pom.xml`, the application class, the properties, `.gitignore` and the stack's `examples/`) is kept
- * because it is what makes the project a coherent Spring Boot module.
+ * because it is what makes the project a coherent Spring Boot module. The template's hidden tests are owned both at
+ * the component's folder, where the backend moves them, and at the classic folder an older draft may still hold:
+ * left behind, they would test the exercise the sample removes and stop the private tests from compiling.
  *
  * @param root component folder, such as `components/api`
  * @returns exact paths and folder prefixes owned by the sample
@@ -39,6 +73,7 @@ export function springBootSampleOwnership(root: string): {
       springBootStarterExercisePrefix(root),
       `${root}/src/test/java/ar/edu/utn/visible/`,
       HIDDEN_PREFIX,
+      springBootHiddenTestPrefix(root),
       `${PRIVATE_TESTS}reference/`,
     ],
   };
@@ -65,13 +100,12 @@ export function buildSpringBootBugFixingSample(
     if (!file) throw new Error(`The plain bug-fixing sample lost ${path}`);
     return file.content;
   };
-  const hidden = plain.filter(file => file.path.startsWith(HIDDEN_PREFIX));
   return [
     { path: `${root}/README.md`, content: readme },
     { path: `${root}/${SHIPPING_MAIN}`, content: contentOf(SHIPPING_MAIN) },
     { path: `${root}/${SHIPPING_VISIBLE}`, content: contentOf(SHIPPING_VISIBLE) },
     { path: GRADING_PATH, content: springGrading() },
-    ...hidden.map(file => ({ path: file.path, content: file.content })),
+    ...springBootHiddenTests(plain, root),
   ];
 }
 
