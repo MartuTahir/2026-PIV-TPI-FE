@@ -196,10 +196,6 @@ describe('AutoGradingPageComponent', () => {
             'El archivo tests/grading.yml tiene un error de formato en la línea {{ line }}. Corregí esa línea en el editor YAML para seguir configurando la corrección.',
           'grading.errors.UNSUPPORTED_PROFILE': 'El perfil no está disponible en el Sandbox.',
           'grading.errors.LIMIT_EXCEEDED': 'Supera el máximo de {{ max }}.',
-          'autoGrading.saveBar.profileResetLimits':
-            'Cambiaste el perfil a {{ profile }}: los límites pasaron a {{ timeout }} s y {{ memory }} MB.',
-          'autoGrading.saveBar.profileKeptLimits':
-            'Cambiaste el perfil a {{ profile }}: los límites siguen en {{ timeout }} s y {{ memory }} MB.',
           'autoGrading.saveBar.blockedLimits':
             'Aplicá o descartá los cambios de la sección de ejecución.',
           'autoGrading.saveBar.blockedErrorsOne': 'Hay 1 prueba con errores.',
@@ -1730,95 +1726,13 @@ suites: []
       expect(requests).toBe(1);
     });
 
-    it('shows a single combined profileNote callout when profile changes in limits editor', () => {
-      const otherProfile: GradingProfile = {
-        id: 'python3-pytest',
-        displayName: 'Python 3 + PyTest',
-        desktopToolchainImage: null,
-        cardTypes: [],
-        limits: {
-          defaultTimeoutSec: 60,
-          maxTimeoutSec: 180,
-          timeoutOptionsSec: [30, 60],
-          defaultMemoryMb: 512,
-          maxMemoryMb: 1024,
-          memoryOptionsMb: [256, 512],
-        },
-      };
-      profilesSignal.set([SAMPLE_PROFILE, otherProfile]);
-
-      component.openLimitsEditor();
-      fixture.detectChanges();
-      expect(component.profileNote()).toBeNull();
-
-      selectProfileMock.mockImplementation((id: string | null) => selectedProfileIdSignal.set(id));
-      component.onProfileChange(otherProfile.id);
-      fixture.detectChanges();
-
-      const note = component.profileNote();
-      expect(note).not.toBeNull();
-      expect(note?.lines.length).toBeGreaterThanOrEqual(1);
-      expect(note?.lines[0]).toContain('Cambiaste el perfil a Python 3 + PyTest');
-
-      const callouts = (fixture.nativeElement as HTMLElement).querySelectorAll(
-        '.auto-grading-profile-note-callout',
-      );
-      expect(callouts.length).toBe(1);
-    });
-
-    it('says the limits stay when the new profile keeps them, and that they changed when it moves them', () => {
+    it('shows no note when the profile changes: the limit hints and errors already guide it', () => {
       const otherProfile: GradingProfile = {
         ...SAMPLE_PROFILE,
         id: 'python3-pytest',
         displayName: 'Python 3 + PyTest',
       };
       profilesSignal.set([SAMPLE_PROFILE, otherProfile]);
-      timeoutSecSignal.set(60);
-      memoryMbSignal.set(512);
-      selectProfileMock.mockImplementation((id: string | null) => selectedProfileIdSignal.set(id));
-      component.openLimitsEditor();
-      fixture.detectChanges();
-
-      component.onProfileChange(otherProfile.id);
-      fixture.detectChanges();
-      expect(component.profileNote()?.lines[0]).toBe(
-        'Cambiaste el perfil a Python 3 + PyTest: los límites siguen en 60 s y 512 MB.',
-      );
-
-      timeoutSecSignal.set(30);
-      fixture.detectChanges();
-      expect(component.profileNote()?.lines[0]).toBe(
-        'Cambiaste el perfil a Python 3 + PyTest: los límites pasaron a 30 s y 512 MB.',
-      );
-    });
-
-    it.each([
-      ['JAVA', 'autoGrading.saveBar.profileAvailableClasses'],
-      ['CSHARP', 'autoGrading.saveBar.profileAvailableClasses'],
-      ['JAVASCRIPT', 'autoGrading.saveBar.profileAvailableFiles'],
-    ])('names the %s tests by the selector dialect in the profile note', (language, key) => {
-      const otherProfile: GradingProfile = {
-        ...SAMPLE_PROFILE,
-        id: 'python3-pytest',
-        displayName: 'Python 3 + PyTest',
-      };
-      profilesSignal.set([SAMPLE_PROFILE, otherProfile]);
-      fixture.componentRef.setInput('languageCode', language);
-      cardsSignal.set([
-        {
-          uid: 'card-1',
-          typeId: 'methods',
-          name: 'Sum',
-          id: 'sum',
-          idEdited: false,
-          points: 100,
-          scoring: 'proportional',
-          visibility: 'tests',
-          className: 'SumTests',
-          methods: ['Sum'],
-          collapsed: false,
-        },
-      ]);
       selectProfileMock.mockImplementation((id: string | null) => selectedProfileIdSignal.set(id));
       component.openLimitsEditor();
       fixture.detectChanges();
@@ -1826,7 +1740,9 @@ suites: []
       component.onProfileChange(otherProfile.id);
       fixture.detectChanges();
 
-      expect(component.profileNote()?.lines[1]).toBe(key);
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('generic-edit-view generic-callout[tone="info"]')).toBeNull();
+      expect(host.textContent).not.toContain('Cambiaste el perfil');
     });
 
     it('triggers preventDefault on beforeunload when isDirty is true', () => {

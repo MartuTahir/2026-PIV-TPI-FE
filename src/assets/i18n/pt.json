@@ -34147,10 +34147,6 @@
       "review": "Revisar",
       "toTop": "Voltar ao topo",
       "cannotSaveBlocked": "Ainda não é possível salvar: {{ reason }}.",
-      "profileResetLimits": "Você mudou o perfil para {{ profile }}: os limites passaram para {{ timeout }} s e {{ memory }} MB.",
-      "profileKeptLimits": "Você mudou o perfil para {{ profile }}: os limites continuam em {{ timeout }} s e {{ memory }} MB.",
-      "profileAvailableClasses": "Os testes com classes que este perfil não tem ficam marcados com erro.",
-      "profileAvailableFiles": "Os testes com arquivos que este perfil não tem ficam marcados com erro.",
       "blockedLimits": "Termine de editar Perfil e limites: aplique ou cancele as alterações",
       "blockedEmpty": "Adicione pelo menos um teste"
     },

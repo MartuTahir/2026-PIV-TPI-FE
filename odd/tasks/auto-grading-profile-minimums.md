@@ -17,11 +17,14 @@ Delivery: one PR, `ask-on-risk`. Test runner: Vitest (`npx ng test --no-watch --
 - S4 (purpose). "para que sea un poco más descriptivo y se pueda saber y que un profe no configure un desafío y se dé cuenta sobre la marcha que lo configuró erróneamente."
   - The help or hint next to each limit states the profile's minimum.
 
+- S5 (no profile-change note). "no un aviso gigante abajo que me diga cambiaste el perfil a node 22": changing the profile shows no note in "Perfil y límites"; the min/max hints and the field errors guide the professor. Removes the `profileNote` callout that was already on develop.
+
 ## Tasks
 
 | ID  | Specs | Route                      | Status | Evidence                                                                                                                                                     |
 | --- | ----- | -------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | T1  | S1-S4 | delegated (writer, Sonnet) | done   | e85805ef9d; RED: models/store/form specs failed to compile (no `minTimeoutSec`/`timeoutMin`), GREEN: auto-grading 814 tests, practical-challenges 5709 tests |
+| T2  | S5    | inline                     | done   | RED: page spec `shows no note when the profile changes` failed (info callout present); GREEN: auto-grading 42 files / 820 tests, `npm run lint:all` exit 0   |
 
 ## Log
 
@@ -35,3 +38,5 @@ Delivery: one PR, `ask-on-risk`. Test runner: Vitest (`npx ng test --no-watch --
   - 4: the minimum hint has its own `limit-min` class and renders before the maximum ("mín. 5 s · máx. 120 s").
   - 5: removed the duplicated "still explains the maximum" test.
   - 6: the "Otro" inputs are described by the min/max hint id, plus the error id when shown (WCAG 3.3.2); tested.
+- L5 (2026-11-16, user, verbatim): "Me gustaría que el botón de aplicar cuando estoy poniendo ya sea un límite de memoria o un límite de tiempo inferior al que está establecido, que no me deje aplicar directamente, no que me deje aplicar y aplique otro cambio o otro valor. Quiero que me bloquee el botón de aplicar. Después, no sé qué tanto me gusta este aviso que incluiste cuando cambias de perfil. [...] no un aviso gigante abajo que me diga cambiaste el perfil a node 22." Then: "1-Publica la issue en el kit 2-Si sacalo a la bosta".
+- L6: "Aplicar" is the save button of the kit `generic-edit-view` (0.20.0), disabled only by `!dirty()`; `dirty` also drives the discard confirmation, so it cannot block saving without dropping that confirmation. Requested `saveDisabled` in https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues/535; blocking the button waits for that release (ui-kit#535). S5 done in T2.

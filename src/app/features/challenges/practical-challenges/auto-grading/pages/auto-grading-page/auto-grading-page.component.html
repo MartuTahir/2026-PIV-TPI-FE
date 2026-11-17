@@ -166,20 +166,6 @@
               (timeoutChange)="onTimeoutChange($event)"
               (memoryChange)="onMemoryChange($event)"
             />
-
-            @if (profileNote(); as note) {
-              <generic-callout tone="info" class="auto-grading-profile-note-callout">
-                @if (note.lines.length === 1) {
-                  <p class="auto-grading-profile-note">{{ note.lines[0] }}</p>
-                } @else {
-                  <ul class="auto-grading-profile-note-list">
-                    @for (line of note.lines; track line) {
-                      <li>{{ line }}</li>
-                    }
-                  </ul>
-                }
-              </generic-callout>
-            }
           </generic-edit-view>
         }
 

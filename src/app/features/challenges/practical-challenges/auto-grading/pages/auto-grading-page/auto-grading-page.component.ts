@@ -48,7 +48,6 @@ import {
   patchGradingRetiredIds,
   patchGradingSuites,
 } from '../../data-access/grading-yaml.util';
-import { selectorKindForLanguage } from '../../data-access/test-tree/class-methods-validation';
 import { errorsForTarget } from '../../data-access/validation/field-error-map';
 import {
   ExecutionServerErrorField,
@@ -393,46 +392,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       };
     }
     return null;
-  });
-
-  /** Unified note in section 1 when the user changes execution profile. */
-  readonly profileNote = computed<{ lines: string[] } | null>(() => {
-    this.i18n.lang();
-    const snapshot = this.limitsSnapshot();
-    if (snapshot === null) {
-      return null;
-    }
-    const currentProfileId = this.store.selectedProfileId();
-    if (!currentProfileId || currentProfileId === snapshot.profileId) {
-      return null;
-    }
-    const profile = this.selectedProfile();
-    if (!profile) {
-      return null;
-    }
-    // The store keeps the limits that still fit the new profile, so say what really happened.
-    const limitsChanged =
-      snapshot.timeoutSec !== this.store.timeoutSec() ||
-      snapshot.memoryMb !== this.store.memoryMb();
-    const line1 = this.i18n.t(
-      limitsChanged
-        ? 'autoGrading.saveBar.profileResetLimits'
-        : 'autoGrading.saveBar.profileKeptLimits',
-      {
-        profile: profile.displayName,
-        timeout: this.store.timeoutSec() ?? profile.limits.defaultTimeoutSec,
-        memory: this.store.memoryMb() ?? profile.limits.defaultMemoryMb,
-      },
-    );
-    const lines = [line1];
-    if (this.store.cards().length > 0) {
-      const line2 =
-        selectorKindForLanguage(this.selectorLanguage()) === 'java'
-          ? this.i18n.t('autoGrading.saveBar.profileAvailableClasses')
-          : this.i18n.t('autoGrading.saveBar.profileAvailableFiles');
-      lines.push(line2);
-    }
-    return { lines };
   });
 
   /** Save blocker key and human-readable explanation when saving cannot proceed. */
