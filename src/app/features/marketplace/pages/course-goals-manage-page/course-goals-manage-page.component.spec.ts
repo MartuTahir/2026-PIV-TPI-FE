@@ -209,10 +209,10 @@ describe('CourseGoalsManagePageComponent', () => {
     });
     await settle();
 
-    expect(element().querySelector('h1')?.textContent?.trim()).toContain('Metas colaborativas ·');
+    expect(element().querySelector('h1')?.textContent?.trim()).toContain('Metas colectivas ·');
     expect(
       element().querySelector('app-manage-market-header a[aria-current="page"]')?.textContent,
-    ).toContain('Metas colaborativas');
+    ).toContain('Metas colectivas');
     expect(element().querySelector('p.count[role="status"]')?.textContent?.trim()).toBe('2 metas');
     expect(linkNamed('Nueva meta')?.getAttribute('href')).toBe('/courses/C1/market/goals/publish');
     expect(text()).toContain('Meta de parcial');
