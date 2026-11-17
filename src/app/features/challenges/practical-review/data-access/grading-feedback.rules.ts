@@ -23,7 +23,6 @@ export function gradingFeedbackOf(list: CodeReviewList | null | undefined): Grad
     published: view?.published ?? null,
     draft: view?.draft ?? null,
     ...(view?.aiNotes ? { aiNotes: view.aiNotes } : {}),
-    ...(view?.gradedWith ? { gradedWith: view.gradedWith } : {}),
   };
 }
 

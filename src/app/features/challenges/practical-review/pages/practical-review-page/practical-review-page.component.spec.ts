@@ -490,6 +490,40 @@ describe('PracticalReviewPageComponent', () => {
   };
 
   describe('teacher mode', () => {
+    it('shows which key graded from the Practical correction', async () => {
+      await openTeacher({
+        ...DELIVERED,
+        criteria: [
+          { criterion_id: 'quality', label: 'Quality', source: 'NON_DETERMINISTIC', score: 80 },
+        ],
+      });
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      http.expectOne(PRACTICAL('a1', 'correction')).flush({
+        attempt_id: 'a1',
+        status: 'COMPLETED',
+        graded_with: { credential_scope: 'PERSONAL', model_id: 'gpt-x', fallback_reason: null },
+      });
+      await tick();
+
+      expect(fixture.componentInstance.gradedWith()).toEqual({
+        credentialScope: 'PERSONAL',
+        modelId: 'gpt-x',
+        fallbackReason: null,
+      });
+    });
+
+    it('does not read the Practical correction when no criterion was graded by the AI', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+
+      http.expectNone(PRACTICAL('a1', 'correction'));
+      expect(fixture.componentInstance.gradedWith()).toBeNull();
+    });
+
     it('shows four tabs and embeds the evidence panel of the attempt only when Telemetría opens', async () => {
       await openTeacher();
       await answerDelivery();

@@ -195,8 +195,6 @@ export interface GradingPlanResult {
   failedMinimumItemIds?: string[] | null;
   /** The grade is provisional: it was published without the AI criteria still pending. */
   provisional?: boolean | null;
-  /** Which key graded the AI items; only the teacher's view carries it. */
-  gradedWith?: GradedWith | null;
   items?: GradingPlanItemResult[] | null;
 }
 
@@ -242,6 +240,8 @@ export interface Correction {
   gradingPlan?: GradingPlanResult | null;
   /** Whether every minimum of the grading plan was met, as the back computed it. */
   requiredMinimumsMet?: boolean | null;
+  /** Which key graded the AI criteria; Practical sends it to teachers only, at the root. */
+  gradedWith?: GradedWith | null;
   profileVersion?: number | null;
   rubric?: CorrectionRubric | null;
   engineVersion?: string | null;

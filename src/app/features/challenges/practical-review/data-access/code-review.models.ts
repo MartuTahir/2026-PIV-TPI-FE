@@ -109,8 +109,6 @@ export interface GradingFeedbackView {
   readonly draft?: GradingFeedbackDraft | null;
   /** Private notes of the AI for the teacher; the back never sends them to a student. */
   readonly aiNotes?: string | null;
-  /** Which key graded the AI criteria; teachers only. */
-  readonly gradedWith?: GradedWith | null;
 }
 
 /** Textual edit of the teacher's draft; omitted fields keep the current value. */
