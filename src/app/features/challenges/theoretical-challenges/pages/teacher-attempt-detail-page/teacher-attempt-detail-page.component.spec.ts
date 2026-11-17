@@ -269,6 +269,21 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     expect(scroll).toHaveBeenCalled();
   });
 
+  it('keeps the review on screen while it reloads after a save, so the scroll does not jump', async () => {
+    await open();
+
+    ui().typePoints(2, '45');
+    ui().correct();
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    // The reload is still in flight: the questions stay instead of the page loading.
+    expect(live(REVIEW_URL)).toHaveLength(1);
+    expect(text()).toContain('Segunda');
+    await answerPending();
+  });
+
   it('says which button applies the changes in the preview (H-62)', async () => {
     await open();
 
