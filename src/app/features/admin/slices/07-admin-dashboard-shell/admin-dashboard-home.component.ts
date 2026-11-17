@@ -60,6 +60,7 @@ import { MISSING_VALUE, isUuid, resourceOf } from '../11-admin-audit/data-access
 import { eventLabelKey } from '../11-admin-audit/data-access/audit-event-types';
 import { AdminDashboardsService } from '../15-admin-dashboards/data-access/admin-dashboards.service';
 import type {
+  AccountingMetricsData,
   CourseMetricsData,
   UserMetricsData,
 } from '../15-admin-dashboards/data-access/admin-dashboards.models';
@@ -387,6 +388,35 @@ export class AdminDashboardHomeComponent {
       label: this.translatePreviewStatus('courseStatuses', label),
       value,
     }));
+  });
+
+  /**
+   * Economy preview: the coins issued, consumed and reserved, as the accounting tab reports them. A
+   * figure the backend does not report (`null`) is left out instead of drawn as zero; with none of
+   * them the tile says there is no preview, like the other tiles.
+   */
+  private readonly dashboardAccountingPreview = this.previewOf<AccountingMetricsData>(
+    (service, courseId) => service.getAccountingMetrics(undefined, undefined, courseId),
+  );
+  readonly dashboardAccountingPreviewState = computed(
+    () => this.dashboardAccountingPreview().status,
+  );
+  readonly dashboardAccountingPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    const preview = this.dashboardAccountingPreview();
+    if (preview.status !== 'ready') {
+      return [];
+    }
+    const figures: readonly [string, number | null][] = [
+      ['coinsEarned', preview.value.coinsEarned],
+      ['coinsSpent', preview.value.coinsSpent],
+      ['coinsReserved', preview.value.coinsReserved],
+    ];
+    return figures.flatMap(([key, value]) =>
+      value === null
+        ? []
+        : [{ label: this.i18n.t(`admin.backoffice.home.dashboards.economy.${key}`), value }],
+    );
   });
 
   private translatePreviewStatus(kind: 'userStatuses' | 'courseStatuses', status: string): string {

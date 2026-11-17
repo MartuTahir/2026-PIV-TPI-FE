@@ -496,13 +496,14 @@ describe('AdminDashboardHomeComponent', () => {
       expect(links[0]?.textContent).toContain('Usuarios');
       expect(links[1]?.textContent).toContain('Cursos');
       expect(links[2]?.textContent).toContain('Economía');
-      expect(host().querySelectorAll('.dashboard-shortcut generic-chart').length).toBe(2);
+      // Every tile previews its tab, the economy one included.
+      expect(host().querySelectorAll('.dashboard-shortcut generic-chart').length).toBe(3);
       expect(links[0]?.querySelector('.preview-facts')).toBeNull();
       expect(links[1]?.querySelector('.preview-facts')).toBeNull();
-      expect(links[2]?.querySelector('.dashboard-preview')).toBeNull();
-      expect(links[2]?.querySelector('generic-chart')).toBeNull();
+      expect(links[2]?.querySelector('.dashboard-preview generic-chart')).not.toBeNull();
       expect(links[0]?.querySelector('generic-chart figcaption')).toBeNull();
       expect(links[1]?.querySelector('generic-chart figcaption')).toBeNull();
+      expect(links[2]?.querySelector('generic-chart figcaption')).toBeNull();
       expect(links[1]?.querySelector('.dashboard-icon generic-icon')?.getAttribute('name')).toBe(
         'book',
       );
@@ -529,6 +530,52 @@ describe('AdminDashboardHomeComponent', () => {
             ?.textContent?.trim(),
         ),
       ).toEqual(['Usuarios', 'Cursos', 'Economía']);
+    });
+
+    it('draws the coins issued, consumed and reserved in the economy tile', async () => {
+      // GIVEN: the backend does not report the reserved coins
+      create('all', {
+        getAccountingMetrics: () =>
+          of({
+            totalCoins: 1200,
+            totalLives: 9,
+            courseBalances: [],
+            ...ACCOUNTING_CONTRACT_FIELDS,
+            coinsEarned: 900,
+            coinsSpent: 300,
+            coinsReserved: null,
+          }),
+      });
+      await settle();
+
+      // THEN: two bars, the missing figure left out instead of drawn as zero
+      expect(fixture.componentInstance.dashboardAccountingPreviewState()).toBe('ready');
+      expect(fixture.componentInstance.dashboardAccountingPoints()).toEqual([
+        { label: 'Emitidas', value: 900 },
+        { label: 'Consumidas', value: 300 },
+      ]);
+      const tile = host().querySelector('[aria-labelledby="dashboard-accounting-title"]');
+      expect(tile?.querySelector('generic-chart')).not.toBeNull();
+    });
+
+    it('says there is no economy preview when the backend reports none of its figures', async () => {
+      create('all', {
+        getAccountingMetrics: () =>
+          of({
+            totalCoins: null,
+            totalLives: null,
+            courseBalances: [],
+            ...ACCOUNTING_CONTRACT_FIELDS,
+            coinsEarned: null,
+            coinsSpent: null,
+            coinsReserved: null,
+          }),
+      });
+      await settle();
+
+      const tile = host().querySelector('[aria-labelledby="dashboard-accounting-title"]');
+      expect(tile?.querySelector('generic-chart')).toBeNull();
+      expect(tile?.textContent).toContain('No hay datos de vista previa disponibles.');
     });
 
     it('offers no accounting shortcut while there is no real accounting source', async () => {
