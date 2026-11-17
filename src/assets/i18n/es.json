@@ -40305,7 +40305,11 @@
       "badge": "Anulada",
       "reasonLabel": "Motivo",
       "attemptTitle": "Intento anulado",
-      "attempt": "El profesor anuló este intento por integridad."
+      "attempt": "El profesor anuló este intento por integridad.",
+      "rectifyTitle": "¿Rectificar la nota de un intento anulado?",
+      "rectifyMessage": "Este intento está anulado por integridad. Al rectificar la nota se levanta la anulación.",
+      "rectifyConfirm": "Rectificar",
+      "rectifyCancel": "Cancelar"
     },
     "loading": "Cargando la entrega...",
     "loadErrorTitle": "No pudimos abrir la entrega",
