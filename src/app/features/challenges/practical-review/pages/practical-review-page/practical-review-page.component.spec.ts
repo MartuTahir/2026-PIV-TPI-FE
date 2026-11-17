@@ -1702,6 +1702,117 @@ describe('PracticalReviewPageComponent', () => {
     });
   }
 
+  it('deduplicates findings across feedback_items and evidence.issues and hides CASE_FAILED items already in failed_cases', async () => {
+    await openReady(
+      [],
+      review(
+        {},
+        {
+          correction: {
+            ...correction(),
+            feedback_items: [
+              {
+                source: 'CASE',
+                category: 'CASE_FAILED',
+                severity: 'ERROR',
+                dimension: 'CORRECTNESS',
+                message: 'No pasó el caso «A».',
+                code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+                params: { case_name: 'A' },
+              },
+              {
+                source: 'CASE',
+                category: 'CASE_FAILED',
+                severity: 'ERROR',
+                dimension: 'CORRECTNESS',
+                message: 'No pasó el caso «B».',
+                code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+                params: { case_name: 'B' },
+              },
+              {
+                source: 'CASE',
+                category: 'BUG_FIX',
+                severity: 'ERROR',
+                dimension: 'CORRECTNESS',
+                message: 'Todavía no arreglaste el bug.',
+                code: 'PRACTICAL_FEEDBACK_BUG_NOT_FIXED',
+                params: { fixed: 0, required: 2 },
+              },
+            ],
+            dimensions: [
+              {
+                dimension: 'CORRECTNESS',
+                state: 'COMPLETED',
+                sub_score: 50,
+                weight: 100,
+                contribution: 50,
+                evidence: {
+                  tests_passed: 6,
+                  tests_total: 8,
+                  failed_cases: ['A', 'B'],
+                  issues: [
+                    {
+                      source: 'CASE',
+                      category: 'CASE_FAILED',
+                      severity: 'ERROR',
+                      dimension: 'CORRECTNESS',
+                      case_name: 'A',
+                      message_key: 'feedback.case_failed',
+                      message_args: ['A'],
+                      message: 'No pasó el caso «A».',
+                      code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+                      params: { case_name: 'A' },
+                    },
+                    {
+                      source: 'CASE',
+                      category: 'CASE_FAILED',
+                      severity: 'ERROR',
+                      dimension: 'CORRECTNESS',
+                      case_name: 'B',
+                      message_key: 'feedback.case_failed',
+                      message_args: ['B'],
+                      message: 'No pasó el caso «B».',
+                      code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+                      params: { case_name: 'B' },
+                    },
+                    {
+                      source: 'CASE',
+                      category: 'BUG_FIX',
+                      severity: 'ERROR',
+                      dimension: 'CORRECTNESS',
+                      message_key: 'feedback.bug_not_fixed',
+                      message_args: [0, 2],
+                      message: 'Todavía no arreglaste el bug.',
+                      code: 'PRACTICAL_FEEDBACK_BUG_NOT_FIXED',
+                      params: { required: 2, fixed: 0 },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ),
+    );
+    await answerDelivery();
+
+    const correctnessRow = fixture.componentInstance
+      .breakdown()
+      ?.rows.find(row => row.id === 'CORRECTNESS');
+    expect(correctnessRow?.findings.map(finding => finding.code)).toEqual([
+      'PRACTICAL_FEEDBACK_BUG_NOT_FIXED',
+    ]);
+    expect(fixture.componentInstance.remainingFindings()).toEqual([]);
+    expect(fixture.componentInstance.showTechnical()).toBe(false);
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-findings-list')).toBeNull();
+    const breakdownText = host.querySelector('app-result-breakdown')?.textContent ?? '';
+    expect(breakdownText).toContain('Todavía no arreglaste el bug.');
+    expect(breakdownText).not.toContain('No pasó el caso «A».');
+    expect(breakdownText).not.toContain('No pasó el caso «B».');
+  });
+
   it('shows the refactoring evidence read from Practical to the teacher', async () => {
     challengeBody = { id: 'c1', language: 'JAVA', type: 'REFACTORING' };
     await openTeacher();
