@@ -17119,7 +17119,9 @@
         "challenges": "Attempts",
         "status": "Academic status",
         "gamification": "Gamification",
-        "course": "Course"
+        "course": "Course",
+        "passed": "Passed",
+        "failed": "Failed"
       },
       "notice": {
         "open": "Send reminder",
@@ -17230,10 +17232,23 @@
       },
       "summary": {
         "label": "Course summary",
-        "students": "Students",
         "approvalRate": "Pass rate",
         "worsened": "Got worse",
-        "improved": "Improved"
+        "improved": "Improved",
+        "helpLabel": "What the {{ card }} card shows",
+        "riskHelpLabel": "What each risk level means",
+        "chartTitle": "Student risk",
+        "chartCaption": "Students by risk level.",
+        "help": {
+          "students": "Students listed in this panel.",
+          "studentsAggregate": "Students the last risk computation of the course counts: {{ counted }}. This panel lists {{ listed }}.",
+          "RED": "By default: more than 10 days without activity or more than 60% of challenges failed.",
+          "YELLOW": "By default: between 5 and 10 days without activity or between 40% and 60% of challenges failed.",
+          "GREEN": "Students with no risk signs in the last measurement.",
+          "approvalRate": "Challenges passed out of those the course has already settled.",
+          "worsened": "Students whose risk went up since the previous measurement.",
+          "improved": "Students whose risk went down since the previous measurement."
+        }
       },
       "riskNotComputed": "Not computed",
       "noActivity": "No activity",
@@ -17279,6 +17294,118 @@
         "badRequestMessage": "The course identifier is not valid. Check it and try again.",
         "genericTitle": "The panel could not be loaded",
         "genericMessage": "There was a problem reading the course panel. You can try again."
+      },
+      "columnHelp": {
+        "challenges": "Times the student tried to solve a challenge, passed or not.",
+        "passed": "Attempts the student passed, out of all their attempts.",
+        "failed": "Attempts the student did not pass. It counts attempts, not challenges."
+      },
+      "attention": {
+        "title": "Students who need attention",
+        "note": "Most urgent first: risk that got worse, {{ days }} days or more without activity, lives used up or many failed challenges.",
+        "listLabel": "Students who need attention, from the most to the least urgent",
+        "empty": "No student needs attention right now.",
+        "moreNote": "Showing the {{ shown }} most urgent of {{ total }}.",
+        "nameInCourse": "{{ name }} · {{ course }}",
+        "moreReasonsOne": "(and 1 more reason)",
+        "moreReasonsMany": "(and {{ count }} more reasons)",
+        "reasons": {
+          "riskWorsened": "Their risk got worse: it went from “{{ from }}” to “{{ to }}”.",
+          "inactive": "No activity for {{ days }} days.",
+          "neverActive": "No activity in the course yet.",
+          "livesExhausted": "Ran out of lives.",
+          "failureRateSevere": "Failed more than 60% of their challenges.",
+          "failureRateHigh": "Failed between 40% and 60% of their challenges.",
+          "highRisk": "Is at high risk."
+        }
+      },
+      "insights": {
+        "title": "How the course is doing",
+        "loading": "Loading the course data.",
+        "emptyTitle": "There is no data for this course yet",
+        "emptyBody": "Once students solve challenges in the period, you will see them here.",
+        "forbiddenTitle": "No access to this data",
+        "forbiddenBody": "Your account is not allowed to see this block. The rest of the panel is still available.",
+        "unavailableTitle": "Not available for this course",
+        "unavailableBody": "We could not work out this block for the course. The rest of the panel is still available.",
+        "errorTitle": "This block could not be loaded",
+        "errorBody": "There was a problem reading the data. You can try again; the rest of the panel is still available.",
+        "challenges": {
+          "title": "Hardest challenges of the course",
+          "note": "By default, from the hardest to the easiest, by failure rate.",
+          "caption": "Challenges of the course, by default from the hardest to the easiest",
+          "search": "Search a challenge",
+          "clearSearch": "Clear search",
+          "noMatchTitle": "No challenge matches",
+          "noMatchBody": "Try another name or clear the search.",
+          "figureHelpLabel": "What “{{ figure }}” measures in {{ challenge }}",
+          "noneQualifyTitle": "No challenge stands out as hard",
+          "noneQualifyBody": "No challenge tried by at least {{ count }} students had failures in the period.",
+          "noun": "challenges",
+          "view": {
+            "label": "How to show the challenges",
+            "cards": "Cards",
+            "list": "List"
+          },
+          "sort": {
+            "label": "Sort by",
+            "default": "Hardest first",
+            "nameAsc": "Challenge: A to Z",
+            "nameDesc": "Challenge: Z to A",
+            "asc": "{{ column }}: low to high",
+            "desc": "{{ column }}: high to low"
+          },
+          "columns": {
+            "challenge": "Challenge",
+            "failureRate": "Failure rate",
+            "approvalRate": "Pass rate",
+            "avgTime": "Average time",
+            "students": "Students"
+          },
+          "help": {
+            "failureRate": "Share of students who used up the attempts of the challenge without passing it, out of the students who passed it or used up their attempts.",
+            "approvalRate": "Share of students who passed the challenge, out of the students who passed it or used up their attempts.",
+            "avgTime": "Average time of each attempt at the challenge.",
+            "students": "Students with at least one attempt at the challenge in the period."
+          }
+        },
+        "weekly": {
+          "title": "Weekly participation",
+          "note": "Students with at least one attempt in each week.",
+          "weekColumn": "Week",
+          "chartCaption": "Active students per week",
+          "participation": {
+            "caption": "Participation in the last full week ({{ date }})",
+            "active": "With activity",
+            "inactive": "No activity"
+          },
+          "weekOf": "Week of {{ date }}",
+          "help": {
+            "activeStudents": "Students with at least one attempt in the week.",
+            "attempts": "Attempts closed in the week, passed or not.",
+            "pace": "Challenges passed per active student in the week."
+          },
+          "chartPartial": "{{ date }} (partial)",
+          "lastWeekTitle": "Last full week",
+          "cards": {
+            "activeStudents": "Active students",
+            "attempts": "Attempts",
+            "pace": "Resolution pace"
+          },
+          "change": {
+            "up": "+{{ value }} vs. the previous one",
+            "down": "−{{ value }} vs. the previous one",
+            "same": "Same as the previous one"
+          }
+        },
+        "duration": {
+          "seconds": "{{ seconds }} s",
+          "minutes": "{{ minutes }} min",
+          "minutesSeconds": "{{ minutes }} min {{ seconds }} s",
+          "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+        },
+        "tooLargeTitle": "Too much data to work out this block",
+        "tooLargeBody": "The course has more attempts in the period than can be read at once. The rest of the panel is still available."
       }
     },
     "settings": {
@@ -32251,7 +32378,12 @@
       "nav": "Pagination for",
       "previous": "Previous page",
       "next": "Next page",
-      "page": "Page"
+      "page": "Page",
+      "customSizeOption": "Other…",
+      "customSize": "Number per page",
+      "customSizeInvalid": "Enter a whole number between {{ min }} and {{ max }}.",
+      "decreaseSize": "Fewer per page",
+      "increaseSize": "More per page"
     },
     "clipboard": {
       "copyFailed": "We couldn't copy to the clipboard. Check your browser permissions or copy the text manually."

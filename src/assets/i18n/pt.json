@@ -17119,7 +17119,9 @@
         "challenges": "Tentativas",
         "status": "Status acadêmico",
         "gamification": "Gamificação",
-        "course": "Curso"
+        "course": "Curso",
+        "passed": "Aprovadas",
+        "failed": "Reprovadas"
       },
       "notice": {
         "open": "Enviar lembrete",
@@ -17230,10 +17232,23 @@
       },
       "summary": {
         "label": "Resumo do curso",
-        "students": "Alunos",
         "approvalRate": "Taxa de aprovação",
         "worsened": "Pioraram",
-        "improved": "Melhoraram"
+        "improved": "Melhoraram",
+        "helpLabel": "O que mostra o cartão {{ card }}",
+        "riskHelpLabel": "O que significa cada nível de risco",
+        "chartTitle": "Risco dos alunos",
+        "chartCaption": "Alunos por nível de risco.",
+        "help": {
+          "students": "Alunos listados neste painel.",
+          "studentsAggregate": "Alunos que o último cálculo de risco do curso conta: {{ counted }}. Este painel lista {{ listed }}.",
+          "RED": "Por padrão: mais de 10 dias sem atividade ou mais de 60% de desafios reprovados.",
+          "YELLOW": "Por padrão: entre 5 e 10 dias sem atividade ou entre 40% e 60% de desafios reprovados.",
+          "GREEN": "Alunos sem sinais de risco na última medição.",
+          "approvalRate": "Desafios concluídos com aprovação, sobre o total de desafios já resolvidos no curso.",
+          "worsened": "Alunos cujo risco subiu desde a medição anterior.",
+          "improved": "Alunos cujo risco baixou desde a medição anterior."
+        }
       },
       "riskNotComputed": "Sem cálculo",
       "noActivity": "Nenhuma atividade",
@@ -17279,6 +17294,118 @@
         "badRequestMessage": "O identificador do curso não é válido. Verifique e tente novamente.",
         "genericTitle": "Não foi possível carregar o painel",
         "genericMessage": "Ocorreu um problema ao ler o painel do curso. Você pode tentar novamente."
+      },
+      "columnHelp": {
+        "challenges": "Vezes que o aluno tentou resolver um desafio, com aprovação ou não.",
+        "passed": "Tentativas em que o aluno foi aprovado, sobre o total de suas tentativas.",
+        "failed": "Tentativas em que o aluno não foi aprovado. Conta tentativas, não desafios."
+      },
+      "attention": {
+        "title": "Alunos que precisam de atenção",
+        "note": "Os mais urgentes primeiro: risco que piorou, {{ days }} dias ou mais sem atividade, vidas esgotadas ou muitos desafios reprovados.",
+        "listLabel": "Alunos que precisam de atenção, do mais urgente ao menos urgente",
+        "empty": "Nenhum aluno precisa de atenção neste momento.",
+        "moreNote": "São mostrados os {{ shown }} mais urgentes de {{ total }}.",
+        "nameInCourse": "{{ name }} · {{ course }}",
+        "moreReasonsOne": "(e mais 1 motivo)",
+        "moreReasonsMany": "(e mais {{ count }} motivos)",
+        "reasons": {
+          "riskWorsened": "O risco piorou: passou de «{{ from }}» para «{{ to }}».",
+          "inactive": "Há {{ days }} dias sem registrar atividade.",
+          "neverActive": "Ainda não registrou atividade no curso.",
+          "livesExhausted": "Ficou sem vidas.",
+          "failureRateSevere": "Foi reprovado em mais de 60% dos desafios.",
+          "failureRateHigh": "Foi reprovado em 40% a 60% dos desafios.",
+          "highRisk": "Está em risco alto."
+        }
+      },
+      "insights": {
+        "title": "Como vai o curso",
+        "loading": "Carregando os dados do curso.",
+        "emptyTitle": "Ainda não há dados deste curso",
+        "emptyBody": "Quando os alunos resolverem desafios no período, você os verá aqui.",
+        "forbiddenTitle": "Sem acesso a estes dados",
+        "forbiddenBody": "Sua conta não tem permissão para ver este bloco. O restante do painel continua disponível.",
+        "unavailableTitle": "Indisponível para este curso",
+        "unavailableBody": "Não foi possível calcular este bloco para o curso. O restante do painel continua disponível.",
+        "errorTitle": "Não foi possível carregar este bloco",
+        "errorBody": "Houve um problema ao ler os dados. Você pode tentar de novo; o restante do painel continua disponível.",
+        "challenges": {
+          "title": "Desafios mais difíceis do curso",
+          "note": "Por padrão, do mais difícil ao mais fácil, pela taxa de reprovação.",
+          "caption": "Desafios do curso, por padrão do mais difícil ao mais fácil",
+          "search": "Buscar um desafio",
+          "clearSearch": "Limpar busca",
+          "noMatchTitle": "Nenhum desafio corresponde",
+          "noMatchBody": "Tente outro nome ou limpe a busca.",
+          "figureHelpLabel": "O que «{{ figure }}» mede em {{ challenge }}",
+          "noneQualifyTitle": "Nenhum desafio se destaca pela dificuldade",
+          "noneQualifyBody": "Nenhum desafio tentado por pelo menos {{ count }} alunos teve reprovações no período.",
+          "noun": "desafios",
+          "view": {
+            "label": "Como mostrar os desafios",
+            "cards": "Cards",
+            "list": "Lista"
+          },
+          "sort": {
+            "label": "Ordenar por",
+            "default": "Mais difíceis primeiro",
+            "nameAsc": "Desafio: de A a Z",
+            "nameDesc": "Desafio: de Z a A",
+            "asc": "{{ column }}: do menor ao maior",
+            "desc": "{{ column }}: do maior ao menor"
+          },
+          "columns": {
+            "challenge": "Desafio",
+            "failureRate": "Reprovação",
+            "approvalRate": "Aprovação",
+            "avgTime": "Tempo médio",
+            "students": "Alunos"
+          },
+          "help": {
+            "failureRate": "Porcentagem de alunos que esgotaram as tentativas do desafio sem serem aprovados, sobre os alunos que já foram aprovados ou esgotaram as tentativas.",
+            "approvalRate": "Porcentagem de alunos aprovados no desafio, sobre os alunos que já foram aprovados ou esgotaram as tentativas.",
+            "avgTime": "Tempo médio de cada tentativa do desafio.",
+            "students": "Alunos com pelo menos uma tentativa no desafio durante o período."
+          }
+        },
+        "weekly": {
+          "title": "Participação semanal",
+          "note": "Alunos com pelo menos uma tentativa em cada semana.",
+          "weekColumn": "Semana",
+          "chartCaption": "Alunos ativos por semana",
+          "participation": {
+            "caption": "Participação na última semana completa ({{ date }})",
+            "active": "Com atividade",
+            "inactive": "Sem atividade"
+          },
+          "weekOf": "Semana de {{ date }}",
+          "help": {
+            "activeStudents": "Alunos com pelo menos uma tentativa na semana.",
+            "attempts": "Tentativas encerradas na semana, aprovadas ou não.",
+            "pace": "Desafios concluídos com aprovação por aluno ativo na semana."
+          },
+          "chartPartial": "{{ date }} (parcial)",
+          "lastWeekTitle": "Última semana completa",
+          "cards": {
+            "activeStudents": "Alunos ativos",
+            "attempts": "Tentativas",
+            "pace": "Ritmo de resolução"
+          },
+          "change": {
+            "up": "+{{ value }} vs. a anterior",
+            "down": "−{{ value }} vs. a anterior",
+            "same": "Igual à anterior"
+          }
+        },
+        "duration": {
+          "seconds": "{{ seconds }} s",
+          "minutes": "{{ minutes }} min",
+          "minutesSeconds": "{{ minutes }} min {{ seconds }} s",
+          "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+        },
+        "tooLargeTitle": "Dados demais para calcular este bloco",
+        "tooLargeBody": "O curso tem mais tentativas no período do que é possível ler de uma vez. O restante do painel continua disponível."
       }
     },
     "settings": {
@@ -32388,7 +32515,12 @@
       "nav": "Paginação",
       "previous": "Página anterior",
       "next": "Próxima página",
-      "page": "Página"
+      "page": "Página",
+      "customSizeOption": "Outro…",
+      "customSize": "Quantidade por página",
+      "customSizeInvalid": "Digite um número inteiro entre {{ min }} e {{ max }}.",
+      "decreaseSize": "Menos por página",
+      "increaseSize": "Mais por página"
     },
     "clipboard": {
       "copyFailed": "Não foi possível copiar para a área de transferência. Verifique as permissões do seu navegador ou copie o texto manualmente."

@@ -364,9 +364,9 @@ describe('DashboardAccessibleChartComponent', () => {
       // GIVEN a fixed height of the view
       render({ viewHeight: 300 });
 
-      // THEN the drawing is the height less the room of the caption
+      // THEN the drawing is the height less the room of the card and of a caption of two lines
       const svg = root().querySelector<SVGElement>('generic-chart svg');
-      expect(svg?.style.height).toBe('247px');
+      expect(svg?.style.height).toBe('226px');
     });
 
     it('names each horizontal bar for a screen reader without repeating its label on screen', () => {
@@ -497,6 +497,69 @@ describe('DashboardAccessibleChartComponent', () => {
       fixture.detectChanges();
       expect(root().textContent).toContain('No data recorded for this period.');
       expect(root().textContent).not.toContain('Sin datos registrados');
+    });
+  });
+
+  describe('stable height across views', () => {
+    const regionStyle = (selector: string): CSSStyleDeclaration | undefined =>
+      root().querySelector<HTMLElement>(selector)?.style;
+
+    it('reserves the whole height of the view for a table of a few rows', () => {
+      // GIVEN three points, far fewer rows than the height holds, and a fixed height of the view
+      render({ viewHeight: 240 });
+
+      // WHEN switching to the table
+      showTable();
+
+      // THEN the table sits in a region of exactly that height, not one as short as its rows
+      expect(root().querySelectorAll('tbody tr')).toHaveLength(3);
+      expect(regionStyle('.table-view')?.blockSize).toBe('240px');
+      expect(root().querySelector('.table-view generic-table')).not.toBeNull();
+    });
+
+    it('leaves the table region as tall as its rows without a fixed height', () => {
+      // GIVEN three points and no fixed height
+      render();
+
+      // WHEN switching to the table
+      showTable();
+
+      // THEN nothing is reserved
+      expect(regionStyle('.table-view')?.blockSize).toBe('');
+    });
+
+    it('keeps the chart view at least the height of the view, card included', () => {
+      // GIVEN three points and a fixed height of the view
+      render({ viewHeight: 240 });
+
+      // THEN the chart sits in a region of that height that its card fills
+      const region = root().querySelector<HTMLElement>('.chart-view');
+      expect(region?.style.minBlockSize).toBe('240px');
+      expect(region?.classList.contains('is-fixed-height')).toBe(true);
+      expect(region?.querySelector('generic-chart')).not.toBeNull();
+    });
+
+    it('leaves the chart view as tall as the kit draws it without a fixed height', () => {
+      // GIVEN three points and no fixed height
+      render();
+
+      // THEN nothing is reserved
+      const region = root().querySelector<HTMLElement>('.chart-view');
+      expect(region?.style.minBlockSize).toBe('');
+      expect(region?.classList.contains('is-fixed-height')).toBe(false);
+    });
+
+    it('keeps the horizontal bars of a few points to the height of the view', () => {
+      // GIVEN three points and a fixed height of the view
+      render({ viewHeight: 240 });
+
+      // WHEN switching to the horizontal bars
+      findButton(l => l.includes('Horizontal')).click();
+      fixture.detectChanges();
+
+      // THEN their box is exactly that height too
+      expect(root().querySelectorAll('.horizontal-bar-item')).toHaveLength(3);
+      expect(regionStyle('.dashboard-horizontal-chart')?.blockSize).toBe('240px');
     });
   });
 
@@ -751,6 +814,73 @@ describe('DashboardAccessibleChartComponent', () => {
 
       expect(root().querySelector('generic-table')).not.toBeNull();
       expect(root().querySelector('generic-chart')).toBeNull();
+    });
+
+    it('starts a line marked ignoreDefaultView as a line, with the default donut loaded', () => {
+      // GIVEN the platform default view (a donut) loaded
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub();
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+      expect(settings.isLoaded()).toBe(true);
+      expect(settings.settings().defaultChartType).toBe('donut');
+
+      // WHEN a time series opts out of the default view
+      render({ chartType: 'line', ignoreDefaultView: true });
+
+      // THEN the kit draws a line, and the selector says so
+      const chart = fixture.debugElement.query(By.directive(GenericChart))
+        .componentInstance as GenericChart;
+      expect(chart.type()).toBe('line');
+      expect(segmentedButtons()[0].getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('still lets the person pick another view on a chart that ignores the default view', () => {
+      // GIVEN a line that ignores the default donut
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+      render({ chartType: 'line', ignoreDefaultView: true });
+
+      // WHEN the person picks the table
+      showTable();
+
+      // THEN the table is shown
+      expect(root().querySelector('generic-table')).not.toBeNull();
+      expect(root().querySelector('generic-chart')).toBeNull();
+    });
+
+    it('keeps following the default view on a line that does not opt out', () => {
+      // GIVEN the platform default view (a donut) loaded
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      // WHEN a line is rendered without the opt-out, as the other dashboards do
+      render({ chartType: 'line' });
+
+      // THEN it starts in the default view, as before
+      const chart = fixture.debugElement.query(By.directive(GenericChart))
+        .componentInstance as GenericChart;
+      expect(chart.type()).toBe('donut');
     });
 
     it('preserves manual view selection even if SystemSettingsService finishes loading afterwards', () => {
