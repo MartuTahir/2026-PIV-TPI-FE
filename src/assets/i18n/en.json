@@ -6070,7 +6070,9 @@
       "device": "Device",
       "actions": "Actions",
       "othersTitle": "Other sessions",
-      "othersEmpty": "You have no other open sessions."
+      "othersEmpty": "You have no other open sessions.",
+      "noun": "sessions",
+      "othersCount": "{{ count }} sessions"
     },
     "terms": {
       "title": "Terms and conditions",
