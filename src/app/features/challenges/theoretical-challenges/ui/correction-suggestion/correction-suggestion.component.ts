@@ -1,6 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  model,
+  TemplateRef,
+} from '@angular/core';
 
-import { GenericBadge, GenericCallout, GenericDisclosure, GenericProgress } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericCallout,
+  GenericDisclosure,
+  GenericIcon,
+  GenericProgress,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 import { SuggestionView } from '../../data-access/correction-suggestion.rules';
@@ -28,7 +42,15 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
  */
 @Component({
   selector: 'app-correction-suggestion',
-  imports: [GenericBadge, GenericCallout, GenericDisclosure, GenericProgress, TPipe],
+  imports: [
+    GenericBadge,
+    GenericCallout,
+    GenericDisclosure,
+    GenericIcon,
+    GenericProgress,
+    NgTemplateOutlet,
+    TPipe,
+  ],
   template: `
     @if (suspect()) {
       <generic-callout
@@ -40,7 +62,180 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
       </generic-callout>
     }
 
-    @if (rubric(); as rubric) {
+    @if (layout() === 'panels' && rubric(); as rubric) {
+      <!--
+        The queue's layout: the points on a bar with what can be done with them, then why the AI
+        gave them beside how each criterion scored, all in sight.
+      -->
+      <div class="panels-view">
+        <div class="score-strip">
+          <p class="score-big">
+            <strong class="score-value" [class.met]="rubric.met">{{ rubric.points }}</strong>
+            <span class="score-scale">/ {{ scale() }}</span>
+          </p>
+          <div class="score-bar">
+            <generic-progress
+              size="md"
+              [value]="rubric.percent"
+              [max]="100"
+              [tone]="rubric.met ? 'success' : 'gold'"
+              [ariaLabel]="'manualCorrection.suggestion.scoreLabel' | t"
+              [valueText]="
+                'manualCorrection.suggestion.points' | t: { points: rubric.points, scale: scale() }
+              "
+              [showValue]="false"
+            />
+            <p class="score-ends" aria-hidden="true">
+              <span>0</span>
+              <span>{{ scale() }}</span>
+            </p>
+          </div>
+          @if (actions(); as actions) {
+            <div class="score-actions">
+              <ng-container [ngTemplateOutlet]="actions" />
+            </div>
+          }
+        </div>
+        <div class="panels">
+          <section class="panel why" [attr.aria-labelledby]="whyTitleId">
+            <h4 class="panel-title" [id]="whyTitleId">
+              {{ 'manualCorrection.suggestion.why' | t }}
+            </h4>
+            @if (rubric.justification) {
+              <p class="justification">{{ rubric.justification }}</p>
+            }
+            @if (reasons(rubric); as reasons) {
+              @if (reasons.good.length > 0 || reasons.missing.length > 0) {
+                <!-- The reason of each criterion, closed until asked for: the summary above is enough. -->
+                <generic-disclosure
+                  class="why-reasons"
+                  density="compact"
+                  [title]="'manualCorrection.suggestion.reasonsToggle' | t"
+                  [(open)]="reasonsOpen"
+                >
+                  @if (reasons.good.length > 0) {
+                    <p class="why-label good">{{ 'manualCorrection.suggestion.good' | t }}</p>
+                    <ul class="why-list">
+                      @for (reason of reasons.good; track reason.key) {
+                        <li>
+                          <generic-icon class="why-mark good" name="check" [size]="16" label="" />
+                          <span>
+                            <strong>{{ reason.name }}:</strong>
+                            {{ reason.justification }}
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                  @if (reasons.missing.length > 0) {
+                    <p class="why-label missing">
+                      {{ 'manualCorrection.suggestion.missingPart' | t }}
+                    </p>
+                    <ul class="why-list">
+                      @for (reason of reasons.missing; track reason.key) {
+                        <li>
+                          <generic-icon
+                            class="why-mark missing"
+                            name="minus"
+                            [size]="16"
+                            label=""
+                          />
+                          <span>
+                            <strong>{{ reason.name }}:</strong>
+                            {{ reason.justification }}
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                </generic-disclosure>
+              }
+            }
+          </section>
+          <section class="panel score" [attr.aria-labelledby]="criteriaTitleId">
+            <h4 class="panel-title" [id]="criteriaTitleId">
+              {{ 'manualCorrection.suggestion.criteria.byCriterion' | t }}
+            </h4>
+            @if (rubric.criteria.length > 0) {
+              <ul class="criteria-list">
+                @for (criterion of rubric.criteria; track criterion.key) {
+                  <li class="criterion">
+                    <p class="criterion-head">
+                      <span class="criterion-name">{{ criterion.name }}</span>
+                      <span class="criterion-points">
+                        {{
+                          criterion.points !== null && criterion.max !== null
+                            ? ('manualCorrection.suggestion.criteria.points'
+                              | t: { points: criterion.points, max: criterion.max })
+                            : ('manualCorrection.suggestion.criteria.score'
+                              | t: { score: criterion.score })
+                        }}
+                      </span>
+                    </p>
+                    <generic-progress
+                      size="sm"
+                      [value]="criterion.percent"
+                      [max]="100"
+                      [tone]="toneOf(criterion.percent)"
+                      [ariaLabel]="criterion.name"
+                      [valueText]="
+                        'manualCorrection.suggestion.criteria.score' | t: { score: criterion.score }
+                      "
+                      [showValue]="false"
+                    />
+                  </li>
+                }
+              </ul>
+            }
+            @if (rubric.penalties; as penalties) {
+              <p class="block-head subtotal-row">
+                <span>{{ 'manualCorrection.suggestion.penalties.subtotal' | t }}</span>
+                <span class="subtotal">
+                  {{
+                    'manualCorrection.suggestion.penalties.outOf'
+                      | t: { points: penalties.rubricPoints ?? rubric.points, scale: scale() }
+                  }}
+                </span>
+              </p>
+              <ul class="criteria-list penalties">
+                @for (penalty of penalties.rows; track penalty.key) {
+                  <li class="criterion">
+                    <p class="criterion-head">
+                      <span class="criterion-name">{{ penalty.name }}</span>
+                      @if (penalty.applied) {
+                        <strong class="deduction">
+                          {{
+                            'manualCorrection.suggestion.penalties.minus'
+                              | t: { points: penalty.points }
+                          }}
+                        </strong>
+                      } @else {
+                        <span class="criterion-numbers">
+                          {{ 'manualCorrection.suggestion.penalties.none' | t }}
+                        </span>
+                      }
+                    </p>
+                    <p class="criterion-numbers">{{ penalty.justification }}</p>
+                  </li>
+                }
+              </ul>
+            }
+            <p class="block-head total-row">
+              <strong>{{ 'manualCorrection.suggestion.total' | t }}</strong>
+              <strong class="final-points">
+                {{
+                  'manualCorrection.suggestion.penalties.outOf'
+                    | t: { points: rubric.points, scale: scale() }
+                }}
+              </strong>
+            </p>
+            @if (rubric.penalties?.floored) {
+              <p class="private">{{ 'manualCorrection.suggestion.penalties.floored' | t }}</p>
+            }
+          </section>
+        </div>
+      </div>
+    } @else if (rubric(); as rubric) {
       <div class="suggestion">
         <span class="source">{{ 'manualCorrection.suggestion.rubricSource' | t }}</span>
         <p class="verdict">
@@ -280,12 +475,21 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
             </ul>
           </div>
         }
-        <p class="private">{{ 'manualCorrection.suggestion.private' | t }}</p>
+        <!-- The queue says it once, in the header of its card. -->
+        @if (layout() !== 'panels') {
+          <p class="private">{{ 'manualCorrection.suggestion.private' | t }}</p>
+        }
       </div>
     } @else if (noticeKey(); as key) {
       <generic-callout tone="info" density="compact">
         <p>{{ key | t }}</p>
       </generic-callout>
+    }
+    <!-- Without a rubric score there is no bar to sit by: the actions close the suggestion. -->
+    @if (layout() === 'panels' && !rubric() && actions(); as actions) {
+      <div class="score-actions">
+        <ng-container [ngTemplateOutlet]="actions" />
+      </div>
     }
   `,
   styleUrl: './correction-suggestion.component.css',
@@ -300,6 +504,47 @@ export class CorrectionSuggestionComponent {
   readonly suspect = input(false);
   /** Whether the breakdown of the evaluation is open; closed until the professor asks for it. */
   readonly breakdownOpen = model(false);
+  /**
+   * `stacked` reads top to bottom with the breakdown folded (the attempt page); `panels` is the
+   * correction queue's: the points on a bar, and why beside the score of each criterion, open.
+   */
+  readonly layout = input<'stacked' | 'panels'>('stacked');
+  /** In `panels`, what the professor can do with the suggestion, next to its points. */
+  readonly actions = input<TemplateRef<unknown> | null>(null);
+
+  /** Whether the reasons by criterion of the queue layout are open; closed until asked for. */
+  readonly reasonsOpen = model(false);
+
+  /** Names the panel with the reasons of the suggestion for screen readers. */
+  protected readonly whyTitleId = `suggestion-why-${nextId++}`;
+
+  /**
+   * The reason of each criterion, split by what the answer fully meets and what it misses in part
+   * or in whole, so "why" reads as what is good and what is missing.
+   * @param rubric the suggestion by the rubric
+   * @returns the criteria with a reason, met and not met
+   */
+  protected reasons(rubric: RubricView): {
+    good: RubricView['criteria'];
+    missing: RubricView['criteria'];
+  } {
+    const withReason = rubric.criteria.filter(criterion => criterion.justification.trim());
+    return {
+      good: withReason.filter(criterion => criterion.percent >= 100),
+      missing: withReason.filter(criterion => criterion.percent < 100),
+    };
+  }
+
+  /**
+   * The colour of a criterion's bar by how much of it the answer meets; the number beside it says
+   * it too, so the colour is never the only cue.
+   * @param percent the share of the criterion met, 0 to 100
+   * @returns the tone of the bar
+   */
+  protected toneOf(percent: number): 'success' | 'gold' | 'danger' {
+    if (percent >= 70) return 'success';
+    return percent >= 40 ? 'gold' : 'danger';
+  }
 
   /** Names the breakdown by criterion for screen readers; one per suggestion on the page. */
   protected readonly criteriaTitleId = `suggestion-criteria-${nextId++}`;

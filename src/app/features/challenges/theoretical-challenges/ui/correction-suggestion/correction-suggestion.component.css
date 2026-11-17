@@ -145,3 +145,132 @@
 .final-points.met {
   color: var(--tpi-success);
 }
+
+/* The queue's layout (`panels`): the points on a bar with the actions, then two panels. */
+.panels-view {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.score-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface-alt);
+}
+
+.score-big {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.score-value {
+  font-size: calc(var(--fs-h2) * 1.6);
+  line-height: 1;
+  color: var(--tpi-warning);
+}
+
+.score-value.met {
+  color: var(--tpi-success);
+}
+
+.score-scale {
+  font-size: var(--fs-lead);
+  color: var(--tpi-text-secondary);
+}
+
+.score-bar {
+  flex: 1 1 8rem;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 8rem;
+}
+
+.score-ends {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.score-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-4);
+}
+
+.panel {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.panel-title {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+.why-label {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.why-label.good,
+.why-mark.good {
+  color: var(--tpi-success);
+}
+
+.why-label.missing,
+.why-mark.missing {
+  color: var(--tpi-warning);
+}
+
+.why-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.why-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.why-mark {
+  flex: none;
+  margin-top: 0.2em;
+}
+
+.score .total-row {
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.subtotal-row {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--tpi-border);
+  color: var(--tpi-text-secondary);
+}

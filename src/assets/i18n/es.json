@@ -26870,7 +26870,15 @@
       "hideStatement": "Ver menos",
       "teacherDueExplanation": "Si no la corregís antes, la corrige la IA ({{ when }}).",
       "closesBadge": "Cierra {{ timeLeft }}",
-      "closesExplanation": "La corrección cierra el {{ when }}."
+      "closesExplanation": "La corrección cierra el {{ when }}.",
+      "questionEyebrow": "Pregunta {{ position }}",
+      "maxPoints": "Máx. {{ max }} pts",
+      "gradedCount": "{{ done }}/{{ total }} corregidas",
+      "filterAllCount": "Todas · {{ count }}",
+      "filterPendingCount": "Pendientes · {{ count }}",
+      "filterGradedCount": "Corregidas · {{ count }}",
+      "studentsCount": "Alumnos: {{ count }}",
+      "statementTitle": "Enunciado"
     },
     "row": {
       "suspect": "Sospechosa",
@@ -26887,7 +26895,8 @@
         "title": "Desglose por criterio",
         "numbers": "peso {{ weight }} % · logra {{ score }} %",
         "points": "{{ points }} / {{ max }}",
-        "score": "Logra el {{ score }} % del criterio"
+        "score": "Logra el {{ score }} % del criterio",
+        "byCriterion": "Puntaje por criterio"
       },
       "correct": "Correcta",
       "incorrect": "Incorrecta",
@@ -26917,7 +26926,15 @@
         "none": "No descuenta",
         "finalTitle": "Puntaje final sugerido"
       },
-      "breakdown": "Ver desglose de evaluación"
+      "breakdown": "Ver desglose de evaluación",
+      "queueTitle": "Sugerencia de la IA",
+      "privateShort": "Solo la ves vos",
+      "scoreLabel": "Puntaje sugerido",
+      "why": "Por qué",
+      "good": "Bien",
+      "missingPart": "Falta",
+      "total": "Total",
+      "reasonsToggle": "Ver motivos por criterio"
     },
     "reanalysis": {
       "request": "Pedir nuevo análisis",
@@ -26940,7 +26957,8 @@
         "conflict": "Esta respuesta ya no admite un nuevo análisis: puede que ya tenga nota. Actualizamos su estado.",
         "tooLong": "El contexto puede tener hasta {{ max }} caracteres. Acortalo y volvé a enviarlo.",
         "failed": "No se pudo pedir el nuevo análisis. Lo escrito se conserva; volvé a intentarlo en un momento."
-      }
+      },
+      "requestShort": "Nuevo análisis"
     },
     "handoff": {
       "badge": "En manos de la IA",
@@ -26965,7 +26983,9 @@
       "acceptConfirm": "Asentar nota sugerida",
       "acceptCancel": "Cancelar",
       "placeholder": "Opcional",
-      "acceptPoints": "Aceptar {{ points }} / {{ scale }}"
+      "acceptPoints": "Aceptar {{ points }} / {{ scale }}",
+      "acceptShort": "Aceptar {{ points }}",
+      "copyToFeedback": "Copiar a la devolución"
     },
     "validation": {
       "reasonRequired": "Escribí el motivo de la modificación.",
@@ -26985,7 +27005,13 @@
     },
     "historyErrorTitle": "No pudimos cargar el historial",
     "refreshState": "Actualizar estado de las respuestas",
-    "refreshingState": "Consultando el estado…"
+    "refreshingState": "Consultando el estado…",
+    "form": {
+      "title": "Tu corrección",
+      "gradeLabel": "Nota",
+      "studentSees": "La ve el alumno",
+      "feedbackLabel": "Devolución"
+    }
   },
   "roscoCreator": {
     "title": "Diseñador de El Rosco",

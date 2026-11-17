@@ -30,6 +30,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       kind: 'rubric',
       met: false,
       points: '1,00',
+      percent: 10,
       justification: 'Menciona el orden pero no la búsqueda.',
       criteria: [],
       penalties: null,
@@ -48,6 +49,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       kind: 'rubric',
       met: true,
       points: '6,00',
+      percent: 60,
       justification: 'Define bien, sin ejemplo.',
       criteria: [
         {
@@ -143,6 +145,42 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       expect(host.querySelector('.criteria')).toBeNull();
       expect(host.querySelector('.breakdown')).toBeNull();
     });
+
+    it('in the queue layout, shows the points on a bar, why beside the score of each criterion', () => {
+      const fixture = TestBed.createComponent(CorrectionSuggestionComponent);
+      fixture.componentRef.setInput('view', withCriteria());
+      fixture.componentRef.setInput('scale', 10);
+      fixture.componentRef.setInput('layout', 'panels');
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('.breakdown')).toBeNull();
+      expect(host.querySelector('.score-value')?.textContent).toContain('6,00');
+      expect(
+        host.querySelector('.score-strip [role="progressbar"]')?.getAttribute('aria-valuenow'),
+      ).toBe('60');
+      const why = host.querySelector('.panel.why')!;
+      expect(why.textContent).toContain('Por qué');
+      expect(why.textContent).toContain('Define bien, sin ejemplo.');
+      // The reason of each criterion waits closed behind its toggle; opening it shows them.
+      const toggle = why.querySelector<HTMLButtonElement>('.why-reasons button.toggle')!;
+      expect(toggle.textContent).toContain('Ver motivos por criterio');
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      toggle.click();
+      fixture.detectChanges();
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(why.querySelector('.why-label.good')?.textContent).toContain('Bien');
+      expect(why.textContent).toContain('Concepto: Lo define.');
+      expect(why.querySelector('.why-label.missing')?.textContent).toContain('Falta');
+      expect(why.textContent).toContain('Ejemplo: No da uno.');
+      const score = host.querySelector('.panel.score')!;
+      expect(score.textContent).toContain('Puntaje por criterio');
+      expect(score.querySelectorAll('.criterion').length).toBe(2);
+      expect(score.querySelector('.total-row')?.textContent).toContain('Total');
+      expect(score.querySelector('.total-row')?.textContent).toContain('6,00 / 10');
+      // The queue says it once, in the header of its card.
+      expect(host.textContent).not.toContain('el alumno no ve esta sugerencia');
+    });
   });
 
   describe('penalties', () => {
@@ -150,6 +188,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       kind: 'rubric',
       met: false,
       points: floored ? '0,00' : '4,00',
+      percent: floored ? 0 : 40,
       justification: 'Explica bien, pero pega código.',
       criteria: [],
       penalties: {

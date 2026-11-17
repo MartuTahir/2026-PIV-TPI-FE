@@ -86,6 +86,8 @@ export type SuggestionView =
       readonly kind: 'rubric';
       readonly met: boolean;
       readonly points: string;
+      /** The suggested points as a share of the question, 0 to 100, to draw them on a bar. */
+      readonly percent: number;
       readonly justification: string | null;
       /** D24 (T-R3): one row per weighted criterion; empty for a rubric of one text. */
       readonly criteria: readonly CriterionScoreView[];
@@ -193,6 +195,7 @@ const suggestedView = (
         kind: 'rubric',
         met: correct,
         points,
+        percent: Math.min(100, Math.max(0, suggestedPoints)),
         justification: suggestion.justification,
         criteria: (suggestion.criteriaScores ?? []).map(each =>
           criterionScoreView(each, scale, locale, maxPoints),
