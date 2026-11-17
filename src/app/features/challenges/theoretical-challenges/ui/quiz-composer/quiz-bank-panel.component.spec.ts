@@ -147,6 +147,17 @@ describe('QuizBankPanelComponent', () => {
     expect(addChecked).toHaveBeenCalledTimes(1);
   });
 
+  it('offers to unmark every question only while some are marked', () => {
+    const clearChecked = vi.fn();
+    panel.clearChecked.subscribe(clearChecked);
+    expect(buttonByText('Deseleccionar todas')).toBeFalsy();
+
+    set('checkedCount', 2);
+    buttonByText('Deseleccionar todas')?.click();
+
+    expect(clearChecked).toHaveBeenCalledTimes(1);
+  });
+
   it('reports a question being marked', () => {
     const checkChange = vi.fn();
     panel.checkChange.subscribe(checkChange);

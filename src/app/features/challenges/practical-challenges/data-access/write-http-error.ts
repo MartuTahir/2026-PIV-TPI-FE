@@ -207,11 +207,15 @@ function writeFailureKind(status: number): WriteFailureKind {
 /**
  * Seconds to wait from a `Retry-After` value; an HTTP date or anything else yields `undefined`.
  * @param value raw `Retry-After` value
+ * @param max longest wait honored, in seconds; a longer one yields `undefined`
  * @returns whole seconds, or undefined when the value is not a positive number of seconds
  */
-function retryAfterSeconds(value: string | undefined): number | undefined {
+export function retryAfterSeconds(
+  value: string | undefined,
+  max = Number.POSITIVE_INFINITY,
+): number | undefined {
   const seconds = value && /^\d+$/.test(value.trim()) ? Number(value.trim()) : NaN;
-  return seconds > 0 ? seconds : undefined;
+  return seconds > 0 && seconds <= max ? seconds : undefined;
 }
 
 /** Stable backend codes and their legacy problem slugs share the same recovery copy. */

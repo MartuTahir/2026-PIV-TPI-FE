@@ -87,6 +87,13 @@ export class CourseCreditAdministrationComponent {
     return scope ? this.commands.pending(scope.subjectId, scope.cohortId) : undefined;
   });
   readonly editable = computed(() => this.ready() && !this.pending());
+  /**
+   * An amount or a comment typed and not sent: leaving would drop it, so the page asks first. A
+   * pending operation is not a draft: it is kept, with its key, across navigation.
+   */
+  readonly dirty = computed(
+    () => !this.saving() && !this.pending() && (!!this.credits() || !!this.reason().trim()),
+  );
   readonly saved = output<void>();
   readonly i18n = inject(I18nPort);
   private readonly commands = inject(CourseCreditCommandsService);

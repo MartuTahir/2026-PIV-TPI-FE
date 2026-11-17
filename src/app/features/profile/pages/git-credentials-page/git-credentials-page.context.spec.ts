@@ -84,7 +84,11 @@ describe('GitCredentialsPageComponent tenant isolation (real HttpTestingControll
         { provide: PermissionsService, useValue: { can: () => true } },
         {
           provide: TokenStoreService,
-          useValue: { organizationId: org, organizationSlug: () => 'tup' },
+          useValue: {
+            organizationId: org,
+            organizationSlug: (): string => 'tup',
+            roles: (): string[] => [],
+          },
         },
         { provide: AuthService, useValue: { currentUser: user } },
       ],
