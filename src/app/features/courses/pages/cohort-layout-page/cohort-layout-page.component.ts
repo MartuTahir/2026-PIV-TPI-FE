@@ -193,6 +193,7 @@ function staffMarketSection(url: string): string {
             [isArchived]="isArchived()"
             [canViewDashboard]="canViewDashboard()"
             [canViewTeacherPanel]="canViewTeacherPanel()"
+            [canViewAttemptEvidence]="canViewAttemptEvidence()"
           />
         }
 
@@ -412,6 +413,8 @@ export class CohortLayoutPageComponent {
   readonly canViewDashboard = this.facade.canViewDashboard;
   /** The teacher panel tab: course staff holding the panel code; the route asks the membership. */
   readonly canViewTeacherPanel = computed(() => this.permissions.can('viewCourseTeacherPanel'));
+  /** The review queue tab: the same capability the route asks for. */
+  readonly canViewAttemptEvidence = computed(() => this.permissions.can('viewAttemptEvidence'));
   /** #204: the bank entry uses the same capability as its route. */
   readonly canOpenQuestionBank = computed(() => this.permissions.can('readTheoreticalBank'));
   readonly isStudent = this.facade.isStudent;

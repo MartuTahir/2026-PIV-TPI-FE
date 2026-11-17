@@ -21,25 +21,6 @@ const CHANGE: AuditEntry = {
 };
 
 describe('AuditChangeDrawerComponent (S3-15)', () => {
-  it('courseWireWithoutAuthor_drawerUsesNoAuthorRatherThanSystemOrEmptyText', () => {
-    const entry = toAuditEntry({
-      event_id: 'evt-course-1',
-      event_type: 'COURSE_COHORT_AI_TOGGLED',
-      occurred_at: '2026-10-20T17:30:00Z',
-      source: 'course-service',
-      entity_key: 'COH-1A2B3C4D',
-      actor_id: null,
-      actor_name: null,
-      actor_kind: 'SYSTEM',
-      old_value: null,
-      new_value: { ai_enabled: true },
-    });
-    expect(entry.actorKind).toBe('SYSTEM');
-    const page = render(entry);
-    expect(fixture.componentInstance.displayedActor()).toBe('Sin autor informado');
-    expect(context(page)).toContain('Sin autor informado');
-    expect(page.textContent).toContain('Activada');
-  });
   let fixture: ComponentFixture<AuditChangeDrawerComponent>;
 
   const render = (entry: AuditEntry | null, actor = ''): HTMLElement => {
@@ -55,6 +36,63 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
     fixture = TestBed.createComponent(AuditChangeDrawerComponent);
+  });
+
+  it('courseWireWithoutAuthor_drawerUsesNoAuthorRatherThanSystemOrEmptyText', () => {
+    const entry = toAuditEntry({
+      event_id: 'evt-course-1',
+      event_type: 'COURSE_COHORT_AI_TOGGLED',
+      occurred_at: '2026-10-20T17:30:00Z',
+      source: 'course-service',
+      entity_type: 'COURSE_COHORT',
+      entity_key: 'COH-1A2B3C4D',
+      actor_id: null,
+      actor_name: null,
+      actor_kind: 'SYSTEM',
+      old_value: null,
+      new_value: { ai_enabled: true },
+    });
+    expect(entry.actorKind).toBe('SYSTEM');
+    const page = render(entry);
+    expect(fixture.componentInstance.displayedActor()).toBe('Responsable no identificado');
+    expect(context(page)).toContain('Responsable no identificado');
+    expect(page.textContent).toContain('Se actualizó la IA de «Curso sin nombre».');
+    expect(page.textContent).toContain(
+      'Detalle del evento: valores registrados en el momento del cambio.',
+    );
+    expect(page.textContent).toContain('Valor');
+    expect(page.textContent).toContain('Activada');
+  });
+
+  it('courseProfessorAssigned_nullNameAndGestorRole_rendersSingleTeacherRowAndRole', () => {
+    const id = '11111111-2222-4333-8444-555555555555';
+    const entry = toAuditEntry({
+      event_id: 'evt-course-prof-1',
+      event_type: 'PROFESSOR_ASSIGNED',
+      occurred_at: '2026-10-20T17:30:00Z',
+      source: 'course-service',
+      entity_type: 'COURSE_COHORT',
+      entity_key: 'COH-1A2B3C4D',
+      actor_id: null,
+      actor_name: null,
+      actor_kind: 'SYSTEM',
+      old_value: null,
+      new_value: {
+        professor_id: id,
+        professor_name: null,
+        role: 'GESTOR',
+        course_name: 'Programación IV',
+      },
+    });
+    const page = render(entry);
+    expect(page.textContent).toContain('Se asignó un docente a «Programación IV».');
+    expect(page.textContent).toContain('Docente desconocido');
+    expect(page.textContent).toContain('Gestor');
+    expect(page.textContent).not.toContain(id);
+    const teacherRows = Array.from(page.querySelectorAll('app-audit-diff tbody tr')).filter(row =>
+      row.textContent?.includes('Docente'),
+    );
+    expect(teacherRows).toHaveLength(1);
   });
 
   it('withoutEntry_keepsTheDrawerClosed', () => {

@@ -17,7 +17,12 @@ import { AuditEntry } from '../../data-access/admin-audit.models';
 import { auditReasonLabel, rawReasonOf } from '../../data-access/audit-diff.labels';
 import { hasChange, isCreation, isPlainObject } from '../../data-access/audit-diff.view';
 import { auditActorDisplay, resourceKeyOf } from '../../data-access/audit-entry.view';
-import { auditActorLabelKey, eventLabelKey, eventTone } from '../../data-access/audit-event-types';
+import {
+  auditActorLabelKey,
+  eventLabelKey,
+  eventTone,
+  isSnapshotAuditEvent,
+} from '../../data-access/audit-event-types';
 import { auditSummary, auditSummaryIcon } from '../../data-access/audit-summary';
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
 import { AuditDiffComponent } from '../audit-diff/audit-diff.component';
@@ -101,6 +106,7 @@ const DIFF_KEYS = 'admin.backoffice.audit.diff';
               [oldValue]="current.oldValue"
               [newValue]="current.newValue"
               [subject]="heading()"
+              [snapshotOnly]="snapshotOnly()"
             />
           </section>
         } @else {
@@ -156,6 +162,11 @@ export class AuditChangeDrawerComponent {
   readonly showsChange = computed(() => {
     const entry = this.entry();
     return entry !== null && hasChange(entry);
+  });
+
+  readonly snapshotOnly = computed(() => {
+    const entry = this.entry();
+    return entry !== null && isSnapshotAuditEvent(entry.eventType);
   });
 
   /** The stored actor name describes the person at the time, not their current profile. */

@@ -136,9 +136,20 @@
             [ariaLabel]="'admin.llm.functions.mode.label' | t: { name: name() }"
             [options]="modeOptions()"
             [value]="current.mode"
-            [disabled]="modeBusy()"
+            [disabled]="modeBusy() || modeReadOnly()"
+            [hint]="modeReadOnly() ? ('admin.llm.functions.mode.readOnly' | t) : ''"
             (valueChange)="onModePick($event)"
           />
+          @if (teacherKeyOnlyWarning()) {
+            <generic-callout
+              class="mode-warning"
+              tone="warning"
+              density="compact"
+              [title]="'admin.llm.functions.mode.teacherKeyWarning.title' | t"
+            >
+              <p>{{ 'admin.llm.functions.mode.teacherKeyWarning.body' | t }}</p>
+            </generic-callout>
+          }
         </div>
       } @else if (modeLoading()) {
         <div class="mode-row" role="status">

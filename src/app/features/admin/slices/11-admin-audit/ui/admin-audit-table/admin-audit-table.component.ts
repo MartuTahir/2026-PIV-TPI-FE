@@ -15,7 +15,12 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
-import { auditReasonLabel, rawReasonOf } from '../../data-access/audit-diff.labels';
+import {
+  auditFieldLabel,
+  auditReasonLabel,
+  auditValueLabel,
+  rawReasonOf,
+} from '../../data-access/audit-diff.labels';
 import { AUDIT_SORT_FIELDS, AuditEntry } from '../../data-access/admin-audit.models';
 import {
   changeSummary,
@@ -23,17 +28,22 @@ import {
   createdFieldCount,
   hasChange,
   isCreation,
+  isPlainObject,
   isRemoval,
   removedFieldCount,
 } from '../../data-access/audit-diff.view';
 import {
   auditActorDisplay,
+  courseCohortDisplayName,
   formatAuditTimestamp,
+  isUuid,
+  meaningfulSummaryLabel,
   personLabel,
   resourceKeyOf,
   resourceOf,
 } from '../../data-access/audit-entry.view';
 import {
+  eventGroup,
   eventLabelKey,
   entityTypeLabelKey,
   eventTone,
@@ -203,6 +213,8 @@ export class AdminAuditTableComponent {
   readonly entries = input.required<AuditEntry[]>();
   /** Names of the accounts the entries mention, by account id; an id is never shown as it is. */
   readonly names = input<ReadonlyMap<string, string>>(new Map());
+  /** Course names by cohort id, passed down by the page container to name unlabeled cohort events. */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
   /** True while those names are still being read, so a cell waits instead of saying "unnamed". */
   readonly resolving = input(false);
   /** How the page is laid out: a table, or one card per entry. */
@@ -274,6 +286,7 @@ export class AdminAuditTableComponent {
       resolving: this.resolving(),
     };
     const names = this.names();
+    const courseNames = this.courseNames();
     const { numberLocale, timeZone } = this.systemSettings.settings();
     const translate = (key: string): string => this.i18n.t(key);
     return this.entries().map(entry => {
@@ -288,7 +301,7 @@ export class AdminAuditTableComponent {
         role: this.roleName(entry.role),
         action: this.named(eventLabelKey(entry.eventType), entry.eventType),
         actionCode: entry.eventType,
-        resource: this.resourceName(entry, names, naming),
+        resource: this.resourceName(entry, names, naming, courseNames),
         resourceKey: resourceKeyOf(entry),
         kind: this.kindName(entry.entityType),
         reason: rawReason !== null ? auditReasonLabel(this.i18n, rawReason) : '',
@@ -312,14 +325,24 @@ export class AdminAuditTableComponent {
     return key !== null && this.i18n.has(key) ? this.i18n.t(key) : value;
   }
 
-  /** Current name of the entity when the backend sends one, else the resource as a person or code. */
+  /** Current name of the entity when recorded, resolving courses via catalog, snapshot, or localized fallback. */
   private resourceName(
     entry: AuditEntry,
     names: ReadonlyMap<string, string>,
     naming: { unnamed: string; resolving: boolean },
+    courseNames: ReadonlyMap<string, string>,
   ): string {
-    const name = entry.summaryLabel?.trim() ?? '';
-    return name !== '' ? name : personLabel(resourceOf(entry), names, naming);
+    const name = meaningfulSummaryLabel(entry);
+    if (name !== '') {
+      return name;
+    }
+    if (entry.entityType === 'COURSE_COHORT') {
+      const resolved = courseCohortDisplayName(entry, courseNames);
+      return resolved !== ''
+        ? resolved
+        : this.i18n.t('admin.backoffice.audit.diff.values.unnamedCourse');
+    }
+    return personLabel(resourceOf(entry), names, naming);
   }
 
   /** Opens the detail of an entry; the click must not also select the row. */
@@ -358,6 +381,16 @@ export class AdminAuditTableComponent {
     if (!hasChange(entry)) {
       return '';
     }
+    if (
+      eventGroup(entry.eventType) === 'courses' &&
+      isCreation(entry) &&
+      isPlainObject(entry.newValue)
+    ) {
+      const courseChange = this.courseChangeText(entry.eventType, entry.newValue);
+      if (courseChange !== null) {
+        return courseChange;
+      }
+    }
     const summary = changeSummary(entry);
     if (summary === null && isCreation(entry)) {
       // A new object did not change any field: it starts with them.
@@ -376,5 +409,40 @@ export class AdminAuditTableComponent {
       return this.i18n.t(`${TABLE_KEYS}.removedValue`, { value: summary.before });
     }
     return `${summary.before} → ${summary.after}`;
+  }
+
+  /** Summarizes single-state course event snapshots cleanly without "new record" wording. */
+  private courseChangeText(eventType: string, snapshot: Record<string, unknown>): string | null {
+    if (eventType === 'COURSE_COHORT_AI_TOGGLED') {
+      const raw = snapshot['ai_enabled'] ?? snapshot['aiEnabled'];
+      if (typeof raw === 'boolean') {
+        return `${auditFieldLabel(this.i18n, 'ai_enabled')}: ${auditValueLabel(this.i18n, 'ai_enabled', raw, String(raw))}`;
+      }
+    }
+    if (eventType === 'COURSE_COHORT_ACTIVATED' || eventType === 'COURSE_COHORT_ARCHIVED') {
+      const status = snapshot['status'];
+      if (typeof status === 'string' && status.trim() !== '') {
+        return auditValueLabel(this.i18n, 'status', status, status);
+      }
+    }
+    if (eventType === 'PROFESSOR_ASSIGNED' || eventType === 'PROFESSOR_UNASSIGNED') {
+      const rawName = snapshot['professor_name'] ?? snapshot['professorName'];
+      const rawId = snapshot['professor_id'] ?? snapshot['professorId'];
+      const professor =
+        typeof rawName === 'string' && rawName.trim() !== '' && !isUuid(rawName)
+          ? rawName.trim()
+          : typeof rawId === 'string' && rawId.trim() !== ''
+            ? auditValueLabel(this.i18n, 'professor_id', rawId, rawId)
+            : '';
+      const rawRole = snapshot['role'];
+      const role =
+        typeof rawRole === 'string' && rawRole.trim() !== ''
+          ? auditValueLabel(this.i18n, 'role', rawRole, rawRole)
+          : '';
+      if (professor && role) return `${professor} · ${role}`;
+      if (professor) return professor;
+      if (role) return role;
+    }
+    return null;
   }
 }

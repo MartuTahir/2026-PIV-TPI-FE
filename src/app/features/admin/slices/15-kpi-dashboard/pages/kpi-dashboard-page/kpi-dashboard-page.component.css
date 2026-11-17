@@ -1,8 +1,12 @@
 :host {
   display: block;
+  container-type: inline-size;
 }
 
 .kpi-dashboard-page {
+  width: 100%;
+  max-width: 75rem;
+  margin-inline: auto;
   display: grid;
   gap: var(--page-gap);
 }
@@ -26,35 +30,27 @@
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-1);
+  min-width: 0;
 }
 
-/* The picker and the CSV of the course on screen: the "General" tab only. */
+/* Center the course picker and export menu on the same control row. */
 .course-actions {
   display: flex;
   align-items: flex-end;
+  justify-content: center;
   flex-wrap: wrap;
   gap: var(--space-3);
 }
 
 .course-filter {
   flex: 1 1 16rem;
-  max-width: 28rem;
+  max-width: min(100%, 24rem);
 }
 
-.export-toolbar {
+.export-action {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  padding: var(--space-4);
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-}
-
-.toolbar-field {
-  min-width: 10rem;
-  flex: 1 1 12rem;
+  flex: 0 0 auto;
+  align-items: center;
 }
 
 .tab-panel {
@@ -62,10 +58,44 @@
   gap: var(--page-gap);
 }
 
+/* Search, cohort period filters, and cards/list toggle aligned along the 38px control row. */
 .courses-toolbar {
   display: flex;
-  justify-content: flex-end;
-  margin-bottom: var(--space-3);
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.courses-search {
+  flex: 1 1 16rem;
+  min-width: 0;
+  max-width: min(100%, 24rem);
+}
+
+.courses-view-toggle {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+.courses-results {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.courses-results:focus {
+  outline: none;
+}
+
+.courses-results:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.courses-pagination {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-2);
 }
 
 /* Equal columns, and none can overflow. */
@@ -96,32 +126,34 @@
   gap: var(--space-3);
 }
 
+.kpi-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
 .kpi-distribution,
 .kpi-nps {
   display: grid;
+  grid-template-rows: auto 1fr;
   gap: var(--space-2);
+  min-width: 0;
 }
 
-.star-distribution {
-  display: grid;
-  gap: var(--space-1);
+/* On desktop, pair the two charts side by side and share their title/chart row tracks so both charts start aligned. */
+@container (inline-size >= 60rem) {
+  .kpi-charts:has(> .kpi-nps) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpi-charts:has(> .kpi-nps) > .kpi-distribution,
+  .kpi-charts:has(> .kpi-nps) > .kpi-nps {
+    grid-template-rows: subgrid;
+    grid-row: span 2;
+  }
+}
+
+.courses-date-hint {
   margin: 0;
-}
-
-.star-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
-}
-
-.star-row dt {
   color: var(--tpi-text-secondary);
-}
-
-.star-row dd {
-  margin: 0;
-  font-weight: 600;
 }

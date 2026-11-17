@@ -59,19 +59,18 @@ export function tabForCategoryOrNull(code: string | null | undefined): Notificat
 }
 
 /**
- * Same colours as the dots on "Preferencias por categoría", in that row order:
- * Calificaciones, Desafíos, Alertas, Mensajes, Tienda, Comunidad, Sistema. The six accent
- * colours of the kit are taken, so Comunidad uses the text colour, which follows the theme.
+ * Calificaciones, Desafíos, Alertas, Bienestar, Mercado, Comunidad, Sistema.
+ * Fixed category colours for borders/frames in any mode (Sistema adapts to light/dark).
  */
 const TAB_ACCENT: Readonly<Record<NotificationGroupId, string>> = {
   GRADES: 'var(--tpi-primary)',
   CHALLENGES: 'var(--accent-secondary)',
   ALERTS: 'var(--tpi-danger)',
   BIENESTAR: 'var(--tpi-success)',
-  CHAT: 'var(--tpi-success)',
+  CHAT: 'var(--tpi-primary)',
   MARKET: 'var(--tpi-warning)',
-  COMMUNITY: 'var(--tpi-text)',
-  SYSTEM: 'var(--tpi-text-secondary)',
+  COMMUNITY: 'var(--tpi-text-secondary)',
+  SYSTEM: 'var(--tpi-text)',
 };
 
 /** Colour token of one group, a filter tab or Mensajes. */

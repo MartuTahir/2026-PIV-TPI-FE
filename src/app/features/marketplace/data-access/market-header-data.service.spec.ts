@@ -74,7 +74,7 @@ describe('market assigned courses', () => {
     user.set({ id: 'u-1' });
     TestBed.tick();
 
-    const request = http.expectOne('/api/course/course-cohorts/me?page=0&size=100');
+    const request = http.expectOne('/api/course/course-cohorts/me?page=0&size=100&status=ACTIVE');
 
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({ content: [], totalPages: 1 });
@@ -83,12 +83,12 @@ describe('market assigned courses', () => {
   it('reads every membership page independently of Accounting', async () => {
     user.set({ id: 'u-1' });
     TestBed.tick();
-    http.expectOne('/api/course/course-cohorts/me?page=0&size=100').flush({
+    http.expectOne('/api/course/course-cohorts/me?page=0&size=100&status=ACTIVE').flush({
       content: [{ id: 'c-1', courseBaseName: 'Primero', status: 'ACTIVE' }],
       totalPages: 2,
     });
     await new Promise(resolve => setTimeout(resolve, 0));
-    http.expectOne('/api/course/course-cohorts/me?page=1&size=100').flush({
+    http.expectOne('/api/course/course-cohorts/me?page=1&size=100&status=ACTIVE').flush({
       content: [{ id: 'c-2', courseBaseName: 'Sin cuenta', status: 'ACTIVE' }],
       totalPages: 2,
     });

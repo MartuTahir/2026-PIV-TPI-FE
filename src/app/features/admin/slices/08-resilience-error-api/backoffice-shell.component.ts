@@ -3,10 +3,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
-import { GenericNavTabItem } from '@2026-p4-fe/ui';
+import { GenericNavTabItem, GenericNavTabs } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { RouteTabsComponent } from '../../../../core/layout/route-tabs/route-tabs.component';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -45,12 +44,12 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
 @Component({
   selector: 'app-backoffice-shell',
   standalone: true,
-  imports: [RouteTabsComponent, RouterOutlet, TPipe, AdminNotificationCenterComponent],
+  imports: [GenericNavTabs, RouterOutlet, TPipe, AdminNotificationCenterComponent],
   providers: [BackofficeStatusService, CourseLookupService],
   template: `
     @if (activeGroup() && !onDetail() && tabs().length > 1) {
       <header class="section-header">
-        <app-route-tabs
+        <generic-nav-tabs
           [items]="tabs()"
           [activeId]="activeRoute()"
           align="center"
@@ -172,9 +171,12 @@ export class BackofficeShellComponent {
     this.i18n.lang();
     return (this.activeGroup()?.sections ?? []).map(section => {
       const count = this.countOf(section.id);
+      const route = this.scopeRoute(section.route);
       return {
         id: section.route,
-        href: this.scopeRoute(section.route),
+        // `link` navigates inside the app; the kit keeps `href` as the fallback.
+        href: route,
+        link: route,
         label: this.i18n.t(section.labelKey),
         ...(count > 0 ? { count } : {}),
       };

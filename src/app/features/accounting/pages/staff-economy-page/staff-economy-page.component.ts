@@ -73,6 +73,7 @@ import {
   joinStaffTransactions,
   matchingStudentIds,
   matchingStudents,
+  withAccountLegajos,
   periodDays,
   periodSalesWindow,
   toStaffMovements,
@@ -372,7 +373,16 @@ export class StaffEconomyPageComponent {
   // --- Roster ---
 
   protected readonly roster = this.economy.rosterResource(this.course);
-  protected readonly students = computed(() => valueOr(this.roster, undefined) ?? []);
+  private readonly rosterStudents = computed(() => valueOr(this.roster, undefined) ?? []);
+  /** The legajo of each account, read once per roster: it does not move with the filters. */
+  private readonly legajos = this.economy.legajosResource(() => {
+    const courseId = this.course();
+    const studentIds = this.rosterStudents().map(student => student.userId);
+    return courseId && studentIds.length ? { courseId, studentIds } : undefined;
+  });
+  protected readonly students = computed(() =>
+    withAccountLegajos(this.rosterStudents(), valueOr(this.legajos, undefined) ?? new Map()),
+  );
   private readonly studentById = computed(
     () => new Map(this.students().map(student => [student.userId, student])),
   );
