@@ -16961,6 +16961,7 @@
           "loadError": "Não foi possível calcular o impacto. Você pode tentar novamente antes de salvar.",
           "coursesAffected": "Cursos afetados: {{ count }}",
           "coursesWithoutTutor": "Cursos que ficariam sem tutor nem agente: {{ count }}",
+          "noTeacherNotice": "Nenhum docente recebe aviso porque não há chaves ativadas.",
           "teacherKeysAffected": "API keys de docentes afetadas: {{ count }}",
           "dependentFunction": "{{ function }}: {{ count }} cursos",
           "none": "Nenhum curso nem API key é afetado.",
@@ -17062,8 +17063,8 @@
         },
         "effectiveLine": {
           "immediate": "Entra em vigor imediatamente.",
-          "immediateNotice": "Entra em vigor imediatamente. Os docentes recebem um aviso.",
-          "on": "Entra em vigor em {{ date }}. Os docentes recebem um aviso."
+          "immediateNotice": "Entra em vigor imediatamente. Apenas os docentes que ativaram sua chave no curso e na função recebem um aviso.",
+          "on": "Entra em vigor em {{ date }}. Apenas os docentes que ativaram sua chave no curso e na função recebem um aviso."
         },
         "courseExceptions": {
           "title": "Cursos personalizados",

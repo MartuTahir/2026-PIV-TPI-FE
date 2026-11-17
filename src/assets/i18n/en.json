@@ -16961,6 +16961,7 @@
           "loadError": "The impact could not be calculated. You can retry before saving.",
           "coursesAffected": "Courses affected: {{ count }}",
           "coursesWithoutTutor": "Courses that would be left without a tutor or agent: {{ count }}",
+          "noTeacherNotice": "No teachers receive a notice because no keys are active.",
           "teacherKeysAffected": "Teacher API keys affected: {{ count }}",
           "dependentFunction": "{{ function }}: {{ count }} courses",
           "none": "No courses or API keys are affected.",
@@ -17037,8 +17038,8 @@
         },
         "effectiveLine": {
           "immediate": "Takes effect immediately.",
-          "immediateNotice": "Takes effect immediately. The teachers get a notice.",
-          "on": "Takes effect on {{ date }}. The teachers get a notice."
+          "immediateNotice": "Takes effect immediately. Only teachers who activated their key for the course and function receive a notice.",
+          "on": "Takes effect on {{ date }}. Only teachers who activated their key for the course and function receive a notice."
         },
         "courseExceptions": {
           "title": "Customized courses",

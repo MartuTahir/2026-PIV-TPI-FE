@@ -5,6 +5,9 @@
     {{ 'admin.llm.policy.impact.loadError' | t }}
   </generic-callout>
 } @else if (impact(); as impact) {
+  @if (impact.teacherKeysAffected === 0) {
+    <p class="text">{{ 'admin.llm.policy.impact.noTeacherNotice' | t }}</p>
+  }
   @if (nothingAffected()) {
     <p class="text">{{ 'admin.llm.policy.impact.none' | t }}</p>
   } @else {

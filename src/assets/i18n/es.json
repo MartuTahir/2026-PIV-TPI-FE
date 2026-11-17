@@ -16961,6 +16961,7 @@
           "loadError": "No se pudo calcular el impacto. Podés reintentar antes de guardar.",
           "coursesAffected": "Cursos afectados: {{ count }}",
           "coursesWithoutTutor": "Cursos que quedarían sin tutor ni agente: {{ count }}",
+          "noTeacherNotice": "Ningún docente recibe un aviso porque no hay keys activadas.",
           "teacherKeysAffected": "API keys de docentes afectadas: {{ count }}",
           "dependentFunction": "{{ function }}: {{ count }} cursos",
           "none": "No hay cursos ni API keys afectados.",
@@ -17037,8 +17038,8 @@
         },
         "effectiveLine": {
           "immediate": "Rige de inmediato.",
-          "immediateNotice": "Rige de inmediato. Los docentes reciben un aviso.",
-          "on": "Rige el {{ date }}. Los docentes reciben un aviso."
+          "immediateNotice": "Rige de inmediato. Solo reciben un aviso los docentes que activaron su key en el curso y la función.",
+          "on": "Rige el {{ date }}. Solo reciben un aviso los docentes que activaron su key en el curso y la función."
         },
         "courseExceptions": {
           "title": "Cursos personalizados",

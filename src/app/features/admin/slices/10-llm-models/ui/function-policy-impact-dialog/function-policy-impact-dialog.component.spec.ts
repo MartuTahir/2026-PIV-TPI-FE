@@ -78,6 +78,12 @@ describe('FunctionPolicyImpactDialogComponent', () => {
     expect(shown).toContain('Tutor: 7 cursos');
   });
 
+  it('explains when no teacher with an active key receives a notice', () => {
+    policyImpact.mockReturnValue(of({ ...IMPACT, teacherKeysAffected: 0 }));
+    const { fixture } = setup('TUTOR', 'OFF');
+    expect(text(fixture)).toContain('Ningún docente recibe un aviso');
+  });
+
   it('moderatorLeavingTheOrganization_needsTheCheckboxToConfirm', () => {
     const { fixture, results } = setup('MODERATOR', 'TEACHER_KEY_ONLY');
 
