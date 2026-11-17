@@ -12,6 +12,7 @@ import { caseConverterInterceptor } from '../../../../../../core/interceptors/ca
 import { BackofficeStatusService } from '../../../07-admin-dashboard-shell/data-access/backoffice-status.service';
 import { KpiDashboardService } from '../../../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import { TeacherPanelLivesHeartsComponent } from '../../ui/lives-hearts/lives-hearts.component';
+import { withoutCourseInsights } from '../course-insights/course-insights.testing';
 import { TeacherPanelPageComponent } from './teacher-panel-page.component';
 
 /** PAR-12 configuration in snake_case as the backend sends it in S3-34 / S3-35. */
@@ -140,6 +141,8 @@ describe('TeacherPanelPageComponent lives with hearts from the wire (S3-34, S3-3
         { provide: KpiDashboardService, useValue: { courseKpis: signal([]) } },
       ],
     });
+    // The hearts are about the student table: the report engine blocks have their own specs.
+    withoutCourseInsights();
     httpTesting = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(TeacherPanelPageComponent);
     fixture.componentRef.setInput('courseId', 'CURS-1');

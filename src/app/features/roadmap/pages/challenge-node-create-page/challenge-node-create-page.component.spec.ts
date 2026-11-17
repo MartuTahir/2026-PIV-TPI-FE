@@ -471,6 +471,11 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     fixture.detectChanges();
   });
 
+  it('names the node in the review banner, since the page title only says it is an edit', () => {
+    expect(page.pageTitle()).not.toBe(page.nodeName());
+    expect(page.reviewShowsName()).toBe(true);
+  });
+
   it('does not ask to discard an untouched existing challenge after opening its steps', () => {
     expect(page.hasUnsavedChanges()).toBe(false);
     page.goTo(1);
@@ -770,6 +775,42 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(store.saveNodeEdit).toHaveBeenCalledOnce();
     expect(updateChallenge).not.toHaveBeenCalled();
     expect(urls.serialize(navigateByUrl.mock.calls[0][0] as UrlTree)).toContain('select=node-edit');
+  });
+
+  /** A loaded quiz with unsaved edits whose save reports back as the real composer does. */
+  function editedQuiz(): ReturnType<typeof vi.fn> {
+    const save = vi.fn(() => page.onContentSaved());
+    Object.defineProperty(page, 'composer', {
+      value: signal({
+        editLoad: signal('ready'),
+        selected: signal([{}]),
+        contentProblem: signal(null),
+        totalLabel: signal('100'),
+        hasUnsavedComposition: () => true,
+        save,
+      }),
+    });
+    return save;
+  }
+
+  it('saves an edited quiz without opening the general rules', async () => {
+    const save = editedQuiz();
+    page.submit();
+    await settle();
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(updateChallenge).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledWith(CREATED.id);
+    expect(urls.serialize(navigateByUrl.mock.calls[0][0] as UrlTree)).toContain('select=node-edit');
+  });
+
+  it('saves an edited quiz after the general rules too', async () => {
+    const save = editedQuiz();
+    page.setRuleScope('challenge');
+    page.form.retries.set('3');
+    page.submit();
+    await settle();
+    expect(updateChallenge).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith(CREATED.id);
   });
 
   it('updates the challenge when its rules changed', async () => {
@@ -2204,6 +2245,32 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     page.form.settings.update(settings => ({ ...settings, itemsAllowed: false }));
     expect(page.reviewItems()).toEqual([]);
+  });
+
+  it('names a new node once, in the page title, and not again in the review banner', () => {
+    page.form.title.set('Recursión');
+
+    expect(page.pageTitle()).toBe('Recursión');
+    expect(page.reviewShowsName()).toBe(false);
+  });
+
+  it('tells the grading rules of a new challenge, and leaves an existing one to its scope list', () => {
+    page.form.retries.set('2');
+    page.form.settings.update(settings => ({
+      ...settings,
+      countedAttempt: 'LAST',
+      latePolicy: 'REJECT',
+    }));
+    const labels = (): string[] => page.reviewChallenge().map(item => item.label);
+
+    expect(labels()).toEqual(
+      expect.arrayContaining(['Corrección', 'Intento que cuenta', 'Entregas tardías']),
+    );
+    // The store items keep the last row, across the whole card.
+    expect(labels().at(-1)).toBe('Ítems de la tienda');
+
+    page.source.set('existing');
+    expect(labels()).not.toContain('Corrección');
   });
 
   it('does not let the node open before the page was opened, to the minute', () => {
@@ -3812,6 +3879,21 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     fixture.detectChanges();
     expect(host().querySelector('.cn-grid-review')).not.toBeNull();
     expect(host().querySelector('.cn-wizard')?.classList.contains('is-fit')).toBe(false);
+  });
+
+  it('reviews without edit buttons: the steps beside the title are the way back', () => {
+    reachQuizContent();
+    page.step.set('review');
+    fixture.detectChanges();
+
+    const labels = [
+      ...host().querySelectorAll('.cn-banner generic-button, .cn-grid-review generic-button'),
+    ].map(button => button.textContent?.trim());
+    expect(labels).toEqual([]);
+    expect(host().querySelector('.cn-banner-content generic-badge')?.textContent?.trim()).toBe(
+      page.reviewContent().label,
+    );
+    expect(host().querySelectorAll('.cn-steps button').length).toBe(page.steps().length);
   });
 });
 

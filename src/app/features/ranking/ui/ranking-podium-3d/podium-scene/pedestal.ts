@@ -8,7 +8,7 @@ export interface Pedestal {
   /** Distance from the axis to the front face, where the name hangs. */
   front: number;
   /** An empty step keeps its pedestal, with a dull plate. */
-  setOccupied(occupied: boolean): void;
+  setOccupied(occupied: boolean, accent?: number): void;
   /** Slow shine of the medal plate; 0 leaves it at rest. */
   pulse(clock: number): void;
 }
@@ -73,9 +73,9 @@ export function buildPedestal(height: number, medalColor: number): Pedestal {
     group,
     top: height + 0.015,
     front: HALF_DEPTH + FOOT_OVERHANG + 0.08,
-    setOccupied: occupied => {
-      plate.color.setHex(occupied ? medalColor : 0x8c8a86);
-      plate.emissive.setHex(occupied ? medalColor : 0x000000);
+    setOccupied: (occupied, accent = medalColor) => {
+      plate.color.setHex(occupied ? accent : 0x8c8a86);
+      plate.emissive.setHex(occupied ? accent : 0x000000);
     },
     pulse: clock => {
       plate.emissiveIntensity = 0.03 + (clock ? 0.015 * Math.sin(clock * 1.6) : 0);

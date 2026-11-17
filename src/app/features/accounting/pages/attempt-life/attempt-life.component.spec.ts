@@ -253,4 +253,31 @@ describe('AttemptLifeComponent', () => {
     expect(text()).not.toContain('Perdiste 1 vida');
     expect(text()).toContain('No pudimos revisar si el intento te costó una vida');
   });
+
+  it('uses accountNow when provided without requesting /accounts/me', () => {
+    fixture.componentRef.setInput('summary', true);
+    fixture.componentRef.setInput('lifeOutcome', {
+      kind: 'confirmed',
+      attemptId: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      outcome: 'no-loss',
+      lifeDelta: 0,
+      reason: 'NO_HOLD',
+      resultRevision: 1,
+      confirmedAt: null,
+    });
+    fixture.componentRef.setInput('accountNow', {
+      observedAt: '2026-10-30T07:45:54Z',
+      currentLives: 4,
+      reservedLives: 0,
+      maxLives: 5,
+      totalBalance: 120,
+    });
+    render(true);
+
+    http.expectNone('/api/accounting/courses/c-1/accounts/me');
+    http.expectNone(req => req.url === LIFE_OUTCOME_URL);
+    expect(host().querySelector('.life-value')?.textContent?.trim()).toBe('4 / 5');
+    expect(text()).toContain('No perdiste vidas');
+  });
 });

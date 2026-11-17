@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -459,6 +459,69 @@ describe('SectionResourcesContainerComponent', () => {
       // A one-off action: a failure is the global toast.
       expect(service.deleteContent).toHaveBeenCalledWith(FILE_CONTENT.id);
       expect(service.contentsResource.reload).toHaveBeenCalled();
+    });
+  });
+
+  describe('with the contents shared by the overview page', () => {
+    const OTHER_CONTENT: CourseContent = { ...FILE_CONTENT, id: 'content-2', title: 'Otra.pdf' };
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('contentsBySection', new Map([['section-1', [OTHER_CONTENT]]]));
+      fixture.componentRef.setInput('editNodes', true);
+      fixture.detectChanges();
+    });
+
+    it('lists the shared contents and leaves its own read idle', () => {
+      // An idle read: the stub's resource answers with FILE_CONTENT, the page's with OTHER_CONTENT.
+      expect(service.cohortIdSignal?.()).toBeUndefined();
+      expect(fixture.componentInstance.contents().map(content => content.id)).toEqual([
+        OTHER_CONTENT.id,
+      ]);
+    });
+
+    it('asks the page to read them again after deleting a material', () => {
+      const changed = vi.fn();
+      fixture.componentInstance.contentsChanged.subscribe(changed);
+
+      fixture.componentInstance.removeResource(OTHER_CONTENT.id);
+
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect(service.contentsResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('asks the page to read them again after publishing a repository', () => {
+      const changed = vi.fn();
+      fixture.componentInstance.contentsChanged.subscribe(changed);
+
+      fixture.componentInstance.onRepositoryFinished();
+
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect(service.contentsResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('shows the files as loading while the shared read has not answered', () => {
+      fixture.componentRef.setInput('contentsBySection', null);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.contents()).toEqual([]);
+      expect(service.cohortIdSignal?.()).toBeUndefined();
+    });
+
+    it('reads its own files when the page has none to share (its read failed)', () => {
+      fixture.componentRef.setInput('contentsBySection', undefined);
+      fixture.detectChanges();
+
+      expect(service.cohortIdSignal?.()).toBe('cohort-1');
+      expect(fixture.componentInstance.contents().map(content => content.id)).toEqual([
+        FILE_CONTENT.id,
+      ]);
+    });
+
+    it('keeps reading the whole course for a unit of a roadmap of its own', () => {
+      fixture.componentRef.setInput('roadmapOnly', true);
+      fixture.detectChanges();
+
+      expect(service.cohortIdSignal?.()).toBe('cohort-1');
     });
   });
 
@@ -1575,6 +1638,53 @@ describe('SectionResourcesContainerComponent · counted attempt of the viewer', 
     fixture.detectChanges();
 
     expect(countedAttempt).not.toHaveBeenCalled();
+  });
+
+  it('asks again once a read finished, so the badge shows a new attempt', () => {
+    mount();
+    countedAttempt.mockClear();
+
+    // The progress read after an attempt brings a new object and re-runs the effect.
+    progress.set({
+      nodes: [
+        { nodeId: 'a', status: 'enabled' },
+        { nodeId: 'b', status: 'enabled' },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(countedAttempt).toHaveBeenCalledWith('cohort-1', 'a', 'challenge-a', { quiet: true });
+    expect(countedAttempt).toHaveBeenCalledWith('cohort-1', 'b', 'challenge-b', { quiet: true });
+  });
+
+  it('does not repeat a read that is still in flight', () => {
+    countedAttempt.mockReturnValue(new Subject<typeof counted>());
+    mount();
+    expect(countedAttempt).toHaveBeenCalledTimes(2);
+    countedAttempt.mockClear();
+
+    progress.set({
+      nodes: [
+        { nodeId: 'a', status: 'enabled' },
+        { nodeId: 'b', status: 'enabled' },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(countedAttempt).not.toHaveBeenCalled();
+  });
+
+  it('drops the badges of the previous course and reads the new one', () => {
+    mount();
+    expect(fixture.componentInstance.countedAttempts().size).toBe(2);
+    const pending = new Subject<typeof counted>();
+    countedAttempt.mockReturnValue(pending);
+
+    fixture.componentRef.setInput('courseCohortId', 'cohort-2');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.countedAttempts().size).toBe(0);
+    expect(countedAttempt).toHaveBeenCalledWith('cohort-2', 'a', 'challenge-a', { quiet: true });
   });
 
   it('reads a new challenge linked to a node whose previous challenge was refused', () => {

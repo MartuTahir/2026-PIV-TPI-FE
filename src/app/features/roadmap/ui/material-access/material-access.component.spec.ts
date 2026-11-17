@@ -145,14 +145,43 @@ describe('MaterialAccessComponent', () => {
     expect(root.querySelector('a[download]')?.textContent).toContain('Descargar material');
   });
 
-  it('opens a LINK in a new tab', async () => {
+  it('opens a linked external resource from Courses when the node has no signed URL', async () => {
+    const linkUrl = 'https://angular.dev/overview';
     const { fixture, root } = setup(
-      { ...PUBLISHED, type: 'LINK' },
-      { ...BASE_CONTENT, type: 'LINK', externalUrl: PUBLISHED.accessUrl ?? null },
+      { contentId: 'c-1', status: 'published' },
+      { ...BASE_CONTENT, type: 'LINK', title: 'Lectura QA', externalUrl: linkUrl },
     );
     await settle(fixture);
     expect(viewButton(root)).toBeNull();
-    expect(root.querySelector('a[target="_blank"]')?.textContent).toContain('Abrir material');
+    const link = root.querySelector<HTMLAnchorElement>('a[target="_blank"]');
+    expect(link?.textContent).toContain('Abrir material');
+    expect(link?.href).toBe(linkUrl);
+    expect(root.textContent).toContain('Lectura QA');
+    expect(root.textContent).toContain('Enlace');
+  });
+
+  it('does not expose the external URL of a private GitHub repository as a fallback', () => {
+    const privateUrl = 'https://github.com/course/private-repository';
+    const { root } = setup(
+      { contentId: 'c-1', status: 'published' },
+      {
+        ...BASE_CONTENT,
+        type: 'GITHUB_REPO',
+        externalUrl: privateUrl,
+        repository: {
+          owner: 'course',
+          name: 'private-repository',
+          ref: 'main',
+          commitSha: 'abc123',
+          description: null,
+          treeTruncated: false,
+          visibility: 'PRIVATE',
+        },
+      },
+    );
+
+    expect(root.querySelector('a')).toBeNull();
+    expect(root.textContent).toContain('no disponible por ahora');
   });
 
   it('falls back to the URL extension when Courses metadata is unavailable', async () => {

@@ -20,6 +20,7 @@ import { meWithRole } from '../../../../../../testing/me-with-role.testing';
 import { BackofficeStatusService } from '../../../07-admin-dashboard-shell/data-access/backoffice-status.service';
 import { KpiDashboardService } from '../../../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import { ManualNoticeDrawerComponent } from '../../ui/manual-notice-drawer/manual-notice-drawer.component';
+import { withoutCourseInsights } from '../course-insights/course-insights.testing';
 import { TeacherPanelPageComponent } from './teacher-panel-page.component';
 
 const AGGREGATE = 'backoffice.org-reports.read';
@@ -86,6 +87,8 @@ describe('TeacherPanelPageComponent · what each permission opens', () => {
         },
       ],
     });
+    // What each permission opens in the student panel: the report engine blocks have their own specs.
+    withoutCourseInsights();
     TestBed.inject(TokenStoreService).setFromMe({
       ...meWithRole(role),
       organizationId: 'org-tup',

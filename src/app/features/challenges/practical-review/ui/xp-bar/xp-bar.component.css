@@ -13,6 +13,11 @@
   gap: var(--space-2);
 }
 
+.bar-block.is-alternating {
+  /* Room under the bar for the labels that take their turn below it. */
+  padding-block-end: 2.75rem;
+}
+
 .bar-labels {
   display: flex;
   flex-wrap: wrap;
@@ -109,32 +114,18 @@
   );
 }
 
+/* The segment paints as far as the shared clock says (--reveal, 0 to 1), left to right. */
 .bar-fill.is-animated .segment {
-  animation: segment-in 800ms ease-out both;
-  animation-delay: calc(var(--segment-index, 0) * 900ms);
+  clip-path: inset(0 calc((1 - var(--reveal, 1)) * 100%) 0 0 round 9999px);
 }
 
 .bar:has(.segment.is-active) .segment:not(.is-active) {
   opacity: 0.55;
 }
 
-@keyframes segment-in {
-  from {
-    clip-path: inset(0 100% 0 0 round 9999px);
-  }
-
-  to {
-    clip-path: inset(0 0 0 0 round 9999px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .segment {
     transition: none;
-  }
-
-  .bar-fill.is-animated .segment {
-    animation: none;
   }
 }
 
@@ -142,11 +133,16 @@
   position: absolute;
   z-index: 3;
   inset-block-end: calc(100% + var(--space-2));
-  inset-inline-start: clamp(8%, var(--xp-label-left, 50%), 92%);
+  inset-inline-start: var(--label-anchor);
   width: max-content;
   max-width: min(20rem, 100%);
   margin: 0;
-  transform: translateX(-50%);
+
+  /* Hangs from its own point at the same share of its width as the segment is of the bar, so it
+     stays inside the bar at both ends and its arrow still lands on the segment. */
+  --label-anchor: var(--xp-label-left, 50%);
+
+  transform: translateX(calc(-1 * var(--label-anchor)));
 }
 
 .bar-active-trigger,
@@ -169,7 +165,7 @@
 .bar-active-static::after {
   position: absolute;
   inset-block-end: -0.35rem;
-  inset-inline-start: 50%;
+  inset-inline-start: var(--label-anchor);
   width: 0.6rem;
   height: 0.6rem;
   background: var(--tpi-surface);
@@ -179,9 +175,23 @@
   transform: translateX(-50%) rotate(45deg);
 }
 
+/* The turn below: the label hangs under the bar and its arrow points up at the segment. */
+.bar-active.is-below {
+  inset-block: calc(100% + var(--space-2)) auto;
+}
+
+.bar-active.is-below .bar-active-trigger::after,
+.bar-active.is-below .bar-active-static::after {
+  inset-block: -0.35rem auto;
+  border-block-end: 0;
+  border-block-start: 1px solid var(--segment-color, var(--tpi-primary));
+  border-inline-end: 0;
+  border-inline-start: 1px solid var(--segment-color, var(--tpi-primary));
+}
+
 @media (width <= 40rem) {
   .bar-active {
-    inset-inline-start: 50%;
+    --label-anchor: 50%;
   }
 }
 

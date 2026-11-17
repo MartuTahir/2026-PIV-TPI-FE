@@ -57,6 +57,9 @@ const LAYOUT: Record<Tier, TierLayout> = {
 };
 
 const TIERS: Tier[] = ['gold', 'silver', 'bronze'];
+const NEARBY_HEIGHT = 1.4;
+const NEARBY_ACCENT = 0x8697a5;
+const NEARBY_OWN_ACCENT = 0x3996c9;
 
 /** Where the pedestals stand along the stage, gold first. */
 export const PEDESTAL_X = TIERS.map(tier => LAYOUT[tier].x);
@@ -92,6 +95,7 @@ export class PodiumStage {
   private readonly fallbacks = new Set<Tier>();
   private texts: PodiumStageTexts = { xp: 'XP', score: '', empty: '' };
   private lastSteps: readonly RankingPodiumStageStep[] = [];
+  private nearby = false;
 
   constructor() {
     for (const tier of TIERS) {
@@ -114,12 +118,23 @@ export class PodiumStage {
   /** Draws the steps the page gives: figure and number only where somebody holds the place. */
   update(steps: readonly RankingPodiumStageStep[]): void {
     this.lastSteps = steps;
+    this.nearby = steps.some(step => step.variant === 'nearby');
     for (const tier of TIERS) {
       const own = this.steps.get(tier);
       if (!own) continue;
       const data = steps.find(step => step.tier === tier);
       own.occupied = !!data?.label;
-      own.pedestal.setOccupied(own.occupied);
+      const accent = this.nearby
+        ? data?.isMe
+          ? NEARBY_OWN_ACCENT
+          : NEARBY_ACCENT
+        : own.layout.medalColor;
+      const heightScale = this.nearby ? NEARBY_HEIGHT / own.layout.height : 1;
+      own.group.position.z = this.nearby ? 0 : tier === 'gold' ? 0.85 : -0.25;
+      own.pedestal.group.scale.y = heightScale;
+      own.operator.group.position.y = own.pedestal.top * heightScale;
+      own.plaque.group.position.y = own.layout.height * 0.51 * heightScale;
+      own.pedestal.setOccupied(own.occupied, accent);
       own.plaque.setContent(
         data?.label
           ? {
@@ -130,6 +145,7 @@ export class PodiumStage {
             }
           : null,
         this.texts.empty,
+        accent,
       );
     }
     this.placeFigures();
@@ -188,13 +204,14 @@ export class PodiumStage {
       const { layout, pedestal, operator } = step;
       const rise = easeOutCubic(progress(seconds, layout.rise));
       step.group.visible = seconds >= layout.rise[0];
-      step.group.position.y = -(layout.height + 0.25) * (1 - rise);
+      const heightScale = this.nearby ? NEARBY_HEIGHT / layout.height : 1;
+      step.group.position.y = -(layout.height * heightScale + 0.25) * (1 - rise);
 
       const appear = easeOutBack(progress(seconds, layout.appear));
       operator.group.visible = step.occupied && seconds >= layout.appear[0];
-      const scale = layout.scale * (0.001 + 0.999 * appear);
+      const scale = (this.nearby ? 1 : layout.scale) * (0.001 + 0.999 * appear);
       operator.group.scale.setScalar(scale);
-      operator.group.position.y = pedestal.top;
+      operator.group.position.y = pedestal.top * heightScale;
       pedestal.pulse(sway ? clock : 0);
       if (sway && appear >= 1) {
         const phase = clock * 1.4 + index;
