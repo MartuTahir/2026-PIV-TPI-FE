@@ -181,7 +181,7 @@ describe('LlmFunctionPageComponent', () => {
   });
 
   it('tells a course without its own exception apart from a failed history', async () => {
-    const missing = resource([]);
+    const missing = failedResource();
     // The interceptor turns the 404 into an ApiError, as in the live page.
     missing.error.set(
       new ApiError(
@@ -189,7 +189,9 @@ describe('LlmFunctionPageComponent', () => {
         null,
       ),
     );
-    models.policyHistoryResource.mockReturnValueOnce(resource([])).mockReturnValueOnce(missing);
+    models.policyHistoryResource
+      .mockReturnValueOnce(resource([]))
+      .mockReturnValueOnce(missing as never);
     const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=history');
     const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
     page.historyCourseId.set('a1');
