@@ -481,6 +481,27 @@ describe('HelpManualsPageComponent', () => {
       expect(ids).toContain('downloadMarkdown');
     });
 
+    it('links the unavailable preview reason and exposes it to keyboard focus', () => {
+      manualsValue([markdownManual('STUDENT'), markdownManual('PROFESSOR')]);
+      const tooltips = root().querySelectorAll<HTMLElement>('generic-tooltip.preview-disabled');
+      expect(tooltips.length).toBe(2);
+      const ids = Array.from(tooltips, tooltip => {
+        const button = tooltip.querySelector('button')!;
+        const id = button.getAttribute('aria-describedby')!;
+        expect(tooltip.tabIndex).toBe(0);
+        expect(tooltip.getAttribute('aria-describedby')).toBe(id);
+        expect(document.getElementById(id)?.textContent).toContain('No hay vista previa');
+        return id;
+      });
+      expect(ids[0]).not.toBe(ids[1]);
+      tooltips[0].focus();
+      expect(document.activeElement).toBe(tooltips[0]);
+      fixture.detectChanges();
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(
+        'No hay vista previa',
+      );
+    });
+
     it('un manual PDF sigue mostrando Vista previa, sin reporte ni Descargar Markdown', () => {
       manualsValue([sampleManual('STUDENT')]);
       const labels = Array.from(root().querySelectorAll('generic-button')).map(b =>

@@ -192,8 +192,23 @@
         </generic-button>
       } @else {
         <!-- No preview for this format: the button stays, disabled, and the tooltip says why. -->
-        <generic-tooltip class="preview-disabled" [text]="previewUnavailableText(row)">
-          <generic-button variant="secondary" [disabled]="true">
+        <span class="visually-hidden" [id]="'preview-reason-' + row['audience']">
+          {{ previewUnavailableText(row) }}
+        </span>
+        <generic-tooltip
+          class="preview-disabled"
+          tabindex="0"
+          role="group"
+          [attr.aria-label]="'organization.helpManuals.actions.preview' | t"
+          [attr.aria-describedby]="'preview-reason-' + row['audience']"
+          [text]="previewUnavailableText(row)"
+          [describe]="false"
+        >
+          <generic-button
+            variant="secondary"
+            [disabled]="true"
+            [ariaDescribedBy]="'preview-reason-' + row['audience']"
+          >
             {{ 'organization.helpManuals.actions.preview' | t }}
           </generic-button>
         </generic-tooltip>
