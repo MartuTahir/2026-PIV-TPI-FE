@@ -91,6 +91,8 @@ export class NotebookChatComponent {
   readonly historyOpen = input(false);
   readonly conversationBusy = input(false);
   readonly conversationFailed = input(false);
+  /** Ids of the summaries saved as notes in this visit, so their button says so. */
+  readonly savedSummaries = input<ReadonlySet<string>>(new Set());
   readonly draft = model('');
 
   readonly send = output<void>();
@@ -101,6 +103,14 @@ export class NotebookChatComponent {
   readonly newConversation = output<void>();
   readonly renameConversation = output<void>();
   readonly deleteConversation = output<void>();
+  /** Cancels the question already sent and still being answered. */
+  readonly cancelQuestion = output<void>();
+  /** Deletes the messages of the conversation on screen. */
+  readonly clearChat = output<void>();
+  /** Saves a summary of the agent as an own note. */
+  readonly saveSummary = output<AgentChatMessage>();
+  /** Opens the tutor profile of the conversation on screen. */
+  readonly openProfile = output<void>();
 
   protected readonly maxLength = AGENT_CHAT_MAX_LENGTH;
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');

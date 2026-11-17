@@ -25,7 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { errorStatus } from '../../../../core/http/user-error-message';
+import { errorCode, errorStatus, userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -42,9 +42,11 @@ import {
   NotebookConversation,
   NotebookNote,
   NotebookNoteRequest,
+  NotebookProfileInput,
   NotebookSource,
   isProcessing,
 } from '../../data-access/notebook.models';
+import { AgentChatMessage } from '../../data-access/agent-chat.models';
 import { notebookAddFailure, notebookFailure } from '../../ui/course-notebook/notebook.state';
 import {
   NotebookAddSourceModalComponent,
@@ -60,6 +62,7 @@ import {
   NotebookHistoryRequest,
 } from '../../ui/course-notebook/notebook-history/notebook-history.component';
 import { NotebookNoteModalComponent } from '../../ui/course-notebook/notebook-note-modal/notebook-note-modal.component';
+import { NotebookProfileFormComponent } from '../../ui/course-notebook/notebook-profile-form/notebook-profile-form.component';
 import {
   forgetNotebookSelection,
   loadNotebookSelection,
@@ -124,6 +127,7 @@ export function addPayload(request: NotebookNewFile | NotebookNewLink): string {
     NotebookChatComponent,
     NotebookHistoryComponent,
     NotebookNoteModalComponent,
+    NotebookProfileFormComponent,
     NotebookSourceEditModalComponent,
     NotebookSourcesPanelComponent,
     TPipe,
@@ -166,6 +170,22 @@ export class CourseNotebookPageComponent {
     () => this.conversationId() || undefined,
   );
   protected readonly conversationsRef = this.service.conversations(this.requestCohortId);
+  /** The tutor profile in force in the conversation on screen. */
+  protected readonly profileRef = this.service.profile(
+    this.requestCohortId,
+    () => this.conversationId() || undefined,
+  );
+
+  // Tutor profile drawer.
+  protected readonly profileOpen = signal(false);
+  protected readonly profileBusy = signal(false);
+  protected readonly profileError = signal<string | null>(null);
+  protected readonly optionLabel = (field: string, value: string): string =>
+    this.i18n.t(`courses.notebook.profile.${field}.${value}`);
+
+  // Clearing the chat and saving summaries.
+  protected readonly clearOpen = signal(false);
+  protected readonly savedSummaries = signal<ReadonlySet<string>>(new Set());
 
   protected readonly conversations = computed<readonly NotebookConversation[]>(() =>
     this.conversationsRef.hasValue() ? (this.conversationsRef.value() ?? []) : [],
@@ -748,4 +768,101 @@ export class CourseNotebookPageComponent {
   }
 
   protected readonly isProcessing = isProcessing;
+
+  // ---- Cancelling, clearing and saving summaries -----------------------------------------
+
+  /**
+   * Cancels the question already sent: the answer is dropped and the question goes back to the
+   * quota. A turn that had just finished (409) comes back with the history.
+   */
+  protected cancelQuestion(): void {
+    const pending = this.state.cancel();
+    if (!pending) return;
+    this.inFlight?.unsubscribe();
+    this.inFlight = null;
+    this.service
+      .cancelQuestion(this.cohortId(), pending.key)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.info.reload(),
+        error: (error: unknown) => {
+          if (errorCode(error) === 'LLM_NOTEBOOK_TURN_ALREADY_COMPLETED')
+            this.state.failure.set(null);
+          this.history.reload();
+        },
+      });
+  }
+
+  /** Deletes the messages of the conversation on screen, once confirmed. */
+  protected confirmClearChat(): void {
+    this.service
+      .clearChat(this.cohortId(), this.conversationId() || undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.state.leaveConversation();
+          this.history.reload();
+        },
+        error: () => this.conversationFailed.set(true),
+      });
+  }
+
+  /** Saves a summary of the agent as an own note; it shows in the sources once it is read. */
+  protected saveSummary(message: AgentChatMessage): void {
+    this.sourceActionFailed.set(false);
+    this.service
+      .saveSummaryAsNote(this.cohortId(), message.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.savedSummaries.update(ids => new Set([...ids, message.id]));
+          this.sourcesRef.reload();
+        },
+        error: () => this.sourceActionFailed.set(true),
+      });
+  }
+
+  // ---- Tutor profile ---------------------------------------------------------------------
+
+  protected openProfile(): void {
+    this.profileError.set(null);
+    this.profileOpen.set(true);
+  }
+
+  protected saveProfile(input: NotebookProfileInput): void {
+    this.profileBusy.set(true);
+    this.profileError.set(null);
+    this.service
+      .saveProfile(this.cohortId(), input, this.conversationId() || undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: profile => {
+          this.profileBusy.set(false);
+          this.profileRef.set(profile);
+          this.profileOpen.set(false);
+        },
+        error: (error: unknown) => {
+          this.profileBusy.set(false);
+          this.profileError.set(userErrorMessage(error, this.i18n));
+        },
+      });
+  }
+
+  protected resetProfile(): void {
+    this.profileBusy.set(true);
+    this.profileError.set(null);
+    this.service
+      .resetProfile(this.cohortId(), this.conversationId() || undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.profileBusy.set(false);
+          this.profileRef.reload();
+        },
+        error: (error: unknown) => {
+          this.profileBusy.set(false);
+          this.profileError.set(userErrorMessage(error, this.i18n));
+        },
+      });
+  }
 }

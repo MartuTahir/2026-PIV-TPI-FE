@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { NotebookService } from './notebook.service';
+import { NotebookService, notebookTraceHeaders } from './notebook.service';
 
 interface Call {
   method: string;
@@ -78,7 +78,7 @@ describe('NotebookService', () => {
     const call = http.calls[0];
     expect(call.url).toBe('/llm/courses/c1/agent/notebook/sources/files');
     expect((call.body as FormData).get('file')).toBeInstanceOf(File);
-    expect(call.options?.headers).toEqual({ 'Idempotency-Key': 'key-1' });
+    expect(call.options?.headers).toEqual(expect.objectContaining({ 'Idempotency-Key': 'key-1' }));
     expect(call.options!.context!.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
@@ -88,7 +88,9 @@ describe('NotebookService', () => {
 
     expect(http.calls[0].url).toBe('/llm/courses/c1/agent/notebook/sources/links');
     expect(http.calls[0].body).toEqual({ url: 'https://youtu.be/abc' });
-    expect(http.calls[0].options?.headers).toEqual({ 'Idempotency-Key': 'key-2' });
+    expect(http.calls[0].options?.headers).toEqual(
+      expect.objectContaining({ 'Idempotency-Key': 'key-2' }),
+    );
   });
 
   it('changes, retries and removes an own source quietly', () => {
@@ -129,7 +131,9 @@ describe('NotebookService', () => {
       documentIds: ['d1'],
       ownSourceIds: ['o1'],
     });
-    expect(http.calls[0].options?.headers).toEqual({ 'Idempotency-Key': 'key-3' });
+    expect(http.calls[0].options?.headers).toEqual(
+      expect.objectContaining({ 'Idempotency-Key': 'key-3' }),
+    );
     expect(http.calls[1].body).toEqual({ text: 'Hola' });
   });
 
@@ -177,5 +181,55 @@ describe('NotebookService', () => {
       { method: 'PUT', url: `${base}/n%201`, body: note },
     ]);
     expect(http.calls.every(call => call.options?.context?.get(SKIP_ERROR_TOAST))).toBe(true);
+  });
+
+  it('sends the trace headers on every call, fresh each time', () => {
+    const { http, service } = setup();
+    service.remove('c1', 's1').subscribe();
+    service.remove('c1', 's1').subscribe();
+    const [first, second] = http.calls.map(c => c.options?.headers as Record<string, string>);
+    expect(first['traceparent']).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
+    expect(first['X-Request-Id']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second['traceparent']).not.toBe(first['traceparent']);
+    expect(notebookTraceHeaders({ 'Idempotency-Key': 'k' })['Idempotency-Key']).toBe('k');
+  });
+
+  it('cancels a question by its key, clears a chat and saves a summary, quietly', () => {
+    const { http, service } = setup();
+    service.cancelQuestion('c1', 'key 1').subscribe();
+    service.clearChat('c1', 'k1').subscribe();
+    service.clearChat('c1').subscribe();
+    service.saveSummaryAsNote('c1', 'm1').subscribe();
+
+    expect(http.calls.map(c => `${c.method} ${c.url}`)).toEqual([
+      'POST /llm/courses/c1/agent/notebook/questions/key%201/cancel',
+      'DELETE /llm/courses/c1/agent/notebook/messages',
+      'DELETE /llm/courses/c1/agent/notebook/messages',
+      'POST /llm/courses/c1/agent/notebook/messages/m1/save-as-note',
+    ]);
+    expect(http.calls[1].options?.params).toEqual({ conversation_id: 'k1' });
+    expect(http.calls[2].options?.params).toBeUndefined();
+    expect(http.calls.every(c => c.options?.context?.get(SKIP_ERROR_TOAST))).toBe(true);
+  });
+
+  it('reads, saves and resets the default profile or the one of a conversation', () => {
+    const { http, service } = setup();
+    const conversation = signal<string | undefined>(undefined);
+    service.profile(() => 'c1', conversation);
+    expect((http.requestFn?.() as HttpResourceRequest).url).toBe(
+      '/llm/courses/c1/agent/notebook/profile',
+    );
+    conversation.set('k1');
+    expect((http.requestFn?.() as HttpResourceRequest).url).toBe(
+      '/llm/courses/c1/agent/notebook/conversations/k1/profile',
+    );
+
+    service.saveProfile('c1', { tone: 'formal', saveAsDefault: true }, 'k1').subscribe();
+    service.resetProfile('c1').subscribe();
+    expect(http.calls.map(c => `${c.method} ${c.url}`)).toEqual([
+      'PUT /llm/courses/c1/agent/notebook/conversations/k1/profile',
+      'DELETE /llm/courses/c1/agent/notebook/profile',
+    ]);
+    expect(http.calls[0].body).toEqual({ tone: 'formal', saveAsDefault: true });
   });
 });

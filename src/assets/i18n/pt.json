@@ -604,7 +604,10 @@
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Uma seção não pode exigir a seção que a contém nem uma de suas subseções.",
       "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "Você retirou sua oferta e não pode mais dar lances nesta subasta.",
       "MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS": "Ainda estamos processando uma operação com a sua oferta. Tente novamente em alguns instantes.",
-      "LLM_MODEL_NOT_ASSIGNED": "Sua organização não tem IA configurada para esta função. Peça a um administrador que cadastre a chave de um provedor e escolha um modelo."
+      "LLM_MODEL_NOT_ASSIGNED": "Sua organização não tem IA configurada para esta função. Peça a um administrador que cadastre a chave de um provedor e escolha um modelo.",
+      "LLM_NOTEBOOK_TURN_ALREADY_COMPLETED": "A pergunta já tinha resposta e não pôde ser cancelada.",
+      "LLM_NOTEBOOK_TURN_CANCELLED": "Essa pergunta foi cancelada. Envie-a novamente.",
+      "LLM_AGENT_GUARDRAIL_BLOCKED": "O nome ou as indicações não podem ser usados. Reescreva-os sem mudar as regras do agente."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -24824,7 +24827,13 @@
         "history": "Histórico ({{ count }})",
         "rename": "Renomear conversa",
         "queued": "Será enviada em alguns segundos.",
-        "undo": "Desfazer"
+        "undo": "Desfazer",
+        "profile": "Professor",
+        "clear": "Limpar chat",
+        "saveSummary": "Salvar como nota",
+        "summarySaved": "Salva nas suas fontes",
+        "cancel": "Cancelar pergunta",
+        "cancelled": "Você cancelou a pergunta. Ela não foi descontada da sua cota."
       },
       "add": {
         "title": "Adicionar fonte",
@@ -24874,7 +24883,11 @@
         "conversationTitle": "Apagar “{{ name }}”?",
         "conversationMessage": "As mensagens dela também são apagadas. Isso não pode ser desfeito.",
         "confirm": "Apagar",
-        "cancel": "Cancelar"
+        "cancel": "Cancelar",
+        "clearTitle": "Limpar o chat?",
+        "clearMessage": "As mensagens desta conversa são excluídas. As perguntas usadas hoje não são devolvidas.",
+        "clearDefaultMessage": "Suas mensagens são excluídas, também as da bolha do agente. As perguntas usadas hoje não são devolvidas.",
+        "clearConfirm": "Limpar"
       },
       "history": {
         "title": "Histórico",
@@ -24931,6 +24944,52 @@
         "limit": "Limite de caracteres atingido",
         "nearLimit": "Você está perto do limite de caracteres",
         "tooLong": "A nota passa de {{ max }} caracteres."
+      },
+      "profile": {
+        "title": "Como o agente explica",
+        "close": "Fechar",
+        "loading": "Carregando o perfil…",
+        "loadError": "Não foi possível carregar o perfil.",
+        "save": "Salvar",
+        "saving": "Salvando…",
+        "source": {
+          "conversation": "Este perfil é desta conversa.",
+          "default": "Este é seu perfil padrão no curso.",
+          "system": "Você está usando o perfil do sistema."
+        },
+        "displayName": "Nome do professor",
+        "displayNameHint": "Opcional. Letras, números, espaços e . ' -",
+        "displayNameInvalid": "Use apenas letras, números, espaços e . ' -",
+        "tone": {
+          "label": "Tom",
+          "friendly": "Amigável",
+          "formal": "Formal",
+          "encouraging": "Motivador",
+          "direct": "Direto"
+        },
+        "teachingStyle": {
+          "label": "Forma de explicar",
+          "step_by_step": "Passo a passo",
+          "examples": "Com exemplos",
+          "analogies": "Com analogias",
+          "socratic": "Com perguntas (socrático)"
+        },
+        "depth": {
+          "label": "Profundidade",
+          "basic": "Básica",
+          "intermediate": "Intermediária",
+          "advanced": "Avançada"
+        },
+        "answerLength": {
+          "label": "Tamanho das respostas",
+          "brief": "Breves",
+          "normal": "Normais"
+        },
+        "instructions": "Indicações",
+        "instructionsHint": "Opcional. Como você prefere que ele explique; não mudam as regras do agente.",
+        "saveAsDefault": "Usar também como meu perfil padrão",
+        "resetConversation": "Voltar ao padrão",
+        "reset": "Voltar ao perfil do sistema"
       }
     }
   },

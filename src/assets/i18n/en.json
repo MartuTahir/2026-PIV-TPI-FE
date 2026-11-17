@@ -604,7 +604,10 @@
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections.",
       "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction.",
       "MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS": "We are still processing an operation with your bid. Try again in a few moments.",
-      "LLM_MODEL_NOT_ASSIGNED": "Your organization has no AI configured for this feature. Ask an administrator to add a provider key and choose a model."
+      "LLM_MODEL_NOT_ASSIGNED": "Your organization has no AI configured for this feature. Ask an administrator to add a provider key and choose a model.",
+      "LLM_NOTEBOOK_TURN_ALREADY_COMPLETED": "The question already had an answer and could not be cancelled.",
+      "LLM_NOTEBOOK_TURN_CANCELLED": "That question was cancelled. Send it again.",
+      "LLM_AGENT_GUARDRAIL_BLOCKED": "The name or the instructions cannot be used. Rewrite them without changing the agent's rules."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -24824,7 +24827,13 @@
         "history": "History ({{ count }})",
         "rename": "Rename conversation",
         "queued": "Sending in a few seconds.",
-        "undo": "Undo"
+        "undo": "Undo",
+        "profile": "Tutor",
+        "clear": "Clear chat",
+        "saveSummary": "Save as a note",
+        "summarySaved": "Saved in your sources",
+        "cancel": "Cancel question",
+        "cancelled": "You cancelled the question. It was not taken from your quota."
       },
       "add": {
         "title": "Add source",
@@ -24874,7 +24883,11 @@
         "conversationTitle": "Delete “{{ name }}”?",
         "conversationMessage": "Its messages are deleted too. This cannot be undone.",
         "confirm": "Delete",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "clearTitle": "Clear the chat?",
+        "clearMessage": "The messages of this conversation are deleted. Questions used today are not given back.",
+        "clearDefaultMessage": "Its messages are deleted, also those of the agent bubble. Questions used today are not given back.",
+        "clearConfirm": "Clear"
       },
       "history": {
         "title": "History",
@@ -24931,6 +24944,52 @@
         "limit": "Character limit reached",
         "nearLimit": "You are close to the character limit",
         "tooLong": "The note is longer than {{ max }} characters."
+      },
+      "profile": {
+        "title": "How the agent explains",
+        "close": "Close",
+        "loading": "Loading the profile…",
+        "loadError": "We could not load the profile.",
+        "save": "Save",
+        "saving": "Saving…",
+        "source": {
+          "conversation": "This profile belongs to this conversation.",
+          "default": "This is your default profile in the course.",
+          "system": "You are using the system profile."
+        },
+        "displayName": "Tutor name",
+        "displayNameHint": "Optional. Letters, numbers, spaces and . ' -",
+        "displayNameInvalid": "Use only letters, numbers, spaces and . ' -",
+        "tone": {
+          "label": "Tone",
+          "friendly": "Friendly",
+          "formal": "Formal",
+          "encouraging": "Encouraging",
+          "direct": "Direct"
+        },
+        "teachingStyle": {
+          "label": "Teaching style",
+          "step_by_step": "Step by step",
+          "examples": "With examples",
+          "analogies": "With analogies",
+          "socratic": "With questions (Socratic)"
+        },
+        "depth": {
+          "label": "Depth",
+          "basic": "Basic",
+          "intermediate": "Intermediate",
+          "advanced": "Advanced"
+        },
+        "answerLength": {
+          "label": "Answer length",
+          "brief": "Brief",
+          "normal": "Normal"
+        },
+        "instructions": "Instructions",
+        "instructionsHint": "Optional. How you prefer it to explain; they do not change the agent's rules.",
+        "saveAsDefault": "Also use it as my default profile",
+        "resetConversation": "Back to default",
+        "reset": "Back to the system profile"
       }
     }
   },

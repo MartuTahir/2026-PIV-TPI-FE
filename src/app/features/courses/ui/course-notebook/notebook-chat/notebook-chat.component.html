@@ -24,6 +24,24 @@
       >
         {{ 'courses.notebook.chat.new' | t }}
       </generic-button>
+      <generic-button
+        variant="secondary"
+        size="sm"
+        icon="sliders"
+        [disabled]="conversationBusy()"
+        (click)="openProfile.emit()"
+      >
+        {{ 'courses.notebook.chat.profile' | t }}
+      </generic-button>
+      <generic-button
+        variant="ghost"
+        size="sm"
+        icon="trash"
+        [disabled]="conversationBusy() || sending() || messages().length === 0"
+        (click)="clearChat.emit()"
+      >
+        {{ 'courses.notebook.chat.clear' | t }}
+      </generic-button>
       @if (canDelete()) {
         <button
           genericIconButton
@@ -92,6 +110,22 @@
             [collapsibleExcerpts]="true"
           />
         }
+        @if (message.role === 'agent' && message.kind === 'summary') {
+          <generic-button
+            variant="secondary"
+            size="sm"
+            icon="plus"
+            [disabled]="savedSummaries().has(message.id)"
+            (click)="saveSummary.emit(message)"
+          >
+            {{
+              (savedSummaries().has(message.id)
+                ? 'courses.notebook.chat.summarySaved'
+                : 'courses.notebook.chat.saveSummary'
+              ) | t
+            }}
+          </generic-button>
+        }
         <time class="time" [attr.datetime]="message.createdAt">
           {{ message.createdAt | appTime }}
         </time>
@@ -128,6 +162,9 @@
             <generic-spinner size="sm" />
             {{ 'courses.notebook.chat.thinking' | t }}
           </p>
+          <generic-button variant="ghost" size="sm" (click)="cancelQuestion.emit()">
+            {{ 'courses.notebook.chat.cancel' | t }}
+          </generic-button>
         </li>
       }
     }
@@ -174,6 +211,11 @@
       @case ('tooManySources') {
         <generic-callout tone="warning" density="compact">
           {{ 'courses.notebook.chat.tooMany' | t: { max: maxOwnSources() } }}
+        </generic-callout>
+      }
+      @case ('cancelled') {
+        <generic-callout tone="info" density="compact">
+          {{ 'courses.notebook.chat.cancelled' | t }}
         </generic-callout>
       }
       @case ('failed') {

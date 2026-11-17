@@ -15,7 +15,7 @@ import {
 import { AgentChatFailure, agentChatFailure } from '../course-agent-chat/course-agent-chat.state';
 
 /** Why a question of the notebook got no answer, as the page tells it. */
-export type NotebookFailure = AgentChatFailure | 'sourcesNotReady';
+export type NotebookFailure = AgentChatFailure | 'sourcesNotReady' | 'cancelled';
 
 /** Why adding a source failed once the backend answered. */
 export type NotebookAddFailure =
@@ -24,6 +24,7 @@ export type NotebookAddFailure =
 /** Maps a failed question to what the page tells. */
 export function notebookFailure(error: unknown): NotebookFailure {
   if (errorCode(error) === 'LLM_NOTEBOOK_SOURCE_NOT_FOUND') return 'sourcesNotReady';
+  if (errorCode(error) === 'LLM_NOTEBOOK_TURN_CANCELLED') return 'cancelled';
   return agentChatFailure(error);
 }
 
@@ -280,6 +281,19 @@ export class NotebookState {
     this.draft.set('');
     this.pending.set(null);
     this.sending.set(false);
+  }
+
+  /**
+   * The student cancelled the question already sent: its key is dropped (the backend refuses to
+   * reuse it) and its text stays in the box. The backend gives the question back to the quota.
+   */
+  cancel(): NotebookPending | null {
+    const pending = this.pending();
+    if (!this.sending() || this.queued() || !pending) return null;
+    this.sending.set(false);
+    this.pending.set(null);
+    this.failure.set('cancelled');
+    return pending;
   }
 
   /** Only a server or network failure (`failed`) keeps the key to retry; any other drops it. */
