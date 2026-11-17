@@ -118,6 +118,7 @@
                     cdkDrag
                     [cdkDragDisabled]="batch.count() < 2"
                     [class.selected]="entry.id === batch.active().id"
+                    [attr.data-kind]="entry.state.draft().kind ?? 'unknown'"
                   >
                     <span
                       class="item-handle"

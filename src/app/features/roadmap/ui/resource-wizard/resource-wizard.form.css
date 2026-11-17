@@ -22,11 +22,6 @@
   color: var(--accent-primary);
 }
 
-.head-icon[data-kind='file'] {
-  background: color-mix(in srgb, var(--accent-danger) 18%, transparent);
-  color: var(--accent-danger);
-}
-
 .head-titles {
   display: flex;
   flex: 1;

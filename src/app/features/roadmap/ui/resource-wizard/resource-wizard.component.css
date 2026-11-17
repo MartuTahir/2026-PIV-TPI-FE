@@ -7,6 +7,12 @@
   min-width: 0;
   background: var(--color-canvas);
   color: var(--color-ink);
+
+  /* One colour per kind of resource, from the theme's accents. */
+  --resource-file: var(--accent-primary);
+  --resource-link: var(--accent-gold);
+  --resource-video: var(--accent-danger);
+  --resource-text: var(--accent-success);
 }
 
 .content {
@@ -126,6 +132,49 @@
 .datebox,
 .picker {
   animation: resource-panel-in 180ms ease-out;
+}
+
+/* One colour per kind of resource (the tokens live on :host): --kind-color is set once per
+   [data-kind] / [data-value], and the list rows, the editor head and the type cards derive from it. */
+[data-kind='file'],
+[data-value='file'] {
+  --kind-color: var(--resource-file);
+}
+
+[data-kind='link'],
+[data-value='link'] {
+  --kind-color: var(--resource-link);
+}
+
+[data-kind='video'],
+[data-value='video'] {
+  --kind-color: var(--resource-video);
+}
+
+[data-kind='text'],
+[data-value='text'] {
+  --kind-color: var(--resource-text);
+}
+
+.item[data-kind] .item-kind,
+.editor-head [data-kind] {
+  color: var(--kind-color);
+}
+
+.item[data-kind] .item-kind,
+.editor-head .head-icon[data-kind] {
+  background: color-mix(in srgb, var(--kind-color) 18%, var(--color-surface));
+}
+
+.item.selected[data-kind] {
+  background: color-mix(in srgb, var(--kind-color) 10%, transparent);
+  box-shadow: inset 3px 0 0 var(--kind-color);
+}
+
+.kind-card[data-value][aria-checked='true'] {
+  border-color: var(--kind-color);
+  background: color-mix(in srgb, var(--kind-color) 14%, transparent);
+  box-shadow: inset 0 0 0 1px var(--kind-color);
 }
 
 @keyframes resource-panel-in {
@@ -291,11 +340,11 @@
   display: grid;
   flex: none;
   place-items: center;
-  color: var(--text-muted);
+  color: var(--kind-color, var(--text-muted));
 }
 
 .kind-card[aria-checked='true'] .kind-icon {
-  color: var(--accent-primary);
+  color: var(--kind-color, var(--accent-primary));
 }
 
 .kind-title {
