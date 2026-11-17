@@ -15,16 +15,20 @@ import {
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
+  GenericDrawer,
   GenericDropdown,
+  GenericIcon,
   GenericCard,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
+  GenericTooltip,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
-import type { ViewMode } from '@2026-p4-fe/ui';
+import type { GenericIconName, ViewMode } from '@2026-p4-fe/ui';
 import type { GenericMenuItem, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http';
@@ -80,15 +84,19 @@ const POLL_MAX_ATTEMPTS = 40;
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
+    GenericDrawer,
+    GenericIcon,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    GenericTooltip,
     GenericViewToggle,
     GenericDropdown,
     GenericBadge,
     HelpManualPreviewModalComponent,
     HelpManualReportComponent,
     HelpManualUploadModalComponent,
+    OverlayFocusDirective,
     PageComponent,
     TPipe,
   ],
@@ -171,6 +179,51 @@ export class HelpManualsPageComponent {
     this.destroyRef.onDestroy(() => this.stopPolling());
   }
 
+  /** Detail drawer: the load error or the publish report of one audience. */
+  protected readonly detail = signal<{
+    audience: HelpManualAudience;
+    kind: 'error' | 'report';
+  } | null>(null);
+
+  protected readonly detailRow = computed(() => {
+    const detail = this.detail();
+    return detail ? (this.rows().find(row => row['audience'] === detail.audience) ?? null) : null;
+  });
+
+  /** Visible name of the audience whose detail is open. */
+  protected readonly detailName = computed(() => {
+    const detail = this.detail();
+    return detail ? this.audienceName(detail.audience) : '';
+  });
+
+  protected openDetail(row: GenericTableRow, kind: 'error' | 'report'): void {
+    this.detail.set({ audience: row['audience'] as HelpManualAudience, kind });
+  }
+
+  protected onDetailOpenChange(open: boolean): void {
+    if (!open) this.detail.set(null);
+  }
+
+  /** Closes the detail and opens the upload of a new version for that audience. */
+  protected uploadFromDetail(row: GenericTableRow): void {
+    this.detail.set(null);
+    this.openUpload(this.manualForRow(row));
+  }
+
+  /** Decorative icon of the audience strip on each card. */
+  audienceIcon(audience: unknown): GenericIconName {
+    switch (audience) {
+      case 'STUDENT':
+        return 'backpack';
+      case 'PROFESSOR':
+        return 'book';
+      case 'GESTOR':
+        return 'sliders';
+      default:
+        return 'key';
+    }
+  }
+
   /** Visible name of an audience, for cells, menus and notices. */
   audienceName(audience: HelpManualAudience): string {
     return this.i18n.t(`organization.helpManuals.audience.${audience}.name`);
@@ -222,6 +275,25 @@ export class HelpManualsPageComponent {
   menuItems(row: GenericTableRow): GenericMenuItem[] {
     const disabled = row['indexing'] === true;
     const items: GenericMenuItem[] = [];
+    if (row['hasFile'] && row['isMarkdown']) {
+      items.push({
+        id: 'downloadMarkdown',
+        label: this.i18n.t('organization.helpManuals.actions.downloadMarkdown'),
+        disabled: this.downloading(),
+      });
+    }
+    if (row['failureHint']) {
+      items.push({
+        id: 'viewError',
+        label: this.i18n.t('organization.helpManuals.actions.viewError'),
+      });
+    }
+    if (this.reportFor(row)) {
+      items.push({
+        id: 'viewReport',
+        label: this.i18n.t('organization.helpManuals.actions.viewReport'),
+      });
+    }
     if (this.manualForRow(row)) {
       items.push({
         id: 'update',
@@ -244,7 +316,13 @@ export class HelpManualsPageComponent {
   /** Runs an action chosen in the menu of a row. */
   runMenu(row: GenericTableRow, item: GenericMenuItem): void {
     const manual = this.manualForRow(row);
-    if (item.id === 'update') {
+    if (item.id === 'downloadMarkdown') {
+      this.downloadMarkdown(row);
+    } else if (item.id === 'viewError') {
+      this.openDetail(row, 'error');
+    } else if (item.id === 'viewReport') {
+      this.openDetail(row, 'report');
+    } else if (item.id === 'update') {
       this.openUpload(manual);
     } else if (item.id === 'discard') {
       const failed = this.failedForRow(row);
@@ -307,8 +385,20 @@ export class HelpManualsPageComponent {
       fileManualId: (active ?? indexing ?? failed)?.id ?? null,
       indexing: !!indexing,
       isMarkdown: manual?.sourceFormat === 'MARKDOWN',
+      // Only a PDF can be previewed: any other format says so in the tooltip of the button.
+      previewable: (manual?.sourceFormat ?? 'PDF') === 'PDF',
+      formatName: this.i18n.t(
+        `organization.helpManuals.file.formatName.${manual?.sourceFormat ?? 'PDF'}`,
+      ),
       id: manual?.id ?? audience,
     };
+  }
+
+  /** Why the preview of a row is not available, in the words of its format. */
+  previewUnavailableText(row: GenericTableRow): string {
+    return this.i18n.t('organization.helpManuals.actions.previewUnavailable', {
+      format: String(row['formatName']),
+    });
   }
 
   /** Opens the preview of the saved PDF of a row, requesting it from the backend as a blob. */
@@ -344,13 +434,6 @@ export class HelpManualsPageComponent {
 
   /** `true` while the Markdown of a row downloads, so the button cannot be pressed twice. */
   protected readonly downloading = signal(false);
-
-  /** Accessible name of the «Download Markdown» button of a row. */
-  downloadLabel(row: GenericTableRow): string {
-    return this.i18n.t('organization.helpManuals.actions.downloadMarkdownFor', {
-      audience: this.audienceName(row['audience'] as HelpManualAudience),
-    });
-  }
 
   /**
    * Downloads `manual.md` of a Markdown manual and saves it as `<uploaded name>.md`. It goes

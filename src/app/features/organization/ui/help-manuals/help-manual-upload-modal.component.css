@@ -4,6 +4,9 @@
 
 .upload {
   display: grid;
+
+  /* minmax(0, 1fr): without it a long unbreakable label stretches the track past the modal. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 
@@ -18,6 +21,7 @@
 
 .drop-zone {
   display: grid;
+  min-inline-size: 0;
   gap: var(--space-3);
   padding: var(--space-4);
   border: 2px dashed var(--tpi-border);
@@ -34,6 +38,7 @@
 
 .import-button {
   justify-self: center;
+  max-inline-size: 100%;
 }
 
 .chosen {

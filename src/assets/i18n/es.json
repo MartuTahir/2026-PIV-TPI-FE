@@ -38819,6 +38819,16 @@
     "helpManuals": {
       "title": "Manuales de ayuda",
       "subtitle": "4 manuales · Catálogo global, visible para todas las organizaciones según el rol",
+      "detail": {
+        "label": "Detalle de {{ audience }}",
+        "errorTitle": "Error al cargar · {{ audience }}",
+        "reportTitle": "Informe de publicación · {{ audience }}",
+        "uploadFixed": "Subir versión corregida"
+      },
+      "list": {
+        "title": "Manuales",
+        "footer": "Mostrando {{ from }}–{{ to }} de {{ total }} manuales"
+      },
       "navigation": {
         "helpManuals": "Manuales de ayuda"
       },
@@ -38867,7 +38877,7 @@
         "activeVersion": "v{{ version }}",
         "indexing": "Indexando…",
         "indexingTooltip": "Una versión se está indexando para esta audiencia. Mientras tanto sigue respondiendo la actual.",
-        "failed": "Error al cargar",
+        "failed": "Error",
         "none": "Sin manual",
         "noneDescription": "Esta audiencia todavía no tiene ningún manual cargado.",
         "failedTooltip": "La versión activa se sigue usando. La última carga falló: {{ reason }}",
@@ -38878,9 +38888,16 @@
         "size": "{{ size }}",
         "none": "Sin archivo cargado",
         "loadError": "Error al cargar.",
-        "formatMarkdown": "Markdown (convertido desde Google Docs)"
+        "formatMarkdown": "Markdown (convertido desde Google Docs)",
+        "formatName": {
+          "PDF": "PDF",
+          "MARKDOWN": "Markdown"
+        }
       },
       "actions": {
+        "previewUnavailable": "No hay vista previa porque el manual es de formato {{ format }}.",
+        "viewError": "Ver error",
+        "viewReport": "Ver informe",
         "upload": "Subir manual",
         "preview": "Vista previa",
         "previewDisabled": "No hay archivo para previsualizar",
