@@ -5,16 +5,18 @@
 }
 
 <div class="breakdown">
-  <div class="panel-head">
-    <p class="hint" id="result-breakdown-hint">{{ textKey() + '.hint' | t }}</p>
-    @if (experienceRows() !== null && variant() === 'result') {
-      <p class="hint">{{ 'practicalReview.resultBreakdown.xpExact' | t }}</p>
-    }
-  </div>
+  @if (variant() === 'aiUse') {
+    <div class="panel-head">
+      <p class="hint" id="result-breakdown-hint">{{ textKey() + '.hint' | t }}</p>
+    </div>
+  }
 
   <div class="table-fill">
     <!-- ui-kit#270: GenericTable has no header help, footer row nor in-place detail yet. -->
-    <table class="table" aria-describedby="result-breakdown-hint">
+    <table
+      class="table"
+      [attr.aria-describedby]="variant() === 'aiUse' ? 'result-breakdown-hint' : null"
+    >
       <caption class="visually-hidden">
         {{ textKey() + '.caption' | t }}
       </caption>
@@ -27,20 +29,42 @@
         @if (showContribution()) {
           <col class="w-contrib" />
         }
+        @if (showXp()) {
+          <col class="w-xp" />
+        }
       </colgroup>
       <thead>
         <tr>
           @for (column of columns(); track column.key) {
-            <th scope="col" [class.r]="column.numeric">
-              <span class="th-content">
-                {{ column.header }}
-              </span>
+            <th scope="col" [class.r]="column.numeric" [attr.aria-sort]="ariaSort(column.key)">
+              @if (column.sortable) {
+                <!-- ui-kit#270: GenericTable has no sortable header yet. -->
+                <button
+                  type="button"
+                  genericButton
+                  variant="quiet"
+                  size="sm"
+                  class="sort-button"
+                  [attr.aria-label]="sortLabel(column.header)"
+                  (click)="sortBy(column.key)"
+                >
+                  <span class="th-content">{{ column.header }}</span>
+                  <generic-icon
+                    class="tpi-sort-icon"
+                    [name]="sortIcon(column.key)"
+                    [size]="14"
+                    aria-hidden="true"
+                  />
+                </button>
+              } @else {
+                <span class="th-content">{{ column.header }}</span>
+              }
             </th>
           }
         </tr>
       </thead>
       <tbody>
-        @for (item of views(); track item.id) {
+        @for (item of sortedViews(); track item.id) {
           <tr
             #criterionRow
             class="row"
@@ -78,7 +102,7 @@
               </span>
             </td>
             @if (showWeight()) {
-              <td class="r num">
+              <td class="r num cell-weight">
                 {{ item.weightText ?? ('practicalReview.resultBreakdown.state.unavailable' | t) }}
               </td>
             }
@@ -98,6 +122,9 @@
                       [style.width.%]="item.row.score"
                       [style.background-color]="item.row.belowMinimum ? null : item.color"
                     ></i>
+                    @if (item.row.minimum !== null) {
+                      <span class="mini-min" [style.left.%]="item.row.minimum"></span>
+                    }
                   </span>
                 </span>
               }
@@ -116,9 +143,27 @@
                     }}
                   </span>
                 }
+              </td>
+            }
+            @if (showXp()) {
+              <td class="r xp-cell">
                 @if (item.experienceText; as xp) {
-                  <span class="row-xp num">
+                  <span class="xp-value num">
                     {{ 'practicalReview.resultSummary.xpRow' | t: { value: xp } }}
+                  </span>
+                } @else if (item.experienceSuppressed) {
+                  <span
+                    class="xp-missing"
+                    [attr.aria-label]="'practicalReview.resultBreakdown.xpBelowMinimum' | t"
+                  >
+                    —
+                  </span>
+                } @else {
+                  <span
+                    class="xp-missing"
+                    [attr.aria-label]="'practicalReview.resultBreakdown.xpMissing' | t"
+                  >
+                    ?
                   </span>
                 }
               </td>
@@ -132,6 +177,17 @@
                   [class.is-pass]="item.tone === 'success'"
                   [class.is-fail]="item.tone === 'danger'"
                 >
+                  @if (item.description; as description) {
+                    <section
+                      class="guidance"
+                      [attr.aria-labelledby]="'breakdown-evaluated-' + item.id"
+                    >
+                      <h3 class="evidence-title" [id]="'breakdown-evaluated-' + item.id">
+                        {{ 'practicalReview.resultBreakdown.whatIsEvaluated' | t }}
+                      </h3>
+                      <p class="guidance-text">{{ description }}</p>
+                    </section>
+                  }
                   <section class="evidence" [attr.aria-labelledby]="'breakdown-found-' + item.id">
                     <h3 class="evidence-title" [id]="'breakdown-found-' + item.id">
                       {{ textKey() + '.found' | t }}
@@ -182,6 +238,12 @@
                             }
                             <span class="line-body">
                               <span class="line-text">{{ line.text }}</span>
+                              @if (
+                                line.key === 'feedback' && item.feedbackLanguageNote;
+                                as langNote
+                              ) {
+                                <span class="language-note">{{ langNote }}</span>
+                              }
                               @if (line.location) {
                                 <span class="location">{{ line.location }}</span>
                               }
@@ -199,6 +261,17 @@
                       }
                     }
                   </section>
+                  @if (item.scoringGuidance; as guidance) {
+                    <section
+                      class="guidance"
+                      [attr.aria-labelledby]="'breakdown-guidance-' + item.id"
+                    >
+                      <h3 class="evidence-title" [id]="'breakdown-guidance-' + item.id">
+                        {{ 'practicalReview.resultBreakdown.howToScoreMore' | t }}
+                      </h3>
+                      <p class="guidance-text">{{ guidance }}</p>
+                    </section>
+                  }
                   @if (item.facts.length > 0) {
                     <generic-data-list
                       class="facts"
@@ -230,12 +303,32 @@
         <tfoot>
           <tr>
             <th class="foot" scope="row">{{ totalLabelKey() | t }}</th>
-            @for (column of columns().slice(1, -1); track column.key) {
-              <td class="foot"></td>
+            @for (column of columns().slice(1); track column.key; let last = $last) {
+              @if (column.key === 'contribution') {
+                <td class="foot foot-total">
+                  <span class="total num">{{ total }}</span>
+                </td>
+              } @else if (column.key === 'xp') {
+                <td class="foot foot-total">
+                  @if (experienceTotalText(); as xpTotal) {
+                    <span class="total xp-cell num">{{ xpTotal }}</span>
+                  } @else {
+                    <span
+                      class="xp-missing"
+                      [attr.aria-label]="'practicalReview.resultBreakdown.xpMissing' | t"
+                    >
+                      ?
+                    </span>
+                  }
+                </td>
+              } @else if (last && !showContribution()) {
+                <td class="foot foot-total">
+                  <span class="total num">{{ total }}</span>
+                </td>
+              } @else {
+                <td class="foot"></td>
+              }
             }
-            <td class="foot foot-total">
-              <span class="total num">{{ total }}</span>
-            </td>
           </tr>
         </tfoot>
       }

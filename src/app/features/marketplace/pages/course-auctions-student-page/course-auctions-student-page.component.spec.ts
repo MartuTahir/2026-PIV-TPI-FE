@@ -11,6 +11,7 @@ import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
+import { AUCTION_LIST_POLL_MS } from '../../data-access/auction-live-refresh';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import {
   AuctionOwnBidResponse,
@@ -335,6 +336,64 @@ describe('CourseAuctionsStudentPageComponent', () => {
     fixture.detectChanges();
     expect(comp.myBidsCount()).toBe(1);
     pending.mockRestore();
+  });
+
+  describe('background refresh', () => {
+    /** A page created under fake timers, so its poll ticks when the test moves the clock. */
+    function pollingPage(): ComponentFixture<CourseAuctionsStudentPageComponent> {
+      const page = TestBed.createComponent(CourseAuctionsStudentPageComponent);
+      page.componentRef.setInput('courseId', 'course-prog4');
+      page.detectChanges();
+      return page;
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('reads the auctions again on every tick, and skips a tick while a read is running', () => {
+      vi.useFakeTimers();
+      pollingPage();
+      auctionsResource.reload.mockClear();
+
+      vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+      expect(auctionsResource.reload).toHaveBeenCalledTimes(1);
+
+      auctionsResource.isLoading.set(true);
+      vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+      expect(auctionsResource.reload).toHaveBeenCalledTimes(1);
+
+      auctionsResource.isLoading.set(false);
+      vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+      expect(auctionsResource.reload).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks for the own bids again only when the listed auctions change', () => {
+      const fetchOwnBids = vi.spyOn(mockAuctionService, 'fetchOwnBids');
+      fetchOwnBids.mockClear();
+
+      // A background read that brings the same auctions.
+      auctionsSignal.set([...mockAuctions]);
+      fixture.detectChanges();
+      expect(fetchOwnBids).not.toHaveBeenCalled();
+
+      // One auction closed and left the list.
+      auctionsSignal.set([mockAuctions[0]]);
+      fixture.detectChanges();
+      expect(fetchOwnBids).toHaveBeenCalledTimes(1);
+      expect(fetchOwnBids).toHaveBeenLastCalledWith('course-prog4', ['auc-1']);
+      fetchOwnBids.mockRestore();
+    });
+
+    it('asks for the own bids again on retry, although the auctions did not change', () => {
+      const fetchOwnBids = vi.spyOn(mockAuctionService, 'fetchOwnBids');
+      fetchOwnBids.mockClear();
+
+      (fixture.componentInstance as unknown as { retry: () => void }).retry();
+      fixture.detectChanges();
+
+      expect(auctionsResource.reload).toHaveBeenCalledTimes(1);
+      expect(fetchOwnBids).toHaveBeenCalledTimes(1);
+      fetchOwnBids.mockRestore();
+    });
   });
 
   it('hands each card its course, the page clock and the own bid of its auction', () => {

@@ -44,6 +44,7 @@ export const EVIDENCE_EVENT_CATALOG: Readonly<
   DEVTOOLS_CLOSED: { key: 'devtoolsClosed', group: 'workspace' },
   BROWSER_CONSOLE_SUMMARY: { key: 'browserConsoleSummary', group: 'execution' },
   BROWSER_CONSOLE_LOG: { key: 'browserConsoleLog', group: 'execution' },
+  DEVTOOLS_CONSOLE_COMMAND: { key: 'devtoolsConsoleCommand', group: 'execution' },
   APP_QUIT: { key: 'appQuit', group: 'connection' },
   SESSION_STARTED: { key: 'sessionStarted', group: 'connection' },
   SESSION_SUPERSEDED: { key: 'sessionSuperseded', group: 'connection' },
@@ -109,6 +110,7 @@ const TRAIL_CATEGORY_TYPES: Readonly<
     'GIT_PUSH_REJECTED',
     'PUSH_ACCEPTED',
     'GIT_FETCH',
+    'DEVTOOLS_CONSOLE_COMMAND',
   ],
 };
 
@@ -199,6 +201,7 @@ const SKIPPED_KEY_REASONS: ReadonlySet<string> = new Set([
   'suspended',
   'failing',
   'quota_cooldown',
+  'retention_not_allowed',
 ]);
 
 /**
@@ -208,7 +211,10 @@ const SKIPPED_KEY_REASONS: ReadonlySet<string> = new Set([
  */
 export function evidenceSkippedKeyText(i18n: I18nPort, skipped: EvidenceSkippedKey): string {
   i18n.lang();
-  const provider = skipped.provider.charAt(0).toUpperCase() + skipped.provider.slice(1);
+  // Provider ids are dynamic (`api-groq-com`): only a plain word is capitalized, an id is shown as is.
+  const provider = /^[a-z]+$/.test(skipped.provider)
+    ? skipped.provider.charAt(0).toUpperCase() + skipped.provider.slice(1)
+    : skipped.provider;
   const reasonKey = `evidencePanel.detail.values.skippedKeyReason.${skipped.reason}`;
   return SKIPPED_KEY_REASONS.has(skipped.reason) && i18n.has(reasonKey)
     ? i18n.t('evidencePanel.timeline.preview.skippedKey', {

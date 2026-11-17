@@ -17,6 +17,7 @@ import {
   attemptsOfChallenge,
   BreakdownRow,
   correctionOfReview,
+  correctionErrorOf,
   countedAttemptView,
   dimensionRows,
   feedbackKind,
@@ -920,7 +921,9 @@ describe('resultBreakdown with the minimums of the grading plan', () => {
     { criterionId: 'correctness', score: 100, weight: 40 },
     { criterionId: 'quiero_queque', score: 67, weight: 60 },
   ];
-  const plan = (patch: Partial<NonNullable<Correction['gradingPlan']>> = {}) => ({
+  const plan = (
+    patch: Partial<NonNullable<Correction['gradingPlan']>> = {},
+  ): NonNullable<Correction['gradingPlan']> => ({
     failedMinimumItemIds: ['quiero_queque'],
     items: [
       { itemId: 'correctness' },
@@ -1015,6 +1018,47 @@ describe('resultBreakdown explanations', () => {
     );
 
     expect(view?.rows[0].feedback).toBe('Texto original de Motor.');
+  });
+
+  it('reads scoringGuidance and feedbackLanguage for LLM and deterministic criteria', () => {
+    const view = resultBreakdown(
+      correction(),
+      result({
+        criteria: [
+          {
+            criterionId: 'tests',
+            source: 'DETERMINISTIC',
+            score: 80,
+            description: 'Ejecuta casos ocultos.',
+            scoringGuidance: 'Cubrí los casos borde de entradas vacías.',
+            feedbackLanguage: 'en',
+          },
+          {
+            criterionId: 'design',
+            source: 'NON_DETERMINISTIC',
+            score: 70,
+            description: 'Modularidad y cohesión.',
+            scoringGuidance: 'Separá la validación de la persistencia.',
+            feedback: 'Good structure overall.',
+            feedbackLanguage: 'en',
+          },
+        ],
+      }),
+      [],
+      {
+        ...published,
+        content: {
+          ...published.content,
+          language: 'en',
+          criteria: [{ criterionId: 'design', feedback: 'Good structure overall.' }],
+        },
+      },
+    );
+
+    expect(view?.rows[0].scoringGuidance).toBe('Cubrí los casos borde de entradas vacías.');
+    expect(view?.rows[0].feedbackLanguage).toBeNull();
+    expect(view?.rows[1].scoringGuidance).toBe('Separá la validación de la persistencia.');
+    expect(view?.rows[1].feedbackLanguage).toBe('en');
   });
 });
 
@@ -1201,5 +1245,24 @@ describe('components of a multi-component run', () => {
         }),
       ),
     ).toBe('noCompile');
+  });
+});
+
+describe('correctionErrorOf', () => {
+  it('anErrorCorrectionShowsItsReasonInsteadOfNoReview', () => {
+    expect(
+      correctionErrorOf(correction({ status: 'ERROR', reason: 'ENVIRONMENT_UNEXPECTED_EXIT' })),
+    ).toEqual({ reason: 'ENVIRONMENT_UNEXPECTED_EXIT' });
+  });
+
+  it('says a failed correction without a reason as failed anyway', () => {
+    expect(correctionErrorOf(correction({ status: 'ERROR', reason: ' ' }))).toEqual({
+      reason: null,
+    });
+  });
+
+  it('has nothing to say about a correction that did not fail or is missing', () => {
+    expect(correctionErrorOf(correction({ status: 'COMPLETED' }))).toBeUndefined();
+    expect(correctionErrorOf(undefined)).toBeUndefined();
   });
 });

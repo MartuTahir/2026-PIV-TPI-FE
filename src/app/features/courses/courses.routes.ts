@@ -186,8 +186,7 @@ export const COURSES_ROUTES: Routes = [
       // A tab of the course: the layout owns the header, the tabs and the guards.
       {
         path: 'community',
-        // A global section: no course header or tabs, the layout's course switcher instead.
-        data: { preload: true, outsideCourse: true, courseSwitcherSection: 'community' },
+        data: { preload: true },
         loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
       },
       {
@@ -483,8 +482,7 @@ export const COURSES_ROUTES: Routes = [
         // NAV-14: "Mi progreso" groups the summary, the attempts, the attendance and the wellbeing
         // of the course as sections of one tab. The old tabs redirect below.
         path: 'progress',
-        // A global section: no course header or tabs, the layout's course switcher instead.
-        data: { preload: true, outsideCourse: true, courseSwitcherSection: 'progress' },
+        data: { preload: true },
         title: titleOf('dashboard.studentProgress.title'),
         canActivate: [cohortStudentGuard],
         providers: RANKING_PROVIDERS,
@@ -737,6 +735,8 @@ export const COURSES_ROUTES: Routes = [
         path: 'grades',
         title: titleOf('courses.routes.grades.title'),
         canActivate: [cohortProfessorGuard],
+        // Asks before leaving with final statuses picked and not saved.
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/cohort-grades-page/cohort-grades-page.component').then(
             m => m.CohortGradesPageComponent,
@@ -944,7 +944,7 @@ export const COURSES_ROUTES: Routes = [
         // The layout adds the switcher of the courses the person teaches (`staffCourseSwitcher`).
         path: 'market',
         data: { preload: true, staffCourseSwitcher: true },
-        title: titleOf('courses.nav.market'),
+        title: titleOf('courses.nav.economy'),
         canActivate: [cohortProfessorGuard],
         resolve: {
           courseId: (route: ActivatedRouteSnapshot) =>

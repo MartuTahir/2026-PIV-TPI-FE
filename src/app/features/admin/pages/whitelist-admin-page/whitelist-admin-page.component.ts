@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
   signal,
 } from '@angular/core';
@@ -17,6 +18,7 @@ import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { LocalDayPipe, LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { scrollContainerOf, scrollMetrics } from '../../../../core/utils/scroll-to-top';
 import { errorSlug } from '../../data-access/user-facing-error';
 import {
   ReviewWhitelistRequest,
@@ -105,6 +107,7 @@ export class WhitelistAdminPageComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly perms = inject(PermissionsService);
   private readonly backofficeStatus = inject(BackofficeStatusService, { optional: true });
   private entriesRequest?: Subscription;
@@ -550,7 +553,7 @@ export class WhitelistAdminPageComponent {
   ): void {
     this.entriesRequest?.unsubscribe();
     const query = this.entriesQuery();
-    const scrollPosition = preserveScroll ? window.scrollY : null;
+    const scrollPosition = preserveScroll ? this.scrollTop() : null;
     this.entriesLoading.set(true);
     this.entriesError.set('');
     // Only a first load or a retry swaps the table for a skeleton: while an order or a page
@@ -637,7 +640,7 @@ export class WhitelistAdminPageComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          const scrollPosition = window.scrollY;
+          const scrollPosition = this.scrollTop();
           this.processingId.set(null);
           this.toast.success(
             this.i18n.t(
@@ -696,9 +699,16 @@ export class WhitelistAdminPageComponent {
     });
   }
 
+  /** The shell scrolls inside, not the window: read and restore the offset of that scroller. */
+  private scrollTop(): number {
+    return scrollMetrics(scrollContainerOf(this.host.nativeElement)).top;
+  }
+
   private restoreScrollPosition(scrollPosition: number): void {
     requestAnimationFrame(() => {
-      if (!this.destroyRef.destroyed) window.scrollTo(0, scrollPosition);
+      if (!this.destroyRef.destroyed) {
+        scrollContainerOf(this.host.nativeElement).scrollTo(0, scrollPosition);
+      }
     });
   }
 

@@ -61,11 +61,20 @@
   width: 11rem;
 }
 
-.row-xp {
-  display: block;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
+.w-xp {
+  width: 6.5rem;
+}
+
+.xp-cell,
+.xp-value {
+  color: var(--tpi-warning);
+  font-weight: 700;
   white-space: nowrap;
+}
+
+.xp-missing {
+  color: var(--tpi-text-secondary);
+  font-weight: 600;
 }
 
 .table th {
@@ -121,6 +130,44 @@
   text-align: right;
 }
 
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sort-button:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+  outline-offset: 2px;
+}
+
+/* Same look as the sortable headers of the kit tables: a faint ↕, a full ↑ / ↓ on the sorted one. */
+.table th[aria-sort] {
+  color: var(--tpi-text);
+}
+
+.table th[aria-sort] .tpi-sort-icon {
+  opacity: 1;
+  color: var(--tpi-primary);
+}
+
+.table th:has(.sort-button):hover {
+  background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-bg));
+  cursor: pointer;
+}
+
+.table th:has(.sort-button):hover .tpi-sort-icon {
+  opacity: 0.75;
+}
+
 .th-content {
   display: inline-flex;
   align-items: center;
@@ -130,6 +177,7 @@
 /* The whole row can be clicked; the name is the real control for keyboard and screen readers. */
 .row {
   cursor: pointer;
+  scroll-margin-top: 5.5rem;
 }
 
 .row:hover {
@@ -222,16 +270,28 @@
 }
 
 .mini {
+  position: relative;
   height: 4px;
-  overflow: hidden;
+  overflow: visible;
   border-radius: 9999px;
   background: var(--tpi-bg);
 }
 
 .mini i {
   display: block;
+  max-width: 100%;
   height: 100%;
   border-radius: inherit;
+}
+
+.mini-min {
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: calc(100% + 4px);
+  background: var(--tpi-text);
+  border-radius: 1px;
+  transform: translateX(-1px);
 }
 
 .score.fail .mini i {
@@ -249,8 +309,14 @@
 }
 
 .contrib {
-  font-size: var(--fs-small);
-  font-weight: 600;
+  font-size: var(--fs-h3);
+  font-weight: 700;
+}
+
+/* The weight (13 %) reads as large as the points it produces. */
+.cell-weight {
+  font-size: var(--fs-h3);
+  font-weight: 700;
 }
 
 .contrib.zero {
@@ -388,7 +454,8 @@
 }
 
 .total {
-  font-size: var(--fs-body);
+  font-size: var(--fs-h2);
+  font-weight: 700;
 }
 
 .facts.facts-compact {
@@ -396,4 +463,22 @@
   width: fit-content;
   min-width: min(18rem, 100%);
   max-width: 100%;
+}
+
+.guidance {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+
+.guidance-text {
+  max-width: 78ch;
+  margin: 0;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.language-note {
+  color: var(--tpi-text-secondary);
 }

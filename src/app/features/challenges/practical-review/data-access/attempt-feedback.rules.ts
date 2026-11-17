@@ -3,6 +3,7 @@ import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { MyAttempt } from '../../data-access/my-attempts.models';
 import { LlmGradingCriterion } from '../../practical-challenges/data-access/llm-grading-rubric.models';
 import { GradingFeedback } from './code-review.models';
+import { nonBlank, normalizeLanguage } from './feedback-language';
 import {
   AttemptHistoryRow,
   ChallengeAttempt,
@@ -91,6 +92,19 @@ export function technicalState(correction: Correction): TechnicalState {
     default:
       return 'unknown';
   }
+}
+
+/**
+ * Why a correction that ended in `ERROR` has no result: the reason it gives (an environment failure, for
+ * example `ENVIRONMENT_UNEXPECTED_EXIT`), or null when the backend gives none. Undefined for any other state,
+ * so a screen can tell "failed" from "not corrected yet".
+ */
+export function correctionErrorOf(
+  correction: Correction | undefined,
+): { reason: string | null } | undefined {
+  if (correction?.status !== 'ERROR') return undefined;
+  const reason = correction.reason?.trim() ?? '';
+  return { reason: reason.length > 0 ? reason : null };
 }
 
 /** Technical quality 0-100, or null while it is not graded. Zero is a real score. */
@@ -676,6 +690,10 @@ export interface BreakdownRow {
   readonly summaries: readonly string[];
   /** Published explanation of a rubric criterion. */
   readonly feedback: string | null;
+  /** Actionable guidance on how to score higher on a criterion; null when absent. */
+  readonly scoringGuidance: string | null;
+  /** Language code of the stored criterion feedback (`es`, `en`, `pt`), or null when localized/legacy. */
+  readonly feedbackLanguage: string | null;
   /** Findings of the row, errors first. */
   readonly findings: readonly FeedbackItem[];
   /** Active style criteria; only for the style dimension. */
@@ -850,6 +868,8 @@ function dimensionBreakdown(
         timedOutCount: toNumber(evidence?.timedOutCount),
         summaries: evidence?.findings ?? [],
         feedback: null,
+        scoringGuidance: null,
+        feedbackLanguage: null,
         findings: findings.get(dimension) ?? [],
         styleChecks: dimension === 'STYLE' ? (rubric?.styleChecks ?? null) : null,
       },
@@ -878,13 +898,6 @@ function thresholdOf(result: MotorAttemptResult): number | null {
   if (threshold === null) return null;
   if (max === null || max === 100) return threshold;
   return max > 0 ? (threshold * 100) / max : null;
-}
-
-/** Empty labels and explanations carry no metadata. */
-function nonBlankText(value: string | null | undefined): string | null {
-  const text = value?.trim();
-  if (text === undefined || text.length === 0) return null;
-  return text;
 }
 
 /** Result criteria enriched only with the attempt-pinned public rubric. */
@@ -921,14 +934,14 @@ function criteriaBreakdown(
       id: criterion.criterionId,
       dimension: null,
       label:
-        nonBlankText(criterion.label) ??
-        nonBlankText(snapshot?.label) ??
-        nonBlankText(planItem?.label) ??
+        nonBlank(criterion.label) ??
+        nonBlank(snapshot?.label) ??
+        nonBlank(planItem?.label) ??
         criterion.criterionId,
       description:
-        nonBlankText(criterion.description) ??
-        nonBlankText(snapshot?.description) ??
-        nonBlankText(planItem?.description),
+        nonBlank(criterion.description) ??
+        nonBlank(snapshot?.description) ??
+        nonBlank(planItem?.description),
       grader: graderOf(criterion.source),
       measuredBy: null,
       state: criterion.notApplicable ? 'notApplicable' : score === null ? 'unavailable' : 'graded',
@@ -950,7 +963,14 @@ function criteriaBreakdown(
       summaries: [],
       // What the student reads is the published explanation, which the teacher may have edited;
       // Motor's copy is only the original, kept for when nothing was published.
-      feedback: nonBlankText(explanation?.feedback) ?? nonBlankText(criterion.feedback),
+      feedback: nonBlank(explanation?.feedback) ?? nonBlank(criterion.feedback),
+      scoringGuidance:
+        nonBlank(criterion.scoringGuidance) ?? nonBlank(explanation?.scoringGuidance),
+      feedbackLanguage:
+        criterion.source === 'DETERMINISTIC'
+          ? null
+          : (normalizeLanguage(criterion.feedbackLanguage) ??
+            normalizeLanguage(published?.content.language)),
       findings: [],
       styleChecks: null,
     };

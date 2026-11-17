@@ -255,7 +255,11 @@ with steps, duration, tokens and model. A turn recorded before the new wire (no 
 `PTY_COMMAND` also shows who ran it (`launchedBy`: Student or Agent badge). `BROWSER_CONSOLE_LOG`
 shows the preview console as terminal text (`consoleText`, one line per message:
 `[error] main.js:42  message (×3)`) in the same `generic-code-block` as the IDE terminal, with the
-table behind "View as a table". Erasure audit shows the reason and localized time, not the
+table behind "View as a table". `DEVTOOLS_CONSOLE_COMMAND` (consent version 7) shows what the student
+typed in the DevTools console of the preview as terminal lines (`devtoolsCommandText`: `> expression`,
+then `< result`, `✖ error`, or "No result recorded"), with a note when the expression was cut
+(`truncated`) or when the per-minute limit skipped some before it (`droppedBefore`); the timeline
+row takes the expression from the `subject` the backend sends. Erasure audit shows the reason and localized time, not the
 actor's identifier. These presentation rules do not change stored evidence.
 
 ## States

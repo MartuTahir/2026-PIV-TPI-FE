@@ -54,7 +54,7 @@ import {
   SubmissionFile,
 } from '../../data-access/attempt-feedback.models';
 import { ReadFailure, toNumber } from '../../data-access/attempt-feedback.rules';
-import { readGradeDraft } from '../../data-access/grade-adjustment.rules';
+import { integritySanction, readGradeDraft } from '../../data-access/grade-adjustment.rules';
 import { GradeAdjustmentFormComponent } from '../grade-adjustment-form/grade-adjustment-form.component';
 import {
   HunkRange,
@@ -348,6 +348,8 @@ export class SubmissionCodeViewerComponent {
     return regrade?.status === 'COMPLETED' ? toNumber(regrade.quality) : null;
   });
   /** "Grade in force: 80 (revision 2)" once a teacher confirmed one; nothing before. */
+  /** The automatic 0 of the integrity sanction, while it is the grade in force. */
+  readonly integrityGrade = computed(() => integritySanction(this.gradeAdjustments()));
   readonly gradeLine = computed<string | null>(() => {
     const info = this.gradeAdjustments();
     const quality = this.currentQuality();

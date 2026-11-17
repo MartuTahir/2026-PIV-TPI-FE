@@ -10,9 +10,15 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { auditFieldLabel, auditValueLabel } from '../../data-access/audit-diff.labels';
+import {
+  PROFESSOR_FIELDS,
+  PROFESSOR_ID_FIELDS,
+  PROFESSOR_NAME_FIELDS,
+  auditFieldLabel,
+  auditValueLabel,
+} from '../../data-access/audit-diff.labels';
 import { changeStatusKey, diffRows, isPlainObject } from '../../data-access/audit-diff.view';
-import { MISSING_VALUE } from '../../data-access/audit-entry.view';
+import { isUuid, MISSING_VALUE } from '../../data-access/audit-entry.view';
 
 /** i18n prefix of the comparison texts. */
 const DIFF_KEYS = 'admin.backoffice.audit.diff';
@@ -41,7 +47,9 @@ function storedValue(container: unknown, field: string | null): unknown {
   standalone: true,
   imports: [GenericBadge, GenericTable, GenericTableCell, GenericTooltip, TPipe],
   template: `
-    @if (isCreation()) {
+    @if (isSnapshot()) {
+      <p class="initial-note">{{ 'admin.backoffice.audit.diff.snapshotNote' | t }}</p>
+    } @else if (isCreation()) {
       <p class="initial-note">{{ 'admin.backoffice.audit.diff.initialNote' | t }}</p>
     }
     <generic-table
@@ -89,26 +97,68 @@ export class AuditDiffComponent {
   readonly newValue = input<unknown>(null);
   /** Name of what changed, for the table caption (e.g. "Vidas iniciales"). */
   readonly subject = input('');
+  /** True when the event emits a single state snapshot rather than creating a new record. */
+  readonly snapshotOnly = input(false);
 
-  private readonly lines = computed(() => diffRows(this.oldValue(), this.newValue()));
+  private readonly lines = computed(() => {
+    const before = this.oldValue();
+    const after = this.newValue();
+    const hasProfessorName = [before, after].some(
+      value =>
+        isPlainObject(value) &&
+        PROFESSOR_NAME_FIELDS.some(field => {
+          const raw = value[field];
+          return typeof raw === 'string' && raw.trim() !== '' && !isUuid(raw);
+        }),
+    );
+    const allLines = diffRows(before, after);
+    if (hasProfessorName) {
+      // The stored name identifies the professor; the account id adds no readable information.
+      return allLines.filter(
+        line => line.field === null || !PROFESSOR_ID_FIELDS.includes(line.field),
+      );
+    }
+    const hasProfessorIdLine = allLines.some(
+      line => line.field !== null && PROFESSOR_ID_FIELDS.includes(line.field),
+    );
+    if (hasProfessorIdLine) {
+      // When no readable professor name exists, drop redundant empty name fields so "Docente" appears once.
+      return allLines.filter(
+        line => line.field === null || !PROFESSOR_NAME_FIELDS.includes(line.field),
+      );
+    }
+    return allLines;
+  });
 
-  /** Whether nothing existed before: no line has a previous value, so there is nothing to compare. */
-  readonly isCreation = computed(() => this.oldValue() === null || this.oldValue() === undefined);
+  /** True when only a single post-event state exists (no before value). */
+  private readonly isSingleState = computed(
+    () => this.oldValue() === null || this.oldValue() === undefined,
+  );
+
+  /** Whether a record was newly created: single state and not a domain event snapshot. */
+  readonly isCreation = computed(() => !this.snapshotOnly() && this.isSingleState());
+
+  /** Whether a single state represents an event snapshot (e.g. course lifecycle/toggle events). */
+  readonly isSnapshot = computed(() => this.snapshotOnly() && this.isSingleState());
 
   /** A plain value has no field column: one line, before and after. */
   private readonly hasFields = computed(() => this.lines().some(line => line.field !== null));
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
+    const singleState = this.isSingleState();
     const field = {
       key: 'field',
       header: this.i18n.t(`${DIFF_KEYS}.field`),
-      width: this.isCreation() ? '40%' : '28%',
+      width: singleState ? '40%' : '28%',
     };
-    if (this.isCreation()) {
+    if (singleState) {
+      const valueHeaderKey = this.snapshotOnly()
+        ? `${DIFF_KEYS}.value`
+        : `${DIFF_KEYS}.initialValue`;
       const initial = {
         key: 'after',
-        header: this.i18n.t(`${DIFF_KEYS}.initialValue`),
+        header: this.i18n.t(valueHeaderKey),
         width: '60%',
       };
       return this.hasFields() ? [field, initial] : [initial];
@@ -128,7 +178,7 @@ export class AuditDiffComponent {
     this.i18n.lang();
     const noPreviousValue = this.i18n.t(`${DIFF_KEYS}.noPreviousValue`);
     const removed = this.i18n.t(`${DIFF_KEYS}.removed`);
-    const isCreation = this.isCreation();
+    const isSingleState = this.isSingleState();
     const after = this.newValue();
     const previous = this.oldValue();
     return this.lines().map(line => {
@@ -138,19 +188,31 @@ export class AuditDiffComponent {
       const beforeText =
         line.before === null
           ? null
-          : auditValueLabel(this.i18n, field, storedValue(previous, field), line.before);
+          : auditValueLabel(this.i18n, field, storedValue(previous, field), line.before, previous);
       const afterText =
         line.after === null
           ? null
-          : auditValueLabel(this.i18n, field, storedValue(after, field), line.after);
+          : auditValueLabel(this.i18n, field, storedValue(after, field), line.after, after);
       // A field the previous state did not have, as opposed to one it stored empty: said in muted text.
       const hadPreviousField =
         field !== null && isPlainObject(previous) && Object.hasOwn(previous, field);
       const noPrevious = beforeText === null && !hadPreviousField;
       const added = field !== null && !hadPreviousField;
       const removedLine = (field !== null && !hasAfterField) || (field === null && after == null);
-      // Keep the stored representations when readable labels hide a real difference.
-      const labelsHideChange = line.changed && beforeText !== null && beforeText === afterText;
+      const comparesPeriods =
+        field === 'period' &&
+        isPlainObject(storedValue(previous, field)) &&
+        isPlainObject(storedValue(after, field));
+      // Keep raw representations for ambiguous labels, but never undo professor privacy labels, UUIDs, or structured period JSON.
+      const isProfessorField = PROFESSOR_FIELDS.includes(field ?? '');
+      const labelsHideChange =
+        !isProfessorField &&
+        line.changed &&
+        !comparesPeriods &&
+        beforeText !== null &&
+        beforeText === afterText &&
+        !isUuid(line.before) &&
+        !isUuid(line.after);
       return {
         field: readableField,
         // The stored name, kept as a tooltip for support when the dictionary renamed it.
@@ -159,10 +221,10 @@ export class AuditDiffComponent {
           (labelsHideChange ? line.before : beforeText) ??
           (noPrevious ? noPreviousValue : MISSING_VALUE),
         noPrevious,
-        // An explicitly stored null is empty, not removed; a new record cannot remove a field.
+        // An explicitly stored null is empty, not removed; a new record or snapshot cannot remove a field.
         after:
           (labelsHideChange ? line.after : afterText) ??
-          (isCreation || hasAfterField ? MISSING_VALUE : removed),
+          (isSingleState || hasAfterField ? MISSING_VALUE : removed),
         changed: line.changed,
         changeStatus: this.i18n.t(changeStatusKey(line.changed, added, removedLine)),
       };

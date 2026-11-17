@@ -10,28 +10,6 @@
     </div>
   </header>
 
-  @if (courseIds().length > 0) {
-    <div class="export-toolbar">
-      <div class="toolbar-field">
-        <generic-input
-          type="date"
-          [label]="'admin.kpiDashboard.period.from' | t"
-          [value]="fromDate()"
-          (valueChange)="fromDate.set($event)"
-        />
-      </div>
-      <div class="toolbar-field">
-        <generic-input
-          type="date"
-          [label]="'admin.kpiDashboard.period.to' | t"
-          [value]="toDate()"
-          [error]="periodError() ?? ''"
-          (valueChange)="toDate.set($event)"
-        />
-      </div>
-    </div>
-  }
-
   <generic-tabs
     idPrefix="kpi-dashboard"
     [tabs]="tabs()"
@@ -69,19 +47,135 @@
         {{ 'admin.kpiDashboard.tabs.courses' | t }}
       </generic-title>
       @if (courseKpis().length > 0) {
-        <ul class="course-cards">
-          @for (entry of courseKpis(); track entry.courseId) {
-            <li class="course-card-item">
-              <app-course-kpi-card
-                [kpi]="entry"
-                [courseName]="courseName(entry.courseId)"
+        <div class="courses-toolbar">
+          <div class="courses-search">
+            <generic-search-field
+              [label]="'admin.kpiDashboard.courses.searchLabel' | t"
+              [showLabel]="true"
+              [placeholder]="'admin.kpiDashboard.courses.searchPlaceholder' | t"
+              [clearLabel]="'admin.kpiDashboard.courses.clearSearch' | t"
+              [value]="courseSearch()"
+              (valueChange)="courseSearch.set($event)"
+            />
+          </div>
+          <div class="toolbar-field">
+            <generic-input
+              type="date"
+              [label]="'admin.kpiDashboard.period.from' | t"
+              [value]="courseFromDate()"
+              [error]="coursePeriodError() ? (coursePeriodError()! | t) : ''"
+              [ariaDescribedBy]="'kpi-courses-date-hint kpi-courses-period-error'"
+              (valueChange)="courseFromDate.set($event)"
+            />
+          </div>
+          <div class="toolbar-field">
+            <generic-input
+              type="date"
+              [label]="'admin.kpiDashboard.period.to' | t"
+              [value]="courseToDate()"
+              [error]="coursePeriodError() ? (coursePeriodError()! | t) : ''"
+              [ariaDescribedBy]="'kpi-courses-date-hint kpi-courses-period-error'"
+              (valueChange)="courseToDate.set($event)"
+            />
+          </div>
+          <div class="courses-view-toggle">
+            <generic-view-toggle
+              size="control"
+              [mode]="coursesViewMode()"
+              (modeChange)="setCoursesViewMode($event)"
+              [groupLabel]="'admin.kpiDashboard.courses.view.label' | t"
+              [cardsLabel]="'admin.kpiDashboard.courses.view.cards' | t"
+              [cardsTitle]="'admin.kpiDashboard.courses.view.cardsTitle' | t"
+              [listLabel]="'admin.kpiDashboard.courses.view.list' | t"
+              [listTitle]="'admin.kpiDashboard.courses.view.listTitle' | t"
+            />
+          </div>
+        </div>
+
+        <p id="kpi-courses-date-hint" class="courses-date-hint">
+          {{ 'admin.kpiDashboard.courses.dateHint' | t }}
+        </p>
+        <div id="kpi-courses-period-error" aria-live="polite" aria-atomic="true">
+          @if (coursePeriodError(); as periodErr) {
+            <generic-callout tone="warning" [live]="false">
+              {{ periodErr | t }}
+            </generic-callout>
+          }
+        </div>
+
+        <p
+          id="kpi-courses-result-count"
+          class="tpi-sr-only"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {{ 'admin.kpiDashboard.courses.resultCount' | t: { count: filteredCourseKpis().length } }}
+        </p>
+        <div class="courses-results" tabindex="-1">
+          @if (filteredCourseKpis().length === 0) {
+            <generic-empty-state
+              [title]="'admin.kpiDashboard.courses.filteredEmpty.title' | t"
+              [description]="'admin.kpiDashboard.courses.filteredEmpty.description' | t"
+            >
+              <generic-button action variant="ghost" size="sm" (click)="clearCourseFilters()">
+                {{ 'common.actions.clearFilters' | t }}
+              </generic-button>
+            </generic-empty-state>
+          } @else {
+            @if (coursesViewMode() === 'cards') {
+              <ul
+                class="course-cards"
+                [attr.aria-label]="'admin.kpiDashboard.courses.listLabel' | t"
+              >
+                @for (entry of visibleCourseKpis(); track entry.courseId) {
+                  <li class="course-card-item">
+                    <app-course-kpi-card
+                      [kpi]="entry"
+                      [courseName]="courseName(entry.courseId)"
+                      [disabled]="isDownloading()"
+                      [downloading]="downloadingCourseId() === entry.courseId"
+                      (download)="downloadExport($event)"
+                    />
+                  </li>
+                }
+              </ul>
+            } @else {
+              <app-course-kpi-table
+                [courses]="visibleCourseKpis()"
+                [courseNames]="courseNamesMap()"
+                [sort]="coursesSort()"
+                (sortChange)="coursesSort.set($event)"
                 [disabled]="isDownloading()"
-                [downloading]="downloadingCourseId() === entry.courseId"
+                [downloadingCourseId]="downloadingCourseId()"
                 (download)="downloadExport($event)"
               />
-            </li>
+            }
+
+            @if (showCoursesPagination()) {
+              <div class="courses-pagination">
+                <generic-pagination
+                  appAnnouncePagination
+                  [page]="coursesPage()"
+                  [pageSize]="coursesPageSize()"
+                  [pageSizeOptions]="coursesPageSizeOptions()"
+                  [maxPageSize]="maxPageSize"
+                  [total]="filteredCourseKpis().length"
+                  [noun]="'admin.kpiDashboard.courses.noun' | t"
+                  [showingLabel]="'common.pagination.showing' | t"
+                  [ofLabel]="'common.pagination.of' | t"
+                  [pageSizeLabel]="'common.pagination.pageSize' | t"
+                  [navLabel]="'common.pagination.nav' | t"
+                  [previousLabel]="'common.pagination.previous' | t"
+                  [nextLabel]="'common.pagination.next' | t"
+                  [pageLabel]="'common.pagination.page' | t"
+                  (pageChange)="changeCoursesPage($event)"
+                  (pageSizeChange)="changeCoursesPageSize($event)"
+                />
+              </div>
+            }
           }
-        </ul>
+        </div>
       } @else {
         <generic-empty-state
           [title]="'admin.kpiDashboard.emptyCourses.title' | t"
@@ -100,13 +194,15 @@
               (valueChange)="course.set($event)"
             />
           </div>
-          <!-- "Toda la plataforma" downloads the platform; a picked course downloads that course. -->
-          <app-kpi-export-menu
-            [courseId]="generalExportCourseId()"
-            [disabled]="isDownloading()"
-            [downloading]="generalDownloading()"
-            (exportRequested)="downloadExport($event)"
-          />
+          <div class="export-action">
+            <!-- "Toda la plataforma" downloads the platform; a picked course downloads that course. -->
+            <app-kpi-export-menu
+              [courseId]="generalExportCourseId()"
+              [disabled]="isDownloading()"
+              [downloading]="generalDownloading()"
+              (exportRequested)="downloadExport($event)"
+            />
+          </div>
         </div>
       }
 
@@ -177,50 +273,42 @@
         </div>
 
         @if (!insufficientSample() && !availableAfterCourseClose()) {
-          <div class="kpi-distribution">
-            <div class="title-row">
-              <generic-title [level]="2">
-                {{ 'admin.kpiDashboard.distribution.title' | t }}
-              </generic-title>
-              <app-help-hint [topic]="help.starDistribution" />
-            </div>
-            <!-- ui-kit#360: in the donut view the kit clips the fifth legend entry (fixed viewBox). -->
-            <app-dashboard-accessible-chart
-              chartType="bar"
-              [caption]="'admin.kpiDashboard.distribution.chartCaption' | t"
-              [chartData]="starChartPoints()"
-              [height]="chartHeight"
-            />
-            <dl class="star-distribution">
-              @for (star of stars; track star) {
-                <div class="star-row">
-                  <dt>
-                    {{
-                      (star === '1'
-                        ? 'admin.kpiDashboard.distribution.oneStar'
-                        : 'admin.kpiDashboard.distribution.stars'
-                      ) | t: { count: star }
-                    }}
-                  </dt>
-                  <dd>{{ kpi.distribution[star] ?? 0 }}</dd>
-                </div>
-              }
-            </dl>
-          </div>
-
-          @if (npsChartPoints().length > 0) {
-            <div class="kpi-nps">
-              <generic-title [level]="2">
-                {{ 'admin.kpiDashboard.npsChart.title' | t }}
-              </generic-title>
+          <div class="kpi-charts">
+            <div class="kpi-distribution">
+              <div class="title-row">
+                <generic-title [level]="2">
+                  {{ 'admin.kpiDashboard.distribution.title' | t }}
+                </generic-title>
+                <app-help-hint [topic]="help.starDistribution" />
+              </div>
+              <!-- ui-kit#360: in the donut view the kit clips the fifth legend entry (fixed viewBox). -->
               <app-dashboard-accessible-chart
-                chartType="donut"
-                [caption]="'admin.kpiDashboard.npsChart.caption' | t"
-                [chartData]="npsChartPoints()"
+                chartType="bar"
+                [caption]="'admin.kpiDashboard.distribution.chartCaption' | t"
+                [chartData]="starChartPoints()"
                 [height]="chartHeight"
+                [viewHeight]="chartViewHeight"
               />
             </div>
-          }
+
+            @if (npsChartPoints().length > 0) {
+              <div class="kpi-nps">
+                <div class="title-row">
+                  <generic-title [level]="2">
+                    {{ 'admin.kpiDashboard.npsChart.title' | t }}
+                  </generic-title>
+                  <app-help-hint [topic]="help.npsDistribution" />
+                </div>
+                <app-dashboard-accessible-chart
+                  chartType="donut"
+                  [caption]="'admin.kpiDashboard.npsChart.caption' | t"
+                  [chartData]="npsChartPoints()"
+                  [height]="chartHeight"
+                  [viewHeight]="chartViewHeight"
+                />
+              </div>
+            }
+          </div>
 
           @if (commentsCohortId(); as cohortId) {
             <app-survey-comments-block [cohortId]="cohortId" />

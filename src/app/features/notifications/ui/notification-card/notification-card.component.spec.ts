@@ -302,44 +302,27 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
     expect(compiled.textContent).toContain(item.title);
   });
 
-  describe('Card menu', () => {
-    it('offers to mark an unread notice as read and to open it', () => {
-      fixture.componentRef.setInput('item', { ...normalItem, isRead: false, targetUrl: '/x' });
+  describe('Card actions', () => {
+    it('renders the category mute control when a category is present', () => {
+      fixture.componentRef.setInput('item', { ...normalItem, category: 'CHALLENGES' });
       fixture.detectChanges();
 
-      expect(component.menuItems().map(entry => entry.label)).toEqual([
-        'Marcar como leída',
-        'Abrir',
-      ]);
+      expect(compiled.querySelector('app-notification-mute')).not.toBeNull();
     });
 
-    it('has no menu for a read notice without a target', () => {
-      fixture.componentRef.setInput('item', normalItem);
-      fixture.detectChanges();
-
-      expect(compiled.querySelector('generic-dropdown')).toBeNull();
-    });
-
-    it('marks it read from the menu without opening it', () => {
-      const unread = { ...normalItem, isRead: false, targetUrl: '/x' };
-      fixture.componentRef.setInput('item', unread);
+    it('does not open the notice when the mute control is clicked', () => {
+      fixture.componentRef.setInput('item', {
+        ...normalItem,
+        isRead: false,
+        category: 'CHALLENGES',
+      });
       fixture.detectChanges();
       const emitSpy = vi.fn();
       component.actionSelected.subscribe(emitSpy);
 
-      component.onMenuSelect({ id: 'mark-read', label: 'Marcar como leída' });
-
-      expect(mockNotificationsService.markAsRead).toHaveBeenCalledWith(unread.id);
-      expect(emitSpy).not.toHaveBeenCalled();
-    });
-
-    it('does not open the notice when its menu button is clicked', () => {
-      fixture.componentRef.setInput('item', { ...normalItem, isRead: false, targetUrl: '/x' });
-      fixture.detectChanges();
-      const emitSpy = vi.fn();
-      component.actionSelected.subscribe(emitSpy);
-
-      compiled.querySelector<HTMLElement>('.card-menu button')?.click();
+      compiled
+        .querySelector<HTMLElement>('app-notification-mute button, app-notification-mute')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
       expect(emitSpy).not.toHaveBeenCalled();
     });

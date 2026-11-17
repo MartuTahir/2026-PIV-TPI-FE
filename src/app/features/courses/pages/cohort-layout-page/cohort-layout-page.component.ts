@@ -193,6 +193,7 @@ function staffMarketSection(url: string): string {
             [isArchived]="isArchived()"
             [canViewDashboard]="canViewDashboard()"
             [canViewTeacherPanel]="canViewTeacherPanel()"
+            [canViewAttemptEvidence]="canViewAttemptEvidence()"
           />
         }
 
@@ -265,7 +266,6 @@ function staffMarketSection(url: string): string {
 
       display: block;
       min-height: 100vh;
-      background: var(--tpi-bg);
       color: var(--tpi-text);
     }
 
@@ -413,6 +413,8 @@ export class CohortLayoutPageComponent {
   readonly canViewDashboard = this.facade.canViewDashboard;
   /** The teacher panel tab: course staff holding the panel code; the route asks the membership. */
   readonly canViewTeacherPanel = computed(() => this.permissions.can('viewCourseTeacherPanel'));
+  /** The review queue tab: the same capability the route asks for. */
+  readonly canViewAttemptEvidence = computed(() => this.permissions.can('viewAttemptEvidence'));
   /** #204: the bank entry uses the same capability as its route. */
   readonly canOpenQuestionBank = computed(() => this.permissions.can('readTheoreticalBank'));
   readonly isStudent = this.facade.isStudent;
@@ -451,28 +453,24 @@ export class CohortLayoutPageComponent {
       .find(value => value !== undefined);
   }
   /**
-   * A global section on screen (route data `outsideCourse`): no course header and no tabs. Its
-   * course is picked with a switcher instead: the market draws its own, the others (route data
-   * `courseSwitcherSection`) get this layout's, which opens the same section of the picked course.
-   * Only for the student: the professor reaches the same routes (Comunidad) as tabs of the course.
-   * The role of the session, as the sidebar reads it: known from the start, so the course header
-   * never shows for a moment while the membership loads.
+   * A global section on screen (route data `outsideCourse`, the student's Tienda): no course
+   * header and no tabs, and the market draws its own course switcher. Only for the student: the
+   * professor reaches the same route as a tab of the course. It reads the role of the session, as
+   * the shell rail does: known from the start, so the course header never shows for a moment while
+   * the membership loads.
    */
   readonly outsideCourse = computed(
     () =>
       primaryRole(this.tokenStore.roles()) === 'STUDENT' &&
       this.sectionData('outsideCourse') === true,
   );
-  protected readonly switcherSection = computed(() => {
-    if (this.outsideCourse()) {
-      return this.sectionData('courseSwitcherSection') as string | undefined;
-    }
-    // The professor's market (route data `staffCourseSwitcher`) keeps the course header and tabs
-    // and adds the switcher, which lists only the courses the person teaches or manages.
-    return this.sectionData('staffCourseSwitcher') === true
-      ? staffMarketSection(this.url())
-      : undefined;
-  });
+  /**
+   * The professor's market (route data `staffCourseSwitcher`) keeps the course header and tabs and
+   * adds the switcher, which lists only the courses the person teaches or manages.
+   */
+  protected readonly switcherSection = computed(() =>
+    this.sectionData('staffCourseSwitcher') === true ? staffMarketSection(this.url()) : undefined,
+  );
   /** The active courses of the person, read only while a switcher is on screen. */
   protected readonly switcherCohorts = inject(CoursesService).getMyActiveCohortsResource(
     () => !!this.switcherSection(),
@@ -485,7 +483,7 @@ export class CohortLayoutPageComponent {
       this.regionalFormat,
       (this.switcherCohorts.value()?.content ?? [])
         // A cohort without `professorRole` is one the person only studies in.
-        .filter(cohort => this.outsideCourse() || !!cohort.professorRole)
+        .filter(cohort => !!cohort.professorRole)
         .map(cohort => ({
           courseId: cohort.id,
           courseName: cohortDisplayName(cohort),

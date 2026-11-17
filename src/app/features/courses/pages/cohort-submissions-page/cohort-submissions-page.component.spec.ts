@@ -86,7 +86,7 @@ describe('CohortSubmissionsPageComponent', () => {
   const value = signal<GradebookSnapshot | undefined>(undefined);
   const status = signal<'loading' | 'resolved' | 'error'>('loading');
   const reload = vi.fn();
-  const pendingResult = signal<PendingCorrectionsResult>({ items: [], failedChallenges: 0 });
+  const pendingResult = signal<PendingCorrectionsResult>({ items: [] });
   const load = vi.fn((_scope: unknown) => of(pendingResult()));
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -96,7 +96,7 @@ describe('CohortSubmissionsPageComponent', () => {
     status.set('loading');
     reload.mockReset();
     load.mockClear();
-    pendingResult.set({ items: [pendingAttempt()], failedChallenges: 0 });
+    pendingResult.set({ items: [pendingAttempt()] });
     await TestBed.configureTestingModule({
       imports: [CohortSubmissionsPageComponent],
       providers: [
@@ -266,7 +266,7 @@ describe('CohortSubmissionsPageComponent', () => {
       expect(button()?.disabled).toBe(true);
     });
 
-    it('lists the pending attempts of every student, reading only the challenges that have some', async () => {
+    it('lists the pending attempts of every student across every challenge of the course', async () => {
       await open();
 
       const scope = load.mock.calls[0][0] as {
@@ -275,7 +275,8 @@ describe('CohortSubmissionsPageComponent', () => {
         students: Map<string, string>;
       };
       expect(scope.cohortId).toBe('cohort-1');
-      expect(scope.challenges.map(challenge => challenge.challengeId)).toEqual(['c2']);
+      // Every column, not only the pending ones: a new delivery joins the list on the next read.
+      expect(scope.challenges.map(challenge => challenge.challengeId)).toEqual(['c2', 'c1']);
       expect([...scope.students.values()]).toEqual(['Ana', 'Beto']);
       const rows = fixture.componentInstance.pendingRows();
       expect(rows.map(row => [row['id'], row['student'], row['challenge']])).toEqual([
@@ -295,7 +296,6 @@ describe('CohortSubmissionsPageComponent', () => {
             challengeTitle: 'Árboles',
           }),
         ],
-        failedChallenges: 0,
       });
       await open();
 
@@ -334,20 +334,12 @@ describe('CohortSubmissionsPageComponent', () => {
       expect(text()).toContain('Loops TP');
     });
 
-    it('warns that the list may be incomplete when some challenge could not be read', async () => {
-      pendingResult.set({ items: [pendingAttempt()], failedChallenges: 1 });
-      await open();
-
-      expect(text()).toContain('la lista puede estar incompleta');
-    });
-
     it('starts the queue with the whole list and opens the review of the chosen attempt', async () => {
       pendingResult.set({
         items: [
           pendingAttempt(),
           pendingAttempt({ attemptId: 'att-2', challengeId: 'c1', contentType: 'PRACTICAL' }),
         ],
-        failedChallenges: 0,
       });
       await open();
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

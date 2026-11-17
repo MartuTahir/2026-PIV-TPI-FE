@@ -29,6 +29,8 @@ export type KnownFlagCode =
   | 'CLOCK_SKEW'
   | 'UNEXPLAINED_DIFF_LINES'
   | 'IMAGE_DIGEST_MISMATCH'
+  | 'CAPTURE_DISABLED'
+  | 'CAPTURE_LOST_WHILE_FILES_CHANGED'
   | 'DEVICE_CHANGED'
   | 'EGRESS_BLOCKED'
   | 'EXTERNAL_PASTE'
@@ -167,6 +169,14 @@ export interface TimelinePreview {
   readonly tokenCap?: EvidenceTokenCap | null;
   /** Terminal commands and runs: who launched it, STUDENT or AGENT, when the read says it. */
   readonly launchedBy?: string | null;
+  /** AI events, agent edits and agent commands: the agent turn they belong to. */
+  readonly turnId?: string | null;
+  /** AI events: a further step of an already open agent turn. */
+  readonly continuation?: boolean | null;
+  /** Tool calls, agent edits and agent commands: the tool call they belong to. */
+  readonly toolCallId?: string | null;
+  /** Tool calls: READ, LIST, SEARCH, EDIT or COMMAND. */
+  readonly toolKind?: string | null;
 }
 
 /**

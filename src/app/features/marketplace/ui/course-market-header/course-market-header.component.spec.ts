@@ -228,7 +228,7 @@ describe('CourseMarketHeaderComponent', () => {
         'Vitrina',
         'Catálogo',
         'Subastas',
-        'Metas colaborativas',
+        'Metas colectivas',
         'Cofres',
       ]);
       expect(tabs().map(a => a.getAttribute('href'))).toEqual([

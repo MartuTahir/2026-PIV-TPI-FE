@@ -51,6 +51,7 @@ import { RoadmapReturnContext } from '../../../data-access/roadmap-return-contex
 import {
   awaitsManualCorrection,
   canRetryLifeOutcome,
+  lifeOutcomePendingBodyKey,
 } from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isDevAttempt } from '../../data-access/dev-attempts';
@@ -249,7 +250,9 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
             {{
               (lifeOutcome.isLoading()
                 ? 'practicalReview.states.lifePending.body'
-                : 'practicalReview.states.lifeUnconfirmed.body'
+                : lifeOutcome.value()?.kind === 'pending'
+                  ? lifePendingBodyKey()
+                  : 'practicalReview.states.lifeUnconfirmed.body'
               ) | t
             }}
             @if (!lifeOutcome.isLoading() && canRetryLife()) {
@@ -536,6 +539,9 @@ export class AttemptReviewPageComponent {
   /** A failed read can be retried; a settled-but-unusable state (e.g. forbidden) cannot change. */
   readonly canRetryLife = computed(() =>
     this.lifeOutcome.hasValue() ? canRetryLifeOutcome(this.lifeOutcome.value()) : true,
+  );
+  readonly lifePendingBodyKey = computed(() =>
+    lifeOutcomePendingBodyKey(this.lifeOutcome.hasValue() ? this.lifeOutcome.value() : null),
   );
   retryLifeOutcome(): void {
     this.lifeOutcomeNonce.update(value => value + 1);

@@ -32,6 +32,24 @@
   border-radius: var(--radius-control);
 }
 
+/* Same data as the block above, in a row: heart, lives now, what the attempt did to them. */
+.life-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.life-inline-value {
+  color: var(--accent-danger);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.life-inline-hint {
+  color: var(--tpi-text-secondary);
+}
+
 .life-label,
 .life-value,
 .life-hint {
@@ -53,5 +71,18 @@
 
 .life-hint {
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.account-error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+  margin-top: var(--space-1);
+}
+
+.account-error-text {
+  color: var(--accent-danger);
   font-size: var(--fs-small);
 }

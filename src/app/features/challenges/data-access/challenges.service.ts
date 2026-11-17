@@ -9,18 +9,7 @@ import {
   linkedSignal,
 } from '@angular/core';
 
-import {
-  Observable,
-  catchError,
-  defer,
-  forkJoin,
-  map,
-  of,
-  retry,
-  switchMap,
-  throwError,
-  timer,
-} from 'rxjs';
+import { Observable, catchError, defer, map, of, retry, switchMap, throwError, timer } from 'rxjs';
 
 import { HttpGenericService, RequestOptions, skipErrorToast } from '../../../core/http';
 import { ApiError } from '../../../core/models/problem-details.model';
@@ -100,8 +89,15 @@ function problemCodeOf(error: unknown): string {
   return typeof code === 'string' ? code : '';
 }
 
-/** Page of the catalogue the lookup by id reads first: the biggest one the endpoint gives. */
-const CATALOG_LOOKUP_SIZE = 100;
+/** GET /challenges/{id}/summary, after the case converter. */
+export interface ChallengeSummary {
+  challengeId: string;
+  title: string;
+  type: ChallengeType;
+  status: ChallengeStatus;
+  difficulty: ChallengeLookup['difficulty'];
+  currentVersion: number | null;
+}
 
 interface ChallengeCatalogResource {
   readonly value: WritableSignal<ChallengeResponse | undefined>;
@@ -255,9 +251,8 @@ export class ChallengesService {
   }
 
   /**
-   * Finds one challenge of the catalogue by id. The list only carries its newest page, so a
-   * challenge the teacher edits again, an older one, is not in it: then it is read by its identity
-   * and its versions instead of being reported as missing.
+   * Finds one challenge of the organization by id with the engine summary: one request that names
+   * the current version and never calls a content service.
    *
    * @param id Challenge UUID.
    * @param options Optional request options, e.g. a context that silences the error toast.
@@ -265,43 +260,33 @@ export class ChallengesService {
    *   a timeout, a 403) is not "not found": it reaches the caller as an error.
    */
   findChallenge(id: string, options?: RequestOptions): Observable<ChallengeLookup | undefined> {
-    return this.getOwnChallenges({ size: CATALOG_LOOKUP_SIZE }, options).pipe(
-      switchMap(page => {
-        const listed = page.content.find(item => item.id === id);
-        return listed
-          ? of<ChallengeLookup | undefined>(listed)
-          : this.readChallengeById(id, options);
-      }),
-    );
-  }
-
-  private readChallengeById(
-    id: string,
-    options?: RequestOptions,
-  ): Observable<ChallengeLookup | undefined> {
     // The callers tell a failure in their own words, so the global toast must not tell it twice.
     const quiet: RequestOptions = { ...options, context: skipErrorToast() };
-    return forkJoin([this.getChallenge(id, quiet), this.getChallengeVersions(id, quiet)]).pipe(
-      map(([identity, versions]): ChallengeLookup | undefined => {
-        // Its current version; if the identity points to none, the newest one, not the first
-        const version =
-          versions.find(item => item.versionNumber === identity.currentVersion) ??
-          [...versions].sort((a, b) => b.versionNumber - a.versionNumber)[0];
-        if (!version) return undefined;
-        return {
-          id: identity.id,
-          type: identity.type,
-          status: identity.status,
-          title: version.title,
-          difficulty: version.difficulty,
-        };
-      }),
+    return this.getChallengeSummary(id, quiet).pipe(
+      map((summary): ChallengeLookup => ({
+        id: summary.challengeId,
+        type: summary.type,
+        status: summary.status,
+        title: summary.title,
+        difficulty: summary.difficulty,
+      })),
       // Only a challenge that does not exist is "not found"; the rest is a failure to retry
       catchError((error: unknown) =>
         error instanceof HttpErrorResponse && error.status === 404
           ? of(undefined)
           : throwError(() => error),
       ),
+    );
+  }
+
+  /**
+   * Reads the name, lifecycle and current version of any challenge of the organization, with no
+   * ownership check and no content-service call.
+   */
+  getChallengeSummary(id: string, options?: RequestOptions): Observable<ChallengeSummary> {
+    return this.httpService.get<ChallengeSummary>(
+      `${this.endpoint}/${encodeURIComponent(id)}/summary`,
+      options,
     );
   }
 
@@ -404,12 +389,24 @@ export class ChallengesService {
    * @param payload Challenge creation payload.
    * @param options Optional request options, e.g. silencing the global toast when the form shows
    *   the failure itself.
+   * @param idempotencyKey Key of this logical creation. Repeating it with the same payload after an
+   *   ambiguous failure replays the original answer instead of creating a second draft; omit it and
+   *   the engine creates a new challenge every time.
    */
   createChallenge(
     payload: CreateChallengeRequest,
     options?: RequestOptions,
+    idempotencyKey?: string,
   ): Observable<Challenge> {
-    return this.httpService.post<Challenge>(this.endpoint, withWritableSettings(payload), options);
+    return this.httpService.post<Challenge>(this.endpoint, withWritableSettings(payload), {
+      ...options,
+      headers: idempotencyKey
+        ? {
+            ...(options?.headers as Record<string, string> | undefined),
+            'Idempotency-Key': idempotencyKey,
+          }
+        : options?.headers,
+    });
   }
 
   /** Motor provisions the workspace before returning the opened attempt. */
