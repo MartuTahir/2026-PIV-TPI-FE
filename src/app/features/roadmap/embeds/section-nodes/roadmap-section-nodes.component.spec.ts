@@ -2368,7 +2368,25 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       const href = new URL(link?.getAttribute('href') ?? '', 'http://host');
       expect(href.pathname).toBe('/courses/cohort-1/general/sections/section-9/repository');
       expect(href.searchParams.get('contentId')).toBe('repo-1');
-      expect(href.searchParams.get('returnUrl')).toContain('/courses/cohort-1/general');
+      expect(href.searchParams.get('returnUrl')).toBe(
+        '/courses/cohort-1/general#section-section-9',
+      );
+    });
+
+    it('comes back without a fragment when there is no section to point at', () => {
+      const repository: SectionResource = {
+        ...FILE,
+        id: 'repo-1',
+        repository: true,
+        indexing: { status: 'failed', reason: 'INVALID_FILE' },
+      };
+      // A roadmap-only list with no unit resolved has neither a Courses section nor a unit id.
+      const fixture = mountWith([repository], { roadmapOnly: true });
+      expect(fixture.componentInstance.unit()).toBeUndefined();
+      const link = noticesOf(fixture)[0]?.querySelector('a');
+
+      const href = new URL(link?.getAttribute('href') ?? '', 'http://host');
+      expect(href.searchParams.get('returnUrl')).toBe('/courses/cohort-1/general');
     });
 
     it('links a failed repository of a roadmap-only unit to the course-wide selection', () => {

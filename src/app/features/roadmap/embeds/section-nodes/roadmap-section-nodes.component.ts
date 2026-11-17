@@ -1086,7 +1086,7 @@ export class RoadmapSectionNodesComponent {
     >();
     const cohortId = this.store.courseCohortId();
     const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
-    const anchor = `section-${courseSectionId || (this.unit()?.id ?? '')}`;
+    const anchorId = courseSectionId || (this.unit()?.id ?? '');
     for (const resource of this.resources()) {
       const notice = teacherNoticeOf(resource.indexing, resource);
       if (!notice) continue;
@@ -1102,7 +1102,7 @@ export class RoadmapSectionNodesComponent {
               ],
               queryParams: {
                 contentId: resource.id,
-                returnUrl: withFragment(this.router.url, anchor),
+                returnUrl: this.returnUrlAt(anchorId),
               },
             }
           : null;
@@ -1612,6 +1612,15 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
+   * The address a page that edits something of a section sends the teacher back to: this one,
+   * pointing at the section. Without an id there is no element to point at (`#section-` matches
+   * nothing), so the address goes without a fragment.
+   */
+  private returnUrlAt(sectionId: string): string {
+    return sectionId ? withFragment(this.router.url, `section-${sectionId}`) : this.router.url;
+  }
+
+  /**
    * Leaves for the creation page of a node (challenge or content): the same page shell for both,
    * with the unit and the way back in the query. It comes back here with the node created.
    */
@@ -1642,7 +1651,7 @@ export class RoadmapSectionNodesComponent {
           roadmapId: this.store.roadmapId(),
           group: this.store.selectedGroupId(),
           // Back to the section the teacher was in, not to the top of the course.
-          returnUrl: withFragment(this.router.url, `section-${courseSectionId || unitId}`),
+          returnUrl: this.returnUrlAt(courseSectionId || unitId),
         },
       },
     );
@@ -1966,7 +1975,7 @@ export class RoadmapSectionNodesComponent {
           repositoryId: resource?.repository ? resource.id : undefined,
           roadmapId: this.store.roadmapId(),
           group: this.store.selectedGroupId(),
-          returnUrl: withFragment(this.router.url, `section-${courseSectionId || sectionId}`),
+          returnUrl: this.returnUrlAt(courseSectionId || sectionId),
         },
       },
     );
