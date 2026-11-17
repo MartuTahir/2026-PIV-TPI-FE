@@ -12116,7 +12116,10 @@
       "versionUnsupported": "Esta tela está desatualizada em relação à plataforma. Recarregue a página e tente de novo.",
       "versionRequired": "Esta tela está desatualizada em relação à plataforma. Recarregue a página e tente de novo.",
       "functionRequired": "Indique se o desafio de JavaScript executa como backend ou frontend.",
-      "functionNotApplicable": "A função de execução só se aplica a um desafio de JavaScript sozinho."
+      "functionNotApplicable": "A função de execução só se aplica a um desafio de JavaScript sozinho.",
+      "stackUnavailable": "Esse stack não está disponível para este tipo de desafio: escolha outro stack ou remova-o.",
+      "frontendNotSupported": "Este tipo de desafio não aceita frontend: remova o frontend ou mude o tipo.",
+      "frontendUnavailable": "Esse frontend não está disponível no momento: escolha outro ou remova-o."
     },
     "sqlConfirm": {
       "title": "Mudar para somente SQL",

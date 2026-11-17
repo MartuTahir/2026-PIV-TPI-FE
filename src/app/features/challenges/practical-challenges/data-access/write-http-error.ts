@@ -272,6 +272,9 @@ const COMPOSITION_FAILURES: Readonly<Record<string, string>> = {
   COMPOSITION_VERSION_REQUIRED: 'versionRequired',
   EXECUTION_FUNCTION_REQUIRED: 'functionRequired',
   EXECUTION_FUNCTION_NOT_APPLICABLE: 'functionNotApplicable',
+  STACK_UNAVAILABLE: 'stackUnavailable',
+  FRONTEND_KIND_NOT_SUPPORTED: 'frontendNotSupported',
+  FRONTEND_KIND_UNAVAILABLE: 'frontendUnavailable',
 };
 
 /**

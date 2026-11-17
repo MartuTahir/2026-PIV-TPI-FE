@@ -12135,7 +12135,10 @@
       "versionUnsupported": "This screen is out of date with the platform. Reload the page and try again.",
       "versionRequired": "This screen is out of date with the platform. Reload the page and try again.",
       "functionRequired": "Say whether the JavaScript challenge runs as backend or frontend.",
-      "functionNotApplicable": "The execution function only applies to a standalone JavaScript challenge."
+      "functionNotApplicable": "The execution function only applies to a standalone JavaScript challenge.",
+      "stackUnavailable": "That stack is not available for this challenge type: pick another stack or remove it.",
+      "frontendNotSupported": "This challenge type does not accept a frontend: remove the frontend or change the type.",
+      "frontendUnavailable": "That frontend is not available right now: pick another one or remove it."
     },
     "blocks": {
       "STANDS_ALONE": "It is not combined with the chosen technology.",

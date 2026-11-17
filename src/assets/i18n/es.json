@@ -12135,7 +12135,10 @@
       "versionUnsupported": "Esta pantalla quedó desactualizada respecto de la plataforma. Recargá la página y probá de nuevo.",
       "versionRequired": "Esta pantalla quedó desactualizada respecto de la plataforma. Recargá la página y probá de nuevo.",
       "functionRequired": "Indicá si el desafío de JavaScript se ejecuta como backend o como frontend.",
-      "functionNotApplicable": "La función de ejecución solo aplica a un desafío de JavaScript solo."
+      "functionNotApplicable": "La función de ejecución solo aplica a un desafío de JavaScript solo.",
+      "stackUnavailable": "Ese stack no está disponible para este tipo de desafío: elegí otro stack o quitalo.",
+      "frontendNotSupported": "Este tipo de desafío no admite un frontend: quitá el frontend o cambiá el tipo.",
+      "frontendUnavailable": "Ese frontend no está disponible por ahora: elegí otro o quitalo."
     },
     "blocks": {
       "STANDS_ALONE": "No se combina con la tecnología elegida.",
