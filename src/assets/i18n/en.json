@@ -16579,7 +16579,7 @@
         },
         "AGENT": {
           "name": "Course agent",
-          "description": "Responds when mentioned with @agente in course chats and forums.",
+          "description": "The student's chat with the course material.",
           "unassigned": "No model assigned: the course agent is off"
         },
         "CODE_AGENT": {
@@ -23781,7 +23781,7 @@
           },
           "agent": {
             "title": "Course agent",
-            "body": "Answers when someone writes @agente in the course. It is independent of the tutor key and there is only one per course. If your key fails before answering, the organization AI answers."
+            "body": "Lets students chat with the course material. It is independent of the tutor key and there is only one per course. If your key fails before answering, the organization AI answers."
           },
           "evaluator": {
             "title": "Tutor work evaluator",

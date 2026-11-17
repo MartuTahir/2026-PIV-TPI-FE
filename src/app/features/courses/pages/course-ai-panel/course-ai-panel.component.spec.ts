@@ -789,11 +789,13 @@ describe('CourseAiPanelComponent', () => {
       cards.map(card => card.spec().key),
     );
     openKeyDrawers();
-    // Each drawer holds its own use: the agent one talks about @agente, the evaluator about calibration.
+    // Each drawer holds its own use: the agent chat and the evaluator calibration.
     const hints = fixture.debugElement
       .queryAll(By.directive(HelpHintComponent))
       .flatMap(hint => (hint.componentInstance as HelpHintComponent).steps());
-    expect(hints.some(step => step.includes('Responde cuando alguien escribe @agente'))).toBe(true);
+    expect(
+      hints.some(step => step.includes('Permite al alumno conversar con el material del curso')),
+    ).toBe(true);
     expect(hints.some(step => step.includes('mismo modelo que ya calibró la administración'))).toBe(
       true,
     );

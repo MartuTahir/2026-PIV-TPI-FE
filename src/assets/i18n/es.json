@@ -16579,7 +16579,7 @@
         },
         "AGENT": {
           "name": "Agente del curso",
-          "description": "Responde cuando lo nombran con @agente en los chats y foros del curso.",
+          "description": "Chat del alumno con el material del curso.",
           "unassigned": "Sin modelo asignado: el agente del curso está apagado"
         },
         "CODE_AGENT": {
@@ -23781,7 +23781,7 @@
           },
           "agent": {
             "title": "Agente del curso",
-            "body": "Responde cuando alguien escribe @agente en el curso. Es independiente de la key del tutor y hay uno solo por curso. Si tu key falla sin llegar a responder, responde la IA de la organización."
+            "body": "Permite al alumno conversar con el material del curso. Es independiente de la key del tutor y hay uno solo por curso. Si tu key falla sin llegar a responder, responde la IA de la organización."
           },
           "evaluator": {
             "title": "Evaluador del trabajo con el tutor",

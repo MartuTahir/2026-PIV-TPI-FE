@@ -829,7 +829,7 @@ export class FunctionModelsService {
   }
 
   /**
-   * Whether the course @agente answers the mentions of the course channel and the forums.
+   * Whether students can chat with the course agent about course material.
    * On when the course never turned it off.
    *
    * @param courseId the course, or `undefined` to skip the read
@@ -845,7 +845,7 @@ export class FunctionModelsService {
   }
 
   /**
-   * Turns the course @agente on or off.
+   * Turns the course agent chat on or off.
    *
    * @param courseId the course
    * @param enabled whether it answers in the course

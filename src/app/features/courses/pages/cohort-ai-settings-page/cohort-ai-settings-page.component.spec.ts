@@ -119,7 +119,7 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(host.querySelector('app-llm-function-card')).not.toBeNull();
     expect(host.querySelector('app-llm-providers-panel')).toBeNull();
     expect(host.querySelector('a.keys-link')).toBeNull();
-    // The @agente mention switch is hidden from the teacher's page.
+    // The course agent switch is hidden from the teacher's page.
     expect(host.querySelector('app-course-agent-panel')).toBeNull();
     // The functions are not editable by a teacher (decision of 2026-10-21).
     expect(host.querySelector('app-llm-functions-panel')).toBeNull();

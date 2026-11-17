@@ -569,7 +569,7 @@ export function courseChoicesOf(
   return [...own, ...platform];
 }
 
-/** Whether the course @agente answers in the course channel and the forums. */
+/** Whether students can chat with the course agent about course material. */
 export interface CourseAgentSetting {
   readonly enabled: boolean;
   readonly updatedAt?: string | null;
