@@ -16838,6 +16838,24 @@
           "title": "Your organization has no AI configured",
           "body": "Each organization uses only its own keys. Until you add a provider key, the tutor, the grading and the other features of your organization do not use AI.",
           "action": "Add a provider"
+        },
+        "practicalGrader": {
+          "title": "Admitted for grading",
+          "lede": "Models teachers can use with their own key to grade practical challenges.",
+          "emptyMeansAny": "If the list is empty, teachers can use any chat model to grade.",
+          "noneMarked": "No model marked: any chat model is admitted.",
+          "loadError": "The list could not be loaded",
+          "loadErrorBody": "Try again in a moment.",
+          "retry": "Retry",
+          "empty": {
+            "title": "No models yet",
+            "body": "Add a provider with a chat model to mark it.",
+            "action": "Go to Providers"
+          },
+          "readOnly": "Read only: saving the list needs catalog write permission.",
+          "save": "Save list",
+          "saved": "List saved",
+          "saveFailed": "The list could not be saved"
         }
       }
     },

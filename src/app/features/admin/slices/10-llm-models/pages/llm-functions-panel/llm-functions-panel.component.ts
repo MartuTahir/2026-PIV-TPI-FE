@@ -99,6 +99,7 @@ import {
 } from '../../data-access/function-models.models';
 import { ByokModel, byokListOf, toByokRequest } from '../../data-access/byok-models.models';
 import { ByokModelsService } from '../../data-access/byok-models.service';
+import { PracticalGraderModelsSectionComponent } from '../practical-grader-models-section/practical-grader-models-section.component';
 import { ByokModelRowComponent } from '../../ui/byok-model-row/byok-model-row.component';
 import {
   FunctionMode,
@@ -193,6 +194,7 @@ interface OpenFunctionChat {
     GenericTitle,
     GenericViewToggle,
     ByokModelRowComponent,
+    PracticalGraderModelsSectionComponent,
     LlmFunctionCardComponent,
     RouterLink,
     TPipe,
