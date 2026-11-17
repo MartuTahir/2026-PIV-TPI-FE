@@ -14,6 +14,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericDisclosure,
   GenericInput,
   GenericSpinner,
   GenericSwitch,
@@ -37,6 +38,7 @@ const DEFAULT_EXPIRATION_HOURS = 2;
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericDisclosure,
     GenericInput,
     GenericSpinner,
     GenericSwitch,
@@ -62,6 +64,10 @@ export class CourseChestSettingsComponent {
   protected readonly enabled = signal(true);
   protected readonly rewardCoins = signal(DEFAULT_REWARD_COINS);
   protected readonly cooldownHours = signal(DEFAULT_COOLDOWN_HOURS);
+  // Keep hour fields intact for existing clients; minutes are the remainder (0–59).
+  protected readonly cooldownMinutes = signal(0);
+  protected readonly expirationMinutes = signal(0);
+  protected readonly showCountdown = signal(true);
   protected readonly hasExpiration = signal(false);
   protected readonly expirationHours = signal(DEFAULT_EXPIRATION_HOURS);
 
@@ -79,14 +85,21 @@ export class CourseChestSettingsComponent {
     });
   }
 
-  /** Loads a server config into the form; 0 (or negative) hours mean "no expiration", like null. */
+  /** Loads the saved duration; only a zero total duration means no expiration. */
   private applyConfig(config: CourseChestConfig): void {
     const expiration =
-      config.expirationHours !== null && config.expirationHours > 0 ? config.expirationHours : null;
+      config.expirationHours !== null &&
+      (config.expirationHours > 0 || (config.expirationMinutes ?? 0) > 0)
+        ? config.expirationHours
+        : null;
     this.initialLoaded.set({ ...config, expirationHours: expiration });
     this.enabled.set(config.enabled);
     this.rewardCoins.set(config.rewardCoins);
     this.cooldownHours.set(config.cooldownHours);
+    this.cooldownMinutes.set(config.cooldownMinutes ?? 0);
+    this.expirationMinutes.set(config.expirationMinutes ?? 0);
+    // Older servers omit the preference; preserve their visible-countdown behavior.
+    this.showCountdown.set(config.showCountdown ?? true);
     this.hasExpiration.set(expiration !== null);
     this.expirationHours.set(expiration ?? DEFAULT_EXPIRATION_HOURS);
   }
@@ -99,6 +112,9 @@ export class CourseChestSettingsComponent {
       this.enabled() !== initial.enabled ||
       this.rewardCoins() !== initial.rewardCoins ||
       this.cooldownHours() !== initial.cooldownHours ||
+      this.cooldownMinutes() !== (initial.cooldownMinutes ?? 0) ||
+      this.showCountdown() !== (initial.showCountdown ?? true) ||
+      (this.hasExpiration() ? this.expirationMinutes() : 0) !== (initial.expirationMinutes ?? 0) ||
       currentExp !== initial.expirationHours
     );
   });
@@ -106,8 +122,8 @@ export class CourseChestSettingsComponent {
   protected readonly isValid = computed(() => {
     return (
       this.rewardCoins() >= 1 &&
-      this.cooldownHours() >= 1 &&
-      (!this.hasExpiration() || this.expirationHours() >= 1)
+      this.cooldownHours() * 60 + this.cooldownMinutes() >= 1 &&
+      (!this.hasExpiration() || this.expirationHours() * 60 + this.expirationMinutes() >= 1)
     );
   });
 
@@ -118,12 +134,20 @@ export class CourseChestSettingsComponent {
 
   protected onCooldownChange(val: string): void {
     const num = parseInt(val, 10);
-    this.cooldownHours.set(isNaN(num) || num < 1 ? 1 : Math.min(168, num));
+    this.cooldownHours.set(isNaN(num) || num < 0 ? 0 : Math.min(168, num));
   }
 
   protected onExpirationChange(val: string): void {
     const num = parseInt(val, 10);
-    this.expirationHours.set(isNaN(num) || num < 1 ? 1 : Math.min(72, num));
+    this.expirationHours.set(isNaN(num) || num < 0 ? 0 : Math.min(72, num));
+  }
+
+  protected onCooldownMinutesChange(val: string): void {
+    this.cooldownMinutes.set(Math.min(59, Math.max(0, parseInt(val, 10) || 0)));
+  }
+
+  protected onExpirationMinutesChange(val: string): void {
+    this.expirationMinutes.set(Math.min(59, Math.max(0, parseInt(val, 10) || 0)));
   }
 
   protected save(): void {
@@ -135,6 +159,9 @@ export class CourseChestSettingsComponent {
       enabled: this.enabled(),
       rewardCoins: this.rewardCoins(),
       cooldownHours: this.cooldownHours(),
+      cooldownMinutes: this.cooldownMinutes(),
+      expirationMinutes: this.hasExpiration() ? this.expirationMinutes() : 0,
+      showCountdown: this.showCountdown(),
       jitterPercent: this.initialLoaded()?.jitterPercent ?? DEFAULT_JITTER_PERCENT,
       expirationHours: this.hasExpiration() ? this.expirationHours() : null,
     };

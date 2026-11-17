@@ -1,7 +1,7 @@
 <generic-card padding="md">
   <section class="chest-settings" aria-labelledby="chest-settings-title">
     <header class="settings-head">
-      <h2 id="chest-settings-title" class="settings-title">🪙 {{ 'chestSettings.title' | t }}</h2>
+      <h2 id="chest-settings-title" class="settings-title">{{ 'chestSettings.title' | t }}</h2>
       <p class="settings-intro">{{ 'chestSettings.intro' | t }}</p>
     </header>
 
@@ -43,20 +43,41 @@
         </div>
 
         <div class="setting-group">
-          <generic-input
-            type="number"
-            min="1"
-            max="168"
-            [label]="'chestSettings.cooldownHours' | t"
-            [hint]="'chestSettings.cooldownHoursHint' | t"
-            [value]="cooldownHours().toString()"
-            (valueChange)="onCooldownChange($event)"
-            [disabled]="saving() || !enabled()"
-            name="cooldown-hours"
-          />
+          <h3>{{ 'chestSettings.cooldownTitle' | t }}</h3>
+          <div class="duration-fields">
+            <generic-input
+              type="number"
+              min="0"
+              max="168"
+              [label]="'chestSettings.cooldownHours' | t"
+              [value]="cooldownHours().toString()"
+              (valueChange)="onCooldownChange($event)"
+              [disabled]="saving() || !enabled()"
+              name="cooldown-hours"
+            />
+            <generic-input
+              type="number"
+              min="0"
+              max="59"
+              [label]="'chestSettings.minutes' | t"
+              [value]="cooldownMinutes().toString()"
+              (valueChange)="onCooldownMinutesChange($event)"
+              [disabled]="saving() || !enabled()"
+              name="cooldown-minutes"
+            />
+          </div>
+          <p class="field-hint">{{ 'chestSettings.cooldownHoursHint' | t }}</p>
         </div>
 
         <div class="setting-group">
+          <generic-switch
+            data-testid="show-countdown"
+            [label]="'chestSettings.showCountdown' | t"
+            [hint]="'chestSettings.showCountdownHint' | t"
+            [checked]="showCountdown()"
+            (checkedChange)="showCountdown.set($event)"
+            [disabled]="saving() || !enabled()"
+          />
           <generic-switch
             [label]="'chestSettings.limitedDuration' | t"
             [hint]="'chestSettings.limitedDurationHint' | t"
@@ -64,27 +85,35 @@
             (checkedChange)="hasExpiration.set($event)"
             [disabled]="saving() || !enabled()"
           />
+          @if (hasExpiration()) {
+            <div class="duration-fields expiration-field">
+              <generic-input
+                type="number"
+                min="0"
+                max="72"
+                [label]="'chestSettings.expirationHours' | t"
+                [value]="expirationHours().toString()"
+                (valueChange)="onExpirationChange($event)"
+                [disabled]="saving() || !enabled()"
+                name="expiration-hours"
+              />
+              <generic-input
+                type="number"
+                min="0"
+                max="59"
+                [label]="'chestSettings.minutes' | t"
+                [value]="expirationMinutes().toString()"
+                (valueChange)="onExpirationMinutesChange($event)"
+                [disabled]="saving() || !enabled()"
+                name="expiration-minutes"
+              />
+            </div>
+          }
         </div>
 
-        @if (hasExpiration()) {
-          <div class="setting-group expiration-field">
-            <generic-input
-              type="number"
-              min="1"
-              max="72"
-              [label]="'chestSettings.expirationHours' | t"
-              [hint]="'chestSettings.expirationHoursHint' | t"
-              [value]="expirationHours().toString()"
-              (valueChange)="onExpirationChange($event)"
-              [disabled]="saving() || !enabled()"
-              name="expiration-hours"
-            />
-          </div>
-        }
-
-        <generic-callout tone="info" [title]="'chestSettings.infoCalloutTitle' | t">
+        <generic-disclosure class="settings-info" [title]="'chestSettings.infoCalloutTitle' | t">
           <p>{{ 'chestSettings.infoCalloutBody' | t }}</p>
-        </generic-callout>
+        </generic-disclosure>
 
         @if (errorMessage()) {
           <generic-callout tone="danger">
@@ -93,6 +122,9 @@
         }
 
         <div class="settings-actions">
+          @if (!isValid()) {
+            <p class="field-hint" role="status">{{ 'chestSettings.minimumDuration' | t }}</p>
+          }
           <generic-button
             variant="primary"
             type="submit"
