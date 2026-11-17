@@ -7144,7 +7144,7 @@
     "modifiedAt": "Modificado em {{ date }}",
     "modifiedNobody": "Sem alterações desde a criação",
     "drawerTitle": "Quem pode fazer",
-    "drawerDescription": "Escolha os grupos e alunos que podem começar este desafio. Sem escolher ninguém, podem fazer todos.",
+    "drawerDescription": "Escolha os grupos e alunos que podem começar este desafio, ou deixe em Todos os alunos.",
     "continue": "Continuar",
     "cancel": "Cancelar"
   },

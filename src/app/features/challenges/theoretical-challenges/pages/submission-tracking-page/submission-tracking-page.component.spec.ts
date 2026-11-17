@@ -850,7 +850,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       save(fixture);
       expect(audienceSave).toHaveBeenCalledWith(
         'challenge-1',
-        { groups: ['g-1'], students: [] },
+        { mode: 'RESTRICTED', groups: ['g-1'], students: [] },
         true,
       );
     });
@@ -863,7 +863,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       save(fixture);
       expect(audienceSave).toHaveBeenCalledWith(
         'challenge-1',
-        { groups: [], students: ['u-2'] },
+        { mode: 'RESTRICTED', groups: [], students: ['u-2'] },
         true,
       );
     });
@@ -877,7 +877,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       save(fixture);
       expect(audienceSave).toHaveBeenCalledWith(
         'challenge-1',
-        { groups: ['g-1'], students: ['u-2'] },
+        { mode: 'RESTRICTED', groups: ['g-1'], students: ['u-2'] },
         true,
       );
     });
@@ -888,7 +888,11 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       pickerOf(fixture).setMode('ALL');
       fixture.detectChanges();
       save(fixture);
-      expect(audienceSave).toHaveBeenCalledWith('challenge-1', { groups: [], students: [] }, true);
+      expect(audienceSave).toHaveBeenCalledWith(
+        'challenge-1',
+        { mode: 'ALL', groups: [], students: [] },
+        true,
+      );
     });
 
     it('con "Solo algunos" sin nadie deshabilita Guardar, avisa y no envía nada', () => {

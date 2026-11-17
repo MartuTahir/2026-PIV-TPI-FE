@@ -43,10 +43,21 @@ const PARTICIPANTS: CohortParticipant[] = [
 })
 class HostComponent {
   readonly cohort = 'cohort';
-  initial: ChallengeAudienceSelection = { groups: [], students: [] };
+  initial: ChallengeAudienceSelection = { mode: 'ALL', groups: [], students: [] };
   last: ChallengeAudienceSelection | null = null;
   valid: boolean | null = null;
 }
+
+/** Picks as the page starts them: with nobody picked the audience is "all students". */
+interface Picks {
+  groups: string[];
+  students: string[];
+}
+
+const withMode = (picks: Picks): ChallengeAudienceSelection => ({
+  mode: picks.groups.length > 0 || picks.students.length > 0 ? 'RESTRICTED' : 'ALL',
+  ...picks,
+});
 
 describe('ChallengeAudiencePickerComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
@@ -64,14 +75,14 @@ describe('ChallengeAudiencePickerComponent', () => {
     })),
   };
 
-  const create = (initial?: ChallengeAudienceSelection): void => {
+  const create = (initial?: Picks): void => {
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [provideSpanishI18n(), { provide: CohortGroupsService, useValue: stubs }],
     });
     fixture = TestBed.createComponent(HostComponent);
     host = fixture.componentInstance;
-    if (initial) host.initial = initial;
+    if (initial) host.initial = withMode(initial);
     fixture.detectChanges();
   };
 
@@ -105,7 +116,8 @@ describe('ChallengeAudiencePickerComponent', () => {
     expect(picker().textContent).toContain('Alumno (ya no está en la cohorte)');
     pickerInstance.toggleStudent('u-gone', false);
     fixture.detectChanges();
-    expect(host.last).toEqual({ groups: [], students: [] });
+    // Removing the last pick keeps "some": the page then refuses to save it, instead of going to "all".
+    expect(host.last).toEqual({ mode: 'RESTRICTED', groups: [], students: [] });
   });
 
   it('does not say a saved student left the cohort while the roster is still loading', () => {
@@ -145,7 +157,7 @@ describe('ChallengeAudiencePickerComponent', () => {
     pickerInstance.setMode('RESTRICTED');
     pickerInstance.toggleStudent('u-1', true);
     fixture.detectChanges();
-    expect(host.last).toEqual({ groups: [], students: ['u-1'] });
+    expect(host.last).toEqual({ mode: 'RESTRICTED', groups: [], students: ['u-1'] });
   });
 
   it('emits the group picked when restricted', () => {
@@ -155,7 +167,7 @@ describe('ChallengeAudiencePickerComponent', () => {
     pickerInstance.setMode('RESTRICTED');
     pickerInstance.toggleGroup('g-2', true);
     fixture.detectChanges();
-    expect(host.last).toEqual({ groups: ['g-2'], students: [] });
+    expect(host.last).toEqual({ mode: 'RESTRICTED', groups: ['g-2'], students: [] });
   });
 
   it('emits an empty selection when switched back to all students', () => {
@@ -164,7 +176,7 @@ describe('ChallengeAudiencePickerComponent', () => {
       .componentInstance as ChallengeAudiencePickerComponent;
     pickerInstance.setMode('ALL');
     fixture.detectChanges();
-    expect(host.last).toEqual({ groups: [], students: [] });
+    expect(host.last).toEqual({ mode: 'ALL', groups: [], students: [] });
   });
 
   it('keeps only students of role STUDENT and matches the search without accents', () => {

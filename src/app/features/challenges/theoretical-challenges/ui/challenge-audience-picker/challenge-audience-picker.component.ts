@@ -25,6 +25,7 @@ import {
   ChallengeAudienceMode,
   ChallengeAudienceSelection,
   EVERYONE_AUDIENCE,
+  hasPicks,
   isRestricted,
 } from '../../data-access/challenge-audience.models';
 
@@ -149,13 +150,13 @@ export class ChallengeAudiencePickerComponent implements OnInit {
   /** The value the picker emits: everyone when the mode is "all", the picks otherwise. */
   readonly selection = computed<ChallengeAudienceSelection>(() =>
     this.mode() === 'RESTRICTED'
-      ? { groups: [...this.groupIds()], students: [...this.studentIds()] }
+      ? { mode: 'RESTRICTED', groups: [...this.groupIds()], students: [...this.studentIds()] }
       : EVERYONE_AUDIENCE,
   );
 
-  /** "Some" with no group and no student picked: the empty selection would mean every student. */
+  /** "Some" with no group and no student picked: the page cannot save it, the service refuses it. */
   readonly nobodyPicked = computed(
-    () => this.mode() === 'RESTRICTED' && !isRestricted(this.selection()),
+    () => isRestricted(this.selection()) && !hasPicks(this.selection()),
   );
 
   /** Starts from the audience the page holds, once its inputs are set: picks open in "some". */

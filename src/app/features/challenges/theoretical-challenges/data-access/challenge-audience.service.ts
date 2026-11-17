@@ -1,7 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, Signal, computed, effect, inject, signal } from '@angular/core';
 
-import { Observable, map } from 'rxjs';
+import { Observable, map, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { skipErrorToast } from '../../../../core/http/http-context-tokens';
@@ -15,6 +15,7 @@ import {
   ChallengeEligibilityBatchRequest,
   ChallengeEligibilityItem,
   SaveChallengeAudienceRequest,
+  hasPicks,
   isRestricted,
 } from './challenge-audience.models';
 
@@ -28,21 +29,26 @@ export class ChallengeAudienceService {
   private readonly httpService = inject(HttpGenericService);
 
   /**
-   * Replaces the audience of a challenge. An empty selection means every student.
+   * Replaces the audience of a challenge. `ALL` means every student; `RESTRICTED` with nobody
+   * picked is refused here, before any request, so no caller can turn it into "everyone".
    * @param challengeId the challenge
-   * @param selection the groups and students that may start it
+   * @param selection the mode and the groups and students that may start it
    * @param quiet true when the caller shows the failure itself, so the global toast stays silent
-   * @returns the audience the backend stored
+   * @returns the audience the backend stored; an error, with no request, when restricted and empty
    */
   saveAudience(
     challengeId: string,
     selection: ChallengeAudienceSelection,
     quiet = false,
   ): Observable<ChallengeAudience> {
+    if (isRestricted(selection) && !hasPicks(selection)) {
+      return throwError(() => new Error('audience: restricted with nobody picked'));
+    }
+    const restricted = isRestricted(selection);
     const body: SaveChallengeAudienceRequest = {
-      mode: isRestricted(selection) ? 'RESTRICTED' : 'ALL',
-      groups: [...selection.groups],
-      students: [...selection.students],
+      mode: selection.mode,
+      groups: restricted ? [...selection.groups] : [],
+      students: restricted ? [...selection.students] : [],
     };
     return this.httpService.put<ChallengeAudience, SaveChallengeAudienceRequest>(
       audiencePath(challengeId),

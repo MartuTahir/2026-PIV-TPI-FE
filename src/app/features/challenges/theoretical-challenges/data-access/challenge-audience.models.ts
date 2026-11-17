@@ -24,10 +24,12 @@ export interface ChallengeAudience {
 }
 
 /**
- * The audience the professor picks: empty lists mean every student. This is the value the picker
- * emits and the value sent to the backend.
+ * The audience the professor picks. The mode is explicit: `RESTRICTED` with nobody picked is an
+ * invalid selection (the service refuses it), never a silent "everyone". This is the value the
+ * picker emits and the value sent to the backend.
  */
 export interface ChallengeAudienceSelection {
+  mode: ChallengeAudienceMode;
   groups: string[];
   students: string[];
 }
@@ -73,28 +75,37 @@ export interface ChallengeEligibilityBatch {
  * tries to push into it fails loudly instead of polluting every other use.
  */
 export const EVERYONE_AUDIENCE: ChallengeAudienceSelection = Object.freeze({
+  mode: 'ALL',
   groups: Object.freeze([] as string[]) as string[],
   students: Object.freeze([] as string[]) as string[],
 });
 
 /**
- * Maps the backend audience to the selection the picker edits. The mode is not stored in the
- * selection: an audience without groups or students is "all".
+ * Maps the backend audience to the selection the picker edits.
  * @param audience the audience the backend answered
- * @returns the groups and students chosen, empty when every student may start
+ * @returns the mode stored, with the groups and students chosen
  */
 export const audienceToSelection = (audience: ChallengeAudience): ChallengeAudienceSelection =>
   audience.mode === 'RESTRICTED'
     ? {
+        mode: 'RESTRICTED',
         groups: audience.groups.map(group => group.id),
         students: audience.students.map(student => student.id),
       }
     : EVERYONE_AUDIENCE;
 
 /**
- * Whether a selection restricts the challenge. A selection with nothing picked is "all".
+ * Whether the selection restricts the challenge, by its explicit mode.
  * @param selection the picker's value
- * @returns true when at least one group or student is picked
+ * @returns true when the mode is RESTRICTED (even if nobody is picked yet)
  */
 export const isRestricted = (selection: ChallengeAudienceSelection): boolean =>
+  selection.mode === 'RESTRICTED';
+
+/**
+ * Whether a restricted selection names at least one group or student.
+ * @param selection the picker's value
+ * @returns true when a group or a student is picked
+ */
+export const hasPicks = (selection: ChallengeAudienceSelection): boolean =>
   selection.groups.length > 0 || selection.students.length > 0;

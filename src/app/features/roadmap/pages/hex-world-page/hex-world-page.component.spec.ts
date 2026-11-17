@@ -2,7 +2,7 @@ import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attem
 import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
 import { AttemptEconomicBreakdownService } from '../../../challenges/data-access/attempt-economic-breakdown.service';
 import type { AttemptEconomicBreakdownState } from '../../../challenges/data-access/attempt-economic-breakdown.models';
-import { Injectable, Type, computed, signal } from '@angular/core';
+import { Injectable, Signal, Type, computed, signal } from '@angular/core';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -43,6 +43,7 @@ import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { ChallengeAudienceService } from '../../../challenges/theoretical-challenges/data-access/challenge-audience.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -806,7 +807,11 @@ describe('PlayComponent', () => {
       timestamp: '2026-10-21T00:00:00Z',
     };
 
-    async function renderWithRealAttempts(): Promise<{
+    /**
+     * @param restrictedIds challenges the audience leaves out for this student; when given, the
+     * eligibility batch is replaced by a fake that reports them, so the screen never asks the API.
+     */
+    async function renderWithRealAttempts(restrictedIds?: readonly string[]): Promise<{
       fixture: ComponentFixture<HexWorldPageComponent>;
       navigate: MockInstance;
       http: HttpTestingController;
@@ -834,6 +839,17 @@ describe('PlayComponent', () => {
             },
           },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          ...(restrictedIds
+            ? [
+                {
+                  provide: ChallengeAudienceService,
+                  useValue: {
+                    restrictedChallenges: (): Signal<ReadonlySet<string>> =>
+                      signal(new Set(restrictedIds)).asReadonly(),
+                  },
+                },
+              ]
+            : []),
           // No equipped items: the attempt opens without the entry question.
           {
             provide: ChallengeEntryItemsService,
@@ -900,7 +916,7 @@ describe('PlayComponent', () => {
     });
 
     it('keeps a challenge the audience leaves out locked on the map, with the notice and no attempt', async () => {
-      const { fixture } = await renderWithRealAttempts();
+      const { fixture } = await renderWithRealAttempts(['challenge-1']);
       const comp = fixture.componentInstance;
       const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
       vi.spyOn(comp, 'activityOf').mockReturnValue({
@@ -908,18 +924,12 @@ describe('PlayComponent', () => {
         type: 'theoretical-challenge',
         challengeId: 'challenge-1',
       } as never);
-      Object.defineProperty(comp, 'audienceRestricted', {
-        value: signal(new Set(['challenge-1'])),
-      });
       const open = vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open');
       comp.nearTower.set(tower);
       fixture.detectChanges();
 
-      const { livesRefusalOf } = comp as unknown as {
-        livesRefusalOf(moduleId: string): string;
-      };
       expect(comp.isOpenNode(tower.moduleId)).toBe(false);
-      expect(livesRefusalOf.call(comp, tower.moduleId)).toBe(
+      expect(html(fixture).querySelector('.hud-hint')?.textContent?.trim()).toBe(
         'Este desafío está habilitado solo para algunos alumnos del curso. Si creés que es un error, consultá con tu profesor.',
       );
       expect(towerButton(fixture).disabled).toBe(true);

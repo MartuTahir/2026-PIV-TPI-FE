@@ -10,6 +10,7 @@ import {
   ChallengeAudience,
   EVERYONE_AUDIENCE,
   audienceToSelection,
+  hasPicks,
   isRestricted,
 } from './challenge-audience.models';
 import { ChallengeAudienceService } from './challenge-audience.service';
@@ -46,7 +47,7 @@ describe('ChallengeAudienceService', () => {
 
   it('sends RESTRICTED with groups and students as uuid lists on save, with no extra fields', () => {
     service()
-      .saveAudience(CHALLENGE, { groups: ['g-1'], students: ['s-1'] })
+      .saveAudience(CHALLENGE, { mode: 'RESTRICTED', groups: ['g-1'], students: ['s-1'] })
       .subscribe();
     expect(httpStub.put).toHaveBeenCalledWith(
       AUDIENCE_PATH,
@@ -55,8 +56,8 @@ describe('ChallengeAudienceService', () => {
     );
   });
 
-  it('sends an empty selection as mode ALL with empty lists, which means every student', () => {
-    service().saveAudience(CHALLENGE, { groups: [], students: [] }).subscribe();
+  it('sends ALL with empty lists, which means every student', () => {
+    service().saveAudience(CHALLENGE, { mode: 'ALL', groups: [], students: [] }).subscribe();
     expect(httpStub.put).toHaveBeenCalledWith(
       AUDIENCE_PATH,
       { mode: 'ALL', groups: [], students: [] },
@@ -64,8 +65,17 @@ describe('ChallengeAudienceService', () => {
     );
   });
 
+  it('refuses RESTRICTED with nobody picked before any request: it never becomes ALL', () => {
+    const onError = vi.fn();
+    service()
+      .saveAudience(CHALLENGE, { mode: 'RESTRICTED', groups: [], students: [] })
+      .subscribe({ error: onError });
+    expect(httpStub.put).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith(expect.any(Error));
+  });
+
   it('skips the global toast on a quiet save, because the caller shows the failure', () => {
-    service().saveAudience(CHALLENGE, { groups: [], students: [] }, true).subscribe();
+    service().saveAudience(CHALLENGE, { mode: 'ALL', groups: [], students: [] }, true).subscribe();
     const options = httpStub.put.mock.calls[0][2] as { context: HttpContext };
     expect(options.context.has(SKIP_ERROR_TOAST)).toBe(true);
   });
@@ -151,12 +161,22 @@ describe('ChallengeAudienceService', () => {
       updatedBy: null,
       updatedAt: null,
     };
-    expect(audienceToSelection(restricted)).toEqual({ groups: ['g-1'], students: ['s-1'] });
+    expect(audienceToSelection(restricted)).toEqual({
+      mode: 'RESTRICTED',
+      groups: ['g-1'],
+      students: ['s-1'],
+    });
     expect(audienceToSelection({ ...restricted, mode: 'ALL' })).toEqual({
+      mode: 'ALL',
       groups: [],
       students: [],
     });
-    expect(isRestricted({ groups: [], students: [] })).toBe(false);
-    expect(isRestricted({ groups: ['g-1'], students: [] })).toBe(true);
+  });
+
+  it('reads the restriction from the mode, and "has picks" from the lists', () => {
+    expect(isRestricted({ mode: 'ALL', groups: [], students: [] })).toBe(false);
+    expect(isRestricted({ mode: 'RESTRICTED', groups: [], students: [] })).toBe(true);
+    expect(hasPicks({ mode: 'RESTRICTED', groups: [], students: [] })).toBe(false);
+    expect(hasPicks({ mode: 'RESTRICTED', groups: ['g-1'], students: [] })).toBe(true);
   });
 });
