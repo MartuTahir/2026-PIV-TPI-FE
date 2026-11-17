@@ -1091,6 +1091,42 @@
     "authErrorBody": "You do not have permission to view these attempts or your session has expired. Please sign in again.",
     "relogin": "Sign in"
   },
+  "desktopSetup": {
+    "title": "Set up my computer",
+    "lead": "Get your computer ready for the practical challenges before you need it.",
+    "what": {
+      "title": "What it is and what it is for",
+      "body": "Practical challenges use an IDE and several tools that are downloaded once. If you do it now, at home with a good connection, you do not depend on the university network when it is time to practice.",
+      "stepOpen": "Open the app with the command below.",
+      "stepReview": "Tap \"Prepare my computer to practice\" and review what will be downloaded, with its real size.",
+      "stepHello": "Download it, open the Java hello-world the app suggests and finish.",
+      "size": "The app shows how much space everything takes before you start. It is best done with a good connection."
+    },
+    "unavailable": {
+      "title": "Not available yet",
+      "body": "This platform does not offer the computer setup yet. You can continue and come back to this screen later from your profile."
+    },
+    "error": {
+      "title": "We could not load the data",
+      "body": "We could not read the practical environment. Please try again."
+    },
+    "command": {
+      "title": "Open the app",
+      "lead": "Paste this command in the terminal. It opens the app without asking for a pairing code.",
+      "osLabel": "Operating system",
+      "missingForOs": "There is no command for this system yet."
+    },
+    "updateNote": "If you do not see \"Prepare my computer to practice\" in the app, update the app.",
+    "actions": {
+      "skip": "Skip",
+      "done": "I am done"
+    },
+    "profile": {
+      "title": "Set up my computer",
+      "lead": "Download at home what you need for the practical challenges.",
+      "action": "Set up my computer"
+    }
+  },
   "practicalEnvironment": {
     "open": "IDE",
     "tooltip": "Install the IDE to solve this course's practical challenges.",
@@ -42282,8 +42318,9 @@
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
       "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
-      "draftFailed": "The browser did not let the page be kept to come back to it. Try again or leave the content for later."
+      "draftFailed": "The browser did not let the page be kept to come back to it. Try again."
     },
+    "leaveDraft": "The challenge was already created as a draft and is not added to the section. It stays in the «Challenge catalog», where you can keep editing or archive it.",
     "toast": {
       "added": "«{{ name }}» was added to the section."
     },
@@ -42313,13 +42350,13 @@
         "readyTitle": "The challenge was generated",
         "readyBody": "Its repository is ready. Go on to the review or open the editor to change it.",
         "notSavedTitle": "The content is not saved yet",
-        "notSaved": "Open the editor, write the statement and save the changes with their commit message before going on, or choose «Later».",
+        "notSaved": "Open the editor with «Next», write the statement and save the changes with their commit message before going on.",
         "provisioningTitle": "The repository is still being created",
         "provisioningBody": "It may take a few seconds. Check again in a moment.",
         "checkAgain": "Check again",
         "failedTitle": "The repository could not be generated",
-        "failedBody": "Open the editor to try again, or leave the content for later.",
-        "required": "Generate the challenge with «Next» or choose «Later» to go on.",
+        "failedBody": "Open the editor with «Next» to try again.",
+        "required": "Generate the challenge with «Next» to go on.",
         "missing": "Not chosen yet",
         "resolved": "Combination verified",
         "runs": "How it runs",

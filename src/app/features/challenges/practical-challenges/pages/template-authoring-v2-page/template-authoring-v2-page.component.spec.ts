@@ -2057,12 +2057,23 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const button = (testId: string): HTMLButtonElement | null =>
       host().querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`);
 
-    it('hides the back-to-content button the dialog replaces', async () => {
+    it('goes back to «Contenido» without saving, so the wizard is never a dead end (#2736)', async () => {
       openFromContent();
       await fixture.whenStable();
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
 
+      const exit = button('exit-without-saving');
       expect(fixture.componentInstance.opensFromContent()).toBe(true);
-      expect(button('exit-without-saving')).toBeNull();
+      expect(exit?.textContent?.trim()).toBe('Volver a «Contenido»');
+      exit?.click();
+      fixture.detectChanges();
+
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      expect(navigateByUrl.mock.calls[0][0].toString()).toBe(
+        RETURN_URL + '?editedChallenge=challenge-1',
+      );
     });
 
     it('asks whether to stay or leave once the commit lands', () => {

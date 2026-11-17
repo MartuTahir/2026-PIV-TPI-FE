@@ -1091,6 +1091,42 @@
     "authErrorBody": "No tenés permisos para ver estos intentos o tu sesión ha caducado. Volvé a iniciar sesión.",
     "relogin": "Iniciar sesión"
   },
+  "desktopSetup": {
+    "title": "Preparar mi equipo",
+    "lead": "Dejá tu computadora lista para los desafíos prácticos antes de necesitarlos.",
+    "what": {
+      "title": "Qué es y para qué sirve",
+      "body": "Los desafíos prácticos usan un IDE y varias herramientas que se descargan una sola vez. Si lo hacés ahora, en tu casa y con buena conexión, no dependés de la red de la universidad cuando llegue el momento de practicar.",
+      "stepOpen": "Abrí la app con el comando de abajo.",
+      "stepReview": "Tocá «Preparar mi equipo para practicar» y revisá lo que se va a bajar, con su tamaño real.",
+      "stepHello": "Bajalo, abrí el hello-world en Java que te propone la app y terminá.",
+      "size": "La app te muestra cuánto ocupa todo antes de empezar. Conviene hacerlo con buena conexión."
+    },
+    "unavailable": {
+      "title": "Todavía no disponible",
+      "body": "Esta plataforma todavía no ofrece la preparación del equipo. Podés seguir y volver a esta pantalla más adelante desde tu perfil."
+    },
+    "error": {
+      "title": "No pudimos cargar los datos",
+      "body": "No pudimos consultar el entorno de prácticos. Volvé a intentarlo."
+    },
+    "command": {
+      "title": "Abrir la app",
+      "lead": "Pegá este comando en la terminal. Abre la app sin pedirte un código de vinculación.",
+      "osLabel": "Sistema operativo",
+      "missingForOs": "Todavía no hay un comando para este sistema."
+    },
+    "updateNote": "Si en la app no ves «Preparar mi equipo para practicar», actualizá la app.",
+    "actions": {
+      "skip": "Omitir",
+      "done": "Ya terminé"
+    },
+    "profile": {
+      "title": "Preparar mi equipo",
+      "lead": "Bajá en tu casa lo que necesitás para los desafíos prácticos.",
+      "action": "Preparar mi equipo"
+    }
+  },
   "practicalEnvironment": {
     "open": "IDE",
     "tooltip": "Instalá el IDE para resolver los desafíos prácticos de este curso.",
@@ -42282,8 +42318,9 @@
       "nodeFailed": "El desafío se guardó, pero no pudimos agregarlo a la sección. Tocá «Reintentar»: no se crea otro.",
       "enableFailed": "El desafío quedó publicado, pero el nodo no se habilitó. Tocá «Reintentar»: no se crea ni se publica de nuevo.",
       "contentFailed": "El desafío y su nodo se guardaron, pero las preguntas no: revisalas en «Contenido» y volvé a intentar.",
-      "draftFailed": "El navegador no dejó guardar la página para volver a ella. Probá de nuevo o dejá el contenido para más tarde."
+      "draftFailed": "El navegador no dejó guardar la página para volver a ella. Probá de nuevo."
     },
+    "leaveDraft": "El desafío ya se creó en borrador y no se agrega a la sección. Queda en el «Catálogo de desafíos», donde podés seguir editándolo o archivarlo.",
     "toast": {
       "added": "«{{ name }}» se agregó a la sección."
     },
@@ -42313,13 +42350,13 @@
         "readyTitle": "El desafío se generó con éxito",
         "readyBody": "Su repositorio está listo. Seguí a la revisión o abrí el editor para cambiarlo.",
         "notSavedTitle": "Falta guardar el contenido",
-        "notSaved": "Abrí el editor, escribí la consigna y guardá los cambios con su mensaje de commit antes de seguir, o elegí «Más tarde».",
+        "notSaved": "Abrí el editor con «Siguiente», escribí la consigna y guardá los cambios con su mensaje de commit antes de seguir.",
         "provisioningTitle": "El repositorio todavía se está creando",
         "provisioningBody": "Puede tardar unos segundos. Volvé a comprobarlo en un momento.",
         "checkAgain": "Comprobar de nuevo",
         "failedTitle": "No se pudo generar el repositorio",
-        "failedBody": "Abrí el editor para reintentarlo, o dejá el contenido para más tarde.",
-        "required": "Generá el desafío con «Siguiente» o elegí «Más tarde» para seguir.",
+        "failedBody": "Abrí el editor con «Siguiente» para reintentarlo.",
+        "required": "Generá el desafío con «Siguiente» para seguir.",
         "missing": "Falta elegir",
         "resolved": "Combinación verificada",
         "runs": "Cómo se ejecuta",
