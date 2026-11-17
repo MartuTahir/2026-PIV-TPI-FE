@@ -40,6 +40,14 @@ export const AI_DOMAINS = [
 export type AiDomain = (typeof AI_DOMAINS)[number];
 
 /**
+ * The domains a screen lists even without usage. `unattributed` is left out: it is not a
+ * functionality but the bucket of calls that came without one, so it only shows when it has any.
+ */
+export const LISTED_DOMAINS: readonly AiDomain[] = AI_DOMAINS.filter(
+  domain => domain !== 'unattributed',
+);
+
+/**
  * Whether a value is one of the domains the service measures.
  *
  * @param value value to check, for example a route parameter.
@@ -254,15 +262,16 @@ export interface DomainsConsumption {
 }
 
 /**
- * The ranking with every domain of the closed list: the service only sends the domains with calls,
- * so the missing ones are added in zero, after the ones that came and in the order of the list.
+ * The ranking with every functionality of the closed list: the service only sends the domains with
+ * calls, so the missing ones are added in zero, after the ones that came and in the order of the
+ * list. Calls without a functionality (`unattributed`) show only when there are some.
  *
  * @param items domains as the service sent them, sorted by cost.
  * @returns the same items followed by the domains without usage.
  */
 export function withAllDomains(items: readonly DomainConsumption[]): DomainConsumption[] {
   const present = new Set(items.map(item => item.domain));
-  const missing = AI_DOMAINS.filter(domain => !present.has(domain)).map(domain => ({
+  const missing = LISTED_DOMAINS.filter(domain => !present.has(domain)).map(domain => ({
     domain,
     calls: 0,
     tokensIn: 0,
