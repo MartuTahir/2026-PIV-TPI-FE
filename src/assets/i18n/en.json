@@ -1192,6 +1192,7 @@
       "student_tests": "Tests written by the student",
       "text_count": "Text count in the project",
       "aiPending": "The AI is still grading this criterion",
+      "aiNextAttempt": "Next attempt: {{ time }}",
       "strengths": "What is going well",
       "improvements": "What to improve"
     },

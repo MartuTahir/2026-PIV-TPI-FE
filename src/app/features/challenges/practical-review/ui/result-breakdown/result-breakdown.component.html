@@ -114,6 +114,9 @@
                 >
                   {{ item.stateText }}
                 </span>
+                @if (item.nextAttemptText) {
+                  <span class="note next-attempt">{{ item.nextAttemptText }}</span>
+                }
               } @else if (item.row.score !== null) {
                 <span class="score" [class.fail]="item.row.belowMinimum">
                   <span class="num">

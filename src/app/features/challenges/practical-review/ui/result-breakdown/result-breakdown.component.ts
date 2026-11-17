@@ -111,6 +111,8 @@ interface RowView {
   /** Colour of the row: its dot here and its segment in the summary bar. */
   readonly color: string;
   readonly stateText: string | null;
+  /** When the AI tries a pending criterion again; null when it is not pending or no try is set. */
+  readonly nextAttemptText: string | null;
   readonly scoreText: string | null;
   readonly weightText: string | null;
   readonly contributionText: string | null;
@@ -388,6 +390,7 @@ export class ResultBreakdownComponent {
       tone: row.minimum === null ? null : row.belowMinimum ? 'danger' : graded ? 'success' : null,
       color: breakdownColor(index),
       stateText: graded ? null : this.stateText(row.state),
+      nextAttemptText: this.nextAttemptText(row),
       scoreText: graded
         ? this.t('scoreOf', { score: number(row.score) ?? '' })
         : this.stateText(row.state),
@@ -412,6 +415,15 @@ export class ResultBreakdownComponent {
       graderText,
       graderHelp: row.grader ? this.t(`grader.${row.grader}Help`) : null,
     };
+  }
+
+  private nextAttemptText(row: BreakdownRow): string | null {
+    if (row.state !== 'aiPending' || !row.nextAttemptAt) return null;
+    const at = new Date(row.nextAttemptAt);
+    if (Number.isNaN(at.getTime())) return null;
+    return this.i18n.t('practicalReview.criterion.aiNextAttempt', {
+      time: this.regional.dateTime(at),
+    });
   }
 
   private stateText(state: BreakdownRowState): string {

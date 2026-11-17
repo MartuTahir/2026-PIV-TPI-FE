@@ -1192,6 +1192,7 @@
       "student_tests": "Testes escritos pelo aluno",
       "text_count": "Contagem de texto no projeto",
       "aiPending": "A IA ainda está corrigindo este critério",
+      "aiNextAttempt": "Próxima tentativa: {{ time }}",
       "strengths": "O que está bom",
       "improvements": "O que melhorar"
     },

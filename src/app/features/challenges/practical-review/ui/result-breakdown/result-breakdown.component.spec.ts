@@ -689,6 +689,52 @@ describe('ResultBreakdownComponent', () => {
     );
   });
 
+  it('tells when the AI tries a pending criterion again', () => {
+    fixture.componentRef.setInput('breakdown', {
+      kind: 'criteria',
+      total: 60,
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      minimumsMet: null,
+      provisional: true,
+      rows: [
+        row({
+          id: 'design',
+          dimension: null,
+          label: 'Design',
+          grader: 'ai',
+          state: 'aiPending',
+          score: null,
+          contribution: null,
+          weight: 40,
+          minimum: null,
+          belowMinimum: false,
+          nextAttemptAt: '2026-11-17T15:00:00Z',
+        }),
+        row({
+          id: 'quality',
+          dimension: null,
+          label: 'Quality',
+          grader: 'ai',
+          state: 'aiPending',
+          score: null,
+          contribution: null,
+          weight: 20,
+          minimum: null,
+          belowMinimum: false,
+          nextAttemptAt: null,
+        }),
+      ],
+    });
+    fixture.detectChanges();
+
+    const hints = Array.from(host.querySelectorAll('.next-attempt'));
+    expect(hints.length).toBe(1);
+    const hint = hints[0]?.textContent ?? '';
+    expect(hint).toContain('Próximo intento:');
+    expect(/\d{2}:\d{2}/.test(hint)).toBe(true);
+  });
+
   it('shows one or two strengths and improvements per criterion', () => {
     fixture.componentRef.setInput('breakdown', {
       kind: 'criteria',

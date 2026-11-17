@@ -308,6 +308,10 @@
   font-weight: 500;
 }
 
+.note.next-attempt {
+  display: block;
+}
+
 .contrib {
   font-size: var(--fs-h3);
   font-weight: 700;
