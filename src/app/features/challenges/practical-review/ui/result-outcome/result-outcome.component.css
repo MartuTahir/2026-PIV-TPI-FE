@@ -163,6 +163,19 @@
   white-space: nowrap;
 }
 
+.section-title-static {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The width of the chevron of a section that opens (16px), so both titles start at the same x. */
+.section-chevron-spacer {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+}
+
 .section-toggle {
   display: inline-flex;
   align-items: center;

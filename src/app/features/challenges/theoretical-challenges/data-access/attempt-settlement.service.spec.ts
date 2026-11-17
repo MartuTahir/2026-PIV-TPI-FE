@@ -40,9 +40,11 @@ const COURSE = 'course-1';
 const CHALLENGE = 'challenge-1';
 const ATTEMPT = 'attempt-1';
 const MOTOR_PATH = `/engine-challenge/challenges/${CHALLENGE}/intentos/${ATTEMPT}`;
+const BREAKDOWN_PATH = `/engine-challenge/attempts/${ATTEMPT}/economic-breakdown`;
 const COINS_PATH = `/accounting/courses/${COURSE}/accounts/me/coins-movements`;
 const LIVES_PATH = `/accounting/courses/${COURSE}/accounts/me/lives-movements`;
 const ACCOUNT_PATH = `/accounting/courses/${COURSE}/accounts/me`;
+const ITEMS_PATH = `/accounting/courses/${COURSE}/accounts/me/items`;
 
 /** A Motor answer for the attempt; only the fields the settlement reads matter. */
 const motor = (
@@ -136,6 +138,18 @@ describe('AttemptSettlementService', () => {
     vi.useFakeTimers();
     routes = {
       [MOTOR_PATH]: sequence(motor('COMPLETED', 12)),
+      [BREAKDOWN_PATH]: (): Observable<unknown> =>
+        of({
+          attempt_id: ATTEMPT,
+          source: 'DISABLED',
+          result_revision: null,
+          settlement_status: null,
+          reversed: null,
+          lives: null,
+          coins: null,
+          items: null,
+          account_now: null,
+        }),
       [COINS_PATH]: (): Observable<unknown> => of(page<BackendCoinsMovement>([])),
       [LIVES_PATH]: (): Observable<unknown> => of(page<BackendLivesMovement>([])),
     };
@@ -210,6 +224,7 @@ describe('AttemptSettlementService', () => {
     // Motor did answer, so the timeout keeps its facts, its verdict and what else is known.
     expect(steps.at(-1)).toEqual({
       kind: 'timeout',
+      legacyFallback: true,
       facts: {
         attemptNumber: null,
         submittedAt: null,
@@ -222,6 +237,7 @@ describe('AttemptSettlementService', () => {
       livesNow: null,
       maxLives: null,
       xp: 0,
+      legacyItems: { consumed: [], pending: false },
     });
     expect(reload).not.toHaveBeenCalled();
   });
@@ -1055,6 +1071,111 @@ describe('AttemptSettlementService', () => {
         expect(steps.at(-1)).toMatchObject({ kind: 'nothing', lifeOutcome: 'shielded' });
       });
 
+      it('crosses consumed items with the Accounting inventory on the legacy path', async () => {
+        routes[MOTOR_PATH] = sequence(motor('COMPLETED', 20, withItems(['inst-1', 'inst-2'])));
+        routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 10)]));
+        routes[ITEMS_PATH] = (): Observable<unknown> =>
+          of({
+            items: [
+              {
+                itemInstanceId: 'inst-2',
+                itemName: 'Amuleto XP',
+                itemType: 'BOOST_XP',
+                status: 'EQUIPPED',
+                createdDatetime: '2026-10-27T09:00:00Z',
+                applicableChallengeScope: 'ALL',
+                usableInExams: true,
+                maxCharges: 3,
+                remainingUses: 2,
+                iconShape: 2,
+                iconVariant: 'amber',
+              },
+            ],
+          });
+        const steps: AttemptSettlementStep[] = [];
+
+        run(steps);
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(steps.at(-1)).toMatchObject({
+          kind: 'settled',
+          legacyFallback: true,
+          legacyItems: {
+            pending: false,
+            consumed: [
+              {
+                id: 'inst-1',
+                effect: 'ABSORB_FAILURE',
+                name: null,
+                art: { kind: 'shield', tier: 1 },
+                remainingUses: 0,
+                maxCharges: null,
+              },
+              {
+                id: 'inst-2',
+                effect: 'BOOST_XP',
+                name: 'Amuleto XP',
+                art: { kind: 'xp-boost', tier: 2, variant: 'amber' },
+                remainingUses: 2,
+                maxCharges: 3,
+              },
+            ],
+          },
+        });
+      });
+
+      it('drops ABSORB_FAILURE from legacyItems on a PASSED attempt', async () => {
+        routes[MOTOR_PATH] = sequence(
+          motor('COMPLETED', 15, {
+            verdict: 'PASSED',
+            reservedItems: [
+              { itemInstanceId: 'inst-1', itemEffect: 'ABSORB_FAILURE' },
+              { itemInstanceId: 'inst-2', itemEffect: 'BOOST_XP' },
+            ],
+            consumedItemIds: ['inst-1', 'inst-2'],
+          }),
+        );
+        routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 10)]));
+        routes[ITEMS_PATH] = (): Observable<unknown> =>
+          of({
+            items: [
+              {
+                itemInstanceId: 'inst-2',
+                itemName: 'Amuleto XP',
+                itemType: 'BOOST_XP',
+                status: 'EQUIPPED',
+                createdDatetime: '2026-10-27T09:00:00Z',
+                applicableChallengeScope: 'ALL',
+                usableInExams: true,
+                maxCharges: 2,
+                remainingUses: 1,
+                iconShape: 1,
+                iconVariant: 'amber',
+              },
+            ],
+          });
+        const steps: AttemptSettlementStep[] = [];
+
+        run(steps);
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(steps.at(-1)).toMatchObject({
+          kind: 'settled',
+          legacyItems: {
+            pending: false,
+            consumed: [
+              {
+                id: 'inst-2',
+                effect: 'BOOST_XP',
+                name: 'Amuleto XP',
+                remainingUses: 1,
+                maxCharges: 2,
+              },
+            ],
+          },
+        });
+      });
+
       it('reads Motor again in a wait of its own: the shield appears once Accounting settles', async () => {
         // Motor names the consumed items only after the settlement: not when the correction ends.
         routes[MOTOR_PATH] = sequence(
@@ -1447,5 +1568,583 @@ describe('summarizeMovements', () => {
 
     expect(coins.adjusted).toBe(true);
     expect(lives.adjusted).toBe(true);
+  });
+
+  describe('economic-breakdown integration', () => {
+    it('builds settlement from ACCOUNTING breakdown without calling Accounting ledgers or account', async () => {
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence(motor('COMPLETED', 25, { verdict: 'PASSED' })),
+        [BREAKDOWN_PATH]: (): Observable<unknown> =>
+          of({
+            attempt_id: ATTEMPT,
+            source: 'ACCOUNTING',
+            result_revision: null,
+            settlement_status: 'SETTLED',
+            reversed: false,
+            lives: { status: 'CONFIRMED', net_life_delta: 0, life_reason: 'PASSED' },
+            coins: { status: 'CONFIRMED', net_amount: 15 },
+            items: {
+              status: 'CONFIRMED',
+              summary: [
+                {
+                  item_instance_id: 'it-1',
+                  item_name: 'Escudo',
+                  item_type: 'SHIELD',
+                  item_effect: 'ABSORB_FAILURE',
+                  icon_shape: 1,
+                  icon_variant: 'gold',
+                  net_charges_spent: 1,
+                  remaining_uses_after: 1,
+                  max_charges: 2,
+                },
+              ],
+              entries: [],
+            },
+            account_now: {
+              observed_at: '2026-11-12T20:00:00Z',
+              current_lives: 2,
+              reserved_lives: 0,
+              max_lives: null,
+              total_balance: 95,
+            },
+          }),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+
+      const localReload = vi.fn();
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: localReload } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(REWARD_ANIMATION_MS + 1);
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'settled',
+        coins: 15,
+        lives: 0,
+        xp: 25,
+        coinsStatus: 'CONFIRMED',
+        livesStatus: 'CONFIRMED',
+        itemsStatus: 'CONFIRMED',
+        livesNow: 2,
+        maxLives: null,
+        breakdownSource: 'ACCOUNTING',
+      });
+      expect(localGet.mock.calls.filter(([url]) => url === COINS_PATH).length).toBe(0);
+      expect(localGet.mock.calls.filter(([url]) => url === LIVES_PATH).length).toBe(0);
+      expect(localGet.mock.calls.filter(([url]) => url === ACCOUNT_PATH).length).toBe(0);
+      expect(localReload).toHaveBeenCalledTimes(1);
+      vi.useRealTimers();
+    });
+
+    it('returns unconfirmed timeout without legacy inference when source is UNAVAILABLE or MISMATCH', async () => {
+      for (const source of ['UNAVAILABLE', 'MISMATCH'] as const) {
+        const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+          [MOTOR_PATH]: sequence(motor('COMPLETED', 10, { verdict: 'PASSED' })),
+          [BREAKDOWN_PATH]: (): Observable<unknown> =>
+            of({
+              attempt_id: ATTEMPT,
+              source,
+              result_revision: 1,
+              settlement_status: null,
+              reversed: null,
+              lives: null,
+              coins: null,
+              items: null,
+              account_now: null,
+            }),
+        };
+        const localGet = vi.fn((path: string, options?: RequestOptions) => {
+          const route = localRoutes[path];
+          return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+        });
+
+        TestBed.resetTestingModule();
+        vi.useFakeTimers();
+        TestBed.configureTestingModule({
+          providers: [
+            { provide: HttpGenericService, useValue: { get: localGet } },
+            { provide: AccountingService, useValue: { userAccounting: { reload: vi.fn() } } },
+          ],
+        });
+        const localService = TestBed.inject(AttemptSettlementService);
+        const steps: AttemptSettlementStep[] = [];
+        localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => steps.push(step));
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(steps.at(-1)).toMatchObject({ kind: 'timeout', reason: 'unconfirmed' });
+        expect(localGet.mock.calls.filter(([url]) => url === COINS_PATH).length).toBe(0);
+        expect(localGet.mock.calls.filter(([url]) => url === LIVES_PATH).length).toBe(0);
+        expect(localGet.mock.calls.filter(([url]) => url === ACCOUNT_PATH).length).toBe(0);
+        vi.useRealTimers();
+      }
+    });
+
+    it('falls back to legacy ledgers on 404 from economic-breakdown', async () => {
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence(motor('COMPLETED', 10)),
+        [BREAKDOWN_PATH]: (): Observable<unknown> =>
+          throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' })),
+        [COINS_PATH]: () => of(page([coin(ATTEMPT, 30)])),
+        [LIVES_PATH]: () => of(page<BackendLivesMovement>([])),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+
+      const localReload = vi.fn();
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: localReload } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(REWARD_ANIMATION_MS + 1);
+
+      expect(steps.at(-1)).toMatchObject({ kind: 'settled', coins: 30 });
+      expect(localGet.mock.calls.filter(([url]) => url === COINS_PATH).length).toBe(1);
+      expect(localReload).toHaveBeenCalledTimes(1);
+      vi.useRealTimers();
+    });
+
+    it('preserves UNKNOWN blocks as null (never 0) and confirmed 0 as 0', async () => {
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence(motor('COMPLETED', 10, { verdict: 'PASSED' })),
+        [BREAKDOWN_PATH]: (): Observable<unknown> =>
+          of({
+            attempt_id: ATTEMPT,
+            source: 'ACCOUNTING',
+            result_revision: null,
+            settlement_status: 'SETTLED',
+            reversed: false,
+            lives: { status: 'UNKNOWN', net_life_delta: null, life_reason: null },
+            coins: { status: 'UNKNOWN', net_amount: null },
+            items: { status: 'UNKNOWN', summary: null, entries: null },
+            account_now: null,
+          }),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: vi.fn() } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'settled',
+        coins: null,
+        lives: null,
+        livesDelta: null,
+        lifeOutcome: 'unknown',
+        coinsUnavailable: true,
+        coinsStatus: 'UNKNOWN',
+        livesStatus: 'UNKNOWN',
+        itemsStatus: 'UNKNOWN',
+      });
+      expect((steps.at(-1) as { breakdownItems?: unknown }).breakdownItems).toBeUndefined();
+
+      localRoutes[BREAKDOWN_PATH] = (): Observable<unknown> =>
+        of({
+          attempt_id: ATTEMPT,
+          source: 'ACCOUNTING',
+          result_revision: null,
+          settlement_status: 'SETTLED',
+          reversed: false,
+          lives: { status: 'CONFIRMED', net_life_delta: 0, life_reason: null },
+          coins: { status: 'CONFIRMED', net_amount: 0 },
+          items: { status: 'CONFIRMED', summary: [], entries: [] },
+          account_now: null,
+        });
+      localRoutes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, { verdict: 'PASSED' }));
+
+      const zeroSteps: AttemptSettlementStep[] = [];
+      localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => zeroSteps.push(step));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(zeroSteps.at(-1)).toMatchObject({
+        kind: 'nothing',
+        coinsStatus: 'CONFIRMED',
+        livesStatus: 'CONFIRMED',
+        livesDelta: 0,
+        itemsStatus: 'CONFIRMED',
+      });
+      vi.useRealTimers();
+    });
+
+    it('polls PENDING_CLOSURE without calling Accounting ledgers', async () => {
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence(motor('COMPLETED', 10, { verdict: 'PASSED' })),
+        [BREAKDOWN_PATH]: sequence(
+          {
+            attempt_id: ATTEMPT,
+            source: 'PENDING_CLOSURE',
+            result_revision: null,
+            settlement_status: null,
+            reversed: null,
+            lives: { status: 'PENDING', net_life_delta: null, life_reason: null },
+            coins: { status: 'PENDING', net_amount: null },
+            items: { status: 'PENDING', summary: null, entries: null },
+            account_now: null,
+          },
+          {
+            attempt_id: ATTEMPT,
+            source: 'ACCOUNTING',
+            result_revision: null,
+            settlement_status: 'SETTLED',
+            reversed: false,
+            lives: { status: 'CONFIRMED', net_life_delta: 0, life_reason: null },
+            coins: { status: 'CONFIRMED', net_amount: 20 },
+            items: { status: 'CONFIRMED', summary: [], entries: [] },
+            account_now: null,
+          },
+        ),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: vi.fn() } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'settled',
+        coins: 20,
+        lives: 0,
+        breakdownSource: 'ACCOUNTING',
+      });
+      expect(localGet.mock.calls.filter(([url]) => url === COINS_PATH).length).toBe(0);
+      expect(localGet.mock.calls.filter(([url]) => url === LIVES_PATH).length).toBe(0);
+      expect(localGet.mock.calls.filter(([url]) => url === ACCOUNT_PATH).length).toBe(0);
+      vi.useRealTimers();
+    });
+
+    it('marks adjusted true when settlement_status is RECTIFIED even with reversed false', async () => {
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence(motor('COMPLETED', 10, { verdict: 'PASSED' })),
+        [BREAKDOWN_PATH]: (): Observable<unknown> =>
+          of({
+            attempt_id: ATTEMPT,
+            source: 'ACCOUNTING',
+            result_revision: null,
+            settlement_status: 'RECTIFIED',
+            reversed: false,
+            lives: { status: 'CONFIRMED', net_life_delta: 0, life_reason: null },
+            coins: { status: 'CONFIRMED', net_amount: 10 },
+            items: { status: 'CONFIRMED', summary: [], entries: [] },
+            account_now: null,
+          }),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+      const localReload = vi.fn();
+
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: localReload } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(REWARD_ANIMATION_MS + 1);
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'settled',
+        adjusted: true,
+        breakdownSource: 'ACCOUNTING',
+      });
+      expect(localReload).toHaveBeenCalledTimes(1);
+      vi.useRealTimers();
+    });
+
+    it('settles historical UNKNOWN with result_revision null even when Motor has resultRevision, without polling or fabricating zeros', async () => {
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence(motor('COMPLETED', 10, { verdict: 'PASSED', resultRevision: 2 })),
+        [BREAKDOWN_PATH]: (): Observable<unknown> =>
+          of({
+            attempt_id: ATTEMPT,
+            source: 'ACCOUNTING',
+            result_revision: null,
+            settlement_status: 'SETTLED',
+            reversed: false,
+            lives: { status: 'UNKNOWN', net_life_delta: null, life_reason: null },
+            coins: { status: 'UNKNOWN', net_amount: null },
+            items: { status: 'UNKNOWN', summary: null, entries: null },
+            account_now: null,
+          }),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: vi.fn() } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'settled',
+        coins: null,
+        lives: null,
+        coinsStatus: 'UNKNOWN',
+        livesStatus: 'UNKNOWN',
+        itemsStatus: 'UNKNOWN',
+        breakdownSource: 'ACCOUNTING',
+      });
+      expect(localGet.mock.calls.filter(([url]) => url === BREAKDOWN_PATH).length).toBe(1);
+      vi.useRealTimers();
+    });
+
+    it('propagates retryable: false when economic-breakdown is rejected as invalid-payload', async () => {
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence(motor('COMPLETED', 10, { verdict: 'PASSED' })),
+        [BREAKDOWN_PATH]: (): Observable<unknown> => of({ invalid: true }),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: vi.fn() } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'timeout',
+        reason: 'unconfirmed',
+        lifeOutcomeState: {
+          kind: 'rejected',
+          reason: 'invalid-payload',
+          retryable: false,
+        },
+      });
+      vi.useRealTimers();
+    });
+
+    it('keeps retryable: true when economic-breakdown fails with a server error', async () => {
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence(motor('COMPLETED', 10, { verdict: 'PASSED' })),
+        [BREAKDOWN_PATH]: (): Observable<unknown> =>
+          throwError(
+            () => new HttpErrorResponse({ status: 503, statusText: 'Service Unavailable' }),
+          ),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: vi.fn() } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'timeout',
+        reason: 'unconfirmed',
+        lifeOutcomeState: {
+          kind: 'error',
+          statusCode: 503,
+          retryable: true,
+        },
+      });
+      vi.useRealTimers();
+    });
+
+    it('propagates unavailable forbidden with retryable: false', async () => {
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence(motor('COMPLETED', 10, { verdict: 'PASSED' })),
+        [BREAKDOWN_PATH]: (): Observable<unknown> =>
+          throwError(() => new HttpErrorResponse({ status: 403, statusText: 'Forbidden' })),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: vi.fn() } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'timeout',
+        reason: 'unconfirmed',
+        lifeOutcomeState: {
+          kind: 'unavailable',
+          reason: 'forbidden',
+          retryable: false,
+        },
+      });
+      vi.useRealTimers();
+    });
+
+    it('propagates unavailable unimplemented with retryable: true', async () => {
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence(motor('COMPLETED', 10, { verdict: 'PASSED' })),
+        [BREAKDOWN_PATH]: (): Observable<unknown> =>
+          throwError(() => new HttpErrorResponse({ status: 501, statusText: 'Not Implemented' })),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: vi.fn() } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'timeout',
+        reason: 'unconfirmed',
+        lifeOutcomeState: {
+          kind: 'unavailable',
+          reason: 'unimplemented',
+          retryable: true,
+        },
+      });
+      vi.useRealTimers();
+    });
+
+    it('propagates stale-revision on a single-read reopened attempt', async () => {
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence({
+          ...motor('COMPLETED', 10, { verdict: 'PASSED' }),
+          resultRevision: 2,
+        }),
+        [BREAKDOWN_PATH]: sequence({
+          attempt_id: ATTEMPT,
+          source: 'ACCOUNTING',
+          settlement_status: 'SETTLED',
+          reversed: false,
+          result_revision: 1,
+          lives: { status: 'CONFIRMED', net_life_delta: 0, life_reason: null },
+          coins: { status: 'CONFIRMED', net_amount: 10 },
+          items: { status: 'CONFIRMED', summary: [], entries: [] },
+          account_now: null,
+        }),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: vi.fn() } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService
+        .settle(COURSE, CHALLENGE, ATTEMPT, {
+          reopened: true,
+          deliveredAt: '2026-01-01T00:00:00Z',
+        })
+        .subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'timeout',
+        reason: 'unconfirmed',
+        lifeOutcomeState: {
+          kind: 'stale-revision',
+          attemptId: ATTEMPT,
+          expectedRevision: 2,
+          actualRevision: 1,
+          retryable: true,
+        },
+      });
+      vi.useRealTimers();
+    });
   });
 });

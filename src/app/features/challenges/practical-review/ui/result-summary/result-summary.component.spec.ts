@@ -533,10 +533,14 @@ describe('ResultSummaryComponent', () => {
     const linkedFixture = TestBed.createComponent(ResultXpLinkHostComponent);
     linkedFixture.detectChanges();
     const linkedHost = linkedFixture.nativeElement as HTMLElement;
-    linkedHost.querySelector<HTMLButtonElement>('.row-toggle')?.click();
+    // The table opens ordered by weight, so the row is picked by what it is, not by its place.
+    const testsToggle = linkedHost.querySelector<HTMLButtonElement>(
+      'tr[data-row-id="tests"] .row-toggle',
+    );
+    testsToggle?.click();
     linkedFixture.detectChanges();
 
-    expect(linkedHost.querySelector('.row-toggle')?.getAttribute('aria-expanded')).toBe('true');
+    expect(testsToggle?.getAttribute('aria-expanded')).toBe('true');
     expect(
       linkedHost
         .querySelector<HTMLButtonElement>('.xp-journey-segment.is-active')

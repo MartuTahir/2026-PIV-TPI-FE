@@ -20,6 +20,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
+  GenericStat,
+  GenericStatusIcon,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -60,6 +62,7 @@ import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/
 import {
   AttemptLifeOutcomeState,
   canRetryLifeOutcome,
+  lifeOutcomePendingBodyKey,
 } from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { consumedItemsFromLedger } from '../../../data-access/consumed-item-ledger';
@@ -258,6 +261,18 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
  * review. A `challengeId` query parameter from older links is ignored. This screen only reads; it
  * never opens, creates or resumes an attempt.
  */
+/** One figure of the result card: a big value with its unit and a small line under it. */
+interface SummaryKpi {
+  readonly key: 'score' | 'time' | 'attempt' | 'delivered';
+  readonly label: string;
+  readonly value: string;
+  /** Unit or total next to the value ("/ 100", "min", "de 3"); empty when it has none. */
+  readonly of: string;
+  /** Line under the value; a blank one keeps the height so the four columns stay level. */
+  readonly hint: string;
+  readonly tone: 'success' | 'danger' | 'neutral';
+}
+
 @Component({
   selector: 'app-practical-review-page',
   providers: [AttemptFeedbackService],
@@ -275,6 +290,8 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
     GenericCard,
     GenericItemIcon,
     GenericIcon,
+    GenericStat,
+    GenericStatusIcon,
     GenericCodeBlock,
     GenericEmptyState,
     GenericSkeleton,
@@ -824,6 +841,11 @@ export class PracticalReviewPageComponent {
     return value;
   });
   readonly canRetryLife = computed(() => canRetryLifeOutcome(this.lifeOutcomeState()));
+  readonly lifePendingBodyKey = computed(() =>
+    lifeOutcomePendingBodyKey(
+      this.lifeOutcomeResource.isLoading() ? null : this.lifeOutcomeState(),
+    ),
+  );
 
   readonly view = computed<ReviewView>(() => {
     if (!this.attemptId()) return 'unavailable';
@@ -1823,6 +1845,105 @@ export class PracticalReviewPageComponent {
       : null;
   });
   readonly maxScore = computed(() => toNumber(this.current()?.maxScore));
+
+  /**
+   * The four figures of the result card: grade, time, attempt and delivery. Each reads as a big
+   * value with its unit and a small line under it, and keeps that line (a blank one) so the four
+   * columns stay level.
+   */
+  readonly summaryKpis = computed<readonly SummaryKpi[]>(() => {
+    this.i18n.lang();
+    const t = (key: string, params?: Record<string, string | number>): string =>
+      this.i18n.t(`attemptResult.attempt.kpi.${key}`, params);
+    const blank = ' ';
+    const result = this.current();
+    const verdict = result?.verdict ?? null;
+    const decided = verdict === 'PASSED' || verdict === 'FAILED';
+    const score = this.attemptScore() ?? this.originalScore();
+    const minimum = this.breakdown()?.passingThreshold ?? null;
+    const minimumText = minimum === null ? null : this.regional.number(minimum, '1.0-2');
+    let gradeHint = blank;
+    if (decided) {
+      const passed = verdict === 'PASSED';
+      gradeHint =
+        minimumText === null
+          ? t(passed ? 'passed' : 'failed')
+          : t(passed ? 'passedMin' : 'failedMin', { min: minimumText });
+    }
+
+    const parts = durationParts(result?.resolutionDurationSeconds);
+    const pad = (value: number): string => String(value).padStart(2, '0');
+    let time = { value: '—', unit: '' };
+    if (parts && parts.hours > 0) {
+      time = {
+        value: `${parts.hours}:${pad(parts.minutes)}:${pad(parts.seconds)}`,
+        unit: t('unitHours'),
+      };
+    } else if (parts) {
+      time = { value: `${parts.minutes}:${pad(parts.seconds)}`, unit: t('unitMinutes') };
+    }
+    const limit = this.summaryLimit();
+
+    const used = this.attemptsUsed();
+    const left = this.attemptsLeft();
+    const total = used !== null && left !== null ? used + left : null;
+    const number = this.attemptNumber();
+    const submitted = result?.submittedAt ? new Date(result.submittedAt) : null;
+    const delivery = submitted && !Number.isNaN(submitted.getTime()) ? submitted : null;
+
+    return [
+      {
+        key: 'score',
+        // The grade after the retry penalty, or, when the history has not it, the original one.
+        label: this.i18n.t(
+          this.attemptScore() !== null
+            ? 'practicalReview.metrics.attempt.label'
+            : 'practicalReview.metrics.original.label',
+        ),
+        value: score === null ? '—' : this.regional.number(score, '1.0-2'),
+        of: score === null ? '' : `/ ${this.regional.number(this.maxScore() ?? 100, '1.0-2')}`,
+        hint: gradeHint,
+        tone: verdict === 'PASSED' ? 'success' : verdict === 'FAILED' ? 'danger' : 'neutral',
+      },
+      {
+        key: 'time',
+        label: t('time'),
+        value: time.value,
+        of: time.unit,
+        hint: limit ? this.i18n.t('attemptResult.summary.ofLimit', { limit }) : blank,
+        tone: 'neutral',
+      },
+      {
+        key: 'attempt',
+        label: t('attempt'),
+        value: number === null ? '—' : String(number),
+        of: total === null ? '' : t('ofTotal', { total }),
+        hint: left === null ? blank : left > 0 ? t('leftCount', { count: left }) : t('noneLeft'),
+        tone: 'neutral',
+      },
+      {
+        key: 'delivered',
+        label: t('delivered'),
+        // The whole date as every other date of the screen; the clock goes in the line under it.
+        value: delivery ? this.regional.date(delivery) : '—',
+        of: '',
+        hint: delivery ? t('clock', { time: this.regional.time(delivery) }) : blank,
+        tone: 'neutral',
+      },
+    ];
+  });
+
+  /** What the student earned with this attempt; null when there is nothing (or nothing confirmed). */
+  readonly earnedXp = computed(() => {
+    const xp = this.current()?.experience;
+    return typeof xp === 'number' && xp > 0 ? `+${this.regional.number(xp, '1.0-2')} XP` : null;
+  });
+  readonly earnedCoins = computed(() => {
+    const coins = this.coins();
+    if (coins === null || coins === 0) return null;
+    const formatted = this.regional.number(Math.abs(coins), '1.0-2');
+    return coins > 0 ? `+${formatted}` : `−${formatted}`;
+  });
   readonly telemetry = computed(() => {
     const data = this.correctionData();
     return data ? telemetryOf(data) : null;

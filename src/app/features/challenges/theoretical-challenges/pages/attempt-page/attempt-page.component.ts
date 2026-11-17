@@ -19,7 +19,6 @@ import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import {
   Observable,
   Subject,
-  Subscription,
   catchError,
   defer,
   finalize,
@@ -66,9 +65,12 @@ import { cohortDisplayName } from '../../../../courses/data-access/cohort-settin
 import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 import {
+  AttemptLifeOutcomeState,
   awaitsManualCorrection,
   canRetryLifeOutcome,
+  lifeOutcomePendingBodyKey,
 } from '../../../data-access/attempt-life-outcome.models';
+import { spentBreakdownItems } from '../../../data-access/attempt-economic-breakdown.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
@@ -97,11 +99,9 @@ import { StudentAttemptService } from '../../data-access/student-attempt.service
 import {
   AttemptSettlementService,
   AttemptSettlementStep,
-  deliveryInstant,
-  isRecentDelivery,
 } from '../../data-access/attempt-settlement.service';
-import { AttemptItemsView, attemptItemsOf } from '../../data-access/attempt-summary';
-import { AccountingApiService } from '../../../../accounting/data-access/accounting-http/accounting-api.service';
+import { AttemptItemsView } from '../../data-access/attempt-summary';
+import { itemArt } from '../../../../accounting/data-access/item-art';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { isClosedByEngine } from '../../data-access/engine-closure';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
@@ -136,13 +136,8 @@ import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../../practical-review/help-topics';
 import {
-  consumedItemsFromLedger,
-  recapWithAttemptBalances,
-} from '../../../data-access/consumed-item-ledger';
-import {
-  NodeFeedbackService,
-  itemRecapItems,
-  type AttemptFeedbackSummary,
+  ITEM_RECAP_KINDS,
+  type AttemptItemRecapItem,
 } from '../../../data-access/node-feedback.service';
 
 /** How long the page waits after the last change before autosaving (HU61). */
@@ -389,23 +384,15 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           </span>
         }
       </ng-template>
-      <!-- What a finished attempt shows before its result: the wait for its item summary, then the
-           recap of its items, from which "Ver resumen" goes on to the result. -->
+      <!-- What a finished attempt shows before its result: the recap of its items, from which
+           "Ver resumen" goes on to the result. -->
       <ng-template #itemsStage>
-        @if (itemSummaryLoading() || itemSummaryPending()) {
-          <generic-page-loading
-            [title]="'theoretical.attempt.loading' | t"
-            [level]="2"
-            [loading]="true"
-          />
-        } @else {
-          <app-attempt-item-recap [items]="itemRecapItems()" />
-          <div class="item-recap-actions">
-            <generic-button variant="primary" (click)="openSummary()">
-              {{ 'theoretical.attempt.result.viewSummary' | t }}
-            </generic-button>
-          </div>
-        }
+        <app-attempt-item-recap [items]="itemRecapItems()" />
+        <div class="item-recap-actions">
+          <generic-button variant="primary" (click)="openSummary()">
+            {{ 'theoretical.attempt.result.viewSummary' | t }}
+          </generic-button>
+        </div>
       </ng-template>
       <!-- How a closed attempt went, the same under the walkway and in the classic view: without a
            grade, the rewards on their own and the notice of its state; with one, the summary card
@@ -439,7 +426,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 [result]="attempt"
                 [reward]="confirmedReward()"
                 [items]="attemptItems()"
-                [itemsLoading]="attemptItemsLoading()"
                 [animationActive]="outcomeTab() === 'reward'"
                 (viewAnswers)="selectOutcomeTab('review')"
               >
@@ -467,7 +453,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [result]="attempt"
               [reward]="confirmedReward()"
               [items]="attemptItems()"
-              [itemsLoading]="attemptItemsLoading()"
               (viewAnswers)="openReview()"
             >
               @if (dev()) {
@@ -486,12 +471,14 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       <ng-template #lifeOutcomeWait>
         <generic-callout tone="info" [title]="'practicalReview.states.lifePending.title' | t">
           {{
-            (lifeOutcome.isLoading()
+            (lifeGateLoading()
               ? 'practicalReview.states.lifePending.body'
-              : 'practicalReview.states.lifeUnconfirmed.body'
+              : resolvedLifeOutcome()?.kind === 'pending'
+                ? lifePendingBodyKey()
+                : 'practicalReview.states.lifeUnconfirmed.body'
             ) | t
           }}
-          @if (!lifeOutcome.isLoading() && canRetryLife()) {
+          @if (!lifeGateLoading() && canRetryLife()) {
             <generic-button action variant="secondary" (click)="retryLifeOutcome()">
               {{ 'common.actions.retry' | t }}
             </generic-button>
@@ -504,12 +491,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
              take the row of the stage. -->
         <div class="delivery-status" [class.delivery-status-idle]="!delivering()">
           <generic-page-loading
-            [title]="
-              (waitingForItems()
-                ? 'theoretical.attempt.sent.waitingItems'
-                : 'theoretical.attempt.sent.sending'
-              ) | t
-            "
+            [title]="'theoretical.attempt.sent.sending' | t"
             [level]="2"
             [loading]="delivery() === 'sending'"
           />
@@ -519,11 +501,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               <p>{{ 'theoretical.attempt.sent.title' | t }}</p>
             }
           </div>
-          @if (waitingForItems()) {
-            <generic-button variant="ghost" (click)="skipItemWait()">
-              {{ 'theoretical.attempt.sent.seeResult' | t }}
-            </generic-button>
-          }
         </div>
       </ng-template>
 
@@ -613,7 +590,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         @if (engineNotice(); as attempt) {
           @if (!feedbackConfirmed()) {
             <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
-          } @else if (itemSummaryLoading() || itemSummaryPending() || showItemRecap()) {
+          } @else if (showItemRecap()) {
             <ng-container [ngTemplateOutlet]="itemsStage" />
           } @else {
             <app-attempt-result [result]="attempt" [onTimeLimit]="view()?.onTimeLimit ?? null" />
@@ -662,7 +639,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [gradeLabel]="gradeLabel()"
               [reward]="confirmedReward()"
               [items]="attemptItems()"
-              [itemsLoading]="attemptItemsLoading()"
               [navigation]="view()?.navigation ?? 'FREE'"
               [lockedQuestions]="lockedQuestions()"
               [startIndex]="currentIndex()"
@@ -712,7 +688,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             >
               @if (!feedbackConfirmed()) {
                 <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
-              } @else if (itemSummaryLoading() || itemSummaryPending() || showItemRecap()) {
+              } @else if (showItemRecap()) {
                 <ng-container [ngTemplateOutlet]="itemsStage" />
               } @else {
                 <ng-container [ngTemplateOutlet]="attemptOutcome" />
@@ -731,7 +707,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 >
                   @if (!feedbackConfirmed()) {
                     <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
-                  } @else if (itemSummaryLoading() || itemSummaryPending() || showItemRecap()) {
+                  } @else if (showItemRecap()) {
                     <ng-container [ngTemplateOutlet]="itemsStage" />
                   } @else {
                     <ng-container [ngTemplateOutlet]="attemptOutcome" />
@@ -1349,9 +1325,7 @@ export class AttemptPageComponent {
   protected readonly reviewHelp = PRACTICAL_REVIEW_HELP_TOPICS.review;
   private readonly attempts = inject(StudentAttemptService);
   private readonly integrity = inject(IntegrityTelemetryService);
-  private readonly nodeFeedback = inject(NodeFeedbackService);
   private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
-  private readonly accounting = inject(AccountingApiService);
 
   /** Broadcasts a roadmap progress refresh once the attempt is delivered. */
   private readonly syncChannel = inject(SyncChannelService);
@@ -1387,41 +1361,84 @@ export class AttemptPageComponent {
   readonly result = signal<AttemptResult | null>(null);
 
   private readonly lifeOutcomeNonce = signal(0);
+  // Rollout fallback while Motor economic-breakdown flag is off; remove once flag is on everywhere.
+  private resolveLegacyLifeOutcomeFallback(): { attemptId: string; nonce: number } | undefined {
+    const result = this.result();
+    const reward = this.reward();
+    if (!result || this.dev()) {
+      return undefined;
+    }
+    if (result.attemptId !== this.attemptId() || result.status === 'OPEN') {
+      return undefined;
+    }
+    if (awaitsManualCorrection(result, this.attemptId())) {
+      return undefined;
+    }
+    if (!reward || !('legacyFallback' in reward) || !reward.legacyFallback) {
+      return undefined;
+    }
+    return { attemptId: this.attemptId(), nonce: this.lifeOutcomeNonce() };
+  }
   readonly lifeOutcome = rxResource({
-    params: () => {
-      const result = this.result();
-      if (!result || this.dev()) {
-        return undefined;
-      }
-      if (result.attemptId !== this.attemptId() || result.status === 'OPEN') {
-        return undefined;
-      }
-      // Nothing to ask Motor until the professor grades it: it answers PENDING all along (#2433).
-      if (awaitsManualCorrection(result, this.attemptId())) {
-        return undefined;
-      }
-      return { attemptId: this.attemptId(), nonce: this.lifeOutcomeNonce() };
-    },
+    params: () => this.resolveLegacyLifeOutcomeFallback(),
     stream: ({ params }) => this.lifeOutcomeService.resolve(params.attemptId),
+  });
+  readonly lifeGateLoading = computed(() => {
+    const result = this.result();
+    if (
+      this.dev() ||
+      !result ||
+      (result.attemptId === this.attemptId() && result.status === 'OPEN') ||
+      !result.submitted ||
+      (result.status !== 'GRADED' && result.status !== 'UNDER_REVIEW') ||
+      awaitsManualCorrection(result, this.attemptId())
+    ) {
+      return false;
+    }
+    const reward = this.reward();
+    if (!reward || reward.kind === 'correcting' || reward.kind === 'settling') {
+      return true;
+    }
+    if ('legacyFallback' in reward && reward.legacyFallback) {
+      return this.lifeOutcome.isLoading();
+    }
+    return false;
+  });
+  readonly resolvedLifeOutcome = computed<AttemptLifeOutcomeState | null>(() => {
+    const reward = this.reward();
+    if (reward && 'lifeOutcomeState' in reward && reward.lifeOutcomeState) {
+      return reward.lifeOutcomeState;
+    }
+    if (reward && 'legacyFallback' in reward && reward.legacyFallback) {
+      return this.lifeOutcome.hasValue() ? (this.lifeOutcome.value() ?? null) : null;
+    }
+    return null;
   });
   readonly feedbackConfirmed = computed(
     () =>
       this.dev() ||
       !this.result() ||
       (this.result()?.attemptId === this.attemptId() && this.result()?.status === 'OPEN') ||
+      !this.result()?.submitted ||
+      (this.result()?.status !== 'GRADED' && this.result()?.status !== 'UNDER_REVIEW') ||
       // Motor decides the lives only once the professor grades, so it answers PENDING all along the
       // review: waiting for it would hide the "under review" state (and stall the arcade's ending)
       // until then. The gate applies again when the attempt turns GRADED.
       awaitsManualCorrection(this.result(), this.attemptId()) ||
-      (!this.lifeOutcome.isLoading() &&
-        this.lifeOutcome.hasValue() &&
-        this.lifeOutcome.value()?.kind === 'confirmed'),
+      this.reward()?.kind === 'pending-manual' ||
+      (!this.lifeGateLoading() && this.resolvedLifeOutcome()?.kind === 'confirmed'),
   );
   readonly confirmedReward = computed<AttemptSettlementStep | null>(() => {
     const reward = this.reward();
     if (!reward || !this.feedbackConfirmed() || this.dev()) return this.dev() ? reward : null;
-    const outcome = this.lifeOutcome.value();
+    const outcome = this.resolvedLifeOutcome();
     if (outcome?.kind !== 'confirmed') return null;
+    if (
+      reward.kind === 'settled' &&
+      (reward.breakdownSource === 'ACCOUNTING' || reward.breakdownSource === 'PENDING_CLOSURE')
+    ) {
+      return reward;
+    }
     if (reward.kind === 'settled' && outcome.lifeDelta === null) {
       return {
         kind: 'timeout',
@@ -1432,7 +1449,7 @@ export class AttemptPageComponent {
         lifeOutcome: rewardLifeOutcome(outcome.outcome),
         livesNow: reward.livesNow,
         maxLives: reward.maxLives,
-        coins: reward.coins,
+        coins: reward.coins ?? undefined,
         xp: reward.xp,
       };
     }
@@ -1449,11 +1466,22 @@ export class AttemptPageComponent {
     return reward;
   });
   /** A failed read can be retried; a settled-but-unusable state (e.g. forbidden) cannot change. */
-  readonly canRetryLife = computed(() =>
-    this.lifeOutcome.hasValue() ? canRetryLifeOutcome(this.lifeOutcome.value()) : true,
+  readonly canRetryLife = computed(() => {
+    const outcome = this.resolvedLifeOutcome();
+    return outcome ? canRetryLifeOutcome(outcome) : true;
+  });
+  readonly lifePendingBodyKey = computed(() =>
+    this.reward()?.kind === 'pending-manual'
+      ? 'attemptResult.reward.pendingManual'
+      : lifeOutcomePendingBodyKey(this.resolvedLifeOutcome()),
   );
   retryLifeOutcome(): void {
-    this.lifeOutcomeNonce.update(value => value + 1);
+    const reward = this.reward();
+    if (reward && 'legacyFallback' in reward && reward.legacyFallback) {
+      this.lifeOutcomeNonce.update(value => value + 1);
+      return;
+    }
+    this.startReward(this.attemptId(), { deliveredAt: this.result()?.submittedAt ?? null });
   }
 
   private readonly settlement = inject(AttemptSettlementService);
@@ -1464,105 +1492,95 @@ export class AttemptPageComponent {
    */
   readonly reward = signal<AttemptSettlementStep | null>(null);
 
-  /** Course passed by the roadmap when it opened this attempt; needed for remaining item charges. */
+  /** Course passed by the roadmap when it opened this attempt. */
   readonly courseId = signal<string | undefined>(undefined);
   /**
-   * The cohort whose inventory gives the items their charges, name and sprite: the one the roadmap
-   * opened the attempt with, or else the one Motor names for the attempt (as the settlement does).
-   */
-  private readonly inventoryCourse = computed(() => {
-    const step = this.reward();
-    const motorCourse =
-      step?.kind === 'settled' || step?.kind === 'nothing' || step?.kind === 'timeout'
-        ? step.facts?.courseId
-        : null;
-    return this.courseId() ?? motorCourse ?? undefined;
-  });
-  private readonly myItems = this.accounting.myItemsResource(() => this.inventoryCourse());
-  private readonly itemMovements = this.accounting.myItemsMovementsResource(() => {
-    const courseId = this.inventoryCourse();
-    return courseId && this.itemSummary()?.result?.reservedItems?.length
-      ? { courseId, size: 100 }
-      : undefined;
-  });
-  readonly itemSummary = signal<AttemptFeedbackSummary | null>(null);
-  readonly itemSummaryLoading = signal(false);
-  /**
-   * The summary of the items of an attempt delivered before this visit is being read. Apart from
-   * `itemSummaryLoading`, which holds the whole page on the delivery's spinner: a reopened attempt
-   * shows its result at once and only the items column waits.
-   */
-  private readonly reopenedItemsLoading = signal(false);
-  /**
-   * The items column of the summary: the items the attempt consumed, from Motor's summary (the same
-   * read as the recap), drawn with the inventory. Null when that summary is missing or carries no
-   * result, so the column says the items are unknown instead of "none".
+   * The items column of the summary: derived from the shared economic breakdown when enabled, or
+   * from Motor's `reservedItems` / `consumedItemIds` on the legacy rollout fallback.
    */
   readonly attemptItems = computed<AttemptItemsView | null>(() => {
-    if (!this.itemSummary()?.result) return null;
-    const inventory = this.myItems.hasValue() ? (this.myItems.value()?.items ?? []) : null;
-    return attemptItemsOf(this.itemRecapItems(), inventory);
+    const step = this.reward();
+    if (
+      step &&
+      (step.kind === 'settled' || step.kind === 'nothing' || step.kind === 'timeout') &&
+      step.itemsStatus
+    ) {
+      if (step.itemsStatus === 'PENDING') {
+        return { consumed: [], pending: true };
+      }
+      if (step.itemsStatus === 'UNKNOWN') {
+        return null;
+      }
+      return {
+        pending: false,
+        consumed: spentBreakdownItems(step.breakdownItems).map(item => ({
+          id: item.itemInstanceId,
+          effect: item.itemEffect ?? '',
+          name: item.itemName,
+          art: itemArt(item.itemType ?? undefined, item.maxCharges ?? undefined, {
+            shape: item.iconShape ?? undefined,
+            variant: item.iconVariant ?? undefined,
+          }),
+          remainingUses: item.remainingUsesAfter,
+          maxCharges: item.maxCharges,
+        })),
+      };
+    }
+    if (step && 'legacyItems' in step && step.legacyItems) {
+      return step.legacyItems;
+    }
+    return null;
   });
-  /** The items column waits for the summary of the items. */
-  readonly attemptItemsLoading = computed(
-    () => this.itemSummaryLoading() || this.reopenedItemsLoading(),
-  );
-  private readonly itemSummaryRequested = signal<string | null>(null);
-  /**
-   * The attempt was finished on this visit (handed in, or closed by the engine at the deadline).
-   * Only then the items recap comes, once: from "Mis respuestas" or a later visit, the summary.
-   */
+  /** The attempt was finished on this visit (handed in, or closed by the engine at the deadline). */
   private readonly finishedHere = signal(false);
-  readonly itemSummaryPending = computed(() => {
-    const result = this.result();
-    return (
-      this.finishedHere() &&
-      !!result &&
-      result.status !== 'OPEN' &&
-      !this.dev() &&
-      this.itemSummaryRequested() !== this.attemptId()
-    );
-  });
-  readonly itemRecapItems = computed(() => {
-    const recap = itemRecapItems(
-      this.itemSummary(),
-      this.myItems.hasValue() ? (this.myItems.value()?.items ?? []) : null,
-    );
-    if (!recap.length) return recap;
-    const ledger = this.itemMovements.hasValue() ? this.itemMovements.value() : null;
-    if (!ledger || ledger.content.length < ledger.totalElements) {
-      return recap.map(item => ({ ...item, used: false, pending: true, remainingUses: null }));
+  /** Fresh-submission item recap derived directly from the shared settlement without extra reads. */
+  readonly itemRecapItems = computed<AttemptItemRecapItem[]>(() => {
+    const step = this.reward();
+    if (!step) return [];
+    const bonusXp =
+      'experienceBreakdown' in step
+        ? (step.experienceBreakdown?.modifiers?.find(m => m.type === 'ITEM_XP_BOOST')?.bonusXp ??
+          null)
+        : null;
+    if (
+      (step.kind === 'settled' || step.kind === 'nothing' || step.kind === 'timeout') &&
+      step.itemsStatus
+    ) {
+      if (step.itemsStatus === 'UNKNOWN') return [];
+      return (step.breakdownItems ?? []).map(item => ({
+        id: item.itemInstanceId,
+        effect: item.itemEffect ?? '',
+        kind: ITEM_RECAP_KINDS[item.itemEffect ?? ''] ?? 'chest',
+        used: item.netChargesSpent > 0,
+        pending: step.itemsStatus === 'PENDING' && item.netChargesSpent <= 0,
+        remainingUses: item.remainingUsesAfter,
+        maxCharges: item.maxCharges,
+        bonusXp: item.itemEffect === 'BOOST_XP' ? bonusXp : null,
+        name: item.itemName,
+      }));
     }
-    const movements = ledger.content.filter(movement => movement.challengeId === this.attemptId());
-    if (!movements.length) {
-      return recap.map(item => ({ ...item, used: false, pending: true, remainingUses: null }));
+    if ('legacyItems' in step && step.legacyItems) {
+      return step.legacyItems.consumed.map(item => ({
+        id: item.id,
+        effect: item.effect,
+        kind: ITEM_RECAP_KINDS[item.effect] ?? 'chest',
+        used: true,
+        pending: false,
+        remainingUses: item.remainingUses,
+        maxCharges: item.maxCharges,
+        bonusXp: item.effect === 'BOOST_XP' ? bonusXp : null,
+        name: item.name,
+      }));
     }
-    const spent = consumedItemsFromLedger(movements, this.attemptId());
-    const consumed = new Set(spent.map(item => item.itemInstanceId));
-    return recapWithAttemptBalances(
-      recap.map(item => ({ ...item, used: consumed.has(item.id), pending: false })),
-      spent,
-    );
+    return [];
   });
   /**
-   * While the attempt or its item summary loads, or the delivery is on its way, the page shows only
-   * its title and the spinner: nothing else to press.
+   * While the attempt loads or the delivery is on its way, the page shows only its title and the
+   * spinner: nothing else to press.
    */
-  readonly preparing = computed(
-    () =>
-      this.loading() || this.itemSummaryLoading() || this.itemSummaryPending() || this.delivering(),
-  );
-  /** The delivery is in and the spinner ran its least: the tick waits only for the item summary. */
+  readonly preparing = computed(() => this.loading() || this.delivering());
+  /** The delivery is in and the spinner ran its least. */
   private readonly deliveryArrived = signal(false);
-  /** The delivery is in and only its items are awaited: the student may skip that wait. */
-  readonly waitingForItems = computed(
-    () =>
-      this.deliveryArrived() &&
-      this.delivery() === 'sending' &&
-      (this.itemSummaryLoading() || this.itemSummaryPending()),
-  );
-  /** The read of the item summary on its way, so skipping the wait can drop it. */
-  private itemSummaryRequest: Subscription | null = null;
   /** The student left the items recap for the summary of the attempt. */
   private readonly recapSeen = signal(false);
   /** With items, the attempt's page first is their recap; "Ver resumen" goes on from it. */
@@ -1697,7 +1715,20 @@ export class AttemptPageComponent {
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);
 
-  readonly courseCohortId = computed(() => this.inventoryCourse());
+  /**
+   * The cohort this attempt belongs to: from the route (`?courseId=`), or from Motor's attempt
+   * summary once settlement answers. Drives course breadcrumbs and navigation independently of
+   * Accounting inventory reads (which are suppressed on result paths).
+   */
+  readonly courseCohortId = computed(() => {
+    const fromRoute = this.courseId();
+    if (fromRoute) return fromRoute;
+    const step = this.reward();
+    if (step && (step.kind === 'settled' || step.kind === 'nothing' || step.kind === 'timeout')) {
+      return step.facts?.courseId ?? undefined;
+    }
+    return undefined;
+  });
 
   private readonly crumbCourse = rxResource({
     params: () => this.courseCohortId() ?? undefined,
@@ -1994,7 +2025,7 @@ export class AttemptPageComponent {
       this.delivery() === 'idle' &&
       this.result()?.status === 'GRADED' &&
       !this.feedbackConfirmed() &&
-      !this.lifeOutcome.isLoading(),
+      !this.lifeGateLoading(),
   );
 
   /**
@@ -2105,45 +2136,9 @@ export class AttemptPageComponent {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));
     });
-    effect(() => {
-      const result = this.result();
-      const attemptId = this.attemptId();
-      if (
-        !this.finishedHere() ||
-        !result ||
-        result.status === 'OPEN' ||
-        this.dev() ||
-        this.itemSummaryRequested() === attemptId
-      ) {
-        return;
-      }
-      this.itemSummaryRequested.set(attemptId);
-      this.itemSummaryLoading.set(true);
-      untracked(
-        () =>
-          // error-toast-exempt: the items recap is extra; without it the result shows as usual.
-          (this.itemSummaryRequest = this.nodeFeedback
-            .settledSummary(attemptId)
-            .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
-            .subscribe({
-              next: summary => {
-                this.itemSummary.set(summary);
-                this.itemSummaryLoading.set(false);
-                // The charges left changed with the settlement: read them again.
-                if (this.inventoryCourse()) this.myItems.reload();
-              },
-              error: () => {
-                this.itemSummary.set(null);
-                this.itemSummaryLoading.set(false);
-              },
-            })),
-      );
-    });
-    // The green tick comes once the delivery is in and its item summary too, so what follows it
-    // (the items, or the result) is ready the moment the tick goes.
+    // The green tick comes once the delivery is in and the minimum spinner time has elapsed.
     effect(() => {
       if (!this.deliveryArrived() || this.delivery() !== 'sending') return;
-      if (this.itemSummaryLoading() || this.itemSummaryPending()) return;
       untracked(() => this.tickWhenReady());
     });
     effect(() => {
@@ -2754,7 +2749,13 @@ export class AttemptPageComponent {
     reopened: { deliveredAt: string | null } | null = null,
   ): void {
     const challengeId = this.view()?.challengeId;
-    if (!challengeId) return;
+    if (!challengeId) {
+      this.reward.set({
+        kind: 'timeout',
+        lifeOutcomeState: { kind: 'error', statusCode: null, retryable: false },
+      });
+      return;
+    }
     // Accounting keeps one account per cohort: the one the roadmap opened the attempt with
     // (`?courseId=`), or else the one Motor names for the attempt. The course of roadmap's world is
     // another id, for which Accounting answers 404, so it is never used here.
@@ -2766,44 +2767,15 @@ export class AttemptPageComponent {
         reopened ? { reopened: true, deliveredAt: reopened.deliveredAt } : { reopened: false },
       )
       .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
-      .subscribe(step => this.reward.set(step));
-  }
-
-  /**
-   * Reads the items of an attempt that was already delivered when the page opened, for the items
-   * column of its summary: there is no recap on a later visit, so nothing else reads them. Moments
-   * after the delivery (a reload) Accounting may still be settling it, so this waits as the recap
-   * does; an older one is read once, since `settledSummary` would wait the whole window for an item
-   * that was simply kept. Quiet: without it the column says the items are unknown.
-   * @param attemptId   the delivered attempt
-   * @param deliveredAt when the theoretical service says it was delivered
-   */
-  private loadReopenedItems(attemptId: string, deliveredAt: string | null): void {
-    this.reopenedItemsLoading.set(true);
-    // The items column is extra: on a failure it says the items are unknown, so no toast.
-    const summary$ = isRecentDelivery(deliveryInstant(deliveredAt, null))
-      ? // error-toast-exempt: the column says the items are unknown.
-        this.nodeFeedback.settledSummary(attemptId)
-      : // error-toast-exempt: the column says the items are unknown.
-        this.nodeFeedback.summary(attemptId, { quiet: true });
-    summary$
-      .pipe(
-        takeUntil(this.attemptChanged),
-        takeUntilDestroyed(this.destroyRef),
-        // Also when the read is cut (the student restarts or moves to another attempt meanwhile):
-        // the column must never stay on "loading".
-        finalize(() => this.reopenedItemsLoading.set(false)),
-      )
-      .subscribe({
-        next: summary => this.itemSummary.set(summary),
-        error: () => this.itemSummary.set(null),
+      .subscribe(step => {
+        this.reward.set(step);
       });
   }
 
   /**
-   * The delivery arrived: the spinner keeps turning a moment if it was too fast to see, and until
-   * the item summary is in (see the constructor), then the green tick shows, and then what comes
-   * next on its own. Under reduced motion there is no wait before the tick.
+   * The delivery arrived: the spinner keeps turning a moment if it was too fast to see, then the
+   * green tick shows, and then what comes next on its own. Under reduced motion there is no wait
+   * before the tick.
    */
   private finishSending(): void {
     const wait = this.prefersReducedMotion()
@@ -2816,23 +2788,9 @@ export class AttemptPageComponent {
     }, wait);
   }
 
-  /**
-   * The student does not wait for the items any longer: their read is dropped and the result
-   * comes without their recap. The charges left show in the inventory once Accounting settles.
-   */
-  skipItemWait(): void {
-    if (!this.waitingForItems()) return;
-    this.itemSummaryRequest?.unsubscribe();
-    this.itemSummaryRequest = null;
-    this.itemSummaryRequested.set(this.attemptId());
-    this.itemSummary.set(null);
-    this.itemSummaryLoading.set(false);
-  }
-
-  /** Shows the green tick once the delivery is in and its item summary too, then moves on. */
+  /** Shows the green tick once the delivery is in, then moves on. */
   private tickWhenReady(): void {
     if (!this.deliveryArrived() || this.delivery() !== 'sending') return;
-    if (this.itemSummaryLoading() || this.itemSummaryPending()) return;
     this.deliveryArrived.set(false);
     this.delivery.set('sent');
     clearTimeout(this.phaseTimer);
@@ -2868,7 +2826,6 @@ export class AttemptPageComponent {
     this.attemptEpoch++;
     this.attemptChanged.next();
     this.reward.set(null);
-    this.reopenedItemsLoading.set(false);
     if (this.integrityOn) {
       this.integrityOn = false;
       this.integrity.stop();
@@ -2883,9 +2840,6 @@ export class AttemptPageComponent {
     this.view.set(null);
     this.result.set(null);
     this.courseId.set(this.route.snapshot.queryParamMap.get('courseId') ?? undefined);
-    this.itemSummary.set(null);
-    this.itemSummaryLoading.set(false);
-    this.itemSummaryRequested.set(null);
     this.finishedHere.set(false);
     this.deliveryArrived.set(false);
     this.recapSeen.set(false);
@@ -2956,7 +2910,6 @@ export class AttemptPageComponent {
             (result.status === 'GRADED' || result.status === 'UNDER_REVIEW')
           ) {
             this.startReward(attemptId, { deliveredAt: result.submittedAt });
-            this.loadReopenedItems(attemptId, result.submittedAt);
           }
           this.loadWorldAndPet(view.challengeId);
           this.result.set(result);

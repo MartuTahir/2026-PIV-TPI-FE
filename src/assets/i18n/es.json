@@ -1098,7 +1098,12 @@
       },
       "lifePending": {
         "title": "Confirmando el resultado de tus vidas",
-        "body": "La nota, las correcciones y el resumen se muestran juntos apenas se confirme si este intento descontó vidas."
+        "body": "La nota, las correcciones y el resumen se muestran juntos apenas se confirme si este intento descontó vidas.",
+        "reasons": {
+          "AWAITING_MANUAL_CORRECTION": "Tu intento está esperando corrección manual del docente. El resultado de tus vidas se confirmará cuando se corrija.",
+          "RESULTS_HIDDEN": "Los resultados de este desafío están ocultos hasta que cierre. Vas a ver el estado de tus vidas cuando se publiquen.",
+          "NOT_SETTLED": "El intento todavía no terminó de cerrarse. En unos instantes se confirmará el resultado de tus vidas."
+        }
       },
       "lifeUnconfirmed": {
         "title": "Todavía no pudimos confirmar el resultado de tus vidas",
@@ -1576,6 +1581,7 @@
       "requiredText": "Este texto no puede quedar vacío."
     },
     "resultBreakdown": {
+      "sortBy": "Ordenar por {{ column }}",
       "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
       "aiUse": {
         "hint": "Abrí un criterio para ver por qué la evaluación le dio ese puntaje.",
@@ -1788,8 +1794,8 @@
         "xpTotal": "{{ xp }} XP"
       },
       "boosts": {
-        "title": "Boosts",
-        "none": "Sin boosts activos",
+        "title": "Ítems",
+        "none": "No se utilizaron ítems",
         "activeOne": "{{ count }} activo",
         "activeMany": "{{ count }} activos",
         "itemName": "Elixir de Sabiduría",
@@ -1798,12 +1804,12 @@
         "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "challengeName": "Racha de desafíos",
         "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
-        "formula": "{{ criteria }} XP de criterios + {{ boosts }} XP de boosts = {{ total }} XP",
+        "formula": "{{ criteria }} XP de criterios + {{ boosts }} XP de ítems = {{ total }} XP",
         "formulaNoBoosts": "{{ criteria }} XP de criterios = {{ total }} XP",
         "reward": "Recompensa",
         "lockedFailed": "No aplican al desaprobar",
-        "notAppliedFailed": "Boosts no aplicados al desaprobar",
-        "notAppliedLabel": "Sin boosts aplicados",
+        "notAppliedFailed": "Ítems no aplicados al desaprobar",
+        "notAppliedLabel": "Sin ítems aplicados",
         "discrepancy": "El total otorgado ({{ total }} XP) incluye ajustes o diferencias que no se representan en segmentos individuales.",
         "otherAdjustment": "Otro ajuste de XP: {{ delta }} XP",
         "dailyGoalName": "Meta diaria",
@@ -8011,13 +8017,16 @@
       "byTimeMinutes": "Por tiempo ({{ minutes }} min)",
       "perExam": "Por intentos",
       "unspecified": "No especificado",
-      "summaryShield": "Absorbe hasta {{ n }} fallo(s) de pruebas",
+      "summaryShieldOne": "Absorbe hasta {{ n }} fallo de pruebas",
+      "summaryShieldMany": "Absorbe hasta {{ n }} fallos de pruebas",
       "summaryBoost": "Multiplicador de {{ target }} x{{ factor }}{{ mode }}",
       "summaryXp": "XP",
       "summaryCoins": "monedas",
       "summaryMinutes": " ({{ n }} min)",
-      "summaryAttempts": " ({{ n }} intentos)",
-      "summaryLife": "Restaura +{{ n }} vida(s) del curso",
+      "summaryAttemptsOne": " ({{ n }} intento)",
+      "summaryAttemptsMany": " ({{ n }} intentos)",
+      "summaryLifeOne": "Restaura +{{ n }} vida para desafíos",
+      "summaryLifeMany": "Restaura +{{ n }} vidas para desafíos",
       "summaryAiCredits": "Cada compra da {{ n }} créditos para consultar a los tutores de IA",
       "error": {
         "template": "Elegí una plantilla base para continuar.",
@@ -8439,14 +8448,14 @@
         "section": {
           "showcase": "Vitrina",
           "auctions": "Subastas",
-          "goals": "Metas colaborativas",
+          "goals": "Metas colectivas",
           "inventory": "Mi inventario"
         }
       },
       "comingSoon": {
         "auctionsTitle": "No hay subastas abiertas en este curso.",
         "auctionsDescription": "Cuando tu profesor abra una, vas a poder ofertar tus monedas acá.",
-        "goalsTitle": "Todavía no hay metas colaborativas.",
+        "goalsTitle": "Todavía no hay metas colectivas.",
         "goalsDescription": "Son objetivos que los estudiantes del curso alcanzan en equipo, juntando sus monedas.",
         "defaultTitle": "Próximamente en este curso",
         "defaultDescription": "Esta sección de la tienda todavía no está disponible."
@@ -9374,7 +9383,7 @@
         "eyebrow": "Tienda del curso",
         "aria": "Secciones de la tienda del curso",
         "store": "Catálogo",
-        "goals": "Metas colaborativas",
+        "goals": "Metas colectivas",
         "auctions": "Subastas",
         "movements": "Movimientos",
         "filters": "Filtros",
@@ -9414,7 +9423,7 @@
         "noMatch": "No hay metas con esos filtros",
         "countOne": "1 meta",
         "countMany": "{{ count }} metas",
-        "backToSection": "Volver a Metas colaborativas",
+        "backToSection": "Volver a Metas colectivas",
         "status": {
           "ALL": "Todas",
           "OPEN": "Abiertas",
@@ -30428,6 +30437,28 @@
       "title": "Tu intento",
       "number": "Nº de intento: {{ number }}",
       "deliveredAt": "Fecha de entrega: {{ date }}",
+      "kpi": {
+        "time": "Tiempo",
+        "attempt": "Intento",
+        "delivered": "Entrega",
+        "passedMin": "Aprobado · mín. {{ min }}",
+        "failedMin": "Desaprobado · mín. {{ min }}",
+        "passed": "Aprobado",
+        "failed": "Desaprobado",
+        "ofTotal": "de {{ total }}",
+        "noneLeft": "Sin intentos restantes",
+        "leftCount": "Te quedan {{ count }}",
+        "unitMinutes": "min",
+        "unitHours": "h",
+        "clock": "{{ time }} h"
+      },
+      "earned": {
+        "label": "Recompensas",
+        "noXp": "Sin XP",
+        "coinsUnit": "monedas",
+        "noCoins": "Sin monedas",
+        "noItems": "Sin ítems consumidos"
+      },
       "duration": "Tiempo:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
@@ -30471,7 +30502,8 @@
         "loading": "Leyendo los ítems del intento…",
         "pending": "Todavía estamos confirmando si se consumieron ítems.",
         "noNews": "Todavía no hay novedades de tus ítems; la confirmación sigue en curso.",
-        "used": "Se usó en este intento."
+        "used": "Se usó en este intento.",
+        "netSpent": "Cargas netas gastadas: {{ count }}"
       },
       "pendingManual": "Pendiente de corrección. Vas a ver tus monedas y tus vidas cuando el profesor corrija tu entrega.",
       "timeout": "Tus monedas y tus vidas todavía no llegaron. Se suman a tu cuenta apenas se procesen.",
@@ -30479,7 +30511,11 @@
       "timeoutCoins": "Tus monedas todavía no llegaron. Se suman a tu cuenta apenas se procesen.",
       "unconfirmedCoins": "No pudimos confirmar tus monedas de este intento. Revisalas en tu economía.",
       "unverified": "Este resultado es final: el intento es anterior al registro de vidas y no informa sus efectos sobre tus vidas.",
-      "notConfirmed": "Todavía sin confirmar."
+      "notConfirmed": "Todavía sin confirmar.",
+      "confirming": "Confirmando…",
+      "notVerifiable": "No verificable.",
+      "accountNowLabel": "Estado actual:",
+      "accountNowBalance": "Saldo actual: {{ balance }} monedas"
     },
     "manuallyAdjusted": "Nota ajustada por el profesor"
   },

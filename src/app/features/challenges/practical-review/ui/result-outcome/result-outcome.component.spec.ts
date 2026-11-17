@@ -118,7 +118,7 @@ describe('ResultOutcomeComponent', () => {
     expect(component.segments().filter(segment => segment.striped)).toHaveLength(3);
     expect(component.boostsSummary()).toBe('3 activos');
     expect(component.boostSubtotal()).toBe('+40 XP');
-    expect(component.rewardFormula()).toBe('60 XP de criterios + 40 XP de boosts = 100 XP');
+    expect(component.rewardFormula()).toBe('60 XP de criterios + 40 XP de ítems = 100 XP');
   });
 
   it('fills outcome-bar proportionally to maxExperience and communicates it in aria-label', () => {
@@ -167,7 +167,7 @@ describe('ResultOutcomeComponent', () => {
     }).componentInstance;
 
     expect(component.criteriaSubtotal()).toBeNull();
-    expect(component.boostsSummary()).toBe('Sin boosts activos');
+    expect(component.boostsSummary()).toBe('No se utilizaron ítems');
     expect(component.segments()).toEqual([]);
   });
 
@@ -198,11 +198,12 @@ describe('ResultOutcomeComponent', () => {
 
     expect(component.segments()).toHaveLength(3);
     expect(component.barGroups().map(g => `${g.label}:${g.xpText}`)).toEqual(['Criterios:60']);
-    expect(component.boostsSummary()).toBe('Sin boosts activos');
+    expect(component.boostsSummary()).toBe('No se utilizaron ítems');
     expect(component.rewardFormula()).toBe('60 XP de criterios = 60 XP');
     const segments = (fixture.nativeElement as HTMLElement).querySelectorAll('.segment');
     expect(segments).toHaveLength(3);
-    expect((segments[0] as HTMLElement).style.flexGrow).toBe('25');
+    // 25 of 60 XP, as a share of a thousand.
+    expect(Number((segments[0] as HTMLElement).style.flexGrow)).toBeCloseTo((25 / 60) * 1000, 3);
   });
 
   it('handles 8/3 (8 criteria, 3 boosts) with aligned barGroups', () => {
@@ -230,7 +231,7 @@ describe('ResultOutcomeComponent', () => {
       'Criterios:60',
       'Boosts:+40',
     ]);
-    expect(component.rewardFormula()).toBe('60 XP de criterios + 40 XP de boosts = 100 XP');
+    expect(component.rewardFormula()).toBe('60 XP de criterios + 40 XP de ítems = 100 XP');
   });
 
   it('handles 15/6 (15 criteria + 6 boosts) without dropping segments or overflowing', () => {
@@ -263,7 +264,7 @@ describe('ResultOutcomeComponent', () => {
     expect(component.boosts()).toHaveLength(6);
     expect(component.segments()).toHaveLength(21);
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('.segment')).toHaveLength(21);
-    expect(component.rewardFormula()).toBe('70 XP de criterios + 70 XP de boosts = 140 XP');
+    expect(component.rewardFormula()).toBe('70 XP de criterios + 70 XP de ítems = 140 XP');
   });
 
   it('treats missing row XP as incomplete even if remaining rows sum to totalAwarded', () => {
@@ -358,7 +359,7 @@ describe('ResultOutcomeComponent', () => {
 
     expect(component.criteriaSummary()).toBe('3 de 3 bajo el mínimo');
     expect(component.experienceText()).toBe('+20');
-    expect(component.boostsSummary()).toBe('Boosts no aplicados al desaprobar');
+    expect(component.boostsSummary()).toBe('Ítems no aplicados al desaprobar');
     expect(component.boostSubtotal()).toBe('—');
   });
 
