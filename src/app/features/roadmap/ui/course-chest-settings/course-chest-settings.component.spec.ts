@@ -253,6 +253,42 @@ describe('CourseChestSettingsComponent', () => {
     );
   });
 
+  it.each([
+    { cooldown: 169, expiration: 73 },
+    { cooldown: 240, expiration: 120 },
+    { cooldown: 2147483647, expiration: 2147483647 },
+  ])(
+    'saves API-supported hour values without capping them: %j',
+    async ({ cooldown, expiration }) => {
+      const { component, el } = render();
+      await fixture.whenStable();
+      const form = component as unknown as {
+        onCooldownChange(value: string): void;
+        onExpirationChange(value: string): void;
+        hasExpiration: { set(value: boolean): void };
+        save(): void;
+      };
+      form.hasExpiration.set(true);
+      form.onCooldownChange(String(cooldown));
+      form.onExpirationChange(String(expiration));
+      fixture.detectChanges();
+      expect(el.querySelector('generic-input[name="cooldown-hours"]')?.hasAttribute('max')).toBe(
+        false,
+      );
+      expect(el.querySelector('generic-input[name="expiration-hours"]')?.hasAttribute('max')).toBe(
+        false,
+      );
+      form.save();
+      expect(configService.save).toHaveBeenCalledWith(
+        'course-123',
+        expect.objectContaining({
+          cooldownHours: cooldown,
+          expirationHours: expiration,
+        }),
+      );
+    },
+  );
+
   it('handles save error and displays error message', async () => {
     configService.save.mockReturnValueOnce(throwError(() => new Error('Server error')));
     const { component } = render();

@@ -48,7 +48,6 @@
             <generic-input
               type="number"
               min="0"
-              max="168"
               [label]="'chestSettings.cooldownHours' | t"
               [value]="cooldownHours().toString()"
               (valueChange)="onCooldownChange($event)"
@@ -90,7 +89,6 @@
               <generic-input
                 type="number"
                 min="0"
-                max="72"
                 [label]="'chestSettings.expirationHours' | t"
                 [value]="expirationHours().toString()"
                 (valueChange)="onExpirationChange($event)"

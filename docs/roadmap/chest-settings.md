@@ -6,6 +6,8 @@ Teachers can configure the reward, time between attempts and whether students se
 
 Each duration has an **Hours** field and a **Minutes** remainder from 0 to 59. For example, 0 hours and 30 minutes is valid. The combined cooldown must be at least one minute. A limited availability window must also be positive; turning its switch off sends `expirationHours: null` and `expirationMinutes: 0`.
 
+Hours retain the existing API integer range: the form does not cap cooldown at 168 hours or availability at 72 hours. Only the minute remainder is bounded to 0–59; it is not a maximum total duration.
+
 The API uses snake_case through the shared case-conversion interceptor:
 
 | Form / domain field | Wire field           | Compatibility default  |

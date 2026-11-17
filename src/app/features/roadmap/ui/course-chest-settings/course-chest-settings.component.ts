@@ -132,14 +132,15 @@ export class CourseChestSettingsComponent {
     this.rewardCoins.set(isNaN(num) || num < 1 ? 1 : Math.min(100, num));
   }
 
+  // Preserve the API hour range; only minute remainders have a 0–59 upper bound.
   protected onCooldownChange(val: string): void {
     const num = parseInt(val, 10);
-    this.cooldownHours.set(isNaN(num) || num < 0 ? 0 : Math.min(168, num));
+    this.cooldownHours.set(!Number.isFinite(num) || num < 0 ? 0 : num);
   }
 
   protected onExpirationChange(val: string): void {
     const num = parseInt(val, 10);
-    this.expirationHours.set(isNaN(num) || num < 0 ? 0 : Math.min(72, num));
+    this.expirationHours.set(!Number.isFinite(num) || num < 0 ? 0 : num);
   }
 
   protected onCooldownMinutesChange(val: string): void {
