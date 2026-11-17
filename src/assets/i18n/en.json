@@ -17649,6 +17649,8 @@
           "note": "Students with at least one attempt in each week.",
           "weekColumn": "Week",
           "chartCaption": "Active students per week",
+          "studentsOne": "{{ count }} student",
+          "studentsMany": "{{ count }} students",
           "participation": {
             "caption": "Participation in the last full week ({{ date }})",
             "active": "With activity",
