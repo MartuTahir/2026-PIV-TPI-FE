@@ -131,7 +131,8 @@ function supportsWebgl(): boolean {
   ],
   template: `
     @if (course()) {
-      <div class="worlds rm-dark" data-theme="dark">
+      <!-- A local dark override would mix kit text with root-resolved light roadmap surfaces. -->
+      <div class="worlds">
         <!-- One integrated game band: navigation on the left, student status on the right. It
              fades into the map instead of drawing two cards over it. -->
         <header class="worlds-hud-layer">
