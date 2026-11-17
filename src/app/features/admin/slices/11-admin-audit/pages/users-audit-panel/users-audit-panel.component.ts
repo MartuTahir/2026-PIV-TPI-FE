@@ -63,10 +63,12 @@ import {
   UserAuditPage,
   USERS_AUDIT_PAGE_SIZE,
   UserAuditQuery,
+  UsersAuditPdfRequest,
 } from '../../data-access/users-audit.models';
 import {
   UserAuditExportRow,
   toUserAuditExportRow,
+  toUserAuditRowTexts,
   userAuditActionLabel,
   userAuditActorLabel,
   userAuditKindLabel,
@@ -168,8 +170,8 @@ export class UsersAuditPanelComponent {
    */
   private readonly scope = computed(() => this.tokenStore.scopeRevision());
 
-  /** The users history has no Backoffice PDF report: JSON and CSV, made in the browser. */
-  readonly exportFormats: AuditExportFormat[] = ['json', 'csv'];
+  /** JSON and CSV are made in the browser; the PDF is printed by the Backoffice from the same rows. */
+  readonly exportFormats: AuditExportFormat[] = ['json', 'csv', 'pdf'];
   /** True while the history is being read for an export. */
   readonly exporting = signal(false);
   private readonly exportTruncated = signal(false);
@@ -525,12 +527,13 @@ export class UsersAuditPanelComponent {
 
   /**
    * Downloads every entry that matches the filters on screen (up to {@link MAX_EXPORT_ROWS}), not
-   * only the page, as JSON or CSV. Both hold the rows of the table (its texts, every person named,
-   * no ids): the raw entries carry snapshots and traces that the screen never shows.
+   * only the page, as JSON, CSV or PDF. All hold the rows of the table (its texts, every person
+   * named, no ids): the raw entries carry snapshots and traces that the screen never shows. The PDF
+   * is printed by the Backoffice from those same rows, with the cover of its other reports.
    */
   exportHistory(format: AuditExportFormat): void {
     const query = this.query();
-    if (this.exporting() || this.exportDisabled() || query === undefined || format === 'pdf') {
+    if (this.exporting() || this.exportDisabled() || query === undefined) {
       return;
     }
     this.exporting.set(true);
@@ -541,11 +544,22 @@ export class UsersAuditPanelComponent {
       .pipe(
         // Both files name every actor of the export, not only the ones of the page on screen.
         switchMap(result => this.withNames(result)),
+        switchMap(result =>
+          format === 'pdf'
+            ? this.service
+                .exportPdf(this.pdfRequest(result.entries))
+                .pipe(map(pdf => ({ ...result, pdf })))
+            : of({ ...result, pdf: null }),
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: result => {
-          this.save(result.entries, format);
+          if (result.pdf) {
+            this.exportService.saveBlob(result.pdf, `${this.fileName()}.pdf`);
+          } else {
+            this.save(result.entries, format);
+          }
           this.exportTruncated.set(result.truncated);
           this.exporting.set(false);
         },
@@ -606,12 +620,59 @@ export class UsersAuditPanelComponent {
     );
   }
 
-  private save(entries: UserAuditEntry[], format: AuditExportFormat): void {
+  /** Name of a downloaded file, without its extension: the history and the day. */
+  private fileName(): string {
     const today = new Date();
     const day = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
       .map(part => String(part).padStart(2, '0'))
       .join('-');
-    const fileName = `auditoria-usuarios-accesos-${day}`;
+    return `auditoria-usuarios-accesos-${day}`;
+  }
+
+  /**
+   * What the Backoffice prints: the rows as the table words them (no spreadsheet escaping), the
+   * period as its select says it, and the filters chosen, by their names.
+   */
+  private pdfRequest(entries: UserAuditEntry[]): UsersAuditPdfRequest {
+    const naming = { names: this.names(), resolving: false };
+    return {
+      language: this.i18n.lang(),
+      period: this.periodText(),
+      filters: this.filtersText(),
+      rows: entries.map(entry =>
+        toUserAuditRowTexts(
+          this.i18n,
+          entry,
+          naming,
+          this.format.dateTime(entry.changedAt) || MISSING_VALUE,
+        ),
+      ),
+    };
+  }
+
+  // The period as its select says it, or the two days of a custom range.
+  private periodText(): string {
+    if (this.period() === 'custom') {
+      return `${this.customFrom()} – ${this.customTo()}`;
+    }
+    return this.periodOptions().find(option => option.value === this.period())?.label ?? '';
+  }
+
+  // The filters chosen, by their names: modules, responsible, account and search.
+  private filtersText(): string {
+    const label = (options: { value: string; label: string }[], value: string): string =>
+      value === '' ? '' : (options.find(option => option.value === value)?.label ?? '');
+    const parts = [
+      ...this.kinds().map(kind => userAuditKindLabel(this.i18n, kind)),
+      label(this.actorOptions(), this.actorId()),
+      label(this.accountOptions(), this.accountId()),
+      this.search().trim(),
+    ];
+    return parts.filter(part => part !== '').join(', ');
+  }
+
+  private save(entries: UserAuditEntry[], format: AuditExportFormat): void {
+    const fileName = this.fileName();
     const naming = { names: this.names(), resolving: false };
     const rows = entries.map(entry =>
       toUserAuditExportRow(

@@ -87,12 +87,13 @@ describe('UsersAuditPanelComponent', () => {
   let exportService: {
     exportToCsv: ReturnType<typeof vi.fn>;
     exportToJson: ReturnType<typeof vi.fn>;
+    saveBlob: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
     localStorage.clear();
     lookup = { users: signal(new Map()), request: vi.fn() };
-    exportService = { exportToCsv: vi.fn(), exportToJson: vi.fn() };
+    exportService = { exportToCsv: vi.fn(), exportToJson: vi.fn(), saveBlob: vi.fn() };
     TestBed.configureTestingModule({
       imports: [UsersAuditPanelComponent],
       providers: [
@@ -656,6 +657,53 @@ describe('UsersAuditPanelComponent', () => {
       }),
     );
     expect(JSON.stringify(rows)).not.toContain(ADMIN);
+  });
+
+  it('exportPdf_asksTheBackofficeToPrintTheRowsOfTheTableAndSavesThePdf', async () => {
+    // GIVEN the role change on screen, its actor already named
+    lookup.users.set(
+      new Map([[ADMIN, { id: ADMIN, firstNames: 'Ana', lastNames: 'Pérez', email: null }]]),
+    );
+    await answer();
+    expect(fixture.componentInstance.exportFormats).toEqual(['json', 'csv', 'pdf']);
+
+    // WHEN
+    fixture.componentInstance.exportHistory('pdf');
+    TestBed.tick();
+    answerDirectory();
+    http
+      .expectOne(candidate => candidate.params.get('size') === '100')
+      .flush({ items: [ROLE_CHANGE_WIRE], total: 1 });
+    await TestBed.inject(ApplicationRef).whenStable();
+    const print = http.expectOne('/api/backoffice/audit/users/export');
+    print.flush(new Blob(['%PDF'], { type: 'application/pdf' }));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN: the rows as the table words them, never an id, with the period and the language
+    expect(print.request.method).toBe('POST');
+    const body = print.request.body as {
+      language: string;
+      period: string;
+      filters: string;
+      rows: Record<string, string>[];
+    };
+    expect(body.language).toBe('es');
+    expect(body.period).not.toBe('');
+    expect(body.rows).toHaveLength(1);
+    expect(body.rows[0]).toEqual(
+      expect.objectContaining({
+        actor: 'Ana Pérez',
+        action: 'Actualización de rol',
+        kind: 'Cuentas',
+        subject: 'Beto Gómez',
+        changes: 'Rol',
+      }),
+    );
+    expect(JSON.stringify(body)).not.toContain(ADMIN);
+    const [file, name] = exportService.saveBlob.mock.calls[0] as [Blob, string];
+    expect(file.type).toBe('application/pdf');
+    expect(name).toMatch(/^auditoria-usuarios-accesos-\d{4}-\d{2}-\d{2}\.pdf$/);
+    expect(exportService.exportToCsv).not.toHaveBeenCalled();
   });
 
   it('exportJson_savesTheSameIdFreeRowsAsTheCsvAndNeverTheRawEntries', async () => {

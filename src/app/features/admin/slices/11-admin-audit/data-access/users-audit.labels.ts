@@ -119,15 +119,39 @@ export function toUserAuditExportRow(
   naming: UserAuditNaming,
   changedAt: string,
 ): UserAuditExportRow {
+  const row = toUserAuditRowTexts(i18n, entry, naming, changedAt);
   const text = (value: string): string => csvSafe(value) as string;
   return {
+    changedAt: row.changedAt,
+    actor: text(row.actor),
+    action: text(row.action),
+    kind: text(row.kind),
+    subject: text(row.subject),
+    changes: text(row.changes),
+  };
+}
+
+/**
+ * The texts of one users and access entry as the table shows them, without the spreadsheet
+ * escaping of the CSV: the rows the Backoffice prints in the PDF.
+ *
+ * @param i18n translations
+ * @param entry audit entry
+ * @param naming names read so far
+ * @param changedAt the moment, already formatted as the table shows it
+ */
+export function toUserAuditRowTexts(
+  i18n: I18nPort,
+  entry: UserAuditEntry,
+  naming: UserAuditNaming,
+  changedAt: string,
+): UserAuditExportRow {
+  return {
     changedAt,
-    actor: text(userAuditActorLabel(i18n, entry, naming)),
-    action: text(userAuditActionLabel(i18n, entry)),
-    kind: text(userAuditKindLabel(i18n, entry.entityType)),
-    subject: text(userAuditSubjectLabel(i18n, entry)),
-    changes: text(
-      (entry.changedFields ?? []).map(field => auditFieldLabel(i18n, field)).join(', '),
-    ),
+    actor: userAuditActorLabel(i18n, entry, naming),
+    action: userAuditActionLabel(i18n, entry),
+    kind: userAuditKindLabel(i18n, entry.entityType),
+    subject: userAuditSubjectLabel(i18n, entry),
+    changes: (entry.changedFields ?? []).map(field => auditFieldLabel(i18n, field)).join(', '),
   };
 }
