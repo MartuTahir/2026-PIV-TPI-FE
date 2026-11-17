@@ -564,6 +564,70 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(text(host)).toContain('La fecha tiene que ser futura.');
   });
 
+  it('doesNotSaveAnUnparsableScheduledDate', () => {
+    render('TUTOR');
+
+    cmp.onMode('OFF');
+    cmp.onEffective('scheduled');
+    cmp.scheduledAt.set('not-a-date');
+    cmp.reason.set('Motivo');
+
+    expect(() => cmp.save()).not.toThrow();
+    expect(models.savePolicy).not.toHaveBeenCalled();
+    expect(cmp.errors().effectiveAt).not.toBe('');
+  });
+
+  it('retriesANowSaveWithTheSameKeyAndBodyEvenIfTheClockMoved', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-11-17T10:00:00Z'));
+      models.savePolicy.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      render('TUTOR');
+      cmp.onMode('OFF');
+      cmp.onEffective('now');
+      cmp.reason.set('Motivo');
+
+      cmp.save();
+      vi.setSystemTime(new Date('2026-11-17T10:05:00Z'));
+      cmp.save();
+
+      const [first, second] = models.savePolicy.mock.calls;
+      expect(models.savePolicy).toHaveBeenCalledTimes(2);
+      expect(second?.[2]).toBe(first?.[2]);
+      expect(second?.[1]).toEqual(first?.[1]);
+      expect(first?.[1].effectiveAt).toBe('2026-11-17T10:00:00.000Z');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asksForANewKeyWhenWhatTheAdminDecidedChanges', () => {
+    models.savePolicy.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    render('TUTOR');
+    cmp.onMode('OFF');
+    cmp.reason.set('Uno');
+    cmp.save();
+    cmp.reason.set('Otro');
+    cmp.save();
+
+    const [first, second] = models.savePolicy.mock.calls;
+    expect(second?.[2]).not.toBe(first?.[2]);
+  });
+
+  it('doesNotOfferNorRunTheCancellationOfAScheduledChangeInACourseEditor', () => {
+    const pending = policy({ pendingMode: 'OFF', pendingEffectiveAt: '2026-12-05T12:00:00Z' });
+    const host = render('TUTOR', pending);
+    expect(host.querySelector('.pending-body')).not.toBeNull();
+    expect(text(host)).toContain('Cancelar el cambio');
+
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.detectChanges();
+    cmp.cancelPending();
+
+    expect(text(host)).not.toContain('Cancelar el cambio');
+    expect(models.cancelPendingPolicy).not.toHaveBeenCalled();
+  });
+
   it('doesNotSaveWhenTheImpactConfirmationIsRefused', () => {
     render('MODERATOR');
     const confirm = vi.fn((_fn: LlmFunction, _mode: FunctionMode) =>

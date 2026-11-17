@@ -17165,7 +17165,8 @@
           "many": "{{ count }} alterações não salvas: {{ list }}",
           "discard": "Descartar",
           "review": "Revisar e salvar",
-          "blocked": "Revise o modelo: falta o principal ou as reservas repetem o provedor."
+          "blocked": "Revise o modelo: falta o principal ou as reservas repetem o provedor.",
+          "policyUnreadable": "Não foi possível ler a política atual: tente novamente antes de salvar."
         },
         "review": {
           "title": "Revisar e salvar as alterações",

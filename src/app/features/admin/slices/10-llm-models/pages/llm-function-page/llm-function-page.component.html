@@ -421,7 +421,9 @@
         @if (affectsLine()) {
           <span class="muted">{{ affectsLine() }}</span>
         }
-        @if (saveBlocked()) {
+        @if (policyUnreadable()) {
+          <span class="muted">{{ 'admin.llm.functionPage.saveBar.policyUnreadable' | t }}</span>
+        } @else if (saveBlocked()) {
           <span class="muted">{{ 'admin.llm.functionPage.saveBar.blocked' | t }}</span>
         }
       </p>

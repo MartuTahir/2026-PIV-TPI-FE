@@ -257,6 +257,42 @@ describe('LlmFunctionPageComponent', () => {
     expect(section.querySelector('generic-table')).toBeNull();
   });
 
+  it('blocksSavingWithoutBreakingThePageWhenThePoliciesCannotBeRead', async () => {
+    models.policiesResource.mockReturnValueOnce(failedResource() as never);
+    const { page } = await settings();
+    editorOf(page).mode.set('TEACHER_KEY_ONLY');
+
+    expect(page.policyOfFunction()).toBeNull();
+    expect(page.organizationMode()).toBe('ORGANIZATION');
+    expect(page.policyUnreadable()).toBe(true);
+    expect(page.saveBlocked()).toBe(true);
+    page.openReview();
+    expect(page.reviewOpen()).toBe(false);
+  });
+
+  it('asksForTheCourseCatalogWhenSwitchingToAFunctionWithCourseExceptions', async () => {
+    const harness = await RouterTestingHarness.create('/admin/llm/models/generator?tab=settings');
+    const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
+    expect(catalog.ensureLoaded).not.toHaveBeenCalled();
+
+    await harness.navigateByUrl('/admin/llm/models/tutor?tab=settings');
+
+    expect(harness.routeDebugElement?.componentInstance).toBe(page);
+    expect(catalog.ensureLoaded).toHaveBeenCalled();
+  });
+
+  it('answersTheFirstLeaveAsStayWhenASecondOneArrivesWithTheDialogOpen', async () => {
+    const { page } = await settings();
+    editorOf(page).mode.set('TEACHER_KEY_ONLY');
+
+    const first = page.canLeave('/admin/llm/models') as Promise<boolean>;
+    const second = page.canLeave('/admin/llm/models') as Promise<boolean>;
+
+    await expect(first).resolves.toBe(false);
+    page.answerLeave(true);
+    await expect(second).resolves.toBe(true);
+  });
+
   it('filtersByOwnRuleAndSearchesTheCohortPeriod', async () => {
     const { page } = await settings();
     expect(page.filterOptions().map(option => option.value)).toEqual(['all', 'own', 'general']);

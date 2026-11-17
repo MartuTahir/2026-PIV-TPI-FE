@@ -257,7 +257,11 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     () => this.policyEditor()?.mode() ?? summarizePolicy(this.policyOfFunction()).mode,
   );
   readonly settingsDirty = computed(() => this.modelDirty() || this.policyIsDirty());
-  readonly saveBlocked = computed(() => this.modelPanel()?.modelInvalid() ?? false);
+  /** The policy could not be read: the editor holds defaults, and saving them would overwrite it. */
+  readonly policyUnreadable = computed(() => !!this.policy.error());
+  readonly saveBlocked = computed(
+    () => this.policyUnreadable() || (this.modelPanel()?.modelInvalid() ?? false),
+  );
   readonly barText = computed(() => {
     const changes = this.changes();
     const list = changes.map(change => change.label).join(', ');

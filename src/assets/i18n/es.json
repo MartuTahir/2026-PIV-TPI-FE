@@ -17165,7 +17165,8 @@
           "many": "{{ count }} cambios sin guardar: {{ list }}",
           "discard": "Descartar",
           "review": "Revisar y guardar",
-          "blocked": "Revisá el modelo: falta el principal o los respaldos repiten proveedor."
+          "blocked": "Revisá el modelo: falta el principal o los respaldos repiten proveedor.",
+          "policyUnreadable": "No se pudo leer la política actual: reintentá antes de guardar."
         },
         "review": {
           "title": "Revisar y guardar los cambios",
