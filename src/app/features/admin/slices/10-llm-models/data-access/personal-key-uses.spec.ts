@@ -24,7 +24,7 @@ const choice = (patch: Partial<ModelChoice> = {}): ModelChoice => ({
 describe('personal key uses', () => {
   it('listsEveryUseOnce_theEmbeddingOneIncluded', () => {
     expect(new Set<string>(PERSONAL_KEY_USES)).toEqual(new Set(Object.keys(FUNCTION_OF_USE)));
-    expect(PERSONAL_KEY_USES.length).toBe(9);
+    expect(PERSONAL_KEY_USES.length).toBe(10);
     expect(PERSONAL_KEY_USES).toContain('embedding');
   });
 

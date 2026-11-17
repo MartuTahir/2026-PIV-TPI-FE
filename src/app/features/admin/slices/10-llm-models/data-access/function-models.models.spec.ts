@@ -311,8 +311,8 @@ describe('function models', () => {
       expect(FUNCTION_MODES).toEqual(['ORGANIZATION', 'TEACHER_KEY_ONLY', 'OFF']);
     });
 
-    it('theCodeAgentHasNoTeacherKeyMode_theRestOfferAllThree', () => {
-      expect(modesOf('CODE_AGENT')).toEqual(['ORGANIZATION', 'OFF']);
+    it('everyFunctionOffersTheThreeModes_theCodeAgentTakesTheTeacherKeyToo', () => {
+      expect(modesOf('CODE_AGENT')).toEqual(FUNCTION_MODES);
       expect(modesOf('TUTOR')).toEqual(FUNCTION_MODES);
       expect(modesOf('MODERATOR')).toEqual(FUNCTION_MODES);
     });

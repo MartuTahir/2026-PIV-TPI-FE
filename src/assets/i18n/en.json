@@ -23804,6 +23804,10 @@
             "title": "Course agent",
             "body": "Lets students chat with the course material. It is independent of the tutor key and there is only one per course. If your key fails before answering, the organization AI answers."
           },
+          "code_agent": {
+            "title": "Code agent",
+            "body": "Students of the course use it in the code assistant. There is only one per course. If your key fails before answering, the organization AI answers."
+          },
           "evaluator": {
             "title": "Tutor work evaluator",
             "body": "Grades how the student worked with the tutor in each practical attempt with your key, but only with the same model the administration already calibrated. If your key fails before grading, it continues with that same model on the platform key."

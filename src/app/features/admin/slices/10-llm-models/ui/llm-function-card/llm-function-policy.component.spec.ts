@@ -81,15 +81,21 @@ describe('LlmFunctionPolicyComponent', () => {
     };
   });
 
-  it('theCodeAgentDoesNotOfferTheTeacherKey_andIgnoresItIfPicked', () => {
+  it('theCodeAgentOffersTheTeacherKeyLikeTheTutor', () => {
     render('CODE_AGENT');
 
-    expect(cmp.modeOptions().map(option => option.value)).toEqual(['ORGANIZATION', 'OFF']);
-    expect(cmp.modeSegmentOptions().map(option => option.value)).toEqual(['ORGANIZATION', 'OFF']);
+    expect(cmp.modeOptions().map(option => option.value)).toEqual([
+      'ORGANIZATION',
+      'TEACHER_KEY_ONLY',
+      'OFF',
+    ]);
+    expect(cmp.modeSegmentOptions().map(option => option.value)).toEqual([
+      'ORGANIZATION',
+      'TEACHER_KEY_ONLY',
+      'OFF',
+    ]);
     cmp.onMode('TEACHER_KEY_ONLY');
-    expect(cmp.mode()).toBe('ORGANIZATION');
-    cmp.onMode('OFF');
-    expect(cmp.mode()).toBe('OFF');
+    expect(cmp.mode()).toBe('TEACHER_KEY_ONLY');
   });
 
   it('offersTheThreeModesAsOptionCardsWithEveryExplanationVisible', () => {

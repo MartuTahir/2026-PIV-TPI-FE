@@ -163,7 +163,7 @@ describe('CourseAiPanelComponent', () => {
       'Mi Groq · llama-3.3-70b-versatile',
       'Mi Groq · llama-3.1-8b-instant',
     ]);
-    expect(panel.rows().map(row => row.state)).toEqual(Array(9).fill('platform'));
+    expect(panel.rows().map(row => row.state)).toEqual(Array(10).fill('platform'));
     openKeyDrawers();
     expect(host.textContent).toContain('Generador teóricos');
     expect(host.textContent).toContain('Tutor');

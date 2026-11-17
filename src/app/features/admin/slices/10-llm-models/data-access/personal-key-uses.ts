@@ -15,6 +15,7 @@ export const FUNCTION_OF_USE: Readonly<Record<PersonalKeyUse, LlmFunction>> = {
   practical_grader: 'PRACTICAL_GRADER',
   open_answer_grader: 'OPEN_ANSWER_GRADER',
   agent: 'AGENT',
+  code_agent: 'CODE_AGENT',
   evaluator: 'EVALUATOR',
   embedding: 'EMBEDDING',
 };

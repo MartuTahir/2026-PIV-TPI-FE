@@ -401,6 +401,7 @@ export type PersonalKeyUse =
   | 'practical_grader'
   | 'open_answer_grader'
   | 'agent'
+  | 'code_agent'
   | 'evaluator'
   | 'embedding';
 
@@ -583,16 +584,14 @@ export type FunctionMode = 'ORGANIZATION' | 'TEACHER_KEY_ONLY' | 'OFF';
 export const FUNCTION_MODES: readonly FunctionMode[] = ['ORGANIZATION', 'TEACHER_KEY_ONLY', 'OFF'];
 
 /**
- * The Code agent has no teacher key (tpi-llm answers LLM_FUNCTION_POLICY_MODE_UNSUPPORTED), so it
- * offers only the organization or off.
+ * Every function with a policy offers the three modes: the Code agent takes the teacher key like the
+ * Tutor (tpi-llm V278).
  *
- * @param fn the function of the policy
+ * @param _fn the function of the policy
  * @returns the modes the administrator may pick for it
  */
-export function modesOf(fn: LlmFunction): readonly FunctionMode[] {
-  return fn === 'CODE_AGENT'
-    ? FUNCTION_MODES.filter(mode => mode !== 'TEACHER_KEY_ONLY')
-    : FUNCTION_MODES;
+export function modesOf(_fn: LlmFunction): readonly FunctionMode[] {
+  return FUNCTION_MODES;
 }
 
 /** The modes that take effect on a date and warn the teachers; `ORGANIZATION` is immediate. */

@@ -23804,6 +23804,10 @@
             "title": "Agente del curso",
             "body": "Permite al alumno conversar con el material del curso. Es independiente de la key del tutor y hay uno solo por curso. Si tu key falla sin llegar a responder, responde la IA de la organización."
           },
+          "code_agent": {
+            "title": "Agente de código",
+            "body": "Lo usan los alumnos del curso en el asistente de código. Hay uno solo por curso. Si tu key falla sin llegar a responder, responde la IA de la organización."
+          },
           "evaluator": {
             "title": "Evaluador del trabajo con el tutor",
             "body": "Pone nota a cómo trabajó el alumno con el tutor en cada intento de práctico con tu key, pero solo con el mismo modelo que ya calibró la administración. Si tu key falla sin llegar a corregir, sigue con ese mismo modelo con la key de la plataforma."
