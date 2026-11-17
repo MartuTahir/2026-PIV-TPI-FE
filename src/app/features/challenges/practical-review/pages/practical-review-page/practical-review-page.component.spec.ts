@@ -160,6 +160,9 @@ const review = (
 /** Motor's authoritative life outcome for a graded attempt. */
 const LIFE_OUTCOME = (id: string): string => `/api/engine-challenge/attempts/${id}/life-outcome`;
 const LIFE_OUTCOME_SUFFIX = '/life-outcome';
+const ECONOMIC_BREAKDOWN = (id: string): string =>
+  `/api/engine-challenge/attempts/${id}/economic-breakdown`;
+const ECONOMIC_BREAKDOWN_SUFFIX = '/economic-breakdown';
 
 describe('PracticalReviewPageComponent', () => {
   let http: HttpTestingController;
@@ -175,6 +178,11 @@ describe('PracticalReviewPageComponent', () => {
   let lifeOutcomeBody: Record<string, unknown> | null = null;
   let lifeOutcomeFailure: { status: number; statusText: string } | undefined;
   let deferLifeOutcome = false;
+
+  /** What Motor answers for `/attempts/{id}/economic-breakdown`; defaults to DISABLED for legacy specs. */
+  let economicBreakdownBody: Record<string, unknown> | null = null;
+  let economicBreakdownFailure: { status: number; statusText: string } | undefined;
+  let deferEconomicBreakdown = false;
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
@@ -193,6 +201,39 @@ describe('PracticalReviewPageComponent', () => {
       await settle();
     }
     fixture.detectChanges();
+    if (!deferEconomicBreakdown) {
+      const pendingBreakdown = http.match(
+        req =>
+          req.url.startsWith('/api/engine-challenge/attempts/') &&
+          req.url.endsWith(ECONOMIC_BREAKDOWN_SUFFIX),
+      );
+      if (pendingBreakdown.length > 0) {
+        pendingBreakdown.forEach(request => {
+          const match = /\/attempts\/([^/]+)\/economic-breakdown$/.exec(request.request.url);
+          const id = match?.[1] ?? 'a1';
+          const revision = fixture?.componentInstance?.expectedResultRevision() ?? 1;
+          request.flush(
+            economicBreakdownBody ?? {
+              attempt_id: id,
+              source: 'DISABLED',
+              result_revision: revision,
+              settlement_status: null,
+              reversed: null,
+              lives: null,
+              coins: null,
+              items: null,
+              account_now: null,
+            },
+            economicBreakdownFailure,
+          );
+        });
+        for (let round = 0; round < 3; round++) {
+          fixture.detectChanges();
+          await settle();
+        }
+        fixture.detectChanges();
+      }
+    }
     if (!deferLifeOutcome) {
       const pendingLife = http.match(
         req =>
@@ -344,6 +385,23 @@ describe('PracticalReviewPageComponent', () => {
       .match(req => req.url.endsWith('/ai-usage-feedback'))
       .forEach(req => req.cancelled || req.flush({}, { status: 404, statusText: 'Not Found' }));
     http
+      .match(req => req.url.endsWith(ECONOMIC_BREAKDOWN_SUFFIX))
+      .forEach(
+        req =>
+          req.cancelled ||
+          req.flush({
+            attempt_id: 'a1',
+            source: 'DISABLED',
+            result_revision: 1,
+            settlement_status: null,
+            reversed: null,
+            lives: null,
+            coins: null,
+            items: null,
+            account_now: null,
+          }),
+      );
+    http
       .match(req => req.url.endsWith(LIFE_OUTCOME_SUFFIX))
       .forEach(
         req =>
@@ -367,6 +425,9 @@ describe('PracticalReviewPageComponent', () => {
       lifeOutcomeBody = null;
       lifeOutcomeFailure = undefined;
       deferLifeOutcome = false;
+      economicBreakdownBody = null;
+      economicBreakdownFailure = undefined;
+      deferEconomicBreakdown = false;
     }
   });
 
@@ -4761,6 +4822,214 @@ describe('PracticalReviewPageComponent', () => {
       expect(document.activeElement).toBe(rowToggle);
 
       flushReviewReads();
+    });
+  });
+
+  describe('economic-breakdown integration', () => {
+    const accountingBreakdown = (
+      overrides: Record<string, unknown> = {},
+    ): Record<string, unknown> => ({
+      attempt_id: 'a1',
+      source: 'ACCOUNTING',
+      result_revision: 1,
+      settlement_status: 'SETTLED',
+      reversed: false,
+      lives: { status: 'CONFIRMED', net_life_delta: 0, life_reason: 'PASSED' },
+      coins: { status: 'CONFIRMED', net_amount: 15 },
+      items: {
+        status: 'CONFIRMED',
+        summary: [
+          {
+            item_instance_id: 'coin-1',
+            item_name: 'Golden boost',
+            item_type: 'BOOST_COINS',
+            item_effect: 'BOOST_COINS',
+            icon_shape: 2,
+            icon_variant: 'azure',
+            net_charges_spent: 1,
+            remaining_uses_after: 0,
+            max_charges: 1,
+          },
+        ],
+        entries: [],
+      },
+      account_now: {
+        observed_at: '2026-10-09T12:00:00Z',
+        current_lives: 4,
+        reserved_lives: 0,
+        max_lives: 5,
+        total_balance: 115,
+      },
+      ...overrides,
+    });
+
+    it('reads coins, items, life outcome, and current lives from ACCOUNTING breakdown with zero legacy calls', async () => {
+      economicBreakdownBody = accountingBreakdown();
+      await openReady(
+        [],
+        review({
+          coins: 999,
+          reserved_items: [{ item_instance_id: 'coin-1', item_effect: 'BOOST_COINS' }],
+          consumed_item_ids: ['coin-1'],
+        }),
+      );
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: true });
+      await tick();
+
+      http.expectNone(LIFE_OUTCOME('a1'));
+      // No Accounting read at all (movements, inventory or account), whatever its query string.
+      http.expectNone(req => req.url.includes('/accounting/'));
+
+      expect(fixture.componentInstance.view()).toBe('ready');
+      expect(fixture.componentInstance.coins()).toBe(15);
+      expect(fixture.componentInstance.earnedCoins()).toBe('+15');
+      expect(fixture.componentInstance.consumedItems()?.map(item => item.name)).toEqual([
+        'Golden boost',
+      ]);
+      expect(text()).toContain('4 / 5');
+      expect(text()).toContain('attemptRewards.lifeKept');
+    });
+
+    it('shows notVerifiable for UNKNOWN coins (never 0) and U+2212 for negative coins', async () => {
+      economicBreakdownBody = accountingBreakdown({
+        coins: { status: 'UNKNOWN', net_amount: null },
+      });
+      await openReady([], review({ coins: 0 }));
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: true });
+      await tick();
+
+      const coinsText = (): string =>
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('.earned-coins')
+          ?.textContent?.replace(/\s+/g, ' ')
+          .trim() ?? '';
+
+      expect(fixture.componentInstance.coins()).toBeNull();
+      expect(coinsText()).toContain('attemptResult.reward.notVerifiable');
+      expect(coinsText()).not.toContain('0');
+
+      economicBreakdownBody = accountingBreakdown({
+        coins: { status: 'CONFIRMED', net_amount: -5 },
+      });
+      fixture.componentInstance.retryLifeOutcome();
+      await tick();
+
+      expect(fixture.componentInstance.coins()).toBe(-5);
+      expect(fixture.componentInstance.earnedCoins()).toBe('−5');
+      expect(coinsText()).toContain('−5');
+    });
+
+    it('falls back to legacy endpoints on breakdown 404', async () => {
+      economicBreakdownFailure = { status: 404, statusText: 'Not Found' };
+      await openReady([], review({ coins: 25 }));
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: true });
+      await tick();
+
+      expect(fixture.componentInstance.view()).toBe('ready');
+      expect(fixture.componentInstance.coins()).toBe(25);
+      expect(fixture.componentInstance.earnedCoins()).toBe('+25');
+      http
+        .match(req => req.url === '/api/accounting/courses/course/accounts/me')
+        .forEach(req => req.flush({ currentLives: 3, maxLives: 5 }));
+    });
+
+    it('shows lifeUnconfirmed on UNAVAILABLE breakdown and polls breakdown while PENDING_CLOSURE', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+      deferEconomicBreakdown = true;
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ score: 85, verdict: 'PASSED' }));
+      await answerList([listRow('a1', 1, 85)]);
+
+      http.expectOne(ECONOMIC_BREAKDOWN('a1')).flush({
+        attempt_id: 'a1',
+        source: 'PENDING_CLOSURE',
+        result_revision: 1,
+        settlement_status: 'PENDING',
+        reversed: null,
+        lives: { status: 'PENDING', net_life_delta: null, life_reason: null },
+        coins: { status: 'PENDING', net_amount: null },
+        items: { status: 'PENDING', summary: null, entries: null },
+        account_now: null,
+      });
+      await tick();
+
+      expect(fixture.componentInstance.view()).toBe('lifePending');
+      http.expectNone(LIFE_OUTCOME('a1'));
+
+      vi.advanceTimersByTime(600);
+      await tick();
+
+      http.expectOne(ECONOMIC_BREAKDOWN('a1')).flush({
+        attempt_id: 'a1',
+        source: 'UNAVAILABLE',
+        result_revision: 1,
+        settlement_status: null,
+        reversed: null,
+        lives: null,
+        coins: null,
+        items: null,
+        account_now: null,
+      });
+      await tick();
+
+      expect(fixture.componentInstance.view()).toBe('lifeUnconfirmed');
+      expect(fixture.componentInstance.canRetryLife()).toBe(true);
+    });
+
+    it('opens the review when lives are confirmed and only coins stay pending, and keeps reading them', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+      deferEconomicBreakdown = true;
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ score: 85, verdict: 'PASSED' }));
+      await answerList([listRow('a1', 1, 85)]);
+
+      // Lives settled, coins not: the breakdown read gives up on the pending coins with a timeout.
+      const coinsPending = accountingBreakdown({ coins: { status: 'PENDING', net_amount: null } });
+      for (const delay of [0, 500, 1000, 1500, 2000, 3000]) {
+        vi.advanceTimersByTime(delay);
+        await tick();
+        http.expectOne(ECONOMIC_BREAKDOWN('a1')).flush(coinsPending);
+        await tick();
+      }
+
+      const page = fixture.componentInstance;
+      expect(page.view()).toBe('ready');
+      expect(page.lifeOutcomeState()?.kind).toBe('confirmed');
+      expect(page.coinsStatus()).toBe('PENDING');
+      expect(text()).toContain('attemptResult.reward.confirming');
+      http.expectNone(LIFE_OUTCOME('a1'));
+
+      // The open review keeps reading the breakdown, and stays on screen meanwhile.
+      vi.advanceTimersByTime(5000);
+      await tick();
+      expect(page.view()).toBe('ready');
+      http.expectOne(ECONOMIC_BREAKDOWN('a1')).flush(accountingBreakdown());
+      await tick();
+
+      expect(page.view()).toBe('ready');
+      expect(page.coins()).toBe(15);
+      expect(page.earnedCoins()).toBe('+15');
+      http
+        .match(PRACTICAL('a1', 'submission'))
+        .forEach(req => req.flush({ attempt_id: 'a1', files_available: true }));
+    });
+
+    it('never requests economic-breakdown in teacher mode', async () => {
+      await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+      http.expectOne(REVIEW('a1')).flush(review({ coins: 10 }));
+      await tick();
+
+      http.expectNone(ECONOMIC_BREAKDOWN('a1'));
+      http.expectNone(LIFE_OUTCOME('a1'));
+      expect(fixture.componentInstance.view()).toBe('ready');
+      expect(fixture.componentInstance.coins()).toBe(10);
+      http.match(() => true).forEach(req => req.flush({}));
     });
   });
 });

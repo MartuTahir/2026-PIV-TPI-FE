@@ -1580,6 +1580,14 @@
       },
       "requiredText": "Este texto no puede quedar vacío."
     },
+    "feedbackLanguage": {
+      "note": "Explicación en {{ language }}",
+      "names": {
+        "es": "español",
+        "en": "inglés",
+        "pt": "portugués"
+      }
+    },
     "resultBreakdown": {
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
@@ -1614,6 +1622,8 @@
         "unavailable": "No disponible"
       },
       "found": "Qué encontramos",
+      "whatIsEvaluated": "Qué se evalúa",
+      "howToScoreMore": "Cómo sumar más puntaje",
       "noEvidence": "La corrección no informó detalles para esta evaluación.",
       "xpExact": "XP de cada fila antes de aplicar ajustes y el boost del ítem.",
       "showMore": "Ver {{ count }} más",
@@ -1652,7 +1662,6 @@
       "facts": {
         "grader": "Corrección",
         "measuredBy": "Cómo se mide",
-        "criterion": "Criterio",
         "minimum": "Mínimo",
         "minimumValue": "{{ value }} / 100",
         "minimumCorrectness": "{{ value }} / 100 para que sumen las demás evaluaciones",

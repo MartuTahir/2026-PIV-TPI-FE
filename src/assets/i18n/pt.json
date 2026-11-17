@@ -1580,6 +1580,14 @@
       },
       "requiredText": "Este texto não pode ficar vazio."
     },
+    "feedbackLanguage": {
+      "note": "Explicação em {{ language }}",
+      "names": {
+        "es": "espanhol",
+        "en": "inglês",
+        "pt": "português"
+      }
+    },
     "resultBreakdown": {
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abra uma avaliação para ver o que a correção encontrou e como ela soma ao seu resultado.",
@@ -1614,6 +1622,8 @@
         "unavailable": "Indisponível"
       },
       "found": "O que encontramos",
+      "whatIsEvaluated": "O que é avaliado",
+      "howToScoreMore": "Como somar mais pontuação",
       "noEvidence": "A correção não informou detalhes para esta avaliação.",
       "xpExact": "XP de cada linha antes dos ajustes e do multiplicador do item.",
       "showMore": "Ver mais {{ count }}",
@@ -1652,7 +1662,6 @@
       "facts": {
         "grader": "Correção",
         "measuredBy": "Como é medido",
-        "criterion": "Critério",
         "minimum": "Mínimo",
         "minimumValue": "{{ value }} / 100",
         "minimumCorrectness": "{{ value }} / 100 para que as outras avaliações somem",
