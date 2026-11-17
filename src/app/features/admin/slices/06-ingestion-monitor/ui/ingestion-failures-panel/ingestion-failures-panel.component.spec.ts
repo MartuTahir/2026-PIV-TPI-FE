@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { GenericPagination } from '@2026-p4-fe/ui';
+import { GenericPagination, GenericTable } from '@2026-p4-fe/ui';
 
 import { vi } from 'vitest';
 
@@ -394,6 +394,28 @@ describe('IngestionFailuresPanelComponent', () => {
       'reasonCode',
       'status',
     ]);
+  });
+
+  it('rowMenu_offersViewDetailAndOpensTheFailure', async () => {
+    // GIVEN
+    await createFixture();
+    fakes.failures.set({ value: page([failure()]) });
+    fixture.detectChanges();
+    const table = fixture.debugElement.query(By.directive(GenericTable))
+      .componentInstance as GenericTable;
+
+    // THEN
+    expect(table.actionsMode()).toBe('menu');
+    expect(table.actions()).toEqual([{ id: 'view-detail', label: 'Ver detalle' }]);
+
+    // WHEN
+    table.actionClick.emit({
+      row: fixture.componentInstance.rows()[0],
+      action: table.actions()[0],
+    });
+
+    // THEN
+    expect(fixture.componentInstance.selected()?.id).toBe(failure().id);
   });
 
   it('row_opensWhatHappenedAndWhatToDoForTheSource', async () => {

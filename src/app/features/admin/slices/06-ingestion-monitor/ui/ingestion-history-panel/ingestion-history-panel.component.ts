@@ -25,6 +25,7 @@ import {
   GenericSkeleton,
   GenericStatusLabel,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
@@ -274,6 +275,20 @@ export class IngestionHistoryPanelComponent {
       ...[...types]
         .map(type => ({ value: type, label: eventLabel(type, this.i18n) }))
         .sort((a, b) => a.label.localeCompare(b.label)),
+    ];
+  });
+
+  /**
+   * The ⋮ menu of every row: "View detail" opens the same drawer as a click on the row, so the
+   * detail is offered as an action and not only hidden behind the click.
+   */
+  readonly rowActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: 'view-detail',
+        label: this.i18n.t('admin.backoffice.ingestion.monitor.rowActions.viewDetail'),
+      },
     ];
   });
 

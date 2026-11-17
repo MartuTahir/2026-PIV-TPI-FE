@@ -23,6 +23,7 @@ import {
   GenericSkeleton,
   GenericStatusLabel,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
@@ -283,6 +284,20 @@ export class IngestionFailuresPanelComponent {
     return [
       { value: '', label: this.i18n.t(`${MONITOR_KEY}.filters.allStages`) },
       ...stages.map(stage => ({ value: stage, label: this.i18n.t(stageKey(stage)) })),
+    ];
+  });
+
+  /**
+   * The ⋮ menu of every row: "View detail" opens the same drawer as a click on the row, so the
+   * detail is offered as an action and not only hidden behind the click.
+   */
+  readonly rowActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: 'view-detail',
+        label: this.i18n.t('admin.backoffice.ingestion.monitor.rowActions.viewDetail'),
+      },
     ];
   });
 

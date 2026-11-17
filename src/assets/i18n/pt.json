@@ -15487,6 +15487,10 @@
             "sources": "Fontes",
             "failures": "Erros",
             "history": "Eventos recebidos"
+          },
+          "rowActions": {
+            "header": "Ações",
+            "viewDetail": "Ver detalhes"
           }
         }
       },

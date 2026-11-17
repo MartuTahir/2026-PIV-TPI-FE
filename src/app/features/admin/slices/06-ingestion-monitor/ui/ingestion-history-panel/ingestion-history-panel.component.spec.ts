@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { GenericPagination, GenericTableRow } from '@2026-p4-fe/ui';
+import { GenericPagination, GenericTable, GenericTableRow } from '@2026-p4-fe/ui';
 
 import { vi } from 'vitest';
 
@@ -272,6 +272,29 @@ describe('IngestionHistoryPanelComponent', () => {
 
     // WHEN
     open(fixture.componentInstance.rows()[0]);
+
+    // THEN
+    expect(fakes.detailId[0]()).toBe('5b0e7c1a-uuid');
+  });
+
+  it('rowMenu_offersViewDetailAndOpensTheSameDetailAsTheRow', async () => {
+    // GIVEN
+    await createFixture();
+    fakes.history.set({ value: page([acceptedEvent()]) });
+    fixture.detectChanges();
+    const table = fixture.debugElement.query(By.directive(GenericTable))
+      .componentInstance as GenericTable;
+
+    // THEN: the ⋮ menu of every row, named after its event, offers the detail
+    expect(table.actionsMode()).toBe('menu');
+    expect(table.actionsLabelKey()).toBe('eventLabel');
+    expect(table.actions()).toEqual([{ id: 'view-detail', label: 'Ver detalle' }]);
+
+    // WHEN
+    table.actionClick.emit({
+      row: fixture.componentInstance.rows()[0],
+      action: table.actions()[0],
+    });
 
     // THEN
     expect(fakes.detailId[0]()).toBe('5b0e7c1a-uuid');
