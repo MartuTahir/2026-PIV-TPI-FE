@@ -38036,6 +38036,10 @@
     }
   },
   "rectifyAnswers": {
+    "pagination": {
+      "noun": "answers",
+      "nav": "Answers pagination"
+    },
     "forbiddenTitle": "No access to this screen",
     "forbidden": "Rectifying answers is a task for the course teaching staff.",
     "filters": {

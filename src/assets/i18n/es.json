@@ -38036,6 +38036,10 @@
     }
   },
   "rectifyAnswers": {
+    "pagination": {
+      "noun": "respuestas",
+      "nav": "Paginación de las respuestas"
+    },
     "forbiddenTitle": "Sin acceso a esta pantalla",
     "forbidden": "Rectificar respuestas es una tarea del equipo docente del curso.",
     "filters": {
