@@ -492,24 +492,6 @@ describe('CommunityPostCardComponent', () => {
     expect(selected).toEqual(['java']);
   });
 
-  describe('tagTone', () => {
-    it('is the same for the same tag, however it is written', () => {
-      expect(tagTone('Spring')).toBe(tagTone('  spring '));
-      expect(tagTone('java')).toBe(tagTone('java'));
-    });
-
-    it('stays inside the tones that paint a different color: never red, grey or secondary', () => {
-      const names = Array.from({ length: 200 }, (_, index) => `tag-${index}`);
-      const tones = new Set(names.map(tagTone));
-
-      expect([...tones].sort()).toEqual(['gold', 'primary', 'success']);
-    });
-
-    it('also takes emoji and accents without breaking', () => {
-      expect(() => ['🔥urgente', 'ñandú', 'c++', '', '   '].map(tagTone)).not.toThrow();
-    });
-  });
-
   it('shows the author avatar, decorative, left of the author name', () => {
     const host = render(card());
     const author = host.querySelector('.meta app-community-author');

@@ -22,9 +22,9 @@ import { ChallengeRetestService } from '../../data-access/challenge-retest.servi
  * Tells the professor, on the screen where the tests are edited, that some submitted attempts were graded with
  * tests or a rubric the challenge no longer has, and leads to the retest page.
  *
- * It compares when the screen opens: there is no webhook, the backend compares the tests each attempt was graded
- * with against the ones the challenge has now. It shows nothing while it reads, when there is nothing outdated and
- * when the read fails, so it never gets in the way of editing.
+ * It compares when the screen opens and after each save: there is no webhook, the backend compares the tests each
+ * attempt was graded with against the ones the challenge has now. It shows nothing while it reads, when the
+ * challenge has no submitted attempt and when the read fails, so it never gets in the way of editing.
  */
 @Component({
   selector: 'tpi-retest-notice',
@@ -43,7 +43,7 @@ import { ChallengeRetestService } from '../../data-access/challenge-retest.servi
           {{ 'challengeRetest.notice.action' | t }}
         </a>
       </generic-callout>
-    } @else {
+    } @else if (hasCandidates() && !dirty()) {
       <a
         genericButton
         variant="link"
@@ -62,8 +62,17 @@ export class RetestNoticeComponent {
   /** The challenge whose attempts are compared. */
   readonly challengeId = input.required<string>();
 
+  /** Bumped by the screen each time a save finishes, so the comparison is read again. */
+  readonly revision = input(0);
+
+  /** Whether the screen holds changes that were not saved: the backend compares the saved tests only. */
+  readonly dirty = input(false);
+
   /** How many eligible attempts were graded with older tests or an older rubric. */
   protected readonly outdated = signal(0);
+
+  /** Whether the challenge has any submitted attempt to retest: without one there is nothing to open. */
+  protected readonly hasCandidates = signal(false);
 
   /** Body of the callout, with the singular when only one attempt is outdated. */
   protected readonly bodyKey = computed(() =>
@@ -73,12 +82,14 @@ export class RetestNoticeComponent {
   constructor() {
     effect(() => {
       const id = this.challengeId();
+      this.revision();
       untracked(() => this.read(id));
     });
   }
 
   private read(id: string): void {
     this.outdated.set(0);
+    this.hasCandidates.set(false);
     if (!id) {
       return;
     }
@@ -86,11 +97,16 @@ export class RetestNoticeComponent {
       .candidates(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: response =>
+        next: response => {
+          this.hasCandidates.set(response.candidates.length > 0);
           this.outdated.set(
             response.candidates.filter(candidate => isOutdated(candidate, true)).length,
-          ),
-        error: () => this.outdated.set(0),
+          );
+        },
+        error: () => {
+          this.outdated.set(0);
+          this.hasCandidates.set(false);
+        },
       });
   }
 }

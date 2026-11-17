@@ -83,13 +83,19 @@
   }
 
   @if (pendingUndo()) {
-    <div class="test-cards-section-undo" data-testid="undo-notice" role="status" aria-live="polite">
+    <div
+      class="test-cards-section-undo"
+      data-testid="undo-notice"
+      role="status"
+      aria-live="polite"
+      (mouseenter)="holdUndoCountdown('pointer')"
+      (mouseleave)="releaseUndoCountdown('pointer')"
+      (focusin)="holdUndoCountdown('focus')"
+      (focusout)="releaseUndoCountdown('focus')"
+    >
       <generic-callout tone="info">
         <span>{{ undoText() }}</span>
         <div action class="test-cards-section-undo-actions">
-          <generic-button variant="ghost" size="sm" (click)="dismissUndo()">
-            {{ 'autoGrading.listTools.undo.closeAriaLabel' | t }}
-          </generic-button>
           <generic-button variant="secondary" size="sm" (click)="undo()">
             {{ 'autoGrading.listTools.undo.button' | t }}
           </generic-button>

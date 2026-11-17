@@ -11,7 +11,7 @@ import { RoadmapWorld, ROADMAP_WORLDS } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { StudentPet } from '../../data-access/student-pet';
 import { STUDENT_PET_IDS } from '../../../../../core/roadmap/student-pet.contract';
-import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
+import { MechanicSound } from '../../../../../core/services/mechanic-sound';
 import { PET_ART, petArt } from './pet-art';
 import { QuestionOutcome } from './question-outcome';
 import { ARCADE_SCENES, SceneArt, sceneArt } from './arcade-scenes';
@@ -3719,6 +3719,21 @@ describe('ArcadeWalkwayComponent: the coins rain, only for a pass', () => {
       adjusted: false,
       passed: false,
       verdict: 'failed',
+      ...details,
+    });
+
+    expect(host.querySelector('app-arcade-coin-rain')).toBeNull();
+  });
+
+  it('rains nothing when coins are unknown or null on a passed attempt', () => {
+    const host = renderWithReward({
+      kind: 'settled',
+      coins: null,
+      lives: 0,
+      coinsStatus: 'UNKNOWN',
+      adjusted: false,
+      passed: true,
+      verdict: 'passed',
       ...details,
     });
 

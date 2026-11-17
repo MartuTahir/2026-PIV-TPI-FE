@@ -50,7 +50,7 @@ import {
 import { StudentPet } from '../../data-access/student-pet';
 import { CalculatorPadComponent } from '../arcade-mechanics/calculator-pad/calculator-pad.component';
 import { calculatorCasing, MachineSkin, MECHANICS_ART } from '../arcade-mechanics/machine-skin';
-import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
+import { MechanicSound } from '../../../../../core/services/mechanic-sound';
 import { ParchmentPadComponent } from '../arcade-mechanics/parchment-pad/parchment-pad.component';
 import { TypewriterPadComponent } from '../arcade-mechanics/typewriter-pad/typewriter-pad.component';
 import { SceneArt, SceneCharacter, sceneArt, SceneProps, SpriteSheet } from './arcade-scenes';
@@ -631,9 +631,13 @@ export class ArcadeWalkwayComponent {
   /** The coins won, once the sign is up: they drive the rain over the scene. Only a pass rains. */
   protected readonly rainCoins = computed(() => {
     const step = this.reward();
-    return this.tourDone() && step?.kind === 'settled' && step.passed && step.coins > 0
-      ? step.coins
-      : 0;
+    if (!this.tourDone() || step?.kind !== 'settled' || !step.passed) {
+      return 0;
+    }
+    if (step.coinsStatus === 'UNKNOWN' || step.coinsStatus === 'PENDING') {
+      return 0;
+    }
+    return step.coins !== null && step.coins !== undefined && step.coins > 0 ? step.coins : 0;
   });
 
   /**

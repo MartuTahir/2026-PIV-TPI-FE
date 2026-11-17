@@ -9,6 +9,7 @@ import type {
 } from '../data-access/roadmap/roadmap.models';
 import type { Biome } from '../data-access/roadmap/biomes';
 import {
+  isCountableActivity,
   isEditableActivity,
   prerequisiteModeOf,
   withSubsections,
@@ -101,6 +102,8 @@ export interface EditorUnit {
   readonly biome?: Biome;
   /** Editable nodes of the unit, in display order. */
   readonly nodeIds: readonly string[];
+  /** Learning objectives of the unit, excluding system boundaries and recovery utilities. */
+  readonly countableNodeCount: number;
 }
 
 /**
@@ -114,6 +117,7 @@ export function editorUnitsOf(sections: readonly Section[]): EditorUnit[] {
       name: unit.name,
       biome: unit.biome,
       nodeIds: unit.activities.filter(isEditableActivity).map(activity => activity.id),
+      countableNodeCount: unit.activities.filter(isCountableActivity).length,
     }),
   );
 }
@@ -161,7 +165,7 @@ export function editorSelectedUnitOf<TIcon>(
     icon: theme.icon,
     biome: unit.biome ? biomeLabelOf(unit.biome) : '',
     order: index + 1,
-    nodeCount: unit.nodeIds.length,
+    nodeCount: unit.countableNodeCount,
   };
 }
 
@@ -340,6 +344,7 @@ export function editorCanvasUnitsOf<TTheme extends object, TNode>(
   parentId: string | null;
   depth: number;
   nodes: TNode[];
+  countableNodeCount: number;
 } & TTheme)[] {
   const hierarchy = new Map<string, { parentId: string | null; depth: number }>();
   const visit = (items: readonly Section[], parentId: string | null, depth: number): void => {
@@ -355,6 +360,7 @@ export function editorCanvasUnitsOf<TTheme extends object, TNode>(
     name: unit.name,
     ...hierarchy.get(unit.id)!,
     ...themeOf(unit.biome),
+    countableNodeCount: unit.countableNodeCount,
     nodes: unit.nodeIds.flatMap(id => {
       const node = nodes.get(id);
       return node ? [nodeOf(node)] : [];

@@ -401,6 +401,8 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 <app-evidence-similarity
                   [attemptId]="data.attemptId"
                   [cohortId]="courseCohortId()"
+                  [ownerName]="studentName() ?? null"
+                  [attemptNumber]="currentAttemptNumber()"
                 />
               }
             </section>
@@ -1005,6 +1007,15 @@ export class EvidencePanelPageComponent {
   private readonly currentChallenge = computed(() => {
     const breakdown = this.challengeBreakdown.hasValue() ? this.challengeBreakdown.value() : null;
     return breakdown?.challenges.find(item => item.challengeId === this.challengeId());
+  });
+  /**
+   * The number of the attempt being read among the ones of its student, when the panel was opened from
+   * the grades (which name the course, the student and the challenge); null otherwise.
+   */
+  readonly currentAttemptNumber = computed<number | null>(() => {
+    const attemptId = this.summary()?.attemptId;
+    const attempt = this.currentChallenge()?.attempts.find(item => item.attemptId === attemptId);
+    return attempt?.attemptNumber ?? null;
   });
   readonly attemptTabs = computed<EvidenceAttemptTab[]>(() => {
     this.i18n.lang();

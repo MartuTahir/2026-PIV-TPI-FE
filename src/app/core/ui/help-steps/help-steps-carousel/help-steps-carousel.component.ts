@@ -62,7 +62,7 @@ function thumbnailRatio(image: HelpStepImage): number {
 
 let nextListId = 0;
 
-// TODO(ui-kit#445): replace with a kit component
+// TODO(ui-kit#507): replace with GenericStepsCarousel once its steps take inline bold, details and an app-rendered image
 /**
  * The answer of the help assistant to "how do I do X": title, purpose, where to find the screen and
  * one carousel card that walks through the steps (first the screenshots that lead to the screen, then

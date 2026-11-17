@@ -17,6 +17,7 @@ export type CoursesHelpTopicId =
   | 'enrollment'
   | 'invitations'
   | 'archiveCohort'
+  | 'finalAcademicStatus'
   | 'attendancePercent'
   | 'attendanceStatuses'
   | 'absenceAlert'
@@ -176,6 +177,12 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.archiveCohort.step3',
     ],
     staffKey: 'courses.help.archiveCohort.staff',
+  },
+  finalAcademicStatus: {
+    id: 'finalAcademicStatus',
+    titleKey: 'courses.help.finalAcademicStatus.title',
+    stepKeys: ['courses.help.finalAcademicStatus.step1'],
+    staffKey: 'courses.help.finalAcademicStatus.staff',
   },
   attendancePercent: {
     id: 'attendancePercent',

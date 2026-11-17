@@ -12,23 +12,27 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { Subscription } from 'rxjs';
+import { Subscription, concatMap, from, map } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericCombobox,
   GenericEmptyState,
-  GenericSelect,
+  GenericFilterChips,
   GenericSkeleton,
+  GenericStat,
   GenericTable,
   GenericTableCell,
   GenericTitle,
-  type GenericSelectOption,
+  type GenericComboboxOption,
+  type GenericFilterChipOption,
   type GenericTableAction,
   type GenericTableColumn,
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import {
@@ -49,8 +53,20 @@ import { CohortGradesService } from '../../data-access/cohort-grades.service';
 /** Attempts read per request: the first page paints quickly and the rest fills in behind it. */
 const BATCH_SIZE = 25;
 
+/** The value of the challenge picker that reads every practical challenge of the course. */
+export const ALL_CHALLENGES = 'all';
+
 /** What the level filter can hold: a level, the two that need a look, or everything. */
-export type LevelFilter = Exclude<ReviewLevel, 'normal'> | 'review';
+export type LevelFilter = ReviewLevel | 'review' | 'all';
+
+/** Badge tone of a correction state; the ones that failed stand out. */
+const CORRECTION_TONES: Readonly<Record<string, 'neutral' | 'gold' | 'danger'>> = {
+  ERROR: 'danger',
+  NO_COMPILE: 'gold',
+};
+
+/** The similarity state of a submission too small to be compared. */
+const SIMILARITY_SKIPPED = 'SKIPPED';
 
 /** Badge tone of each level. */
 const LEVEL_TONES: Readonly<Record<ReviewLevel, 'neutral' | 'gold' | 'danger'>> = {
@@ -70,9 +86,11 @@ const LEVEL_TONES: Readonly<Record<ReviewLevel, 'neutral' | 'gold' | 'danger'>> 
   imports: [
     GenericBadge,
     GenericButton,
+    GenericCombobox,
     GenericEmptyState,
-    GenericSelect,
+    GenericFilterChips,
     GenericSkeleton,
+    GenericStat,
     GenericTable,
     GenericTableCell,
     GenericTitle,
@@ -98,18 +116,14 @@ const LEVEL_TONES: Readonly<Record<ReviewLevel, 'neutral' | 'gold' | 'danger'>> 
         }
       } @else {
         <div class="queue__filters">
-          <generic-select
+          <generic-combobox
             [label]="'courses.reviewQueue.challenge' | t"
-            [placeholder]="'courses.reviewQueue.choose' | t"
-            [options]="options()"
+            [options]="challengeOptions()"
+            searchable
+            [searchPlaceholder]="'courses.reviewQueue.choose' | t"
+            [emptyLabel]="'courses.reviewQueue.challengeEmpty' | t"
             [value]="selected()"
             (valueChange)="choose($event)"
-          />
-          <generic-select
-            [label]="'courses.reviewQueue.level.label' | t"
-            [options]="levelOptions()"
-            [value]="levelFilter()"
-            (valueChange)="setLevelFilter($event)"
           />
         </div>
         @if (!selected()) {
@@ -140,6 +154,31 @@ const LEVEL_TONES: Readonly<Record<ReviewLevel, 'neutral' | 'gold' | 'danger'>> 
                 | t: { shown: shownRows().length, total: rows().length }
             }}
           </p>
+          <div class="queue__stats">
+            <generic-stat
+              [label]="'courses.reviewQueue.stats.critical' | t"
+              [value]="counts().critical"
+            />
+            <generic-stat
+              [label]="'courses.reviewQueue.stats.grave' | t"
+              [value]="counts().grave"
+            />
+            <generic-stat
+              [label]="'courses.reviewQueue.stats.normal' | t"
+              [value]="counts().normal"
+            />
+            <generic-stat
+              [label]="'courses.reviewQueue.stats.unmatched' | t"
+              [value]="counts().unmatched"
+              [hint]="'courses.reviewQueue.stats.unmatchedHint' | t"
+            />
+          </div>
+          <generic-filter-chips
+            [label]="'courses.reviewQueue.level.label' | t"
+            [options]="levelOptions()"
+            [value]="[levelFilter()]"
+            (valueChange)="setLevelFilter($event[0] ?? 'review')"
+          />
           @if (shownRows().length === 0) {
             <generic-empty-state
               [title]="'courses.reviewQueue.nothingToReview.title' | t"
@@ -160,11 +199,21 @@ const LEVEL_TONES: Readonly<Record<ReviewLevel, 'neutral' | 'gold' | 'danger'>> 
               [actions]="actions()"
               [actionsHeader]="'courses.reviewQueue.actions' | t"
               actionsMode="buttons"
-              (actionClick)="open($event.row)"
+              (actionClick)="act($event)"
             >
-              <ng-template genericTableCell="level" let-value>
-                <generic-badge [tone]="tone(value)">
-                  {{ 'courses.reviewQueue.levels.' + levelOf(value) | t }}
+              <ng-template genericTableCell="correction" let-row>
+                @if (row['correction']) {
+                  <generic-badge [tone]="correctionTone(row['correctionCode'])">
+                    {{ row['correction'] }}
+                  </generic-badge>
+                }
+              </ng-template>
+              <ng-template genericTableCell="similarity" let-row>
+                {{ row['closest'] }}
+              </ng-template>
+              <ng-template genericTableCell="level" let-row>
+                <generic-badge [tone]="tone(row['level'])">
+                  {{ 'courses.reviewQueue.levels.' + levelOf(row['level']) | t }}
                 </generic-badge>
               </ng-template>
             </generic-table>
@@ -204,12 +253,18 @@ const LEVEL_TONES: Readonly<Record<ReviewLevel, 'neutral' | 'gold' | 'danger'>> 
       grid-template-columns: repeat(auto-fit, minmax(16rem, 22rem));
       gap: var(--space-3);
     }
+    .queue__stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+      gap: var(--space-3);
+    }
   `,
 })
 export class CohortReviewQueuePageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly board = inject(IntegrityBoardService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -217,29 +272,51 @@ export class CohortReviewQueuePageComponent {
   /** The challenge from the query string, so a reload or a shared link opens the same list. */
   readonly challengeId = input<string>();
 
+  /** The same, under the name a link from the delivery of an attempt uses; `all` reads the whole course. */
+  readonly challenge = input<string>();
+
   readonly cohortId = computed(() => this.facade.cohort()?.id);
   readonly gradebook = inject(CohortGradesService).gradebook(() => {
     const cohortId = this.cohortId();
     return cohortId ? { cohortId } : undefined;
   });
 
-  readonly selected = linkedSignal(() => this.challengeId() ?? '');
+  readonly selected = linkedSignal(() => this.challengeId() ?? this.challenge() ?? '');
 
   /** The list holds only the attempts that need a look: the grave and the critical ones. */
   readonly levelFilter = signal<LevelFilter>('review');
 
   /** The practical challenges of the course: the only ones that have an attempt to compare. */
-  readonly options = computed<GenericSelectOption[]>(() =>
+  readonly options = computed<GenericComboboxOption[]>(() =>
     (this.gradebook.value()?.columns ?? [])
       .filter(column => column.contentType !== 'THEORETICAL')
       .map(column => ({ value: column.challengeId, label: column.title })),
   );
 
-  readonly levelOptions = computed<GenericSelectOption[]>(() => {
+  /** The challenges to pick from, led by the option that reads the whole course. */
+  readonly challengeOptions = computed<GenericComboboxOption[]>(() => {
     this.i18n.lang();
-    return (['review', 'critical', 'grave'] as const).map(value => ({
+    return [
+      { value: ALL_CHALLENGES, label: this.i18n.t('courses.reviewQueue.allChallenges') },
+      ...this.options(),
+    ];
+  });
+
+  /** The filters by level, each with how many attempts it holds. */
+  readonly levelOptions = computed<GenericFilterChipOption[]>(() => {
+    this.i18n.lang();
+    const counts = this.counts();
+    const holds: Readonly<Record<LevelFilter, number>> = {
+      review: counts.critical + counts.grave,
+      critical: counts.critical,
+      grave: counts.grave,
+      normal: counts.normal,
+      all: counts.critical + counts.grave + counts.normal,
+    };
+    return (['review', 'critical', 'grave', 'normal', 'all'] as const).map(value => ({
       value,
       label: this.i18n.t(`courses.reviewQueue.level.options.${value}`),
+      count: holds[value],
     }));
   });
 
@@ -252,6 +329,8 @@ export class CohortReviewQueuePageComponent {
   readonly tablePageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   private readonly attempts = signal<readonly CourseIntegrityRow[]>([]);
+  /** The title of the challenge of each attempt read, to name it when the whole course is read. */
+  private readonly challengeTitles = signal<ReadonlyMap<string, string>>(new Map());
   readonly loading = signal(false);
   readonly failed = signal(false);
   /** The list was cut before the last attempt: the board still had pages when the reading stopped. */
@@ -270,35 +349,65 @@ export class CohortReviewQueuePageComponent {
     const filter = this.levelFilter();
     return this.rows().filter(row => {
       const level = reviewLevel(row);
+      if (filter === 'all') return true;
       return filter === 'review' ? level !== 'normal' : level === filter;
     });
+  });
+
+  /** How many attempts each level holds, and how many were too small to be compared. */
+  readonly counts = computed(() => {
+    const counts = { critical: 0, grave: 0, normal: 0, unmatched: 0 };
+    for (const row of this.rows()) {
+      counts[reviewLevel(row)] += 1;
+      if (row.similarityStatus === SIMILARITY_SKIPPED) counts.unmatched += 1;
+    }
+    return counts;
   });
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`courses.reviewQueue.columns.${key}`);
+    const whole = this.selected() === ALL_CHALLENGES;
     return [
       { key: 'student', header: header('student'), sortable: true },
+      ...(whole ? [{ key: 'challenge', header: header('challenge'), sortable: true }] : []),
+      { key: 'submittedAt', header: header('submittedAt'), sortable: true },
+      { key: 'quality', header: header('quality'), sortable: true, align: 'right' as const },
+      { key: 'correction', header: header('correction'), sortable: true },
       { key: 'level', header: header('level'), sortable: true },
-      { key: 'signals', header: header('signals'), sortable: true, align: 'right' },
-      { key: 'similarity', header: header('similarity'), sortable: true, align: 'right' },
+      { key: 'signals', header: header('signals'), sortable: true, align: 'right' as const },
+      {
+        key: 'similarity',
+        header: header('similarity'),
+        sortable: true,
+        align: 'right' as const,
+      },
       { key: 'status', header: header('status'), sortable: true },
     ];
   });
 
   readonly actions = computed<GenericTableAction[]>(() => {
     this.i18n.lang();
-    return [{ id: 'open', label: this.i18n.t('courses.reviewQueue.open') }];
+    return [
+      { id: 'open', label: this.i18n.t('courses.reviewQueue.open') },
+      { id: 'compare', label: this.i18n.t('courses.reviewQueue.compare') },
+    ];
   });
 
   readonly tableRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     return this.shownRows().map(row => ({
       id: row.attemptId,
-      student: this.studentName(row),
+      student: this.attemptName(row),
+      challenge: this.challengeTitles().get(row.attemptId) ?? '',
+      submittedAt: row.submittedAt ? this.regionalFormat.dateTime(new Date(row.submittedAt)) : '',
+      quality: row.quality ?? null,
+      correction: this.correctionText(row.correctionStatus),
+      correctionCode: row.correctionStatus ?? null,
       level: reviewRank(reviewLevel(row)),
       signals: row.priorityCount,
       similarity: row.maxSimilarity === null ? null : similarityPercent(row.maxSimilarity),
+      closest: this.closestText(row),
       status: this.i18n.t(
         row.submitted
           ? 'courses.reviewQueue.status.submitted'
@@ -311,6 +420,8 @@ export class CohortReviewQueuePageComponent {
     effect(() => {
       const cohort = this.cohortId();
       const challenge = this.selected();
+      // Reading the whole course waits for the list of its challenges.
+      if (challenge === ALL_CHALLENGES) this.options();
       untracked(() => {
         this.reading?.unsubscribe();
         this.attempts.set([]);
@@ -339,33 +450,51 @@ export class CohortReviewQueuePageComponent {
     this.levelFilter.set(value as LevelFilter);
   }
 
-  /** Reads the board page by page, adding each to the list as it arrives. */
+  /**
+   * Reads the board page by page, adding each to the list as it arrives. The whole course reads its practical
+   * challenges one after the other.
+   */
   load(): void {
     const cohort = this.cohortId();
     const challenge = this.selected();
     if (!cohort || !challenge) return;
+    const titles = new Map(this.options().map(option => [option.value, option.label] as const));
+    const targets =
+      challenge === ALL_CHALLENGES ? this.options().map(option => option.value) : [challenge];
     this.reading?.unsubscribe();
     this.attempts.set([]);
+    this.challengeTitles.set(new Map());
     this.loading.set(true);
     this.failed.set(false);
     this.truncated.set(false);
-    let more = false;
-    this.reading = this.board.pages(cohort, challenge, BATCH_SIZE).subscribe({
-      next: page => {
-        more = page.nextCursor !== null;
-        if (this.selected() === challenge) {
-          this.attempts.update(rows => [...rows, ...page.attempts]);
-        }
-      },
-      error: () => {
-        this.failed.set(true);
-        this.loading.set(false);
-      },
-      complete: () => {
-        this.truncated.set(more && this.selected() === challenge);
-        this.loading.set(false);
-      },
-    });
+    const cursors = new Map<string, string | null>();
+    this.reading = from(targets)
+      .pipe(
+        concatMap(id => this.board.pages(cohort, id, BATCH_SIZE).pipe(map(page => ({ id, page })))),
+      )
+      .subscribe({
+        next: ({ id, page }) => {
+          cursors.set(id, page.nextCursor);
+          if (this.selected() === challenge) {
+            this.attempts.update(rows => [...rows, ...page.attempts]);
+            this.challengeTitles.update(known => {
+              const next = new Map(known);
+              for (const attempt of page.attempts)
+                next.set(attempt.attemptId, titles.get(id) ?? '');
+              return next;
+            });
+          }
+        },
+        error: () => {
+          this.failed.set(true);
+          this.loading.set(false);
+        },
+        complete: () => {
+          const more = [...cursors.values()].some(cursor => cursor !== null);
+          this.truncated.set(more && this.selected() === challenge);
+          this.loading.set(false);
+        },
+      });
   }
 
   /** The level a table cell stands for. */
@@ -378,11 +507,63 @@ export class CohortReviewQueuePageComponent {
   }
 
   /** Opens the delivery of the attempt of a row, keeping the course and the challenge for the way back. */
-  open(row: GenericTableRow): void {
+  open(row: GenericTableRow, tab?: string): void {
     const attemptId = String(row['id']);
     void this.router.navigate(['/challenges/practical/attempts', attemptId, 'review'], {
-      queryParams: { challengeId: this.selected(), cohortId: this.cohortId() },
+      queryParams: {
+        challengeId: this.challengeOfAttempt(attemptId),
+        cohortId: this.cohortId(),
+        ...(tab ? { tab } : {}),
+      },
     });
+  }
+
+  /** Runs the action of a row: its delivery, or the tab of the evidence where its comparison is. */
+  act(event: { row: GenericTableRow; action: GenericTableAction }): void {
+    this.open(event.row, event.action.id === 'compare' ? 'telemetry' : undefined);
+  }
+
+  /** Badge tone of the correction state of a table cell. */
+  correctionTone(code: unknown): 'neutral' | 'gold' | 'danger' {
+    return CORRECTION_TONES[String(code)] ?? 'neutral';
+  }
+
+  /** The challenge an attempt belongs to: the chosen one, or the one it was read from when the course is read. */
+  private challengeOfAttempt(attemptId: string): string {
+    const selected = this.selected();
+    if (selected !== ALL_CHALLENGES) return selected;
+    const title = this.challengeTitles().get(attemptId);
+    return this.options().find(option => option.label === title)?.value ?? '';
+  }
+
+  /** The student of a row with the number of the attempt when the backend says it. */
+  private attemptName(row: CourseIntegrityRow): string {
+    const name = this.studentName(row);
+    return row.attemptOrdinal == null
+      ? name
+      : this.i18n.t('courses.reviewQueue.attemptOf', { name, number: row.attemptOrdinal });
+  }
+
+  /** The state of the last correction in words; a state this screen does not know is shown as it came. */
+  private correctionText(status: string | null | undefined): string {
+    if (!status) return '';
+    const key = `courses.reviewQueue.correction.${status}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : status;
+  }
+
+  /** The closest submission of a row, with its student and its similarity; or why it was not compared. */
+  private closestText(row: CourseIntegrityRow): string {
+    if (row.similarityStatus === SIMILARITY_SKIPPED) {
+      return this.i18n.t('courses.reviewQueue.notCompared');
+    }
+    if (row.maxSimilarity === null) return '—';
+    const percent = similarityPercent(row.maxSimilarity);
+    const closest = row.mostSimilarStudentId
+      ? this.studentNames().get(row.mostSimilarStudentId)
+      : undefined;
+    return closest
+      ? this.i18n.t('courses.reviewQueue.closestWith', { name: closest, percent })
+      : `${percent} %`;
   }
 
   private studentName(row: CourseIntegrityRow): string {
