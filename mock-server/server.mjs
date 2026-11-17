@@ -63,6 +63,8 @@ const DB_PATH = path.join(__dirname, 'db.json');
 // MOCK_SERVER_PORT (launch preview) or MOCK_AUTH_PORT (authoring preview) let a second mock run
 // beside the default one; see mock-port.mjs. 8001 when neither is set.
 const PORT = resolveMockPort();
+// MOCK_FRONT_ORIGIN: where the front runs when it is not on the default port (provider link return).
+const FRONT_ORIGIN = process.env.MOCK_FRONT_ORIGIN ?? 'http://localhost:4200';
 const SESSION_COOKIE = 'tpi_session';
 const BYPASS_2FA_CODE = '000000';
 const SESSION_TTL_SECONDS = 60 * 60;
@@ -79,6 +81,18 @@ let db;
 async function loadDb() {
   const raw = await readFile(DB_PATH, 'utf-8');
   db = JSON.parse(raw);
+  // ONBOARDING_EMAILS=a@x,b@y starts those users on their first login, so the onboarding wizard
+  // can be walked again on every restart without registering a new account.
+  const pending = (process.env.ONBOARDING_EMAILS ?? '')
+    .split(',')
+    .map(e => e.trim())
+    .filter(Boolean);
+  for (const user of db.users) {
+    if (pending.includes(user.email)) {
+      user.first_login = true;
+      user.guided_tour_completed = false;
+    }
+  }
 }
 
 function saveUser(user) {
@@ -89,8 +103,10 @@ function saveUser(user) {
 
 function toMeResponse(user) {
   const { password: _password, ...rest } = user;
+  // MOCK_MASCOT=ROBOT (or any kit mascot) gives the organization a mascot; without it there is none.
+  const me = process.env.MOCK_MASCOT ? { ...rest, mascot: process.env.MOCK_MASCOT } : rest;
   // Organization capabilities need an organization: the calibration mock gives every user one.
-  return CALIBRATION_MOCK ? { ...rest, organization_id: 'org-mock' } : rest;
+  return CALIBRATION_MOCK ? { ...me, organization_id: 'org-mock' } : me;
 }
 
 function toAdminUser(user) {
@@ -388,7 +404,7 @@ app.post('/api/users/me/git-links/:provider/start', (req, res) => {
   if (!user) return;
   const provider = req.params.provider;
   res.status(200).json({
-    authorization_url: `http://localhost:4200/vinculacion/callback?code=${GIT_LINK_SUCCESS_CODE}&state=${user.id}.${provider}`,
+    authorization_url: `${FRONT_ORIGIN}/vinculacion/callback?code=${GIT_LINK_SUCCESS_CODE}&state=${user.id}.${provider}`,
   });
 });
 

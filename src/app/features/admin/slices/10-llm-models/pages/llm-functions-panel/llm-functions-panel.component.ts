@@ -36,7 +36,6 @@ import {
   GenericCallout,
   GenericCard,
   GenericChatMessage,
-  GenericCheckbox,
   GenericEmptyState,
   GenericPopover,
   GenericSkeleton,
@@ -48,7 +47,7 @@ import {
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../../../core/format';
-import { valueOr } from '../../../../../../core/http';
+import { errorStatus, valueOr } from '../../../../../../core/http';
 import { errorCode } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -100,6 +99,7 @@ import {
 } from '../../data-access/function-models.models';
 import { ByokModel, byokListOf, toByokRequest } from '../../data-access/byok-models.models';
 import { ByokModelsService } from '../../data-access/byok-models.service';
+import { ByokModelRowComponent } from '../../ui/byok-model-row/byok-model-row.component';
 import {
   FunctionMode,
   FunctionModeValue,
@@ -186,13 +186,13 @@ interface OpenFunctionChat {
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
-    GenericCheckbox,
     GenericEmptyState,
     GenericSkeleton,
     GenericPopover,
     GenericStatusIcon,
     GenericTitle,
     GenericViewToggle,
+    ByokModelRowComponent,
     LlmFunctionCardComponent,
     RouterLink,
     TPipe,
@@ -376,7 +376,7 @@ export class LlmFunctionsPanelComponent {
 
   setMode(key: LlmFunction, mode: FunctionModeValue): void {
     const fn = gatedFunctionOf(key);
-    if (!fn) {
+    if (!fn || !this.canWriteCatalog()) {
       return;
     }
     this.modeBusy.update(busy => ({ ...busy, [key]: true }));
@@ -401,13 +401,26 @@ export class LlmFunctionsPanelComponent {
   );
   readonly byokBusy = signal(false);
   readonly byokFailed = computed(() => this.isGlobal() && !!this.byokResource.error());
+  /** The first read is in flight: the section says so instead of looking empty. */
+  readonly byokLoading = computed(
+    () =>
+      this.isGlobal() &&
+      !this.byokResource.error() &&
+      this.byokResource.isLoading() &&
+      this.byokResource.value() === undefined,
+  );
+  /** Whether the person may change modes and BYOK marks (`llm.catalog.write`); else they only read. */
+  readonly canWriteCatalog = computed(() => this.permissions.can('manageAiModels'));
   readonly byokDirty = computed(() => {
     const saved = byokListOf(this.byokResource.value());
     return this.byokDraft().some((item, index) => {
       const before = saved[index];
       return (
         before?.tutorEnabled !== item.tutorEnabled ||
-        before.codeAgentEnabled !== item.codeAgentEnabled
+        before.codeAgentEnabled !== item.codeAgentEnabled ||
+        before.retentionClass !== item.retentionClass ||
+        before.probeMode !== item.probeMode ||
+        before.acceptedForAssistedLevels !== item.acceptedForAssistedLevels
       );
     });
   });
@@ -422,23 +435,47 @@ export class LlmFunctionsPanelComponent {
     );
   }
 
+  /** Changes the retention, the probe mode or the acceptance of one model in the draft. */
+  updateByok(
+    deploymentId: string,
+    patch: Partial<Pick<ByokModel, 'retentionClass' | 'probeMode' | 'acceptedForAssistedLevels'>>,
+  ): void {
+    this.byokDraft.update(list =>
+      list.map(item => (item.deploymentId === deploymentId ? { ...item, ...patch } : item)),
+    );
+  }
+
+  /** Reads the BYOK models again after the section said they failed. */
+  retryByok(): void {
+    this.byokResource.reload();
+  }
+
   saveByok(): void {
-    if (this.byokBusy()) {
+    if (this.byokBusy() || !this.canWriteCatalog()) {
       return;
     }
     this.byokBusy.set(true);
-    this.byokApi.save(toByokRequest(this.byokDraft())).subscribe({
-      next: saved => {
-        this.byokBusy.set(false);
-        this.byokDraft.set(saved);
-        this.byokResource.reload();
-        this.toast.success(this.i18n.t('admin.llm.functions.byok.saved'));
-      },
-      error: () => {
-        this.byokBusy.set(false);
-        this.toast.error(this.i18n.t('admin.llm.functions.byok.saveFailed'));
-      },
-    });
+    this.byokApi
+      .save(toByokRequest(this.byokDraft(), byokListOf(this.byokResource.value())))
+      .subscribe({
+        next: saved => {
+          this.byokBusy.set(false);
+          this.byokDraft.set(saved);
+          this.byokResource.reload();
+          this.toast.success(this.i18n.t('admin.llm.functions.byok.saved'));
+        },
+        error: (error: unknown) => {
+          this.byokBusy.set(false);
+          const invalid = errorStatus(error) === 422;
+          this.toast.error(
+            this.i18n.t(
+              invalid
+                ? 'admin.llm.functions.byok.saveInvalid'
+                : 'admin.llm.functions.byok.saveFailed',
+            ),
+          );
+        },
+      });
   }
 
   // Course

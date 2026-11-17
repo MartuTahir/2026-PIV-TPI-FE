@@ -5,7 +5,11 @@ import { of } from 'rxjs';
 import { GenericButton, GenericItemIcon, GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
+import { EconomicAccountNow } from '../../../challenges/data-access/attempt-economic-breakdown.models';
+import {
+  AttemptLifeOutcomeState,
+  lifeOutcomePendingBodyKey,
+} from '../../../challenges/data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
 
@@ -33,33 +37,47 @@ interface OutcomeQuery {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (summary() && life(); as outcome) {
-      <div class="life-summary">
-        <span class="life-icon" aria-hidden="true">
-          <generic-item-icon kind="heart" [size]="26" />
-        </span>
-        <div>
-          <span class="life-label">{{ 'attemptRewards.lives' | t }}</span>
-          <strong class="life-value">{{ currentLives() }}</strong>
-          <span class="life-hint">
-            {{
-              (outcome === 'lost'
-                ? lostHintKey()
-                : outcome === 'kept'
-                  ? 'attemptRewards.lifeKept'
-                  : 'attemptRewards.lifeUnknown'
-              ) | t
-            }}
-          </span>
+      @if (inline()) {
+        <!-- One line for the result card: heart, lives now, and what this attempt did to them. -->
+        <span class="life-inline">
+          <generic-item-icon kind="heart" [size]="22" aria-hidden="true" />
+          <strong class="life-inline-value">{{ currentLives() }}</strong>
+          <span class="life-inline-hint">{{ summaryHintKey() | t }}</span>
           @if (accountError()) {
-            <div class="account-error" role="alert">
-              <span class="account-error-text">{{ 'attemptRewards.accountError' | t }}</span>
-              <generic-button variant="quiet" size="sm" (click)="retryAccount()">
-                {{ 'common.actions.retry' | t }}
-              </generic-button>
-            </div>
+            <generic-button variant="quiet" size="sm" (click)="retryAccount()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
           }
+        </span>
+      } @else {
+        <div class="life-summary">
+          <span class="life-icon" aria-hidden="true">
+            <generic-item-icon kind="heart" [size]="26" />
+          </span>
+          <div>
+            <span class="life-label">{{ 'attemptRewards.lives' | t }}</span>
+            <strong class="life-value">{{ currentLives() }}</strong>
+            <span class="life-hint">
+              {{
+                (outcome === 'lost'
+                  ? lostHintKey()
+                  : outcome === 'kept'
+                    ? 'attemptRewards.lifeKept'
+                    : 'attemptRewards.lifeUnknown'
+                ) | t
+              }}
+            </span>
+            @if (accountError()) {
+              <div class="account-error" role="alert">
+                <span class="account-error-text">{{ 'attemptRewards.accountError' | t }}</span>
+                <generic-button variant="quiet" size="sm" (click)="retryAccount()">
+                  {{ 'common.actions.retry' | t }}
+                </generic-button>
+              </div>
+            }
+          </div>
         </div>
-      </div>
+      }
     } @else {
       @switch (life()) {
         @case ('lost') {
@@ -99,8 +117,12 @@ interface OutcomeQuery {
         }
         @default {
           @if (ready()) {
-            <div role="status" [attr.aria-label]="'attemptRewards.lifeLoading' | t">
-              <generic-skeleton class="placeholder" variant="text" [lines]="2" />
+            <div role="status" [attr.aria-label]="pendingBodyKey() | t">
+              @if (hasPendingReason()) {
+                <p class="life-pending-reason">{{ pendingBodyKey() | t }}</p>
+              } @else {
+                <generic-skeleton class="placeholder" variant="text" [lines]="2" />
+              }
             </div>
           }
         }
@@ -116,6 +138,8 @@ export class AttemptLifeComponent {
   /** True once Motor may have settled the attempt result. */
   readonly ready = input(false);
   readonly summary = input(false);
+  /** With `summary`, draws the lives in one line instead of the boxed block. */
+  readonly inline = input(false);
   /** Retained for template compatibility; never used to infer life confirmation. */
   readonly startedAt = input<string | null>(null);
   /** Retained for template compatibility; never used to infer life confirmation. */
@@ -126,14 +150,18 @@ export class AttemptLifeComponent {
   readonly expectedRevision = input<number | null>(null);
   /** Pre-resolved life outcome state from a parent container, avoiding duplicate requests. */
   readonly lifeOutcome = input<AttemptLifeOutcomeState | null>(null);
+  /** Pre-resolved current account balance from the economic breakdown, avoiding `/accounts/me`. */
+  readonly accountNow = input<EconomicAccountNow | null>(null);
 
   private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
   private readonly accounting = inject(AccountingApiService);
   private readonly account = this.accounting.myAccountResource(() =>
-    this.summary() && this.ready() ? (this.courseId() ?? undefined) : undefined,
+    this.summary() && this.ready() && this.accountNow() === null
+      ? (this.courseId() ?? undefined)
+      : undefined,
   );
   protected readonly currentLives = computed(() => {
-    const account = this.account.hasValue() ? this.account.value() : null;
+    const account = this.accountNow() ?? (this.account.hasValue() ? this.account.value() : null);
     if (account?.currentLives == null) return '—';
     return account.maxLives == null
       ? `${account.currentLives}`
@@ -141,6 +169,7 @@ export class AttemptLifeComponent {
   });
   protected readonly accountError = computed(
     () =>
+      this.accountNow() === null &&
       this.summary() &&
       this.ready() &&
       Boolean(this.courseId()) &&
@@ -174,6 +203,24 @@ export class AttemptLifeComponent {
     const external = this.lifeOutcome();
     if (external !== null) return external;
     return this.outcomeResource.hasValue() ? (this.outcomeResource.value() ?? null) : null;
+  });
+
+  protected readonly hasPendingReason = computed(() => {
+    const outcome = this.resolvedOutcome();
+    return outcome?.kind === 'pending' && outcome.pendingReason !== null;
+  });
+
+  protected readonly pendingBodyKey = computed(() => {
+    const outcome = this.resolvedOutcome();
+    return outcome?.kind === 'pending' && outcome.pendingReason
+      ? lifeOutcomePendingBodyKey(outcome)
+      : 'attemptRewards.lifeLoading';
+  });
+
+  protected readonly summaryHintKey = computed(() => {
+    const outcome = this.life();
+    if (outcome === 'lost') return this.lostHintKey();
+    return outcome === 'kept' ? 'attemptRewards.lifeKept' : 'attemptRewards.lifeUnknown';
   });
 
   protected readonly lostHintKey = computed(() => {

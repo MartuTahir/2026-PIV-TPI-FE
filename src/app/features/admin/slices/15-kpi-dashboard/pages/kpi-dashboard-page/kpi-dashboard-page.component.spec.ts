@@ -1,24 +1,31 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Subject, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../../core/http/http-generic.service';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { DEFAULT_PAGE_SIZE_STORAGE_KEY } from '../../../../../../core/pagination';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
+import { DEFAULT_VIEW_MODE_STORAGE_KEY } from '../../../../../../core/utils/persisted-view-mode.util';
 import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
-import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
+import {
+  AdminCourseCatalogService,
+  CourseCatalogEntry,
+} from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
 import { SURVEY_COMMENTS_ENABLED } from '../../data-access/survey-comments.flag';
+import { CourseKpiTableComponent } from '../../ui/course-kpi-table/course-kpi-table.component';
 import { KpiExportMenuComponent } from '../../ui/kpi-export-menu/kpi-export-menu.component';
 import { SurveyCommentsBlockComponent } from '../survey-comments-block/survey-comments-block.component';
-import { KpiDashboardPageComponent } from './kpi-dashboard-page.component';
+import { KPI_COURSES_VIEW_KEY, KpiDashboardPageComponent } from './kpi-dashboard-page.component';
 
 const PLATFORM_KPI: CsatKpi = {
   courseId: null,
@@ -57,6 +64,8 @@ describe('KpiDashboardPageComponent', () => {
   let fixture: ComponentFixture<KpiDashboardPageComponent>;
   let component: KpiDashboardPageComponent;
   let courseKpis: ReturnType<typeof signal<CsatKpi[]>>;
+  let catalogEntries: ReturnType<typeof signal<CourseCatalogEntry[]>>;
+  let courseNames: ReturnType<typeof signal<Map<string, string>>>;
   let kpi: ReturnType<typeof signal<CsatKpi | null>>;
   let isLoading: ReturnType<typeof signal<boolean>>;
   let loadError: ReturnType<typeof signal<unknown>>;
@@ -72,6 +81,16 @@ describe('KpiDashboardPageComponent', () => {
   async function setup(i18n: Provider, extra: Provider[] = []): Promise<void> {
     kpi = signal<CsatKpi | null>(PLATFORM_KPI);
     courseKpis = signal<CsatKpi[]>([COURSE_KPI]);
+    catalogEntries = signal<CourseCatalogEntry[]>([
+      {
+        id: 'C-101',
+        name: 'Programación IV',
+        status: 'ACTIVE',
+        startDate: '2026-03-02',
+        endDate: '2026-07-10',
+      },
+    ]);
+    courseNames = signal(new Map(COURSE_NAMES));
     isLoading = signal(false);
     loadError = signal<unknown>(undefined);
     reloadMock = vi.fn();
@@ -113,16 +132,8 @@ describe('KpiDashboardPageComponent', () => {
         {
           provide: AdminCourseCatalogService,
           useValue: {
-            names: signal(new Map([['C-101', 'Programación IV']])),
-            entries: signal([
-              {
-                id: 'C-101',
-                name: 'Programación IV',
-                status: 'ACTIVE',
-                startDate: '2026-03-02',
-                endDate: '2026-07-10',
-              },
-            ]),
+            names: courseNames,
+            entries: catalogEntries,
             ensureLoaded: vi.fn(),
           },
         },
@@ -134,9 +145,9 @@ describe('KpiDashboardPageComponent', () => {
             {
               provide: CourseLookupService,
               useValue: {
-                names: signal(new Map<string, string>()),
+                names: courseNames,
                 request: vi.fn(),
-                label: vi.fn((id: string) => COURSE_NAMES.get(id) ?? 'Curso sin nombre'),
+                label: vi.fn((id: string) => courseNames().get(id) ?? 'Curso sin nombre'),
               },
             },
           ],
@@ -150,6 +161,7 @@ describe('KpiDashboardPageComponent', () => {
   }
 
   beforeEach(() => setup(provideSpanishI18n()));
+  afterEach(() => localStorage.clear());
 
   it('renders the consolidated KPI cards', () => {
     const text = host().textContent ?? '';
@@ -1018,6 +1030,301 @@ describe('KpiDashboardPageComponent', () => {
         expect(courseCards().length).toBe(2);
         expect(courseCards()[0].textContent).toContain('Muestra insuficiente');
         expect(courseCards()[1].textContent).not.toContain('Muestra insuficiente');
+      });
+    });
+
+    describe('Cursos toolbar, view mode and pagination', () => {
+      const courseTable = (): CourseKpiTableComponent | undefined =>
+        fixture.debugElement.query(By.directive(CourseKpiTableComponent))?.componentInstance as
+          CourseKpiTableComponent | undefined;
+
+      const viewButton = (label: string): HTMLButtonElement | undefined =>
+        Array.from(host().querySelectorAll<HTMLButtonElement>('.courses-view-toggle button')).find(
+          button => button.textContent?.trim() === label,
+        );
+
+      const paginationEl = (): HTMLElement | null =>
+        host().querySelector('.courses-pagination generic-pagination');
+
+      beforeEach(() => {
+        courseNames.set(
+          new Map([
+            ['C-101', 'Programación IV'],
+            ['C-102', 'Matemática Discreta'],
+          ]),
+        );
+        catalogEntries.set([
+          {
+            id: 'C-101',
+            name: 'Programación IV',
+            status: 'ACTIVE',
+            startDate: '2026-03-02',
+            endDate: '2026-07-10',
+          },
+          {
+            id: 'C-102',
+            name: 'Matemática Discreta',
+            status: 'ARCHIVED',
+            startDate: '2025-03-01',
+            endDate: '2025-07-15',
+          },
+        ]);
+        fixture.detectChanges();
+      });
+
+      it('sorts numeric values across all pages before slicing and retains order on page changes', () => {
+        const items = Array.from({ length: 11 }, (_, index) => ({
+          ...COURSE_KPI,
+          courseId: `C-${index}`,
+          satisfiedPct: index === 10 ? 100 : index + 1,
+        }));
+        courseKpis.set(items);
+        openTab('Cursos');
+        viewButton('Lista')?.click();
+        fixture.detectChanges();
+        component.coursesPageSize.set(10);
+        fixture.detectChanges();
+        const header = Array.from(
+          host().querySelectorAll<HTMLButtonElement>('app-course-kpi-table th button'),
+        ).find(button => button.textContent?.includes('Satisfacci\u00f3n'));
+        expect(header).toBeDefined();
+        header?.click();
+        fixture.detectChanges();
+        header?.click();
+        fixture.detectChanges();
+        expect(courseTable()?.courses()[0].courseId).toBe('C-10');
+        component.coursesPage.set(1);
+        fixture.detectChanges();
+        expect(
+          courseTable()
+            ?.courses()
+            .map(entry => entry.courseId),
+        ).toEqual(['C-0']);
+        expect(host().querySelector('th[aria-sort="descending"]')).not.toBeNull();
+      });
+
+      it('sorts course names across pages and resets to the first page when sorting changes', () => {
+        const items = Array.from({ length: 11 }, (_, index) => ({
+          ...COURSE_KPI,
+          courseId: `C-${index}`,
+        }));
+        courseNames.set(
+          new Map(
+            items.map((entry, index) => [
+              entry.courseId,
+              index === 10 ? '\u00c1lgebra' : `Zeta ${index}`,
+            ]),
+          ),
+        );
+        courseKpis.set(items);
+        openTab('Cursos');
+        viewButton('Lista')?.click();
+        fixture.detectChanges();
+        component.coursesPageSize.set(10);
+        fixture.detectChanges();
+        component.coursesPage.set(1);
+        fixture.detectChanges();
+        const header = Array.from(
+          host().querySelectorAll<HTMLButtonElement>('app-course-kpi-table th button'),
+        ).find(button => button.textContent?.trim().startsWith('Curso'));
+        expect(header).toBeDefined();
+        header?.click();
+        fixture.detectChanges();
+        expect(component.coursesPage()).toBe(0);
+        expect(courseTable()?.courses()[0].courseId).toBe('C-10');
+        viewButton('Tarjetas')?.click();
+        fixture.detectChanges();
+        expect(courseCards()[0].textContent).toContain('\u00c1lgebra');
+        viewButton('Lista')?.click();
+        fixture.detectChanges();
+        expect(host().querySelector('th[aria-sort="ascending"]')).not.toBeNull();
+      });
+
+      it('keeps a polite result count while search, dates and clearing filters change matches on page zero', () => {
+        openTab('Cursos');
+        const status = host().querySelector('#kpi-courses-result-count');
+        expect(status).not.toBeNull();
+        expect(status?.getAttribute('role')).toBe('status');
+        expect(status?.getAttribute('aria-live')).toBe('polite');
+        expect(status?.getAttribute('aria-atomic')).toBe('true');
+        expect(status?.textContent).toContain('2');
+        component.courseSearch.set('programacion');
+        fixture.detectChanges();
+        expect(component.coursesPage()).toBe(0);
+        expect(status?.textContent).toContain('1');
+        component.courseSearch.set('inexistente');
+        fixture.detectChanges();
+        expect(host().querySelector('#kpi-courses-result-count')).toBe(status);
+        expect(status?.textContent).toContain('0');
+        component.clearCourseFilters();
+        fixture.detectChanges();
+        expect(status?.textContent).toContain('2');
+        component.courseFromDate.set('2026-01-01');
+        fixture.detectChanges();
+        expect(status?.textContent).toContain('1');
+        component.courseFromDate.set('');
+        component.courseToDate.set('2024-01-01');
+        fixture.detectChanges();
+        expect(status?.textContent).toContain('0');
+        component.clearCourseFilters();
+        fixture.detectChanges();
+        expect(status?.textContent).toContain('2');
+        expect(status?.textContent).not.toContain('admin.');
+      });
+
+      it('filters courses by name ignoring case and accents, and restores on clearFilters', () => {
+        openTab('Cursos');
+        expect(courseCards().length).toBe(2);
+
+        component.courseSearch.set('programacion');
+        fixture.detectChanges();
+        expect(courseCards().length).toBe(1);
+        expect(courseCards()[0].textContent).toContain('Programación IV');
+
+        component.courseSearch.set('inexistente');
+        fixture.detectChanges();
+        expect(courseCards().length).toBe(0);
+        expect(host().textContent).toContain('Sin coincidencias');
+
+        const clearBtn = Array.from(host().querySelectorAll('button')).find(button =>
+          (button.textContent ?? '').includes('Limpiar filtros'),
+        );
+        expect(clearBtn).toBeDefined();
+        clearBtn?.click();
+        fixture.detectChanges();
+
+        expect(courseCards().length).toBe(2);
+      });
+
+      it('filters courses by cohort From/To dates and warns on an inverted range', () => {
+        openTab('Cursos');
+        expect(courseCards().length).toBe(2);
+
+        component.courseFromDate.set('2026-01-01');
+        fixture.detectChanges();
+        expect(courseCards().length).toBe(1);
+        expect(courseCards()[0].textContent).toContain('Programación IV');
+
+        component.courseFromDate.set('');
+        component.courseToDate.set('2025-12-31');
+        fixture.detectChanges();
+        expect(courseCards().length).toBe(1);
+        expect(courseCards()[0].textContent).toContain('Matemática Discreta');
+
+        component.courseFromDate.set('2026-08-01');
+        component.courseToDate.set('2026-07-01');
+        fixture.detectChanges();
+
+        expect(host().textContent).toContain(
+          'La fecha Desde no puede ser posterior a la fecha Hasta.',
+        );
+        expect(courseCards().length).toBe(2);
+      });
+
+      it('keeps a live cohort range warning and describes both invalid date fields', () => {
+        openTab('Cursos');
+        const warning = host().querySelector('#kpi-courses-period-error');
+        expect(warning).not.toBeNull();
+        expect(warning?.getAttribute('aria-live')).toBe('polite');
+        expect(host().textContent).toContain('Las fechas filtran cohortes');
+
+        component.courseFromDate.set('2026-08-01');
+        component.courseToDate.set('2026-07-01');
+        fixture.detectChanges();
+
+        const dates = Array.from(host().querySelectorAll<HTMLInputElement>('input[type="date"]'));
+        expect(dates.length).toBe(2);
+        for (const date of dates) {
+          expect(date.getAttribute('aria-invalid')).toBe('true');
+          expect(date.getAttribute('aria-describedby')).toContain('kpi-courses-period-error');
+        }
+        expect(host().querySelector('#kpi-courses-period-error')).toBe(warning);
+      });
+
+      it('toggles between cards and list views, persists selection, and exports from the table', () => {
+        openTab('Cursos');
+        expect(courseCards().length).toBe(2);
+        expect(courseTable()).toBeUndefined();
+
+        viewButton('Lista')?.click();
+        fixture.detectChanges();
+
+        expect(courseCards().length).toBe(0);
+        expect(courseTable()).toBeDefined();
+        expect(localStorage.getItem(KPI_COURSES_VIEW_KEY)).toBe('list');
+        expect(host().textContent).toContain('Programación IV');
+        expect(host().textContent).toContain('Matemática Discreta');
+
+        const menuBtn = host().querySelector<HTMLButtonElement>(
+          'app-course-kpi-table tbody button[aria-haspopup="menu"]',
+        );
+        menuBtn?.click();
+        fixture.detectChanges();
+        const csvItem = Array.from(
+          TestBed.inject(OverlayContainer)
+            .getContainerElement()
+            .querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+        ).find(item => item.textContent?.trim() === 'CSV');
+        csvItem?.click();
+        fixture.detectChanges();
+
+        expect(downloadKpisExportMock).toHaveBeenCalledWith('C-101', 'CSV');
+
+        viewButton('Tarjetas')?.click();
+        fixture.detectChanges();
+        expect(courseCards().length).toBe(2);
+        expect(localStorage.getItem(KPI_COURSES_VIEW_KEY)).toBe('cards');
+      });
+
+      it('inherits the global default view mode from System Settings when unconfigured', async () => {
+        localStorage.setItem(DEFAULT_VIEW_MODE_STORAGE_KEY, 'list');
+        TestBed.resetTestingModule();
+        await setup(provideSpanishI18n());
+        courseKpis.set([COURSE_KPI, OTHER_COURSE_KPI]);
+        fixture.detectChanges();
+
+        openTab('Cursos');
+
+        expect(component.coursesViewMode()).toBe('list');
+        expect(courseTable()).toBeDefined();
+      });
+
+      it('paginates courses when exceeding page size and syncs list limit with System Settings', async () => {
+        const manyCourses: CsatKpi[] = Array.from({ length: 14 }, (_, index) => ({
+          ...COURSE_KPI,
+          courseId: `C-${200 + index}`,
+        }));
+        courseNames.set(
+          new Map(manyCourses.map((entry, idx) => [entry.courseId!, `Curso ${idx + 1}`])),
+        );
+        courseKpis.set(manyCourses);
+        fixture.detectChanges();
+
+        openTab('Cursos');
+        expect(paginationEl()).not.toBeNull();
+        expect(courseCards().length).toBe(12);
+
+        component.coursesPage.set(1);
+        fixture.detectChanges();
+        expect(courseCards().length).toBe(2);
+
+        component.courseSearch.set('Curso 1');
+        fixture.detectChanges();
+        expect(component.coursesPage()).toBe(0);
+
+        localStorage.setItem(DEFAULT_VIEW_MODE_STORAGE_KEY, 'list');
+        localStorage.setItem(DEFAULT_PAGE_SIZE_STORAGE_KEY, '5');
+        TestBed.resetTestingModule();
+        await setup(provideSpanishI18n());
+        courseNames.set(
+          new Map(manyCourses.map((entry, idx) => [entry.courseId!, `Curso ${idx + 1}`])),
+        );
+        courseKpis.set(manyCourses);
+        fixture.detectChanges();
+
+        openTab('Cursos');
+        expect(component.coursesPageSize()).toBe(5);
+        expect(courseTable()?.courses().length).toBe(5);
       });
     });
 
