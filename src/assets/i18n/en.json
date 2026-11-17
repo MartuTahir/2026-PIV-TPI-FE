@@ -16794,15 +16794,6 @@
         },
         "notOffered": "The provider no longer offers this model",
         "modelTestFailed": "The model did not answer",
-        "discovery": {
-          "label": "Look for more models in a credential",
-          "placeholder": "Choose a credential",
-          "hint": "The selector shows the models already registered. Asking a credential may use a minimal inference from the provider.",
-          "loading": "Looking for the models of {{ name }}…",
-          "none": "We found no new models in {{ name }}.",
-          "foundOne": "{{ name }} offers {{ count }} more model: you can now choose it in the selector.",
-          "found": "{{ name }} offers {{ count }} more models: you can now choose them in the selector."
-        },
         "notApplied": "Changes do not apply until you save.",
         "discard": "Discard",
         "discardConfirm": {

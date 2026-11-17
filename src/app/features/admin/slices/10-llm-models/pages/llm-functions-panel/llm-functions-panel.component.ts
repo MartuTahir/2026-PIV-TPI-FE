@@ -111,7 +111,6 @@ import { ByokModelsService } from '../../data-access/byok-models.service';
 import { ByokModelRowComponent } from '../../ui/byok-model-row/byok-model-row.component';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { EvaluatorSlot, evaluatorSlotsOf, placesFull } from '../../data-access/evaluator-slots';
-import { ModelDiscoverySource } from '../../ui/model-discovery/model-discovery.component';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
 import { FunctionChatState } from '../../ui/llm-chat-probe/llm-chat-probe.component';
 import {
@@ -530,29 +529,8 @@ export class LlmFunctionsPanelComponent {
   private readonly assignmentList = computed(() => valueOr(this.courseAssignments, []));
   private readonly deploymentList = computed(() => valueOr(this.courseDeployments, []));
 
-  /** Models each provider offers, from one connection test of the keys the person asked about. */
+  /** Models each provider offers, from one model listing of every active key. */
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
-  /** The keys asked for their models in this scope, and whether the answer is in. */
-  private readonly discoveryStates = signal<Readonly<Record<string, 'loading' | 'done'>>>({});
-  /**
-   * The keys the person can ask for more models. A disabled key cannot be tested (404): it only
-   * offers what it already registered.
-   */
-  readonly discoverySources = computed<readonly ModelDiscoverySource[]>(() => {
-    const states = this.discoveryStates();
-    const discovered = this.discovered();
-    return this.cardList()
-      .filter(card => card.state === 'ACTIVE')
-      .map(card => {
-        const known = new Set(card.models.map(model => model.modelId));
-        return {
-          id: card.id,
-          name: card.displayName,
-          state: states[card.id] ?? 'idle',
-          found: (discovered[card.id] ?? []).filter(model => !known.has(model.modelId)).length,
-        };
-      });
-  });
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
   /**
@@ -695,12 +673,19 @@ export class LlmFunctionsPanelComponent {
         this.discoveryContext = context;
         untracked(() => {
           this.discovered.set({});
-          this.discoveryStates.set({});
           this.tests.set({});
         });
       }
-      // Nothing is discovered here: a connection test can be a paid inference (probe mode
-      // CHAT_1_TOKEN), so a key is only asked for its models when the person asks (`discoverModels`).
+      if (this.cards.isLoading()) {
+        return;
+      }
+      // Listing the models of a key is a free GET /models on every provider (the one-token chat
+      // probe exists only for student keys) and the discovery service caches the answer: the
+      // selectors offer the models of every active key without a step of their own. A disabled key
+      // cannot be tested (404): it only offers what it already registered.
+      for (const card of this.cardList().filter(item => item.state === 'ACTIVE')) {
+        untracked(() => this.discover(scope, card, context));
+      }
     });
 
     // The open chat belongs to the scope it was opened in: switching between the platform and a
@@ -1408,22 +1393,6 @@ export class LlmFunctionsPanelComponent {
     }
   }
 
-  /**
-   * Asks one key which models it offers, when the person asks for them in a model selector. The
-   * answer is shared and cached by `ProviderModelDiscoveryService`, so asking again is free while
-   * it is recent.
-   *
-   * @param credentialId the key to ask
-   */
-  discoverModels(credentialId: string): void {
-    const card = this.cardList().find(item => item.id === credentialId && item.state === 'ACTIVE');
-    if (!card || this.discoveryStates()[credentialId] === 'loading') {
-      return;
-    }
-    this.discoveryStates.update(current => ({ ...current, [credentialId]: 'loading' }));
-    this.discover(this.keys(), card, this.discoveryContext);
-  }
-
   private discover(scope: LlmScope, card: ProviderCard, context: string): void {
     const request = Symbol();
     this.discoveryRequests.set(card.id, request);
@@ -1434,7 +1403,6 @@ export class LlmFunctionsPanelComponent {
         // An earlier course's response must not populate the current course's selectors.
         if (context === this.discoveryContext && this.discoveryRequests.get(card.id) === request) {
           this.discovered.update(current => ({ ...current, [card.id]: models }));
-          this.discoveryStates.update(current => ({ ...current, [card.id]: 'done' }));
         }
       });
   }

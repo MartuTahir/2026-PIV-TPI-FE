@@ -710,10 +710,6 @@
             </div>
           }
         }
-        <app-model-discovery
-          [sources]="discoverySources()"
-          (requested)="discoveryRequested.emit($event)"
-        />
       } @else if (isCourse() && !hasCandidate() && !readOnly()) {
         <generic-button variant="secondary" size="sm" (click)="personalize()">
           {{ 'admin.llm.functions.personalize' | t }}

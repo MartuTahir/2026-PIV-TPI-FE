@@ -1433,36 +1433,11 @@ describe('LlmFunctionCardComponent', () => {
     });
   });
 
-  describe('more models of a key', () => {
-    const SOURCES = [{ id: 'p1', name: 'Groq', state: 'idle', found: 0 }];
+  describe('models of the keys', () => {
+    it('givenTheModelEditor_whenItRenders_thenThereIsNoStepToAskAKeyForItsModels', () => {
+      const host = render('TUTOR', { scopeKind: 'global', inlineModelEditor: true });
 
-    it('givenTheModelEditor_whenThePersonAsksAKeyForItsModels_thenTheCardAsksForThatKeyOnly', () => {
-      const host = render('TUTOR', {
-        scopeKind: 'global',
-        inlineModelEditor: true,
-        discoverySources: SOURCES,
-      });
-      const asked: string[] = [];
-      card.discoveryRequested.subscribe(id => asked.push(id));
-
-      expect(text(host)).toContain('Buscar más modelos en una credencial');
-      const picker = host.querySelector<HTMLSelectElement>('app-model-discovery select')!;
-      picker.value = 'p1';
-      picker.dispatchEvent(new Event('change'));
-
-      expect(asked).toEqual(['p1']);
-    });
-
-    it('givenAReadOnlyCard_whenItRenders_thenNoKeyIsOffered', () => {
-      const host = render('TUTOR', {
-        scopeKind: 'course',
-        readOnly: true,
-        discoverySources: SOURCES,
-      });
-      card.drawerOpen.set(true);
-      fixture.detectChanges();
-
-      expect(host.querySelector('app-model-discovery')).toBeNull();
+      expect(text(host)).not.toContain('Buscar más modelos en una credencial');
     });
   });
 });

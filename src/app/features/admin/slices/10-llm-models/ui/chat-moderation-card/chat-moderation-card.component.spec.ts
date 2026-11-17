@@ -287,38 +287,13 @@ describe('ChatModerationCardComponent', () => {
     });
   });
 
-  describe('moreModelsOfAKey', () => {
-    const SOURCES = [{ id: 'p1', name: 'Groq', state: 'idle', found: 0 }];
-
-    it('givenTheEditor_whenThePersonAsksAKeyForItsModels_thenTheCardAsksForThatKeyOnly', () => {
-      const host = render({ choices: CHOICES, discoverySources: SOURCES });
-      card.drawerOpen.set(true);
-      fixture.detectChanges();
-      const asked: string[] = [];
-      card.discoveryRequested.subscribe(id => asked.push(id));
-
-      const picker = host.querySelector<HTMLSelectElement>('app-model-discovery select')!;
-      picker.value = 'p1';
-      picker.dispatchEvent(new Event('change'));
-
-      expect(asked).toEqual(['p1']);
-    });
-
-    it('givenNoClassifierRegistered_whenTheEditorOpens_thenAKeyCanStillBeAskedForOne', () => {
-      const host = render({ choices: [], discoverySources: SOURCES });
+  describe('modelsOfTheKeys', () => {
+    it('givenTheEditor_whenItOpens_thenThereIsNoStepToAskAKeyForItsModels', () => {
+      const host = render({ choices: CHOICES });
       card.drawerOpen.set(true);
       fixture.detectChanges();
 
-      expect(text(host)).toContain('Sin clasificadores para elegir');
-      expect(text(host)).toContain('Buscar más modelos en una credencial');
-    });
-
-    it('givenAFailedLoad_whenTheEditorOpens_thenNoKeyIsOffered', () => {
-      const host = render({ choices: CHOICES, failed: true, discoverySources: SOURCES });
-      card.drawerOpen.set(true);
-      fixture.detectChanges();
-
-      expect(host.querySelector('app-model-discovery')).toBeNull();
+      expect(text(host)).not.toContain('Buscar más modelos en una credencial');
     });
   });
 });

@@ -115,8 +115,6 @@
             (moveRequested)="moveCard(index, $event)"
             (saveRequested)="save(fn.key, $event)"
             (testRequested)="test($event)"
-            [discoverySources]="discoverySources()"
-            (discoveryRequested)="discoverModels($event)"
             (chatRequested)="openChat(fn.key, $event)"
             (chatSent)="sendChat($event)"
             (chatClosed)="closeChat(fn.key)"
@@ -143,8 +141,6 @@
             (moveRequested)="moveCard(index, $event)"
             (saveRequested)="saveChatModeration($event)"
             (testRequested)="test($event)"
-            [discoverySources]="discoverySources()"
-            (discoveryRequested)="discoverModels($event)"
             (retry)="chatModerationChain.reload()"
           />
         }

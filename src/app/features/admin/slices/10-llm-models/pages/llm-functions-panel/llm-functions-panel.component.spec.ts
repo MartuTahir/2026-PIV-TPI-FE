@@ -249,20 +249,6 @@ describe('LlmFunctionsPanelComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  /**
-   * GIVEN the admin asked every active key for its models: nothing is discovered on load, so the
-   * tests that pick a model that is not registered yet ask for it first, as a person would.
-   */
-  function renderDiscovered(...args: Parameters<typeof render>): HTMLElement {
-    const host = render(...args);
-    for (const source of panel.discoverySources()) {
-      panel.discoverModels(source.id);
-    }
-    fixture.detectChanges();
-    TestBed.tick();
-    return host;
-  }
-
   describe('anOrganizationWithoutProviders', () => {
     it('saysItHasNoAiConfiguredAndLinksToTheProviders', () => {
       const host = render(GLOBAL_SCOPE, []);
@@ -358,59 +344,19 @@ describe('LlmFunctionsPanelComponent', () => {
     });
   }
 
-  it('givenTheModelsScreen_whenItLoads_thenNoKeyIsTestedAndTheRegisteredModelsAreOffered', () => {
+  it('givenTheModelsScreen_whenItLoads_thenEachActiveKeyListsItsModelsOnce', () => {
     const host = render();
 
-    // A connection test can be a paid inference: loading the screen must not run one per key.
-    expect(providers['testExisting']).not.toHaveBeenCalled();
-    expect(panel.choices().every(choice => !!choice.deploymentId)).toBe(true);
-    expect(panel.discoverySources()).toEqual([
-      { id: 'p1', name: 'Groq', state: 'idle', found: 0 },
-      { id: 'p2', name: 'Anthropic', state: 'idle', found: 0 },
-    ]);
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(10);
-  });
-
-  it('givenTwoKeys_whenThePersonAsksOneForItsModels_thenOnlyThatKeyIsTested', () => {
-    render();
-
-    panel.discoverModels('p1');
-
-    expect(providers['testExisting']).toHaveBeenCalledTimes(1);
+    // Listing the models of a key is free and cached: no step of its own before picking one.
+    expect(providers['testExisting']).toHaveBeenCalledTimes(2);
     expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+    expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p2', { quiet: true });
     expect(
       panel
         .choices()
         .some(choice => choice.modelId === 'llama-3.1-8b-instant' && !choice.deploymentId),
     ).toBe(true);
-    expect(panel.discoverySources()).toEqual([
-      { id: 'p1', name: 'Groq', state: 'done', found: 1 },
-      { id: 'p2', name: 'Anthropic', state: 'idle', found: 0 },
-    ]);
-  });
-
-  it('givenAKeyBeingAsked_whenItIsAskedAgain_thenThereIsNoSecondRequest', () => {
-    render();
-    const pending = new Subject<ConnectionTest>();
-    providers['testExisting'].mockReturnValue(pending);
-
-    panel.discoverModels('p2');
-    panel.discoverModels('p2');
-
-    expect(providers['testExisting']).toHaveBeenCalledTimes(1);
-    expect(panel.discoverySources()[1].state).toBe('loading');
-  });
-
-  it('givenAFunctionCard_whenItAsksAKeyForItsModels_thenThePanelDiscoversThatKey', () => {
-    render();
-    const card = fixture.debugElement.query(By.directive(LlmFunctionCardComponent))
-      .componentInstance as LlmFunctionCardComponent;
-
-    expect(card.discoverySources().map(source => source.id)).toEqual(['p1', 'p2']);
-    card.discoveryRequested.emit('p2');
-
-    expect(providers['testExisting']).toHaveBeenCalledTimes(1);
-    expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p2', { quiet: true });
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(10);
   });
 
   it('readsWhatEachFunctionUses', () => {
@@ -1084,7 +1030,7 @@ describe('LlmFunctionsPanelComponent', () => {
   });
 
   it('savingADiscoveredModelRegistersItFirst', () => {
-    renderDiscovered();
+    render();
 
     panel.save('TUTOR', { principal: 'p1|llama-3.1-8b-instant', backups: ['p2|claude-haiku-5-5'] });
 
@@ -1110,7 +1056,7 @@ describe('LlmFunctionsPanelComponent', () => {
 
   describe('theChatProbeOfAFunction', () => {
     it('registersADiscoveredModelFirst_andStreamsTheReplyWithItsTokens', () => {
-      renderDiscovered();
+      render();
 
       panel.openChat('GENERATOR', 'p1|llama-3.1-8b-instant');
       expect(panel.chatStates().GENERATOR?.modelLabel).toBe('Groq · llama-3.1-8b-instant');
@@ -1145,7 +1091,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('registersADiscoveredModelOnlyOnce_acrossTurns', () => {
-      renderDiscovered();
+      render();
 
       panel.openChat('GENERATOR', 'p1|llama-3.1-8b-instant');
       panel.sendChat('Hola');
@@ -1243,7 +1189,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('explainsTheProviderLimitLikeSavingDoes', () => {
-      renderDiscovered();
+      render();
       providers['registerModel'].mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 409, error: { error: 'model_limit' } })),
       );
@@ -1378,7 +1324,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('aStaleCloseDoesNotDropAnotherFunctionsChat', () => {
-      renderDiscovered();
+      render();
 
       panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
       panel.openChat('TUTOR', 'p1|llama-3.1-8b-instant');
@@ -1568,7 +1514,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('aNewModel_isRegisteredInTheFirstFreeSlot_thenProposedWithTheReturnedId', () => {
-      renderDiscovered();
+      render();
 
       panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
 
@@ -1606,7 +1552,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('aModelThatAlreadyHoldsASlot_isProposedDirectly', () => {
-      renderDiscovered();
+      render();
       models['listEvaluatorCandidates'].mockReturnValue(
         of([slotted('d7', 2, 'llama-3.1-8b-instant')]),
       );
@@ -1619,7 +1565,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('withoutAFreeSlot_registersNothing_andAsksToDropACandidate', () => {
-      const host = renderDiscovered();
+      const host = render();
       models['listEvaluatorCandidates'].mockReturnValue(
         of([slotted('d7', 1), slotted('d8', 2), slotted('d3', 3)]),
       );
@@ -1648,7 +1594,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('withoutAFreeSlot_neverOffersToDropTheEvaluatorInUse', () => {
-      const host = renderDiscovered();
+      const host = render();
       resources['active'].value.set({ ...slotted('d3', 3), state: 'ACTIVE' });
       models['listEvaluatorCandidates'].mockReturnValue(
         of([slotted('d7', 1), slotted('d8', 2), { ...slotted('d3', 3), state: 'ACTIVE' }]),
@@ -1663,7 +1609,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('aDisabledCandidateOfTheSameModel_isNotReused_aFreeSlotIsTakenInstead', () => {
-      renderDiscovered();
+      render();
       models['listEvaluatorCandidates'].mockReturnValue(
         of([{ ...slotted('d7', 1, 'llama-3.1-8b-instant'), state: 'DISABLED' }]),
       );
@@ -1679,7 +1625,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('neverPicksTheSlotOfTheEvaluatorInUse_evenWhenTheListMissesIt', () => {
-      renderDiscovered();
+      render();
       resources['active'].value.set({ ...slotted('d3', 1, 'claude-haiku-5-5'), state: 'ACTIVE' });
       models['listEvaluatorCandidates'].mockReturnValue(of([]));
 
@@ -1712,7 +1658,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('aCandidateTheServerNoLongerFinds_saysItIsGoneAndReadsTheEvaluatorAgain', () => {
-      renderDiscovered();
+      render();
       models['proposeEvaluator'].mockReturnValue(throwError(() => problem(404)));
 
       panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
@@ -1727,7 +1673,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('aConflictWhileProposing_saysTheEvaluatorChangedAndReadsItAgain', () => {
-      renderDiscovered();
+      render();
       // Before llm-service 4.66.0 another organization holding the evaluator answered this 409.
       models['proposeEvaluator'].mockReturnValue(throwError(() => problem(409, 'CONFLICT')));
 
@@ -1757,7 +1703,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('theOtherFunctions_stillRegisterThroughModels', () => {
-      renderDiscovered();
+      render();
 
       panel.save('TUTOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
       panel.save('MODERATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
@@ -1770,7 +1716,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('aCourseEvaluator_staysOnTheCourseAssignment', () => {
-      renderDiscovered(COURSE);
+      render(COURSE);
 
       panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
 
@@ -1783,7 +1729,7 @@ describe('LlmFunctionsPanelComponent', () => {
   });
 
   it('theProviderLimitIsExplained', () => {
-    renderDiscovered();
+    render();
     providers['registerModel'].mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 409, error: { error: 'model_limit' } })),
     );
@@ -1821,6 +1767,8 @@ describe('LlmFunctionsPanelComponent', () => {
   describe('testingAModel', () => {
     it('givenARegisteredChatModel_whenTested_thenTheModelItselfIsAskedAndItsLatencyShown', () => {
       render();
+      // Loading lists the models of each key; only what "Probar" asks counts here.
+      providers['testExisting'].mockClear();
       const now = vi.spyOn(performance, 'now').mockReturnValueOnce(1000).mockReturnValueOnce(1420);
 
       panel.test('p1|llama-3.3-70b-versatile');
@@ -1882,7 +1830,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('givenAModelThatIsOnlyDiscovered_whenTested_thenItsKeyIsTested_notRegisteringIt', () => {
-      renderDiscovered();
+      render();
       providers['testExisting'].mockClear();
 
       panel.test('p1|llama-3.1-8b-instant');
@@ -1913,7 +1861,7 @@ describe('LlmFunctionsPanelComponent', () => {
   });
 
   it('aProviderTestFailureUsesSafeLocalizedCopy', () => {
-    renderDiscovered();
+    render();
     providers['testExisting'].mockReturnValue(
       throwError(
         () =>
@@ -2134,7 +2082,7 @@ describe('LlmFunctionsPanelComponent', () => {
   });
 
   it('aCourseFunctionWithoutPrincipalShowsNoModelInUse_notADiscoveredOne', () => {
-    renderDiscovered(COURSE, [GROQ_CARD], {
+    render(COURSE, [GROQ_CARD], {
       assignments: [
         {
           function: 'MODERATOR',
@@ -2150,21 +2098,15 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.courseState('MODERATOR')?.currentLabel).toBe('');
   });
 
-  it('theDiscoverySkipsDisabledKeys_andDoesNotToastItsFailures', () => {
+  it('theBackgroundDiscoverySkipsDisabledKeys_andDoesNotToastItsFailures', () => {
     render(GLOBAL_SCOPE, [GROQ_CARD, { ...ANTHROPIC_CARD, state: 'DISABLED' }]);
 
-    // A disabled key is not offered, and asking for it anyway tests nothing.
-    expect(panel.discoverySources().map(source => source.id)).toEqual(['p1']);
-    panel.discoverModels('p2');
-    expect(providers['testExisting']).not.toHaveBeenCalled();
-
-    panel.discoverModels('p1');
     expect(providers['testExisting']).toHaveBeenCalledTimes(1);
     expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
   });
 
   it('refreshAndRetryReuseRecentProviderDiscovery', () => {
-    renderDiscovered();
+    render();
     expect(providers['testExisting']).toHaveBeenCalledTimes(2);
 
     resources['cards'].value.set([GROQ_CARD, ANTHROPIC_CARD]);
@@ -2175,9 +2117,6 @@ describe('LlmFunctionsPanelComponent', () => {
     resources['cards'].value.set([GROQ_CARD, ANTHROPIC_CARD]);
     TestBed.tick();
     expect(resources['cards'].reload).toHaveBeenCalled();
-    // Neither the refresh nor asking the same keys again goes back to the provider.
-    panel.discoverModels('p1');
-    panel.discoverModels('p2');
     expect(providers['testExisting']).toHaveBeenCalledTimes(2);
   });
 
@@ -2191,30 +2130,23 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(resources['cards'].reload).toHaveBeenCalled();
   });
   it('reopeningTheModelsPanelReusesRecentDiscovery', () => {
-    renderDiscovered();
+    render();
     fixture.destroy();
     fixture = TestBed.createComponent(LlmFunctionsPanelComponent);
     fixture.componentRef.setInput('scope', GLOBAL_SCOPE);
     fixture.detectChanges();
     TestBed.tick();
-    // Reopening asks nothing by itself; asking the same key again is answered from the cache.
-    expect(fixture.componentInstance.discovered()).toEqual({});
-    fixture.componentInstance.discoverModels('p1');
     expect(providers['testExisting']).toHaveBeenCalledTimes(2);
     expect(fixture.componentInstance.discovered()['p1']).toHaveLength(1);
   });
 
   it('aCredentialRotationRefreshesOnlyThatProvidersDiscovery', () => {
-    renderDiscovered();
+    render();
     resources['cards'].value.set([
       { ...GROQ_CARD, rotatedAt: '2026-10-24T12:00:01Z' },
       ANTHROPIC_CARD,
     ]);
     TestBed.tick();
-    // The rotation alone asks nothing; the next time each key is asked, only the rotated one is new.
-    expect(providers['testExisting']).toHaveBeenCalledTimes(2);
-    panel.discoverModels('p1');
-    panel.discoverModels('p2');
     expect(providers['testExisting']).toHaveBeenCalledTimes(3);
     expect(providers['testExisting']).toHaveBeenLastCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
   });
@@ -2225,8 +2157,6 @@ describe('LlmFunctionsPanelComponent', () => {
     providers['testExisting'].mockReturnValue(pending);
     resources['cards'].value.set([{ ...GROQ_CARD, id: 'late' }]);
     TestBed.tick();
-    panel.discoverModels('late');
-    expect(providers['testExisting']).toHaveBeenCalledTimes(1);
     fixture.componentRef.setInput('scope', COURSE);
     resources['cards'].value.set([]);
     fixture.detectChanges();
