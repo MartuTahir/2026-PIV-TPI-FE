@@ -276,10 +276,11 @@ const savedViewMode = (): ViewMode => {
         min-width: 0;
       }
       /* Fixed to what the window leaves: tabs, title and filters on top, the results fill the rest. */
+      /* A column, not a grid of fixed rows: inside a course there are no tabs, and a missing row left the
+         results sized by their own content, so the measure and the page size chased each other forever. */
       .review-page {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto auto auto minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-4);
         min-height: 24rem;
         /* A fallback: on a low window or at 200 % zoom, what does not fit is still reachable. */
@@ -298,6 +299,13 @@ const savedViewMode = (): ViewMode => {
         min-width: 0;
       }
       /* The attempts that fit on top and the pager pinned to the bottom, whatever the page holds. */
+      .review-page > * {
+        flex: none;
+        min-width: 0;
+      }
+      .review-page > .results {
+        flex: 1 1 0;
+      }
       .results {
         display: flex;
         flex-direction: column;
