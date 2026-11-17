@@ -1874,6 +1874,32 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(navigateByUrl).toHaveBeenCalledTimes(1);
   });
 
+  it('labels content prerequisites and nested sections accurately', () => {
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          { id: 'reading', name: 'Lectura', type: 'theory', isMandatory: true } as Activity,
+        ],
+      },
+    ]);
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue({
+      sections: [],
+      elements: [
+        { id: 'reading', kind: 'node', name: 'Lectura', path: '', blocked: false },
+        { id: 'sub', kind: 'section', name: 'Practica', path: 'Unidad 1', blocked: false },
+        { id: 'unit', kind: 'section', name: 'Unidad 2', path: '', blocked: false },
+      ],
+    });
+    page.prerequisiteIds.set(['reading', 'sub', 'unit']);
+    expect(page.prerequisiteSummary().map(item => item.kind)).toEqual([
+      'Contenido',
+      'Subsección',
+      'Unidad',
+    ]);
+  });
+
   it('asks for the pool of existing challenges of the course', () => {
     expect(poolEnable).toHaveBeenCalled();
   });
@@ -4165,5 +4191,44 @@ describe('ChallengeNodeCreatePageComponent first step (issue #2284)', () => {
     fixture.detectChanges();
 
     expect(card()).toBeNull();
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent linked-challenge notice', () => {
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({}));
+  });
+
+  it('discloses the node already linked to the selected challenge without creating anything', () => {
+    page.source.set('existing');
+    page.existingId.set('linked-challenge');
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          {
+            id: 'linked-node',
+            name: 'Lectura existente',
+            challengeId: 'linked-challenge',
+          } as Activity,
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+    expect(page.existingLinkedNode()?.id).toBe('linked-node');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Este desafío ya está vinculado al nodo',
+    );
+    expect(store.addActivityAt).not.toHaveBeenCalled();
+    page.existingId.set('another-challenge');
+    expect(page.existingLinkedNode()).toBeUndefined();
   });
 });

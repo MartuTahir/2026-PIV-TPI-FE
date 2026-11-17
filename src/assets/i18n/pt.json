@@ -29014,9 +29014,9 @@
       "FILE": "Arquivo",
       "other": "Material suplementar",
       "LINK": "Link",
-      "VIDEO_EXTERNAL": "Vídeo",
       "GITHUB_REPO": "Repositório GitHub",
-      "QUIZ": "Questionário"
+      "QUIZ": "Questionário",
+      "video": "Vídeo"
     }
   },
   "studentNodeStatus": {
@@ -43114,7 +43114,10 @@
       "livesMany": "{{ count }} vidas",
       "livesToTake": "Vidas que desconta",
       "livesToRecover": "Vidas que recupera",
-      "livesWarning": "Alguns alunos podem não ter as vidas necessárias."
+      "livesWarning": "Alguns alunos podem não ter as vidas necessárias.",
+      "kindContent": "Conteúdo",
+      "kindSubsection": "Subseção",
+      "kindMilestone": "Marco"
     },
     "review": {
       "name": "Nome",
@@ -43179,7 +43182,8 @@
           "label": "Configurado",
           "detail": "{{ count }} perguntas · {{ total }} pts",
           "detailOne": "1 pergunta · {{ total }} pts",
-          "detailDraw": "Cada aluno recebe {{ draw }} de {{ count }} perguntas · {{ total }} pts"
+          "detailDraw": "Cada aluno recebe {{ draw }} de {{ count }} perguntas · {{ total }} pts",
+          "detailDrawOne": "Cada aluno recebe {{ draw }} de {{ count }} pergunta · {{ total }} pts"
         },
         "invalid": {
           "label": "Sem terminar",
@@ -43227,7 +43231,9 @@
         "navigationForward": "Navegação sequencial",
         "correctionShown": "Mostra a correção ao terminar",
         "correctionHidden": "Mostra só a nota"
-      }
+      },
+      "alreadyLinkedTitle": "Este desafio já está no roadmap",
+      "alreadyLinked": "Este desafio já está vinculado ao nó «{{ name }}» deste roadmap."
     },
     "actions": {
       "addToCourse": "Adicionar ao curso",

@@ -219,6 +219,7 @@ import {
   formatReviewPoints,
   questionTypeTone,
   reviewContentStatus,
+  reviewInheritedRuleRows,
   reviewRuleRows,
   reviewTimeLimit,
 } from './challenge-review-summary';
@@ -1221,8 +1222,30 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** The tree the finder offers: units and their nodes, the same for a challenge and an exam. */
   readonly prerequisiteTree = computed(() => this.prerequisiteOptions().sections);
   /** What the student has to finish first, in the order it was chosen. */
+  /** Existing links are disclosed without changing duplicate or retry behavior. */
+  readonly existingLinkedNode = computed(() => {
+    if (this.source() !== 'existing' || this.nodeId() || !this.existingId()) return undefined;
+    return withSubsections(this.store.sections())
+      .flatMap(section => section.activities)
+      .find(node => node.challengeId === this.existingId());
+  });
+
+  readonly reviewInheritedRules = computed(() => {
+    this.i18n.lang();
+    return reviewInheritedRuleRows(
+      this.form.settings(),
+      this.form.approvalThreshold(),
+      (key, params) => this.i18n.t(key, params),
+    );
+  });
+
   readonly prerequisiteSummary = computed(() => {
     this.i18n.lang();
+    const activities = new Map(
+      withSubsections(this.store.sections()).flatMap(section =>
+        section.activities.map(node => [node.id, node] as const),
+      ),
+    );
     return this.prerequisiteIds().map(id => {
       const element = this.prerequisiteById().get(id);
       return {
@@ -1230,8 +1253,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         name: element?.name ?? id,
         kind: this.i18n.t(
           element?.kind === 'section'
-            ? 'challengeNodeCreate.course.kindUnit'
-            : 'challengeNodeCreate.course.kindChallenge',
+            ? element.path
+              ? 'challengeNodeCreate.course.kindSubsection'
+              : 'challengeNodeCreate.course.kindUnit'
+            : activities.get(id)?.type === 'theory'
+              ? 'challengeNodeCreate.course.kindContent'
+              : activities.get(id)?.type === 'milestone'
+                ? 'challengeNodeCreate.course.kindMilestone'
+                : 'challengeNodeCreate.course.kindChallenge',
         ),
       };
     });

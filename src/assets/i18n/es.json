@@ -43112,7 +43112,10 @@
       "livesMany": "{{ count }} vidas",
       "livesToTake": "Vidas que descuenta",
       "livesToRecover": "Vidas que recupera",
-      "livesWarning": "Algunos alumnos pueden no tener las vidas necesarias."
+      "livesWarning": "Algunos alumnos pueden no tener las vidas necesarias.",
+      "kindContent": "Contenido",
+      "kindSubsection": "Subsección",
+      "kindMilestone": "Hito"
     },
     "review": {
       "name": "Nombre",
@@ -43177,7 +43180,8 @@
           "label": "Configurado",
           "detail": "{{ count }} preguntas · {{ total }} pts",
           "detailOne": "1 pregunta · {{ total }} pts",
-          "detailDraw": "Cada alumno recibe {{ draw }} de {{ count }} preguntas · {{ total }} pts"
+          "detailDraw": "Cada alumno recibe {{ draw }} de {{ count }} preguntas · {{ total }} pts",
+          "detailDrawOne": "Cada alumno recibe {{ draw }} de {{ count }} pregunta · {{ total }} pts"
         },
         "invalid": {
           "label": "Sin terminar",
@@ -43225,7 +43229,9 @@
         "navigationForward": "Navegación secuencial",
         "correctionShown": "Muestra la corrección al terminar",
         "correctionHidden": "Solo muestra la nota"
-      }
+      },
+      "alreadyLinkedTitle": "Este desafío ya está en el roadmap",
+      "alreadyLinked": "Este desafío ya está vinculado al nodo «{{ name }}» de este roadmap."
     },
     "actions": {
       "addToCourse": "Agregar al curso",
