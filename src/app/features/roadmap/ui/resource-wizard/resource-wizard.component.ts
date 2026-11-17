@@ -19,6 +19,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 
@@ -205,6 +206,10 @@ export class ResourceWizardComponent {
 
   /** The resources of the alta. Public so the parent and the specs can read them. */
   readonly batch = new ResourceBatchState(() => this.uploadPort());
+  /** Resources targeted by the optional bulk-apply action in steps 2 and 3. */
+  protected readonly bulkSelection = signal<readonly number[]>([]);
+  protected readonly bulkTargetMode = signal<'all' | 'selected'>('selected');
+  private readonly resultRows = viewChild<ElementRef<HTMLElement>>('resultRows');
   /** Key of the seed already applied, so a seed is not applied twice. */
   private seededFor: string | null = null;
   /** What the edit started from: leaving with nothing changed does not ask. */
@@ -219,6 +224,12 @@ export class ResourceWizardComponent {
         this.seededFor = seed.rowKey;
         this.editSnapshot = snapshotOf(seed.draft, seed.availability, seed.requirement);
       });
+    });
+    effect(() => {
+      this.newPanelRows();
+      const rows = this.resultRows();
+      if (rows)
+        queueMicrotask(() => (rows.nativeElement.scrollTop = rows.nativeElement.scrollHeight));
     });
   }
 
@@ -754,6 +765,46 @@ export class ResourceWizardComponent {
     const kind = this.availabilityChoices().find(choice => choice.value === value)?.value;
     if (kind) this.state.setAvailability({ kind });
   }
+
+  protected toggleBulkSelection(id: number, checked: boolean): void {
+    this.bulkSelection.update(ids =>
+      checked ? (ids.includes(id) ? ids : [...ids, id]) : ids.filter(item => item !== id),
+    );
+  }
+
+  protected applyAvailabilityToSelected(): void {
+    const selected = this.bulkTargets();
+    if (!selected.size) return;
+    const current = this.state.availability();
+    for (const entry of this.batch.items()) {
+      if (selected.has(entry.id)) entry.state.availability.set({ ...current });
+    }
+  }
+
+  protected applyRequirementToSelected(): void {
+    const selected = this.bulkTargets();
+    if (!selected.size) return;
+    const current = this.state.requirement();
+    for (const entry of this.batch.items()) {
+      if (selected.has(entry.id))
+        entry.state.requirement.set({ ...current, picked: [...current.picked] });
+    }
+  }
+
+  protected setBulkTargetMode(mode: 'all' | 'selected'): void {
+    this.bulkTargetMode.set(mode);
+    if (mode === 'all') this.bulkSelection.set(this.batch.items().map(entry => entry.id));
+  }
+
+  /** The resources the bulk action reaches; ids of removed resources are left out. */
+  protected readonly bulkTargets = computed(() => {
+    const present = this.batch.items().map(entry => entry.id);
+    return new Set(
+      this.bulkTargetMode() === 'all'
+        ? present
+        : this.bulkSelection().filter(id => present.includes(id)),
+    );
+  });
 
   protected setRequirementKind(value: string): void {
     const kind = this.requirementChoices().find(choice => choice.value === value)?.value;

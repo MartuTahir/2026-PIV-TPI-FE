@@ -59,6 +59,14 @@
       "video": "Vídeo",
       "text": "Texto / HTML"
     },
+    "bulk": {
+      "resources": "Recursos",
+      "label": "Aplicar configuração",
+      "applyTo": "Aplicar configuração a:",
+      "all": "Todos",
+      "selected": "Selecionados",
+      "applySelected": "Aplicar esta configuração aos selecionados"
+    },
     "errors": {
       "conflict": "Alguém salvou alterações antes de você. Revise o recurso e salve de novo.",
       "loadFailed": "Não foi possível ler o recurso. Tente de novo.",
@@ -80,6 +88,8 @@
       "stepRequirements": "Complete os requisitos para adicionar.",
       "courseNotLoaded": "O curso ainda não foi carregado. Tente de novo em instantes.",
       "unknownReason": "sem detalhes",
+      "storageRefused": "o armazenamento recusou o arquivo (código {{ status }})",
+      "storageUnreachable": "não foi possível conectar ao armazenamento de arquivos",
       "contentFailed": "Não foi possível enviar o recurso: {{ reason }}. Revise o que escreveu e tente de novo.",
       "nodeFailed": "O recurso foi enviado, mas não foi possível adicioná-lo à unidade: {{ reason }}. Tente de novo: não será enviado outra vez.",
       "uploadFailed": "Não foi possível enviar o arquivo: {{ reason }}. Escolha-o de novo.",
@@ -864,7 +874,15 @@
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Uma seção não pode exigir a seção que a contém nem uma de suas subseções.",
       "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "Você retirou sua oferta e não pode mais dar lances nesta subasta.",
       "MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS": "Ainda estamos processando uma operação com a sua oferta. Tente novamente em alguns instantes.",
-      "LLM_MODEL_NOT_ASSIGNED": "Sua organização não tem IA configurada para esta função. Peça a um administrador que cadastre a chave de um provedor e escolha um modelo."
+      "LLM_MODEL_NOT_ASSIGNED": "Sua organização não tem IA configurada para esta função. Peça a um administrador que cadastre a chave de um provedor e escolha um modelo.",
+      "LLM_NOTEBOOK_TURN_ALREADY_COMPLETED": "A pergunta já tinha resposta e não pôde ser cancelada.",
+      "LLM_NOTEBOOK_TURN_CANCELLED": "Essa pergunta foi cancelada. Envie-a novamente.",
+      "LLM_AGENT_GUARDRAIL_BLOCKED": "O nome ou as indicações não podem ser usados. Reescreva-os sem mudar as regras do agente.",
+      "NOT_AN_EXIT_CLASS": "Esta aula não usa QR de saída.",
+      "PASS_NOT_FOUND": "Este passe não é desta aula.",
+      "PAIRING_CODE_INVALID": "O código expirou ou já foi usado. Peça um novo ao professor.",
+      "SCANNER_NOT_ENABLED": "Este celular não está habilitado para escanear passes.",
+      "SCANNER_NOT_FOUND": "Esse celular não está mais habilitado."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -4828,6 +4846,8 @@
     "publication": {
       "invalidState": "O estado atual do desafio não permite a sua publicação. Atualize a página para verificar seu status.",
       "freezeRejected": "A configuração do desafio ainda não pode ser publicada: o serviço prático recusou congelar o conteúdo. Revise a configuração do prático e salve novamente.",
+      "baselineNotReady": "A execução base do conteúdo ainda está em andamento: aguarde alguns segundos e tente publicar novamente.",
+      "compositionNotPublishable": "A composição do desafio não pode ser publicada como está. Revise os componentes e a composição; se for um desafio de Java com frontend avaliado criado antes da última atualização, ele precisa ser recriado.",
       "forbidden": "Você não tem permissão para publicar este desafio.",
       "success": "«{{ title }}» foi publicado com sucesso.",
       "incomplete": "Para publicar o desafio, preencha o enunciado e o conteúdo obrigatório.",
@@ -12525,7 +12545,10 @@
       "versionUnsupported": "Esta tela está desatualizada em relação à plataforma. Recarregue a página e tente de novo.",
       "versionRequired": "Esta tela está desatualizada em relação à plataforma. Recarregue a página e tente de novo.",
       "functionRequired": "Indique se o desafio de JavaScript executa como backend ou frontend.",
-      "functionNotApplicable": "A função de execução só se aplica a um desafio de JavaScript sozinho."
+      "functionNotApplicable": "A função de execução só se aplica a um desafio de JavaScript sozinho.",
+      "stackUnavailable": "Esse stack não está disponível para este tipo de desafio: escolha outro stack ou remova-o.",
+      "frontendNotSupported": "Este tipo de desafio não aceita frontend: remova o frontend ou mude o tipo.",
+      "frontendUnavailable": "Esse frontend não está disponível no momento: escolha outro ou remova-o."
     },
     "sqlConfirm": {
       "title": "Mudar para somente SQL",
@@ -15434,6 +15457,7 @@
             "reloadFailed": "Não foi possível atualizar a lista: mostrando a última que carregou.",
             "emptyTitle": "Sem erros",
             "emptyDescription": "Não há erros com estes filtros no período.",
+            "emptySourceDescription": "{{ source }} não tem erros com estes filtros no período.",
             "withoutDetailTitle": "Erros anteriores sem detalhe",
             "withoutDetail": "Há {{ count }} erros anteriores dos quais só se conhece a quantidade: ocorreram antes de o monitor guardar o detalhe de cada um.",
             "colFailedAt": "Data",
@@ -15467,6 +15491,7 @@
             "navLabel": "Páginas de eventos",
             "reloadFailed": "Não foi possível atualizar a lista: mostrando a última que carregou.",
             "emptyDescription": "Não chegaram eventos com estes filtros no período.",
+            "emptySourceDescription": "Não chegaram eventos de {{ source }} com estes filtros no período.",
             "colReceivedAt": "Recebido",
             "colSource": "Fonte",
             "colEventType": "Evento",
@@ -15489,6 +15514,7 @@
           },
           "views": {
             "label": "Vistas do monitor",
+            "ofSource": "de {{ source }}",
             "sources": "Fontes",
             "failures": "Erros",
             "history": "Eventos recebidos"
@@ -21623,6 +21649,7 @@
       "summary": "Resumo",
       "myAttempts": "Minhas tentativas",
       "general": "Geral",
+      "myNotebook": "Meu caderno",
       "dashboard": "Resumo",
       "teacherPanel": "Painel docente",
       "chat": "Bate-papo",
@@ -23235,6 +23262,12 @@
           "labelHint": "Por exemplo, «Antes do intervalo» ou «Depois do intervalo».",
           "continue": "Usar a existente",
           "createAnother": "Criar aula"
+        },
+        "qrExit": {
+          "title": "QR de saída",
+          "body": "Cada aluno mostra seu passe pelo app. Você ou seus monitores o escaneiam na saída e só então ele fica presente.",
+          "action": "Iniciar aula com QR de saída",
+          "opening": "Abrindo aula…"
         }
       },
       "observation": {
@@ -23567,7 +23600,106 @@
         "missingOrganization": "Não foi possível identificar a instituição deste link. Leia o QR atual do projetor.",
         "manualFallback": "Se não conseguir concluir a leitura, peça ao professor para registrar sua presença manualmente."
       },
-      "description": "Registre e consulte a presença do curso."
+      "description": "Registre e consulte a presença do curso.",
+      "exit": {
+        "tabPanel": "Painel do professor",
+        "tabProjector": "Visão do projetor",
+        "close": "Encerrar aula",
+        "reopen": "Reabrir aula",
+        "closedToast": "Aula encerrada",
+        "reopenedToast": "Aula reaberta",
+        "closeConfirm": {
+          "title": "Encerrar a aula?",
+          "body": "Os alunos não vão mais poder pedir seu passe e os celulares vão parar de registrar presença até você reabri-la.",
+          "confirm": "Encerrar aula"
+        },
+        "loadErrorTitle": "Não foi possível abrir a aula",
+        "loadErrorBody": "Volte ao início da assistência e tente novamente.",
+        "progress": {
+          "title": "Saída",
+          "issued": "Com passe",
+          "redeemed": "Saíram",
+          "pendingTitle": "Ainda não passaram pela saída ({{ count }})",
+          "noPendingTitle": "Ninguém esperando para sair",
+          "noPendingBody": "Quando um aluno pedir seu passe, ele aparece aqui até que o escaneiem.",
+          "loadError": "Não foi possível atualizar a saída. Tentamos de novo em alguns segundos."
+        },
+        "scanners": {
+          "title": "Celulares para escanear",
+          "hint": "Você e seus monitores podem escanear os passes pelo celular. Habilite um por pessoa.",
+          "enable": "Habilitar um celular",
+          "enabling": "Gerando código…",
+          "useThisDevice": "Escanear com este dispositivo",
+          "codeTitle": "Escaneie com o celular que você vai habilitar",
+          "codeWarning": "Não projete: serve para um único celular.",
+          "codeAlt": "Código para habilitar um celular",
+          "expiresIn": "Expira em {{ seconds }} s",
+          "phone": "Celular {{ number }}",
+          "statuses": {
+            "PENDING": "Esperando ser escaneado",
+            "ENABLED": "Habilitado",
+            "EXPIRED": "Expirou sem uso",
+            "REVOKED": "Removido"
+          },
+          "remove": "Remover",
+          "removedToast": "Celular {{ number }} removido",
+          "empty": "Você ainda não habilitou nenhum celular.",
+          "closedNotice": "Reabra a aula para habilitar celulares.",
+          "loadError": "Não foi possível atualizar os celulares. Tentamos de novo em alguns segundos."
+        },
+        "projector": {
+          "title": "Escaneie para ver seu passe de saída",
+          "body": "Abra-o com sua conta do app e mostre o passe ao professor quando sair.",
+          "codeAlt": "Código para ver o passe de saída",
+          "issued": "com passe",
+          "redeemed": "saíram",
+          "closedTitle": "A aula está encerrada",
+          "closedBody": "Reabra-a para que os alunos voltem a pedir seu passe."
+        },
+        "manualMark": "Marcar à mão",
+        "manualHint": "Alguém está sem celular ou a bateria acabou? Marque com «Marcar à mão», antes ou depois de encerrar a aula."
+      },
+      "exitPass": {
+        "title": "Seu passe de saída",
+        "loginBody": "Faça login para ver seu passe de saída.",
+        "login": "Fazer login",
+        "body": "Mostre-o ao professor ou a um monitor quando sair da sala.",
+        "codeAlt": "Passe de saída de {{ name }}",
+        "keepOpen": "Deixe esta tela aberta: quando o escanearem você vai ver sua presença registrada.",
+        "registered": "Presença registrada",
+        "closedBody": "A aula está encerrada: se não te escanearam, fale com o professor.",
+        "errorTitle": "Não foi possível mostrar seu passe",
+        "missingOrganization": "Não foi possível identificar a instituição desta aula. Escaneie o código novamente."
+      },
+      "scanner": {
+        "title": "Escanear passes de saída",
+        "phoneLine": "Celular {{ number }} · {{ classLine }}",
+        "notEnabledTitle": "Este celular não está habilitado",
+        "notEnabledBody": "Peça ao professor para mostrar o código no computador dele e escaneie-o com a câmera.",
+        "startCamera": "Abrir a câmera",
+        "stopCamera": "Pausar a câmera",
+        "cameraHint": "Aponte para o passe que o aluno mostra.",
+        "unsupported": "Este navegador não consegue ler códigos aqui. Escaneie cada passe com a câmera do celular: ele vai abrir nesta mesma tela.",
+        "cameraDenied": "Não foi possível usar a câmera. Verifique as permissões do navegador ou escaneie com a câmera do celular.",
+        "notAPass": "Esse código não é um passe de saída.",
+        "checkPerson": "Confira se é a pessoa que está na sua frente.",
+        "studentNumber": "Matrícula {{ number }}",
+        "redeem": "Registrar presença",
+        "redeeming": "Registrando…",
+        "cancel": "Cancelar",
+        "registered": "{{ name }} ficou presente",
+        "next": "Escanear o próximo",
+        "closedTitle": "A aula está encerrada",
+        "closedBody": "O professor precisa reabri-la para continuar registrando a saída.",
+        "errorTitle": "Não foi possível ler o passe",
+        "unknownStudent": "Aluno sem nome",
+        "errors": {
+          "ATTENDANCE_ALREADY_SET": "Este aluno já tem outro status na aula. O professor pode mudá-lo pela lista.",
+          "CLASS_CLOSED": "A aula está encerrada. O professor precisa reabri-la para continuar.",
+          "NOT_IN_ROSTER": "O aluno não está mais habilitado neste curso."
+        },
+        "otherClass": "Esse passe é de outra aula."
+      }
     },
     "harbor": {
       "title": "Cais do Arquipélago",
@@ -26089,6 +26221,264 @@
         "NOT_VISIBLE_TO_OWNER": "O provedor pode armazenar o que recebe, mas não o mostra ao dono da key.",
         "OWNER_VISIBLE_POSSIBLE": "O provedor pode armazenar o que recebe e mostrá-lo a quem administra a conta da key.",
         "UNKNOWN": "Não se sabe como o provedor retém o que recebe."
+      }
+    },
+    "notebook": {
+      "pageTitle": "Meu caderno",
+      "title": "Caderno de {{ course }}",
+      "legend": "Converse apenas com as fontes que você escolher.",
+      "unavailable": "O caderno não está disponível neste curso.",
+      "loadError": "Não conseguimos carregar seu caderno. Tente de novo.",
+      "reload": "Tentar de novo",
+      "sources": {
+        "title": "Fontes",
+        "region": "Fontes do caderno",
+        "add": "Adicionar",
+        "addAria": "Adicionar uma fonte própria",
+        "selectAll": "Selecionar todas",
+        "noUnit": "Sem unidade",
+        "course": "Curso",
+        "own": "Minhas fontes",
+        "ownProgress": "Fontes próprias",
+        "ownEmpty": "Você ainda não adicionou fontes próprias. Envie um arquivo ou cole um link.",
+        "limit": "Você chegou ao máximo de {{ max }} fontes próprias. Apague uma para adicionar outra.",
+        "loading": "Carregando fontes…",
+        "none": "Este curso ainda não tem material.",
+        "filter": "Filtrar por etiqueta",
+        "allLabels": "Todas",
+        "options": "Opções de {{ name }}",
+        "edit": "Renomear e etiquetas",
+        "retry": "Tentar de novo",
+        "delete": "Apagar",
+        "kind": {
+          "file": "Arquivo",
+          "link": "Link",
+          "video": "Vídeo",
+          "other": "Outro",
+          "note": "Nota"
+        },
+        "state": {
+          "queued": "Na fila",
+          "running": "Processando",
+          "ready": "Pronta",
+          "failed": "Falhou"
+        },
+        "notReady": "Quando estiver pronta você poderá marcá-la.",
+        "opError": "Não conseguimos concluir a ação na fonte. Tente de novo.",
+        "note": "Nota",
+        "noteAria": "Escrever uma nota como fonte própria",
+        "editNote": "Abrir nota",
+        "view": "Ver material",
+        "tabs": {
+          "course": "Do curso · {{ used }}/{{ total }}",
+          "own": "Minhas · {{ used }}/{{ total }}"
+        },
+        "inUse": "Perguntando sobre {{ used }} de {{ total }} fontes",
+        "unitInUse": "{{ used }} de {{ total }} em uso",
+        "wholeUnit": "A unidade inteira"
+      },
+      "drawer": {
+        "open": "Fontes ({{ selected }}/{{ total }})",
+        "title": "Fontes",
+        "close": "Fechar as fontes"
+      },
+      "chat": {
+        "region": "Chat do caderno",
+        "default": "Conversa padrão",
+        "new": "Nova",
+        "newTitle": "Nova conversa",
+        "delete": "Apagar conversa",
+        "conversationError": "Não conseguimos atualizar as conversas. Tente de novo.",
+        "credits": "Créditos · {{ remaining }}/{{ total }}",
+        "creditsHelp": "Perguntas que restam hoje",
+        "answering": "Respondendo com {{ count }} fontes",
+        "log": "Mensagens",
+        "you": "Você",
+        "agent": "Agente",
+        "placeholder": "Pergunte sobre {{ count }} fontes…",
+        "question": "Sua pergunta",
+        "send": "Enviar",
+        "hint": "Restam {{ count }} perguntas hoje.",
+        "keys": "Enter envia · Shift+Enter nova linha",
+        "thinking": "Buscando nas suas fontes…",
+        "emptyTitle": "Ainda não há mensagens",
+        "emptyBody": "Escolha fontes e faça sua primeira pergunta.",
+        "noSources": "Marque pelo menos uma fonte pronta para perguntar.",
+        "tooMany": "Você pode perguntar sobre até {{ max }} fontes próprias por vez.",
+        "quotaExceeded": "Você atingiu o limite de perguntas de hoje. Volte amanhã.",
+        "balanceExhausted": "Seu curso ficou sem créditos de IA. Peça mais ao seu docente.",
+        "balanceLink": "Ver meus créditos",
+        "unavailable": "O caderno não está disponível agora.",
+        "blocked": "Não podemos responder essa pergunta. Tente reformulá-la.",
+        "sourcesNotReady": "Alguma fonte escolhida não está mais disponível. Revise a lista e tente de novo.",
+        "failed": "Não conseguimos responder. Verifique sua conexão e tente de novo.",
+        "retry": "Tentar de novo",
+        "history": "Histórico ({{ count }})",
+        "rename": "Renomear conversa",
+        "queued": "Será enviada em alguns segundos.",
+        "undo": "Desfazer",
+        "profile": "Professor",
+        "clear": "Limpar chat",
+        "saveSummary": "Salvar como nota",
+        "summarySaved": "Salva nas suas fontes",
+        "cancel": "Cancelar pergunta",
+        "cancelled": "Você cancelou a pergunta. Ela não foi descontada da sua cota."
+      },
+      "add": {
+        "title": "Adicionar fonte",
+        "tabs": "Tipo de fonte",
+        "tabFile": "Arquivo",
+        "tabLink": "Link ou vídeo",
+        "pick": "Escolher arquivo",
+        "hint": "PDF, Word, PowerPoint, Excel, texto ou Markdown · até {{ mb }} MB",
+        "none": "Nenhum arquivo escolhido",
+        "link": "Endereço",
+        "linkHint": "Uma página pública ou um vídeo do YouTube com legendas.",
+        "linkInvalid": "Digite um endereço que comece com http:// ou https://.",
+        "name": "Nome (opcional)",
+        "labels": "Etiquetas",
+        "submit": "Enviar",
+        "submitting": "Enviando…",
+        "cancel": "Cancelar",
+        "note": "Verificamos tamanho e tipo antes de enviar. Se você já adicionou o mesmo conteúdo, mostramos o existente.",
+        "problem": {
+          "empty": "O arquivo está vazio.",
+          "tooLarge": "O arquivo tem mais de {{ mb }} MB. Tente dividi-lo ou comprimi-lo.",
+          "notAccepted": "Este tipo de arquivo não pode ser usado como fonte.",
+          "limitReached": "Você atingiu o máximo de fontes próprias."
+        },
+        "failure": {
+          "limitReached": "Você atingiu o máximo de fontes próprias. Apague uma para adicionar outra.",
+          "tooLarge": "O arquivo é grande demais.",
+          "notAccepted": "Este tipo de fonte não pode ser lido.",
+          "unavailable": "O caderno não está disponível agora.",
+          "failed": "Não conseguimos enviar a fonte. Verifique sua conexão e tente de novo."
+        }
+      },
+      "edit": {
+        "title": "Editar fonte",
+        "name": "Nome",
+        "labels": "Etiquetas",
+        "noLabels": "Você ainda não criou etiquetas.",
+        "newLabel": "Nova etiqueta",
+        "createLabel": "Criar",
+        "save": "Salvar",
+        "cancel": "Cancelar",
+        "failed": "Não conseguimos salvar as alterações. Tente de novo."
+      },
+      "confirm": {
+        "sourceTitle": "Apagar “{{ name }}”?",
+        "sourceMessage": "Tudo o que foi lido dela também é apagado. Isso não pode ser desfeito.",
+        "conversationTitle": "Apagar “{{ name }}”?",
+        "conversationMessage": "As mensagens dela também são apagadas. Isso não pode ser desfeito.",
+        "confirm": "Apagar",
+        "cancel": "Cancelar",
+        "clearTitle": "Limpar o chat?",
+        "clearMessage": "As mensagens desta conversa são excluídas. As perguntas usadas hoje não são devolvidas.",
+        "clearDefaultMessage": "Suas mensagens são excluídas, também as da bolha do agente. As perguntas usadas hoje não são devolvidas.",
+        "clearConfirm": "Limpar"
+      },
+      "history": {
+        "title": "Histórico",
+        "close": "Fechar histórico",
+        "search": "Buscar conversa",
+        "searchHint": "Busque pelo título…",
+        "defaultMeta": "Fixada · a de sempre",
+        "period": {
+          "today": "Hoje",
+          "week": "Últimos 7 dias",
+          "older": "Anteriores"
+        },
+        "options": "Opções de {{ name }}",
+        "rename": "Renomear",
+        "delete": "Excluir",
+        "empty": "Você ainda não tem outras conversas. Crie uma com «Nova».",
+        "noMatchTitle": "Sem resultados",
+        "noMatchBody": "Nenhuma conversa tem esse título."
+      },
+      "rename": {
+        "title": "Renomear conversa",
+        "name": "Título",
+        "save": "Salvar",
+        "cancel": "Cancelar",
+        "failed": "Não conseguimos renomear a conversa. Tente de novo."
+      },
+      "note": {
+        "title": "Escrever nota",
+        "editTitle": "Editar nota",
+        "loading": "Abrindo a nota…",
+        "name": "Título",
+        "noTitle": "Dê um título à nota.",
+        "content": "Texto",
+        "missing": "Faltam {{ count }} caracteres (mínimo {{ min }}).",
+        "plain": "É salva como texto Markdown (.md) e entra nas suas fontes quando termina de ser lida.",
+        "tooShort": "A nota precisa de pelo menos {{ min }} caracteres.",
+        "reread": "Se você mudar o texto ou o formato, a nota é lida de novo e não dá para perguntar sobre ela até ficar pronta.",
+        "cancel": "Cancelar",
+        "save": "Salvar",
+        "saving": "Salvando…",
+        "failure": {
+          "limitReached": "Você chegou ao máximo de fontes próprias. Exclua alguma para adicionar outra.",
+          "tooLarge": "A nota é longa demais.",
+          "notAccepted": "Não conseguimos usar esta nota: confira se tem texto suficiente e não repete outra fonte.",
+          "unavailable": "O caderno não está disponível agora.",
+          "failed": "Não conseguimos salvar a nota. Verifique sua conexão e tente de novo."
+        },
+        "subtitle": "Arquivo {{ format }} privado: só o seu caderno usa.",
+        "placeholder": "# Título\n\nEscreva seu resumo. Você pode usar **negrito**, listas e `código`.",
+        "write": "Escrever",
+        "preview": "Pré-visualização",
+        "emptyPreview": "Nada para pré-visualizar",
+        "count": "{used} de {max} caracteres",
+        "limit": "Limite de caracteres atingido",
+        "nearLimit": "Você está perto do limite de caracteres",
+        "tooLong": "A nota passa de {{ max }} caracteres."
+      },
+      "profile": {
+        "title": "Como o agente explica",
+        "close": "Fechar",
+        "loading": "Carregando o perfil…",
+        "loadError": "Não foi possível carregar o perfil.",
+        "save": "Salvar",
+        "saving": "Salvando…",
+        "source": {
+          "conversation": "Este perfil é desta conversa.",
+          "default": "Este é seu perfil padrão no curso.",
+          "system": "Você está usando o perfil do sistema."
+        },
+        "displayName": "Nome do professor",
+        "displayNameHint": "Opcional. Letras, números, espaços e . ' -",
+        "displayNameInvalid": "Use apenas letras, números, espaços e . ' -",
+        "tone": {
+          "label": "Tom",
+          "friendly": "Amigável",
+          "formal": "Formal",
+          "encouraging": "Motivador",
+          "direct": "Direto"
+        },
+        "teachingStyle": {
+          "label": "Forma de explicar",
+          "step_by_step": "Passo a passo",
+          "examples": "Com exemplos",
+          "analogies": "Com analogias",
+          "socratic": "Com perguntas (socrático)"
+        },
+        "depth": {
+          "label": "Profundidade",
+          "basic": "Básica",
+          "intermediate": "Intermediária",
+          "advanced": "Avançada"
+        },
+        "answerLength": {
+          "label": "Tamanho das respostas",
+          "brief": "Breves",
+          "normal": "Normais"
+        },
+        "instructions": "Indicações",
+        "instructionsHint": "Opcional. Como você prefere que ele explique; não mudam as regras do agente.",
+        "saveAsDefault": "Usar também como meu perfil padrão",
+        "resetConversation": "Voltar ao padrão",
+        "reset": "Voltar ao perfil do sistema"
       }
     }
   },
@@ -29191,6 +29581,7 @@
     },
     "audience": {
       "all": "Todos os alunos",
+      "hidden": "Nenhum aluno (oculto)",
       "someGroups": "Comissões: {{ count }}",
       "field": "Quem vê",
       "allLabel": "Todos os alunos do curso",
@@ -32627,6 +33018,11 @@
       },
       "previewFailedTitle": "Não foi possível concluir a validação",
       "previewMisplaced": "Não foi possível testar o rascunho porque há testes fora das pastas permitidas. Revise as pastas de testes da linguagem do desafio e teste o rascunho novamente.",
+      "previewSuiteSpansComponents": "Não foi possível testar o rascunho porque uma suíte de tests/grading.yml tem classes em mais de um componente. Mova essas classes ou divida a suíte em uma por componente e teste o rascunho novamente.",
+      "previewSuiteWithoutComponent": "Não foi possível testar o rascunho porque uma suíte de tests/grading.yml seleciona classes que não estão na pasta de nenhum componente. Mova-as para a pasta de testes ocultos do componente e teste o rascunho novamente.",
+      "previewSuiteInSupportComponent": "Não foi possível testar o rascunho porque uma suíte de tests/grading.yml tem as classes em um componente que não está selecionado para avaliação. Selecione esse componente ou mova as classes e teste o rascunho novamente.",
+      "hiddenTestsUnselected": "Há testes privados do componente {{component}}, que a avaliação não seleciona: selecione-o novamente ou remova esses testes e a suíte deles.",
+      "hiddenTestsUnselectedUnnamed": "Há testes privados de um componente que a avaliação não seleciona: selecione-o novamente ou remova esses testes e a suíte deles.",
       "previewInvalidVisibleOnly": "Só falham testes públicos: nenhum teste privado detecta o bug no rascunho. Adicione ou corrija um teste privado e valide novamente."
     },
     "refactoringBaseline": {

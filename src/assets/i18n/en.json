@@ -59,6 +59,14 @@
       "video": "Video",
       "text": "Text / HTML"
     },
+    "bulk": {
+      "resources": "Resources",
+      "label": "Apply settings",
+      "applyTo": "Apply settings to:",
+      "all": "All",
+      "selected": "Selected",
+      "applySelected": "Apply these settings to the selected ones"
+    },
     "errors": {
       "conflict": "Someone saved changes before you did. Check the resource and save again.",
       "loadFailed": "The resource could not be read. Try again.",
@@ -80,6 +88,8 @@
       "stepRequirements": "Complete the requirements to add.",
       "courseNotLoaded": "The course is not loaded yet. Try again in a moment.",
       "unknownReason": "no details",
+      "storageRefused": "the file storage refused the file (code {{ status }})",
+      "storageUnreachable": "the file storage could not be reached",
       "contentFailed": "The resource could not be uploaded: {{ reason }}. Check what you wrote and try again.",
       "nodeFailed": "The resource was uploaded, but it could not be added to the unit: {{ reason }}. Try again: it will not be uploaded twice.",
       "uploadFailed": "The file could not be uploaded: {{ reason }}. Pick it again.",
@@ -864,7 +874,15 @@
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections.",
       "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction.",
       "MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS": "We are still processing an operation with your bid. Try again in a few moments.",
-      "LLM_MODEL_NOT_ASSIGNED": "Your organization has no AI configured for this feature. Ask an administrator to add a provider key and choose a model."
+      "LLM_MODEL_NOT_ASSIGNED": "Your organization has no AI configured for this feature. Ask an administrator to add a provider key and choose a model.",
+      "LLM_NOTEBOOK_TURN_ALREADY_COMPLETED": "The question already had an answer and could not be cancelled.",
+      "LLM_NOTEBOOK_TURN_CANCELLED": "That question was cancelled. Send it again.",
+      "LLM_AGENT_GUARDRAIL_BLOCKED": "The name or the instructions cannot be used. Rewrite them without changing the agent's rules.",
+      "NOT_AN_EXIT_CLASS": "This class does not use an exit QR.",
+      "PASS_NOT_FOUND": "This pass does not belong to this class.",
+      "PAIRING_CODE_INVALID": "The code expired or was already used. Ask the professor for a new one.",
+      "SCANNER_NOT_ENABLED": "This phone is not enabled to scan passes.",
+      "SCANNER_NOT_FOUND": "That phone is no longer enabled."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -4827,6 +4845,8 @@
     "publication": {
       "invalidState": "The challenge cannot be published in its current state. Refresh the page to check its state.",
       "freezeRejected": "The challenge setup cannot be published yet: the practical service refused to freeze its content. Review the practical configuration and save again.",
+      "baselineNotReady": "The base run of the content is still in progress: wait a few seconds and try to publish again.",
+      "compositionNotPublishable": "The challenge composition cannot be published as it is. Review the components and the composition; if it is a Java challenge with a graded frontend created before the latest update, it has to be recreated.",
       "forbidden": "You do not have permission to publish this challenge.",
       "success": "\"{{ title }}\" was published successfully.",
       "incomplete": "To publish the challenge, complete the instructions and required content.",
@@ -12544,7 +12564,10 @@
       "versionUnsupported": "This screen is out of date with the platform. Reload the page and try again.",
       "versionRequired": "This screen is out of date with the platform. Reload the page and try again.",
       "functionRequired": "Say whether the JavaScript challenge runs as backend or frontend.",
-      "functionNotApplicable": "The execution function only applies to a standalone JavaScript challenge."
+      "functionNotApplicable": "The execution function only applies to a standalone JavaScript challenge.",
+      "stackUnavailable": "That stack is not available for this challenge type: pick another stack or remove it.",
+      "frontendNotSupported": "This challenge type does not accept a frontend: remove the frontend or change the type.",
+      "frontendUnavailable": "That frontend is not available right now: pick another one or remove it."
     },
     "blocks": {
       "STANDS_ALONE": "It is not combined with the chosen technology.",
@@ -15434,6 +15457,7 @@
             "reloadFailed": "Could not refresh the list: showing the last one that loaded.",
             "emptyTitle": "No errors",
             "emptyDescription": "No errors match these filters in the period.",
+            "emptySourceDescription": "{{ source }} has no errors matching these filters in the period.",
             "withoutDetailTitle": "Earlier errors without detail",
             "withoutDetail": "There are {{ count }} earlier errors of which only the number is known: they happened before the monitor kept the detail of each one.",
             "colFailedAt": "Date",
@@ -15467,6 +15491,7 @@
             "navLabel": "Event pages",
             "reloadFailed": "Could not refresh the list: showing the last one that loaded.",
             "emptyDescription": "No events match these filters in the period.",
+            "emptySourceDescription": "No events from {{ source }} match these filters in the period.",
             "colReceivedAt": "Received",
             "colSource": "Source",
             "colEventType": "Event",
@@ -15489,6 +15514,7 @@
           },
           "views": {
             "label": "Monitor views",
+            "ofSource": "from {{ source }}",
             "sources": "Sources",
             "failures": "Errors",
             "history": "Received events"
@@ -21623,6 +21649,7 @@
       "summary": "Summary",
       "myAttempts": "My attempts",
       "general": "General",
+      "myNotebook": "My notebook",
       "dashboard": "Summary",
       "teacherPanel": "Teacher panel",
       "chat": "Chat",
@@ -23235,6 +23262,12 @@
           "labelHint": "For example, “Before the break” or “After the break”.",
           "continue": "Use the existing one",
           "createAnother": "Create class"
+        },
+        "qrExit": {
+          "title": "Exit QR",
+          "body": "Each student shows their pass from the app. You or your assistants scan it at the door, and only then they are present.",
+          "action": "Start class with exit QR",
+          "opening": "Opening class…"
         }
       },
       "observation": {
@@ -23567,7 +23600,106 @@
         "expiredBody": "Scan the QR on the projector again.",
         "errorTitle": "We could not register your attendance"
       },
-      "description": "Record and review the course attendance."
+      "description": "Record and review the course attendance.",
+      "exit": {
+        "tabPanel": "Professor panel",
+        "tabProjector": "Projector view",
+        "close": "Close class",
+        "reopen": "Reopen class",
+        "closedToast": "Class closed",
+        "reopenedToast": "Class reopened",
+        "closeConfirm": {
+          "title": "Close the class?",
+          "body": "Students will no longer get their pass and the phones will stop setting attendance until you reopen it.",
+          "confirm": "Close class"
+        },
+        "loadErrorTitle": "We could not open the class",
+        "loadErrorBody": "Go back to the attendance start and try again.",
+        "progress": {
+          "title": "Exit",
+          "issued": "With a pass",
+          "redeemed": "Left",
+          "pendingTitle": "Not through the exit yet ({{ count }})",
+          "noPendingTitle": "Nobody is waiting to leave",
+          "noPendingBody": "When a student asks for their pass, they show up here until it is scanned.",
+          "loadError": "The exit could not be refreshed. It is tried again in a few seconds."
+        },
+        "scanners": {
+          "title": "Phones that scan",
+          "hint": "You and your assistants can scan the passes from a phone. Enable one per person.",
+          "enable": "Enable a phone",
+          "enabling": "Creating code…",
+          "useThisDevice": "Scan with this device",
+          "codeTitle": "Scan it with the phone you are enabling",
+          "codeWarning": "Don't project it: it works for one phone only.",
+          "codeAlt": "Code that enables a phone",
+          "expiresIn": "Expires in {{ seconds }} s",
+          "phone": "Phone {{ number }}",
+          "statuses": {
+            "PENDING": "Waiting to be scanned",
+            "ENABLED": "Enabled",
+            "EXPIRED": "Expired unused",
+            "REVOKED": "Removed"
+          },
+          "remove": "Remove",
+          "removedToast": "Phone {{ number }} removed",
+          "empty": "You have not enabled any phone yet.",
+          "closedNotice": "Reopen the class to enable phones.",
+          "loadError": "The phones could not be refreshed. They are tried again in a few seconds."
+        },
+        "projector": {
+          "title": "Scan to see your exit pass",
+          "body": "Open it with your app account and show the pass to the professor when you leave.",
+          "codeAlt": "Code to see the exit pass",
+          "issued": "with a pass",
+          "redeemed": "left",
+          "closedTitle": "The class is closed",
+          "closedBody": "Reopen it so students can ask for their pass again."
+        },
+        "manualMark": "Mark by hand",
+        "manualHint": "Someone has no phone or it ran out of battery? Mark them with «Mark by hand», before or after closing the class."
+      },
+      "exitPass": {
+        "title": "Your exit pass",
+        "loginBody": "Sign in to see your exit pass.",
+        "login": "Sign in",
+        "body": "Show it to the professor or an assistant when you leave the classroom.",
+        "codeAlt": "Exit pass of {{ name }}",
+        "keepOpen": "Keep this screen open: once it is scanned you will see your attendance registered.",
+        "registered": "Attendance registered",
+        "closedBody": "The class is closed: if nobody scanned you, talk to the professor.",
+        "errorTitle": "We could not show your pass",
+        "missingOrganization": "We could not tell which institution this class belongs to. Scan the code again."
+      },
+      "scanner": {
+        "title": "Scan exit passes",
+        "phoneLine": "Phone {{ number }} · {{ classLine }}",
+        "notEnabledTitle": "This phone is not enabled",
+        "notEnabledBody": "Ask the professor to show you the code on their computer and scan it with the camera.",
+        "startCamera": "Open the camera",
+        "stopCamera": "Pause the camera",
+        "cameraHint": "Point at the pass the student shows you.",
+        "unsupported": "This browser cannot read codes here. Scan each pass with the phone camera: it will open on this same screen.",
+        "cameraDenied": "We could not use the camera. Check the browser permissions or scan with the phone camera.",
+        "notAPass": "That code is not an exit pass.",
+        "checkPerson": "Check this is the person in front of you.",
+        "studentNumber": "Student number {{ number }}",
+        "redeem": "Set present",
+        "redeeming": "Registering…",
+        "cancel": "Cancel",
+        "registered": "{{ name }} is present",
+        "next": "Scan the next one",
+        "closedTitle": "The class is closed",
+        "closedBody": "The professor has to reopen it to keep taking the exit.",
+        "errorTitle": "We could not read the pass",
+        "unknownStudent": "Student without a name",
+        "errors": {
+          "ATTENDANCE_ALREADY_SET": "This student already has another status in the class. The professor can change it from the list.",
+          "CLASS_CLOSED": "The class is closed. The professor has to reopen it to continue.",
+          "NOT_IN_ROSTER": "The student is no longer enabled in this course."
+        },
+        "otherClass": "That pass belongs to another class."
+      }
     },
     "harbor": {
       "title": "Archipelago harbor",
@@ -26089,6 +26221,264 @@
         "NOT_VISIBLE_TO_OWNER": "The provider may store what it receives, but does not show it to the key owner.",
         "OWNER_VISIBLE_POSSIBLE": "The provider may store what it receives and show it to whoever manages the key account.",
         "UNKNOWN": "It is not known how the provider retains what it receives."
+      }
+    },
+    "notebook": {
+      "pageTitle": "My notebook",
+      "title": "Notebook of {{ course }}",
+      "legend": "Chat only with the sources you choose.",
+      "unavailable": "The notebook is not available in this course.",
+      "loadError": "We could not load your notebook. Try again.",
+      "reload": "Try again",
+      "sources": {
+        "title": "Sources",
+        "region": "Notebook sources",
+        "add": "Add",
+        "addAria": "Add an own source",
+        "selectAll": "Select all",
+        "noUnit": "No unit",
+        "course": "Course",
+        "own": "My sources",
+        "ownProgress": "Own sources",
+        "ownEmpty": "You have not added sources yet. Upload a file or paste a link.",
+        "limit": "You reached the maximum of {{ max }} own sources. Delete one to add another.",
+        "loading": "Loading sources…",
+        "none": "This course has no material yet.",
+        "filter": "Filter by label",
+        "allLabels": "All",
+        "options": "Options for {{ name }}",
+        "edit": "Rename and labels",
+        "retry": "Try again",
+        "delete": "Delete",
+        "kind": {
+          "file": "File",
+          "link": "Link",
+          "video": "Video",
+          "other": "Other",
+          "note": "Note"
+        },
+        "state": {
+          "queued": "Queued",
+          "running": "Processing",
+          "ready": "Ready",
+          "failed": "Failed"
+        },
+        "notReady": "You can tick it once it is ready.",
+        "opError": "We could not complete the action on the source. Try again.",
+        "note": "Note",
+        "noteAria": "Write a note as an own source",
+        "editNote": "Open note",
+        "view": "View material",
+        "tabs": {
+          "course": "Course · {{ used }}/{{ total }}",
+          "own": "Mine · {{ used }}/{{ total }}"
+        },
+        "inUse": "Asking about {{ used }} of {{ total }} sources",
+        "unitInUse": "{{ used }} of {{ total }} in use",
+        "wholeUnit": "The whole unit"
+      },
+      "drawer": {
+        "open": "Sources ({{ selected }}/{{ total }})",
+        "title": "Sources",
+        "close": "Close the sources"
+      },
+      "chat": {
+        "region": "Notebook chat",
+        "default": "Default conversation",
+        "new": "New",
+        "newTitle": "New conversation",
+        "delete": "Delete conversation",
+        "conversationError": "We could not update the conversations. Try again.",
+        "credits": "Credits · {{ remaining }}/{{ total }}",
+        "creditsHelp": "Questions you have left today",
+        "answering": "Answering with {{ count }} sources",
+        "log": "Messages",
+        "you": "You",
+        "agent": "Agent",
+        "placeholder": "Ask about {{ count }} sources…",
+        "question": "Your question",
+        "send": "Send",
+        "hint": "You have {{ count }} questions left today.",
+        "keys": "Enter sends · Shift+Enter new line",
+        "thinking": "Searching your sources…",
+        "emptyTitle": "No messages yet",
+        "emptyBody": "Choose sources and ask your first question.",
+        "noSources": "Tick at least one ready source to ask.",
+        "tooMany": "You can ask about up to {{ max }} own sources at a time.",
+        "quotaExceeded": "You reached today's question limit. Come back tomorrow.",
+        "balanceExhausted": "Your course ran out of AI credits. Ask your teacher for more.",
+        "balanceLink": "See my credits",
+        "unavailable": "The notebook is not available right now.",
+        "blocked": "We cannot answer that question. Try rewording it.",
+        "sourcesNotReady": "A chosen source is no longer available. Check the list and try again.",
+        "failed": "We could not answer. Check your connection and try again.",
+        "retry": "Try again",
+        "history": "History ({{ count }})",
+        "rename": "Rename conversation",
+        "queued": "Sending in a few seconds.",
+        "undo": "Undo",
+        "profile": "Tutor",
+        "clear": "Clear chat",
+        "saveSummary": "Save as a note",
+        "summarySaved": "Saved in your sources",
+        "cancel": "Cancel question",
+        "cancelled": "You cancelled the question. It was not taken from your quota."
+      },
+      "add": {
+        "title": "Add source",
+        "tabs": "Kind of source",
+        "tabFile": "File",
+        "tabLink": "Link or video",
+        "pick": "Choose file",
+        "hint": "PDF, Word, PowerPoint, Excel, text or Markdown · up to {{ mb }} MB",
+        "none": "No file chosen",
+        "link": "Address",
+        "linkHint": "A public page or a YouTube video with subtitles.",
+        "linkInvalid": "Type an address that starts with http:// or https://.",
+        "name": "Name (optional)",
+        "labels": "Labels",
+        "submit": "Upload",
+        "submitting": "Uploading…",
+        "cancel": "Cancel",
+        "note": "We check size and type before uploading. If you already added the same content, we show the existing one.",
+        "problem": {
+          "empty": "The file is empty.",
+          "tooLarge": "The file is over {{ mb }} MB. Try splitting or compressing it.",
+          "notAccepted": "This kind of file cannot be used as a source.",
+          "limitReached": "You reached the maximum of own sources."
+        },
+        "failure": {
+          "limitReached": "You reached the maximum of own sources. Delete one to add another.",
+          "tooLarge": "The file is too large.",
+          "notAccepted": "This kind of source cannot be read.",
+          "unavailable": "The notebook is not available right now.",
+          "failed": "We could not upload the source. Check your connection and try again."
+        }
+      },
+      "edit": {
+        "title": "Edit source",
+        "name": "Name",
+        "labels": "Labels",
+        "noLabels": "You have not created labels yet.",
+        "newLabel": "New label",
+        "createLabel": "Create",
+        "save": "Save",
+        "cancel": "Cancel",
+        "failed": "We could not save the changes. Try again."
+      },
+      "confirm": {
+        "sourceTitle": "Delete “{{ name }}”?",
+        "sourceMessage": "Everything read from it is deleted too. This cannot be undone.",
+        "conversationTitle": "Delete “{{ name }}”?",
+        "conversationMessage": "Its messages are deleted too. This cannot be undone.",
+        "confirm": "Delete",
+        "cancel": "Cancel",
+        "clearTitle": "Clear the chat?",
+        "clearMessage": "The messages of this conversation are deleted. Questions used today are not given back.",
+        "clearDefaultMessage": "Its messages are deleted, also those of the agent bubble. Questions used today are not given back.",
+        "clearConfirm": "Clear"
+      },
+      "history": {
+        "title": "History",
+        "close": "Close history",
+        "search": "Search conversation",
+        "searchHint": "Search by title…",
+        "defaultMeta": "Pinned · the usual one",
+        "period": {
+          "today": "Today",
+          "week": "Last 7 days",
+          "older": "Earlier"
+        },
+        "options": "Options for {{ name }}",
+        "rename": "Rename",
+        "delete": "Delete",
+        "empty": "You have no other conversations yet. Start one with \"New\".",
+        "noMatchTitle": "No results",
+        "noMatchBody": "No conversation has that title."
+      },
+      "rename": {
+        "title": "Rename conversation",
+        "name": "Title",
+        "save": "Save",
+        "cancel": "Cancel",
+        "failed": "We could not rename the conversation. Try again."
+      },
+      "note": {
+        "title": "Write a note",
+        "editTitle": "Edit note",
+        "loading": "Opening the note…",
+        "name": "Title",
+        "noTitle": "Give the note a title.",
+        "content": "Text",
+        "missing": "{{ count }} characters to go (at least {{ min }}).",
+        "plain": "It is saved as a Markdown text (.md) and joins your sources once it has been read.",
+        "tooShort": "The note needs at least {{ min }} characters.",
+        "reread": "If you change the text or the format, the note is read again and cannot be asked about until it is ready.",
+        "cancel": "Cancel",
+        "save": "Save",
+        "saving": "Saving…",
+        "failure": {
+          "limitReached": "You reached the most own sources. Delete one to add another.",
+          "tooLarge": "The note is too long.",
+          "notAccepted": "We could not use this note: check it has enough text and does not repeat another source.",
+          "unavailable": "The notebook is not available now.",
+          "failed": "We could not save the note. Check your connection and try again."
+        },
+        "subtitle": "Private {{ format }} file: only your notebook uses it.",
+        "placeholder": "# Title\n\nWrite your summary. You can use **bold**, lists and `code`.",
+        "write": "Write",
+        "preview": "Preview",
+        "emptyPreview": "Nothing to preview",
+        "count": "{used} of {max} characters",
+        "limit": "Character limit reached",
+        "nearLimit": "You are close to the character limit",
+        "tooLong": "The note is longer than {{ max }} characters."
+      },
+      "profile": {
+        "title": "How the agent explains",
+        "close": "Close",
+        "loading": "Loading the profile…",
+        "loadError": "We could not load the profile.",
+        "save": "Save",
+        "saving": "Saving…",
+        "source": {
+          "conversation": "This profile belongs to this conversation.",
+          "default": "This is your default profile in the course.",
+          "system": "You are using the system profile."
+        },
+        "displayName": "Tutor name",
+        "displayNameHint": "Optional. Letters, numbers, spaces and . ' -",
+        "displayNameInvalid": "Use only letters, numbers, spaces and . ' -",
+        "tone": {
+          "label": "Tone",
+          "friendly": "Friendly",
+          "formal": "Formal",
+          "encouraging": "Encouraging",
+          "direct": "Direct"
+        },
+        "teachingStyle": {
+          "label": "Teaching style",
+          "step_by_step": "Step by step",
+          "examples": "With examples",
+          "analogies": "With analogies",
+          "socratic": "With questions (Socratic)"
+        },
+        "depth": {
+          "label": "Depth",
+          "basic": "Basic",
+          "intermediate": "Intermediate",
+          "advanced": "Advanced"
+        },
+        "answerLength": {
+          "label": "Answer length",
+          "brief": "Brief",
+          "normal": "Normal"
+        },
+        "instructions": "Instructions",
+        "instructionsHint": "Optional. How you prefer it to explain; they do not change the agent's rules.",
+        "saveAsDefault": "Also use it as my default profile",
+        "resetConversation": "Back to default",
+        "reset": "Back to the system profile"
       }
     }
   },
@@ -32456,6 +32846,11 @@
       "previewLocalUnsupported": "Local execution does not support complete drafts with tests/grading.yml. Use an environment connected to Sandbox to preview them. Nothing was saved.",
       "previewCompilationFailed": "The challenge code or tests do not compile. Fix them and test the draft again.",
       "previewMisplaced": "The draft could not be tested because some tests are outside the supported folders. Review the test folders for the challenge language and test the draft again.",
+      "previewSuiteSpansComponents": "The draft could not be tested because a suite in tests/grading.yml has classes in more than one component. Move those classes or split the suite into one per component, then test the draft again.",
+      "previewSuiteWithoutComponent": "The draft could not be tested because a suite in tests/grading.yml selects classes that are not inside any component folder. Move them into the component hidden-tests folder and test the draft again.",
+      "previewSuiteInSupportComponent": "The draft could not be tested because a suite in tests/grading.yml has its classes in a component that is not selected for evaluation. Select that component or move the classes, then test the draft again.",
+      "hiddenTestsUnselected": "There are private tests of the {{component}} component, which the evaluation does not select: select it again or remove those tests and their suite.",
+      "hiddenTestsUnselectedUnnamed": "There are private tests of a component that the evaluation does not select: select it again or remove those tests and their suite.",
       "previewNoPrivateTests": "No private test ran. Check their selection in tests/grading.yml and validate again.",
       "previewFailed": "The test preview could not be run.",
       "markFailing": "✗ Detects the bug",
