@@ -59,6 +59,13 @@
       "video": "Vídeo",
       "text": "Texto / HTML"
     },
+    "bulk": {
+      "label": "Aplicar configuração",
+      "applyTo": "Aplicar configuração a:",
+      "all": "Todos",
+      "selected": "Selecionados",
+      "applySelected": "Aplicar esta configuração aos selecionados"
+    },
     "errors": {
       "conflict": "Alguém salvou alterações antes de você. Revise o recurso e salve de novo.",
       "loadFailed": "Não foi possível ler o recurso. Tente de novo.",

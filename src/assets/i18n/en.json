@@ -59,6 +59,13 @@
       "video": "Video",
       "text": "Text / HTML"
     },
+    "bulk": {
+      "label": "Apply settings",
+      "applyTo": "Apply settings to:",
+      "all": "All",
+      "selected": "Selected",
+      "applySelected": "Apply these settings to the selected ones"
+    },
     "errors": {
       "conflict": "Someone saved changes before you did. Check the resource and save again.",
       "loadFailed": "The resource could not be read. Try again.",
