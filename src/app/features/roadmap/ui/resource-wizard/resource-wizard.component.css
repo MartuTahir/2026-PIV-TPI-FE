@@ -68,6 +68,87 @@
   background: var(--color-line);
 }
 
+.resource-settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-2);
+}
+
+.bulk-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+.bulk-toolbar generic-button.selected {
+  background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+  color: var(--accent-primary);
+}
+
+.resource-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  transition:
+    background-color 180ms ease,
+    transform 180ms ease;
+}
+
+.resource-settings-row.active {
+  background: color-mix(in srgb, var(--accent-primary) 9%, transparent);
+  transform: translateX(2px);
+}
+
+.inline-options {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.inline-options generic-button.selected {
+  background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+  color: var(--accent-primary);
+}
+
+.datebox,
+.picker {
+  animation: resource-panel-in 180ms ease-out;
+}
+
+@keyframes resource-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .resource-settings-row,
+  .datebox,
+  .picker {
+    transition: none;
+    animation: none;
+  }
+}
+
 .err {
   margin: var(--space-1) 0 0;
   color: var(--accent-danger);
