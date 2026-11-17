@@ -41,7 +41,7 @@ import { MarkContentReadComponent } from '../mark-content-read/mark-content-read
           <h1 id="html-page-view-title" class="title">{{ current.title }}</h1>
           <app-mark-content-read [courseCohortId]="cohortId()" [contentId]="current.id" />
         </header>
-        <app-html-page-frame [document]="page.value()" [label]="current.title" />
+        <app-html-page-frame [document]="page.value()" [label]="current.title" bare />
       } @else if (failed()) {
         <h1 id="html-page-view-title" class="tpi-sr-only">
           {{ 'courses.htmlPage.viewTitle' | t }}
@@ -65,12 +65,15 @@ import { MarkContentReadComponent } from '../mark-content-read/mark-content-read
     </section>
   `,
   styles: `
+    /* The page reads in a centered column of 720 px; the course header above stays full width. */
     .page,
     .loading {
       display: flex;
       flex-direction: column;
       gap: var(--space-4);
       min-width: 0;
+      max-inline-size: 45rem;
+      margin-inline: auto;
     }
 
     .header {
@@ -79,6 +82,8 @@ import { MarkContentReadComponent } from '../mark-content-read/mark-content-read
       align-items: center;
       justify-content: space-between;
       gap: var(--space-3);
+      padding-block-end: var(--space-4);
+      border-block-end: var(--border-width) solid var(--tpi-border);
     }
 
     .title {
