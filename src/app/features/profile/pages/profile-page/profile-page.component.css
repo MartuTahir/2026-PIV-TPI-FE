@@ -118,33 +118,48 @@
   color: var(--tpi-text-secondary);
 }
 
-/* Appearance: modes in a quiet box, as in the mock. */
+/* Appearance: card title and lead in the small size of the design, then the modes and the colour
+   under a rule each. */
+.appearance {
+  gap: var(--space-4);
+}
+
+.appearance h2 {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.appearance .lead {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 .modes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: var(--space-3) var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface-alt);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4) var(--space-7);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--tpi-border);
 }
 
 .mode {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .mode-label {
   font-size: var(--fs-micro);
-  font-weight: 700;
-  color: var(--text-muted);
+  font-weight: 500;
+  color: var(--tpi-text-secondary);
 }
 
-app-accent-picker {
-  margin-top: var(--space-3);
+.appearance .accent {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--tpi-border);
 }
 
 /* Notification switches side by side across the card; they stack when there is no room. */
@@ -152,6 +167,12 @@ app-accent-picker {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: var(--space-3) var(--space-5);
+}
+
+.mode .switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
 }
 
 /* Security: cards sit side by side in rows that wrap as the width shrinks. */

@@ -202,7 +202,7 @@
 
         @case ('appearance') {
           <generic-card>
-            <section class="panel" aria-labelledby="profile-appearance-title">
+            <section class="panel appearance" aria-labelledby="profile-appearance-title">
               <h2 id="profile-appearance-title">{{ 'profile.appearance.title' | t }}</h2>
               <p class="lead">{{ 'profile.appearance.lead' | t }}</p>
 
@@ -232,25 +232,26 @@
                   <app-language-switcher />
                 </div>
                 <div class="mode">
-                  <div class="switch-row">
-                    <generic-switch
-                      data-testid="colorblind-switch"
-                      [label]="'profile.appearance.colorblind' | t"
-                      [checked]="colorblind()"
-                      (checkedChange)="setColorblind($event)"
-                    />
-                    <app-help-hint [topic]="help.colorblind" />
-                  </div>
-                </div>
-                <div class="mode">
-                  <div class="switch-row">
-                    <generic-switch
-                      data-testid="dyslexia-switch"
-                      [label]="'profile.appearance.dyslexia' | t"
-                      [checked]="dyslexia()"
-                      (checkedChange)="setDyslexia($event)"
-                    />
-                    <app-help-hint [topic]="help.dyslexia" />
+                  <span class="mode-label">{{ 'profile.appearance.accessibility' | t }}</span>
+                  <div class="switches">
+                    <div class="switch-row">
+                      <generic-switch
+                        data-testid="colorblind-switch"
+                        [label]="'profile.appearance.colorblind' | t"
+                        [checked]="colorblind()"
+                        (checkedChange)="setColorblind($event)"
+                      />
+                      <app-help-hint [topic]="help.colorblind" />
+                    </div>
+                    <div class="switch-row">
+                      <generic-switch
+                        data-testid="dyslexia-switch"
+                        [label]="'profile.appearance.dyslexia' | t"
+                        [checked]="dyslexia()"
+                        (checkedChange)="setDyslexia($event)"
+                      />
+                      <app-help-hint [topic]="help.dyslexia" />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -266,6 +267,7 @@
                 </generic-callout>
               }
               <app-accent-picker
+                class="accent"
                 [value]="accent()"
                 [theme]="theme()"
                 (previewColor)="previewAccent($event)"
