@@ -173,7 +173,8 @@
           @if (boostSubtotal(); as subtotal) {
             <span
               class="row-subtotal num"
-              [class.is-xp]="!boostsLocked()"
+              [class.is-xp]="!boostsLocked() && !modifiersNetNegative()"
+              [class.is-danger]="!boostsLocked() && modifiersNetNegative()"
               [attr.aria-label]="
                 boostsLocked() ? ('practicalReview.outcome.boosts.notAppliedLabel' | t) : null
               "
@@ -233,7 +234,9 @@
                     <span class="boost-copy">
                       <span class="boost-name">{{ adjustment.label }}</span>
                     </span>
-                    <strong class="boost-xp num">{{ adjustment.xpText }} XP</strong>
+                    <strong class="boost-xp num" [class.is-danger]="adjustment.xp < 0">
+                      {{ adjustment.xpText }} XP
+                    </strong>
                   </li>
                 }
               </ul>

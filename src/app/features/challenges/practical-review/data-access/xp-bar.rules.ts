@@ -46,6 +46,13 @@ export function formatOutcomeXp(regional: RegionalFormatService, value: number):
   return regional.number(value, '1.0-2');
 }
 
+export function formatSignedOutcomeXp(regional: RegionalFormatService, value: number): string {
+  const formatted = formatOutcomeXp(regional, Math.abs(value));
+  if (value > 0) return `+${formatted}`;
+  if (value < 0) return `−${formatted}`;
+  return formatted;
+}
+
 function t(i18n: I18nPort, tail: string, params?: I18nParams): string {
   return i18n.t(`${KEY}.${tail}`, params);
 }
@@ -235,18 +242,16 @@ export function buildOutcomeXpBar(params: {
   const unmatchedRows = (rows ?? []).filter(
     item => item.xpAwarded !== 0 && !matchedIds.has(item.rowId),
   );
-  const hasNegative =
-    (rows ?? []).some(item => item.xpAwarded < 0) ||
-    otherModifiers.some(modifier => modifier.bonusXp < 0);
+  const hasNegativeRow = (rows ?? []).some(item => item.xpAwarded < 0);
 
   const boostsSum = boosts.reduce((sum, boost) => sum + boost.xp, 0);
+  const adjustmentsSum = otherModifiers.reduce((sum, modifier) => sum + modifier.bonusXp, 0);
   const exactBarMatch =
     criteriaXp !== null &&
     awardedExperience !== null &&
     unmatchedRows.length === 0 &&
-    !hasNegative &&
-    otherModifiers.length === 0 &&
-    Math.abs(criteriaXp + boostsSum - awardedExperience) <= 0.015;
+    !hasNegativeRow &&
+    Math.abs(criteriaXp + boostsSum + adjustmentsSum - awardedExperience) <= 0.015;
 
   const namers = rowNamers(i18n);
   const segments: XpBarSegment[] = [];
@@ -298,6 +303,14 @@ export function buildOutcomeXpBar(params: {
         xpText: `+${formatOutcomeXp(regional, sum)}`,
       });
     }
+    if (adjustmentsSum !== 0) {
+      groups.push({
+        key: 'adjustments',
+        label: t(i18n, 'bar.adjustments'),
+        xp: adjustmentsSum,
+        xpText: formatSignedOutcomeXp(regional, adjustmentsSum),
+      });
+    }
   }
 
   const hasValidMax =
@@ -314,6 +327,11 @@ export function buildOutcomeXpBar(params: {
   const parts = segments.map(
     segment => `${segment.name}: ${segment.striped ? '+' : ''}${segment.xpText} XP`,
   );
+  if (segments.length > 0 && adjustmentsSum !== 0) {
+    parts.push(
+      `${t(i18n, 'bar.adjustments')}: ${formatSignedOutcomeXp(regional, adjustmentsSum)} XP`,
+    );
+  }
   if (awardedExperience !== null) {
     parts.push(
       hasValidMax

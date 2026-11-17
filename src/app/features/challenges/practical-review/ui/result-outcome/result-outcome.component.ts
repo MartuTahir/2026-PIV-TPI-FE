@@ -36,7 +36,7 @@ import {
   isStreakBonus,
   isStreakBoost,
 } from '../../data-access/attempt-feedback.models';
-import { buildOutcomeXpBar } from '../../data-access/xp-bar.rules';
+import { buildOutcomeXpBar, formatSignedOutcomeXp } from '../../data-access/xp-bar.rules';
 import { ResultBreakdownComponent } from '../result-breakdown/result-breakdown.component';
 import { XpBarComponent, XpBarTarget } from '../xp-bar/xp-bar.component';
 
@@ -283,7 +283,9 @@ export class ResultOutcomeComponent {
     ),
   );
 
-  readonly boostsLocked = computed(() => this.failed() && this.boosts().length === 0);
+  readonly boostsLocked = computed(
+    () => this.failed() && this.boosts().length === 0 && this.adjustmentLines().length === 0,
+  );
 
   readonly adjustmentLines = computed<AdjustmentView[]>(() => {
     this.i18n.lang();
@@ -295,16 +297,28 @@ export class ResultOutcomeComponent {
     }));
   });
 
+  readonly modifiersNetNegative = computed(() => {
+    const boostsXp = this.boosts().reduce((sum, boost) => sum + boost.xp, 0);
+    const adjustmentsXp = this.adjustmentLines().reduce((sum, item) => sum + item.xp, 0);
+    return boostsXp + adjustmentsXp < 0;
+  });
+
   readonly boostSubtotal = computed(() => {
     const boosts = this.boosts();
-    if (boosts.length === 0) return this.failed() ? '—' : null;
-    const total = boosts.reduce((sum, boost) => sum + boost.xp, 0);
-    return total > 0 ? `+${this.formatXp(total)} XP` : null;
+    const adjustments = this.adjustmentLines();
+    if (boosts.length === 0 && adjustments.length === 0) return this.failed() ? '—' : null;
+    const boostsXp = boosts.reduce((sum, boost) => sum + boost.xp, 0);
+    const adjustmentsXp = adjustments.reduce((sum, item) => sum + item.xp, 0);
+    const net = boostsXp + adjustmentsXp;
+    if (net === 0) {
+      return adjustments.length > 0 ? `${this.formatXp(0)} XP` : null;
+    }
+    return `${this.signedXp(net)} XP`;
   });
 
   readonly boostsSummary = computed(() => {
     this.i18n.lang();
-    const count = this.boosts().length;
+    const count = this.boosts().length + this.adjustmentLines().length;
     if (count > 0) {
       return this.t(count === 1 ? 'boosts.activeOne' : 'boosts.activeMany', {
         count: this.regional.number(count, '1.0-0'),
@@ -326,16 +340,37 @@ export class ResultOutcomeComponent {
     const total = this.awardedExperience();
     if (criteria === null || total === null) return null;
     const boosts = this.boosts().reduce((sum, boost) => sum + boost.xp, 0);
-    if (boosts === 0) {
+    const adjustments = this.adjustmentLines().reduce((sum, item) => sum + item.xp, 0);
+    const adjSign = adjustments < 0 ? '−' : '+';
+    const adjAbs = this.formatXp(Math.abs(adjustments));
+    const totalText = this.formatXp(total);
+    if (boosts === 0 && adjustments === 0) {
       return this.t('boosts.formulaNoBoosts', {
         criteria: this.formatXp(criteria),
-        total: this.formatXp(total),
+        total: totalText,
       });
     }
-    return this.t('boosts.formula', {
+    if (boosts === 0) {
+      return this.t('boosts.formulaAdjustment', {
+        criteria: this.formatXp(criteria),
+        sign: adjSign,
+        adjustments: adjAbs,
+        total: totalText,
+      });
+    }
+    if (adjustments === 0) {
+      return this.t('boosts.formula', {
+        criteria: this.formatXp(criteria),
+        boosts: this.formatXp(boosts),
+        total: totalText,
+      });
+    }
+    return this.t('boosts.formulaBoostsAdjustment', {
       criteria: this.formatXp(criteria),
       boosts: this.formatXp(boosts),
-      total: this.formatXp(total),
+      sign: adjSign,
+      adjustments: adjAbs,
+      total: totalText,
     });
   });
 
@@ -369,6 +404,18 @@ export class ResultOutcomeComponent {
         });
       case 'CAP':
         return this.i18n.t('practicalReview.resultSummary.capAdjustment', { delta });
+      case 'RETRY_PENALTY': {
+        const occurrences = modifier.occurrences;
+        const penaltyPercent = modifier.penaltyPercent;
+        if (typeof occurrences === 'number' && typeof penaltyPercent === 'number') {
+          return this.t('boosts.retryPenalty', {
+            count: count(occurrences),
+            unit: this.t(occurrences === 1 ? 'boosts.retryOne' : 'boosts.retryOther'),
+            percent: this.regional.number(penaltyPercent, '1.0-2'),
+          });
+        }
+        return this.t('boosts.retryPenaltySimple');
+      }
       case 'DAILY_GOAL':
         return this.i18n.t('practicalReview.resultSummary.dailyGoalBonus', {
           count: count(modifier.streakLength),
@@ -393,8 +440,7 @@ export class ResultOutcomeComponent {
   }
 
   private signedXp(value: number): string {
-    const formatted = this.formatXp(value);
-    return value > 0 ? `+${formatted}` : formatted;
+    return formatSignedOutcomeXp(this.regional, value);
   }
 
   private experienceRow(row: BreakdownRow): number | null {

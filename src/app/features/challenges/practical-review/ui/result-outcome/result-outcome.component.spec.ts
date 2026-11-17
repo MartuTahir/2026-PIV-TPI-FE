@@ -169,7 +169,7 @@ describe('ResultOutcomeComponent', () => {
     }).componentInstance;
 
     expect(component.criteriaSubtotal()).toBeNull();
-    expect(component.boostsSummary()).toBe('No se utilizaron ítems');
+    expect(component.boostsSummary()).toBe('Sin modificadores');
     expect(component.segments()).toEqual([]);
   });
 
@@ -200,7 +200,7 @@ describe('ResultOutcomeComponent', () => {
 
     expect(component.segments()).toHaveLength(3);
     expect(component.barGroups().map(g => `${g.label}:${g.xpText}`)).toEqual(['Criterios:60']);
-    expect(component.boostsSummary()).toBe('No se utilizaron ítems');
+    expect(component.boostsSummary()).toBe('Sin modificadores');
     expect(component.rewardFormula()).toBe('60 XP de criterios = 60 XP');
     const segments = (fixture.nativeElement as HTMLElement).querySelectorAll('.segment');
     expect(segments).toHaveLength(3);
@@ -365,7 +365,7 @@ describe('ResultOutcomeComponent', () => {
     expect(component.boostSubtotal()).toBe('—');
   });
 
-  it('handles signed modifiers (AI_ADJUSTMENT, CAP) and breakdown disagreement honestly', () => {
+  it('handles signed modifiers (AI_ADJUSTMENT, CAP) in the bar and formula when totals match', () => {
     const fixture = render({
       experience: 75,
       experienceBreakdown: {
@@ -383,14 +383,21 @@ describe('ResultOutcomeComponent', () => {
     });
     const component = fixture.componentInstance;
 
-    expect(component.exactBarMatch()).toBe(false);
-    expect(component.segments()).toEqual([]);
-    expect(component.rewardFormula()).toBeNull();
-    expect(component.rewardDiscrepancy()).toContain('75 XP');
+    expect(component.exactBarMatch()).toBe(true);
+    expect(component.segments()).toHaveLength(3);
+    expect(component.barGroups().map(g => `${g.label}:${g.xpText}`)).toEqual([
+      'Criterios:60',
+      'Boosts:+30',
+      'Ajustes:−15',
+    ]);
+    expect(component.rewardFormula()).toBe(
+      '60 XP de criterios + 30 XP de ítems − 15 XP de ajustes = 75 XP',
+    );
+    expect(component.rewardDiscrepancy()).toBeNull();
     expect(component.adjustmentLines().map(a => a.xp)).toEqual([-10, -5]);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('[data-testid="reward-discrepancy"]'),
-    ).not.toBeNull();
+    ).toBeNull();
   });
 
   it('hides the bar and formula on unexplained breakdown disagreement', () => {
@@ -718,5 +725,65 @@ describe('ResultOutcomeComponent', () => {
 
     expect(host.querySelector('.metric-reward .metric-muted')?.textContent?.trim()).toBe('Sin XP');
     expect(host.querySelector('.metric-reward .metric-pending')).toBeNull();
+  });
+
+  it('titles the modifiers section Modificadores and renders RETRY_PENALTY with −3 XP and coins boost', () => {
+    const fixture = render({
+      experience: 264,
+      maxExperience: 267,
+      coins: 2010,
+      experienceBreakdown: {
+        totalAwarded: 264,
+        totalCoinsAwarded: 2010,
+        rows: [
+          { rowId: 'dimension-STYLE', xpAwarded: 53.4 },
+          { rowId: 'dimension-CORRECTNESS', xpAwarded: 213.6 },
+        ],
+        modifiers: [
+          {
+            type: 'RETRY_PENALTY',
+            bonusXp: -3,
+            occurrences: 1,
+            penaltyPercent: 1,
+            capped: false,
+          },
+          {
+            type: 'ITEM_COINS_BOOST',
+            effect: 'BOOST_COINS',
+            multiplier: 3,
+            bonusXp: 0,
+            bonusCoins: 1340,
+          },
+        ],
+      },
+    });
+    const component = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(component.exactBarMatch()).toBe(true);
+    expect(component.rewardDiscrepancy()).toBeNull();
+    expect(host.querySelector('app-xp-bar.outcome-bar')).not.toBeNull();
+    expect(host.querySelector('[data-testid="reward-discrepancy"]')).toBeNull();
+
+    const sectionTitles = Array.from(host.querySelectorAll('.section-title')).map(el =>
+      el.textContent?.trim(),
+    );
+    expect(sectionTitles).toContain('Modificadores');
+    expect(component.boostsSummary()).toBe('2 activos');
+    expect(component.boostSubtotal()).toBe('−3 XP');
+
+    const subtotalEl = host.querySelector('.row-subtotal.is-danger');
+    expect(subtotalEl?.textContent?.trim()).toBe('−3 XP');
+
+    const adjustmentItem = host.querySelector('[data-testid="adjustment-list"] li.boost');
+    expect(adjustmentItem?.textContent).toContain(
+      'Penalización por reintentos (1 reintento · −1 %)',
+    );
+    const adjustmentXp = adjustmentItem?.querySelector('.boost-xp.is-danger');
+    expect(adjustmentXp?.textContent?.trim()).toBe('−3 XP');
+
+    const coinsBoostText = host.querySelector('.boost-list')?.textContent ?? '';
+    expect(coinsBoostText).toContain('Boost de monedas');
+    expect(coinsBoostText).toContain('+1.340 monedas');
   });
 });

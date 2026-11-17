@@ -185,4 +185,81 @@ describe('buildOutcomeXpBar', () => {
     expect(model.segments[0].striped).toBe(false);
     expect(model.groups.map(group => group.key)).toEqual(['criteria']);
   });
+
+  it('builds positive criteria segments and a signed adjustments group for RETRY_PENALTY when totals match', () => {
+    const { i18n, regional } = setup();
+    const twoRowsBreakdown: ResultBreakdown = {
+      ...breakdown,
+      rows: [
+        row({ id: 'STYLE', dimension: 'STYLE', weight: 20 }),
+        row({ id: 'CORRECTNESS', dimension: 'CORRECTNESS', weight: 80 }),
+      ],
+    };
+
+    const model = buildOutcomeXpBar({
+      breakdown: twoRowsBreakdown,
+      verdict: 'PASSED',
+      experience: 264,
+      experienceBreakdown: {
+        totalAwarded: 264,
+        totalCoinsAwarded: 2010,
+        rows: [
+          { rowId: 'dimension-STYLE', xpAwarded: 53.4 },
+          { rowId: 'dimension-CORRECTNESS', xpAwarded: 213.6 },
+        ],
+        modifiers: [
+          {
+            type: 'RETRY_PENALTY',
+            bonusXp: -3,
+            occurrences: 1,
+            penaltyPercent: 1,
+            capped: false,
+          },
+          {
+            type: 'ITEM_COINS_BOOST',
+            effect: 'BOOST_COINS',
+            multiplier: 3,
+            bonusXp: 0,
+            bonusCoins: 1340,
+          },
+        ],
+      },
+      maxExperience: 267,
+      i18n,
+      regional,
+    });
+
+    expect(model.exactBarMatch).toBe(true);
+    expect(model.discrepancy).toBeNull();
+    expect(model.segments).toHaveLength(2);
+    expect(model.segments.every(segment => !segment.striped && segment.xp > 0)).toBe(true);
+    expect(model.groups).toEqual([
+      { key: 'criteria', label: 'Criterios', xp: 267, xpText: '267' },
+      { key: 'adjustments', label: 'Ajustes', xp: -3, xpText: '−3' },
+    ]);
+    expect(model.fillPercent).toBeCloseTo((264 / 267) * 100, 5);
+    expect(model.ariaLabel).toContain('Ajustes: −3 XP');
+    expect(model.ariaLabel).toContain('264 de 267 XP');
+  });
+
+  it('yields discrepancy when criteria + boosts + adjustments do not add up to awarded XP', () => {
+    const { i18n, regional } = setup();
+    const model = buildOutcomeXpBar({
+      breakdown,
+      verdict: 'PASSED',
+      experience: 250,
+      experienceBreakdown: {
+        totalAwarded: 250,
+        rows: [{ rowId: 'dimension-CORRECTNESS', xpAwarded: 267 }],
+        modifiers: [{ type: 'RETRY_PENALTY', bonusXp: -3, occurrences: 1, penaltyPercent: 1 }],
+      },
+      maxExperience: 267,
+      i18n,
+      regional,
+    });
+
+    expect(model.exactBarMatch).toBe(false);
+    expect(model.segments).toEqual([]);
+    expect(model.discrepancy).toContain('250 XP');
+  });
 });
