@@ -64,7 +64,10 @@ export class AuctionBidsTableComponent {
   /** Ids of the bids that just arrived in a background read: their rows carry the accent tone. */
   readonly newBidIds = input<ReadonlySet<string>>(new Set());
 
-  /** A new bid is marked by the kit: a bar, a tint and a hidden "new bid" at the start of the row. */
+  /**
+   * A new bid is marked by the kit: a bar, a tint and a hidden "new bid" at the start of the row.
+   * TODO(ui-kit#546): replace the fixed row tone with GenericTable transient row highlights.
+   */
   protected readonly rowTone = computed(() => {
     const ids = this.newBidIds();
     return (row: GenericTableRow): 'primary' | null =>
