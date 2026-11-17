@@ -18232,12 +18232,11 @@
       "options": "Preview options",
       "visibility": "What students see",
       "fieldsTitle": "Classmates' data",
-      "fieldsDescription": "Choose which information appears in other students' rows. Each view has its own settings, and the preview shows the result.",
+      "fieldsDescription": "Choose which information appears in other students' rows. Peers' names and avatars are never shown: each student only sees their own identity. Each view has its own settings, and the preview shows the result.",
       "fieldVisible": "Visible",
       "fieldHidden": "Blurred",
       "ownDataVisible": "Students can always see their own data.",
       "field": {
-        "name": "Name and avatar",
         "level": "Level",
         "xp": "Score (XP or grade)",
         "badges": "Badges",
@@ -18463,10 +18462,6 @@
       },
       "you": "You",
       "noun": "positions",
-      "hidden": {
-        "student": "Hidden student",
-        "data": "Hidden data"
-      },
       "zonesOff": "This course has fewer than 10 students enrolled: there are no promotion or risk zones yet.",
       "howPromo": {
         "summary": "How is candidacy calculated?",

@@ -47,6 +47,7 @@ La pantalla decía “tus compañeros aparecen con un nombre anónimo”, pero `
 - Fix: `ranking-mapper.ts` usa `toRow(row, own)` para toda la lista; se quitó el atajo de `ranking-page.component.ts`.
 - Tests: 29 casos del mapper pasan, incluidos COMPACT y FULL.
 - Verificación UI posterior: el compañero aparece como “Widget veloz”; la fila propia sigue identificada.
+- Decisión (RF-RNK-03): los compañeros nunca muestran nombre ni avatar. Se retiró la opción “Nombre y avatar” de los ajustes del ranking y el texto de la sección lo aclara; COMPACT/FULL sigue decidiendo cuántas filas ve el alumno, no la identidad.
 
 ### F-02 — Claves i18n crudas en la fila oculta del ranking (medio, corregido)
 

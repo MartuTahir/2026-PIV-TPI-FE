@@ -316,12 +316,13 @@ describe('RankingPageComponent', () => {
       expect(stage.steps().every(step => step.variant === 'podium')).toBe(true);
       const page = fixture.componentInstance as unknown as {
         podium(): { position: number | null }[];
-        selected(): RankingRow | null;
+        selected(): { position: number } | null;
       };
       expect(page.podium().map(step => step.position)).toEqual([1, 2, 3]);
       stage.stepOpened.emit('silver');
       fixture.detectChanges();
-      expect(page.selected()?.studentId).toBe(list[1].studentId);
+      // RF-RNK-03: classmates are anonymous, so the opened step is identified by its place.
+      expect(page.selected()?.position).toBe(list[1].position);
     });
 
     it('opens a nearby classmate in the compact view', () => {
@@ -331,8 +332,10 @@ describe('RankingPageComponent', () => {
       expect((fixture.nativeElement as HTMLElement).querySelector('app-confetti')).toBeNull();
       stage.stepOpened.emit('silver');
       fixture.detectChanges();
-      const page = fixture.componentInstance as unknown as { selected(): RankingRow | null };
-      expect(page.selected()?.studentId).toBe(list[0].studentId);
+      const page = fixture.componentInstance as unknown as {
+        selected(): { position: number } | null;
+      };
+      expect(page.selected()?.position).toBe(list[0].position);
     });
 
     it('replaces occupants and score values when the ranking reloads', () => {

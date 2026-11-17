@@ -18232,12 +18232,11 @@
       "options": "Opciones de vista previa",
       "visibility": "Qué ven los alumnos",
       "fieldsTitle": "Datos de los compañeros",
-      "fieldsDescription": "Elegí qué información aparece en las filas de otros alumnos. Cada vista guarda sus propias opciones y la vista previa muestra el resultado.",
+      "fieldsDescription": "Elegí qué información aparece en las filas de otros alumnos. El nombre y el avatar de los compañeros no se muestran nunca: cada alumno solo se identifica a sí mismo. Cada vista guarda sus propias opciones y la vista previa muestra el resultado.",
       "fieldVisible": "Visible",
       "fieldHidden": "Difuminado",
       "ownDataVisible": "Cada alumno siempre ve sus propios datos.",
       "field": {
-        "name": "Nombre y avatar",
         "level": "Nivel",
         "xp": "Puntaje (XP o nota)",
         "badges": "Insignias",
@@ -18463,10 +18462,6 @@
       },
       "you": "Vos",
       "noun": "posiciones",
-      "hidden": {
-        "student": "Estudiante oculto",
-        "data": "Datos ocultos"
-      },
       "zonesOff": "Este curso tiene menos de 10 inscriptos: todavía no hay zonas de promoción ni de riesgo.",
       "howPromo": {
         "summary": "¿Cómo se calcula la candidatura?",
