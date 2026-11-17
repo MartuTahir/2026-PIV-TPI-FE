@@ -24762,7 +24762,8 @@
           "file": "Archivo",
           "link": "Link",
           "video": "Video",
-          "other": "Otro"
+          "other": "Otro",
+          "note": "Nota"
         },
         "state": {
           "queued": "En cola",
@@ -24771,7 +24772,18 @@
           "failed": "Falló"
         },
         "notReady": "Cuando esté lista podrás tildarla.",
-        "opError": "No pudimos completar la acción sobre la fuente. Probá de nuevo."
+        "opError": "No pudimos completar la acción sobre la fuente. Probá de nuevo.",
+        "note": "Nota",
+        "noteAria": "Escribir una nota como fuente propia",
+        "editNote": "Abrir nota",
+        "view": "Ver material",
+        "tabs": {
+          "course": "Del curso · {{ used }}/{{ total }}",
+          "own": "Mías · {{ used }}/{{ total }}"
+        },
+        "inUse": "Preguntás sobre {{ used }} de {{ total }} fuentes",
+        "unitInUse": "{{ used }} de {{ total }} en uso",
+        "wholeUnit": "Toda la unidad"
       },
       "drawer": {
         "open": "Fuentes ({{ selected }}/{{ total }})",
@@ -24780,7 +24792,6 @@
       },
       "chat": {
         "region": "Chat del cuaderno",
-        "conversation": "Conversación",
         "default": "Conversación por defecto",
         "new": "Nueva",
         "newTitle": "Nueva conversación",
@@ -24809,7 +24820,11 @@
         "blocked": "No podemos responder esa pregunta. Probá reformularla.",
         "sourcesNotReady": "Alguna fuente elegida ya no está disponible. Revisá la lista y probá de nuevo.",
         "failed": "No pudimos responder. Revisá tu conexión e intentá de nuevo.",
-        "retry": "Reintentar"
+        "retry": "Reintentar",
+        "history": "Historial ({{ count }})",
+        "rename": "Renombrar conversación",
+        "queued": "Se envía en unos segundos.",
+        "undo": "Deshacer"
       },
       "add": {
         "title": "Sumar fuente",
@@ -24860,6 +24875,62 @@
         "conversationMessage": "Se borran también sus mensajes. No se puede deshacer.",
         "confirm": "Borrar",
         "cancel": "Cancelar"
+      },
+      "history": {
+        "title": "Historial",
+        "close": "Cerrar historial",
+        "search": "Buscar conversación",
+        "searchHint": "Buscá por título…",
+        "defaultMeta": "Fijada · la de siempre",
+        "period": {
+          "today": "Hoy",
+          "week": "Últimos 7 días",
+          "older": "Anteriores"
+        },
+        "options": "Opciones de {{ name }}",
+        "rename": "Renombrar",
+        "delete": "Borrar",
+        "empty": "Todavía no tenés otras conversaciones. Creá una con «Nueva».",
+        "noMatchTitle": "Sin resultados",
+        "noMatchBody": "Ninguna conversación tiene ese título."
+      },
+      "rename": {
+        "title": "Renombrar conversación",
+        "name": "Título",
+        "save": "Guardar",
+        "cancel": "Cancelar",
+        "failed": "No pudimos renombrar la conversación. Probá de nuevo."
+      },
+      "note": {
+        "title": "Escribir nota",
+        "editTitle": "Editar nota",
+        "loading": "Abriendo la nota…",
+        "name": "Título",
+        "noTitle": "Poné un título a la nota.",
+        "content": "Texto",
+        "missing": "Faltan {{ count }} caracteres (mínimo {{ min }}).",
+        "plain": "Se guarda como texto Markdown (.md) y se suma a tus fuentes cuando termina de leerse.",
+        "tooShort": "La nota necesita al menos {{ min }} caracteres.",
+        "reread": "Si cambiás el texto o el formato, la nota se vuelve a leer y no se puede preguntar sobre ella hasta que esté lista.",
+        "cancel": "Cancelar",
+        "save": "Guardar",
+        "saving": "Guardando…",
+        "failure": {
+          "limitReached": "Llegaste al máximo de fuentes propias. Borrá alguna para sumar otra.",
+          "tooLarge": "La nota es demasiado larga.",
+          "notAccepted": "No pudimos usar esta nota: revisá que tenga texto suficiente y que no repita otra fuente.",
+          "unavailable": "El cuaderno no está disponible ahora.",
+          "failed": "No pudimos guardar la nota. Revisá tu conexión e intentá de nuevo."
+        },
+        "subtitle": "Archivo {{ format }} privado: solo lo usa tu cuaderno.",
+        "placeholder": "# Título\n\nEscribí tu resumen. Podés usar **negrita**, listas y `código`.",
+        "write": "Escribir",
+        "preview": "Vista previa",
+        "emptyPreview": "No hay nada para previsualizar",
+        "count": "{used} de {max} caracteres",
+        "limit": "Límite de caracteres alcanzado",
+        "nearLimit": "Te acercás al límite de caracteres",
+        "tooLong": "La nota supera los {{ max }} caracteres."
       }
     }
   },

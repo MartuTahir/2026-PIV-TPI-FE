@@ -9,6 +9,8 @@ import {
   NotebookConversation,
   NotebookInfo,
   NotebookLabel,
+  NotebookNote,
+  NotebookNoteRequest,
   NotebookSource,
   NotebookSources,
 } from './notebook.models';
@@ -125,6 +127,36 @@ export class NotebookService {
       `${notebookPath(cohortId)}/sources/links`,
       { url: url.trim() },
       { context: QUIET(), headers: { 'Idempotency-Key': idempotencyKey } },
+    );
+  }
+
+  /** Writes a note as an own source; it comes back queued to be read, like an upload. */
+  createNote(cohortId: string, note: NotebookNoteRequest): Observable<NotebookSource> {
+    return this.http.post<NotebookSource, NotebookNoteRequest>(
+      `${notebookPath(cohortId)}/sources/notes`,
+      note,
+      { context: QUIET() },
+    );
+  }
+
+  /** Opens an own note with its text, to edit it. */
+  note(cohortId: string, sourceId: string): Observable<NotebookNote> {
+    return this.http.get<NotebookNote>(
+      `${notebookPath(cohortId)}/sources/notes/${encodeURIComponent(sourceId)}`,
+      { context: QUIET() },
+    );
+  }
+
+  /** Replaces an own note; a new text or format sends it to be read again. */
+  updateNote(
+    cohortId: string,
+    sourceId: string,
+    note: NotebookNoteRequest,
+  ): Observable<NotebookSource> {
+    return this.http.put<NotebookSource, NotebookNoteRequest>(
+      `${notebookPath(cohortId)}/sources/notes/${encodeURIComponent(sourceId)}`,
+      note,
+      { context: QUIET() },
     );
   }
 

@@ -13,12 +13,13 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { NotebookSource, isAskable, isProcessing } from '../../../data-access/notebook.models';
 
-/** What the student can do with an own source from its menu. */
-export type NotebookSourceAction = 'edit' | 'retry' | 'delete';
+/** What the student can do with a source from its menu: open a course one, change an own one. */
+export type NotebookSourceAction = 'view' | 'edit' | 'note' | 'retry' | 'delete';
 
 /**
  * One source of the notebook: its checkbox, its state said in words (never only by colour), its
- * labels and, when it failed, why. An own source also has a menu to rename, label, retry or delete.
+ * labels and, when it failed, why. An own source also has a menu to rename, label, retry or delete;
+ * a course source, one to open the real material in the viewer of Cursos.
  */
 @Component({
   selector: 'app-notebook-source-item',
@@ -50,9 +51,16 @@ export class NotebookSourceItemComponent {
 
   protected readonly menu = computed<GenericMenuItem[]>(() => {
     const source = this.source();
-    const items: GenericMenuItem[] = [
-      { id: 'edit', label: this.i18n.t('courses.notebook.sources.edit') },
-    ];
+    if (source.origin === 'course') {
+      return source.contentId
+        ? [{ id: 'view', label: this.i18n.t('courses.notebook.sources.view') }]
+        : [];
+    }
+    const items: GenericMenuItem[] = [];
+    if (source.kind === 'note') {
+      items.push({ id: 'note', label: this.i18n.t('courses.notebook.sources.editNote') });
+    }
+    items.push({ id: 'edit', label: this.i18n.t('courses.notebook.sources.edit') });
     if (source.failure?.retryable) {
       items.push({ id: 'retry', label: this.i18n.t('courses.notebook.sources.retry') });
     }

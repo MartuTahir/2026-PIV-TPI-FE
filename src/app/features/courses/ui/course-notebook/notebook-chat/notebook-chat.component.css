@@ -23,9 +23,23 @@
   background: var(--tpi-surface);
 }
 
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
 .chat-title {
   margin: 0;
   font-size: var(--fs-h3);
+  overflow-wrap: anywhere;
+}
+
+.chat-course {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 .head-controls {
@@ -156,4 +170,19 @@
   .log {
     scroll-behavior: auto;
   }
+}
+
+.is-queued .text {
+  opacity: 0.75;
+}
+
+.queued {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }

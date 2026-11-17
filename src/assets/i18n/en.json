@@ -24762,7 +24762,8 @@
           "file": "File",
           "link": "Link",
           "video": "Video",
-          "other": "Other"
+          "other": "Other",
+          "note": "Note"
         },
         "state": {
           "queued": "Queued",
@@ -24771,7 +24772,18 @@
           "failed": "Failed"
         },
         "notReady": "You can tick it once it is ready.",
-        "opError": "We could not complete the action on the source. Try again."
+        "opError": "We could not complete the action on the source. Try again.",
+        "note": "Note",
+        "noteAria": "Write a note as an own source",
+        "editNote": "Open note",
+        "view": "View material",
+        "tabs": {
+          "course": "Course · {{ used }}/{{ total }}",
+          "own": "Mine · {{ used }}/{{ total }}"
+        },
+        "inUse": "Asking about {{ used }} of {{ total }} sources",
+        "unitInUse": "{{ used }} of {{ total }} in use",
+        "wholeUnit": "The whole unit"
       },
       "drawer": {
         "open": "Sources ({{ selected }}/{{ total }})",
@@ -24780,7 +24792,6 @@
       },
       "chat": {
         "region": "Notebook chat",
-        "conversation": "Conversation",
         "default": "Default conversation",
         "new": "New",
         "newTitle": "New conversation",
@@ -24809,7 +24820,11 @@
         "blocked": "We cannot answer that question. Try rewording it.",
         "sourcesNotReady": "A chosen source is no longer available. Check the list and try again.",
         "failed": "We could not answer. Check your connection and try again.",
-        "retry": "Try again"
+        "retry": "Try again",
+        "history": "History ({{ count }})",
+        "rename": "Rename conversation",
+        "queued": "Sending in a few seconds.",
+        "undo": "Undo"
       },
       "add": {
         "title": "Add source",
@@ -24860,6 +24875,62 @@
         "conversationMessage": "Its messages are deleted too. This cannot be undone.",
         "confirm": "Delete",
         "cancel": "Cancel"
+      },
+      "history": {
+        "title": "History",
+        "close": "Close history",
+        "search": "Search conversation",
+        "searchHint": "Search by title…",
+        "defaultMeta": "Pinned · the usual one",
+        "period": {
+          "today": "Today",
+          "week": "Last 7 days",
+          "older": "Earlier"
+        },
+        "options": "Options for {{ name }}",
+        "rename": "Rename",
+        "delete": "Delete",
+        "empty": "You have no other conversations yet. Start one with \"New\".",
+        "noMatchTitle": "No results",
+        "noMatchBody": "No conversation has that title."
+      },
+      "rename": {
+        "title": "Rename conversation",
+        "name": "Title",
+        "save": "Save",
+        "cancel": "Cancel",
+        "failed": "We could not rename the conversation. Try again."
+      },
+      "note": {
+        "title": "Write a note",
+        "editTitle": "Edit note",
+        "loading": "Opening the note…",
+        "name": "Title",
+        "noTitle": "Give the note a title.",
+        "content": "Text",
+        "missing": "{{ count }} characters to go (at least {{ min }}).",
+        "plain": "It is saved as a Markdown text (.md) and joins your sources once it has been read.",
+        "tooShort": "The note needs at least {{ min }} characters.",
+        "reread": "If you change the text or the format, the note is read again and cannot be asked about until it is ready.",
+        "cancel": "Cancel",
+        "save": "Save",
+        "saving": "Saving…",
+        "failure": {
+          "limitReached": "You reached the most own sources. Delete one to add another.",
+          "tooLarge": "The note is too long.",
+          "notAccepted": "We could not use this note: check it has enough text and does not repeat another source.",
+          "unavailable": "The notebook is not available now.",
+          "failed": "We could not save the note. Check your connection and try again."
+        },
+        "subtitle": "Private {{ format }} file: only your notebook uses it.",
+        "placeholder": "# Title\n\nWrite your summary. You can use **bold**, lists and `code`.",
+        "write": "Write",
+        "preview": "Preview",
+        "emptyPreview": "Nothing to preview",
+        "count": "{used} of {max} characters",
+        "limit": "Character limit reached",
+        "nearLimit": "You are close to the character limit",
+        "tooLong": "The note is longer than {{ max }} characters."
       }
     }
   },

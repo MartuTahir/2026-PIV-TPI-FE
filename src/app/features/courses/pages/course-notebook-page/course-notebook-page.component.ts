@@ -11,7 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import {
@@ -20,6 +20,8 @@ import {
   GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
+  GenericInput,
+  GenericModal,
 } from '@2026-p4-fe/ui';
 
 import { errorStatus } from '../../../../core/http/user-error-message';
@@ -29,9 +31,16 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { cohortIdSignal } from '../../data-access/cohort-route';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { NotebookService } from '../../data-access/notebook.service';
-import { NotebookAddFailure, NotebookState } from '../../ui/course-notebook/notebook.state';
 import {
+  NotebookAddFailure,
+  NotebookPending,
+  NotebookState,
+} from '../../ui/course-notebook/notebook.state';
+import {
+  NOTEBOOK_CONVERSATION_TITLE_MAX,
   NotebookConversation,
+  NotebookNote,
+  NotebookNoteRequest,
   NotebookSource,
   isProcessing,
 } from '../../data-access/notebook.models';
@@ -46,6 +55,16 @@ import {
   NotebookChatComponent,
 } from '../../ui/course-notebook/notebook-chat/notebook-chat.component';
 import {
+  NotebookHistoryComponent,
+  NotebookHistoryRequest,
+} from '../../ui/course-notebook/notebook-history/notebook-history.component';
+import { NotebookNoteModalComponent } from '../../ui/course-notebook/notebook-note-modal/notebook-note-modal.component';
+import {
+  forgetNotebookSelection,
+  loadNotebookSelection,
+  saveNotebookSelection,
+} from '../../ui/course-notebook/notebook-selection';
+import {
   NotebookSourceEdit,
   NotebookSourceEditModalComponent,
 } from '../../ui/course-notebook/notebook-source-edit-modal/notebook-source-edit-modal.component';
@@ -56,6 +75,9 @@ import {
 
 /** How often the list is read again while a source is being processed. */
 export const NOTEBOOK_POLL_MS = 3_000;
+
+/** How long a question waits before it is sent, so one sent by mistake can be undone. */
+export const NOTEBOOK_UNDO_MS = 5_000;
 
 /** After this long the list stops being read on its own: a source stuck that long needs a retry. */
 export const NOTEBOOK_POLL_LIMIT_MS = 10 * 60_000;
@@ -93,9 +115,13 @@ export function addPayload(request: NotebookNewFile | NotebookNewLink): string {
     GenericConfirmModal,
     GenericDrawer,
     GenericEmptyState,
+    GenericInput,
+    GenericModal,
     NgTemplateOutlet,
     NotebookAddSourceModalComponent,
     NotebookChatComponent,
+    NotebookHistoryComponent,
+    NotebookNoteModalComponent,
     NotebookSourceEditModalComponent,
     NotebookSourcesPanelComponent,
     TPipe,
@@ -105,6 +131,7 @@ export function addPayload(request: NotebookNewFile | NotebookNewLink): string {
 })
 export class CourseNotebookPageComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly service = inject(NotebookService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
@@ -173,10 +200,28 @@ export class CourseNotebookPageComponent {
   protected readonly deleteOpen = signal(false);
   protected readonly sourceActionFailed = signal(false);
 
-  // Conversations (F5).
+  // Notes: written in the notebook, read like any other own source.
+  protected readonly noteOpen = signal(false);
+  /** The note being edited, once read; `null` while writing a new one or reading it. */
+  protected readonly noteEditing = signal<NotebookNote | null>(null);
+  protected readonly noteLoading = signal(false);
+  protected readonly noteBusy = signal(false);
+  protected readonly noteFailure = signal<NotebookAddFailure | null>(null);
+  /** Id of the note being edited; `null` writes a new one. */
+  private noteSourceId: string | null = null;
+
+  // Conversations (F5): the history drawer, renaming and deleting.
   protected readonly conversationBusy = signal(false);
   protected readonly conversationFailed = signal(false);
+  protected readonly historyOpen = signal(false);
   protected readonly deletingConversation = signal(false);
+  protected readonly conversationToDelete = signal<NotebookConversation | null>(null);
+  protected readonly renameOpen = signal(false);
+  protected readonly renaming = signal<NotebookConversation | null>(null);
+  protected readonly renameTitle = signal('');
+  protected readonly renameBusy = signal(false);
+  protected readonly renameFailed = signal(false);
+  protected readonly titleMax = NOTEBOOK_CONVERSATION_TITLE_MAX;
 
   // Narrow screens: the sources open as a drawer.
   protected readonly narrow = signal(false);
@@ -187,9 +232,11 @@ export class CourseNotebookPageComponent {
 
   private addAttempt: AddAttempt | null = null;
   private inFlight: Subscription | null = null;
+  /** The question waiting its few seconds to be undone, before it is sent. */
+  private queueTimer: ReturnType<typeof setTimeout> | null = null;
 
-  protected readonly conversationTitle = computed(
-    () => this.conversations().find(item => item.id === this.conversationId())?.title ?? '',
+  protected readonly currentConversation = computed(
+    () => this.conversations().find(item => item.id === this.conversationId()) ?? null,
   );
 
   /** The failure the chat tells; `forbidden` reads as "not available", as there is nothing to retry. */
@@ -201,6 +248,8 @@ export class CourseNotebookPageComponent {
   constructor() {
     this.watchNarrowScreens();
     this.resetOnCourseChange();
+    this.keepSelectionPerConversation();
+    this.destroyRef.onDestroy(() => this.clearQueue());
 
     effect(() => {
       if (this.info.hasValue()) {
@@ -249,6 +298,7 @@ export class CourseNotebookPageComponent {
         if (previous !== null && previous !== id) {
           this.inFlight?.unsubscribe();
           this.inFlight = null;
+          this.clearQueue();
           this.addAttempt = null;
           this.state.reset();
           this.conversationId.set(DEFAULT_CONVERSATION);
@@ -256,6 +306,9 @@ export class CourseNotebookPageComponent {
           this.editOpen.set(false);
           this.deleteOpen.set(false);
           this.deletingConversation.set(false);
+          this.historyOpen.set(false);
+          this.renameOpen.set(false);
+          this.noteOpen.set(false);
           this.drawerOpen.set(false);
           this.sourceActionFailed.set(false);
           this.conversationFailed.set(false);
@@ -293,14 +346,29 @@ export class CourseNotebookPageComponent {
 
   protected onSourceChange(change: { id: string; selected: boolean }): void {
     this.state.setSource(change.id, change.selected);
+    this.rememberSelection();
+  }
+
+  protected onAllChange(selected: boolean): void {
+    this.state.setAllSources(selected);
+    this.rememberSelection();
+  }
+
+  protected onUnitChange(change: { unit: string | null; selected: boolean }): void {
+    this.state.setUnit(change.unit, change.selected);
+    this.rememberSelection();
   }
 
   protected onSourceRequest({ source, action }: NotebookSourceRequest): void {
     this.sourceActionFailed.set(false);
-    if (action === 'edit') {
+    if (action === 'view') {
+      this.viewMaterial(source);
+    } else if (action === 'edit') {
       this.editFailed.set(false);
       this.editing.set(source);
       this.editOpen.set(true);
+    } else if (action === 'note') {
+      this.editNote(source);
     } else if (action === 'delete') {
       this.deleting.set(source);
       this.deleteOpen.set(true);
@@ -313,6 +381,17 @@ export class CourseNotebookPageComponent {
           error: () => this.sourceActionFailed.set(true),
         });
     }
+  }
+
+  /**
+   * Opens the real material of a course source in the viewer of Cursos, which checks that the
+   * student can read it and hands a short-lived link; its way back is this notebook.
+   */
+  private viewMaterial(source: NotebookSource): void {
+    if (!source.contentId) return;
+    void this.router.navigate(['/courses', this.cohortId(), 'files', source.contentId], {
+      queryParams: { returnUrl: this.router.url },
+    });
   }
 
   // ---- Adding, editing and deleting an own source ----------------------------------------
@@ -423,13 +502,102 @@ export class CourseNotebookPageComponent {
       });
   }
 
+  // ---- Notes ------------------------------------------------------------------------------
+
+  protected writeNote(): void {
+    this.noteSourceId = null;
+    this.noteEditing.set(null);
+    this.noteLoading.set(false);
+    this.noteFailure.set(null);
+    this.noteOpen.set(true);
+    this.drawerOpen.set(false);
+  }
+
+  /** Reads the note with its text and opens it in the editor; a failed read tells it on the list. */
+  private editNote(source: NotebookSource): void {
+    this.noteSourceId = source.id;
+    this.noteEditing.set(null);
+    this.noteFailure.set(null);
+    this.noteLoading.set(true);
+    this.noteOpen.set(true);
+    this.drawerOpen.set(false);
+    this.service
+      .note(this.cohortId(), source.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: note => {
+          this.noteEditing.set(note);
+          this.noteLoading.set(false);
+        },
+        error: () => {
+          this.noteLoading.set(false);
+          this.noteOpen.set(false);
+          this.sourceActionFailed.set(true);
+        },
+      });
+  }
+
+  protected saveNote(request: NotebookNoteRequest): void {
+    const id = this.noteSourceId;
+    const saved = id
+      ? this.service.updateNote(this.cohortId(), id, request)
+      : this.service.createNote(this.cohortId(), request);
+    this.noteBusy.set(true);
+    this.noteFailure.set(null);
+    saved.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.noteBusy.set(false);
+        this.noteOpen.set(false);
+        this.refreshProcessing();
+      },
+      error: (error: unknown) => {
+        this.noteBusy.set(false);
+        this.noteFailure.set(notebookAddFailure(error));
+      },
+    });
+  }
+
+  /**
+   * Each conversation keeps its own checklist of sources in this browser. One that never had one
+   * starts from the checklist on screen, and from then on it is its own.
+   */
+  private keepSelectionPerConversation(): void {
+    effect(() => {
+      const cohortId = this.cohortId();
+      const conversationId = this.conversationId();
+      if (!cohortId) return;
+      untracked(() => {
+        const saved = loadNotebookSelection(cohortId, conversationId);
+        if (saved === null)
+          saveNotebookSelection(cohortId, conversationId, this.state.unselected());
+        else this.state.restoreSelection(saved);
+      });
+    });
+  }
+
+  private rememberSelection(): void {
+    saveNotebookSelection(this.cohortId(), this.conversationId(), this.state.unselected());
+  }
+
   // ---- Conversations ----------------------------------------------------------------------
 
   protected pickConversation(id: string): void {
     if (id === this.conversationId()) return;
+    this.clearQueue();
     this.inFlight?.unsubscribe();
     this.state.leaveConversation();
     this.conversationId.set(id);
+  }
+
+  /** Picks a conversation from the history, which closes. */
+  protected pickFromHistory(id: string): void {
+    this.historyOpen.set(false);
+    this.pickConversation(id);
+  }
+
+  protected onHistoryRequest({ conversation, action }: NotebookHistoryRequest): void {
+    if (action === 'delete') this.askDeleteConversation(conversation);
+    else this.openRename(conversation);
   }
 
   protected newConversation(): void {
@@ -451,13 +619,16 @@ export class CourseNotebookPageComponent {
       });
   }
 
-  protected askDeleteConversation(): void {
+  /** Asks before deleting a conversation: the one on screen, or one picked in the history. */
+  protected askDeleteConversation(target = this.currentConversation()): void {
+    if (!target) return;
+    this.conversationToDelete.set(target);
     this.deletingConversation.set(true);
   }
 
   protected confirmDeleteConversation(): void {
-    const id = this.conversationId();
-    if (id === DEFAULT_CONVERSATION) return;
+    const id = this.conversationToDelete()?.id;
+    if (!id) return;
     this.conversationBusy.set(true);
     this.service
       .removeConversation(this.cohortId(), id)
@@ -465,7 +636,9 @@ export class CourseNotebookPageComponent {
       .subscribe({
         next: () => {
           this.conversationBusy.set(false);
-          this.pickConversation(DEFAULT_CONVERSATION);
+          forgetNotebookSelection(this.cohortId(), id);
+          // Deleting the one on screen goes back to the default one; another one just leaves.
+          if (id === this.conversationId()) this.pickConversation(DEFAULT_CONVERSATION);
           this.conversationsRef.reload();
         },
         error: () => {
@@ -475,12 +648,73 @@ export class CourseNotebookPageComponent {
       });
   }
 
+  /** Opens the rename of a conversation: the one on screen, or one picked in the history. */
+  protected openRename(target = this.currentConversation()): void {
+    if (!target) return;
+    this.renaming.set(target);
+    this.renameTitle.set(target.title);
+    this.renameFailed.set(false);
+    this.renameOpen.set(true);
+  }
+
+  protected saveRename(): void {
+    const target = this.renaming();
+    const title = this.renameTitle().trim();
+    if (!target || !title) return;
+    this.renameBusy.set(true);
+    this.renameFailed.set(false);
+    this.service
+      .renameConversation(this.cohortId(), target.id, title)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.renameBusy.set(false);
+          this.renameOpen.set(false);
+          this.conversationsRef.reload();
+        },
+        error: () => {
+          this.renameBusy.set(false);
+          this.renameFailed.set(true);
+        },
+      });
+  }
+
   // ---- Asking -----------------------------------------------------------------------------
 
-  /** Sends the draft, or retries the pending question with its key. */
+  /**
+   * Sends the draft after a few seconds in which the student can undo it: a question sent by
+   * mistake then never reaches the server and costs nothing.
+   */
   protected send(): void {
     const pending = this.state.begin();
     if (!pending) return;
+    this.state.queued.set(true);
+    this.queueTimer = setTimeout(() => {
+      this.queueTimer = null;
+      this.state.queued.set(false);
+      this.dispatch(pending);
+    }, NOTEBOOK_UNDO_MS);
+  }
+
+  /** Retries the pending question with its key, at once: it was already sent once. */
+  protected retry(): void {
+    const pending = this.state.begin();
+    if (pending) this.dispatch(pending);
+  }
+
+  /** Takes back the question still waiting: its text stays in the box. */
+  protected undoSend(): void {
+    this.clearQueue();
+    this.state.undo();
+  }
+
+  private clearQueue(): void {
+    if (this.queueTimer !== null) clearTimeout(this.queueTimer);
+    this.queueTimer = null;
+    this.state.undo();
+  }
+
+  private dispatch(pending: NotebookPending): void {
     this.inFlight = this.service
       .ask(this.cohortId(), pending.text, pending.key, {
         ...(pending.documentIds ? { documentIds: pending.documentIds } : {}),

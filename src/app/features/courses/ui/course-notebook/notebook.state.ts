@@ -63,6 +63,11 @@ export class NotebookState {
   readonly labelFilter = signal<string | null>(null);
   readonly draft = signal('');
   readonly sending = signal(false);
+  /**
+   * The question is waiting the few seconds the student has to undo it: nothing was sent yet, so
+   * undoing costs no question. `sending` is true meanwhile, so nothing else can be sent.
+   */
+  readonly queued = signal(false);
   readonly failure = signal<NotebookFailure | null>(null);
   readonly pending = signal<NotebookPending | null>(null);
 
@@ -131,6 +136,7 @@ export class NotebookState {
     this.labelFilter.set(null);
     this.draft.set('');
     this.sending.set(false);
+    this.queued.set(false);
     this.failure.set(null);
     this.pending.set(null);
   }
@@ -146,7 +152,8 @@ export class NotebookState {
    * slow or failed never leaves the composer saying they ran out.
    */
   loadInfo(info: NotebookInfo): void {
-    this.limits.set(info.limits);
+    // A backend before 4.87.0 does not send every limit: the missing ones keep their default.
+    this.limits.set({ ...DEFAULT_NOTEBOOK_LIMITS, ...info.limits });
     if (this.remaining() === null) this.remaining.set(info.remainingQuestions);
   }
 
@@ -158,7 +165,25 @@ export class NotebookState {
     this.messages.set([]);
     this.failure.set(null);
     this.sending.set(false);
+    this.queued.set(false);
     this.pending.set(null);
+  }
+
+  /** The checklist of the conversation now on screen, kept apart from the other ones. */
+  restoreSelection(unselected: Iterable<string>): void {
+    this.choose(new Set(unselected));
+  }
+
+  /**
+   * Takes back a question still waiting to be sent: it never reached the server, and its text
+   * stays in the box to fix it.
+   */
+  undo(): boolean {
+    if (!this.queued()) return false;
+    this.queued.set(false);
+    this.sending.set(false);
+    this.pending.set(null);
+    return true;
   }
 
   /**
