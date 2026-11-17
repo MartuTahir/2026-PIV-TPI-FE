@@ -46,7 +46,7 @@ describe('GradingKeyChipComponent', () => {
     const host = render({ kind: 'organization', model: null, issue: null });
     let asked = 0;
     fixture.componentInstance.manage.subscribe(() => asked++);
-    host.querySelector('generic-button button')?.click();
+    host.querySelector<HTMLButtonElement>('generic-button button')?.click();
     expect(asked).toBe(1);
   });
 });

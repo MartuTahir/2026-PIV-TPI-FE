@@ -283,17 +283,17 @@ describe('CourseAiPanelComponent', () => {
       { providerKey: 'openai-compatible', modelId: 'llama-3.1-8b-instant' },
     ]);
 
-    const offered = panel.optionsByUse()['practical_grader'].map(option => option.value);
+    const offered = panel.optionsByUse().practical_grader.map(option => option.value);
     expect(offered).toEqual(['k1|llama-3.1-8b-instant']);
     // Every other use keeps taking any chat model.
-    expect(panel.optionsByUse()['agent'].length).toBeGreaterThan(1);
+    expect(panel.optionsByUse().agent.length).toBeGreaterThan(1);
   });
 
   it('offersAnyChatModelToTheGraderWhenTheAdmittedListCannotBeRead', () => {
     render([MY_KEY], [], undefined, [{ providerKey: 'x', modelId: 'only-this' }]);
     graderModels.error.set(new Error('forbidden'));
 
-    expect(panel.optionsByUse()['practical_grader'].length).toBeGreaterThan(1);
+    expect(panel.optionsByUse().practical_grader.length).toBeGreaterThan(1);
   });
 
   it('flagsAnActivationWhoseModelIsNoLongerAdmittedForGrading', () => {

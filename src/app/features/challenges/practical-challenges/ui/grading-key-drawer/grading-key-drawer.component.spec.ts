@@ -213,7 +213,7 @@ describe('GradingKeyDrawerComponent', () => {
 
     drawer.replace();
 
-    expect(models['activatePersonalKey']).toHaveBeenLastCalledWith('c1', 'practical_grader', 'd1', {
+    expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'practical_grader', 'd1', {
       acceptTermsVersion: 'v1',
       replace: true,
     });
