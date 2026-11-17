@@ -87,6 +87,8 @@
       "stepRequirements": "Falta completar los requisitos para agregar.",
       "courseNotLoaded": "El curso todavía no está cargado. Probá de nuevo en un momento.",
       "unknownReason": "sin detalle",
+      "storageRefused": "el almacenamiento rechazó el archivo (código {{ status }})",
+      "storageUnreachable": "no se pudo conectar con el almacenamiento de archivos",
       "contentFailed": "No se pudo subir el recurso: {{ reason }}. Revisá lo escrito y probá de nuevo.",
       "nodeFailed": "El recurso se subió, pero no se pudo agregar a la unidad: {{ reason }}. Probá de nuevo: no se sube otra vez.",
       "uploadFailed": "No se pudo subir el archivo: {{ reason }}. Elegilo otra vez.",

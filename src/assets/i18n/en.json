@@ -87,6 +87,8 @@
       "stepRequirements": "Complete the requirements to add.",
       "courseNotLoaded": "The course is not loaded yet. Try again in a moment.",
       "unknownReason": "no details",
+      "storageRefused": "the file storage refused the file (code {{ status }})",
+      "storageUnreachable": "the file storage could not be reached",
       "contentFailed": "The resource could not be uploaded: {{ reason }}. Check what you wrote and try again.",
       "nodeFailed": "The resource was uploaded, but it could not be added to the unit: {{ reason }}. Try again: it will not be uploaded twice.",
       "uploadFailed": "The file could not be uploaded: {{ reason }}. Pick it again.",
