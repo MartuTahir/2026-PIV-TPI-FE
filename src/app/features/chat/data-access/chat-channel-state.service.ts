@@ -637,26 +637,6 @@ export class ChatChannelStateService {
   }
 
   /**
-   * Marks a pending message as successfully delivered.
-   * Typically called when public broadcast or confirmation receipt arrives.
-   *
-   * @param clientMessageId The message correlation identifier.
-   */
-  markDelivered(clientMessageId: string): void {
-    this.messages.update(list =>
-      list.map(msg => {
-        if (
-          msg.clientMessageId === clientMessageId &&
-          (msg.status === 'SENDING' || msg.status === 'PENDING_REVIEW')
-        ) {
-          return { ...msg, status: 'DELIVERED' };
-        }
-        return msg;
-      }),
-    );
-  }
-
-  /**
    * Internal dispatcher for incoming public broadcast messages and moderation events from the channel topic.
    */
   handlePublicBroadcast(payload: ChatLiveMessage | ChatMessageModeratedEvent): void {

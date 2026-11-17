@@ -302,6 +302,8 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(retriedMsg.status).toBe('SENDING');
       expect(retriedMsg.clientMessageId).toBe(newCorrelationId);
       expect(retriedMsg.displayMessage).toBeUndefined();
+      expect(retriedMsg.moderationStatus).toBeUndefined();
+      expect(retriedMsg.conductBlock).toBeUndefined();
 
       // Verify second STOMP dispatch
       expect(stompMock.sentMessages.length).toBe(2);
@@ -330,6 +332,8 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(editedMsg.text).toBe('Texto corregido y educado');
       expect(editedMsg.status).toBe('SENDING');
       expect(editedMsg.clientMessageId).toBe(newId);
+      expect(editedMsg.moderationStatus).toBeUndefined();
+      expect(editedMsg.conductBlock).toBeUndefined();
 
       expect(stompMock.sentMessages.length).toBe(2);
       const editDispatch = stompMock.sentMessages[1].payload as SendStompChatMessagePayload;

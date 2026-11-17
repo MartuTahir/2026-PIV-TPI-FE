@@ -237,6 +237,27 @@ describe('NotificationsService', () => {
     expect(service.notifications().map(item => item.id)).toEqual(['allowed']);
   });
 
+  it('does not filter chat notifications whose type contains BLOCKED as a substring', () => {
+    http.pages.set(
+      0,
+      page(
+        0,
+        [
+          {
+            ...notification('unblocked'),
+            targetUrl: '/chat/room-1',
+            notificationType: 'CHAT_MESSAGE_UNBLOCKED',
+          },
+        ],
+        false,
+      ),
+    );
+
+    service.fetchNotifications(0, 10);
+
+    expect(service.notifications().map(item => item.id)).toEqual(['unblocked']);
+  });
+
   it('marks one notification read before the server answers and reverts on failure', () => {
     http.pages.set(0, page(0, [notification('a')], false));
     service.fetchNotifications(0, 10);
