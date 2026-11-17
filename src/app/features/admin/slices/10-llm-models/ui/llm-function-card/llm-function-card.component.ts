@@ -24,7 +24,7 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 
@@ -50,6 +50,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { organizationPathPrefix } from '../../../../../../core/organization/organization-route.util';
 import type { HelpTopic } from '../../../../../../core/ui/help-hint/help-hint.models';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
 import { LLM_MODELS_HELP_TOPICS } from '../../help-topics';
@@ -162,6 +163,11 @@ export interface EvaluatorState {
 })
 export class LlmFunctionCardComponent {
   private readonly i18n = inject(I18nPort);
+  /**
+   * The models page under the organization the router is on: a link without `/o/<org>` is
+   * redirected, and the redirect rebuilds the panel and aborts its requests.
+   */
+  protected readonly modelsPath = `${organizationPathPrefix(inject(Router).url)}/admin/llm/models`;
   private readonly destroyRef = inject(DestroyRef);
   private readonly models = inject(FunctionModelsService);
   private readonly courseCatalog = inject(AdminCourseCatalogService);

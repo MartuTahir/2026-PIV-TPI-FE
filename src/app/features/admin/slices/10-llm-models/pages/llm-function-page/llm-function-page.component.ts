@@ -207,6 +207,10 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     const course = this.catalog.entries().find(item => item.id === this.historyCourseId());
     return course ? this.courseLabel(course) : this.i18n.t('admin.courseCatalog.unnamed');
   });
+  /** The models page under the organization of the current URL (see `tabItems`). */
+  readonly modelsPath = computed(
+    () => `${organizationPathPrefix(this.currentUrl())}/admin/llm/models`,
+  );
   readonly tabItems = computed<GenericNavTabItem[]>(() => {
     const key = this.functionKey();
     // The path the router is on, not the one without the organization: a link without `/o/<org>`
@@ -473,7 +477,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       const raw = params.get('function')?.toUpperCase().replaceAll('-', '_');
       const match = FUNCTIONS.find(item => item.key === raw);
       if (!match) {
-        void this.router.navigate(['/admin/llm/models'], { replaceUrl: true });
+        void this.router.navigateByUrl(this.modelsPath(), { replaceUrl: true });
         return;
       }
       if (match.key !== this.functionKey()) {

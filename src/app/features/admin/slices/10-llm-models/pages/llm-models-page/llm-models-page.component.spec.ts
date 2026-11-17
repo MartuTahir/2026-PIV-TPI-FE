@@ -50,7 +50,7 @@ describe('LlmModelsPageComponent', () => {
           useValue: { entries: () => [], ensureLoaded: vi.fn() },
         },
         { provide: ToastService, useValue: {} },
-        { provide: Router, useValue: { navigate } },
+        { provide: Router, useValue: { navigate, url: '/admin/llm/models' } },
         { provide: ActivatedRoute, useValue: route },
       ],
     });

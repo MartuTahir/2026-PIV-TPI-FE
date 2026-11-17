@@ -16,7 +16,7 @@
                 genericButton
                 variant="link"
                 class="title-btn"
-                [routerLink]="['/admin/llm/models', key().toLowerCase()]"
+                [routerLink]="[modelsPath, key().toLowerCase()]"
                 [attr.aria-label]="'admin.llm.functionPage.openFunction' | t: { name: name() }"
               >
                 {{ name() }}

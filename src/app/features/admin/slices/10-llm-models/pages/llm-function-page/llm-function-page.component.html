@@ -1,7 +1,7 @@
 <app-page
   class="function-page"
   [title]="functionName()"
-  backLink="/admin/llm/models"
+  [backLink]="modelsPath()"
   [backLabel]="'admin.llm.functionPage.back' | t"
 >
   <div titleAside class="heading-badges">
@@ -56,7 +56,7 @@
             <p class="muted">{{ 'admin.llm.functionPage.agentFollowsTutor' | t }}</p>
             <a
               class="settings-link"
-              [routerLink]="['/admin/llm/models', 'tutor']"
+              [routerLink]="[modelsPath(), 'tutor']"
               fragment="course-exceptions"
             >
               {{ 'admin.llm.functionPage.goToTutorCourses' | t }}
