@@ -532,6 +532,39 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(host.textContent).toContain('agente del curso está apagado');
     });
 
+    it('aNullModelResponseKeepsTheAgentVisibleAndOff', () => {
+      const host = render();
+      resources['agent'].value.set({ modelDeploymentId: null, inheritedFrom: null });
+      fixture.detectChanges();
+      expect(panel.functions().map(fn => fn.key)).toContain('AGENT');
+      expect(panel.savedDrafts().AGENT.principal).toBeNull();
+      expect(panel.agentHasOwnModel()).toBe(false);
+      expect(host.textContent).toContain('agente del curso está apagado');
+    });
+
+    it('offersRemovalInTheInlineEditorAndConfirmsBeforeDeleting', () => {
+      const host = render();
+      resources['agent'].value.set({ modelDeploymentId: 'd2', inheritedFrom: null });
+      fixture.componentRef.setInput('functionFilter', 'AGENT');
+      fixture.componentRef.setInput('inlineModelEditor', true);
+      fixture.detectChanges();
+      TestBed.tick();
+      const button = Array.from(host.querySelectorAll('button')).find(
+        item => item.textContent?.trim() === 'Quitar modelo',
+      );
+      expect(button).toBeTruthy();
+      button!.click();
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(models['removeAgentModel']).not.toHaveBeenCalled();
+      expect(document.body.textContent).toContain('quedará apagado');
+      const confirm = Array.from(document.body.querySelectorAll('button'))
+        .filter(item => item.textContent?.trim() === 'Quitar modelo')
+        .at(-1);
+      confirm!.click();
+      expect(models['removeAgentModel']).toHaveBeenCalled();
+    });
+
     it('withAModelCanRemoveItAfterConfirmation', () => {
       render();
       resources['agent'].value.set({ modelDeploymentId: 'd2', inheritedFrom: null });

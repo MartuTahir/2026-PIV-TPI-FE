@@ -247,7 +247,7 @@ export class LlmFunctionCardComponent {
     { value: 'scheduled', label: this.i18n.t('admin.llm.policy.effectiveAt.scheduled') },
   ]);
   readonly courseExceptions = this.models.coursePoliciesResource(
-    () => (this.key() === 'AGENT' ? undefined : this.key()),
+    () => this.key(),
     () => this.drawerOpen() && this.showPolicy(),
   );
   readonly availableExceptionCourses = computed(() => {
@@ -573,9 +573,9 @@ export class LlmFunctionCardComponent {
       this.translate,
     );
   });
-  /** The history button sits on the title, for whoever manages the policy and is not the Agent. */
+  /** The history button sits on the title, for whoever manages the policy. */
   readonly showHistoryButton = computed(
-    () => this.showPolicy() && this.key() !== 'AGENT' && !!this.policyForm()?.canManage(),
+    () => this.showPolicy() && !!this.policyForm()?.canManage(),
   );
 
   readonly problem = computed(() => {

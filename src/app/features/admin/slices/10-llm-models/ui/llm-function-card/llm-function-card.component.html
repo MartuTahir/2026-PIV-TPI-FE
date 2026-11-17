@@ -724,152 +724,150 @@
         (policyChanged)="policyChanged.emit($event)"
         (saveDone)="onPolicySaveDone($event)"
       />
-      @if (key() !== 'AGENT') {
-        <section class="course-exceptions" [attr.aria-labelledby]="'course-exceptions-' + key()">
-          <h3 [id]="'course-exceptions-' + key()">
-            {{ 'admin.llm.policy.courseExceptions.title' | t }}
-          </h3>
-          @if (courseExceptions.isLoading()) {
-            <p>{{ 'admin.llm.policy.courseExceptions.loading' | t }}</p>
-          } @else if (courseExceptions.error()) {
+      <section class="course-exceptions" [attr.aria-labelledby]="'course-exceptions-' + key()">
+        <h3 [id]="'course-exceptions-' + key()">
+          {{ 'admin.llm.policy.courseExceptions.title' | t }}
+        </h3>
+        @if (courseExceptions.isLoading()) {
+          <p>{{ 'admin.llm.policy.courseExceptions.loading' | t }}</p>
+        } @else if (courseExceptions.error()) {
+          <generic-callout tone="danger" density="compact" role="alert">
+            {{ 'admin.llm.policy.courseExceptions.loadError' | t }}
+          </generic-callout>
+        } @else if (courseExceptions.value().length > 0) {
+          <ul class="course-exception-list">
+            @for (item of courseExceptions.value(); track item.courseId) {
+              <li class="course-exception-row">
+                <span>{{ courseExceptionName(item) }}</span>
+                <generic-badge [tone]="courseExceptionBadge(item).tone" size="sm">
+                  {{ courseExceptionBadge(item).text }}
+                </generic-badge>
+                @if (item.pendingRemoval && item.pendingEffectiveAt) {
+                  <span>
+                    {{
+                      'admin.llm.policy.courseExceptions.pendingRemoval'
+                        | t: { date: policyDate(item.pendingEffectiveAt) }
+                    }}
+                  </span>
+                }
+                <generic-button variant="quiet" size="sm" (click)="editCourseException(item)">
+                  {{ 'admin.llm.policy.courseExceptions.edit' | t }}
+                </generic-button>
+                <generic-button
+                  variant="quiet"
+                  size="sm"
+                  (click)="startRemovingCourseException(item)"
+                >
+                  {{ 'admin.llm.policy.courseExceptions.remove' | t }}
+                </generic-button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p>{{ 'admin.llm.policy.courseExceptions.empty' | t }}</p>
+        }
+        @if (!selectedCourseException()) {
+          <app-course-picker
+            [label]="'admin.llm.policy.courseExceptions.course' | t"
+            [restrictTo]="availableExceptionCourses()"
+            [value]="courseExceptionCourse()"
+            (valueChange)="chooseExceptionCourse($event)"
+          />
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!courseExceptionCourse()"
+            (click)="addCourseException()"
+          >
+            {{ 'admin.llm.policy.courseExceptions.add' | t }}
+          </generic-button>
+        }
+        @if (selectedCourseException() || courseExceptionCourse()) {
+          <generic-button variant="link" size="sm" (click)="toggleCourseExceptionHistory()">
+            {{ 'admin.llm.policy.history.open' | t }}
+          </generic-button>
+          <app-llm-function-policy
+            [fn]="key()"
+            [courseId]="courseExceptionCourse()"
+            [policy]="exceptionPolicy()"
+            [organizationServes]="true"
+            [confirmChange]="confirmChange"
+            (policyChanged)="onCourseExceptionSaved($event)"
+          />
+          <generic-button variant="primary" size="sm" (click)="saveCourseException()">
+            {{ 'admin.llm.policy.courseExceptions.save' | t }}
+          </generic-button>
+          <generic-button
+            variant="quiet"
+            size="sm"
+            (click)="selectedCourseException.set(null); courseExceptionCourse.set('')"
+          >
+            {{ 'admin.llm.common.cancel' | t }}
+          </generic-button>
+        }
+        @if (removingCourseException(); as removal) {
+          <generic-textarea
+            [label]="'admin.llm.policy.courseExceptions.reason' | t"
+            [required]="true"
+            [rows]="2"
+            [(value)]="removalReason"
+          />
+          @if (removalNeedsDate()) {
+            <generic-segmented
+              fullWidth
+              [label]="'admin.llm.policy.effectiveAt.label' | t"
+              [options]="removalEffectiveOptions()"
+              [value]="removalChoice()"
+              (valueChange)="setRemovalChoice($event)"
+            />
+            @if (removalChoice() === 'scheduled') {
+              <generic-date-time-field
+                [label]="'admin.llm.policy.effectiveAt.scheduledField' | t"
+                [min]="minPolicyDate()"
+                [(value)]="removalEffectiveAt"
+              />
+            }
+          }
+          @if (removalNeedsAcknowledge()) {
+            <generic-checkbox
+              [label]="'admin.llm.policy.dependents.acknowledge' | t"
+              [description]="'admin.llm.policy.dependents.body' | t"
+              [checked]="acknowledgeRemovalDependents()"
+              (checkedChange)="acknowledgeRemovalDependents.set($event)"
+            />
+          }
+          @if (removalFailure()) {
             <generic-callout tone="danger" density="compact" role="alert">
-              {{ 'admin.llm.policy.courseExceptions.loadError' | t }}
+              {{ 'admin.llm.policy.courseExceptions.removeError' | t }}
             </generic-callout>
-          } @else if (courseExceptions.value().length > 0) {
-            <ul class="course-exception-list">
-              @for (item of courseExceptions.value(); track item.courseId) {
-                <li class="course-exception-row">
-                  <span>{{ courseExceptionName(item) }}</span>
-                  <generic-badge [tone]="courseExceptionBadge(item).tone" size="sm">
-                    {{ courseExceptionBadge(item).text }}
-                  </generic-badge>
-                  @if (item.pendingRemoval && item.pendingEffectiveAt) {
-                    <span>
-                      {{
-                        'admin.llm.policy.courseExceptions.pendingRemoval'
-                          | t: { date: policyDate(item.pendingEffectiveAt) }
-                      }}
-                    </span>
-                  }
-                  <generic-button variant="quiet" size="sm" (click)="editCourseException(item)">
-                    {{ 'admin.llm.policy.courseExceptions.edit' | t }}
-                  </generic-button>
-                  <generic-button
-                    variant="quiet"
-                    size="sm"
-                    (click)="startRemovingCourseException(item)"
-                  >
-                    {{ 'admin.llm.policy.courseExceptions.remove' | t }}
-                  </generic-button>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p>{{ 'admin.llm.policy.courseExceptions.empty' | t }}</p>
           }
-          @if (!selectedCourseException()) {
-            <app-course-picker
-              [label]="'admin.llm.policy.courseExceptions.course' | t"
-              [restrictTo]="availableExceptionCourses()"
-              [value]="courseExceptionCourse()"
-              (valueChange)="chooseExceptionCourse($event)"
-            />
-            <generic-button
-              variant="secondary"
-              size="sm"
-              [disabled]="!courseExceptionCourse()"
-              (click)="addCourseException()"
-            >
-              {{ 'admin.llm.policy.courseExceptions.add' | t }}
-            </generic-button>
-          }
-          @if (selectedCourseException() || courseExceptionCourse()) {
-            <generic-button variant="link" size="sm" (click)="toggleCourseExceptionHistory()">
-              {{ 'admin.llm.policy.history.open' | t }}
-            </generic-button>
-            <app-llm-function-policy
-              [fn]="key()"
-              [courseId]="courseExceptionCourse()"
-              [policy]="exceptionPolicy()"
-              [organizationServes]="true"
-              [confirmChange]="confirmChange"
-              (policyChanged)="onCourseExceptionSaved($event)"
-            />
-            <generic-button variant="primary" size="sm" (click)="saveCourseException()">
-              {{ 'admin.llm.policy.courseExceptions.save' | t }}
-            </generic-button>
-            <generic-button
-              variant="quiet"
-              size="sm"
-              (click)="selectedCourseException.set(null); courseExceptionCourse.set('')"
-            >
-              {{ 'admin.llm.common.cancel' | t }}
-            </generic-button>
-          }
-          @if (removingCourseException(); as removal) {
-            <generic-textarea
-              [label]="'admin.llm.policy.courseExceptions.reason' | t"
-              [required]="true"
-              [rows]="2"
-              [(value)]="removalReason"
-            />
-            @if (removalNeedsDate()) {
-              <generic-segmented
-                fullWidth
-                [label]="'admin.llm.policy.effectiveAt.label' | t"
-                [options]="removalEffectiveOptions()"
-                [value]="removalChoice()"
-                (valueChange)="setRemovalChoice($event)"
-              />
-              @if (removalChoice() === 'scheduled') {
-                <generic-date-time-field
-                  [label]="'admin.llm.policy.effectiveAt.scheduledField' | t"
-                  [min]="minPolicyDate()"
-                  [(value)]="removalEffectiveAt"
-                />
-              }
-            }
-            @if (removalNeedsAcknowledge()) {
-              <generic-checkbox
-                [label]="'admin.llm.policy.dependents.acknowledge' | t"
-                [description]="'admin.llm.policy.dependents.body' | t"
-                [checked]="acknowledgeRemovalDependents()"
-                (checkedChange)="acknowledgeRemovalDependents.set($event)"
-              />
-            }
-            @if (removalFailure()) {
-              <generic-callout tone="danger" density="compact" role="alert">
-                {{ 'admin.llm.policy.courseExceptions.removeError' | t }}
-              </generic-callout>
-            }
-            <generic-button
-              variant="danger"
-              size="sm"
-              [disabled]="
-                !removalReason().trim() ||
-                (removalNeedsDate() && removalChoice() === 'scheduled' && !removalEffectiveAt()) ||
-                (removalNeedsAcknowledge() && !acknowledgeRemovalDependents())
-              "
-              (click)="confirmingCourseExceptionRemoval.set(true)"
-            >
-              {{ 'admin.llm.policy.courseExceptions.confirmRemove' | t }}
-            </generic-button>
-            <generic-button variant="quiet" size="sm" (click)="cancelCourseExceptionRemoval()">
-              {{ 'admin.llm.common.cancel' | t }}
-            </generic-button>
-            <generic-confirm-modal
-              destructive
-              [(open)]="confirmingCourseExceptionRemoval"
-              [title]="'admin.llm.policy.courseExceptions.confirmRemove' | t"
-              [message]="'admin.llm.policy.courseExceptions.removeConfirmMessage' | t"
-              [confirmLabel]="'admin.llm.policy.courseExceptions.confirmRemove' | t"
-              [cancelLabel]="'admin.llm.common.cancel' | t"
-              (confirmed)="removeCourseException()"
-              (cancelled)="confirmingCourseExceptionRemoval.set(false)"
-            />
-          }
-        </section>
-      }
+          <generic-button
+            variant="danger"
+            size="sm"
+            [disabled]="
+              !removalReason().trim() ||
+              (removalNeedsDate() && removalChoice() === 'scheduled' && !removalEffectiveAt()) ||
+              (removalNeedsAcknowledge() && !acknowledgeRemovalDependents())
+            "
+            (click)="confirmingCourseExceptionRemoval.set(true)"
+          >
+            {{ 'admin.llm.policy.courseExceptions.confirmRemove' | t }}
+          </generic-button>
+          <generic-button variant="quiet" size="sm" (click)="cancelCourseExceptionRemoval()">
+            {{ 'admin.llm.common.cancel' | t }}
+          </generic-button>
+          <generic-confirm-modal
+            destructive
+            [(open)]="confirmingCourseExceptionRemoval"
+            [title]="'admin.llm.policy.courseExceptions.confirmRemove' | t"
+            [message]="'admin.llm.policy.courseExceptions.removeConfirmMessage' | t"
+            [confirmLabel]="'admin.llm.policy.courseExceptions.confirmRemove' | t"
+            [cancelLabel]="'admin.llm.common.cancel' | t"
+            (confirmed)="removeCourseException()"
+            (cancelled)="confirmingCourseExceptionRemoval.set(false)"
+          />
+        }
+      </section>
     }
 
     @if (chat(); as state) {
@@ -885,6 +883,16 @@
 @if (inlineModelEditor()) {
   <section class="inline-model-editor" [attr.aria-labelledby]="'function-' + key()">
     <ng-container [ngTemplateOutlet]="editorBody" />
+    @if (canRemoveAgentModel() && !readOnly()) {
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="busy() || saving() || policySaving()"
+        (click)="resetRequested.emit()"
+      >
+        {{ 'admin.llm.functions.removeAgent' | t }}
+      </generic-button>
+    }
   </section>
 } @else {
   <generic-drawer

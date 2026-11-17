@@ -319,7 +319,7 @@ export const MAX_CHAT_MODERATION_BACKUPS = 1;
 
 /** `GET /llm/model-assignments/{function}`. */
 export interface SingleAssignment {
-  readonly modelDeploymentId: string;
+  readonly modelDeploymentId: string | null;
   /** Retained by the service for compatibility. */
   readonly inheritedFrom?: null;
 }

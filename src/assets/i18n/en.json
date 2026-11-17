@@ -25934,7 +25934,6 @@
         "available": "Available",
         "degraded": "Works with limits",
         "unavailable": "Unavailable",
-        "inheritsTutor": "Follows the tutor",
         "pendingTo": "Changes to {{ mode }} on {{ date }}",
         "keyActive": "Your key is active",
         "keySuspended": "Your key is suspended",

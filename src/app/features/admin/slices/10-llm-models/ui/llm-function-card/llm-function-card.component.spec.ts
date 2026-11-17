@@ -1228,6 +1228,15 @@ describe('LlmFunctionCardComponent', () => {
       ).toBeTruthy();
     });
 
+    it('theAgentOffersHistoryAndCourseExceptionsLikeTheTutor', () => {
+      renderPolicy({ policy: { ...POLICY, function: 'AGENT' } }, true, 'AGENT');
+      expect(document.querySelector('.history-btn')).toBeTruthy();
+      expect(document.querySelector('.course-exceptions')).toBeTruthy();
+      const api = TestBed.inject(FunctionModelsService);
+      const call = vi.mocked(api.coursePoliciesResource).mock.calls[0];
+      expect(call[0]()).toBe('AGENT');
+    });
+
     it('theHistoryButtonSitsOnTheDrawerTitle', () => {
       renderPolicy({ policy: POLICY });
       const button = document.querySelector('.history-btn');
