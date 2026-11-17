@@ -101,6 +101,29 @@ describe('RequirementsPickerPageComponent route reuse', () => {
     expect(host.querySelector('.foot-status')?.getAttribute('role')).toBe('status');
   });
 
+  // The help under «XP mínimo» used to show only while the field had focus. Leaving the field to
+  // press «Guardar y volver» hid it, the page moved up and the click missed the button.
+  it('keeps the minimum XP help on screen without focus, so leaving the field moves nothing', () => {
+    const { page, fixture } = mount();
+    page.openXp();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.xp-row')?.textContent).toContain('requirementsPicker.xpHint');
+  });
+
+  it('gives a save error its own row in the footer instead of a column beside the buttons', () => {
+    const { page, fixture } = mount();
+    page.openXp();
+    page.setXp('-3');
+    page.save();
+    fixture.detectChanges();
+    const status = (fixture.nativeElement as HTMLElement).querySelector('.foot-status');
+
+    expect(status?.classList).toContain('is-error');
+    expect(status?.textContent).toContain('requirementsPicker.xpInvalid');
+  });
+
   it('loads the new node rule instead of saving the previous node draft', () => {
     const { page, query, saveRules } = mount();
     expect(page.leafIds()).toEqual(['a']);
