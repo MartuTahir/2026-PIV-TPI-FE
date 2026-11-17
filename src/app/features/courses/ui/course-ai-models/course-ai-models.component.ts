@@ -204,7 +204,7 @@ export class CourseAiModelsComponent {
     const personal = this.personalKeyOf(fn);
     if (
       policy?.effectiveMode === 'OFF' ||
-      (policy?.effectiveMode === 'TEACHER_KEY_ONLY' && !policy.fallback.enabled && !personal)
+      (policy?.effectiveMode === 'TEACHER_KEY_ONLY' && !personal)
     ) {
       return {
         source: 'GLOBAL',

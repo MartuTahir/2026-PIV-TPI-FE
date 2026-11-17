@@ -229,6 +229,22 @@ describe('CourseAiModelsComponent', () => {
     }
   });
 
+  it('requires a key even with the fallback on when no teacher key is active', () => {
+    const models = render();
+    fixture.componentRef.setInput('aiFunctions', [
+      {
+        function: 'TUTOR',
+        effectiveMode: 'TEACHER_KEY_ONLY',
+        effectiveStatus: 'UNAVAILABLE',
+        fallback: { enabled: true },
+      },
+    ]);
+    fixture.detectChanges();
+    const tutor = models.cards().find(card => card.spec.key === 'TUTOR')!.state;
+    expect(tutor.currentModel).not.toBe('gpt-oss-120b');
+    expect(tutor.currentProvider).toBeNull();
+  });
+
   it('aTutorWithATeachersPersonalKeySaysSo', () => {
     const models = render();
     fixture.componentRef.setInput('activations', [

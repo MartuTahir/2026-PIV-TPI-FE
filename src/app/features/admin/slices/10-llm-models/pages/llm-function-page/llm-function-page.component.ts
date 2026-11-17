@@ -795,7 +795,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     const period = this.periodOf(course);
     return period ? `${name} · ${period}` : name;
   }
-  /** The distinguishing line of a cohort: when it runs, as the catalog knows it. */
+  /** A history date in the reader's language, with its time. */
   formatHistoryDate(value: string): string {
     return new Date(value).toLocaleString(this.i18n.lang(), {
       dateStyle: 'short',
@@ -803,6 +803,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     });
   }
 
+  /** The distinguishing line of a cohort: when it runs, as the catalog knows it. */
   private periodOf(course: CourseCatalogEntry): string {
     const format = (value: string): string => {
       const date = new Date(value);
