@@ -116,12 +116,27 @@
   transform: translateX(2px);
 }
 
+/* The name takes what is left and wraps (even a long word without spaces); the options on the
+   right never shrink nor wrap, so every row keeps them the same width and in the same place. */
+.resource-settings-row generic-checkbox {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .inline-options {
   display: flex;
   flex: none;
   flex-wrap: nowrap;
   justify-content: flex-end;
   gap: var(--space-1);
+}
+
+/* On a phone the three options do not fit beside the name: they go under it, still in one line. */
+@media (width <= 600px) {
+  .resource-settings-row {
+    flex-wrap: wrap;
+  }
 }
 
 .inline-options generic-button.selected {
