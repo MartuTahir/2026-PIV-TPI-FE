@@ -3570,6 +3570,34 @@ describe('AttemptPageComponent', () => {
         expect(page.walkwayOutcomes()).toEqual({ 7: 'pending', 8: 'pending' });
       });
 
+      it('reads whether the professor shows the correction while the attempt is under review', async () => {
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(
+          of({
+            ...open,
+            status: 'UNDER_REVIEW',
+            submitted: true,
+            correction: 'DEFERRED',
+            grade: null,
+            items: [{ itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 }],
+          }),
+        );
+        service.review.mockReturnValue(
+          of({ answersRevealed: true, questions: [], correctionVisible: true }),
+        );
+        const page = render();
+        await settleArt();
+        fixture.detectChanges();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        expect(page.correctionVisible()).toBe(true);
+      });
+
       it('marks the questions as they went once the attempt is graded', async () => {
         service.view.mockReturnValue(
           of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),

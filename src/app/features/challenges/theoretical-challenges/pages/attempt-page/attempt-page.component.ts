@@ -2150,8 +2150,11 @@ export class AttemptPageComponent {
       if (!this.deliveryArrived() || this.delivery() !== 'sending') return;
       untracked(() => this.tickWhenReady());
     });
+    // Under review the arcade already shows what was corrected, so it needs the review's visibility
+    // too; without it the score and the detail stay hidden even when the professor shows them.
     effect(() => {
-      if (this.arcade() && this.result()?.status === 'GRADED') {
+      const status = this.result()?.status;
+      if (this.arcade() && (status === 'GRADED' || status === 'UNDER_REVIEW')) {
         untracked(() => this.loadAnswerKeys());
       }
     });
