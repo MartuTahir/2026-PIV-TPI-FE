@@ -23,8 +23,8 @@ function camel(wire: unknown): StudentCreditPosition {
   return transformKeys(wire, snakeToCamel) as StudentCreditPosition;
 }
 
-function failure(status: number): HttpErrorResponse {
-  return new HttpErrorResponse({ status });
+function failure(status: number, code?: string): HttpErrorResponse {
+  return new HttpErrorResponse({ status, error: code ? { code, status } : null });
 }
 
 describe('StudentCreditEconomyComponent', () => {
@@ -105,7 +105,7 @@ describe('StudentCreditEconomyComponent', () => {
   });
 
   it('shows nothing for a disabled or denied economy and offers a retry for other failures', () => {
-    let host = show({ error: failure(404) });
+    let host = show({ error: failure(404, 'ROUTE_NOT_FOUND') });
     expect(host.textContent?.trim()).toBe('');
     expect(host.querySelector('generic-button')).toBeNull();
 
@@ -130,6 +130,9 @@ describe('StudentCreditEconomyComponent', () => {
     expect(canRefreshCreditEconomy(failure(0))).toBe(true);
     expect(canRefreshCreditEconomy(failure(401))).toBe(false);
     expect(canRefreshCreditEconomy(failure(403))).toBe(false);
-    expect(canRefreshCreditEconomy(failure(404))).toBe(false);
+    expect(canRefreshCreditEconomy(failure(404, 'ROUTE_NOT_FOUND'))).toBe(false);
+    expect(canRefreshCreditEconomy(failure(404, 'credit_resource_not_found'))).toBe(false);
+    // A 404 without the contract code may come from a proxy: it can pass, so it is read again.
+    expect(canRefreshCreditEconomy(failure(404))).toBe(true);
   });
 });

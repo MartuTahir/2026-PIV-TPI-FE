@@ -200,8 +200,9 @@ describe('credit economy presentation', () => {
   it('tells V2 off, a cohort without economy, a lost session, a denial and a failure apart', () => {
     expect(creditEconomyAccess(undefined)).toBeNull();
     expect(creditEconomyAccess(failure(404, 'ROUTE_NOT_FOUND'))).toBe('disabled');
-    // A gateway without the route answers 404 without a contract code: V2 is not there.
-    expect(creditEconomyAccess(failure(404))).toBe('disabled');
+    // A 404 with another code or none (a proxy or a gateway) is no proof that V2 is off.
+    expect(creditEconomyAccess(failure(404))).toBe('failed');
+    expect(creditEconomyAccess(failure(404, 'not_found'))).toBe('failed');
     expect(creditEconomyAccess(failure(501))).toBe('disabled');
     expect(creditEconomyAccess(failure(404, 'credit_resource_not_found'))).toBe('missing');
     expect(creditEconomyAccess(failure(401))).toBe('unauthenticated');

@@ -219,15 +219,16 @@ export function creditCommandFailure(error: unknown): CreditCommandFailure {
  * What a failed V2 read says about the economy of the cohort, so each screen can decide what to
  * show instead of one generic error.
  *
- * - `disabled`: the V2 routes are not mounted (`llm.credits.http-enabled` off answers 404
- *   `ROUTE_NOT_FOUND`, a gateway without the route answers 404 without a code, or 501). The V1
- *   screens keep their meaning; nothing V2 is offered.
+ * - `disabled`: the V2 routes are not mounted: llm-service answers 404 `ROUTE_NOT_FOUND` when
+ *   `llm.credits.http-enabled` (or the Market flag of a Market route) is off, or a gateway answers
+ *   501. The V1 screens keep their meaning; nothing V2 is offered.
  * - `missing`: the routes exist but the cohort has no economy yet (404 `credit_resource_not_found`,
  *   before its first checkpoint).
  * - `unauthenticated` (401): the session is gone; signing in again is the way out.
  * - `forbidden` (403, e.g. `credit_permission_denied`): the person lacks a permission. It is told,
  *   never hidden as if the feature did not exist.
- * - `failed`: anything else (5xx, network): it may pass, so it can be read again.
+ * - `failed`: anything else, including a 404 with another code or none (a proxy or a gateway that
+ *   lost the route): it is not proof that V2 is off, so it is told and can be read again.
  */
 export type CreditEconomyAccess =
   'disabled' | 'missing' | 'unauthenticated' | 'forbidden' | 'failed';
@@ -235,13 +236,20 @@ export type CreditEconomyAccess =
 /** Code of a 404 the credit economy answers for a cohort, account or source it does not have. */
 export const CREDIT_RESOURCE_NOT_FOUND = 'credit_resource_not_found';
 
+/** Code of the 404 llm-service answers for a route that is not mounted (a flag is off). */
+export const ROUTE_NOT_FOUND = 'ROUTE_NOT_FOUND';
+
 export function creditEconomyAccess(error: unknown): CreditEconomyAccess | null {
   if (!error) return null;
   const status = errorStatus(error);
   if (status === 401) return 'unauthenticated';
   if (status === 403) return 'forbidden';
-  if (status === 404)
-    return errorCode(error) === CREDIT_RESOURCE_NOT_FOUND ? 'missing' : 'disabled';
+  if (status === 404) {
+    const code = errorCode(error);
+    if (code === CREDIT_RESOURCE_NOT_FOUND) return 'missing';
+    if (code === ROUTE_NOT_FOUND) return 'disabled';
+    return 'failed';
+  }
   if (status === 501) return 'disabled';
   return 'failed';
 }

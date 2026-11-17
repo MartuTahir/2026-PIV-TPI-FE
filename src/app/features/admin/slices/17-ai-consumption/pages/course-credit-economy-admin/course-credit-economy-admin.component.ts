@@ -778,6 +778,8 @@ export class CourseCreditEconomyAdminComponent {
   discardHeld(form: Form): void {
     const cohortId = this.cohortId();
     if (this.saving() || !cohortId) return;
+    const held = this.holds.get(cohortId, form);
+    if (held) this.commands.forget(held.command);
     this.holds.release(cohortId, form);
     this.failures.update(failures => ({ ...failures, [form]: undefined }));
     if (form === 'contribution') this.confirmedReduction.set(null);

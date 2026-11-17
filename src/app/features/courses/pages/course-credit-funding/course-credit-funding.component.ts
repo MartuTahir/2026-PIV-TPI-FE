@@ -375,6 +375,8 @@ export class CourseCreditFundingComponent {
   discardHeld(form: TeacherCreditCommandForm): void {
     const cohortId = this.cohortId();
     if (!cohortId || this.saving() || this.cancelSaving()) return;
+    const held = this.holds.get(cohortId, form);
+    if (held) this.commands.forget(held.command);
     this.holds.release(cohortId, form);
     if (form === 'request') this.outcome.set(null);
     else this.cancelFailure.set(null);

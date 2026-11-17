@@ -68,7 +68,8 @@
               {{ row.replenishableKey | t }}
             </ng-template>
           </generic-table>
-          @if (current.total > pageSizeOptions[0]) {
+          <!-- Also past the first page, so a page left out of range can always go back. -->
+          @if (current.total > pageSizeOptions[0] || current.offset > 0) {
             <generic-pagination
               [page]="pageIndex()"
               (pageChange)="goTo($event, current.limit)"

@@ -5,6 +5,7 @@ import {
   DestroyRef,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -256,7 +257,7 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
    * deployed llm-service without that read, the Market flag off or an answer of another shape
    * leave it pending: the cohort figures still show and V1 keeps working.
    */
-  readonly marketPoolDetail = computed<CreditMarketPoolDetail>(() =>
+  private readonly marketPoolRead = computed<CreditMarketPoolDetail>(() =>
     this.marketPoolsScope()
       ? creditMarketPoolDetailOf({
           value: this.marketPools.hasValue() ? this.marketPools.value() : undefined,
@@ -265,6 +266,22 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
         })
       : { kind: 'pending' },
   );
+  /**
+   * The detail on display. While another page of the same cohort loads, the last page shown stays
+   * (table, pager and keyboard focus), instead of a skeleton that would take the focus away.
+   */
+  readonly marketPoolDetail = linkedSignal<
+    { cohortId: string | undefined; detail: CreditMarketPoolDetail },
+    CreditMarketPoolDetail
+  >({
+    source: () => ({ cohortId: this.marketPoolsScope()?.cohortId, detail: this.marketPoolRead() }),
+    computation: (read, previous) =>
+      read.detail.kind === 'loading' &&
+      previous?.value.kind === 'ready' &&
+      previous.source.cohortId === read.cohortId
+        ? previous.value
+        : read.detail,
+  });
   /** Typed values of the credit forms are about to be dropped by leaving: asks first. */
   readonly discardOpen = signal(false);
   private leaveDecision: ((allow: boolean) => void) | null = null;
@@ -506,6 +523,12 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
       if (!available.some(tab => tab.id === current)) {
         untracked(() => this.activeTab.set('balances'));
       }
+    });
+    // A page left out of range (pools closed meanwhile) goes back to the first one.
+    effect(() => {
+      const detail = this.marketPoolRead();
+      if (detail.kind === 'ready' && detail.total > 0 && detail.offset >= detail.total)
+        untracked(() => this.marketPoolsPage.set({ offset: 0, limit: detail.limit }));
     });
     // Another cohort starts at the first page of its Market pools.
     effect(() => {

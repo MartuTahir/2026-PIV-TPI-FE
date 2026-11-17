@@ -118,6 +118,8 @@ describe('Market pools contract (credit-economy 0.9.0)', () => {
     expect(detail(failure(403, 'credit_permission_denied'))).toBe('forbidden');
     expect(detail(failure(401))).toBe('unauthenticated');
     expect(detail(failure(503, 'credit_store_unavailable'))).toBe('failed');
+    // A 404 without the contract code (a proxy or a gateway) is a failure with a retry.
+    expect(detail(failure(404))).toBe('failed');
     expect(creditMarketPoolDetailOf(undefined).kind).toBe('pending');
     expect(
       creditMarketPoolDetailOf({ value: undefined, error: undefined, loading: true }).kind,

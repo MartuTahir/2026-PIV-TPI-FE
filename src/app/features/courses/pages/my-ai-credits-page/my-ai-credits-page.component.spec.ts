@@ -315,7 +315,9 @@ describe('MyAiCreditsPageComponent', () => {
     try {
       fixture.destroy();
       fixture = TestBed.createComponent(MyAiCreditsPageComponent);
-      position.error.set(new HttpErrorResponse({ status: 404 }));
+      position.error.set(
+        new HttpErrorResponse({ status: 404, error: { code: 'ROUTE_NOT_FOUND', status: 404 } }),
+      );
       await load(summary());
       // A course without a V2 economy shows nothing of it: no permanent notice.
       expect(text()).not.toContain('Origen de los créditos');

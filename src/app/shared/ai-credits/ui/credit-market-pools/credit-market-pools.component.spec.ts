@@ -156,6 +156,10 @@ describe('CreditMarketPoolsComponent', () => {
     ]);
     // A single page shows no pager.
     expect(show(ready([POOL])).querySelector('generic-pagination')).toBeNull();
+    // Past the first page the pager stays, so a page left out of range can always go back.
+    expect(
+      show(ready([], { total: 3, offset: 10, limit: 10 })).querySelector('generic-pagination'),
+    ).not.toBeNull();
   });
 
   it('tells a denial, a lost session and a failure, with a retry only for the failure', () => {

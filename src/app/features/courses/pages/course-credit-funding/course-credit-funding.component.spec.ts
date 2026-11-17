@@ -368,13 +368,23 @@ describe('CourseCreditFundingComponent', () => {
     page.amount.set('5');
     page.evidence.set('ref');
     page.submit();
-    http.expectOne(BASE + '/funding/requests').flush({}, { status: 503, statusText: 'No' });
+    const first = http.expectOne(BASE + '/funding/requests');
+    first.flush({}, { status: 503, statusText: 'No' });
     await answerRefresh();
     page.discardHeld('request');
     expect(page.requestHeld()).toBe(false);
     expect(page.failure()).toBeNull();
     // The typed values stay to be reviewed, and now count as a draft.
     expect(page.dirty()).toBe(true);
+    // Discarding drops the key too: the same values are now a new operation, never a replay.
+    page.submit();
+    const again = http.expectOne(BASE + '/funding/requests');
+    expect(again.request.body).toEqual(first.request.body);
+    expect(again.request.headers.get('Idempotency-Key')).not.toBe(
+      first.request.headers.get('Idempotency-Key'),
+    );
+    again.flush({ id: 'new' });
+    await answerRefresh();
   });
 
   it('counts typed values as a draft the page asks about before leaving', async () => {

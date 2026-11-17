@@ -186,6 +186,7 @@ export class CourseBudgetManagerComponent {
   readonly budgetPhase = signal<BudgetPhase>('idle');
   readonly budgetEditorOpen = signal(false);
   readonly budgetDirty = signal(false);
+  /** A draft or a reviewed change the admin would lose: the one condition every leave check uses. */
   readonly dirty = computed(() => this.budgetDirty() || !!this.budgetChange());
   readonly budgetInitialTotal = signal('0.0000');
   readonly budgetNotice = signal('');
@@ -215,9 +216,7 @@ export class CourseBudgetManagerComponent {
     ['opening', 'reviewing', 'saving', 'reconciling'].includes(this.budgetPhase()),
   );
   /** Whether switching course or leaving needs a check: a write, a check, a draft or a change. */
-  readonly needsLeaveCheck = computed(
-    () => this.budgetBusy() || this.budgetDirty() || !!this.budgetChange(),
-  );
+  readonly needsLeaveCheck = computed(() => this.budgetBusy() || this.dirty());
   /** Computed, so a permission snapshot that arrives later still decides it. */
   readonly canManage = computed(() => this.permissions.can('manageCourseAiBudget'));
   readonly budgetLocked = computed(
@@ -398,7 +397,7 @@ export class CourseBudgetManagerComponent {
       return Promise.resolve(false);
     }
     if (this.budgetPhase() === 'confirming') this.cancelBudgetConfirmation();
-    if (!this.budgetDirty() && !this.budgetChange()) return Promise.resolve(true);
+    if (!this.dirty()) return Promise.resolve(true);
     if (this.leaveDecision) return Promise.resolve(false);
     this.budgetDiscardOpen.set(true);
     return new Promise(resolve => {

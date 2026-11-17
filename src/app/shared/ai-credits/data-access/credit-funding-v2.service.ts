@@ -87,6 +87,8 @@ export class CreditFundingV2Service {
   private readonly http = inject(HttpGenericService);
   /** Keys of unresolved submissions, kept across navigation and dropped once the outcome is known. */
   private readonly keys = new Map<string, string>();
+  /** The submission each command observable carries, so a discarded one can drop its key. */
+  private readonly identities = new WeakMap<Observable<unknown>, string>();
 
   /** `POST /funding/requests` (teacher): ask to fund the cohort with an own personal key. */
   request(cohortId: string, input: CreditFundingRequestInput): Observable<CreditCommandResult> {
@@ -204,7 +206,7 @@ export class CreditFundingV2Service {
     const identity = fingerprint(cohortId, path, body);
     const key = this.keys.get(identity) ?? crypto.randomUUID();
     this.keys.set(identity, key);
-    return this.http
+    const command = this.http
       .post<T>(creditEconomyBase(cohortId) + path, body, {
         headers: { 'Idempotency-Key': key },
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -218,6 +220,19 @@ export class CreditFundingV2Service {
           return throwError(() => error);
         }),
       );
+    this.identities.set(command, identity);
+    return command;
+  }
+
+  /**
+   * Forgets the `Idempotency-Key` of a held command the person discarded: the next submission,
+   * even with the same body, is a new operation with a new key, never a replay of the old one.
+   *
+   * @param command the observable a command method returned and the screen held.
+   */
+  forget(command: Observable<unknown>): void {
+    const identity = this.identities.get(command);
+    if (identity !== undefined) this.keys.delete(identity);
   }
 }
 

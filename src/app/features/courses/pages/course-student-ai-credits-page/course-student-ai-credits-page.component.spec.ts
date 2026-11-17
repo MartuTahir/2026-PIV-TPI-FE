@@ -187,7 +187,9 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     tick();
     request(DETAIL).flush(student);
     flushHistory();
-    position.error.set(new HttpErrorResponse({ status: 404 }));
+    position.error.set(
+      new HttpErrorResponse({ status: 404, error: { code: 'ROUTE_NOT_FOUND', status: 404 } }),
+    );
     await settle();
     // A course without a V2 economy shows nothing of it: no permanent notice.
     expect(text()).not.toContain('Origen de los créditos');
