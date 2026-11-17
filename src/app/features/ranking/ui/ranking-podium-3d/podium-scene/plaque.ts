@@ -19,7 +19,7 @@ export interface PlaqueContent {
 export interface Plaque {
   group: THREE.Group;
   /** Writes a place on the plate; `empty` (a text) leaves it as an unclaimed step. */
-  setContent(content: PlaqueContent | null, empty: string): void;
+  setContent(content: PlaqueContent | null, empty: string, accent?: number): void;
 }
 
 const css = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
@@ -65,7 +65,8 @@ export function buildPlaque(medalColor: number): Plaque {
 
   return {
     group,
-    setContent(content, empty) {
+    setContent(content, empty, accent = medalColor) {
+      metal.color.setHex(accent);
       const context = canvas.getContext('2d', { willReadFrequently: true });
       if (!context) return;
       const { width, height } = canvas;
@@ -83,7 +84,7 @@ export function buildPlaque(medalColor: number): Plaque {
         context.closePath();
         context.fill();
       };
-      context.fillStyle = css(medalColor);
+      context.fillStyle = css(accent);
       silhouette(0);
       context.fillStyle = content?.isMe ? '#27496f' : '#1f3a5f';
       silhouette(height * 0.025);
@@ -95,7 +96,7 @@ export function buildPlaque(medalColor: number): Plaque {
         context.fillText(fitWidth(context, empty, width * 0.8), width / 2, height / 2);
       } else {
         const discX = height * 0.39;
-        context.fillStyle = css(medalColor);
+        context.fillStyle = css(accent);
         context.beginPath();
         context.arc(discX, height * 0.46, height * 0.22, 0, Math.PI * 2);
         context.fill();

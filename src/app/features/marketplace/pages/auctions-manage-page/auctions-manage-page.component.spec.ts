@@ -23,6 +23,7 @@ import {
   auctionStatusGroup,
   compareAuctionsBySchedule,
 } from '../../data-access/auction-manage-view';
+import { AUCTION_LIST_POLL_MS } from '../../data-access/auction-live-refresh';
 import { SEARCH_DEBOUNCE_MS } from '../../data-access/catalog-paging';
 import { searchable } from '../../data-access/catalog-search';
 import { toMarketDateTime } from '../../data-access/goal-closes-at';
@@ -385,6 +386,54 @@ describe('AuctionsManagePageComponent', () => {
     expect(cardOf('Turbo de XP').textContent).toContain('Oculta hasta el cierre');
     expect(cardOf('Escudo del final').textContent).toContain('260');
     expect(cardOf('Escudo de laboratorio').textContent).toContain('Oferta ganadora');
+  });
+
+  describe('background refresh', () => {
+    /** The open auction with a higher best bid, as another student's bid leaves it. */
+    const outbid = (): WireAuction[] =>
+      ALL.map(auction => (auction.id === OPEN[0].id ? { ...auction, best_bid: 345 } : auction));
+    const pendingReads = (): number =>
+      http.match(r => r.url === `${BASE}/manage`).filter(r => !r.cancelled).length;
+
+    it('reads the list and its totals again on every tick and shows what changed', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        await render();
+        await answer();
+        expect(cardOf('Escudo del final').textContent).not.toContain('345');
+
+        vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+        TestBed.tick();
+        await answer(outbid());
+
+        expect(cardOf('Escudo del final').textContent).toContain('345');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('skips a tick while a dialog about one auction is open', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        await render();
+        await answer();
+        const page = fixture.componentInstance;
+        page.target.set(page.pageItems()[0]);
+
+        vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+        TestBed.tick();
+        expect(pendingReads()).toBe(0);
+
+        page.target.set(null);
+        vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+        TestBed.tick();
+        expect(pendingReads()).toBeGreaterThan(0);
+        serve();
+        await rendered();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it('asks the server for one page of the list, never the whole of it', async () => {

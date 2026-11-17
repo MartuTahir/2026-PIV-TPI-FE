@@ -13,10 +13,11 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
   const render = (
     view: SuggestionView,
     suspect = false,
+    max = '10,00',
   ): ComponentFixture<CorrectionSuggestionComponent> => {
     const fixture = TestBed.createComponent(CorrectionSuggestionComponent);
     fixture.componentRef.setInput('view', view);
-    fixture.componentRef.setInput('scale', 10);
+    fixture.componentRef.setInput('max', max);
     fixture.componentRef.setInput('suspect', suspect);
     fixture.detectChanges();
     return fixture;
@@ -211,6 +212,52 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
     expect(text(render({ kind: 'requested' }))).toContain('todavía se está preparando');
     expect(text(render({ kind: 'noMaterial' }))).toContain('Sin material para sugerir');
     expect(text(render({ kind: 'review' }))).toContain('La IA no pudo decidir: revisala vos.');
+  });
+
+  describe('denominator is the maximum of the question (not the scale)', () => {
+    // The back sends the suggested points already in the question's points: 33,34 of 50.
+    const rubric = (points: string): SuggestionView => ({
+      kind: 'rubric',
+      met: true,
+      points,
+      justification: null,
+      criteria: [],
+      penalties: null,
+    });
+
+    it('divides a 50-point question by 50,00, not by the scale', () => {
+      const text50 = text(render(rubric('33,34'), false, '50,00'));
+
+      expect(text50).toContain('sugiere 33,34 / 50,00');
+      expect(text50).not.toContain('/ 100');
+    });
+
+    it('keeps the maximum of a 100-point question', () => {
+      expect(text(render(rubric('33,34'), false, '100,00'))).toContain('sugiere 33,34 / 100,00');
+    });
+
+    it('divides the penalties and the final points by the same maximum', () => {
+      const fixture = render(
+        {
+          kind: 'rubric',
+          met: false,
+          points: '20,00',
+          justification: null,
+          criteria: [],
+          penalties: {
+            rubricPoints: '30,00',
+            floored: false,
+            rows: [],
+          },
+        },
+        false,
+        '50,00',
+      );
+      const section = (fixture.nativeElement as HTMLElement).querySelector('section.penalties');
+
+      expect(section?.textContent).toContain('Por la rúbrica: 30,00 / 50,00');
+      expect(section?.textContent).toContain('Puntaje final: 20,00 / 50,00');
+    });
   });
 
   it('shows nothing for an answer without a suggestion', () => {

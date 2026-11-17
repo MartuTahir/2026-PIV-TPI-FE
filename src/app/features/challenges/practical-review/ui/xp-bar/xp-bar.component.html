@@ -1,4 +1,4 @@
-<div class="bar-block">
+<div class="bar-block" [class.is-alternating]="segments().length > 1">
   @if (groups().length > 0) {
     <div class="bar-labels" aria-hidden="true">
       @for (group of groups(); track group.key) {
@@ -14,6 +14,7 @@
       @if (activeSegment(); as active) {
         <p
           class="bar-active"
+          [class.is-below]="activeSide() === 'below'"
           role="status"
           aria-live="polite"
           data-testid="bar-active"
@@ -75,8 +76,8 @@
                 [class.is-boost]="segment.striped"
                 [class.is-active]="activeSegment()?.id === segment.id"
                 [style.--segment-color]="segment.color"
-                [style.--segment-index]="index"
-                [style.flex-grow]="segment.xp"
+                [style.--reveal]="revealOf(index)"
+                [style.flex-grow]="growOf(segment)"
                 [attr.aria-label]="segmentAria(segment)"
                 (click)="activateSegment(segment)"
                 (mouseenter)="onSegmentHover(segment.id)"
@@ -90,18 +91,22 @@
     </div>
   </div>
 
-  <ul class="legend">
-    @for (segment of segments(); track segment.id) {
-      <li class="chip">
-        <span
-          class="chip-dot"
-          aria-hidden="true"
-          [class.is-boost]="segment.striped"
-          [style.--segment-color]="segment.color"
-        ></span>
-        <span class="chip-name">{{ segment.name }}</span>
-        <strong class="chip-xp num">{{ segment.striped ? '+' : '' }}{{ segment.xpText }} XP</strong>
-      </li>
-    }
-  </ul>
+  @if (showLegend()) {
+    <ul class="legend">
+      @for (segment of segments(); track segment.id) {
+        <li class="chip">
+          <span
+            class="chip-dot"
+            aria-hidden="true"
+            [class.is-boost]="segment.striped"
+            [style.--segment-color]="segment.color"
+          ></span>
+          <span class="chip-name">{{ segment.name }}</span>
+          <strong class="chip-xp num">
+            {{ segment.striped ? '+' : '' }}{{ segment.xpText }} XP
+          </strong>
+        </li>
+      }
+    </ul>
+  }
 </div>

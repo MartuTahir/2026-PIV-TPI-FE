@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GenericTableRow } from '@2026-p4-fe/ui';
 
-import { FakeI18nPort, englishI18n } from '../../../../../core/i18n/i18n-testing';
+import { FakeI18nPort, englishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { MyCohortSummary } from '../../../../courses/data-access/course-cohort.models';
 import {
@@ -51,6 +51,7 @@ import {
   toStudentRows,
   buildStudentActions,
   buildStudentTableColumns,
+  hasGamificationData,
   toTableRows,
   toTrendFilter,
   trendFilterItems,
@@ -988,6 +989,8 @@ describe('toTableRows', () => {
       'email',
       'challenges',
       'challengesText',
+      'passed',
+      'failed',
       'status',
       'statusText',
       'gamification',
@@ -1123,6 +1126,8 @@ describe('toTableRows', () => {
       'admin.teacherPanel.columns.student': 'Student',
       'admin.teacherPanel.columns.email': 'Email',
       'admin.teacherPanel.columns.challenges': 'Attempts',
+      'admin.teacherPanel.columns.passed': 'Passed',
+      'admin.teacherPanel.columns.failed': 'Failed',
       'admin.teacherPanel.columns.status': 'Academic status',
       'admin.teacherPanel.columns.gamification': 'Gamification',
     });
@@ -1145,6 +1150,8 @@ describe('toTableRows', () => {
       'File ID',
       'Student',
       'Attempts',
+      'Passed',
+      'Failed',
       'Academic status',
       'Gamification',
     ]);
@@ -1157,6 +1164,8 @@ describe('toTableRows', () => {
       'admin.teacherPanel.columns.student': 'Student',
       'admin.teacherPanel.columns.email': 'Email',
       'admin.teacherPanel.columns.challenges': 'Attempts',
+      'admin.teacherPanel.columns.passed': 'Passed',
+      'admin.teacherPanel.columns.failed': 'Failed',
       'admin.teacherPanel.columns.status': 'Academic status',
       'admin.teacherPanel.columns.gamification': 'Gamification',
     });
@@ -1168,6 +1177,8 @@ describe('toTableRows', () => {
     expect(columns.map(column => column.header)).toEqual([
       'Student',
       'Attempts',
+      'Passed',
+      'Failed',
       'Academic status',
       'Gamification',
     ]);
@@ -1182,6 +1193,8 @@ describe('toTableRows', () => {
       'student',
       'course',
       'challenges',
+      'passed',
+      'failed',
       'status',
       'gamification',
     ]);
@@ -1193,6 +1206,8 @@ describe('toTableRows', () => {
       'admin.teacherPanel.columns.legajo': 'File ID',
       'admin.teacherPanel.columns.student': 'Student',
       'admin.teacherPanel.columns.challenges': 'Attempts',
+      'admin.teacherPanel.columns.passed': 'Passed',
+      'admin.teacherPanel.columns.failed': 'Failed',
       'admin.teacherPanel.columns.status': 'Academic status',
       'admin.teacherPanel.columns.gamification': 'Gamification',
     });
@@ -1205,6 +1220,8 @@ describe('toTableRows', () => {
       'File ID',
       'Student',
       'Attempts',
+      'Passed',
+      'Failed',
       'Academic status',
       'Gamification',
     ]);
@@ -1219,6 +1236,8 @@ describe('toTableRows', () => {
       'legajo',
       'student',
       'challenges',
+      'passed',
+      'failed',
       'status',
       'gamification',
     ]);
@@ -1254,6 +1273,111 @@ describe('toTableRows', () => {
     // THEN
     expect(actions.map(action => action.id)).toEqual([DETAIL_ACTION, REMIND_ACTION]);
     expect(actions[1].label).toBe('Enviar recordatorio');
+  });
+
+  it('buildStudentTableColumns_attempts_areThreeColumnsEachWithItsHelp', () => {
+    // GIVEN: the dictionary names the three counts and explains each one
+    const i18n = spanishI18n();
+
+    // WHEN
+    const columns = buildStudentTableColumns(i18n);
+    const attempts = columns.filter(column =>
+      ['challenges', 'passed', 'failed'].includes(column.key),
+    );
+
+    // THEN: all the attempts, the passed ones and the failed ones are never one mixed column
+    expect(attempts.map(column => column.header)).toEqual(['Intentos', 'Aprobados', 'Reprobados']);
+    expect(attempts.map(column => column.help)).toEqual([
+      'Veces que el alumno intentó resolver un desafío, haya aprobado o no.',
+      'Intentos que el alumno aprobó, sobre el total de sus intentos.',
+      'Intentos que el alumno no aprobó. Cuenta intentos, no desafíos.',
+    ]);
+  });
+
+  it('buildStudentTableColumns_withoutGamificationData_leavesOutTheGamificationColumn', () => {
+    // GIVEN / WHEN
+    const without = buildStudentTableColumns(undefined, false, true, false);
+    const withIt = buildStudentTableColumns(undefined, false, true, true);
+
+    // THEN
+    expect(without.map(column => column.key)).not.toContain('gamification');
+    expect(withIt.map(column => column.key)).toContain('gamification');
+  });
+
+  it('toTableRows_attempts_carryWhatEachCellShowsToSortBy', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(
+      toStudentRows([student({ attempts: 10, passed: 4, failed: 6 })], identities([])),
+    );
+
+    // THEN: the attempts and the failed ones are counts; the passed cell is a share (40 %)
+    expect(row['challenges']).toBe(10);
+    expect(row['passed']).toBe(40);
+    expect(row['failed']).toBe(6);
+  });
+
+  it('toTableRows_passedShares_sortAsTheirPercentagesAndNotAsTheirCounts', () => {
+    // GIVEN: 10 of 30 (33 %), 2 of 2 (100 %) and a student without attempts (0 %)
+    const rows = toTableRows(
+      toStudentRows(
+        [
+          student({ studentId: 'many', attempts: 30, passed: 10, failed: 20 }),
+          student({ studentId: 'all', attempts: 2, passed: 2, failed: 0 }),
+          student({ studentId: 'none', attempts: 0, passed: 0, failed: 0 }),
+        ],
+        identities([]),
+      ),
+    );
+
+    // WHEN: as the kit table orders a numeric column, from high to low
+    const order = [...rows]
+      .sort((a, b) => Number(b['passed']) - Number(a['passed']))
+      .map(row => row['id']);
+
+    // THEN
+    expect(order).toEqual(['all', 'many', 'none']);
+    expect(Number(rows[0]['passed'])).toBeCloseTo(33.33, 2);
+    expect(rows.slice(1).map(row => row['passed'])).toEqual([100, 0]);
+  });
+
+  it('hasGamificationData_backendSendsNoGamification_isFalse', () => {
+    // GIVEN: the DTO of today: no level, no XP, no coins and no lives
+    const students = [student({ studentId: 'a' }), student({ studentId: 'b' })];
+
+    // WHEN / THEN: nothing is invented, so the column has nothing to show
+    expect(hasGamificationData(students)).toBe(false);
+    expect(hasGamificationData([])).toBe(false);
+  });
+
+  it('hasGamificationData_anyStudentWithLevelCoinsOrDrawableLives_isTrue', () => {
+    // GIVEN / WHEN / THEN: one student with data is enough to keep the column
+    expect(hasGamificationData([student(), student({ studentId: 'b', level: 3 })])).toBe(true);
+    expect(hasGamificationData([student({ coins: 0 })])).toBe(true);
+    expect(
+      hasGamificationData([student({ currentLives: 2 })], {
+        initialLives: 3,
+        maxLives: 5,
+        source: 'COHORT',
+      }),
+    ).toBe(true);
+  });
+
+  it('hasGamificationData_xpWithoutALevel_doesNotKeepTheColumn', () => {
+    // GIVEN: XP is only drawn next to a level, so on its own the cell would still be a dash
+    const students = [student({ currentXp: 120, levelXp: 300 })];
+
+    // WHEN / THEN
+    expect(hasGamificationData(students)).toBe(false);
+    expect(hasGamificationData([student({ currentXp: 120, levelXp: 300, level: 2 })])).toBe(true);
+  });
+
+  it('hasGamificationData_livesWithoutAMaximumToDrawThemAgainst_isFalse', () => {
+    // GIVEN: a balance of lives but no PAR-12 maximum: the cell could not draw the hearts
+    const students = [student({ currentLives: 2 })];
+
+    // WHEN / THEN
+    expect(hasGamificationData(students)).toBe(false);
+    expect(hasGamificationData(students, null)).toBe(false);
   });
 
   it('studentTableColumns_everyDataColumn_isSortable', () => {

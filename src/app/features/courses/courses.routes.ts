@@ -934,7 +934,7 @@ export const COURSES_ROUTES: Routes = [
         // The layout adds the switcher of the courses the person teaches (`staffCourseSwitcher`).
         path: 'market',
         data: { preload: true, staffCourseSwitcher: true },
-        title: titleOf('courses.nav.market'),
+        title: titleOf('courses.nav.economy'),
         canActivate: [cohortProfessorGuard],
         resolve: {
           courseId: (route: ActivatedRouteSnapshot) =>

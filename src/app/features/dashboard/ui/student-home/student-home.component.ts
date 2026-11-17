@@ -77,6 +77,7 @@ import {
   nextWidgetSize,
   parseWidgetLayout,
 } from '../../data-access/home-widgets';
+import { StudentTourService } from '../../../student-tour/student-tour.service';
 
 const STORAGE_FEATURE = 'student-home';
 const LAYOUT_KEY = 'widgets';
@@ -130,6 +131,7 @@ export class StudentHomeComponent {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly tour = inject(StudentTourService);
 
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
 
@@ -155,6 +157,16 @@ export class StudentHomeComponent {
   protected readonly atEnd = signal(true);
 
   constructor() {
+    afterNextRender(() => {
+      const hasCourses = this.cohorts().length > 0;
+      if (this.tour.startIfPending(hasCourses)) return;
+      // `?tour=1` opens it on demand (manual testing, links from help), then leaves the URL.
+      const url = this.router.parseUrl(this.router.url);
+      if (url.queryParams['tour'] !== '1') return;
+      delete url.queryParams['tour'];
+      void this.router.navigateByUrl(url, { replaceUrl: true });
+      this.tour.start(hasCourses);
+    });
     // The arrows only show when the row overflows, and each one dims at its end.
     // A resize changes the cards per view, so it is watched too.
     afterRenderEffect(onCleanup => {
@@ -200,6 +212,16 @@ export class StudentHomeComponent {
     }
     event.preventDefault();
     void this.router.navigate(['/courses', course.id]);
+  }
+
+  /**
+   * The line under the title: the period, and for a course whose enrollment still waits for
+   * approval, that it does. Such a course has no level, lives or XP to show yet.
+   */
+  protected datesOf(course: StudentCourse): string {
+    return this.statsService.pendingCourseIds()?.has(course.id)
+      ? this.i18n.t(`${KEY}.courses.pendingEnrollment`, { period: course.period })
+      : course.period;
   }
 
   protected progressOf(course: StudentCourse): number {
@@ -456,8 +478,23 @@ export class StudentHomeComponent {
       });
   });
 
-  private readonly cohortIdsFor = (kind: HomeWidgetKind) => (): string[] | undefined =>
-    this.has(kind) ? this.cohorts().map(cohort => cohort.id) : undefined;
+  /**
+   * Courses a per-course widget reads: the ones whose enrollment is validated. A pending one is
+   * skipped, since Course and Accounting answer 403 for it, and nothing is read until it is known
+   * which ones are pending.
+   */
+  private readonly cohortIdsFor = (kind: HomeWidgetKind) => (): string[] | undefined => {
+    const pending = this.statsService.pendingCourseIds();
+    if (!this.has(kind) || !pending) return undefined;
+    return this.cohorts()
+      .map(cohort => cohort.id)
+      .filter(id => !pending.has(id));
+  };
+
+  /** A per-course widget on the home that still waits to know which courses are pending. */
+  private waitsForCourses(kind: HomeWidgetKind): boolean {
+    return this.has(kind) && this.statsService.pendingCourseIds() === undefined;
+  }
 
   private readonly attendanceHistory = rxResource({
     params: this.cohortIdsFor('attendance'),
@@ -562,7 +599,11 @@ export class StudentHomeComponent {
     delivered: this.i18n.t(`${KEY}.widgets.grades.delivered`),
   }));
 
-  protected readonly attendanceLoading = this.attendanceHistory.isLoading;
+  protected readonly attendanceLoading = computed(
+    () => this.waitsForCourses('attendance') || this.attendanceHistory.isLoading(),
+  );
   protected readonly surveysLoading = this.pendingSurveys.isLoading;
-  protected readonly backpackLoading = this.inventories.isLoading;
+  protected readonly backpackLoading = computed(
+    () => this.waitsForCourses('backpack') || this.inventories.isLoading(),
+  );
 }

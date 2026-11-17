@@ -2,12 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   afterRenderEffect,
   computed,
   effect,
   inject,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { HttpContext } from '@angular/common/http';
@@ -18,6 +20,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
+  GenericStat,
+  GenericStatusIcon,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -48,6 +52,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { pollEvery } from '../../../../../core/utils/poll-every';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
 import { aiUsageVerdictOf } from '../../data-access/ai-usage-feedback.rules';
 import { AccountingApiService } from '../../../../accounting/data-access/accounting-http/accounting-api.service';
@@ -55,8 +60,17 @@ import { itemArt } from '../../../../accounting/data-access/item-art';
 import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/attempt-life.component';
 
 import {
+  AttemptEconomicBreakdown,
+  AttemptEconomicBreakdownState,
+  EconomicBlockStatus,
+  lifeOutcomeStateFromBreakdown,
+  spentBreakdownItems,
+} from '../../../data-access/attempt-economic-breakdown.models';
+import { AttemptEconomicBreakdownService } from '../../../data-access/attempt-economic-breakdown.service';
+import {
   AttemptLifeOutcomeState,
   canRetryLifeOutcome,
+  lifeOutcomePendingBodyKey,
 } from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { consumedItemsFromLedger } from '../../../data-access/consumed-item-ledger';
@@ -89,6 +103,7 @@ import { ReviewMarksService } from '../../../practical-challenges/evidence/data-
 import { SubmissionFile } from '../../data-access/attempt-feedback.models';
 import {
   REVIEW_BACK_URL,
+  correctionErrorOf,
   correctionOfReview,
   countedAttemptView,
   dimensionRows,
@@ -148,6 +163,9 @@ import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.c
 
 /** How often a pending re-correction is asked again. */
 const REGRADE_POLL_MS = 5000;
+
+/** How often a result that is still pending is read again: a correction lands while the page is open. */
+const RESULT_POLL_MS = 5000;
 
 /** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
 export type ReviewView =
@@ -227,6 +245,9 @@ const TEACHER_PANELS_WITHOUT_DELIVERY: readonly ReviewPanel[] = TEACHER_PANELS.f
   panel => panel.id === 'summary' || panel.id === 'telemetry',
 );
 
+/** Reasons of a failed correction that the dictionary says in words; any other is told without one. */
+const CORRECTION_ERROR_REASONS: ReadonlySet<string> = new Set(['ENVIRONMENT_UNEXPECTED_EXIT']);
+
 /** Maps a code read to the state the viewer shows. Failures that are not "missing" are `failed`. */
 const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
   if (failure === 'serviceDown' || failure === 'generic') return 'failed';
@@ -248,6 +269,18 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
  * review. A `challengeId` query parameter from older links is ignored. This screen only reads; it
  * never opens, creates or resumes an attempt.
  */
+/** One figure of the result card: a big value with its unit and a small line under it. */
+interface SummaryKpi {
+  readonly key: 'score' | 'time' | 'attempt' | 'delivered';
+  readonly label: string;
+  readonly value: string;
+  /** Unit or total next to the value ("/ 100", "min", "de 3"); empty when it has none. */
+  readonly of: string;
+  /** Line under the value; a blank one keeps the height so the four columns stay level. */
+  readonly hint: string;
+  readonly tone: 'success' | 'danger' | 'neutral';
+}
+
 @Component({
   selector: 'app-practical-review-page',
   providers: [AttemptFeedbackService],
@@ -265,6 +298,8 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
     GenericCard,
     GenericItemIcon,
     GenericIcon,
+    GenericStat,
+    GenericStatusIcon,
     GenericCodeBlock,
     GenericEmptyState,
     GenericSkeleton,
@@ -295,6 +330,7 @@ export class PracticalReviewPageComponent {
   protected readonly help = PRACTICAL_REVIEW_HELP_TOPICS;
   protected readonly challengeType = ChallengeType;
   private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(AttemptFeedbackService);
   private readonly httpService = inject(HttpGenericService);
@@ -362,6 +398,17 @@ export class PracticalReviewPageComponent {
           query: null,
           labelKey: 'practicalReview.teacher.back',
         };
+  });
+  /** The review queue of the course, opened on the challenge of this attempt; teachers only. */
+  readonly queueLink = computed(() => {
+    const challengeId = this.challengeId();
+    const cohortId = this.cohortId();
+    return challengeId && cohortId
+      ? {
+          url: `/courses/${encodeURIComponent(cohortId)}/review-queue`,
+          query: { challenge: challengeId },
+        }
+      : null;
   });
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
   /**
@@ -755,13 +802,86 @@ export class PracticalReviewPageComponent {
     ),
   );
 
+  private readonly economicBreakdownService = inject(AttemptEconomicBreakdownService);
   private readonly lifeOutcomeReloadNonce = signal(0);
   readonly expectedResultRevision = computed(
     () => this.current()?.rectification?.resultRevision ?? this.current()?.resultRevision ?? null,
   );
-  private readonly lifeOutcomeTarget = computed(() => {
+  private readonly economicBreakdownTarget = computed(() => {
     const attemptId = this.attemptId();
     if (this.isTeacher || !attemptId || this.gate() !== 'visible') {
+      return undefined;
+    }
+    return {
+      attemptId,
+      expectedRevision: this.expectedResultRevision(),
+      nonce: this.lifeOutcomeReloadNonce(),
+    };
+  });
+  readonly economicBreakdownResource = rxResource<
+    AttemptEconomicBreakdownState | null,
+    | {
+        readonly attemptId: string;
+        readonly expectedRevision: number | null;
+        readonly nonce: number;
+      }
+    | undefined
+  >({
+    params: () => this.economicBreakdownTarget(),
+    stream: ({ params }) =>
+      params
+        ? this.economicBreakdownService.resolve(params.attemptId, {
+            expectedRevision: params.expectedRevision,
+          })
+        : of(null),
+  });
+  readonly economicBreakdownState = computed<AttemptEconomicBreakdownState | null>(() => {
+    const target = this.economicBreakdownTarget();
+    if (!target) return null;
+    if (this.economicBreakdownResource.error()) {
+      return { kind: 'error', statusCode: null, retryable: true };
+    }
+    if (!this.economicBreakdownResource.hasValue()) return null;
+    const value = this.economicBreakdownResource.value();
+    if (!value) return null;
+    if (value.kind === 'parsed' && value.breakdown.attemptId !== target.attemptId) {
+      return null;
+    }
+    if (value.kind === 'stale-revision' && value.attemptId !== target.attemptId) {
+      return null;
+    }
+    return value;
+  });
+  private readonly isLegacyEconomicFallback = computed(() => {
+    const state = this.economicBreakdownState();
+    if (!state) return false;
+    return (
+      (state.kind === 'parsed' && state.breakdown.source === 'DISABLED') ||
+      (state.kind === 'unavailable' && state.reason === 'not-found')
+    );
+  });
+  private readonly activeBreakdown = computed<AttemptEconomicBreakdown | null>(() => {
+    const state = this.economicBreakdownState();
+    if (state?.kind === 'parsed' && state.breakdown.source !== 'DISABLED') {
+      return state.breakdown;
+    }
+    if (
+      state?.kind === 'timeout' &&
+      state.lastBreakdown &&
+      state.lastBreakdown.source !== 'DISABLED'
+    ) {
+      return state.lastBreakdown;
+    }
+    return null;
+  });
+  private readonly lifeOutcomeTarget = computed(() => {
+    const attemptId = this.attemptId();
+    if (
+      this.isTeacher ||
+      !attemptId ||
+      this.gate() !== 'visible' ||
+      !this.isLegacyEconomicFallback()
+    ) {
       return undefined;
     }
     return {
@@ -788,6 +908,40 @@ export class PracticalReviewPageComponent {
         : of(null),
   });
   readonly lifeOutcomeState = computed<AttemptLifeOutcomeState | null>(() => {
+    const breakdownTarget = this.economicBreakdownTarget();
+    if (!breakdownTarget) return null;
+    if (!this.isLegacyEconomicFallback()) {
+      const state = this.economicBreakdownState();
+      if (!state) return null;
+      switch (state.kind) {
+        case 'parsed':
+          return lifeOutcomeStateFromBreakdown(state.breakdown);
+        case 'timeout': {
+          // The wait also ends on coins or items still pending: lives confirmed in the last answer
+          // still open the review, and the pending blocks show as such in their own sections.
+          const last = state.lastBreakdown
+            ? lifeOutcomeStateFromBreakdown(state.lastBreakdown)
+            : null;
+          return last?.kind === 'confirmed'
+            ? last
+            : { kind: 'timeout', retryable: state.retryable };
+        }
+        case 'rejected':
+          return { kind: 'rejected', reason: state.reason, retryable: state.retryable };
+        case 'stale-revision':
+          return {
+            kind: 'stale-revision',
+            attemptId: state.attemptId,
+            expectedRevision: state.expectedRevision,
+            actualRevision: state.actualRevision,
+            retryable: state.retryable,
+          };
+        case 'unavailable':
+          return { kind: 'unavailable', reason: state.reason, retryable: state.retryable };
+        case 'error':
+          return { kind: 'error', statusCode: state.statusCode, retryable: state.retryable };
+      }
+    }
     const target = this.lifeOutcomeTarget();
     if (!target) return null;
     if (this.lifeOutcomeResource.error()) {
@@ -802,6 +956,14 @@ export class PracticalReviewPageComponent {
     return value;
   });
   readonly canRetryLife = computed(() => canRetryLifeOutcome(this.lifeOutcomeState()));
+  readonly lifePendingBodyKey = computed(() =>
+    lifeOutcomePendingBodyKey(
+      this.economicBreakdownResource.isLoading() ||
+        (this.isLegacyEconomicFallback() && this.lifeOutcomeResource.isLoading())
+        ? null
+        : this.lifeOutcomeState(),
+    ),
+  );
 
   readonly view = computed<ReviewView>(() => {
     if (!this.attemptId()) return 'unavailable';
@@ -812,7 +974,16 @@ export class PracticalReviewPageComponent {
     switch (this.gate()) {
       case 'visible': {
         if (this.isTeacher) return 'ready';
-        if (this.lifeOutcomeResource.isLoading()) return 'lifePending';
+        // Only the first read waits: a background re-read keeps the review on screen.
+        if (
+          this.economicBreakdownResource.isLoading() &&
+          !this.economicBreakdownResource.hasValue()
+        ) {
+          return 'lifePending';
+        }
+        if (this.isLegacyEconomicFallback() && this.lifeOutcomeResource.isLoading()) {
+          return 'lifePending';
+        }
         const outcome = this.lifeOutcomeState();
         if (!outcome || outcome.kind === 'pending') return 'lifePending';
         if (outcome.kind === 'confirmed') return 'ready';
@@ -823,6 +994,65 @@ export class PracticalReviewPageComponent {
       default:
         return 'notCorrected';
     }
+  });
+
+  /**
+   * States that a correction or an Accounting settlement is about to change on its own. A result
+   * hidden by the teacher or a life outcome that could not be confirmed can stay so indefinitely,
+   * so they are not read again on a timer.
+   */
+  private readonly resultPending = computed(() => {
+    const view = this.view();
+    return view === 'notCorrected' || view === 'lifePending';
+  });
+
+  /**
+   * Reads a pending result again while the page is open: the teacher grades, or Accounting settles,
+   * on another screen. The poll runs only while the result is pending. The review cache only keeps
+   * available reviews, so a pending one is really read again.
+   */
+  private readonly resultPoll = effect(onCleanup => {
+    if (!this.resultPending()) return;
+    const stop = untracked(() =>
+      pollEvery(
+        () => {
+          this.review.reload();
+          if (this.economicBreakdownTarget()) this.economicBreakdownResource.reload();
+          if (this.lifeOutcomeTarget()) this.lifeOutcomeResource.reload();
+        },
+        {
+          intervalMs: RESULT_POLL_MS,
+          isBusy: () =>
+            this.review.isLoading() ||
+            this.economicBreakdownResource.isLoading() ||
+            this.lifeOutcomeResource.isLoading(),
+          injector: this.injector,
+        },
+      ),
+    );
+    onCleanup(stop);
+  });
+
+  /**
+   * Coins or consumed items Accounting has not settled yet, on a review that is already open. They
+   * do not hold the grade or the feedback; only the breakdown is read again until they settle.
+   */
+  private readonly economyPending = computed(
+    () =>
+      this.view() === 'ready' &&
+      (this.coinsStatus() === 'PENDING' || this.itemsStatus() === 'PENDING'),
+  );
+
+  private readonly economyPoll = effect(onCleanup => {
+    if (!this.economyPending()) return;
+    const stop = untracked(() =>
+      pollEvery(() => this.economicBreakdownResource.reload(), {
+        intervalMs: RESULT_POLL_MS,
+        isBusy: () => this.economicBreakdownResource.isLoading(),
+        injector: this.injector,
+      }),
+    );
+    onCleanup(stop);
   });
 
   /** Teachers can inspect a saved delivery before grading; students still need a visible grade. */
@@ -1004,13 +1234,14 @@ export class PracticalReviewPageComponent {
     return error ? readFailure(error) : null;
   });
   readonly aiEvaluationScoreText = computed(() => {
-    const evaluation = this.aiEvaluationData();
-    return evaluation === null ? null : this.regional.number(evaluation.score, '1.0-0');
+    const score = this.aiEvaluationData()?.score;
+    // A pending or not evaluated attempt has no score yet: it shows no number, never a zero.
+    return score === null || score === undefined ? null : this.regional.number(score, '1.0-0');
   });
   readonly aiEvaluationEvaluatedAt = computed(() => {
-    const evaluation = this.aiEvaluationData();
-    if (!evaluation) return null;
-    const date = new Date(evaluation.evaluatedAt);
+    const evaluatedAt = this.aiEvaluationData()?.evaluatedAt;
+    if (!evaluatedAt) return null;
+    const date = new Date(evaluatedAt);
     return Number.isNaN(date.getTime()) ? null : this.regional.dateTime(date);
   });
   // How the student used the AI: formative, never part of the grade. Practical answers 404 while the
@@ -1167,6 +1398,7 @@ export class PracticalReviewPageComponent {
     return (criteria ?? []).map(criterion => ({
       criterionId: criterion.criterionId,
       label: criterion.label,
+      description: criterion.description,
     }));
   });
   /** A feedback write is in flight; the panel waits for it. */
@@ -1589,6 +1821,12 @@ export class PracticalReviewPageComponent {
   readonly correctionData = computed(() =>
     this.technicalId() ? correctionOfReview(this.reviewData()) : undefined,
   );
+  /** The correction failed (an environment error): the reason to tell instead of "not reviewed yet". */
+  readonly correctionError = computed(() => correctionErrorOf(this.correctionData()));
+  /** Whether the reason of a failed correction has its own sentence in the dictionary. */
+  readonly correctionErrorKnown = computed(() =>
+    CORRECTION_ERROR_REASONS.has(this.correctionError()?.reason ?? ''),
+  );
   readonly correctionFailure = computed(() =>
     this.technicalId() ? technicalFailureOf(this.feedbackState()) : null,
   );
@@ -1684,6 +1922,7 @@ export class PracticalReviewPageComponent {
   private readonly itemMovements = this.accountingApi.myItemsMovementsResource(() => {
     const result = this.current();
     return !this.isTeacher &&
+      this.isLegacyEconomicFallback() &&
       result?.courseId &&
       (result.reservedItems?.length || result.consumedItemIds?.length)
       ? { courseId: result.courseId, size: 100 }
@@ -1691,11 +1930,42 @@ export class PracticalReviewPageComponent {
   });
   private readonly summaryInventory = this.accountingApi.myItemsResource(() => {
     const result = this.current();
-    return !this.isTeacher && (result?.reservedItems?.length || result?.consumedItemIds?.length)
+    return !this.isTeacher &&
+      this.isLegacyEconomicFallback() &&
+      (result?.reservedItems?.length || result?.consumedItemIds?.length)
       ? (result?.courseId ?? undefined)
       : undefined;
   });
+  readonly itemsStatus = computed<EconomicBlockStatus | null>(() =>
+    !this.isTeacher && !this.isLegacyEconomicFallback()
+      ? (this.activeBreakdown()?.items?.status ?? null)
+      : null,
+  );
+  readonly breakdownAccountNow = computed(() =>
+    !this.isTeacher && !this.isLegacyEconomicFallback()
+      ? (this.activeBreakdown()?.accountNow ?? null)
+      : null,
+  );
   readonly consumedItems = computed(() => {
+    if (!this.isTeacher && !this.isLegacyEconomicFallback()) {
+      const itemsBlock = this.activeBreakdown()?.items;
+      if (itemsBlock?.status !== 'CONFIRMED') return null;
+      return spentBreakdownItems(itemsBlock.summary).map(item => {
+        const effect = item.itemEffect ?? null;
+        return {
+          id: item.itemInstanceId,
+          art: itemArt(item.itemType ?? undefined, item.maxCharges ?? undefined, {
+            shape: item.iconShape ?? undefined,
+            variant: item.iconVariant ?? undefined,
+          }),
+          name: item.itemName,
+          nameKey:
+            effect && Object.hasOwn(ITEM_RECAP_KINDS, effect)
+              ? 'challengeItemRecap.itemNames.' + effect
+              : 'challengeItemRecap.itemUsed',
+        };
+      });
+    }
     const result = this.current();
     if (result?.consumedItemIds == null) return null;
     if (result.reservedItems?.length === 0 && result.consumedItemIds.length === 0) return [];
@@ -1748,7 +2018,18 @@ export class PracticalReviewPageComponent {
       { hours: Math.floor(rounded / 60), minutes: rounded % 60 },
     );
   });
-  readonly coins = computed(() => toNumber(this.current()?.coins));
+  readonly coinsStatus = computed<EconomicBlockStatus | null>(() =>
+    !this.isTeacher && !this.isLegacyEconomicFallback()
+      ? (this.activeBreakdown()?.coins?.status ?? null)
+      : null,
+  );
+  readonly coins = computed(() => {
+    if (!this.isTeacher && !this.isLegacyEconomicFallback()) {
+      const coinsBlock = this.activeBreakdown()?.coins;
+      return coinsBlock?.status === 'CONFIRMED' ? coinsBlock.netAmount : null;
+    }
+    return toNumber(this.current()?.coins);
+  });
   readonly coinBoost = computed(() => {
     const modifier = this.current()?.experienceBreakdown?.modifiers.find(
       item => item.type === 'ITEM_COINS_BOOST',
@@ -1761,6 +2042,105 @@ export class PracticalReviewPageComponent {
       : null;
   });
   readonly maxScore = computed(() => toNumber(this.current()?.maxScore));
+
+  /**
+   * The four figures of the result card: grade, time, attempt and delivery. Each reads as a big
+   * value with its unit and a small line under it, and keeps that line (a blank one) so the four
+   * columns stay level.
+   */
+  readonly summaryKpis = computed<readonly SummaryKpi[]>(() => {
+    this.i18n.lang();
+    const t = (key: string, params?: Record<string, string | number>): string =>
+      this.i18n.t(`attemptResult.attempt.kpi.${key}`, params);
+    const blank = ' ';
+    const result = this.current();
+    const verdict = result?.verdict ?? null;
+    const decided = verdict === 'PASSED' || verdict === 'FAILED';
+    const score = this.attemptScore() ?? this.originalScore();
+    const minimum = this.breakdown()?.passingThreshold ?? null;
+    const minimumText = minimum === null ? null : this.regional.number(minimum, '1.0-2');
+    let gradeHint = blank;
+    if (decided) {
+      const passed = verdict === 'PASSED';
+      gradeHint =
+        minimumText === null
+          ? t(passed ? 'passed' : 'failed')
+          : t(passed ? 'passedMin' : 'failedMin', { min: minimumText });
+    }
+
+    const parts = durationParts(result?.resolutionDurationSeconds);
+    const pad = (value: number): string => String(value).padStart(2, '0');
+    let time = { value: '—', unit: '' };
+    if (parts && parts.hours > 0) {
+      time = {
+        value: `${parts.hours}:${pad(parts.minutes)}:${pad(parts.seconds)}`,
+        unit: t('unitHours'),
+      };
+    } else if (parts) {
+      time = { value: `${parts.minutes}:${pad(parts.seconds)}`, unit: t('unitMinutes') };
+    }
+    const limit = this.summaryLimit();
+
+    const used = this.attemptsUsed();
+    const left = this.attemptsLeft();
+    const total = used !== null && left !== null ? used + left : null;
+    const number = this.attemptNumber();
+    const submitted = result?.submittedAt ? new Date(result.submittedAt) : null;
+    const delivery = submitted && !Number.isNaN(submitted.getTime()) ? submitted : null;
+
+    return [
+      {
+        key: 'score',
+        // The grade after the retry penalty, or, when the history has not it, the original one.
+        label: this.i18n.t(
+          this.attemptScore() !== null
+            ? 'practicalReview.metrics.attempt.label'
+            : 'practicalReview.metrics.original.label',
+        ),
+        value: score === null ? '—' : this.regional.number(score, '1.0-2'),
+        of: score === null ? '' : `/ ${this.regional.number(this.maxScore() ?? 100, '1.0-2')}`,
+        hint: gradeHint,
+        tone: verdict === 'PASSED' ? 'success' : verdict === 'FAILED' ? 'danger' : 'neutral',
+      },
+      {
+        key: 'time',
+        label: t('time'),
+        value: time.value,
+        of: time.unit,
+        hint: limit ? this.i18n.t('attemptResult.summary.ofLimit', { limit }) : blank,
+        tone: 'neutral',
+      },
+      {
+        key: 'attempt',
+        label: t('attempt'),
+        value: number === null ? '—' : String(number),
+        of: total === null ? '' : t('ofTotal', { total }),
+        hint: left === null ? blank : left > 0 ? t('leftCount', { count: left }) : t('noneLeft'),
+        tone: 'neutral',
+      },
+      {
+        key: 'delivered',
+        label: t('delivered'),
+        // The whole date as every other date of the screen; the clock goes in the line under it.
+        value: delivery ? this.regional.date(delivery) : '—',
+        of: '',
+        hint: delivery ? t('clock', { time: this.regional.time(delivery) }) : blank,
+        tone: 'neutral',
+      },
+    ];
+  });
+
+  /** What the student earned with this attempt; null when there is nothing (or nothing confirmed). */
+  readonly earnedXp = computed(() => {
+    const xp = this.current()?.experience;
+    return typeof xp === 'number' && xp > 0 ? `+${this.regional.number(xp, '1.0-2')} XP` : null;
+  });
+  readonly earnedCoins = computed(() => {
+    const coins = this.coins();
+    if (coins === null || coins === 0) return null;
+    const formatted = this.regional.number(Math.abs(coins), '1.0-2');
+    return coins > 0 ? `+${formatted}` : `−${formatted}`;
+  });
   readonly telemetry = computed(() => {
     const data = this.correctionData();
     return data ? telemetryOf(data) : null;

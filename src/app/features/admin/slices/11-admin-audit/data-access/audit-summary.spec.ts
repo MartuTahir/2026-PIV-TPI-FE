@@ -143,4 +143,92 @@ describe('audit summary', () => {
       );
     }
   });
+
+  it.each([
+    ['COURSE_COHORT_ACTIVATED', 'activó la comisión', 'Se activó la comisión', 'check'],
+    ['COURSE_COHORT_ARCHIVED', 'archivó la comisión', 'Se archivó la comisión', 'folder'],
+    ['PROFESSOR_ASSIGNED', 'asignó un docente a', 'Se asignó un docente a', 'users'],
+    ['PROFESSOR_UNASSIGNED', 'desasignó un docente de', 'Se desasignó un docente de', 'minus'],
+    ['COURSE_COHORT_AI_TOGGLED', 'actualizó la IA de', 'Se actualizó la IA de', 'bot'],
+  ])(
+    'course event %s uses passive fallback when actor is unattributed',
+    (type, verb, passive, icon) => {
+      const base = {
+        ...ENTRY,
+        eventType: type,
+        entityType: 'COURSE_COHORT',
+        entityKey: 'COH-1A2B3C4D',
+        summaryLabel: 'Programación IV',
+      };
+      expect(auditSummary(i18n, { ...base, actorName: 'Ana Pérez' })).toBe(
+        `Ana Pérez ${verb} «Programación IV».`,
+      );
+      expect(
+        auditSummary(
+          i18n,
+          { ...base, actorId: null, actorName: null, actorKind: 'SYSTEM' },
+          '',
+          'Current actor',
+        ),
+      ).toBe(`${passive} «Programación IV».`);
+      expect(auditSummaryIcon(type)).toBe(icon);
+    },
+  );
+
+  it('course cohort without summaryLabel falls back to course_name, heading, or unnamedCourse, never entityKey', () => {
+    const base = {
+      ...ENTRY,
+      eventType: 'COURSE_COHORT_AI_TOGGLED',
+      entityType: 'COURSE_COHORT',
+      entityKey: 'COH-1A2B3C4D',
+      summaryLabel: null,
+      actorId: null,
+      actorName: null,
+      actorKind: 'SYSTEM' as const,
+    };
+    expect(auditSummary(i18n, { ...base, newValue: { course_name: 'Sistemas' } })).toBe(
+      'Se actualizó la IA de «Sistemas».',
+    );
+    expect(auditSummary(i18n, base, 'Heading Course')).toBe(
+      'Se actualizó la IA de «Heading Course».',
+    );
+    const unnamed = auditSummary(i18n, base);
+    expect(unnamed).toBe('Se actualizó la IA de «Curso sin nombre».');
+    expect(unnamed).not.toContain('COH-1A2B3C4D');
+  });
+
+  it('uses the resolved catalog heading before a course snapshot and rejects synthetic headings', () => {
+    const entry: AuditEntry = {
+      ...ENTRY,
+      eventType: 'COURSE_COHORT_ACTIVATED',
+      entityType: 'COURSE_COHORT',
+      entityKey: 'COH-1A2B3C4D',
+      summaryLabel: 'COH-1A2B3C4D',
+      newValue: { course_name: 'Snapshot course' },
+    };
+    expect(auditSummary(englishI18n(), entry, 'Catalog course')).toContain('Catalog course');
+    expect(auditSummary(englishI18n(), entry, 'COH-1A2B3C4D')).toContain('Snapshot course');
+  });
+
+  it('course cohort with synthetic entityKey in summaryLabel falls back cleanly and never leaks COH key', () => {
+    const synthetic = {
+      ...ENTRY,
+      eventType: 'COURSE_COHORT_AI_TOGGLED',
+      entityType: 'COURSE_COHORT',
+      entityKey: 'COH-1A2B3C4D',
+      summaryLabel: 'COH-1A2B3C4D',
+      actorId: null,
+      actorName: null,
+      actorKind: 'SYSTEM' as const,
+    };
+    expect(auditSummary(i18n, synthetic, 'Análisis Matemático I')).toBe(
+      'Se actualizó la IA de «Análisis Matemático I».',
+    );
+    expect(auditSummary(i18n, { ...synthetic, newValue: { course_name: 'Sistemas' } })).toBe(
+      'Se actualizó la IA de «Sistemas».',
+    );
+    const unnamed = auditSummary(i18n, synthetic);
+    expect(unnamed).toBe('Se actualizó la IA de «Curso sin nombre».');
+    expect(unnamed).not.toContain('COH-1A2B3C4D');
+  });
 });

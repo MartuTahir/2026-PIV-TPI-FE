@@ -33,6 +33,8 @@ function stubCanvasContext(): Mock<(text: string) => void> {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
     clearRect: vi.fn(),
     fillRect: vi.fn(),
+    save: vi.fn(),
+    restore: vi.fn(),
     beginPath: vi.fn(),
     moveTo: vi.fn(),
     lineTo: vi.fn(),
@@ -179,6 +181,29 @@ describe('PodiumStage', () => {
     expect([gold?.visible, silver?.visible, bronze?.visible]).toEqual([false, true, true]);
     stage.pose(Infinity, 0, false);
     expect([gold, silver, bronze].map(g => Math.abs(g?.position.y ?? 1))).toEqual([0, 0, 0]);
+  });
+
+  it('uses equal, aligned platforms for nearby classmates and restores the medal podium', () => {
+    const stage = new PodiumStage();
+    const nearby = (['gold', 'silver', 'bronze'] as const).map((tier, index) =>
+      step(tier, { variant: 'nearby', position: index + 86, isMe: tier === 'gold' }),
+    );
+    const platforms = stage.group.children.filter(child => child.type === 'Group');
+    const heights = (): number[] => {
+      stage.group.updateMatrixWorld(true);
+      return platforms.map(group => new THREE.Box3().setFromObject(group.children[0]).max.y);
+    };
+
+    stage.update(nearby);
+    stage.pose(Infinity, 0, false);
+    expect(Math.max(...heights()) - Math.min(...heights())).toBeLessThan(0.01);
+    expect(platforms.map(group => group.position.z)).toEqual([0, 0, 0]);
+
+    stage.update([step('gold'), step('silver'), step('bronze')]);
+    stage.pose(Infinity, 0, false);
+    const [gold, silver, bronze] = heights();
+    expect(gold).toBeGreaterThan(silver);
+    expect(silver).toBeGreaterThan(bronze);
   });
 
   it('keeps every standard in front of the stone and clear of the floor and top', () => {
@@ -535,6 +560,32 @@ describe('buildBoard', () => {
     const written = fillText.mock.calls.map(call => call[0]);
     expect(written).not.toContain('PERCENTIL');
     expect(written).not.toContain('70');
+  });
+
+  it('blurs configured peer columns on the 3D board while keeping the own row readable', () => {
+    const fillText = stubCanvasContext();
+    buildBoard().setRows(
+      [
+        row(4, {
+          label: 'Private peer',
+          value: 296,
+          level: null,
+          badges: null,
+          mandatoryPct: null,
+          percentile: null,
+          blurredFields: ['NAME', 'LEVEL', 'XP', 'BADGES', 'PERCENTILE', 'STATE'],
+        }),
+        row(5, { label: 'Own student', value: 295, isMe: true }),
+      ],
+      texts,
+    );
+
+    const written = fillText.mock.calls.map(call => call[0]);
+    expect(written).not.toContain('Private peer');
+    expect(written).not.toContain('296 XP');
+    expect(written).toContain('Own student');
+    expect(written).toContain('295 XP');
+    expect(written).not.toContain('—');
   });
 
   it('is one plane that grows with the rows, the gaps and the cutoffs, with no piece on another', () => {

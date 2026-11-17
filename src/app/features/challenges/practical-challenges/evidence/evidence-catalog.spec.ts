@@ -8,6 +8,7 @@ import {
   EVIDENCE_GROUPS,
   evidenceEventSummary,
   evidenceEventText,
+  evidenceSkippedKeyText,
   evidenceText,
   evidenceValueText,
 } from './evidence-catalog';
@@ -166,5 +167,18 @@ describe('versioned evidence presentation catalog', () => {
         summary: 'FILE_CHANGED secret text',
       } as TimelineItem),
     ).toBe('Observado por el servidor');
+  });
+
+  it('words a skipped key by retention and keeps a dynamic provider id readable', () => {
+    const i18n = spanishI18n();
+
+    expect(
+      evidenceSkippedKeyText(i18n, { provider: 'api-groq-com', reason: 'retention_not_allowed' }),
+    ).toBe(
+      'Se salteó la key de api-groq-com: el modelo no está aceptado para este nivel con key de alumno',
+    );
+    expect(
+      evidenceSkippedKeyText(i18n, { provider: 'openai', reason: 'quota_cooldown' }),
+    ).toContain('Se salteó la key de Openai');
   });
 });

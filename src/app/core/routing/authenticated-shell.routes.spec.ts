@@ -1,12 +1,14 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Route, Router, Routes, provideRouter } from '@angular/router';
+import { Route, Router, Routes, UrlSegment, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { Observable, of } from 'rxjs';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  AUTHENTICATED_SHELL_ROUTE,
+  ONBOARDING_SCREEN_ROUTE,
   backofficeEntryGuard,
   teacherPanelOutsideBackofficeGuard,
 } from './authenticated-shell.routes';
@@ -395,5 +397,29 @@ describe('teacherPanelOutsideBackofficeGuard', () => {
     // THEN: whose guard answers the professor with the 404
     expect(url).toBe('/o/slug-a/admin/users');
     expect(openedIn()).toBe('not-found');
+  });
+});
+
+describe('ONBOARDING_SCREEN_ROUTE', () => {
+  const segments = (url: string): UrlSegment[] =>
+    url.split('/').map(path => new UrlSegment(path, {}));
+
+  it('serves the wizard outside the navbar shell, behind the same session guards', () => {
+    expect(ONBOARDING_SCREEN_ROUTE.children?.map(route => route.path)).toEqual(['onboarding']);
+    expect(ONBOARDING_SCREEN_ROUTE.canActivate).toEqual(AUTHENTICATED_SHELL_ROUTE.canActivate);
+    expect(ONBOARDING_SCREEN_ROUTE.component).not.toBe(AUTHENTICATED_SHELL_ROUTE.component);
+  });
+
+  it('leaves the OAuth return to the navbar shell', () => {
+    const wizard = ONBOARDING_SCREEN_ROUTE.children![0];
+    const matches = wizard.canMatch![0] as (route: Route, segments: UrlSegment[]) => boolean;
+
+    expect(matches(wizard, segments('onboarding/github'))).toBe(true);
+    expect(matches(wizard, segments('onboarding'))).toBe(true);
+    expect(matches(wizard, segments('onboarding/github/callback'))).toBe(false);
+
+    const shellPaths = AUTHENTICATED_SHELL_ROUTE.children?.map(route => route.path) ?? [];
+    expect(shellPaths).toContain('onboarding');
+    expect(shellPaths).toContain('vinculacion/callback');
   });
 });

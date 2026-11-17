@@ -1469,7 +1469,11 @@
 </ng-template>
 
 <ng-template #editorFooter>
-  <div class="dialog-actions" [class.html-editor-actions]="htmlEditorOpen()">
+  <div
+    class="dialog-actions"
+    [class.html-editor-actions]="htmlEditorOpen()"
+    [appStickyActions]="hostedOnPage()"
+  >
     @if (htmlEditorOpen()) {
       <p class="field-hint">
         {{ (htmlCanSave() ? 'courses.htmlPage.readyNote' : 'courses.htmlPage.pendingNote') | t }}

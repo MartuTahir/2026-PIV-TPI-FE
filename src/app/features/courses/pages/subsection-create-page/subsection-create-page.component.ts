@@ -55,6 +55,7 @@ import {
   SectionFormModalComponent,
   type SectionFormValue,
 } from '../../ui/section-form-modal/section-form-modal.component';
+import { StickyActionsDirective } from '../../../../core/ui/sticky-actions/sticky-actions.directive';
 
 /** Translated message per status; the backend text is never shown, it can carry technical ids. */
 function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): string {
@@ -92,6 +93,7 @@ function blockContainers(
 @Component({
   selector: 'app-subsection-create-page',
   imports: [
+    StickyActionsDirective,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,

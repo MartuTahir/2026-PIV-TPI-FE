@@ -84,12 +84,18 @@ function avatarMock(): {
   save: ReturnType<typeof vi.fn>;
   load: ReturnType<typeof vi.fn>;
   flush: ReturnType<typeof vi.fn>;
+  preloadCategory: ReturnType<typeof vi.fn>;
+  preloadSubtab: ReturnType<typeof vi.fn>;
+  preloadSingleItem: ReturnType<typeof vi.fn>;
 } {
   return {
     read: vi.fn().mockReturnValue(null),
     save: vi.fn((config: AvatarModularConfig) => config),
     load: vi.fn().mockResolvedValue(undefined),
     flush: vi.fn(),
+    preloadCategory: vi.fn(),
+    preloadSubtab: vi.fn(),
+    preloadSingleItem: vi.fn(),
   };
 }
 
@@ -385,6 +391,7 @@ describe('HarborPageComponent avatar HUD', () => {
 
     hud.categoryFocus.emit('pet');
     expect(harbor3d.focusCamera).toHaveBeenCalledWith('pet');
+    expect(avatars.preloadCategory).toHaveBeenCalledWith('pet');
 
     hud.ready.emit();
     fixture.detectChanges();

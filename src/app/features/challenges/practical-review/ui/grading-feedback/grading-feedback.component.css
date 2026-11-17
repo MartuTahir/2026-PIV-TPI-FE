@@ -121,3 +121,16 @@ h4 {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.criterion-item {
+  display: grid;
+}
+
+.criterion-section {
+  display: grid;
+}
+
+.criterion-section-title {
+  color: var(--tpi-text-secondary);
+  font-weight: 600;
+}

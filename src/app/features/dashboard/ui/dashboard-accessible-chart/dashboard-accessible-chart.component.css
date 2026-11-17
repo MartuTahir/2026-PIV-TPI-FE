@@ -31,6 +31,15 @@
   color: var(--tpi-text);
 }
 
+/* With a fixed height the chart view is a grid as tall as the view, and so is the host of the kit
+   chart inside it: its card (the only child) stretches to the bottom, with the free room of a
+   caption of one line under the caption, inside the card. Without a fixed height both stay
+   blocks and the chart is as tall as the kit draws it. */
+.chart-view.is-fixed-height,
+.chart-view.is-fixed-height generic-chart {
+  display: grid;
+}
+
 /* Horizontal bar chart layout. It is drawn here, not by the kit, so it takes the card of the kit
    chart (same surface, border and corners) to look like the views next to it. */
 .dashboard-horizontal-chart {

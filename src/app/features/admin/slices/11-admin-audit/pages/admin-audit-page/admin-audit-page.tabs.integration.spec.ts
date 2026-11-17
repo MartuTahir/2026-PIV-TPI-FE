@@ -100,6 +100,7 @@ describe('AdminAuditPageComponent refreshes only the tab on screen', () => {
             names: signal<ReadonlyMap<string, string>>(new Map()),
             state: signal('ready'),
             ensureLoaded: vi.fn(),
+            explainFailuresWhileOnDisplay: vi.fn(),
           },
         },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),

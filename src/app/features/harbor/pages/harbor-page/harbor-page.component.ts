@@ -137,6 +137,8 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
               (danceRequested)="onDanceRequested($event)"
               (configChange)="onConfigChange($event)"
               (categoryFocus)="onCategoryFocus($event)"
+              (subtabFocus)="onSubtabFocus($event)"
+              (itemHover)="onItemHover($event)"
               (ready)="closeAvatarEditor()"
             />
           }
@@ -471,6 +473,15 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
 
   protected onCategoryFocus(cat: HudCategory): void {
     this.harbor3d.focusCamera(cat);
+    this.avatars.preloadCategory?.(cat);
+  }
+
+  protected onSubtabFocus(subtab: string): void {
+    this.avatars.preloadSubtab?.(subtab);
+  }
+
+  protected onItemHover(event: { subtab: string; value: string }): void {
+    this.avatars.preloadSingleItem?.(event.subtab, event.value);
   }
 
   /**
