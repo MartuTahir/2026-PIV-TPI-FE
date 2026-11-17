@@ -15,12 +15,14 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericImportButton,
   GenericInput,
   GenericModal,
   GenericTabItem,
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   NotebookUploadProblem,
@@ -57,9 +59,11 @@ const MB = 1024 * 1024;
   selector: 'app-notebook-add-source-modal',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericImportButton,
     GenericInput,
     GenericModal,
     GenericTabs,
@@ -133,10 +137,8 @@ export class NotebookAddSourceModalComponent {
     });
   }
 
-  protected pickFile(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.file.set(input.files?.item(0) ?? null);
-    input.value = '';
+  protected pickFile(files: readonly File[]): void {
+    this.file.set(files[0] ?? null);
   }
 
   protected setLabel(id: string, selected: boolean): void {

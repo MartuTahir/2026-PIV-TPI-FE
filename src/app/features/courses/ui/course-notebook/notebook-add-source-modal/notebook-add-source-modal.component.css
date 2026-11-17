@@ -16,10 +16,6 @@
   text-align: center;
 }
 
-.picker {
-  display: none;
-}
-
 .file-name {
   margin: 0;
   overflow-wrap: anywhere;

@@ -24,6 +24,7 @@ import {
   GenericModal,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { errorStatus } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { pollEvery } from '../../../../core/utils/poll-every';
@@ -110,6 +111,7 @@ export function addPayload(request: NotebookNewFile | NotebookNewLink): string {
   selector: 'app-course-notebook-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
@@ -440,7 +442,14 @@ export class CourseNotebookPageComponent {
         this.service
           .change(this.cohortId(), source.id, changes)
           .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({ next: () => this.finishAdding(), error: () => this.finishAdding() });
+          .subscribe({
+            next: () => this.finishAdding(),
+            // Told on the page: the source is there, but without the name or labels asked for.
+            error: () => {
+              this.finishAdding();
+              this.sourceActionFailed.set(true);
+            },
+          });
       },
       error: (error: unknown) => {
         const failure = notebookAddFailure(error);

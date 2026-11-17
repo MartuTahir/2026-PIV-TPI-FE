@@ -17,6 +17,7 @@ import {
   GenericModal,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../core/i18n';
 import { NotebookLabel, NotebookSource } from '../../../data-access/notebook.models';
 
@@ -30,7 +31,15 @@ export interface NotebookSourceEdit {
 @Component({
   selector: 'app-notebook-source-edit-modal',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericButton, GenericCallout, GenericCheckbox, GenericInput, GenericModal, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericCheckbox,
+    GenericInput,
+    GenericModal,
+    OverlayFocusDirective,
+    TPipe,
+  ],
   templateUrl: './notebook-source-edit-modal.component.html',
   styleUrl: './notebook-source-edit-modal.component.css',
 })
