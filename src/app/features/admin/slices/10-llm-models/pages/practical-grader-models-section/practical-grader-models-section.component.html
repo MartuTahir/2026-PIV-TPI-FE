@@ -1,9 +1,5 @@
 <generic-card padding="md">
-  <section
-    class="grader"
-    aria-labelledby="practical-grader-title"
-    [attr.aria-busy]="loading()"
-  >
+  <section class="grader" aria-labelledby="practical-grader-title" [attr.aria-busy]="loading()">
     <generic-title id="practical-grader-title" [level]="2">
       {{ 'admin.llm.functions.practicalGrader.title' | t }}
     </generic-title>
@@ -14,10 +10,7 @@
     @if (loading()) {
       <generic-skeleton variant="card" [lines]="2" />
     } @else if (failed()) {
-      <generic-callout
-        tone="danger"
-        [title]="'admin.llm.functions.practicalGrader.loadError' | t"
-      >
+      <generic-callout tone="danger" [title]="'admin.llm.functions.practicalGrader.loadError' | t">
         <p>{{ 'admin.llm.functions.practicalGrader.loadErrorBody' | t }}</p>
         <generic-button action variant="secondary" size="sm" (click)="retry()">
           {{ 'admin.llm.functions.practicalGrader.retry' | t }}

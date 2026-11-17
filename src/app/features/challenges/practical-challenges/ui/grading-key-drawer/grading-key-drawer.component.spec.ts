@@ -119,12 +119,10 @@ describe('GradingKeyDrawerComponent', () => {
     drawer.accepted.set(true);
     drawer.activate();
 
-    expect(models['activatePersonalKey']).toHaveBeenCalledWith(
-      'c1',
-      'practical_grader',
-      'd1',
-      { acceptTermsVersion: 'v1', replace: false },
-    );
+    expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'practical_grader', 'd1', {
+      acceptTermsVersion: 'v1',
+      replace: false,
+    });
     expect(providers['registerModel']).not.toHaveBeenCalled();
     expect(activated).toBe(1);
     expect(drawer.open()).toBe(false);
@@ -159,12 +157,10 @@ describe('GradingKeyDrawerComponent', () => {
       'qwen3.8-max',
       'chat',
     );
-    expect(models['activatePersonalKey']).toHaveBeenCalledWith(
-      'c1',
-      'practical_grader',
-      'd9',
-      { acceptTermsVersion: 'v1', replace: false },
-    );
+    expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'practical_grader', 'd9', {
+      acceptTermsVersion: 'v1',
+      replace: false,
+    });
   });
 
   it('offers only the models admitted for grading', () => {
@@ -217,12 +213,10 @@ describe('GradingKeyDrawerComponent', () => {
 
     drawer.replace();
 
-    expect(models['activatePersonalKey']).toHaveBeenLastCalledWith(
-      'c1',
-      'practical_grader',
-      'd1',
-      { acceptTermsVersion: 'v1', replace: true },
-    );
+    expect(models['activatePersonalKey']).toHaveBeenLastCalledWith('c1', 'practical_grader', 'd1', {
+      acceptTermsVersion: 'v1',
+      replace: true,
+    });
   });
 
   it('forgets what was picked when it closes', () => {

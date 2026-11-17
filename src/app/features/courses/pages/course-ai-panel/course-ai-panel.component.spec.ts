@@ -94,7 +94,10 @@ describe('CourseAiPanelComponent', () => {
         provideRouter([]),
         { provide: LlmProvidersService, useValue: providers },
         { provide: FunctionModelsService, useValue: models },
-        { provide: PracticalGraderModelsService, useValue: { resource: vi.fn(() => graderModels) } },
+        {
+          provide: PracticalGraderModelsService,
+          useValue: { resource: vi.fn(() => graderModels) },
+        },
         { provide: ToastService, useValue: toast },
       ],
     });

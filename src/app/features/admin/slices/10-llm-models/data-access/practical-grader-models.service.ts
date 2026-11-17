@@ -41,10 +41,11 @@ export class PracticalGraderModelsService {
    */
   save(models: readonly PracticalGraderModel[]): Observable<readonly PracticalGraderModel[]> {
     return this.http
-      .put<
-        PracticalGraderModelsAnswer,
-        PracticalGraderModelsRequest
-      >(PRACTICAL_GRADER_MODELS_URL, { models }, { context: quiet() })
+      .put<PracticalGraderModelsAnswer, PracticalGraderModelsRequest>(
+        PRACTICAL_GRADER_MODELS_URL,
+        { models },
+        { context: quiet() },
+      )
       .pipe(map(practicalGraderListOf));
   }
 }

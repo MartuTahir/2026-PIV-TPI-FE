@@ -252,16 +252,13 @@ export class GradingPlanTabComponent {
   /** Only a professor of the course with edit rights may use their key from the editor. */
   readonly canManageKey = computed(
     () =>
-      !!this.courseId() &&
-      this.courseEditable() &&
-      this.permissions.can('managePersonalAiKeys'),
+      !!this.courseId() && this.courseEditable() && this.permissions.can('managePersonalAiKeys'),
   );
   readonly keyDrawerOpen = signal(false);
   /** The first AI criterion was just added in a course without a key of the teacher. */
   private readonly keyCalloutPending = signal(false);
   readonly keyCalloutOpen = computed(
-    () =>
-      this.keyCalloutPending() && this.canManageKey() && this.gradingKey()?.kind !== 'personal',
+    () => this.keyCalloutPending() && this.canManageKey() && this.gradingKey()?.kind !== 'personal',
   );
   private readonly catalogResource = this.service.catalog(() => true);
   private readonly presetsResource = this.service.presets(() => this.language());

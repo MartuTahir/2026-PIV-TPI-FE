@@ -1067,8 +1067,8 @@ function criteriaBreakdown(
       styleChecks: null,
     };
   });
-  const extraRows = extraItems.map(
-    (item): BreakdownRow => aiCriterionRowOf(item, pinned, published),
+  const extraRows = extraItems.map((item): BreakdownRow =>
+    aiCriterionRowOf(item, pinned, published),
   );
   return {
     kind: 'criteria',

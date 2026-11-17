@@ -1649,9 +1649,7 @@ describe('GradingPlanTabComponent', () => {
       addAiCriterion(true);
 
       expect(chip()?.textContent).toContain('Corrige: la key de la organización');
-      expect(chip()?.querySelector('generic-button button')?.textContent).toContain(
-        'Usar mi key',
-      );
+      expect(chip()?.querySelector('generic-button button')?.textContent).toContain('Usar mi key');
       // It is the first AI criterion of the course: the inline callout offers the same action.
       expect(tab().keyCalloutOpen()).toBe(true);
     });
