@@ -6,7 +6,12 @@
   [closeLabel]="'common.actions.close' | t"
   (openChange)="onOpenChange($event)"
 >
-  <div class="chest-game">
+  <div
+    #layout
+    class="chest-game"
+    [style.--card-height]="cardHeight() + 'px'"
+    [style.--reveal-height]="revealHeight() + 'px'"
+  >
     <div class="chest-summary">
       <p class="chest-rule">{{ 'chestGame.rule' | t }}</p>
       <p class="chest-reward">{{ 'chestGame.prize' | t: { coins: rewardCoins() } }}</p>

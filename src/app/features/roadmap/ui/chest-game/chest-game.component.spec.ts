@@ -80,6 +80,78 @@ describe('ChestGameComponent', () => {
     expect(root.querySelector('[data-action="begin"]')).not.toBeNull();
   });
 
+  it('resizes for result space and viewport changes, and releases its observer on close', async () => {
+    let resize: (() => void) | undefined;
+    let frame: FrameRequestCallback | undefined;
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe = observe;
+        disconnect = disconnect;
+      },
+    );
+    const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+      frame = callback;
+      return 1;
+    });
+    const cancelFrame = vi
+      .spyOn(window, 'cancelAnimationFrame')
+      .mockImplementation(() => undefined);
+    let mounted: ComponentFixture<ChestGameComponent> | undefined;
+    try {
+      mounted = await mountWithStub(createDefaultStub());
+      const root = mounted.nativeElement as HTMLElement;
+      const game = root.querySelector<HTMLElement>('.chest-game')!;
+      const table = root.querySelector<HTMLElement>('.chest-table')!;
+      const body = game.parentElement!;
+      body.style.cssText = 'max-height:500px;padding:0px';
+      body.parentElement!.style.maxHeight = '700px';
+      table.style.gridTemplateColumns = Array(7).fill('96px').join(' ');
+      table.style.rowGap = '4px';
+      let messageHeight = 100;
+      Object.defineProperty(game, 'clientWidth', { value: 700 });
+      Object.defineProperty(table, 'offsetHeight', { value: 404 });
+      Object.defineProperty(game, 'offsetHeight', { get: () => 404 + messageHeight });
+
+      expect(frame).toBeDefined();
+      expect(observe).toHaveBeenCalledWith(game);
+      expect(observe).toHaveBeenCalledWith(body);
+      frame!(0);
+      mounted.detectChanges();
+      expect(game.style.getPropertyValue('--card-height')).toBe('95px');
+
+      messageHeight = 180;
+      resize!();
+      frame!(0);
+      mounted.detectChanges();
+      expect(game.style.getPropertyValue('--card-height')).toBe('75px');
+
+      body.style.maxHeight = '300px';
+      window.dispatchEvent(new Event('resize'));
+      frame!(0);
+      mounted.detectChanges();
+      expect(game.style.getPropertyValue('--card-height')).toBe('44px');
+
+      mounted.destroy();
+      mounted = undefined;
+      expect(disconnect).toHaveBeenCalled();
+      const scheduled = requestFrame.mock.calls.length;
+      window.dispatchEvent(new Event('resize'));
+      expect(requestFrame).toHaveBeenCalledTimes(scheduled);
+      expect(cancelFrame).toHaveBeenCalled();
+    } finally {
+      mounted?.destroy();
+      requestFrame.mockRestore();
+      cancelFrame.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('does not create or consume an attempt when the preview is closed', async () => {
     const game = createDefaultStub();
     const preview = await mountWithStub(game);
