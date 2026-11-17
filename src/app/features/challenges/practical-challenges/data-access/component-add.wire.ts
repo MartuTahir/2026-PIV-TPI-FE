@@ -6,6 +6,7 @@ import {
   ComponentAddTechnology,
   ComponentFunction,
   ExistingComponentRef,
+  normalizeDisplayName,
 } from './component-add.models';
 import { WebStackOption, readableTechnologyName } from './technology-selection.models';
 
@@ -70,6 +71,8 @@ export interface CompositionReadWire {
     readonly technologyId: string;
     readonly function: string;
     readonly root: string;
+    /** Readable name; an older backend does not return it. */
+    readonly displayName?: string | null;
   }[];
   /** What the professor should know before publishing; empty or absent when there is nothing. */
   readonly warnings?: readonly CompositionWarningWire[] | null;
@@ -101,6 +104,8 @@ export interface ScaffoldPreviewRequest {
     readonly function: ComponentFunction;
     readonly name: string;
     readonly rootPath: string;
+    /** `display_name` on the wire; absent unless the author wrote one. */
+    readonly displayName?: string;
   };
   readonly draft: {
     readonly compositionJson?: string;
@@ -220,6 +225,7 @@ export function toExistingComponents(
   const saved = (read?.components ?? []).map(component => ({
     id: component.id,
     rootPath: component.root,
+    ...(component.displayName?.trim() ? { displayName: component.displayName.trim() } : {}),
   }));
   return [...saved, ...added.filter(item => !saved.some(known => known.id === item.id))];
 }
@@ -252,6 +258,8 @@ export function toScaffoldPreviewRequest(
   const evaluationJson = draftFiles.find(
     file => file.path === COMPOSITION_EVALUATION_PATH,
   )?.content;
+  // Vacío u omitido no viaja: un backend que aún no conoce el campo recibe el cuerpo de siempre.
+  const displayName = normalizeDisplayName(intent.displayName ?? '');
   return {
     expectedRefs: toCompositionRefs(refs),
     intent: {
@@ -259,6 +267,7 @@ export function toScaffoldPreviewRequest(
       function: intent.function,
       name: intent.name,
       rootPath: intent.rootPath,
+      ...(displayName ? { displayName } : {}),
     },
     draft: {
       ...(compositionJson !== undefined ? { compositionJson } : {}),
@@ -302,6 +311,8 @@ function toDraftFiles(
 const FIELD_OF: Readonly<Record<string, ComponentAddField>> = {
   name: 'name',
   rootPath: 'rootPath',
+  displayName: 'displayName',
+  display_name: 'displayName',
   root_path: 'rootPath',
   technologyId: 'technology',
   technology_id: 'technology',
