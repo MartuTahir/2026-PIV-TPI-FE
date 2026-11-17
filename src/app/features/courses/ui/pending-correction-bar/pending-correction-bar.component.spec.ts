@@ -43,7 +43,7 @@ describe('PendingCorrectionBarComponent', () => {
   /** Starts a walk over the given attempts and shows the bar for one of them. */
   const show = (ids: string[], current: string, items?: PendingCorrection[]): void => {
     const list = items ?? ids.map(id => attempt(id));
-    answer = { items: list, failedChallenges: 0 };
+    answer = { items: list };
     queue().start(scope, list);
     fixture.componentRef.setInput('attemptId', current);
     fixture.detectChanges();
@@ -127,7 +127,7 @@ describe('PendingCorrectionBarComponent', () => {
     expect(text()).toContain('Pendiente 2 de 3');
 
     // a2 was corrected: it is no longer pending.
-    answer = { items: [attempt('a1'), attempt('a3')], failedChallenges: 0 };
+    answer = { items: [attempt('a1'), attempt('a3')] };
     queue().refresh();
     fixture.detectChanges();
 
@@ -142,7 +142,7 @@ describe('PendingCorrectionBarComponent', () => {
   it('says so when nothing is left to correct', () => {
     show(['a1'], 'a1');
 
-    answer = { items: [], failedChallenges: 0 };
+    answer = { items: [] };
     queue().refresh();
     fixture.detectChanges();
 

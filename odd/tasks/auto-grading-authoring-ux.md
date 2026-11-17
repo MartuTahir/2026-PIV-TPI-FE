@@ -16,11 +16,11 @@ Delivery: one PR, `ask-on-risk`. Test runner: Vitest (`npx ng test --no-watch --
 
 ## Tasks
 
-| ID  | Specs | Route  | Status                  | Evidence |
-| --- | ----- | ------ | ----------------------- | -------- |
-| T1  | S5    | inline | done                    | L4       |
-| T2  | S1    | inline | done                    | L5, L7   |
-| T3  | S2    | inline | on hold (L9)            | L6       |
+| ID  | Specs | Route  | Status       | Evidence |
+| --- | ----- | ------ | ------------ | -------- |
+| T1  | S5    | inline | done         | L4       |
+| T2  | S1    | inline | done         | L5, L7   |
+| T3  | S2    | inline | on hold (L9) | L6       |
 
 ## Log
 

@@ -26,6 +26,7 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { auctionStage } from '../../data-access/auction-stage';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
@@ -40,6 +41,7 @@ import {
   StudentAuctionDetail,
 } from '../../data-access/course-auctions-student.models';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
+import { AUCTION_DETAIL_POLL_MS, auctionIsSettled } from '../../data-access/auction-live-refresh';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
@@ -374,6 +376,21 @@ export class AuctionDetailStudentPageComponent {
       this.ownBidSub?.unsubscribe();
     });
 
+    // Other students bid and the professor may close or cancel the auction while it is on screen:
+    // the auction, its ranking and the own bid (outbid or not) are read again in the background.
+    // A tick is skipped while a read runs or while the student's own bid or withdrawal is in flight,
+    // which reads everything again on its own when it settles, and once the auction is in a state
+    // that no longer changes.
+    pollEvery(() => this.refreshInBackground(), {
+      intervalMs: AUCTION_DETAIL_POLL_MS,
+      isBusy: () =>
+        auctionIsSettled(this.auction()?.status) ||
+        this.auctionResource.isLoading() ||
+        this.rankingResource.isLoading() ||
+        this.submitting() ||
+        this.pollTimer !== null,
+    });
+
     // The own bid of the auction on screen; another auction or course starts clean.
     effect(() => {
       const cid = this.courseId();
@@ -430,6 +447,19 @@ export class AuctionDetailStudentPageComponent {
           this.i18n.t(KEY + 'loadBidsFailedDescription'),
         );
       },
+    });
+  }
+
+  /** One background tick: the auction, its ranking and, without any toast, the own bid. */
+  private refreshInBackground(): void {
+    this.auctionResource.reload();
+    this.rankingResource.reload();
+    const cid = this.courseId();
+    if (!cid || this.isExcluded() || this.ownBidSub?.closed === false) return;
+    // error-toast-exempt: a background read; the bid on screen stays and the next tick tries again.
+    this.ownBidSub = this.auctionService.getOwnBid(cid, this.auctionId()).subscribe({
+      next: bid => this.ownBid.set(bid),
+      error: () => undefined,
     });
   }
 

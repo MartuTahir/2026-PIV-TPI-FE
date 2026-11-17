@@ -97,6 +97,12 @@ function isIdentified(f: DetailRow): f is RankingRow {
 })
 export class RankingDetailComponent {
   readonly row = input.required<DetailRow>();
+  readonly hiddenFields = input<
+    readonly ('NAME' | 'LEVEL' | 'XP' | 'BADGES' | 'PERCENTILE' | 'STATE')[]
+  >([]);
+  protected hidden(field: 'NAME' | 'LEVEL' | 'XP' | 'BADGES' | 'PERCENTILE' | 'STATE'): boolean {
+    return !this.isMe() && this.hiddenFields().includes(field);
+  }
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef);
     afterNextRender(() => {
@@ -307,7 +313,10 @@ export class RankingDetailComponent {
     const row = this.row();
     const lives = this.livesKnown();
     return [
-      { label: this.i18n.t('ranking.detail.badges'), value: row.badges },
+      {
+        label: this.i18n.t('ranking.detail.badges'),
+        value: this.hidden('BADGES') ? '—' : row.badges,
+      },
       { label: this.i18n.t('ranking.detail.coins'), value: this.coins() ?? '—', key: 'coins' },
       {
         label: this.i18n.t('ranking.detail.lives'),

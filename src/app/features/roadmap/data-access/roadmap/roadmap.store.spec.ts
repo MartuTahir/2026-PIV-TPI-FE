@@ -18,6 +18,7 @@ import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
 import {
   Activity,
+  countableActivityCountOf,
   CONTENT_LINK_FAILED,
   isEditableActivity,
   NewActivity,
@@ -227,6 +228,18 @@ describe('RoadmapStore', () => {
     expect(store.sections().length).toBeGreaterThan(0);
   });
 
+  it('opens an already loaded roadmap without issuing another read', () => {
+    store.open(COURSE_SEED_ID);
+    const roadmap = store.roadmap();
+    expect(roadmap).not.toBeNull();
+    const getRoadmap = vi.spyOn(port, 'getRoadmap');
+    store.openWithRoadmap(COURSE_SEED_ID, roadmap!);
+
+    expect(store.roadmap()).toBe(roadmap);
+    expect(store.roadmapStatus()).toBe('ready');
+    expect(getRoadmap).not.toHaveBeenCalled();
+  });
+
   it('reads the roadmap quietly for a teacher too: each screen shows a missing or failed read', () => {
     const getRoadmap = vi.spyOn(port, 'getRoadmap');
 
@@ -309,7 +322,7 @@ describe('RoadmapStore', () => {
     const seed = store.courses().find(c => c.courseCohortId === COURSE_SEED_ID);
     const other = store.courses().find(c => c.courseCohortId === OTHER_COURSE);
     expect(seed?.sections).toBe(store.sections().length);
-    expect(seed?.nodes).toBe(store.sections().reduce((n, s) => n + s.activities.length, 0));
+    expect(seed?.nodes).toBe(countableActivityCountOf(store.sections()));
     expect(other).toMatchObject({ sections: 1, nodes: 0 });
   });
 
@@ -1828,6 +1841,18 @@ describe('RoadmapStore', () => {
 
       expect(store.roadmapStatus()).toBe('group-required');
       expect(store.availableGroups()).toEqual(GROUPS);
+      expect(store.roadmap()).toBeNull();
+    });
+
+    it('treats a plain 400 roadmap response as a malformed id, not a retryable failure', () => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => ({ status: 400, code: 'BAD_REQUEST' })),
+      );
+
+      store.open(OTHER_COURSE);
+
+      expect(store.roadmapStatus()).toBe('missing');
+      expect(store.roadmapMissing()).toBe(true);
       expect(store.roadmap()).toBeNull();
     });
 

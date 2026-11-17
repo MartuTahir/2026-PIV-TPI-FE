@@ -30,6 +30,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../core/http/safe-resource';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -389,14 +390,14 @@ export class CohortAttemptsPageComponent {
     AttemptHistoryResponse | undefined,
     AttemptHistoryResponse | undefined
   >({
-    source: () => this.history.value(),
+    source: () => valueOr(this.history, undefined),
     computation: (next, previous) => {
       if (this.history.error()) return undefined;
       return next ?? previous?.value;
     },
   });
 
-  readonly response = computed(() => this.history.value() ?? this.lastResponse());
+  readonly response = computed(() => valueOr(this.history, undefined) ?? this.lastResponse());
   readonly data = computed(() => this.response()?.data ?? []);
   readonly totalItems = computed(() => this.response()?.pagination.totalItems ?? 0);
   readonly totalPages = computed(() => this.response()?.pagination.totalPages ?? 0);
@@ -543,7 +544,7 @@ export class CohortAttemptsPageComponent {
 
     // Handle responses: drawer pending step, deep link focus, vanished page
     effect(() => {
-      const res = this.history.value();
+      const res = valueOr(this.history, undefined);
       if (!res) return;
 
       // 1. Resolve pending drawer navigation across page boundary (only if drawer remains open)

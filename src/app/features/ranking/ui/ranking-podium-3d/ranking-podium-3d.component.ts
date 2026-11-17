@@ -96,6 +96,7 @@ export class RankingPodium3dComponent {
 
   protected readonly emoji = MEDAL_EMOJI;
   protected readonly tone = BADGE_TONE;
+  protected readonly nearby = computed(() => this.steps().some(step => step.variant === 'nearby'));
   protected readonly sceneState = signal<'loading' | 'ready' | 'unavailable'>('loading');
   protected readonly presentation = signal<PodiumPresentationFrame | null>(null);
   protected readonly presentationReady = signal(false);
@@ -217,6 +218,7 @@ export class RankingPodium3dComponent {
     });
     effect(() => {
       const steps = this.steps();
+      if (steps.some(step => step.variant === 'nearby')) this.scene?.skipPresentation();
       this.scene?.setSteps(steps);
       this.syncAvatars(steps);
     });
@@ -276,7 +278,13 @@ export class RankingPodium3dComponent {
   }
 
   protected startPresentation(): void {
-    if (!this.presentationReady() || !this.canReplay() || this.presentationBlocked()) return;
+    if (
+      this.nearby() ||
+      !this.presentationReady() ||
+      !this.canReplay() ||
+      this.presentationBlocked()
+    )
+      return;
     this.cancelDanceRequest();
     this.returnPresentationFocus = true;
     this.scene?.startPresentation();
@@ -353,6 +361,7 @@ export class RankingPodium3dComponent {
     }
     const key = this.presentationKey();
     if (
+      this.nearby() ||
       !ready ||
       !key ||
       !this.scene ||

@@ -107,3 +107,14 @@
 .level-reason {
   color: var(--tpi-text-secondary);
 }
+
+.save-block {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.retention {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
