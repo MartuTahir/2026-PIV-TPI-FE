@@ -110,8 +110,13 @@ export class GradingKeyDrawerComponent {
   private readonly protocols = this.providers.protocolsResource(() =>
     this.open() ? MINE_SCOPE : undefined,
   );
-  /** The models admitted for grading; unreadable without catalog permission, which admits any. */
-  private readonly admitted = this.graderModels.resource(() => this.open());
+  /**
+   * The models admitted for grading, read from the course so a teacher can. When it cannot be read
+   * (an older backend), any model is offered and the server answers 422 for the rest.
+   */
+  private readonly admitted = this.graderModels.courseResource(() =>
+    this.open() ? this.courseId() : undefined,
+  );
 
   /** My keys that can answer chat. */
   private readonly chatCards = computed<readonly ProviderCard[]>(() =>

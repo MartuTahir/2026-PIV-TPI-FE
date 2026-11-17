@@ -97,8 +97,10 @@ export class CourseAiPanelComponent {
   readonly assignments = this.models.courseAssignmentsResource(() => this.courseId());
   readonly deployments = this.models.courseDeploymentsResource(() => this.courseId());
   readonly activations = this.models.personalKeysResource(() => this.courseId());
-  /** Models admitted for grading; unreadable without catalog permission, which admits any here. */
-  private readonly graderAdmitted = inject(PracticalGraderModelsService).resource(() => true);
+  /** Models admitted for grading, read from the course; unreadable admits any here. */
+  private readonly graderAdmitted = inject(PracticalGraderModelsService).courseResource(() =>
+    this.courseId(),
+  );
   /** The models the course can calibrate with: the evaluator places, read only. */
   private readonly calibrationModels = inject(CalibrationModelsService).modelsResource(() =>
     this.courseId(),

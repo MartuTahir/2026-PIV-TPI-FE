@@ -96,7 +96,7 @@ describe('CourseAiPanelComponent', () => {
         { provide: FunctionModelsService, useValue: models },
         {
           provide: PracticalGraderModelsService,
-          useValue: { resource: vi.fn(() => graderModels) },
+          useValue: { courseResource: vi.fn(() => graderModels) },
         },
         { provide: ToastService, useValue: toast },
       ],

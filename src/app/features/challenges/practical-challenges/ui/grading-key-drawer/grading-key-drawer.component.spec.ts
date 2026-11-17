@@ -53,6 +53,7 @@ describe('GradingKeyDrawerComponent', () => {
   let drawer: GradingKeyDrawerComponent;
   let cards: FakeResource<readonly ProviderCard[]>;
   let admitted: FakeHttpResource<PracticalGraderModelsAnswer>;
+  let graderModels: { courseResource: ReturnType<typeof vi.fn> };
   let providers: Record<string, ReturnType<typeof vi.fn>>;
   let models: Record<string, ReturnType<typeof vi.fn>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
@@ -64,6 +65,7 @@ describe('GradingKeyDrawerComponent', () => {
   ): void {
     cards = fakeResource<readonly ProviderCard[]>(keys);
     admitted = fakeHttpResource<PracticalGraderModelsAnswer>(list);
+    graderModels = { courseResource: vi.fn(() => admitted) };
     providers = {
       cardsResource: vi.fn(() => cards),
       protocolsResource: vi.fn(() => fakeResource([])),
@@ -93,7 +95,7 @@ describe('GradingKeyDrawerComponent', () => {
         provideSystemSettingsTesting(),
         { provide: LlmProvidersService, useValue: providers },
         { provide: FunctionModelsService, useValue: models },
-        { provide: PracticalGraderModelsService, useValue: { resource: vi.fn(() => admitted) } },
+        { provide: PracticalGraderModelsService, useValue: graderModels },
         { provide: ToastService, useValue: toast },
       ],
     });
@@ -163,13 +165,28 @@ describe('GradingKeyDrawerComponent', () => {
     });
   });
 
-  it('offers only the models admitted for grading', () => {
+  it('offers only the models admitted for grading, read from the course', () => {
     render([MY_KEY], [{ providerKey: 'openai-compatible', modelId: 'qwen3.8-max' }]);
 
     drawer.pickKey('k1');
     drawer.next();
 
+    const courseOf = graderModels.courseResource.mock.calls[0][0] as () => string | undefined;
+    expect(courseOf()).toBe('c1');
     expect(drawer.modelOptions().map(option => option.label)).toEqual(['qwen3.8-max']);
+  });
+
+  it('admits any model when the course list cannot be read', () => {
+    render([MY_KEY], [{ providerKey: 'openai-compatible', modelId: 'qwen3.8-max' }]);
+    admitted.error.set(new Error('older backend'));
+
+    drawer.pickKey('k1');
+    drawer.next();
+
+    expect(drawer.modelOptions().map(option => option.label)).toEqual([
+      'llama-3.3-70b-versatile',
+      'qwen3.8-max',
+    ]);
   });
 
   it('offers every chat model when the admitted list is empty', () => {

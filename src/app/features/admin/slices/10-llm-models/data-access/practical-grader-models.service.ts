@@ -34,6 +34,25 @@ export class PracticalGraderModelsService {
   }
 
   /**
+   * The same list as a teacher reads it: the admin endpoint needs the catalog permission, this one
+   * is open to whoever can read the course's personal keys. An empty list admits any chat model.
+   *
+   * @param courseId the course the teacher picks a key for; nothing is read without it
+   * @returns the list as the organization saved it
+   */
+  courseResource(courseId: () => string | undefined): HttpResourceRef<PracticalGraderModelsAnswer> {
+    return this.http.resource<PracticalGraderModelsAnswer>(() => {
+      const id = courseId();
+      return id
+        ? {
+            url: `/llm/courses/${encodeURIComponent(id)}/practical-grader-models`,
+            context: quiet(),
+          }
+        : undefined;
+    });
+  }
+
+  /**
    * Replaces the whole list of the organization.
    *
    * @param models the models admitted for grading; empty admits any chat model

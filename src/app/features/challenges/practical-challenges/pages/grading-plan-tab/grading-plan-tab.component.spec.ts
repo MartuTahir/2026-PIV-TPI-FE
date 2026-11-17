@@ -186,7 +186,7 @@ describe('GradingPlanTabComponent', () => {
         },
         {
           provide: PracticalGraderModelsService,
-          useValue: { resource: () => fakeHttpResource([]) },
+          useValue: { courseResource: () => fakeHttpResource([]) },
         },
         { provide: GradingPlanService, useValue: service },
         { provide: GradingPlanTemplatesService, useValue: { list: () => resource([]) } },
