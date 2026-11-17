@@ -23835,6 +23835,7 @@
         "reopened": "Your key works again",
         "keysLoadError": "Your personal keys could not be loaded",
         "keysLoadErrorBody": "We could not check the keys saved in your account. Try again to use them in this course.",
+        "keyRejected": "The provider rejected {{ keys }}: its models are missing from the list. Check the key in LLM providers, test it or add it again.",
         "activated": "Your key is on",
         "stopped": "Back to the organization AI",
         "modelsLoading": "Loading the models of your keys…",

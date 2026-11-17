@@ -23835,6 +23835,7 @@
         "reopened": "Sua key voltou a funcionar",
         "keysLoadError": "Não foi possível carregar suas chaves pessoais",
         "keysLoadErrorBody": "Não conseguimos verificar as keys salvas na sua conta. Tente de novo para usá-las neste curso.",
+        "keyRejected": "O provedor recusou {{ keys }}: os modelos dela não aparecem na lista. Revise a chave em Provedores LLM, teste-a ou cadastre-a de novo.",
         "activated": "Sua key foi ativada",
         "stopped": "Voltou à IA da organização",
         "modelsLoading": "Carregando os modelos das suas keys…",

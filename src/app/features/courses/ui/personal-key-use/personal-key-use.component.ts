@@ -86,6 +86,8 @@ export class PersonalKeyUseComponent {
   readonly hasKeys = input(false);
   /** True when the personal keys could not be loaded. */
   readonly keysFailed = input(false);
+  /** Names of the teacher's keys the provider refused: their models are missing from the list. */
+  readonly rejectedKeys = input<readonly string[]>([]);
   readonly busy = input(false);
   /** Translation key of what to say when none of the teacher's models can be turned on. */
   readonly noModelsKey = input('courses.aiSettings.personal.noModels');

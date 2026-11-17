@@ -188,6 +188,20 @@ describe('PersonalKeyUseComponent', () => {
     expect(host.querySelector('generic-select')).toBeNull();
   });
 
+  it('namesTheKeysTheProviderRefused_soTheTeacherKnowsWhyTheirModelsAreMissing', () => {
+    const host = render({ hasKeys: true, rejectedKeys: ['Gemini Juli', 'Groq Juli'] });
+
+    const notice = host.querySelector('[data-part="rejected-keys"]');
+    expect(notice?.textContent).toContain('El proveedor rechazó Gemini Juli, Groq Juli');
+    expect(notice?.textContent).toContain('Proveedores LLM');
+  });
+
+  it('saysNothingAboutRefusedKeysWhenEveryKeyAnswers', () => {
+    const host = render({ hasKeys: true });
+
+    expect(host.querySelector('[data-part="rejected-keys"]')).toBeNull();
+  });
+
   it('anotherTeachersTutorCanBeTakenBack_andAFailureIsShown', () => {
     const host = render({
       hasKeys: true,

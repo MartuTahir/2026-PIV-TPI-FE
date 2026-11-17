@@ -245,6 +245,8 @@ export class CourseAiPanelComponent {
   readonly isManager = computed(() => this.tokenStore.hasAnyRole(['GESTOR']));
   /** Keys whose connection test is in flight: until it answers their recommendations are unknown. */
   private readonly discovering = signal<ReadonlySet<string>>(new Set());
+  /** Keys whose connection test the provider refused: their models cannot be listed. */
+  private readonly rejected = signal<ReadonlySet<string>>(new Set());
   private readonly asked = new Set<string>();
 
   /** My keys that can answer chat: the local ONNX one only runs embeddings. */
@@ -315,6 +317,12 @@ export class CourseAiPanelComponent {
   readonly failed = computed(() => !!this.assignments.error());
   readonly deploymentsFailed = computed(() => !!this.deployments.error());
   readonly keysFailed = computed(() => !!this.cards.error());
+  /** Names of my active keys the provider refused when listing their models (4xx). */
+  readonly rejectedKeys = computed(() =>
+    this.chatCards()
+      .filter(card => this.rejected().has(card.id))
+      .map(card => card.displayName),
+  );
 
   /** What the course runs for the tutor when the personal key fails: principal, then backups. */
   readonly tutorFallback = computed(() =>
@@ -765,8 +773,14 @@ export class CourseAiPanelComponent {
       .subscribe({
         next: result =>
           this.discovered.update(current => ({ ...current, [credentialId]: result.models })),
-        // A key that does not answer only offers its registered models.
-        error: () => undefined,
+        // A key that does not answer only offers its registered models. A refusal (4xx) is a
+        // wrong or revoked key, so the drawer names it; a 5xx or a network error may be transient.
+        error: (failure: unknown) => {
+          const status = toProviderProblem(failure).status;
+          if (status >= 400 && status < 500) {
+            this.rejected.update(current => new Set(current).add(credentialId));
+          }
+        },
       });
   }
 

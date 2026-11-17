@@ -1,4 +1,5 @@
 import { AdminCourseCatalogService } from '../../../admin/data-access/admin-course-catalog.service';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -183,6 +184,22 @@ describe('CourseAiPanelComponent', () => {
     expect(panel.options().map(option => option.label)).not.toContain('Local ONNX · onnx-chat');
     const tested = providers['testExisting'].mock.calls.map((call): unknown => call[1] as unknown);
     expect(tested).not.toContain('k2');
+  });
+
+  it('namesAKeyTheProviderRefused', () => {
+    render([MY_KEY], [], () =>
+      throwError(
+        () => new HttpErrorResponse({ status: 422, error: { code: 'LLM_PROVIDER_REJECTED' } }),
+      ),
+    );
+
+    expect(panel.rejectedKeys()).toEqual(['Mi Groq']);
+  });
+
+  it('doesNotNameAKeyThatOnlyFailedForAWhile', () => {
+    render([MY_KEY], [], () => throwError(() => new HttpErrorResponse({ status: 503 })));
+
+    expect(panel.rejectedKeys()).toEqual([]);
   });
 
   it('offersOnlyTheRecommendedModelsWhereThereIsARecommendation_andAnyChatModelElsewhere', () => {

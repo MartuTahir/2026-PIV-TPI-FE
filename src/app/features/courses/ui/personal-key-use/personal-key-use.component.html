@@ -111,6 +111,12 @@
       <p class="hint">{{ noModelsKey() | t }}</p>
     }
 
+    @if (!keysFailed() && rejectedKeys().length > 0) {
+      <generic-callout tone="warning" density="compact" data-part="rejected-keys">
+        {{ 'courses.aiSettings.personal.keyRejected' | t: { keys: rejectedKeys().join(', ') } }}
+      </generic-callout>
+    }
+
     @if (fallback().length > 0) {
       <generic-disclosure
         class="fallback"
