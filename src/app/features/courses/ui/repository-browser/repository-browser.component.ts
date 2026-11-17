@@ -81,6 +81,7 @@ import {
                 [meta]="entryMeta(entry)"
                 [icon]="entry.type === 'DIRECTORY' ? 'folder' : 'scroll'"
                 clickable
+                [active]="isOpen(entry)"
                 (itemClick)="open(entry)"
               />
             }
@@ -193,9 +194,13 @@ export class RepositoryBrowserComponent {
     this.i18n.lang();
     if (entry.type === 'DIRECTORY') return this.i18n.t('courses.repository.folder');
     const size = entry.size === null ? '' : formatFileSize(entry.size);
-    const open = !this.isReadme() && entry.path === this.shownPath();
-    if (open) return this.i18n.t('courses.repository.openFile', { size });
+    if (this.isOpen(entry)) return this.i18n.t('courses.repository.openFile', { size });
     return size || this.i18n.t('courses.repository.file');
+  }
+
+  /** The file the person opened, not the README shown by default. */
+  protected isOpen(entry: RepositoryEntry): boolean {
+    return entry.type !== 'DIRECTORY' && !this.isReadme() && entry.path === this.shownPath();
   }
 
   protected nameOf(path: string): string {
