@@ -6809,6 +6809,11 @@
       "trustedDevices": {
         "title": "Trusted devices",
         "step1": "On these browsers we do not ask for the verification code when you sign in."
+      },
+      "gitCredentials": {
+        "title": "My Git credentials",
+        "step1": "These credentials let you clone your challenge repositories on your own computer.",
+        "step2": "Create them from the Clone button of a practical challenge."
       }
     },
     "aiKeys": {
@@ -6826,15 +6831,6 @@
     "gitCredentials": {
       "title": "My Git credentials",
       "intro": "These credentials let you clone your challenge repositories on your own computer. Create them from the Clone button of a practical challenge.",
-      "summary": {
-        "label": "Credential summary",
-        "total": "Total",
-        "active": "Active",
-        "expired": "Expired",
-        "revoked": "Revoked",
-        "groups": "Groups",
-        "pendingBootstrap": "Pending bootstraps"
-      },
       "tabs": {
         "label": "Credential sections",
         "credentials": "Credentials",
@@ -6877,6 +6873,7 @@
         },
         "sort": {
           "label": "Sort by",
+          "prefix": "Sort by:",
           "createdDesc": "Newest first",
           "createdAsc": "Oldest first",
           "lastUsedDesc": "Most recently used",
@@ -6932,18 +6929,28 @@
         "challengeUnavailable": "Challenge unavailable"
       },
       "actions": {
+        "viewDetail": "View details",
+        "viewDetailOf": "View details of {{ name }}",
         "edit": "Edit",
-        "reduce": "Reduce to read only",
-        "revoke": "Revoke",
         "revokeSelected": "Revoke selected",
         "revokeAll": "Revoke all my credentials",
-        "clearSelection": "Clear selection"
+        "clearSelection": "Clear selection",
+        "assignGroup": "Group"
+      },
+      "assign": {
+        "title": "Move to a group",
+        "action": "Group",
+        "noGroup": "Ungrouped",
+        "orNew": "Or create a new one",
+        "nameLabel": "Group name",
+        "namePlaceholder": "Group name",
+        "create": "Create",
+        "success": "{{ count }} credentials moved.",
+        "createSuccess": "Group {{ name }} created and {{ count }} credentials moved."
       },
       "edit": {
-        "title": "Edit credential",
         "name": "Name",
         "nameHint": "Up to 255 characters. It is the name you use to recognize this access.",
-        "group": "Group",
         "groupHint": "The group is optional and private to your account in this organization.",
         "noGroup": "No group",
         "save": "Save changes",
@@ -6960,8 +6967,7 @@
         "confirm": "Reduce to read only",
         "cancel": "Cancel",
         "done": "Access reduced to read only.",
-        "error": "Access could not be reduced",
-        "unavailable": "Unavailable for expired or revoked credentials."
+        "error": "Access could not be reduced"
       },
       "revoke": {
         "title": "Revoke the credential?",
@@ -7005,12 +7011,10 @@
           "revokedAt": "Revoked"
         },
         "neverUsed": "No recorded uses",
-        "readOnlyNotice": "Read-only credentials can clone and update the repository, including the teacher's private tests. They cannot push.",
-        "historyTitle": "History of this credential",
-        "historyEmpty": "There are no events for this credential yet.",
         "historyIncomplete": "Records from before history was introduced are unavailable.",
         "close": "Close",
-        "noSecret": "For security, the secret is not shown and cannot be copied from the profile."
+        "noSecret": "For security, the secret is not shown and cannot be copied from the profile.",
+        "viewHistory": "View history"
       },
       "groups": {
         "search": {
@@ -7062,22 +7066,36 @@
         "emptyTitle": "There are no events yet",
         "emptyBody": "Activity from your credentials and groups will appear here.",
         "loadErrorTitle": "History could not be loaded",
-        "loadErrorBody": "Check your connection and try again.",
         "filters": {
           "label": "History filters",
+          "credential": "Credential",
+          "allCredentials": "All credentials",
+          "credentialPlaceholder": "Search by name",
+          "credentialNoMatch": "No credential matches",
           "action": "Action",
           "allActions": "All actions",
           "outcome": "Outcome",
           "allOutcomes": "All outcomes",
           "from": "From",
           "to": "To",
-          "clear": "Clear filters"
+          "clear": "Clear filters",
+          "button": "Filters",
+          "period": {
+            "label": "Period",
+            "all": "All",
+            "last24h": "Last 24 h",
+            "last7d": "Last 7 days",
+            "last30d": "Last 30 days",
+            "custom": "Custom"
+          }
         },
-        "unknownAction": "Unknown action",
-        "unknownReason": "Reason unavailable",
-        "device": "Device: {{ device }}",
-        "group": "Group: {{ group }}",
-        "reason": "Reason"
+        "tableCaption": "Git credentials history",
+        "columns": {
+          "occurredAt": "Date and time",
+          "action": "Action",
+          "outcome": "Result",
+          "credential": "Credential"
+        }
       },
       "error": {
         "mutationTitle": "The action could not be completed",
@@ -7120,14 +7138,6 @@
           "interrupted": "Operation interrupted",
           "unverifiedResult": "The result could not be confirmed",
           "unknown": "Reason unavailable"
-        },
-        "changes": {
-          "device_label": "Name",
-          "group": "Group",
-          "access_mode": "Permissions",
-          "name": "Group name",
-          "value": "{{ old }} → {{ new }}",
-          "none": "—"
         }
       },
       "list": {

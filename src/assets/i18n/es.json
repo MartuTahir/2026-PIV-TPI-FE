@@ -6809,6 +6809,11 @@
       "trustedDevices": {
         "title": "Dispositivos de confianza",
         "step1": "En estos navegadores no te pedimos el código de verificación al iniciar sesión."
+      },
+      "gitCredentials": {
+        "title": "Mis credenciales de Git",
+        "step1": "Estas credenciales permiten clonar tus repositorios de desafíos en tu computadora.",
+        "step2": "Se crean desde el botón Clonar de un desafío práctico."
       }
     },
     "aiKeys": {
@@ -6826,15 +6831,6 @@
     "gitCredentials": {
       "title": "Mis credenciales de Git",
       "intro": "Estas credenciales permiten clonar tus repositorios de desafíos en tu computadora. Se crean desde el botón Clonar de un desafío práctico.",
-      "summary": {
-        "label": "Resumen de credenciales",
-        "total": "Total",
-        "active": "Activas",
-        "expired": "Vencidas",
-        "revoked": "Revocadas",
-        "groups": "Grupos",
-        "pendingBootstrap": "Bootstraps pendientes"
-      },
       "tabs": {
         "label": "Secciones de credenciales",
         "credentials": "Credenciales",
@@ -6877,6 +6873,7 @@
         },
         "sort": {
           "label": "Ordenar por",
+          "prefix": "Ordenar por:",
           "createdDesc": "Más recientes",
           "createdAsc": "Más antiguas",
           "lastUsedDesc": "Uso más reciente",
@@ -6932,18 +6929,28 @@
         "challengeUnavailable": "Desafío no disponible"
       },
       "actions": {
+        "viewDetail": "Ver detalle",
+        "viewDetailOf": "Ver detalle de {{ name }}",
         "edit": "Editar",
-        "reduce": "Reducir a solo lectura",
-        "revoke": "Revocar",
         "revokeSelected": "Revocar seleccionadas",
         "revokeAll": "Revocar todas mis credenciales",
-        "clearSelection": "Limpiar selección"
+        "clearSelection": "Quitar selección",
+        "assignGroup": "Agrupar"
+      },
+      "assign": {
+        "title": "Mover a un grupo",
+        "action": "Agrupar",
+        "noGroup": "Sin grupo",
+        "orNew": "O creá uno nuevo",
+        "nameLabel": "Nombre del grupo",
+        "namePlaceholder": "Nombre del grupo",
+        "create": "Crear",
+        "success": "Se movieron {{ count }} credenciales.",
+        "createSuccess": "Se creó el grupo {{ name }} y se movieron {{ count }} credenciales."
       },
       "edit": {
-        "title": "Editar credencial",
         "name": "Nombre",
         "nameHint": "Hasta 255 caracteres. Es el nombre con el que reconocés este acceso.",
-        "group": "Grupo",
         "groupHint": "El grupo es opcional y privado de tu cuenta en esta organización.",
         "noGroup": "Sin grupo",
         "save": "Guardar cambios",
@@ -6960,8 +6967,7 @@
         "confirm": "Reducir a solo lectura",
         "cancel": "Cancelar",
         "done": "Acceso reducido a solo lectura.",
-        "error": "No se pudo reducir el acceso",
-        "unavailable": "No disponible para credenciales vencidas o revocadas."
+        "error": "No se pudo reducir el acceso"
       },
       "revoke": {
         "title": "¿Revocar la credencial?",
@@ -7005,12 +7011,10 @@
           "revokedAt": "Revocada"
         },
         "neverUsed": "Sin usos registrados",
-        "readOnlyNotice": "Las credenciales de solo lectura permiten clonar y actualizar el repositorio, incluidos los tests privados del docente. No permiten push.",
-        "historyTitle": "Historial de esta credencial",
-        "historyEmpty": "Todavía no hay eventos para esta credencial.",
         "historyIncomplete": "No se dispone de registros anteriores a la incorporación del historial.",
         "close": "Cerrar",
-        "noSecret": "Por seguridad, el secreto no se muestra ni se puede copiar desde el perfil."
+        "noSecret": "Por seguridad, el secreto no se muestra ni se puede copiar desde el perfil.",
+        "viewHistory": "Ver historial"
       },
       "groups": {
         "search": {
@@ -7062,22 +7066,36 @@
         "emptyTitle": "Todavía no hay eventos",
         "emptyBody": "La actividad de tus credenciales y grupos va a aparecer acá.",
         "loadErrorTitle": "No se pudo cargar el historial",
-        "loadErrorBody": "Revisá tu conexión e intentá de nuevo.",
         "filters": {
           "label": "Filtros del historial",
+          "credential": "Credencial",
+          "allCredentials": "Todas las credenciales",
+          "credentialPlaceholder": "Buscar por nombre",
+          "credentialNoMatch": "Ninguna credencial coincide",
           "action": "Acción",
           "allActions": "Todas las acciones",
           "outcome": "Resultado",
           "allOutcomes": "Todos los resultados",
           "from": "Desde",
           "to": "Hasta",
-          "clear": "Limpiar filtros"
+          "clear": "Limpiar filtros",
+          "button": "Filtros",
+          "period": {
+            "label": "Período",
+            "all": "Todo",
+            "last24h": "Últimas 24 h",
+            "last7d": "Últimos 7 días",
+            "last30d": "Últimos 30 días",
+            "custom": "Personalizado"
+          }
         },
-        "unknownAction": "Acción desconocida",
-        "unknownReason": "Motivo no informado",
-        "device": "Dispositivo: {{ device }}",
-        "group": "Grupo: {{ group }}",
-        "reason": "Motivo"
+        "tableCaption": "Historial de credenciales de Git",
+        "columns": {
+          "occurredAt": "Fecha y hora",
+          "action": "Acción",
+          "outcome": "Resultado",
+          "credential": "Credencial"
+        }
       },
       "error": {
         "mutationTitle": "No se pudo completar la acción",
@@ -7120,14 +7138,6 @@
           "interrupted": "Operación interrumpida",
           "unverifiedResult": "No se pudo confirmar el resultado",
           "unknown": "Motivo no informado"
-        },
-        "changes": {
-          "device_label": "Nombre",
-          "group": "Grupo",
-          "access_mode": "Permisos",
-          "name": "Nombre del grupo",
-          "value": "{{ old }} → {{ new }}",
-          "none": "—"
         }
       },
       "list": {
