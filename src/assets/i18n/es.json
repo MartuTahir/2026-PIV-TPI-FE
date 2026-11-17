@@ -5901,7 +5901,8 @@
     "tabs": {
       "account": "Mi cuenta",
       "appearance": "Apariencia y color",
-      "security": "Seguridad y sesión"
+      "security": "Seguridad y sesión",
+      "connections": "Conexiones"
     },
     "professor": {
       "title": "Accesos para tu equipo",
@@ -5977,6 +5978,16 @@
       "unlinkTitle": "Desvincular proveedor",
       "unlinkText": "¿Estás seguro de que querés desvincular {{ provider }}?",
       "unlink": "Desvincular"
+    },
+    "connections": {
+      "unused": "Sin usar",
+      "keyMeta": "{{ mask }} · agregada el {{ date }}",
+      "aiKeys": {
+        "title": "Claves de IA",
+        "add": "Agregar clave",
+        "manage": "Administrar claves",
+        "personal": "Tus claves de IA personales se usan solo en los cursos donde las habilitás."
+      }
     },
     "appearance": {
       "title": "Personalización y apariencia",

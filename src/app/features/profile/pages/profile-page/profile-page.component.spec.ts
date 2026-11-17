@@ -330,6 +330,20 @@ describe('ProfilePageComponent logout confirmation', () => {
     expect(page.activeTab()).toBe('appearance');
   });
 
+  it('opens the connections tab from the URL, with the linked providers in it and no longer in the account tab', async () => {
+    const page = fixture.componentInstance as unknown as { activeTab(): string };
+    expect(host.textContent).not.toContain('Proveedores vinculados');
+
+    await TestBed.inject(Router).navigate([], { queryParams: { tab: 'connections' } });
+    fixture.detectChanges();
+
+    expect(page.activeTab()).toBe('connections');
+    expect(host.querySelector('[data-tab-id="connections"]')?.textContent).toContain('Conexiones');
+    expect(host.querySelector('#profile-providers-title')?.textContent).toContain(
+      'Proveedores vinculados',
+    );
+  });
+
   it('reports a rejected photo as a toast instead of an inline message', () => {
     const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
     const page = fixture.componentInstance as unknown as { changePhoto(file: File): void };

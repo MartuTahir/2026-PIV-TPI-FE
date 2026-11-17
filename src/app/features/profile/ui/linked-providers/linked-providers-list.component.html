@@ -22,9 +22,9 @@
           @if (usernameOf(provider.id)) {
             <generic-button
               [block]="framed()"
-              variant="ghost"
-              size="md"
-              [destructive]="true"
+              [variant]="framed() ? 'ghost' : 'secondary'"
+              [size]="framed() ? 'md' : 'sm'"
+              [destructive]="framed()"
               [disabled]="busyProvider() !== null"
               (click)="unlinkRequested.emit(provider.id)"
             >
@@ -34,7 +34,7 @@
             <generic-button
               [block]="framed()"
               variant="primary"
-              size="md"
+              [size]="framed() ? 'md' : 'sm'"
               [disabled]="busyProvider() !== null"
               (click)="linkRequested.emit(provider.id)"
             >

@@ -5901,7 +5901,8 @@
     "tabs": {
       "account": "My account",
       "appearance": "Appearance and color",
-      "security": "Security and session"
+      "security": "Security and session",
+      "connections": "Connections"
     },
     "professor": {
       "title": "Access for your team",
@@ -5977,6 +5978,16 @@
       "unlinkTitle": "Unlink provider",
       "unlinkText": "Are you sure you want to unlink {{ provider }}?",
       "unlink": "Unlink"
+    },
+    "connections": {
+      "unused": "Unused",
+      "keyMeta": "{{ mask }} · added on {{ date }}",
+      "aiKeys": {
+        "title": "AI keys",
+        "add": "Add key",
+        "manage": "Manage keys",
+        "personal": "Your personal AI keys are used only in the courses where you turn them on."
+      }
     },
     "appearance": {
       "title": "Personalization and appearance",

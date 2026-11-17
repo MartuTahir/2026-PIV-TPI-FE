@@ -206,7 +206,7 @@
 
 /* Activity is a short card: it takes less width so the three providers fit in one row. */
 .security-row.activity-row {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 @media (width <= 56rem) {
@@ -307,4 +307,21 @@
   justify-content: space-between;
   gap: var(--space-3);
   height: auto;
+}
+
+/* Connections: the AI keys and the linked providers side by side, one column when narrow. */
+.connections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.providers {
+  gap: var(--space-4);
+}
+
+.providers h2 {
+  font-size: var(--fs-ui);
+  font-weight: 600;
 }

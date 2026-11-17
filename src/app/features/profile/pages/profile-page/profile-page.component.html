@@ -123,30 +123,6 @@
             </generic-card>
           }
 
-          @if (
-            permissions.can('manageOwnAssistantKey') && assistantKey.status() !== 'unavailable'
-          ) {
-            <generic-card>
-              <section class="panel" aria-labelledby="profile-assistant-key-title">
-                <h2 id="profile-assistant-key-title">
-                  {{ 'profile.assistantKey.card.title' | t }}
-                </h2>
-                <p class="lead">{{ 'profile.assistantKey.card.lead' | t }}</p>
-                <div class="row end">
-                  <generic-button
-                    [block]="true"
-                    variant="primary"
-                    size="md"
-                    (click)="navigate('/profile/assistant-key')"
-                  >
-                    <generic-icon name="key" [size]="16" />
-                    {{ 'profile.assistantKey.card.action' | t }}
-                  </generic-button>
-                </div>
-              </section>
-            </generic-card>
-          }
-
           <!-- Extended profile (editable); left out when it failed to load. -->
           @if (profileDetails(); as extended) {
             <app-profile-details-card
@@ -168,7 +144,6 @@
                 (historyRequested)="requestHistory()"
               />
             }
-            <app-linked-providers />
           </div>
 
           @if (permissions.can('requestWhitelist')) {
@@ -276,6 +251,25 @@
               />
             </section>
           </generic-card>
+        }
+
+        @case ('connections') {
+          <div class="connections">
+            @if (aiKeys(); as ai) {
+              <app-connections-ai-keys-card
+                [keys]="ai.keys"
+                [description]="ai.description"
+                [actionLabel]="ai.action"
+                (manage)="navigate(ai.url)"
+              />
+            }
+            <generic-card>
+              <section class="panel providers" aria-labelledby="profile-providers-title">
+                <h2 id="profile-providers-title">{{ 'profile.linkedProviders.title' | t }}</h2>
+                <app-linked-providers [framed]="false" />
+              </section>
+            </generic-card>
+          </div>
         }
 
         @case ('security') {

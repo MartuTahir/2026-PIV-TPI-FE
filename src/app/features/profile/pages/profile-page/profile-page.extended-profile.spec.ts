@@ -180,7 +180,9 @@ describe('ProfilePageComponent (extended profile)', () => {
     expect(root.textContent).not.toContain('Actividad de la cuenta');
     expect(root.textContent).toContain('Ana Perez');
     expect(root.textContent).toContain('Mi cuenta');
-    expect(root.textContent).toContain('Proveedores vinculados');
+    // The linked providers moved to the connections tab, which is one click away.
+    expect(root.textContent).toContain('Conexiones');
+    expect(root.textContent).not.toContain('Proveedores vinculados');
   });
 
   it('shows no second factor section in the account tab, which lives in the security tab', () => {
