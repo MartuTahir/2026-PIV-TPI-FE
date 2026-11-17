@@ -25923,6 +25923,13 @@
       "previewVideoNew": "Vista previa del nuevo video"
     },
     "aiPolicy": {
+      "reason": {
+        "off": "La funci?n est? desactivada para este curso.",
+        "teacherKey": "Necesita la key de un docente activada en este curso.",
+        "teacherKeyWithFallback": "Necesita la key de un docente activada en este curso. El respaldo de la organizaci?n solo cubre cuando una key activa falla.",
+        "suspended": "Tu key est? suspendida",
+        "fallbackCap": "Se agot? el l?mite del respaldo de este per?odo."
+      },
       "student": {
         "off": "Esta función de IA está apagada por ahora.",
         "requiresTeacherKey": "Esta función de IA todavía no está disponible en tu curso.",

@@ -123,6 +123,7 @@ export interface AiFunctionStatusView {
   readonly modeTone: BadgeTone;
   readonly status: string;
   readonly statusTone: BadgeTone;
+  readonly reason: string;
   /** "Cambia el dd/mm" when the administration scheduled a change, else empty. */
   readonly change: string;
   readonly pendingNotice: string;
@@ -611,6 +612,7 @@ export class CourseAiPanelComponent {
       modeTone: mode.tone,
       status: this.i18n.t(status.key),
       statusTone: status.tone,
+      reason: this.unavailableReason(item),
       change:
         item.pendingChange && when
           ? this.i18n.t('courses.aiPolicy.status.changesOn', { date: when })
@@ -630,6 +632,29 @@ export class CourseAiPanelComponent {
           ? this.i18n.t('courses.aiPolicy.calibratedModel', { model: item.calibratedModel })
           : '',
     };
+  }
+
+  private unavailableReason(item: CourseAiFunction): string {
+    if (item.effectiveStatus !== 'UNAVAILABLE') return '';
+    if (item.effectiveMode === 'OFF') return this.i18n.t('courses.aiPolicy.reason.off');
+    if (item.effectiveMode === 'TEACHER_KEY_ONLY' && !item.activation?.enabled) {
+      return this.i18n.t(
+        item.fallback.enabled
+          ? 'courses.aiPolicy.reason.teacherKeyWithFallback'
+          : 'courses.aiPolicy.reason.teacherKey',
+      );
+    }
+    if (item.activation?.status === 'SUSPENDED') {
+      const reason = this.i18n.t('courses.aiPolicy.reason.suspended');
+      return item.activation.suspendedReason
+        ? `${reason}: ${item.activation.suspendedReason}`
+        : reason;
+    }
+    const { enabled, capUsd, remainingUsd } = item.fallback;
+    if (enabled && capUsd !== undefined && remainingUsd !== undefined && remainingUsd <= 0) {
+      return this.i18n.t('courses.aiPolicy.reason.fallbackCap');
+    }
+    return '';
   }
 
   /** The backup only matters where a teacher key answers or may answer. */

@@ -25923,6 +25923,13 @@
       "previewVideoNew": "Preview of the new video"
     },
     "aiPolicy": {
+      "reason": {
+        "off": "This function is disabled for this course.",
+        "teacherKey": "A teacher?s key must be activated in this course.",
+        "teacherKeyWithFallback": "A teacher?s key must be activated in this course. The organization?s fallback only covers failures of an active key.",
+        "suspended": "Your key is suspended",
+        "fallbackCap": "The fallback limit for this period has been exhausted."
+      },
       "student": {
         "off": "This AI feature is turned off for now.",
         "requiresTeacherKey": "This AI feature is not available in your course yet.",

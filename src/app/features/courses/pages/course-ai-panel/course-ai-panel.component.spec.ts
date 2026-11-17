@@ -899,6 +899,83 @@ describe('CourseAiPanelComponent', () => {
       expect(item('EVALUATOR', root).textContent).toContain('Funciona con limitaciones');
     });
 
+    it('explains when the function is off', () => {
+      const root = render([MY_KEY], [], undefined, [
+        { ...base, effectiveMode: 'OFF', effectiveStatus: 'UNAVAILABLE' },
+      ]);
+      expect(item('TUTOR', root).querySelector('[data-part="reason"]')?.textContent).toContain(
+        'La funci?n est? desactivada para este curso.',
+      );
+    });
+
+    it('explains the missing teacher key with and without fallback', () => {
+      const root = render([MY_KEY], [], undefined, [
+        {
+          ...base,
+          effectiveMode: 'TEACHER_KEY_ONLY',
+          effectiveStatus: 'UNAVAILABLE',
+          fallback: { enabled: true },
+        },
+        {
+          ...base,
+          function: 'AGENT',
+          effectiveMode: 'TEACHER_KEY_ONLY',
+          effectiveStatus: 'UNAVAILABLE',
+          activation: { enabled: false, status: 'ACTIVE' },
+        },
+      ]);
+      expect(item('TUTOR', root).querySelector('[data-part="reason"]')?.textContent).toContain(
+        'El respaldo de la organizaci?n solo cubre cuando una key activa falla.',
+      );
+      expect(item('AGENT', root).querySelector('[data-part="reason"]')?.textContent).toBe(
+        'Necesita la key de un docente activada en este curso.',
+      );
+    });
+
+    it('explains a suspended key including its reason when present', () => {
+      const root = render([MY_KEY], [], undefined, [
+        {
+          ...base,
+          effectiveStatus: 'UNAVAILABLE',
+          activation: { enabled: true, status: 'SUSPENDED', suspendedReason: 'quota' },
+        },
+        {
+          ...base,
+          function: 'AGENT',
+          effectiveStatus: 'UNAVAILABLE',
+          activation: { enabled: true, status: 'SUSPENDED' },
+        },
+      ]);
+      expect(item('TUTOR', root).querySelector('[data-part="reason"]')?.textContent).toBe(
+        'Tu key est? suspendida: quota',
+      );
+      expect(item('AGENT', root).querySelector('[data-part="reason"]')?.textContent).toBe(
+        'Tu key est? suspendida',
+      );
+    });
+
+    it('explains an exhausted fallback cap', () => {
+      const root = render([MY_KEY], [], undefined, [
+        {
+          ...base,
+          effectiveStatus: 'UNAVAILABLE',
+          fallback: { enabled: true, capUsd: 10, remainingUsd: 0 },
+        },
+      ]);
+      expect(item('TUTOR', root).querySelector('[data-part="reason"]')?.textContent).toBe(
+        'Se agot? el l?mite del respaldo de este per?odo.',
+      );
+    });
+
+    it('does not guess a reason or show one for an available function', () => {
+      const root = render([MY_KEY], [], undefined, [
+        { ...base, effectiveStatus: 'UNAVAILABLE' },
+        { ...base, function: 'AGENT', effectiveMode: 'OFF' },
+      ]);
+      expect(item('TUTOR', root).querySelector('[data-part="reason"]')).toBeNull();
+      expect(item('AGENT', root).querySelector('[data-part="reason"]')).toBeNull();
+    });
+
     it('showsTheScheduledChangeWithItsDate', () => {
       const root = render([MY_KEY], [], undefined, [
         {

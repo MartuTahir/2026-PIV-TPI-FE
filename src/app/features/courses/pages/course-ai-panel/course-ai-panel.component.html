@@ -14,6 +14,9 @@
           <span class="ai-status-name">{{ item.name }}</span>
           <generic-badge size="sm" [tone]="item.modeTone">{{ item.mode }}</generic-badge>
           <generic-badge size="sm" [tone]="item.statusTone">{{ item.status }}</generic-badge>
+          @if (item.reason) {
+            <p class="ai-status-line" data-part="reason">{{ item.reason }}</p>
+          }
           @if (item.change) {
             <generic-badge size="sm" tone="gold">{{ item.change }}</generic-badge>
           }
