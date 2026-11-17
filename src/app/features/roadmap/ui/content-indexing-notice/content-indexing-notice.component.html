@@ -7,7 +7,7 @@
   [title]="'roadmapNodes.indexing.title' | t"
 >
   @if (reasonKey(); as reason) {
-    {{ reason | t }}
+    {{ reason | t: { maxMb: maxMb } }}
   }
   @if (actionKey(); as action) {
     {{ action | t }}

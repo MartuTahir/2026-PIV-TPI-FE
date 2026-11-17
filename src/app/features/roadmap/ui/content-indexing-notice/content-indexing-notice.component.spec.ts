@@ -2,7 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  provideEnglishI18n,
+  provideFakeI18n,
+  providePortugueseI18n,
+  provideSpanishI18n,
+} from '../../../../core/i18n/i18n-testing';
+import { MAX_CONTENT_FILE_MB } from '../../../courses/data-access/course-content.models';
 import {
   teacherNoticeOf,
   type ContentIndexing,
@@ -76,6 +82,18 @@ describe('ContentIndexingNoticeComponent', () => {
       expect(host.textContent).toContain('roadmapNodes.indexing.action.contactSupport');
       expect(host.textContent).not.toContain('reupload');
       expect(host.querySelector('a')).toBeNull();
+    }
+  });
+
+  it('names the size limit of a file from its constant, in every language', () => {
+    for (const provide of [provideSpanishI18n, provideEnglishI18n, providePortugueseI18n]) {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: [provide(), provideRouter([])] });
+
+      const host = render(failed('SIZE_LIMIT_EXCEEDED'), FILE);
+
+      expect(host.textContent).toContain(`${MAX_CONTENT_FILE_MB} MB`);
+      expect(host.textContent).not.toContain('{{');
     }
   });
 

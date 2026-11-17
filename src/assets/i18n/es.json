@@ -27966,7 +27966,7 @@
         "invalidFile": "No se pudo leer el archivo: puede estar dañado o protegido con contraseña. Reemplazalo por otra versión.",
         "hashMismatch": "El archivo está dañado o no se cargó completo. Subilo de nuevo.",
         "unsupportedMediaType": "El tutor IA no admite este formato. Reemplazalo por otro.",
-        "sizeLimitExceeded": "Supera los 20 MB. Reducilo o dividilo.",
+        "sizeLimitExceeded": "Supera los {{ maxMb }} MB. Reducilo o dividilo.",
         "qualityCheckFailed": "No se pudo leer texto del archivo. Reemplazalo por una versión legible.",
         "objectNotFound": "El archivo no llegó a guardarse. Subilo de nuevo.",
         "objectAccessDenied": "Hubo un problema del sistema.",

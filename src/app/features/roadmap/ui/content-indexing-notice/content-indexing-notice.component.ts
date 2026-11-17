@@ -5,6 +5,7 @@ import { GenericButtonStyle, GenericCallout } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import type { TeacherIndexingNotice } from '../../../courses/data-access/course-content-indexing';
+import { MAX_CONTENT_FILE_MB } from '../../../courses/data-access/course-content.models';
 
 /** Where «Edit selection» takes the teacher to fix a repository. */
 export interface IndexingRepositoryLink {
@@ -30,6 +31,9 @@ export class ContentIndexingNoticeComponent {
   readonly notice = input.required<TeacherIndexingNotice>();
   /** Link to edit a repository's file selection; only drawn with the repository action. */
   readonly repositoryLink = input<IndexingRepositoryLink | null>(null);
+
+  /** The size limit of a file, for the reasons that name it. */
+  protected readonly maxMb = MAX_CONTENT_FILE_MB;
 
   /** A file's reason already says how to fix it; a link or a repository only needs the fix. */
   readonly reasonKey = computed(() => {

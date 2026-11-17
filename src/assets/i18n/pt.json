@@ -27966,7 +27966,7 @@
         "invalidFile": "Não foi possível ler o arquivo: ele pode estar corrompido ou protegido por senha. Substitua por outra versão.",
         "hashMismatch": "O arquivo está corrompido ou não foi enviado por completo. Envie novamente.",
         "unsupportedMediaType": "O tutor de IA não aceita este formato. Substitua por outro.",
-        "sizeLimitExceeded": "Ultrapassa 20 MB. Reduza ou divida o arquivo.",
+        "sizeLimitExceeded": "Ultrapassa {{ maxMb }} MB. Reduza ou divida o arquivo.",
         "qualityCheckFailed": "Não foi possível ler texto do arquivo. Substitua por uma versão legível.",
         "objectNotFound": "O arquivo não chegou a ser salvo. Envie novamente.",
         "objectAccessDenied": "Houve um problema no sistema.",
