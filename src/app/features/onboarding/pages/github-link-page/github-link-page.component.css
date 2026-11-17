@@ -74,66 +74,19 @@
   margin-top: 0.5rem;
 }
 
-/* --- Wizard: robot guide, short copy and chips --- */
+/* --- Wizard: mascot over the card, short copy and chips --- */
 
-/* Arcade: the flying robot and its bubble stand beside the card, both centered on the page. */
-.stage.flying {
-  display: grid;
-  grid-template-columns: 12.5rem minmax(0, 38rem);
-  justify-content: center;
-  align-items: center;
-  gap: 1.75rem;
-  min-height: calc(100dvh - 8rem);
-  padding-inline: 1rem;
-}
-
-.stage.flying .onboarding-step {
-  width: auto;
-  margin: 0;
-}
-
-.guide {
-  display: grid;
-  justify-items: center;
-  gap: 1.1rem;
-}
-
-.guide-bubble {
+.rig {
   position: relative;
-  max-width: 12.5rem;
-  margin: 0;
-  padding: 0.625rem 0.875rem;
-  border: var(--border-width) solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
-  color: var(--tpi-text);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  text-align: center;
 }
 
-.guide-bubble::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -0.45rem;
-  width: 0.8rem;
-  height: 0.8rem;
-  background: var(--tpi-surface);
-  border-right: var(--border-width) solid var(--tpi-border);
-  border-bottom: var(--border-width) solid var(--tpi-border);
-  transform: translateX(-50%) rotate(45deg);
-}
-
-/* Sober: the platform robot peeks over the card, which hides its lower edge (as in the login). */
-.rig.peeking {
-  position: relative;
-  width: min(100% - 2rem, 38rem);
-  margin: 1.5rem auto;
+/* Room for the mascot that peeks over the card; with no mascot the card starts at the top. */
+.rig.has-mascot {
   padding-top: 118px;
 }
 
-.peek {
+/* The mascot sits behind the top edge of the card, so the card hides its lower body. */
+app-platform-mascot {
   position: absolute;
   top: 0;
   left: 50%;
@@ -141,11 +94,10 @@
   transform: translateX(-50%);
 }
 
-.rig.peeking .onboarding-step {
+.rig.has-mascot .onboarding-step {
   position: relative;
   z-index: 1;
-  width: auto;
-  margin: 0;
+  margin-top: 0;
 }
 
 .step-content {
@@ -194,23 +146,4 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-/* No room beside the card: the robot and its bubble go above it, side by side. */
-@media (width <= 56rem) {
-  .stage.flying {
-    grid-template-columns: minmax(0, 38rem);
-    min-height: 0;
-    padding-block: 1rem;
-  }
-
-  .guide {
-    grid-auto-flow: column;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .guide app-flying-mascot {
-    width: 5rem;
-  }
 }

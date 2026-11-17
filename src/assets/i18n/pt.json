@@ -17885,7 +17885,6 @@
     "wizard": {
       "account": {
         "body": "Uma única conta acompanha você por toda a plataforma.",
-        "say": "Oi! Sou seu guia e vou te acompanhar em cada passo.",
         "chips": {
           "student": {
             "challenges": "Desafios",
@@ -17911,7 +17910,6 @@
       },
       "security": {
         "body": "Sempre que você entra, pedimos sua senha e um código enviado ao seu e-mail.",
-        "say": "Sua conta fica bem protegida.",
         "chips": {
           "password": "Senha",
           "emailCode": "Código em cada login"
@@ -17920,7 +17918,6 @@
       "style": {
         "title": "Escolha como fica",
         "body": "Você pode mudar quando quiser na sua conta.",
-        "say": "Com qual você fica?",
         "label": "Estilo da plataforma",
         "arcade": "Arcade",
         "arcadeHint": "Pixel, cor e um robô que voa.",
@@ -17928,8 +17925,7 @@
         "soberHint": "Simples e sem distrações."
       },
       "repositories": {
-        "body": "Um basta. Use a conta com o mesmo e-mail do seu convite.",
-        "say": "Último passo!"
+        "body": "Um basta. Use a conta com o mesmo e-mail do seu convite."
       }
     }
   },
@@ -42775,6 +42771,79 @@
       "unavailable": "Não consigo responder daqui agora. Tente novamente mais tarde.",
       "blocked": "Não consegui processar essa mensagem. Revise e tente novamente.",
       "failed": "Não foi possível enviar sua mensagem. Tente novamente."
+    }
+  },
+  "studentTour": {
+    "progress": "{{ current }} de {{ total }}",
+    "next": "Próximo",
+    "previous": "Anterior",
+    "done": "Vamos jogar!",
+    "close": "Fechar tour",
+    "steps": {
+      "welcome": {
+        "title": "Boas-vindas ao AulaQuest!",
+        "body": "Aqui você aprende jogando. Eu sou seu guia: vou te mostrar o básico em um minuto."
+      },
+      "homeCourses": {
+        "title": "Seus cursos",
+        "body": "Cada cartão é um curso, com seu nível, seu XP e suas vidas."
+      },
+      "summary": {
+        "title": "Seu resumo",
+        "body": "Suas notas, sua frequência e sua mochila. Você pode reordenar e escolher o que ver."
+      },
+      "inbox": {
+        "title": "Mensagens e avisos",
+        "body": "Aqui você conversa com professores e colegas e recebe as novidades dos seus cursos."
+      },
+      "account": {
+        "title": "Sua conta",
+        "body": "Seu perfil, seu personagem, seus itens e a aparência da plataforma."
+      },
+      "courses": {
+        "title": "Vamos entrar em um curso",
+        "body": "Toque no cartão de um curso para entrar."
+      },
+      "noCourses": {
+        "title": "Seus cursos",
+        "body": "Quando te adicionarem a um curso, ele vai aparecer aqui. Enquanto isso, monte seu personagem pela sua conta."
+      },
+      "hud": {
+        "title": "Seus recursos",
+        "body": "Vidas, moedas e XP deste curso: os desafios os colocam em jogo e te premiam."
+      },
+      "sections": {
+        "title": "Seções",
+        "body": "Abra uma seção para ver o conteúdo e resolver os desafios."
+      },
+      "adventure": {
+        "title": "Modo Aventura",
+        "body": "O mesmo curso, como um mapa para percorrer."
+      },
+      "courseNav": {
+        "title": "Mais do curso",
+        "body": "Aqui estão seu progresso, o ranking e a comunidade."
+      },
+      "goShop": {
+        "title": "Vamos à loja",
+        "body": "Toque em Loja no menu."
+      },
+      "shop": {
+        "title": "A loja",
+        "body": "Aqui você pode comprar itens com as moedas que ganha."
+      },
+      "backpack": {
+        "title": "Sua mochila",
+        "body": "Toque em Mochila no menu para ver seus itens."
+      },
+      "equip": {
+        "title": "Equipe-se",
+        "body": "Estes são seus itens: você pode usá-los nos desafios. Para equipar um, arraste-o para um espaço ou toque nele duas vezes."
+      },
+      "help": {
+        "title": "Ficou alguma dúvida?",
+        "body": "Toque neste ícone para perguntar ao assistente como usar a plataforma. Você também tem a Central de ajuda no menu. Você já sabe o básico!"
+      }
     }
   }
 }

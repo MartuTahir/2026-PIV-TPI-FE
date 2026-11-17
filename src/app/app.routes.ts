@@ -6,7 +6,10 @@ import {
   platformSessionNamespaceGuard,
 } from './core/auth/session-namespace.guard';
 import { gatesGuard } from './core/guards/gates.guard';
-import { AUTHENTICATED_SHELL_ROUTE } from './core/routing/authenticated-shell.routes';
+import {
+  AUTHENTICATED_SHELL_ROUTE,
+  ONBOARDING_SCREEN_ROUTE,
+} from './core/routing/authenticated-shell.routes';
 
 /**
  * Root application routes.
@@ -62,6 +65,7 @@ export const routes: Routes = [
   },
 
   // ── Protected Routes (require authentication, rendered with the navbar) ─
+  ONBOARDING_SCREEN_ROUTE,
   AUTHENTICATED_SHELL_ROUTE,
 
   // ── Fallback (no session) ──────────────────────────────────────

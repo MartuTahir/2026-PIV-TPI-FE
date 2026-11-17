@@ -10,10 +10,14 @@ import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-test
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
+import { StudentTourService } from '../../../student-tour/student-tour.service';
 import { GithubLinkPageComponent } from './github-link-page.component';
 
 describe('GithubLinkPageComponent', () => {
+  let mascotKind = 'ROBOT';
+
   beforeEach(() => {
+    mascotKind = 'ROBOT';
     gitLinkRequired.set(true);
     // Every role walks the same wizard; only the account chips change.
     roles.set(['PROFESSOR']);
@@ -37,6 +41,7 @@ describe('GithubLinkPageComponent', () => {
   /** Runs on each refresh: stands in for the claims /me writes back. */
   let onRefresh: () => void;
   let patchOnboardingClaims: ReturnType<typeof vi.fn>;
+  const queueAfterOnboarding = vi.fn();
   let list: ReturnType<typeof vi.fn>;
   let refreshFails = false;
   let listFails = false;
@@ -54,6 +59,7 @@ describe('GithubLinkPageComponent', () => {
         provideSpanishI18n(),
         { provide: AppearanceService, useValue: { appearance, set: setAppearance } },
         { provide: Router, useValue: { navigateByUrl: navigate } },
+        { provide: StudentTourService, useValue: { queueAfterOnboarding } },
         {
           provide: AuthService,
           useValue: {
@@ -71,6 +77,7 @@ describe('GithubLinkPageComponent', () => {
           useValue: {
             onboardingPending: () => onboardingPending,
             gitLinkRequired,
+            mascot: () => mascotKind,
             roles,
           },
         },
@@ -430,21 +437,42 @@ describe('GithubLinkPageComponent', () => {
       ).toBe(true);
     });
 
-    it('shows the flying robot in arcade and the peeking one in sober', async () => {
+    it('shows the mascot over the card in both appearances', async () => {
       await setup();
-      expect(host.querySelector('app-flying-mascot')).not.toBeNull();
-      expect(host.querySelector('app-mascot.peek')).toBeNull();
+      expect(host.querySelector('.rig.has-mascot app-platform-mascot')).not.toBeNull();
 
       appearance.set('sober');
       fixture.detectChanges();
-      expect(host.querySelector('app-flying-mascot')).toBeNull();
-      expect(host.querySelector('app-mascot.peek')).not.toBeNull();
+      expect(host.querySelector('.rig.has-mascot app-platform-mascot')).not.toBeNull();
     });
 
-    it('keeps the robot speech away from screen readers', async () => {
+    it('shows the card alone when the organization has no mascot', async () => {
+      mascotKind = 'NONE';
       await setup();
 
-      expect(host.querySelector('.guide')?.getAttribute('aria-hidden')).toBe('true');
+      expect(host.querySelector('app-platform-mascot')).toBeNull();
+      expect(host.querySelector('.rig.has-mascot')).toBeNull();
+    });
+
+    it('queues the home tour, from where the robot is, only when a student enters', async () => {
+      queueAfterOnboarding.mockClear();
+      gitLinkRequired.set(false);
+      onboardingPending = false;
+      await setup();
+      finishTour();
+      expect(queueAfterOnboarding).not.toHaveBeenCalled();
+
+      TestBed.resetTestingModule();
+      roles.set(['STUDENT']);
+      await setup();
+      finishTour();
+      expect(queueAfterOnboarding).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the mascot away from screen readers', async () => {
+      await setup();
+
+      expect(host.querySelector('app-platform-mascot')?.getAttribute('aria-hidden')).toBe('true');
     });
   });
 });

@@ -4,20 +4,16 @@
     <p role="status">{{ loadingLabel() }}</p>
   </div>
 } @else {
-  <div class="stage" [class.flying]="appearance() !== 'sober'">
-    @if (appearance() !== 'sober') {
-      <!-- Decorative guide: what it says repeats the step, so screen readers skip it. -->
-      <div class="guide" aria-hidden="true">
-        <p class="guide-bubble">{{ currentStep().sayKey | t }}</p>
-        <app-flying-mascot [pose]="cheering() ? 'cheer' : 'idle'" />
-      </div>
-    }
-
-    <div class="rig" [class.peeking]="appearance() === 'sober'">
-      @if (appearance() === 'sober') {
-        <app-mascot class="peek" [mood]="cheering() ? 'happy' : 'idle'" />
+  <div class="stage">
+    <div class="rig" [class.has-mascot]="mascot() !== 'NONE'">
+      @if (mascot() !== 'NONE') {
+        <!-- Decorative: the organization's mascot peeks over the card, in both appearances. -->
+        <app-platform-mascot
+          aria-hidden="true"
+          [kind]="mascot()"
+          [mood]="cheering() ? 'happy' : 'idle'"
+        />
       }
-
       <div class="onboarding-step">
         <header class="step-header">
           <generic-title [level]="1">{{ 'onboarding.welcomeTitle' | t }}</generic-title>
@@ -96,6 +92,7 @@
           <app-linked-providers
             returnTo="onboarding"
             [framed]="false"
+            (click)="rememberRobot()"
             (linked)="enter()"
             (unavailable)="markUnavailable($event)"
           />

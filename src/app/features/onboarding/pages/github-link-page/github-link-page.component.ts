@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -30,9 +31,10 @@ import { primaryRole } from '../../../../core/layout/navigation/navigation';
 import { Role } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { MascotComponent } from '../../../../core/ui/mascot/mascot.component';
-import { FlyingMascotComponent } from '../../../../core/ui/mascot/flying-mascot/flying-mascot.component';
+import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
+import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
+import { RobotHandoff, StudentTourService } from '../../../student-tour/student-tour.service';
 import { LinkedProvidersPanelComponent } from '../../../profile/pages/linked-providers-panel/linked-providers-panel.component';
 
 /** Short tag shown as a chip in a step. */
@@ -43,7 +45,7 @@ interface StepChip {
 }
 
 /**
- * One wizard step: short copy, chips and a line the robot guide says. `picksStyle` swaps the
+ * One wizard step: short copy and chips. `picksStyle` swaps the
  * chips for the arcade/sober picker.
  */
 interface WizardStep {
@@ -51,7 +53,6 @@ interface WizardStep {
   icon: GenericIconName;
   titleKey: string;
   bodyKey: string;
-  sayKey: string;
   chips: readonly StepChip[];
   picksStyle?: boolean;
 }
@@ -97,7 +98,6 @@ function tourSteps(role: Role): WizardStep[] {
       icon: 'user',
       titleKey: 'onboarding.steps.account.title',
       bodyKey: 'onboarding.wizard.account.body',
-      sayKey: 'onboarding.wizard.account.say',
       chips: ACCOUNT_CHIPS[role],
     },
     {
@@ -105,7 +105,6 @@ function tourSteps(role: Role): WizardStep[] {
       icon: 'lock',
       titleKey: 'onboarding.steps.security.title',
       bodyKey: 'onboarding.wizard.security.body',
-      sayKey: 'onboarding.wizard.security.say',
       chips: [
         { icon: 'key', tone: 'primary', labelKey: 'onboarding.wizard.security.chips.password' },
         { icon: 'inbox', tone: 'gold', labelKey: 'onboarding.wizard.security.chips.emailCode' },
@@ -116,7 +115,6 @@ function tourSteps(role: Role): WizardStep[] {
       icon: 'palette',
       titleKey: 'onboarding.wizard.style.title',
       bodyKey: 'onboarding.wizard.style.body',
-      sayKey: 'onboarding.wizard.style.say',
       chips: [],
       picksStyle: true,
     },
@@ -129,7 +127,6 @@ const REPOSITORIES_STEP: WizardStep = {
   icon: 'link',
   titleKey: 'onboarding.steps.repositories.title',
   bodyKey: 'onboarding.wizard.repositories.body',
-  sayKey: 'onboarding.wizard.repositories.say',
   chips: [],
 };
 
@@ -144,7 +141,7 @@ type Phase = 'checking' | 'entering' | 'tour' | 'link';
   selector: 'app-github-link-page',
   standalone: true,
   imports: [
-    FlyingMascotComponent,
+    PlatformMascotComponent,
     GenericBadge,
     GenericButton,
     GenericIcon,
@@ -153,7 +150,6 @@ type Phase = 'checking' | 'entering' | 'tour' | 'link';
     GenericStepper,
     GenericTitle,
     LinkedProvidersPanelComponent,
-    MascotComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -168,10 +164,14 @@ export class GithubLinkPageComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly appearanceService = inject(AppearanceService);
+  private readonly studentTour = inject(StudentTourService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly role = computed(() => primaryRole(this.tokenStore.roles()));
   protected readonly steps = computed(() => tourSteps(this.role()));
   protected readonly appearance = this.appearanceService.appearance;
+  /** The organization's mascot; `NONE` shows the card alone. */
+  protected readonly mascot = inject(MascotVisibilityService).appMascot;
   /** The robot cheers for a moment when something good happens (a style picked). */
   protected readonly cheering = signal(false);
   private cheerTimer: ReturnType<typeof setTimeout> | undefined;
@@ -352,12 +352,26 @@ export class GithubLinkPageComponent {
   enter(): void {
     if (this.entering) return;
     this.entering = true;
+    if (this.role() === 'STUDENT') this.studentTour.queueAfterOnboarding(this.robotBox());
     this.phase.set('entering');
     // Entering goes on whatever the refresh answers, so its failure is not worth a toast.
     this.authService.refresh({ quiet: true }).subscribe({
       next: () => this.finishOnboarding(),
       error: () => this.finishOnboarding(),
     });
+  }
+
+  /** A provider link leaves the app: the robot's box is kept so the tour can still fly it in. */
+  protected rememberRobot(): void {
+    if (this.role() === 'STUDENT') this.studentTour.rememberRobot(this.robotBox());
+  }
+
+  /** Where the robot's head is now, so the home tour can fly it in from there. */
+  private robotBox(): RobotHandoff | null {
+    const head = this.host.nativeElement.querySelector('app-platform-mascot');
+    if (!head) return null;
+    const box = head.getBoundingClientRect();
+    return { left: box.left, top: box.top, width: box.width };
   }
 
   /** Refresh writes claims from /me and would put the gate back if it ran last. */

@@ -17885,7 +17885,6 @@
     "wizard": {
       "account": {
         "body": "One account goes with you across the whole platform.",
-        "say": "Hi! I'm your guide and I'll walk you through each step.",
         "chips": {
           "student": {
             "challenges": "Challenges",
@@ -17911,7 +17910,6 @@
       },
       "security": {
         "body": "Every time you sign in we ask for your password and a code sent to your email.",
-        "say": "Your account stays well protected.",
         "chips": {
           "password": "Password",
           "emailCode": "Code on every sign-in"
@@ -17920,7 +17918,6 @@
       "style": {
         "title": "Choose how it looks",
         "body": "You can change it any time from your account.",
-        "say": "Which one do you like?",
         "label": "Platform style",
         "arcade": "Arcade",
         "arcadeHint": "Pixels, color and a flying robot.",
@@ -17928,8 +17925,7 @@
         "soberHint": "Simple and distraction-free."
       },
       "repositories": {
-        "body": "One is enough. Use the account with the same email as your invitation.",
-        "say": "Last step!"
+        "body": "One is enough. Use the account with the same email as your invitation."
       }
     }
   },
@@ -42775,6 +42771,79 @@
       "unavailable": "I cannot answer from here right now. Try again later.",
       "blocked": "I could not process that message. Check it and try again.",
       "failed": "Your message could not be sent. Try again."
+    }
+  },
+  "studentTour": {
+    "progress": "{{ current }} of {{ total }}",
+    "next": "Next",
+    "previous": "Back",
+    "done": "Let's play!",
+    "close": "Close tour",
+    "steps": {
+      "welcome": {
+        "title": "Welcome to AulaQuest!",
+        "body": "Here you learn by playing. I'm your guide: let me show you the basics in a minute."
+      },
+      "homeCourses": {
+        "title": "Your courses",
+        "body": "Each card is a course, with your level, XP and lives."
+      },
+      "summary": {
+        "title": "Your summary",
+        "body": "Your grades, attendance and backpack. You can reorder it and choose what to see."
+      },
+      "inbox": {
+        "title": "Messages and notifications",
+        "body": "Chat with teachers and classmates here, and get the news from your courses."
+      },
+      "account": {
+        "title": "Your account",
+        "body": "Your profile, your character, your items and how the platform looks."
+      },
+      "courses": {
+        "title": "Let's open a course",
+        "body": "Click a course card to go in."
+      },
+      "noCourses": {
+        "title": "Your courses",
+        "body": "When you join a course, it will show up here. Meanwhile, set up your character from your account."
+      },
+      "hud": {
+        "title": "Your resources",
+        "body": "Lives, coins and XP in this course: challenges put them at stake and reward you."
+      },
+      "sections": {
+        "title": "Sections",
+        "body": "Open a section to see its content and solve its challenges."
+      },
+      "adventure": {
+        "title": "Adventure Mode",
+        "body": "The same course, as a map to explore."
+      },
+      "courseNav": {
+        "title": "More in the course",
+        "body": "Your progress, the ranking and the community are here."
+      },
+      "goShop": {
+        "title": "Let's go to the shop",
+        "body": "Click Shop in the menu."
+      },
+      "shop": {
+        "title": "The shop",
+        "body": "Here you can buy items with the coins you earn."
+      },
+      "backpack": {
+        "title": "Your backpack",
+        "body": "Click Backpack in the menu to see your items."
+      },
+      "equip": {
+        "title": "Gear up",
+        "body": "These are your items: you can use them in challenges. To equip one, drag it to a slot or click it twice."
+      },
+      "help": {
+        "title": "Any questions left?",
+        "body": "Click this icon to ask the assistant how to use the platform. You also have the Help center in the menu. You know the basics now!"
+      }
     }
   }
 }
