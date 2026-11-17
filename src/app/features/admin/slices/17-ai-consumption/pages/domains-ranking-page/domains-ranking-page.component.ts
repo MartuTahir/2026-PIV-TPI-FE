@@ -199,7 +199,9 @@ export class DomainsRankingPageComponent {
     return normalizeConsumptionFilters({
       from: this.from(),
       to: this.to(),
-      includeNonAi: false,
+      // Courses without AI still call models (the material search, which is always on, and work
+      // made before the course switched AI off): the ranking counts them so nothing is hidden.
+      includeNonAi: true,
     });
   });
 

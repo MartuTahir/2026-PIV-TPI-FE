@@ -396,4 +396,15 @@ describe('DomainsRankingPageComponent', () => {
     await TestBed.inject(I18nPort).setLang('es');
     expect(component.filteredItems().map(item => item.domain)).toEqual(['platform']);
   });
+
+  it('countsTheCoursesWithoutAi_soNoCallOfTheOrganizationIsHidden', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains',
+      DomainsRankingPageComponent,
+    );
+
+    expect(component.filters().includeNonAi).toBe(true);
+    expect(harness.routeNativeElement!.textContent).toContain('Incluye los cursos sin IA.');
+  });
 });

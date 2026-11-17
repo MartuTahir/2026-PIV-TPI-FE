@@ -13998,7 +13998,7 @@
         "avgCost": "Promedio / llamada",
         "errors": "Errores",
         "errorRate": "Tasa de error",
-        "callsNote": "«Llamadas» cuenta cada pedido a un modelo en toda la organización, sin las keys personales de docentes y alumnos. No coincide con los «Intentos» de Consumo por curso, que sí las incluyen.",
+        "callsNote": "«Llamadas» cuenta cada pedido a un modelo en toda la organización, sin las keys personales de docentes y alumnos. No coincide con los «Intentos» de Consumo por curso, que sí las incluyen. Incluye los cursos sin IA.",
         "shareChart": "Participación en el costo",
         "shareSource": "Costo registrado por cada funcionalidad de IA en el mes elegido.",
         "shareSourceLink": "Ver detalle por funcionalidad",

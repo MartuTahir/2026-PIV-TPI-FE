@@ -259,4 +259,19 @@ describe('DomainDetailPageComponent', () => {
     expect(component.filters().from).toBe('2026-04-30');
     expect(component.filters().to).toBe('2026-04-30');
   });
+
+  it('countsTheCoursesWithoutAiLikeTheRanking_unlessTheUrlSaysNot', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains/tutor?from=2026-10-01&to=2026-10-10',
+      DomainDetailPageComponent,
+    );
+    expect(component.filters().includeNonAi).toBe(true);
+
+    await harness.navigateByUrl(
+      '/admin/ai-consumption/domains/tutor?from=2026-10-01&to=2026-10-10&include_non_ai=false',
+      DomainDetailPageComponent,
+    );
+    expect(component.filters().includeNonAi).toBe(false);
+  });
 });
