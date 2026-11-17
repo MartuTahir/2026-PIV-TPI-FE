@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { bugFixFrontendScope, evaluationExcludesBackend } from './bug-fix-frontend-scope';
+import {
+  bugFixFrontendScope,
+  componentRootPrefix,
+  evaluationExcludesBackend,
+} from './bug-fix-frontend-scope';
 
 const graded = JSON.stringify({
   composition_version: 2,
@@ -111,5 +115,45 @@ describe('evaluationExcludesBackend', () => {
     expect(evaluationExcludesBackend([{ path: EVALUATION, content: selecting('web') }])).toBe(
       false,
     );
+  });
+});
+
+describe('with the backend under components/api', () => {
+  const composed = JSON.stringify({
+    composition_version: 2,
+    components: [
+      { id: 'api', function: 'BACKEND', root: 'components/api' },
+      { id: 'web', function: 'FRONTEND', root: 'frontend', stack_id: 'typescript-frontend' },
+    ],
+  });
+  const draft = (evaluation: string): { path: string; content: string }[] => [
+    { path: COMPOSITION, content: composed },
+    { path: EVALUATION, content: evaluation },
+  ];
+
+  it('excludes the backend only when the evaluation does not select it', () => {
+    expect(evaluationExcludesBackend(draft(selecting('web')))).toBe(true);
+    expect(evaluationExcludesBackend(draft(selecting('api')))).toBe(false);
+    expect(evaluationExcludesBackend(draft(selecting('api', 'web')))).toBe(false);
+  });
+
+  it('still grades the frontend the evaluation selects', () => {
+    expect(bugFixFrontendScope('typescript', draft(selecting('api', 'web')))).toBe('eitherProject');
+    expect(bugFixFrontendScope('typescript', draft(selecting('api')))).toBe('javaOnly');
+  });
+});
+
+describe('componentRootPrefix', () => {
+  it('is empty for the repository root, an empty root or a missing one', () => {
+    expect(componentRootPrefix(undefined)).toBe('');
+    expect(componentRootPrefix({ id: 'api' })).toBe('');
+    for (const root of ['.', './', '', '  ']) {
+      expect(componentRootPrefix({ id: 'api', root })).toBe('');
+    }
+  });
+
+  it('is the folder with a trailing slash otherwise', () => {
+    expect(componentRootPrefix({ id: 'api', root: 'components/api' })).toBe('components/api/');
+    expect(componentRootPrefix({ id: 'api', root: './components/api/' })).toBe('components/api/');
   });
 });
