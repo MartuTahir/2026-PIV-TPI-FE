@@ -221,6 +221,42 @@ describe('ArcadeFinishSignComponent', () => {
       expect(chips[0]?.querySelector('strong')?.textContent?.trim()).toBe('+100');
       expect(chips[0]?.textContent).toContain('XP');
     });
+
+    it('shows not-verifiable wording instead of 0 when coins or lives are UNKNOWN', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'settled',
+        coins: null,
+        lives: null,
+        coinsStatus: 'UNKNOWN',
+        livesStatus: 'UNKNOWN',
+        adjusted: false,
+        passed: true,
+      });
+      fixture.detectChanges();
+
+      const chips = Array.from(host().querySelectorAll('.reward-chip'));
+      expect(chips.length).toBe(2);
+      expect(chips[0]?.textContent).toContain('No verificable.');
+      expect(chips[0]?.textContent).toContain('monedas');
+      expect(chips[1]?.textContent).toContain('No verificable.');
+      expect(chips[1]?.textContent).toContain('vidas');
+    });
+
+    it('shows not-confirmed wording when passed coins are null without a status', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'settled',
+        coins: null,
+        lives: 0,
+        adjusted: false,
+        passed: true,
+      });
+      fixture.detectChanges();
+
+      const chips = Array.from(host().querySelectorAll('.reward-chip'));
+      expect(chips.length).toBe(1);
+      expect(chips[0]?.textContent).toContain('Todavía sin confirmar.');
+      expect(chips[0]?.textContent).toContain('monedas');
+    });
   });
 
   describe('items', () => {

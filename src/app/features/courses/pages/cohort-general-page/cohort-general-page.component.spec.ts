@@ -524,6 +524,38 @@ describe('CohortGeneralPageComponent', () => {
     });
   }
 
+  for (const { viewer, professorRole, status } of readOnlyViewers) {
+    it('shows course sections for ' + viewer + ' with one automatically selected group', () => {
+      facade.setCohort({ ...mockCohort, professorRole, status });
+      roadmapsList.set(undefined);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+
+      expect(component.canWrite()).toBe(false);
+      expect(component.isStudent()).toBe(false);
+      expect(component.selectedGroupId()).toBe('group-1');
+      expect(component.roadmaps()).toEqual([]);
+      expect(component.hasNoVisibleRoadmaps()).toBe(false);
+      expect(component.sections().map(section => section.id)).toContain(sectionsService.section.id);
+    });
+
+    it('does not infer a missing roadmap for ' + viewer + ' with a group query parameter', () => {
+      facade.setCohort({ ...mockCohort, professorRole, status });
+      groupsService.groupsValue.update(groups => [
+        ...(groups ?? []),
+        { id: 'group-2', courseCohortId: mockCohort.id, name: 'Other group' },
+      ]);
+      queryParamsSubject.next(convertToParamMap({ group: 'group-2' }));
+      roadmapsList.set([]);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+
+      expect(component.selectedGroupId()).toBe('group-2');
+      expect(component.hasNoVisibleRoadmaps()).toBe(false);
+      expect(component.contentError()).toBe(false);
+    });
+  }
+
   describe('archived cohort write guards (US-06, CA6)', () => {
     beforeEach(() => {
       facade.setCohort({ ...mockCohort, professorRole: 'GESTOR', status: 'ARCHIVED' });
@@ -938,9 +970,12 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Apunte de Unidad 1.pdf');
-    const [cohortIdSignal, sectionIdSignal] = contentService.listContents.mock.calls[0];
-    expect(cohortIdSignal()).toBe('cohort-200');
-    expect(sectionIdSignal()).toBe(sectionsService.section.id);
+    // The card lists what the page read for every section: its own read stays idle.
+    const [cohortIdSignal] = contentService.listContents.mock.calls[0];
+    expect(cohortIdSignal()).toBeUndefined();
+    const [cohortId, sectionIds] = contentService.listContentsBySection.mock.calls[0];
+    expect(cohortId()).toBe('cohort-200');
+    expect(sectionIds()).toContain(sectionsService.section.id);
 
     // Whoever edits the course sees the PDF as a reading node, opened from its title.
     host

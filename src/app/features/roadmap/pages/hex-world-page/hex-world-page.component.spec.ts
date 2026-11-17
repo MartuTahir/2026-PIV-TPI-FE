@@ -2179,6 +2179,10 @@ describe('PlayComponent', () => {
         }
       }
       const fixture = await openSection('u1', ChangedRule);
+      // The store opens with the roadmap the world already looked up, so the progress read only
+      // starts then: one more round lets it answer.
+      fixture.detectChanges();
+      await settle();
       const component = fixture.componentInstance;
       const store = TestBed.inject(RoadmapStore);
 

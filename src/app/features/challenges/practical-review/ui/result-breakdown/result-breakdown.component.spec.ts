@@ -201,6 +201,10 @@ describe('ResultBreakdownComponent', () => {
     expect(text).toContain('50 × 50 % = 25 puntos');
     expect(text).toContain('60 / 100 para que sumen las demás evaluaciones');
     expect(text).toContain('Ejecutando tu código con casos de prueba');
+    const criterionFact = component.views()[0].facts.find(fact => fact.label === 'Criterio');
+    expect(criterionFact).toBeDefined();
+    expect(criterionFact?.wide).toBe(true);
+    expect(criterionFact?.value).toBeTruthy();
   });
 
   it('explains a row the correctness minimum leaves out, and keeps long evidence one click away', () => {
@@ -228,19 +232,38 @@ describe('ResultBreakdownComponent', () => {
     fixture.componentRef.setInput('selectionControlled', true);
     fixture.detectChanges();
     const toggles = host.querySelectorAll<HTMLButtonElement>('.row-toggle');
+    const style = host.querySelector<HTMLButtonElement>('tr[data-row-id="STYLE"] .row-toggle')!;
     const emitted: (string | null)[] = [];
     component.rowToggled.subscribe(id => emitted.push(id));
     expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
-    toggles[1].click();
+    style.click();
     fixture.detectChanges();
     expect(emitted.at(-1)).toBe('STYLE');
     fixture.componentRef.setInput('selectedRowId', 'STYLE');
     fixture.detectChanges();
-    expect(toggles[1].getAttribute('aria-expanded')).toBe('true');
+    expect(style.getAttribute('aria-expanded')).toBe('true');
     expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
-    toggles[1].click();
+    style.click();
     fixture.detectChanges();
     expect(emitted.at(-1)).toBeNull();
+  });
+
+  it('orders the rows by weight, biggest first, then as every kit table does', () => {
+    const order = (): (string | null)[] =>
+      Array.from(host.querySelectorAll<HTMLElement>('tr.row')).map(row =>
+        row.getAttribute('data-row-id'),
+      );
+    const weights = (): number[] => component.sortedViews().map(view => view.row.weight ?? -1);
+    expect(weights()).toEqual([...weights()].sort((a, b) => b - a));
+    expect(order()).toEqual(component.sortedViews().map(view => view.id));
+    expect(host.querySelector('th:first-child .sort-button')).toBeNull();
+    host.querySelector<HTMLButtonElement>('th .sort-button')!.click();
+    fixture.detectChanges();
+    expect(host.querySelector('th[aria-sort]')?.getAttribute('aria-sort')).toBe('ascending');
+    expect(weights()).toEqual([...weights()].sort((a, b) => a - b));
+    component.sortBy('weight');
+    fixture.detectChanges();
+    expect(weights()).toEqual([...weights()].sort((a, b) => b - a));
   });
 
   it('tones a row and its detail red under its minimum and green once it meets it', () => {

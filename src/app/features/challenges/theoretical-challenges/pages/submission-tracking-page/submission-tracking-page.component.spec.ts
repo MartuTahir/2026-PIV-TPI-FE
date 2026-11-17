@@ -176,6 +176,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     attempts: [{ ...data.attempts[0], status, submittedAt: '2026-10-03T10:30:00' }],
   });
   const annul = vi.fn();
+  const refreshAttempts = vi.fn((snapshot: TrackingSnapshot) => of(snapshot));
   const success = vi.fn();
   const resource = {
     value: response,
@@ -238,6 +239,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     error.set(undefined);
     reload.mockReset();
     annul.mockReset();
+    refreshAttempts.mockClear();
     canEditRoadmap = true;
     reopenNodes.mockReset();
     reopenNodes.mockImplementation(() => of<string[]>(['node-1']));
@@ -287,7 +289,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
         },
         {
           provide: SubmissionTrackingService,
-          useValue: { resource: (): typeof resource => resource, annul },
+          useValue: { resource: (): typeof resource => resource, annul, refreshAttempts },
         },
         { provide: ChallengesService, useValue: challengesServiceMock },
         { provide: AppealsCountService, useValue: appealsServiceMock },
@@ -957,18 +959,21 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
 
       expect(queueReload).toHaveBeenCalledTimes(1);
       expect(countReload).toHaveBeenCalledTimes(1);
-      expect(reload).not.toHaveBeenCalled();
+      expect(refreshAttempts).not.toHaveBeenCalled();
     });
 
-    it('no vuelve a leer nada cuando ninguna corrección está en proceso', () => {
+    it('no vuelve a leer la cola cuando ninguna corrección está en proceso, pero sí el tablero', () => {
       vi.useFakeTimers();
       response.set(delivered());
       queueValue.set([queued('SUGGESTED')]);
       render();
 
-      vi.advanceTimersByTime(15_000);
+      // Una entrega nueva no aparece de otra forma: el tablero se relee solo.
+      vi.advanceTimersByTime(10_000);
 
       expect(queueReload).not.toHaveBeenCalled();
+      // Only the attempts are read again, never the whole tracking.
+      expect(refreshAttempts).toHaveBeenCalledTimes(1);
       expect(reload).not.toHaveBeenCalled();
     });
 
@@ -981,9 +986,9 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       vi.advanceTimersByTime(5_000);
 
       expect(queueReload).toHaveBeenCalledTimes(1);
-      expect(reload).toHaveBeenCalledTimes(1);
+      expect(refreshAttempts).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
       // The background read keeps the table on screen instead of the skeleton.
-      loading.set(true);
       fixture.detectChanges();
       expect((fixture.nativeElement as HTMLElement).querySelector('generic-skeleton')).toBeNull();
       expect(stateText(fixture)).toBe('Corrección en proceso');

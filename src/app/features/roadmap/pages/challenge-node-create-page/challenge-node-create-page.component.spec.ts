@@ -772,6 +772,42 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(urls.serialize(navigateByUrl.mock.calls[0][0] as UrlTree)).toContain('select=node-edit');
   });
 
+  /** A loaded quiz with unsaved edits whose save reports back as the real composer does. */
+  function editedQuiz(): ReturnType<typeof vi.fn> {
+    const save = vi.fn(() => page.onContentSaved());
+    Object.defineProperty(page, 'composer', {
+      value: signal({
+        editLoad: signal('ready'),
+        selected: signal([{}]),
+        contentProblem: signal(null),
+        totalLabel: signal('100'),
+        hasUnsavedComposition: () => true,
+        save,
+      }),
+    });
+    return save;
+  }
+
+  it('saves an edited quiz without opening the general rules', async () => {
+    const save = editedQuiz();
+    page.submit();
+    await settle();
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(updateChallenge).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledWith(CREATED.id);
+    expect(urls.serialize(navigateByUrl.mock.calls[0][0] as UrlTree)).toContain('select=node-edit');
+  });
+
+  it('saves an edited quiz after the general rules too', async () => {
+    const save = editedQuiz();
+    page.setRuleScope('challenge');
+    page.form.retries.set('3');
+    page.submit();
+    await settle();
+    expect(updateChallenge).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith(CREATED.id);
+  });
+
   it('updates the challenge when its rules changed', async () => {
     page.setRuleScope('challenge');
     page.form.retries.set('3');

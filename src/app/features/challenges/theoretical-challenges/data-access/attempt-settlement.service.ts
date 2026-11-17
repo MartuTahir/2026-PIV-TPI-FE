@@ -29,21 +29,44 @@ import {
   BackendAccountState,
   BackendCoinsMovement,
   BackendHistoryPage,
+  BackendInventory,
+  BackendInventoryItem,
   BackendLivesMovement,
   GRADE_CORRECTION_TYPES,
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { itemArt } from '../../../accounting/data-access/item-art';
 import { readAllPages } from '../../../accounting/data-access/read-all-pages';
 import {
   MotorAttemptResult,
   MotorExperienceBreakdown,
 } from '../../practical-review/data-access/attempt-feedback.models';
+import { AttemptLifeOutcomeState } from '../../data-access/attempt-life-outcome.models';
+import {
+  AttemptEconomicBreakdown,
+  EconomicAccountNow,
+  EconomicBlockStatus,
+  EconomicBreakdownSource,
+  EconomicItemSummary,
+} from '../../data-access/attempt-economic-breakdown.models';
+import {
+  AttemptEconomicBreakdownService,
+  LIST_ECONOMIC_BREAKDOWN_OPTIONS,
+} from '../../data-access/attempt-economic-breakdown.service';
+import { ITEM_RECAP_KINDS } from '../../data-access/node-feedback.service';
 import {
   SETTLEMENT_READ_TIMEOUT_MS,
   SETTLEMENT_WINDOW_MS,
   pollUntil,
 } from '../../data-access/settlement-polling';
-import { LifeOutcome, inferLifeOutcome, shieldAbsorbedFailure } from './attempt-summary';
+import {
+  ABSORB_FAILURE_EFFECT,
+  AttemptItemsView,
+  ConsumedItem,
+  LifeOutcome,
+  inferLifeOutcome,
+  shieldAbsorbedFailure,
+} from './attempt-summary';
 
 /** How long the reward animation plays before the account is read again. */
 export const REWARD_ANIMATION_MS = 2000;
@@ -147,15 +170,25 @@ export interface AttemptSettlementDetails {
   livesNow: number | null;
   /** Most lives the student can have in the course, from the account; null when it could not be read. */
   maxLives: number | null;
+  coinsStatus?: EconomicBlockStatus;
+  livesStatus?: EconomicBlockStatus;
+  livesDelta?: number | null;
+  itemsStatus?: EconomicBlockStatus;
+  breakdownItems?: readonly EconomicItemSummary[];
+  accountNow?: EconomicAccountNow | null;
+  breakdownSource?: EconomicBreakdownSource;
+  lifeOutcomeState?: AttemptLifeOutcomeState;
+  legacyFallback?: boolean;
+  legacyItems?: AttemptItemsView;
 }
 
 /** What the attempt changed in the student's account, from the ledgers, and the XP from Motor. */
 export interface AttemptSettlementSettled extends AttemptSettlementDetails {
   kind: 'settled';
-  /** Signed coins delta of the attempt's entries: positive credits, negative debits. */
-  coins: number;
-  /** Signed lives delta of the attempt's entries: -1 when a life was lost. */
-  lives: number;
+  /** Signed coins delta of the attempt's entries: positive credits, negative debits; null when unknown. */
+  coins: number | null;
+  /** Signed lives delta of the attempt's entries: -1 when a life was lost; null when unknown. */
+  lives: number | null;
   /** Experience Motor awarded; absent while Motor does not report it. */
   xp?: number;
   /**
@@ -211,6 +244,16 @@ export interface AttemptSettlementTimeout {
   xp?: number;
   /** Coins the ledgers already confirmed for the attempt; absent when they are still unknown. */
   coins?: number;
+  coinsStatus?: EconomicBlockStatus;
+  livesStatus?: EconomicBlockStatus;
+  livesDelta?: number | null;
+  itemsStatus?: EconomicBlockStatus;
+  breakdownItems?: readonly EconomicItemSummary[];
+  accountNow?: EconomicAccountNow | null;
+  breakdownSource?: EconomicBreakdownSource;
+  lifeOutcomeState?: AttemptLifeOutcomeState;
+  legacyFallback?: boolean;
+  legacyItems?: AttemptItemsView;
 }
 
 /** The final answer of the settlement. */
@@ -536,6 +579,53 @@ function quietContext(): HttpContext {
 }
 
 /**
+ * Derives the {@link AttemptLifeOutcomeState} gate from Motor's shared economic breakdown so
+ * `attempt-page` does not make a redundant `/life-outcome` request when breakdown is enabled.
+ */
+export function lifeOutcomeStateFromBreakdown(
+  breakdown: AttemptEconomicBreakdown,
+): AttemptLifeOutcomeState {
+  if (breakdown.source === 'UNAVAILABLE' || breakdown.source === 'MISMATCH') {
+    return { kind: 'error', statusCode: null, retryable: true };
+  }
+  if (breakdown.source === 'PENDING_CLOSURE' || breakdown.lives?.status === 'PENDING') {
+    return {
+      kind: 'pending',
+      attemptId: breakdown.attemptId,
+      status: 'PENDING',
+      pendingReason: null,
+      lifeDelta: null,
+      reason: null,
+      resultRevision: breakdown.resultRevision,
+      confirmedAt: null,
+    };
+  }
+  if (breakdown.lives?.status === 'UNKNOWN') {
+    return {
+      kind: 'confirmed',
+      attemptId: breakdown.attemptId,
+      status: 'UNVERIFIED',
+      outcome: 'unknown',
+      lifeDelta: null,
+      reason: null,
+      resultRevision: breakdown.resultRevision,
+      confirmedAt: null,
+    };
+  }
+  const delta = breakdown.lives?.netLifeDelta ?? 0;
+  return {
+    kind: 'confirmed',
+    attemptId: breakdown.attemptId,
+    status: delta < 0 ? 'CONFIRMED_LOSS' : 'CONFIRMED_NO_LOSS',
+    outcome: delta < 0 ? 'loss' : 'no-loss',
+    lifeDelta: delta,
+    reason: breakdown.lives?.lifeReason ?? null,
+    resultRevision: breakdown.resultRevision,
+    confirmedAt: null,
+  };
+}
+
+/**
  * Reads what an attempt changed in the student's account once it is corrected, and what Motor says
  * about it. It asks Motor for the attempt until its correction is done, then Accounting for the
  * coins and lives movements that carry the attempt's id. It never fails: a late or failed answer
@@ -546,6 +636,7 @@ function quietContext(): HttpContext {
 export class AttemptSettlementService {
   private readonly http = inject(HttpGenericService);
   private readonly accounting = inject(AccountingService);
+  private readonly economicBreakdown = inject(AttemptEconomicBreakdownService);
 
   /**
    * Emits the steps of the settlement: `correcting` while Motor corrects, `settling` once the
@@ -574,6 +665,15 @@ export class AttemptSettlementService {
         switchMap((result): Observable<AttemptSettlementStep> => {
           // Delivered moments ago (the student reloaded the page): the movements may still come.
           if (isRecentDelivery(deliveryInstant(options.deliveredAt, result?.submittedAt))) {
+            if (result?.status === MOTOR_STATUS_PENDING_MANUAL) {
+              return of({ kind: 'pending-manual' });
+            }
+            if (result?.status === MOTOR_STATUS_COMPLETED) {
+              return concat(
+                of<AttemptSettlementStep>({ kind: 'settling' }),
+                this.settleMovements(courseId, challengeId, attemptId, result),
+              );
+            }
             return this.awaitSettlement(courseId, challengeId, attemptId).pipe(
               // The wait starts with its own `correcting`, already shown.
               filter(step => step.kind !== 'correcting'),
@@ -582,17 +682,9 @@ export class AttemptSettlementService {
           if (result?.status === MOTOR_STATUS_PENDING_MANUAL) return of({ kind: 'pending-manual' });
           if (result?.status !== MOTOR_STATUS_COMPLETED) return of(timeoutOf(result));
           const cohort = courseId ?? result.courseId;
-          if (!cohort) return of(unconfirmedOf(result));
           return concat(
             of<AttemptSettlementStep>({ kind: 'settling' }),
-            // Each ledger gives up on its own (`readLedger`), so a slow one never drops the other.
-            this.readLedgers(cohort, attemptId, ledgerWindowOf(result)).pipe(
-              catchError(() => of(undefined)),
-              // Motor was just read, so its answer already names the shield if there was one.
-              switchMap(movements =>
-                this.withAccount(cohort, movements, result, attemptId, result),
-              ),
-            ),
+            this.settleFromBreakdown(cohort, challengeId, attemptId, result, true),
           );
         }),
       ),
@@ -637,8 +729,257 @@ export class AttemptSettlementService {
     motor: MotorAttemptResult,
   ): Observable<AttemptSettlement> {
     const cohort = courseId ?? motor.courseId;
+    return this.settleFromBreakdown(cohort, challengeId, attemptId, motor, false).pipe(
+      switchMap(outcome => {
+        // Only a real change reloads the global HUD account, after the animation has played.
+        return outcome.kind === 'settled'
+          ? concat(
+              of<AttemptSettlement>(outcome),
+              timer(REWARD_ANIMATION_MS).pipe(
+                tap(() => this.accounting.userAccounting.reload()),
+                ignoreElements(),
+              ),
+            )
+          : of(outcome);
+      }),
+    );
+  }
+
+  /**
+   * Resolves settlement from Motor's `/economic-breakdown` endpoint.
+   * Falls back to {@link settleFromLegacyLedgers} ONLY when Motor returns `source = DISABLED` or 404.
+   * `UNAVAILABLE` / `MISMATCH` and transport errors return the unconfirmed state, never legacy inference.
+   */
+  private settleFromBreakdown(
+    cohort: string | null,
+    challengeId: string,
+    attemptId: string,
+    motor: MotorAttemptResult,
+    singleRead: boolean,
+  ): Observable<AttemptSettlement> {
+    const expectedRevision = motor.rectification?.resultRevision ?? motor.resultRevision ?? null;
+    const options = singleRead
+      ? { ...LIST_ECONOMIC_BREAKDOWN_OPTIONS, expectedRevision }
+      : { expectedRevision };
+
+    return this.economicBreakdown.resolve(attemptId, options).pipe(
+      switchMap((state): Observable<AttemptSettlement> => {
+        const isDisabled = state.kind === 'parsed' && state.breakdown.source === 'DISABLED';
+        const isNotFound = state.kind === 'unavailable' && state.reason === 'not-found';
+        if (isDisabled || isNotFound) {
+          // Rollout fallback while Motor economic-breakdown flag is off; remove once flag is on everywhere.
+          return this.settleFromLegacyLedgers(
+            cohort,
+            challengeId,
+            attemptId,
+            motor,
+            singleRead,
+          ).pipe(map(step => ({ ...step, legacyFallback: true })));
+        }
+        if (state.kind === 'parsed') {
+          return of(this.settlementFromBreakdown(state.breakdown, motor));
+        }
+        if (state.kind === 'timeout') {
+          if (state.lastBreakdown) {
+            return of({
+              ...this.settlementFromBreakdown(state.lastBreakdown, motor),
+              lifeOutcomeState: { kind: 'timeout', retryable: state.retryable },
+            });
+          }
+          return of({
+            ...unconfirmedOf(motor),
+            lifeOutcomeState: { kind: 'timeout', retryable: state.retryable },
+          });
+        }
+        if (state.kind === 'rejected') {
+          return of({
+            ...unconfirmedOf(motor),
+            lifeOutcomeState: {
+              kind: 'rejected',
+              reason: state.reason,
+              retryable: state.retryable,
+            },
+          });
+        }
+        if (state.kind === 'stale-revision') {
+          return of({
+            ...unconfirmedOf(motor),
+            lifeOutcomeState: {
+              kind: 'stale-revision',
+              attemptId: state.attemptId,
+              expectedRevision: state.expectedRevision,
+              actualRevision: state.actualRevision,
+              retryable: state.retryable,
+            },
+          });
+        }
+        if (state.kind === 'unavailable') {
+          return of({
+            ...unconfirmedOf(motor),
+            lifeOutcomeState: {
+              kind: 'unavailable',
+              reason: state.reason,
+              retryable: state.retryable,
+            },
+          });
+        }
+        return of({
+          ...unconfirmedOf(motor),
+          lifeOutcomeState: {
+            kind: 'error',
+            statusCode: state.statusCode,
+            retryable: state.retryable,
+          },
+        });
+      }),
+    );
+  }
+
+  /** Builds {@link AttemptSettlement} directly from Motor's economic breakdown without ledger calls. */
+  private settlementFromBreakdown(
+    breakdown: AttemptEconomicBreakdown,
+    motor: MotorAttemptResult,
+  ): AttemptSettlement {
+    const facts = factsOf(motor);
+    const verdict = verdictOf(motor.verdict);
+    const xp = typeof motor.experience === 'number' ? motor.experience : undefined;
+
+    if (breakdown.source === 'UNAVAILABLE' || breakdown.source === 'MISMATCH') {
+      return {
+        ...unconfirmedOf(motor),
+        lifeOutcomeState: lifeOutcomeStateFromBreakdown(breakdown),
+      };
+    }
+
+    const lifeOutcomeState = lifeOutcomeStateFromBreakdown(breakdown);
+
+    const livesStatus = breakdown.lives?.status ?? 'PENDING';
+    const coinsStatus = breakdown.coins?.status ?? 'PENDING';
+    const itemsStatus = breakdown.items?.status ?? 'PENDING';
+
+    const netLifeDelta =
+      livesStatus === 'CONFIRMED' ? (breakdown.lives?.netLifeDelta ?? null) : null;
+    const breakdownItems =
+      itemsStatus === 'CONFIRMED' ? (breakdown.items?.summary ?? []) : undefined;
+
+    let lifeOutcome: LifeOutcome = 'unknown';
+    if (livesStatus === 'CONFIRMED' && netLifeDelta !== null) {
+      const shielded =
+        verdict === 'failed' &&
+        netLifeDelta >= 0 &&
+        (Boolean(
+          breakdownItems?.some(
+            item => item.itemEffect === ABSORB_FAILURE_EFFECT && item.netChargesSpent > 0,
+          ),
+        ) ||
+          shieldAbsorbedFailure(motor));
+      lifeOutcome = netLifeDelta < 0 ? 'lost' : shielded ? 'shielded' : 'unchanged';
+    }
+
+    const coins = coinsStatus === 'CONFIRMED' ? (breakdown.coins?.netAmount ?? null) : null;
+    const accountNow = breakdown.accountNow;
+    const livesNow = accountNow?.currentLives ?? null;
+    const maxLives = accountNow?.maxLives ?? null;
+
+    if (
+      breakdown.source === 'PENDING_CLOSURE' ||
+      livesStatus === 'PENDING' ||
+      coinsStatus === 'PENDING' ||
+      itemsStatus === 'PENDING'
+    ) {
+      return {
+        kind: 'timeout',
+        facts,
+        verdict,
+        lifeOutcome,
+        livesNow,
+        maxLives,
+        ...experienceOf(motor),
+        ...(coins !== null ? { coins } : {}),
+        coinsStatus,
+        livesStatus,
+        livesDelta: netLifeDelta,
+        itemsStatus,
+        ...(breakdownItems !== undefined ? { breakdownItems } : {}),
+        accountNow,
+        breakdownSource: breakdown.source,
+        lifeOutcomeState,
+      };
+    }
+
+    const changed =
+      (coins !== null && coins !== 0) ||
+      (netLifeDelta !== null && netLifeDelta !== 0) ||
+      (xp ?? 0) > 0 ||
+      (breakdownItems?.length ?? 0) > 0;
+
+    if (!changed && coinsStatus === 'CONFIRMED' && livesStatus === 'CONFIRMED') {
+      return {
+        kind: 'nothing',
+        verdict,
+        ...experienceOf(motor),
+        facts,
+        lifeOutcome,
+        coinsUnavailable: false,
+        livesNow,
+        maxLives,
+        coinsStatus,
+        livesStatus,
+        livesDelta: netLifeDelta,
+        itemsStatus,
+        breakdownItems: breakdownItems ?? [],
+        accountNow,
+        breakdownSource: breakdown.source,
+        lifeOutcomeState,
+      };
+    }
+
+    return {
+      kind: 'settled',
+      coins,
+      lives: netLifeDelta,
+      xp,
+      experienceBreakdown: motor.experienceBreakdown,
+      adjusted: breakdown.reversed === true || breakdown.settlementStatus === 'RECTIFIED',
+      passed: verdict === 'passed',
+      verdict,
+      facts,
+      lifeOutcome,
+      coinsUnavailable: coinsStatus === 'UNKNOWN',
+      livesNow,
+      maxLives,
+      coinsStatus,
+      livesStatus,
+      livesDelta: netLifeDelta,
+      itemsStatus,
+      ...(breakdownItems !== undefined ? { breakdownItems } : {}),
+      accountNow,
+      breakdownSource: breakdown.source,
+      lifeOutcomeState,
+    };
+  }
+
+  /**
+   * Rollout fallback while Motor's `economic-breakdown` flag is off (`source = DISABLED` or 404);
+   * remove this function once the flag is enabled everywhere.
+   */
+  private settleFromLegacyLedgers(
+    cohort: string | null,
+    challengeId: string,
+    attemptId: string,
+    motor: MotorAttemptResult,
+    singleRead: boolean,
+  ): Observable<AttemptSettlement> {
     // Without a cohort there is no account to read: say it cannot be confirmed instead of guessing one.
     if (!cohort) return of(unconfirmedOf(motor));
+    if (singleRead) {
+      // Each ledger gives up on its own (`readLedger`), so a slow one never drops the other.
+      return this.readLedgers(cohort, attemptId, ledgerWindowOf(motor)).pipe(
+        catchError(() => of(undefined)),
+        // Motor was just read, so its answer already names the shield if there was one.
+        switchMap(movements => this.withAccount(cohort, movements, motor, attemptId, motor)),
+      );
+    }
     return defer(() => {
       // Motor's newest answer. Motor names the consumed shield and Accounting's answer on the
       // liquidation only once Accounting settles, so a wait of its own reads Motor again: on a
@@ -667,23 +1008,10 @@ export class AttemptSettlementService {
         // The account is read once, when the wait is over: its lives are the ones to show.
         switchMap(movements => this.withAccount(cohort, movements, motor, attemptId, current)),
       );
-    }).pipe(
-      switchMap(outcome => {
-        // Only a real change reads the account again, after the animation has played.
-        return outcome.kind === 'settled'
-          ? concat(
-              of<AttemptSettlement>(outcome),
-              timer(REWARD_ANIMATION_MS).pipe(
-                tap(() => this.accounting.userAccounting.reload()),
-                ignoreElements(),
-              ),
-            )
-          : of(outcome);
-      }),
-    );
+    });
   }
 
-  /** Reads the account once and turns the movements read last into the final answer. */
+  /** Reads the account and inventory once, then turns the movements read last into the final answer. */
   private withAccount(
     courseId: string,
     movements: AttemptMovements | undefined,
@@ -691,16 +1019,23 @@ export class AttemptSettlementService {
     attemptId: string,
     current: MotorAttemptResult,
   ): Observable<AttemptSettlement> {
-    return this.readAccount(courseId).pipe(
-      map(account => this.outcomeOf(movements, motor, attemptId, current, account)),
+    const hasReservedItems = (current.reservedItems?.length ?? 0) > 0;
+    return forkJoin({
+      account: this.readAccount(courseId),
+      inventory: hasReservedItems ? this.readInventory(courseId) : of(null),
+    }).pipe(
+      map(({ account, inventory }) =>
+        this.outcomeOf(movements, motor, attemptId, current, account, inventory),
+      ),
     );
   }
 
   /**
    * The final answer for the movements read last; `undefined` movements mean every ask failed.
-   * @param motor   Motor's answer when its correction ended
-   * @param current Motor's newest answer, for the shield
-   * @param account the lives of the account, or null when it could not be read
+   * @param motor     Motor's answer when its correction ended
+   * @param current   Motor's newest answer, for the shield
+   * @param account   the lives of the account, or null when it could not be read
+   * @param inventory the student's inventory, or null when it was not read or failed
    */
   private outcomeOf(
     movements: AttemptMovements | undefined,
@@ -708,6 +1043,7 @@ export class AttemptSettlementService {
     attemptId: string,
     current: MotorAttemptResult,
     account: AccountLives | null,
+    inventory: readonly BackendInventoryItem[] | null,
   ): AttemptSettlement {
     const facts = factsOf(motor);
     const verdict = verdictOf(motor.verdict);
@@ -723,6 +1059,31 @@ export class AttemptSettlementService {
     // could be stale. It is only the fallback.
     const livesNow = account?.livesNow ?? movements?.newestLivesAfter ?? null;
     const maxLives = account?.maxLives ?? null;
+    const consumedIds = new Set(current.consumedItemIds ?? []);
+    const legacyConsumed: ConsumedItem[] = (current.reservedItems ?? [])
+      .filter(
+        item =>
+          consumedIds.has(item.itemInstanceId) &&
+          (item.itemEffect !== ABSORB_FAILURE_EFFECT || current.verdict !== MOTOR_VERDICT_PASSED),
+      )
+      .map(item => {
+        const owned = inventory?.find(entry => entry.itemInstanceId === item.itemInstanceId);
+        const effect = item.itemEffect ?? '';
+        return {
+          id: item.itemInstanceId,
+          effect,
+          name: owned?.itemName ?? null,
+          art: owned
+            ? itemArt(owned.itemType, owned.maxCharges, {
+                shape: owned.iconShape,
+                variant: owned.iconVariant,
+              })
+            : { kind: ITEM_RECAP_KINDS[effect] ?? 'chest', tier: 1 },
+          remainingUses: owned?.remainingUses ?? (inventory !== null ? 0 : null),
+          maxCharges: owned?.maxCharges ?? null,
+        };
+      });
+    const legacyItems: AttemptItemsView = { consumed: legacyConsumed, pending: false };
     // A timeout still carries what is known, so the summary marks only what is missing. Motor hides
     // the experience with the grade (null): that is not "no XP", so it stays absent, unconfirmed.
     const timedOut = (reason?: 'unconfirmed'): AttemptSettlementTimeout => ({
@@ -733,6 +1094,7 @@ export class AttemptSettlementService {
       lifeOutcome,
       livesNow,
       maxLives,
+      legacyItems,
       ...experienceOf(motor),
     });
     // Accounting rejected the liquidation: its movements will not come, so nothing can be confirmed.
@@ -777,6 +1139,7 @@ export class AttemptSettlementService {
       coinsUnavailable: movements.coinsUnavailable,
       livesNow,
       maxLives,
+      legacyItems,
     };
     if (!changed) return { kind: 'nothing', verdict, ...experienceOf(motor), ...details };
     return {
@@ -864,6 +1227,19 @@ export class AttemptSettlementService {
         livesNow: account?.currentLives ?? null,
         maxLives: account?.maxLives ?? null,
       })),
+      catchError(() => of(null)),
+    );
+  }
+
+  /** One read of the student's inventory; null when it failed or did not answer in time. */
+  private readInventory(courseId: string): Observable<readonly BackendInventoryItem[] | null> {
+    return defer(() =>
+      this.http.get<BackendInventory>(ACCOUNTING_ENDPOINTS.myItems(courseId), {
+        context: quietContext(),
+      }),
+    ).pipe(
+      timeout(SETTLEMENT_READ_TIMEOUT_MS),
+      map(inventory => inventory?.items ?? []),
       catchError(() => of(null)),
     );
   }

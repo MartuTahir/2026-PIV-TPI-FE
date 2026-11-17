@@ -78,13 +78,10 @@ import {
 } from '../../data-access/offer-price';
 import {
   cohortPublicationCutoff,
+  publicationExpiryForDisplay,
   remainingPublicationMinutes,
 } from '../../data-access/cohort-publication-cutoff';
-import {
-  formatPublicationExpiry,
-  isPublicationExpired,
-  publicationState,
-} from '../../data-access/offer-publication';
+import { isPublicationExpired, publicationState } from '../../data-access/offer-publication';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   CatalogOfferView,
@@ -127,6 +124,19 @@ function toFieldValue(value: string | number | null | undefined): string {
 function withOneDecimal(value: string): string {
   const match = /^(\d+)\.?$/.exec(value.trim());
   return match ? `${match[1]}.0` : value;
+}
+
+/**
+ * The key of a preview line that has a singular and a plural: `<base>One` for exactly one,
+ * `<base>Many` otherwise. The field text is compared as a number, and one that is not a number
+ * takes the plural.
+ *
+ * @param base key under `marketplace.offerForm`, without the `One`/`Many` suffix
+ * @param count text of the field that holds the count
+ * @returns the key to translate
+ */
+function pluralKey(base: string, count: string): string {
+  return `${base}${Number(count) === 1 ? 'One' : 'Many'}`;
 }
 
 /**
@@ -846,8 +856,7 @@ export class OfferFormComponent {
       publicationState(this.initialValue()!, this.now()) === 'EXPIRED',
   );
   readonly publicationExpiry = computed(() =>
-    formatPublicationExpiry(
-      this.format,
+    this.formatExpiry(
       this.initialValue()?.publicationExpiresAt ?? this.initialValue()?.publicationExpiredAt,
     ),
   );
@@ -1213,7 +1222,9 @@ export class OfferFormComponent {
     switch (this.itemType()) {
       case 'SHIELD': {
         const c = this.charges().trim();
-        return c ? this.i18n.t('marketplace.offerForm.summaryShield', { n: c }) : '';
+        return c
+          ? this.i18n.t(`marketplace.offerForm.${pluralKey('summaryShield', c)}`, { n: c })
+          : '';
       }
       case 'BOOST_XP':
       case 'BOOST_COINS': {
@@ -1226,7 +1237,9 @@ export class OfferFormComponent {
         if (this.boostMode() === 'TTL' && minutes) {
           mode = this.i18n.t('marketplace.offerForm.summaryMinutes', { n: minutes });
         } else if (this.boostMode() === 'PER_EXAM' && attempts) {
-          mode = this.i18n.t('marketplace.offerForm.summaryAttempts', { n: attempts });
+          mode = this.i18n.t(`marketplace.offerForm.${pluralKey('summaryAttempts', attempts)}`, {
+            n: attempts,
+          });
         }
         const target = this.i18n.t(
           this.itemType() === 'BOOST_XP'
@@ -1237,7 +1250,9 @@ export class OfferFormComponent {
       }
       case 'LIFE': {
         const l = this.livesGranted().trim();
-        return l ? this.i18n.t('marketplace.offerForm.summaryLife', { n: l }) : '';
+        return l
+          ? this.i18n.t(`marketplace.offerForm.${pluralKey('summaryLife', l)}`, { n: l })
+          : '';
       }
       case 'AI_CREDITS': {
         const c = this.creditsQuantity().trim();
@@ -1848,15 +1863,22 @@ export class OfferFormComponent {
     });
   }
 
+  /**
+   * A deadline as the form shows it: one that reaches the cohort's exclusive cutoff reads as
+   * the last minute on sale, the same instant `cohortDeadlineText` shows.
+   */
+  private formatExpiry(expiresAt: string | Date | null | undefined): string {
+    const shown = publicationExpiryForDisplay(expiresAt, this.cohortEndDate());
+    return shown ? this.formatDurationDate(shown) : '';
+  }
+
   private expiryAfter(minutes: number): string {
-    const cutoff = cohortPublicationCutoff(this.cohortEndDate());
-    const instant = this.now().getTime() + minutes * 60000;
-    return this.formatDurationDate(new Date(Math.min(instant, cutoff?.getTime() ?? instant)));
+    return this.formatExpiry(new Date(this.now().getTime() + minutes * 60000));
   }
 
   private balanceExpiry(): string {
     return this.active() && this.initialValue()?.publicationExpiresAt
-      ? formatPublicationExpiry(this.format, this.initialValue()?.publicationExpiresAt)
+      ? this.formatExpiry(this.initialValue()?.publicationExpiresAt)
       : this.active()
         ? this.expiryAfter(this.initialValue()?.publicationRemainingMinutes ?? 0)
         : this.i18n.t('marketplace.offerForm.duration.fromActivation');

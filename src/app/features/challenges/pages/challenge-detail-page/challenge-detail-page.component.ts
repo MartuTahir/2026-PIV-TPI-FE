@@ -270,7 +270,9 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       opensAt: this.openingResource.error()
         ? null
         : (this.openingResource.value()?.opensAt ?? null),
-      currentVersion: catalog?.currentVersion ?? latestVersion.versionNumber,
+      // The token of the version that filled these fields, never the catalogue's: if another
+      // editor saved in between, that is a stale edit and the engine has to reject it.
+      currentVersion: latestVersion.versionNumber,
       status: catalog?.status,
     };
   });
