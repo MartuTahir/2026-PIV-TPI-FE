@@ -306,12 +306,12 @@ async function createPage(
           createChallenge,
           updateChallengeStatus: publishChallenge,
           getChallenge,
-          getChallengeResource: () => ({
+          getChallengeResource: (): unknown => ({
             value: signal(CREATED),
             isLoading: signal(false),
             error: signal(undefined),
           }),
-          getChallengeVersionsResource: () => ({
+          getChallengeVersionsResource: (): unknown => ({
             value: signal([
               {
                 id: 'version-1',
@@ -330,7 +330,7 @@ async function createPage(
             isLoading: signal(false),
             error: signal(undefined),
           }),
-          getChallengeOpeningResource: () => ({
+          getChallengeOpeningResource: (): unknown => ({
             value: signal({ opensAt: null }),
             isLoading: signal(false),
             error: signal(undefined),
