@@ -120,7 +120,10 @@ describe('CourseAiPanelComponent', () => {
         { provide: LlmProvidersService, useValue: providers },
         { provide: FunctionModelsService, useValue: models },
         // The function card reads the admin course catalog only for course exceptions.
-        { provide: AdminCourseCatalogService, useValue: { entries: () => [], ensureLoaded: vi.fn() } },
+        {
+          provide: AdminCourseCatalogService,
+          useValue: { entries: () => [], ensureLoaded: vi.fn() },
+        },
         { provide: ToastService, useValue: toast },
         {
           provide: TokenStoreService,
