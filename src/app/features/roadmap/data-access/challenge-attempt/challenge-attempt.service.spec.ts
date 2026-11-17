@@ -1213,11 +1213,11 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
   }
 
-  it('keeps a start refused as outside the audience for its screen, without a global toast', () => {
-    openConfirmed(theoretical);
-    skipTheGate();
-    const errorsBeforeMotor = toastError.mock.calls.length;
+  const RESTRICTED_TOAST =
+    'Este desafío está habilitado solo para algunos alumnos del curso. Si creés que es un error, consultá con tu profesor.';
 
+  /** The Motor refuses the start as outside the audience (403, the code the front reads). */
+  function refuseAsOutsideAudience(): void {
     httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
       {
         type: '/errors/challenge-not-available-for-student',
@@ -1227,9 +1227,28 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       },
       { status: 403, statusText: 'Forbidden' },
     );
+  }
+
+  it('tells a start refused as outside the audience with the same notice on every screen', () => {
+    openConfirmed(theoretical);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    refuseAsOutsideAudience();
 
     expect(service.notAvailableFor()).toEqual({ challengeId: 'chal-1' });
+    expect(toastInfo).toHaveBeenCalledWith(RESTRICTED_TOAST);
     expect(toastError.mock.calls.length).toBe(errorsBeforeMotor);
+  });
+
+  it('leaves the notice to the introduction when the command says it shows the refusal itself', () => {
+    openConfirmed({ ...theoretical, silentRefusal: true });
+    skipTheGate();
+
+    refuseAsOutsideAudience();
+
+    expect(service.notAvailableFor()).toEqual({ challengeId: 'chal-1' });
+    expect(toastInfo).not.toHaveBeenCalledWith(RESTRICTED_TOAST);
   });
 
   it('shows the gate reason the Motor forwards on student-not-eligible, without a global toast', () => {
@@ -1631,7 +1650,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
       expect(handoff.progress()?.phase).toBe('failed');
       expect(handoff.progress()?.failure).toBe(
-        'Este desafío no está habilitado para vos. Consultá con tu profesor.',
+        'Este desafío está habilitado solo para algunos alumnos del curso. Si creés que es un error, consultá con tu profesor.',
       );
       expect(toastError).not.toHaveBeenCalled();
     });

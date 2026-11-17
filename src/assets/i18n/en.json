@@ -7136,7 +7136,7 @@
     "unidentifiedStudent": "We could not identify the student",
     "save": "Save audience",
     "saveFailed": "We could not save who can take it. You can try again from Audience.",
-    "notEnabled": "This challenge is not enabled for you. Check with your teacher.",
+    "restrictedLocked": "This challenge is only enabled for some students of the course. If you think this is a mistake, check with your teacher.",
     "action": "Audience",
     "actionTooltip": "Choose which students can start this challenge",
     "nobodyPicked": "Pick at least one group or student, or go back to «Everyone».",

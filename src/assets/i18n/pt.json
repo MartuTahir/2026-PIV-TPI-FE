@@ -7136,7 +7136,7 @@
     "unidentifiedStudent": "Não foi possível identificar o aluno",
     "save": "Salvar audiência",
     "saveFailed": "Não conseguimos salvar quem pode fazer. Você pode tentar de novo em Audiência.",
-    "notEnabled": "Este desafio não está habilitado para você. Consulte seu professor.",
+    "restrictedLocked": "Este desafio está habilitado apenas para alguns alunos do curso. Se você acha que é um erro, consulte seu professor.",
     "action": "Audiência",
     "actionTooltip": "Escolha quais alunos podem começar este desafio",
     "nobodyPicked": "Escolha pelo menos um grupo ou aluno, ou volte para «Todos».",

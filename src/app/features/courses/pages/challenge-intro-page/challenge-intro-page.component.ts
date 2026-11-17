@@ -773,6 +773,8 @@ export class ChallengeIntroPageComponent {
       introStatement: this.data()?.description?.trim() ?? undefined,
       sectionId,
       livesPolicy: this.livesPolicyKind(),
+      // The notice on this page says an audience refusal; the service must not repeat it as a toast.
+      silentRefusal: true,
       // The attempt keeps the origin so its way back is this page and not the world.
       ...(this.returnUrl() ? { returnUrl: this.returnUrl() } : {}),
       ...(this.isExam() ? { isExam: true } : {}),

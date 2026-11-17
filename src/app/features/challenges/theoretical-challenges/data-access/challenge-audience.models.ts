@@ -32,8 +32,12 @@ export interface ChallengeAudienceSelection {
   students: string[];
 }
 
-/** Body of `PUT .../audience`. An empty selection sets the audience back to every student. */
+/**
+ * Body of `PUT .../audience`. `ALL` goes with empty lists; `RESTRICTED` needs at least one group or
+ * student, or the backend refuses it.
+ */
 export interface SaveChallengeAudienceRequest {
+  mode: ChallengeAudienceMode;
   groups: string[];
   students: string[];
 }
@@ -45,6 +49,23 @@ export type ChallengeEligibilityReason = 'NOT_IN_AUDIENCE';
 export interface ChallengeEligibility {
   eligible: boolean;
   reason: ChallengeEligibilityReason | null;
+}
+
+/** Body of the batch eligibility read: the challenges of one screen. */
+export interface ChallengeEligibilityBatchRequest {
+  challengeIds: string[];
+}
+
+/** One answer of the batch eligibility read, for the challenge it names. */
+export interface ChallengeEligibilityItem {
+  challengeId: string;
+  eligible: boolean;
+  reason: ChallengeEligibilityReason | null;
+}
+
+/** Answer of `POST .../eligibility`: one item per challenge asked. */
+export interface ChallengeEligibilityBatch {
+  items: ChallengeEligibilityItem[];
 }
 
 /**

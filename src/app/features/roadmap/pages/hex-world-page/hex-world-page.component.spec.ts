@@ -899,6 +899,34 @@ describe('PlayComponent', () => {
       });
     });
 
+    it('keeps a challenge the audience leaves out locked on the map, with the notice and no attempt', async () => {
+      const { fixture } = await renderWithRealAttempts();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'theoretical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      Object.defineProperty(comp, 'audienceRestricted', {
+        value: signal(new Set(['challenge-1'])),
+      });
+      const open = vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open');
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+
+      const { livesRefusalOf } = comp as unknown as {
+        livesRefusalOf(moduleId: string): string;
+      };
+      expect(comp.isOpenNode(tower.moduleId)).toBe(false);
+      expect(livesRefusalOf.call(comp, tower.moduleId)).toBe(
+        'Este desafío está habilitado solo para algunos alumnos del curso. Si creés que es un error, consultá con tu profesor.',
+      );
+      expect(towerButton(fixture).disabled).toBe(true);
+      comp.openChallenge(tower);
+      expect(open).not.toHaveBeenCalled();
+    });
+
     /** The native button of the tower action, the one a student actually clicks. */
     function towerButton(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement {
       const button = html(fixture).querySelector<HTMLButtonElement>(
@@ -916,12 +944,16 @@ describe('PlayComponent', () => {
 
       towerButton(fixture).click();
       // The gate read next to the items, before the question, lets the student in.
-      http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
+      http
+        .expectOne(req => req.method === 'GET' && req.url.endsWith('/eligibility'))
+        .flush(eligibility);
       // The student confirms the entry question.
       TestBed.inject(ChallengeAttemptService).confirmEntry();
       await Promise.resolve();
       expect(navigate).toHaveBeenCalledTimes(1);
-      http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
+      http
+        .expectOne(req => req.method === 'GET' && req.url.endsWith('/eligibility'))
+        .flush(eligibility);
       expect(http.match(intentos)).toHaveLength(1);
 
       // The preparing screen is up: the control waits, a click is not a second attempt.
@@ -940,7 +972,7 @@ describe('PlayComponent', () => {
       expect(navigate).toHaveBeenCalledTimes(1);
       expect(navigate.mock.calls[0][0]).toEqual(['/challenges/practical/attempts', 'pending']);
       http.expectNone(intentos);
-      http.expectNone(req => req.url.endsWith('/eligibility'));
+      http.expectNone(req => req.method === 'GET' && req.url.endsWith('/eligibility'));
     });
 
     it('enters without the items when the student declines them, and asks the attempt', async () => {
@@ -951,12 +983,16 @@ describe('PlayComponent', () => {
 
       towerButton(fixture).click();
       // The gate read next to the items, before the question, lets the student in.
-      http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
+      http
+        .expectOne(req => req.method === 'GET' && req.url.endsWith('/eligibility'))
+        .flush(eligibility);
       // The student declines the items: the attempt is asked for without them.
       TestBed.inject(ChallengeAttemptService).enterWithoutItems();
       await Promise.resolve();
       expect(navigate).toHaveBeenCalledTimes(1);
-      http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
+      http
+        .expectOne(req => req.method === 'GET' && req.url.endsWith('/eligibility'))
+        .flush(eligibility);
       expect(http.match(intentos)).toHaveLength(1);
       expect(TestBed.inject(ChallengeAttemptService).entryConfirmation()).toBeNull();
     });
@@ -969,11 +1005,13 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       towerButton(fixture).click();
       // The gate read next to the items, before the question, lets the student in.
-      http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
+      http
+        .expectOne(req => req.method === 'GET' && req.url.endsWith('/eligibility'))
+        .flush(eligibility);
       // The student confirms the entry question.
       TestBed.inject(ChallengeAttemptService).confirmEntry();
       await Promise.resolve();
-      http.expectOne(req => req.url.endsWith('/eligibility'));
+      http.expectOne(req => req.method === 'GET' && req.url.endsWith('/eligibility'));
       TestBed.inject(PracticalLaunchHandoff).leave();
 
       const other = layout.modules.find(m => m.moduleId === 'u1-a4');

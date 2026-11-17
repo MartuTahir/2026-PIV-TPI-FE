@@ -747,7 +747,7 @@ describe('ComposeQuizPageComponent', () => {
       const put = http.expectOne(
         req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${challengeId}/audience`),
       );
-      expect(put.request.body).toEqual({ groups: ['g-1'], students: [] });
+      expect(put.request.body).toEqual({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
       put.flush({ mode: 'RESTRICTED', groups: [], students: [], updatedBy: null, updatedAt: null });
 
       expect(page.audienceSaveFailed()).toBe(false);

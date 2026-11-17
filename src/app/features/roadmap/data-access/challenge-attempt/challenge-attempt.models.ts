@@ -87,6 +87,11 @@ export interface OpenAttemptCommand {
   /** Challenge configured on the node; the gate can override it with the Motor's own id. */
   challengeId: string;
   nodeType: AttemptNodeType;
+  /**
+   * The screen shows an audience refusal itself (the introduction): the service then stays silent
+   * about it instead of adding a toast.
+   */
+  silentRefusal?: boolean;
   /** Rules already shown by the introduction, carried to the launch screen. */
   introRules?: IntroRules;
   /** Description already shown on the introduction, kept for the launch wizard. */
