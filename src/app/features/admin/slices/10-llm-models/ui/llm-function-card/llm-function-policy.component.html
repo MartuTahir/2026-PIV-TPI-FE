@@ -12,19 +12,22 @@
               | t: { mode: modeName(pending), date: formatDate(current()?.pendingEffectiveAt) }
           }}
         </p>
-        <generic-button
-          variant="secondary"
-          size="sm"
-          [disabled]="cancelling() || saving()"
-          (click)="askCancelPending()"
-        >
-          {{
-            (cancelling()
-              ? 'admin.llm.policy.pending.cancelling'
-              : 'admin.llm.policy.pending.cancel'
-            ) | t
-          }}
-        </generic-button>
+        <!-- The cancel endpoint is the organization one: a course exception has none. -->
+        @if (!courseId() && !courseIds()?.length) {
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="cancelling() || saving()"
+            (click)="askCancelPending()"
+          >
+            {{
+              (cancelling()
+                ? 'admin.llm.policy.pending.cancelling'
+                : 'admin.llm.policy.pending.cancel'
+              ) | t
+            }}
+          </generic-button>
+        }
       </generic-callout>
     }
 

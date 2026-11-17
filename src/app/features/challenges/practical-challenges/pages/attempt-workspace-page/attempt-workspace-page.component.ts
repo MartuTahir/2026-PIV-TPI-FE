@@ -71,6 +71,7 @@ import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { STUDENT_POLICY_MESSAGE_KEYS } from '../../../../courses/data-access/ai-policy-student-messages';
 
 /**
  * Delay before a local draft is persisted, so a burst of keystrokes collapses
@@ -90,16 +91,6 @@ const RESULT_POLL_DELAYS_MS = [3000, 3000, 5000, 5000, 5000, 10000] as const;
  * correction can take three minutes or more.
  */
 const RESULT_POLL_MAX_ATTEMPTS = 90;
-
-/** Neutral student messages of the per-function policy codes (ADR-032). */
-const TUTOR_POLICY_MESSAGE_KEYS: Readonly<Record<string, string>> = {
-  LLM_FUNCTION_OFF: 'courses.aiPolicy.student.off',
-  LLM_FUNCTION_REQUIRES_TEACHER_KEY: 'courses.aiPolicy.student.requiresTeacherKey',
-  LLM_FUNCTION_DEPENDENCY_UNAVAILABLE: 'courses.aiPolicy.student.dependencyUnavailable',
-  LLM_TEACHER_KEY_UNAVAILABLE: 'courses.aiPolicy.student.unavailable',
-  LLM_TEACHER_KEY_STUDENT_CAP_REACHED: 'courses.aiPolicy.student.studentCapReached',
-  LLM_FALLBACK_CAP_REACHED: 'courses.aiPolicy.student.fallbackCapReached',
-};
 
 /**
  * Container page for HU04: opening a valid practical attempt.
@@ -1049,7 +1040,7 @@ export class AttemptWorkspacePageComponent {
           // 429 is not "usage limit reached". The message is neutral, with no teacher or key data.
           const policyKey =
             error instanceof WorkspaceWriteError && error.code
-              ? TUTOR_POLICY_MESSAGE_KEYS[error.code]
+              ? STUDENT_POLICY_MESSAGE_KEYS[error.code]
               : undefined;
           if (policyKey) {
             this.tutorError.set(this.i18n.t(policyKey));

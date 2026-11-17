@@ -30,6 +30,7 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   DiscoveredModel,
+  isKeyRefusal,
   MINE_SCOPE,
   toProviderProblem,
 } from '../../../admin/slices/09-llm-providers/data-access/llm-provider.models';
@@ -801,13 +802,18 @@ export class CourseAiPanelComponent {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: result =>
-          this.discovered.update(current => ({ ...current, [credentialId]: result.models })),
-        // A key that does not answer only offers its registered models. A refusal (4xx) is a
-        // wrong or revoked key, so the drawer names it; a 5xx or a network error may be transient.
+        next: result => {
+          this.discovered.update(current => ({ ...current, [credentialId]: result.models }));
+          this.rejected.update(current => {
+            const next = new Set(current);
+            next.delete(credentialId);
+            return next;
+          });
+        },
+        // A key that does not answer only offers its registered models. A refusal is a wrong or
+        // revoked key, so the drawer names it; a 5xx or a network error may be transient.
         error: (failure: unknown) => {
-          const status = toProviderProblem(failure).status;
-          if (status >= 400 && status < 500) {
+          if (isKeyRefusal(toProviderProblem(failure).status)) {
             this.rejected.update(current => new Set(current).add(credentialId));
           }
         },

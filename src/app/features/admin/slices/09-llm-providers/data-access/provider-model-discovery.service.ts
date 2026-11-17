@@ -2,13 +2,19 @@ import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable, of, shareReplay } from 'rxjs';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
-import { DiscoveredModel, LlmScope, ProviderCard, toProviderProblem } from './llm-provider.models';
+import {
+  DiscoveredModel,
+  isKeyRefusal,
+  LlmScope,
+  ProviderCard,
+  toProviderProblem,
+} from './llm-provider.models';
 import { LlmProvidersService } from './llm-providers.service';
 
 /** What listing the models of a key gave: its models, and whether the provider refused the key. */
 export interface DiscoveryOutcome {
   readonly models: readonly DiscoveredModel[];
-  /** The provider answered 4xx (a wrong or revoked key); a 5xx or a network error is not a refusal. */
+  /** The provider refused the key (400/422); a 5xx, a network error or a 401/403/429 is not one. */
   readonly rejected: boolean;
 }
 
@@ -80,7 +86,7 @@ export class ProviderModelDiscoveryService {
         catchError((failure: unknown) => {
           entry.expiresAt = Date.now() + FAILURE_TTL_MS;
           const status = toProviderProblem(failure).status;
-          return of<DiscoveryOutcome>({ models: [], rejected: status >= 400 && status < 500 });
+          return of<DiscoveryOutcome>({ models: [], rejected: isKeyRefusal(status) });
         }),
         // A panel destroyed while discovery is pending must not cancel it: re-entering would ask again.
         shareReplay({ bufferSize: 1, refCount: false }),

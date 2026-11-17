@@ -8,6 +8,7 @@ import {
   AgentChatSource,
   AgentChatTurn,
 } from '../../data-access/agent-chat.models';
+import { STUDENT_POLICY_MESSAGE_KEYS } from '../../data-access/ai-policy-student-messages';
 
 /** Why a question got no answer, as the widget tells it. */
 export type AgentChatFailure =
@@ -29,26 +30,12 @@ export type AgentChatFailure =
 export type AgentChatSourcesStatus = 'loading' | 'ready' | 'unavailable';
 
 /**
- * Codes of the per-function policy (ADR-032). They arrive as 409, 429 or 503, but the code says
- * what happened: none of them is "the same key is still being answered" nor "no questions left".
- * Each has a neutral message: nothing about the teacher or the key reaches the student.
- */
-const POLICY_MESSAGE_KEYS: Readonly<Record<string, string>> = {
-  LLM_FUNCTION_OFF: 'courses.aiPolicy.student.off',
-  LLM_FUNCTION_REQUIRES_TEACHER_KEY: 'courses.aiPolicy.student.requiresTeacherKey',
-  LLM_FUNCTION_DEPENDENCY_UNAVAILABLE: 'courses.aiPolicy.student.dependencyUnavailable',
-  LLM_TEACHER_KEY_UNAVAILABLE: 'courses.aiPolicy.student.unavailable',
-  LLM_TEACHER_KEY_STUDENT_CAP_REACHED: 'courses.aiPolicy.student.studentCapReached',
-  LLM_FALLBACK_CAP_REACHED: 'courses.aiPolicy.student.fallbackCapReached',
-};
-
-/**
  * @param error a failed request to llm-service
  * @returns the neutral student message of a policy code, or null when the error is not one
  */
 export function policyMessageKey(error: unknown): string | null {
   const code = errorCode(error);
-  return code ? (POLICY_MESSAGE_KEYS[code] ?? null) : null;
+  return code ? (STUDENT_POLICY_MESSAGE_KEYS[code] ?? null) : null;
 }
 
 /** A question on its way, with the key that makes its retry idempotent. */

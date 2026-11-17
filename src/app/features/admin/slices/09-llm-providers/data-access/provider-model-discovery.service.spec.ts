@@ -71,6 +71,18 @@ describe('ProviderModelDiscoveryService', () => {
     ]);
   });
 
+  it('doesNotCallASessionPermissionOrRateRefusalAKeyRefusal', () => {
+    const outcomes: unknown[] = [];
+    for (const [index, status] of [401, 403, 404, 429].entries()) {
+      testExisting.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      service
+        .discoverOutcome(GLOBAL_SCOPE, { ...GROQ_CARD, id: `other-${index}` })
+        .subscribe(outcome => outcomes.push(outcome));
+    }
+
+    expect(outcomes).toEqual(Array(4).fill({ models: [], rejected: false }));
+  });
+
   it('keepsAPendingDiscoveryWhenThePanelIsDestroyedBeforeItAnswers', () => {
     const pending = new Subject<ConnectionTest>();
     testExisting.mockReturnValue(pending);

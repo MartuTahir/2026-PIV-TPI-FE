@@ -401,7 +401,7 @@ export class LlmFunctionPolicyComponent {
           ? ''
           : this.i18n.t('admin.llm.policy.hold.invalid'),
       effectiveAt:
-        scheduled !== null && (!scheduled || new Date(scheduled).getTime() <= Date.now())
+        scheduled !== null && !(new Date(scheduled).getTime() > Date.now())
           ? this.i18n.t('admin.llm.policy.effectiveAt.past')
           : '',
     };
@@ -411,7 +411,11 @@ export class LlmFunctionPolicyComponent {
   readonly maxReason = MAX_REASON_LENGTH;
   readonly maxHold = MAX_HOLD_HOURS;
 
-  private lastSubmission: { readonly body: string; readonly key: string } | null = null;
+  private lastSubmission: {
+    readonly fingerprint: string;
+    readonly key: string;
+    readonly body: FunctionPolicyChange;
+  } | null = null;
 
   /** @param value the mode the card picked */
   onMode(value: string | undefined): void {
@@ -489,7 +493,8 @@ export class LlmFunctionPolicyComponent {
       if (this.effectiveChoice() === 'now') {
         effectiveAt = new Date().toISOString();
       } else if (this.effectiveChoice() === 'scheduled') {
-        effectiveAt = new Date(this.scheduledAt()).toISOString();
+        const at = new Date(this.scheduledAt());
+        effectiveAt = Number.isNaN(at.getTime()) ? undefined : at.toISOString();
       }
     }
     return {
@@ -533,11 +538,19 @@ export class LlmFunctionPolicyComponent {
           if (!decision.confirmed) {
             return of(null);
           }
-          const body = this.body(decision);
-          const json = JSON.stringify(body);
-          if (this.lastSubmission?.body !== json) {
-            this.lastSubmission = { body: json, key: crypto.randomUUID() };
-          }
+          const next = this.body(decision);
+          // "Now" stamps the instant of each attempt: it is not part of what the admin decided, so a
+          // retry keeps the first body and its key and the server replays the first answer.
+          const fingerprint = JSON.stringify({
+            ...next,
+            effectiveAt: this.effectiveChoice() === 'now' ? 'now' : next.effectiveAt,
+          });
+          const submission =
+            this.lastSubmission?.fingerprint === fingerprint
+              ? this.lastSubmission
+              : { fingerprint, key: crypto.randomUUID(), body: next };
+          this.lastSubmission = submission;
+          const body = submission.body;
           const courseId = this.courseId();
           const courseIds = this.courseIds();
           if (courseIds?.length) {
@@ -545,7 +558,7 @@ export class LlmFunctionPolicyComponent {
               .saveCoursePolicies(
                 fn,
                 { ...body, courseIds, versions: this.versions() },
-                this.lastSubmission.key,
+                submission.key,
               )
               .pipe(
                 map(response => ({
@@ -560,10 +573,10 @@ export class LlmFunctionPolicyComponent {
                   fn,
                   courseId,
                   { ...body, version: this.current()?.version ?? 0 },
-                  this.lastSubmission.key,
+                  submission.key,
                 )
                 .pipe(map(saved => ({ ...saved, isDefault: false })))
-            : this.models.savePolicy(fn, body, this.lastSubmission.key);
+            : this.models.savePolicy(fn, body, submission.key);
         }),
         takeUntilDestroyed(this.destroyRef),
       )
@@ -602,7 +615,8 @@ export class LlmFunctionPolicyComponent {
 
   /** Drops the scheduled change; the history keeps it as cancelled. */
   cancelPending(): void {
-    if (this.cancelling()) {
+    // Only the organization policy has a scheduled change to cancel (`DELETE …/pending`).
+    if (this.cancelling() || this.courseId() || this.courseIds()?.length) {
       return;
     }
     this.confirmingCancel.set(false);

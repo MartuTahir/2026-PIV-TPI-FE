@@ -286,7 +286,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
    */
   private leaveApproved = false;
   readonly policyOfFunction = computed<FunctionPolicy | null>(
-    () => this.policy.value().find(item => item.function === this.functionKey()) ?? null,
+    () => this.policyList()?.find(item => item.function === this.functionKey()) ?? null,
   );
   readonly organizationMode = computed(() => this.policyOfFunction()?.mode ?? 'ORGANIZATION');
   /** Every course that passes the filter and the search, the ones with their own rule first. */
@@ -484,6 +484,8 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       }
       this.functionKey.set(match.key);
       this.historyCourseId.set('');
+      // Switching function changes only the params: the catalog is asked for here too.
+      if (this.hasCourseSection()) this.catalog.ensureLoaded();
     });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       // `models` and `policy` were two tabs before, and `courses` is now a section of the first
@@ -632,6 +634,8 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   canLeave(targetUrl?: string): boolean | Promise<boolean> {
     if (!this.settingsDirty() || this.leaveApproved) return true;
     if (targetUrl && this.pathOf(targetUrl) === this.pathOf(this.router.url)) return true;
+    // A second attempt while the dialog is open answers the first one as "stay".
+    this.leaveDecision?.(false);
     return new Promise<boolean>(resolve => {
       this.leaveDecision = resolve;
       this.confirmingLeave.set(true);
