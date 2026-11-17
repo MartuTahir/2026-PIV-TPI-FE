@@ -21,6 +21,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../core/i18n';
 import {
   NOTEBOOK_MAX_NOTE_CHARS,
@@ -65,6 +66,7 @@ export function notePreviewFormat(format: NotebookNoteFormat): 'markdown' | 'tex
   selector: 'app-notebook-note-modal',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericInput,

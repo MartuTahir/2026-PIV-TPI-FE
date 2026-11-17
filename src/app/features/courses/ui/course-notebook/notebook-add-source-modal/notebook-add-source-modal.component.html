@@ -14,19 +14,12 @@
   <div class="body">
     @if (tab() === 'file') {
       <div class="drop">
-        <input
-          #picker
-          class="picker"
-          type="file"
-          tabindex="-1"
-          aria-hidden="true"
+        <generic-import-button
+          variant="secondary"
           [accept]="accept"
-          (change)="pickFile($event)"
+          [label]="'courses.notebook.add.pick' | t"
+          (filesSelected)="pickFile($event)"
         />
-        <!-- TODO(ui-kit): replace the button + native input with GenericFileDropzone (see the issue "GenericFileDropzone"). -->
-        <generic-button variant="secondary" icon="upload" (click)="picker.click()">
-          {{ 'courses.notebook.add.pick' | t }}
-        </generic-button>
         <p class="file-name">
           {{ file()?.name ?? ('courses.notebook.add.none' | t) }}
         </p>
