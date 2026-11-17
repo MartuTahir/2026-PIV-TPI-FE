@@ -159,6 +159,18 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
             import('../ui/terms-page/terms-page.component').then(m => m.TermsPageComponent),
         },
         {
+          // "Preparar mi equipo": outside /onboarding on purpose, so the onboarding guard never
+          // sees it; gatesGuard (parent) keeps it closed until the onboarding is done.
+          path: 'desktop-setup',
+          // Students only (the profile card uses the same capability); others get the 404.
+          canMatch: [hiddenPermissionGuard('viewOwnAttempts')],
+          title: () => inject(I18nPort).t('desktopSetup.title'),
+          loadComponent: () =>
+            import('../../features/desktop-setup/pages/desktop-setup-page/desktop-setup-page.component').then(
+              m => m.DesktopSetupPageComponent,
+            ),
+        },
+        {
           path: 'courses',
           title: sectionTitle('courses'),
           data: { preload: true },

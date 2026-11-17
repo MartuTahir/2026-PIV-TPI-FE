@@ -8,7 +8,7 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { describe, expect, it, vi } from 'vitest';
 
-import { GenericDateTimeField } from '@2026-p4-fe/ui';
+import { GenericDateTimeField, GenericSegmented } from '@2026-p4-fe/ui';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -297,6 +297,53 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(text()).not.toContain('Material de la unidad');
   });
 
+  it('shows the one resource of a node without the source cards, with a replace action', async () => {
+    await open(READY, 'mat-1');
+    fixture.componentRef.setInput('canAddResource', true);
+    component.publishedResources.set([{ id: 'mat-1', title: 'Guía de lectura' }]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-option-cards')).toBeNull();
+    expect(root.textContent).toContain(es.entityEditor.resourceOfNodeTitle);
+    expect(root.textContent).toContain(es.entityEditor.replaceResource);
+  });
+
+  it('asks before replacing the resource and shows the source cards only after the teacher confirms', async () => {
+    await open(READY, 'mat-1');
+    fixture.componentRef.setInput('canAddResource', true);
+    component.publishedResources.set([{ id: 'mat-1', title: 'Guía de lectura' }]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const replaceButton = Array.from(root.querySelectorAll<HTMLElement>('generic-button')).find(
+      button => button.textContent?.includes(es.entityEditor.replaceResource),
+    );
+    if (!replaceButton) throw new Error('The replace action was not rendered');
+    replaceButton.click();
+    fixture.detectChanges();
+
+    expect(component.replaceConfirmOpen()).toBe(true);
+    expect(root.querySelector('generic-option-cards')).toBeNull();
+
+    component.confirmReplaceResource();
+    fixture.detectChanges();
+
+    expect(root.querySelector('generic-option-cards')).not.toBeNull();
+    expect(root.textContent).toContain(es.entityEditor.replaceChoiceHint);
+  });
+
+  it('shows the source cards without a replace action when the node has no resource yet', async () => {
+    await open(READY);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-option-cards')).not.toBeNull();
+    expect(root.textContent).toContain(es.entityEditor.chooseNodeResourceTitle);
+    expect(root.textContent).not.toContain(es.entityEditor.replaceResource);
+  });
+
   it('has no AI switch on an activity or resource: it is only for challenges', async () => {
     await open(READY, 'mat-1');
     component.activeTab.set('availability');
@@ -528,6 +575,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(component.htmlPreviewDocument()).toContain('<h2>HTML de prueba</h2>');
 
     component.setRichContentFormat('markdown');
+    component.confirmFormatSwitch();
     component.setRichContentSource('# Markdown de prueba');
     fixture.detectChanges();
 
@@ -551,6 +599,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     component.setMaterialSource('html');
     component.setRichContentSource('<h2>Solo HTML</h2>');
     component.setRichContentFormat('markdown');
+    component.confirmFormatSwitch();
 
     expect(component.richContentSource()).toBe('');
     component.setRichContentSource('# Solo Markdown');
@@ -3624,6 +3673,62 @@ describe('EntityEditorDialogComponent — icon of the node', () => {
     expect(firstStep).not.toContain(es.entityEditor.wizard.previous);
   });
 
+  it('in batch mode asks the page for the step instead of changing the tab', async () => {
+    await open();
+    fixture.componentRef.setInput('batchMode', true);
+    const requested: string[] = [];
+    component.stepRequested.subscribe(id => requested.push(id));
+
+    component.nextStep();
+    expect(requested).toEqual(['availability']);
+    expect(component.activeTab()).toBe('identity');
+
+    component.onTabChange('availability');
+    expect(requested).toEqual(['availability', 'availability']);
+    expect(component.activeTab()).toBe('identity');
+
+    component.activeTab.set('availability');
+    component.previousStep();
+    expect(requested[2]).toBe('identity');
+    expect(component.activeTab()).toBe('availability');
+  });
+
+  it('outside batch mode changes the tab and never emits stepRequested', async () => {
+    await open();
+    let emitted = false;
+    component.stepRequested.subscribe(() => (emitted = true));
+
+    component.onTabChange('availability');
+    expect(component.activeTab()).toBe('availability');
+    component.previousStep();
+
+    expect(component.activeTab()).toBe('identity');
+    expect(emitted).toBe(false);
+  });
+
+  it('shows the label override on the save button instead of the usual one', async () => {
+    await open();
+    component.nextStep();
+    fixture.componentRef.setInput('saveLabelOverride', 'Crear 3 nodos');
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Crear 3 nodos');
+    expect(text).not.toContain(es.entityEditor.save);
+  });
+
+  it('exposes the same result that saving emits', async () => {
+    await open();
+    component.challengeId.set('c1');
+    component.nextStep();
+    let saved: unknown;
+    component.saveResult.subscribe(result => (saved = result));
+
+    component.save();
+
+    expect(saved).toEqual(component.snapshot());
+  });
+
   it('does not move forward while the node has no title', async () => {
     await open();
     component.title.set('');
@@ -3833,6 +3938,69 @@ describe('EntityEditorDialogComponent — resources already published for a read
 
     expect(component.url()).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
     expect(publishContent).not.toHaveBeenCalled();
+  });
+});
+
+describe('EntityEditorDialogComponent — new node created from a resource already published', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  async function open(initialContentId?: string): Promise<void> {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [
+        provideSpanishI18n(),
+        RUBRIC_PROVIDER,
+        {
+          provide: CourseContentService,
+          useValue: { replaceExternal, replaceFile, deleteContent },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('initialTitle', 'Lectura 1');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', READY);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.componentRef.setInput('initialContentId', initialContentId);
+    fixture.componentRef.setInput('canAddResource', true);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('shows the preloaded resource in the row of this node, not an empty panel', async () => {
+    await open('mat-1');
+    fixture.componentRef.setInput('initialResourceType', 'LINK');
+    fixture.componentRef.setInput('initialResourceUrl', 'https://example.com/guia');
+    fixture.detectChanges();
+
+    expect(component.visibleResources().map(resource => resource.id)).toEqual(['mat-1']);
+    expect(component.hasAssociatedResource()).toBe(true);
+    expect(component.showSourceCards()).toBe(false);
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Recurso de este nodo');
+    expect(text).toContain('Guía de lectura');
+  });
+
+  it('keeps the source cards and an empty list when a new node has no preloaded resource', async () => {
+    await open(undefined);
+
+    expect(component.visibleResources()).toEqual([]);
+    expect(component.showSourceCards()).toBe(true);
+  });
+
+  it('does not list twice a resource that is already among the published ones', async () => {
+    await open('mat-1');
+    component.publishedResources.set([{ id: 'mat-1', title: 'Guía de lectura' }]);
+    fixture.detectChanges();
+
+    expect(component.visibleResources().map(resource => resource.id)).toEqual(['mat-1']);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.uploaded-resources li').length,
+    ).toBe(1);
   });
 });
 
@@ -4138,7 +4306,7 @@ describe('EntityEditorDialogComponent — YouTube links in the reading editor', 
     expect(component.materialSource()).toBe('video');
   });
 
-  it('leaves an external video from another site untouched', async () => {
+  it('requires a YouTube video when the teacher chooses external video', async () => {
     await open();
     component.setMaterialSource('video');
     component.onExternalUrlChange('https://web.telegram.org/a/');
@@ -4147,11 +4315,9 @@ describe('EntityEditorDialogComponent — YouTube links in the reading editor', 
     expect(component.externalUrlNotice()).toBeNull();
     component.submitExternalResource();
 
-    expect(publishContent).toHaveBeenCalledWith(
-      'cohort-1',
-      { type: 'VIDEO_EXTERNAL', title: 'Lectura de prueba', url: 'https://web.telegram.org/a/' },
-      undefined,
-    );
+    expect(component.externalError()).toContain('enlace de YouTube válido');
+    expect(publishContent).not.toHaveBeenCalled();
+    expect(component.externalUrl()).toBe('https://web.telegram.org/a/');
   });
 });
 
@@ -4762,5 +4928,315 @@ describe('EntityEditorDialogComponent — always available, material gate and wa
 
     expect(previousStep).toHaveBeenCalledTimes(1);
     expect(component.activeTab()).toBe('identity');
+  });
+});
+
+describe('EntityEditorDialogComponent — cambio de formato del contenido', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+  });
+
+  async function openRichNode(): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+    component.title.set('Lectura de prueba');
+    component.setMaterialSource('html');
+  }
+
+  it('switches format directly when the current draft is empty', async () => {
+    await openRichNode();
+
+    component.setRichContentFormat('markdown');
+
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.pendingFormatSwitch()).toBeNull();
+  });
+
+  it('asks before moving Markdown onto an empty HTML draft, and converts when confirmed', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola');
+
+    component.setRichContentFormat('html');
+
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.pendingFormatSwitch()).toBe('html');
+    component.confirmFormatSwitch();
+    expect(component.richContentFormat()).toBe('html');
+    expect(component.pendingFormatSwitch()).toBeNull();
+    expect(component.richContentSources().html).toContain('<h1');
+    expect(component.richContentSources().markdown).toBe('# Hola');
+  });
+
+  it('asks before moving HTML onto an empty Markdown draft, and keeps the HTML when confirmed', async () => {
+    await openRichNode();
+    component.setRichContentSource('<h2>Hola</h2>');
+
+    component.setRichContentFormat('markdown');
+
+    expect(component.richContentFormat()).toBe('html');
+    expect(component.pendingFormatSwitch()).toBe('markdown');
+    component.confirmFormatSwitch();
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.richContentSources()).toEqual({ html: '<h2>Hola</h2>', markdown: '' });
+  });
+
+  it('keeps the current format when the teacher cancels the switch', async () => {
+    await openRichNode();
+    component.setRichContentSource('<h2>Hola</h2>');
+
+    component.setRichContentFormat('markdown');
+    component.cancelFormatSwitch();
+
+    expect(component.richContentFormat()).toBe('html');
+    expect(component.pendingFormatSwitch()).toBeNull();
+    expect(component.richContentSources().html).toBe('<h2>Hola</h2>');
+  });
+
+  it('switches directly when the target format already has content', async () => {
+    await openRichNode();
+    component.richContentSources.set({ html: '<h2>Hola</h2>', markdown: '# Hola' });
+
+    component.setRichContentFormat('markdown');
+
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.pendingFormatSwitch()).toBeNull();
+  });
+
+  /** The segmented control, as the teacher clicks it: its own model changes and emits valueChange. */
+  function formatControl(): GenericSegmented {
+    return fixture.debugElement.query(By.directive(GenericSegmented))
+      .componentInstance as GenericSegmented;
+  }
+
+  it('keeps the selector on the real format after the teacher cancels the HTML switch', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola');
+    fixture.detectChanges();
+
+    formatControl().value.set('html');
+    fixture.detectChanges();
+    expect(component.pendingFormatSwitch()).toBe('html');
+    expect(component.formatSelection()).toBe('html');
+
+    component.cancelFormatSwitch();
+    fixture.detectChanges();
+
+    expect(component.formatSelection()).toBe('markdown');
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(formatControl().value()).toBe('markdown');
+  });
+
+  it('lets the teacher write Markdown again after a confirmed switch to HTML and back', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola');
+    component.setRichContentFormat('html');
+    component.confirmFormatSwitch();
+
+    component.setRichContentFormat('markdown');
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.pendingFormatSwitch()).toBeNull();
+
+    component.setRichContentSource('# Hola de nuevo');
+
+    expect(component.richContentSource()).toBe('# Hola de nuevo');
+    expect(component.richContentSources().markdown).toBe('# Hola de nuevo');
+  });
+
+  it('asks again before replacing an untouched HTML conversion once the Markdown changed', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola');
+    component.setRichContentFormat('html');
+    component.confirmFormatSwitch();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola cambiado');
+
+    component.setRichContentFormat('html');
+
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.pendingFormatSwitch()).toBe('html');
+    component.confirmFormatSwitch();
+    expect(component.richContentFormat()).toBe('html');
+    expect(component.richContentSources().html).toContain('cambiado');
+    expect(component.richContentSources().markdown).toBe('# Hola cambiado');
+  });
+
+  it('keeps HTML the teacher edited by hand, without asking to convert again', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola');
+    component.setRichContentFormat('html');
+    component.confirmFormatSwitch();
+    component.setRichContentSource('<p>Mi texto</p>');
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola cambiado');
+
+    component.setRichContentFormat('html');
+
+    expect(component.pendingFormatSwitch()).toBeNull();
+    expect(component.richContentFormat()).toBe('html');
+    expect(component.richContentSources().html).toBe('<p>Mi texto</p>');
+  });
+
+  function markdownFile(content: string, name = 'notas.md'): File {
+    return new File([content], name, { type: 'text/markdown' });
+  }
+
+  function htmlFile(content: string, name = 'pagina.html'): File {
+    return new File([content], name, { type: 'text/html' });
+  }
+
+  it('applies a Markdown file directly when the Markdown draft is empty, without asking', async () => {
+    await openRichNode();
+    component.title.set('');
+
+    await component.selectHtmlFile([markdownFile('# Archivo', 'notas.md')]);
+
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.richContentSources().markdown).toBe('# Archivo');
+    expect(component.pendingFileImport()).toBeNull();
+    expect(component.title()).toBe('notas.md');
+  });
+
+  it('asks before a Markdown file replaces the Markdown the teacher wrote, and keeps it when cancelled', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Mio');
+
+    await component.selectHtmlFile([markdownFile('# Archivo')]);
+
+    expect(component.pendingFileImport()?.format).toBe('markdown');
+    expect(component.pendingFileImport()?.file.name).toBe('notas.md');
+    expect(component.richContentSources().markdown).toBe('# Mio');
+
+    component.cancelFileImport();
+
+    expect(component.pendingFileImport()).toBeNull();
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.richContentSources().markdown).toBe('# Mio');
+    expect(component.formatSelection()).toBe(component.richContentFormat());
+  });
+
+  it('replaces the Markdown the teacher wrote when the file is confirmed', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Mio');
+    await component.selectHtmlFile([markdownFile('# Archivo')]);
+
+    component.confirmFileImport();
+
+    expect(component.pendingFileImport()).toBeNull();
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.richContentSources().markdown).toBe('# Archivo');
+  });
+
+  it('asks before an HTML file replaces the HTML the teacher wrote, and keeps it when cancelled', async () => {
+    await openRichNode();
+    component.setRichContentSource('<h2>Mio</h2>');
+
+    await component.selectHtmlFile([htmlFile('<p>Archivo</p>')]);
+
+    expect(component.pendingFileImport()?.format).toBe('html');
+    expect(component.pendingFileImport()?.source).toContain('Archivo');
+    expect(component.richContentSources().html).toBe('<h2>Mio</h2>');
+
+    component.cancelFileImport();
+
+    expect(component.pendingFileImport()).toBeNull();
+    expect(component.richContentFormat()).toBe('html');
+    expect(component.richContentSources().html).toBe('<h2>Mio</h2>');
+
+    await component.selectHtmlFile([htmlFile('<p>Archivo</p>')]);
+    component.confirmFileImport();
+
+    expect(component.pendingFileImport()).toBeNull();
+    expect(component.richContentSources().html).toContain('Archivo');
+    expect(component.richContentSources().html).not.toContain('Mio');
+  });
+
+  it('applies a Markdown file directly when only the HTML draft has text, and keeps that HTML', async () => {
+    await openRichNode();
+    component.setRichContentSource('<h2>Hola</h2>');
+
+    await component.selectHtmlFile([markdownFile('# Archivo')]);
+
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.richContentSources()).toEqual({
+      html: '<h2>Hola</h2>',
+      markdown: '# Archivo',
+    });
+    expect(component.pendingFileImport()).toBeNull();
+  });
+
+  it('treats an untouched HTML conversion as empty, so a file lands on it directly', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola');
+    component.setRichContentFormat('html');
+    component.confirmFormatSwitch();
+    component.setRichContentFormat('markdown');
+    expect(component.richContentFormat()).toBe('markdown');
+
+    await component.selectHtmlFile([htmlFile('<p>Archivo</p>')]);
+
+    expect(component.pendingFileImport()).toBeNull();
+    expect(component.richContentFormat()).toBe('html');
+    expect(component.richContentSources().html).toContain('Archivo');
+    expect(component.richContentSources().markdown).toBe('# Hola');
+  });
+
+  it('closes the format switch with Escape and leaves nothing pending, in both directions', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola');
+    fixture.detectChanges();
+
+    formatControl().value.set('html');
+    fixture.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(component.pendingFormatSwitch()).toBeNull();
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(formatControl().value()).toBe('markdown');
+
+    component.richContentFormat.set('html');
+    component.richContentSources.set({ html: '<h2>Hola</h2>', markdown: '' });
+    fixture.detectChanges();
+    formatControl().value.set('markdown');
+    fixture.detectChanges();
+    expect(component.pendingFormatSwitch()).toBe('markdown');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(component.pendingFormatSwitch()).toBeNull();
+    expect(component.richContentFormat()).toBe('html');
+    expect(formatControl().value()).toBe('html');
+  });
+
+  it('asks before leaving when only the inactive format holds code', async () => {
+    await openRichNode();
+    component.richContentFormat.set('html');
+    component.richContentSources.set({ html: '', markdown: '# Solo Markdown' });
+
+    component.requestCloseHtmlEditor();
+
+    expect(component.htmlEditorOpen()).toBe(true);
+    expect(component.richContentLeaveConfirmationOpen()).toBe(true);
   });
 });

@@ -175,7 +175,10 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
             <router-outlet />
           </main>
           @if (!isPlatform() && !agentBubbleShown()) {
-            <app-help-assistant />
+            <!-- Not on screen when the shell paints: its code arrives once the browser is idle. -->
+            @defer (on idle) {
+              <app-help-assistant />
+            }
           }
         </div>
       </generic-app-shell>
@@ -209,7 +212,10 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
       [secondary]="navigation().secondary"
       [routePrefix]="organizationRoutePrefix()"
     />
-    <app-badge-award-celebration-host />
+    <!-- Celebrations happen after an attempt, never at load: the host arrives when idle. -->
+    @defer (on idle) {
+      <app-badge-award-celebration-host />
+    }
   `,
   styles: [
     `

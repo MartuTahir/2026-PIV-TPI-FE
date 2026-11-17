@@ -476,6 +476,21 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(page.reviewShowsName()).toBe(true);
   });
 
+  it('walks the steps with «Siguiente» while editing, until the review only saves', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const nextButton = (): HTMLElement | null =>
+      host.querySelector('[data-testid="edit-next-step"]');
+    expect(page.step()).toBe('challenge');
+
+    nextButton()?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.stepIndex()).toBeGreaterThan(0);
+    page.goTo(4);
+    fixture.detectChanges();
+    expect(nextButton()).toBeNull();
+  });
+
   it('does not ask to discard an untouched existing challenge after opening its steps', () => {
     expect(page.hasUnsavedChanges()).toBe(false);
     page.goTo(1);
@@ -1581,6 +1596,19 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(createChallenge).toHaveBeenCalledTimes(1);
     expect(navigateByUrl).not.toHaveBeenCalled();
     expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
+  });
+
+  it('warns that leaving keeps the generated draft in the challenge catalog (#2736)', () => {
+    expect(page.leaveMessageKey()).toBe('challengeForm.unsavedLeave.description');
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+
+    expect(page.challengeLocked()).toBe(true);
+    expect(page.leaveMessageKey()).toBe('challengeNodeCreate.leaveDraft');
+    expect(page.canLeave('/back-to-course')).toBe(false);
+    expect(page.pendingNavigation()).toEqual({ url: '/back-to-course' });
   });
 
   it('opens «Contenido» from its draft when the editor hands the challenge back generated', () => {

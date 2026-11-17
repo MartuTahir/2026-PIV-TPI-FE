@@ -194,12 +194,14 @@ Las unidades (secciones) son de Cursos, y sus nodos se editan donde vive la secc
 
 ### Reemplazar un material (tpi-course #300)
 
-El menú ⋮ de cada fila con material ofrece «Reemplazar archivo» (un archivo común) o «Editar enlace o
-video» (un link o un video externo). Los repositorios de GitHub se actualizan con su refresh, y las páginas
-HTML/Markdown se editan en el editor del nodo, así que no lo muestran (`replaceActionOf`). Se abre en el mismo
-panel lateral (`GenericDrawer` `lg`) que el alta de material, con la misma zona para arrastrar y soltar.
+«Editar» de cada fila con un archivo, un link, un video o un texto abre el asistente de recursos en modo
+edición (`ResourceWizardHostComponent` con `edit`, `ui/resource-wizard`): el mismo stepper que el alta, con un
+solo recurso y «Guardar cambios». Guarda solo lo que cambió: título y descripción con `PATCH
+/course-contents/{id}` (`If-Match` con la revisión leída; un 409 avisa que alguien guardó antes), el contenido
+con el reemplazo de abajo, y el nodo (nombre, disponibilidad y requisito). «Eliminar recurso» pide la
+confirmación de la lista. Los repositorios de GitHub se actualizan con su refresh y no tienen asistente.
 
-- **Mismo id**: `ContentReplaceDialogComponent` (`embeds/section-nodes/content-replace-dialog`) llama a
+- **Mismo id**: el reemplazo lo hace el asistente (`CourseContentService.replaceFile` y `replaceExternal`) y llama a
   `POST /api/course/course-contents/{id}/replace`. El material conserva su `course_content_id`, así que los
   nodos que lo leen y su lugar en el roadmap no cambian, y el back suma una versión (`material_version`).
 - **Archivo**: tres pasos con barra de avance y anuncio `role="status"`: pedir la URL firmada, `PUT` directo al
