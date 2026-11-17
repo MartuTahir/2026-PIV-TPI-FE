@@ -19,7 +19,6 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
-import { hasStudentNotice, indexingOf } from '../../data-access/course-content-indexing';
 import {
   CourseContent,
   isPrivateRepository,
@@ -483,8 +482,9 @@ export class SectionResourceListComponent {
     );
   }
 
+  /** The student is told only when the AI tutor could not use the material, not while it is prepared. */
   protected unavailableToTutor(content: CourseContent): boolean {
-    return hasStudentNotice(indexingOf(content));
+    return content.indexingStatus === 'FAILED';
   }
 
   /** Accessible name of the open action: what kind of thing it opens. */

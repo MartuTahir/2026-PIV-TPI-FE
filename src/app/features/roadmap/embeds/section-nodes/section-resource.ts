@@ -1,3 +1,5 @@
+import type { ContentIndexing } from '../../../courses/data-access/course-content-indexing';
+
 /**
  * A resource of a Courses section as the roadmap nodes list shows it. Every resource is a reading
  * node of the unit: resources are linked to their node by `contentId`; the URL remains available
@@ -37,5 +39,5 @@ export interface SectionResource {
    * not be: absent when it does not apply or is already indexed. `reason` is the code the
    * backend reported and is only meaningful with `failed`.
    */
-  readonly indexing?: { readonly status: 'pending' | 'failed'; readonly reason: string | null };
+  readonly indexing?: ContentIndexing;
 }

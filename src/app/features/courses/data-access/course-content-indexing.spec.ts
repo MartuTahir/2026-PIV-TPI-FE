@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  hasStudentNotice,
   indexingOf,
   teacherNoticeOf,
   type ContentIndexing,
@@ -95,16 +94,6 @@ describe('teacherNoticeOf', () => {
   it('gives nothing when the resource is not announced', () => {
     expect(teacherNoticeOf(undefined, file)).toBeNull();
     expect(teacherNoticeOf(null, file)).toBeNull();
-  });
-});
-
-describe('hasStudentNotice', () => {
-  it('is true only for a failed material', () => {
-    expect(hasStudentNotice(failed('INVALID_FILE'))).toBe(true);
-    expect(hasStudentNotice(failed(null))).toBe(true);
-    expect(hasStudentNotice({ status: 'pending', reason: null })).toBe(false);
-    expect(hasStudentNotice(undefined)).toBe(false);
-    expect(hasStudentNotice(null)).toBe(false);
   });
 });
 

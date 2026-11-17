@@ -120,9 +120,7 @@ export class ContentReplaceDialogComponent {
   /** Why the AI tutor could not use the current material, so the replacement fixes it. */
   protected readonly indexingNotice = computed(() => {
     const resource = this.resource();
-    return resource.indexing?.status === 'failed'
-      ? teacherNoticeOf(resource.indexing, resource)
-      : null;
+    return teacherNoticeOf(resource.indexing, resource);
   });
 
   protected readonly file = signal<File | null>(null);

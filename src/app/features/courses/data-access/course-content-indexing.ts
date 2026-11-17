@@ -1,10 +1,10 @@
 /**
- * What a teacher and a student are told when the AI tutor cannot use a material yet.
+ * What a teacher is told when the AI tutor cannot use a material yet.
  *
- * Pure rules, without Angular: the roadmap list, the replace dialog and the student list read
- * the same answer. The texts live in the dictionaries; here only their keys are chosen.
+ * Pure rules, without Angular: the roadmap list and the replace dialog read the same answer. The texts live in the dictionaries; here only their keys are chosen.
  */
 
+import type { SectionResource } from '../../roadmap/embeds/section-nodes/section-resource';
 import type { CourseContent } from './course-content.models';
 
 /** Indexing state of a resource as the embedded lists receive it. */
@@ -15,11 +15,10 @@ export interface ContentIndexing {
 }
 
 /** The part of a resource that decides which action fixes it. */
-export interface IndexingResourceKind {
-  readonly kind: 'FILE' | 'LINK' | 'VIDEO';
-  readonly repository?: boolean;
-  readonly richContentFormat?: 'html' | 'markdown';
-}
+export type IndexingResourceKind = Pick<
+  SectionResource,
+  'kind' | 'repository' | 'richContentFormat'
+>;
 
 /** What the teacher can do about a failed material. */
 export type IndexingAction =
@@ -89,11 +88,6 @@ export function teacherNoticeOf(
     return { reasonKey: UNKNOWN_REASON_KEY, action: 'generic' };
   }
   return { reasonKey, action: actionOf(code, resource) };
-}
-
-/** Whether the student list says the material is not available: only when it failed. */
-export function hasStudentNotice(indexing: ContentIndexing | null | undefined): boolean {
-  return indexing?.status === 'failed';
 }
 
 function actionOf(code: string, resource: IndexingResourceKind): IndexingAction {
