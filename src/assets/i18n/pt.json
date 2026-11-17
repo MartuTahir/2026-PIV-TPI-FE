@@ -41589,7 +41589,7 @@
       "contentFailed": "O desafio e seu nó foram salvos, mas não as perguntas: revise-as em «Conteúdo» e tente de novo.",
       "draftFailed": "O navegador não deixou guardar a página para voltar a ela. Tente de novo."
     },
-    "leaveDraft": "O desafio já foi criado como rascunho e não é adicionado à seção. Ele fica em o «Catálogo de Desafios», onde você pode continuar editando ou arquivá-lo.",
+    "leaveDraft": "O desafio já foi criado como rascunho e não é adicionado à seção. Ele fica no «Catálogo de Desafios», onde você pode continuar editando ou arquivá-lo.",
     "toast": {
       "added": "«{{ name }}» foi adicionado à seção."
     },
