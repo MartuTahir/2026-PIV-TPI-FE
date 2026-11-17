@@ -17114,6 +17114,7 @@
         "coursesCatalogError": "We could not load the organization's courses.",
         "historyLoading": "Loading history…",
         "historyError": "We could not load the history. Try again.",
+        "historyNoException": "This course has no exception of its own: it follows the organization settings.",
         "errors": {
           "generic": "The change could not be completed. Check your connection and try again.",
           "conflict": "The policy changed for: {{ courses }}. The list was reloaded; review those courses and try again.",

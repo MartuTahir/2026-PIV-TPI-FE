@@ -190,6 +190,11 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     () => this.activeTab() === 'history' && !!this.historyCourseId(),
     () => this.historyCourseId(),
   );
+  /** A course that never had an exception answers 404: it is not a failure. */
+  readonly courseHistoryMissing = computed(() => {
+    const error = this.courseHistory.error();
+    return error instanceof HttpErrorResponse && error.status === 404;
+  });
   /** Each cohort with its period: the same course name repeats from one cohort to the next. */
   readonly historyCourseOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('admin.llm.functionPage.historyAllCourses') },

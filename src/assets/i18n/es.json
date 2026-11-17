@@ -17114,6 +17114,7 @@
         "coursesCatalogError": "No pudimos cargar los cursos de la organización.",
         "historyLoading": "Cargando historial…",
         "historyError": "No pudimos cargar el historial. Probá de nuevo.",
+        "historyNoException": "Este curso no tiene una excepción propia: sigue la configuración de la organización.",
         "errors": {
           "generic": "No se pudo completar el cambio. Revisá la conexión y probá de nuevo.",
           "conflict": "Cambió la política en: {{ courses }}. Se recargó la lista; revisá esos cursos e intentá de nuevo.",

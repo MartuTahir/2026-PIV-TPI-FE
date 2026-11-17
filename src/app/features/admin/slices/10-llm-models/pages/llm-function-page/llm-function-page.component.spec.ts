@@ -179,6 +179,25 @@ describe('LlmFunctionPageComponent', () => {
     );
   });
 
+  it('tells a course without its own exception apart from a failed history', async () => {
+    const missing = resource([]);
+    missing.error.set(new HttpErrorResponse({ status: 404 }));
+    models.policyHistoryResource.mockReturnValueOnce(resource([])).mockReturnValueOnce(missing);
+    const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=history');
+    const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
+    page.historyCourseId.set('a1');
+    harness.detectChanges();
+    const text = harness.routeNativeElement?.textContent ?? '';
+    expect(text).toContain('admin.llm.functionPage.historyNoException');
+    expect(text).not.toContain('admin.llm.functionPage.historyError');
+
+    missing.error.set(new HttpErrorResponse({ status: 500 }));
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain(
+      'admin.llm.functionPage.historyError',
+    );
+  });
+
   it('landsOnSettingsAndScrollsToTheExceptionsForTheOldCoursesUrl', async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;

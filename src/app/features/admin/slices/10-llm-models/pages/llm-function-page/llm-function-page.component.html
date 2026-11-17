@@ -265,7 +265,7 @@
           </generic-button>
         </generic-callout>
       }
-      @if (courseHistory.error()) {
+      @if (courseHistory.error() && !courseHistoryMissing()) {
         <generic-callout tone="danger" role="alert">
           {{ 'admin.llm.functionPage.historyError' | t }}
           <generic-button variant="secondary" (click)="courseHistory.reload()">
@@ -299,6 +299,8 @@
               </li>
             }
           </ol>
+        } @else if (courseHistoryMissing()) {
+          <generic-empty-state [description]="'admin.llm.functionPage.historyNoException' | t" />
         } @else if (!courseHistory.isLoading() && !courseHistory.error()) {
           <generic-empty-state [description]="'admin.llm.policy.history.empty' | t" />
         }
