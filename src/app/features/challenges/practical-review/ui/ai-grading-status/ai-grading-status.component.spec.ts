@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { beforeEach, describe, expect, it } from 'vitest';
+
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { GradedWith } from '../../data-access/code-review.models';
 import { AiGradingStatusComponent } from './ai-grading-status.component';
@@ -51,6 +53,30 @@ describe('AiGradingStatusComponent', () => {
 
   it('says the organization key graded when the teacher has no key', () => {
     render({ gradedWith: { credentialScope: 'ORGANIZATION', modelId: 'glm-5' } });
+
+    expect(host().textContent).toContain('Corrigió: key de la organización (glm-5)');
+    expect(host().textContent).not.toContain('tu key no respondió');
+  });
+
+  it.each([
+    'TEACHER_KEY_REJECTED',
+    'TEACHER_KEY_UNAVAILABLE',
+    'TEACHER_KEY_SUSPENDED',
+    'TEACHER_KEY_NOT_ALLOWED',
+  ])('tells the teacher key did not respond for %s', fallbackReason => {
+    render({ gradedWith: { credentialScope: 'ORGANIZATION', modelId: 'glm-5', fallbackReason } });
+
+    expect(host().textContent).toContain('tu key no respondió');
+  });
+
+  it('does not call a course without a teacher key a fallback', () => {
+    render({
+      gradedWith: {
+        credentialScope: 'ORGANIZATION',
+        modelId: 'glm-5',
+        fallbackReason: 'NO_TEACHER_KEY',
+      },
+    });
 
     expect(host().textContent).toContain('Corrigió: key de la organización (glm-5)');
     expect(host().textContent).not.toContain('tu key no respondió');

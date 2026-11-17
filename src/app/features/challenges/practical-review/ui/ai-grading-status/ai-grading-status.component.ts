@@ -9,6 +9,21 @@ import { GradedWith } from '../../data-access/code-review.models';
 export type AiRetryState = 'idle' | 'done' | 'error';
 
 /**
+ * The reasons a teacher's key did not grade. `NO_TEACHER_KEY` is not one of them: it only says no
+ * key was activated for the course, so the organization key grading is the normal case.
+ */
+const TEACHER_KEY_FALLBACK_REASONS: ReadonlySet<string> = new Set([
+  'TEACHER_KEY_REJECTED',
+  'TEACHER_KEY_UNAVAILABLE',
+  'TEACHER_KEY_SUSPENDED',
+  'TEACHER_KEY_NOT_ALLOWED',
+]);
+
+function isTeacherKeyFallback(reason: string | null | undefined): boolean {
+  return !!reason && TEACHER_KEY_FALLBACK_REASONS.has(reason);
+}
+
+/**
  * What the teacher needs to know about the AI part of a correction: which key graded it (theirs or
  * the organization's after a fallback) and, while the AI is still pending, a way to ask for another
  * attempt right now. A student never sees this block: the page only draws it in teacher mode.
@@ -40,7 +55,7 @@ export class AiGradingStatusComponent {
     const model = graded.modelId?.trim()
       ? graded.modelId.trim()
       : this.i18n.t('practicalReview.gradedWith.unknownModel');
-    if (graded.fallbackReason) {
+    if (isTeacherKeyFallback(graded.fallbackReason)) {
       return this.i18n.t('practicalReview.gradedWith.fallback', { model });
     }
     switch (graded.credentialScope) {
