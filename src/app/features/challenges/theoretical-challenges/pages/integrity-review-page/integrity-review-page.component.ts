@@ -126,13 +126,20 @@ const savedViewMode = (): ViewMode => {
       </app-page>
       @if (activeCourseId()) {
         <div class="toolbar">
-          <generic-select
-            class="filter"
-            [label]="'integrity.challengeFilter' | t"
-            [options]="challengeOptions()"
-            [value]="service.challengeId()"
-            (valueChange)="setChallenge($event)"
-          />
+          <!-- Opened from a challenge, the review is that challenge's: its name, not a filter that leaves it. -->
+          @if (originChallengeId()) {
+            <p class="challenge-context">
+              {{ 'integrity.challengeContext' | t: { title: challengeTitle(originChallengeId()) } }}
+            </p>
+          } @else {
+            <generic-select
+              class="filter"
+              [label]="'integrity.challengeFilter' | t"
+              [options]="challengeOptions()"
+              [value]="service.challengeId()"
+              (valueChange)="setChallenge($event)"
+            />
+          }
         </div>
       }
       <!-- What is left of the window holds as many attempts as fit: no inner scroll, the rest pages. -->
@@ -298,6 +305,10 @@ const savedViewMode = (): ViewMode => {
         flex: 0 1 32rem;
         min-width: 0;
       }
+      .challenge-context {
+        margin: 0;
+        font-weight: 600;
+      }
       /* The attempts that fit on top and the pager pinned to the bottom, whatever the page holds. */
       .review-page > * {
         flex: none;
@@ -416,7 +427,7 @@ export class IntegrityReviewPageComponent {
    * The challenge the review was opened from (`?challengeId=`), not the one the filter shows: the
    * filter only changes what the list holds, so the way back must not follow it.
    */
-  private readonly originChallengeId = toSignal(
+  protected readonly originChallengeId = toSignal(
     this.query.pipe(map(params => params.get('challengeId') ?? '')),
     { initialValue: '' },
   );

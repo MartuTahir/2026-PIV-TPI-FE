@@ -36247,6 +36247,7 @@
     "subtitle": "Revisá los intentos con alertas abiertas. El nombre del alumno se muestra solo en esta revisión.",
     "detailTitle": "{{ attempt }} · revisión de integridad",
     "detailTitleShort": "Detalle de integridad",
+    "challengeContext": "Desafío: {{ title }}",
     "challengeFilter": "Desafío",
     "challengeFilterAll": "Todos los desafíos",
     "untitledChallenge": "Desafío sin nombre",
