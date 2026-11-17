@@ -838,6 +838,8 @@
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "The repository could not be created because its material or its section is missing. Create the repository from the course.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "The challenge was not placed in the roadmap. Place it from the course roadmap editor.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "The practical's repository could not be generated. Write its tests and starter in the template editor.",
+      "COURSE_IMPORT_PRACTICAL_NOT_READY": "The practical challenge's repository is still being prepared. Press “Retry” in a few minutes to publish it and enable its node.",
+      "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "The practical challenge's repository could not be created. Retry; if it keeps failing, check it from the challenge editor.",
       "COURSE_IMPORT_COURSE_GIT_MISSING": "The practical challenge could not be created because the course has no linked GitHub organization. Link it from the course settings and retry the import.",
       "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "The practical challenge could not be created because your GitHub account is not linked, or it is missing your author username or email. Link it from your profile and retry the import.",
       "COURSE_IMPORT_GIT_LINK_COURSE": "A practical challenge could not be created because GitHub is not linked. Link it and resume the import.",
@@ -20479,6 +20481,12 @@
         "goToCourse": "Go to the course",
         "leaveTitle": "Close the import?",
         "leaveMessage": "The import has not finished yet. If you close it, it stays incomplete: you can resume it later from the course with Retry.",
+        "leavePracticalsMessage": "{{ count }} practical challenge(s) are still being prepared. If you leave now they stay pending: they will not be published and students will not see them until you come back and press “Retry”.",
+        "practicalWait": {
+          "title": "Preparing the practical challenges' repositories… This can take a few minutes. Do not close this screen.",
+          "progressLabel": "Import progress",
+          "count": "{{ ready }} of {{ total }} practical challenges ready"
+        },
         "leaveConfirm": "Close anyway",
         "leaveCancel": "Keep it open",
         "gitPause": {

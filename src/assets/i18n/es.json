@@ -838,6 +838,8 @@
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "No se pudo crear el repositorio porque falta su material o su sección. Creá el repositorio desde el curso.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "El desafío no quedó ubicado en el roadmap. Ubicalo desde el editor del roadmap del curso.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "El repositorio del práctico no se pudo generar. Escribí sus tests y su starter en el editor de plantillas.",
+      "COURSE_IMPORT_PRACTICAL_NOT_READY": "El repositorio del desafío práctico todavía se está preparando. Tocá «Reintentar» en unos minutos para publicarlo y habilitar su nodo.",
+      "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "No se pudo crear el repositorio del desafío práctico. Reintentá; si sigue fallando, revisalo desde el editor del desafío.",
       "COURSE_IMPORT_COURSE_GIT_MISSING": "El desafío práctico no se pudo crear porque el curso no tiene una organización de GitHub vinculada. Vinculala desde la configuración del curso y reintentá la importación.",
       "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "El desafío práctico no se pudo crear porque tu cuenta de GitHub no está vinculada o le falta el usuario o el correo de autor. Vinculala desde tu perfil y reintentá la importación.",
       "COURSE_IMPORT_GIT_LINK_COURSE": "No se pudo crear un desafío práctico porque falta vincular GitHub. Vinculalo y reanudá la importación.",
@@ -20479,6 +20481,12 @@
         "goToCourse": "Ir al curso",
         "leaveTitle": "¿Cerrar la importación?",
         "leaveMessage": "La importación todavía no terminó. Si la cerrás, queda incompleta: podés retomarla después desde el curso con Reintentar.",
+        "leavePracticalsMessage": "Todavía se están preparando {{ count }} desafío(s) práctico(s). Si salís ahora, van a quedar pendientes: no se van a publicar ni los van a ver los alumnos hasta que vuelvas y toques «Reintentar».",
+        "practicalWait": {
+          "title": "Preparando los repositorios de los desafíos prácticos… Esto puede tardar unos minutos. No cierres esta pantalla.",
+          "progressLabel": "Avance de la importación",
+          "count": "{{ ready }} de {{ total }} desafíos prácticos listos"
+        },
         "leaveConfirm": "Cerrar igual",
         "leaveCancel": "Seguir acá",
         "gitPause": {
