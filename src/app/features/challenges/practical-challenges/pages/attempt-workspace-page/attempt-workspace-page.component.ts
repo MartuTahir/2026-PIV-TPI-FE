@@ -31,6 +31,7 @@ import {
 import {
   describeWriteHttpError,
   describeWriteHttpResponseError,
+  retryAfterSeconds,
 } from '../../data-access/write-http-error';
 import {
   httpStatus,
@@ -1061,7 +1062,8 @@ export class AttemptWorkspacePageComponent {
             // or the student no longer has (llm-service LLM_AI_BUDGET_EXHAUSTED): the banner says
             // both. With a Retry-After the composer opens again by itself; nothing is resent.
             this.tutorUsageLimitReached.set(true);
-            const seconds = retryAfterSeconds(error.retryAfter);
+            const seconds =
+              retryAfterSeconds(error.retryAfter, MAX_TUTOR_RETRY_AFTER_SECONDS) ?? null;
             this.tutorError.set(
               seconds === null
                 ? undefined
@@ -1363,18 +1365,7 @@ export class AttemptWorkspacePageComponent {
 export const TUTOR_ANSWER_TIMEOUT_MS = 90_000;
 
 /** Longest Retry-After honored before the composer opens again on its own. */
-const MAX_TUTOR_RETRY_AFTER_SECONDS = 3600;
-
-/**
- * The Retry-After of a 429 in seconds, when it is a plain number within an hour.
- * @param value header value Practice relayed, if any
- * @returns whole seconds, or null when absent or not usable
- */
-export function retryAfterSeconds(value: string | undefined): number | null {
-  if (!value || !/^\d+$/.test(value.trim())) return null;
-  const seconds = Number(value.trim());
-  return seconds > 0 && seconds <= MAX_TUTOR_RETRY_AFTER_SECONDS ? seconds : null;
-}
+export const MAX_TUTOR_RETRY_AFTER_SECONDS = 3600;
 
 /**
  * The message of a failed tutor question, from the codes Practice exposes

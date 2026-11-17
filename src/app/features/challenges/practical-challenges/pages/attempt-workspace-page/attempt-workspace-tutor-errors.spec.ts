@@ -2,7 +2,8 @@ import { TimeoutError } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
 import { WorkspaceWriteError } from '../../data-access/practical-challenges.service';
-import { retryAfterSeconds, tutorFailureKey } from './attempt-workspace-page.component';
+import { retryAfterSeconds } from '../../data-access/write-http-error';
+import { MAX_TUTOR_RETRY_AFTER_SECONDS, tutorFailureKey } from './attempt-workspace-page.component';
 
 /** A Practice failure as the workspace receives it, with the contract code when there is one. */
 function failure(status: number, code?: string): WorkspaceWriteError {
@@ -40,11 +41,13 @@ describe('tutor failures (Practice TutorExceptionHandler)', () => {
   });
 
   it('reads only a usable Retry-After, so the composer is never reopened on a guess', () => {
-    expect(retryAfterSeconds('30')).toBe(30);
-    expect(retryAfterSeconds(' 5 ')).toBe(5);
-    expect(retryAfterSeconds(undefined)).toBeNull();
-    expect(retryAfterSeconds('0')).toBeNull();
-    expect(retryAfterSeconds('7200')).toBeNull();
-    expect(retryAfterSeconds('Wed, 21 Oct 2026 07:28:00 GMT')).toBeNull();
+    expect(retryAfterSeconds('30', MAX_TUTOR_RETRY_AFTER_SECONDS)).toBe(30);
+    expect(retryAfterSeconds(' 5 ', MAX_TUTOR_RETRY_AFTER_SECONDS)).toBe(5);
+    expect(retryAfterSeconds(undefined, MAX_TUTOR_RETRY_AFTER_SECONDS)).toBeUndefined();
+    expect(retryAfterSeconds('0', MAX_TUTOR_RETRY_AFTER_SECONDS)).toBeUndefined();
+    expect(retryAfterSeconds('7200', MAX_TUTOR_RETRY_AFTER_SECONDS)).toBeUndefined();
+    expect(
+      retryAfterSeconds('Wed, 21 Oct 2026 07:28:00 GMT', MAX_TUTOR_RETRY_AFTER_SECONDS),
+    ).toBeUndefined();
   });
 });
