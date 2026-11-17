@@ -11770,7 +11770,7 @@
         "noKeyNote": "The correct answer is not shown for now.",
         "correctionHidden": "Your professor did not enable the correction of this challenge.",
         "aiAssisted": "Graded with the help of AI and confirmed by your teacher",
-        "feedback": "Your teacher's feedback",
+        "feedback": "Why you got this grade",
         "outcome": {
           "correct": "Correct",
           "partial": "Partially correct",
@@ -28317,7 +28317,15 @@
       "hideStatement": "Show less",
       "teacherDueExplanation": "If you do not grade it before then, the AI does ({{ when }}).",
       "closesBadge": "Closes {{ timeLeft }}",
-      "closesExplanation": "Grading closes on {{ when }}."
+      "closesExplanation": "Grading closes on {{ when }}.",
+      "questionEyebrow": "Question {{ position }}",
+      "maxPoints": "Max. {{ max }} pts",
+      "gradedCount": "{{ done }}/{{ total }} graded",
+      "filterAllCount": "All · {{ count }}",
+      "filterPendingCount": "Pending · {{ count }}",
+      "filterGradedCount": "Graded · {{ count }}",
+      "studentsCount": "Students: {{ count }}",
+      "statementTitle": "Statement"
     },
     "row": {
       "suspect": "Suspicious",
@@ -28325,14 +28333,17 @@
       "challengeGraded": "It was the last one of that submission: the challenge grade is now calculated."
     },
     "suggestion": {
-      "title": "AI suggestion",
+      "title": "AI evaluation",
       "rubricSource": "The AI, with your rubric:",
       "termsSource": "By key terms:",
       "rubricMet": "Meets the rubric",
       "rubricNotMet": "Does not meet the rubric",
       "criteria": {
         "title": "Breakdown by criterion",
-        "numbers": "weight {{ weight }}% · meets {{ score }}%"
+        "numbers": "weight {{ weight }}% · meets {{ score }}%",
+        "points": "{{ points }} / {{ max }}",
+        "score": "Meets {{ score }}% of the criterion",
+        "byCriterion": "Score by criterion"
       },
       "correct": "Correct",
       "incorrect": "Incorrect",
@@ -28349,12 +28360,27 @@
       "suspectBody": "It seems to carry instructions aimed at an AI. Read it carefully before grading it.",
       "penalties": {
         "title": "Penalties",
-        "rubricPoints": "From the rubric: {{ points }} / {{ scale }}",
-        "applied": "takes off {{ points }} (breaks {{ breach }} % · up to {{ weight }} %)",
-        "kept": "kept · takes nothing off",
-        "final": "Final score: {{ points }} / {{ scale }}",
-        "floored": "The penalties take off more than the rubric gave: the score does not go below 0."
-      }
+        "subtotal": "Rubric subtotal",
+        "outOf": "{{ points }} / {{ scale }}",
+        "minus": "−{{ points }}",
+        "applied": "Breaks {{ breach }}% · takes off up to {{ max }}",
+        "appliedOn100": "Breaks {{ breach }}% · takes off up to {{ weight }}% of the question",
+        "kept": "Keeps the rule · could take off up to {{ max }}",
+        "keptOn100": "Keeps the rule · could take off up to {{ weight }}% of the question",
+        "taken": "Total taken off",
+        "finalSum": "{{ rubric }} − {{ taken }} = {{ points }}",
+        "floored": "The penalties take off more than the rubric gave: the score does not go below 0.",
+        "none": "Takes nothing off",
+        "finalTitle": "Suggested final score"
+      },
+      "breakdown": "See the evaluation breakdown",
+      "queueTitle": "AI suggestion",
+      "privateShort": "Only you see it",
+      "scoreLabel": "Suggested score",
+      "why": "Why",
+      "good": "Good",
+      "missingPart": "Missing",
+      "total": "Total"
     },
     "reanalysis": {
       "request": "Ask for a new analysis",
@@ -28377,7 +28403,8 @@
         "conflict": "This answer no longer accepts a new analysis: it may already have a grade. We refreshed its state.",
         "tooLong": "The context can have up to {{ max }} characters. Shorten it and send it again.",
         "failed": "The new analysis could not be requested. What you wrote is kept; try again in a moment."
-      }
+      },
+      "requestShort": "New analysis"
     },
     "handoff": {
       "badge": "In the hands of the AI",
@@ -28402,7 +28429,9 @@
       "acceptConfirm": "Settle suggested grade",
       "acceptCancel": "Cancel",
       "placeholder": "Optional",
-      "acceptPoints": "Accept {{ points }} / {{ scale }}"
+      "acceptPoints": "Accept {{ points }} / {{ scale }}",
+      "acceptShort": "Accept {{ points }}",
+      "copyToFeedback": "Copy to the feedback"
     },
     "validation": {
       "reasonRequired": "Write the reason for the change.",
@@ -28422,7 +28451,13 @@
     },
     "historyErrorTitle": "We could not load the history",
     "refreshState": "Refresh answer status",
-    "refreshingState": "Checking status…"
+    "refreshingState": "Checking status…",
+    "form": {
+      "title": "Your grading",
+      "gradeLabel": "Grade",
+      "studentSees": "The student sees it",
+      "feedbackLabel": "Feedback"
+    }
   },
   "roscoCreator": {
     "title": "El Rosco designer",
@@ -41965,12 +42000,12 @@
     "answerHidden": "This delivery does not show the answer key.",
     "question": "Question {{ number }}",
     "studentAnswer": "Student answer",
-    "answerKey": "Correct answer",
+    "answerKey": "Expected answer / Rubric",
     "points": "{{ obtained }} of {{ possible }}",
     "pointsPending": "No points out of {{ possible }}",
     "noCorrection": "There is no correction to change on this question.",
-    "feedback": "Feedback to the student",
-    "pointsLabel": "Points (maximum {{ max }})",
+    "feedback": "Justification for the student",
+    "pointsLabel": "Assigned score",
     "preview": {
       "title": "Grade preview",
       "applyHint": "They are applied with “Save changes”, at the bottom of the page.",
@@ -41991,10 +42026,11 @@
     "suggestion": {
       "use": "Use the suggestion ({{ points }})",
       "useAll": "Use the {{ count }} suggestions",
-      "useAllHint": "Fills in the scores the AI suggested. Check them and save them with “Save changes”."
+      "useAllHint": "Fills in the scores the AI suggested. Check them and save them with “Save changes”.",
+      "recommends": "The AI recommends {{ points }} points. You can change this value."
     },
     "totalLabel": "Total grade (out of {{ max }})",
-    "reasonLabel": "Reason for the change",
+    "reasonLabel": "Reason",
     "reasonHint": "Optional. It is kept in the rectification history.",
     "actions": {
       "discard": "Discard",
@@ -42028,7 +42064,22 @@
       "message": "You have changes you did not correct. If you leave now they are lost.",
       "confirm": "Leave anyway",
       "cancel": "Keep editing"
-    }
+    },
+    "header": {
+      "pending": "Submission pending grading",
+      "graded": "Submission graded",
+      "questions": "Questions",
+      "toGrade": "To grade"
+    },
+    "indicators": {
+      "title": "Activity indicators",
+      "hint": "Signals detected during the attempt. On their own they are not proof of misconduct.",
+      "detected": "Detected"
+    },
+    "questionGrade": "Question grade",
+    "attemptTotal": "Total grade of the attempt",
+    "useAiJustification": "Use the AI justification",
+    "feedbackHint": "The student sees it next to the grade. It is saved with the score."
   },
   "challengeRetest": {
     "routeTitle": "Retest attempts",

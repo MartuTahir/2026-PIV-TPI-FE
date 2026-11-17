@@ -11770,7 +11770,7 @@
         "noKeyNote": "Por ahora no se muestra la respuesta correcta.",
         "correctionHidden": "El profesor no habilitó la corrección de este desafío.",
         "aiAssisted": "Corregida con ayuda de IA y confirmada por tu docente",
-        "feedback": "Devolución de tu docente",
+        "feedback": "Justificación de tu nota",
         "outcome": {
           "correct": "Correcta",
           "partial": "Parcialmente correcta",
@@ -28317,7 +28317,15 @@
       "hideStatement": "Ver menos",
       "teacherDueExplanation": "Si no la corregís antes, la corrige la IA ({{ when }}).",
       "closesBadge": "Cierra {{ timeLeft }}",
-      "closesExplanation": "La corrección cierra el {{ when }}."
+      "closesExplanation": "La corrección cierra el {{ when }}.",
+      "questionEyebrow": "Pregunta {{ position }}",
+      "maxPoints": "Máx. {{ max }} pts",
+      "gradedCount": "{{ done }}/{{ total }} corregidas",
+      "filterAllCount": "Todas · {{ count }}",
+      "filterPendingCount": "Pendientes · {{ count }}",
+      "filterGradedCount": "Corregidas · {{ count }}",
+      "studentsCount": "Alumnos: {{ count }}",
+      "statementTitle": "Enunciado"
     },
     "row": {
       "suspect": "Sospechosa",
@@ -28325,14 +28333,17 @@
       "challengeGraded": "Era la última de esa entrega: la nota del desafío ya quedó calculada."
     },
     "suggestion": {
-      "title": "Sugerencia de la IA",
+      "title": "Evaluación de la IA",
       "rubricSource": "La IA, con tu rúbrica:",
       "termsSource": "Por términos clave:",
       "rubricMet": "Cumple la rúbrica",
       "rubricNotMet": "No cumple la rúbrica",
       "criteria": {
         "title": "Desglose por criterio",
-        "numbers": "peso {{ weight }} % · logra {{ score }} %"
+        "numbers": "peso {{ weight }} % · logra {{ score }} %",
+        "points": "{{ points }} / {{ max }}",
+        "score": "Logra el {{ score }} % del criterio",
+        "byCriterion": "Puntaje por criterio"
       },
       "correct": "Correcta",
       "incorrect": "Incorrecta",
@@ -28349,12 +28360,27 @@
       "suspectBody": "Parece traer instrucciones dirigidas a una IA. Leela con atención antes de corregirla.",
       "penalties": {
         "title": "Penalizaciones",
-        "rubricPoints": "Por la rúbrica: {{ points }} / {{ scale }}",
-        "applied": "descuenta {{ points }} (no cumple el {{ breach }} % · hasta {{ weight }} %)",
-        "kept": "cumple · no descuenta",
-        "final": "Puntaje final: {{ points }} / {{ scale }}",
-        "floored": "Las penalizaciones descuentan más de lo que dio la rúbrica: el puntaje no baja de 0."
-      }
+        "subtotal": "Subtotal de la rúbrica",
+        "outOf": "{{ points }} / {{ scale }}",
+        "minus": "−{{ points }}",
+        "applied": "Incumple el {{ breach }} % · descuenta hasta {{ max }}",
+        "appliedOn100": "Incumple el {{ breach }} % · descuenta hasta el {{ weight }} % de la pregunta",
+        "kept": "Cumple la regla · podía descontar hasta {{ max }}",
+        "keptOn100": "Cumple la regla · podía descontar hasta el {{ weight }} % de la pregunta",
+        "taken": "Total descontado",
+        "finalSum": "{{ rubric }} − {{ taken }} = {{ points }}",
+        "floored": "Las penalizaciones descuentan más de lo que dio la rúbrica: el puntaje no baja de 0.",
+        "none": "No descuenta",
+        "finalTitle": "Puntaje final sugerido"
+      },
+      "breakdown": "Ver desglose de evaluación",
+      "queueTitle": "Sugerencia de la IA",
+      "privateShort": "Solo la ves vos",
+      "scoreLabel": "Puntaje sugerido",
+      "why": "Por qué",
+      "good": "Bien",
+      "missingPart": "Falta",
+      "total": "Total"
     },
     "reanalysis": {
       "request": "Pedir nuevo análisis",
@@ -28377,7 +28403,8 @@
         "conflict": "Esta respuesta ya no admite un nuevo análisis: puede que ya tenga nota. Actualizamos su estado.",
         "tooLong": "El contexto puede tener hasta {{ max }} caracteres. Acortalo y volvé a enviarlo.",
         "failed": "No se pudo pedir el nuevo análisis. Lo escrito se conserva; volvé a intentarlo en un momento."
-      }
+      },
+      "requestShort": "Nuevo análisis"
     },
     "handoff": {
       "badge": "En manos de la IA",
@@ -28402,7 +28429,9 @@
       "acceptConfirm": "Asentar nota sugerida",
       "acceptCancel": "Cancelar",
       "placeholder": "Opcional",
-      "acceptPoints": "Aceptar {{ points }} / {{ scale }}"
+      "acceptPoints": "Aceptar {{ points }} / {{ scale }}",
+      "acceptShort": "Aceptar {{ points }}",
+      "copyToFeedback": "Copiar a la devolución"
     },
     "validation": {
       "reasonRequired": "Escribí el motivo de la modificación.",
@@ -28422,7 +28451,13 @@
     },
     "historyErrorTitle": "No pudimos cargar el historial",
     "refreshState": "Actualizar estado de las respuestas",
-    "refreshingState": "Consultando el estado…"
+    "refreshingState": "Consultando el estado…",
+    "form": {
+      "title": "Tu corrección",
+      "gradeLabel": "Nota",
+      "studentSees": "La ve el alumno",
+      "feedbackLabel": "Devolución"
+    }
   },
   "roscoCreator": {
     "title": "Diseñador de El Rosco",
@@ -41965,12 +42000,12 @@
     "answerHidden": "Esta entrega no muestra la clave de las respuestas.",
     "question": "Pregunta {{ number }}",
     "studentAnswer": "Respuesta del alumno",
-    "answerKey": "Respuesta correcta",
+    "answerKey": "Respuesta esperada / Rúbrica",
     "points": "{{ obtained }} de {{ possible }}",
     "pointsPending": "Sin puntaje de {{ possible }}",
     "noCorrection": "No hay una corrección para cambiar en esta pregunta.",
-    "feedback": "Devolución al alumno",
-    "pointsLabel": "Puntaje (máximo {{ max }})",
+    "feedback": "Justificación para el alumno",
+    "pointsLabel": "Puntaje asignado",
     "preview": {
       "title": "Vista previa de la nota",
       "applyHint": "Se aplican con «Guardar cambios», al final de la página.",
@@ -41991,10 +42026,11 @@
     "suggestion": {
       "use": "Usar la sugerencia ({{ points }})",
       "useAll": "Usar las {{ count }} sugerencias",
-      "useAllHint": "Completa los puntajes con lo que sugirió la IA. Revisalos y guardalos con «Guardar cambios»."
+      "useAllHint": "Completa los puntajes con lo que sugirió la IA. Revisalos y guardalos con «Guardar cambios».",
+      "recommends": "La IA recomienda {{ points }} puntos. Podés modificar este valor."
     },
     "totalLabel": "Nota total (de {{ max }})",
-    "reasonLabel": "Motivo del cambio",
+    "reasonLabel": "Motivo",
     "reasonHint": "Opcional. Queda en el historial de rectificaciones.",
     "actions": {
       "discard": "Descartar",
@@ -42028,7 +42064,22 @@
       "message": "Tenés cambios que no corregiste. Si salís ahora se pierden.",
       "confirm": "Salir igual",
       "cancel": "Seguir editando"
-    }
+    },
+    "header": {
+      "pending": "Entrega pendiente de corrección",
+      "graded": "Entrega corregida",
+      "questions": "Preguntas",
+      "toGrade": "Por corregir"
+    },
+    "indicators": {
+      "title": "Indicadores de actividad",
+      "hint": "Señales detectadas durante el intento. No constituyen por sí solas una prueba de irregularidad.",
+      "detected": "Detectado"
+    },
+    "questionGrade": "Calificación de la pregunta",
+    "attemptTotal": "Nota total del intento",
+    "useAiJustification": "Usar la justificación de la IA",
+    "feedbackHint": "El alumno la ve junto a su nota. Se guarda con el puntaje."
   },
   "challengeRetest": {
     "routeTitle": "Reevaluar intentos",
