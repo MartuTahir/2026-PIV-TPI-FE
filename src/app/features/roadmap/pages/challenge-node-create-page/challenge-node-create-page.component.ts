@@ -2850,12 +2850,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       { ...editedNodeFromEditor(result, current), replaceBoundaries: true },
       result,
       () => {
-        if (this.source() === 'replacement' || changedChallenge || generalSaved) {
+        if (this.source() === 'replacement' || changedChallenge) {
           this.finishEditedNode();
-        } else if (this.generalEdited()) {
+        } else if (this.generalEdited() && !generalSaved) {
           this.saveEditedChallenge();
         } else {
-          this.finishEditedNode();
+          // The quiz is saved on its own: editing only questions never opens the general rules.
+          this.saveEditedQuiz();
         }
       },
       error =>
@@ -2955,13 +2956,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     const composer = this.composer();
-    if (composer && composer.editLoad() !== 'ready') {
-      this.fail(this.i18n.t('challengeNodeCreate.errors.contentFailed'));
-      this.show('content');
-      return;
-    }
+    // Nothing to write leaves at once, also when the quiz could not load (a node of someone else's challenge).
     if (this.form.type() !== 'THEORETICAL' || !composer?.hasUnsavedComposition()) {
       this.finishEditedNode();
+      return;
+    }
+    if (composer.editLoad() !== 'ready') {
+      this.fail(this.i18n.t('challengeNodeCreate.errors.contentFailed'));
+      this.show('content');
       return;
     }
     this.awaitingContent = true;
