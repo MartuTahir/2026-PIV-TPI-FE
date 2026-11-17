@@ -291,6 +291,35 @@ describe('ResourceBatchState: validity and submission', () => {
     expect(items?.[0].availability.kind).toBe('always');
   });
 
+  it('gives each resource its own availability and requirement in the submission', () => {
+    const batch = batchWith();
+    batch.state.pickKind('link');
+    batch.state.patch({ title: 'Guía', linkUrl: 'https://example.com/a' });
+    batch.state.setAvailability({ kind: 'from', from: '2026-11-20' });
+    batch.state.setRequirementKind('none');
+    batch.add();
+    batch.state.pickKind('link');
+    batch.state.patch({ title: 'Lectura', linkUrl: 'https://example.com/b' });
+
+    const items = batch.submission();
+    expect(items?.map(item => item.availability.kind)).toEqual(['from', 'always']);
+    expect(items?.map(item => item.requirement.kind)).toEqual(['none', 'order']);
+  });
+
+  it('seeds the availability and requirement of the edited resource', () => {
+    const batch = batchWith();
+    batch.seed(
+      { ...batch.state.draft(), kind: 'link', title: 'Guía', linkUrl: 'https://example.com/a' },
+      { kind: 'from', from: '2026-11-20' } as never,
+      { kind: 'order', picked: [] } as never,
+    );
+    expect(batch.state.availability().kind).toBe('from');
+    expect(batch.state.requirement().kind).toBe('order');
+    const items = batch.submission();
+    expect(items?.[0].availability.kind).toBe('from');
+    expect(items?.[0].requirement.kind).toBe('order');
+  });
+
   it('gives no submission while a resource is not valid', () => {
     const batch = batchWith();
     batch.add();

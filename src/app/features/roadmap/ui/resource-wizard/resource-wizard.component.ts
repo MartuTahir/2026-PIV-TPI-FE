@@ -305,21 +305,6 @@ export class ResourceWizardComponent {
   protected readonly textImportAccept = TEXT_IMPORT_ACCEPT;
   protected readonly resourceFileMaxMb = MAX_CONTENT_FILE_MB;
 
-  protected availabilityFor(entry: BatchEntry): string {
-    this.i18n.lang();
-    return availabilityLabel(entry.state.availability(), (key, params) => this.i18n.t(key, params));
-  }
-
-  protected requirementFor(entry: BatchEntry): string {
-    this.i18n.lang();
-    return requirementLabel(
-      entry.state.requirement(),
-      null,
-      id => this.titleOfPicked(id),
-      (key, params) => this.i18n.t(key, params),
-    );
-  }
-
   /** The four kinds of resource, in one row: icon and name, as the boceto's type buttons. */
   protected readonly kindChoices = computed<KindChoice[]>(() => {
     this.i18n.lang();
@@ -788,7 +773,7 @@ export class ResourceWizardComponent {
   }
 
   protected applyAvailabilityToSelected(): void {
-    const selected = this.bulkTargetIds();
+    const selected = this.bulkTargets();
     if (!selected.size) return;
     const current = this.state.availability();
     for (const entry of this.batch.items()) {
@@ -797,7 +782,7 @@ export class ResourceWizardComponent {
   }
 
   protected applyRequirementToSelected(): void {
-    const selected = this.bulkTargetIds();
+    const selected = this.bulkTargets();
     if (!selected.size) return;
     const current = this.state.requirement();
     for (const entry of this.batch.items()) {
@@ -811,13 +796,15 @@ export class ResourceWizardComponent {
     if (mode === 'all') this.bulkSelection.set(this.batch.items().map(entry => entry.id));
   }
 
-  private bulkTargetIds(): Set<number> {
+  /** The resources the bulk action reaches; ids of removed resources are left out. */
+  protected readonly bulkTargets = computed(() => {
+    const present = this.batch.items().map(entry => entry.id);
     return new Set(
       this.bulkTargetMode() === 'all'
-        ? this.batch.items().map(entry => entry.id)
-        : this.bulkSelection(),
+        ? present
+        : this.bulkSelection().filter(id => present.includes(id)),
     );
-  }
+  });
 
   protected setRequirementKind(value: string): void {
     const kind = this.requirementChoices().find(choice => choice.value === value)?.value;

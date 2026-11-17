@@ -603,7 +603,10 @@
               {{ 'resourceWizard.bulk.selected' | t }}
             </generic-button>
           </div>
-          <div class="resource-settings-list" aria-label="Recursos">
+          <div
+            class="resource-settings-list"
+            [attr.aria-label]="'resourceWizard.bulk.resources' | t"
+          >
             @for (entry of batch.items(); track entry.id) {
               <div class="resource-settings-row" [class.active]="entry.id === batch.active().id">
                 <generic-checkbox
@@ -632,7 +635,7 @@
             variant="ghost"
             size="sm"
             type="button"
-            [disabled]="bulkSelection().length === 0"
+            [disabled]="bulkTargets().size === 0"
             (click)="applyAvailabilityToSelected()"
           >
             {{ 'resourceWizard.bulk.applySelected' | t }}
@@ -715,7 +718,10 @@
               {{ 'resourceWizard.bulk.selected' | t }}
             </generic-button>
           </div>
-          <div class="resource-settings-list" aria-label="Recursos">
+          <div
+            class="resource-settings-list"
+            [attr.aria-label]="'resourceWizard.bulk.resources' | t"
+          >
             @for (entry of batch.items(); track entry.id) {
               <div class="resource-settings-row" [class.active]="entry.id === batch.active().id">
                 <generic-checkbox
@@ -744,7 +750,7 @@
             variant="ghost"
             size="sm"
             type="button"
-            [disabled]="bulkSelection().length === 0"
+            [disabled]="bulkTargets().size === 0"
             (click)="applyRequirementToSelected()"
           >
             {{ 'resourceWizard.bulk.applySelected' | t }}

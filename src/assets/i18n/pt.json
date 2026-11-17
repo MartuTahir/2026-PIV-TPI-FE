@@ -60,6 +60,7 @@
       "text": "Texto / HTML"
     },
     "bulk": {
+      "resources": "Recursos",
       "label": "Aplicar configuração",
       "applyTo": "Aplicar configuração a:",
       "all": "Todos",

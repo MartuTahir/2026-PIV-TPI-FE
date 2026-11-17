@@ -59,7 +59,7 @@ export interface BatchEntry {
   readonly upload: WritableSignal<UploadStatus>;
 }
 
-/** A resource ready to be added: its draft with the common availability and requirement. */
+/** A resource ready to be added: its draft with its own availability and requirement. */
 export interface BatchItemSubmission extends WizardSubmission {
   readonly id: number;
   readonly file: UploadedFile | null;
@@ -76,8 +76,8 @@ export interface LeftoverNotice {
 }
 
 /**
- * The resources of one alta, up to eight. Each one keeps its own content and its own upload; the
- * steps, the availability and the requirement are common to all of them. Files upload as soon as
+ * The resources of one alta, up to `MAX_BATCH_RESOURCES`. Each one keeps its own content, upload,
+ * availability and requirement; only the steps are common to all of them. Files upload as soon as
  * they are picked, in the background, and the alta waits for them.
  */
 export class ResourceBatchState {
@@ -132,8 +132,8 @@ export class ResourceBatchState {
    */
   seed(draft: ResourceDraft, availability: AvailabilityDraft, requirement: RequirementDraft): void {
     this.active().state.draft.set(draft);
-    this.shared.availability.set(availability);
-    this.shared.requirement.set(requirement);
+    this.active().state.availability.set(availability);
+    this.active().state.requirement.set(requirement);
     this.shared.reached.set(3);
   }
 
@@ -327,8 +327,8 @@ export class ResourceBatchState {
     return this.entries().map(entry => ({
       id: entry.id,
       draft: entry.state.draft(),
-      availability: this.shared.availability(),
-      requirement: this.shared.requirement(),
+      availability: entry.state.availability(),
+      requirement: entry.state.requirement(),
       file: this.uploadedOf(entry),
     }));
   }
