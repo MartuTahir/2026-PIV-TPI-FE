@@ -1,3 +1,7 @@
+import { map, Observable, of } from 'rxjs';
+
+import { MINE_SCOPE } from '../../09-llm-providers/data-access/llm-provider.models';
+import { LlmProvidersService } from '../../09-llm-providers/data-access/llm-providers.service';
 import { PracticalGraderModel } from './practical-grader-models.models';
 import {
   CourseAssignment,
@@ -96,4 +100,24 @@ export function tutorFallbackOf(
       ? [`${deployment.credentialName ?? deployment.provider} · ${deployment.modelId}`]
       : [];
   });
+}
+
+/**
+ * The registered row of a model of one of the teacher's keys, registering it first when the
+ * provider only offers it.
+ *
+ * @param providers the providers API
+ * @param choice the model picked
+ * @returns the deployment id to turn on
+ */
+export function registeredDeploymentId(
+  providers: Pick<LlmProvidersService, 'registerModel'>,
+  choice: ModelChoice,
+): Observable<string> {
+  if (choice.deploymentId) {
+    return of(choice.deploymentId);
+  }
+  return providers
+    .registerModel(MINE_SCOPE, choice.credentialId, choice.modelId, choice.kind ?? undefined)
+    .pipe(map(model => model.id));
 }

@@ -31099,6 +31099,59 @@
       "CRITERION_PARTIAL": "An active criterion covers only part of its meaning in this language.",
       "generic": "Check this value."
     },
+    "gradingKey": {
+      "chip": {
+        "personal": "Graded by: your key ({{ model }})",
+        "other": "Graded by: another teacher's key in the course",
+        "organization": "Graded by: the organization key",
+        "useMine": "Use my key",
+        "change": "Change",
+        "loading": "Looking up which key grades…",
+        "unknown": "We could not tell which key grades.",
+        "region": "Key that grades the AI evaluations"
+      },
+      "issue": {
+        "suspended": "Your key is suspended: the organization key grades.",
+        "unavailable": "Your key is not available: the organization key grades.",
+        "notAllowed": "The model of your key is no longer allowed for grading: the organization key grades."
+      },
+      "callout": {
+        "title": "The organization key grades the AI evaluations",
+        "body": "You can use your own key to grade them, without leaving the editor."
+      },
+      "drawer": {
+        "title": "Grading key",
+        "subtitle": "Choose the key and the model that grade the AI evaluations of this course.",
+        "step": "Step {{ current }} of {{ total }}",
+        "keyLabel": "Your key",
+        "noKeys": "You have not added any key yet.",
+        "keysLoadError": "We could not load your keys. Try again.",
+        "addKey": "Add a key",
+        "modelLabel": "Model",
+        "modelPlaceholder": "Pick a model",
+        "modelsLoading": "Looking up the models of your key…",
+        "modelsError": "We could not query the models of this key.",
+        "noModels": "This key offers no model admitted for grading.",
+        "termsTitle": "Terms of use of the data",
+        "termsLoading": "Loading the terms…",
+        "termsError": "We could not load the terms. Try again.",
+        "accept": "I have read and accept the terms",
+        "next": "Next",
+        "back": "Back",
+        "activate": "Activate for this course",
+        "activating": "Activating…",
+        "activated": "Your key is now active for grading",
+        "keyAdded": "Your key was added"
+      },
+      "errors": {
+        "notAllowed": "This model is not allowed for grading; pick another.",
+        "termsChanged": "The terms changed. Read them again and accept them to continue.",
+        "replaceTitle": "Another teacher already activated their key in this course",
+        "replaceBody": "If you continue, your key replaces theirs for grading.",
+        "replace": "Replace their key",
+        "generic": "We could not activate your key. Try again."
+      }
+    },
     "gradingPlan": {
       "title": "Evaluation plan",
       "intro": "One plan with what the system grades and what the AI grades. Weights are percentages of the final grade and must add up to exactly 100 %. Saving creates a candidate version: it activates by itself unless an AI evaluation is waiting for its prompt to be approved.",

@@ -21,6 +21,7 @@ import {
   EvaluatorDeployment,
   LlmFunction,
   PersonalKeyActivation,
+  PersonalKeyTerms,
   PersonalKeyUse,
   SingleAssignment,
   TutorChain,
@@ -61,6 +62,7 @@ const idempotent = (key: string): { headers: HttpHeaders; context: HttpContext }
 const hasBackups = (fn: LlmFunction): boolean =>
   fn === 'TUTOR' || fn === 'CODE_AGENT' || fn === 'EVALUATOR';
 
+const PERSONAL_KEY_TERMS_URL = '/llm/personal-keys/terms';
 const coursePath = (courseId: string): string => `/llm/courses/${encodeURIComponent(courseId)}`;
 
 /**
@@ -566,18 +568,34 @@ export class FunctionModelsService {
    * @param courseId the course
    * @param use generator or tutor
    * @param modelDeploymentId registered chat model of one of my keys
+   * @param options `acceptTermsVersion`: the version of the terms of use the teacher accepted;
+   *   `replace`: take the function over from another teacher who already activated it
    * @returns the activation as it stays
    */
   activatePersonalKey(
     courseId: string,
     use: PersonalKeyUse,
     modelDeploymentId: string,
+    options: { readonly acceptTermsVersion?: string; readonly replace?: boolean } = {},
   ): Observable<PersonalKeyActivation> {
     return this.http.put<PersonalKeyActivation>(
       `${coursePath(courseId)}/personal-keys/${use}`,
-      { modelDeploymentId },
+      {
+        modelDeploymentId,
+        ...(options.acceptTermsVersion && { acceptTermsVersion: options.acceptTermsVersion }),
+        ...(options.replace && { replace: true }),
+      },
       { context: quiet() },
     );
+  }
+
+  /**
+   * The terms of use of the data of a personal key, in force now.
+   *
+   * @returns the version to accept and its text
+   */
+  personalKeyTerms(): Observable<PersonalKeyTerms> {
+    return this.http.get<PersonalKeyTerms>(PERSONAL_KEY_TERMS_URL, { context: quiet() });
   }
 
   /**

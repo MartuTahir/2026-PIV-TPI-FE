@@ -437,6 +437,13 @@ export interface PersonalKeyActivation {
   readonly updatedAt: string;
 }
 
+/** The terms of use of the data of a personal key (`GET /llm/personal-keys/terms`). */
+export interface PersonalKeyTerms {
+  /** Version in force; the activation must accept exactly this one. */
+  readonly version: string;
+  readonly text: string;
+}
+
 /** A course that overrides a function (`GET /llm/admin/course-model-overrides`). */
 export interface CourseOverride {
   readonly function: LlmFunction;

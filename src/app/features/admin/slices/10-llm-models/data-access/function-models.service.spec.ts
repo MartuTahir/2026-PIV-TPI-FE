@@ -567,6 +567,30 @@ describe('FunctionModelsService', () => {
     probe.flush({});
   });
 
+  it('activatesWithTheAcceptedTermsAndTheReplaceFlag_andReadsTheTermsQuietly', () => {
+    service
+      .activatePersonalKey('c1', 'practical_grader', 'd9', {
+        acceptTermsVersion: 'v2',
+        replace: true,
+      })
+      .subscribe();
+    const put = http.expectOne('/api/llm/courses/c1/personal-keys/practical_grader');
+    expect(put.request.body).toEqual({
+      model_deployment_id: 'd9',
+      accept_terms_version: 'v2',
+      replace: true,
+    });
+    put.flush({});
+
+    let terms: unknown;
+    service.personalKeyTerms().subscribe(value => (terms = value));
+    const read = http.expectOne('/api/llm/personal-keys/terms');
+    expect(read.request.method).toBe('GET');
+    expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    read.flush({ version: 'v2', text: 'Terms' });
+    expect(terms).toEqual({ version: 'v2', text: 'Terms' });
+  });
+
   it('personalKeyMutations_doNotToastUnknownProblemDetails', () => {
     const secret = 'SECRET: worker stack trace and SQL detail';
     let activationFailure: unknown;

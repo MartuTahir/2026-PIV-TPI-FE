@@ -49,6 +49,8 @@ import {
   planItemKey,
   validatePlan,
 } from '../../data-access/grading-plan-draft';
+import { FunctionModelsService } from '../../../../admin/slices/10-llm-models/data-access/function-models.service';
+import { GradingKeyView, gradingKeyOf } from '../../data-access/grading-key';
 import { planIssueText } from '../../data-access/grading-plan-issue-text';
 import { planFromPreset } from '../../data-access/grading-plan-presets';
 import {
@@ -97,6 +99,8 @@ import {
   GradingPlanAddDialogComponent,
   NewAiCriterion,
 } from '../../ui/grading-plan-add-dialog/grading-plan-add-dialog.component';
+import { GradingKeyChipComponent } from '../../ui/grading-key-chip/grading-key-chip.component';
+import { GradingKeyDrawerComponent } from '../../ui/grading-key-drawer/grading-key-drawer.component';
 import { GradingPlanFirstRunComponent } from '../../ui/grading-plan-first-run/grading-plan-first-run.component';
 import {
   GradingPlanItemBodyComponent,
@@ -179,6 +183,8 @@ export interface PlanRowView {
     GenericDrawer,
     GenericIcon,
     GenericSkeleton,
+    GradingKeyChipComponent,
+    GradingKeyDrawerComponent,
     GradingPlanAddDialogComponent,
     GradingPlanFirstRunComponent,
     GradingPlanItemBodyComponent,
@@ -209,6 +215,10 @@ export class GradingPlanTabComponent {
   readonly language = input('JAVA');
   /** Challenge type being authored; refactoring uses its own rubric metadata. */
   readonly challengeType = input<string | undefined>(undefined);
+  /** Course of the challenge: the key that grades the AI criteria is the one of this course. */
+  readonly courseId = input<string | null>(null);
+  /** Whether the teacher may edit the course; if not, the key shows without its button. */
+  readonly courseEditable = input(false);
 
   private readonly service = inject(GradingPlanService);
   private readonly languageCatalog = inject(LanguageCatalogService);
@@ -218,6 +228,7 @@ export class GradingPlanTabComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly functionModels = inject(FunctionModelsService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly promptPanel = viewChild(GradingPlanPromptComponent);
   private readonly templateDialog = viewChild(GradingPlanTemplateDialogComponent);
@@ -226,6 +237,32 @@ export class GradingPlanTabComponent {
   readonly templates = inject(GradingPlanTemplatesStore);
 
   readonly state = this.service.state(() => this.challengeId());
+  /** The personal keys of the course, read only when the AI can grade it. */
+  private readonly personalKeys = this.functionModels.personalKeysResource(() =>
+    this.aiOffered() ? (this.courseId() ?? undefined) : undefined,
+  );
+  readonly keyLoading = computed(
+    () => this.personalKeys.isLoading() && this.personalKeys.value().length === 0,
+  );
+  readonly keyFailed = computed(() => !!this.personalKeys.error());
+  /** The key that grades the AI criteria now; null while it is read or if it could not be. */
+  readonly gradingKey = computed<GradingKeyView | null>(() =>
+    this.keyFailed() || this.keyLoading() ? null : gradingKeyOf(this.personalKeys.value()),
+  );
+  /** Only a professor of the course with edit rights may use their key from the editor. */
+  readonly canManageKey = computed(
+    () =>
+      !!this.courseId() &&
+      this.courseEditable() &&
+      this.permissions.can('managePersonalAiKeys'),
+  );
+  readonly keyDrawerOpen = signal(false);
+  /** The first AI criterion was just added in a course without a key of the teacher. */
+  private readonly keyCalloutPending = signal(false);
+  readonly keyCalloutOpen = computed(
+    () =>
+      this.keyCalloutPending() && this.canManageKey() && this.gradingKey()?.kind !== 'personal',
+  );
   private readonly catalogResource = this.service.catalog(() => true);
   private readonly presetsResource = this.service.presets(() => this.language());
 
@@ -1223,6 +1260,10 @@ export class GradingPlanTabComponent {
   }
 
   addAi(criterion: NewAiCriterion): void {
+    // The first AI criterion is the moment to offer the key of the teacher, in the editor itself.
+    if (this.aiRows().length === 0) {
+      this.keyCalloutPending.set(true);
+    }
     this.append(newLlmItem(criterion.label, criterion.description, this.usedIds()));
     this.addMode.set(null);
   }
@@ -1252,6 +1293,12 @@ export class GradingPlanTabComponent {
     return criterion
       ? criterionSupport(criterion, this.language())
       : { applicability: 'APPLICABLE', reason: '' };
+  }
+
+  /** The key drawer activated a key: the line that says who grades is read again. */
+  keyActivated(): void {
+    this.keyCalloutPending.set(false);
+    this.personalKeys.reload();
   }
 
   setThreshold(value: number): void {
