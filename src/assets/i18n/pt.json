@@ -1913,7 +1913,21 @@
     "provisional": {
       "badge": "Nota provisória",
       "body": "A parte de IA ainda está sendo corrigida; a nota é atualizada automaticamente."
-    }
+    },
+    "aiRetry": {
+      "action": "Tentar a IA agora",
+      "busy": "Tentando novamente…",
+      "region": "Correção com IA",
+      "done": "Pedido enviado: a IA corrige agora e a nota é atualizada automaticamente.",
+      "error": "Não foi possível pedir a nova tentativa da IA. Tente novamente em instantes."
+    },
+    "gradedWith": {
+      "personal": "Corrigiu: sua key ({{ model }})",
+      "fallback": "Corrigiu: key da organização ({{ model }}) · sua key não respondeu",
+      "organization": "Corrigiu: key da organização ({{ model }})",
+      "unknownModel": "modelo não informado"
+    },
+    "aiNotes": "Notas da IA para o docente"
   },
   "challengeForm": {
     "titleCheck": {
@@ -37148,7 +37162,8 @@
             "late": "Atrasados",
             "score": "Nota média",
             "noData": "Sem dados",
-            "untitled": "Prático {{ number }}"
+            "untitled": "Prático {{ number }}",
+            "ai": "Correção com IA"
           },
           "noData": {
             "title": "Ainda não há entregas",
@@ -37161,6 +37176,11 @@
           "forbidden": {
             "title": "Você não tem acesso aos práticos",
             "description": "Eles são vistos por quem administra o curso e por quem o leciona."
+          },
+          "ai": {
+            "pending": "{{ count }} com IA pendente",
+            "reviewRequired": "{{ count }} aguardam sua revisão",
+            "keyFallbacks": "Sua key falhou {{ count }} vezes"
           }
         }
       },

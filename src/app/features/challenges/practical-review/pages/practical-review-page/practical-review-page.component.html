@@ -87,6 +87,13 @@
 
   @if (isTeacher) {
     <app-pending-correction-bar [attemptId]="attemptId()" />
+    <app-ai-grading-status
+      [gradedWith]="gradedWith()"
+      [canRetry]="canRetryAi()"
+      [busy]="aiRetryBusy()"
+      [state]="aiRetryState()"
+      (retry)="retryAiNow()"
+    />
   }
 
   @if (current()) {
@@ -170,6 +177,7 @@
                   [criteria]="gradingCriteria()"
                   [showCriteria]="!criteriaInTable()"
                   [editable]="isTeacher"
+                  [showAiNotes]="isTeacher"
                   [busy]="feedbackBusy()"
                   [error]="feedbackError()"
                   (openDraft)="openFeedbackDraft()"

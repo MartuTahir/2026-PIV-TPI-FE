@@ -1913,7 +1913,21 @@
     "provisional": {
       "badge": "Nota provisoria",
       "body": "La parte de IA se está corrigiendo; la nota se actualiza sola."
-    }
+    },
+    "aiRetry": {
+      "action": "Reintentar IA ahora",
+      "busy": "Reintentando…",
+      "region": "Corrección con IA",
+      "done": "Pedido enviado: la IA corrige ahora y la nota se actualiza sola.",
+      "error": "No se pudo pedir el reintento de la IA. Probá de nuevo en un momento."
+    },
+    "gradedWith": {
+      "personal": "Corrigió: tu key ({{ model }})",
+      "fallback": "Corrigió: key de la organización ({{ model }}) · tu key no respondió",
+      "organization": "Corrigió: key de la organización ({{ model }})",
+      "unknownModel": "modelo no informado"
+    },
+    "aiNotes": "Notas de la IA para el docente"
   },
   "challengeForm": {
     "titleCheck": {
@@ -37012,7 +37026,8 @@
             "late": "Tardías",
             "score": "Nota promedio",
             "noData": "Sin datos",
-            "untitled": "Práctico {{ number }}"
+            "untitled": "Práctico {{ number }}",
+            "ai": "Corrección con IA"
           },
           "noData": {
             "title": "Todavía no hay entregas",
@@ -37025,6 +37040,11 @@
           "forbidden": {
             "title": "No tenés acceso a los prácticos",
             "description": "Los ven quienes administran el curso y quien lo dicta."
+          },
+          "ai": {
+            "pending": "{{ count }} con IA pendiente",
+            "reviewRequired": "{{ count }} esperan tu revisión",
+            "keyFallbacks": "Tu key falló {{ count }} veces"
           }
         }
       },

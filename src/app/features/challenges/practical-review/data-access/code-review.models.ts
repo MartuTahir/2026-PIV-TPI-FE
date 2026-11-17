@@ -71,6 +71,17 @@ export interface GradingFeedbackContent {
   readonly comments: readonly GradingFeedbackComment[];
 }
 
+/**
+ * Which key graded the AI criteria, as the teacher reads it. A student never receives it.
+ * `credentialScope` is `PERSONAL` (the teacher's key) or `ORGANIZATION` (the fallback).
+ */
+export interface GradedWith {
+  readonly credentialScope: string | null;
+  readonly modelId?: string | null;
+  /** Why the teacher's key did not grade; absent when it did or the teacher has none. */
+  readonly fallbackReason?: string | null;
+}
+
 /** Effective published automatic feedback of an attempt. */
 export interface GradingFeedback {
   readonly feedbackId?: string | null;
@@ -98,6 +109,8 @@ export interface GradingFeedbackView {
   readonly draft?: GradingFeedbackDraft | null;
   /** Private notes of the AI for the teacher; the back never sends them to a student. */
   readonly aiNotes?: string | null;
+  /** Which key graded the AI criteria; teachers only. */
+  readonly gradedWith?: GradedWith | null;
 }
 
 /** Textual edit of the teacher's draft; omitted fields keep the current value. */
@@ -263,7 +276,8 @@ export type ReviewAction =
   | 'feedbackSave'
   | 'feedbackPublish'
   | 'feedbackDiscard'
-  | 'feedbackComment';
+  | 'feedbackComment'
+  | 'retryAi';
 
 /** Failure of a review request, already mapped from the HTTP status. */
 export type ReviewFailureKind =

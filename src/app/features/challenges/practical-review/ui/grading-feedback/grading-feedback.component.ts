@@ -264,6 +264,13 @@ interface ServerCopy {
         }
       }
 
+      @if (aiNotes(); as notes) {
+        <section aria-labelledby="grading-ai-notes-title" class="block">
+          <h3 id="grading-ai-notes-title">{{ 'practicalReview.aiNotes' | t }}</h3>
+          <p class="preserve">{{ notes }}</p>
+        </section>
+      }
+
       @if (editable() && draft(); as current) {
         <generic-disclosure [title]="'practicalReview.gradingFeedback.editorTitle' | t">
           <div class="editor">
@@ -429,6 +436,8 @@ export class GradingFeedbackComponent {
     readonly { criterionId: string; label: string; description?: string | null }[]
   >([]);
   readonly editable = input(false);
+  /** Teachers only: the private notes of the AI. A student view never turns this on. */
+  readonly showAiNotes = input(false);
   /**
    * Whether the explanation of each criterion is listed here. The page turns it off when the
    * result table above already carries them, so they are not read twice.
@@ -515,6 +524,8 @@ export class GradingFeedbackComponent {
     this.draft() ? this.working() : workingCopyOf(this.published()),
   );
 
+  /** Private notes of the AI, only when the page asked for them (teacher mode). */
+  readonly aiNotes = computed(() => (this.showAiNotes() ? nonBlank(this.view().aiNotes) : null));
   readonly summaryText = computed(() => {
     const summary = this.source().summary.trim();
     return summary && !isFixedPlanSummary(summary) ? summary : null;

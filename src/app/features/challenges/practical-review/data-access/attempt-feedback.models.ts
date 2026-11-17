@@ -4,6 +4,8 @@
  * `docs/app_doc/student-feedback-contract.md` and its DTOs; Motor types from its attempt DTOs.
  */
 
+import { GradedWith } from './code-review.models';
+
 /** The engine's dimensions; `CUSTOM_CRITERIA` only exists for rubrics with a criteria block. */
 export const DIMENSION_TYPES = [
   'CORRECTNESS',
@@ -193,6 +195,8 @@ export interface GradingPlanResult {
   failedMinimumItemIds?: string[] | null;
   /** The grade is provisional: it was published without the AI criteria still pending. */
   provisional?: boolean | null;
+  /** Which key graded the AI items; only the teacher's view carries it. */
+  gradedWith?: GradedWith | null;
   items?: GradingPlanItemResult[] | null;
 }
 

@@ -1913,7 +1913,21 @@
     "provisional": {
       "badge": "Provisional grade",
       "body": "The AI part is still being graded; the grade updates by itself."
-    }
+    },
+    "aiRetry": {
+      "action": "Retry the AI now",
+      "busy": "Retrying…",
+      "region": "AI grading",
+      "done": "Request sent: the AI is grading now and the grade updates by itself.",
+      "error": "The AI retry could not be requested. Try again in a moment."
+    },
+    "gradedWith": {
+      "personal": "Graded with: your key ({{ model }})",
+      "fallback": "Graded with: organization key ({{ model }}) · your key did not respond",
+      "organization": "Graded with: organization key ({{ model }})",
+      "unknownModel": "model not reported"
+    },
+    "aiNotes": "AI notes for the teacher"
   },
   "challengeForm": {
     "titleCheck": {
@@ -37012,7 +37026,8 @@
             "late": "Late",
             "score": "Average score",
             "noData": "No data",
-            "untitled": "Practical {{ number }}"
+            "untitled": "Practical {{ number }}",
+            "ai": "AI grading"
           },
           "noData": {
             "title": "No submissions yet",
@@ -37025,6 +37040,11 @@
           "forbidden": {
             "title": "You do not have access to the practicals",
             "description": "They are seen by those who manage the course and by its teacher."
+          },
+          "ai": {
+            "pending": "{{ count }} with AI pending",
+            "reviewRequired": "{{ count }} waiting for your review",
+            "keyFallbacks": "Your key failed {{ count }} times"
           }
         }
       },

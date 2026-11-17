@@ -537,4 +537,19 @@ describe('GradingFeedbackComponent', () => {
     expect(host().textContent).not.toContain('Lo que está bien');
     expect(host().textContent).not.toContain('Qué mejorar');
   });
+  it('never shows the AI notes to a student', () => {
+    render({ published, draft: null, aiNotes: 'The student pasted a generated solution.' });
+
+    expect(host().textContent).not.toContain('Notas de la IA para el docente');
+    expect(host().textContent).not.toContain('The student pasted a generated solution.');
+  });
+
+  it('shows the AI notes to the teacher when the page asks for them', () => {
+    render({ published, draft: null, aiNotes: 'The student pasted a generated solution.' });
+    fixture.componentRef.setInput('showAiNotes', true);
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('Notas de la IA para el docente');
+    expect(host().textContent).toContain('The student pasted a generated solution.');
+  });
 });
