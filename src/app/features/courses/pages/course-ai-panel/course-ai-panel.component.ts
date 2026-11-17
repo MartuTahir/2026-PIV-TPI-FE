@@ -589,6 +589,17 @@ export class CourseAiPanelComponent {
     this.cards.reload();
   }
 
+  policyViewOf(use: PersonalKeyUse): AiFunctionStatusView | undefined {
+    return this.statusViews().find(item => item.function === FUNCTION_OF_USE[use]);
+  }
+
+  policyModeOf(use: PersonalKeyUse): CourseAiFunction['effectiveMode'] | null {
+    return this.aiFunctionsFailed()
+      ? null
+      : (this.aiFunctions.value().find(item => item.function === FUNCTION_OF_USE[use])
+          ?.effectiveMode ?? null);
+  }
+
   private viewOf(item: CourseAiFunction): AiFunctionStatusView {
     const mode = MODE_TEXT[item.effectiveMode];
     const status = STATUS_TEXT[item.effectiveStatus];

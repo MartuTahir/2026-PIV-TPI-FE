@@ -1,7 +1,21 @@
 <section class="use" [attr.aria-label]="'courses.aiSettings.personal.title' | t">
-  <p class="state" role="status" [class.visually-hidden]="row().state === 'platform' || mineLive()">
+  <p
+    class="state"
+    role="status"
+    [class.visually-hidden]="!!policySummary() || row().state === 'platform' || mineLive()"
+  >
     {{ row().summary }}
   </p>
+
+  @if (policySummary()) {
+    <p class="state">{{ policySummary() }}</p>
+  }
+  @if (policyFallback()) {
+    <p class="state">{{ policyFallback() }}</p>
+  }
+  @if (policyPending()) {
+    <p class="state">{{ policyPending() }}</p>
+  }
 
   @if (row().failure) {
     <generic-callout tone="warning" density="compact">
@@ -9,10 +23,15 @@
     </generic-callout>
   }
 
-  <div class="opt" [class.live]="row().state === 'platform'">
+  <div
+    class="opt"
+    [class.live]="
+      row().state === 'platform' && (!effectiveMode() || effectiveMode() === 'ORGANIZATION')
+    "
+  >
     <div class="opt-head">
       <h3 class="opt-title">{{ 'courses.aiSettings.personal.optPlatform' | t }}</h3>
-      @if (row().state === 'platform') {
+      @if (row().state === 'platform' && (!effectiveMode() || effectiveMode() === 'ORGANIZATION')) {
         <generic-badge tone="success" size="sm">
           {{ 'courses.aiSettings.personal.inUse' | t }}
         </generic-badge>

@@ -27,6 +27,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import {
   FALLBACK_CAP_PERIODS,
   FallbackCapPeriod,
+  FunctionMode,
   PERSONAL_KEY_DEACTIVATION_FORBIDDEN,
   PERSONAL_KEY_REPLACE_CONFIRMATION_REQUIRED,
   PERSONAL_KEY_TERMS_REQUIRED,
@@ -93,6 +94,10 @@ export class PersonalKeyUseComponent {
   readonly noModelsKey = input('courses.aiSettings.personal.noModels');
   /** The model the platform runs for this use, readable; empty when it is not known here. */
   readonly platformModel = input('');
+  readonly effectiveMode = input<FunctionMode | null>(null);
+  readonly policySummary = input('');
+  readonly policyFallback = input('');
+  readonly policyPending = input('');
   /** Models the course runs when this key fails, in order (principal first); empty hides it. */
   readonly fallback = input<readonly string[]>([]);
 

@@ -91,6 +91,15 @@ describe('PersonalKeyUseComponent', () => {
     fixture.detectChanges();
   };
 
+  it('does not claim the organization is in use when the effective mode requires a key', () => {
+    const host = render({
+      effectiveMode: 'TEACHER_KEY_ONLY',
+      policySummary: 'Requires a teacher key',
+    });
+    expect(inUse(host)).toEqual([]);
+    expect(host.textContent).toContain('Requires a teacher key');
+  });
+
   it('onThePlatform_theTagIsOnThePlatform_andMyKeyOffersToTurnOnOnlyOncePickedAModel', () => {
     const host = render({ options: OPTIONS, hasKeys: true, terms: TERMS });
 
