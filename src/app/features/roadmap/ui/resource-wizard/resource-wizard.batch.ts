@@ -341,7 +341,22 @@ export class ResourceBatchState {
   }
 
   private firstInvalidStep(): WizardStep | null {
-    return this.state.firstInvalidStep();
+    if (!this.state.contentValid()) return 1;
+    const availabilityInvalid = this.entries().find(
+      entry => entry.state.availabilityProblem() !== null,
+    );
+    if (availabilityInvalid) {
+      this.activeId.set(availabilityInvalid.id);
+      return 2;
+    }
+    const requirementInvalid = this.entries().find(
+      entry => entry.state.requirementProblem() !== null,
+    );
+    if (requirementInvalid) {
+      this.activeId.set(requirementInvalid.id);
+      return 3;
+    }
+    return null;
   }
 
   private find(id: number): BatchEntry | undefined {
@@ -364,7 +379,13 @@ export class ResourceBatchState {
     const id = this.nextId++;
     return {
       id,
-      state: new ResourceWizardState(this.shared),
+      // Step navigation and content validation remain shared, while availability and
+      // requirements belong to each resource in the batch.
+      state: new ResourceWizardState({
+        ...this.shared,
+        availability: signal(emptyAvailability()),
+        requirement: signal(emptyRequirement()),
+      }),
       upload: signal<UploadStatus>({ kind: 'none' }),
     };
   }

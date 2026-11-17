@@ -83,13 +83,13 @@ describe('ResourceBatchState: the list', () => {
     expect(batch.active().id).toBe(first);
   });
 
-  it('gives the common availability and requirement to every resource', () => {
+  it('keeps the availability of each resource apart: setting one leaves the others as they were', () => {
     const batch = batchWith();
     batch.add();
     batch.state.setAvailability({ kind: 'from', from: '2026-11-20' });
-    for (const entry of batch.items()) {
-      expect(entry.state.availability().kind).toBe('from');
-    }
+    const kinds = batch.items().map(entry => entry.state.availability().kind);
+    expect(kinds.filter(kind => kind === 'from')).toHaveLength(1);
+    expect(kinds.filter(kind => kind === 'always')).toHaveLength(1);
   });
 });
 
