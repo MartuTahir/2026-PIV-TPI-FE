@@ -15,6 +15,7 @@ import {
   modelOptionsOf,
   relaunchModelOf,
   startingModelId,
+  isPlatformModel,
 } from './calibration-models';
 
 describe('calibration models', () => {
@@ -156,5 +157,12 @@ describe('course calibration models (wire contract)', () => {
     const request = http.expectOne('/api/llm/courses/c%201/calibration-models');
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({ default_deployment_id: null, items: [] });
+  });
+
+  it('isPlatformModel_leavesOutTheModelsOfTheTeacherKeys', () => {
+    expect(isPlatformModel({ source: 'PERSONAL_KEY' })).toBe(false);
+    expect(isPlatformModel({ source: 'CANDIDATE' })).toBe(true);
+    expect(isPlatformModel({ source: 'COURSE_ASSIGNED' })).toBe(true);
+    expect(isPlatformModel({})).toBe(true);
   });
 });

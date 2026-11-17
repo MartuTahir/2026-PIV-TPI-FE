@@ -8,8 +8,10 @@ import { CohortContextFacade } from '../../courses/data-access/cohort-context.fa
 import { casesForRubric } from './calibration-history-view';
 import {
   CalibrationModelChoice,
+  CalibrationModelOption,
   CalibrationModelsService,
   isDefaultMissing,
+  isPlatformModel,
   modelOptionLabel,
   modelOptionsOf,
   startingModelId,
@@ -32,6 +34,7 @@ import {
   CourseRubricsService,
   QUIET_WIRE,
 } from './course-calibration-api';
+import { PersonalKeyFunding } from './calibration.models';
 import { GoldenSetCorrectionService } from './golden-set-correction';
 
 /** Scope id of the admin's authoring: llm-service answers it under `/admin/rubric-authoring`. */
@@ -139,6 +142,7 @@ export interface CalibrationScope extends AuthoringScope {
     casesId: string,
     deploymentId: string,
     key: string,
+    personalKey?: PersonalKeyFunding,
   ): Observable<{ id: string } | null>;
   /**
    * Publishes the next version of a set of test cases with the scores that were changed after a
@@ -186,20 +190,30 @@ function courseScope(): AuthoringScope {
   const id = computed(() => facade.cohort()?.id);
   const models = inject(CalibrationModelsService).modelsResource(id);
   const i18n = inject(I18nPort);
-  const options = computed(() => {
-    i18n.lang();
+  const labelled = (
+    items: NonNullable<ReturnType<typeof models.value>>['items'],
+  ): CalibrationModelOption[] => {
     const sourceLabels = {
       COURSE_ASSIGNED: i18n.t('calibrationFlow.model.source.courseAssigned'),
       PLATFORM_ACTIVE: i18n.t('calibrationFlow.model.source.platformActive'),
       CANDIDATE: i18n.t('calibrationFlow.model.source.candidate'),
     } as const;
     return modelOptionsOf(
-      (models.value()?.items ?? []).map(item => ({
+      items.map(item => ({
         id: item.id,
         label: modelOptionLabel(item, sourceLabels),
         credential: item.credential_name,
       })),
     );
+  };
+  // The teacher's own models only pay "Calibrar con mi key": the platform picker never lists them.
+  const options = computed(() => {
+    i18n.lang();
+    return labelled((models.value()?.items ?? []).filter(isPlatformModel));
+  });
+  const personalOptions = computed(() => {
+    i18n.lang();
+    return labelled((models.value()?.items ?? []).filter(item => !isPlatformModel(item)));
   });
   // A default that the list does not hold is never replaced by another model: the person picks.
   const defaultMissing = computed(() =>
@@ -214,6 +228,7 @@ function courseScope(): AuthoringScope {
     hubLink: computed(() => ['/courses', id() ?? '', 'ai-consumption', 'calibration']),
     models: {
       options,
+      personalOptions,
       // The course's default when it is listed; the first when the course names none; nothing
       // when it names one that is not listed.
       defaultId: computed(() =>
@@ -274,8 +289,11 @@ function courseCalibration(): CalibrationScope {
             map(answer => ({ metrics: answer.metrics ?? [], byCriterion: [], promotion: null })),
           ),
     },
-    start: (rubricId, casesId, deploymentId, key) =>
-      runsApi.start(courseId(), rubricId, casesId, key, deploymentId),
+    // The platform start keeps its five arguments: only a run paid by the teacher's key adds one.
+    start: (rubricId, casesId, deploymentId, key, personalKey) =>
+      personalKey
+        ? runsApi.start(courseId(), rubricId, casesId, key, deploymentId, personalKey)
+        : runsApi.start(courseId(), rubricId, casesId, key, deploymentId),
     publishCorrections: (baseVersionId, changes) =>
       corrections.publishCorrections(courseId(), baseVersionId, changes),
     retireRubric: versionId => packsApi.retire(courseId(), versionId),
