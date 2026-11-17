@@ -54,7 +54,12 @@ import { ContentPreviewComponent } from '../../ui/content-preview/content-previe
           />
         } @else if (file(); as shown) {
           <!-- What it cannot show, binary or too large, it says as it does for any material. -->
-          <app-content-preview [preview]="preview(shown)" [title]="name()" [fileName]="name()" />
+          <app-content-preview
+            [preview]="preview(shown)"
+            [title]="name()"
+            [fileName]="name()"
+            [showCopy]="true"
+          />
         } @else {
           <div class="preview-loading" role="status" aria-busy="true">
             <span class="visually-hidden">{{ 'courses.repository.loadingFile' | t }}</span>

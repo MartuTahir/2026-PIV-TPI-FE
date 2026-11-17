@@ -74,7 +74,7 @@ const TABLE_PAGE_SIZE = 25;
           language="text"
           [filename]="fileName()"
           [code]="text()"
-          [showCopyButton]="false"
+          [showCopyButton]="showCopy()"
         />
       }
       @case ('markdown') {
@@ -139,6 +139,8 @@ export class ContentPreviewComponent {
   readonly title = input.required<string>();
   /** Name of the file, shown over the plain text. */
   readonly fileName = input('');
+  /** Offers to copy the plain text, as the viewer of a repository file does. Off for other files. */
+  readonly showCopy = input(false);
 
   protected readonly pageSize = TABLE_PAGE_SIZE;
   protected readonly maxRows = PREVIEW_TABLE_MAX_ROWS;
