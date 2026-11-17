@@ -414,12 +414,14 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(outcomes).toEqual([false]);
   });
 
-  it('agentInheritsFromTheTutorAndHasNoSelector', () => {
-    const host = render('AGENT', policy({ function: 'AGENT', mode: null }));
-
-    expect(text(host)).toContain('Hereda del tutor');
-    expect(host.querySelector('input[type="radio"]')).toBeNull();
-    expect(host.querySelector('button')).toBeNull();
+  it('agentOffersItsOwnCredentialModes', () => {
+    const host = render('AGENT', policy({ function: 'AGENT', mode: 'ORGANIZATION' }));
+    expect(cmp.modeOptions().map(option => option.value)).toEqual([
+      'ORGANIZATION',
+      'TEACHER_KEY_ONLY',
+      'OFF',
+    ]);
+    expect(host.querySelector('generic-option-cards')).toBeTruthy();
   });
 
   it('rendersNothingWithoutManageAiModels', () => {

@@ -13809,7 +13809,7 @@
       },
       "domains": {
         "tutor": "Tutor",
-        "agent": "Agente",
+        "agent": "Agente del curso",
         "personalizedChallenge": "Desafíos personalizados",
         "evaluator": "Evaluador del trabajo con el tutor",
         "rag": "Búsqueda en el material",
@@ -16578,12 +16578,13 @@
           "description": "Genera borradores de preguntas teóricas con el material del curso. Se configura solo para toda la organización."
         },
         "AGENT": {
-          "name": "Agente",
-          "description": "Responde cuando mencionan @agente en los chats y foros del curso. Sin un modelo propio usa el del tutor."
+          "name": "Agente del curso",
+          "description": "Responde cuando lo nombran con @agente en los chats y foros del curso.",
+          "unassigned": "Sin modelo asignado: el agente del curso está apagado"
         },
         "CODE_AGENT": {
           "name": "Agente de código",
-          "description": "Asiste al alumno en los desafíos prácticos (niveles Asistido y Agente), con presupuesto propio. Sin un modelo asignado, el agente de código queda deshabilitado.",
+          "description": "Es el asistente del editor del alumno en los niveles Asistido y Agente.",
           "disabled": "El agente de código está deshabilitado aunque tiene un modelo. Guardar cambia los modelos, pero lo mantiene deshabilitado.",
           "unassigned": "Sin modelo asignado: el agente de código está deshabilitado"
         },
@@ -16606,10 +16607,9 @@
         "pendingCalibrationBody": "Mientras tanto se sigue usando el evaluador anterior.",
         "overrides": "Cursos que la personalizan: {{ count }}",
         "configure": "Configurar",
-        "inheritsTutor": "Usa el modelo del Tutor",
-        "followsTutorCredential": "Credencial del Tutor",
-        "inheritTutor": "Volver a usar el del Tutor",
-        "inheritedUnknown": "El modelo del Tutor no figura en la lista",
+        "removeAgent": "Quitar modelo",
+        "removeAgentTitle": "Quitar el modelo del agente",
+        "removeAgentBody": "El agente del curso quedará apagado hasta que se le asigne un modelo.",
         "noModelAssigned": "Sin modelo asignado",
         "noBackupAssigned": "Sin respaldo",
         "principal": "Principal",
@@ -16815,7 +16815,7 @@
           "candidateSaved": "Candidato guardado",
           "candidateBody": "Calibralo para que empiece a evaluar.",
           "coursePendingBody": "Queda pendiente de la calibración del curso.",
-          "agentInherited": "El agente vuelve a usar el modelo del tutor.",
+          "agentRemoved": "El agente del curso quedó sin modelo y apagado.",
           "candidateDropped": "Candidato descartado",
           "reset": "{{ name }} vuelve a la configuración de la organización",
           "courseConfigurationFailed": "No pudimos configurar el modelo en este curso. Comprobá que las credenciales sigan vigentes.",
@@ -16861,8 +16861,6 @@
             "name": "Desactivada",
             "description": "Nadie la usa, ni siquiera con una key personal."
           },
-          "inherited": "Hereda del tutor",
-          "inheritedBody": "El agente sigue el modo del tutor. Para cambiarlo, cambiá el del tutor.",
           "current": "Modo actual: {{ mode }}"
         },
         "effectiveAt": {
@@ -17145,9 +17143,7 @@
           "model": "Modelo",
           "credential": "Credencial de API"
         },
-        "agentFollowsTutor": "Usa la credencial del Tutor.",
         "modelIdle": "Sin uso mientras esté desactivada",
-        "goToTutorCourses": "Cambiarla en Tutor → Cursos",
         "summary": {
           "model": "Modelo principal"
         },
@@ -23784,7 +23780,7 @@
             "body": "Corrige las respuestas abiertas de los alumnos del curso. Hay uno solo por curso. Si tu key falla sin llegar a corregir, corrige la IA de la organización; si tarda demasiado, esa corrección queda sin IA."
           },
           "agent": {
-            "title": "Agente",
+            "title": "Agente del curso",
             "body": "Responde cuando alguien escribe @agente en el curso. Es independiente de la key del tutor y hay uno solo por curso. Si tu key falla sin llegar a responder, responde la IA de la organización."
           },
           "evaluator": {
@@ -43136,7 +43132,7 @@
           },
           "1": {
             "title": "Asigná el modelo",
-            "body": "Elegí uno de los modelos de los proveedores que cargaste. Si el Agente no tiene un modelo propio, usa el del Tutor."
+            "body": "Elegí uno de los modelos de los proveedores que cargaste. Si el Agente del curso no tiene un modelo asignado, queda apagado."
           },
           "2": {
             "title": "Proponé un evaluador",

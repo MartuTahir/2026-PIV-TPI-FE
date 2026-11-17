@@ -309,11 +309,11 @@ export class FunctionModelsService {
   }
 
   /**
-   * "Volver a heredar": the platform Agent goes back to the Tutor's model.
+   * Remove the global course agent model, leaving it off.
    *
    * @returns completes when the Agent has no model of its own
    */
-  inheritAgentFromTutor(): Observable<void> {
+  removeAgentModel(): Observable<void> {
     return this.http.delete<void>(`${MODEL_ASSIGNMENTS_BASE}/agent`, { context: quiet() });
   }
 

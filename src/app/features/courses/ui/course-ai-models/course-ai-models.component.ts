@@ -229,7 +229,7 @@ export class CourseAiModelsComponent {
       // The Code agent with no model at all is disabled: the card says so instead of "organization".
       currentModel:
         deployment?.modelId ??
-        (fn === 'CODE_AGENT' && !assignment?.principalModelDeploymentId
+        ((fn === 'CODE_AGENT' || fn === 'AGENT') && !assignment?.principalModelDeploymentId
           ? null
           : this.i18n.t('courses.aiSettings.functions.unknownModel')),
       currentProvider: provider,

@@ -278,7 +278,7 @@ describe('CourseAiPanelComponent', () => {
 
     expect(providers['registerModel']).not.toHaveBeenCalled();
     expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'agent', 'd1', OPTIONS);
-    expect(toast.success).toHaveBeenCalledWith('Tu key quedó activada', 'Agente');
+    expect(toast.success).toHaveBeenCalledWith('Tu key quedó activada', 'Agente del curso');
     expect(activations.reload).toHaveBeenCalled();
     expect(changed).toBe(1);
   });

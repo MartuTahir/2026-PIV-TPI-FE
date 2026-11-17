@@ -360,13 +360,12 @@ describe('LlmFunctionPageComponent', () => {
     expect(page.activeTab()).toBe('settings');
   });
 
-  it('pointsTheAgentToTheTutorCoursesInsteadOfAUsageRule', async () => {
+  it('showsTheAgentUsageRuleAndCourseExceptions', async () => {
     const harness = await RouterTestingHarness.create('/admin/llm/models/agent');
     harness.detectChanges();
-    const link = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('a.settings-link');
-    expect(link?.getAttribute('href')).toBe('/admin/llm/models/tutor#course-exceptions');
-    expect(harness.routeNativeElement?.querySelector('app-llm-function-policy')).toBeNull();
-    expect(harness.routeNativeElement?.querySelector('#course-exceptions')).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('a.settings-link')).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('app-llm-function-policy')).toBeTruthy();
+    expect(harness.routeNativeElement?.querySelector('#course-exceptions')).toBeTruthy();
   });
 
   it('redirectsUnknownFunctionNamesToTheModelCatalog', async () => {
@@ -452,16 +451,10 @@ describe('LlmFunctionPageComponent', () => {
     expect(root.querySelector('app-llm-function-policy generic-option-cards')).toBeNull();
   });
 
-  it('showsTheTutorNoteInTheCredentialCardForTheAgent', async () => {
-    const { page, root } = await settings('/admin/llm/models/agent');
-    const card = root.querySelector('.editors > generic-card')!;
-    expect(card.textContent).toContain('agentFollowsTutor');
-    expect(card.querySelector('a')?.getAttribute('href')).toBe(
-      '/admin/llm/models/tutor#course-exceptions',
-    );
-    expect(card.querySelector('generic-segmented')).toBeNull();
-    expect(root.querySelector('app-llm-function-policy')).toBeNull();
-    expect(page.headerBadge().text).toBe('admin.llm.functions.followsTutorCredential');
+  it('showsTheAgentCredentialEditorAndCourseExceptions', async () => {
+    const { root } = await settings('/admin/llm/models/agent');
+    expect(root.querySelector('app-llm-function-policy')).toBeTruthy();
+    expect(root.querySelector('#course-exceptions')).toBeTruthy();
   });
 
   it('changingTheCredentialMarksThePolicyDirtyAndShowsTheSaveBar', async () => {

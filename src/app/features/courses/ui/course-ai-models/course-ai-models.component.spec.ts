@@ -119,6 +119,17 @@ describe('CourseAiModelsComponent', () => {
     ]);
   });
 
+  it('theCourseAgentWithoutAnyModelSaysItIsOff', () => {
+    render();
+    fixture.componentRef.setInput('assignments', [
+      ...ASSIGNMENTS,
+      { ...ASSIGNMENTS[0], function: 'AGENT', principalModelDeploymentId: null },
+    ]);
+    fixture.detectChanges();
+    const text = host().querySelector('[data-item="AGENT"]')?.textContent ?? '';
+    expect(text).toContain('el agente del curso está apagado');
+  });
+
   it('theCodeAgentWithoutAnyModel_saysItIsDisabledInsteadOfTheOrganizationModel', () => {
     render();
     fixture.componentRef.setInput('assignments', [

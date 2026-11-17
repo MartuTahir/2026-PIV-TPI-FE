@@ -109,7 +109,7 @@ describe('LlmFunctionsPanelComponent', () => {
       generator: fakeHttpResource({ modelDeploymentId: 'd1' }),
       authoring: fakeHttpResource({ modelDeploymentId: 'd3' }),
       open_answer_grader: fakeHttpResource({ modelDeploymentId: 'd2' }),
-      agent: fakeHttpResource({ modelDeploymentId: 'd1', inheritedFrom: 'TUTOR' }),
+      agent: fakeHttpResource(undefined),
       embedding: fakeHttpResource(undefined),
       chatModerationChain: fakeHttpResource(undefined),
       active: fakeHttpResource({
@@ -205,7 +205,7 @@ describe('LlmFunctionsPanelComponent', () => {
       dropEvaluatorCandidate: vi.fn(() => of(undefined)),
       saveForCourse: vi.fn(() => of({})),
       resetForCourse: vi.fn(() => of({})),
-      inheritAgentFromTutor: vi.fn(() => of(undefined)),
+      removeAgentModel: vi.fn(() => of(undefined)),
       chatStream: vi.fn(() =>
         of(
           { type: 'delta' as const, text: 'Hola ' },
@@ -525,18 +525,14 @@ describe('LlmFunctionsPanelComponent', () => {
   });
 
   describe('theAgent', () => {
-    it('withoutAModelOfItsOwn_usesTheTutorsAndSavesNothing', () => {
+    it('withoutAModelIsOffAndSavesNothing', () => {
       const host = render();
-
-      expect(panel.agentInheritedFrom()).toBe('TUTOR');
       expect(panel.agentHasOwnModel()).toBe(false);
-      expect(panel.agentInheritedLabel()).toContain('llama-3.3-70b-versatile');
       expect(panel.savedDrafts().AGENT).toEqual({ principal: null, backups: [] });
-      expect(host.textContent).toContain('Agente');
-      expect(host.textContent).toContain('Usa el modelo del Tutor');
+      expect(host.textContent).toContain('agente del curso está apagado');
     });
 
-    it('withAModelOfItsOwn_canGoBackToTheTutorsOne', () => {
+    it('withAModelCanRemoveItAfterConfirmation', () => {
       render();
       resources['agent'].value.set({ modelDeploymentId: 'd2', inheritedFrom: null });
       fixture.detectChanges();
@@ -546,10 +542,12 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(panel.savedDrafts().AGENT.principal).toBe('p1|meta-llama/llama-guard-4-12b');
 
       panel.reset('AGENT');
+      expect(panel.confirmingAgentRemoval()).toBe(true);
+      panel.removeAgentModel();
 
-      expect(models['inheritAgentFromTutor']).toHaveBeenCalled();
+      expect(models['removeAgentModel']).toHaveBeenCalled();
       expect(resources['agent'].reload).toHaveBeenCalled();
-      expect(toast.success).toHaveBeenCalledWith('El agente vuelve a usar el modelo del tutor.');
+      expect(toast.success).toHaveBeenCalledWith('El agente del curso quedó sin modelo y apagado.');
     });
 
     it('savesItsOwnModelAsASingleModel', () => {
@@ -561,12 +559,13 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(resources['agent'].reload).toHaveBeenCalled();
     });
 
-    it('anInheritanceThatCannotBeUndone_showsTheProblemAndKeepsTheModel', () => {
+    it('aRemovalThatFailsShowsTheProblemAndKeepsTheModel', () => {
       render();
       resources['agent'].value.set({ modelDeploymentId: 'd2', inheritedFrom: null });
-      models['inheritAgentFromTutor'].mockReturnValue(throwError(() => problem(500)));
+      models['removeAgentModel'].mockReturnValue(throwError(() => problem(500)));
 
       panel.reset('AGENT');
+      panel.removeAgentModel();
 
       expect(toast.error).toHaveBeenCalled();
       expect(panel.busy().AGENT).toBe(false);

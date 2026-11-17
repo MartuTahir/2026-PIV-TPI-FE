@@ -107,9 +107,7 @@
             [slotRace]="fn.key === 'EVALUATOR' && slotRace()"
             [course]="courseState(fn.key)"
             [editable]="editable(fn.key)"
-            [inheritsFrom]="fn.key === 'AGENT' && !isCourse() ? agentInheritedFrom() : null"
-            [inheritedLabel]="fn.key === 'AGENT' ? agentInheritedLabel() : ''"
-            [canInherit]="fn.key === 'AGENT' && !isCourse() && agentHasOwnModel()"
+            [canRemoveAgentModel]="fn.key === 'AGENT' && !isCourse() && agentHasOwnModel()"
             [chat]="chatStates()[fn.key] ?? null"
             [policy]="policyOf(fn.key)"
             (moveRequested)="moveCard(index, $event)"
@@ -238,3 +236,13 @@
     }
   }
 </section>
+
+<generic-confirm-modal
+  destructive
+  [(open)]="confirmingAgentRemoval"
+  [title]="'admin.llm.functions.removeAgentTitle' | t"
+  [message]="'admin.llm.functions.removeAgentBody' | t"
+  [confirmLabel]="'admin.llm.functions.removeAgent' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  (confirmed)="removeAgentModel()"
+/>

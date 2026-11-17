@@ -13809,7 +13809,7 @@
       },
       "domains": {
         "tutor": "Tutor",
-        "agent": "Agent",
+        "agent": "Course agent",
         "personalizedChallenge": "Personalized challenges",
         "evaluator": "Tutor work evaluator",
         "rag": "Material search",
@@ -16578,12 +16578,13 @@
           "description": "Drafts theory questions from the course material. It is set for the whole organization only."
         },
         "AGENT": {
-          "name": "Agent",
-          "description": "Answers when someone mentions @agente in the course chats and forums. Without a model of its own it uses the tutor's."
+          "name": "Course agent",
+          "description": "Responds when mentioned with @agente in course chats and forums.",
+          "unassigned": "No model assigned: the course agent is off"
         },
         "CODE_AGENT": {
           "name": "Code agent",
-          "description": "Assists the student in practical challenges (Assisted and Agent levels), with its own budget. Without an assigned model, the code agent is disabled.",
+          "description": "The student editor assistant for Assisted and Agent levels.",
           "disabled": "The code agent is disabled even though it has a model. Saving changes the models but keeps it disabled.",
           "unassigned": "No model assigned: the code agent is disabled"
         },
@@ -16606,10 +16607,9 @@
         "pendingCalibrationBody": "Until then, the previous evaluator keeps being used.",
         "overrides": "Courses that customize it: {{ count }}",
         "configure": "Configure",
-        "inheritsTutor": "Uses the Tutor's model",
-        "followsTutorCredential": "Tutor's credential",
-        "inheritTutor": "Go back to the Tutor's",
-        "inheritedUnknown": "The Tutor's model is not in the list",
+        "removeAgent": "Remove model",
+        "removeAgentTitle": "Remove the agent model",
+        "removeAgentBody": "The course agent will remain off until a model is assigned.",
         "noModelAssigned": "No model assigned",
         "noBackupAssigned": "No backup",
         "principal": "Principal",
@@ -16815,7 +16815,7 @@
           "candidateSaved": "Candidate saved",
           "candidateBody": "Calibrate it so it starts grading.",
           "coursePendingBody": "It is pending the course calibration.",
-          "agentInherited": "The agent uses the tutor's model again.",
+          "agentRemoved": "The course agent has no model and is off.",
           "candidateDropped": "Candidate dropped",
           "reset": "{{ name }} is back to the organization settings",
           "courseConfigurationFailed": "We couldn't configure the model for this course. Check that the credentials are still valid.",
@@ -16861,8 +16861,6 @@
             "name": "Disabled",
             "description": "Nobody uses it, not even with a personal key."
           },
-          "inherited": "Inherits from the tutor",
-          "inheritedBody": "The agent follows the tutor's mode. To change it, change the tutor's.",
           "current": "Current mode: {{ mode }}"
         },
         "effectiveAt": {
@@ -17145,9 +17143,7 @@
           "model": "Model",
           "credential": "API credential"
         },
-        "agentFollowsTutor": "Uses the Tutor's credential.",
         "modelIdle": "Unused while turned off",
-        "goToTutorCourses": "Change it in Tutor → Courses",
         "summary": {
           "model": "Primary model"
         },
@@ -23784,7 +23780,7 @@
             "body": "Grades the open answers of the students of the course. There is only one per course. If your key fails before grading, the organization AI grades; if it takes too long, that grading is left without AI."
           },
           "agent": {
-            "title": "Agent",
+            "title": "Course agent",
             "body": "Answers when someone writes @agente in the course. It is independent of the tutor key and there is only one per course. If your key fails before answering, the organization AI answers."
           },
           "evaluator": {
@@ -43136,7 +43132,7 @@
           },
           "1": {
             "title": "Assign the model",
-            "body": "Choose one of the models of the providers you loaded. If the Agent has no model of its own, it uses the Tutor's."
+            "body": "Choose a model from the providers you added. The course agent is off when no model is assigned."
           },
           "2": {
             "title": "Propose an evaluator",

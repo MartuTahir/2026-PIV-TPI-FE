@@ -20,7 +20,6 @@ import {
   NavigationEnd,
   NavigationError,
   Router,
-  RouterLink,
 } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, finalize, map, of, tap, type Observable } from 'rxjs';
@@ -93,7 +92,6 @@ export const COURSE_EXCEPTIONS_ID = 'course-exceptions';
   selector: 'app-llm-function-page',
   imports: [
     DatePipe,
-    RouterLink,
     NgTemplateOutlet,
     GenericBadge,
     PageComponent,
@@ -135,7 +133,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   private readonly destroyRef = inject(DestroyRef);
   private readonly breadcrumbs = inject(BreadcrumbService);
   readonly scope = GLOBAL_SCOPE;
-  private readonly policyEditor = viewChild<LlmFunctionPolicyComponent>('policyEditor');
+  readonly policyEditor = viewChild<LlmFunctionPolicyComponent>('policyEditorRef');
   private readonly modelPanel = viewChild(LlmFunctionsPanelComponent);
   private readonly impact = viewChild(FunctionPolicyImpactComponent);
   private readonly exceptionsSection = viewChild('exceptionsSection', { read: ElementRef });
@@ -171,11 +169,9 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   );
   /** The URL the router landed on: the tabs link to this same path, organization prefix included. */
   private readonly currentUrl = signal(this.router.url);
-  /** Only the functions with course overrides have the exceptions section (never the Agent). */
-  readonly hasCourseSection = computed(
-    () =>
-      this.functionKey() !== 'AGENT' &&
-      COURSE_FUNCTIONS.some(item => item.key === this.functionKey()),
+  /** Only functions with course overrides have the exceptions section. */
+  readonly hasCourseSection = computed(() =>
+    COURSE_FUNCTIONS.some(item => item.key === this.functionKey()),
   );
   readonly exceptions = this.models.coursePoliciesResource(
     () => this.functionKey(),
@@ -239,15 +235,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     this.i18n.t(`admin.llm.functions.${this.functionKey()}.name`),
   );
   /** The mode of the organization rule, as the card says it, for the badge next to the title. */
-  readonly headerBadge = computed(() =>
-    this.functionKey() === 'AGENT'
-      ? {
-          tone: 'neutral' as const,
-          text: this.i18n.t('admin.llm.functions.followsTutorCredential'),
-          pendingChip: null,
-        }
-      : this.modeBadgeOf(this.policyOfFunction()),
-  );
+  readonly headerBadge = computed(() => this.modeBadgeOf(this.policyOfFunction()));
   /** Every change of the Configuración tab, model first: the bar and the review list them. */
   readonly changes = computed(() => [
     ...(this.modelPanel()?.modelChanges() ?? []),
@@ -835,7 +823,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     return {
       tone: badge.tone,
       text:
-        summary.mode === 'ORGANIZATION' && !summary.inherits
+        summary.mode === 'ORGANIZATION'
           ? this.i18n.t('admin.llm.functionPage.modes.ORGANIZATION')
           : badge.text,
       pendingChip: badge.pendingChip,

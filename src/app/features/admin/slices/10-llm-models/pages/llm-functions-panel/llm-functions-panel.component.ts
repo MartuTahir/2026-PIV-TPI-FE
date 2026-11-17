@@ -36,6 +36,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
   GenericChatMessage,
   GenericEmptyState,
   GenericPopover,
@@ -183,6 +184,7 @@ interface OpenFunctionChat {
 @Component({
   selector: 'app-llm-functions-panel',
   imports: [
+    GenericConfirmModal,
     CdkDrag,
     CdkDropList,
     ChatModerationCardComponent,
@@ -343,7 +345,7 @@ export class LlmFunctionsPanelComponent {
     'OPEN_ANSWER_GRADER',
     this.reads('OPEN_ANSWER_GRADER'),
   );
-  /** Without a model of its own the Agent uses the Tutor's (`inheritedFrom`). */
+  /** The course agent has its own model assignment. */
   readonly agent = this.models.singleResource('AGENT', this.reads('AGENT'));
   readonly embedding = this.models.singleResource('EMBEDDING', this.reads('EMBEDDING'));
   private readonly singles = (): readonly HttpResourceRef<SingleAssignment | undefined>[] => [
@@ -351,23 +353,10 @@ export class LlmFunctionsPanelComponent {
     this.generator,
     this.embedding,
   ];
-  /** The platform Agent uses the Tutor's model until an admin gives it one. */
-  readonly agentInheritedFrom = computed(() =>
-    this.agent.error() ? null : (this.agent.value()?.inheritedFrom ?? null),
-  );
-  /** The model the Agent uses while it inherits (the Tutor's), readable; empty if unknown. */
-  readonly agentInheritedLabel = computed(() => {
-    if (!this.agentInheritedFrom()) {
-      return '';
-    }
-    const ref = this.refOf(this.agent.value()?.modelDeploymentId ?? null);
-    const choice = this.choices().find(item => item.ref === ref);
-    return choice ? `${choice.providerName} · ${choice.modelId}` : '';
-  });
-  /** The platform Agent has a model of its own: it can go back to the Tutor's. */
   readonly agentHasOwnModel = computed(
-    () => !this.agent.error() && !!this.agent.value() && !this.agentInheritedFrom(),
+    () => !this.agent.error() && !!this.agent.value()?.modelDeploymentId,
   );
+  readonly confirmingAgentRemoval = signal(false);
   readonly activeEvaluator = this.models.activeEvaluatorResource(this.reads('EVALUATOR'));
   /** The calibration target asks `llm.calibrations.read`; without it the card shows no candidate. */
   readonly evaluatorCandidate = this.models.evaluatorCandidateResource(
@@ -804,8 +793,7 @@ export class LlmFunctionsPanelComponent {
       case 'OPEN_ANSWER_GRADER':
         return this.singleDraft(this.openAnswerGrader);
       case 'AGENT':
-        // Inheriting the Tutor's model is not a model of its own: the draft stays empty.
-        return this.agentInheritedFrom() ? EMPTY_DRAFT : this.singleDraft(this.agent);
+        return this.singleDraft(this.agent);
       case 'EMBEDDING':
         return this.singleDraft(this.embedding);
       case 'EVALUATOR': {
@@ -1222,7 +1210,7 @@ export class LlmFunctionsPanelComponent {
     const courseId = this.courseId();
     if (!courseId) {
       if (fn === 'AGENT') {
-        this.inheritAgent();
+        this.confirmingAgentRemoval.set(true);
       }
       return;
     }
@@ -1245,11 +1233,11 @@ export class LlmFunctionsPanelComponent {
       });
   }
 
-  /** "Volver a heredar del Tutor": the platform Agent drops its own model. */
-  private inheritAgent(): void {
+  /** Remove the global course agent model. */
+  removeAgentModel(): void {
     this.setBusy('AGENT', true);
     this.models
-      .inheritAgentFromTutor()
+      .removeAgentModel()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -1257,7 +1245,7 @@ export class LlmFunctionsPanelComponent {
             Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'AGENT')),
           );
           this.setBusy('AGENT', false);
-          this.toast.success(this.i18n.t('admin.llm.functions.toast.agentInherited'));
+          this.toast.success(this.i18n.t('admin.llm.functions.toast.agentRemoved'));
           this.agent.reload();
         },
         error: (failure: unknown) => {

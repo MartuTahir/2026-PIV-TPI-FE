@@ -320,8 +320,8 @@ export const MAX_CHAT_MODERATION_BACKUPS = 1;
 /** `GET /llm/model-assignments/{function}`. */
 export interface SingleAssignment {
   readonly modelDeploymentId: string;
-  /** Only the Agent: `TUTOR` while it has no model of its own and uses the Tutor's. */
-  readonly inheritedFrom?: 'TUTOR' | null;
+  /** Retained by the service for compatibility. */
+  readonly inheritedFrom?: null;
 }
 
 /** An evaluator deployment (`/llm/admin/evaluator-models/**`). */
@@ -610,7 +610,7 @@ export type FallbackCapPeriod = 'MONTH' | 'WEEK' | 'COURSE';
 export const FALLBACK_CAP_PERIODS: readonly FallbackCapPeriod[] = ['MONTH', 'WEEK', 'COURSE'];
 
 /**
- * `GET /llm/function-policies` item. `mode` is null only for the Agent, which inherits the Tutor's.
+ * `GET /llm/function-policies` item.
  * Social moderation has no policy: it is platform-wide and always `ORGANIZATION`.
  */
 export interface FunctionPolicy {

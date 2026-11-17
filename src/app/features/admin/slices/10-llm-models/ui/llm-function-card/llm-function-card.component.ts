@@ -219,12 +219,8 @@ export class LlmFunctionCardComponent {
    * the theory generator). When it is set the card offers a link to it.
    */
   readonly drawerExtra = input<TemplateRef<unknown> | null>(null);
-  /** Platform Agent: `TUTOR` while it has no model of its own and uses the Tutor's. */
-  readonly inheritsFrom = input<'TUTOR' | null>(null);
-  /** Platform Agent with a model of its own: it can go back to the Tutor's. */
-  readonly canInherit = input(false);
-  /** The model it inherits, readable ("Groq · llama-3.3-70b-versatile"), when `inheritsFrom` is set. */
-  readonly inheritedLabel = input('');
+  /** Platform agent with a global model that can be removed. */
+  readonly canRemoveAgentModel = input(false);
   /**
    * The mode policy of this function (ADR-032), read by the panel. The policy section is shown
    * only on the platform variant, to whoever has `manageAiModels`, and once this is set.
@@ -700,14 +696,18 @@ export class LlmFunctionCardComponent {
 
   /** The Code agent without a model is disabled; it never falls back to the Tutor's. */
   readonly unassignedKey = computed(() =>
-    this.key() === 'CODE_AGENT'
-      ? 'admin.llm.functions.CODE_AGENT.unassigned'
-      : 'admin.llm.functions.noModelAssigned',
+    this.key() === 'AGENT'
+      ? 'admin.llm.functions.AGENT.unassigned'
+      : this.key() === 'CODE_AGENT'
+        ? 'admin.llm.functions.CODE_AGENT.unassigned'
+        : 'admin.llm.functions.noModelAssigned',
   );
 
   /** A course card without a model: the Code agent says it is disabled, the rest say none. */
   readonly noCourseModelKey = computed(() =>
-    this.key() === 'CODE_AGENT' ? this.unassignedKey() : 'admin.llm.functions.none',
+    this.key() === 'CODE_AGENT' || this.key() === 'AGENT'
+      ? this.unassignedKey()
+      : 'admin.llm.functions.none',
   );
 
   readonly pickedRef = computed(() => this.draft().principal);
@@ -724,11 +724,7 @@ export class LlmFunctionCardComponent {
   readonly selectValue = computed(() => this.pickedRef() ?? this.inUseRef());
 
   /** Shown only when there is no model to show: it says why, never a bare "pick a model". */
-  readonly selectPlaceholder = computed(() =>
-    this.inheritsFrom()
-      ? `${this.i18n.t('admin.llm.functions.inheritsTutor')} · ${this.activeModelLabel()}`
-      : this.i18n.t('admin.llm.functions.noModelPick'),
-  );
+  readonly selectPlaceholder = computed(() => this.i18n.t('admin.llm.functions.noModelPick'));
 
   readonly activeModelLabel = computed(() => {
     if (this.isCourse()) {
@@ -747,11 +743,6 @@ export class LlmFunctionCardComponent {
     }
     const ref = this.saved().principal;
     if (!ref) {
-      // The Agent without a model of its own is served by the Tutor's.
-      if (this.inheritsFrom()) {
-        // It does inherit: when the Tutor's model is not in the list, say so instead of "none".
-        return this.inheritedLabel() || this.i18n.t('admin.llm.functions.inheritedUnknown');
-      }
       return this.i18n.t(this.unassignedKey());
     }
     const choice = this.choices().find(c => c.ref === ref);

@@ -93,8 +93,7 @@ function localInputValue(date: Date): string {
 /**
  * Mode, fallback, cap, retention hours and history of one AI function policy (ADR-032). It lives
  * in the drawer of the function: the drawer's footer saves it, through `save()`, before the model.
- * Only whoever has `manageAiModels` sees it. The Agent has no policy of its own: it follows the
- * Tutor's.
+ * Only whoever has `manageAiModels` sees it.
  */
 @Component({
   selector: 'app-llm-function-policy',
@@ -166,7 +165,6 @@ export class LlmFunctionPolicyComponent {
   readonly saveDone = output<boolean>();
 
   readonly canManage = computed(() => this.permissions.can('manageAiModels'));
-  readonly isAgent = computed(() => this.fn() === 'AGENT');
   readonly isEmbedding = computed(() => this.fn() === 'EMBEDDING');
   readonly isEvaluator = computed(() => this.fn() === 'EVALUATOR');
   readonly isGenerator = computed(() => this.fn() === 'GENERATOR');
@@ -220,7 +218,7 @@ export class LlmFunctionPolicyComponent {
 
   readonly history = this.models.policyHistoryResource(
     () => this.fn(),
-    () => this.historyOpen() && this.canManage() && !this.isAgent(),
+    () => this.historyOpen() && this.canManage(),
     () => this.courseId(),
   );
 
@@ -234,7 +232,6 @@ export class LlmFunctionPolicyComponent {
   readonly sideLimitsVisible = computed(
     () =>
       this.canManage() &&
-      !this.isAgent() &&
       ((this.fallbackEditable() && this.mode() === 'TEACHER_KEY_ONLY') ||
         (this.holdApplies() && this.mode() !== 'ORGANIZATION')),
   );

@@ -739,14 +739,9 @@ describe('LlmFunctionCardComponent', () => {
     expect(host.querySelector('.model-block h3.block-title')).toBeNull();
   });
 
-  it('anInheritingAgentSaysWhoseModelItUsesInsteadOfAPlaceholder', () => {
-    render('AGENT', { inheritsFrom: 'TUTOR', inheritedLabel: 'Groq · llama-3.3-70b-versatile' });
-    card.drawerOpen.set(true);
-    fixture.detectChanges();
-
-    expect(card.selectPlaceholder()).toBe(
-      'Usa el modelo del Tutor · Groq · llama-3.3-70b-versatile',
-    );
+  it('anAgentWithoutAModelOffersAnEmptySelector', () => {
+    render('AGENT');
+    expect(card.selectPlaceholder()).toBe('Sin modelo asignado: elegí uno…');
   });
 
   it('platformEvaluatorWithoutCandidateSavesAsCandidate', () => {
@@ -806,43 +801,30 @@ describe('LlmFunctionCardComponent', () => {
     expect(resets).toBe(1);
   });
 
-  it('platformAgentWithoutAModelOfItsOwn_saysItUsesTheTutorsAndOffersNoWayBack', () => {
-    const host = render('AGENT', { inheritsFrom: 'TUTOR' });
-
-    expect(text(host)).toContain('Agente');
-    expect(text(host)).toContain('Usa el modelo del Tutor');
-    expect(text(host)).not.toContain('Sin modelo asignado');
-    card.drawerOpen.set(true);
-    fixture.detectChanges();
-    expect(text(host)).not.toContain('Volver a usar el del Tutor');
+  it('platformAgentWithoutAModelSaysItIsOff', () => {
+    const host = render('AGENT');
+    expect(text(host)).toContain('Sin modelo asignado: el agente del curso está apagado');
+    expect(text(host)).not.toContain('Usa el modelo del Tutor');
   });
 
-  it('platformAgentWithoutAModelOfItsOwn_showsTheTutorsModelInTheDrawer', () => {
-    const host = render('AGENT', {
-      inheritsFrom: 'TUTOR',
-      inheritedLabel: 'Groq · llama-3.3-70b-versatile',
-    });
+  it('platformAgentWithoutAModelShowsTheOffStateInTheDrawer', () => {
+    const host = render('AGENT');
     card.drawerOpen.set(true);
     fixture.detectChanges();
-
-    expect(text(host)).toContain('Groq · llama-3.3-70b-versatile');
-    expect(text(host)).not.toContain('Sin modelo asignado');
+    expect(text(host)).toContain('Sin modelo asignado');
   });
 
-  it('platformAgentInheritingAModelNotInTheList_saysItIsUnknownNotThatThereIsNone', () => {
-    const host = render('AGENT', { inheritsFrom: 'TUTOR', inheritedLabel: '' });
+  it('platformAgentWithoutAModelHasNoRemovalAction', () => {
+    const host = render('AGENT');
     card.drawerOpen.set(true);
     fixture.detectChanges();
-
-    expect(text(host)).toContain('Usa el modelo del Tutor');
-    expect(text(host)).toContain('El modelo del Tutor no figura en la lista');
-    expect(text(host)).not.toContain('Sin modelo asignado');
+    expect(text(host)).not.toContain('Quitar modelo');
   });
 
-  it('platformAgentWithAModelOfItsOwn_canGoBackToTheTutorsOne', () => {
+  it('platformAgentWithAModelCanRemoveIt', () => {
     const host = render('AGENT', {
       saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
-      canInherit: true,
+      canRemoveAgentModel: true,
     });
     card.drawerOpen.set(true);
     fixture.detectChanges();
@@ -850,7 +832,7 @@ describe('LlmFunctionCardComponent', () => {
     card.resetRequested.subscribe(() => resets++);
 
     const back = Array.from(host.querySelectorAll('generic-button')).find(button =>
-      button.textContent?.includes('Volver a usar el del Tutor'),
+      button.textContent?.includes('Quitar modelo'),
     );
     (back as HTMLElement)?.click();
 

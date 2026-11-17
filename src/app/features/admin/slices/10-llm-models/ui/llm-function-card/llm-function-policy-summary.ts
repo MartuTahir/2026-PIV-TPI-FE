@@ -11,8 +11,6 @@ export type PolicyTranslate = (key: string, params?: Record<string, string | num
 export interface PolicySummary {
   /** The mode in force; `ORGANIZATION` when the policy has no row of its own. */
   readonly mode: FunctionMode;
-  /** The Agent has no mode of its own: it follows the Tutor's. */
-  readonly inherits: boolean;
   readonly fallback: boolean;
   /** The fallback cap per course and period, or null when there is none. */
   readonly cap: { readonly amount: number; readonly period: FallbackCapPeriod } | null;
@@ -54,7 +52,6 @@ export function summarizePolicy(policy: FunctionPolicy | null): PolicySummary {
   const pendingMode = own?.pendingMode && own.pendingEffectiveAt ? own.pendingMode : null;
   return {
     mode: own?.mode ?? 'ORGANIZATION',
-    inherits: policy !== null && policy.mode === null,
     fallback: own?.fallbackToOrganization ?? true,
     cap:
       hasCap && own?.fallbackCapUsd && own.fallbackCapPeriod
@@ -79,16 +76,6 @@ export function cardBadge(summary: PolicySummary, t: PolicyTranslate): PolicyBad
         date: summary.pending.date,
       })
     : null;
-  if (summary.inherits) {
-    return {
-      tone: 'neutral',
-      icon: 'neutral',
-      text: t('admin.llm.functions.followsTutorCredential'),
-      dimmed: false,
-      pendingChip,
-      quiet: false,
-    };
-  }
   if (summary.mode === 'OFF') {
     return {
       tone: 'neutral',

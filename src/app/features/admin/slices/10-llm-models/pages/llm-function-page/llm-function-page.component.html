@@ -52,35 +52,24 @@
           <h2 class="card-title" id="function-credential-heading">
             {{ 'admin.llm.functionPage.sections.credential' | t }}
           </h2>
-          @if (functionKey() === 'AGENT') {
-            <p class="muted">{{ 'admin.llm.functionPage.agentFollowsTutor' | t }}</p>
-            <a
-              class="settings-link"
-              [routerLink]="[modelsPath(), 'tutor']"
-              fragment="course-exceptions"
-            >
-              {{ 'admin.llm.functionPage.goToTutorCourses' | t }}
-            </a>
-          } @else {
-            <app-llm-function-policy
-              #policyEditor
-              [fn]="functionKey()"
-              [policy]="currentPolicyForEditor()"
-              [organizationServes]="true"
-              layout="side"
-              [deferConfirm]="true"
-              [confirmChange]="confirmFromReview"
-              (policyChanged)="policy.reload()"
-              (saveDone)="onPolicySaveDone($event)"
-            />
-            @if (credentialLimits(); as limits) {
-              <div class="credential-limits">
-                <h3 class="limits-title" id="function-limits-heading">
-                  {{ 'admin.llm.policy.limits.' + policyMode() + '.title' | t }}
-                </h3>
-                <ng-container [ngTemplateOutlet]="limits" />
-              </div>
-            }
+          <app-llm-function-policy
+            #policyEditorRef
+            [fn]="functionKey()"
+            [policy]="currentPolicyForEditor()"
+            [organizationServes]="true"
+            layout="side"
+            [deferConfirm]="true"
+            [confirmChange]="confirmFromReview"
+            (policyChanged)="policy.reload()"
+            (saveDone)="onPolicySaveDone($event)"
+          />
+          @if (credentialLimits(); as limits) {
+            <div class="credential-limits">
+              <h3 class="limits-title" id="function-limits-heading">
+                {{ 'admin.llm.policy.limits.' + policyMode() + '.title' | t }}
+              </h3>
+              <ng-container [ngTemplateOutlet]="limits" />
+            </div>
           }
         </generic-card>
         <generic-card class="editor-card" [class.is-off]="policyMode() === 'OFF'">
