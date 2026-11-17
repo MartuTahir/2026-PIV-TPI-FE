@@ -6,7 +6,7 @@
     [disabled]="!askable()"
     (checkedChange)="checkedChange.emit($event)"
   />
-  @if (own()) {
+  @if (menu().length > 0) {
     <generic-dropdown
       iconOnly
       size="sm"

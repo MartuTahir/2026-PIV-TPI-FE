@@ -22,8 +22,6 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
-  GenericSelect,
-  GenericSelectOption,
   GenericSpinner,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -32,15 +30,14 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { AppTimePipe } from '../../../../../core/format';
 import { AgentSourcesComponent } from '../../../../../shared/ui/agent-sources/agent-sources.component';
 import { AGENT_CHAT_MAX_LENGTH, AgentChatMessage } from '../../../data-access/agent-chat.models';
-import { NotebookConversation } from '../../../data-access/notebook.models';
 import { NotebookFailure } from '../notebook.state';
 
-/** The "conversation" the select stands for when none is picked: the implicit, default one. */
+/** The id that stands for the implicit, default conversation, which the backend does not list. */
 export const DEFAULT_CONVERSATION = '';
 
 /**
- * The chat of the notebook: the conversation selector, the questions left, the log with its
- * citations and the composer. Presentational: the page owns the state and does the asking.
+ * The chat of the notebook: the conversation on screen with its history and actions, the
+ * questions left, the log with its citations and the composer. Presentational: the page owns the state and does the asking.
  */
 @Component({
   selector: 'app-notebook-chat',
@@ -55,7 +52,6 @@ export const DEFAULT_CONVERSATION = '';
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
-    GenericSelect,
     GenericSpinner,
     GenericTextarea,
     RouterLink,
@@ -72,6 +68,8 @@ export class NotebookChatComponent {
   readonly messages = input.required<readonly AgentChatMessage[]>();
   readonly pendingText = input<string | null>(null);
   readonly sending = input(false);
+  /** The question waits the seconds it can be undone in: it was not sent yet. */
+  readonly queued = input(false);
   readonly failure = input<NotebookFailure | null>(null);
   readonly failureDetail = input<string | null>(null);
   readonly canRetry = input(false);
@@ -84,26 +82,32 @@ export class NotebookChatComponent {
   readonly tooManySources = input(false);
   readonly maxOwnSources = input(10);
   readonly creditsLink = input<readonly string[]>([]);
-  readonly conversations = input<readonly NotebookConversation[]>([]);
   /** Id of the conversation on screen; `''` is the default one. */
   readonly conversationId = input(DEFAULT_CONVERSATION);
+  /** Title of the conversation on screen; empty for the default one. */
+  readonly conversationTitle = input('');
+  /** Conversations besides the default one, as the history button counts them. */
+  readonly historyCount = input(0);
+  readonly historyOpen = input(false);
   readonly conversationBusy = input(false);
   readonly conversationFailed = input(false);
   readonly draft = model('');
 
   readonly send = output<void>();
   readonly retry = output<void>();
-  readonly conversationChange = output<string>();
+  /** Takes back the question still waiting to be sent. */
+  readonly undo = output<void>();
+  readonly openHistory = output<void>();
   readonly newConversation = output<void>();
+  readonly renameConversation = output<void>();
   readonly deleteConversation = output<void>();
 
   protected readonly maxLength = AGENT_CHAT_MAX_LENGTH;
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
 
-  protected readonly conversationOptions = computed<GenericSelectOption[]>(() => [
-    { value: DEFAULT_CONVERSATION, label: this.i18n.t('courses.notebook.chat.default') },
-    ...this.conversations().map(item => ({ value: item.id, label: item.title })),
-  ]);
+  protected readonly heading = computed(
+    () => this.conversationTitle() || this.i18n.t('courses.notebook.chat.default'),
+  );
 
   protected readonly canDelete = computed(() => this.conversationId() !== DEFAULT_CONVERSATION);
 
@@ -131,9 +135,5 @@ export class NotebookChatComponent {
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
     event.preventDefault();
     if (this.canSend()) this.send.emit();
-  }
-
-  protected pickConversation(id: string): void {
-    this.conversationChange.emit(id);
   }
 }
