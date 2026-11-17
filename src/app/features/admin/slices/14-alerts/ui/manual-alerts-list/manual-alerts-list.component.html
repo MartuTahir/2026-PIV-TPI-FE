@@ -43,8 +43,10 @@
             <p class="alert-message">{{ row['message'] }}</p>
             <div class="manual-card-meta">
               <generic-badge tone="primary" size="sm">{{ row['course'] }}</generic-badge>
+              <span class="manual-card-stat">{{ row['recipients'] }}</span>
               <span class="manual-card-stat">{{ row['noticesText'] }}</span>
               <span class="manual-card-stat">{{ row['sentAtText'] }}</span>
+              <span class="manual-card-stat">{{ row['author'] }}</span>
             </div>
           </generic-card>
         </li>

@@ -174,8 +174,22 @@ export class KpiDashboardPageComponent {
         header: this.i18n.t('admin.kpiDashboard.kpi.responses.label'),
         sortable: true,
       },
+      {
+        key: 'abstentions',
+        header: this.i18n.t('admin.kpiDashboard.kpi.abstentions.label'),
+        sortable: true,
+      },
       { key: 'nps', header: this.i18n.t('admin.kpiDashboard.kpi.nps.label'), sortable: true },
-      { key: 'actions', header: this.i18n.t('common.actions'), align: 'right' },
+      {
+        key: 'participation',
+        header: this.i18n.t('admin.kpiDashboard.kpi.participation.label'),
+        sortable: true,
+      },
+      {
+        key: 'actions',
+        header: this.i18n.t('admin.alerts.thresholdTable.actions'),
+        align: 'right',
+      },
     ];
   });
 
@@ -196,7 +210,9 @@ export class KpiDashboardPageComponent {
         satisfaction: formatPercent(entry.satisfiedPct),
         detractors: formatPercent(entry.detractorPct),
         responses: entry.responses.toString(),
+        abstentions: formatCount(entry.abstentions),
         nps: formatNps(entry.nps?.score),
+        participation: formatPercent(entry.participation?.ratePct),
         actions: '',
       };
     }),
