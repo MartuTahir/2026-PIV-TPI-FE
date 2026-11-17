@@ -786,9 +786,13 @@ export class CourseNotebookPageComponent {
       .subscribe({
         next: () => this.info.reload(),
         error: (error: unknown) => {
-          if (errorCode(error) === 'LLM_NOTEBOOK_TURN_ALREADY_COMPLETED')
-            this.state.failure.set(null);
+          // The cancel did not take: never claim the question was given back. A turn that already
+          // finished was answered and spent, so its text leaves the box; on any other failure the
+          // history and the questions left tell what really happened.
+          this.state.failure.set(null);
+          if (errorCode(error) === 'LLM_NOTEBOOK_TURN_ALREADY_COMPLETED') this.state.draft.set('');
           this.history.reload();
+          this.info.reload();
         },
       });
   }
