@@ -90,35 +90,38 @@ export type ScannerState =
                 >
                   <p>{{ 'courses.attendance.scanner.closedBody' | t }}</p>
                 </generic-callout>
-              } @else if (cameraSupported) {
+              } @else {
+                <!-- Also without the in-app camera: a pass of another class opened from the camera of the phone. -->
                 @if (notice()) {
                   <generic-callout tone="warning">
                     <p>{{ notice() }}</p>
                   </generic-callout>
                 }
-                <app-attendance-qr-reader
-                  [active]="cameraOn()"
-                  [label]="'courses.attendance.scanner.cameraHint' | t"
-                  (scanned)="onScanned($event)"
-                  (failed)="onCameraFailed($event)"
-                />
-                <p class="hint">{{ 'courses.attendance.scanner.cameraHint' | t }}</p>
-                <generic-button
-                  [variant]="cameraOn() ? 'secondary' : 'primary'"
-                  [block]="true"
-                  (click)="toggleCamera()"
-                >
-                  {{
-                    (cameraOn()
-                      ? 'courses.attendance.scanner.stopCamera'
-                      : 'courses.attendance.scanner.startCamera'
-                    ) | t
-                  }}
-                </generic-button>
-              } @else {
-                <generic-callout tone="info">
-                  <p>{{ 'courses.attendance.scanner.unsupported' | t }}</p>
-                </generic-callout>
+                @if (cameraSupported) {
+                  <app-attendance-qr-reader
+                    [active]="cameraOn()"
+                    [label]="'courses.attendance.scanner.cameraHint' | t"
+                    (scanned)="onScanned($event)"
+                    (failed)="onCameraFailed($event)"
+                  />
+                  <p class="hint">{{ 'courses.attendance.scanner.cameraHint' | t }}</p>
+                  <generic-button
+                    [variant]="cameraOn() ? 'secondary' : 'primary'"
+                    [block]="true"
+                    (click)="toggleCamera()"
+                  >
+                    {{
+                      (cameraOn()
+                        ? 'courses.attendance.scanner.stopCamera'
+                        : 'courses.attendance.scanner.startCamera'
+                      ) | t
+                    }}
+                  </generic-button>
+                } @else {
+                  <generic-callout tone="info">
+                    <p>{{ 'courses.attendance.scanner.unsupported' | t }}</p>
+                  </generic-callout>
+                }
               }
             }
             @case ('registered') {
@@ -283,14 +286,18 @@ export class AttendanceExitScannerPageComponent implements OnInit {
     this.cameraOn.update(on => !on);
   }
 
+  /** A code that is not a pass of this class leaves a notice and the camera keeps reading. */
   protected onScanned(text: string): void {
-    this.cameraOn.set(false);
     const scanned = readScannedPass(text);
     if (!scanned) {
       this.notice.set(this.i18n.t('courses.attendance.scanner.notAPass'));
-      this.cameraOn.set(true);
       return;
     }
+    if (!this.isThisClass(scanned.classId)) {
+      this.notice.set(this.i18n.t('courses.attendance.scanner.otherClass'));
+      return;
+    }
+    this.cameraOn.set(false);
     this.notice.set('');
     this.lookUp(scanned.pass);
   }
@@ -323,13 +330,21 @@ export class AttendanceExitScannerPageComponent implements OnInit {
       });
   }
 
-  /** Back to the camera for the next student. */
+  /** Back to the camera for the next student, with the class read again in case it closed. */
   protected next(): void {
     this.owner.set(undefined);
     this.currentPass = null;
     this.errorMessage.set('');
+    this.notice.set('');
     this.state.set('ready');
     this.cameraOn.set(this.cameraSupported);
+    this.service
+      .currentScanner()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: session => this.session.set(session),
+        error: (error: unknown) => this.fail(error),
+      });
   }
 
   /** Reads the fragment, wipes it from the address bar, then enables the phone or opens the pass. */
@@ -356,13 +371,21 @@ export class AttendanceExitScannerPageComponent implements OnInit {
       .subscribe({
         next: session => {
           this.ready(session);
-          if (fragment?.kind === 'pass') this.lookUp(fragment.pass);
+          if (fragment?.kind !== 'pass') return;
+          if (this.isThisClass(fragment.classId)) this.lookUp(fragment.pass);
+          else this.notice.set(this.i18n.t('courses.attendance.scanner.otherClass'));
         },
         error: (error: unknown) => {
           if (errorCode(error) === 'SCANNER_NOT_ENABLED') this.state.set('notEnabled');
           else this.fail(error);
         },
       });
+  }
+
+  /** The pass says its class; a pass of another class is not even looked up. */
+  private isThisClass(classId: string): boolean {
+    const current = this.session();
+    return !current || current.classId === classId;
   }
 
   private ready(session: AttendanceExitScannerSession): void {
@@ -395,6 +418,10 @@ export class AttendanceExitScannerPageComponent implements OnInit {
       this.session.set(undefined);
       this.state.set('notEnabled');
       return;
+    }
+    if (code === 'CLASS_CLOSED') {
+      // The class closed after the phone opened: the screen says so instead of offering the camera.
+      this.session.update(current => (current ? { ...current, classStatus: 'CLOSED' } : current));
     }
     const own = `courses.attendance.scanner.errors.${code}`;
     this.errorMessage.set(

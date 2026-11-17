@@ -23387,7 +23387,8 @@
           "redeemed": "Left",
           "pendingTitle": "Not through the exit yet ({{ count }})",
           "noPendingTitle": "Nobody is waiting to leave",
-          "noPendingBody": "When a student asks for their pass, they show up here until it is scanned."
+          "noPendingBody": "When a student asks for their pass, they show up here until it is scanned.",
+          "loadError": "The exit could not be refreshed. It is tried again in a few seconds."
         },
         "scanners": {
           "title": "Phones that scan",
@@ -23409,7 +23410,8 @@
           "remove": "Remove",
           "removedToast": "Phone {{ number }} removed",
           "empty": "You have not enabled any phone yet.",
-          "closedNotice": "Reopen the class to enable phones."
+          "closedNotice": "Reopen the class to enable phones.",
+          "loadError": "The phones could not be refreshed. They are tried again in a few seconds."
         },
         "projector": {
           "title": "Scan to see your exit pass",
@@ -23461,7 +23463,8 @@
           "ATTENDANCE_ALREADY_SET": "This student already has another status in the class. The professor can change it from the list.",
           "CLASS_CLOSED": "The class is closed. The professor has to reopen it to continue.",
           "NOT_IN_ROSTER": "The student is no longer enabled in this course."
-        }
+        },
+        "otherClass": "That pass belongs to another class."
       }
     },
     "harbor": {

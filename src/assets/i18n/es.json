@@ -23387,7 +23387,8 @@
           "redeemed": "Salieron",
           "pendingTitle": "Todavía no pasaron por la salida ({{ count }})",
           "noPendingTitle": "Nadie espera para salir",
-          "noPendingBody": "Cuando un alumno pida su pase, aparece acá hasta que lo escaneen."
+          "noPendingBody": "Cuando un alumno pida su pase, aparece acá hasta que lo escaneen.",
+          "loadError": "No pudimos actualizar la salida. Lo volvemos a intentar en unos segundos."
         },
         "scanners": {
           "title": "Celulares para escanear",
@@ -23409,7 +23410,8 @@
           "remove": "Quitar",
           "removedToast": "Celular {{ number }} quitado",
           "empty": "Todavía no habilitaste ningún celular.",
-          "closedNotice": "Reabrí la clase para habilitar celulares."
+          "closedNotice": "Reabrí la clase para habilitar celulares.",
+          "loadError": "No pudimos actualizar los celulares. Lo volvemos a intentar en unos segundos."
         },
         "projector": {
           "title": "Escaneá para ver tu pase de salida",
@@ -23461,7 +23463,8 @@
           "ATTENDANCE_ALREADY_SET": "Este alumno ya tiene otro estado en la clase. El profe lo puede cambiar desde la lista.",
           "CLASS_CLOSED": "La clase está cerrada. El profe tiene que reabrirla para seguir.",
           "NOT_IN_ROSTER": "El alumno ya no está habilitado en este curso."
-        }
+        },
+        "otherClass": "Ese pase es de otra clase."
       }
     },
     "harbor": {

@@ -27,20 +27,18 @@ import { attendanceStudentName } from '../../../data-access/attendance/attendanc
           [tone]="redeemed() > 0 && redeemed() === issued() ? 'success' : 'neutral'"
         />
       </div>
-      @if (pendingNames().length === 0) {
+      @if (pending().length === 0) {
         <generic-empty-state
           [title]="'courses.attendance.exit.progress.noPendingTitle' | t"
           [description]="'courses.attendance.exit.progress.noPendingBody' | t"
         />
       } @else {
         <h4 id="exit-pending-title">
-          {{
-            'courses.attendance.exit.progress.pendingTitle' | t: { count: pendingNames().length }
-          }}
+          {{ 'courses.attendance.exit.progress.pendingTitle' | t: { count: pending().length } }}
         </h4>
         <ul class="pending" aria-labelledby="exit-pending-title">
-          @for (name of pendingNames(); track $index) {
-            <li>{{ name }}</li>
+          @for (student of pending(); track student.studentId) {
+            <li>{{ student.name }}</li>
           }
         </ul>
       }
@@ -81,7 +79,10 @@ export class AttendanceExitProgressComponent {
 
   protected readonly issued = computed(() => this.progress()?.issued ?? 0);
   protected readonly redeemed = computed(() => this.progress()?.redeemed ?? 0);
-  protected readonly pendingNames = computed(() =>
-    (this.progress()?.pending ?? []).map(student => attendanceStudentName(student)),
+  protected readonly pending = computed(() =>
+    (this.progress()?.pending ?? []).map(student => ({
+      studentId: student.studentId,
+      name: attendanceStudentName(student),
+    })),
   );
 }

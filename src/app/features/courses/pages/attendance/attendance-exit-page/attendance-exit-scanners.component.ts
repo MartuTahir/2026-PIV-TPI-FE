@@ -2,16 +2,16 @@ import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   computed,
   effect,
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { switchMap } from 'rxjs';
+import { Subscription, switchMap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -55,6 +55,11 @@ const COUNTDOWN_TICK_MS = 1000;
       <div class="layout">
         <div class="controls">
           <p class="hint">{{ 'courses.attendance.exit.scanners.hint' | t }}</p>
+          @if (loadFailed()) {
+            <generic-callout tone="warning">
+              <p>{{ 'courses.attendance.exit.scanners.loadError' | t }}</p>
+            </generic-callout>
+          }
           @if (!open()) {
             <generic-callout tone="info">
               <p>{{ 'courses.attendance.exit.scanners.closedNotice' | t }}</p>
@@ -264,7 +269,9 @@ export class AttendanceExitScannersComponent {
   protected readonly remainingSeconds = signal(0);
   protected readonly busy = signal(false);
   protected readonly removing = signal<ReadonlySet<string>>(new Set());
-  private isLoading = false;
+  /** The last read of the phones failed; the next tick tries again. */
+  protected readonly loadFailed = signal(false);
+  private loadRequest: Subscription | null = null;
 
   /** Removed phones and codes nobody scanned are not worth a row. */
   protected readonly visibleScanners = computed(() =>
@@ -286,15 +293,22 @@ export class AttendanceExitScannersComponent {
   constructor() {
     pollEvery(() => this.load(), {
       intervalMs: ATTENDANCE_EXIT_POLL_SECONDS * 1000,
-      isBusy: () => this.isLoading,
+      isBusy: () => this.loadRequest !== null,
     });
     effect(() => {
-      // Read the inputs so the list is fetched again for another class.
+      // Another class: its own phones, and no code of the previous one left on screen.
       this.classId();
-      this.load();
+      untracked(() => {
+        this.pairing.set(undefined);
+        this.load();
+      });
     });
-    const tick = setInterval(() => this.updateCountdown(), COUNTDOWN_TICK_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(tick));
+    // The countdown only ticks while a code is on screen.
+    effect(onCleanup => {
+      if (!this.pairing()) return;
+      const tick = setInterval(() => this.updateCountdown(), COUNTDOWN_TICK_MS);
+      onCleanup(() => clearInterval(tick));
+    });
   }
 
   /** Shows a new single-use code for one more phone. */
@@ -350,11 +364,15 @@ export class AttendanceExitScannersComponent {
     });
   }
 
+  /** Reads the phones; a newer read cancels the older one, so a late answer never wins. */
   private load(): void {
-    this.isLoading = true;
-    this.service.scanners(this.classId()).subscribe({
+    const classId = this.classId();
+    this.loadRequest?.unsubscribe();
+    const request = this.service.scanners(classId).subscribe({
       next: scanners => {
-        this.isLoading = false;
+        this.loadRequest = null;
+        if (classId !== this.classId()) return;
+        this.loadFailed.set(false);
         this.scanners.set(scanners);
         // Once a phone scanned the code, the code leaves the screen.
         const shown = this.pairing();
@@ -366,9 +384,12 @@ export class AttendanceExitScannersComponent {
         }
       },
       error: () => {
-        this.isLoading = false;
+        this.loadRequest = null;
+        if (classId === this.classId()) this.loadFailed.set(true);
       },
     });
+    // An answer that already arrived leaves nothing running.
+    this.loadRequest = request.closed ? null : request;
   }
 
   private updateCountdown(): void {

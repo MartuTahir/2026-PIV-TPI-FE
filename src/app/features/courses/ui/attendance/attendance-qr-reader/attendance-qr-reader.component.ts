@@ -14,6 +14,9 @@ import {
 /** Milliseconds between two reads of the camera picture. */
 const READ_EVERY_MS = 250;
 
+/** The same code is not reported again before this many milliseconds, while it stays in sight. */
+const SAME_CODE_QUIET_MS = 2500;
+
 /** A code the browser found in the picture. */
 interface DetectedCode {
   rawValue: string;
@@ -45,8 +48,9 @@ export function qrReaderSupported(view: (Window & typeof globalThis) | null): bo
 
 /**
  * Camera view that reads QR codes with the detector built into the browser, without any extra
- * library. It reads only while `active` is true and reports each code once; the parent turns it
- * on again to read the next one.
+ * library. It reads while `active` is true and keeps reading after each code: the parent turns it
+ * off when a code is the one it wanted. A code that stays in sight is not reported again right
+ * away, so a wrong code gives one notice, not one every read.
  */
 @Component({
   selector: 'app-attendance-qr-reader',
@@ -87,6 +91,10 @@ export class AttendanceQrReaderComponent {
   private stream: MediaStream | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private reading = false;
+  /** Bumped by every start and stop: a start that resolves late knows it is no longer wanted. */
+  private generation = 0;
+  private lastCode = '';
+  private lastCodeAt = 0;
 
   constructor() {
     effect(() => {
@@ -103,26 +111,28 @@ export class AttendanceQrReaderComponent {
       return;
     }
     if (this.stream) return;
+    const generation = ++this.generation;
+    let stream: MediaStream;
     try {
-      this.stream = await view.navigator.mediaDevices.getUserMedia({
+      stream = await view.navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment' },
         audio: false,
       });
     } catch {
-      this.failed.emit('denied');
+      if (generation === this.generation) this.failed.emit('denied');
       return;
     }
-    if (!this.active()) {
-      this.stop();
-      return;
-    }
+    // Turned off, or turned on again, while the browser asked for the camera: this one is stale.
     const video = this.camera()?.nativeElement;
-    if (!video) {
-      this.stop();
+    if (generation !== this.generation || !this.active() || !video) {
+      stream.getTracks().forEach(track => track.stop());
       return;
     }
-    video.srcObject = this.stream;
+    this.stream = stream;
+    this.lastCode = '';
+    video.srcObject = stream;
     await video.play().catch(() => undefined);
+    if (generation !== this.generation) return;
     const Detector = (view as unknown as { BarcodeDetector: CodeDetectorConstructor })
       .BarcodeDetector;
     const detector = new Detector({ formats: ['qr_code'] });
@@ -135,10 +145,7 @@ export class AttendanceQrReaderComponent {
     try {
       const codes = await detector.detect(video);
       const text = codes[0]?.rawValue;
-      if (text && this.active()) {
-        this.stop();
-        this.scanned.emit(text);
-      }
+      if (text && this.active() && this.isNew(text)) this.scanned.emit(text);
     } catch {
       // A picture the detector could not read: the next one is tried.
     } finally {
@@ -146,7 +153,17 @@ export class AttendanceQrReaderComponent {
     }
   }
 
+  /** Whether a code is worth reporting: another one, or the same one after a while. */
+  private isNew(text: string): boolean {
+    const now = Date.now();
+    if (text === this.lastCode && now - this.lastCodeAt < SAME_CODE_QUIET_MS) return false;
+    this.lastCode = text;
+    this.lastCodeAt = now;
+    return true;
+  }
+
   private stop(): void {
+    this.generation++;
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;

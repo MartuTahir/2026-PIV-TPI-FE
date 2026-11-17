@@ -47,12 +47,16 @@ export class AttendanceExitService {
 
   /** Professor: students with a pass, how many already left and who is still inside. */
   progress(classId: string): Observable<AttendanceExitProgress> {
-    return this.http.get<AttendanceExitProgress>(`${this.classUrl(classId)}/exit-passes`);
+    return this.http.get<AttendanceExitProgress>(`${this.classUrl(classId)}/exit-passes`, {
+      context: quiet(),
+    });
   }
 
   /** Professor: phones of the class with their state. */
   scanners(classId: string): Observable<AttendanceExitScanner[]> {
-    return this.http.get<AttendanceExitScanner[]>(`${this.classUrl(classId)}/exit-scanners`);
+    return this.http.get<AttendanceExitScanner[]>(`${this.classUrl(classId)}/exit-scanners`, {
+      context: quiet(),
+    });
   }
 
   /** Professor: a single-use code that enables one more phone. */

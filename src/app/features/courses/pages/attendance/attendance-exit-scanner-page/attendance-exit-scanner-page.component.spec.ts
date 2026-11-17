@@ -132,6 +132,46 @@ describe('AttendanceExitScannerPageComponent', () => {
     expect(passOwner).toHaveBeenCalledWith(PASS);
   });
 
+  it('keeps the camera reading after a code that is not a pass', async () => {
+    await open('');
+    const page = fixture.componentInstance as unknown as {
+      onScanned: (text: string) => void;
+      cameraOn: () => boolean;
+      toggleCamera: () => void;
+    };
+    page.toggleCamera();
+
+    page.onScanned(`https://tpi.example/o/utn/attendance/scanner#c=class-1&k=${CODE}`);
+    fixture.detectChanges();
+
+    expect(page.cameraOn()).toBe(true);
+    expect(text()).toContain('Ese código no es un pase de salida.');
+  });
+
+  it('does not look up a pass of another class', async () => {
+    await open(`#c=class-9&p=${PASS}`);
+
+    expect(passOwner).not.toHaveBeenCalled();
+    expect(text()).toContain('Ese pase es de otra clase.');
+
+    const page = fixture.componentInstance as unknown as { onScanned: (text: string) => void };
+    page.onScanned(`https://tpi.example/o/utn/attendance/scanner#c=class-9&p=${PASS}`);
+    fixture.detectChanges();
+    expect(passOwner).not.toHaveBeenCalled();
+  });
+
+  it('reads the class again before the next student, so a closed class says so', async () => {
+    await open(`#c=class-1&p=${PASS}`);
+    button('Dar presente')!.click();
+    fixture.detectChanges();
+    currentScanner.mockReturnValue(of({ ...session, classStatus: 'CLOSED' }));
+
+    button('Escanear el siguiente')!.click();
+    fixture.detectChanges();
+
+    expect(text()).toContain('La clase está cerrada');
+  });
+
   it('tells the scanner the student already has another status', async () => {
     redeem.mockReturnValue(throwError(() => failure('ATTENDANCE_ALREADY_SET')));
     await open(`#c=class-1&p=${PASS}`);

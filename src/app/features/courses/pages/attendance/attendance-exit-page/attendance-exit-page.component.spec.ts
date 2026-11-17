@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { GenericQrCode } from '@2026-p4-fe/ui';
@@ -32,6 +32,8 @@ function detail(status: 'OPEN' | 'CLOSED'): AttendanceClassDetail {
 
 describe('AttendanceExitPageComponent', () => {
   let fixture: ComponentFixture<AttendanceExitPageComponent>;
+  /** Whether the reads of the progress and of the phones fail, as with the backend down. */
+  let readsFail = false;
   const closeClass = vi.fn<(id: string) => Observable<AttendanceClass>>(() =>
     of({ ...detail('CLOSED') }),
   );
@@ -68,8 +70,12 @@ describe('AttendanceExitPageComponent', () => {
         {
           provide: AttendanceExitService,
           useValue: {
-            progress: vi.fn(() => of({ issued: 4, redeemed: 1, pending: [] })),
-            scanners: vi.fn(() => of([])),
+            progress: vi.fn(() =>
+              readsFail
+                ? throwError(() => new Error('down'))
+                : of({ issued: 4, redeemed: 1, pending: [] }),
+            ),
+            scanners: vi.fn(() => (readsFail ? throwError(() => new Error('down')) : of([]))),
             enableScanner: vi.fn(),
             pairScanner: vi.fn(),
             revokeScanner: vi.fn(),
@@ -102,7 +108,10 @@ describe('AttendanceExitPageComponent', () => {
     fixture.detectChanges();
   }
 
-  beforeEach(() => closeClass.mockClear());
+  beforeEach(() => {
+    closeClass.mockClear();
+    readsFail = false;
+  });
 
   afterEach(() => fixture?.destroy());
 
@@ -112,6 +121,15 @@ describe('AttendanceExitPageComponent', () => {
     expect(text()).toContain('2026-11-17 · Teoría');
     expect(text()).toContain('Salida');
     expect(text()).toContain('Celulares para escanear');
+  });
+
+  it('says once on the panel that it could not refresh, instead of a toast per read', async () => {
+    readsFail = true;
+
+    await render();
+
+    expect(text()).toContain('No pudimos actualizar la salida.');
+    expect(text()).toContain('No pudimos actualizar los celulares.');
   });
 
   it('shows only the student code on the projector, never the code of the phones', async () => {

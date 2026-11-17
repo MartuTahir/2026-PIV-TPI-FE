@@ -10,9 +10,12 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
+import { Subscription } from 'rxjs';
+
 import {
   GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericConfirmModal,
   GenericEmptyState,
   GenericSkeleton,
@@ -50,6 +53,7 @@ import { AttendanceExitScannersComponent } from './attendance-exit-scanners.comp
     RouterLink,
     GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
     GenericSkeleton,
@@ -111,6 +115,11 @@ import { AttendanceExitScannersComponent } from './attendance-exit-scanners.comp
             role="tabpanel"
             [attr.aria-label]="'courses.attendance.exit.tabPanel' | t"
           >
+            @if (progressFailed()) {
+              <generic-callout tone="warning">
+                <p>{{ 'courses.attendance.exit.progress.loadError' | t }}</p>
+              </generic-callout>
+            }
             <app-attendance-exit-progress [progress]="progress()" />
             @if (canWrite()) {
               <p class="manual-hint">{{ 'courses.attendance.exit.manualHint' | t }}</p>
@@ -211,7 +220,9 @@ export class AttendanceExitPageComponent {
   protected readonly isChangingStatus = signal(false);
   protected readonly closeConfirmOpen = signal(false);
   protected readonly progress = signal<AttendanceExitProgress | undefined>(undefined);
-  private isLoadingProgress = false;
+  /** The last read of the progress failed; the next tick tries again. */
+  protected readonly progressFailed = signal(false);
+  private progressRequest: Subscription | null = null;
 
   /** Status of the class: the loaded one, then whatever the professor changed it to. */
   private readonly classStatus = linkedSignal<AttendanceClassStatus>(
@@ -248,11 +259,14 @@ export class AttendanceExitPageComponent {
   ]);
 
   constructor() {
+    // Only an open class moves: a closed one is read once, when it closes or the page opens.
     pollEvery(() => this.loadProgress(), {
       intervalMs: ATTENDANCE_EXIT_POLL_SECONDS * 1000,
-      isBusy: () => this.isLoadingProgress,
+      isBusy: () => this.progressRequest !== null || !this.isOpen(),
     });
     effect(() => {
+      // Another class, or the same one closed or reopened: read it again right away.
+      this.isOpen();
       if (this.classId()) this.loadProgress();
     });
   }
@@ -290,18 +304,25 @@ export class AttendanceExitPageComponent {
     });
   }
 
+  /** Reads the progress; a newer read cancels the older one, so a late answer never wins. */
   private loadProgress(): void {
     const classId = this.classId();
+    this.progressRequest?.unsubscribe();
+    this.progressRequest = null;
     if (!classId) return;
-    this.isLoadingProgress = true;
-    this.exitService.progress(classId).subscribe({
+    const request = this.exitService.progress(classId).subscribe({
       next: progress => {
-        this.isLoadingProgress = false;
+        this.progressRequest = null;
+        if (classId !== this.classId()) return;
+        this.progressFailed.set(false);
         this.progress.set(progress);
       },
       error: () => {
-        this.isLoadingProgress = false;
+        this.progressRequest = null;
+        if (classId === this.classId()) this.progressFailed.set(true);
       },
     });
+    // An answer that already arrived leaves nothing running.
+    this.progressRequest = request.closed ? null : request;
   }
 }

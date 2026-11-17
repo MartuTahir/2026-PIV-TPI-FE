@@ -14,6 +14,14 @@ export type AbsenceThresholdType = 'COUNT' | 'PERCENT';
  */
 export type AttendanceMethod = 'MANUAL' | 'QR' | 'QR_EXIT';
 
+/**
+ * Whether a class of this method gathers its marks while it is open (QR and exit QR): until it
+ * closes nobody is absent from it, so it does not count yet. Same rule as Courses.
+ */
+export function collectsMarksWhileOpen(method: AttendanceMethod): boolean {
+  return method === 'QR' || method === 'QR_EXIT';
+}
+
 /** Whether a class is open. */
 export type AttendanceClassStatus = 'OPEN' | 'CLOSED';
 
