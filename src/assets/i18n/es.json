@@ -1950,6 +1950,12 @@
       "whatIsEvaluated": "Qué se evalúa",
       "howToScoreMore": "Cómo sumar más puntaje",
       "noEvidence": "La corrección no informó detalles para esta evaluación.",
+      "reason": {
+        "WEIGHT_ZERO": "Esta evaluación no suma al puntaje: la rúbrica le dio peso 0.",
+        "PARSE_FAILURE": "No pudimos leer el código entregado para analizarlo, por eso no hay puntaje en esta evaluación.",
+        "STATIC_ANALYSIS_UNAVAILABLE": "El análisis automático no estuvo disponible para esta entrega.",
+        "NO_STATIC_ANALYZER": "Este lenguaje no tiene análisis automático, por eso esta evaluación no aplica."
+      },
       "xpExact": "XP de cada fila antes de aplicar ajustes y el boost del ítem.",
       "showMore": "Ver {{ count }} más",
       "lines": {
@@ -1961,7 +1967,10 @@
         "suiteNotApproved": "no aprobada",
         "avgTime": "Tiempo de ejecución promedio: {{ value }} ms.",
         "avgRam": "Memoria promedio: {{ value }}.",
-        "timeouts": "{{ count }} casos agotaron el tiempo."
+        "timeouts": "{{ count }} casos agotaron el tiempo.",
+        "complexityMetrics": "Complejidad ciclomática (promedio por función): {{ cyclomatic }} · Anidamiento máximo: {{ nesting }}.",
+        "complexityClean": "Sin hallazgos de complejidad.",
+        "styleClean": "Sin problemas en los controles de estilo."
       },
       "components": {
         "title": "Componentes",

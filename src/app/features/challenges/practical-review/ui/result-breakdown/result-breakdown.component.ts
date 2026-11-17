@@ -128,6 +128,8 @@ interface RowView {
   readonly facts: GenericDataItem[];
   readonly graderText: string | null;
   readonly graderHelp: string | null;
+  /** Why the row has no usable score, in the reader's language; null when the back gave no reason. */
+  readonly reasonText: string | null;
 }
 
 /**
@@ -469,6 +471,7 @@ export class ResultBreakdownComponent {
       facts: this.factsOf(row, name),
       graderText,
       graderHelp: row.grader ? this.t(`grader.${row.grader}Help`) : null,
+      reasonText: row.reason ? this.t(`reason.${row.reason}`) : null,
     };
   }
 
@@ -526,6 +529,21 @@ export class ResultBreakdownComponent {
     if (row.timedOutCount !== null && row.timedOutCount > 0) {
       add('timeouts', this.t('lines.timeouts', { count: whole(row.timedOutCount) }));
     }
+    const cyclomatic = row.cyclomaticComplexity ?? null;
+    const nesting = row.maxNestingDepth ?? null;
+    if (cyclomatic !== null && nesting !== null) {
+      add(
+        'complexity',
+        this.t('lines.complexityMetrics', {
+          cyclomatic: whole(cyclomatic),
+          nesting: whole(nesting),
+        }),
+      );
+    }
+    // Zero is a measurement: clean code is told apart from a dimension that was not measured.
+    if (row.issueCount === 0 && row.dimension === 'COMPLEXITY')
+      add('clean', this.t('lines.complexityClean'));
+    if (row.issueCount === 0 && row.dimension === 'STYLE') add('clean', this.t('lines.styleClean'));
     row.summaries.forEach((summary, index) => add(`summary-${index}`, summary));
     row.findings.forEach((item, index) => {
       const severity = (item.severity ?? 'INFO').toUpperCase() as FeedbackSeverity;
