@@ -194,6 +194,7 @@ import {
   evaluationExcludesBackend,
 } from '../../data-access/bug-fix-frontend-scope';
 import { fitSampleToComposition } from '../../data-access/bug-fix-graded-frontend-sample';
+import { mergeSampleGitignores } from '../../data-access/sample-gitignore-merge';
 import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
 import {
   REFACTORING_BASELINE_DELAY_MS,
@@ -5334,6 +5335,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (kind === 'bugFixing' && this.frontendKind()) {
       files = fitSampleToComposition(this.draftFiles(), files);
     }
+    // The sample ignore rules join the draft ones instead of replacing them (node_modules/ next to Java).
+    files = mergeSampleGitignores(this.draftFiles(), files);
     const samplePaths = new Set(files.map(file => file.path));
     const frontendFiles = this.frontendKind()
       ? this.draftFiles().filter(
