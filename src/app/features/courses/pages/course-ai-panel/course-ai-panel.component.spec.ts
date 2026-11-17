@@ -300,6 +300,15 @@ describe('CourseAiPanelComponent', () => {
     expect(changed).toBe(1);
   });
 
+  it('reloads function status after activating, replacing and deactivating a key', () => {
+    render();
+    panel.pick('agent', 'k1|llama-3.3-70b-versatile');
+    panel.activate('agent', OPTIONS);
+    panel.activate('agent', { ...OPTIONS, replace: true });
+    panel.deactivate('agent');
+    expect(aiFunctions.reload).toHaveBeenCalledTimes(3);
+  });
+
   it('neverTurnsOnAgainAModelTheUseNoLongerAdmits', () => {
     render(
       [MY_KEY],

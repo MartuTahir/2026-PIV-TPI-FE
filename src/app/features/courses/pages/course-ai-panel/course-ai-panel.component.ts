@@ -464,6 +464,7 @@ export class CourseAiPanelComponent {
             this.i18n.t(`courses.aiSettings.personal.uses.${use}.title`),
           );
           this.activations.reload();
+          this.aiFunctions.reload();
           this.cards.reload();
           this.reloadEstimateOf(use);
           this.changed.emit();
@@ -492,6 +493,7 @@ export class CourseAiPanelComponent {
             this.i18n.t(`courses.aiSettings.personal.uses.${use}.title`),
           );
           this.activations.reload();
+          this.aiFunctions.reload();
           this.reloadEstimateOf(use);
           this.changed.emit();
         },
