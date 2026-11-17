@@ -1809,6 +1809,7 @@
         "activeMany": "{{ count }} activos",
         "itemName": "Elixir de Sabiduría",
         "itemDetail": "Boost de XP · x{{ multiplier }}",
+        "itemDetailCapped": "Boost de XP · x{{ multiplier }}. No sumó XP: ya alcanzaste el XP máximo del desafío. El ítem se consumió igual.",
         "dailyName": "Racha diaria",
         "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "challengeName": "Racha de desafíos",

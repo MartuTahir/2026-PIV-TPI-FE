@@ -69,17 +69,19 @@ export function experienceForRow(
   return entry ? entry.xpAwarded : null;
 }
 
-/** Builds the positive boost views from backend modifiers. */
+/** Builds the boost views from backend modifiers; zero-XP item boosts are shown only when passed. */
 export function buildOutcomeBoosts(
   experienceBreakdown: MotorExperienceBreakdown | null,
   i18n: I18nPort,
   regional: RegionalFormatService,
+  passed = false,
 ): readonly OutcomeBoostView[] {
   const modifiers = experienceBreakdown?.modifiers ?? [];
   const views: OutcomeBoostView[] = [];
   const itemBoosts = modifiers.filter(
     (modifier): modifier is Extract<ExperienceModifier, { type: 'ITEM_XP_BOOST' }> =>
-      modifier.type === 'ITEM_XP_BOOST' && modifier.bonusXp > 0,
+      modifier.type === 'ITEM_XP_BOOST' &&
+      (modifier.bonusXp > 0 || (passed && modifier.bonusXp === 0)),
   );
   itemBoosts.forEach((item, index) => {
     views.push({
@@ -88,7 +90,7 @@ export function buildOutcomeBoosts(
       icon: 'xp-boost',
       tier: Math.max(1, Math.min(3, Math.round(item.multiplier))),
       name: t(i18n, 'boosts.itemName'),
-      detail: t(i18n, 'boosts.itemDetail', {
+      detail: t(i18n, item.bonusXp > 0 ? 'boosts.itemDetail' : 'boosts.itemDetailCapped', {
         multiplier: regional.number(item.multiplier, '1.0-2'),
       }),
       xp: item.bonusXp,
@@ -202,7 +204,7 @@ export function buildOutcomeXpBar(params: {
   const visibleRows = (breakdown?.rows ?? []).filter(
     row => row.state !== 'notApplicable' && row.weight !== 0,
   );
-  const boosts = buildOutcomeBoosts(experienceBreakdown, i18n, regional);
+  const boosts = buildOutcomeBoosts(experienceBreakdown, i18n, regional, passed);
   const modifiers = experienceBreakdown?.modifiers ?? [];
   const otherModifiers = modifiers.filter(modifier => {
     if (modifier.type === 'ITEM_XP_BOOST' && modifier.bonusXp > 0) return false;

@@ -786,4 +786,36 @@ describe('ResultOutcomeComponent', () => {
     expect(coinsBoostText).toContain('Boost de monedas');
     expect(coinsBoostText).toContain('+1.340 monedas');
   });
+
+  it('shows a zero-effect ITEM_XP_BOOST on PASSED with consumed detail, no +0 XP badge, and counts it as active', () => {
+    const fixture = render({
+      experience: 267,
+      maxExperience: 267,
+      experienceBreakdown: {
+        totalAwarded: 267,
+        rows: [
+          { rowId: 'dimension-CORRECTNESS', xpAwarded: 200 },
+          { rowId: 'dimension-STYLE', xpAwarded: 67 },
+        ],
+        modifiers: [{ type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 6.7, bonusXp: 0 }],
+      },
+    });
+    const component = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(component.exactBarMatch()).toBe(true);
+    expect(component.segments().filter(segment => segment.striped)).toHaveLength(0);
+    expect(component.boostsSummary()).toBe('1 activo');
+    expect(component.boostSubtotal()).toBeNull();
+    expect(component.rewardFormula()).toBe('267 XP de criterios = 267 XP');
+
+    const item = host.querySelector('.boost-list li.boost');
+    expect(item?.textContent).toContain('Elixir de Sabiduría');
+    expect(item?.textContent).toContain('x6,7');
+    expect(item?.textContent).toContain(
+      'No sumó XP: ya alcanzaste el XP máximo del desafío. El ítem se consumió igual.',
+    );
+    expect(item?.querySelector('.boost-rewards')).toBeNull();
+    expect(item?.textContent).not.toContain('+0 XP');
+  });
 });

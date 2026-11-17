@@ -1809,6 +1809,7 @@
         "activeMany": "{{ count }} active",
         "itemName": "Elixir of Wisdom",
         "itemDetail": "XP boost · x{{ multiplier }}",
+        "itemDetailCapped": "XP boost · x{{ multiplier }}. Added no XP: you already reached the challenge's max XP. The item was still consumed.",
         "dailyName": "Daily streak",
         "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "challengeName": "Challenge streak",

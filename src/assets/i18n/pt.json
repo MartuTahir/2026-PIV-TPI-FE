@@ -1809,6 +1809,7 @@
         "activeMany": "{{ count }} ativos",
         "itemName": "Elixir da Sabedoria",
         "itemDetail": "Boost de XP · x{{ multiplier }}",
+        "itemDetailCapped": "Boost de XP · x{{ multiplier }}. Não somou XP: você já alcançou o XP máximo do desafio. O item foi consumido mesmo assim.",
         "dailyName": "Sequência diária",
         "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "challengeName": "Sequência de desafios",

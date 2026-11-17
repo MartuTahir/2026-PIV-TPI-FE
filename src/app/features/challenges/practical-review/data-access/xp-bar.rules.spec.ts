@@ -262,4 +262,33 @@ describe('buildOutcomeXpBar', () => {
     expect(model.segments).toEqual([]);
     expect(model.discrepancy).toContain('250 XP');
   });
+
+  it('lists a zero-effect ITEM_XP_BOOST on PASSED without a bar segment and keeps 267/267 exact', () => {
+    const { i18n, regional } = setup();
+    const model = buildOutcomeXpBar({
+      breakdown,
+      verdict: 'PASSED',
+      experience: 267,
+      experienceBreakdown: {
+        totalAwarded: 267,
+        rows: [{ rowId: 'dimension-CORRECTNESS', xpAwarded: 267 }],
+        modifiers: [{ type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 6.7, bonusXp: 0 }],
+      },
+      maxExperience: 267,
+      i18n,
+      regional,
+    });
+
+    expect(model.exactBarMatch).toBe(true);
+    expect(model.discrepancy).toBeNull();
+    expect(model.fillPercent).toBe(100);
+    expect(model.segments).toHaveLength(1);
+    expect(model.segments[0].striped).toBe(false);
+    expect(model.groups).toEqual([{ key: 'criteria', label: 'Criterios', xp: 267, xpText: '267' }]);
+    expect(model.boosts).toHaveLength(1);
+    expect(model.boosts[0].xp).toBe(0);
+    expect(model.boosts[0].detail).toContain(
+      'No sumó XP: ya alcanzaste el XP máximo del desafío. El ítem se consumió igual.',
+    );
+  });
 });
