@@ -10,6 +10,12 @@
   margin-left: auto;
 }
 
+.inbox {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+}
+
 .account {
   position: relative;
 }
