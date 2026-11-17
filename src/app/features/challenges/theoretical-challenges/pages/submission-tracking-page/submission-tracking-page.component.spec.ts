@@ -605,6 +605,26 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(component.batchCount()).toBe(0);
   });
 
+  it('desmarca a un alumno con dos intentos al destildar cualquiera de sus filas', () => {
+    response.set({
+      ...threeStudents(),
+      attempts: [
+        ...data.attempts,
+        { ...data.attempts[0], attemptId: 'a2', attemptNumber: 2, status: 'SUBMITTED' },
+      ],
+    });
+    const fixture = render();
+    const component = fixture.componentInstance;
+
+    component.selectTableRows(['a1']);
+    expect(component.batchCount()).toBe(1);
+    expect(component.selectedRowKeys()).toEqual(['a1', 'a2']);
+
+    component.selectTableRows(['a2']);
+    expect(component.batchCount()).toBe(0);
+    expect(component.selectedRowKeys()).toEqual([]);
+  });
+
   it('cuenta los alumnos del lote que ya tienen una reapertura, para avisar que se reemplaza', () => {
     reopenList.mockImplementation(() =>
       of<StudentException[]>([
