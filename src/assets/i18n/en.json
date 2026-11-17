@@ -40297,7 +40297,11 @@
       "badge": "Annulled",
       "reasonLabel": "Reason",
       "attemptTitle": "Attempt annulled",
-      "attempt": "The professor annulled this attempt for integrity reasons."
+      "attempt": "The professor annulled this attempt for integrity reasons.",
+      "rectifyTitle": "Rectify the grade of an annulled attempt?",
+      "rectifyMessage": "This attempt is annulled for integrity reasons. Rectifying the grade lifts the annulment.",
+      "rectifyConfirm": "Rectify",
+      "rectifyCancel": "Cancel"
     },
     "loading": "Loading the delivery...",
     "loadErrorTitle": "We could not open the delivery",
