@@ -184,7 +184,7 @@ function blackjackGroups(
       w.fact('allowDouble', w.yesNo(config.allowDouble)),
       w.fact('allowSplit', w.yesNo(config.allowSplit)),
       w.fact('allowInsurance', w.yesNo(config.allowInsurance)),
-      w.fact('dealerHitsSoft17', w.yesNo(config.dealerHitsSoft17)),
+      w.fact('dealerHitsSoft17', w.yesNo(config.dealerHitsSoft_17)),
     ]),
     w.group('times', [
       w.fact('bettingWindow', w.duration(config.bettingWindowSeconds)),

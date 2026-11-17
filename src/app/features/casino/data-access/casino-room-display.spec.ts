@@ -42,7 +42,7 @@ const BLACKJACK: CasinoRoom = {
     allowDouble: true,
     allowSplit: false,
     allowInsurance: false,
-    dealerHitsSoft17: true,
+    dealerHitsSoft_17: true,
     decks: 6,
     bettingWindowSeconds: 15,
   },

@@ -37,7 +37,8 @@ export interface BlackjackConfig {
   readonly allowDouble: boolean;
   readonly allowSplit: boolean;
   readonly allowInsurance: boolean;
-  readonly dealerHitsSoft17: boolean;
+  /** `dealer_hits_soft_17` as the case converter leaves it: it only joins a letter to `_`. */
+  readonly dealerHitsSoft_17: boolean;
   readonly decks: number;
   readonly bettingWindowSeconds: number;
 }
@@ -64,6 +65,8 @@ interface CasinoRoomBase {
   readonly idleTimeoutSeconds?: number | null;
   /** Staff view only (`/casino/manage/rooms`). */
   readonly status?: CasinoRoomStatus;
+  /** Staff view only: what an edit sends back (optimistic lock). */
+  readonly version?: number;
   /** Student view only (`/casino/rooms`): whether the schedule lets it be played now. */
   readonly openNow?: boolean;
 }
@@ -99,4 +102,49 @@ export interface CasinoSummary {
   readonly netIssuance: number;
   readonly sessionCount: number;
   readonly roundCount: number;
+}
+
+export type CasinoGameConfig = RouletteConfig | BlackjackConfig | TrucoConfig;
+
+export type CasinoTemplateDifficulty = 'EASY' | 'MEDIUM' | 'HARD';
+
+/** Base values of a room of one game (`/casino/manage/templates?game=`). */
+export interface CasinoRoomTemplate {
+  readonly template: CasinoTemplateDifficulty;
+  readonly game: CasinoGame;
+  readonly name: string;
+  readonly sessionsPerDay: number;
+  readonly turnTimeoutSeconds: number;
+  readonly idleTimeoutSeconds: number;
+  readonly config: CasinoGameConfig;
+}
+
+/** What a create and an edit both send (`CasinoRoomCreateDto`, `CasinoRoomUpdateDto`). */
+export interface CasinoRoomWrite {
+  readonly name: string;
+  /** `HH:mm`; both null means always open. */
+  readonly opensAt: string | null;
+  readonly closesAt: string | null;
+  readonly sessionsPerDay: number;
+  readonly turnTimeoutSeconds: number;
+  readonly idleTimeoutSeconds: number;
+  readonly config: CasinoGameConfig;
+}
+
+export interface CasinoRoomCreate extends CasinoRoomWrite {
+  readonly game: CasinoGame;
+  readonly template: CasinoTemplateDifficulty;
+}
+
+export interface CasinoRoomUpdate extends CasinoRoomWrite {
+  /** The version read before editing; a stale one answers 409 `casino-version-conflict`. */
+  readonly version: number;
+}
+
+/** Complete PUT of the bank (`CasinoCourseConfigDto`); a cap left out means no cap. */
+export interface CasinoBankConfig {
+  readonly bankBudget: number;
+  readonly refillPeriod: CasinoRefillPeriod;
+  readonly maxNetWinDay?: number;
+  readonly maxNetWinWeek?: number;
 }

@@ -197,4 +197,147 @@ describe('CasinoService', () => {
     expect(isBankNotConfigured(failed(409))).toBe(true);
     expect(isBankNotConfigured(failed(403))).toBe(false);
   });
+
+  it('reads the templates of a game from the staff route', async () => {
+    const templates = inContext(() =>
+      service.templates(
+        () => 'COURSE_1',
+        () => 'TRUCO',
+      ),
+    );
+    TestBed.tick();
+
+    http.expectOne(`${BASE}/manage/templates?game=TRUCO`).flush([
+      {
+        template: 'EASY',
+        game: 'TRUCO',
+        name: 'Truco fácil',
+        sessions_per_day: 3,
+        turn_timeout_seconds: 30,
+        idle_timeout_seconds: 600,
+        config: { mode: 'ONE_VS_ONE', points: 15, with_flor: false, stake: 10 },
+      },
+    ]);
+    await settle();
+
+    expect(templates.value()?.[0]).toMatchObject({
+      template: 'EASY',
+      sessionsPerDay: 3,
+      config: { mode: 'ONE_VS_ONE', withFlor: false },
+    });
+  });
+
+  it('creates a roulette room in snake_case, keeping the bet type keys, quietly', () => {
+    service
+      .createRoom('COURSE_1', {
+        game: 'ROULETTE',
+        template: 'EASY',
+        name: 'Ruleta del viernes',
+        opensAt: '18:00',
+        closesAt: '23:00',
+        sessionsPerDay: 3,
+        turnTimeoutSeconds: 60,
+        idleTimeoutSeconds: 600,
+        config: {
+          minBuyIn: 10,
+          maxBuyIn: 100,
+          maxCashOut: 300,
+          minBet: 1,
+          maxBetPerSpin: 10,
+          maxBetByType: { STRAIGHT: 5 },
+          payoutByType: { STRAIGHT: 35, RED: 1 },
+        },
+      })
+      .subscribe();
+
+    const request = http.expectOne(`${BASE}/manage/rooms`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(request.request.body).toEqual({
+      game: 'ROULETTE',
+      template: 'EASY',
+      name: 'Ruleta del viernes',
+      opens_at: '18:00',
+      closes_at: '23:00',
+      sessions_per_day: 3,
+      turn_timeout_seconds: 60,
+      idle_timeout_seconds: 600,
+      config: {
+        min_buy_in: 10,
+        max_buy_in: 100,
+        max_cash_out: 300,
+        min_bet: 1,
+        max_bet_per_spin: 10,
+        max_bet_by_type: { STRAIGHT: 5 },
+        payout_by_type: { STRAIGHT: 35, RED: 1 },
+      },
+    });
+    request.flush({ room_id: 7, game: 'ROULETTE', name: 'Ruleta del viernes', status: 'DRAFT' });
+  });
+
+  it('edits a blackjack room with its version and the exact dealer_hits_soft_17 key', () => {
+    service
+      .updateRoom('COURSE_1', 9, {
+        name: 'Blackjack',
+        opensAt: null,
+        closesAt: null,
+        sessionsPerDay: 2,
+        turnTimeoutSeconds: 30,
+        idleTimeoutSeconds: 600,
+        version: 4,
+        config: {
+          minBuyIn: 20,
+          maxBuyIn: 300,
+          maxCashOut: 600,
+          minBet: 5,
+          maxBet: 30,
+          seats: 5,
+          blackjackPayout: 'THREE_TO_TWO',
+          allowDouble: true,
+          allowSplit: true,
+          allowInsurance: false,
+          dealerHitsSoft_17: true,
+          decks: 6,
+          bettingWindowSeconds: 15,
+        },
+      })
+      .subscribe();
+
+    const request = http.expectOne(`${BASE}/manage/rooms/9`);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toMatchObject({
+      opens_at: null,
+      closes_at: null,
+      version: 4,
+      config: { dealer_hits_soft_17: true, blackjack_payout: 'THREE_TO_TWO', max_bet: 30 },
+    });
+    request.flush({});
+  });
+
+  it('publishes, pauses and deletes a room', () => {
+    service.publishRoom('COURSE_1', 9).subscribe();
+    service.pauseRoom('COURSE_1', 9).subscribe();
+    service.deleteRoom('COURSE_1', 9).subscribe();
+
+    expect(http.expectOne(`${BASE}/manage/rooms/9/publish`).request.method).toBe('POST');
+    expect(http.expectOne(`${BASE}/manage/rooms/9/pause`).request.method).toBe('POST');
+    const removal = http.expectOne(`${BASE}/manage/rooms/9`);
+    expect(removal.request.method).toBe('DELETE');
+    expect(removal.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('sets the bank up without the caps left empty and tops it up', () => {
+    service.configureBank('COURSE_1', { bankBudget: 5000, refillPeriod: 'WEEK' }).subscribe();
+    service.topUpBank('COURSE_1', 500).subscribe();
+
+    const config = http.expectOne(`${BASE}/manage/bank`);
+    expect(config.request.method).toBe('PUT');
+    expect(JSON.parse(JSON.stringify(config.request.body))).toEqual({
+      bank_budget: 5000,
+      refill_period: 'WEEK',
+    });
+    const topUp = http.expectOne(`${BASE}/manage/bank/top-ups`);
+    expect(topUp.request.method).toBe('POST');
+    expect(topUp.request.body).toEqual({ amount: 500 });
+  });
 });

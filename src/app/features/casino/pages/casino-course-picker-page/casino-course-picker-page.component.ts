@@ -51,7 +51,7 @@ import { CasinoLoadErrorComponent } from '../../ui/casino-load-error/casino-load
           <ul class="grid" [attr.aria-label]="'casino.picker.region' | t">
             @for (course of list; track course.id) {
               <li>
-                <generic-card [fill]="true">
+                <generic-card [fill]="true" [stack]="true">
                   <div class="course">
                     <generic-title [level]="2">{{ course.name }}</generic-title>
                     <a

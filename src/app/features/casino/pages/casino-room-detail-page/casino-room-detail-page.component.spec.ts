@@ -1,8 +1,8 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { Router, provideRouter } from '@angular/router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
@@ -122,5 +122,104 @@ describe('CasinoRoomDetailPageComponent', () => {
     expect(host.querySelector('[role="alert"] a')?.getAttribute('href')).toBe(
       '/game-rooms/COURSE_1',
     );
+  });
+
+  function room(status: string): object {
+    return {
+      room_id: 9,
+      game: 'TRUCO',
+      name: 'Truco',
+      status,
+      version: 2,
+      config: { mode: 'ONE_VS_ONE', points: 15, with_flor: false, stake: 10 },
+    };
+  }
+
+  function press(text: string): void {
+    Array.from(document.querySelectorAll('button'))
+      .find(button => button.textContent.trim() === text)
+      ?.click();
+  }
+
+  it('shows a student no action', async () => {
+    const host = mount(false);
+
+    http.expectOne(`${BASE}/rooms/9`).flush({ ...room('PUBLISHED'), status: undefined });
+    await settle();
+
+    const text = host.textContent ?? '';
+    expect(text).not.toContain('Editar');
+    expect(text).not.toContain('Publicar');
+    expect(text).not.toContain('Eliminar');
+  });
+
+  it('lets the staff edit and publish a draft, and tells why the publish failed', async () => {
+    const host = mount(true);
+
+    http.expectOne(`${BASE}/manage/rooms/9`).flush(room('DRAFT'));
+    await settle();
+
+    const edit = Array.from(host.querySelectorAll('a')).find(link =>
+      link.textContent.includes('Editar'),
+    );
+    expect(edit?.getAttribute('href')).toBe('/game-rooms/COURSE_1/rooms/9/edit');
+    expect(host.textContent).not.toContain('Pausar');
+
+    press('Publicar');
+    const publish = http.expectOne(`${BASE}/manage/rooms/9/publish`);
+    expect(publish.request.method).toBe('POST');
+    publish.flush(
+      { type: 'https://tpi/problems/casino-bank-insufficient', status: 409 },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle();
+    expect(host.textContent).toContain('La banca del curso no cubre el pago máximo de esta sala');
+
+    press('Publicar');
+    http.expectOne(`${BASE}/manage/rooms/9/publish`).flush(room('PUBLISHED'));
+    TestBed.tick();
+    http.expectOne(`${BASE}/manage/rooms/9`).flush(room('PUBLISHED'));
+    await settle();
+
+    const text = host.textContent ?? '';
+    expect(text).toContain('Publicada');
+    expect(text).toContain('Pausar');
+    // A published room is paused before it can be deleted.
+    expect(text).not.toContain('Eliminar');
+    expect(text).not.toContain('La banca del curso no cubre');
+  });
+
+  it('pauses a published room', async () => {
+    mount(true);
+    http.expectOne(`${BASE}/manage/rooms/9`).flush(room('PUBLISHED'));
+    await settle();
+
+    press('Pausar');
+    http.expectOne(`${BASE}/manage/rooms/9/pause`).flush(room('PAUSED'));
+    TestBed.tick();
+    http.expectOne(`${BASE}/manage/rooms/9`).flush(room('PAUSED'));
+    await settle();
+
+    expect(document.body.textContent).toContain('Pausada');
+  });
+
+  it('deletes a paused room only after the confirmation, then goes back to the list', async () => {
+    mount(true);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    http.expectOne(`${BASE}/manage/rooms/9`).flush(room('PAUSED'));
+    await settle();
+
+    press('Eliminar');
+    await settle();
+    http.expectNone(request => request.method === 'DELETE');
+    expect(document.body.textContent).toContain('¿Eliminar la sala «Truco»?');
+
+    press('Eliminar sala');
+    const removal = http.expectOne(`${BASE}/manage/rooms/9`);
+    expect(removal.request.method).toBe('DELETE');
+    removal.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+
+    expect(navigate).toHaveBeenCalledWith('/game-rooms/COURSE_1');
   });
 });

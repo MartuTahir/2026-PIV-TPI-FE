@@ -42828,7 +42828,9 @@
       "notFoundDescription": "Puede que la hayan pausado o dado de baja. Volvé a la lista de salas.",
       "genericTitle": "No pudimos cargar la Sala de Juegos",
       "genericDescription": "Revisá tu conexión e intentá de nuevo.",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "unavailableTitle": "El casino no está disponible en este curso",
+      "unavailableDescription": "Puede que el curso todavía no tenga el casino habilitado. Probá de nuevo más tarde."
     },
     "bank": {
       "title": "Banca del curso",
@@ -42844,7 +42846,28 @@
       "maxNetWinWeek": "Ganancia máxima por alumno por semana",
       "missingTitle": "Este curso todavía no tiene banca",
       "missingDescription": "Sin una banca configurada no se puede publicar ninguna sala ni aceptar apuestas.",
-      "loadFailed": "No pudimos cargar la banca. Intentá de nuevo."
+      "loadFailed": "No pudimos cargar la banca. Intentá de nuevo.",
+      "configure": "Configurar banca",
+      "topUp": "Recargar",
+      "configTitle": "Configurar la banca",
+      "configSubtitle": "Presupuesto, recarga automática y topes de ganancia por alumno.",
+      "topUpTitle": "Recargar la banca",
+      "topUpSubtitle": "Suma monedas al saldo, aunque supere el presupuesto.",
+      "budgetHint": "Al crear la banca, el saldo arranca en este valor.",
+      "capHint": "Vacío: sin tope.",
+      "topUpAmount": "Monedas a sumar",
+      "save": "Guardar banca",
+      "topUpConfirm": "Recargar banca",
+      "saving": "Guardando…",
+      "cancel": "Cancelar",
+      "close": "Cerrar",
+      "saved": "Banca configurada",
+      "toppedUp": "Banca recargada",
+      "errors": {
+        "required": "Completá este campo.",
+        "integer": "Ingresá un número entero, sin decimales.",
+        "min": "Tiene que ser 1 o más."
+      }
     },
     "summary": {
       "title": "Resumen del casino",
@@ -42941,6 +42964,100 @@
       "percent": "{{ n }} %",
       "payout": "Paga {{ n }} a 1",
       "payoutWithCap": "Paga {{ n }} a 1, hasta {{ max }} por giro"
+    },
+    "errors": {
+      "versionConflict": "Otra persona cambió la sala mientras la editabas. Lo que escribiste sigue acá: recargá la sala para tomar su última versión y guardá de nuevo.",
+      "bankInsufficient": "La banca del curso no cubre el pago máximo de esta sala. Recargá la banca o bajá la apuesta máxima.",
+      "bankNotConfigured": "El curso todavía no tiene banca. Configurala en la lista de salas antes de publicar.",
+      "stateConflict": "La sala no admite esa acción en su estado actual. Recargá la página para ver cómo está.",
+      "roomNotFound": "La sala ya no existe. Volvé a la lista de salas.",
+      "gameNotAvailable": "Ese juego todavía no está disponible.",
+      "invalidField": "Revisá «{{ field }}»: el valor no es válido.",
+      "invalid": "Hay valores que no son válidos. Revisá el formulario.",
+      "forbidden": "No tenés permiso para hacer esto en este curso.",
+      "generic": "No pudimos completar la acción. Intentá de nuevo."
+    },
+    "actions": {
+      "create": "Crear sala",
+      "edit": "Editar",
+      "publish": "Publicar",
+      "pause": "Pausar",
+      "delete": "Eliminar",
+      "working": "Un momento…",
+      "deleteTitle": "¿Eliminar la sala «{{ name }}»?",
+      "deleteMessage": "La sala deja de estar disponible y no se puede recuperar.",
+      "deleteConfirm": "Eliminar sala",
+      "cancel": "Cancelar",
+      "published": "Sala publicada",
+      "paused": "Sala pausada",
+      "deleted": "Sala eliminada",
+      "created": "Sala creada como borrador",
+      "saved": "Cambios guardados"
+    },
+    "form": {
+      "createTitle": "Nueva sala",
+      "editTitle": "Editar sala",
+      "createSubtitle": "Elegí el juego y una plantilla, y ajustá lo que quieras. La sala queda en borrador hasta que la publiques.",
+      "editSubtitle": "Los cambios no afectan a las sesiones que ya están abiertas.",
+      "loading": "Cargando el formulario",
+      "game": "Juego",
+      "template": "Plantilla",
+      "templateHint": "Cambiar el juego o la plantilla reemplaza los valores del formulario.",
+      "difficulty": {
+        "easy": "Fácil",
+        "medium": "Media",
+        "hard": "Difícil"
+      },
+      "name": "Nombre de la sala",
+      "opensAt": "Abre a las",
+      "closesAt": "Cierra a las",
+      "scheduleHint": "Dejá los dos horarios vacíos para que esté abierta todo el día.",
+      "hour": "Hora",
+      "minute": "Minutos",
+      "unit": {
+        "coins": "monedas",
+        "chips": "fichas",
+        "seconds": "segundos",
+        "percent": "%"
+      },
+      "hint": {
+        "seats": "De 1 a 5.",
+        "decks": "De 1 a 8.",
+        "bettingWindow": "De 5 a 120 segundos.",
+        "commission": "De 0 a 50 %.",
+        "waitSeconds": "De 30 a 3600 segundos.",
+        "disconnectTolerance": "De 30 a 600 segundos.",
+        "stake": "Es también la entrada de cada jugador."
+      },
+      "flor": {
+        "label": "Flor",
+        "yes": "Con flor",
+        "no": "Sin flor"
+      },
+      "betTypes": {
+        "hint": "Dejá el pago vacío para no ofrecer ese tipo de apuesta. El máximo es opcional.",
+        "payoutOf": "{{ type }}: paga (a 1)",
+        "maxBetOf": "{{ type }}: máximo por giro"
+      },
+      "save": "Guardar cambios",
+      "create": "Crear sala",
+      "saving": "Guardando…",
+      "cancel": "Cancelar",
+      "reload": "Recargar la sala",
+      "errors": {
+        "required": "Completá este campo.",
+        "blank": "Completá este campo.",
+        "maxLength": "Usá hasta 150 caracteres.",
+        "integer": "Ingresá un número entero, sin decimales.",
+        "min": "Tiene que ser 1 o más.",
+        "range": "Está fuera del rango permitido.",
+        "belowMin": "No puede ser menor que el mínimo.",
+        "belowBuyIn": "No puede ser menor que la entrada máxima.",
+        "pair": "Completá la apertura y el cierre, o dejá los dos vacíos.",
+        "noTypes": "Habilitá al menos un tipo de apuesta: poné su pago.",
+        "typeCap": "Tiene que estar entre la apuesta mínima y la máxima por giro."
+      },
+      "clearSchedule": "Quitar horario"
     }
   }
 }

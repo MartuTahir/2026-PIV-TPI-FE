@@ -42828,7 +42828,9 @@
       "notFoundDescription": "It may have been paused or removed. Go back to the list of rooms.",
       "genericTitle": "We could not load the Game Room",
       "genericDescription": "Check your connection and try again.",
-      "retry": "Retry"
+      "retry": "Retry",
+      "unavailableTitle": "The casino is not available in this course",
+      "unavailableDescription": "The course may not have the casino enabled yet. Try again later."
     },
     "bank": {
       "title": "Course bank",
@@ -42844,7 +42846,28 @@
       "maxNetWinWeek": "Maximum win per student per week",
       "missingTitle": "This course has no bank yet",
       "missingDescription": "Without a bank no room can be published and no bet can be taken.",
-      "loadFailed": "We could not load the bank. Try again."
+      "loadFailed": "We could not load the bank. Try again.",
+      "configure": "Set up bank",
+      "topUp": "Top up",
+      "configTitle": "Set up the bank",
+      "configSubtitle": "Budget, automatic refill and win caps per student.",
+      "topUpTitle": "Top up the bank",
+      "topUpSubtitle": "Adds coins to the balance, even above the budget.",
+      "budgetHint": "When the bank is created, the balance starts at this value.",
+      "capHint": "Empty: no cap.",
+      "topUpAmount": "Coins to add",
+      "save": "Save bank",
+      "topUpConfirm": "Top up bank",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "saved": "Bank set up",
+      "toppedUp": "Bank topped up",
+      "errors": {
+        "required": "Fill in this field.",
+        "integer": "Enter a whole number, without decimals.",
+        "min": "It must be 1 or more."
+      }
     },
     "summary": {
       "title": "Casino summary",
@@ -42941,6 +42964,100 @@
       "percent": "{{ n }}%",
       "payout": "Pays {{ n }} to 1",
       "payoutWithCap": "Pays {{ n }} to 1, up to {{ max }} per spin"
+    },
+    "errors": {
+      "versionConflict": "Someone else changed the room while you were editing it. What you typed is still here: reload the room to take its latest version and save again.",
+      "bankInsufficient": "The course bank does not cover the maximum payout of this room. Top up the bank or lower the maximum bet.",
+      "bankNotConfigured": "The course has no bank yet. Set it up on the rooms list before publishing.",
+      "stateConflict": "The room does not allow that action in its current status. Reload the page to see where it stands.",
+      "roomNotFound": "The room no longer exists. Go back to the rooms list.",
+      "gameNotAvailable": "That game is not available yet.",
+      "invalidField": "Check \"{{ field }}\": the value is not valid.",
+      "invalid": "Some values are not valid. Check the form.",
+      "forbidden": "You are not allowed to do this in this course.",
+      "generic": "We could not complete the action. Try again."
+    },
+    "actions": {
+      "create": "Create room",
+      "edit": "Edit",
+      "publish": "Publish",
+      "pause": "Pause",
+      "delete": "Delete",
+      "working": "One moment…",
+      "deleteTitle": "Delete the room \"{{ name }}\"?",
+      "deleteMessage": "The room stops being available and cannot be recovered.",
+      "deleteConfirm": "Delete room",
+      "cancel": "Cancel",
+      "published": "Room published",
+      "paused": "Room paused",
+      "deleted": "Room deleted",
+      "created": "Room created as a draft",
+      "saved": "Changes saved"
+    },
+    "form": {
+      "createTitle": "New room",
+      "editTitle": "Edit room",
+      "createSubtitle": "Pick the game and a template, then adjust anything you want. The room stays a draft until you publish it.",
+      "editSubtitle": "Changes do not affect the sessions that are already open.",
+      "loading": "Loading the form",
+      "game": "Game",
+      "template": "Template",
+      "templateHint": "Changing the game or the template replaces the values of the form.",
+      "difficulty": {
+        "easy": "Easy",
+        "medium": "Medium",
+        "hard": "Hard"
+      },
+      "name": "Room name",
+      "opensAt": "Opens at",
+      "closesAt": "Closes at",
+      "scheduleHint": "Leave both times empty to keep it open all day.",
+      "hour": "Hour",
+      "minute": "Minutes",
+      "unit": {
+        "coins": "coins",
+        "chips": "chips",
+        "seconds": "seconds",
+        "percent": "%"
+      },
+      "hint": {
+        "seats": "From 1 to 5.",
+        "decks": "From 1 to 8.",
+        "bettingWindow": "From 5 to 120 seconds.",
+        "commission": "From 0 to 50%.",
+        "waitSeconds": "From 30 to 3600 seconds.",
+        "disconnectTolerance": "From 30 to 600 seconds.",
+        "stake": "It is also the buy-in of each player."
+      },
+      "flor": {
+        "label": "Flor",
+        "yes": "With flor",
+        "no": "Without flor"
+      },
+      "betTypes": {
+        "hint": "Leave the payout empty to not offer that bet type. The maximum is optional.",
+        "payoutOf": "{{ type }}: pays (to 1)",
+        "maxBetOf": "{{ type }}: maximum per spin"
+      },
+      "save": "Save changes",
+      "create": "Create room",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "reload": "Reload the room",
+      "errors": {
+        "required": "Fill in this field.",
+        "blank": "Fill in this field.",
+        "maxLength": "Use up to 150 characters.",
+        "integer": "Enter a whole number, without decimals.",
+        "min": "It must be 1 or more.",
+        "range": "It is outside the allowed range.",
+        "belowMin": "It cannot be lower than the minimum.",
+        "belowBuyIn": "It cannot be lower than the maximum buy-in.",
+        "pair": "Fill in both the opening and the closing, or leave both empty.",
+        "noTypes": "Enable at least one bet type: set its payout.",
+        "typeCap": "It must be between the minimum bet and the maximum per spin."
+      },
+      "clearSchedule": "Remove schedule"
     }
   }
 }

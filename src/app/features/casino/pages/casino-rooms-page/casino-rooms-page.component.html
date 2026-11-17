@@ -7,14 +7,21 @@
     "
     backLink="/game-rooms"
     [backLabel]="'casino.rooms.back' | t"
-  />
+  >
+    @if (staff() && !denied()) {
+      <a actions genericButton variant="primary" size="sm" [routerLink]="newRoomLink()">
+        {{ 'casino.actions.create' | t }}
+      </a>
+    }
+  </generic-page-header>
 
-  @if (denied(); as failure) {
-    <!-- A course the person may not open: nothing of it is shown, the bank included. -->
+  @if (denied(); as kind) {
+    <!-- A course the person may not open, or one without a casino: nothing of it is shown. -->
     <app-casino-load-error
-      [error]="failure"
+      [as]="kind"
       backLink="/game-rooms"
       [backLabel]="'casino.rooms.back' | t"
+      (retry)="reloadRooms()"
     />
   } @else {
     @if (staff()) {
@@ -26,12 +33,24 @@
             </generic-title>
             @if (bank()) {
               <generic-data-list [items]="bankFacts()" />
+              <div class="actions">
+                <generic-button variant="secondary" size="sm" (click)="openBank('config')">
+                  {{ 'casino.bank.configure' | t }}
+                </generic-button>
+                <generic-button variant="secondary" size="sm" (click)="openBank('topUp')">
+                  {{ 'casino.bank.topUp' | t }}
+                </generic-button>
+              </div>
             } @else if (bankMissing()) {
               <generic-empty-state
                 appearance="plain"
                 [title]="'casino.bank.missingTitle' | t"
                 [description]="'casino.bank.missingDescription' | t"
-              />
+              >
+                <generic-button action variant="primary" size="sm" (click)="openBank('config')">
+                  {{ 'casino.bank.configure' | t }}
+                </generic-button>
+              </generic-empty-state>
             } @else if (bankError()) {
               <generic-callout tone="danger">
                 {{ 'casino.bank.loadFailed' | t }}
@@ -53,7 +72,7 @@
               {{ 'casino.summary.title' | t }}
             </generic-title>
             @if (summary()) {
-              <p class="hint">{{ 'casino.summary.hint' | t }}</p>
+              <generic-text [muted]="true">{{ 'casino.summary.hint' | t }}</generic-text>
               <generic-data-list [items]="summaryFacts()" />
             } @else if (summaryError()) {
               <generic-callout tone="danger">
@@ -89,7 +108,13 @@
                 : 'casino.rooms.emptyStudentDescription'
               ) | t
             "
-          />
+          >
+            @if (staff()) {
+              <a action genericButton variant="primary" size="sm" [routerLink]="newRoomLink()">
+                {{ 'casino.actions.create' | t }}
+              </a>
+            }
+          </generic-empty-state>
         } @else {
           <ul
             class="grid"
@@ -145,3 +170,15 @@
     </section>
   }
 </section>
+
+@if (staff()) {
+  <app-casino-bank-drawer
+    [(open)]="bankOpen"
+    [mode]="bankMode()"
+    [bank]="bank()"
+    [saving]="bankSaving()"
+    [error]="bankSaveError()"
+    (configured)="configureBank($event)"
+    (toppedUp)="topUpBank($event)"
+  />
+}

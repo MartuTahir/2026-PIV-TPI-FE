@@ -202,4 +202,104 @@ describe('CasinoRoomsPageComponent', () => {
     await settle();
     expect(host.textContent).toContain('No hay salas publicadas');
   });
+
+  it('says the casino is not available when the rooms list answers 404', async () => {
+    const host = mount(false);
+
+    http.expectOne(ROOMS).flush({}, { status: 404, statusText: 'Not Found' });
+    await settle();
+
+    const text = host.textContent ?? '';
+    expect(text).toContain('El casino no está disponible en este curso');
+    expect(text).not.toContain('No encontramos esta sala');
+    expect(text).toContain('Reintentar');
+  });
+
+  it('shows a student no action at all', async () => {
+    const host = mount(false);
+
+    http.expectOne(ROOMS).flush(page([]));
+    await settle();
+
+    const text = host.textContent ?? '';
+    expect(text).not.toContain('Crear sala');
+    expect(text).not.toContain('Configurar banca');
+    expect(host.querySelector('app-casino-bank-drawer')).toBeNull();
+  });
+
+  it('lets the staff start a room, set the bank up and top it up', async () => {
+    const host = mount(true);
+    const bank = {
+      bank_budget: 5000,
+      bank_balance: 4000,
+      bank_reserved: 0,
+      bank_available: 4000,
+      refill_period: 'COHORT',
+      max_net_win_day: 200,
+    };
+    const press = (text: string): void =>
+      Array.from(document.querySelectorAll('button'))
+        .find(button => button.textContent.trim() === text)
+        ?.click();
+    const field = (label: string): HTMLInputElement => {
+      const input = Array.from(document.querySelectorAll('generic-input'))
+        .find(item => item.querySelector('label')?.textContent.includes(label))
+        ?.querySelector('input');
+      if (!input) throw new Error('No field labelled ' + label);
+      return input;
+    };
+    const send = async (): Promise<void> => {
+      document
+        .querySelector('app-casino-bank-drawer form, generic-drawer form, form.body')
+        ?.dispatchEvent(new Event('submit', { cancelable: true }));
+      await settle();
+    };
+
+    http.expectOne(MANAGE_ROOMS).flush(page([]));
+    http.expectOne(`${BASE}/manage/bank`).flush(bank);
+    http.expectOne(`${BASE}/manage/summary`).flush({});
+    await settle();
+
+    const create = Array.from(host.querySelectorAll('a')).find(link =>
+      link.textContent.includes('Crear sala'),
+    );
+    expect(create?.getAttribute('href')).toBe('/game-rooms/COURSE_1/rooms/new');
+
+    press('Configurar banca');
+    await settle();
+    expect(field('Presupuesto').value).toBe('5000');
+    field('Presupuesto').value = '8000';
+    field('Presupuesto').dispatchEvent(new Event('input'));
+    await send();
+
+    const config = http.expectOne(`${BASE}/manage/bank`);
+    expect(config.request.method).toBe('PUT');
+    expect(JSON.parse(JSON.stringify(config.request.body))).toEqual({
+      bank_budget: 8000,
+      refill_period: 'COHORT',
+      max_net_win_day: 200,
+    });
+    config.flush({ ...bank, bank_budget: 8000 });
+    TestBed.tick();
+    http.expectOne(`${BASE}/manage/bank`).flush({ ...bank, bank_budget: 8000 });
+    await settle();
+
+    press('Recargar');
+    await settle();
+    await send();
+    // An empty amount never leaves the drawer.
+    http.expectNone(`${BASE}/manage/bank/top-ups`);
+    field('Monedas a sumar').value = '500';
+    field('Monedas a sumar').dispatchEvent(new Event('input'));
+    await send();
+
+    const topUp = http.expectOne(`${BASE}/manage/bank/top-ups`);
+    expect(topUp.request.body).toEqual({ amount: 500 });
+    topUp.flush(
+      { type: 'casino-bank-not-configured', status: 409 },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle();
+    expect(document.body.textContent).toContain('El curso todavía no tiene banca');
+  });
 });

@@ -7,9 +7,13 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { Observable } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericDataList,
@@ -17,6 +21,7 @@ import {
   GenericPageHeader,
   GenericPagination,
   GenericSkeleton,
+  GenericText,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -26,16 +31,30 @@ import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, SpringPagedModel } from '../../../../core/pagination';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { casinoErrorText } from '../../data-access/casino-errors';
 import { RoomFact, coinAmount } from '../../data-access/casino-room-display';
-import { CasinoRefillPeriod, CasinoRoom } from '../../data-access/casino.models';
+import {
+  CasinoBank,
+  CasinoBankConfig,
+  CasinoRefillPeriod,
+  CasinoRoom,
+} from '../../data-access/casino.models';
 import {
   CasinoService,
   casinoErrorKind,
   isBankNotConfigured,
 } from '../../data-access/casino.service';
-import { CasinoLoadErrorComponent } from '../../ui/casino-load-error/casino-load-error.component';
+import {
+  CasinoBankDrawerComponent,
+  CasinoBankDrawerMode,
+} from '../../ui/casino-bank-drawer/casino-bank-drawer.component';
+import {
+  CasinoLoadErrorComponent,
+  CasinoLoadErrorKind,
+} from '../../ui/casino-load-error/casino-load-error.component';
 import { CasinoRoomCardComponent } from '../../ui/casino-room-card/casino-room-card.component';
 
 type RoomsPage = SpringPagedModel<CasinoRoom>;
@@ -47,16 +66,18 @@ const REFILL_TEXT: Record<CasinoRefillPeriod, string> = {
 
 /**
  * The game rooms of one course. The staff (whoever manages the course market) reads every room in
- * any status, plus the bank and the totals of the casino; a student reads the published rooms.
- * Read-only: creating, publishing and playing are other screens.
+ * any status, plus the bank and the totals of the casino, sets the bank up, tops it up and starts a
+ * new room; a student reads the published rooms and sees no action.
  */
 @Component({
   selector: 'app-casino-rooms-page',
   imports: [
     AnnouncePaginationDirective,
+    CasinoBankDrawerComponent,
     CasinoLoadErrorComponent,
     CasinoRoomCardComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericDataList,
@@ -64,7 +85,9 @@ const REFILL_TEXT: Record<CasinoRefillPeriod, string> = {
     GenericPageHeader,
     GenericPagination,
     GenericSkeleton,
+    GenericText,
     GenericTitle,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './casino-rooms-page.component.html',
@@ -75,6 +98,7 @@ export class CasinoRoomsPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly casino = inject(CasinoService);
   private readonly permissions = inject(PermissionsService);
+  private readonly toast = inject(ToastService);
 
   /** Route param. */
   readonly courseId = input.required<string>();
@@ -104,11 +128,25 @@ export class CasinoRoomsPageComponent {
   });
   protected readonly loading = computed(() => this.roomsResource.isLoading());
   protected readonly roomsError = computed(() => this.roomsResource.error());
-  /** The rooms error when it is final for the whole course: no access, or no such course. */
-  protected readonly denied = computed(() => {
+  /**
+   * What to say when the rooms error is final for the whole course: no access, or a 404, which on
+   * the list means the course has no casino (the backend may not have it yet), never a lost room.
+   */
+  protected readonly denied = computed((): CasinoLoadErrorKind | undefined => {
     const error = this.roomsError();
-    return error && casinoErrorKind(error) !== 'generic' ? error : undefined;
+    const kind = error ? casinoErrorKind(error) : 'generic';
+    if (kind === 'generic') return undefined;
+    return kind === 'notFound' ? 'unavailable' : kind;
   });
+
+  protected readonly newRoomLink = computed(
+    () => `/game-rooms/${encodeURIComponent(this.courseId())}/rooms/new`,
+  );
+
+  protected readonly bankOpen = signal(false);
+  protected readonly bankMode = signal<CasinoBankDrawerMode>('config');
+  protected readonly bankSaving = signal(false);
+  protected readonly bankSaveError = signal('');
 
   protected readonly courseName = computed(() => {
     const cohort = this.cohorts.value()?.content.find(item => item.id === this.courseId());
@@ -171,6 +209,38 @@ export class CasinoRoomsPageComponent {
 
   protected reloadSummary(): void {
     this.summaryResource.reload();
+  }
+
+  protected openBank(mode: CasinoBankDrawerMode): void {
+    this.bankMode.set(mode);
+    this.bankSaveError.set('');
+    this.bankOpen.set(true);
+  }
+
+  protected configureBank(config: CasinoBankConfig): void {
+    this.saveBank(this.casino.configureBank(this.courseId(), config), 'casino.bank.saved');
+  }
+
+  protected topUpBank(amount: number): void {
+    this.saveBank(this.casino.topUpBank(this.courseId(), amount), 'casino.bank.toppedUp');
+  }
+
+  private saveBank(request: Observable<CasinoBank>, doneKey: string): void {
+    if (this.bankSaving()) return;
+    this.bankSaving.set(true);
+    this.bankSaveError.set('');
+    request.subscribe({
+      next: () => {
+        this.bankSaving.set(false);
+        this.bankOpen.set(false);
+        this.toast.success(this.i18n.t(doneKey));
+        this.bankResource.reload();
+      },
+      error: (failure: unknown) => {
+        this.bankSaving.set(false);
+        this.bankSaveError.set(casinoErrorText(this.i18n, failure));
+      },
+    });
   }
 
   /** The course for the staff-only reads; a student never asks for the bank or the totals. */

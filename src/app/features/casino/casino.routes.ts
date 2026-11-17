@@ -1,8 +1,8 @@
 import { Routes } from '@angular/router';
 
 /**
- * Game Room (`/game-rooms`): the course picker, then the rooms of the picked course and the detail
- * of one. Open to every signed-in role: the pages ask the staff or the student routes of
+ * Game Room (`/game-rooms`): the course picker, then the rooms of the picked course, the detail
+ * of one and, for the staff, the form that creates or edits one. Open to every signed-in role: the pages ask the staff or the student routes of
  * tpi-market by capability, and the backend refuses a course the person does not belong to.
  */
 export const CASINO_ROUTES: Routes = [
@@ -19,6 +19,20 @@ export const CASINO_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/casino-rooms-page/casino-rooms-page.component').then(
         m => m.CasinoRoomsPageComponent,
+      ),
+  },
+  {
+    path: ':courseId/rooms/new',
+    loadComponent: () =>
+      import('./pages/casino-room-form-page/casino-room-form-page.component').then(
+        m => m.CasinoRoomFormPageComponent,
+      ),
+  },
+  {
+    path: ':courseId/rooms/:roomId/edit',
+    loadComponent: () =>
+      import('./pages/casino-room-form-page/casino-room-form-page.component').then(
+        m => m.CasinoRoomFormPageComponent,
       ),
   },
   {
