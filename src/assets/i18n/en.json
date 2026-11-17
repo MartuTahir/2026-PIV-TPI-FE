@@ -41493,9 +41493,6 @@
       "ai": "AI use",
       "aiOff": "No AI",
       "existingRules": "It keeps the rules the challenge already has: grade, attempts that do not consume lives, time and rewards.",
-      "editChallenge": "Edit challenge",
-      "editRules": "Edit rules",
-      "editNode": "Edit node",
       "statThreshold": "Pass",
       "statXp": "XP",
       "from": "From",
@@ -41518,18 +41515,60 @@
       "livesRecoverOne": "Gives back {{ count }} life",
       "livesRecoverMany": "Gives back {{ count }} lives",
       "contentLabel": "Content",
-      "editContent": "Edit content",
       "content": {
-        "configured": "Configured · {{ count }} questions · {{ total }} pts",
-        "configuredDraw": "Configured · each student gets {{ draw }} of {{ count }} questions · {{ total }} pts",
-        "invalid": "Unfinished: check the points of the questions",
-        "empty": "Not configured: it has no questions yet",
-        "generated": "Generated in the practical editor",
-        "unsaved": "Generated, its content is not saved in the editor yet",
-        "notGenerated": "Not generated yet"
+        "configured": {
+          "label": "Configured",
+          "detail": "{{ count }} questions · {{ total }} pts",
+          "detailOne": "1 question · {{ total }} pts",
+          "detailDraw": "Each student gets {{ draw }} of {{ count }} questions · {{ total }} pts"
+        },
+        "invalid": {
+          "label": "Unfinished",
+          "detail": "Check the points of the questions"
+        },
+        "empty": {
+          "label": "Not configured",
+          "detail": "It has no questions yet"
+        },
+        "generated": {
+          "label": "Generated",
+          "detail": "In the practical editor"
+        },
+        "unsaved": {
+          "label": "Not saved",
+          "detail": "Its content still has to be saved in the editor"
+        },
+        "notGenerated": {
+          "label": "Not generated",
+          "detail": "It has not been generated in the practical editor yet"
+        }
       },
       "modality": "Modality",
-      "technologies": "Technologies"
+      "technologies": "Technologies",
+      "rules": {
+        "grading": "Grading",
+        "countedAttempt": "Attempt that counts",
+        "withCooldown": "{{ attempt }} · {{ minutes }} min between attempts",
+        "retryPenalty": "Retry penalty",
+        "percentOff": "−{{ percent }}% on each retry",
+        "late": "Late submissions",
+        "lateReject": "Not accepted",
+        "latePenalty": "Accepted with −{{ percent }}%",
+        "timeWithAction": "{{ time }} · {{ action }}",
+        "onTimeLimit": {
+          "SUBMIT": "submitted when time runs out",
+          "CLOSE": "closed when time runs out",
+          "MARK_LATE": "marked late when time runs out"
+        }
+      },
+      "quiz": {
+        "label": "Quiz",
+        "questionType": "{{ type }} · {{ count }}",
+        "navigationFree": "Free navigation",
+        "navigationForward": "Sequential navigation",
+        "correctionShown": "Shows the correction at the end",
+        "correctionHidden": "Shows only the grade"
+      }
     },
     "actions": {
       "addToCourse": "Add to the course",
