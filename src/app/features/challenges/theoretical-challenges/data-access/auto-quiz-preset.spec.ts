@@ -96,6 +96,26 @@ describe('buildAutoQuizForm', () => {
     expect(totalQuestionsOf(form)).toBe(3);
   });
 
+  it('keeps the recovery range for a video that reports one page', () => {
+    const form = buildAutoQuizForm({
+      material: [material('doc-1', 1, 'Video https://youtu.be/Kp4Mvapo5kc')],
+      random: seeded(19),
+    });
+
+    expect(totalQuestionsOf(form)).toBeGreaterThanOrEqual(AUTO_QUIZ_MIN_QUESTIONS);
+    expect(totalQuestionsOf(form)).toBeLessThanOrEqual(AUTO_QUIZ_MAX_QUESTIONS);
+  });
+
+  it('keeps the recovery range for an HTML page that reports one page', () => {
+    const form = buildAutoQuizForm({
+      material: [material('doc-1', 1, 'apunte.html')],
+      random: seeded(21),
+    });
+
+    expect(totalQuestionsOf(form)).toBeGreaterThanOrEqual(AUTO_QUIZ_MIN_QUESTIONS);
+    expect(totalQuestionsOf(form)).toBeLessThanOrEqual(AUTO_QUIZ_MAX_QUESTIONS);
+  });
+
   it('asks only auto-gradable types, each one with a drawn difficulty', () => {
     const form = buildAutoQuizForm({
       material: [material('doc-1', 20)],

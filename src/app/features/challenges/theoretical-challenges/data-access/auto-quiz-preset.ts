@@ -73,7 +73,10 @@ export function buildAutoQuizForm(input: AutoQuizPresetInput): GenerationFormVal
   const documents = chooseDocuments(candidates, target, random);
   const total = Math.max(
     1,
-    Math.min(target, documents.reduce((pages, document) => pages + usablePages(document), 0) || 1),
+    Math.min(
+      target,
+      documents.reduce((fragments, document) => fragments + usableFragments(document), 0) || 1,
+    ),
   );
   const typeCount = { ...EMPTY_TYPE_PERCENT };
   for (const type of AUTO_QUIZ_TYPES) {
@@ -138,8 +141,9 @@ function forcedOrRandomTotal(input: AutoQuizPresetInput, random: () => number): 
 }
 
 /**
- * Picks a random number of documents and keeps adding them until their pages can hold the asked
- * questions. The pages are an estimate of the distinct fragments the generator can use.
+ * Picks a random number of documents and keeps adding them until their capacity can hold the
+ * asked questions. A PDF reports pages; a video or an HTML/Markdown page reports one page but the
+ * generator reads many chunks from it, so those keep the whole recovery range.
  */
 function chooseDocuments(
   candidates: readonly GenerationMaterialDocument[],
@@ -153,19 +157,28 @@ function chooseDocuments(
   const limit = Math.min(MAX_DOCUMENTS, shuffled.length);
   const wanted = 1 + randomIndex(limit, random);
   const chosen = shuffled.slice(0, wanted);
-  let pages = chosen.reduce((sum, document) => sum + usablePages(document), 0);
+  let fragments = chosen.reduce((sum, document) => sum + usableFragments(document), 0);
   for (const document of shuffled.slice(wanted)) {
-    if (pages >= target || chosen.length >= MAX_DOCUMENTS) {
+    if (fragments >= target || chosen.length >= MAX_DOCUMENTS) {
       break;
     }
     chosen.push(document);
-    pages += usablePages(document);
+    fragments += usableFragments(document);
   }
   return chosen;
 }
 
-/** Pages of a document as a capacity: an unknown count still leaves room for one question. */
-function usablePages(document: GenerationMaterialDocument): number {
+/** Capacity of a document: its pages, or the whole range when it is a video or a rich text file. */
+function usableFragments(document: GenerationMaterialDocument): number {
+  const name = document.name.trim().toLowerCase();
+  const richText =
+    name.startsWith('video ') ||
+    name.includes('youtu.be/') ||
+    name.includes('youtube.com/') ||
+    /\.(html?|md|markdown)(?:[?#]|$)/.test(name);
+  if (richText) {
+    return AUTO_QUIZ_MAX_QUESTIONS;
+  }
   const pages = Math.floor(document.pageCount);
   return Number.isFinite(pages) && pages > 0 ? pages : 1;
 }

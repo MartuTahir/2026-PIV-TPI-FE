@@ -567,11 +567,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   );
   private recoveryGenerationReported = false;
   /**
-   * Contents of the section the generator may read, of any type: files, repositories, videos or
-   * links. The generator material is matched by id or title; nothing outside the section is used.
+   * Contents of the section the automatic recovery may use: its ready files, videos and links.
+   * Repositories stay out of the automatic generation; the manual generator still lists them.
    */
   private readonly recoveryMaterials = computed(() =>
-    this.recoveryContents().filter(content => content.status === 'READY'),
+    this.recoveryContents().filter(
+      content => content.status === 'READY' && content.type !== 'GITHUB_REPO',
+    ),
   );
   readonly recoverySuggestedDocumentIds = computed(() =>
     this.recoveryMaterials().map(content => content.id),
@@ -580,15 +582,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.recoveryMaterials().flatMap(content => [
       content.title,
       ...(content.fileName ? [content.fileName] : []),
-      ...(content.repository
-        ? [content.repository.name, `${content.repository.owner}/${content.repository.name}`]
+      // The generator names a video "Video <url>"; a link may keep its address as the name.
+      ...(content.externalUrl ? [content.externalUrl] : []),
+      ...(content.type === 'VIDEO_EXTERNAL' && content.externalUrl
+        ? [`Video ${content.externalUrl}`]
         : []),
     ]),
   );
   private readonly recoverySectionName = computed(() => this.unit()?.name ?? '');
   private readonly recoveryTopics = computed(() =>
-    this.recoveryContents()
-      .filter(content => content.status === 'READY')
+    this.recoveryMaterials()
       .map(content => content.title)
       .join(', '),
   );

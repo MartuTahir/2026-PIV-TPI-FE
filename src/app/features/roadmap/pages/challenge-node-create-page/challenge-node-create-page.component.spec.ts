@@ -2097,7 +2097,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(regenerateRecovery).toHaveBeenCalledWith('job-1', 'OTHER', false);
   });
 
-  it('suggests every ready content of the section, whatever its type', async () => {
+  it('suggests every ready non-repository content of the section', async () => {
     store.sections.set([
       { id: UNIT_ID, name: 'Unidad 1', activities: [], courseSectionId: COURSE_SECTION_ID },
     ]);
@@ -2136,6 +2136,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
         title: 'Video',
         type: 'VIDEO_EXTERNAL',
         status: 'READY',
+        externalUrl: 'https://youtu.be/demo',
         courseSectionId: COURSE_SECTION_ID,
       },
       {
@@ -2143,6 +2144,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
         title: 'Enlace',
         type: 'LINK',
         status: 'READY',
+        externalUrl: 'https://example.com/link',
         courseSectionId: COURSE_SECTION_ID,
       },
       {
@@ -2156,9 +2158,20 @@ describe('ChallengeNodeCreatePageComponent', () => {
     await settle();
     fixture.detectChanges();
 
-    expect(page.recoverySuggestedDocumentIds()).toEqual(['file-1', 'repo-1', 'video-1', 'link-1']);
+    expect(page.recoverySuggestedDocumentIds()).toEqual(['file-1', 'video-1', 'link-1']);
     expect(page.recoverySuggestedDocumentNames()).toEqual(
-      expect.arrayContaining(['Apuntes', 'apuntes.pdf', 'Repositorio', 'tpi', 'utn/tpi']),
+      expect.arrayContaining([
+        'Apuntes',
+        'apuntes.pdf',
+        'Video',
+        'https://youtu.be/demo',
+        'Video https://youtu.be/demo',
+        'Enlace',
+        'https://example.com/link',
+      ]),
+    );
+    expect(page.recoverySuggestedDocumentNames()).not.toEqual(
+      expect.arrayContaining(['Repositorio', 'tpi', 'utn/tpi']),
     );
   });
 
