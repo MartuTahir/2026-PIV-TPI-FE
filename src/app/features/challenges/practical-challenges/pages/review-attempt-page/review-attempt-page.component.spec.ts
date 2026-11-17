@@ -140,6 +140,7 @@ describe('ReviewAttemptPageComponent', () => {
 
     fixture = TestBed.createComponent(ReviewAttemptPageComponent);
     component = fixture.componentInstance;
+    fixture.componentRef.setInput('attemptId', 'a1');
     fixture.detectChanges();
   });
 

@@ -1212,25 +1212,14 @@ export class ReviewChallengeAuthoringPageComponent {
 
   protected loadExample(): void {
     const sampleFiles = SAMPLE_FILES_BY_LANGUAGE[this.language()];
-    // i18n-exempt: sample data loaded into the authoring form, not UI copy.
-    this.title.set('Revisión de código: descuentos');
-    this.statement.set(
-      // i18n-exempt: sample data loaded into the authoring form, not UI copy.
-      'Revisá el cambio del servicio de descuentos. Identificá los problemas de negocio, dejá comentarios anclados en el diff y elegí una decisión.',
-    );
+    this.title.set(this.i18n.t('vpcr.authoring.exampleTitle'));
+    this.statement.set(this.i18n.t('vpcr.authoring.exampleStatement'));
     this.contentLanguage.set('es');
     this.evaluationConfigRef.set('');
-    // i18n-exempt: sample authoring data, not UI copy.
-    this.conventionsText.set(
-      // i18n-exempt: sample authoring data, not UI copy.
-      'Los descuentos deben respetar el monto mínimo definido.\nUn comentario debe explicar el impacto y proponer una corrección.',
-    );
+    this.conventionsText.set(this.i18n.t('vpcr.authoring.exampleConventions'));
     this.prNumber.set('42');
-    this.prTitle.set('Aplicar descuentos a los totales');
-    this.prDescription.set(
-      // i18n-exempt: sample authoring data, not UI copy.
-      'Se agregan reglas de descuento para clientes estándar y miembros al servicio de totales.',
-    );
+    this.prTitle.set(this.i18n.t('vpcr.authoring.examplePrTitle'));
+    this.prDescription.set(this.i18n.t('vpcr.authoring.examplePrDescription'));
     this.prAuthor.set('ana.dev');
     this.prState.set('OPEN');
     this.headBranch.set('feature/discount-policy');
@@ -1239,24 +1228,18 @@ export class ReviewChallengeAuthoringPageComponent {
     this.findings.set([
       {
         id: generateUuidV4(),
-        // i18n-exempt: sample authoring data, not UI copy.
-        title: 'Se excluye incorrectamente el subtotal mínimo exacto',
+        title: this.i18n.t('vpcr.authoring.exampleFinding1Title'),
         severity: 'MAJOR',
         filePath: sampleFiles[1].path,
-        explanation:
-          // i18n-exempt: sample authoring data, not UI copy.
-          'El mínimo es inclusivo, pero esta comparación omite un subtotal de exactamente 100.00.',
+        explanation: this.i18n.t('vpcr.authoring.exampleFinding1Explanation'),
         anchors: [],
       },
       {
         id: generateUuidV4(),
-        // i18n-exempt: sample authoring data, not UI copy.
-        title: 'Las pruebas no cubren el límite inclusivo del mínimo',
+        title: this.i18n.t('vpcr.authoring.exampleFinding2Title'),
         severity: 'SUGGESTION',
         filePath: sampleFiles[2].path,
-        explanation:
-          // i18n-exempt: sample authoring data, not UI copy.
-          'Las pruebas cubren montos por debajo y por encima del mínimo, pero no el valor exacto.',
+        explanation: this.i18n.t('vpcr.authoring.exampleFinding2Explanation'),
         anchors: [],
       },
     ]);

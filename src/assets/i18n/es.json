@@ -40489,7 +40489,16 @@
       "leave": "Salir sin guardar",
       "stay": "Seguir editando",
       "saveDraft": "Guardar borrador",
-      "removeFile": "Quitar archivo"
+      "removeFile": "Quitar archivo",
+      "exampleTitle": "Revisión de código: descuentos",
+      "exampleStatement": "Revisá el cambio del servicio de descuentos. Identificá los problemas de negocio, dejá comentarios anclados en el diff y elegí una decisión.",
+      "exampleConventions": "Los descuentos deben respetar el monto mínimo definido.\nUn comentario debe explicar el impacto y proponer una corrección.",
+      "examplePrTitle": "Aplicar descuentos a los totales",
+      "examplePrDescription": "Se agregan reglas de descuento para clientes estándar y miembros al servicio de totales.",
+      "exampleFinding1Title": "Se excluye incorrectamente el subtotal mínimo exacto",
+      "exampleFinding1Explanation": "El mínimo es inclusivo, pero esta comparación omite un subtotal de exactamente 100.00.",
+      "exampleFinding2Title": "Las pruebas no cubren el límite inclusivo del mínimo",
+      "exampleFinding2Explanation": "Las pruebas cubren montos por debajo y por encima del mínimo, pero no el valor exacto."
     }
   }
 }

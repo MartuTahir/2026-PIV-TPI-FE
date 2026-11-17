@@ -40489,7 +40489,16 @@
       "leave": "Leave without saving",
       "stay": "Keep editing",
       "saveDraft": "Save draft",
-      "removeFile": "Remove file"
+      "removeFile": "Remove file",
+      "exampleTitle": "Code review: discounts",
+      "exampleStatement": "Review the discount service change. Identify business problems, leave anchored comments on the diff, and choose a decision.",
+      "exampleConventions": "Discounts must respect the defined minimum amount.\nA comment must explain the impact and propose a fix.",
+      "examplePrTitle": "Apply discounts to totals",
+      "examplePrDescription": "Discount rules are added for standard and member customers to the totals service.",
+      "exampleFinding1Title": "The exact minimum subtotal is incorrectly excluded",
+      "exampleFinding1Explanation": "The minimum is inclusive, but this comparison omits a subtotal of exactly 100.00.",
+      "exampleFinding2Title": "Tests do not cover the inclusive minimum limit",
+      "exampleFinding2Explanation": "Tests cover amounts below and above the minimum, but not the exact value."
     }
   }
 }

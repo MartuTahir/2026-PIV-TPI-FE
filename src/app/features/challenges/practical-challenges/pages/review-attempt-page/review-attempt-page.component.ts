@@ -12,7 +12,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
-import { DatePipe } from '@angular/common';
 import {
   GenericBadge,
   GenericButton,
@@ -72,6 +71,7 @@ import {
   VpcrDiffSelection,
   VpcrDiffViewerComponent,
 } from '../../ui/vpcr-diff-viewer/vpcr-diff-viewer.component';
+import { ReviewSubmissionSummaryComponent } from '../../ui/review-submission-summary/review-submission-summary.component';
 
 const DEFAULT_LIMITS: VpcrSubmissionLimits = {
   maxComments: VPCR_MAX_COMMENTS,
@@ -85,7 +85,6 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
   selector: 'app-review-attempt-page',
   standalone: true,
   imports: [
-    DatePipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -93,9 +92,11 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
     GenericInput,
     GenericPageLoading,
     GenericSelect,
+    GenericSelectOption,
     GenericTextarea,
     TPipe,
     VpcrDiffViewerComponent,
+    ReviewSubmissionSummaryComponent,
   ],
   template: `
     @if (loading()) {
@@ -117,56 +118,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
         </generic-button>
       </generic-empty-state>
     } @else if (submittedReview(); as review) {
-      <main class="page">
-        <header class="page-header">
-          <h1>{{ 'vpcr.submittedReview' | t }}</h1>
-          <div class="actions">
-            <generic-badge tone="success">{{ review.status ?? 'SUBMITTED' }}</generic-badge>
-            <generic-badge tone="primary">{{ decisionLabel(review.decision) | t }}</generic-badge>
-          </div>
-        </header>
-        <div class="meta">
-          @if (review.submittedAt) {
-            <span>{{ 'vpcr.submittedAt' | t }}: {{ review.submittedAt | date: 'medium' }}</span>
-          }
-          <span>{{ 'vpcr.decision' | t }}: {{ decisionLabel(review.decision) | t }}</span>
-        </div>
-        @if (review.summary) {
-          <generic-callout tone="info" [title]="'vpcr.submissionSummary' | t">
-            {{ review.summary }}
-          </generic-callout>
-        }
-        <section class="section">
-          <h2>{{ 'vpcr.yourComments' | t }}</h2>
-          @for (comment of review.comments; track comment.id ?? $index) {
-            <article class="comment">
-              <header>
-                <generic-badge tone="primary">
-                  {{ targetLabel(comment.targetType) | t }}
-                </generic-badge>
-                @if (comment.severity) {
-                  <generic-badge [tone]="severityTone(comment.severity)">
-                    {{ severityLabel(comment.severity) | t }}
-                  </generic-badge>
-                }
-                <span class="muted">{{ commentLocation(comment) }}</span>
-              </header>
-              <p>{{ comment.body }}</p>
-              @if (comment.suggestedFix) {
-                <p class="suggestion">
-                  <strong>{{ 'vpcr.suggestedFix' | t }}:</strong>
-                  {{ comment.suggestedFix }}
-                </p>
-              }
-            </article>
-          } @empty {
-            <p class="muted">{{ 'vpcr.noCommentsYet' | t }}</p>
-          }
-        </section>
-        <generic-button variant="secondary" size="sm" (click)="back()">
-          {{ 'vpcr.backToCourse' | t }}
-        </generic-button>
-      </main>
+      <app-review-submission-summary [submission]="review" (back)="back()" />
     } @else if (content(); as current) {
       <main class="page">
         <header class="page-header">
@@ -505,7 +457,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReviewAttemptPageComponent {
-  readonly attemptId = input<string>();
+  readonly attemptId = input.required<string>();
 
   private readonly submissionService = inject(ReviewSubmissionService);
   private readonly route = inject(ActivatedRoute);
@@ -513,9 +465,7 @@ export class ReviewAttemptPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly resolvedAttemptId = computed(
-    () => this.attemptId() ?? this.route.snapshot.paramMap.get('attemptId') ?? '',
-  );
+  readonly resolvedAttemptId = computed(() => this.attemptId());
   readonly contentResource = this.submissionService.getReviewChallenge(this.resolvedAttemptId());
   readonly submissionResource = this.submissionService.getSubmission(this.resolvedAttemptId());
 
@@ -904,53 +854,11 @@ export class ReviewAttemptPageComponent {
     }
   }
 
-  protected commentLocation(comment: {
-    targetType?: string | null;
-    filePath?: string | null;
-    startLine?: number | null;
-    endLine?: number | null;
-    side?: string | null;
-    prPart?: string | null;
-    branchRole?: string | null;
-  }): string {
-    if (comment.targetType === 'PR_MESSAGE') {
-      const part = comment.prPart
-        ? this.i18n.t(`vpcr.prPart${this.capitalize(comment.prPart)}`)
-        : this.i18n.t('vpcr.pullRequest');
-      const role = comment.branchRole
-        ? ` / ${this.i18n.t(`vpcr.branchRole${this.capitalize(comment.branchRole)}`)}`
-        : '';
-      return `${part}${role}`;
-    }
-    return `${comment.filePath ?? ''}:${comment.startLine ?? ''}-${comment.endLine ?? ''} [${comment.side ?? ''}]`;
-  }
-
   protected languageLabel(language: string | null): string {
     if (!language) return '';
     return isVpcrLanguage(language)
       ? this.i18n.t(`vpcr.programmingLanguage.${language.toLowerCase()}`)
       : language;
-  }
-
-  protected targetLabel(target: string | null | undefined): string {
-    return target === 'PR_MESSAGE' ? 'vpcr.targetTypePrMessage' : 'vpcr.targetTypeFile';
-  }
-  protected severityLabel(severity: VpcrSeverity | null): string {
-    return severity ? `vpcr.severity${this.capitalize(severity)}` : 'vpcr.severity';
-  }
-
-  protected severityTone(severity: VpcrSeverity | null): 'danger' | 'gold' | 'primary' | 'neutral' {
-    if (severity === 'BLOCKER') return 'danger';
-    if (severity === 'MAJOR') return 'gold';
-    if (severity === 'MINOR') return 'primary';
-    return 'neutral';
-  }
-
-  protected decisionLabel(decision: VpcrDecision | null): string {
-    if (decision === 'APPROVE') return 'vpcr.decisionApprove';
-    if (decision === 'REQUEST_CHANGES') return 'vpcr.decisionRequestChanges';
-    if (decision === 'COMMENT_ONLY') return 'vpcr.decisionCommentOnly';
-    return 'vpcr.decision';
   }
 
   private returnLink(): AttemptReturnLink | null {
