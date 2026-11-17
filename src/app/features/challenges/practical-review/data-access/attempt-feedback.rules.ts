@@ -565,6 +565,7 @@ export function correctionOfReview(review: MotorAttemptReview | undefined): Corr
     feedbackItems: detail.feedbackItems ?? null,
     dimensions: detail.dimensions ?? null,
     rubric: detail.rubric ?? null,
+    gradingPlan: detail.gradingPlan ?? null,
     submittedSha: detail.submittedSha ?? null,
     evaluatedAt: detail.evaluatedAt ?? null,
   };

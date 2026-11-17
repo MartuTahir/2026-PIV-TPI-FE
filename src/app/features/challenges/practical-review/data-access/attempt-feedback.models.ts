@@ -508,6 +508,8 @@ export interface MotorReviewCorrection {
   feedbackItems?: FeedbackItem[] | null;
   dimensions?: DimensionResult[] | null;
   rubric?: CorrectionRubric | null;
+  /** Breakdown of the grading plan, with its provisional flag and pending AI items. */
+  gradingPlan?: GradingPlanResult | null;
   submittedSha?: string | null;
   evaluatedAt?: string | null;
 }
