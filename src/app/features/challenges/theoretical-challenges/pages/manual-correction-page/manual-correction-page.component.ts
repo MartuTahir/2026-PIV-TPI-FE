@@ -475,7 +475,10 @@ interface GroupDeadline {
                 @for (row of railRows(); track row.id) {
                   <li>
                     <button
+                      genericButton
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       data-answer-row
                       class="rail-row"
                       [attr.data-state]="row.state"
@@ -1147,25 +1150,14 @@ interface GroupDeadline {
         grid-template-columns: auto minmax(0, 1fr) auto;
         align-items: center;
         gap: var(--space-2);
+        justify-content: stretch;
         width: 100%;
         min-height: 3rem;
         padding: var(--space-2) var(--space-3);
         border: 1px solid var(--tpi-border);
         border-radius: var(--radius-control);
-        background: transparent;
-        color: var(--tpi-text);
-        font: inherit;
+        font-weight: 400;
         text-align: start;
-        cursor: pointer;
-      }
-
-      .rail-row:hover {
-        background: var(--tpi-surface-subtle);
-      }
-
-      .rail-row:focus-visible {
-        outline: 2px solid var(--tpi-primary);
-        outline-offset: 2px;
       }
 
       .rail-row[aria-current='true'] {
