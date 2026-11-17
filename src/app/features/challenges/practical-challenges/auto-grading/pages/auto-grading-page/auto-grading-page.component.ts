@@ -299,10 +299,15 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
    * cambios") and renewed on every save. `null` until then, so nothing is dirty before the load.
    */
   private readonly savedYaml = signal<string | null>(null);
+  /**
+   * Whether the load raised a saved limit to the profile minimum: what is saved then differs from
+   * the baseline compiled after the load, so the page keeps a pending change until it is saved.
+   */
+  private readonly limitsRaisedOnLoad = signal(false);
 
   /** Whether working copy has unsaved changes. */
   readonly isDirty = computed(() => {
-    if (this.limitsDirty()) {
+    if (this.limitsDirty() || this.limitsRaisedOnLoad()) {
       return true;
     }
     const saved = this.savedYaml();
@@ -474,6 +479,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       untracked(() => {
         this.patchError.set(null);
         this.savedYaml.set(null);
+        this.limitsRaisedOnLoad.set(false);
         this.store.reset();
         this.store.setLanguage(this.languageCode());
         this.applyGradingYaml(this.gradingYaml());
@@ -528,7 +534,10 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     effect(() => {
       if (this.store.profilesStatus() === 'loaded' && this.savedYaml() === null) {
         const compiled = this.store.compiledYaml();
-        untracked(() => this.savedYaml.set(compiled));
+        untracked(() => {
+          this.savedYaml.set(compiled);
+          this.limitsRaisedOnLoad.set(this.store.limitsRaised());
+        });
       }
     });
 
@@ -659,6 +668,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
             // What was sent is the base to retire ids from, also for cards added this session.
             this.store.markSaved(sentIds);
             this.savedYaml.set(baseline);
+            this.limitsRaisedOnLoad.set(false);
             this.justSaved.set(true);
           }
         });

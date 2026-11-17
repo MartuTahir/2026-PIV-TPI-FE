@@ -1530,6 +1530,40 @@ suites: []
       expect(component.canLeave()).toBe(true);
     });
 
+    it('has a pending change when the load raised a saved limit, and saving the raised value clears it', () => {
+      // A saved config below the profile minimum: the store raises it while the profiles load.
+      limitsRaisedSignal.set(true);
+      fixture.componentRef.setInput('challengeId', 'challenge-raised');
+      fixture.detectChanges();
+      // The saved config has a test, so nothing but the raised limit is pending.
+      cardsSignal.set([validCard()]);
+      fixture.detectChanges();
+
+      expect(component.isDirty()).toBe(true);
+      expect(component.saveBlocker()).toBeNull();
+      expect(component.saveBarStatus()).toBe('ready');
+
+      const sent: string[] = [];
+      component.gradingYamlChange.subscribe(yaml => sent.push(yaml));
+      component.saveRequested.subscribe(done => done(true));
+      component.onSave();
+      fixture.detectChanges();
+
+      expect(sent).toEqual([compiledYamlSignal()]);
+      expect(component.isDirty()).toBe(false);
+      expect(component.saveBarStatus()).toBe('saved');
+    });
+
+    it('has nothing to save when the load kept the saved limits', () => {
+      fixture.componentRef.setInput('challengeId', 'challenge-kept');
+      fixture.detectChanges();
+      cardsSignal.set([validCard()]);
+      fixture.detectChanges();
+
+      expect(component.isDirty()).toBe(false);
+      expect(component.saveBarStatus()).toBe('none');
+    });
+
     it('reflects ready state and blocks leaving when a card changes', () => {
       editSoItIsReadyToSave();
 
