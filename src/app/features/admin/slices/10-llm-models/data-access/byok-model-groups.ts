@@ -6,6 +6,22 @@ export type ByokGroupMark = boolean | 'mixed';
 /** The two marks an ADMIN sets per model. */
 export type ByokMarkField = 'tutorEnabled' | 'codeAgentEnabled';
 
+/** The other settings an ADMIN sets per model, applied to every deployment of the group. */
+export type ByokGroupPatch = Partial<
+  Pick<ByokModel, 'retentionClass' | 'probeMode' | 'acceptedForAssistedLevels'>
+>;
+
+/** Settings that can differ between the deployments of one model. */
+export type ByokGroupField = ByokMarkField | keyof ByokGroupPatch;
+
+const GROUP_FIELDS: readonly ByokGroupField[] = [
+  'tutorEnabled',
+  'codeAgentEnabled',
+  'retentionClass',
+  'probeMode',
+  'acceptedForAssistedLevels',
+];
+
 /**
  * One model as the ADMIN sees it. llm-service lists a model once per organization key that serves
  * it (one deployment each), and those rows read the same: the screen shows the model once and
@@ -21,6 +37,13 @@ export interface ByokModelGroup {
   readonly deploymentIds: readonly string[];
   readonly tutorEnabled: ByokGroupMark;
   readonly codeAgentEnabled: ByokGroupMark;
+  /**
+   * The model as one row of the list shows it: the first deployment, with each mark on only when
+   * every deployment has it.
+   */
+  readonly model: ByokModel;
+  /** Settings whose value differs between the deployments of the group, in a stable order. */
+  readonly mixed: readonly ByokGroupField[];
 }
 
 /**
@@ -50,15 +73,25 @@ export function groupByokModels(models: readonly ByokModel[]): readonly ByokMode
     const key = byokGroupKey(model);
     groups.set(key, [...(groups.get(key) ?? []), model]);
   }
-  return [...groups.entries()].map(([key, rows]) => ({
-    key,
-    provider: rows[0].provider,
-    modelId: rows[0].modelId,
-    displayName: rows[0].displayName,
-    deploymentIds: rows.map(row => row.deploymentId),
-    tutorEnabled: markOf(rows.map(row => row.tutorEnabled)),
-    codeAgentEnabled: markOf(rows.map(row => row.codeAgentEnabled)),
-  }));
+  return [...groups.entries()].map(([key, rows]) => {
+    const tutorEnabled = markOf(rows.map(row => row.tutorEnabled));
+    const codeAgentEnabled = markOf(rows.map(row => row.codeAgentEnabled));
+    return {
+      key,
+      provider: rows[0].provider,
+      modelId: rows[0].modelId,
+      displayName: rows[0].displayName,
+      deploymentIds: rows.map(row => row.deploymentId),
+      tutorEnabled,
+      codeAgentEnabled,
+      model: {
+        ...rows[0],
+        tutorEnabled: tutorEnabled === true,
+        codeAgentEnabled: codeAgentEnabled === true,
+      },
+      mixed: GROUP_FIELDS.filter(field => new Set(rows.map(row => row[field])).size > 1),
+    };
+  });
 }
 
 /**
@@ -79,4 +112,21 @@ export function setByokGroupMark(
   return models.map(model =>
     byokGroupKey(model) === key ? { ...model, [field]: checked } : model,
   );
+}
+
+/**
+ * Sets the retention, the probe mode or the acceptance on every deployment of a model; the other
+ * models stay as they are.
+ *
+ * @param models one row per deployment
+ * @param key the model, as `byokGroupKey` names it
+ * @param patch the new values
+ * @returns the list with the values applied
+ */
+export function setByokGroupFields(
+  models: readonly ByokModel[],
+  key: string,
+  patch: ByokGroupPatch,
+): readonly ByokModel[] {
+  return models.map(model => (byokGroupKey(model) === key ? { ...model, ...patch } : model));
 }

@@ -97,12 +97,9 @@
   list-style: none;
 }
 
+/* The row component lays out the model; this only separates one model from the next. */
 .byok-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  padding: var(--space-2) 0;
+  padding: var(--space-3) 0;
   border-bottom: 1px solid var(--tpi-border);
 }
 
@@ -110,16 +107,10 @@
   border-bottom: 0;
 }
 
+/* Key count and the "mixed" notice for the group, above the shared row component. */
 .byok-model {
   display: flex;
-  flex: 1 1 14rem;
   flex-direction: column;
   gap: var(--space-1);
-  min-width: 0;
-}
-
-.byok-row .mono {
-  overflow-wrap: anywhere;
-  font-size: var(--fs-small);
-  color: var(--tpi-text);
+  margin-bottom: var(--space-2);
 }

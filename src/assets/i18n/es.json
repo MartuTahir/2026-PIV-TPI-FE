@@ -132,7 +132,8 @@
       "STUDENT_KEY_QUOTA": "La key no tiene saldo disponible. Revisá tu cuenta o cargá otra.",
       "STUDENT_KEY_FAILED": "No se pudo usar la key. Intentá de nuevo o cargá otra.",
       "STUDENT_KEY_CHANGED": "La key cambió durante el turno. Iniciá otro turno.",
-      "STUDENT_KEY_SUSPENDED": "La key está suspendida. Revisala o cargá otra."
+      "STUDENT_KEY_SUSPENDED": "La key está suspendida. Revisala o cargá otra.",
+      "STUDENT_KEY_RETENTION_NOT_ALLOWED": "El modelo del curso no puede usarse con tu key en este nivel: solo está habilitado para el tutor. El docente o el administrador deben habilitarlo para este nivel."
     },
     "byCode": {
       "LLM_STUDENT_KEY_RATE_LIMITED": "Alcanzaste el límite de pruebas. Esperá antes de volver a intentar.",
@@ -1112,7 +1113,12 @@
       },
       "lifePending": {
         "title": "Confirmando el resultado de tus vidas",
-        "body": "La nota, las correcciones y el resumen se muestran juntos apenas se confirme si este intento descontó vidas."
+        "body": "La nota, las correcciones y el resumen se muestran juntos apenas se confirme si este intento descontó vidas.",
+        "reasons": {
+          "AWAITING_MANUAL_CORRECTION": "Tu intento está esperando corrección manual del docente. El resultado de tus vidas se confirmará cuando se corrija.",
+          "RESULTS_HIDDEN": "Los resultados de este desafío están ocultos hasta que cierre. Vas a ver el estado de tus vidas cuando se publiquen.",
+          "NOT_SETTLED": "El intento todavía no terminó de cerrarse. En unos instantes se confirmará el resultado de tus vidas."
+        }
       },
       "lifeUnconfirmed": {
         "title": "Todavía no pudimos confirmar el resultado de tus vidas",
@@ -1590,6 +1596,7 @@
       "requiredText": "Este texto no puede quedar vacío."
     },
     "resultBreakdown": {
+      "sortBy": "Ordenar por {{ column }}",
       "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
       "aiUse": {
         "hint": "Abrí un criterio para ver por qué la evaluación le dio ese puntaje.",
@@ -1802,8 +1809,8 @@
         "xpTotal": "{{ xp }} XP"
       },
       "boosts": {
-        "title": "Boosts",
-        "none": "Sin boosts activos",
+        "title": "Ítems",
+        "none": "No se utilizaron ítems",
         "activeOne": "{{ count }} activo",
         "activeMany": "{{ count }} activos",
         "itemName": "Elixir de Sabiduría",
@@ -1812,12 +1819,12 @@
         "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "challengeName": "Racha de desafíos",
         "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
-        "formula": "{{ criteria }} XP de criterios + {{ boosts }} XP de boosts = {{ total }} XP",
+        "formula": "{{ criteria }} XP de criterios + {{ boosts }} XP de ítems = {{ total }} XP",
         "formulaNoBoosts": "{{ criteria }} XP de criterios = {{ total }} XP",
         "reward": "Recompensa",
         "lockedFailed": "No aplican al desaprobar",
-        "notAppliedFailed": "Boosts no aplicados al desaprobar",
-        "notAppliedLabel": "Sin boosts aplicados",
+        "notAppliedFailed": "Ítems no aplicados al desaprobar",
+        "notAppliedLabel": "Sin ítems aplicados",
         "discrepancy": "El total otorgado ({{ total }} XP) incluye ajustes o diferencias que no se representan en segmentos individuales.",
         "otherAdjustment": "Otro ajuste de XP: {{ delta }} XP",
         "dailyGoalName": "Meta diaria",
@@ -3881,7 +3888,8 @@
           "no_model_for_function": "no hay un modelo asignado para esta función",
           "suspended": "la key está suspendida",
           "failing": "la key viene fallando",
-          "quota_cooldown": "la key está en espera por cuota"
+          "quota_cooldown": "la key está en espera por cuota",
+          "retention_not_allowed": "el modelo no está aceptado para este nivel con key de alumno"
         },
         "classifierStatus": {
           "UNAVAILABLE": "sin clasificar",
@@ -6859,7 +6867,7 @@
     },
     "assistantKey": {
       "title": "Mi key de IA",
-      "intro": "Podés usar tu propia key de OpenAI o Gemini en el asistente del IDE, cuando el curso lo habilite para las prácticas. La key solo se escribe: nunca se vuelve a mostrar.",
+      "intro": "Podés usar tu propia key de IA, del proveedor que ofrezca tu organización, en el asistente del IDE cuando el curso lo habilite para las prácticas. La key solo se escribe: nunca se vuelve a mostrar.",
       "loading": "Cargando tu key de IA",
       "retry": "Reintentar",
       "loadError": "No pudimos cargar tu key de IA.",
@@ -6870,7 +6878,7 @@
       },
       "card": {
         "title": "Mi key de IA",
-        "lead": "Usá tu propia key de OpenAI o Gemini en el asistente del IDE cuando el curso lo permita.",
+        "lead": "Usá tu propia key de IA en el asistente del IDE cuando el curso lo permita.",
         "action": "Administrar mi key"
       },
       "stored": {
@@ -6896,7 +6904,8 @@
         "provider": "Proveedor",
         "apiKey": "Key de API",
         "apiKeyHint": "Se envía cifrada al guardarla y no se vuelve a mostrar completa.",
-        "noneOffered": "Ninguno de tus cursos admite keys propias de un proveedor, así que no se puede cargar una key por ahora."
+        "noneOffered": "Ninguno de tus cursos admite keys propias de un proveedor, así que no se puede cargar una key por ahora.",
+        "apiKeyHintPrefix": "Se envía cifrada al guardarla y no se vuelve a mostrar completa. Empieza con {{ prefix }}."
       },
       "consent": {
         "label": "Entiendo y acepto el uso de mi propia key",
@@ -6929,7 +6938,7 @@
           "network": "No pudimos conectarnos. Revisá tu conexión y probá de nuevo.",
           "generic": "No pudimos completar la operación. Probá de nuevo.",
           "STUDENT_KEY_FORMAT": "La key no tiene el formato de ese proveedor. Revisá que la copiaste completa y que elegiste el proveedor correcto.",
-          "STUDENT_KEY_LENGTH": "La key tiene un largo inválido (entre 20 y 256 caracteres, sin espacios). Copiala de nuevo desde tu proveedor.",
+          "STUDENT_KEY_LENGTH": "La key no tiene el largo esperado. Copiala de nuevo desde tu proveedor, completa y sin espacios.",
           "unprocessable": {
             "save": "No pudimos guardar esa key. Revisá los datos y probá de nuevo.",
             "test": "No pudimos probar esa key. Revisá los datos y probá de nuevo.",
@@ -6937,7 +6946,7 @@
             "reorder": "El orden no coincide con tus keys guardadas. Actualizamos la lista: ordenalas de nuevo."
           },
           "notFound": {
-            "save": "Ese proveedor ya no está disponible para vos. Elegí otro de la lista o actualizá la pantalla.",
+            "save": "Ese proveedor no está disponible. Elegí otro de la lista o actualizá la pantalla.",
             "test": "No encontramos esa key ni ese proveedor. Actualizá la pantalla y probá de nuevo.",
             "remove": "Esa key ya no existe. Actualizamos la lista.",
             "reorder": "Alguna de tus keys ya no existe. Actualizamos la lista: ordenalas de nuevo."
@@ -6953,7 +6962,8 @@
               "minutes": "Hiciste demasiadas pruebas de conexión. Volvé a intentar en {{ count }} min.",
               "unknown": "Hiciste demasiadas pruebas de conexión. Esperá unos minutos y volvé a intentar."
             }
-          }
+          },
+          "STUDENT_KEY_FORMAT_PREFIX": "La key de {{ provider }} empieza con {{ prefix }}."
         },
         "reordered": "Guardamos el nuevo orden de tus keys."
       },
@@ -6969,7 +6979,8 @@
           "one": "La usa {{ count }} curso",
           "many": "La usan {{ count }} cursos"
         },
-        "notOffered": "Ningún curso admite este proveedor: se conserva y podés eliminarla."
+        "notOffered": "Ningún curso admite este proveedor: se conserva y podés eliminarla.",
+        "providerGone": "Tu organización ya no ofrece este proveedor: la key se conserva pero no se usa. Podés eliminarla."
       },
       "order": {
         "hint": "La principal se usa primero y, si falla, se usa el respaldo. Arrastrá una key o usá las flechas para cambiar el orden.",
@@ -7007,8 +7018,26 @@
           "no_model_for_function": "{{ provider }}: el curso no tiene un modelo de este proveedor para esta función.",
           "suspended": "{{ provider }}: tu key está suspendida. Probá la conexión para reactivarla.",
           "failing": "{{ provider }}: tu key falló la última vez que se usó.",
-          "quota_cooldown": "{{ provider }}: tu key está sin cuota ahora; se vuelve a probar más tarde."
+          "quota_cooldown": "{{ provider }}: tu key está sin cuota ahora; se vuelve a probar más tarde.",
+          "retention_not_allowed": "{{ provider }}: el modelo del curso solo está habilitado con key de alumno en el tutor socrático, no en este nivel."
+        },
+        "someWithoutByok": "En algunos cursos no se puede usar una key propia. Abajo te contamos por qué en cada uno.",
+        "modes": {
+          "SYSTEM_ONLY": "solo la key de la plataforma",
+          "STUDENT_THEN_SYSTEM": "tu key y, si no se puede, la de la plataforma",
+          "STUDENT_ONLY": "solo tu key"
+        },
+        "unavailable": {
+          "text": "En este curso no se puede usar tu key, así que no tiene sentido cargar una para él.",
+          "configuredSystemOnly": "El docente configuró el curso para usar solo la key de la plataforma.",
+          "modeOverridden": "El docente configuró «{{ configured }}», pero hoy rige «{{ effective }}» porque ningún nivel admite tu key."
         }
+      },
+      "retention": {
+        "FORCED_NO_STORE": "Tu código y tus consultas se envían a {{ provider }} con tu key; pedimos que no se guarden.",
+        "NOT_VISIBLE_TO_OWNER": "{{ provider }} puede guardar lo que se le envía, pero no es visible para el dueño de la key.",
+        "OWNER_VISIBLE_POSSIBLE": "{{ provider }} puede guardar lo que se le envía y mostrarlo a quien administra la cuenta. Usá una key tuya, no de otra persona.",
+        "UNKNOWN": "No sabemos cómo {{ provider }} retiene lo que se le envía. Usá solo una key tuya y no envíes datos que no quieras compartir."
       }
     }
   },
@@ -8003,13 +8032,16 @@
       "byTimeMinutes": "Por tiempo ({{ minutes }} min)",
       "perExam": "Por intentos",
       "unspecified": "No especificado",
-      "summaryShield": "Absorbe hasta {{ n }} fallo(s) de pruebas",
+      "summaryShieldOne": "Absorbe hasta {{ n }} fallo de pruebas",
+      "summaryShieldMany": "Absorbe hasta {{ n }} fallos de pruebas",
       "summaryBoost": "Multiplicador de {{ target }} x{{ factor }}{{ mode }}",
       "summaryXp": "XP",
       "summaryCoins": "monedas",
       "summaryMinutes": " ({{ n }} min)",
-      "summaryAttempts": " ({{ n }} intentos)",
-      "summaryLife": "Restaura +{{ n }} vida(s) del curso",
+      "summaryAttemptsOne": " ({{ n }} intento)",
+      "summaryAttemptsMany": " ({{ n }} intentos)",
+      "summaryLifeOne": "Restaura +{{ n }} vida para desafíos",
+      "summaryLifeMany": "Restaura +{{ n }} vidas para desafíos",
       "summaryAiCredits": "Cada compra da {{ n }} créditos para consultar a los tutores de IA",
       "error": {
         "template": "Elegí una plantilla base para continuar.",
@@ -8431,14 +8463,14 @@
         "section": {
           "showcase": "Vitrina",
           "auctions": "Subastas",
-          "goals": "Metas colaborativas",
+          "goals": "Metas colectivas",
           "inventory": "Mi inventario"
         }
       },
       "comingSoon": {
         "auctionsTitle": "No hay subastas abiertas en este curso.",
         "auctionsDescription": "Cuando tu profesor abra una, vas a poder ofertar tus monedas acá.",
-        "goalsTitle": "Todavía no hay metas colaborativas.",
+        "goalsTitle": "Todavía no hay metas colectivas.",
         "goalsDescription": "Son objetivos que los estudiantes del curso alcanzan en equipo, juntando sus monedas.",
         "defaultTitle": "Próximamente en este curso",
         "defaultDescription": "Esta sección de la tienda todavía no está disponible."
@@ -9366,7 +9398,7 @@
         "eyebrow": "Tienda del curso",
         "aria": "Secciones de la tienda del curso",
         "store": "Catálogo",
-        "goals": "Metas colaborativas",
+        "goals": "Metas colectivas",
         "auctions": "Subastas",
         "movements": "Movimientos",
         "filters": "Filtros",
@@ -9406,7 +9438,7 @@
         "noMatch": "No hay metas con esos filtros",
         "countOne": "1 meta",
         "countMany": "{{ count }} metas",
-        "backToSection": "Volver a Metas colaborativas",
+        "backToSection": "Volver a Metas colectivas",
         "status": {
           "ALL": "Todas",
           "OPEN": "Abiertas",
@@ -10386,6 +10418,10 @@
         "hearts": "Corazones y símbolos"
       }
     },
+    "soundboard": {
+      "trigger": "Enviar sonido",
+      "panel": "Sonidos del chat"
+    },
     "channel": {
       "send": "Enviar",
       "saveAndResend": "Guardar y reenviar",
@@ -10890,7 +10926,7 @@
       "modeSingle": "Una opción",
       "modeMultiple": "Varias opciones",
       "cancel": "Cancelar",
-      "create": "Publicar encuesta",
+      "create": "Publicar",
       "creating": "Publicando…",
       "errorTitle": "No se publicó la encuesta",
       "errors": {
@@ -10899,7 +10935,9 @@
         "gone": "La encuesta ya no está disponible.",
         "invalid": "Revisá la encuesta: necesita una pregunta y al menos dos opciones con texto.",
         "generic": "No pudimos guardar la encuesta. Probá de nuevo en un momento."
-      }
+      },
+      "expand": "Ampliar encuesta",
+      "nameLabel": "Nombre de encuesta"
     },
     "audio": {
       "open": "Grabar nota de voz",
@@ -13135,10 +13173,18 @@
           "description": "Las opiniones aparecen cuando la encuesta cierra y hay suficientes respuestas."
         },
         "error": "No se pudieron cargar las opiniones. Revisá tu conexión.",
-        "moreError": "No se pudieron cargar más opiniones.",
-        "loadMore": "Cargar más opiniones",
-        "loadedMore": "Opiniones nuevas cargadas: {{ count }}. Total mostrado: {{ total }}.",
-        "truncated": "Hay más opiniones de las que se pueden leer: se muestran solo las 1000 más recientes."
+        "loaded": "Opiniones cargadas: {{ count }}.",
+        "noun": "opiniones",
+        "listLabel": "Lista de opiniones",
+        "view": {
+          "label": "Vista de opiniones",
+          "cards": "Tarjetas",
+          "cardsTitle": "Ver como tarjetas",
+          "list": "Lista",
+          "listTitle": "Ver como lista"
+        },
+        "truncated": "No se muestran todas las opiniones. Se cargaron {{ count }}; el límite de lectura es {{ max }}.",
+        "reportedTotal": "Total informado por Cursos: {{ total }}."
       },
       "empty": {
         "title": "Sin KPIs",
@@ -13186,6 +13232,37 @@
         "title": "Sin cursos con KPIs",
         "description": "Todavía no hay cursos con métricas de satisfacción para mostrar."
       },
+      "courses": {
+        "resultCount": "Cursos que coinciden con los filtros: {{ count }}.",
+        "dateHint": "Las fechas filtran cohortes por su inicio y fin, no las respuestas ni los archivos exportados. Los cursos sin fechas conocidas siguen visibles.",
+        "searchLabel": "Buscar curso",
+        "searchPlaceholder": "Buscar por nombre del curso…",
+        "clearSearch": "Limpiar búsqueda de cursos",
+        "listLabel": "Lista de cursos con KPIs",
+        "noun": "cursos",
+        "view": {
+          "label": "Vista de cursos",
+          "cards": "Tarjetas",
+          "cardsTitle": "Ver cursos como tarjetas",
+          "list": "Lista",
+          "listTitle": "Ver cursos como lista"
+        },
+        "filteredEmpty": {
+          "title": "Sin coincidencias",
+          "description": "Ningún curso coincide con los filtros de búsqueda y período seleccionados."
+        },
+        "table": {
+          "caption": "KPIs de satisfacción por curso",
+          "course": "Curso",
+          "satisfaction": "Satisfacción",
+          "detractors": "Detractores",
+          "responses": "Respuestas",
+          "abstentions": "Abstenciones",
+          "nps": "NPS",
+          "participation": "Participación",
+          "status": "Estado"
+        }
+      },
       "export": {
         "button": "Descargar",
         "buttonDownloading": "Descargando…",
@@ -13220,6 +13297,12 @@
           "step1": "Muestra cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas.",
           "step2": "Cuenta solo respuestas emitidas, sin abstenciones, y aparece cuando los porcentajes no están ocultos.",
           "staff": "Cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas, sin abstenciones. Aparece cuando los porcentajes no están ocultos."
+        },
+        "npsDistribution": {
+          "title": "Distribución del NPS",
+          "step1": "Muestra cuántas respuestas correspondieron a Promotores (puntajes 9 y 10), Pasivos (7 y 8) y Detractores (1 a 6).",
+          "step2": "Se cuenta en cantidad de respuestas y aparece solo cuando la encuesta cerró y alcanza el mínimo de respuestas (PAR-18, 5 por defecto).",
+          "staff": "Cantidad de respuestas por grupo: Promotores (9-10), Pasivos (7-8) y Detractores (1-6). Aparece cuando la encuesta cerró y alcanza el mínimo PAR-18."
         }
       }
     },
@@ -16545,20 +16628,65 @@
           "loading": "Cargando los modos…",
           "loadError": "No pudimos cargar los modos de las funciones",
           "loadErrorBody": "Los selectores de modo no están disponibles. Reintentá para verlos.",
-          "retry": "Reintentar"
+          "retry": "Reintentar",
+          "readOnly": "No podés cambiar el modo: falta el permiso de edición del catálogo de modelos (llm.catalog.write).",
+          "teacherKeyWarning": {
+            "title": "El asistente del IDE quedará no disponible",
+            "body": "La key del docente no aplica al asistente del IDE. Mientras este modo esté activo, el asistente (tutor socrático, Ask y Agent) responde que no está disponible en todos los cursos de la organización, también en parciales y aunque el alumno use su propia key. Elegí \"Con la IA de la organización\" para que vuelva a funcionar."
+          }
         },
         "byok": {
           "title": "Modelos habilitados para keys de alumnos",
-          "lede": "Marcá, por modelo, para qué función puede usarlo un alumno con su propia key.",
+          "lede": "Marcá, por modelo, para qué función puede usarlo un alumno con su propia key. La key del alumno sale siempre al servidor del proveedor que cargaste vos: el alumno no elige la dirección.",
           "tutor": "Tutor socrático",
           "codeAgent": "Ask/Agent",
           "keysOne": "{{ count }} key de la organización",
           "keys": "{{ count }} keys de la organización",
-          "mixed": "Mixto: solo algunas de sus keys lo tienen habilitado. Al marcarlo o desmarcarlo se aplica a todas.",
+          "mixed": "Mixto: sus keys no tienen la misma configuración. Lo que cambies acá se aplica a todas.",
           "save": "Guardar modelos",
           "saved": "Modelos guardados",
           "saveFailed": "No pudimos guardar los modelos. Probá de nuevo.",
-          "loadError": "No pudimos cargar los modelos habilitados."
+          "loadError": "No pudimos cargar los modelos habilitados.",
+          "loadErrorBody": "No pudimos leer los modelos de la organización. Reintentá para verlos y marcarlos.",
+          "retry": "Reintentar",
+          "readOnly": "Tu cuenta puede ver estos modelos pero no cambiarlos: falta el permiso de edición del catálogo de modelos (llm.catalog.write). Pedile a un administrador que lo habilite.",
+          "empty": {
+            "title": "Todavía no hay modelos para ofrecer a los alumnos",
+            "body": "Para ofrecer BYOK (que los alumnos usen su propia key) hace falta un modelo de chat habilitado de un proveedor admitido. Cargá la credencial del proveedor y un modelo de chat habilitado en Proveedores LLM y volvé a esta pantalla: el modelo va a aparecer acá para marcarlo como Tutor socrático o Ask/Agent. Mientras no haya ninguno, los docentes no pueden elegir modelos para las keys de alumnos.",
+            "action": "Ir a Proveedores LLM"
+          },
+          "retentionHelp": "La retención dice si el proveedor puede guardar lo que recibe y quién puede verlo. Si no está documentado que no se guarda ni se muestra al dueño de la key, el modelo solo atiende al tutor socrático hasta que lo aceptes para Asistido y Agente.",
+          "saveInvalid": "Algún valor no es válido (retención, modo de prueba o un modelo que ya no está disponible). Actualizá la pantalla y probá de nuevo.",
+          "retention": {
+            "label": "Retención del proveedor",
+            "options": {
+              "FORCED_NO_STORE": "No se guarda (forzado)",
+              "NOT_VISIBLE_TO_OWNER": "Se puede guardar, no visible al dueño",
+              "OWNER_VISIBLE_POSSIBLE": "Se puede guardar y mostrar al dueño",
+              "UNKNOWN": "Desconocida"
+            },
+            "hints": {
+              "FORCED_NO_STORE": "Se pide al proveedor que no guarde lo que recibe.",
+              "NOT_VISIBLE_TO_OWNER": "El proveedor puede guardarlo, pero el dueño de la key no lo ve.",
+              "OWNER_VISIBLE_POSSIBLE": "El proveedor puede guardarlo y mostrarlo a quien administra la cuenta.",
+              "UNKNOWN": "No sabemos cómo lo retiene. Es el valor por defecto fuera de OpenAI."
+            }
+          },
+          "probe": {
+            "label": "Prueba de la key del alumno",
+            "hint": "Cómo se comprueba una key nueva. Usá un chat de un token solo si el proveedor no tiene el listado de modelos.",
+            "options": {
+              "MODELS": "Listar modelos",
+              "CHAT_1_TOKEN": "Chat de 1 token (consume un token de la key)"
+            }
+          },
+          "accept": {
+            "label": "Aceptado para los niveles Asistido y Agente",
+            "text": "Acepto que este modelo reciba el código y las consultas de los alumnos en los niveles Asistido y Agente. El proveedor {{ provider }} no documenta que no guarde ni muestre ese contenido a quien tiene la key.",
+            "by": "Aceptado por {{ who }} el {{ when }}.",
+            "at": "Aceptado el {{ when }}.",
+            "tutorOnly": "Sin esta aceptación, el modelo solo se usa con la key del alumno en el tutor socrático."
+          }
         },
         "limitReached": "(límite de 3 del proveedor)",
         "recommended": "Recomendado",
@@ -18353,6 +18481,19 @@
       "nextPosition": "Puesto siguiente",
       "options": "Opciones de vista previa",
       "visibility": "Qué ven los alumnos",
+      "fieldsTitle": "Datos de los compañeros",
+      "fieldsDescription": "Elegí qué información aparece en las filas de otros alumnos. Cada vista guarda sus propias opciones y la vista previa muestra el resultado.",
+      "fieldVisible": "Visible",
+      "fieldHidden": "Difuminado",
+      "ownDataVisible": "Cada alumno siempre ve sus propios datos.",
+      "field": {
+        "name": "Nombre y avatar",
+        "level": "Nivel",
+        "xp": "Puntaje (XP o nota)",
+        "badges": "Insignias",
+        "percentile": "Percentil",
+        "state": "Estado"
+      },
       "reserved": "Vista compacta",
       "published": "Vista completa",
       "promotion": "El ranking ubica primero a quienes no perdieron vidas y aprobaron todos los obligatorios. Entre ellos, los puestos superiores pueden ocupar P90.",
@@ -18361,9 +18502,9 @@
       "cutoff": "Corte del 10 % superior:",
       "lowerCutoff": "Corte del 10 % inferior:",
       "scenePreview": "Participantes en el 3D",
-      "reservedPreview": "El alumno ve su puesto y hasta dos compañeros cercanos, con sus puntajes.",
+      "reservedPreview": "El alumno ve su puesto y hasta dos compañeros cercanos. Los datos se muestran según esta configuración.",
       "podiumHidden": "Podio 3D oculto.",
-      "publishedPreview": "Se muestra la clasificación completa con los nombres de los alumnos.",
+      "publishedPreview": "Se muestra la clasificación completa con los datos visibles que elijas abajo.",
       "podiumVisible": "Podio 3D disponible.",
       "order": "Criterio de orden"
     },
@@ -18413,6 +18554,7 @@
     },
     "podium3d": {
       "stageLabel": "Podio 3D del ranking",
+      "nearbyStageLabel": "Puestos cercanos en 3D",
       "loading": "Preparando el podio…",
       "unavailable": "No pudimos mostrar la escena 3D en este navegador. Los puestos están en las tarjetas de abajo.",
       "openList": "Ver ranking completo",
@@ -18425,6 +18567,7 @@
       "emptyStep": "Puesto libre",
       "viewTable": "Ver clasificación",
       "backToPodium": "Volver al podio",
+      "backToNearby": "Volver a puestos cercanos",
       "dance": "Bailar",
       "emotes": "Emotes",
       "previousEmotes": "Emotes anteriores",
@@ -18471,6 +18614,10 @@
     },
     "page": {
       "title": "Ranking",
+      "hidden": {
+        "student": "Alumno oculto",
+        "data": "Datos de este puesto ocultos"
+      },
       "subtitle": {
         "student": "Tu posición en el curso frente a tus compañeros, que aparecen con un nombre anónimo.",
         "staff": "Las posiciones del curso, con las zonas de promoción y de riesgo de cada alumno."
@@ -25488,7 +25635,6 @@
         "correct": "Corregir",
         "noun": "intentos",
         "range": "Mostrando {{ from }}–{{ to }} de {{ total }} intentos",
-        "partial": "No se pudieron leer los intentos de algunos desafíos: la lista puede estar incompleta.",
         "error": {
           "title": "No se pudieron cargar los pendientes",
           "description": "Probá de nuevo en unos instantes."
@@ -25725,7 +25871,8 @@
           "MODERATOR_UNAVAILABLE": "El moderador no responde, así que la función se detiene.",
           "NO_MODEL_ASSIGNED": "Falta fijar un modelo para esta función en el curso."
         },
-        "notUsed": "Mientras un nivel no responde, la key del alumno no se usa en ese nivel, aunque la política esté habilitada."
+        "notUsed": "Mientras un nivel no responde, la key del alumno no se usa en ese nivel, aunque la política esté habilitada.",
+        "byokNotApplicable": "La key del alumno no se usa en este nivel."
       },
       "mode": {
         "label": "Práctica",
@@ -25753,7 +25900,8 @@
         "placeholder": "Sin modelo",
         "empty": "El administrador todavía no habilitó modelos para esta función.",
         "invalid": "Este modelo ya no está disponible. Elegí otro o dejá la función sin modelo.",
-        "invalidBlocked": "Hay modelos fijados que ya no están disponibles. Elegí otro modelo o quitalo para poder guardar."
+        "invalidBlocked": "Hay modelos fijados que ya no están disponibles. Elegí otro modelo o quitalo para poder guardar.",
+        "assistedBlocked": "Este modelo solo se usa con la key del alumno en el tutor socrático hasta que el administrador lo acepte para Ask y Agent. En esos niveles se usa la key de la plataforma, o no hay asistente si el curso es solo de key de alumno."
       },
       "actions": {
         "save": "Guardar política",
@@ -25808,6 +25956,25 @@
           "failing": "Con fallas"
         },
         "unknownStudent": "Alumno sin nombre"
+      },
+      "unavailable": {
+        "title": "La política de keys de alumnos no está disponible para este curso",
+        "body": "El servicio de IA no encontró este curso, por ejemplo porque todavía no está habilitado en tu organización. Los alumnos usan la key de la plataforma. Probá de nuevo más tarde o consultá con un administrador."
+      },
+      "noModels": {
+        "title": "Todavía no hay modelos habilitados para keys de alumnos",
+        "body": "El administrador de la organización todavía no habilitó modelos para keys de alumnos. Pedile que lo haga en Admin → IA → Modelos LLM → Modelos BYOK. Hasta entonces solo podés usar la key de la plataforma.",
+        "action": "Abrir Modelos LLM"
+      },
+      "saveBlock": {
+        "noModels": "No se puede guardar esta política porque el administrador no habilitó modelos para keys de alumnos. Elegí \"Solo la key de la plataforma\" o pedile que los habilite.",
+        "pickModel": "Elegí al menos un modelo para guardar esta política, o cambiá a \"Solo la key de la plataforma\"."
+      },
+      "retention": {
+        "FORCED_NO_STORE": "Pedimos al proveedor que no guarde lo que recibe.",
+        "NOT_VISIBLE_TO_OWNER": "El proveedor puede guardar lo que recibe, pero no lo muestra al dueño de la key.",
+        "OWNER_VISIBLE_POSSIBLE": "El proveedor puede guardar lo que recibe y mostrarlo a quien administra la cuenta de la key.",
+        "UNKNOWN": "No se sabe cómo el proveedor retiene lo que recibe."
       }
     }
   },
@@ -29679,9 +29846,10 @@
     "listLabel": "Ítems con los que entrás",
     "count": "×{{ count }}",
     "note": "Al iniciar, el desafío puede aceptar menos ítems: en la pantalla del intento ves con cuáles entraste.",
-    "unequipHint": "Si no querés usarlos, desequipalos en tu inventario antes de entrar.",
+    "unequipHint": "Si no querés usarlos esta vez, entrá sin ítems: siguen equipados y no se gastan.",
     "confirm": "Entrar con los ítems",
     "cancel": "Ahora no",
+    "withoutItems": "Entrar sin ítems",
     "blocked": {
       "message": "Tus ítems equipados no entran en este desafío, así que entrás sin ítems.",
       "listLabel": "Ítems bloqueados por el desafío",
@@ -30671,6 +30839,28 @@
       "title": "Tu intento",
       "number": "Nº de intento: {{ number }}",
       "deliveredAt": "Fecha de entrega: {{ date }}",
+      "kpi": {
+        "time": "Tiempo",
+        "attempt": "Intento",
+        "delivered": "Entrega",
+        "passedMin": "Aprobado · mín. {{ min }}",
+        "failedMin": "Desaprobado · mín. {{ min }}",
+        "passed": "Aprobado",
+        "failed": "Desaprobado",
+        "ofTotal": "de {{ total }}",
+        "noneLeft": "Sin intentos restantes",
+        "leftCount": "Te quedan {{ count }}",
+        "unitMinutes": "min",
+        "unitHours": "h",
+        "clock": "{{ time }} h"
+      },
+      "earned": {
+        "label": "Recompensas",
+        "noXp": "Sin XP",
+        "coinsUnit": "monedas",
+        "noCoins": "Sin monedas",
+        "noItems": "Sin ítems consumidos"
+      },
       "duration": "Tiempo:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
@@ -30714,7 +30904,8 @@
         "loading": "Leyendo los ítems del intento…",
         "pending": "Todavía estamos confirmando si se consumieron ítems.",
         "noNews": "Todavía no hay novedades de tus ítems; la confirmación sigue en curso.",
-        "used": "Se usó en este intento."
+        "used": "Se usó en este intento.",
+        "netSpent": "Cargas netas gastadas: {{ count }}"
       },
       "pendingManual": "Pendiente de corrección. Vas a ver tus monedas y tus vidas cuando el profesor corrija tu entrega.",
       "timeout": "Tus monedas y tus vidas todavía no llegaron. Se suman a tu cuenta apenas se procesen.",
@@ -30722,7 +30913,11 @@
       "timeoutCoins": "Tus monedas todavía no llegaron. Se suman a tu cuenta apenas se procesen.",
       "unconfirmedCoins": "No pudimos confirmar tus monedas de este intento. Revisalas en tu economía.",
       "unverified": "Este resultado es final: el intento es anterior al registro de vidas y no informa sus efectos sobre tus vidas.",
-      "notConfirmed": "Todavía sin confirmar."
+      "notConfirmed": "Todavía sin confirmar.",
+      "confirming": "Confirmando…",
+      "notVerifiable": "No verificable.",
+      "accountNowLabel": "Estado actual:",
+      "accountNowBalance": "Saldo actual: {{ balance }} monedas"
     },
     "manuallyAdjusted": "Nota ajustada por el profesor"
   },
@@ -33760,7 +33955,7 @@
       "telegramThreadIdInvalid": "Escribí solo el número del tema, o dejalo vacío para usar el tema General."
     },
     "guide": {
-      "openButton": "Guía interactiva",
+      "openButton": "Guía",
       "title": "Guía de notificaciones",
       "subtitle": "El grupo del curso lo ven todos. Los avisos privados te llegan solo a vos.",
       "closeLabel": "Cerrar guía",
@@ -34376,7 +34571,6 @@
         "created": "Se crearon {{ count }} pruebas.",
         "split": "Puntos repartidos en partes iguales.",
         "button": "Deshacer",
-        "closeAriaLabel": "Cerrar aviso",
         "pendingCount": " ({{ count }} en espera)"
       },
       "nouns": {
@@ -36559,8 +36753,13 @@
       "loadBody": "Reintentá en unos segundos.",
       "save": "No pudimos guardar los topes del asistente.",
       "forbidden": "No tenés permiso para cambiar los topes de este desafío.",
-      "notFound": "No encontramos este desafío."
-    }
+      "notFound": "No encontramos este desafío.",
+      "loadForbidden": "No tenés permiso para ver los topes de este desafío",
+      "loadForbiddenBody": "Leer los topes requiere el permiso de la rúbrica del desafío. Pedile a un administrador que te lo asigne o pedile a quien creó el desafío que los revise.",
+      "loadNotFound": "No encontramos los topes de este desafío",
+      "loadNotFoundBody": "El desafío no existe o ya no está disponible. Volvé a la lista de desafíos y abrilo de nuevo."
+    },
+    "contextNote": "El tope se aplica a cualquier key que pague el turno: la de la plataforma o la del alumno, si el curso admite keys de alumnos."
   },
   "challengeRubricPage": {
     "title": "Rúbrica del corrector",
@@ -41602,7 +41801,7 @@
     "course": {
       "availabilityTitle": "Disponibilidad",
       "visible": "Visible para los alumnos",
-      "visibleHint": "Al agregarlo, el desafío se publica y el nodo queda disponible para los alumnos. Para publicarlo necesitás el contenido listo.",
+      "visibleHint": "Al guardar con esta opción activa, el desafío se publica. Para iniciarlo, el alumno también debe cumplir las fechas y los prerrequisitos del nodo. Publicar requiere el contenido listo.",
       "visibleHintExisting": "Si lo desmarcás, el nodo queda no disponible hasta que lo habilites.",
       "prerequisitesTitle": "Prerrequisito para desbloquear el nodo",
       "modeLabel": "El alumno tiene que completar",
@@ -41613,7 +41812,6 @@
       "examTimeMissing": "Un examen necesita tiempo por intento.",
       "examGoToRules": "Definilo en Reglas",
       "examNoLives": "Un examen se rinde sin vidas.",
-      "examUnitsMissing": "Un examen necesita al menos una unidad completa: elegila arriba.",
       "pickChallenges": "Seleccioná el desafío que desbloquea este",
       "pickUnits": "Seleccioná la unidad a completar para habilitarlo",
       "noNode": "Sin nodo",

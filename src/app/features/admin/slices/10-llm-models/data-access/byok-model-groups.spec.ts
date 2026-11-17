@@ -1,4 +1,9 @@
-import { byokGroupKey, groupByokModels, setByokGroupMark } from './byok-model-groups';
+import {
+  byokGroupKey,
+  groupByokModels,
+  setByokGroupFields,
+  setByokGroupMark,
+} from './byok-model-groups';
 import { ByokModel } from './byok-models.models';
 
 const deployment = (deploymentId: string, patch: Partial<ByokModel> = {}): ByokModel => ({
@@ -69,5 +74,44 @@ describe('setByokGroupMark', () => {
     const next = setByokGroupMark(models, byokGroupKey(models[0]), 'tutorEnabled', false);
 
     expect(groupByokModels(next)[0].tutorEnabled).toBe(false);
+  });
+});
+
+describe('the other settings of a group', () => {
+  it('givenKeysWithTheSameSettings_whenGrouped_thenNothingIsMixed', () => {
+    const [group] = groupByokModels([
+      deployment('d1', { retentionClass: 'UNKNOWN', probeMode: 'MODELS' }),
+      deployment('d2', { retentionClass: 'UNKNOWN', probeMode: 'MODELS' }),
+    ]);
+
+    expect(group.mixed).toEqual([]);
+    expect(group.model.retentionClass).toBe('UNKNOWN');
+  });
+
+  it('givenKeysThatDisagreeOnRetentionAndTutor_whenGrouped_thenBothAreMixedAndTheMarkShowsOff', () => {
+    const [group] = groupByokModels([
+      deployment('d1', { tutorEnabled: true, retentionClass: 'UNKNOWN' }),
+      deployment('d2', { retentionClass: 'FORCED_NO_STORE' }),
+    ]);
+
+    expect(group.mixed).toEqual(['tutorEnabled', 'retentionClass']);
+    expect(group.model.tutorEnabled).toBe(false);
+  });
+
+  it('givenAGroup_whenItsSettingsChange_thenEveryKeyOfItGetsThemAndTheRestStay', () => {
+    const models = [
+      deployment('d1', { probeMode: 'MODELS' }),
+      deployment('d2', { probeMode: 'MODELS', acceptedForAssistedLevels: false }),
+      deployment('d3', { modelId: 'other', probeMode: 'MODELS' }),
+    ];
+
+    const next = setByokGroupFields(models, byokGroupKey(models[0]), {
+      probeMode: 'CHAT_1_TOKEN',
+      acceptedForAssistedLevels: true,
+    });
+
+    expect(next.map(model => model.probeMode)).toEqual(['CHAT_1_TOKEN', 'CHAT_1_TOKEN', 'MODELS']);
+    expect(next.map(model => model.acceptedForAssistedLevels)).toEqual([true, true, undefined]);
+    expect(groupByokModels(next)[0].mixed).toEqual([]);
   });
 });

@@ -24,9 +24,11 @@ import {
   typingRemainingMs,
 } from './chat-channel-events';
 import { referenceTo } from './chat-reply.logic';
+import { ChatMuteService } from './chat-mute.service';
 import { ChatRecencyService } from './chat-recency.service';
 import { ChatMessageModeratedEvent } from './chat-reports.models';
 import { ChatSoundService } from './chat-sound.service';
+import { playChatSoundboardLocal } from './chat-soundboard.catalog';
 import { ChatStompService } from './chat-stomp.service';
 import { ChatService, READ_STATE_PAGE_SIZE } from './chat.service';
 
@@ -86,6 +88,7 @@ export class ChatChannelStateService {
   private readonly sound = inject(ChatSoundService, { optional: true });
   private readonly chat = inject(ChatService, { optional: true });
   private readonly recency = inject(ChatRecencyService, { optional: true });
+  private readonly mute = inject(ChatMuteService, { optional: true });
 
   /** Active channel/room identifier currently loaded in the session. */
   readonly currentChannelId = signal<string | null>(null);
@@ -905,7 +908,28 @@ export class ChatChannelStateService {
       case 'TYPING':
         this.handleTyping(event.userId, event.typing, event.expiresAt);
         return;
+      case 'SOUND_EFFECT':
+        if (event.userId !== this.viewerId && !(this.mute?.isMuted(channelId) ?? false)) {
+          playChatSoundboardLocal(event.soundId);
+        }
+        return;
     }
+  }
+
+  /**
+   * Sends an ephemeral soundboard effect to the open channel. The sound is not persisted as a
+   * message; receivers play it only if they have the chat open.
+   */
+  sendSoundEffect(soundId: string): boolean {
+    const channelId = this.currentChannelId();
+    if (!channelId || !soundId) {
+      return false;
+    }
+    this.stomp.send(`/app/channels/${channelId}/sound-effect`, { soundId });
+    if (!(this.mute?.isMuted(channelId) ?? false)) {
+      playChatSoundboardLocal(soundId);
+    }
+    return true;
   }
 
   private handlePollEvent(incoming: PollSnapshot): void {

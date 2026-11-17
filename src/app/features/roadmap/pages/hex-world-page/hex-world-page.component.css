@@ -183,6 +183,18 @@
   list-style: none;
 }
 
+/* Keep long zone names readable inside the fixed-width contents popover. */
+.hud-zone-link {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 .hud-contents-close {
   display: block;
   justify-self: end;
