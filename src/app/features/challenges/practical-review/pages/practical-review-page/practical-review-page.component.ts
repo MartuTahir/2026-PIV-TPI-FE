@@ -164,6 +164,7 @@ import {
   SubmissionCodeViewerComponent,
 } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.component';
+import { AttemptReviewPackageComponent } from '../../ui/attempt-review-package/attempt-review-package.component';
 
 /** How often a pending re-correction is asked again. */
 const REGRADE_POLL_MS = 5000;
@@ -326,6 +327,7 @@ interface SummaryKpi {
     InlineBugReviewComponent,
     InlineCompletionReviewComponent,
     GradeAdjustActionComponent,
+    AttemptReviewPackageComponent,
   ],
   templateUrl: './practical-review-page.component.html',
   styleUrl: './practical-review-page.component.css',
