@@ -93,7 +93,10 @@ interface QuestionEdits {
   /** The points on 100 by question (`itemVersionId`), only for the valid ones. */
   readonly edits: Readonly<Record<string, number>>;
   readonly errors: Readonly<Record<number, FieldError>>;
-  /** The valid edits that change a point the question has now, with the correction to send. */
+  /**
+   * What the save sends, with the correction: the valid edits that change the points a question
+   * has now, and the graded questions whose feedback for the student changed, with their points.
+   */
   readonly changes: readonly {
     readonly itemVersionId: number;
     readonly correctionId: string;
@@ -1448,12 +1451,27 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   private readonly questionEdits = computed<QuestionEdits>(() => {
     const scale = this.scale();
     const typed = this.typed();
+    const typedFeedback = this.typedFeedback();
     const edits: Record<string, number> = {};
     const errors: Record<number, FieldError> = {};
     const changes: { itemVersionId: number; correctionId: string; points: number }[] = [];
     for (const question of this.current()?.questions ?? []) {
       const text = typed[question.itemVersionId]?.trim() ?? '';
       if (!text) {
+        // HU121: only the feedback changed. It goes with the points the question already has.
+        const feedback = typedFeedback[question.itemVersionId];
+        if (
+          feedback !== undefined &&
+          question.correctionId &&
+          question.pointsObtained !== null &&
+          feedback.trim() !== (question.teacherFeedback ?? '').trim()
+        ) {
+          changes.push({
+            itemVersionId: question.itemVersionId,
+            correctionId: question.correctionId,
+            points: question.pointsObtained,
+          });
+        }
         continue;
       }
       const cents = typedCents(text);
@@ -1478,7 +1496,10 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       const points = toStoredCents(cents, scale) / 100;
       edits[String(question.itemVersionId)] = points;
       const before = question.pointsObtained === null ? null : centsOn100(question.pointsObtained);
-      if (question.correctionId && centsOn100(points) !== before) {
+      const feedback = typedFeedback[question.itemVersionId];
+      const feedbackChanged =
+        feedback !== undefined && feedback.trim() !== (question.teacherFeedback ?? '').trim();
+      if (question.correctionId && (centsOn100(points) !== before || feedbackChanged)) {
         changes.push({
           itemVersionId: question.itemVersionId,
           correctionId: question.correctionId,

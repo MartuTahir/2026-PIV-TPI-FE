@@ -898,6 +898,49 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       http.match(() => true);
     });
 
+    it('saves the justification of a graded question alone, with the points it already has', async () => {
+      queueAnswers.set([suggested('c-1', 45)]);
+      await open();
+
+      click('Usar la justificación de la IA');
+      ui().correct();
+
+      expect(manualCorrection.settle).toHaveBeenCalledTimes(1);
+      expect(manualCorrection.settle).toHaveBeenCalledWith(
+        'c-1',
+        36.25,
+        null,
+        'Justificación de c-1',
+      );
+      expect(manualCorrection.acceptSuggestion).not.toHaveBeenCalled();
+      http.match(() => true);
+    });
+
+    it('sends the justification with points typed equal to the saved ones', async () => {
+      queueAnswers.set([suggested('c-1', 45)]);
+      await open();
+
+      ui().typePoints(1, '36,25');
+      ui().typeFeedback(1, 'Bien explicado.');
+      ui().correct();
+
+      expect(manualCorrection.settle).toHaveBeenCalledWith('c-1', 36.25, null, 'Bien explicado.');
+      http.match(() => true);
+    });
+
+    it('sends nothing when the justification is the one already saved', async () => {
+      queueAnswers.set([suggested('c-1', 45)]);
+      const review = reviewBody();
+      (review['questions'] as Record<string, unknown>[])[0]['teacher_feedback'] = 'Ya escrita';
+      await open(review);
+
+      ui().typeFeedback(1, ' Ya escrita ');
+      ui().correct();
+
+      expect(manualCorrection.settle).not.toHaveBeenCalled();
+      http.match(() => true);
+    });
+
     it('keeps the justification the answer already has instead of the AI one', async () => {
       queueAnswers.set([suggested('c-1', 45)]);
       const review = reviewBody();
