@@ -11,6 +11,7 @@ import {
 import { GenericButtonStyle, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { DOUBT_GAP } from '../../data-access/bundle-review';
 import {
   CaseRehearsal,
   CopilotLevelName,
@@ -106,6 +107,8 @@ export class CopilotDraftItemsComponent {
 
   readonly sourceKey = SOURCE_KEY;
   readonly rehearsalKey = REHEARSAL_KEY;
+  /** The gap, in points, from which a rehearsal is flagged: the same one of the review. */
+  readonly doubtGap = DOUBT_GAP;
   readonly levelKey = LEVEL_KEY;
 
   /** The weights add up to 100: the rule that unlocks "Continuar" (the server decides; this is the hint). */

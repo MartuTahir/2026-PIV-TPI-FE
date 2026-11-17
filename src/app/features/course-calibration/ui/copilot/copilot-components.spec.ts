@@ -255,6 +255,7 @@ describe('copilot presentational pieces', () => {
             rehearsal: 'NONE',
             notes: [],
             evaluator: null,
+            doubtful: [],
           },
         ],
       });
@@ -458,6 +459,19 @@ describe('copilot presentational pieces', () => {
       const fixture = setUp(false, true);
       expect(textOf(root(fixture).querySelector('.sentence'))).toBe(
         'calibrationCopilot.summary.sentence',
+      );
+    });
+  });
+
+  describe('summary, doubtful rehearsals', () => {
+    it('asks to review the conversations far from the target, and says nothing otherwise', () => {
+      const fixture = TestBed.createComponent(CopilotSummaryComponent);
+      fixture.detectChanges();
+      expect(root(fixture).querySelector('.why.warn')).toBeNull();
+      fixture.componentRef.setInput('doubtfulCases', ['Caso uno']);
+      fixture.detectChanges();
+      expect(textOf(root(fixture).querySelector('.why.warn'))).toBe(
+        'calibrationCopilot.summary.doubtful',
       );
     });
   });

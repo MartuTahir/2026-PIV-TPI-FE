@@ -1055,6 +1055,8 @@ export const COURSES_ROUTES: Routes = [
                 // The calibration copilot: the assistant guides the teacher through the stages. The
                 // progress lives on the server, so leaving needs no confirmation.
                 path: 'assistant',
+                // The scope gives the page the hub address, to leave for the review of the draft.
+                providers: [courseCalibrationScope()],
                 title: titleOf('calibrationCopilot.title'),
                 canActivate: [
                   cohortCapabilityGuard('createCourseRubric', 'ai-consumption/calibration'),

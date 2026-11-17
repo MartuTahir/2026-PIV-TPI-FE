@@ -14,6 +14,8 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { COPILOT_HANDOFF_DRAFT_ID } from './llm-calibration-api.mjs';
+
 const BASE = /^\/api\/llm\/courses\/([^/]+)\/calibration-copilot(\/.*)?$/;
 const TURN_LIMIT = 40;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -514,6 +516,16 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       if (turn.reads < total) return;
       session.pending = null;
       for (let i = 0; i < total; i += 1) {
+        // The target of the case. The second one is far from what the rehearsal scores (see below),
+        // so the guide can show the doubt.
+        session.bundle_draft.golden_cases.push({
+          name: `Caso ${session.case_status.length + 1}`,
+          reference_scores: {
+            claridad:
+              70 - session.case_status.length * 5 + (session.case_status.length === 1 ? 30 : 0),
+            autonomia: 40 + session.case_status.length * 5,
+          },
+        });
         session.case_status.push({
           index: session.case_status.length,
           status: 'TO_REVIEW',
@@ -749,13 +761,19 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       if (!session)
         return problem(res, 404, 'COPILOT_SESSION_NOT_FOUND', 'No encontramos la conversación.');
       if (!checkWrite(ctx, res, session, body)) return undefined;
-      // The handoff waits for KB2 (camino 1, B3): until then the backend says so.
-      return problem(
-        res,
-        409,
-        'COPILOT_HANDOFF_UNAVAILABLE',
-        'La entrega todavía no está disponible.',
-      );
+      // A challenge session waits for the KD wave: only the course hands over.
+      if (session.challenge_id)
+        return problem(
+          res,
+          409,
+          'COPILOT_HANDOFF_UNAVAILABLE',
+          'La entrega de desafíos todavía no está disponible.',
+        );
+      if (!session.summary_approved)
+        return problem(res, 409, 'COPILOT_STAGE_INCOMPLETE', 'Falta aprobar el resumen.');
+      // Contract v1, operation 10: 200 with the draft the review by cards opens. The id is fixed:
+      // llm-calibration-api.mjs makes that draft the first time it is read.
+      return res.status(200).json({ calibration_draft_id: COPILOT_HANDOFF_DRAFT_ID });
     }
 
     return undefined;

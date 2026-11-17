@@ -17,6 +17,15 @@
     {{ 'calibrationCopilot.summary.sentence' | t: { cases: caseCount(), notes: notesReviewed() } }}
   </p>
 
+  @if (doubtfulCases().length) {
+    <p class="why warn" role="status">
+      {{
+        'calibrationCopilot.summary.doubtful'
+          | t: { gap: doubtGap, names: doubtfulCases().join(', ') }
+      }}
+    </p>
+  }
+
   <div class="actions">
     <button
       genericButton

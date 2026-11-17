@@ -46,6 +46,11 @@ export interface CopilotCaseRow {
   readonly notes: readonly CopilotScoreRow[];
   /** The evaluator's scores of the last rehearsal; null when there is none. */
   readonly evaluator: readonly CopilotScoreRow[] | null;
+  /**
+   * Names of the dimensions where the last rehearsal is `DOUBT_GAP` points or more away from the
+   * target of the case: the teacher should review that conversation before the handoff.
+   */
+  readonly doubtful: readonly string[];
 }
 
 /** What the sublist of the current task shows. One closed shape per task. */

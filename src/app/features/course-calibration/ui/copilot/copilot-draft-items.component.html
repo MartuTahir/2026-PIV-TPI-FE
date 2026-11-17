@@ -424,6 +424,14 @@
               >
                 {{ rehearsalKey[row.rehearsal] | t }}
               </span>
+              @if (row.doubtful.length) {
+                <span class="pill warn">
+                  {{
+                    'calibrationCopilot.rehearsal.doubtful'
+                      | t: { gap: doubtGap, names: row.doubtful.join(', ') }
+                  }}
+                </span>
+              }
             </span>
             <span class="compare">
               @for (note of row.notes; track note.key) {

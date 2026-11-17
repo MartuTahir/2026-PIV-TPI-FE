@@ -784,12 +784,12 @@ describe('COURSES_ROUTES', () => {
     expect(assistant?.loadComponent).toBeDefined();
   });
 
-  it('gives the hub and the launch the course calibration scope, shared with the admin', () => {
+  it('gives the hub, the copilot and the launch the course calibration scope, shared with the admin', () => {
     const calibration = (routeAt(':cohortId').children ?? []).find(
       child => child.path === 'ai-consumption/calibration',
     )!;
     const routes = calibration.children![0].children!;
-    for (const path of ['', 'launch']) {
+    for (const path of ['', 'assistant', 'launch']) {
       const providers = (routes.find(route => route.path === path)?.providers ?? []).flat(2) as {
         provide?: unknown;
       }[];

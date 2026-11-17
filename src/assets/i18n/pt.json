@@ -613,7 +613,7 @@
       "COPILOT_REVISION_CONFLICT": "Esta conversa foi atualizada em outra aba. Nós a recarregamos e seu texto continua aqui.",
       "COPILOT_TURN_IN_PROGRESS": "Ainda estou respondendo à sua mensagem anterior. Espere um momento.",
       "COPILOT_STAGE_INCOMPLETE": "Esta etapa precisa ser concluída antes de continuar.",
-      "COPILOT_HANDOFF_UNAVAILABLE": "Ainda não podemos entregar a calibração pelo assistente. Por enquanto, você pode continuar com o método manual.",
+      "COPILOT_HANDOFF_UNAVAILABLE": "Ainda não é possível entregar a calibração de um desafio pelo assistente. O que foi montado fica salvo.",
       "COPILOT_SESSION_EXPIRED": "Esta conversa expirou. Comece uma nova ou use o método manual.",
       "COPILOT_TURN_LIMIT_REACHED": "Esta conversa atingiu o limite de mensagens. Você pode entregar o que já foi feito ou usar o método manual.",
       "COPILOT_QUOTA_EXCEEDED": "O saldo de IA deste curso acabou. Você pode continuar com o método manual.",
@@ -40209,6 +40209,12 @@
           "cta": "Começar",
           "action": "Começar: com a IA da organização"
         },
+        "copilot": {
+          "title": "Calibrar com o assistente da plataforma",
+          "description": "Você conversa com um assistente que monta os níveis e os casos com você; depois os revisa.",
+          "cta": "Começar",
+          "action": "Começar: calibrar com o assistente da plataforma"
+        },
         "external": {
           "title": "Com IA externa",
           "description": "Você copia um texto na sua IA e cola aqui a resposta.",
@@ -42985,7 +42991,8 @@
       "none": "Sem ensaio",
       "done": "Ensaiada",
       "stale": "Ensaio desatualizado",
-      "skipped": "Ensaio omitido"
+      "skipped": "Ensaio omitido",
+      "doubtful": "{{ gap }} pontos ou mais longe do objetivo: {{ names }}"
     },
     "notices": {
       "network": "Sem conexão com o servidor. Seu texto continua na caixa de mensagem.",
@@ -43134,7 +43141,8 @@
       "approve": "Aprovar resumo",
       "approved": "Resumo aprovado",
       "handoffHint": "Quando o resumo estiver aprovado, passe para a revisão final.",
-      "handoffUnavailable": "A revisão final ainda não está disponível. O que foi montado fica salvo."
+      "handoffUnavailable": "A revisão final ainda não está disponível. O que foi montado fica salvo.",
+      "doubtful": "Estas conversas ficaram {{ gap }} pontos ou mais longe do objetivo no ensaio; revise-as antes da entrega: {{ names }}."
     },
     "live": {
       "reply": "Resposta do assistente"

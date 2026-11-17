@@ -5,6 +5,7 @@ import {
   CopilotErrorCode,
   TurnView,
 } from '../../data-access/copilot/copilot.models';
+import { DOUBT_GAP } from '../../data-access/bundle-review';
 import { copilotFailure, sessionView, turnView } from '../../data-access/copilot/copilot.testing';
 import { copilotCodeOf } from '../../data-access/copilot/copilot.store';
 import { buildTasks } from '../../ui/copilot/copilot-journey';
@@ -196,6 +197,23 @@ describe('copilot page view builders', () => {
         notes: [{ key: 'claridad', name: 'Claridad', score: 70 }],
         evaluator: [{ key: 'claridad', name: 'Claridad', score: 55 }],
       });
+    });
+
+    it('flags a rehearsal at the review gap or more from the target, and only a finished one', () => {
+      const golden = { name: 'Caso uno', reference_scores: { claridad: 70 } };
+      const flag = (rehearsal: 'DONE' | 'STALE', score: number): readonly string[] => {
+        const session = sessionView({
+          bundle_draft: { schema_version: 2, dimensions: DIMENSIONS, golden_cases: [golden] },
+          case_status: [
+            { index: 0, status: 'CONFIRMED', rehearsal, rehearsal_scores: { claridad: score } },
+          ],
+        });
+        return caseRows(session, DIMENSIONS, translate)[0]?.doubtful ?? [];
+      };
+      expect(flag('DONE', 70 - DOUBT_GAP)).toEqual(['Claridad']);
+      expect(flag('DONE', 70 + DOUBT_GAP)).toEqual(['Claridad']);
+      expect(flag('DONE', 70 - DOUBT_GAP + 1)).toEqual([]);
+      expect(flag('STALE', 10)).toEqual([]);
     });
 
     it('names a conversation without a name by its number', () => {

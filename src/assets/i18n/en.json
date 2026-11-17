@@ -613,7 +613,7 @@
       "COPILOT_REVISION_CONFLICT": "This conversation was updated in another tab. We reloaded it and your text is still here.",
       "COPILOT_TURN_IN_PROGRESS": "I am still answering your previous message. Wait a moment.",
       "COPILOT_STAGE_INCOMPLETE": "This step must be finished before you go on.",
-      "COPILOT_HANDOFF_UNAVAILABLE": "We cannot hand the calibration over from the assistant yet. For now you can keep working with the manual method.",
+      "COPILOT_HANDOFF_UNAVAILABLE": "A challenge calibration cannot be handed over from the assistant yet. What you built is saved.",
       "COPILOT_SESSION_EXPIRED": "This conversation has expired. Start a new one or use the manual method.",
       "COPILOT_TURN_LIMIT_REACHED": "This conversation has reached its message limit. You can hand over what you have or use the manual method.",
       "COPILOT_QUOTA_EXCEEDED": "This course has run out of AI credit. You can keep working with the manual method.",
@@ -40210,6 +40210,12 @@
           "cta": "Start",
           "action": "Start: with the organization AI"
         },
+        "copilot": {
+          "title": "Calibrate with the platform assistant",
+          "description": "Chat with an assistant that builds the levels and the cases with you; then you review them.",
+          "cta": "Start",
+          "action": "Start: calibrate with the platform assistant"
+        },
         "external": {
           "title": "With an external AI",
           "description": "You copy a text into your AI and paste its answer here.",
@@ -42986,7 +42992,8 @@
       "none": "Not rehearsed",
       "done": "Rehearsed",
       "stale": "Rehearsal out of date",
-      "skipped": "Rehearsal skipped"
+      "skipped": "Rehearsal skipped",
+      "doubtful": "{{ gap }} points or more away from the target: {{ names }}"
     },
     "notices": {
       "network": "There is no connection to the server. Your text is still in the message box.",
@@ -43135,7 +43142,8 @@
       "approve": "Approve summary",
       "approved": "Summary approved",
       "handoffHint": "Once the summary is approved, go to the final review.",
-      "handoffUnavailable": "The final review is not available yet. What you built is saved."
+      "handoffUnavailable": "The final review is not available yet. What you built is saved.",
+      "doubtful": "These conversations rehearsed {{ gap }} points or more away from the target; review them before the handoff: {{ names }}."
     },
     "live": {
       "reply": "Assistant reply"

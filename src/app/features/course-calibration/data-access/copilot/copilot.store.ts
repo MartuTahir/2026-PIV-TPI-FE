@@ -76,8 +76,8 @@ export class CopilotStore {
   /** The text in the composer. Kept on every failure; cleared only when the turn is accepted. */
   readonly composer = signal('');
   readonly notice = signal<CopilotNotice | null>(null);
-  /** Set once the handoff succeeds: the page then navigates to the review by cards. */
-  readonly handedOff = signal(false);
+  /** The draft the handoff created: once set, the page navigates to the review by cards. */
+  readonly handedOffDraftId = signal<string | null>(null);
 
   readonly turns = computed(() => this.session()?.turns ?? []);
   readonly stage = computed<CopilotStage | null>(() => this.session()?.stage ?? null);
@@ -122,7 +122,7 @@ export class CopilotStore {
     this.intent = null;
     this.optimisticText.set(null);
     this.notice.set(null);
-    this.handedOff.set(false);
+    this.handedOffDraftId.set(null);
     this.loading.set(true);
     this.api
       .activeSession(courseId, challengeId)
@@ -231,8 +231,8 @@ export class CopilotStore {
   }
 
   /**
-   * Hands the calibration over to the review by cards. Does not navigate: it sets `handedOff`, and
-   * an unavailable handoff (409) only leaves the notice.
+   * Hands the calibration over to the review by cards. Does not navigate: it sets
+   * `handedOffDraftId`, and an unavailable handoff (409) only leaves the notice.
    */
   handoff(): void {
     const session = this.session();
@@ -242,10 +242,7 @@ export class CopilotStore {
       .handoff(this.course, session.id, session.revision)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: next => {
-          this.adopt(next);
-          this.handedOff.set(true);
-        },
+        next: handed => this.handedOffDraftId.set(handed.calibration_draft_id),
         error: failure => this.onFailure(failure),
       });
   }

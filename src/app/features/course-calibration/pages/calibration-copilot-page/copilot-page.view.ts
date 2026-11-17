@@ -2,6 +2,7 @@ import {
   AssistantChatMessage,
   AssistantChatTarget,
 } from '../../../../core/ui/assistant-chat/assistant-chat.models';
+import { DOUBT_GAP } from '../../data-access/bundle-review';
 import { CopilotNotice } from '../../data-access/copilot/copilot.store';
 import {
   CopilotBundleDraft,
@@ -127,8 +128,24 @@ export function caseRows(
       rehearsal: status.rehearsal,
       notes: scoreRows(dimensions, reference),
       evaluator: status.rehearsal_scores ? scoreRows(dimensions, evaluated) : null,
+      doubtful: status.rehearsal === 'DONE' ? doubtfulNames(dimensions, reference, evaluated) : [],
     };
   });
+}
+
+/** Names of the dimensions where the rehearsal is {@link DOUBT_GAP} points or more from the target. */
+function doubtfulNames(
+  dimensions: readonly CopilotDimension[],
+  target: Readonly<Record<string, number>>,
+  rehearsed: Readonly<Record<string, number>>,
+): readonly string[] {
+  return dimensions
+    .filter(dimension => {
+      const aimed = target[dimension.key];
+      const tried = rehearsed[dimension.key];
+      return aimed !== undefined && tried !== undefined && Math.abs(aimed - tried) >= DOUBT_GAP;
+    })
+    .map(dimension => dimension.name);
 }
 
 /** One row per dimension that has a score, in the order of the dimensions. */

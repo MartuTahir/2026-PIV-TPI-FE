@@ -53,6 +53,7 @@
           [criteriaCount]="dimensions().length"
           [caseCount]="cases().length"
           [notesReviewed]="reviewedNotes()"
+          [doubtfulCases]="doubtfulCases()"
           [approved]="session()?.summary_approved ?? false"
           [canApprove]="!store.hasPendingTurn()"
           [canBack]="canBack()"

@@ -57,7 +57,10 @@ auto-pan band of the map edges.
 `e2e/calibration-copilot.spec.ts` covers the teacher's calibration assistant on the demo course
 `calibration-demo`: it opens `/courses/calibration-demo/ai-consumption/calibration/assistant`, sends a
 message and sees the answer with its quick option, then sends `#fallar` and sees the provider failure
-notice with «Reintentar». It fails on any uncaught page error or any console error that does not come from
+notice with «Reintentar». A second test seeds a session at the last task through the copilot API, checks
+the notice of the rehearsals far from the target, approves the summary and follows the handoff to the
+review by cards of the draft it made. `e2e/calibration-hub.spec.ts` checks the copilot card of the course
+hub and its absence on the platform hub (same mocks). It fails on any uncaught page error or any console error that does not come from
 an unrelated backend route. It logs in as the mock PROFESSOR (`profesor@utn.edu.ar`, 2FA bypass
 `000000`) and deletes any open copilot session before and after the run, so it starts from nothing.
 
@@ -71,7 +74,7 @@ npm run dev:calibration-mock
 Then run the spec against them, with Chromium from the repository:
 
 ```bash
-E2E_BASE_URL=http://127.0.0.1:4200 npx playwright test e2e/calibration-copilot.spec.ts --reporter=line
+E2E_BASE_URL=http://127.0.0.1:4200 npx playwright test e2e/calibration-copilot.spec.ts e2e/calibration-hub.spec.ts --reporter=line
 ```
 
 Set `E2E_AUTH_MOCK_URL` if the calibration mock listens somewhere other than `http://127.0.0.1:8001`

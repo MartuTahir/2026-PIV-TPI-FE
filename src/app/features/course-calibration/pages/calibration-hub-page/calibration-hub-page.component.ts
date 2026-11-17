@@ -43,7 +43,7 @@ import {
 
 /** One of the four ways in, as a card or a row. */
 interface HubOption {
-  id: 'manual' | AuthoringMode | 'launch';
+  id: 'manual' | AuthoringMode | 'copilot' | 'launch';
   icon: GenericIconName;
   /** Why it cannot be used now, as an i18n key; empty when it can. */
   unavailable: string;
@@ -141,7 +141,10 @@ export class CalibrationHubPageComponent {
         icon: 'edit',
         unavailable: AUTHORING_SERVER_SUPPORT.manual ? author : 'calibrationFlow.common.notYet',
       },
-      { id: 'ai', icon: 'bot', unavailable: author },
+      // The assistant is only for a course: the platform keeps the AI of the organization.
+      this.scope.platform
+        ? { id: 'ai', icon: 'bot', unavailable: author }
+        : { id: 'copilot', icon: 'bot', unavailable: author },
       { id: 'external', icon: 'link', unavailable: author },
       // The launch screen is also the history: it stays open to whoever can only read.
       { id: 'launch', icon: 'play', unavailable: '' },
@@ -166,6 +169,10 @@ export class CalibrationHubPageComponent {
     if (option.unavailable) return;
     if (option.id === 'launch') {
       void this.router.navigate(this.scope.launchLink());
+      return;
+    }
+    if (option.id === 'copilot') {
+      void this.router.navigate([...this.scope.hubLink(), 'assistant']);
       return;
     }
     this.startMode.set(option.id);

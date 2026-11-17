@@ -103,6 +103,12 @@ const BASE = {
   ],
 };
 
+/**
+ * The draft the copilot mock hands over (`POST .../handoff`): the review by cards opens it, and the
+ * mock makes it the first time it is read. The id is fixed so both mocks agree without sharing state.
+ */
+export const COPILOT_HANDOFF_DRAFT_ID = '30000000-0000-4000-8000-0000000000c1';
+
 export function registerLlmCalibrationMock(app, { requireSession }) {
   const scenario = process.env.LLM_CALIBRATION_MOCK_SCENARIO ?? 'ok';
   const delayMs = Number(process.env.AI_MOCK_DELAY_MS ?? 400);
@@ -2079,9 +2085,67 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       return send(res, 201, draftView(draft));
     }),
   );
+  /**
+   * Makes the draft of the copilot handoff on first read: a rubric and three cases whose scores
+   * come from the target (TARGET), one of them rehearsed far from it, to show the doubt.
+   */
+  const ensureCopilotDraft = (state, draftId) => {
+    if (draftId !== COPILOT_HANDOFF_DRAFT_ID || draftsOf(state).has(draftId)) return;
+    const rubric = {
+      id: randomUUID(),
+      family_id: randomUUID(),
+      version: 1,
+      name: 'Rúbrica armada con el asistente',
+      state: 'DRAFT',
+      revision: 1,
+      template_origin_version_id: TEMPLATE.id,
+      dimensions: structuredClone(TEMPLATE.dimensions),
+    };
+    const set = {
+      id: randomUUID(),
+      family_id: randomUUID(),
+      name: 'Casos armados con el asistente',
+      version: 1,
+      state: 'DRAFT',
+      prepared_for_rubric_version_id: rubric.id,
+      prepared_dimension_keys: rubric.dimensions.map(item => item.key),
+      created_at: now(),
+      cases: [
+        [80, 75, 70, 85, 72],
+        [55, 60, 50, 65, 58],
+        [90, 88, 85, 92, 80],
+      ].map((scores, index) => ({
+        ...baseCase(
+          index,
+          ['sumar una lista', 'invertir una cadena', 'buscar el máximo'][index],
+          scores,
+        ),
+        author: 'AI',
+        review_state: 'DRAFT',
+        score_sources: Object.fromEntries(DIMENSIONS.map(key => [key, 'TARGET'])),
+        rehearsal_scores: Object.fromEntries(
+          DIMENSIONS.map((key, i) => [key, scores[i] - (index === 1 ? 30 : 3)]),
+        ),
+      })),
+    };
+    state.rubrics.push(rubric);
+    state.goldenSets.push(set);
+    draftsOf(state).set(draftId, {
+      id: draftId,
+      courseId: state.id,
+      revision: 0,
+      state: 'DRAFT',
+      baseline: '{}',
+      selection: { rubric_version_id: rubric.id, golden_set_version_id: set.id },
+      skills: [],
+      createdAt: now(),
+      updatedAt: now(),
+    });
+  };
   app.get(
     '/api/llm/courses/:courseId/calibration-drafts/:draftId',
     route((req, res, state) => {
+      ensureCopilotDraft(state, req.params.draftId);
       const draft = draftsOf(state).get(req.params.draftId);
       return draft
         ? send(res, 200, draftView(draft))
@@ -2091,6 +2155,7 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   app.get(
     '/api/llm/courses/:courseId/calibration-drafts/:draftId/resources',
     route((req, res, state) => {
+      ensureCopilotDraft(state, req.params.draftId);
       const draft = draftsOf(state).get(req.params.draftId);
       return draft
         ? send(res, 200, { ...draft.selection, skill_version_ids: draft.skills })

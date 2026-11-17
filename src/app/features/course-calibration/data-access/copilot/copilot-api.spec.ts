@@ -154,6 +154,13 @@ describe('calibration copilot API (wire contract)', () => {
     handoff.flush({ code: 'COPILOT_HANDOFF_UNAVAILABLE' }, { status: 409, statusText: 'Conflict' });
   });
 
+  it('answers the handoff with the id of the draft to review', () => {
+    let draftId: string | undefined;
+    api.handoff('c 1', 's 1', 7).subscribe(view => (draftId = view.calibration_draft_id));
+    http.expectOne(`${session}/handoff`).flush({ calibration_draft_id: 'draft-7' });
+    expect(draftId).toBe('draft-7');
+  });
+
   it('abandons the session with a DELETE', () => {
     api.abandon('c 1', 's 1').subscribe();
     const abandon = http.expectOne(session);

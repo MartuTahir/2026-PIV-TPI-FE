@@ -8,6 +8,7 @@ import { COPILOT_POLL_CLOCK } from './copilot-polling';
 import {
   CopilotStage,
   GenerateCasesBody,
+  HandoffView,
   PatchDraftBody,
   SendTurnBody,
   SessionView,
@@ -62,8 +63,8 @@ function fakeApi(): FakeApi {
     rehearse: vi.fn<
       (course: string, session: string, revision: number, index?: number) => Observable<TurnView>
     >(() => of(turnView({ status: 'PENDING' }))),
-    handoff: vi.fn<(course: string, session: string, revision: number) => Observable<SessionView>>(
-      () => of(sessionView()),
+    handoff: vi.fn<(course: string, session: string, revision: number) => Observable<HandoffView>>(
+      () => of({ calibration_draft_id: 'draft-1' }),
     ),
     abandon: vi.fn<(course: string, session: string) => Observable<void>>(() => of(undefined)),
   };
@@ -262,7 +263,19 @@ describe('CopilotStore', () => {
     expect(store.revision()).toBe(8);
   });
 
-  it('handoff not available leaves the notice and does not navigate', () => {
+  it('a successful handoff keeps the draft id, and leaves the session as it was', () => {
+    setUp();
+    store.enter('c-1');
+    api.handoff.mockReturnValue(of({ calibration_draft_id: 'draft-7' }));
+
+    store.handoff();
+
+    expect(api.handoff).toHaveBeenCalledWith('c-1', 'session-1', 7);
+    expect(store.handedOffDraftId()).toBe('draft-7');
+    expect(store.notice()).toBeNull();
+  });
+
+  it('a challenge handoff not available leaves the notice and does not navigate', () => {
     setUp();
     store.enter('c-1');
     api.handoff.mockReturnValue(
@@ -272,7 +285,7 @@ describe('CopilotStore', () => {
     store.handoff();
 
     expect(store.notice()).toBe('COPILOT_HANDOFF_UNAVAILABLE');
-    expect(store.handedOff()).toBe(false);
+    expect(store.handedOffDraftId()).toBeNull();
   });
 
   it('never carries the backend detail or title into the notice', () => {

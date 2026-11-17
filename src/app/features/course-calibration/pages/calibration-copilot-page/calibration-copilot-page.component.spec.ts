@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { SessionView, TurnView } from '../../data-access/copilot/copilot.models';
 import { CopilotNotice, CopilotStore } from '../../data-access/copilot/copilot.store';
 import { sessionView, turnView } from '../../data-access/copilot/copilot.testing';
@@ -47,7 +48,7 @@ interface FakeStore {
   composer: WritableSignal<string>;
   loading: WritableSignal<boolean>;
   saving: WritableSignal<boolean>;
-  handedOff: WritableSignal<boolean>;
+  handedOffDraftId: WritableSignal<string | null>;
   hasPendingTurn: Signal<boolean>;
   canSend: Signal<boolean>;
   nearLimit: Signal<boolean>;
@@ -87,7 +88,7 @@ function fakeStore(options: FakeStoreOptions = {}): FakeStore {
     composer: signal(options.composer ?? ''),
     loading: signal(options.loading ?? false),
     saving: signal(false),
-    handedOff: signal(false),
+    handedOffDraftId: signal<string | null>(null),
     hasPendingTurn,
     canSend,
     nearLimit: computed(() => false),
@@ -116,6 +117,10 @@ describe('CalibrationCopilotPageComponent', () => {
       providers: [
         provideFakeI18n(),
         provideRouter([]),
+        {
+          provide: CALIBRATION_SCOPE,
+          useValue: { hubLink: signal(['/courses', 'course-1', 'ai-consumption', 'calibration']) },
+        },
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'course-1' }) } },
       ],
     });
@@ -346,8 +351,22 @@ describe('CalibrationCopilotPageComponent', () => {
   it('shows the handoff notice and does not navigate when the handoff is not available', () => {
     setUp({ session: sessionView({ stage: 'SUMMARY' }), notice: 'COPILOT_HANDOFF_UNAVAILABLE' });
     expect(text()).toContain('errors.byCode.COPILOT_HANDOFF_UNAVAILABLE');
-    expect(store.handedOff()).toBe(false);
+    expect(store.handedOffDraftId()).toBeNull();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('opens the review by cards of the draft the handoff created', () => {
+    setUp({ session: sessionView({ stage: 'SUMMARY' }) });
+    store.handedOffDraftId.set('draft-7');
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith([
+      '/courses',
+      'course-1',
+      'ai-consumption',
+      'calibration',
+      'review',
+      'draft-7',
+    ]);
   });
 
   it('leaves for the other method from a failure, to the calibration hub', () => {

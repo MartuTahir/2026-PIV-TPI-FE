@@ -9,6 +9,7 @@ import {
   CopilotStage,
   CreateSessionBody,
   GenerateCasesBody,
+  HandoffView,
   PatchDraftBody,
   RevisionBody,
   SendTurnBody,
@@ -183,13 +184,13 @@ export class CopilotApi {
   }
 
   /**
-   * Hands the calibration over to the review by cards. Until the backend allows it (KB2) it
-   * answers 409 COPILOT_HANDOFF_UNAVAILABLE. The success answer is not fixed by the contract v1,
-   * so it is typed as the session.
+   * Hands the calibration over to the review by cards. Contract v1, operation 10: 200 with the id
+   * of the calibration draft to review; 409 COPILOT_HANDOFF_UNAVAILABLE for a challenge session (its
+   * handoff waits for the KD wave).
    */
-  handoff(courseId: string, sessionId: string, revision: number): Observable<SessionView> {
+  handoff(courseId: string, sessionId: string, revision: number): Observable<HandoffView> {
     const body: RevisionBody = { revision };
-    return this.http.post<SessionView, RevisionBody>(
+    return this.http.post<HandoffView, RevisionBody>(
       `${this.sessionPath(courseId, sessionId)}/handoff`,
       body,
       quietWire(),

@@ -54,6 +54,11 @@
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
+
+  &.warn {
+    color: var(--tpi-warning);
+    font-weight: 600;
+  }
 }
 
 .actions {

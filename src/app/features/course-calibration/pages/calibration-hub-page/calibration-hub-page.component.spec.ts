@@ -149,7 +149,7 @@ describe('CalibrationHubPageComponent', () => {
     );
     expect(titles).toEqual([
       'Armar a mano',
-      'Con IA de la organización',
+      'Calibrar con el asistente de la plataforma',
       'Con IA externa',
       'Lanzar calibración',
     ]);
@@ -157,6 +157,26 @@ describe('CalibrationHubPageComponent', () => {
     expect(actions.map(action => action.disabled)).toEqual([false, false, false, false]);
     expect(host().textContent).not.toContain('Todavía no disponible');
     expect(host().textContent).not.toMatch(/golden set|preset/i);
+  });
+
+  it('opens the assistant from its card, without asking where to start', () => {
+    create();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    host().querySelectorAll<HTMLButtonElement>('.option-action')[1].click();
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith([
+      '/courses',
+      'c1',
+      'ai-consumption',
+      'calibration',
+      'assistant',
+    ]);
+    expect(fixture.componentInstance.startOpen()).toBe(false);
+  });
+
+  it('keeps the old AI of the organization off the course hub', () => {
+    create();
+    expect(host().textContent).not.toContain('Con IA de la organización');
   });
 
   it('asks where to start and then opens the creation flow of that mode', () => {
@@ -285,6 +305,20 @@ describe('CalibrationHubPageComponent', () => {
       expect(host().querySelector('h1')?.textContent).toContain('Calibración');
       expect(host().textContent).toContain('Evaluador en uso:');
       expect(host().textContent).toContain('openai · gpt-b');
+    });
+
+    it('keeps the AI of the organization and has no assistant card', () => {
+      create({ platform: true });
+      const titles = [...host().querySelectorAll('.option-title')].map(item =>
+        item.textContent?.trim(),
+      );
+      expect(titles).toEqual([
+        'Armar a mano',
+        'Con IA de la organización',
+        'Con IA externa',
+        'Lanzar calibración',
+      ]);
+      expect(host().textContent).not.toContain('asistente de la plataforma');
     });
 
     it('opens the platform launch screen', () => {

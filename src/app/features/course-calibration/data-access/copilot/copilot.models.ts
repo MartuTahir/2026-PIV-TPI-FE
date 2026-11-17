@@ -272,6 +272,11 @@ export interface GenerateCasesBody {
   cases: readonly { targets: Readonly<Record<string, number>> }[];
 }
 
+/** Answer of the handoff (contract v1, operation 10): the draft to open in the review by cards. */
+export interface HandoffView {
+  calibration_draft_id: string;
+}
+
 /** Body of the calls that only need the revision the teacher saw (rehearse, handoff). */
 export interface RevisionBody {
   revision: number;

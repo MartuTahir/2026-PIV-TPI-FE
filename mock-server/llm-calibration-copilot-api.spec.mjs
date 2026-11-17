@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import express from 'express';
 
 const { registerCalibrationCopilotMock } = await import('./llm-calibration-copilot-api.mjs');
+const { COPILOT_HANDOFF_DRAFT_ID } = await import('./llm-calibration-api.mjs');
 
 /** Starts the copilot mock; `actor` is the teacher the request comes from (X-Actor). */
 async function start() {
@@ -191,6 +192,22 @@ test('a message with #fallar ends FAILED with COPILOT_PROVIDER_UNAVAILABLE', asy
   }
 });
 
+test('handoff of a challenge session answers 409 COPILOT_HANDOFF_UNAVAILABLE', async () => {
+  const { server, call } = await start();
+  try {
+    const { body: session } = await call('POST', '/sessions', {
+      body: { challenge_id: 'challenge-1' },
+    });
+    const handoff = await call('POST', `/sessions/${session.id}/handoff`, {
+      body: { revision: session.revision },
+    });
+    assert.equal(handoff.status, 409);
+    assert.equal(handoff.body.code, 'COPILOT_HANDOFF_UNAVAILABLE');
+  } finally {
+    server.close();
+  }
+});
+
 test('the draft takes manual edits without a turn, and rejects an op outside the list', async () => {
   const { server, call } = await start();
   try {
@@ -284,15 +301,26 @@ test('generates conversations with progress, and rehearses one of them', async (
   }
 });
 
-test('handoff answers 409 COPILOT_HANDOFF_UNAVAILABLE until KB2 exists', async () => {
+test('handoff of a course needs the approved summary, and then answers the draft to review', async () => {
   const { server, call } = await start();
   try {
     const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
-    const handoff = await call('POST', `/sessions/${session.id}/handoff`, {
-      body: { revision: 1 },
+    const early = await call('POST', `/sessions/${session.id}/handoff`, {
+      body: { revision: session.revision },
     });
-    assert.equal(handoff.status, 409);
-    assert.equal(handoff.body.code, 'COPILOT_HANDOFF_UNAVAILABLE');
+    assert.equal(early.status, 409);
+    assert.equal(early.body.code, 'COPILOT_STAGE_INCOMPLETE');
+    // The summary is approved through the draft patch, as the page does.
+    const approved = await call('PATCH', `/sessions/${session.id}/draft`, {
+      key: 'k-approve',
+      body: { revision: session.revision, patch: [{ op: 'approve_summary' }] },
+    });
+    assert.equal(approved.status, 200);
+    const handoff = await call('POST', `/sessions/${session.id}/handoff`, {
+      body: { revision: approved.body.revision },
+    });
+    assert.equal(handoff.status, 200);
+    assert.equal(handoff.body.calibration_draft_id, COPILOT_HANDOFF_DRAFT_ID);
   } finally {
     server.close();
   }

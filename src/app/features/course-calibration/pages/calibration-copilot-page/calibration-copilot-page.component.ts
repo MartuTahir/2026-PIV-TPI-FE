@@ -23,6 +23,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { CopilotPatchOp, CopilotStage, setLevelOp } from '../../data-access/copilot/copilot.models';
 import { CopilotStore } from '../../data-access/copilot/copilot.store';
 import { CopilotAssistantPanelComponent } from '../../ui/copilot/copilot-assistant-panel.component';
@@ -98,6 +99,7 @@ export class CalibrationCopilotPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  private readonly scope = inject(CALIBRATION_SCOPE);
   private readonly injector = inject(Injector);
 
   /** Query param `challengeId`: the copilot works on that challenge; absent means the whole course. */
@@ -188,6 +190,12 @@ export class CalibrationCopilotPageComponent {
   readonly pageDescription = computed(() => this.translate('calibrationCopilot.description'));
 
   readonly summaryDimensions = computed(() => summaryDimensions(this.dimensions()));
+  /** Conversations whose rehearsal is far from the target: reviewed before the handoff. */
+  readonly doubtfulCases = computed(() =>
+    this.cases()
+      .filter(row => row.doubtful.length > 0)
+      .map(row => row.name),
+  );
   readonly reviewedNotes = computed(() => this.cases().filter(row => row.confirmed).length);
 
   constructor() {
@@ -198,12 +206,13 @@ export class CalibrationCopilotPageComponent {
       if (course) untracked(() => this.store.enter(course, challenge));
     });
 
-    // A handoff that succeeds leaves for the review by cards. Until KB2 it answers 409, so nothing moves.
+    // A handoff that succeeds leaves for the review by cards of the draft it created. A 409 only
+    // leaves the notice, so nothing moves.
     effect(() => {
-      const course = this.courseId();
-      if (this.store.handedOff() && course) {
+      const draftId = this.store.handedOffDraftId();
+      if (draftId) {
         untracked(() => {
-          void this.router.navigate(['/courses', course, 'ai-consumption', 'calibration']);
+          void this.router.navigate([...this.scope.hubLink(), 'review', draftId]);
         });
       }
     });
