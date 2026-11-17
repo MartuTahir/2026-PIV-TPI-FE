@@ -24,6 +24,7 @@ import {
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { userErrorMessage } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ApiError } from '../../../../../core/models/problem-details.model';
@@ -82,6 +83,7 @@ const NOT_ALLOWED = 'LLM_MODEL_NOT_ALLOWED_FOR_GRADING';
     GenericSelect,
     GenericSkeleton,
     LlmProviderDrawerComponent,
+    OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './grading-key-drawer.component.html',
