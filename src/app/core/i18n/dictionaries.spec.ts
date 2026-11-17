@@ -67,6 +67,15 @@ describe('translation dictionaries', () => {
     }
   });
 
+  it('write the percentages of the Portuguese teacher panel without a space', () => {
+    // docs/i18n-pt-glossary.md, style rules: "Percentages: `70%`, no space". The check covers the
+    // teacher panel group only: other groups still hold older texts with the space.
+    const spaced = flattenEntries(pt)
+      .filter(([key, text]) => key.startsWith('admin.teacherPanel.') && /\d\s%/.test(text))
+      .map(([key]) => key);
+    expect(spaced).toEqual([]);
+  });
+
   describe('practical frontend authoring keys', () => {
     const requiredKeys = [
       'practicalFrontend.label',

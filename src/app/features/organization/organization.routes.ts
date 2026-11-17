@@ -3,7 +3,10 @@ import { CanMatchFn, Routes, UrlSegment } from '@angular/router';
 import { authGuard } from '../../core/auth/auth.guard';
 import { gatesGuard } from '../../core/guards/gates.guard';
 import { permissionGuard } from '../../core/guards/permission.guard';
-import { AUTHENTICATED_SHELL_ROUTE } from '../../core/routing/authenticated-shell.routes';
+import {
+  AUTHENTICATED_SHELL_ROUTE,
+  ONBOARDING_SCREEN_ROUTE,
+} from '../../core/routing/authenticated-shell.routes';
 import { organizationContextGuard } from '../../core/organization/organization-context.guard';
 import { OrganizationContextErrorPageComponent } from '../../core/organization/organization-context-error-page.component';
 import { withI18n } from '../../core/i18n/with-i18n';
@@ -61,10 +64,11 @@ export const ORGANIZATION_ROUTES: Routes = [
       {
         path: 'harbor',
         canActivate: [authGuard, gatesGuard],
-        loadChildren: withI18n(['courses', 'roadmap-misc'], () =>
+        loadChildren: withI18n(['accounting', 'courses', 'notifications', 'roadmap-misc'], () =>
           import('../harbor/harbor.routes').then(m => m.HARBOR_ROUTES),
         ),
       },
+      ONBOARDING_SCREEN_ROUTE,
       AUTHENTICATED_SHELL_ROUTE,
       { path: '**', redirectTo: 'login' },
     ],

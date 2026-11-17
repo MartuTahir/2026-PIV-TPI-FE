@@ -43,7 +43,7 @@ export const TEACHER_PANEL_ROUTES: Routes = [
         path: '',
         canMatch: [permissionGuard('openTeacherPanel')],
         data: { pickerOpensCourseTab: true },
-        loadComponent: withI18n(['admin'], () =>
+        loadComponent: withI18n(['admin', 'dashboards'], () =>
           import('./pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,
           ),

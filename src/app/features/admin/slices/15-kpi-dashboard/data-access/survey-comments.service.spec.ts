@@ -79,7 +79,7 @@ describe('SurveyCommentsService', () => {
     expect(JSON.stringify(comments)).not.toContain('answer-');
   });
 
-  it('reads every page before showing anything, and then shows one page at a time without asking again', () => {
+  it('reads every page before showing anything, and exposes the whole list at once', () => {
     answer(page(COMMENTS_PAGE_SIZE), page(COMMENTS_PAGE_SIZE, 20), page(5, 40));
 
     service.load(COHORT);
@@ -90,46 +90,136 @@ describe('SurveyCommentsService', () => {
       { page: 1, size: COMMENTS_PAGE_SIZE },
       { page: 2, size: COMMENTS_PAGE_SIZE },
     ]);
-    expect(service.comments()).toHaveLength(20);
-    expect(service.hasMore()).toBe(true);
-
-    service.loadMore();
-    expect(service.comments()).toHaveLength(40);
-    expect(service.hasMore()).toBe(true);
-
-    service.loadMore();
     expect(service.comments()).toHaveLength(45);
-    expect(service.hasMore()).toBe(false);
-    expect(get).toHaveBeenCalledTimes(3);
+    expect(service.hasLoaded()).toBe(true);
   });
 
-  it('mixes the whole list, so the first page shown also holds comments that came on later pages', () => {
+  it('mixes the whole list across page borders before exposing it', () => {
     // With 0 every step swaps with the first place: a mix that moves items across page borders.
     vi.spyOn(Math, 'random').mockReturnValue(0);
     answer(page(COMMENTS_PAGE_SIZE), page(COMMENTS_PAGE_SIZE, 20), page(5, 40));
 
     service.load(COHORT);
 
-    expect(shown().some(text => arrivalOf(text) >= COMMENTS_PAGE_SIZE)).toBe(true);
-    service.loadMore();
-    service.loadMore();
+    expect(
+      shown()
+        .slice(0, COMMENTS_PAGE_SIZE)
+        .some(text => arrivalOf(text) >= COMMENTS_PAGE_SIZE),
+    ).toBe(true);
     expect(shown().sort()).toEqual(
       Array.from({ length: 45 }, (_, index) => `Comentario ${index}`).sort(),
     );
   });
 
-  it('offers no more when every comment fits in the first page', () => {
-    answer(page(3));
+  it('supports paged envelope responses from T02 without requesting extra pages', () => {
+    get.mockReturnValueOnce(
+      of({
+        content: page(COMMENTS_PAGE_SIZE),
+        page: 0,
+        size: COMMENTS_PAGE_SIZE,
+        totalElements: 20,
+        totalPages: 1,
+      }),
+    );
 
     service.load(COHORT);
 
-    expect(service.hasMore()).toBe(false);
-    service.loadMore();
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(service.comments()).toHaveLength(20);
+    expect(service.hasLoaded()).toBe(true);
+    expect(service.isTruncated()).toBe(false);
+  });
+
+  it('reads all pages when T02 returns a multi-page envelope response', () => {
+    get.mockReturnValueOnce(of({ content: page(2, 0), page: 0, totalPages: 2 }));
+    get.mockReturnValueOnce(of({ content: page(2, 2), page: 1, totalPages: 2 }));
+
+    service.load(COHORT);
+
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(service.comments()).toHaveLength(4);
+  });
+
+  it('reads nested Spring PagedModel pages even when the server caps the requested size', () => {
+    get.mockReturnValueOnce(
+      of({ content: page(2), page: { number: 0, size: 2, totalElements: 3, totalPages: 2 } }),
+    );
+    get.mockReturnValueOnce(
+      of({ content: page(1, 2), page: { number: 1, size: 2, totalElements: 3, totalPages: 2 } }),
+    );
+
+    service.load(COHORT);
+
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(service.comments()).toHaveLength(3);
+    expect(service.isTruncated()).toBe(false);
+  });
+
+  it('deduplicates overlapping answers without exposing their identifiers', () => {
+    get.mockReturnValueOnce(of({ content: page(2), page: 0, totalPages: 2 }));
+    get.mockReturnValueOnce(of({ content: page(2, 1), page: 1, totalPages: 2 }));
+
+    service.load(COHORT);
+
+    expect(service.comments()).toHaveLength(3);
+    expect(new Set(shown()).size).toBe(3);
+    expect(JSON.stringify(service.comments())).not.toContain('answer-');
+  });
+
+  it('stops a repeated legacy page rather than duplicating the complete collection', () => {
+    get.mockReturnValue(of(page(COMMENTS_PAGE_SIZE)));
+
+    service.load(COHORT);
+
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(service.comments()).toHaveLength(COMMENTS_PAGE_SIZE);
+    expect(service.isTruncated()).toBe(true);
+  });
+
+  it('uses a server-reported page size when counters are omitted', () => {
+    get.mockReturnValueOnce(of({ content: page(2), size: 2 }));
+    get.mockReturnValueOnce(of({ content: page(1, 2), size: 2 }));
+    service.load(COHORT);
+    expect(get).toHaveBeenCalledTimes(2);
     expect(service.comments()).toHaveLength(3);
   });
 
+  it('exposes the upstream total and resets it when another load begins', () => {
+    get.mockReturnValueOnce(of({ content: page(2), page: 0, totalPages: 1, totalElements: 2 }));
+    service.load(COHORT);
+    expect(service.reportedTotal()).toBe(2);
+    get.mockReturnValueOnce(of([]));
+    service.load(COHORT);
+    expect(service.reportedTotal()).toBeNull();
+  });
+
+  it('bounds loaded texts when a server ignores the requested page size', () => {
+    get.mockReturnValueOnce(
+      of({ content: page(COMMENTS_PAGE_SIZE * MAX_COMMENT_PAGES + 1), page: 0, totalPages: 1 }),
+    );
+    service.load(COHORT);
+    expect(service.comments()).toHaveLength(COMMENTS_PAGE_SIZE * MAX_COMMENT_PAGES);
+    expect(service.isTruncated()).toBe(true);
+  });
+
+  it('retains distinct answers with identical texts rather than deduplicating their content', () => {
+    get.mockReturnValueOnce(
+      of([
+        { answerId: 'one', questionText: 'Question', textValue: 'Same answer' },
+        { answerId: 'two', questionText: 'Question', textValue: 'Same answer' },
+      ]),
+    );
+    service.load(COHORT);
+    expect(service.comments()).toHaveLength(2);
+  });
+
   it('stops reading at the page limit, so a cohort cannot ask for pages without end', () => {
-    get.mockReturnValue(of(page(COMMENTS_PAGE_SIZE)));
+    let nextAnswer = 0;
+    get.mockImplementation(() => {
+      const items = page(COMMENTS_PAGE_SIZE, nextAnswer);
+      nextAnswer += COMMENTS_PAGE_SIZE;
+      return of(items);
+    });
 
     service.load(COHORT);
 
@@ -168,7 +258,6 @@ describe('SurveyCommentsService', () => {
 
     expect(get).not.toHaveBeenCalled();
     expect(service.comments()).toEqual([]);
-    expect(service.hasMore()).toBe(false);
   });
 
   it('shows nothing while a page failed, and a retry asks for the same page and goes on', () => {
@@ -187,8 +276,7 @@ describe('SurveyCommentsService', () => {
     expect(paramsOf(2)).toEqual({ page: 1, size: COMMENTS_PAGE_SIZE });
     expect(service.hasError()).toBe(false);
     expect(service.hasLoaded()).toBe(true);
-    expect(service.comments()).toHaveLength(COMMENTS_PAGE_SIZE);
-    expect(service.hasMore()).toBe(true);
+    expect(service.comments()).toHaveLength(COMMENTS_PAGE_SIZE + 2);
   });
 
   it('is loading while the answer is on its way, and has loaded once it came', () => {

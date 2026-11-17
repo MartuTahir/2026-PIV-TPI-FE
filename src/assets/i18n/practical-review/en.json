@@ -1,5 +1,6 @@
 {
   "practicalReview": {
+    "reviewQueueLink": "See in the review queue",
     "sql": {
       "loading": "Loading the submitted query…",
       "failed": "Could not load the query",
@@ -100,6 +101,13 @@
       "all": "View all attempts"
     },
     "states": {
+      "correctionError": {
+        "title": "The correction of this attempt failed",
+        "body": "The grading environment could not evaluate the submission. This is not a zero grade: the attempt can be regraded.",
+        "reasons": {
+          "ENVIRONMENT_UNEXPECTED_EXIT": "The grading environment ended unexpectedly before running the tests. This is not a zero grade: the attempt can be regraded."
+        }
+      },
       "loading": "Loading the attempt review",
       "ready": "Attempt review loaded",
       "unavailable": {
@@ -120,7 +128,12 @@
       },
       "lifePending": {
         "title": "Confirming your lives outcome",
-        "body": "Your grade, corrections and summary are shown together as soon as we confirm whether this attempt deducted a life."
+        "body": "Your grade, corrections and summary are shown together as soon as we confirm whether this attempt deducted a life.",
+        "reasons": {
+          "AWAITING_MANUAL_CORRECTION": "Your attempt is awaiting manual correction by the teacher. Your lives outcome will be confirmed once it is graded.",
+          "RESULTS_HIDDEN": "Results for this challenge are hidden until it closes. You will see your lives status once they are published.",
+          "NOT_SETTLED": "This attempt has not finished closing yet. Your lives outcome will be confirmed in a few moments."
+        }
       },
       "lifeUnconfirmed": {
         "title": "We could not confirm your lives outcome yet",
@@ -317,6 +330,14 @@
       "noEvidence": "This correction does not include the refactoring comparison."
     },
     "aiEvaluation": {
+      "pending": "The AI-use evaluation is still in progress. Check again in a few minutes.",
+      "notEvaluated": {
+        "generic": "The AI use of this attempt was not evaluated.",
+        "withReason": "The AI use was not evaluated: {{ reason }}.",
+        "reasons": {
+          "NO_CHAT": "the attempt had no conversation with the tutor"
+        }
+      },
       "title": "AI-use evaluation",
       "originalScore": "Original evaluator score",
       "currentScore": "Current score after teacher review",
@@ -589,7 +610,16 @@
       },
       "requiredText": "This text cannot be left empty."
     },
+    "feedbackLanguage": {
+      "note": "Explanation in {{ language }}",
+      "names": {
+        "es": "Spanish",
+        "en": "English",
+        "pt": "Portuguese"
+      }
+    },
     "resultBreakdown": {
+      "sortBy": "Sort by {{ column }}",
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
       "aiUse": {
         "hint": "Open a criterion to see why the evaluation gave it that score.",
@@ -622,6 +652,8 @@
         "unavailable": "Unavailable"
       },
       "found": "What we found",
+      "whatIsEvaluated": "What is evaluated",
+      "howToScoreMore": "How to score higher",
       "noEvidence": "The correction reported no details for this evaluation.",
       "xpExact": "XP per row before applying adjustments and the item boost.",
       "showMore": "Show {{ count }} more",
@@ -660,7 +692,6 @@
       "facts": {
         "grader": "Grading",
         "measuredBy": "How it is measured",
-        "criterion": "Criterion",
         "minimum": "Minimum",
         "minimumValue": "{{ value }} / 100",
         "minimumCorrectness": "{{ value }} / 100 for the other evaluations to count",
@@ -802,8 +833,8 @@
         "xpTotal": "{{ xp }} XP"
       },
       "boosts": {
-        "title": "Boosts",
-        "none": "No active boosts",
+        "title": "Items",
+        "none": "No items were used",
         "activeOne": "{{ count }} active",
         "activeMany": "{{ count }} active",
         "itemName": "Elixir of Wisdom",
@@ -812,12 +843,12 @@
         "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "challengeName": "Challenge streak",
         "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
-        "formula": "{{ criteria }} XP from criteria + {{ boosts }} XP from boosts = {{ total }} XP",
+        "formula": "{{ criteria }} XP from criteria + {{ boosts }} XP from items = {{ total }} XP",
         "formulaNoBoosts": "{{ criteria }} XP from criteria = {{ total }} XP",
         "reward": "Reward",
         "lockedFailed": "Not applied when failing",
-        "notAppliedFailed": "Boosts not applied when failing",
-        "notAppliedLabel": "No boosts applied",
+        "notAppliedFailed": "Items not applied when failing",
+        "notAppliedLabel": "No items applied",
         "discrepancy": "The awarded total ({{ total }} XP) includes adjustments or differences that cannot be represented as individual segments.",
         "otherAdjustment": "Other XP adjustment: {{ delta }} XP",
         "dailyGoalName": "Daily goal",

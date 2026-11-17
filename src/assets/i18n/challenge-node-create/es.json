@@ -44,7 +44,7 @@
     "course": {
       "availabilityTitle": "Disponibilidad",
       "visible": "Visible para los alumnos",
-      "visibleHint": "Al agregarlo, el desafío se publica y el nodo queda disponible para los alumnos. Para publicarlo necesitás el contenido listo.",
+      "visibleHint": "Al guardar con esta opción activa, el desafío se publica. Para iniciarlo, el alumno también debe cumplir las fechas y los prerrequisitos del nodo. Publicar requiere el contenido listo.",
       "visibleHintExisting": "Si lo desmarcás, el nodo queda no disponible hasta que lo habilites.",
       "prerequisitesTitle": "Prerrequisito para desbloquear el nodo",
       "modeLabel": "El alumno tiene que completar",
@@ -55,7 +55,6 @@
       "examTimeMissing": "Un examen necesita tiempo por intento.",
       "examGoToRules": "Definilo en Reglas",
       "examNoLives": "Un examen se rinde sin vidas.",
-      "examUnitsMissing": "Un examen necesita al menos una unidad completa: elegila arriba.",
       "pickChallenges": "Seleccioná el desafío que desbloquea este",
       "pickUnits": "Seleccioná la unidad a completar para habilitarlo",
       "noNode": "Sin nodo",
@@ -113,9 +112,6 @@
       "ai": "Uso de IA",
       "aiOff": "Sin IA",
       "existingRules": "Usa las reglas que ya tiene el desafío: nota, intentos que no consumen vidas, tiempo y recompensas.",
-      "editChallenge": "Editar desafío",
-      "editRules": "Editar reglas",
-      "editNode": "Editar nodo",
       "statThreshold": "Aprueba",
       "statXp": "XP",
       "from": "Desde",
@@ -138,18 +134,60 @@
       "livesRecoverOne": "Recupera {{ count }} vida",
       "livesRecoverMany": "Recupera {{ count }} vidas",
       "contentLabel": "Contenido",
-      "editContent": "Editar contenido",
       "content": {
-        "configured": "Configurado · {{ count }} preguntas · {{ total }} pts",
-        "configuredDraw": "Configurado · cada alumno recibe {{ draw }} de {{ count }} preguntas · {{ total }} pts",
-        "invalid": "Sin terminar: revisá los puntos de las preguntas",
-        "empty": "Sin configurar: no tiene preguntas todavía",
-        "generated": "Generado en el editor práctico",
-        "unsaved": "Generado, falta guardar el contenido en el editor",
-        "notGenerated": "Sin generar todavía"
+        "configured": {
+          "label": "Configurado",
+          "detail": "{{ count }} preguntas · {{ total }} pts",
+          "detailOne": "1 pregunta · {{ total }} pts",
+          "detailDraw": "Cada alumno recibe {{ draw }} de {{ count }} preguntas · {{ total }} pts"
+        },
+        "invalid": {
+          "label": "Sin terminar",
+          "detail": "Revisá los puntos de las preguntas"
+        },
+        "empty": {
+          "label": "Sin configurar",
+          "detail": "Todavía no tiene preguntas"
+        },
+        "generated": {
+          "label": "Generado",
+          "detail": "En el editor práctico"
+        },
+        "unsaved": {
+          "label": "Sin guardar",
+          "detail": "Falta guardar el contenido en el editor"
+        },
+        "notGenerated": {
+          "label": "Sin generar",
+          "detail": "Todavía no se generó en el editor práctico"
+        }
       },
       "modality": "Modalidad",
-      "technologies": "Tecnologías"
+      "technologies": "Tecnologías",
+      "rules": {
+        "grading": "Corrección",
+        "countedAttempt": "Intento que cuenta",
+        "withCooldown": "{{ attempt }} · {{ minutes }} min entre intentos",
+        "retryPenalty": "Penalización por reintento",
+        "percentOff": "−{{ percent }} % en cada reintento",
+        "late": "Entregas tardías",
+        "lateReject": "No se aceptan",
+        "latePenalty": "Se aceptan con −{{ percent }} %",
+        "timeWithAction": "{{ time }} · {{ action }}",
+        "onTimeLimit": {
+          "SUBMIT": "al vencer se entrega",
+          "CLOSE": "al vencer se cierra",
+          "MARK_LATE": "al vencer queda como tardío"
+        }
+      },
+      "quiz": {
+        "label": "Cuestionario",
+        "questionType": "{{ type }} · {{ count }}",
+        "navigationFree": "Navegación libre",
+        "navigationForward": "Navegación secuencial",
+        "correctionShown": "Muestra la corrección al terminar",
+        "correctionHidden": "Solo muestra la nota"
+      }
     },
     "actions": {
       "addToCourse": "Agregar al curso",

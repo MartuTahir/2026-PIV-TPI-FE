@@ -4,14 +4,38 @@ import { AuditEntryWire } from './admin-audit.models';
 import { UNIDENTIFIED_ENTRY_PREFIX, toAuditEntry, toAuditPage } from './audit-wire';
 
 describe('audit wire mapping (S3-17)', () => {
+  it('courseEvent_preservesActorKindAndStoredFacts', () => {
+    expect(
+      toAuditEntry({
+        actor_id: null,
+        actor_kind: 'SYSTEM',
+        entity_type: 'COURSE_COHORT',
+        entity_key: 'COH-1A2B3C4D',
+        new_value: { ai_enabled: false },
+      }),
+    ).toMatchObject({
+      actorId: null,
+      actorKind: 'SYSTEM',
+      entityType: 'COURSE_COHORT',
+      entityKey: 'COH-1A2B3C4D',
+      newValue: { ai_enabled: false },
+    });
+    expect(toAuditEntry({}).actorKind).toBeNull();
+  });
   it('toAuditEntry_newNullableFields_preservesExplicitNullsAndEmptyTexts', () => {
-    expect(toAuditEntry({ reason: null, actor_name: null, course_id: null })).toMatchObject({
+    expect(
+      toAuditEntry({ reason: null, actor_kind: null, actor_name: null, course_id: null }),
+    ).toMatchObject({
       reason: null,
+      actorKind: null,
       actorName: null,
       courseId: null,
     });
-    expect(toAuditEntry({ reason: '', actor_name: '', course_id: '' })).toMatchObject({
+    expect(
+      toAuditEntry({ reason: '', actor_kind: '', actor_name: '', course_id: '' }),
+    ).toMatchObject({
       reason: '',
+      actorKind: '',
       actorName: '',
       courseId: '',
     });
@@ -25,6 +49,7 @@ describe('audit wire mapping (S3-17)', () => {
       occurred_at: '2026-10-20T17:30:00Z',
       correlation_id: '00-trace-01',
       actor_id: 'usr-1',
+      actor_kind: 'ADMIN',
       actor_name: 'Historical author',
       reason: 'Policy adjustment',
       course_id: 'course-1',
@@ -48,6 +73,7 @@ describe('audit wire mapping (S3-17)', () => {
       occurredAt: '2026-10-20T17:30:00Z',
       correlationId: '00-trace-01',
       actorId: 'usr-1',
+      actorKind: 'ADMIN',
       actorName: 'Historical author',
       reason: 'Policy adjustment',
       courseId: 'course-1',
@@ -101,6 +127,7 @@ describe('audit wire mapping (S3-17)', () => {
     expect(entry.newValue).toBeNull();
     expect(entry.payload).toBeNull();
     expect(entry.reason).toBeNull();
+    expect(entry.actorKind).toBeNull();
     expect(entry.actorName).toBeNull();
     expect(entry.courseId).toBeNull();
   });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { KPI_DASHBOARD_HELP_SOURCES } from './help-sources';
 import { KPI_DASHBOARD_HELP_TOPICS } from './help-topics';
-import { en, es } from '../../../../core/i18n/dictionaries.testing';
+import { en, es, pt } from '../../../../core/i18n/dictionaries.testing';
 
 /** Reads a dot-separated key out of a nested dictionary; `undefined` when it is not there. */
 function lookup(dictionary: unknown, key: string): unknown {
@@ -31,21 +31,23 @@ describe('KPI_DASHBOARD_HELP_TOPICS', () => {
     const topicKeys = Object.keys(KPI_DASHBOARD_HELP_TOPICS).sort();
 
     // THEN
-    expect(topicKeys).toEqual(['satisfactionKpis', 'starDistribution']);
+    expect(topicKeys).toEqual(['npsDistribution', 'satisfactionKpis', 'starDistribution']);
   });
 
   for (const topic of topics) {
-    it(`has the title and each step of "${topic.id}" written in Spanish and in English`, () => {
+    it(`has the title and each step of "${topic.id}" written in Spanish, English and Portuguese`, () => {
       // GIVEN
       const keys = [topic.titleKey, ...topic.stepKeys, ...(topic.staffKey ? [topic.staffKey] : [])];
 
       // WHEN
       const missingSpanish = keys.filter(key => textOf(es, key) === '');
       const missingEnglish = keys.filter(key => textOf(en, key) === '');
+      const missingPortuguese = keys.filter(key => textOf(pt, key) === '');
 
       // THEN
       expect(missingSpanish).toEqual([]);
       expect(missingEnglish).toEqual([]);
+      expect(missingPortuguese).toEqual([]);
     });
 
     it(`keeps "${topic.id}" brief (one to three steps) and backs it with a source`, () => {

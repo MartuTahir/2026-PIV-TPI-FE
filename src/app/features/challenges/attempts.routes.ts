@@ -29,7 +29,7 @@ export const ATTEMPTS_ROUTES: Routes = [
         // A student's attempts live in each course, under Mi progreso.
         canActivate: [toLastCourse('progress', 'attempts')],
         title: () => inject(I18nPort).t('myAttempts.title'),
-        loadComponent: withI18n(['challenges-misc', 'roadmap-misc'], () =>
+        loadComponent: withI18n(['challenges-misc', 'practical-review', 'roadmap-misc'], () =>
           import('./pages/my-attempts-page/my-attempts-page.component').then(
             m => m.MyAttemptsPageComponent,
           ),

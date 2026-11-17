@@ -1288,6 +1288,19 @@
         "legend": "Colores por tipo de evento"
       },
       "chronological": "Orden cronológico",
+      "turn": {
+        "subject": "Turno del agente",
+        "expand": "Mostrar los {{ count }} eventos del turno",
+        "collapse": "Ocultar los eventos del turno",
+        "stepsOne": "{{ count }} paso",
+        "stepsMany": "{{ count }} pasos",
+        "toolsOne": "{{ count }} herramienta",
+        "toolsMany": "{{ count }} herramientas",
+        "editsOne": "{{ count }} edición",
+        "editsMany": "{{ count }} ediciones",
+        "commandsOne": "{{ count }} comando",
+        "commandsMany": "{{ count }} comandos"
+      },
       "gap": {
         "kind": "Continuidad de la evidencia",
         "unexplainedTitle": "Intervalo sin evidencia",
@@ -1312,6 +1325,36 @@
         "label": "Mostrar eventos técnicos",
         "hidden": "Hay {{ count }} eventos del sistema ocultos (latidos, copias de archivos, envíos automáticos, carga del código inicial). Siguen en la evidencia.",
         "shown": "Se muestran los {{ count }} eventos del sistema, que no son acciones del alumno."
+      },
+      "subfilters": {
+        "label": "Filtrar dentro de la categoría",
+        "fileChanges": "Cambios",
+        "fileSnapshots": "Copias de archivos",
+        "aiRequests": "Pedidos",
+        "aiResponses": "Respuestas",
+        "aiTools": "Herramientas",
+        "agentEdits": "Ediciones del agente",
+        "aiTurns": "Fin de turno",
+        "aiBlocked": "Rechazos y bloqueos",
+        "aiSettings": "Ajustes de IA",
+        "terminalCommands": "Comandos",
+        "terminalOutput": "Salida",
+        "terminalRuns": "Ejecuciones",
+        "terminalGit": "Git",
+        "devtoolsConsole": "Consola de DevTools"
+      },
+      "grouping": {
+        "label": "Agrupar las acciones del agente",
+        "hint": "Cada turno se muestra bajo su pedido y cada edición o comando del agente en una sola fila. Los eventos siguen en la evidencia.",
+        "foldedTitle": "Eventos de esta acción"
+      },
+      "actions": {
+        "agentEdit": "Edición del agente",
+        "agentCommand": "Comando del agente",
+        "agentReads": "El agente leyó ({{ count }})",
+        "inSubmission": "llegó a la entrega",
+        "reachedTerminal": "se ejecutó en la terminal",
+        "more": "y {{ count }} más"
       }
     },
     "detail": {
@@ -1411,6 +1454,11 @@
           "launchedBy": "Lanzada por"
         },
         "ai": {
+          "continuationNote": "Paso siguiente del turno del agente. El texto del alumno está en el primer pedido del turno: este no trae uno propio.",
+          "toolCall": {
+            "toolName": "Herramienta",
+            "truncatedNote": "El diff se recortó al límite que guarda la evidencia: no es la edición completa."
+          },
           "interactionKey": "Clave de interacción",
           "message": "Mensaje",
           "question": "Pregunta registrada",
@@ -1739,7 +1787,8 @@
           "no_model_for_function": "no hay un modelo asignado para esta función",
           "suspended": "la key está suspendida",
           "failing": "la key viene fallando",
-          "quota_cooldown": "la key está en espera por cuota"
+          "quota_cooldown": "la key está en espera por cuota",
+          "retention_not_allowed": "el modelo no está aceptado para este nivel con key de alumno"
         },
         "classifierStatus": {
           "UNAVAILABLE": "sin clasificar",
@@ -1822,7 +1871,7 @@
           },
           "skipped": {
             "title": "Este intento no se pudo comparar",
-            "description": "Para comparar hace falta un mínimo de código propio: se descuenta el código inicial del desafío y tienen que quedar al menos 100 elementos (palabras y símbolos), unas 10 a 15 líneas. Una entrega que cambia solo un par de líneas, o que no es un repositorio Git, no se compara. Que no haya resultado no dice nada del trabajo."
+            "description": "Para comparar hace falta un mínimo de código propio: se descuenta el código inicial del desafío y tienen que quedar al menos 48 elementos (palabras y símbolos), unas 5 a 7 líneas. Una entrega que cambia solo un par de líneas, o que no es un repositorio Git, no se compara. Que no haya resultado no dice nada del trabajo."
           },
           "failed": {
             "title": "La comparación falló",
@@ -1834,6 +1883,11 @@
           "description": "Ninguna entrega del curso supera el mínimo de similitud. Un resultado vacío no prueba que el trabajo sea propio."
         },
         "pair": {
+          "attempt": "Intento {{ number }}",
+          "attemptUnnumbered": "Intento",
+          "submitted": "Entregado el {{ date }}",
+          "fragmentsOne": "{{ count }} fragmento coincidente",
+          "sideLabel": "{{ name }} · intento {{ number }}",
           "student": "Alumno {{ student }}",
           "score": "{{ percent }} % de similitud",
           "computed": "Calculado el {{ date }}",
@@ -1845,8 +1899,9 @@
           "otherStudent": "Otro alumno del curso",
           "matched": "Lo que coincide para el comparador (en el código, nombres, textos y números cuentan igual; en HTML y CSS, solo el texto exacto):",
           "level": {
-            "MEDIUM": "Vale la pena mirar",
-            "HIGH": "Abrir primero"
+            "LOW": "Nivel: Bajo",
+            "MEDIUM": "Nivel: Medio",
+            "HIGH": "Nivel: Alto"
           }
         },
         "how": {

@@ -1,5 +1,6 @@
 {
   "practicalReview": {
+    "reviewQueueLink": "Ver en la cola de revisión",
     "sql": {
       "loading": "Cargando la consulta entregada…",
       "failed": "No se pudo cargar la consulta",
@@ -100,6 +101,13 @@
       "all": "Ver todos los intentos"
     },
     "states": {
+      "correctionError": {
+        "title": "La corrección de este intento falló",
+        "body": "El entorno de corrección no pudo evaluar la entrega. Esto no es una nota de cero: el intento se puede recorregir.",
+        "reasons": {
+          "ENVIRONMENT_UNEXPECTED_EXIT": "El entorno de corrección terminó de forma inesperada antes de ejecutar las pruebas. Esto no es una nota de cero: el intento se puede recorregir."
+        }
+      },
       "loading": "Cargando la revisión del intento",
       "ready": "Revisión del intento cargada",
       "unavailable": {
@@ -120,7 +128,12 @@
       },
       "lifePending": {
         "title": "Confirmando el resultado de tus vidas",
-        "body": "La nota, las correcciones y el resumen se muestran juntos apenas se confirme si este intento descontó vidas."
+        "body": "La nota, las correcciones y el resumen se muestran juntos apenas se confirme si este intento descontó vidas.",
+        "reasons": {
+          "AWAITING_MANUAL_CORRECTION": "Tu intento está esperando corrección manual del docente. El resultado de tus vidas se confirmará cuando se corrija.",
+          "RESULTS_HIDDEN": "Los resultados de este desafío están ocultos hasta que cierre. Vas a ver el estado de tus vidas cuando se publiquen.",
+          "NOT_SETTLED": "El intento todavía no terminó de cerrarse. En unos instantes se confirmará el resultado de tus vidas."
+        }
       },
       "lifeUnconfirmed": {
         "title": "Todavía no pudimos confirmar el resultado de tus vidas",
@@ -317,6 +330,14 @@
       "noEvidence": "Esta corrección no incluye la comparación de refactoring."
     },
     "aiEvaluation": {
+      "pending": "La evaluación del uso de IA todavía está en curso. Volvé a mirar en unos minutos.",
+      "notEvaluated": {
+        "generic": "No se evaluó el uso de IA en este intento.",
+        "withReason": "No se evaluó el uso de IA: {{ reason }}.",
+        "reasons": {
+          "NO_CHAT": "el intento no tuvo conversación con el tutor"
+        }
+      },
       "title": "Evaluación del uso de IA",
       "originalScore": "Puntaje original del evaluador",
       "currentScore": "Puntaje vigente tras revisión docente",
@@ -589,7 +610,16 @@
       },
       "requiredText": "Este texto no puede quedar vacío."
     },
+    "feedbackLanguage": {
+      "note": "Explicación en {{ language }}",
+      "names": {
+        "es": "español",
+        "en": "inglés",
+        "pt": "portugués"
+      }
+    },
     "resultBreakdown": {
+      "sortBy": "Ordenar por {{ column }}",
       "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
       "aiUse": {
         "hint": "Abrí un criterio para ver por qué la evaluación le dio ese puntaje.",
@@ -622,6 +652,8 @@
         "unavailable": "No disponible"
       },
       "found": "Qué encontramos",
+      "whatIsEvaluated": "Qué se evalúa",
+      "howToScoreMore": "Cómo sumar más puntaje",
       "noEvidence": "La corrección no informó detalles para esta evaluación.",
       "xpExact": "XP de cada fila antes de aplicar ajustes y el boost del ítem.",
       "showMore": "Ver {{ count }} más",
@@ -660,7 +692,6 @@
       "facts": {
         "grader": "Corrección",
         "measuredBy": "Cómo se mide",
-        "criterion": "Criterio",
         "minimum": "Mínimo",
         "minimumValue": "{{ value }} / 100",
         "minimumCorrectness": "{{ value }} / 100 para que sumen las demás evaluaciones",
@@ -802,8 +833,8 @@
         "xpTotal": "{{ xp }} XP"
       },
       "boosts": {
-        "title": "Boosts",
-        "none": "Sin boosts activos",
+        "title": "Ítems",
+        "none": "No se utilizaron ítems",
         "activeOne": "{{ count }} activo",
         "activeMany": "{{ count }} activos",
         "itemName": "Elixir de Sabiduría",
@@ -812,12 +843,12 @@
         "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "challengeName": "Racha de desafíos",
         "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
-        "formula": "{{ criteria }} XP de criterios + {{ boosts }} XP de boosts = {{ total }} XP",
+        "formula": "{{ criteria }} XP de criterios + {{ boosts }} XP de ítems = {{ total }} XP",
         "formulaNoBoosts": "{{ criteria }} XP de criterios = {{ total }} XP",
         "reward": "Recompensa",
         "lockedFailed": "No aplican al desaprobar",
-        "notAppliedFailed": "Boosts no aplicados al desaprobar",
-        "notAppliedLabel": "Sin boosts aplicados",
+        "notAppliedFailed": "Ítems no aplicados al desaprobar",
+        "notAppliedLabel": "Sin ítems aplicados",
         "discrepancy": "El total otorgado ({{ total }} XP) incluye ajustes o diferencias que no se representan en segmentos individuales.",
         "otherAdjustment": "Otro ajuste de XP: {{ delta }} XP",
         "dailyGoalName": "Meta diaria",

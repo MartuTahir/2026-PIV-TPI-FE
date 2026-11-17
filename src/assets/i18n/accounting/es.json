@@ -387,6 +387,7 @@
         "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo, hasta el máximo que fije el profesor para el desafío."
       }
     },
+    "carousel": {},
     "itemLedger": {
       "title": "Movimientos de ítems",
       "empty": "Todavía no compraste ni usaste ítems en este curso.",
@@ -424,7 +425,7 @@
         "days30": "Últimos 30 días"
       },
       "filtersLabel": "Filtros de los movimientos",
-      "searchPlaceholder": "Buscar alumno por nombre…",
+      "searchPlaceholder": "Buscar alumno por nombre o legajo…",
       "filter": {
         "chest": "Cofres",
         "all": "Todos los tipos",

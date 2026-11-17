@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,8 +26,20 @@ function model(
   fn: StudentKeyFunction,
   deploymentId: string,
   displayName: string,
+  overrides: Partial<StudentKeyAvailableModel> = {},
 ): StudentKeyAvailableModel {
-  return { provider, function: fn, deploymentId, modelId: `m-${deploymentId}`, displayName };
+  return {
+    provider,
+    function: fn,
+    deploymentId,
+    modelId: `m-${deploymentId}`,
+    displayName,
+    providerLabel: provider === 'gemini' ? 'Google Gemini' : 'OpenAI',
+    retentionClass: 'FORCED_NO_STORE',
+    acceptedForAssistedLevels: false,
+    assistedAllowed: true,
+    ...overrides,
+  };
 }
 
 function policy(overrides: Partial<StudentKeyPolicy> = {}): StudentKeyPolicy {
@@ -78,6 +91,7 @@ describe('StudentKeyPolicySectionComponent', () => {
   };
   let roster: { roster: ReturnType<typeof vi.fn> };
   let allowed: boolean;
+  let canViewAdminModels: boolean;
 
   function render(initial: Observable<StudentKeyPolicy>): void {
     service.policy.mockReturnValue(initial);
@@ -96,6 +110,7 @@ describe('StudentKeyPolicySectionComponent', () => {
 
   beforeEach(() => {
     allowed = true;
+    canViewAdminModels = true;
     service = {
       policy: vi.fn(),
       save: vi.fn(),
@@ -108,10 +123,17 @@ describe('StudentKeyPolicySectionComponent', () => {
       imports: [StudentKeyPolicySectionComponent],
       providers: [
         provideSpanishI18n(),
+        provideRouter([]),
         { provide: StudentKeyPolicyService, useValue: service },
         { provide: EvidenceStudentService, useValue: roster },
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: COHORT_ID }) } },
-        { provide: PermissionsService, useValue: { can: (): boolean => allowed } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean =>
+              capability === 'viewAiModels' ? canViewAdminModels : allowed,
+          },
+        },
       ],
     });
   });
@@ -176,11 +198,62 @@ describe('StudentKeyPolicySectionComponent', () => {
     expect(host.textContent).toContain('El curso volvió a usar la key de la plataforma');
   });
 
-  it('hides the whole section when llm-service answers 404', () => {
+  it('explains that the policy is not available when llm-service answers 404', () => {
     render(throwError(() => new HttpErrorResponse({ status: 404 })));
 
-    expect(host.querySelector('section')).toBeNull();
-    expect(host.textContent?.trim()).toBe('');
+    expect(host.textContent).toContain(
+      'La política de keys de alumnos no está disponible para este curso',
+    );
+    expect(host.querySelector('form')).toBeNull();
+  });
+
+  describe('why saving is blocked', () => {
+    const noModels = (
+      mode: StudentKeyPolicy['practiceMode'] = 'STUDENT_THEN_SYSTEM',
+    ): StudentKeyPolicy =>
+      policy({ configured: true, practiceMode: mode, availableModels: [], models: [] });
+
+    it('tells the admin has not enabled models and links to the admin screen when allowed', () => {
+      render(of(noModels()));
+
+      expect(host.textContent).toContain('Todavía no hay modelos habilitados para keys de alumnos');
+      expect(host.textContent).toContain('Admin → IA → Modelos LLM → Modelos BYOK');
+      expect(host.querySelector('.save-block')?.textContent).toContain(
+        'el administrador no habilitó modelos',
+      );
+      expect(button('Guardar política').disabled).toBe(true);
+      expect(host.querySelector('a[href="/admin/llm/models"]')).not.toBeNull();
+    });
+
+    it('does not link to the admin screen without the viewAiModels capability', () => {
+      canViewAdminModels = false;
+      render(of(noModels()));
+
+      expect(host.querySelector('.no-models')).not.toBeNull();
+      expect(host.querySelector('a[href="/admin/llm/models"]')).toBeNull();
+    });
+
+    it('stays informative, and saveable, when the course only uses the platform key', () => {
+      render(of(noModels('SYSTEM_ONLY')));
+
+      expect(host.querySelector('.no-models')).not.toBeNull();
+      expect(host.querySelector('.save-block')).toBeNull();
+      expect(button('Guardar política').disabled).toBe(false);
+    });
+
+    it('asks to pick a model when there are models but none is picked', () => {
+      render(of(policy({ configured: true, practiceMode: 'STUDENT_ONLY', models: [] })));
+      const selects = host.querySelectorAll('select');
+      selects.forEach(select => {
+        select.value = '';
+        select.dispatchEvent(new Event('change'));
+      });
+      fixture.detectChanges();
+
+      expect(host.querySelector('.no-models')).toBeNull();
+      expect(host.querySelector('.save-block')?.textContent).toContain('Elegí al menos un modelo');
+      expect(button('Guardar política').disabled).toBe(true);
+    });
   });
 
   it('does not ask for anything without the capability', () => {
@@ -438,6 +511,258 @@ describe('StudentKeyPolicySectionComponent', () => {
       fixture.detectChanges();
 
       expect(host.textContent).toContain('No encontramos la política de este curso, tal vez');
+    });
+  });
+
+  describe('dynamic providers and retention', () => {
+    const groq = (
+      fn: StudentKeyFunction,
+      id: string,
+      name: string,
+      extra = {},
+    ): StudentKeyAvailableModel =>
+      model('api-groq-com', fn, id, name, {
+        providerLabel: 'Groq',
+        retentionClass: 'UNKNOWN',
+        assistedAllowed: false,
+        ...extra,
+      });
+
+    function groqPolicy(overrides: Partial<StudentKeyPolicy> = {}): StudentKeyPolicy {
+      return policy({
+        configured: true,
+        practiceMode: 'STUDENT_THEN_SYSTEM',
+        admittedProviders: ['openai', 'api-groq-com'],
+        availableModels: [
+          model('openai', 'tutor', 'dep-gpt-t', 'GPT Tutor'),
+          groq('tutor', 'dep-groq-t', 'llama tutor'),
+          groq('code_agent', 'dep-groq-c', 'llama code'),
+        ],
+        ...overrides,
+      });
+    }
+
+    function pick(label: string, providerName: string, value: string): void {
+      const scope = Array.from(host.querySelectorAll('.provider')).find(element =>
+        (element.textContent ?? '').includes(providerName),
+      );
+      const field = Array.from(scope?.querySelectorAll('generic-select') ?? []).find(candidate =>
+        (candidate.textContent ?? '').includes(label),
+      );
+      const select = field?.querySelector('select');
+      if (!select) throw new Error();
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+
+    it('names a provider that is not openai or gemini with the label of the backend', () => {
+      render(of(groqPolicy()));
+
+      const names = Array.from(host.querySelectorAll('.provider-name')).map(item =>
+        (item.textContent ?? '').trim(),
+      );
+      expect(names).toEqual(['OpenAI', 'Groq']);
+      expect(host.textContent).toContain('No se sabe cómo el proveedor retiene lo que recibe.');
+    });
+
+    it('falls back to the id when no model names the provider', () => {
+      render(of(groqPolicy({ availableModels: [], admittedProviders: ['api-mistral-ai'] })));
+
+      expect(host.querySelector('.provider-name')?.textContent?.trim()).toBe('api-mistral-ai');
+    });
+
+    it('warns when the picked Ask/Agent model is only for the Socratic tutor with a student key', () => {
+      render(of(groqPolicy()));
+      expect(host.querySelector('.assisted-blocked')).toBeNull();
+
+      pick('Modelo de Ask y Agent', 'Groq', 'dep-groq-c');
+
+      const warning = host.querySelector('.assisted-blocked');
+      expect(warning?.textContent).toContain(
+        'solo se usa con la key del alumno en el tutor socrático',
+      );
+    });
+
+    it('does not warn for the tutor model nor for an accepted Ask/Agent model', () => {
+      render(
+        of(
+          groqPolicy({
+            availableModels: [
+              groq('tutor', 'dep-groq-t', 'llama tutor'),
+              groq('code_agent', 'dep-groq-c', 'llama code', { assistedAllowed: true }),
+            ],
+          }),
+        ),
+      );
+
+      pick('Modelo del tutor socrático', 'Groq', 'dep-groq-t');
+      pick('Modelo de Ask y Agent', 'Groq', 'dep-groq-c');
+
+      expect(host.querySelector('.assisted-blocked')).toBeNull();
+    });
+
+    it('keeps saving a model that is limited to the tutor (it is not rejected)', () => {
+      service.save.mockReturnValue(of(groqPolicy()));
+      render(of(groqPolicy()));
+      pick('Modelo de Ask y Agent', 'Groq', 'dep-groq-c');
+
+      button('Guardar política').click();
+
+      expect(service.save).toHaveBeenCalledWith(COHORT_ID, {
+        practiceMode: 'STUDENT_THEN_SYSTEM',
+        models: [{ provider: 'api-groq-com', function: 'code_agent', deploymentId: 'dep-groq-c' }],
+      });
+    });
+
+    it('says a level does not use the student key and why, even when the function answers', () => {
+      render(
+        of(
+          groqPolicy({
+            effective: [
+              { assistance: 'SOCRATIC_TUTOR', function: 'tutor', available: true, reason: null },
+              {
+                assistance: 'AGENT',
+                function: 'code_agent',
+                available: true,
+                reason: 'FUNCTION_TEACHER_KEY_ONLY',
+                byokApplicable: false,
+              },
+            ],
+          }),
+        ),
+      );
+
+      const text = host.querySelector('.effective')?.textContent ?? '';
+      expect(text).toContain('La key del alumno no se usa en este nivel.');
+      expect(text).toContain('solo usa la key del docente');
+      expect(host.querySelector('.effective generic-callout')?.textContent).toContain(
+        'la key del alumno no se usa en ese nivel',
+      );
+    });
+  });
+
+  describe('dynamic providers and retention', () => {
+    const groq = (
+      fn: StudentKeyFunction,
+      id: string,
+      name: string,
+      extra: Partial<StudentKeyAvailableModel> = {},
+    ): StudentKeyAvailableModel =>
+      model('api-groq-com', fn, id, name, {
+        providerLabel: 'Groq',
+        retentionClass: 'UNKNOWN',
+        assistedAllowed: false,
+        ...extra,
+      });
+
+    function groqPolicy(overrides: Partial<StudentKeyPolicy> = {}): StudentKeyPolicy {
+      return policy({
+        configured: true,
+        practiceMode: 'STUDENT_THEN_SYSTEM',
+        admittedProviders: ['openai', 'api-groq-com'],
+        availableModels: [
+          model('openai', 'tutor', 'dep-gpt-t', 'GPT Tutor'),
+          groq('tutor', 'dep-groq-t', 'llama tutor'),
+          groq('code_agent', 'dep-groq-c', 'llama code'),
+        ],
+        ...overrides,
+      });
+    }
+
+    function pick(label: string, providerName: string, value: string): void {
+      const scope = Array.from(host.querySelectorAll('.provider')).find(element =>
+        (element.textContent ?? '').includes(providerName),
+      );
+      const field = Array.from(scope?.querySelectorAll('generic-select') ?? []).find(candidate =>
+        (candidate.textContent ?? '').includes(label),
+      );
+      const select = field?.querySelector('select');
+      if (!select) throw new Error(`No select ${label}`);
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+
+    it('names a provider that is not openai or gemini with the label of the backend', () => {
+      render(of(groqPolicy()));
+
+      const names = Array.from(host.querySelectorAll('.provider-name')).map(item =>
+        (item.textContent ?? '').trim(),
+      );
+      expect(names).toEqual(['OpenAI', 'Groq']);
+      expect(host.textContent).toContain('No se sabe cómo el proveedor retiene lo que recibe.');
+    });
+
+    it('falls back to the id when no model names the provider', () => {
+      render(of(groqPolicy({ availableModels: [], admittedProviders: ['api-mistral-ai'] })));
+
+      expect(host.querySelector('.provider-name')?.textContent?.trim()).toBe('api-mistral-ai');
+    });
+
+    it('warns when the picked Ask/Agent model is only for the Socratic tutor with a student key', () => {
+      render(of(groqPolicy()));
+      expect(host.querySelector('.assisted-blocked')).toBeNull();
+
+      pick('Modelo de Ask y Agent', 'Groq', 'dep-groq-c');
+
+      expect(host.querySelector('.assisted-blocked')?.textContent).toContain(
+        'solo se usa con la key del alumno en el tutor socrático',
+      );
+    });
+
+    it('does not warn for the tutor model nor for an accepted Ask/Agent model', () => {
+      render(
+        of(
+          groqPolicy({
+            availableModels: [
+              groq('tutor', 'dep-groq-t', 'llama tutor'),
+              groq('code_agent', 'dep-groq-c', 'llama code', { assistedAllowed: true }),
+            ],
+          }),
+        ),
+      );
+
+      pick('Modelo del tutor socrático', 'Groq', 'dep-groq-t');
+      pick('Modelo de Ask y Agent', 'Groq', 'dep-groq-c');
+
+      expect(host.querySelector('.assisted-blocked')).toBeNull();
+    });
+
+    it('still saves a model limited to the tutor: it is warned, not rejected', () => {
+      service.save.mockReturnValue(of(groqPolicy()));
+      render(of(groqPolicy()));
+      pick('Modelo de Ask y Agent', 'Groq', 'dep-groq-c');
+
+      button('Guardar política').click();
+
+      expect(service.save).toHaveBeenCalledWith(COHORT_ID, {
+        practiceMode: 'STUDENT_THEN_SYSTEM',
+        models: [{ provider: 'api-groq-com', function: 'code_agent', deploymentId: 'dep-groq-c' }],
+      });
+    });
+
+    it('says a level does not use the student key and why, even when the function answers', () => {
+      render(
+        of(
+          groqPolicy({
+            effective: [
+              { assistance: 'SOCRATIC_TUTOR', function: 'tutor', available: true, reason: null },
+              {
+                assistance: 'AGENT',
+                function: 'code_agent',
+                available: true,
+                reason: 'FUNCTION_TEACHER_KEY_ONLY',
+                byokApplicable: false,
+              },
+            ],
+          }),
+        ),
+      );
+
+      const text = host.querySelector('.effective')?.textContent ?? '';
+      expect(text).toContain('La key del alumno no se usa en este nivel.');
+      expect(text).toContain('solo usa la key del docente');
     });
   });
 });

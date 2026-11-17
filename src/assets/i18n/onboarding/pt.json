@@ -5,7 +5,6 @@
     "welcomeTitle": "Bem-vindo!",
     "welcomeSubtitle": "Alguns passos antes de começar",
     "stepCount": "Passo {{ current }} de {{ total }}",
-    "highlightsTitle": "Pontos a considerar",
     "next": "Próximo",
     "continue": "Continuar",
     "back": "Voltar",
@@ -14,52 +13,18 @@
     "stepper": {
       "account": "Sua conta",
       "security": "Segurança",
-      "repositories": "Repositórios"
+      "repositories": "Repositórios",
+      "style": "Seu estilo"
     },
     "steps": {
       "account": {
-        "title": "Sua identidade, um só lugar",
-        "body": "Você faz login uma vez e essa conta acompanha você em toda a plataforma.",
-        "highlights": {
-          "challenges": "Resolva desafios para colocar em prática o que você aprende.",
-          "roadmap": "Acompanhe seu percurso e seu progresso no roteiro.",
-          "explore": "Consulte o ranking, a loja e suas notificações."
-        },
-        "staffHighlights": {
-          "professor": {
-            "authoring": "Crie desafios e questionários para seus cursos.",
-            "roadmap": "Monte o roteiro de cada curso e acompanhe o progresso dos seus alunos.",
-            "correction": "Corrija as entregas e responda às apelações."
-          },
-          "gestor": {
-            "users": "Administre usuários, convites e solicitações de acesso.",
-            "courses": "Crie disciplinas e configure os cursos que você gerencia.",
-            "followUp": "Acompanhe as estatísticas, os alertas e o ranking dos cursos."
-          },
-          "admin": {
-            "organization": "Gerencie os usuários, papéis e permissões da sua organização.",
-            "reports": "Consulte os relatórios, os alertas e a auditoria da sua organização.",
-            "config": "Configure os parâmetros e ajustes do sistema e supervisione o uso de IA."
-          }
-        }
+        "title": "Sua identidade, um só lugar"
       },
       "security": {
-        "title": "Verificação em duas etapas",
-        "body": "Cada login requer um código que você recebe por e-mail, além de sua senha.",
-        "highlights": {
-          "password": "Sua senha protege o acesso à conta.",
-          "emailCode": "Cada login também pede um código enviado por email.",
-          "notifications": "Verifique suas notificações para acompanhar as novidades."
-        }
+        "title": "Verificação em duas etapas"
       },
       "repositories": {
-        "title": "Vincular um fornecedor",
-        "body": "Vincule pelo menos um provedor para continuar.",
-        "highlights": {
-          "providers": "Você pode vincular GitHub, Bitbucket ou GitLab.",
-          "oneIsEnough": "Basta um para entrar; os outros você pode vincular depois pelo seu perfil.",
-          "invitationEmail": "O e-mail do provedor deve coincidir com o e-mail do convite."
-        }
+        "title": "Vincular um fornecedor"
       }
     },
     "tour": {
@@ -92,6 +57,52 @@
         "emailMismatch": "O e-mail do seu {{ provider }} não corresponde ao da sua conta.",
         "emailMismatchDetail": "O {{ provider }} @{{ username }} tem o e-mail {{ providerEmail }}, mas sua conta usa {{ accountEmail }}.",
         "emailMismatchAdvice": "Mude o e-mail principal verificado do seu {{ provider }} (ou use outra conta do {{ provider }}) e tente de novo."
+      }
+    },
+    "wizard": {
+      "account": {
+        "body": "Uma única conta acompanha você por toda a plataforma.",
+        "chips": {
+          "student": {
+            "challenges": "Desafios",
+            "roadmap": "Seu percurso",
+            "ranking": "Ranking"
+          },
+          "professor": {
+            "challenges": "Desafios",
+            "roadmaps": "Roadmaps",
+            "grading": "Correções"
+          },
+          "gestor": {
+            "users": "Usuários",
+            "courses": "Cursos",
+            "followUp": "Acompanhamento"
+          },
+          "admin": {
+            "organization": "Organização",
+            "reports": "Relatórios",
+            "config": "Configurações"
+          }
+        }
+      },
+      "security": {
+        "body": "Sempre que você entra, pedimos sua senha e um código enviado ao seu e-mail.",
+        "chips": {
+          "password": "Senha",
+          "emailCode": "Código em cada login"
+        }
+      },
+      "style": {
+        "title": "Escolha como fica",
+        "body": "Você pode mudar quando quiser na sua conta.",
+        "label": "Estilo da plataforma",
+        "arcade": "Arcade",
+        "arcadeHint": "Pixel, cor e um robô que voa.",
+        "sober": "Sóbrio",
+        "soberHint": "Simples e sem distrações."
+      },
+      "repositories": {
+        "body": "Um basta. Use a conta com o mesmo e-mail do seu convite."
       }
     }
   }

@@ -51,7 +51,8 @@
       "STUDENT_KEY_QUOTA": "The key has no available balance. Check your account or add another.",
       "STUDENT_KEY_FAILED": "The key could not be used. Try again or add another.",
       "STUDENT_KEY_CHANGED": "The key changed during the turn. Start another turn.",
-      "STUDENT_KEY_SUSPENDED": "The key is suspended. Check it or add another."
+      "STUDENT_KEY_SUSPENDED": "The key is suspended. Check it or add another.",
+      "STUDENT_KEY_RETENTION_NOT_ALLOWED": "The course model cannot be used with your key at this level: it is only enabled for the tutor. The teacher or the admin must enable it for this level."
     },
     "byCode": {
       "LLM_STUDENT_KEY_RATE_LIMITED": "You reached the test limit. Wait before trying again.",
@@ -799,19 +800,28 @@
     "changeCourse": "Switch course",
     "yourCourses": "Your courses",
     "allCourses": "See all my courses",
+    "quickSearch": {
+      "course": "Course"
+    },
     "skipToContent": "Skip to content",
     "account": {
+      "themeLightShort": "Light theme",
+      "themeDarkShort": "Dark theme",
       "open": "Account menu for {{ name }}",
       "termsPending": "There is news in the Terms and Conditions",
       "profile": "My profile",
       "character": "My character",
+      "inventory": "Inventory",
       "legajo": "File {{ number }}",
       "experience": "Experience",
       "sober": "Sober",
       "customizePalette": "Customize palette in My Profile →",
+      "themeToLight": "Switch to light theme",
+      "themeToDark": "Switch to dark theme",
       "signOut": "Sign out",
       "signOutConfirmTitle": "Sign out?",
       "signOutConfirmText": "Are you sure you want to sign out?",
+      "wallet": "Wallet",
       "aiKeys": "My AI keys",
       "arcade": "Arcade",
       "theme": "Theme",
@@ -819,13 +829,7 @@
       "light": "Light",
       "equipment": "Backpack",
       "gitCredentials": "My Git credentials",
-      "assistantKey": "My AI key",
-      "themeLightShort": "Light theme",
-      "themeDarkShort": "Dark theme",
-      "inventory": "Inventory",
-      "themeToLight": "Switch to light theme",
-      "themeToDark": "Switch to dark theme",
-      "wallet": "Wallet"
+      "assistantKey": "My AI key"
     },
     "roles": {
       "STUDENT": "Student",
@@ -837,9 +841,6 @@
       "es": "Spanish",
       "en": "English",
       "pt": "Portuguese"
-    },
-    "quickSearch": {
-      "course": "Course"
     }
   },
   "guards": {
@@ -856,6 +857,15 @@
       "alreadySignedIn": "You are already signed in to the platform.",
       "renewFailed": "We could not renew your session. Check your internet connection.",
       "logoutNotConfirmed": "We could not revoke the session on the server, but we signed you out on this device."
+    },
+    "stage": {
+      "theme": "Theme",
+      "style": "Style",
+      "preferences": "Preferences",
+      "dark": "Dark",
+      "light": "Light",
+      "arcade": "Arcade",
+      "fabio": "Sober"
     }
   },
   "profile": {
@@ -874,7 +884,7 @@
           "network": "We could not connect. Check your connection and try again.",
           "generic": "We could not complete the operation. Try again.",
           "STUDENT_KEY_FORMAT": "The key does not have the format of that provider. Check that you copied all of it and picked the right provider.",
-          "STUDENT_KEY_LENGTH": "The key has an invalid length (20 to 256 characters, no spaces). Copy it again from your provider.",
+          "STUDENT_KEY_LENGTH": "The key does not have the expected length. Copy it again from your provider, whole and without spaces.",
           "unprocessable": {
             "save": "We could not save that key. Check the data and try again.",
             "test": "We could not test that key. Check the data and try again.",
@@ -882,7 +892,7 @@
             "reorder": "The order does not match your stored keys. We refreshed the list: order them again."
           },
           "notFound": {
-            "save": "That provider is no longer available to you. Pick another one from the list or refresh the screen.",
+            "save": "That provider is not available. Pick another one from the list or refresh the screen.",
             "test": "We could not find that key or provider. Refresh the screen and try again.",
             "remove": "That key no longer exists. We refreshed the list.",
             "reorder": "One of your keys no longer exists. We refreshed the list: order them again."
@@ -898,7 +908,8 @@
               "minutes": "You ran too many connection tests. Try again in {{ count }} min.",
               "unknown": "You ran too many connection tests. Wait a few minutes and try again."
             }
-          }
+          },
+          "STUDENT_KEY_FORMAT_PREFIX": "The {{ provider }} key starts with {{ prefix }}."
         },
         "reordered": "We saved the new order of your keys."
       }
@@ -951,6 +962,10 @@
         "gestures": "Gestures",
         "hearts": "Hearts and symbols"
       }
+    },
+    "soundboard": {
+      "trigger": "Send sound",
+      "panel": "Chat sounds"
     },
     "channel": {
       "send": "Send",
@@ -1456,7 +1471,7 @@
       "modeSingle": "One option",
       "modeMultiple": "Several options",
       "cancel": "Cancel",
-      "create": "Post poll",
+      "create": "Post",
       "creating": "Posting…",
       "errorTitle": "The poll was not posted",
       "errors": {
@@ -1465,7 +1480,9 @@
         "gone": "The poll is no longer available.",
         "invalid": "Check the poll: it needs a question and at least two options with text.",
         "generic": "We could not save the poll. Try again in a moment."
-      }
+      },
+      "expand": "Expand poll",
+      "nameLabel": "Poll name"
     },
     "audio": {
       "open": "Record voice note",
@@ -2456,7 +2473,12 @@
       "nav": "Pagination for",
       "previous": "Previous page",
       "next": "Next page",
-      "page": "Page"
+      "page": "Page",
+      "customSizeOption": "Other…",
+      "customSize": "Number per page",
+      "customSizeInvalid": "Enter a whole number between {{ min }} and {{ max }}.",
+      "decreaseSize": "Fewer per page",
+      "increaseSize": "More per page"
     },
     "clipboard": {
       "copyFailed": "We couldn't copy to the clipboard. Check your browser permissions or copy the text manually."
@@ -2627,6 +2649,11 @@
         "title": "Wellbeing",
         "body": "Your wellbeing status changed in {{ course_name }}."
       }
+    },
+    "page": {
+      "tabs": {
+        "channels": "Channel settings"
+      }
     }
   },
   "courseSwitcher": {
@@ -2701,19 +2728,35 @@
       }
     }
   },
+  "breadcrumb": {
+    "profile": "Profile",
+    "attendanceQr": "QR code",
+    "attendanceHistory": "History",
+    "manage": "Manage",
+    "offer": "Offer",
+    "goal": "Goal",
+    "auction": "Auction",
+    "courseBuilder": "Course builder",
+    "badge": "Badge",
+    "survey": "Answer survey",
+    "iaCalibration": "Course calibration",
+    "notificationTriggers": "Notification triggers",
+    "chest": "Chest",
+    "harbor": "Harbor"
+  },
   "npcDialogue": {
     "talkWith": "Talk with {{ name }}",
     "close": "Esc ✕"
   },
   "kit": {
-    "toast": {
-      "region": "Notifications",
-      "dismiss": "Dismiss notice"
-    },
     "loading": "Loading",
     "level": "Level",
     "streakLost": "Streak lost",
     "slotRemove": "Remove:",
+    "toast": {
+      "region": "Notifications",
+      "dismiss": "Dismiss notice"
+    },
     "topbar": {
       "notifications": "Notifications",
       "messages": "Messages",
@@ -2845,20 +2888,77 @@
       "failed": "Your message could not be sent. Try again."
     }
   },
-  "breadcrumb": {
-    "profile": "Profile",
-    "attendanceQr": "QR code",
-    "attendanceHistory": "History",
-    "manage": "Manage",
-    "offer": "Offer",
-    "goal": "Goal",
-    "auction": "Auction",
-    "courseBuilder": "Course builder",
-    "badge": "Badge",
-    "survey": "Answer survey",
-    "iaCalibration": "Course calibration",
-    "notificationTriggers": "Notification triggers",
-    "chest": "Chest",
-    "harbor": "Harbor"
+  "studentTour": {
+    "progress": "{{ current }} of {{ total }}",
+    "next": "Next",
+    "previous": "Back",
+    "done": "Let's play!",
+    "close": "Close tour",
+    "steps": {
+      "welcome": {
+        "title": "Welcome to AulaQuest!",
+        "body": "Here you learn by playing. I'm your guide: let me show you the basics in a minute."
+      },
+      "homeCourses": {
+        "title": "Your courses",
+        "body": "Each card is a course, with your level, XP and lives."
+      },
+      "summary": {
+        "title": "Your summary",
+        "body": "Your grades, attendance and backpack. You can reorder it and choose what to see."
+      },
+      "inbox": {
+        "title": "Messages and notifications",
+        "body": "Chat with teachers and classmates here, and get the news from your courses."
+      },
+      "account": {
+        "title": "Your account",
+        "body": "Your profile, your character, your items and how the platform looks."
+      },
+      "courses": {
+        "title": "Let's open a course",
+        "body": "Click a course card to go in."
+      },
+      "noCourses": {
+        "title": "Your courses",
+        "body": "When you join a course, it will show up here. Meanwhile, set up your character from your account."
+      },
+      "hud": {
+        "title": "Your resources",
+        "body": "Lives, coins and XP in this course: challenges put them at stake and reward you."
+      },
+      "sections": {
+        "title": "Sections",
+        "body": "Open a section to see its content and solve its challenges."
+      },
+      "adventure": {
+        "title": "Adventure Mode",
+        "body": "The same course, as a map to explore."
+      },
+      "courseNav": {
+        "title": "More in the course",
+        "body": "Your progress, the ranking and the community are here."
+      },
+      "goShop": {
+        "title": "Let's go to the shop",
+        "body": "Click Shop in the menu."
+      },
+      "shop": {
+        "title": "The shop",
+        "body": "Here you can buy items with the coins you earn."
+      },
+      "backpack": {
+        "title": "Your backpack",
+        "body": "Click Backpack in the menu to see your items."
+      },
+      "equip": {
+        "title": "Gear up",
+        "body": "These are your items: you can use them in challenges. To equip one, drag it to a slot or click it twice."
+      },
+      "help": {
+        "title": "Any questions left?",
+        "body": "Click this icon to ask the assistant how to use the platform. You also have the Help center in the menu. You know the basics now!"
+      }
+    }
   }
 }

@@ -439,6 +439,11 @@
         "step2": "Os dias para avisar o professor são os que se esperam antes de enviar a ele um e-mail com os convidados que ainda não terminaram de se inscrever.",
         "staff": "Validade: horas em que o link de convite por e-mail serve (72 por padrão). Dias para avisar: espera antes de avisar o professor dos convidados sem terminar."
       },
+      "finalAcademicStatus": {
+        "title": "Situação acadêmica final",
+        "step1": "Como cada aluno terminou a cursada: aprovado por média, regular, livre ou desistente.",
+        "staff": "Como cada aluno terminou a cursada: aprovado por média, regular, livre ou desistente. É preciso registrá-la para todos os alunos com a inscrição aprovada antes de arquivar o curso, e pode ser corrigida enquanto o curso estiver ativo."
+      },
       "archiveCohort": {
         "title": "Arquivar curso",
         "step1": "Arquivar encerra o curso: ele fica somente leitura e não é possível desfazer.",
@@ -688,6 +693,50 @@
         "assigned": "Professor Designado"
       },
       "rankingAria": "Ver o ranking de {{ name }}"
+    },
+    "finalStatus": {
+      "title": "Situação acadêmica final",
+      "status": {
+        "PROMOTED": "Aprovado por média",
+        "REGULAR": "Regular",
+        "NOT_REGULAR": "Livre",
+        "DROPPED_OUT": "Desistente"
+      },
+      "loading": "Carregando alunos...",
+      "loadErrorTitle": "Não conseguimos ler os alunos do curso",
+      "loadError": "Verifique sua conexão e toque em Tentar novamente.",
+      "empty": "Não há alunos com a inscrição aprovada neste curso.",
+      "allSet": "Todos os alunos têm a situação final registrada.",
+      "missing": "Faltam {{ missing }} de {{ total }} alunos.",
+      "bulkLabel": "Completar os que faltam com",
+      "bulkApply": "Completar",
+      "listAria": "Situação final de cada aluno",
+      "rowAria": "Situação final de {{ name }}",
+      "notSet": "Não registrada",
+      "unnamedStudent": "Aluno {{ n }}",
+      "pendingChanges": "Alterações não salvas: {{ count }}.",
+      "save": "Salvar situação final",
+      "saving": "Salvando...",
+      "saved": "A situação final foi salva.",
+      "saveErrorTitle": "A situação final não foi salva",
+      "saveError": "Não foi possível salvar. Tente novamente em alguns minutos.",
+      "goTo": "Registrar situação final",
+      "summaryMissing": "Situação final: faltam {{ missing }} de {{ total }} alunos. É necessária para arquivar o curso.",
+      "summaryDone": "Situação final registrada para os {{ total }} alunos.",
+      "summaryUnknown": "Não conseguimos saber quantos alunos têm a situação final registrada.",
+      "panelSubtitle": "É necessária para arquivar o curso.",
+      "missingOne": "Falta 1 de {{ total }} alunos.",
+      "missingOnly": "Falta a situação final do único aluno.",
+      "allSetOnly": "O único aluno tem a situação final registrada.",
+      "summaryMissingOne": "Situação final: falta 1 de {{ total }} alunos. É necessária para arquivar o curso.",
+      "summaryMissingOnly": "Situação final: falta a do único aluno. É necessária para arquivar o curso.",
+      "summaryDoneOnly": "Situação final registrada para o único aluno.",
+      "bulkPlaceholder": "Escolha uma situação",
+      "statusUnsaved": "{{ status }} · não salvo",
+      "discardTitle": "Descartar as alterações?",
+      "discardMessage": "Você escolheu situações finais que ainda não foram salvas. Se sair agora, elas serão perdidas.",
+      "discardConfirm": "Descartar alterações",
+      "discardKeep": "Continuar editando"
     },
     "archive": {
       "title": "Arquivar curso",
@@ -1072,6 +1121,7 @@
       "challenges": "Desafios"
     },
     "nav": {
+      "reviewQueue": "Entregas a revisar",
       "aria": "Navegação do curso",
       "ranking": "Ranking",
       "myProgress": "Meu progresso",
@@ -1091,6 +1141,7 @@
       "settings": "Configurações",
       "aiConsumption": "IA",
       "market": "Loja",
+      "economy": "Economia",
       "inventory": "Inventário",
       "parameters": "Parâmetros",
       "community": "Comunidade"
@@ -4894,6 +4945,25 @@
       }
     },
     "reviewQueue": {
+      "allChallenges": "Todos os desafios",
+      "challengeEmpty": "Nenhum desafio corresponde à busca",
+      "compare": "Comparar",
+      "attemptOf": "{{ name }} · tentativa {{ number }}",
+      "closestWith": "com {{ name }} · {{ percent }} %",
+      "notCompared": "Não comparado (entrega pequena)",
+      "stats": {
+        "critical": "Críticos",
+        "grave": "Graves",
+        "normal": "Normais",
+        "unmatched": "Sem comparar",
+        "unmatchedHint": "Entregas pequenas demais para comparar"
+      },
+      "correction": {
+        "COMPLETED": "Corrigido",
+        "NO_COMPILE": "Não compila",
+        "ERROR": "Erro de correção",
+        "PARTIAL_PENDING": "Correção parcial"
+      },
       "title": "Entregas a revisar",
       "description": "As entregas de um desafio ordenadas por qual convém olhar primeiro. O nível sai dos sinais de revisão que a tentativa deixou e da similaridade com outras entregas do curso. Serve para ordenar a revisão: não é um veredicto e não muda a nota.",
       "challenge": "Desafio",
@@ -4901,6 +4971,8 @@
       "level": {
         "label": "Mostrar",
         "options": {
+          "normal": "Normal",
+          "all": "Todos",
           "review": "Para revisar (grave e crítico)",
           "critical": "Crítico",
           "grave": "Grave"
@@ -4939,6 +5011,10 @@
       "actions": "Ações",
       "open": "Ver entrega",
       "columns": {
+        "challenge": "Desafio",
+        "submittedAt": "Entregue",
+        "quality": "Nota técnica",
+        "correction": "Correção",
         "student": "Aluno",
         "level": "Nível",
         "signals": "Sinais",
@@ -4978,7 +5054,6 @@
         "correct": "Corrigir",
         "noun": "tentativas",
         "range": "Mostrando {{ from }}–{{ to }} de {{ total }} tentativas",
-        "partial": "Não foi possível ler as tentativas de alguns desafios: a lista pode estar incompleta.",
         "error": {
           "title": "Não foi possível carregar os pendentes",
           "description": "Tente novamente em instantes."
@@ -5151,7 +5226,8 @@
           "MODERATOR_UNAVAILABLE": "O moderador não responde, então a função fica parada.",
           "NO_MODEL_ASSIGNED": "O curso não tem um modelo fixado para esta função."
         },
-        "notUsed": "Enquanto um nível não responde, a key do aluno não é usada nesse nível, mesmo com a política habilitada."
+        "notUsed": "Enquanto um nível não responde, a key do aluno não é usada nesse nível, mesmo com a política habilitada.",
+        "byokNotApplicable": "A key do aluno não é usada neste nível."
       },
       "mode": {
         "label": "Prática",
@@ -5179,7 +5255,8 @@
         "placeholder": "Sem modelo",
         "empty": "O administrador ainda não habilitou modelos para esta função.",
         "invalid": "Este modelo não está mais disponível. Escolha outro ou deixe a função sem modelo.",
-        "invalidBlocked": "Há modelos fixados que não estão mais disponíveis. Escolha outro modelo ou remova-o para poder salvar."
+        "invalidBlocked": "Há modelos fixados que não estão mais disponíveis. Escolha outro modelo ou remova-o para poder salvar.",
+        "assistedBlocked": "Este modelo só é usado com a key do aluno no tutor socrático até que o administrador o aceite para Ask e Agent. Nesses níveis é usada a key da plataforma, ou não há assistente se o curso for somente com key de aluno."
       },
       "actions": {
         "save": "Salvar política",
@@ -5234,6 +5311,25 @@
           "failing": "Com falhas"
         },
         "unknownStudent": "Aluno sem nome"
+      },
+      "unavailable": {
+        "title": "A política de chaves de alunos não está disponível para este curso",
+        "body": "O serviço de IA não encontrou este curso, por exemplo porque ainda não está habilitado na sua organização. Os alunos usam a chave da plataforma. Tente de novo mais tarde ou consulte um administrador."
+      },
+      "noModels": {
+        "title": "Ainda não há modelos habilitados para chaves de alunos",
+        "body": "O administrador da organização ainda não habilitou modelos para chaves de alunos. Peça que o faça em Admin → IA → Modelos LLM → Modelos BYOK. Até lá, você só pode usar a chave da plataforma.",
+        "action": "Abrir Modelos LLM"
+      },
+      "saveBlock": {
+        "noModels": "Esta política não pode ser salva porque o administrador não habilitou modelos para chaves de alunos. Escolha \"Somente a key da plataforma\" ou peça que os habilite.",
+        "pickModel": "Escolha pelo menos um modelo para salvar esta política, ou mude para \"Somente a key da plataforma\"."
+      },
+      "retention": {
+        "FORCED_NO_STORE": "Pedimos ao provedor que não armazene o que recebe.",
+        "NOT_VISIBLE_TO_OWNER": "O provedor pode armazenar o que recebe, mas não o mostra ao dono da key.",
+        "OWNER_VISIBLE_POSSIBLE": "O provedor pode armazenar o que recebe e mostrá-lo a quem administra a conta da key.",
+        "UNKNOWN": "Não se sabe como o provedor retém o que recebe."
       }
     }
   }

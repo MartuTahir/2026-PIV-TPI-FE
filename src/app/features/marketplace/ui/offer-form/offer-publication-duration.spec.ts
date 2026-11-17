@@ -364,6 +364,64 @@ describe('offer publication duration', () => {
     expect(host().textContent).toContain('Correrá desde que la actives');
     expect(component.buildUpdateRequest().restartPublication).toBeUndefined();
   });
+  describe('cohort end time', () => {
+    // A cohort ending on 14/4/27 has its exclusive cutoff at 15/4/27 00:00 in Buenos Aires.
+    const COHORT_ONLY: CourseCatalogManageOffer = {
+      ...OFFER,
+      publicationDurationMinutes: undefined,
+      publicationRemainingMinutes: undefined,
+      publicationExpiresAt: '2027-04-15T03:00:00',
+    };
+
+    it('shows the published-until note at the same time as the cohort deadline', () => {
+      fixture.componentRef.setInput('cohortEndDate', '2027-04-14');
+      load(COHORT_ONLY);
+      const note = host().querySelector('.active-field .note')?.textContent ?? '';
+      expect(note).toContain('Publicada hasta el');
+      expect(note).toContain('23:59');
+      expect(note).not.toContain('00:00');
+      expect(component.cohortDeadlineText()).toContain(component.publicationExpiry());
+    });
+    it('keeps an own deadline before the cohort cutoff in the published-until note', () => {
+      fixture.componentRef.setInput('cohortEndDate', '2027-04-14');
+      load({ ...COHORT_ONLY, publicationExpiresAt: '2027-03-01T15:00:00' });
+      expect(host().querySelector('.active-field .note')?.textContent).toContain('12:00');
+    });
+    it('tells an offer expired by the cohort end the last minute it was on sale', () => {
+      fixture.componentRef.setInput('cohortEndDate', '2026-11-28');
+      load({
+        ...COHORT_ONLY,
+        publicationExpiresAt: undefined,
+        publicationExpiredAt: '2026-11-29T03:00:00',
+      });
+      const callout = host().querySelector('generic-callout')?.textContent ?? '';
+      expect(callout).toContain('Publicación vencida');
+      expect(callout).toContain('23:59');
+      expect(callout).not.toContain('00:00');
+    });
+    it('previews 23:59 for a duration that reaches the end of the cohort', () => {
+      fixture.componentRef.setInput('cohortEndDate', '2026-11-30');
+      component.publicationDays.set('1');
+      component.publicationHours.set('1');
+      component.publicationMinutes.set('0');
+      fixture.detectChanges();
+      expect(component.publicationDuration()).toBe(component.remainingMinutes());
+      expect(component.durationPreview()).toContain('23:59');
+      expect(component.durationPreview()).not.toContain('00:00');
+    });
+    it('keeps the preview of a duration that ends before the cohort', () => {
+      fixture.componentRef.setInput('cohortEndDate', '2026-11-30');
+      fixture.detectChanges();
+      expect(component.durationPreview()).toContain('00:30');
+    });
+    it('offers to keep a balance that runs until the end of the cohort at 23:59', () => {
+      fixture.componentRef.setInput('cohortEndDate', '2027-04-14');
+      load({ ...OFFER, publicationExpiresAt: '2027-04-15T03:00:00' });
+      const keep = component.restartOptions()[0].label;
+      expect(keep).toContain('23:59');
+      expect(keep).not.toContain('00:00');
+    });
+  });
   it('describes the cohort deadline when removing an own duration', () => {
     component.publicationHours.set('');
     component.publicationMinutes.set('');

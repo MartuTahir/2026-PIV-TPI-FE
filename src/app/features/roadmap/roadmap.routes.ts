@@ -172,7 +172,7 @@ export const ROADMAP_ROUTES: Routes = [
             path: 'play/:id',
             title: () => inject(I18nPort).t('hexWorld.worlds'),
             loadComponent: withI18n(
-              ['accounting', 'courses', 'graph-editor', 'notifications', 'ranking', 'roadmap-misc'],
+              ['accounting', 'courses', 'graph-editor', 'notifications', 'roadmap-misc'],
               () =>
                 import('./pages/worlds-page/worlds-page.component').then(
                   m => m.WorldsPageComponent,
@@ -193,7 +193,7 @@ export const ROADMAP_ROUTES: Routes = [
                 'graph-editor',
                 'marketplace',
                 'notifications',
-                'ranking',
+                'practical-review',
                 'roadmap-misc',
               ],
               () =>
@@ -215,7 +215,7 @@ export const ROADMAP_ROUTES: Routes = [
                 'graph-editor',
                 'marketplace',
                 'notifications',
-                'ranking',
+                'practical-review',
                 'roadmap-misc',
               ],
               () =>

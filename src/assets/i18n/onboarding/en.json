@@ -5,7 +5,6 @@
     "welcomeTitle": "Welcome!",
     "welcomeSubtitle": "Just a couple of steps before you get started",
     "stepCount": "Step {{ current }} of {{ total }}",
-    "highlightsTitle": "Keep in mind",
     "next": "Next",
     "continue": "Continue",
     "back": "Back",
@@ -14,52 +13,18 @@
     "stepper": {
       "account": "Your account",
       "security": "Security",
-      "repositories": "Repositories"
+      "repositories": "Repositories",
+      "style": "Your style"
     },
     "steps": {
       "account": {
-        "title": "Your identity, all in one place",
-        "body": "Sign in once and use that account across the platform.",
-        "highlights": {
-          "challenges": "Solve challenges to put what you learn into practice.",
-          "roadmap": "Follow your path and progress on the roadmap.",
-          "explore": "Check the ranking, shop, and your notifications."
-        },
-        "staffHighlights": {
-          "professor": {
-            "authoring": "Create challenges and quizzes for your courses.",
-            "roadmap": "Build each course's roadmap and follow your students' progress.",
-            "correction": "Grade submissions and answer appeals."
-          },
-          "gestor": {
-            "users": "Manage users, invitations, and access requests.",
-            "courses": "Create subjects and configure the courses you manage.",
-            "followUp": "Follow course statistics, alerts, and rankings."
-          },
-          "admin": {
-            "organization": "Manage your organization's users, roles, and permissions.",
-            "reports": "Check your organization's reports, alerts, and audit history.",
-            "config": "Configure system parameters and settings, and oversee AI usage."
-          }
-        }
+        "title": "Your identity, all in one place"
       },
       "security": {
-        "title": "Two-step verification",
-        "body": "Every login asks for a code sent to your email, in addition to your password.",
-        "highlights": {
-          "password": "Your password protects access to your account.",
-          "emailCode": "Each sign-in also requires a code sent by email.",
-          "notifications": "Check your notifications to keep up with updates."
-        }
+        "title": "Two-step verification"
       },
       "repositories": {
-        "title": "Link a provider",
-        "body": "Link at least one provider to continue.",
-        "highlights": {
-          "providers": "You can link GitHub, Bitbucket or GitLab.",
-          "oneIsEnough": "One is enough to enter; you can link the others later from your profile.",
-          "invitationEmail": "The provider email must match the invitation email."
-        }
+        "title": "Link a provider"
       }
     },
     "tour": {
@@ -92,6 +57,52 @@
         "emailMismatch": "The email of your {{ provider }} does not match the one of your account.",
         "emailMismatchDetail": "The {{ provider }} @{{ username }} has the email {{ providerEmail }}, but your account uses {{ accountEmail }}.",
         "emailMismatchAdvice": "Change the verified primary email of your {{ provider }} (or use another {{ provider }} account) and try again."
+      }
+    },
+    "wizard": {
+      "account": {
+        "body": "One account goes with you across the whole platform.",
+        "chips": {
+          "student": {
+            "challenges": "Challenges",
+            "roadmap": "Your path",
+            "ranking": "Ranking"
+          },
+          "professor": {
+            "challenges": "Challenges",
+            "roadmaps": "Roadmaps",
+            "grading": "Grading"
+          },
+          "gestor": {
+            "users": "Users",
+            "courses": "Courses",
+            "followUp": "Follow-up"
+          },
+          "admin": {
+            "organization": "Organization",
+            "reports": "Reports",
+            "config": "Settings"
+          }
+        }
+      },
+      "security": {
+        "body": "Every time you sign in we ask for your password and a code sent to your email.",
+        "chips": {
+          "password": "Password",
+          "emailCode": "Code on every sign-in"
+        }
+      },
+      "style": {
+        "title": "Choose how it looks",
+        "body": "You can change it any time from your account.",
+        "label": "Platform style",
+        "arcade": "Arcade",
+        "arcadeHint": "Pixels, color and a flying robot.",
+        "sober": "Sober",
+        "soberHint": "Simple and distraction-free."
+      },
+      "repositories": {
+        "body": "One is enough. Use the account with the same email as your invitation."
       }
     }
   }

@@ -614,7 +614,7 @@ export const COURSES_ROUTES: Routes = [
         canMatch: [courseTeacherPanelGuard],
         canActivate: [cohortProfessorGuard],
         providers: [BackofficeStatusService],
-        loadComponent: withI18n(['admin'], () =>
+        loadComponent: withI18n(['admin', 'dashboards'], () =>
           import('./pages/cohort-teacher-panel-page/cohort-teacher-panel-page.component').then(
             m => m.CohortTeacherPanelPageComponent,
           ),
@@ -693,10 +693,12 @@ export const COURSES_ROUTES: Routes = [
           {
             path: '',
             pathMatch: 'full',
-            loadComponent: withI18n(['admin', 'courses', 'courses-misc', 'dashboards'], () =>
-              import('./pages/student-progress-page/student-progress-page.component').then(
-                m => m.StudentProgressPageComponent,
-              ),
+            loadComponent: withI18n(
+              ['admin', 'courses', 'courses-misc', 'dashboards', 'practical-review'],
+              () =>
+                import('./pages/student-progress-page/student-progress-page.component').then(
+                  m => m.StudentProgressPageComponent,
+                ),
             ),
           },
           {
@@ -961,6 +963,8 @@ export const COURSES_ROUTES: Routes = [
         path: 'grades',
         title: titleOf('courses.routes.grades.title'),
         canActivate: [cohortProfessorGuard],
+        // Asks before leaving with final statuses picked and not saved.
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: withI18n(['challenges-misc', 'courses'], () =>
           import('./pages/cohort-grades-page/cohort-grades-page.component').then(
             m => m.CohortGradesPageComponent,
@@ -1221,7 +1225,7 @@ export const COURSES_ROUTES: Routes = [
         // The layout adds the switcher of the courses the person teaches (`staffCourseSwitcher`).
         path: 'market',
         data: { preload: true, staffCourseSwitcher: true },
-        title: titleOf('courses.nav.market'),
+        title: titleOf('courses.nav.economy'),
         canActivate: [cohortProfessorGuard],
         resolve: {
           courseId: (route: ActivatedRouteSnapshot) =>

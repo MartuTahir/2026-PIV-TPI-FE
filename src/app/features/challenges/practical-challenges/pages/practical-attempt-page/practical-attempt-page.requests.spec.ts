@@ -128,10 +128,21 @@ describe('PracticalAttemptPageComponent request fan-out', () => {
     await settle();
     expect(http.match(request => request.url === CHALLENGE_URL)).toHaveLength(0);
 
-    // The launch wizard reads the public installer and environment for its setup commands.
-    http.expectOne('/api/practical-challenge/public/assessment/launch/install-command').flush('');
+    // The macOS installer is only read when the detected system is macOS (zero or one request).
     http
-      .expectOne('/api/practical-challenge/public/assessment/environment')
+      .match(
+        request =>
+          request.url === '/api/practical-challenge/public/assessment/launch/install-command',
+      )
+      .forEach(request => request.flush(''));
+
+    // The launch wizard reads the environment, which carries the setup commands, in the active language.
+    http
+      .expectOne(
+        request =>
+          request.url === '/api/practical-challenge/public/assessment/environment' &&
+          request.params.get('lang') === 'es',
+      )
       .flush({ image_ref: null });
 
     // The page owns the only grade review notice.

@@ -34,7 +34,6 @@
       "noun": "notifications",
       "tabs": {
         "history": "History",
-        "channels": "Channel settings",
         "invitations": "Invitations"
       },
       "unreadInDay": "{{ count }} unread"
@@ -308,7 +307,7 @@
       "telegramThreadIdInvalid": "Type only the topic number, or leave it empty to use the General topic."
     },
     "guide": {
-      "openButton": "Interactive guide",
+      "openButton": "Guide",
       "title": "Notification guide",
       "subtitle": "Everyone in the course sees the group. Private notices reach only you.",
       "closeLabel": "Close guide",

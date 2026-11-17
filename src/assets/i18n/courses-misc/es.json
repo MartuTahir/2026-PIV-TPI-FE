@@ -351,6 +351,11 @@
     "banner": {
       "title": "Evaluación académica pendiente",
       "description": "Tienes una encuesta obligatoria pendiente de completar para {{ course }}.",
+      "descriptionSoon": "Tenés una encuesta pendiente de {{ course }}. Es anónima y te quedan {{ days }} días para responderla.",
+      "descriptionSoonOne": "Tenés una encuesta pendiente de {{ course }}. Es anónima y hoy es el último día para responderla.",
+      "descriptionNoDeadline": "Tenés una encuesta pendiente de {{ course }}. Es anónima.",
+      "reminderAction": "Responder encuesta",
+      "reminderDismiss": "Ocultar el aviso de la encuesta",
       "action": "Completar evaluación"
     },
     "list": {

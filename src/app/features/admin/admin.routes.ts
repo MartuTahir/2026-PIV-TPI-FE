@@ -312,7 +312,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'reports/teacher',
         canMatch: [permissionGuard('openTeacherPanel')],
-        loadComponent: withI18n(['admin'], () =>
+        loadComponent: withI18n(['admin', 'dashboards'], () =>
           import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,
           ),
@@ -321,7 +321,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'reports/teacher/:courseId',
         canMatch: [permissionGuard('viewTeacherPanel')],
-        loadComponent: withI18n(['admin'], () =>
+        loadComponent: withI18n(['admin', 'dashboards'], () =>
           import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,
           ),

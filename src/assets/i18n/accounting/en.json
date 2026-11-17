@@ -387,6 +387,7 @@
         "step3": "One item of each effect is used, starting with the one you have had the longest, up to the maximum the professor sets for the challenge."
       }
     },
+    "carousel": {},
     "itemLedger": {
       "title": "Item movements",
       "empty": "You have not bought or used items in this course yet.",
@@ -424,7 +425,7 @@
         "days30": "Last 30 days"
       },
       "filtersLabel": "Movement filters",
-      "searchPlaceholder": "Search student by name…",
+      "searchPlaceholder": "Search student by name or student number…",
       "filter": {
         "chest": "Chests",
         "all": "All types",

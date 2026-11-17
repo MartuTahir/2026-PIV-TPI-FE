@@ -14,6 +14,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
+import { errorStatus } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
@@ -54,6 +55,7 @@ import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grad
         [caps]="storedCaps()"
         [loading]="caps.isLoading()"
         [loadFailed]="!!caps.error()"
+        [loadStatus]="capsErrorStatus()"
         [saving]="capsSaving()"
         (saveCaps)="saveCaps($event)"
         (retry)="caps.reload()"
@@ -101,6 +103,12 @@ export class ChallengeRubricPageComponent implements LeaveConfirmable {
 
   /** The stored caps, or nothing while they load or failed. */
   readonly storedCaps = computed(() => (this.caps.hasValue() ? this.caps.value() : undefined));
+
+  /** HTTP status of a failed caps read (403 without rubric permission, 404 unknown challenge), or null. */
+  readonly capsErrorStatus = computed(() => {
+    const error = this.caps.error();
+    return error ? errorStatus(error) : null;
+  });
 
   /** A caps save is in flight. */
   readonly capsSaving = signal(false);

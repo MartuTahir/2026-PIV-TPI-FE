@@ -1384,8 +1384,7 @@
     },
     "tagExplorer": {
       "viewAll": "Ver tudo ({{ count }})",
-      "subtitle": "{{ count }} tags, ordenadas por uso.",
-      "close": "Fechar a lista de etiquetas",
+      "viewLess": "Ver menos",
       "search": {
         "label": "Pesquisar etiqueta",
         "placeholder": "Pesquisar etiqueta…",

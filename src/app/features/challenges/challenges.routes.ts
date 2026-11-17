@@ -123,7 +123,7 @@ export const CHALLENGES_ROUTES: Routes = [
         path: 'theoretical',
         title: () => inject(I18nPort).t('teacherCatalog.theoreticalBank'),
         loadChildren: withI18n(
-          ['challenges-misc', 'my-quiz', 'theoretical', 'theory-bank-ui'],
+          ['challenges-misc', 'my-quiz', 'theoretical', 'theory-bank', 'theory-bank-ui'],
           () =>
             import('./theoretical-challenges/theoretical-challenges.routes').then(
               m => m.THEORETICAL_CHALLENGES_ROUTES,

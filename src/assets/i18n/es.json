@@ -51,7 +51,8 @@
       "STUDENT_KEY_QUOTA": "La key no tiene saldo disponible. Revisá tu cuenta o cargá otra.",
       "STUDENT_KEY_FAILED": "No se pudo usar la key. Intentá de nuevo o cargá otra.",
       "STUDENT_KEY_CHANGED": "La key cambió durante el turno. Iniciá otro turno.",
-      "STUDENT_KEY_SUSPENDED": "La key está suspendida. Revisala o cargá otra."
+      "STUDENT_KEY_SUSPENDED": "La key está suspendida. Revisala o cargá otra.",
+      "STUDENT_KEY_RETENTION_NOT_ALLOWED": "El modelo del curso no puede usarse con tu key en este nivel: solo está habilitado para el tutor. El docente o el administrador deben habilitarlo para este nivel."
     },
     "byCode": {
       "LLM_STUDENT_KEY_RATE_LIMITED": "Alcanzaste el límite de pruebas. Esperá antes de volver a intentar.",
@@ -799,19 +800,28 @@
     "changeCourse": "Cambiar de curso",
     "yourCourses": "Tus cursos",
     "allCourses": "Ver todos mis cursos",
+    "quickSearch": {
+      "course": "Curso"
+    },
     "skipToContent": "Saltar al contenido",
     "account": {
+      "themeLightShort": "Tema claro",
+      "themeDarkShort": "Tema oscuro",
       "open": "Menú de cuenta de {{ name }}",
       "termsPending": "Hay novedades en los Términos y Condiciones",
       "profile": "Mi perfil",
       "character": "Mi personaje",
+      "inventory": "Inventario",
       "legajo": "Leg. {{ number }}",
       "experience": "Experiencia",
       "sober": "Sobrio",
       "customizePalette": "Personalizar paleta en Mi Perfil →",
+      "themeToLight": "Cambiar a tema claro",
+      "themeToDark": "Cambiar a tema oscuro",
       "signOut": "Cerrar sesión",
       "signOutConfirmTitle": "¿Cerrar sesión?",
       "signOutConfirmText": "¿Estás seguro que querés cerrar sesión?",
+      "wallet": "Billetera",
       "aiKeys": "Mis keys de IA",
       "arcade": "Arcade",
       "theme": "Tema",
@@ -819,13 +829,7 @@
       "light": "Claro",
       "equipment": "Mochila",
       "gitCredentials": "Mis credenciales de Git",
-      "assistantKey": "Mi key de IA",
-      "themeLightShort": "Tema claro",
-      "themeDarkShort": "Tema oscuro",
-      "inventory": "Inventario",
-      "themeToLight": "Cambiar a tema claro",
-      "themeToDark": "Cambiar a tema oscuro",
-      "wallet": "Billetera"
+      "assistantKey": "Mi key de IA"
     },
     "roles": {
       "STUDENT": "Alumno",
@@ -837,9 +841,6 @@
       "es": "Español",
       "en": "Inglés",
       "pt": "Portugués"
-    },
-    "quickSearch": {
-      "course": "Curso"
     }
   },
   "guards": {
@@ -856,6 +857,15 @@
       "alreadySignedIn": "Ya iniciaste sesión en la plataforma.",
       "renewFailed": "No pudimos renovar tu sesión. Comprobá tu conexión a internet.",
       "logoutNotConfirmed": "No pudimos revocar la sesión en el servidor, pero cerramos tu sesión en este dispositivo."
+    },
+    "stage": {
+      "theme": "Tema",
+      "style": "Estilo",
+      "preferences": "Preferencias",
+      "dark": "Oscuro",
+      "light": "Claro",
+      "arcade": "Arcade",
+      "fabio": "Sobrio"
     }
   },
   "profile": {
@@ -874,7 +884,7 @@
           "network": "No pudimos conectarnos. Revisá tu conexión y probá de nuevo.",
           "generic": "No pudimos completar la operación. Probá de nuevo.",
           "STUDENT_KEY_FORMAT": "La key no tiene el formato de ese proveedor. Revisá que la copiaste completa y que elegiste el proveedor correcto.",
-          "STUDENT_KEY_LENGTH": "La key tiene un largo inválido (entre 20 y 256 caracteres, sin espacios). Copiala de nuevo desde tu proveedor.",
+          "STUDENT_KEY_LENGTH": "La key no tiene el largo esperado. Copiala de nuevo desde tu proveedor, completa y sin espacios.",
           "unprocessable": {
             "save": "No pudimos guardar esa key. Revisá los datos y probá de nuevo.",
             "test": "No pudimos probar esa key. Revisá los datos y probá de nuevo.",
@@ -882,7 +892,7 @@
             "reorder": "El orden no coincide con tus keys guardadas. Actualizamos la lista: ordenalas de nuevo."
           },
           "notFound": {
-            "save": "Ese proveedor ya no está disponible para vos. Elegí otro de la lista o actualizá la pantalla.",
+            "save": "Ese proveedor no está disponible. Elegí otro de la lista o actualizá la pantalla.",
             "test": "No encontramos esa key ni ese proveedor. Actualizá la pantalla y probá de nuevo.",
             "remove": "Esa key ya no existe. Actualizamos la lista.",
             "reorder": "Alguna de tus keys ya no existe. Actualizamos la lista: ordenalas de nuevo."
@@ -898,7 +908,8 @@
               "minutes": "Hiciste demasiadas pruebas de conexión. Volvé a intentar en {{ count }} min.",
               "unknown": "Hiciste demasiadas pruebas de conexión. Esperá unos minutos y volvé a intentar."
             }
-          }
+          },
+          "STUDENT_KEY_FORMAT_PREFIX": "La key de {{ provider }} empieza con {{ prefix }}."
         },
         "reordered": "Guardamos el nuevo orden de tus keys."
       }
@@ -951,6 +962,10 @@
         "gestures": "Gestos",
         "hearts": "Corazones y símbolos"
       }
+    },
+    "soundboard": {
+      "trigger": "Enviar sonido",
+      "panel": "Sonidos del chat"
     },
     "channel": {
       "send": "Enviar",
@@ -1456,7 +1471,7 @@
       "modeSingle": "Una opción",
       "modeMultiple": "Varias opciones",
       "cancel": "Cancelar",
-      "create": "Publicar encuesta",
+      "create": "Publicar",
       "creating": "Publicando…",
       "errorTitle": "No se publicó la encuesta",
       "errors": {
@@ -1465,7 +1480,9 @@
         "gone": "La encuesta ya no está disponible.",
         "invalid": "Revisá la encuesta: necesita una pregunta y al menos dos opciones con texto.",
         "generic": "No pudimos guardar la encuesta. Probá de nuevo en un momento."
-      }
+      },
+      "expand": "Ampliar encuesta",
+      "nameLabel": "Nombre de encuesta"
     },
     "audio": {
       "open": "Grabar nota de voz",
@@ -2456,7 +2473,12 @@
       "nav": "Paginación de",
       "previous": "Página anterior",
       "next": "Página siguiente",
-      "page": "Página"
+      "page": "Página",
+      "customSizeOption": "Otro…",
+      "customSize": "Cantidad por página",
+      "customSizeInvalid": "Ingresá un número entero entre {{ min }} y {{ max }}.",
+      "decreaseSize": "Menos por página",
+      "increaseSize": "Más por página"
     },
     "clipboard": {
       "copyFailed": "No pudimos copiar al portapapeles. Revisá los permisos de tu navegador o copiá el texto manualmente."
@@ -2627,6 +2649,11 @@
         "title": "Bienestar",
         "body": "Tu estado de bienestar cambió en {{ course_name }}."
       }
+    },
+    "page": {
+      "tabs": {
+        "channels": "Configuración de canales"
+      }
     }
   },
   "courseSwitcher": {
@@ -2701,19 +2728,35 @@
       }
     }
   },
+  "breadcrumb": {
+    "profile": "Perfil",
+    "attendanceQr": "Código QR",
+    "attendanceHistory": "Historial",
+    "manage": "Gestión",
+    "offer": "Oferta",
+    "goal": "Meta",
+    "auction": "Subasta",
+    "courseBuilder": "Constructor del curso",
+    "badge": "Insignia",
+    "survey": "Responder encuesta",
+    "iaCalibration": "Calibración del curso",
+    "notificationTriggers": "Disparadores de notificaciones",
+    "chest": "Cofre",
+    "harbor": "Muelle"
+  },
   "npcDialogue": {
     "talkWith": "Charla con {{ name }}",
     "close": "Esc ✕"
   },
   "kit": {
-    "toast": {
-      "region": "Notificaciones",
-      "dismiss": "Cerrar aviso"
-    },
     "loading": "Cargando",
     "level": "Nivel",
     "streakLost": "Racha perdida",
     "slotRemove": "Sacar:",
+    "toast": {
+      "region": "Notificaciones",
+      "dismiss": "Cerrar aviso"
+    },
     "topbar": {
       "notifications": "Notificaciones",
       "messages": "Mensajes",
@@ -2845,20 +2888,77 @@
       "failed": "No se pudo enviar tu mensaje. Probá de nuevo."
     }
   },
-  "breadcrumb": {
-    "profile": "Perfil",
-    "attendanceQr": "Código QR",
-    "attendanceHistory": "Historial",
-    "manage": "Gestión",
-    "offer": "Oferta",
-    "goal": "Meta",
-    "auction": "Subasta",
-    "courseBuilder": "Constructor del curso",
-    "badge": "Insignia",
-    "survey": "Responder encuesta",
-    "iaCalibration": "Calibración del curso",
-    "notificationTriggers": "Disparadores de notificaciones",
-    "chest": "Cofre",
-    "harbor": "Muelle"
+  "studentTour": {
+    "progress": "{{ current }} de {{ total }}",
+    "next": "Siguiente",
+    "previous": "Anterior",
+    "done": "¡A jugar!",
+    "close": "Cerrar recorrido",
+    "steps": {
+      "welcome": {
+        "title": "¡Bienvenido a AulaQuest!",
+        "body": "Acá aprendés jugando. Soy tu guía: te muestro lo básico en un minuto."
+      },
+      "homeCourses": {
+        "title": "Tus cursos",
+        "body": "Cada tarjeta es un curso, con tu nivel, tu XP y tus vidas."
+      },
+      "summary": {
+        "title": "Tu resumen",
+        "body": "Tus notas, tu asistencia y tu mochila. Podés ordenarlo y elegir qué ver."
+      },
+      "inbox": {
+        "title": "Mensajes y avisos",
+        "body": "Acá chateás con docentes y compañeros, y te llegan las novedades de tus cursos."
+      },
+      "account": {
+        "title": "Tu cuenta",
+        "body": "Tu perfil, tu personaje, tus ítems y cómo se ve la plataforma."
+      },
+      "courses": {
+        "title": "Entremos a un curso",
+        "body": "Tocá la tarjeta de un curso para entrar."
+      },
+      "noCourses": {
+        "title": "Tus cursos",
+        "body": "Cuando te sumen a un curso, va a aparecer acá. Mientras, armá tu personaje desde tu cuenta."
+      },
+      "hud": {
+        "title": "Tus recursos",
+        "body": "Vidas, monedas y XP de este curso: los desafíos las ponen en juego y te premian."
+      },
+      "sections": {
+        "title": "Secciones",
+        "body": "Entrá a una sección para ver su contenido y resolver los desafíos."
+      },
+      "adventure": {
+        "title": "Modo Aventura",
+        "body": "El mismo curso, como un mapa para recorrer."
+      },
+      "courseNav": {
+        "title": "Más del curso",
+        "body": "Acá están tu progreso, el ranking y la comunidad."
+      },
+      "goShop": {
+        "title": "Vamos a la tienda",
+        "body": "Tocá Tienda en el menú."
+      },
+      "shop": {
+        "title": "La tienda",
+        "body": "Acá podés comprar ítems con las monedas que ganás."
+      },
+      "backpack": {
+        "title": "Tu mochila",
+        "body": "Tocá Mochila en el menú para ver tus ítems."
+      },
+      "equip": {
+        "title": "Equipate",
+        "body": "Estos son tus ítems: los podés usar en los desafíos. Para equipar uno, arrastralo a un espacio o tocalo dos veces."
+      },
+      "help": {
+        "title": "¿Te quedó alguna duda?",
+        "body": "Tocá este ícono para preguntarle al asistente cómo usar la plataforma. También tenés el Centro de ayuda en el menú. ¡Ya sabés lo básico!"
+      }
+    }
   }
 }

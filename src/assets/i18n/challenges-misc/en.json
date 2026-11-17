@@ -78,7 +78,7 @@
     "open": "IDE",
     "tooltip": "Install the IDE to solve this course's practical challenges.",
     "title": "Practical environment",
-    "subtitle": "The IDE for practical challenges is downloaded as a Docker image. It is the same image for every challenge in the course.",
+    "subtitle": "The IDE for practical challenges is installed with a command or downloaded as a Docker image. It is the same for every challenge in the course.",
     "tabs": {
       "windows": "Windows",
       "macos": "macOS",
@@ -94,6 +94,111 @@
       "linuxGroup": "Your user has to be in the docker group, or run the command with sudo."
     },
     "steps": "Paste it in the terminal and wait for it to finish: the first time may take a few minutes.",
+    "install": {
+      "intro": "The command checks your computer and downloads the IDE. It does not install Docker or WSL: install them first from the requirement links if you are missing them."
+    },
+    "requirements": {
+      "title": "Requirements",
+      "ram": "Memory (RAM)",
+      "disk": "Free disk space",
+      "cpu": "Processor cores",
+      "range": "Minimum {{ min }} · recommended {{ rec }}",
+      "softwareTitle": "Required software",
+      "docker": "Docker {{ version }} or newer.",
+      "windows": "Windows 10 build {{ build }} or newer, or Windows 11.",
+      "wsl": "WSL 2 installed.",
+      "display": "Graphical session with X11 (not over SSH)."
+    },
+    "errors": {
+      "title": "Frequent errors",
+      "cause": "Cause",
+      "solution": "Solution",
+      "e01": {
+        "title": "This computer is not supported",
+        "cause": "The command runs on another operating system, or the processor is not a 64-bit Intel/AMD.",
+        "solution": "1. Use a 64-bit Intel/AMD computer with Windows 10/11 or Linux.\n2. On macOS, use the macOS tab of AulaQuest."
+      },
+      "e02": {
+        "title": "Windows needs an update",
+        "cause": "This Windows version is older than the minimum the IDE requires.",
+        "solution": "1. Open Settings > Windows Update and install every update.\n2. Restart the computer and run the command again."
+      },
+      "e03": {
+        "title": "Docker is not installed",
+        "cause": "The docker command was not found on this computer.",
+        "solutionWindows": "1. Install Docker Desktop with the WSL 2 backend: https://docs.docker.com/desktop/setup/install/windows-install/\n2. Open it once and wait for \"Engine running\".\n3. Open a NEW terminal and run the command again.",
+        "solutionLinux": "1. Install Docker Engine: https://docs.docker.com/engine/install/\n2. Run the command again."
+      },
+      "e04": {
+        "title": "Docker is not running",
+        "cause": "Docker is installed, but its engine does not answer.",
+        "solutionWindows": "1. Open Docker Desktop and wait for \"Engine running\"; if it does not start, enable virtualization in the BIOS/UEFI.\n2. Run the command again.",
+        "solutionLinux": "1. Run sudo systemctl start docker.\n2. Run the command again."
+      },
+      "e05": {
+        "title": "Your user cannot use Docker",
+        "cause": "Docker answers \"permission denied\" because your user is not in the docker group.",
+        "solution": "1. Run sudo usermod -aG docker $USER.\n2. Sign out and sign in again.\n3. Run the command again.\nMore: https://docs.docker.com/engine/install/linux-postinstall/"
+      },
+      "e06": {
+        "title": "Docker needs an update",
+        "cause": "The Docker version is older than the minimum the IDE requires.",
+        "solutionWindows": "1. Update Docker Desktop from Settings > Software updates.\n2. Run the command again.",
+        "solutionLinux": "1. Update Docker Engine with the package manager.\n2. Run the command again."
+      },
+      "e07": {
+        "title": "WSL 2 is missing or out of date",
+        "cause": "WSL 2 does not answer, or Docker is set to Windows containers.",
+        "solution": "1. In PowerShell, run wsl --update and then wsl --shutdown.\n2. In Docker Desktop, enable Settings > General > \"Use the WSL 2 based engine\" and \"Switch to Linux containers\".\n3. Restart Docker Desktop and run the command again.\nMore: https://learn.microsoft.com/windows/wsl/install"
+      },
+      "e08": {
+        "title": "Not enough memory (RAM)",
+        "cause": "The computer has less RAM than the minimum the IDE requires.",
+        "solution": "1. Use a computer with at least the minimum RAM under Requirements.\n2. If you have no other computer, tell your teacher."
+      },
+      "e09": {
+        "title": "Not enough processor cores",
+        "cause": "The computer has fewer logical cores than the minimum the IDE requires.",
+        "solution": "1. Use a computer with at least the minimum cores under Requirements.\n2. If you have no other computer, tell your teacher."
+      },
+      "e10": {
+        "title": "Not enough free disk space",
+        "cause": "Less free space is left than the minimum the IDE requires.",
+        "solution": "1. Free some space; docker system prune removes unused images and containers.\n2. Run the command again."
+      },
+      "e11": {
+        "title": "No graphical session was found",
+        "cause": "The command runs over SSH or in a terminal without a graphical environment.",
+        "solution": "1. Run the command from a terminal inside the graphical session.\n2. On Wayland, install XWayland.\n3. Run the command again."
+      },
+      "e12": {
+        "title": "The IDE could not be downloaded",
+        "cause": "Downloading the image failed, for example because of a connection problem.",
+        "solution": "1. Check your internet connection.\n2. Run the command again.\n3. If it keeps failing, tell your teacher."
+      },
+      "e13": {
+        "title": "The IDE is not published yet",
+        "cause": "The server has no IDE image configured.",
+        "solution": "1. Tell your teacher.\n2. Try again later."
+      },
+      "w01": {
+        "title": "RAM below the recommended amount",
+        "text": "RAM is below the recommended {{ recRam }} GB. The IDE works, but it may be slow."
+      },
+      "w02": {
+        "title": "Cores below the recommended amount",
+        "text": "This computer has fewer than the recommended {{ recCpu }} processor cores. The IDE works, but it may be slow."
+      },
+      "w03": {
+        "title": "Free disk below the recommended amount",
+        "text": "Free disk space is below the recommended {{ recDisk }} GB. The IDE works, but it may be slow."
+      },
+      "w04": {
+        "title": "A container of the IDE is already there",
+        "cause": "A container named tpi-desktop already exists (the IDE is open or was left from before).",
+        "solution": "To stop it, run: docker stop tpi-desktop"
+      }
+    },
     "terminal": {
       "powershell": "PowerShell",
       "terminal": "Terminal"
@@ -1963,6 +2068,28 @@
       "title": "Your attempt",
       "number": "Attempt no.: {{ number }}",
       "deliveredAt": "Submission date: {{ date }}",
+      "kpi": {
+        "time": "Time",
+        "attempt": "Attempt",
+        "delivered": "Delivered",
+        "passedMin": "Passed · min. {{ min }}",
+        "failedMin": "Failed · min. {{ min }}",
+        "passed": "Passed",
+        "failed": "Failed",
+        "ofTotal": "of {{ total }}",
+        "noneLeft": "No attempts left",
+        "leftCount": "{{ count }} left",
+        "unitMinutes": "min",
+        "unitHours": "h",
+        "clock": "{{ time }}"
+      },
+      "earned": {
+        "label": "Rewards",
+        "noXp": "No XP",
+        "coinsUnit": "coins",
+        "noCoins": "No coins",
+        "noItems": "No items consumed"
+      },
       "duration": "Time:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
@@ -2006,7 +2133,8 @@
         "loading": "Reading the items of the attempt…",
         "pending": "We are still confirming whether any item was consumed.",
         "noNews": "No news about your items yet; the confirmation is still in progress.",
-        "used": "Used in this attempt."
+        "used": "Used in this attempt.",
+        "netSpent": "Net charges spent: {{ count }}"
       },
       "pendingManual": "Pending correction. You will see your coins and lives once the professor corrects your submission.",
       "timeout": "Your coins and lives have not arrived yet. They are added to your account as soon as they are processed.",
@@ -2014,7 +2142,11 @@
       "timeoutCoins": "Your coins have not arrived yet. They are added to your account as soon as they are processed.",
       "unconfirmedCoins": "We could not confirm your coins for this attempt. Check them in your economy.",
       "unverified": "This result is final: the attempt predates lives tracking, so it reports no effect on your lives.",
-      "notConfirmed": "Not confirmed yet."
+      "notConfirmed": "Not confirmed yet.",
+      "confirming": "Confirming…",
+      "notVerifiable": "Not verifiable.",
+      "accountNowLabel": "Current state:",
+      "accountNowBalance": "Current balance: {{ balance }} coins"
     },
     "manuallyAdjusted": "Grade adjusted by the professor"
   },
@@ -2709,10 +2841,6 @@
         "code": "Code",
         "answer": "Answer"
       },
-      "stepHint": {
-        "code": "Prepare the code the student will read.",
-        "answer": "Define the answer right on the code."
-      },
       "instruction": {
         "codeBugs": "Write the code with its bugs. The lines you already marked follow their code while you edit.",
         "codeBlanks": "Write the complete, correct code. To create a blank, select a fragment and press Alt+M or choose «Mark fragment».",
@@ -2723,7 +2851,6 @@
       "codeEditorLabel": "Challenge code editor",
       "markFragment": "Mark fragment",
       "markInvalid": "That fragment cannot be a blank: pick text on a single line that does not touch another blank.",
-      "blankCreated": "You created blank {{ n }}.",
       "blankToken": "Configure blank {{ n }}: {{ answer }}",
       "bugsTitle": "Reference lines",
       "bugsEmpty": "No lines are marked yet. Mark them in the editor.",
@@ -2751,7 +2878,6 @@
       "note": "Grading ignores extra spaces; upper and lower case count."
     },
     "actions": {
-      "toAnswer": "Define the answer",
       "save": "Save challenge"
     },
     "warnings": {
@@ -2784,16 +2910,29 @@
       "correctHint": "It is the fragment you marked in the code.",
       "correctRequired": "Write the correct answer.",
       "wrong": "Wrong options",
-      "wrongHint": "One per line. The student sees them mixed with the correct one.",
+      "wrongHint": "Type one and press Enter or “Add”. The student sees them mixed with the correct one.",
       "wrongRequired": "Add at least one wrong option different from the correct one.",
       "accepted": "Other accepted answers",
-      "acceptedHint": "Optional, one per line. Extra spaces are ignored; upper case counts.",
+      "acceptedHint": "Optional. Type one and press Enter or “Add”. Extra spaces are ignored; upper case counts.",
       "remove": "Delete blank",
       "removeTitle": "Delete blank {{ n }}?",
       "removeMessage": "The fragment goes back to the code and the setup of the blank is lost.",
       "removeConfirm": "Yes, delete",
       "saved": "You saved blank {{ n }}.",
-      "removed": "You deleted blank {{ n }}."
+      "removed": "You deleted blank {{ n }}.",
+      "modeTitle": "How this challenge is answered",
+      "modeOptions": "The student picks from options",
+      "modeWritten": "The student writes the code",
+      "modeOptionsHelp": "On each blank they see a list with the correct answer and the wrong options you add here, shuffled, and pick one.",
+      "modeWrittenHelp": "On each blank they write the missing fragment. It counts as right when it matches the correct answer or one of the other accepted answers.",
+      "modeScope": "It is the same for every blank. To change it, close this window and use the “Answer” tab.",
+      "add": "Add",
+      "removeEntry": "Remove: {{ text }}",
+      "entryAdded": "You added: {{ text }}",
+      "entryRemoved": "You removed: {{ text }}",
+      "entryRepeated": "It is already on the list.",
+      "entrySameAsCorrect": "It is the same as the correct answer.",
+      "listEmpty": "You have not added any yet."
     },
     "attempt": {
       "eyebrow": "{{ kind }} · Solving",
@@ -3024,6 +3163,7 @@
       "UNSUPPORTED_PROFILE": "The profile is not available in the Sandbox.",
       "NON_POSITIVE": "It must be at least {{ min }}.",
       "LIMIT_EXCEEDED": "It exceeds the maximum of {{ max }}.",
+      "LIMIT_BELOW_MINIMUM": "It is below the minimum of {{ min }}.",
       "UNKNOWN_SCORING": "Invalid scoring mode. Options: {{ allowed }}.",
       "UNKNOWN_VISIBILITY": "Invalid visibility. Options: {{ allowed }}.",
       "DUPLICATE_ID": "The id is already used by test {{ otherSuiteIndex }}.",
@@ -3186,8 +3326,13 @@
       "loadBody": "Try again in a few seconds.",
       "save": "We could not save the assistant caps.",
       "forbidden": "You do not have permission to change the caps of this challenge.",
-      "notFound": "We could not find this challenge."
-    }
+      "notFound": "We could not find this challenge.",
+      "loadForbidden": "You do not have permission to see the caps of this challenge",
+      "loadForbiddenBody": "Reading the caps requires the challenge rubric permission. Ask an administrator to grant it, or ask whoever created the challenge to review them.",
+      "loadNotFound": "We could not find the caps of this challenge",
+      "loadNotFoundBody": "The challenge does not exist or is no longer available. Go back to the challenge list and open it again."
+    },
+    "contextNote": "The cap applies to whichever key pays for the turn: the platform key or the student key, if the course allows student keys."
   },
   "challengeRubricPage": {
     "title": "Corrector rubric",
@@ -3868,7 +4013,11 @@
       "badge": "Annulled",
       "reasonLabel": "Reason",
       "attemptTitle": "Attempt annulled",
-      "attempt": "The professor annulled this attempt for integrity reasons."
+      "attempt": "The professor annulled this attempt for integrity reasons.",
+      "rectifyTitle": "Rectify the grade of an annulled attempt?",
+      "rectifyMessage": "This attempt is annulled for integrity reasons. Rectifying the grade lifts the annulment.",
+      "rectifyConfirm": "Rectify",
+      "rectifyCancel": "Cancel"
     },
     "loading": "Loading the delivery...",
     "loadErrorTitle": "We could not open the delivery",

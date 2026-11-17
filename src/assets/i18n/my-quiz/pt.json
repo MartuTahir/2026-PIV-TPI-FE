@@ -434,7 +434,8 @@
       "total": "Pontuação atribuída",
       "questions": "Perguntas",
       "edit": "Editar",
-      "blockedTitle": "Ainda não é possível salvar"
+      "blockedTitle": "Ainda não é possível salvar",
+      "modes": {}
     },
     "aiPending": {
       "title": "Faltam revisar {{ count }} perguntas de IA",

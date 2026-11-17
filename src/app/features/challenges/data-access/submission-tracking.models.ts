@@ -71,6 +71,7 @@ export type CourseAttemptItem = Pick<TrackingAttempt, 'attemptId' | 'studentId' 
       | 'closureReason'
       | 'late'
       | 'variantId'
+      | 'challengeId'
     >
   >;
 

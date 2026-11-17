@@ -114,15 +114,6 @@
       "termsRequired": "You have to accept the terms and conditions.",
       "currentTermsLoadFailed": "We couldn't load the current terms and conditions. Reload the page."
     },
-    "stage": {
-      "preferences": "Preferences",
-      "theme": "Theme",
-      "dark": "Dark",
-      "light": "Light",
-      "style": "Style",
-      "arcade": "Arcade",
-      "fabio": "Sober"
-    },
     "login": {
       "title": "Aulaquest",
       "email": "Institutional email",

@@ -15,7 +15,6 @@ import {
 import {
   GenericButton,
   GenericIcon,
-  GenericInsigniaIcon,
   GenericModal,
   GenericSegmented,
   GenericSwitch,
@@ -30,7 +29,6 @@ import type { View } from '../../engine/camera-controller';
 import type { StudentLevel } from '../../data-access/roadmap/roadmap.models';
 import { MenuEquipmentComponent } from './menu-equipment.component';
 import { MenuWellbeingComponent } from './menu-wellbeing.component';
-import { MenuRankingComponent } from './menu-ranking.component';
 import { MenuProfileComponent } from './menu-profile.component';
 
 /** A compact game menu; each panel scrolls inside the same stable dialog. */
@@ -40,14 +38,12 @@ import { MenuProfileComponent } from './menu-profile.component';
     NgTemplateOutlet,
     GenericButton,
     GenericIcon,
-    GenericInsigniaIcon,
     GenericModal,
     GenericSegmented,
     GenericSwitch,
     OverlayFocusDirective,
     TPipe,
     MenuWellbeingComponent,
-    MenuRankingComponent,
     MenuProfileComponent,
     MenuEquipmentComponent,
   ],
@@ -74,12 +70,7 @@ import { MenuProfileComponent } from './menu-profile.component';
               ariaControls="world-settings-content"
               (click)="selectSection(section.id)"
             >
-              @if (section.id === 'ranking') {
-                <!-- Unlike decorative GenericIcon trophies, this SVG remains visible in sober mode. -->
-                <generic-insignia-icon kind="trophy" color="var(--text-primary)" [size]="18" />
-              } @else {
-                <generic-icon [name]="section.icon" [size]="18" />
-              }
+              <generic-icon [name]="section.icon" [size]="18" />
               {{ section.label | t }}
             </generic-button>
           }
@@ -163,11 +154,6 @@ import { MenuProfileComponent } from './menu-profile.component';
               <app-menu-wellbeing [courseId]="courseId()" [active]="active() === 'wellbeing'" />
             </div>
           }
-          @if (visited().has('ranking')) {
-            <div class="world-menu-ranking-panel" [hidden]="active() !== 'ranking'">
-              <app-menu-ranking [courseId]="courseId()" [roadmapId]="roadmapId()" />
-            </div>
-          }
           @if (visited().has('profile')) {
             <div class="world-menu-profile-panel" [hidden]="active() !== 'profile'">
               <app-menu-profile
@@ -212,6 +198,8 @@ export class WorldSettingsComponent {
   protected readonly profile = viewChild(MenuProfileComponent);
   readonly open = model(false);
   readonly overview = input(false);
+  /** Restricts the menu navigation to the Options section when opened outside a course (e.g. Harbor). */
+  readonly optionsOnly = input(false);
   readonly courseId = input('');
   readonly xpTotal = input<number | null>(null);
   readonly level = input<StudentLevel | null | undefined>(null);
@@ -234,13 +222,13 @@ export class WorldSettingsComponent {
       [
         { id: 'options', label: 'worldSettings.title', icon: 'sliders' },
         { id: 'wellbeing', label: 'worldMenu.wellbeing', icon: 'heart' },
-        { id: 'ranking', label: 'worldMenu.ranking', icon: 'trophy' },
         { id: 'profile', label: 'worldMenu.profile', icon: 'user' },
         { id: 'inventory', label: 'worldMenu.equipment', icon: 'bag' },
       ] as const
     ).filter(section =>
-      section.id === 'wellbeing'
-        ? this.auth.roles() === 'student'
+      // Professors, gestors and admins only get the options; the profile is the student's.
+      this.optionsOnly() || this.auth.roles() !== 'student'
+        ? section.id === 'options'
         : section.id === 'inventory'
           ? this.permissions.can('viewOwnInventory')
           : true,

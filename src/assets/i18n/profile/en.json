@@ -1059,7 +1059,7 @@
     },
     "assistantKey": {
       "title": "My AI key",
-      "intro": "You can use your own OpenAI or Gemini key in the IDE assistant when the course enables it for practice. The key is write-only: it is never shown again.",
+      "intro": "You can use your own AI key, from a provider your organization offers, in the IDE assistant when the course enables it for practice. The key is write-only: it is never shown again.",
       "loading": "Loading your AI key",
       "retry": "Retry",
       "loadError": "We could not load your AI key.",
@@ -1070,7 +1070,7 @@
       },
       "card": {
         "title": "My AI key",
-        "lead": "Use your own OpenAI or Gemini key in the IDE assistant when the course allows it.",
+        "lead": "Use your own AI key in the IDE assistant when the course allows it.",
         "action": "Manage my key"
       },
       "stored": {
@@ -1096,7 +1096,8 @@
         "provider": "Provider",
         "apiKey": "API key",
         "apiKeyHint": "It is sent encrypted when you save it and is never shown in full again.",
-        "noneOffered": "None of your courses admits own keys from a provider, so a key cannot be added for now."
+        "noneOffered": "None of your courses admits own keys from a provider, so a key cannot be added for now.",
+        "apiKeyHintPrefix": "It is sent encrypted when you save it and is never shown in full again. It starts with {{ prefix }}."
       },
       "consent": {
         "label": "I understand and accept the use of my own key",
@@ -1127,7 +1128,8 @@
           "one": "{{ count }} course uses it",
           "many": "{{ count }} courses use it"
         },
-        "notOffered": "No course admits this provider: the key is kept and you can delete it."
+        "notOffered": "No course admits this provider: the key is kept and you can delete it.",
+        "providerGone": "Your organization no longer offers this provider: the key is kept but not used. You can delete it."
       },
       "order": {
         "hint": "The primary is used first and, if it fails, the backup is used. Drag a key or use the arrow keys to change the order.",
@@ -1165,8 +1167,26 @@
           "no_model_for_function": "{{ provider }}: the course has no model from this provider for this function.",
           "suspended": "{{ provider }}: your key is suspended. Test the connection to reactivate it.",
           "failing": "{{ provider }}: your key failed the last time it was used.",
-          "quota_cooldown": "{{ provider }}: your key is out of quota right now; it will be tried again later."
+          "quota_cooldown": "{{ provider }}: your key is out of quota right now; it will be tried again later.",
+          "retention_not_allowed": "{{ provider }}: the course model is only enabled with a student key in the Socratic tutor, not at this level."
+        },
+        "someWithoutByok": "In some courses an own key cannot be used. Below we tell you why in each one.",
+        "modes": {
+          "SYSTEM_ONLY": "the platform key only",
+          "STUDENT_THEN_SYSTEM": "your key and, if it cannot be used, the platform key",
+          "STUDENT_ONLY": "your key only"
+        },
+        "unavailable": {
+          "text": "Your key cannot be used in this course, so there is no point in adding one for it.",
+          "configuredSystemOnly": "The teacher set the course to use the platform key only.",
+          "modeOverridden": "The teacher set \"{{ configured }}\", but \"{{ effective }}\" applies today because no level accepts your key."
         }
+      },
+      "retention": {
+        "FORCED_NO_STORE": "Your code and your questions are sent to {{ provider }} with your key; we ask that they are not stored.",
+        "NOT_VISIBLE_TO_OWNER": "{{ provider }} may store what it receives, but it is not visible to the key owner.",
+        "OWNER_VISIBLE_POSSIBLE": "{{ provider }} may store what it receives and show it to whoever manages the account. Use a key of your own, not someone else's.",
+        "UNKNOWN": "We do not know how {{ provider }} retains what it receives. Use only a key of your own and do not send data you do not want to share."
       }
     }
   }

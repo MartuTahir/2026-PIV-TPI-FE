@@ -1059,7 +1059,7 @@
     },
     "assistantKey": {
       "title": "Mi key de IA",
-      "intro": "Podés usar tu propia key de OpenAI o Gemini en el asistente del IDE, cuando el curso lo habilite para las prácticas. La key solo se escribe: nunca se vuelve a mostrar.",
+      "intro": "Podés usar tu propia key de IA, del proveedor que ofrezca tu organización, en el asistente del IDE cuando el curso lo habilite para las prácticas. La key solo se escribe: nunca se vuelve a mostrar.",
       "loading": "Cargando tu key de IA",
       "retry": "Reintentar",
       "loadError": "No pudimos cargar tu key de IA.",
@@ -1070,7 +1070,7 @@
       },
       "card": {
         "title": "Mi key de IA",
-        "lead": "Usá tu propia key de OpenAI o Gemini en el asistente del IDE cuando el curso lo permita.",
+        "lead": "Usá tu propia key de IA en el asistente del IDE cuando el curso lo permita.",
         "action": "Administrar mi key"
       },
       "stored": {
@@ -1096,7 +1096,8 @@
         "provider": "Proveedor",
         "apiKey": "Key de API",
         "apiKeyHint": "Se envía cifrada al guardarla y no se vuelve a mostrar completa.",
-        "noneOffered": "Ninguno de tus cursos admite keys propias de un proveedor, así que no se puede cargar una key por ahora."
+        "noneOffered": "Ninguno de tus cursos admite keys propias de un proveedor, así que no se puede cargar una key por ahora.",
+        "apiKeyHintPrefix": "Se envía cifrada al guardarla y no se vuelve a mostrar completa. Empieza con {{ prefix }}."
       },
       "consent": {
         "label": "Entiendo y acepto el uso de mi propia key",
@@ -1127,7 +1128,8 @@
           "one": "La usa {{ count }} curso",
           "many": "La usan {{ count }} cursos"
         },
-        "notOffered": "Ningún curso admite este proveedor: se conserva y podés eliminarla."
+        "notOffered": "Ningún curso admite este proveedor: se conserva y podés eliminarla.",
+        "providerGone": "Tu organización ya no ofrece este proveedor: la key se conserva pero no se usa. Podés eliminarla."
       },
       "order": {
         "hint": "La principal se usa primero y, si falla, se usa el respaldo. Arrastrá una key o usá las flechas para cambiar el orden.",
@@ -1165,8 +1167,26 @@
           "no_model_for_function": "{{ provider }}: el curso no tiene un modelo de este proveedor para esta función.",
           "suspended": "{{ provider }}: tu key está suspendida. Probá la conexión para reactivarla.",
           "failing": "{{ provider }}: tu key falló la última vez que se usó.",
-          "quota_cooldown": "{{ provider }}: tu key está sin cuota ahora; se vuelve a probar más tarde."
+          "quota_cooldown": "{{ provider }}: tu key está sin cuota ahora; se vuelve a probar más tarde.",
+          "retention_not_allowed": "{{ provider }}: el modelo del curso solo está habilitado con key de alumno en el tutor socrático, no en este nivel."
+        },
+        "someWithoutByok": "En algunos cursos no se puede usar una key propia. Abajo te contamos por qué en cada uno.",
+        "modes": {
+          "SYSTEM_ONLY": "solo la key de la plataforma",
+          "STUDENT_THEN_SYSTEM": "tu key y, si no se puede, la de la plataforma",
+          "STUDENT_ONLY": "solo tu key"
+        },
+        "unavailable": {
+          "text": "En este curso no se puede usar tu key, así que no tiene sentido cargar una para él.",
+          "configuredSystemOnly": "El docente configuró el curso para usar solo la key de la plataforma.",
+          "modeOverridden": "El docente configuró «{{ configured }}», pero hoy rige «{{ effective }}» porque ningún nivel admite tu key."
         }
+      },
+      "retention": {
+        "FORCED_NO_STORE": "Tu código y tus consultas se envían a {{ provider }} con tu key; pedimos que no se guarden.",
+        "NOT_VISIBLE_TO_OWNER": "{{ provider }} puede guardar lo que se le envía, pero no es visible para el dueño de la key.",
+        "OWNER_VISIBLE_POSSIBLE": "{{ provider }} puede guardar lo que se le envía y mostrarlo a quien administra la cuenta. Usá una key tuya, no de otra persona.",
+        "UNKNOWN": "No sabemos cómo {{ provider }} retiene lo que se le envía. Usá solo una key tuya y no envíes datos que no quieras compartir."
       }
     }
   }

@@ -434,7 +434,8 @@
       "total": "Assigned score",
       "questions": "Questions",
       "edit": "Edit",
-      "blockedTitle": "It cannot be saved yet"
+      "blockedTitle": "It cannot be saved yet",
+      "modes": {}
     },
     "aiPending": {
       "title": "{{ count }} AI questions are still to review",

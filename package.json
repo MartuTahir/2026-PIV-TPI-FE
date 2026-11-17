@@ -78,6 +78,7 @@
     "@tinymce/tinymce-angular": "^9.1.2",
     "@vscode/codicons": "0.0.36",
     "dompurify": "3.4.17",
+    "driver.js": "^1.10.2",
     "echarts": "^6.1.0",
     "marked": "18.1.2",
     "mermaid": "12.2.0",

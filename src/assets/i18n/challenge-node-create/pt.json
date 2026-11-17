@@ -55,7 +55,6 @@
       "examTimeMissing": "Uma prova precisa de tempo por tentativa.",
       "examGoToRules": "Defina em Regras",
       "examNoLives": "Uma prova é feita sem vidas.",
-      "examUnitsMissing": "Uma prova precisa de pelo menos uma unidade completa: escolha-a acima.",
       "pickChallenges": "Selecione o desafio que desbloqueia este",
       "pickUnits": "Selecione a unidade a concluir para habilitá-lo",
       "noNode": "Sem nó",
@@ -113,9 +112,6 @@
       "ai": "Uso de IA",
       "aiOff": "Sem IA",
       "existingRules": "Usa as regras que o desafio já tem: nota, tentativas que não consomem vidas, tempo e recompensas.",
-      "editChallenge": "Editar desafio",
-      "editRules": "Editar regras",
-      "editNode": "Editar nó",
       "statThreshold": "Aprova",
       "statXp": "XP",
       "from": "De",
@@ -138,18 +134,60 @@
       "livesRecoverOne": "Recupera {{ count }} vida",
       "livesRecoverMany": "Recupera {{ count }} vidas",
       "contentLabel": "Conteúdo",
-      "editContent": "Editar conteúdo",
       "content": {
-        "configured": "Configurado · {{ count }} perguntas · {{ total }} pts",
-        "configuredDraw": "Configurado · cada aluno recebe {{ draw }} de {{ count }} perguntas · {{ total }} pts",
-        "invalid": "Sem terminar: revise os pontos das perguntas",
-        "empty": "Sem configurar: ainda não tem perguntas",
-        "generated": "Gerado no editor prático",
-        "unsaved": "Gerado, falta salvar o conteúdo no editor",
-        "notGenerated": "Ainda não gerado"
+        "configured": {
+          "label": "Configurado",
+          "detail": "{{ count }} perguntas · {{ total }} pts",
+          "detailOne": "1 pergunta · {{ total }} pts",
+          "detailDraw": "Cada aluno recebe {{ draw }} de {{ count }} perguntas · {{ total }} pts"
+        },
+        "invalid": {
+          "label": "Sem terminar",
+          "detail": "Revise os pontos das perguntas"
+        },
+        "empty": {
+          "label": "Sem configurar",
+          "detail": "Ainda não tem perguntas"
+        },
+        "generated": {
+          "label": "Gerado",
+          "detail": "No editor prático"
+        },
+        "unsaved": {
+          "label": "Sem salvar",
+          "detail": "Falta salvar o conteúdo no editor"
+        },
+        "notGenerated": {
+          "label": "Sem gerar",
+          "detail": "Ainda não foi gerado no editor prático"
+        }
       },
       "modality": "Modalidade",
-      "technologies": "Tecnologias"
+      "technologies": "Tecnologias",
+      "rules": {
+        "grading": "Correção",
+        "countedAttempt": "Tentativa que conta",
+        "withCooldown": "{{ attempt }} · {{ minutes }} min entre tentativas",
+        "retryPenalty": "Penalidade por nova tentativa",
+        "percentOff": "−{{ percent }} % em cada nova tentativa",
+        "late": "Entregas atrasadas",
+        "lateReject": "Não são aceitas",
+        "latePenalty": "Aceitas com −{{ percent }} %",
+        "timeWithAction": "{{ time }} · {{ action }}",
+        "onTimeLimit": {
+          "SUBMIT": "ao esgotar, é entregue",
+          "CLOSE": "ao esgotar, é fechado",
+          "MARK_LATE": "ao esgotar, fica como atrasado"
+        }
+      },
+      "quiz": {
+        "label": "Questionário",
+        "questionType": "{{ type }} · {{ count }}",
+        "navigationFree": "Navegação livre",
+        "navigationForward": "Navegação sequencial",
+        "correctionShown": "Mostra a correção ao terminar",
+        "correctionHidden": "Mostra só a nota"
+      }
     },
     "actions": {
       "addToCourse": "Adicionar ao curso",

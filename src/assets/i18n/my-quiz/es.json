@@ -434,7 +434,8 @@
       "total": "Puntaje asignado",
       "questions": "Preguntas",
       "edit": "Editar",
-      "blockedTitle": "Todavía no se puede guardar"
+      "blockedTitle": "Todavía no se puede guardar",
+      "modes": {}
     },
     "aiPending": {
       "title": "Quedan {{ count }} preguntas de IA por revisar",

@@ -78,7 +78,7 @@
     "open": "IDE",
     "tooltip": "Instale o IDE para resolver os desafios práticos deste curso.",
     "title": "Ambiente de práticos",
-    "subtitle": "O IDE dos desafios práticos é baixado como imagem do Docker. É a mesma imagem para todos os desafios do curso.",
+    "subtitle": "O IDE dos desafios práticos é instalado com um comando ou baixado como imagem do Docker. É o mesmo para todos os desafios do curso.",
     "tabs": {
       "windows": "Windows",
       "macos": "macOS",
@@ -94,6 +94,111 @@
       "linuxGroup": "Seu usuário precisa estar no grupo docker, ou execute o comando com sudo."
     },
     "steps": "Cole no terminal e espere terminar: na primeira vez pode levar alguns minutos.",
+    "install": {
+      "intro": "O comando verifica o seu computador e baixa o IDE. Ele não instala Docker nem WSL: instale-os antes pelos links de requisitos, se faltarem."
+    },
+    "requirements": {
+      "title": "Requisitos",
+      "ram": "Memória RAM",
+      "disk": "Espaço livre em disco",
+      "cpu": "Núcleos do processador",
+      "range": "Mínimo {{ min }} · recomendado {{ rec }}",
+      "softwareTitle": "Software necessário",
+      "docker": "Docker {{ version }} ou superior.",
+      "windows": "Windows 10 build {{ build }} ou superior, ou Windows 11.",
+      "wsl": "WSL 2 instalado.",
+      "display": "Sessão gráfica com X11 (não por SSH)."
+    },
+    "errors": {
+      "title": "Erros frequentes",
+      "cause": "Causa",
+      "solution": "Solução",
+      "e01": {
+        "title": "Este computador não é compatível",
+        "cause": "O comando roda em outro sistema operacional ou o processador não é Intel/AMD de 64 bits.",
+        "solution": "1. Use um computador Intel/AMD de 64 bits com Windows 10/11 ou Linux.\n2. No macOS, use a aba macOS do AulaQuest."
+      },
+      "e02": {
+        "title": "O Windows precisa de uma atualização",
+        "cause": "Esta versão do Windows é mais antiga que o mínimo exigido pelo IDE.",
+        "solution": "1. Abra Configurações > Windows Update e instale todas as atualizações.\n2. Reinicie o computador e execute o comando novamente."
+      },
+      "e03": {
+        "title": "O Docker não está instalado",
+        "cause": "O comando docker não foi encontrado neste computador.",
+        "solutionWindows": "1. Instale o Docker Desktop com o backend WSL 2: https://docs.docker.com/desktop/setup/install/windows-install/\n2. Abra-o uma vez e aguarde a mensagem \"Engine running\".\n3. Abra um terminal NOVO e execute o comando novamente.",
+        "solutionLinux": "1. Instale o Docker Engine: https://docs.docker.com/engine/install/\n2. Execute o comando novamente."
+      },
+      "e04": {
+        "title": "O Docker não está em execução",
+        "cause": "O Docker está instalado, mas o motor não responde.",
+        "solutionWindows": "1. Abra o Docker Desktop e espere por \"Engine running\"; se não iniciar, ative a virtualização na BIOS/UEFI.\n2. Execute o comando novamente.",
+        "solutionLinux": "1. Execute sudo systemctl start docker.\n2. Execute o comando novamente."
+      },
+      "e05": {
+        "title": "Seu usuário não pode usar o Docker",
+        "cause": "O Docker responde \"permission denied\" porque seu usuário não está no grupo docker.",
+        "solution": "1. Execute sudo usermod -aG docker $USER.\n2. Saia da sessão e entre novamente.\n3. Execute o comando novamente.\nMais: https://docs.docker.com/engine/install/linux-postinstall/"
+      },
+      "e06": {
+        "title": "O Docker precisa de uma atualização",
+        "cause": "A versão do Docker é mais antiga que o mínimo exigido pelo IDE.",
+        "solutionWindows": "1. Atualize o Docker Desktop em Settings > Software updates.\n2. Execute o comando novamente.",
+        "solutionLinux": "1. Atualize o Docker Engine com o gerenciador de pacotes.\n2. Execute o comando novamente."
+      },
+      "e07": {
+        "title": "O WSL 2 está ausente ou desatualizado",
+        "cause": "O WSL 2 não responde ou o Docker está configurado para contêineres do Windows.",
+        "solution": "1. No PowerShell, execute wsl --update e depois wsl --shutdown.\n2. No Docker Desktop, ative Settings > General > \"Use the WSL 2 based engine\" e \"Switch to Linux containers\".\n3. Reinicie o Docker Desktop e execute o comando novamente.\nMais: https://learn.microsoft.com/windows/wsl/install"
+      },
+      "e08": {
+        "title": "Memória (RAM) insuficiente",
+        "cause": "O computador tem menos RAM que o mínimo exigido pelo IDE.",
+        "solution": "1. Use um computador com pelo menos a RAM mínima de Requisitos.\n2. Se não tiver outro, avise o professor."
+      },
+      "e09": {
+        "title": "Núcleos de processador insuficientes",
+        "cause": "O computador tem menos núcleos lógicos que o mínimo exigido pelo IDE.",
+        "solution": "1. Use um computador com pelo menos os núcleos mínimos de Requisitos.\n2. Se não tiver outro, avise o professor."
+      },
+      "e10": {
+        "title": "Espaço livre em disco insuficiente",
+        "cause": "Resta menos espaço livre que o mínimo exigido pelo IDE.",
+        "solution": "1. Libere espaço; docker system prune remove imagens e contêineres sem uso.\n2. Execute o comando novamente."
+      },
+      "e11": {
+        "title": "Nenhuma sessão gráfica foi encontrada",
+        "cause": "O comando roda por SSH ou em um terminal sem ambiente gráfico.",
+        "solution": "1. Execute o comando em um terminal dentro da sessão gráfica.\n2. No Wayland, instale o XWayland.\n3. Execute o comando novamente."
+      },
+      "e12": {
+        "title": "Não foi possível baixar a IDE",
+        "cause": "O download da imagem falhou, por exemplo por um problema de conexão.",
+        "solution": "1. Verifique sua conexão com a internet.\n2. Execute o comando novamente.\n3. Se continuar, avise o professor."
+      },
+      "e13": {
+        "title": "A IDE ainda não foi publicada",
+        "cause": "O servidor não tem uma imagem do IDE configurada.",
+        "solution": "1. Avise o professor.\n2. Tente novamente mais tarde."
+      },
+      "w01": {
+        "title": "RAM abaixo do recomendado",
+        "text": "A RAM está abaixo do recomendado ({{ recRam }} GB): a IDE funciona, mas pode ficar lenta."
+      },
+      "w02": {
+        "title": "Núcleos abaixo do recomendado",
+        "text": "Há menos núcleos do que o recomendado ({{ recCpu }}): a IDE funciona, mas pode ficar lenta."
+      },
+      "w03": {
+        "title": "Disco livre abaixo do recomendado",
+        "text": "O espaço livre em disco está abaixo do recomendado ({{ recDisk }} GB): a IDE funciona, mas pode ficar lenta."
+      },
+      "w04": {
+        "title": "Já existe um contêiner do IDE",
+        "cause": "Já existe um contêiner chamado tpi-desktop (a IDE está aberta ou ficou de antes).",
+        "solution": "Para fechá-lo, execute: docker stop tpi-desktop"
+      }
+    },
     "terminal": {
       "powershell": "PowerShell",
       "terminal": "Terminal"
@@ -1963,6 +2068,28 @@
       "title": "Sua tentativa",
       "number": "Nº da tentativa: {{ number }}",
       "deliveredAt": "Data de entrega: {{ date }}",
+      "kpi": {
+        "time": "Tempo",
+        "attempt": "Tentativa",
+        "delivered": "Entrega",
+        "passedMin": "Aprovado · mín. {{ min }}",
+        "failedMin": "Reprovado · mín. {{ min }}",
+        "passed": "Aprovado",
+        "failed": "Reprovado",
+        "ofTotal": "de {{ total }}",
+        "noneLeft": "Sem tentativas restantes",
+        "leftCount": "Restam {{ count }}",
+        "unitMinutes": "min",
+        "unitHours": "h",
+        "clock": "{{ time }} h"
+      },
+      "earned": {
+        "label": "Recompensas",
+        "noXp": "Sem XP",
+        "coinsUnit": "moedas",
+        "noCoins": "Sem moedas",
+        "noItems": "Nenhum item consumido"
+      },
       "duration": "Tempo:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
@@ -2006,7 +2133,8 @@
         "loading": "Lendo os itens da tentativa…",
         "pending": "Ainda estamos confirmando se algum item foi consumido.",
         "noNews": "Ainda não há novidades dos seus itens; a confirmação continua em andamento.",
-        "used": "Usado nesta tentativa."
+        "used": "Usado nesta tentativa.",
+        "netSpent": "Cargas líquidas gastas: {{ count }}"
       },
       "pendingManual": "Pendente de correção. Você verá suas moedas e suas vidas quando o professor corrigir sua entrega.",
       "timeout": "Suas moedas e suas vidas ainda não chegaram. Elas são somadas à sua conta assim que forem processadas.",
@@ -2014,7 +2142,11 @@
       "timeoutCoins": "Suas moedas ainda não chegaram. Elas são somadas à sua conta assim que forem processadas.",
       "unconfirmedCoins": "Não conseguimos confirmar suas moedas desta tentativa. Confira na sua economia.",
       "unverified": "Este resultado é final: a tentativa é anterior ao registro de vidas, por isso não informa seus efeitos sobre suas vidas.",
-      "notConfirmed": "Ainda não confirmado."
+      "notConfirmed": "Ainda não confirmado.",
+      "confirming": "Confirmando…",
+      "notVerifiable": "Não verificável.",
+      "accountNowLabel": "Estado atual:",
+      "accountNowBalance": "Saldo atual: {{ balance }} moedas"
     },
     "manuallyAdjusted": "Nota ajustada pelo professor"
   },
@@ -2846,10 +2978,6 @@
         "code": "Código",
         "answer": "Resposta"
       },
-      "stepHint": {
-        "code": "Prepare o código que o aluno vai ler.",
-        "answer": "Defina a resposta diretamente no código."
-      },
       "instruction": {
         "codeBugs": "Escreva o código com os bugs. As linhas já marcadas acompanham o código enquanto você edita.",
         "codeBlanks": "Escreva o código completo e correto. Para criar uma lacuna, selecione um trecho e pressione Alt+M ou escolha «Marcar trecho».",
@@ -2860,7 +2988,6 @@
       "codeEditorLabel": "Editor do código do desafio",
       "markFragment": "Marcar trecho",
       "markInvalid": "Esse trecho não pode ser uma lacuna: escolha texto de uma só linha que não toque outra lacuna.",
-      "blankCreated": "Você criou a lacuna {{ n }}.",
       "blankToken": "Configurar a lacuna {{ n }}: {{ answer }}",
       "bugsTitle": "Linhas de referência",
       "bugsEmpty": "Ainda não há linhas marcadas. Marque-as no editor.",
@@ -2888,7 +3015,6 @@
       "note": "Na correção, espaços extras são ignorados; maiúsculas e minúsculas contam."
     },
     "actions": {
-      "toAnswer": "Definir resposta",
       "save": "Salvar desafio"
     },
     "warnings": {
@@ -2921,16 +3047,29 @@
       "correctHint": "É o trecho que você marcou no código.",
       "correctRequired": "Escreva a resposta correta.",
       "wrong": "Opções incorretas",
-      "wrongHint": "Uma por linha. O aluno as vê misturadas com a correta.",
+      "wrongHint": "Escreva uma e pressione Enter ou «Adicionar». O aluno as vê misturadas com a correta.",
       "wrongRequired": "Adicione pelo menos uma opção incorreta diferente da correta.",
       "accepted": "Outras respostas aceitas",
-      "acceptedHint": "Opcional, uma por linha. Espaços extras são ignorados; maiúsculas contam.",
+      "acceptedHint": "Opcional. Escreva uma e pressione Enter ou «Adicionar». Espaços extras são ignorados; maiúsculas contam.",
       "remove": "Excluir lacuna",
       "removeTitle": "Excluir a lacuna {{ n }}?",
       "removeMessage": "O trecho volta a fazer parte do código e a configuração da lacuna se perde.",
       "removeConfirm": "Sim, excluir",
       "saved": "Você salvou a lacuna {{ n }}.",
-      "removed": "Você excluiu a lacuna {{ n }}."
+      "removed": "Você excluiu a lacuna {{ n }}.",
+      "modeTitle": "Como este desafio é respondido",
+      "modeOptions": "O aluno escolhe entre opções",
+      "modeWritten": "O aluno escreve o código",
+      "modeOptionsHelp": "Em cada lacuna ele vê uma lista com a resposta correta e as opções incorretas que você cadastrar aqui, misturadas, e escolhe uma.",
+      "modeWrittenHelp": "Em cada lacuna ele escreve o trecho que falta. Conta como certo se coincidir com a resposta correta ou com alguma das outras respostas aceitas.",
+      "modeScope": "Vale igual para todas as lacunas. Para alterar, feche esta janela e use a aba «Resposta».",
+      "add": "Adicionar",
+      "removeEntry": "Remover: {{ text }}",
+      "entryAdded": "Você adicionou: {{ text }}",
+      "entryRemoved": "Você removeu: {{ text }}",
+      "entryRepeated": "Já está na lista.",
+      "entrySameAsCorrect": "É igual à resposta correta.",
+      "listEmpty": "Você ainda não adicionou nenhuma."
     },
     "attempt": {
       "eyebrow": "{{ kind }} · Resolução",
@@ -3161,6 +3300,7 @@
       "UNSUPPORTED_PROFILE": "O perfil não está disponível no Sandbox.",
       "NON_POSITIVE": "Precisa ser pelo menos {{ min }}.",
       "LIMIT_EXCEEDED": "Supera o máximo de {{ max }}.",
+      "LIMIT_BELOW_MINIMUM": "Está abaixo do mínimo de {{ min }}.",
       "UNKNOWN_SCORING": "Modo de pontuação inválido. Opções: {{ allowed }}.",
       "UNKNOWN_VISIBILITY": "Visibilidade inválida. Opções: {{ allowed }}.",
       "DUPLICATE_ID": "O id já é usado pelo teste {{ otherSuiteIndex }}.",
@@ -3323,8 +3463,13 @@
       "loadBody": "Tente novamente em alguns segundos.",
       "save": "Não conseguimos salvar os limites do assistente.",
       "forbidden": "Você não tem permissão para alterar os limites deste desafio.",
-      "notFound": "Não encontramos este desafio."
-    }
+      "notFound": "Não encontramos este desafio.",
+      "loadForbidden": "Você não tem permissão para ver os limites deste desafio",
+      "loadForbiddenBody": "Ler os limites exige a permissão da rubrica do desafio. Peça a um administrador que a conceda ou peça a quem criou o desafio que os revise.",
+      "loadNotFound": "Não encontramos os limites deste desafio",
+      "loadNotFoundBody": "O desafio não existe ou não está mais disponível. Volte à lista de desafios e abra-o de novo."
+    },
+    "contextNote": "O limite vale para qualquer chave que pague o turno: a da plataforma ou a do aluno, se o curso admitir chaves de alunos."
   },
   "challengeRubricPage": {
     "title": "Rúbrica do corretor",
@@ -3868,7 +4013,11 @@
       "badge": "Anulada",
       "reasonLabel": "Motivo",
       "attemptTitle": "Tentativa anulada",
-      "attempt": "O professor anulou esta tentativa por integridade."
+      "attempt": "O professor anulou esta tentativa por integridade.",
+      "rectifyTitle": "Retificar a nota de uma tentativa anulada?",
+      "rectifyMessage": "Esta tentativa está anulada por integridade. Ao retificar a nota, a anulação é suspensa.",
+      "rectifyConfirm": "Retificar",
+      "rectifyCancel": "Cancelar"
     },
     "loading": "Carregando a entrega...",
     "loadErrorTitle": "Não foi possível abrir a entrega",

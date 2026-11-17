@@ -42,11 +42,13 @@
   font-size: var(--fs-small);
 }
 
-/* The roster can be long: it scrolls inside the panel and the fields stay in view. */
+/* The roster can be long: it scrolls inside the panel and the fields stay in view. Its height
+   follows the window (what the fields, the footer and the drawer header leave free), so the drawer
+   itself opens without a scroll of its own. */
 .list {
   display: grid;
   gap: var(--space-2);
-  max-height: 18rem;
+  max-height: clamp(9rem, calc(100dvh - 46rem), 18rem);
   margin: 0;
   padding: 0 var(--space-1) 0 0;
   overflow-y: auto;

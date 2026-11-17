@@ -34,7 +34,6 @@
       "noun": "notificaciones",
       "tabs": {
         "history": "Historial",
-        "channels": "Configuración de canales",
         "invitations": "Invitaciones"
       },
       "unreadInDay": "{{ count }} sin leer"
@@ -308,7 +307,7 @@
       "telegramThreadIdInvalid": "Escribí solo el número del tema, o dejalo vacío para usar el tema General."
     },
     "guide": {
-      "openButton": "Guía interactiva",
+      "openButton": "Guía",
       "title": "Guía de notificaciones",
       "subtitle": "El grupo del curso lo ven todos. Los avisos privados te llegan solo a vos.",
       "closeLabel": "Cerrar guía",

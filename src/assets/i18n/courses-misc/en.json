@@ -351,6 +351,11 @@
     "banner": {
       "title": "Pending academic evaluation",
       "description": "You have a mandatory survey to complete for {{ course }}.",
+      "descriptionSoon": "You have a pending survey for {{ course }}. It is anonymous and you have {{ days }} days left to answer it.",
+      "descriptionSoonOne": "You have a pending survey for {{ course }}. It is anonymous and today is the last day to answer it.",
+      "descriptionNoDeadline": "You have a pending survey for {{ course }}. It is anonymous.",
+      "reminderAction": "Answer survey",
+      "reminderDismiss": "Hide the survey notice",
       "action": "Complete evaluation"
     },
     "list": {

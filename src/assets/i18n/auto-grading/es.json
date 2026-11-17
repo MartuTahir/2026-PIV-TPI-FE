@@ -94,6 +94,13 @@
     "limitMaxTimeout": "El máximo del perfil es {{ n }} s.",
     "limitMaxMemory": "El máximo del perfil es {{ n }} MB.",
     "limitMaxHint": "máx. {{ n }} {{ unit }}",
+    "limitMinTimeout": "El mínimo del perfil es {{ n }} s: con menos las pruebas no llegarían a ejecutarse.",
+    "limitMinMemory": "El mínimo del perfil es {{ n }} MB: con menos las pruebas no llegarían a ejecutarse.",
+    "limitMinHint": "mín. {{ n }} {{ unit }}",
+    "limitsRaised": {
+      "title": "Límites ajustados",
+      "body": "Un límite guardado estaba por debajo del mínimo del perfil y se subió al valor por defecto. Revisalo y guardá de nuevo."
+    },
     "limitWholeNumber": "Escribí un número entero de 1 o más.",
     "validation": {
       "profileRequired": "Elegí un perfil de ejecución.",
@@ -404,7 +411,6 @@
         "created": "Se crearon {{ count }} pruebas.",
         "split": "Puntos repartidos en partes iguales.",
         "button": "Deshacer",
-        "closeAriaLabel": "Cerrar aviso",
         "pendingCount": " ({{ count }} en espera)"
       },
       "nouns": {
@@ -432,10 +438,6 @@
       "review": "Revisar",
       "toTop": "Volver arriba",
       "cannotSaveBlocked": "No se puede guardar todavía: {{ reason }}.",
-      "profileResetLimits": "Cambiaste el perfil a {{ profile }}: los límites pasaron a {{ timeout }} s y {{ memory }} MB.",
-      "profileKeptLimits": "Cambiaste el perfil a {{ profile }}: los límites siguen en {{ timeout }} s y {{ memory }} MB.",
-      "profileAvailableClasses": "Las pruebas con clases que este perfil no tiene quedan marcadas con error.",
-      "profileAvailableFiles": "Las pruebas con archivos que este perfil no tiene quedan marcadas con error.",
       "blockedLimits": "Terminá de editar Perfil y límites: aplicá o cancelá los cambios",
       "blockedEmpty": "Agregá al menos una prueba"
     },

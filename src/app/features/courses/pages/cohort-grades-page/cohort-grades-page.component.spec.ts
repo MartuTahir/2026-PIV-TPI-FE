@@ -24,6 +24,7 @@ import {
 } from '../../data-access/cohort-grades.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { CohortGradeBreakdownComponent } from '../../ui/cohort-grade-breakdown/cohort-grade-breakdown.component';
+import { FinalStatusSectionComponent } from '../final-status-section/final-status-section.component';
 import { CohortGradesPageComponent } from './cohort-grades-page.component';
 
 const makePage = (overrides: Partial<GradebookPage> = {}): GradebookPage => ({
@@ -98,6 +99,10 @@ describe('CohortGradesPageComponent', () => {
   const annulAttempt = vi.fn(() => of(void 0));
   let isProfessor = true;
   let mayCorrectTheory = true;
+  const hasWriteRole = signal(false);
+  const isLoadingMembership = signal(false);
+  const membershipError = signal<string | null>(null);
+  const isArchived = signal(false);
 
   const breakdown: CourseGradeBreakdown = {
     studentId: 'u1',
@@ -122,7 +127,17 @@ describe('CohortGradesPageComponent', () => {
               isProfessor && (capability !== 'correctTheoreticalAnswers' || mayCorrectTheory),
           },
         },
-        { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            cohort: signal({ id: 'cohort-1' }),
+            // The engine only refuses these actions for a read-only assignment.
+            isLoading: isLoadingMembership,
+            hasWriteRole,
+            membershipError,
+            isArchived,
+          },
+        },
         {
           provide: CohortGradesService,
           useValue: {
@@ -227,6 +242,10 @@ describe('CohortGradesPageComponent', () => {
     cacheResetCount = 0;
     isProfessor = true;
     mayCorrectTheory = true;
+    hasWriteRole.set(true);
+    isLoadingMembership.set(false);
+    membershipError.set(null);
+    isArchived.set(false);
     saveBlob.mockClear();
     showToast.mockClear();
     toastSuccess.mockClear();
@@ -241,6 +260,31 @@ describe('CohortGradesPageComponent', () => {
   });
 
   afterEach(() => TestBed.resetTestingModule());
+
+  it('hosts the final academic status, opened by ?finalStatus=open from the archive', async () => {
+    await render();
+    const section = fixture.debugElement.query(By.directive(FinalStatusSectionComponent));
+
+    // Outside the gradebook states, so a course without challenges can still set it.
+    expect(section).toBeTruthy();
+    expect((section.componentInstance as FinalStatusSectionComponent).openOnArrival()).toBe(false);
+
+    fixture.componentRef.setInput('finalStatus', 'open');
+    fixture.detectChanges();
+
+    expect((section.componentInstance as FinalStatusSectionComponent).openOnArrival()).toBe(true);
+  });
+
+  it('asks the final status section before the page is left', async () => {
+    await render();
+    const section = fixture.debugElement.query(By.directive(FinalStatusSectionComponent));
+    const confirmLeave = vi
+      .spyOn(section.componentInstance as FinalStatusSectionComponent, 'confirmLeave')
+      .mockReturnValue(false);
+
+    expect(fixture.componentInstance.canLeave()).toBe(false);
+    expect(confirmLeave).toHaveBeenCalled();
+  });
 
   it('shows a busy skeleton and announces the load while the gradebook loads', async () => {
     const pending = new Subject<GradebookPage>();
@@ -734,6 +778,42 @@ describe('CohortGradesPageComponent', () => {
 
     expect(fixture.componentInstance.page()).toBe(0);
     expect(fixture.componentInstance.selectedStudentId()).toBeNull();
+  });
+
+  it('hides annulling and correcting when the assignment of this cohort is read-only', async () => {
+    mayCorrectTheory = true;
+    hasWriteRole.set(false);
+    await render();
+
+    // The engine refuses both for a read-only assignment, so the page must not offer them.
+    expect(fixture.componentInstance.canAnnulAttempts()).toBe(false);
+    expect(fixture.componentInstance.canCorrectTheory()).toBe(false);
+  });
+
+  it('keeps both actions while Courses has not answered the membership', async () => {
+    hasWriteRole.set(false);
+    isLoadingMembership.set(true);
+    await render();
+
+    expect(fixture.componentInstance.canAnnulAttempts()).toBe(true);
+    expect(fixture.componentInstance.canCorrectTheory()).toBe(true);
+  });
+
+  it('keeps both actions when the membership read failed', async () => {
+    hasWriteRole.set(false);
+    membershipError.set('No se pudo leer tu rol en la cohorte.');
+    await render();
+
+    expect(fixture.componentInstance.canAnnulAttempts()).toBe(true);
+    expect(fixture.componentInstance.canCorrectTheory()).toBe(true);
+  });
+
+  it('hides both actions in an archived cohort', async () => {
+    isArchived.set(true);
+    await render();
+
+    expect(fixture.componentInstance.canAnnulAttempts()).toBe(false);
+    expect(fixture.componentInstance.canCorrectTheory()).toBe(false);
   });
 
   it('annuls attempt, reloads gradebook and breakdown, and clears prefetch cache', async () => {

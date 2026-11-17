@@ -439,6 +439,11 @@
         "step2": "The days to notify the professor are how long to wait before emailing them the invited students who have not finished enrolling yet.",
         "staff": "Lifetime: hours the emailed invitation link works (72 by default). Days to notify: wait before emailing the professor the invitees who have not finished."
       },
+      "finalAcademicStatus": {
+        "title": "Final academic status",
+        "step1": "How each student finished the course: promoted, regular, not regular or dropped out.",
+        "staff": "How each student finished the course: promoted, regular, not regular or dropped out. It has to be set for every student with an approved enrollment before the course can be archived, and it can be corrected while the course is active."
+      },
       "archiveCohort": {
         "title": "Archive course",
         "step1": "Archiving closes the course: it becomes read-only and it cannot be undone.",
@@ -688,6 +693,50 @@
         "assigned": "Assigned Professor"
       },
       "rankingAria": "View the {{ name }} ranking"
+    },
+    "finalStatus": {
+      "title": "Final academic status",
+      "status": {
+        "PROMOTED": "Promoted",
+        "REGULAR": "Regular",
+        "NOT_REGULAR": "Not regular",
+        "DROPPED_OUT": "Dropped out"
+      },
+      "loading": "Loading students...",
+      "loadErrorTitle": "We could not read the students of the course",
+      "loadError": "Check your connection and tap Retry.",
+      "empty": "There are no students with an approved enrollment in this course.",
+      "allSet": "Every student has a final status.",
+      "missing": "{{ missing }} of {{ total }} students still need one.",
+      "bulkLabel": "Fill the missing ones with",
+      "bulkApply": "Fill",
+      "listAria": "Final status of each student",
+      "rowAria": "Final status of {{ name }}",
+      "notSet": "Not set",
+      "unnamedStudent": "Student {{ n }}",
+      "pendingChanges": "Unsaved changes: {{ count }}.",
+      "save": "Save final status",
+      "saving": "Saving...",
+      "saved": "The final status was saved.",
+      "saveErrorTitle": "The final status was not saved",
+      "saveError": "It could not be saved. Try again in a few minutes.",
+      "goTo": "Set final status",
+      "summaryMissing": "Final status: {{ missing }} of {{ total }} students still need one. It is required to archive the course.",
+      "summaryDone": "Final status set for all {{ total }} students.",
+      "summaryUnknown": "We could not tell how many students have a final status.",
+      "panelSubtitle": "It is required to archive the course.",
+      "missingOne": "1 of {{ total }} students still needs one.",
+      "missingOnly": "The only student still needs one.",
+      "allSetOnly": "The only student has a final status.",
+      "summaryMissingOne": "Final status: 1 of {{ total }} students still needs one. It is required to archive the course.",
+      "summaryMissingOnly": "Final status: the only student still needs one. It is required to archive the course.",
+      "summaryDoneOnly": "Final status set for the only student.",
+      "bulkPlaceholder": "Pick a status",
+      "statusUnsaved": "{{ status }} · unsaved",
+      "discardTitle": "Discard the changes?",
+      "discardMessage": "You picked final statuses that are not saved yet. If you leave now, they are lost.",
+      "discardConfirm": "Discard changes",
+      "discardKeep": "Keep editing"
     },
     "archive": {
       "title": "Archive course",
@@ -1072,6 +1121,7 @@
       "challenges": "Challenges"
     },
     "nav": {
+      "reviewQueue": "Submissions to review",
       "aria": "Course navigation",
       "ranking": "Ranking",
       "myProgress": "My progress",
@@ -1091,6 +1141,7 @@
       "settings": "Settings",
       "aiConsumption": "AI",
       "market": "Shop",
+      "economy": "Economy",
       "inventory": "Inventory",
       "parameters": "Parameters",
       "community": "Community"
@@ -4913,7 +4964,6 @@
         "correct": "Correct",
         "noun": "attempts",
         "range": "Showing {{ from }}–{{ to }} of {{ total }} attempts",
-        "partial": "The attempts of some challenges could not be read: the list may be incomplete.",
         "error": {
           "title": "The pending corrections could not be loaded",
           "description": "Try again in a few moments."
@@ -4954,6 +5004,25 @@
       }
     },
     "reviewQueue": {
+      "allChallenges": "All challenges",
+      "challengeEmpty": "No challenge matches the search",
+      "compare": "Compare",
+      "attemptOf": "{{ name }} · attempt {{ number }}",
+      "closestWith": "with {{ name }} · {{ percent }} %",
+      "notCompared": "Not compared (small submission)",
+      "stats": {
+        "critical": "Critical",
+        "grave": "Grave",
+        "normal": "Normal",
+        "unmatched": "Not compared",
+        "unmatchedHint": "Submissions too small to compare"
+      },
+      "correction": {
+        "COMPLETED": "Corrected",
+        "NO_COMPILE": "Does not compile",
+        "ERROR": "Correction error",
+        "PARTIAL_PENDING": "Partial correction"
+      },
       "title": "Submissions to review",
       "description": "The submissions of a challenge ordered by which to look at first. The level comes from the review signals the attempt left and its similarity with other submissions of the course. It orders the review: it is not a verdict and it does not change the grade.",
       "challenge": "Challenge",
@@ -4961,6 +5030,8 @@
       "level": {
         "label": "Show",
         "options": {
+          "normal": "Normal",
+          "all": "All",
           "review": "To review (grave and critical)",
           "critical": "Critical",
           "grave": "Grave"
@@ -4999,6 +5070,10 @@
       "actions": "Actions",
       "open": "View submission",
       "columns": {
+        "challenge": "Challenge",
+        "submittedAt": "Submitted",
+        "quality": "Technical grade",
+        "correction": "Correction",
         "student": "Student",
         "level": "Level",
         "signals": "Signals",
@@ -5151,7 +5226,8 @@
           "MODERATOR_UNAVAILABLE": "The moderator is not responding, so the function is stopped.",
           "NO_MODEL_ASSIGNED": "The course has no model pinned for this function."
         },
-        "notUsed": "While a level is not responding, the student’s key is not used at that level, even if the policy is enabled."
+        "notUsed": "While a level is not responding, the student’s key is not used at that level, even if the policy is enabled.",
+        "byokNotApplicable": "The student key is not used at this level."
       },
       "mode": {
         "label": "Practice",
@@ -5179,7 +5255,8 @@
         "placeholder": "No model",
         "empty": "The admin has not enabled models for this function yet.",
         "invalid": "This model is no longer available. Pick another or leave the function without a model.",
-        "invalidBlocked": "Some pinned models are no longer available. Pick another model or remove it to be able to save."
+        "invalidBlocked": "Some pinned models are no longer available. Pick another model or remove it to be able to save.",
+        "assistedBlocked": "This model is only used with the student key in the Socratic tutor until the admin accepts it for Ask and Agent. At those levels the platform key is used, or there is no assistant if the course is student-key only."
       },
       "actions": {
         "save": "Save policy",
@@ -5234,6 +5311,25 @@
           "failing": "Failing"
         },
         "unknownStudent": "Unnamed student"
+      },
+      "unavailable": {
+        "title": "The student keys policy is not available for this course",
+        "body": "The AI service did not find this course, for example because it is not enabled in your organization yet. Students use the platform key. Try again later or ask an administrator."
+      },
+      "noModels": {
+        "title": "No models are enabled for student keys yet",
+        "body": "The organization administrator has not enabled models for student keys yet. Ask them to do it in Admin → AI → LLM models → BYOK models. Until then you can only use the platform key.",
+        "action": "Open LLM models"
+      },
+      "saveBlock": {
+        "noModels": "This policy cannot be saved because the administrator has not enabled models for student keys. Pick \"Platform key only\" or ask them to enable some.",
+        "pickModel": "Pick at least one model to save this policy, or switch to \"Platform key only\"."
+      },
+      "retention": {
+        "FORCED_NO_STORE": "We ask the provider not to store what it receives.",
+        "NOT_VISIBLE_TO_OWNER": "The provider may store what it receives, but does not show it to the key owner.",
+        "OWNER_VISIBLE_POSSIBLE": "The provider may store what it receives and show it to whoever manages the key account.",
+        "UNKNOWN": "It is not known how the provider retains what it receives."
       }
     }
   }

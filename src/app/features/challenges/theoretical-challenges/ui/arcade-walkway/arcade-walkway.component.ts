@@ -478,6 +478,12 @@ export class ArcadeWalkwayComponent {
   readonly outcomes = input<Readonly<Record<number, QuestionOutcome>> | null>(null);
 
   /**
+   * Whether the professor shows the correction. When not, the walkway shows no mark of right or
+   * wrong, no score and no way to the answers; the grade and the reward still show.
+   */
+  readonly correctionVisible = input(true);
+
+  /**
    * The key of each question by its version, once the attempt is graded in full: the review marks
    * the right options with it. Empty while a professor still owes a grade.
    */
@@ -631,9 +637,13 @@ export class ArcadeWalkwayComponent {
   /** The coins won, once the sign is up: they drive the rain over the scene. Only a pass rains. */
   protected readonly rainCoins = computed(() => {
     const step = this.reward();
-    return this.tourDone() && step?.kind === 'settled' && step.passed && step.coins > 0
-      ? step.coins
-      : 0;
+    if (!this.tourDone() || step?.kind !== 'settled' || !step.passed) {
+      return 0;
+    }
+    if (step.coinsStatus === 'UNKNOWN' || step.coinsStatus === 'PENDING') {
+      return 0;
+    }
+    return step.coins !== null && step.coins !== undefined && step.coins > 0 ? step.coins : 0;
   });
 
   /**
@@ -1494,13 +1504,17 @@ export class ArcadeWalkwayComponent {
       const total = this.signTotal();
       const pending = this.reviewPendingCount();
       if (pending > 0) {
-        const score = this.i18n.t('arcadeWalkway.finishScore', { correct, total });
         const left = this.i18n.t(
           pending === 1 ? 'arcadeWalkway.finishReviewOne' : 'arcadeWalkway.finishReviewMany',
           { count: pending },
         );
+        if (!this.correctionVisible()) {
+          return `${this.i18n.t('arcadeWalkway.finishReviewTitle')} ${left}`;
+        }
+        const score = this.i18n.t('arcadeWalkway.finishScore', { correct, total });
         return `${this.i18n.t('arcadeWalkway.finishReviewTitle')} ${score}. ${left}`;
       }
+      if (!this.correctionVisible()) return this.i18n.t('arcadeWalkway.finishTitle');
       return this.i18n.t('arcadeWalkway.tourDone', { correct, total });
     }
     return this.tourX() !== null ? this.i18n.t('arcadeWalkway.tourLook') : '';
@@ -3436,7 +3450,7 @@ export class ArcadeWalkwayComponent {
   outcomeOf(index: number): QuestionOutcome | null {
     const outcomes = this.outcomes();
     const question = this.questions()[index];
-    if (!outcomes || !question || !this.revealed(index)) {
+    if (!outcomes || !question || !this.revealed(index) || !this.correctionVisible()) {
       return null;
     }
     return outcomes[question.itemVersionId] ?? null;
@@ -3535,6 +3549,7 @@ export class ArcadeWalkwayComponent {
 
   /** Abre las respuestas enviadas encima de la escena, desde el cartel final. */
   seeDetail(): void {
+    if (!this.correctionVisible()) return;
     if (!this.rescueActive() && this.tourDone() && this.questions().length > 0)
       this.reviewIndex.set(0);
   }

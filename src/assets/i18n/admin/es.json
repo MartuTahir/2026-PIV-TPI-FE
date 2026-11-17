@@ -746,10 +746,18 @@
           "description": "Las opiniones aparecen cuando la encuesta cierra y hay suficientes respuestas."
         },
         "error": "No se pudieron cargar las opiniones. Revisá tu conexión.",
-        "moreError": "No se pudieron cargar más opiniones.",
-        "loadMore": "Cargar más opiniones",
-        "loadedMore": "Opiniones nuevas cargadas: {{ count }}. Total mostrado: {{ total }}.",
-        "truncated": "Hay más opiniones de las que se pueden leer: se muestran solo las 1000 más recientes."
+        "loaded": "Opiniones cargadas: {{ count }}.",
+        "noun": "opiniones",
+        "listLabel": "Lista de opiniones",
+        "view": {
+          "label": "Vista de opiniones",
+          "cards": "Tarjetas",
+          "cardsTitle": "Ver como tarjetas",
+          "list": "Lista",
+          "listTitle": "Ver como lista"
+        },
+        "truncated": "No se muestran todas las opiniones. Se cargaron {{ count }}; el límite de lectura es {{ max }}.",
+        "reportedTotal": "Total informado por Cursos: {{ total }}."
       },
       "empty": {
         "title": "Sin KPIs",
@@ -797,6 +805,37 @@
         "title": "Sin cursos con KPIs",
         "description": "Todavía no hay cursos con métricas de satisfacción para mostrar."
       },
+      "courses": {
+        "resultCount": "Cursos que coinciden con los filtros: {{ count }}.",
+        "dateHint": "Las fechas filtran cohortes por su inicio y fin, no las respuestas ni los archivos exportados. Los cursos sin fechas conocidas siguen visibles.",
+        "searchLabel": "Buscar curso",
+        "searchPlaceholder": "Buscar por nombre del curso…",
+        "clearSearch": "Limpiar búsqueda de cursos",
+        "listLabel": "Lista de cursos con KPIs",
+        "noun": "cursos",
+        "view": {
+          "label": "Vista de cursos",
+          "cards": "Tarjetas",
+          "cardsTitle": "Ver cursos como tarjetas",
+          "list": "Lista",
+          "listTitle": "Ver cursos como lista"
+        },
+        "filteredEmpty": {
+          "title": "Sin coincidencias",
+          "description": "Ningún curso coincide con los filtros de búsqueda y período seleccionados."
+        },
+        "table": {
+          "caption": "KPIs de satisfacción por curso",
+          "course": "Curso",
+          "satisfaction": "Satisfacción",
+          "detractors": "Detractores",
+          "responses": "Respuestas",
+          "abstentions": "Abstenciones",
+          "nps": "NPS",
+          "participation": "Participación",
+          "status": "Estado"
+        }
+      },
       "export": {
         "button": "Descargar",
         "buttonDownloading": "Descargando…",
@@ -831,6 +870,12 @@
           "step1": "Muestra cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas.",
           "step2": "Cuenta solo respuestas emitidas, sin abstenciones, y aparece cuando los porcentajes no están ocultos.",
           "staff": "Cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas, sin abstenciones. Aparece cuando los porcentajes no están ocultos."
+        },
+        "npsDistribution": {
+          "title": "Distribución del NPS",
+          "step1": "Muestra cuántas respuestas correspondieron a Promotores (puntajes 9 y 10), Pasivos (7 y 8) y Detractores (1 a 6).",
+          "step2": "Se cuenta en cantidad de respuestas y aparece solo cuando la encuesta cerró y alcanza el mínimo de respuestas (PAR-18, 5 por defecto).",
+          "staff": "Cantidad de respuestas por grupo: Promotores (9-10), Pasivos (7-8) y Detractores (1-6). Aparece cuando la encuesta cerró y alcanza el mínimo PAR-18."
         }
       }
     },
@@ -3048,31 +3093,55 @@
           "parameterChanged": "Actualización de parámetro",
           "parameterDefinitionCreated": "Creación de parámetro",
           "systemSettingChanged": "Cambio de configuración del sistema",
-          "parameterDeleted": "Eliminación de parámetro"
+          "parameterDeleted": "Eliminación de parámetro",
+          "llmModelCreated": "Creación de modelo de IA",
+          "llmModelActivated": "Activación de modelo de IA",
+          "llmModelDeleted": "Eliminación de modelo de IA",
+          "llmCredentialCreated": "Creación de credencial de IA",
+          "llmCredentialDeleted": "Eliminación de credencial de IA",
+          "alertThresholdCreated": "Creación de umbral de alerta",
+          "alertThresholdUpdated": "Actualización de umbral de alerta",
+          "alertThresholdDeleted": "Eliminación de umbral de alerta",
+          "alertResolved": "Resolución de alerta",
+          "alertDeleted": "Eliminación de alerta",
+          "manualAlertCreated": "Creación de alerta manual",
+          "manualAlertDeleted": "Eliminación de alerta manual",
+          "reportExported": "Exportación de reporte",
+          "gitIntegrationChanged": "Cambio de integración con Git",
+          "courseCohortActivated": "Comisión activada",
+          "courseCohortArchived": "Comisión archivada",
+          "professorAssigned": "Docente asignado",
+          "professorUnassigned": "Docente desasignado",
+          "courseCohortAiToggled": "Configuración de IA de la comisión"
         },
         "eventGroups": {
           "parameters": "Parámetros",
-          "security": "Seguridad y accesos",
-          "credentials": "Credenciales",
-          "system": "Sistema"
+          "system": "Sistema",
+          "ai": "Inteligencia artificial",
+          "alerts": "Alertas",
+          "reports": "Reportes",
+          "integrations": "Integraciones",
+          "courses": "Cursos"
         },
         "roles": {
           "service": "Servicio"
         },
         "sources": {
           "backoffice": "Backoffice",
-          "users": "Usuarios"
+          "users": "Usuarios",
+          "courses": "Cursos"
         },
         "actor": {
-          "system": "Sistema"
+          "system": "Sistema",
+          "service": "Servicio"
         },
         "help": {
           "overview": {
             "title": "Auditoría",
-            "step1": "Por ahora solo registra los parámetros de tu organización: cada valor que se guardó en ella.",
-            "step2": "«Actualización de parámetro» es cada valor que se guardó en tu organización.",
+            "step1": "Registra los cambios administrativos de tu organización: parámetros, configuración del sistema, IA, alertas, reportes, integraciones y cursos.",
+            "step2": "Usá los filtros por tema, tipo de recurso, tipo de evento o texto para encontrar qué cambió, quién lo hizo y por qué.",
             "step3": "Lo que escribe el propio sistema, y no una persona, figura como «Sistema».",
-            "staff": "Por ahora registra solo los parámetros de tu organización: cada valor guardado. Lo que escribe el sistema y no una persona figura como «Sistema»."
+            "staff": "Registra cambios administrativos de tu organización (parámetros, configuración, IA, alertas, reportes, integraciones y cursos). Lo que escribe el sistema figura como «Sistema»."
           },
           "beforeAfter": {
             "title": "Antes y después",
@@ -3084,7 +3153,7 @@
         },
         "page": {
           "title": "Auditoría",
-          "subtitle": "Los cambios en la configuración de tu organización: qué cambió, quién y cuándo.",
+          "subtitle": "Los cambios administrativos de tu organización (parámetros, configuración, IA, alertas, reportes, integraciones y cursos): qué cambió, quién y cuándo.",
           "loadErrorTitle": "No se pudo cargar la auditoría",
           "exportPartialTitle": "Exportación parcial",
           "sortUnavailable": "El orden por nombre no está disponible para un historial grande. Reducí el período o aplicá filtros y volvé a intentarlo.",
@@ -3152,7 +3221,7 @@
         },
         "tabs": {
           "label": "Fuentes de auditoría",
-          "parameters": "Parámetros",
+          "parameters": "Administración",
           "users": "Usuarios y accesos",
           "coinGrants": "Ajustes de monedas"
         },
@@ -3278,7 +3347,54 @@
             "changedValue": "{{ actor }} actualizó «{{ name }}» de {{ before }} a {{ after }}.",
             "changedValueNoActor": "«{{ name }}» se actualizó de {{ before }} a {{ after }}.",
             "changed": "{{ actor }} actualizó «{{ name }}».",
-            "changedNoActor": "«{{ name }}» se actualizó."
+            "changedNoActor": "«{{ name }}» se actualizó.",
+            "modelCreated": "{{ actor }} creó el modelo «{{ name }}».",
+            "modelCreatedNoActor": "Se creó el modelo «{{ name }}».",
+            "modelActivated": "{{ actor }} activó el modelo «{{ name }}».",
+            "modelActivatedNoActor": "Se activó el modelo «{{ name }}».",
+            "modelDeleted": "{{ actor }} eliminó el modelo «{{ name }}».",
+            "modelDeletedNoActor": "Se eliminó el modelo «{{ name }}».",
+            "credentialCreated": "{{ actor }} creó la credencial «{{ name }}».",
+            "credentialCreatedNoActor": "Se creó la credencial «{{ name }}».",
+            "credentialDeleted": "{{ actor }} deshabilitó la credencial «{{ name }}».",
+            "credentialDeletedNoActor": "Se deshabilitó la credencial «{{ name }}».",
+            "thresholdCreated": "{{ actor }} creó el umbral «{{ name }}».",
+            "thresholdCreatedNoActor": "Se creó el umbral «{{ name }}».",
+            "thresholdUpdated": "{{ actor }} actualizó el umbral «{{ name }}».",
+            "thresholdUpdatedNoActor": "Se actualizó el umbral «{{ name }}».",
+            "thresholdDeleted": "{{ actor }} eliminó el umbral «{{ name }}».",
+            "thresholdDeletedNoActor": "Se eliminó el umbral «{{ name }}».",
+            "alertResolved": "{{ actor }} resolvió la alerta «{{ name }}».",
+            "alertResolvedNoActor": "Se resolvió la alerta «{{ name }}».",
+            "alertDeleted": "{{ actor }} eliminó la alerta «{{ name }}».",
+            "alertDeletedNoActor": "Se eliminó la alerta «{{ name }}».",
+            "manualAlertCreated": "{{ actor }} creó la alerta manual «{{ name }}».",
+            "manualAlertCreatedNoActor": "Se creó la alerta manual «{{ name }}».",
+            "manualAlertDeleted": "{{ actor }} eliminó la alerta manual «{{ name }}».",
+            "manualAlertDeletedNoActor": "Se eliminó la alerta manual «{{ name }}».",
+            "reportExported": "{{ actor }} exportó «{{ name }}».",
+            "reportExportedNoActor": "Se exportó «{{ name }}».",
+            "gitIntegrationChanged": "{{ actor }} actualizó la integración de Git de «{{ name }}».",
+            "gitIntegrationChangedNoActor": "Se actualizó la integración de Git de «{{ name }}».",
+            "reportExportedFormat": "{{ actor }} exportó «{{ name }}» en {{ format }}.",
+            "reportExportedFormatNoActor": "Se exportó «{{ name }}» en {{ format }}.",
+            "generic": "{{ actor }} registró una acción sobre «{{ name }}».",
+            "genericNoActor": "Se registró una acción sobre «{{ name }}».",
+            "unnamed": "recurso sin nombre",
+            "parameterDeleted": "{{ actor }} eliminó el parámetro «{{ name }}».",
+            "parameterDeletedNoActor": "Se eliminó el parámetro «{{ name }}».",
+            "settingChanged": "{{ actor }} actualizó la configuración «{{ name }}».",
+            "settingChangedNoActor": "Se actualizó la configuración «{{ name }}».",
+            "courseCohortActivated": "{{ actor }} activó la comisión «{{ name }}».",
+            "courseCohortActivatedNoActor": "Se activó la comisión «{{ name }}».",
+            "courseCohortArchived": "{{ actor }} archivó la comisión «{{ name }}».",
+            "courseCohortArchivedNoActor": "Se archivó la comisión «{{ name }}».",
+            "professorAssigned": "{{ actor }} asignó un docente a «{{ name }}».",
+            "professorAssignedNoActor": "Se asignó un docente a «{{ name }}».",
+            "professorUnassigned": "{{ actor }} desasignó un docente de «{{ name }}».",
+            "professorUnassignedNoActor": "Se desasignó un docente de «{{ name }}».",
+            "courseCohortAiToggled": "{{ actor }} actualizó la IA de «{{ name }}».",
+            "courseCohortAiToggledNoActor": "Se actualizó la IA de «{{ name }}»."
           },
           "heading": "Antes y después",
           "caption": "Comparación antes y después",
@@ -3286,8 +3402,10 @@
           "field": "Campo",
           "before": "Antes",
           "after": "Después",
+          "value": "Valor",
           "initialValue": "Valor inicial",
           "initialNote": "Registro nuevo: estos son los valores con los que se creó.",
+          "snapshotNote": "Detalle del evento: valores registrados en el momento del cambio.",
           "noPreviousValue": "Sin valor previo",
           "removed": "— (quitado)",
           "noDetail": "Esta entrada no trae el detalle del cambio.",
@@ -3336,12 +3454,60 @@
             "defaultValue": "Valor inicial",
             "status": "Estado",
             "initialLives": "Vidas iniciales",
-            "maxLives": "Vidas máximas"
+            "maxLives": "Vidas máximas",
+            "id": "Identificador",
+            "modelName": "Nombre del modelo",
+            "modelVersion": "Versión del modelo",
+            "function": "Función",
+            "temperature": "Temperatura",
+            "maxTokens": "Máximo de tokens",
+            "credentialId": "Identificador de credencial",
+            "providerKey": "Clave del proveedor",
+            "displayName": "Alias",
+            "credentialsProvided": "Credenciales proporcionadas",
+            "previousActiveModelId": "Identificador del modelo activo anterior",
+            "previousActiveLabel": "Modelo activo anterior",
+            "indicator": "Indicador",
+            "courseId": "Identificador del curso",
+            "minValue": "Valor mínimo",
+            "maxValue": "Valor máximo",
+            "enabled": "Habilitado",
+            "active": "Activo",
+            "durationMinutes": "Duración en minutos",
+            "exportType": "Tipo de exportación",
+            "format": "Formato",
+            "jobId": "Identificador de exportación",
+            "templateId": "Identificador de plantilla",
+            "filters": "Filtros",
+            "period": "Período",
+            "from": "Desde",
+            "to": "Hasta",
+            "coursesCount": "Cantidad de cursos",
+            "requestedFrom": "Solicitado desde",
+            "organization": "Organización",
+            "installationLinked": "Instalación vinculada",
+            "alertId": "Identificador de alerta",
+            "currentValue": "Valor actual",
+            "title": "Título",
+            "category": "Categoría",
+            "recipients": "Destinatarios",
+            "noticesCount": "Cantidad de avisos",
+            "deleted": "Eliminado",
+            "language": "Idioma",
+            "verification": "Verificación",
+            "verified": "Verificado",
+            "repository": "Repositorio",
+            "professorId": "Docente",
+            "professorName": "Docente",
+            "aiEnabled": "Inteligencia artificial",
+            "startDate": "Fecha de inicio",
+            "endDate": "Fecha de fin"
           },
           "statuses": {
             "active": "Activo",
             "inactive": "Inactivo",
-            "deprecated": "En desuso"
+            "deprecated": "En desuso",
+            "archived": "Archivado"
           },
           "rules": {
             "min": "Mínimo",
@@ -3354,12 +3520,68 @@
             "requiredKeys": "Claves obligatorias"
           },
           "reasons": {
-            "initialDefinition": "Alta inicial del parámetro dinámico"
+            "initialDefinition": "Alta inicial del parámetro dinámico",
+            "overrideRemoved": "Restaurado al valor predeterminado (se quitó el ajuste de la organización)",
+            "organizationParameterDeleted": "Baja del parámetro propio de la organización",
+            "initialOrganizationDomains": "Reglas iniciales de dominios de correo de la organización",
+            "changedFromSys06": "Cambio desde la configuración del sistema SYS-06"
           },
           "close": "Cerrar",
-          "historicActorNameNote": "Nombre del responsable al momento del evento."
+          "historicActorNameNote": "Nombre del responsable al momento del evento.",
+          "values": {
+            "yes": "Sí",
+            "no": "No",
+            "indicator": {
+              "FAILURE_RATE": "Tasa de fallos",
+              "INACTIVITY_DAYS": "Días de inactividad",
+              "HIGH_RISK_STUDENTS_RATE": "Tasa de estudiantes en alto riesgo",
+              "DROPOUT_RATE": "Tasa de abandono",
+              "CSAT_SATISFACTION": "Satisfacción CSAT"
+            },
+            "unnamedCourse": "Curso sin nombre",
+            "exportType": {
+              "COHORT_SUMMARY": "Resumen de cohorte",
+              "TEACHER_PANEL": "Panel docente",
+              "DYNAMIC_METRICS": "Métricas dinámicas",
+              "PARAMETERS_AUDIT": "Auditoría de parámetros",
+              "STUDENTS_AT_RISK": "Estudiantes en riesgo",
+              "ORGANIZATION_SUMMARY": "Resumen de organización",
+              "AI_CONSUMPTION_METRICS": "Métricas de consumo de IA",
+              "PARAMETERS": "Parámetros",
+              "CSAT": "Satisfacción CSAT"
+            },
+            "format": {
+              "PDF": "PDF",
+              "CSV": "CSV",
+              "XLSX": "Excel (XLSX)",
+              "JSON": "JSON"
+            },
+            "status": {
+              "APPROVED": "Aprobado",
+              "PENDING_REVIEW": "Pendiente de revisión",
+              "RESOLVED": "Resuelto",
+              "DISABLED": "Deshabilitado"
+            },
+            "language": {
+              "es": "Español",
+              "en": "Inglés",
+              "pt": "Portugués"
+            }
+          },
+          "roles": {
+            "manager": "Gestor",
+            "professor": "Profesor",
+            "professorReadOnly": "Profesor de solo lectura"
+          },
+          "ai": {
+            "enabled": "Activada",
+            "disabled": "Desactivada"
+          },
+          "professorNameMissing": "Docente desconocido"
         },
         "filters": {
+          "course": "Curso",
+          "allCourses": "Todos los cursos",
           "label": "Filtros de la auditoría",
           "searchLabel": "Buscar en la auditoría",
           "searchPlaceholder": "Clave, nombre o responsable, p. ej. PAR-13",
@@ -3498,7 +3720,15 @@
         "entityTypes": {
           "globalParameter": "Parámetro global",
           "parameterDefinition": "Definición de parámetro",
-          "systemSetting": "Configuración del sistema"
+          "systemSetting": "Configuración del sistema",
+          "llmModel": "Modelo de IA",
+          "llmCredential": "Credencial de IA",
+          "alertThreshold": "Umbral de alerta",
+          "alert": "Alerta",
+          "manualAlert": "Alerta manual",
+          "reportExport": "Exportación de reporte",
+          "gitIntegration": "Integración con Git",
+          "courseCohort": "Comisión de curso"
         }
       }
     },
@@ -3824,17 +4054,62 @@
           "loading": "Cargando los modos…",
           "loadError": "No pudimos cargar los modos de las funciones",
           "loadErrorBody": "Los selectores de modo no están disponibles. Reintentá para verlos.",
-          "retry": "Reintentar"
+          "retry": "Reintentar",
+          "readOnly": "No podés cambiar el modo: falta el permiso de edición del catálogo de modelos (llm.catalog.write).",
+          "teacherKeyWarning": {
+            "title": "El asistente del IDE quedará no disponible",
+            "body": "La key del docente no aplica al asistente del IDE. Mientras este modo esté activo, el asistente (tutor socrático, Ask y Agent) responde que no está disponible en todos los cursos de la organización, también en parciales y aunque el alumno use su propia key. Elegí \"Con la IA de la organización\" para que vuelva a funcionar."
+          }
         },
         "byok": {
           "title": "Modelos habilitados para keys de alumnos",
-          "lede": "Marcá, por modelo, para qué función puede usarlo un alumno con su propia key.",
+          "lede": "Marcá, por modelo, para qué función puede usarlo un alumno con su propia key. La key del alumno sale siempre al servidor del proveedor que cargaste vos: el alumno no elige la dirección.",
           "tutor": "Tutor socrático",
           "codeAgent": "Ask/Agent",
           "save": "Guardar modelos",
           "saved": "Modelos guardados",
           "saveFailed": "No pudimos guardar los modelos. Probá de nuevo.",
-          "loadError": "No pudimos cargar los modelos habilitados."
+          "loadError": "No pudimos cargar los modelos habilitados.",
+          "loadErrorBody": "No pudimos leer los modelos de la organización. Reintentá para verlos y marcarlos.",
+          "retry": "Reintentar",
+          "readOnly": "Tu cuenta puede ver estos modelos pero no cambiarlos: falta el permiso de edición del catálogo de modelos (llm.catalog.write). Pedile a un administrador que lo habilite.",
+          "empty": {
+            "title": "Todavía no hay modelos para ofrecer a los alumnos",
+            "body": "Para ofrecer BYOK (que los alumnos usen su propia key) hace falta un modelo de chat habilitado de un proveedor admitido. Cargá la credencial del proveedor y un modelo de chat habilitado en Proveedores LLM y volvé a esta pantalla: el modelo va a aparecer acá para marcarlo como Tutor socrático o Ask/Agent. Mientras no haya ninguno, los docentes no pueden elegir modelos para las keys de alumnos.",
+            "action": "Ir a Proveedores LLM"
+          },
+          "retentionHelp": "La retención dice si el proveedor puede guardar lo que recibe y quién puede verlo. Si no está documentado que no se guarda ni se muestra al dueño de la key, el modelo solo atiende al tutor socrático hasta que lo aceptes para Asistido y Agente.",
+          "saveInvalid": "Algún valor no es válido (retención, modo de prueba o un modelo que ya no está disponible). Actualizá la pantalla y probá de nuevo.",
+          "retention": {
+            "label": "Retención del proveedor",
+            "options": {
+              "FORCED_NO_STORE": "No se guarda (forzado)",
+              "NOT_VISIBLE_TO_OWNER": "Se puede guardar, no visible al dueño",
+              "OWNER_VISIBLE_POSSIBLE": "Se puede guardar y mostrar al dueño",
+              "UNKNOWN": "Desconocida"
+            },
+            "hints": {
+              "FORCED_NO_STORE": "Se pide al proveedor que no guarde lo que recibe.",
+              "NOT_VISIBLE_TO_OWNER": "El proveedor puede guardarlo, pero el dueño de la key no lo ve.",
+              "OWNER_VISIBLE_POSSIBLE": "El proveedor puede guardarlo y mostrarlo a quien administra la cuenta.",
+              "UNKNOWN": "No sabemos cómo lo retiene. Es el valor por defecto fuera de OpenAI."
+            }
+          },
+          "probe": {
+            "label": "Prueba de la key del alumno",
+            "hint": "Cómo se comprueba una key nueva. Usá un chat de un token solo si el proveedor no tiene el listado de modelos.",
+            "options": {
+              "MODELS": "Listar modelos",
+              "CHAT_1_TOKEN": "Chat de 1 token (consume un token de la key)"
+            }
+          },
+          "accept": {
+            "label": "Aceptado para los niveles Asistido y Agente",
+            "text": "Acepto que este modelo reciba el código y las consultas de los alumnos en los niveles Asistido y Agente. El proveedor {{ provider }} no documenta que no guarde ni muestre ese contenido a quien tiene la key.",
+            "by": "Aceptado por {{ who }} el {{ when }}.",
+            "at": "Aceptado el {{ when }}.",
+            "tutorOnly": "Sin esta aceptación, el modelo solo se usa con la key del alumno en el tutor socrático."
+          }
         },
         "limitReached": "(límite de 3 del proveedor)",
         "recommended": "Recomendado",
@@ -4231,7 +4506,9 @@
         "challenges": "Intentos",
         "status": "Estado académico",
         "gamification": "Gamificación",
-        "course": "Curso"
+        "course": "Curso",
+        "passed": "Aprobados",
+        "failed": "Reprobados"
       },
       "notice": {
         "open": "Enviar recordatorio",
@@ -4342,10 +4619,23 @@
       },
       "summary": {
         "label": "Resumen del curso",
-        "students": "Alumnos",
         "approvalRate": "Tasa de aprobación",
         "worsened": "Empeoraron",
-        "improved": "Mejoraron"
+        "improved": "Mejoraron",
+        "helpLabel": "Qué muestra la tarjeta {{ card }}",
+        "riskHelpLabel": "Qué significa cada nivel de riesgo",
+        "chartTitle": "Riesgo de los alumnos",
+        "chartCaption": "Alumnos por nivel de riesgo.",
+        "help": {
+          "students": "Alumnos listados en este panel.",
+          "studentsAggregate": "Alumnos que cuenta el último cálculo de riesgo del curso: {{ counted }}. Este panel lista {{ listed }}.",
+          "RED": "Por defecto: más de 10 días sin actividad o más del 60 % de desafíos reprobados.",
+          "YELLOW": "Por defecto: entre 5 y 10 días sin actividad o entre 40 % y 60 % de desafíos reprobados.",
+          "GREEN": "Alumnos sin señales de riesgo en la última medición.",
+          "approvalRate": "Desafíos aprobados sobre los que el curso ya resolvió.",
+          "worsened": "Alumnos cuyo riesgo subió desde la medición anterior.",
+          "improved": "Alumnos cuyo riesgo bajó desde la medición anterior."
+        }
       },
       "riskNotComputed": "Sin calcular",
       "noActivity": "Sin actividad",
@@ -4391,6 +4681,118 @@
         "badRequestMessage": "El identificador del curso no es válido. Revisalo e intentá de nuevo.",
         "genericTitle": "No se pudo cargar el panel",
         "genericMessage": "Hubo un problema al leer el panel del curso. Podés intentar de nuevo."
+      },
+      "columnHelp": {
+        "challenges": "Veces que el alumno intentó resolver un desafío, haya aprobado o no.",
+        "passed": "Intentos que el alumno aprobó, sobre el total de sus intentos.",
+        "failed": "Intentos que el alumno no aprobó. Cuenta intentos, no desafíos."
+      },
+      "attention": {
+        "title": "Alumnos que necesitan atención",
+        "note": "Los más urgentes primero: riesgo que empeoró, {{ days }} días o más sin actividad, vidas agotadas o muchos desafíos reprobados.",
+        "listLabel": "Alumnos que necesitan atención, del más urgente al menos urgente",
+        "empty": "Ningún alumno necesita atención en este momento.",
+        "moreNote": "Se muestran los {{ shown }} más urgentes de {{ total }}.",
+        "nameInCourse": "{{ name }} · {{ course }}",
+        "moreReasonsOne": "(y 1 motivo más)",
+        "moreReasonsMany": "(y {{ count }} motivos más)",
+        "reasons": {
+          "riskWorsened": "Su riesgo empeoró: pasó de «{{ from }}» a «{{ to }}».",
+          "inactive": "Hace {{ days }} días que no registra actividad.",
+          "neverActive": "Todavía no registró actividad en el curso.",
+          "livesExhausted": "Se quedó sin vidas.",
+          "failureRateSevere": "Reprobó más del 60 % de sus desafíos.",
+          "failureRateHigh": "Reprobó entre el 40 % y el 60 % de sus desafíos.",
+          "highRisk": "Está en riesgo alto."
+        }
+      },
+      "insights": {
+        "title": "Cómo viene el curso",
+        "loading": "Cargando los datos del curso.",
+        "emptyTitle": "Todavía no hay datos de este curso",
+        "emptyBody": "Cuando los alumnos resuelvan desafíos en el período, vas a verlos acá.",
+        "forbiddenTitle": "Sin acceso a estos datos",
+        "forbiddenBody": "Tu cuenta no tiene permiso para ver este bloque. El resto del panel sigue disponible.",
+        "unavailableTitle": "No disponible para este curso",
+        "unavailableBody": "No pudimos calcular este bloque para el curso. El resto del panel sigue disponible.",
+        "errorTitle": "No se pudo cargar este bloque",
+        "errorBody": "Hubo un problema al leer los datos. Podés intentar de nuevo; el resto del panel sigue disponible.",
+        "challenges": {
+          "title": "Desafíos más difíciles del curso",
+          "note": "Por defecto, del más difícil al más fácil, según su tasa de reprobación.",
+          "caption": "Desafíos del curso, por defecto del más difícil al más fácil",
+          "search": "Buscar un desafío",
+          "clearSearch": "Limpiar búsqueda",
+          "noMatchTitle": "Ningún desafío coincide",
+          "noMatchBody": "Probá con otro nombre o limpiá la búsqueda.",
+          "figureHelpLabel": "Qué mide «{{ figure }}» en {{ challenge }}",
+          "noneQualifyTitle": "Ningún desafío se destaca por su dificultad",
+          "noneQualifyBody": "Ningún desafío que hayan intentado al menos {{ count }} alumnos tuvo reprobaciones en el período.",
+          "noun": "desafíos",
+          "view": {
+            "label": "Cómo mostrar los desafíos",
+            "cards": "Tarjetas",
+            "list": "Lista"
+          },
+          "sort": {
+            "label": "Ordenar por",
+            "default": "Más difíciles primero",
+            "nameAsc": "Desafío: de A a Z",
+            "nameDesc": "Desafío: de Z a A",
+            "asc": "{{ column }}: de menor a mayor",
+            "desc": "{{ column }}: de mayor a menor"
+          },
+          "columns": {
+            "challenge": "Desafío",
+            "failureRate": "Reprobación",
+            "approvalRate": "Aprobación",
+            "avgTime": "Tiempo promedio",
+            "students": "Alumnos"
+          },
+          "help": {
+            "failureRate": "Porcentaje de alumnos que agotaron los intentos del desafío sin aprobarlo, sobre los alumnos que ya lo aprobaron o agotaron sus intentos.",
+            "approvalRate": "Porcentaje de alumnos que aprobaron el desafío, sobre los alumnos que ya lo aprobaron o agotaron sus intentos.",
+            "avgTime": "Tiempo promedio de cada intento del desafío.",
+            "students": "Alumnos con al menos un intento en el desafío durante el período."
+          }
+        },
+        "weekly": {
+          "title": "Participación semanal",
+          "note": "Alumnos con al menos un intento en cada semana.",
+          "weekColumn": "Semana",
+          "chartCaption": "Alumnos activos por semana",
+          "participation": {
+            "caption": "Participación en la última semana completa ({{ date }})",
+            "active": "Con actividad",
+            "inactive": "Sin actividad"
+          },
+          "weekOf": "Semana del {{ date }}",
+          "help": {
+            "activeStudents": "Alumnos con al menos un intento en la semana.",
+            "attempts": "Intentos cerrados en la semana, aprobados o no.",
+            "pace": "Desafíos aprobados por alumno activo en la semana."
+          },
+          "chartPartial": "{{ date }} (parcial)",
+          "lastWeekTitle": "Última semana completa",
+          "cards": {
+            "activeStudents": "Alumnos activos",
+            "attempts": "Intentos",
+            "pace": "Ritmo de resolución"
+          },
+          "change": {
+            "up": "+{{ value }} vs. la anterior",
+            "down": "−{{ value }} vs. la anterior",
+            "same": "Igual que la anterior"
+          }
+        },
+        "duration": {
+          "seconds": "{{ seconds }} s",
+          "minutes": "{{ minutes }} min",
+          "minutesSeconds": "{{ minutes }} min {{ seconds }} s",
+          "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+        },
+        "tooLargeTitle": "Demasiados datos para calcular este bloque",
+        "tooLargeBody": "El curso tiene más intentos en el período de los que se pueden leer de una vez. El resto del panel sigue disponible."
       }
     },
     "settings": {

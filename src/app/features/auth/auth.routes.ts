@@ -28,9 +28,7 @@ export const AUTH_ROUTES: Routes = [
     // Login steps share the stage (mascot + spinning card), which stays mounted
     // between them. A pathless parent keeps the public URLs unchanged.
     path: '',
-    loadComponent: withI18n(['auth'], () =>
-      import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
-    ),
+    loadComponent: withI18n([], () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage)),
     children: [
       {
         path: 'login',
@@ -208,9 +206,7 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
     path: 'login',
     title: authTitle('auth.login.title'),
     resolve: { organization: organizationBrandResolver },
-    loadComponent: withI18n(['auth'], () =>
-      import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
-    ),
+    loadComponent: withI18n([], () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage)),
     children: [
       {
         path: '',
@@ -226,9 +222,7 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
     path: 'verify-code',
     title: authTitle('auth.verify.title'),
     resolve: { organization: organizationBrandResolver },
-    loadComponent: withI18n(['auth'], () =>
-      import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
-    ),
+    loadComponent: withI18n([], () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage)),
     children: [
       {
         path: '',
@@ -247,9 +241,7 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
     path: 'forgot-password',
     title: authTitle('auth.passwordReset.title'),
     resolve: { organization: organizationBrandResolver },
-    loadComponent: withI18n(['auth'], () =>
-      import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
-    ),
+    loadComponent: withI18n([], () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage)),
     children: [
       {
         path: '',
@@ -268,9 +260,7 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
     path: 'staff-invitation',
     title: authTitle('auth.staffInvitation.title'),
     resolve: { organization: organizationBrandResolver },
-    loadComponent: withI18n(['auth'], () =>
-      import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
-    ),
+    loadComponent: withI18n([], () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage)),
     children: [
       {
         path: '',

@@ -34,7 +34,6 @@
       "noun": "notificações",
       "tabs": {
         "history": "Histórico",
-        "channels": "Configurações do canal",
         "invitations": "Convites"
       },
       "unreadInDay": "{{ count }} não lidos"
