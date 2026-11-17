@@ -198,7 +198,11 @@
               <p class="cost">
                 {{ 'admin.aiConsumption.credits.course.physicalCost' | t }}:
                 <strong>{{ cost.value }}</strong>
-                @if (!cost.complete) {
+                @if (cost.unpriced) {
+                  <span class="meta">
+                    {{ 'admin.aiConsumption.credits.course.costUnpricedHint' | t }}
+                  </span>
+                } @else if (!cost.complete) {
                   <span class="meta">
                     {{ 'admin.aiConsumption.credits.course.costIncomplete' | t }}
                   </span>
@@ -209,6 +213,10 @@
               <generic-title [level]="3">
                 {{ 'admin.aiConsumption.credits.course.featuresTitle' | t }}
               </generic-title>
+              <!-- This table counts attempts, Funcionalidades counts calls: the figures differ. -->
+              <p class="meta measure-note">
+                {{ 'admin.aiConsumption.credits.course.attemptsNote' | t }}
+              </p>
               <div
                 class="table-wrapper"
                 role="region"

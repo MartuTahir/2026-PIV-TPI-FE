@@ -50,7 +50,7 @@ describe('DomainCostRankingComponent', () => {
   it('lists the functions biggest first, each with its share written out', () => {
     render(SAMPLE_ITEMS);
 
-    expect(rows()).toEqual(['Tutor 60 %', 'Agente 40 %']);
+    expect(rows()).toEqual(['Tutor 60 %', 'Agente del curso 40 %']);
   });
 
   it('draws the donut of the shares', () => {
@@ -122,6 +122,19 @@ describe('DomainCostRankingComponent', () => {
 
     expect(host().querySelector('.source')?.textContent).toContain('Costo registrado');
     expect(host().querySelector('a')?.getAttribute('href')).toBe('/admin/ai-consumption/domains');
+  });
+
+  it('link_withThePeriodOfTheFigures_opensTheTableOnThatPeriod', () => {
+    // GIVEN the ranking of September, a closed month
+    fixture.componentRef.setInput('period', { from: '2026-09-01', to: '2026-09-30' });
+
+    // WHEN
+    render(SAMPLE_ITEMS);
+
+    // THEN the link carries the month instead of landing on the default last week
+    expect(host().querySelector('a')?.getAttribute('href')).toBe(
+      '/admin/ai-consumption/domains?from=2026-09-01&to=2026-09-30',
+    );
   });
 
   it('shows the empty notice when all domain costs are zero', () => {
