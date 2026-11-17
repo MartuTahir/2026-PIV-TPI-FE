@@ -32019,6 +32019,7 @@
       "previewRequestFailed": "No se pudo pedir la prueba del borrador. Volvé a intentar.",
       "previewRejected": "El borrador fue rechazado. Revisá que tenga código, el test privado, tests/grading.yml y tests/refactoring.yml, y las rutas y los límites de los archivos. No se guardó nada.",
       "previewMissingDescriptor": "El borrador necesita el descriptor del proyecto en {{ path }} para probarlo.",
+      "previewMissingRequiredFile": "El borrador necesita el archivo {{ path }} para probarlo.",
       "previewMissingPrivateTest": "El borrador necesita al menos un test privado en {{ path }} para probarlo.",
       "previewUnsafePath": "El archivo {{ path }} no tiene una ruta segura para la prueba del borrador. Revisá su nombre y ubicación.",
       "previewTestPath": "El archivo {{ path }} está dentro de una carpeta tests, que el backend reserva para los tests. Movelo fuera de tests/ antes de probar el borrador.",
