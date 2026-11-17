@@ -11,12 +11,32 @@ import {
   NotebookLabel,
   NotebookNote,
   NotebookNoteRequest,
+  NotebookProfile,
+  NotebookProfileInput,
   NotebookSource,
   NotebookSources,
 } from './notebook.models';
 
 /** The page tells every failure itself, so no call raises the global toast. */
 const QUIET = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
+
+/** A random hex id of `bytes` bytes. */
+function randomHex(bytes: number): string {
+  const values = crypto.getRandomValues(new Uint8Array(bytes));
+  return Array.from(values, value => value.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Correlation headers the notebook contract asks for on every call: a fresh W3C `traceparent`
+ * (version 00, sampled) and an `X-Request-Id`, merged with the call's own headers.
+ */
+export function notebookTraceHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return {
+    traceparent: `00-${randomHex(16)}-${randomHex(8)}-01`,
+    'X-Request-Id': crypto.randomUUID(),
+    ...extra,
+  };
+}
 
 const notebookPath = (cohortId: string): string =>
   `/llm/courses/${encodeURIComponent(cohortId)}/agent/notebook`;
@@ -59,7 +79,9 @@ export class NotebookService {
   info(cohortId: () => string | undefined): HttpResourceRef<NotebookInfo | undefined> {
     return this.http.resource<NotebookInfo>(() => {
       const id = cohortId();
-      return id ? { url: notebookPath(id), context: QUIET() } : undefined;
+      return id
+        ? { url: notebookPath(id), context: QUIET(), headers: notebookTraceHeaders() }
+        : undefined;
     });
   }
 
@@ -67,7 +89,9 @@ export class NotebookService {
   sources(cohortId: () => string | undefined): HttpResourceRef<NotebookSources | undefined> {
     return this.http.resource<NotebookSources>(() => {
       const id = cohortId();
-      return id ? { url: `${notebookPath(id)}/sources`, context: QUIET() } : undefined;
+      return id
+        ? { url: `${notebookPath(id)}/sources`, context: QUIET(), headers: notebookTraceHeaders() }
+        : undefined;
     });
   }
 
@@ -98,13 +122,16 @@ export class NotebookService {
     return this.http.post<AgentChatTurn, NotebookQuestion>(
       `${notebookPath(cohortId)}/messages`,
       { text, ...options },
-      { context: QUIET(), headers: { 'Idempotency-Key': idempotencyKey } },
+      { context: QUIET(), headers: notebookTraceHeaders({ 'Idempotency-Key': idempotencyKey }) },
     );
   }
 
   /** The state of one own source. */
   source(cohortId: string, sourceId: string): Observable<NotebookSource> {
-    return this.http.get<NotebookSource>(sourcePath(cohortId, sourceId), { context: QUIET() });
+    return this.http.get<NotebookSource>(sourcePath(cohortId, sourceId), {
+      context: QUIET(),
+      headers: notebookTraceHeaders(),
+    });
   }
 
   /** Adds a file as an own source. The same key on a retry returns the same source. */
@@ -116,7 +143,7 @@ export class NotebookService {
       body,
       {
         context: QUIET(),
-        headers: { 'Idempotency-Key': idempotencyKey },
+        headers: notebookTraceHeaders({ 'Idempotency-Key': idempotencyKey }),
       },
     );
   }
@@ -126,7 +153,7 @@ export class NotebookService {
     return this.http.post<NotebookSource, { url: string }>(
       `${notebookPath(cohortId)}/sources/links`,
       { url: url.trim() },
-      { context: QUIET(), headers: { 'Idempotency-Key': idempotencyKey } },
+      { context: QUIET(), headers: notebookTraceHeaders({ 'Idempotency-Key': idempotencyKey }) },
     );
   }
 
@@ -135,7 +162,7 @@ export class NotebookService {
     return this.http.post<NotebookSource, NotebookNoteRequest>(
       `${notebookPath(cohortId)}/sources/notes`,
       note,
-      { context: QUIET() },
+      { context: QUIET(), headers: notebookTraceHeaders() },
     );
   }
 
@@ -143,7 +170,7 @@ export class NotebookService {
   note(cohortId: string, sourceId: string): Observable<NotebookNote> {
     return this.http.get<NotebookNote>(
       `${notebookPath(cohortId)}/sources/notes/${encodeURIComponent(sourceId)}`,
-      { context: QUIET() },
+      { context: QUIET(), headers: notebookTraceHeaders() },
     );
   }
 
@@ -156,7 +183,7 @@ export class NotebookService {
     return this.http.put<NotebookSource, NotebookNoteRequest>(
       `${notebookPath(cohortId)}/sources/notes/${encodeURIComponent(sourceId)}`,
       note,
-      { context: QUIET() },
+      { context: QUIET(), headers: notebookTraceHeaders() },
     );
   }
 
@@ -169,7 +196,7 @@ export class NotebookService {
     return this.http.patch<NotebookSource, NotebookSourceChanges>(
       sourcePath(cohortId, sourceId),
       changes,
-      { context: QUIET() },
+      { context: QUIET(), headers: notebookTraceHeaders() },
     );
   }
 
@@ -178,13 +205,16 @@ export class NotebookService {
     return this.http.post<NotebookSource, Record<string, never>>(
       `${sourcePath(cohortId, sourceId)}/retry`,
       {},
-      { context: QUIET() },
+      { context: QUIET(), headers: notebookTraceHeaders() },
     );
   }
 
   /** Deletes an own source with everything read from it. */
   remove(cohortId: string, sourceId: string): Observable<void> {
-    return this.http.delete<void>(sourcePath(cohortId, sourceId), { context: QUIET() });
+    return this.http.delete<void>(sourcePath(cohortId, sourceId), {
+      context: QUIET(),
+      headers: notebookTraceHeaders(),
+    });
   }
 
   /** Creates a label. */
@@ -192,7 +222,7 @@ export class NotebookService {
     return this.http.post<NotebookLabel, { name: string; color: string | null }>(
       `${notebookPath(cohortId)}/labels`,
       { name: name.trim(), color },
-      { context: QUIET() },
+      { context: QUIET(), headers: notebookTraceHeaders() },
     );
   }
 
@@ -205,7 +235,7 @@ export class NotebookService {
     return this.http.patch<NotebookLabel, NotebookLabelChanges>(
       `${notebookPath(cohortId)}/labels/${encodeURIComponent(labelId)}`,
       changes,
-      { context: QUIET() },
+      { context: QUIET(), headers: notebookTraceHeaders() },
     );
   }
 
@@ -213,9 +243,7 @@ export class NotebookService {
   removeLabel(cohortId: string, labelId: string): Observable<void> {
     return this.http.delete<void>(
       `${notebookPath(cohortId)}/labels/${encodeURIComponent(labelId)}`,
-      {
-        context: QUIET(),
-      },
+      { context: QUIET(), headers: notebookTraceHeaders() },
     );
   }
 
@@ -225,7 +253,13 @@ export class NotebookService {
   ): HttpResourceRef<readonly NotebookConversation[] | undefined> {
     return this.http.resource<readonly NotebookConversation[]>(() => {
       const id = cohortId();
-      return id ? { url: `${notebookPath(id)}/conversations`, context: QUIET() } : undefined;
+      return id
+        ? {
+            url: `${notebookPath(id)}/conversations`,
+            context: QUIET(),
+            headers: notebookTraceHeaders(),
+          }
+        : undefined;
     });
   }
 
@@ -234,7 +268,7 @@ export class NotebookService {
     return this.http.post<NotebookConversation, { title: string }>(
       `${notebookPath(cohortId)}/conversations`,
       { title: title.trim() },
-      { context: QUIET() },
+      { context: QUIET(), headers: notebookTraceHeaders() },
     );
   }
 
@@ -247,7 +281,7 @@ export class NotebookService {
     return this.http.patch<NotebookConversation, { title: string }>(
       `${notebookPath(cohortId)}/conversations/${encodeURIComponent(conversationId)}`,
       { title: title.trim() },
-      { context: QUIET() },
+      { context: QUIET(), headers: notebookTraceHeaders() },
     );
   }
 
@@ -255,7 +289,80 @@ export class NotebookService {
   removeConversation(cohortId: string, conversationId: string): Observable<void> {
     return this.http.delete<void>(
       `${notebookPath(cohortId)}/conversations/${encodeURIComponent(conversationId)}`,
-      { context: QUIET() },
+      { context: QUIET(), headers: notebookTraceHeaders() },
     );
   }
+
+  /**
+   * Cancels a question still being answered, by the Idempotency-Key it was sent with. 204 also
+   * when it was already cancelled; 409 `LLM_NOTEBOOK_TURN_ALREADY_COMPLETED` when it finished.
+   */
+  cancelQuestion(cohortId: string, idempotencyKey: string): Observable<void> {
+    return this.http.post<void, Record<string, never>>(
+      `${notebookPath(cohortId)}/questions/${encodeURIComponent(idempotencyKey)}/cancel`,
+      {},
+      { context: QUIET(), headers: notebookTraceHeaders() },
+    );
+  }
+
+  /** Deletes the messages of a conversation; without one, the default (shared with the bubble). */
+  clearChat(cohortId: string, conversationId?: string): Observable<void> {
+    return this.http.delete<void>(`${notebookPath(cohortId)}/messages`, {
+      params: conversationId ? { conversation_id: conversationId } : undefined,
+      context: QUIET(),
+      headers: notebookTraceHeaders(),
+    });
+  }
+
+  /** Saves a summary of the agent (`kind: summary`) as an own markdown note. */
+  saveSummaryAsNote(cohortId: string, messageId: string): Observable<NotebookSource> {
+    return this.http.post<NotebookSource, Record<string, never>>(
+      `${notebookPath(cohortId)}/messages/${encodeURIComponent(messageId)}/save-as-note`,
+      {},
+      { context: QUIET(), headers: notebookTraceHeaders() },
+    );
+  }
+
+  /** The tutor profile in force: of the conversation, else the default, else the system's. */
+  profile(
+    cohortId: () => string | undefined,
+    conversationId: () => string | undefined = () => undefined,
+  ): HttpResourceRef<NotebookProfile | undefined> {
+    return this.http.resource<NotebookProfile>(() => {
+      const id = cohortId();
+      return id
+        ? {
+            url: profilePath(id, conversationId()),
+            context: QUIET(),
+            headers: notebookTraceHeaders(),
+          }
+        : undefined;
+    });
+  }
+
+  /** Saves the profile of the conversation, or the default one without a conversation. */
+  saveProfile(
+    cohortId: string,
+    profile: NotebookProfileInput,
+    conversationId?: string,
+  ): Observable<NotebookProfile> {
+    return this.http.put<NotebookProfile, NotebookProfileInput>(
+      profilePath(cohortId, conversationId),
+      profile,
+      { context: QUIET(), headers: notebookTraceHeaders() },
+    );
+  }
+
+  /** Makes the conversation inherit the default again, or the default go back to the system's. */
+  resetProfile(cohortId: string, conversationId?: string): Observable<void> {
+    return this.http.delete<void>(profilePath(cohortId, conversationId), {
+      context: QUIET(),
+      headers: notebookTraceHeaders(),
+    });
+  }
 }
+
+const profilePath = (cohortId: string, conversationId?: string): string =>
+  conversationId
+    ? `${notebookPath(cohortId)}/conversations/${encodeURIComponent(conversationId)}/profile`
+    : `${notebookPath(cohortId)}/profile`;

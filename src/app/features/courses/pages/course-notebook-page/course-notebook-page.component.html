@@ -89,6 +89,7 @@
         [historyOpen]="historyOpen()"
         [conversationBusy]="conversationBusy()"
         [conversationFailed]="conversationFailed()"
+        [savedSummaries]="savedSummaries()"
         [draft]="state.draft()"
         (draftChange)="state.setDraft($event)"
         (send)="send()"
@@ -98,6 +99,10 @@
         (newConversation)="newConversation()"
         (renameConversation)="openRename()"
         (deleteConversation)="askDeleteConversation()"
+        (cancelQuestion)="cancelQuestion()"
+        (clearChat)="clearOpen.set(true)"
+        (saveSummary)="saveSummary($event)"
+        (openProfile)="openProfile()"
       />
     </div>
   </div>
@@ -117,6 +122,38 @@
       (pick)="pickFromHistory($event)"
       (request)="onHistoryRequest($event)"
     />
+  </generic-drawer>
+
+  <generic-drawer
+    side="right"
+    size="md"
+    [open]="profileOpen()"
+    (openChange)="profileOpen.set($event)"
+    [title]="'courses.notebook.profile.title' | t"
+    [closeLabel]="'courses.notebook.profile.close' | t"
+  >
+    @if (profileRef.value(); as profile) {
+      <app-notebook-profile-form
+        [profile]="profile"
+        [inConversation]="conversationId() !== ''"
+        [saving]="profileBusy()"
+        [error]="profileError()"
+        [optionLabel]="optionLabel"
+        (save)="saveProfile($event)"
+        (resetProfile)="resetProfile()"
+      />
+    } @else if (profileRef.error()) {
+      <generic-callout tone="danger" density="compact" [live]="true">
+        {{ 'courses.notebook.profile.loadError' | t }}
+        <generic-button action variant="secondary" size="sm" (click)="profileRef.reload()">
+          {{ 'courses.notebook.reload' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else {
+      <generic-callout tone="info" density="compact">
+        {{ 'courses.notebook.profile.loading' | t }}
+      </generic-callout>
+    }
   </generic-drawer>
 
   <app-notebook-add-source-modal
@@ -205,5 +242,20 @@
     [confirmLabel]="'courses.notebook.confirm.confirm' | t"
     [cancelLabel]="'courses.notebook.confirm.cancel' | t"
     (confirmed)="confirmDeleteConversation()"
+  />
+
+  <generic-confirm-modal
+    destructive
+    [(open)]="clearOpen"
+    [title]="'courses.notebook.confirm.clearTitle' | t"
+    [message]="
+      (conversationId()
+        ? 'courses.notebook.confirm.clearMessage'
+        : 'courses.notebook.confirm.clearDefaultMessage'
+      ) | t
+    "
+    [confirmLabel]="'courses.notebook.confirm.clearConfirm' | t"
+    [cancelLabel]="'courses.notebook.confirm.cancel' | t"
+    (confirmed)="confirmClearChat()"
   />
 }

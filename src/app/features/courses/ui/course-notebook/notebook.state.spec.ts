@@ -262,4 +262,33 @@ describe('notebook failures', () => {
     expect(notebookAddFailure(error(409, 'LLM_AGENT_CHAT_UNAVAILABLE'))).toBe('unavailable');
     expect(notebookAddFailure(error(0))).toBe('failed');
   });
+
+  it('cancels a question already sent: drops its key and keeps the text', () => {
+    const state = new NotebookState(() => 'key-1');
+    state.loadSources(
+      [
+        { id: 'd1', name: 'U1', origin: 'course', kind: 'file', state: 'ready', labels: [] },
+      ] as never,
+      [],
+    );
+    state.remaining.set(3);
+    state.setDraft('¿Qué es una clase?');
+    const pending = state.begin();
+
+    expect(state.cancel()).toEqual(pending);
+    expect(state.sending()).toBe(false);
+    expect(state.pending()).toBeNull();
+    expect(state.failure()).toBe('cancelled');
+    expect(state.draft()).toBe('¿Qué es una clase?');
+    // Nothing to cancel once it is over.
+    expect(state.cancel()).toBeNull();
+  });
+
+  it('tells a reused cancelled key apart', () => {
+    expect(
+      notebookFailure(
+        new HttpErrorResponse({ status: 409, error: { code: 'LLM_NOTEBOOK_TURN_CANCELLED' } }),
+      ),
+    ).toBe('cancelled');
+  });
 });

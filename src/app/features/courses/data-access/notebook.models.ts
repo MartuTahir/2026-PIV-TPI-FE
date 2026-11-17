@@ -132,3 +132,39 @@ export interface NotebookNote {
   readonly labels: readonly string[];
   readonly failure: NotebookSourceFailure | null;
 }
+
+export type NotebookTone = 'friendly' | 'formal' | 'encouraging' | 'direct';
+export type NotebookTeachingStyle = 'step_by_step' | 'examples' | 'analogies' | 'socratic';
+export type NotebookDepth = 'basic' | 'intermediate' | 'advanced';
+export type NotebookAnswerLength = 'brief' | 'normal';
+
+/** Body of `PUT .../profile`: how the student wants the agent to explain. A missing option takes its default. */
+export interface NotebookProfileInput {
+  readonly displayName?: string;
+  readonly tone?: NotebookTone;
+  readonly teachingStyle?: NotebookTeachingStyle;
+  readonly depth?: NotebookDepth;
+  readonly answerLength?: NotebookAnswerLength;
+  readonly instructions?: string;
+  /** Only for the profile of a conversation: also save it as the student's default. */
+  readonly saveAsDefault?: boolean;
+}
+
+/** `GET .../profile`: the tutor profile in force, with the catalog to build its form (4.95.0). */
+export interface NotebookProfile {
+  readonly displayName?: string | null;
+  readonly tone: NotebookTone;
+  readonly teachingStyle: NotebookTeachingStyle;
+  readonly depth: NotebookDepth;
+  readonly answerLength: NotebookAnswerLength;
+  readonly instructions?: string | null;
+  /** Where the profile in force comes from. */
+  readonly source: 'conversation' | 'default' | 'system';
+  readonly options: {
+    readonly tone: readonly NotebookTone[];
+    readonly teachingStyle: readonly NotebookTeachingStyle[];
+    readonly depth: readonly NotebookDepth[];
+    readonly answerLength: readonly NotebookAnswerLength[];
+  };
+  readonly limits: { readonly maxNameChars: number; readonly maxInstructionsChars: number };
+}
