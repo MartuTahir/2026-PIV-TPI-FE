@@ -1,7 +1,7 @@
 # Auto-grading profile minimum limits
 
-Objective: on the "Ejecución y límites" screen, the professor cannot choose or type a memory or timeout below the selected profile's minimum, and sees why. Branch `feat/auto-grading-profile-minimums` off `origin/develop` (c352077352).
-Delivery: one PR, `ask-on-risk`. Test runner: Vitest (`npx ng test --no-watch --include <spec>`), strict TDD (RED before GREEN). Depends on tpi-sandbox `feat/profile-minimum-limits`, which adds `limits.min_memory_mb` and `limits.min_timeout_sec` to the profile response.
+Objective: on the "Ejecución y límites" screen, the professor cannot choose or type a memory or timeout below the selected profile's minimum, and sees why. Branch `feature/auto-grading-profile-minimums` (renamed from `feat/`, L4) off `origin/develop` (c352077352).
+Delivery: one PR, `ask-on-risk`. Test runner: Vitest (`npx ng test --no-watch --include <spec>`), strict TDD (RED before GREEN). Depends on tpi-sandbox `feature/profile-minimum-limits` (merged in #775), which adds `limits.min_memory_mb` and `limits.min_timeout_sec` to the profile response.
 
 ## Specs
 
@@ -19,12 +19,15 @@ Delivery: one PR, `ask-on-risk`. Test runner: Vitest (`npx ng test --no-watch --
 
 - S5 (no profile-change note). "no un aviso gigante abajo que me diga cambiaste el perfil a node 22": changing the profile shows no note in "Perfil y límites"; the min/max hints and the field errors guide the professor. Removes the `profileNote` callout that was already on develop.
 
+- S6 (review). "Marcá esa normalización como cambio pendiente o conservá como baseline el YAML recibido, y agrega una prueba de página que confirme que se puede guardar el valor ajustado.": when the load raises a saved limit to the minimum, the page has a pending change (save bar ready, leaving asks) until that value is saved.
+
 ## Tasks
 
 | ID  | Specs | Route                      | Status | Evidence                                                                                                                                                     |
 | --- | ----- | -------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | T1  | S1-S4 | delegated (writer, Sonnet) | done   | e85805ef9d; RED: models/store/form specs failed to compile (no `minTimeoutSec`/`timeoutMin`), GREEN: auto-grading 814 tests, practical-challenges 5709 tests |
 | T2  | S5    | inline                     | done   | RED: page spec `shows no note when the profile changes` failed (info callout present); GREEN: auto-grading 42 files / 820 tests, `npm run lint:all` exit 0   |
+| T3  | S6    | inline                     | done   | RED: page spec `has a pending change when the load raised a saved limit` failed (`isDirty` false); GREEN: auto-grading suite, `npm run lint:all` exit 0      |
 
 ## Log
 
@@ -40,3 +43,4 @@ Delivery: one PR, `ask-on-risk`. Test runner: Vitest (`npx ng test --no-watch --
   - 6: the "Otro" inputs are described by the min/max hint id, plus the error id when shown (WCAG 3.3.2); tested.
 - L5 (2026-11-16, user, verbatim): "Me gustaría que el botón de aplicar cuando estoy poniendo ya sea un límite de memoria o un límite de tiempo inferior al que está establecido, que no me deje aplicar directamente, no que me deje aplicar y aplique otro cambio o otro valor. Quiero que me bloquee el botón de aplicar. Después, no sé qué tanto me gusta este aviso que incluiste cuando cambias de perfil. [...] no un aviso gigante abajo que me diga cambiaste el perfil a node 22." Then: "1-Publica la issue en el kit 2-Si sacalo a la bosta".
 - L6: "Aplicar" is the save button of the kit `generic-edit-view` (0.20.0), disabled only by `!dirty()`; `dirty` also drives the discard confirmation, so it cannot block saving without dropping that confirmation. Requested `saveDisabled` in https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues/535; blocking the button waits for that release (ui-kit#535). S5 done in T2.
+- L7 (2026-11-17, review https://github.com/2026-P4-FE/2026-PIV-TPI-FE/pull/2786, verbatim from the changes request): "Solicito corregir el estado de cambios cuando al cargar una configuración guardada se elevan límites por debajo del mínimo. El aviso indica «revisá y guardá de nuevo», pero `savedYaml` se captura después de la normalización y `isDirty()` queda falso". Fix: the page records `limitsRaisedOnLoad` when it captures the baseline and counts it as a pending change until a save succeeds or another challenge loads; the baseline stays the compiled YAML. The notice stays inside the limits editor (not added to the collapsed summary, given L5 against extra callouts). Header branch names updated.
