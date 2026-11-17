@@ -118,6 +118,8 @@ interface RowView {
   readonly experienceSuppressed: boolean;
   readonly description: string | null;
   readonly scoringGuidance: string | null;
+  readonly strengths: readonly string[];
+  readonly improvements: readonly string[];
   readonly feedbackLanguageNote: string | null;
   readonly lines: readonly LineView[];
   /** Components of the run, when the correction graded it in parts. */
@@ -399,6 +401,8 @@ export class ResultBreakdownComponent {
       experienceSuppressed,
       description: nonBlank(description),
       scoringGuidance: nonBlank(row.scoringGuidance),
+      strengths: row.strengths ?? [],
+      improvements: row.improvements ?? [],
       feedbackLanguageNote: row.feedback
         ? feedbackLanguageNote(this.i18n, row.feedbackLanguage)
         : null,
@@ -411,6 +415,7 @@ export class ResultBreakdownComponent {
   }
 
   private stateText(state: BreakdownRowState): string {
+    if (state === 'aiPending') return this.i18n.t('practicalReview.criterion.aiPending');
     return this.t(`state.${state}`);
   }
 

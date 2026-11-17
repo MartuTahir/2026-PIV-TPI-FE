@@ -1190,7 +1190,10 @@
       "short_functions": "Short and simple functions",
       "single_responsibility": "Single responsibility",
       "student_tests": "Tests written by the student",
-      "text_count": "Text count in the project"
+      "text_count": "Text count in the project",
+      "aiPending": "The AI is still grading this criterion",
+      "strengths": "What is going well",
+      "improvements": "What to improve"
     },
     "dimensionState": {
       "PENDING_SANDBOX": "Waiting for execution",
@@ -1906,6 +1909,10 @@
         "HIT_LIMITS": "You ran into the assistant limits {{ count }} times. Check what this exercise allows to get more out of it.",
         "NO_AI_USED": "You did not use the assistant in this attempt."
       }
+    },
+    "provisional": {
+      "badge": "Provisional grade",
+      "body": "The AI part is still being graded; the grade updates by itself."
     }
   },
   "challengeForm": {

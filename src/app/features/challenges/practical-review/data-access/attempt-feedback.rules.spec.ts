@@ -1266,3 +1266,108 @@ describe('correctionErrorOf', () => {
     expect(correctionErrorOf(undefined)).toBeUndefined();
   });
 });
+
+describe('resultBreakdown with a provisional grade', () => {
+  const criteria = [
+    { criterionId: 'correctness', score: 100, weight: 60, source: 'DETERMINISTIC' },
+  ];
+  const plan = (
+    patch: Partial<NonNullable<Correction['gradingPlan']>> = {},
+  ): NonNullable<Correction['gradingPlan']> => ({
+    provisional: true,
+    items: [
+      { itemId: 'correctness', source: 'DETERMINISTIC' },
+      {
+        itemId: 'design',
+        source: 'NON_DETERMINISTIC',
+        label: 'Design',
+        weight: 40,
+        effectiveWeight: 40,
+        aiPending: true,
+        nextAttemptAt: '2026-11-17T15:00:00Z',
+      },
+    ],
+    ...patch,
+  });
+
+  it('adds the AI criterion from Practical when the Motor result lacks it', () => {
+    const view = resultBreakdown(correction(), result({ criteria }), [], null, plan());
+    const pending = view?.rows.find(row => row.id === 'design');
+
+    expect(view?.provisional).toBe(true);
+    expect(pending).toMatchObject({
+      label: 'Design',
+      grader: 'ai',
+      state: 'aiPending',
+      score: null,
+      weight: 40,
+      nextAttemptAt: '2026-11-17T15:00:00Z',
+    });
+  });
+
+  it('shows the rectified AI criterion as graded once the plan carries its score', () => {
+    const rectified = plan({
+      provisional: false,
+      items: [
+        { itemId: 'correctness', source: 'DETERMINISTIC' },
+        { itemId: 'design', source: 'NON_DETERMINISTIC', score: 72, aiPending: false },
+      ],
+    });
+    const view = resultBreakdown(correction(), result({ criteria }), [], null, rectified);
+
+    expect(view?.provisional).toBe(false);
+    expect(view?.rows.find(row => row.id === 'design')).toMatchObject({
+      state: 'graded',
+      score: 72,
+      nextAttemptAt: null,
+    });
+  });
+
+  it('marks a criterion Motor carries without score as pending when the plan says so', () => {
+    const view = resultBreakdown(
+      correction(),
+      result({ criteria: [...criteria, { criterionId: 'design', source: 'NON_DETERMINISTIC' }] }),
+      [],
+      null,
+      plan(),
+    );
+
+    expect(view?.rows.filter(row => row.id === 'design')).toHaveLength(1);
+    expect(view?.rows.find(row => row.id === 'design')?.state).toBe('aiPending');
+  });
+
+  it('is not provisional without a plan', () => {
+    const view = resultBreakdown(correction(), result({ criteria }));
+
+    expect(view?.provisional).toBe(false);
+    expect(view?.rows.some(row => row.state === 'aiPending')).toBe(false);
+  });
+
+  it('reads one or two strengths and improvements of a criterion from the publication', () => {
+    const view = resultBreakdown(
+      correction(),
+      result({
+        criteria: [{ criterionId: 'design', source: 'NON_DETERMINISTIC', score: 70 }],
+      }),
+      [],
+      {
+        feedbackId: 'f1',
+        content: {
+          summary: null,
+          criteria: [
+            {
+              criterionId: 'design',
+              feedback: 'Good structure.',
+              strengths: ['Clear names', '  '],
+              improvements: ['Extract the inner loop'],
+            },
+          ],
+          comments: [],
+        },
+      },
+    );
+
+    expect(view?.rows[0].strengths).toEqual(['Clear names']);
+    expect(view?.rows[0].improvements).toEqual(['Extract the inner loop']);
+  });
+});

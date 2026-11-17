@@ -1596,6 +1596,34 @@ describe('PracticalReviewPageComponent', () => {
     expect(text()).not.toContain('practicalReview.technical.evaluatedAt');
   });
 
+  it('shows the provisional badge while an AI item is pending', async () => {
+    await openReady(
+      [],
+      review(
+        { criteria: [{ criterion_id: 'design', label: 'Design', score: 80 }] },
+        {
+          correction: {
+            ...correction(),
+            grading_plan: {
+              provisional: true,
+              items: [
+                { item_id: 'design', source: 'DETERMINISTIC' },
+                { item_id: 'quality', source: 'NON_DETERMINISTIC', ai_pending: true },
+              ],
+            },
+          },
+        },
+      ),
+    );
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+
+    expect(fixture.componentInstance.breakdown()?.provisional).toBe(true);
+    expect(text()).toContain('practicalReview.provisional.badge');
+  });
+
   it('keeps the legacy text of the correction out of the student view', async () => {
     await openReady(
       [],

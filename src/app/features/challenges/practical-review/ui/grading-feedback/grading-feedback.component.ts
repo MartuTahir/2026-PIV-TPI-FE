@@ -209,6 +209,30 @@ interface ServerCopy {
                       <p class="muted language-note">{{ langNote }}</p>
                     }
                   </dd>
+                  @if (row.strengths.length > 0) {
+                    <dd class="criterion-section criterion-strengths">
+                      <span class="criterion-section-title">
+                        {{ 'practicalReview.criterion.strengths' | t }}
+                      </span>
+                      <ul class="criterion-points">
+                        @for (point of row.strengths; track $index) {
+                          <li class="preserve">{{ point }}</li>
+                        }
+                      </ul>
+                    </dd>
+                  }
+                  @if (row.improvements.length > 0) {
+                    <dd class="criterion-section criterion-improvements">
+                      <span class="criterion-section-title">
+                        {{ 'practicalReview.criterion.improvements' | t }}
+                      </span>
+                      <ul class="criterion-points">
+                        @for (point of row.improvements; track $index) {
+                          <li class="preserve">{{ point }}</li>
+                        }
+                      </ul>
+                    </dd>
+                  }
                   @if (row.scoringGuidance; as guidance) {
                     <dd class="criterion-section">
                       <span class="criterion-section-title">
@@ -503,6 +527,8 @@ export class GradingFeedbackComponent {
       description: this.descriptionOf(criterion.criterionId),
       feedback: criterion.feedback,
       scoringGuidance: nonBlank(criterion.scoringGuidance),
+      strengths: (criterion.strengths ?? []).filter(point => point.trim() !== ''),
+      improvements: (criterion.improvements ?? []).filter(point => point.trim() !== ''),
       languageNote: langNote,
     }));
   });

@@ -106,6 +106,8 @@ export interface GradingFeedbackWorkingCopy {
     criterionId: string;
     feedback: string;
     scoringGuidance?: string | null;
+    strengths?: readonly string[] | null;
+    improvements?: readonly string[] | null;
   }[];
   readonly comments: readonly GradingFeedbackComment[];
 }

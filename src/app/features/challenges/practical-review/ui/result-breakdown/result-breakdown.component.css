@@ -471,6 +471,11 @@
   min-width: 0;
 }
 
+.points {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
 .guidance-text {
   max-width: 78ch;
   margin: 0;

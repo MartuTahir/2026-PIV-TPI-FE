@@ -173,6 +173,10 @@ export interface GradingPlanItemResult {
   score?: number | string | null;
   exactContribution?: number | string | null;
   contribution?: number | string | null;
+  /** The AI has not graded this item yet and a background retry is scheduled. */
+  aiPending?: boolean | null;
+  /** When the next background AI attempt runs; null once the retries are exhausted. */
+  nextAttemptAt?: string | null;
 }
 
 /** Global breakdown of a correction graded with a grading plan. */
@@ -187,6 +191,8 @@ export interface GradingPlanResult {
   /** Whether a grade equal to the threshold passes. */
   thresholdInclusive?: boolean | null;
   failedMinimumItemIds?: string[] | null;
+  /** The grade is provisional: it was published without the AI criteria still pending. */
+  provisional?: boolean | null;
   items?: GradingPlanItemResult[] | null;
 }
 

@@ -333,6 +333,15 @@
           }
           <div class="summary-heading-copy">
             <h3 class="summary-eyebrow">{{ 'attemptResult.result' | t }}</h3>
+            @if (breakdown()?.provisional) {
+              <generic-badge
+                tone="gold"
+                size="sm"
+                [explanation]="'practicalReview.provisional.body' | t"
+              >
+                {{ 'practicalReview.provisional.badge' | t }}
+              </generic-badge>
+            }
             @if (current()?.verdict === 'PASSED' || current()?.verdict === 'FAILED') {
               <p class="summary-verdict">
                 {{

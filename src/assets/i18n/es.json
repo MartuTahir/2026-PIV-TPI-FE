@@ -1190,7 +1190,10 @@
       "short_functions": "Funciones cortas y simples",
       "single_responsibility": "Responsabilidad única",
       "student_tests": "Pruebas escritas por el alumno",
-      "text_count": "Conteo de texto en el proyecto"
+      "text_count": "Conteo de texto en el proyecto",
+      "aiPending": "La IA todavía está corrigiendo este criterio",
+      "strengths": "Lo que está bien",
+      "improvements": "Qué mejorar"
     },
     "dimensionState": {
       "PENDING_SANDBOX": "Pendiente de ejecución",
@@ -1906,6 +1909,10 @@
         "HIT_LIMITS": "Tropezaste {{ count }} veces con los límites del asistente. Revisá qué permite este ejercicio para sacarle más provecho.",
         "NO_AI_USED": "No usaste el asistente en este intento."
       }
+    },
+    "provisional": {
+      "badge": "Nota provisoria",
+      "body": "La parte de IA se está corrigiendo; la nota se actualiza sola."
     }
   },
   "challengeForm": {
