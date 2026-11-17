@@ -11338,7 +11338,7 @@
         "noKeyNote": "The correct answer is not shown for now.",
         "correctionHidden": "Your professor did not enable the correction of this challenge.",
         "aiAssisted": "Graded with the help of AI and confirmed by your teacher",
-        "feedback": "Your teacher's feedback",
+        "feedback": "Why you got this grade",
         "outcome": {
           "correct": "Correct",
           "partial": "Partially correct",
@@ -40344,7 +40344,7 @@
     "points": "{{ obtained }} of {{ possible }}",
     "pointsPending": "No points out of {{ possible }}",
     "noCorrection": "There is no correction to change on this question.",
-    "feedback": "Feedback to the student",
+    "feedback": "Justification for the student",
     "pointsLabel": "Assigned score",
     "preview": {
       "title": "Grade preview",
@@ -40418,7 +40418,8 @@
     },
     "questionGrade": "Question grade",
     "attemptTotal": "Total grade of the attempt",
-    "useAiJustification": "Use the AI justification"
+    "useAiJustification": "Use the AI justification",
+    "feedbackHint": "The student sees it next to the grade. It is saved with the score."
   },
   "challengeRetest": {
     "routeTitle": "Retest attempts",

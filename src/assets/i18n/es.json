@@ -11338,7 +11338,7 @@
         "noKeyNote": "Por ahora no se muestra la respuesta correcta.",
         "correctionHidden": "El profesor no habilitó la corrección de este desafío.",
         "aiAssisted": "Corregida con ayuda de IA y confirmada por tu docente",
-        "feedback": "Devolución de tu docente",
+        "feedback": "Justificación de tu nota",
         "outcome": {
           "correct": "Correcta",
           "partial": "Parcialmente correcta",
@@ -40344,7 +40344,7 @@
     "points": "{{ obtained }} de {{ possible }}",
     "pointsPending": "Sin puntaje de {{ possible }}",
     "noCorrection": "No hay una corrección para cambiar en esta pregunta.",
-    "feedback": "Devolución al alumno",
+    "feedback": "Justificación para el alumno",
     "pointsLabel": "Puntaje asignado",
     "preview": {
       "title": "Vista previa de la nota",
@@ -40418,7 +40418,8 @@
     },
     "questionGrade": "Calificación de la pregunta",
     "attemptTotal": "Nota total del intento",
-    "useAiJustification": "Usar la justificación de la IA"
+    "useAiJustification": "Usar la justificación de la IA",
+    "feedbackHint": "El alumno la ve junto a su nota. Se guarda con el puntaje."
   },
   "challengeRetest": {
     "routeTitle": "Reevaluar intentos",

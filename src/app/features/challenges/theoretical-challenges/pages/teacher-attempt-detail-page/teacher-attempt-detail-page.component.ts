@@ -95,6 +95,7 @@ interface QuestionEdits {
   readonly errors: Readonly<Record<number, FieldError>>;
   /** The valid edits that change a point the question has now, with the correction to send. */
   readonly changes: readonly {
+    readonly itemVersionId: number;
     readonly correctionId: string;
     readonly points: number;
   }[];
@@ -563,6 +564,16 @@ interface QuestionSuggestion {
                               }
                             </p>
                           }
+                          <generic-textarea
+                            class="feedback-input"
+                            [label]="'teacherAttempt.feedback' | t"
+                            [hint]="'teacherAttempt.feedbackHint' | t"
+                            [value]="feedbackValue(question)"
+                            (valueChange)="typeFeedback(question.itemVersionId, $event)"
+                            [maxLength]="reasonMaxLength"
+                            [showCount]="true"
+                            [rows]="3"
+                          />
                           <p class="save-hint">
                             {{ 'teacherAttempt.saveHint' | t }}
                             <generic-button variant="ghost" size="sm" (click)="goToCorrect()">
@@ -573,7 +584,11 @@ interface QuestionSuggestion {
                       } @else if (!question.correctionId) {
                         <p class="muted">{{ 'teacherAttempt.noCorrection' | t }}</p>
                       }
-                      @if (question.teacherFeedback; as feedback) {
+                      <!-- Who can edit reads and changes it in the field above. -->
+                      @if (
+                        !(question.correctionId && canEdit()) && question.teacherFeedback;
+                        as feedback
+                      ) {
                         <h4 class="part-title">{{ 'teacherAttempt.feedback' | t }}</h4>
                         <p class="feedback">{{ feedback }}</p>
                       }
@@ -1349,6 +1364,9 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** The points typed per question, by `itemVersionId`, exactly as the professor typed them. */
   private readonly typed = signal<Readonly<Record<number, string>>>({});
 
+  /** The feedback typed per question, by `itemVersionId`, while it differs from what it starts on. */
+  private readonly typedFeedback = signal<Readonly<Record<number, string>>>({});
+
   /** The total typed, or null while the professor did not touch it. */
   private readonly typedTotal = signal<string | null>(null);
 
@@ -1416,7 +1434,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     const typed = this.typed();
     const edits: Record<string, number> = {};
     const errors: Record<number, FieldError> = {};
-    const changes: { correctionId: string; points: number }[] = [];
+    const changes: { itemVersionId: number; correctionId: string; points: number }[] = [];
     for (const question of this.current()?.questions ?? []) {
       const text = typed[question.itemVersionId]?.trim() ?? '';
       if (!text) {
@@ -1445,7 +1463,11 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       edits[String(question.itemVersionId)] = points;
       const before = question.pointsObtained === null ? null : centsOn100(question.pointsObtained);
       if (question.correctionId && centsOn100(points) !== before) {
-        changes.push({ correctionId: question.correctionId, points });
+        changes.push({
+          itemVersionId: question.itemVersionId,
+          correctionId: question.correctionId,
+          points,
+        });
       }
     }
     return { edits, errors, changes };
@@ -1515,6 +1537,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   protected readonly isDirty = computed(
     () =>
       Object.keys(this.typed()).length > 0 ||
+      Object.keys(this.typedFeedback()).length > 0 ||
       this.typedTotal() !== null ||
       this.reason().trim() !== '',
   );
@@ -1694,10 +1717,8 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
    * one after its question's label when there are several. Null when no suggestion has one.
    */
   protected readonly aiJustification = computed<string | null>(() => {
-    const suggestions = this.suggestions();
     const parts = (this.current()?.questions ?? []).flatMap(question => {
-      const view = suggestions.get(question.itemVersionId)?.view;
-      const text = view?.kind === 'rubric' ? view.justification?.trim() : undefined;
+      const text = this.justificationOf(question.itemVersionId);
       return text ? [{ position: question.position, text }] : [];
     });
     if (parts.length === 0) return null;
@@ -1709,6 +1730,33 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       )
       .join('\n\n');
   });
+
+  /** The AI's justification of one question's suggestion graded with the rubric, or null. */
+  private justificationOf(itemVersionId: number): string | null {
+    const view = this.suggestions().get(itemVersionId)?.view;
+    const text = view?.kind === 'rubric' ? (view.justification?.trim() ?? '') : '';
+    return text.length > 0 ? text : null;
+  }
+
+  /**
+   * HU121: the feedback the student reads, as the field shows it: what the professor typed, else the
+   * one the answer has, else the AI's justification as a draft. It reaches the student only when the
+   * professor saves the question's grade, so it is the professor's text, never shown as the AI's.
+   */
+  protected feedbackValue(question: TeacherReviewQuestion): string {
+    return (
+      this.typedFeedback()[question.itemVersionId] ??
+      question.teacherFeedback ??
+      this.justificationOf(question.itemVersionId) ??
+      ''
+    );
+  }
+
+  /** Stores the feedback the professor typed for a question. */
+  protected typeFeedback(itemVersionId: number, text: string): void {
+    this.savedNotice.set(false);
+    this.typedFeedback.update(current => ({ ...current, [itemVersionId]: text }));
+  }
 
   /** Puts the AI's justification in the reason, where the professor can still edit it. */
   protected useAiJustification(): void {
@@ -1827,11 +1875,20 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     const totalValue = this.totalChanged() ? this.totalEdit().scaleValue : null;
     const reasonText = this.reason().trim();
     const accepted = this.acceptedCorrections();
-    const questionCalls: Observable<unknown>[] = this.questionEdits().changes.map(change =>
-      accepted.has(change.correctionId)
-        ? this.manualCorrection.acceptSuggestion(change.correctionId)
-        : this.manualCorrection.settle(change.correctionId, change.points, reasonText || null),
-    );
+    const byId = new Map(current.questions.map(question => [question.itemVersionId, question]));
+    const questionCalls: Observable<unknown>[] = this.questionEdits().changes.map(change => {
+      const question = byId.get(change.itemVersionId);
+      // What the student reads with the grade (HU121); blank sends none.
+      const feedback = (question ? this.feedbackValue(question) : '').trim() || null;
+      return accepted.has(change.correctionId)
+        ? this.manualCorrection.acceptSuggestion(change.correctionId, feedback)
+        : this.manualCorrection.settle(
+            change.correctionId,
+            change.points,
+            reasonText || null,
+            feedback,
+          );
+    });
     this.saving.set(true);
     this.saveError.set(null);
     this.serverErrors.set({});
@@ -1851,6 +1908,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
         next: () => {
           this.saving.set(false);
           this.typed.set({});
+          this.typedFeedback.set({});
           this.usedSuggestions.set(new Set());
           this.typedTotal.set(null);
           this.reason.set('');
@@ -1874,6 +1932,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** Throws away the changes that were not sent. */
   protected discard(): void {
     this.typed.set({});
+    this.typedFeedback.set({});
     this.usedSuggestions.set(new Set());
     this.typedTotal.set(null);
     this.reason.set('');
