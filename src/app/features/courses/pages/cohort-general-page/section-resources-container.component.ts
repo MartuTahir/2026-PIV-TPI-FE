@@ -316,6 +316,7 @@ export class SectionResourcesContainerComponent {
     if (
       node.available === false ||
       node.challengeUnavailable ||
+      node.challengePublished === false ||
       nodeProgress?.status === 'locked' ||
       (!!progress && !nodeProgress)
     ) {

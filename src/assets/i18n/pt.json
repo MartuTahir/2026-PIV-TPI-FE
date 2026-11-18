@@ -21102,7 +21102,7 @@
           "aiOff": "A IA do curso está desativada.",
           "publishTitle": "Publicação",
           "publishSwitch": "Publicar os desafios ao importar",
-          "publishHint": "Com o switch desligado os desafios ficam sem publicar e seus nós desabilitados: você os publica depois pelo editor."
+          "publishHint": "Com o switch desligado os desafios ficam sem publicar: seus nós são criados, mas não abrem para os alunos até você publicá-los pelo editor."
         }
       }
     },
@@ -29068,6 +29068,7 @@
       "unit_prerequisite_pending": "Falta completar uma unidade anterior",
       "origin_unavailable": "Não foi possível verificar se você pode entrar: um serviço não está respondendo. Tente em alguns minutos",
       "challenge_unavailable": "O desafio deste nó não está mais disponível",
+      "challenge_not_published": "Este desafio ainda não foi publicado",
       "date_restricted": "Habilita-se em {{ date }}",
       "exam_date_restricted": "Habilita-se em {{ date }} às {{ time }}",
       "lives_available": "Habilita quando você ficar sem vidas."
@@ -30261,6 +30262,7 @@
   "courseBuilder": {
     "unavailable": "Não disponível",
     "challengeUnavailable": "Desafio desativado: escolha outro",
+    "challengeNotPublished": "Aguardando a publicação do desafio",
     "available": "Disponível",
     "mandatory": "Obrigatório",
     "optional": "Opcional",
@@ -30298,6 +30300,7 @@
     "rulesAria": "Regras do nó {{ name }}",
     "challengeUnavailable": "Desafio desativado",
     "notAvailable": "Indisponível: os alunos não o veem",
+    "challengeNotPublished": "Aguardando a publicação do desafio",
     "removePendingAria": "{{ name }} ainda não é um nó: não há nada para remover",
     "noNodeYet": "Os alunos o veem na lista, mas não no mapa até você convertê-lo em nó",
     "resourceOnlyBadge": "Recurso sem nó",
@@ -31013,6 +31016,7 @@
     "date_restricted": "Este desafio ainda não está habilitado por data",
     "origin_unavailable": "Não foi possível verificar se você pode entrar: um serviço não está respondendo. Tente em alguns minutos",
     "challenge_unavailable": "O desafio deste nó não está mais disponível",
+    "challenge_not_published": "Este desafio ainda não foi publicado",
     "lives_available": "Só pode ser feito quando você não tiver mais vidas"
   },
   "attemptEntry": {

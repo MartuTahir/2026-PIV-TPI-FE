@@ -56,6 +56,7 @@ export type GateReason =
   | 'origin_unavailable'
   // The Motor archived the node's challenge (gate v1.5, HT-32 T-32.1).
   | 'challenge_unavailable'
+  | 'challenge_not_published'
   | 'unknown';
 
 /**
