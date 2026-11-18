@@ -1,5 +1,7 @@
 import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { SystemSettingsService } from '../../../../core/config/system-settings';
 import {
@@ -1077,6 +1079,38 @@ describe('CohortSettingsFormComponent', () => {
 
       expect(component.casinoWarningOpen()).toBe(false);
       expect(emitted).toEqual([{ casinoEnabled: true }]);
+    });
+
+    function warningModalInstance(): GenericConfirmModal {
+      return fixture.debugElement.query(
+        By.css('generic-confirm-modal[data-modal="casino-warning"]'),
+      ).componentInstance as GenericConfirmModal;
+    }
+
+    it('reverts the game room switch when the warning is dismissed without confirming', () => {
+      renderWithCasino(false);
+      component.setCasino(true);
+      fixture.detectChanges();
+
+      warningModalInstance().open.set(false);
+      fixture.detectChanges();
+
+      expect(component.casinoWarningOpen()).toBe(false);
+      expect(component.casinoEnabled()).toBe(false);
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('keeps the game room on when the warning is confirmed from the dialog', () => {
+      renderWithCasino(false);
+      component.setCasino(true);
+      fixture.detectChanges();
+
+      warningModalInstance().confirm();
+      fixture.detectChanges();
+
+      expect(component.casinoWarningOpen()).toBe(false);
+      expect(component.casinoEnabled()).toBe(true);
+      expect(component.changes()).toEqual({ casinoEnabled: true });
     });
 
     it('reverts the game room switch when the warning is cancelled', () => {

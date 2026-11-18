@@ -574,16 +574,19 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
       (confirmed)="discard()"
     />
 
-    <!-- The game room is for adults only: turning it on asks first, and cancelling turns it off. -->
+    <!-- The game room is for adults only: turning it on asks first, and any close that is not a
+         confirmation (cancel button, Esc) turns it off. The dialog does not close itself on confirm,
+         so every openChange(false) it emits is a dismissal. -->
     <generic-confirm-modal
       data-modal="casino-warning"
-      [(open)]="casinoWarningOpen"
+      [open]="casinoWarningOpen()"
+      (openChange)="onCasinoWarningOpenChange($event)"
+      [closeOnConfirm]="false"
       [title]="'courses.settings.gameRoom.warningTitle' | t"
       [message]="'courses.settings.gameRoom.warningMessage' | t"
       [confirmLabel]="'courses.settings.gameRoom.confirm' | t"
       [cancelLabel]="'courses.settings.gameRoom.cancel' | t"
       (confirmed)="confirmCasino()"
-      (cancelled)="cancelCasino()"
     />
   `,
   styleUrl: './cohort-settings-form.component.css',
@@ -772,6 +775,11 @@ export class CohortSettingsFormComponent {
   /** The professor accepted the 18+ warning: the game room stays on. */
   confirmCasino(): void {
     this.casinoWarningOpen.set(false);
+  }
+
+  /** The warning dialog closed itself, which only happens when it was dismissed without confirming. */
+  onCasinoWarningOpenChange(open: boolean): void {
+    if (!open) this.cancelCasino();
   }
 
   /** The professor backed out of the 18+ warning: the game room goes back off. */
