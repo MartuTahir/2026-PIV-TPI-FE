@@ -28,9 +28,11 @@ import {
   toWeeklyParticipation,
   weeklyChartCaption,
   weeklyChartName,
+  weeklyChartScaleMax,
   weeklyLacksData,
   weeklyParticipationDays,
   weeklyParticipationRequest,
+  weeklyStudentsText,
   type WeekRowView,
 } from './course-insights';
 
@@ -804,6 +806,30 @@ describe('weekly participation', () => {
       'Sin datos',
       'Sin datos',
     ]);
+  });
+});
+
+describe('what the weekly chart counts', () => {
+  it('weeklyChartScaleMax_roundsThePeakUpToWholeTicks', () => {
+    // GIVEN / WHEN / THEN: four intervals, so the top is a multiple of four and never below it
+    expect(
+      weeklyChartScaleMax([
+        { label: 'a', value: 20 },
+        { label: 'b', value: 3 },
+      ]),
+    ).toBe(20);
+    expect(weeklyChartScaleMax([{ label: 'a', value: 7 }])).toBe(8);
+    expect(weeklyChartScaleMax([{ label: 'a', value: 0 }])).toBe(4);
+    expect(weeklyChartScaleMax([])).toBe(4);
+  });
+
+  it('weeklyStudentsText_saysTheCountWithWhatItCountsInEveryLanguage', () => {
+    // GIVEN / WHEN / THEN
+    expect(weeklyStudentsText(20, spanishI18n())).toBe('20 alumnos');
+    expect(weeklyStudentsText(1, spanishI18n())).toBe('1 alumno');
+    expect(weeklyStudentsText(0, spanishI18n())).toBe('0 alumnos');
+    expect(weeklyStudentsText(20, englishI18n())).toBe('20 students');
+    expect(weeklyStudentsText(1, portugueseI18n())).toBe('1 aluno');
   });
 });
 

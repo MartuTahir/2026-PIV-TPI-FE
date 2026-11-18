@@ -18386,6 +18386,8 @@
           "note": "Alumnos con al menos un intento en cada semana.",
           "weekColumn": "Semana",
           "chartCaption": "Alumnos activos por semana",
+          "studentsOne": "{{ count }} alumno",
+          "studentsMany": "{{ count }} alumnos",
           "participation": {
             "caption": "Participación en la última semana completa ({{ date }})",
             "active": "Con actividad",
