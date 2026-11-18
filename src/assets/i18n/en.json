@@ -848,6 +848,8 @@
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "The repository could not be created because its material or its section is missing. Create the repository from the course.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "The challenge was not placed in the roadmap. Place it from the course roadmap editor.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "The practical's repository could not be generated. Write its tests and starter in the template editor.",
+      "COURSE_IMPORT_PRACTICAL_NOT_READY": "The practical challenge's repository is still being prepared. Press “Retry” in a few minutes to publish it and enable its node.",
+      "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "The practical challenge's repository could not be created. Retry; if it keeps failing, check it from the challenge editor.",
       "COURSE_IMPORT_COURSE_GIT_MISSING": "The practical challenge could not be created because the course has no linked GitHub organization. Link it from the course settings and retry the import.",
       "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "The practical challenge could not be created because your GitHub account is not linked, or it is missing your author username or email. Link it from your profile and retry the import.",
       "COURSE_IMPORT_GIT_LINK_COURSE": "A practical challenge could not be created because GitHub is not linked. Link it and resume the import.",
@@ -1156,8 +1158,8 @@
     },
     "profile": {
       "title": "Set up my computer",
-      "lead": "Download at home what you need for the practical challenges.",
-      "action": "Set up my computer"
+      "lead": "Before your first practical challenge, follow a step-by-step guide to what you need to install and set up on your computer.",
+      "action": "View the setup guide"
     }
   },
   "practicalEnvironment": {
@@ -1518,7 +1520,11 @@
       "short_functions": "Short and simple functions",
       "single_responsibility": "Single responsibility",
       "student_tests": "Tests written by the student",
-      "text_count": "Text count in the project"
+      "text_count": "Text count in the project",
+      "aiPending": "The AI is still grading this criterion",
+      "aiNextAttempt": "Next attempt: {{ time }}",
+      "strengths": "What is going well",
+      "improvements": "What to improve"
     },
     "dimensionState": {
       "PENDING_SANDBOX": "Waiting for execution",
@@ -1633,7 +1639,11 @@
         "generic": "The AI use of this attempt was not evaluated.",
         "withReason": "The AI use was not evaluated: {{ reason }}.",
         "reasons": {
-          "NO_CHAT": "the attempt had no conversation with the tutor"
+          "NO_CHAT": "the attempt had no conversation with the tutor",
+          "NO_USABLE_TUTOR_RESPONSE": "the tutor gave no responses that could be evaluated",
+          "AI_NOT_ALLOWED": "AI use was not allowed in this attempt",
+          "EVALUATION_FAILED": "the automatic evaluation could not be completed",
+          "EVALUATION_TIMED_OUT": "the evaluation took too long and was not completed"
         }
       },
       "title": "AI-use evaluation",
@@ -1978,6 +1988,12 @@
       "whatIsEvaluated": "What is evaluated",
       "howToScoreMore": "How to score higher",
       "noEvidence": "The correction reported no details for this evaluation.",
+      "reason": {
+        "WEIGHT_ZERO": "This evaluation does not add to the score: the rubric gave it weight 0.",
+        "PARSE_FAILURE": "We could not read all of the submitted code to analyze it, so this evaluation may be partial or have no score.",
+        "STATIC_ANALYSIS_UNAVAILABLE": "The automatic analysis was not available for this submission.",
+        "NO_STATIC_ANALYZER": "This language has no automatic analysis, so this evaluation does not apply."
+      },
       "xpExact": "XP per row before applying adjustments and the item boost.",
       "showMore": "Show {{ count }} more",
       "lines": {
@@ -1989,7 +2005,10 @@
         "suiteNotApproved": "not passed",
         "avgTime": "Average execution time: {{ value }} ms.",
         "avgRam": "Average memory: {{ value }}.",
-        "timeouts": "{{ count }} cases ran out of time."
+        "timeouts": "{{ count }} cases ran out of time.",
+        "complexityMetrics": "Cyclomatic complexity (average per function): {{ cyclomatic }} · Maximum nesting: {{ nesting }}.",
+        "complexityClean": "No complexity findings.",
+        "styleClean": "No problems in the style checks."
       },
       "components": {
         "title": "Components",
@@ -2320,7 +2339,25 @@
       "errors": {
         "generic": "Try again in a few minutes."
       }
-    }
+    },
+    "provisional": {
+      "badge": "Provisional grade",
+      "body": "The AI part is still being graded; the grade updates by itself."
+    },
+    "aiRetry": {
+      "action": "Retry the AI now",
+      "busy": "Retrying…",
+      "region": "AI grading",
+      "done": "Request sent: the AI is grading now and the grade updates by itself.",
+      "error": "The AI retry could not be requested. Try again in a moment."
+    },
+    "gradedWith": {
+      "personal": "Graded with: your key ({{ model }})",
+      "fallback": "Graded with: organization key ({{ model }}) · your key did not respond",
+      "organization": "Graded with: organization key ({{ model }})",
+      "unknownModel": "model not reported"
+    },
+    "aiNotes": "AI notes for the teacher"
   },
   "challengeForm": {
     "titleCheck": {
@@ -5551,6 +5588,7 @@
       "SECTION_IN_ONE_DAY": "Earned on completing a whole section in a single day.",
       "FIRST_ON_NODE": "Earned on being the first in the course to pass a node.",
       "MAX_STREAK": "Earned on keeping a streak of {{ value }} days in a row.",
+      "MAX_STREAKOne": "Earned on keeping a streak of {{ value }} day in a row.",
       "perNodeAuto": "Badge for a node — earned on completing the chosen node.",
       "perNode": "Earned on completing the node «{{ node }}».",
       "perNodeInUnit": "Earned on completing the node «{{ node }}» of the unit «{{ unit }}».",
@@ -5646,6 +5684,7 @@
       "valueInvalid": "Enter a whole number between 1 and {{ max }}.",
       "duplicateValue": "Another badge already has this name or the same criterion and value.",
       "streakName": "Consistency · {{ value }} days",
+      "streakNameOne": "Consistency · {{ value }} day",
       "selected": "{{ count }} of {{ total }} selected",
       "createSelected": "Create {{ count }} badges",
       "exists": "Already exists",
@@ -6641,7 +6680,6 @@
       "title": "Account activity",
       "last": "Last access",
       "memberSince": "Member since",
-      "viewHistory": "View access history →",
       "first": "First access"
     },
     "accessHistory": {
@@ -6676,7 +6714,9 @@
     },
     "details": {
       "title": "Profile details",
-      "subtitle": "Optional information about you that you can fill in and change.",
+      "subtitle": "Optional information you can fill in and change. It is edited in a side panel.",
+      "drawerTitle": "Edit details",
+      "drawerSubtitle": "Everything is optional. What you fill in shows on your profile.",
       "edit": "Edit details",
       "country": "Country",
       "countryPlaceholder": "Choose a country",
@@ -7575,13 +7615,15 @@
     "unidentifiedStudent": "We could not identify the student",
     "save": "Save audience",
     "saveFailed": "We could not save who can take it. You can try again from Audience.",
-    "notEnabled": "This challenge is not enabled for you. Check with your teacher.",
+    "restrictedLocked": "This challenge is only enabled for some students of the course. If you think this is a mistake, check with your teacher.",
     "action": "Audience",
+    "actionTooltip": "Choose which students can start this challenge",
+    "nobodyPicked": "Pick at least one group or student, or go back to «Everyone».",
     "modifiedBy": "Modified by {{ name }} on {{ date }}",
     "modifiedAt": "Modified on {{ date }}",
     "modifiedNobody": "Unchanged since it was created",
     "drawerTitle": "Who can take it",
-    "drawerDescription": "Pick the groups and students who can start this challenge. If you pick nobody, everyone can.",
+    "drawerDescription": "Pick the groups and students who can start this challenge, or leave it on All students.",
     "continue": "Continue",
     "cancel": "Cancel"
   },
@@ -11770,7 +11812,7 @@
         "noKeyNote": "The correct answer is not shown for now.",
         "correctionHidden": "Your professor did not enable the correction of this challenge.",
         "aiAssisted": "Graded with the help of AI and confirmed by your teacher",
-        "feedback": "Your teacher's feedback",
+        "feedback": "Why you got this grade",
         "outcome": {
           "correct": "Correct",
           "partial": "Partially correct",
@@ -12095,6 +12137,8 @@
       "loadingMaterial": "Loading the course material…",
       "noMaterialTitle": "This course has no material",
       "noMaterial": "Generating questions needs material in the course. Upload documents and try again.",
+      "noSectionMaterialTitle": "This section has no material that AI can read",
+      "noSectionMaterial": "The recovery only uses the contents of this section, whether documents, repositories, videos or links. Add readable material or wait for it to finish processing.",
       "progressLabel": "Progress of the quiz creation",
       "steps": {
         "requesting": "Sending the request",
@@ -12106,6 +12150,9 @@
       },
       "cancel": "Cancel",
       "cancelHint": "If you cancel, the generator keeps working on the request and you can pick it up from \"Your requests\".",
+      "autoPreparing": "Preparing a proposal from the section contents…",
+      "autoAdjusting": "The material ran short; adjusting the number of questions…",
+      "autoRetry": "Retry",
       "failedTitle": "The quiz could not be created",
       "back": "Back to the request",
       "reviewDraft": "Review the draft",
@@ -17402,6 +17449,24 @@
           "title": "Your organization has no AI configured",
           "body": "Each organization uses only its own keys. Until you add a provider key, the tutor, the grading and the other features of your organization do not use AI.",
           "action": "Add a provider"
+        },
+        "practicalGrader": {
+          "title": "Admitted for grading",
+          "lede": "Models teachers can use with their own key to grade practical challenges.",
+          "emptyMeansAny": "If the list is empty, teachers can use any chat model to grade.",
+          "noneMarked": "No model marked: any chat model is admitted.",
+          "loadError": "The list could not be loaded",
+          "loadErrorBody": "Try again in a moment.",
+          "retry": "Retry",
+          "empty": {
+            "title": "No models yet",
+            "body": "Add a provider with a chat model to mark it.",
+            "action": "Go to Providers"
+          },
+          "readOnly": "Read only: saving the list needs catalog write permission.",
+          "save": "Save list",
+          "saved": "List saved",
+          "saveFailed": "The list could not be saved"
         }
       },
       "policy": {
@@ -17451,6 +17516,7 @@
           "help": "Applies to the organization and teacher API keys. Without a backup, if the teacher API key fails the function stops.",
           "label": "Backup with the organization API key",
           "noOrganizationModel": "The organization has no saved model for this function. Assign one and save it to use the fallback.",
+          "scheduledReadOnly": "A scheduled change does not modify the fallback or its cap: the current settings remain in effect. To change them, apply the change “Now”.",
           "subtitle": "What happens if the teacher API key fails.",
           "info": "If the teacher API key fails or runs out of balance, the function keeps working with the organization API key. The organization pays for that use, up to the spending limit if you set one.",
           "infoLabel": "How the backup works",
@@ -17535,24 +17601,6 @@
           "reason": "Reason: {{ reason }}",
           "open": "View history",
           "hide": "Hide history"
-        },
-        "fallbackUsage": {
-          "title": "Organization backup usage",
-          "lede": "How much the organization answered as a backup when a teacher's key could not, per course and function.",
-          "filterFunction": "Function",
-          "filterFrom": "From",
-          "filterTo": "To",
-          "allFunctions": "All functions",
-          "columnFunction": "Function",
-          "columnCourse": "Course",
-          "columnPeriod": "Period",
-          "columnCalls": "Backup calls",
-          "columnSpent": "Spent (USD)",
-          "columnCap": "Cap (USD)",
-          "noCap": "No cap",
-          "empty": "There was no backup usage in the chosen range.",
-          "loadError": "The backup usage report could not be loaded.",
-          "capReached": "Cap reached"
         },
         "who": {
           "title": "API credential",
@@ -18321,6 +18369,8 @@
           "note": "Students with at least one attempt in each week.",
           "weekColumn": "Week",
           "chartCaption": "Active students per week",
+          "studentsOne": "{{ count }} student",
+          "studentsMany": "{{ count }} students",
           "participation": {
             "caption": "Participation in the last full week ({{ date }})",
             "active": "With activity",
@@ -19170,12 +19220,11 @@
       "options": "Preview options",
       "visibility": "What students see",
       "fieldsTitle": "Classmates' data",
-      "fieldsDescription": "Choose which information appears in other students' rows. Each view has its own settings, and the preview shows the result.",
+      "fieldsDescription": "Choose which information appears in other students' rows. Peers' names and avatars are never shown: each student only sees their own identity. Each view has its own settings, and the preview shows the result.",
       "fieldVisible": "Visible",
       "fieldHidden": "Blurred",
       "ownDataVisible": "Students can always see their own data.",
       "field": {
-        "name": "Name and avatar",
         "level": "Level",
         "xp": "Score (XP or grade)",
         "badges": "Badges",
@@ -20932,6 +20981,12 @@
         "goToCourse": "Go to the course",
         "leaveTitle": "Close the import?",
         "leaveMessage": "The import has not finished yet. If you close it, it stays incomplete: you can resume it later from the course with Retry.",
+        "leavePracticalsMessage": "{{ count }} practical challenge(s) are still being prepared. If you leave now they stay pending: they will not be published and students will not see them until you come back and press “Retry”.",
+        "practicalWait": {
+          "title": "Preparing the practical challenges' repositories… This can take a few minutes. Do not close this screen.",
+          "progressLabel": "Import progress",
+          "count": "{{ ready }} of {{ total }} practical challenges ready"
+        },
         "leaveConfirm": "Close anyway",
         "leaveCancel": "Keep it open",
         "gitPause": {
@@ -21075,7 +21130,7 @@
           "aiOff": "The course AI is disabled.",
           "publishTitle": "Publication",
           "publishSwitch": "Publish the challenges on import",
-          "publishHint": "With the switch off the challenges stay unpublished and their nodes disabled: you publish them later from the editor."
+          "publishHint": "With the switch off the challenges stay unpublished: their nodes are created but stay closed to students until you publish them from the editor."
         }
       }
     },
@@ -24437,6 +24492,11 @@
         "using": "Turning on…",
         "stop": "Stop using my key",
         "stopOther": "Go back to the organization AI",
+        "teacherOnlyTitle": "Without a teacher key",
+        "teacherOnlyNoKey": "In this mode only a teacher's key answers: without an active key, the function is unavailable.",
+        "stopTeacherOnly": "Turn off my key",
+        "stopTeacherOnlyOther": "Turn off the key",
+        "stopTeacherOnlyHint": "The function stays unavailable in the course until a teacher turns on their key.",
         "stopping": "Saving…",
         "platform": "Uses the organization AI.",
         "mineActive": "Uses your key: {{ key }} · {{ model }}",
@@ -24503,6 +24563,7 @@
         "activated": "Your key is on",
         "stopped": "Back to the organization AI",
         "modelsLoading": "Loading the models of your keys…",
+        "notAllowedForGrading": "This model is no longer allowed for grading; pick another",
         "embeddingDimensions": "The model must give 768-dimension vectors.",
         "embeddingReindex": "Activating it reindexes the course documents with your key, which uses your provider balance.",
         "embeddingLexical": "While it reindexes, the tutor searches by text.",
@@ -26582,6 +26643,7 @@
     },
     "aiPolicy": {
       "reason": {
+        "courseAiDisabled": "AI is turned off for this course in Courses.",
         "off": "This function is disabled for this course.",
         "teacherKey": "A teacher’s key must be activated in this course.",
         "teacherKeyWithFallback": "A teacher’s key must be activated in this course. The organization’s fallback only covers failures of an active key."
@@ -28317,7 +28379,15 @@
       "hideStatement": "Show less",
       "teacherDueExplanation": "If you do not grade it before then, the AI does ({{ when }}).",
       "closesBadge": "Closes {{ timeLeft }}",
-      "closesExplanation": "Grading closes on {{ when }}."
+      "closesExplanation": "Grading closes on {{ when }}.",
+      "questionEyebrow": "Question {{ position }}",
+      "maxPoints": "Max. {{ max }} pts",
+      "gradedCount": "{{ done }}/{{ total }} graded",
+      "filterAllCount": "All · {{ count }}",
+      "filterPendingCount": "Pending · {{ count }}",
+      "filterGradedCount": "Graded · {{ count }}",
+      "studentsCount": "Students: {{ count }}",
+      "statementTitle": "Statement"
     },
     "row": {
       "suspect": "Suspicious",
@@ -28325,14 +28395,17 @@
       "challengeGraded": "It was the last one of that submission: the challenge grade is now calculated."
     },
     "suggestion": {
-      "title": "AI suggestion",
+      "title": "AI evaluation",
       "rubricSource": "The AI, with your rubric:",
       "termsSource": "By key terms:",
       "rubricMet": "Meets the rubric",
       "rubricNotMet": "Does not meet the rubric",
       "criteria": {
         "title": "Breakdown by criterion",
-        "numbers": "weight {{ weight }}% · meets {{ score }}%"
+        "numbers": "weight {{ weight }}% · meets {{ score }}%",
+        "points": "{{ points }} / {{ max }}",
+        "score": "Meets {{ score }}% of the criterion",
+        "byCriterion": "Score by criterion"
       },
       "correct": "Correct",
       "incorrect": "Incorrect",
@@ -28349,12 +28422,27 @@
       "suspectBody": "It seems to carry instructions aimed at an AI. Read it carefully before grading it.",
       "penalties": {
         "title": "Penalties",
-        "rubricPoints": "From the rubric: {{ points }} / {{ scale }}",
-        "applied": "takes off {{ points }} (breaks {{ breach }} % · up to {{ weight }} %)",
-        "kept": "kept · takes nothing off",
-        "final": "Final score: {{ points }} / {{ scale }}",
-        "floored": "The penalties take off more than the rubric gave: the score does not go below 0."
-      }
+        "subtotal": "Rubric subtotal",
+        "outOf": "{{ points }} / {{ scale }}",
+        "minus": "−{{ points }}",
+        "applied": "Breaks {{ breach }}% · takes off up to {{ max }}",
+        "appliedOn100": "Breaks {{ breach }}% · takes off up to {{ weight }}% of the question",
+        "kept": "Keeps the rule · could take off up to {{ max }}",
+        "keptOn100": "Keeps the rule · could take off up to {{ weight }}% of the question",
+        "taken": "Total taken off",
+        "finalSum": "{{ rubric }} − {{ taken }} = {{ points }}",
+        "floored": "The penalties take off more than the rubric gave: the score does not go below 0.",
+        "none": "Takes nothing off",
+        "finalTitle": "Suggested final score"
+      },
+      "breakdown": "See the evaluation breakdown",
+      "queueTitle": "AI suggestion",
+      "privateShort": "Only you see it",
+      "scoreLabel": "Suggested score",
+      "why": "Why",
+      "good": "Good",
+      "missingPart": "Missing",
+      "total": "Total"
     },
     "reanalysis": {
       "request": "Ask for a new analysis",
@@ -28377,7 +28465,8 @@
         "conflict": "This answer no longer accepts a new analysis: it may already have a grade. We refreshed its state.",
         "tooLong": "The context can have up to {{ max }} characters. Shorten it and send it again.",
         "failed": "The new analysis could not be requested. What you wrote is kept; try again in a moment."
-      }
+      },
+      "requestShort": "New analysis"
     },
     "handoff": {
       "badge": "In the hands of the AI",
@@ -28402,7 +28491,9 @@
       "acceptConfirm": "Settle suggested grade",
       "acceptCancel": "Cancel",
       "placeholder": "Optional",
-      "acceptPoints": "Accept {{ points }} / {{ scale }}"
+      "acceptPoints": "Accept {{ points }} / {{ scale }}",
+      "acceptShort": "Accept {{ points }}",
+      "copyToFeedback": "Copy to the feedback"
     },
     "validation": {
       "reasonRequired": "Write the reason for the change.",
@@ -28422,7 +28513,13 @@
     },
     "historyErrorTitle": "We could not load the history",
     "refreshState": "Refresh answer status",
-    "refreshingState": "Checking status…"
+    "refreshingState": "Checking status…",
+    "form": {
+      "title": "Your grading",
+      "gradeLabel": "Grade",
+      "studentSees": "The student sees it",
+      "feedbackLabel": "Feedback"
+    }
   },
   "roscoCreator": {
     "title": "El Rosco designer",
@@ -29006,6 +29103,7 @@
       "unit_prerequisite_pending": "You still have to complete an earlier unit",
       "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
       "challenge_unavailable": "This node's challenge is no longer available",
+      "challenge_not_published": "This challenge is not published yet",
       "date_restricted": "Available on {{ date }}",
       "exam_date_restricted": "Available on {{ date }} at {{ time }}",
       "lives_available": "Unlocks when you run out of lives."
@@ -29568,6 +29666,7 @@
       "confirmSelection": "Confirm selection",
       "selectionNotice": "The selection does not change until you confirm it.",
       "change": "Change challenge",
+      "openDetail": "View and publish",
       "editOriginal": "Edit original challenge",
       "confirmedShort": "Confirmed",
       "typeLabel": "Practical",
@@ -29929,6 +30028,9 @@
     "unitsBadge": "{{ n }} units",
     "nodesBadge": "{{ n }} nodes",
     "prereqBadge": "{{ n }} prerequisites",
+    "unitsBadgeOne": "1 unit",
+    "nodesBadgeOne": "1 node",
+    "prereqBadgeOne": "1 prerequisite",
     "roadmapSelect": {
       "label": "Roadmap",
       "primary": "primary"
@@ -30193,6 +30295,7 @@
   "courseBuilder": {
     "unavailable": "Not available",
     "challengeUnavailable": "Challenge archived: pick another",
+    "challengeNotPublished": "Waiting for the challenge to be published",
     "available": "Available",
     "mandatory": "Mandatory",
     "optional": "Optional",
@@ -30230,6 +30333,7 @@
     "rulesAria": "Rules of the node {{ name }}",
     "challengeUnavailable": "Challenge archived",
     "notAvailable": "Not available: students do not see it",
+    "challengeNotPublished": "Waiting for the challenge to be published",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
     "noNodeYet": "Students see it in the list, but not on the map until you turn it into a node",
     "resourceOnlyBadge": "Resource without node",
@@ -30945,6 +31049,7 @@
     "date_restricted": "This challenge is not open on this date yet",
     "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
     "challenge_unavailable": "This node's challenge is no longer available",
+    "challenge_not_published": "This challenge is not published yet",
     "lives_available": "It can only be taken when you have no lives left"
   },
   "attemptEntry": {
@@ -32549,6 +32654,59 @@
       "CRITERION_NOT_APPLICABLE": "An active criterion does not apply to this language and is left out.",
       "CRITERION_PARTIAL": "An active criterion covers only part of its meaning in this language.",
       "generic": "Check this value."
+    },
+    "gradingKey": {
+      "chip": {
+        "personal": "Graded by: your key ({{ model }})",
+        "other": "Graded by: another teacher's key in the course",
+        "organization": "Graded by: the organization key",
+        "useMine": "Use my key",
+        "change": "Change",
+        "loading": "Looking up which key grades…",
+        "unknown": "We could not tell which key grades.",
+        "region": "Key that grades the AI evaluations"
+      },
+      "issue": {
+        "suspended": "Your key is suspended: the organization key grades.",
+        "unavailable": "Your key is not available: the organization key grades.",
+        "notAllowed": "The model of your key is no longer allowed for grading: the organization key grades."
+      },
+      "callout": {
+        "title": "The organization key grades the AI evaluations",
+        "body": "You can use your own key to grade them, without leaving the editor."
+      },
+      "drawer": {
+        "title": "Grading key",
+        "subtitle": "Choose the key and the model that grade the AI evaluations of this course.",
+        "step": "Step {{ current }} of {{ total }}",
+        "keyLabel": "Your key",
+        "noKeys": "You have not added any key yet.",
+        "keysLoadError": "We could not load your keys. Try again.",
+        "addKey": "Add a key",
+        "modelLabel": "Model",
+        "modelPlaceholder": "Pick a model",
+        "modelsLoading": "Looking up the models of your key…",
+        "modelsError": "We could not query the models of this key.",
+        "noModels": "This key offers no model admitted for grading.",
+        "termsTitle": "Terms of use of the data",
+        "termsLoading": "Loading the terms…",
+        "termsError": "We could not load the terms. Try again.",
+        "accept": "I have read and accept the terms",
+        "next": "Next",
+        "back": "Back",
+        "activate": "Activate for this course",
+        "activating": "Activating…",
+        "activated": "Your key is now active for grading",
+        "keyAdded": "Your key was added"
+      },
+      "errors": {
+        "notAllowed": "This model is not allowed for grading; pick another.",
+        "termsChanged": "The terms changed. Read them again and accept them to continue.",
+        "replaceTitle": "Another teacher already activated their key in this course",
+        "replaceBody": "If you continue, your key replaces theirs for grading.",
+        "replace": "Replace their key",
+        "generic": "We could not activate your key. Try again."
+      }
     },
     "gradingPlan": {
       "title": "Evaluation plan",
@@ -38386,7 +38544,8 @@
             "late": "Late",
             "score": "Average score",
             "noData": "No data",
-            "untitled": "Practical {{ number }}"
+            "untitled": "Practical {{ number }}",
+            "ai": "AI grading"
           },
           "noData": {
             "title": "No submissions yet",
@@ -38399,6 +38558,11 @@
           "forbidden": {
             "title": "You do not have access to the practicals",
             "description": "They are seen by those who manage the course and by its teacher."
+          },
+          "ai": {
+            "pending": "{{ count }} with AI pending",
+            "reviewRequired": "{{ count }} waiting for your review",
+            "keyFallbacks": "Your key failed {{ count }} times"
           }
         }
       },
@@ -41865,7 +42029,85 @@
     "goToRecovery": "Go to the recovery node",
     "backToRoadmap": "Back to the roadmap"
   },
+  "recovery": {
+    "nodeTitle": "Life recovery",
+    "drawerTitle": "Life recovery",
+    "drawerSubtitle": "The challenges of this section rotate when the student has already completed the active one or after a recovery attempt.",
+    "pendingSection": "Pending recovery",
+    "rotationSection": "Section challenges",
+    "pendingReview": "Review pending",
+    "empty": "There are no recovery challenges in this section yet.",
+    "newChallenge": "New challenge",
+    "review": "Review",
+    "saveDraft": "Save as draft",
+    "publishAndCreate": "Publish and create recovery",
+    "regenerate": "Regenerate",
+    "change": "Change",
+    "regenerateTitle": "Regenerate the proposal",
+    "regenerateBody": "You can save the current proposal as a draft before generating another one.",
+    "saveDraftRegenerate": "Save as draft",
+    "confirmRegenerate": "Confirm",
+    "changeTitle": "Change the recovery type",
+    "changeBody": "A proposal of the other modality is generated. You can save the current one as a draft or discard it.",
+    "saveAndChange": "Save as draft and change",
+    "discardAndChange": "Discard and change",
+    "regenerateFailed": "The proposal could not be regenerated. Try again.",
+    "generationExhausted": "The recovery could not be generated after several attempts. The section keeps the review pending.",
+    "retryExhausted": "The recovery could not be generated after several attempts.",
+    "reviewPending": "A recovery is pending review.",
+    "savedForReview": "Proposal saved. It is pending review.",
+    "published": "Recovery published.",
+    "saveFailed": "The recovery proposal could not be saved.",
+    "publishFailed": "The recovery could not be published. Try again.",
+    "genericError": "The recovery could not be completed.",
+    "activate": "Activate",
+    "resume": "Resume",
+    "defer": "Defer for now",
+    "retry": "Retry",
+    "active": "Active",
+    "rotation": "In rotation",
+    "draft": "Draft",
+    "steps": {
+      "challenge": "Type",
+      "content": "Content",
+      "review": "Review"
+    },
+    "type": {
+      "title": "Recovery type",
+      "label": "Modality",
+      "hint": "The automatic recovery creates a theoretical quiz from the section contents. The automatic practical one will be available later.",
+      "rules": "AI chooses the material, the number of questions (5 to 10), the types and the difficulties. You only review the result."
+    },
+    "actions": {
+      "review": "Review proposal",
+      "reviewBlocked": "Add the generated questions to continue."
+    },
+    "reviewStep": {
+      "next": "When published, the challenge is published and the section recovery is created or extended.",
+      "rulesTitle": "Fixed recovery rules",
+      "rulesBody": "The node is mandatory, does not consume lives and has no prerequisites. Publishing creates or extends the section recovery."
+    },
+    "modality": {
+      "theoretical": "Theoretical",
+      "practical": "Practical"
+    },
+    "status": {
+      "queued": "Queued",
+      "generating": "Generating recovery…",
+      "review": "Review pending",
+      "draftSaved": "Draft saved",
+      "deferred": "Deferred for now",
+      "publishing": "Publishing recovery…",
+      "failed": "Could not generate"
+    }
+  },
   "recoveryRequired": {
+    "short": "{{ count }} sections need a recovery node",
+    "shortAction": "Create",
+    "generatedTitle": "Recovery: {{ unit }}",
+    "generatedDescription": "Recovery challenge for “{{ unit }}”. Contents: {{ topics }}.",
+    "practicalInstruction": "Create the practical recovery challenge for “{{ unit }}” from these contents: {{ topics }}. Include the statement, the starter code, the tests and the rubric.",
+    "noTopics": "the section contents",
     "createHeading": "New recovery node",
     "manualHeading": "New recovery node in “{{ unit }}”",
     "created": "{{ count }} recovery nodes created",
@@ -41962,12 +42204,12 @@
     "answerHidden": "This delivery does not show the answer key.",
     "question": "Question {{ number }}",
     "studentAnswer": "Student answer",
-    "answerKey": "Correct answer",
+    "answerKey": "Expected answer / Rubric",
     "points": "{{ obtained }} of {{ possible }}",
     "pointsPending": "No points out of {{ possible }}",
     "noCorrection": "There is no correction to change on this question.",
-    "feedback": "Feedback to the student",
-    "pointsLabel": "Points (maximum {{ max }})",
+    "feedback": "Justification for the student",
+    "pointsLabel": "Assigned score",
     "preview": {
       "title": "Grade preview",
       "applyHint": "They are applied with “Save changes”, at the bottom of the page.",
@@ -41988,10 +42230,11 @@
     "suggestion": {
       "use": "Use the suggestion ({{ points }})",
       "useAll": "Use the {{ count }} suggestions",
-      "useAllHint": "Fills in the scores the AI suggested. Check them and save them with “Save changes”."
+      "useAllHint": "Fills in the scores the AI suggested. Check them and save them with “Save changes”.",
+      "recommends": "The AI recommends {{ points }} points. You can change this value."
     },
     "totalLabel": "Total grade (out of {{ max }})",
-    "reasonLabel": "Reason for the change",
+    "reasonLabel": "Reason",
     "reasonHint": "Optional. It is kept in the rectification history.",
     "actions": {
       "discard": "Discard",
@@ -42025,7 +42268,22 @@
       "message": "You have changes you did not correct. If you leave now they are lost.",
       "confirm": "Leave anyway",
       "cancel": "Keep editing"
-    }
+    },
+    "header": {
+      "pending": "Submission pending grading",
+      "graded": "Submission graded",
+      "questions": "Questions",
+      "toGrade": "To grade"
+    },
+    "indicators": {
+      "title": "Activity indicators",
+      "hint": "Signals detected during the attempt. On their own they are not proof of misconduct.",
+      "detected": "Detected"
+    },
+    "questionGrade": "Question grade",
+    "attemptTotal": "Total grade of the attempt",
+    "useAiJustification": "Use the AI justification",
+    "feedbackHint": "The student sees it next to the grade. It is saved with the score."
   },
   "challengeRetest": {
     "routeTitle": "Retest attempts",
@@ -43119,6 +43377,7 @@
     },
     "review": {
       "name": "Name",
+      "description": "Description",
       "type": "Type",
       "difficulty": "Difficulty",
       "threshold": "Passing grade",

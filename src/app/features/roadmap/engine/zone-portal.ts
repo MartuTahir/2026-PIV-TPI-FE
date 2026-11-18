@@ -33,6 +33,13 @@ const PORTAL_COLORS: Record<PortalState, { core: number; ring: number; opacity: 
   complete: { core: 0x16a34a, ring: 0x4ade80, opacity: 0.8 },
 };
 
+const PORTAL_LABEL_COLORS: Record<PortalState, { line: string; highlight: string; glow: string }> =
+  {
+    open: { line: '#a78bfa', highlight: '#f0c8ff', glow: 'rgba(167, 139, 250, 0.95)' },
+    locked: { line: '#dc2626', highlight: '#fecaca', glow: 'rgba(220, 38, 38, 0.95)' },
+    complete: { line: '#4ade80', highlight: '#dcfce7', glow: 'rgba(74, 222, 128, 0.95)' },
+  };
+
 /** A portal built: what is added to the scene, its surface, and what moves it every frame. */
 export interface ZonePortal {
   readonly group: THREE.Group;
@@ -372,35 +379,140 @@ export function buildPortal(state: PortalState, biome: Biome = 'meadow'): ZonePo
   return { group, core, update, dispose: () => disposePortalGroup(group) };
 }
 
+/** Canvas text lines and the font size selected to fit their measured widths. */
+export interface PortalLabelTextLayout {
+  readonly lines: readonly string[];
+  readonly fontSize: number;
+}
+
+const PORTAL_LABEL_MAX_TEXT_WIDTH = 460;
+const PORTAL_LABEL_MIN_FONT_SIZE = 22;
+
+/** Wrap a portal name at measured canvas width, splitting a long word only when needed. */
+function wrapPortalLabelText(
+  text: string,
+  fontSize: number,
+  measureText: (text: string, fontSize: number) => number,
+): string[] {
+  const lines: string[] = [];
+  let line = '';
+
+  for (const word of text.trim().split(/\s+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (measureText(candidate, fontSize) <= PORTAL_LABEL_MAX_TEXT_WIDTH) {
+      line = candidate;
+      continue;
+    }
+
+    if (line) lines.push(line);
+    let fragment = '';
+    for (const character of Array.from(word)) {
+      const next = `${fragment}${character}`;
+      if (fragment && measureText(next, fontSize) > PORTAL_LABEL_MAX_TEXT_WIDTH) {
+        lines.push(fragment);
+        fragment = character;
+      } else {
+        fragment = next;
+      }
+    }
+    line = fragment;
+  }
+
+  if (line) lines.push(line);
+  return lines.length ? lines : [''];
+}
+
+/** Choose the largest readable font that keeps ordinary names to two lines when possible. */
+export function fitPortalLabelText(
+  text: string,
+  measureText: (text: string, fontSize: number) => number,
+): PortalLabelTextLayout {
+  const normalized = text.trim().replace(/\s+/g, ' ');
+  let fontSize = 48;
+  let lines = wrapPortalLabelText(normalized, fontSize, measureText);
+
+  while (lines.length > 2 && fontSize > PORTAL_LABEL_MIN_FONT_SIZE) {
+    fontSize -= 2;
+    lines = wrapPortalLabelText(normalized, fontSize, measureText);
+  }
+
+  return { lines, fontSize };
+}
+
 /**
  * A name tag floating over a portal, always facing the camera.
  * @param text the zone's name
  */
-export function portalLabel(text: string): THREE.Sprite {
+export function portalLabel(text: string, state: PortalState = 'open'): THREE.Sprite {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
-  canvas.height = 128;
+  canvas.height = 192;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = 'rgba(30, 27, 75, 0.82)';
-    ctx.fillRect(0, 0, 512, 128);
-    ctx.fillStyle = '#ede9fe';
+    const colors = PORTAL_LABEL_COLORS[state];
+    const isBackPortal = /^↩\s*/.test(text);
+    const name = text.replace(/^↩\s*/, '').trim().replace(/\s+/g, ' ');
+    const fullLabel = isBackPortal ? `↩ ${name}` : name;
+    const layout = fitPortalLabelText(fullLabel, (value, fontSize) => {
+      ctx.font = `bold ${fontSize}px sans-serif`;
+      return ctx.measureText(value).width;
+    });
+    const lineHeight = Math.ceil(layout.fontSize * 1.2);
+    const textBlockHeight = layout.lines.length * lineHeight;
+    const decorationY = Math.max(158, Math.ceil(16 + textBlockHeight + 30));
+    canvas.height = Math.max(192, decorationY + 34);
+
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    let px = 56;
-    ctx.font = `bold ${px}px sans-serif`;
-    while (px > 24 && ctx.measureText(text).width > 480) {
-      px -= 2;
-      ctx.font = `bold ${px}px sans-serif`;
-    }
-    ctx.fillText(text, 256, 64);
+    ctx.fillStyle = '#fff';
+    ctx.shadowColor = 'rgba(5, 7, 18, 0.95)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 2;
+    const textAreaBottom = decorationY - 24;
+    const firstLineY = (textAreaBottom - textBlockHeight) / 2 + lineHeight / 2;
+    layout.lines.forEach((line, index) => {
+      ctx.font = `${index === 0 ? 'bold' : '500'} ${layout.fontSize}px sans-serif`;
+      ctx.fillStyle = index === 0 ? '#fff' : '#eee4fa';
+      ctx.fillText(line, 256, firstLineY + index * lineHeight, PORTAL_LABEL_MAX_TEXT_WIDTH);
+    });
+
+    ctx.shadowOffsetY = 0;
+    ctx.shadowBlur = 9;
+    ctx.shadowColor = colors.glow;
+    const line = ctx.createLinearGradient(70, 0, 442, 0);
+    line.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    line.addColorStop(0.2, colors.line);
+    line.addColorStop(0.5, colors.highlight);
+    line.addColorStop(0.8, colors.line);
+    line.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(70, decorationY);
+    ctx.lineTo(442, decorationY);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(256, decorationY);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = colors.highlight;
+    ctx.shadowBlur = 14;
+    ctx.fillRect(-7, -7, 14, 14);
+    ctx.restore();
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }),
+    new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    }),
   );
   sprite.name = 'zone-portal-label';
-  sprite.scale.set(2.4, 0.6, 1);
+  sprite.scale.set(2.4, (2.4 * canvas.height) / canvas.width, 1);
+  sprite.userData['labelVisibleBottomInsetRatio'] =
+    (canvas.height - 16 - canvas.height / 2) / canvas.height;
   return sprite;
 }

@@ -579,4 +579,51 @@ describe('GradingFeedbackComponent', () => {
     });
     expect(host().textContent).not.toContain('Explicación en');
   });
+  it('shows one or two strengths and improvements per criterion', () => {
+    render({
+      published: {
+        ...published,
+        content: {
+          ...published.content,
+          criteria: [
+            {
+              criterionId: 'code_quality',
+              feedback: 'Mejorar los nombres.',
+              strengths: ['Estructura clara', 'Buen manejo de errores'],
+              improvements: ['Renombrá las variables de una letra'],
+            },
+          ],
+        },
+      },
+      draft: null,
+    });
+
+    expect(host().textContent).toContain('Lo que está bien');
+    expect(host().textContent).toContain('Estructura clara');
+    expect(host().textContent).toContain('Buen manejo de errores');
+    expect(host().textContent).toContain('Qué mejorar');
+    expect(host().textContent).toContain('Renombrá las variables de una letra');
+  });
+
+  it('shows no strengths or improvements block when the publication has none', () => {
+    render({ published, draft: null });
+
+    expect(host().textContent).not.toContain('Lo que está bien');
+    expect(host().textContent).not.toContain('Qué mejorar');
+  });
+  it('never shows the AI notes to a student', () => {
+    render({ published, draft: null, aiNotes: 'The student pasted a generated solution.' });
+
+    expect(host().textContent).not.toContain('Notas de la IA para el docente');
+    expect(host().textContent).not.toContain('The student pasted a generated solution.');
+  });
+
+  it('shows the AI notes to the teacher when the page asks for them', () => {
+    render({ published, draft: null, aiNotes: 'The student pasted a generated solution.' });
+    fixture.componentRef.setInput('showAiNotes', true);
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('Notas de la IA para el docente');
+    expect(host().textContent).toContain('The student pasted a generated solution.');
+  });
 });

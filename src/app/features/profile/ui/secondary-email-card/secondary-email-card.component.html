@@ -32,6 +32,7 @@
             [disabled]="busy()"
             (click)="openForm()"
           >
+            <generic-icon name="edit" [size]="16" />
             {{ 'profile.secondaryEmail.replace' | t }}
           </generic-button>
         } @else {
@@ -42,6 +43,7 @@
             [disabled]="busy()"
             (click)="resend.emit()"
           >
+            <generic-icon name="chat" [size]="16" />
             {{ (busy() ? 'profile.busy.sending' : 'profile.secondaryEmail.resend') | t }}
           </generic-button>
         }
@@ -52,6 +54,7 @@
           [disabled]="busy()"
           (click)="askRemove()"
         >
+          <generic-icon name="trash" [size]="16" />
           {{ 'profile.secondaryEmail.remove' | t }}
         </generic-button>
       </div>

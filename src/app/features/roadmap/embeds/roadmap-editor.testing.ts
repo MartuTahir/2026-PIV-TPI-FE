@@ -11,7 +11,8 @@ import { InMemoryRoadmapAdapter } from '../data-access/roadmap/in-memory-roadmap
 import { RoadmapDataPort } from '../data-access/roadmap/roadmap-data.port';
 import { RoadmapSelection } from '../data-access/roadmap/roadmap-selection';
 import { RoadmapStore } from '../data-access/roadmap/roadmap.store';
-import { RecoveryNodeService } from '../data-access/recovery/recovery-node.service';
+import { RecoveryService } from '../data-access/recovery/recovery.service';
+import { RecoveryStore } from '../data-access/recovery/recovery.store';
 
 /** A pool that was read and has no challenges: the screens offer the editor instead. */
 const EMPTY_POOL: ChallengePoolChoices = { status: 'empty', challenges: [] };
@@ -26,7 +27,15 @@ export function provideRoadmapEditorTesting(): Provider[] {
     { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
     RoadmapSelection,
     RoadmapStore,
-    RecoveryNodeService,
+    RecoveryStore,
+    {
+      provide: RecoveryService,
+      useValue: {
+        listJobs: (): ReturnType<RecoveryService['listJobs']> => of([]),
+        pool: (): ReturnType<RecoveryService['pool']> =>
+          of({ sectionId: '', sectionName: '', jobs: [], candidates: [], rotation: [] }),
+      },
+    },
     {
       provide: ChallengePoolStore,
       useValue: {

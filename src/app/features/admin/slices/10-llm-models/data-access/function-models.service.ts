@@ -24,8 +24,6 @@ import {
   CourseDeployment,
   CourseOverride,
   EvaluatorDeployment,
-  FallbackUsageEntry,
-  FallbackUsageQuery,
   FunctionMode,
   FunctionPolicy,
   FunctionPolicyChange,
@@ -798,37 +796,6 @@ export class FunctionModelsService {
   }
 
   /**
-   * What the organization answered as a backup when a teacher key could not (phase 5 report).
-   *
-   * @param query optional function and date range
-   * @param when whether to fetch
-   * @returns one entry per function, course and period
-   */
-  fallbackUsageResource(
-    query: () => FallbackUsageQuery,
-    when: () => boolean = () => true,
-  ): HttpResourceRef<readonly FallbackUsageEntry[]> {
-    return this.http.resource<readonly FallbackUsageEntry[]>(
-      () => {
-        if (!when()) {
-          return undefined;
-        }
-        const { function: fn, from, to } = query();
-        return {
-          url: `${FUNCTION_POLICIES_BASE}/fallback-usage`,
-          params: {
-            ...(fn && { function: fn }),
-            ...(from && { from }),
-            ...(to && { to }),
-          },
-          context: quiet(),
-        };
-      },
-      { defaultValue: [], parse: itemsOf<FallbackUsageEntry> },
-    ) as HttpResourceRef<readonly FallbackUsageEntry[]>;
-  }
-
-  /**
    * Whether students can chat with the course agent about course material.
    * On when the course never turned it off.
    *
@@ -875,6 +842,15 @@ export class FunctionModelsService {
       { modelDeploymentId, ...options },
       { context: quiet() },
     );
+  }
+
+  /**
+   * The terms of use of the data of a personal key, in force now.
+   *
+   * @returns the version to accept and its text
+   */
+  personalKeyTerms(): Observable<PersonalKeyTerms> {
+    return this.http.get<PersonalKeyTerms>(PERSONAL_KEY_TERMS_URL, { context: quiet() });
   }
 
   /**
