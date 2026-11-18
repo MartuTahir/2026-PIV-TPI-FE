@@ -500,6 +500,11 @@ export class CourseAiPanelComponent {
   deactivate(use: PersonalKeyUse): void {
     this.setErrorCode(use, undefined);
     this.setBusy(use, true);
+    // Read before the reload: under "Solo key del docente" the function does not go back anywhere.
+    const done =
+      this.policyModeOf(use) === 'TEACHER_KEY_ONLY'
+        ? 'courses.aiSettings.personal.deactivate.done'
+        : 'courses.aiSettings.personal.stopped';
     this.models
       .deactivatePersonalKey(this.courseId(), use)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -508,7 +513,7 @@ export class CourseAiPanelComponent {
           this.setBusy(use, false);
           this.picked.update(current => ({ ...current, [use]: undefined }));
           this.toast.success(
-            this.i18n.t('courses.aiSettings.personal.stopped'),
+            this.i18n.t(done),
             this.i18n.t(`courses.aiSettings.personal.uses.${use}.title`),
           );
           this.activations.reload();
@@ -725,7 +730,12 @@ export class CourseAiPanelComponent {
         use,
         state: 'platform',
         activation,
-        summary: this.i18n.t('courses.aiSettings.personal.platform'),
+        // Under "Solo key del docente" the organization does not answer: without a key, nothing does.
+        summary: this.i18n.t(
+          this.policyModeOf(use) === 'TEACHER_KEY_ONLY'
+            ? 'courses.aiSettings.personal.teacherOnlyNoKey'
+            : 'courses.aiSettings.personal.platform',
+        ),
         failure: '',
       };
     }

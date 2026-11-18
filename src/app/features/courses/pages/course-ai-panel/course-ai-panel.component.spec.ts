@@ -917,6 +917,27 @@ describe('CourseAiPanelComponent', () => {
       expect(item('EVALUATOR', root).textContent).toContain('Funciona con limitaciones');
     });
 
+    it('underTeacherKeyOnly_doesNotPromiseTheOrganization_whenThereIsNoKeyOrItIsTurnedOff', () => {
+      render([MY_KEY], [], undefined, [{ ...base, effectiveMode: 'TEACHER_KEY_ONLY' }]);
+
+      const tutor = panel.rows().find(row => row.use === 'tutor')!;
+      expect(tutor.summary).toContain('la función queda no disponible');
+      expect(tutor.summary).not.toContain('IA de la organización');
+
+      panel.deactivate('tutor');
+      expect(toast.success).toHaveBeenCalledWith('La key quedó desactivada', 'Tutor');
+    });
+
+    it('underOrganization_keepsSayingTheOrganizationTakesOver', () => {
+      render([MY_KEY], [], undefined, [base]);
+
+      expect(panel.rows().find(row => row.use === 'tutor')!.summary).toBe(
+        'Usa la IA de la organización.',
+      );
+      panel.deactivate('tutor');
+      expect(toast.success).toHaveBeenCalledWith('Volvió a la IA de la organización', 'Tutor');
+    });
+
     it('explains when the function is off', () => {
       const root = render([MY_KEY], [], undefined, [
         { ...base, effectiveMode: 'OFF', effectiveStatus: 'UNAVAILABLE' },

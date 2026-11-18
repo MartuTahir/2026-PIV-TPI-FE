@@ -295,6 +295,18 @@ export class PersonalKeyUseComponent {
       this.errorCode() === PERSONAL_KEY_REPLACE_CONFIRMATION_REQUIRED && !this.replaceDismissed(),
   );
 
+  /** Only a teacher's key answers the function: without one it is unavailable, not the organization's. */
+  readonly teacherKeyOnly = computed(() => this.effectiveMode() === 'TEACHER_KEY_ONLY');
+  /** What the turn-off button says: under "Solo key del docente" nothing takes over. */
+  readonly stopKey = computed(() => {
+    if (!this.teacherKeyOnly()) {
+      return 'courses.aiSettings.personal.stopOther';
+    }
+    return this.row().state === 'mine'
+      ? 'courses.aiSettings.personal.stopTeacherOnly'
+      : 'courses.aiSettings.personal.stopTeacherOnlyOther';
+  });
+
   /** Turning it off: its owner, or whoever manages the course (never the generator of another). */
   readonly canDeactivate = computed(() => {
     const row = this.row();
