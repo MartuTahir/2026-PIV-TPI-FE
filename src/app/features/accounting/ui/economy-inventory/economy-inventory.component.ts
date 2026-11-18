@@ -98,6 +98,8 @@ import type { MascotMood } from '../../../../core/mascot/mascot.models';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { PickTileDirective } from './pick-tile.directive';
+import { SlotItemMenuComponent } from '../slot-item-menu/slot-item-menu.component';
+import type { SlotChoice } from '../slot-item-menu/slot-item-menu.component';
 
 /**
  * Available items shown at once when the list cannot measure the room it has (a test, a phone with
@@ -162,6 +164,7 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     InventoryItemPopupComponent,
     InventorySuitcaseComponent,
     ItemLedgerComponent,
+    SlotItemMenuComponent,
     HelpHintComponent,
   ],
   templateUrl: './economy-inventory.component.html',
@@ -210,6 +213,15 @@ export class EconomyInventoryComponent {
     // Checked after rendering, once the tiles of the new page are there.
     afterRenderEffect(() => {
       if (this.picked() && !this.popupAnchor()) untracked(() => this.picked.set(null));
+    });
+    // The menu of items hangs from the chosen slot, which the suitcase draws: found after rendering.
+    afterRenderEffect(() => {
+      const chosen = this.targetInfo();
+      this.layout();
+      const element = chosen
+        ? this.host.nativeElement.querySelector<HTMLElement>('.suitcase .drop.chosen')
+        : null;
+      untracked(() => this.slotAnchor.set(element));
     });
   }
 
@@ -450,12 +462,19 @@ export class EconomyInventoryComponent {
     const notice = this.notice();
     if (notice) return notice;
     const target = this.targetInfo();
-    if (target) return this.i18n.t('accounting.inventory.targetHint', { scope: target.scope });
+    // On the full screen the chosen slot opens a menu of items, so the text stays the usual one.
+    if (target && this.menuLayout()) {
+      return this.i18n.t('accounting.inventory.targetHint', { scope: target.scope });
+    }
     return isOverflowing(this.layout())
       ? this.i18n.t('accounting.inventory.overflow')
       : this.menuLayout()
         ? null
-        : this.i18n.t('accounting.inventory.slotHint');
+        : this.i18n.t(
+            this.stock().size === 0
+              ? 'accounting.inventory.emptyRowHint'
+              : 'accounting.inventory.slotHint',
+          );
   });
 
   /** Items with units outside the backpack, the ones the list can show. */
@@ -479,6 +498,75 @@ export class EconomyInventoryComponent {
   protected isOffTarget(item: ItemFit): boolean {
     const target = this.targetInfo();
     return target !== null && !canEquipIn(item, target.row);
+  }
+
+  /** The chosen slot as drawn, which the menu of items hangs from; `null` with no slot chosen. */
+  protected readonly slotAnchor = signal<HTMLElement | null>(null);
+
+  /** The menu of the slot: on the full screen, while a slot is chosen and no item is picked. */
+  protected readonly slotMenuOpen = computed(
+    () =>
+      !this.menuLayout() &&
+      this.targetInfo() !== null &&
+      this.picked() === null &&
+      this.slotAnchor() !== null,
+  );
+
+  /** The items that fit the chosen slot, by name: the ones with a unit outside the backpack. */
+  protected readonly slotChoices = computed((): SlotChoice[] => {
+    const target = this.targetInfo();
+    if (!target) return [];
+    const fitting = this.available().filter(entry => canEquipIn(entry.item, target.row));
+    return sortInventory(fitting, 'name', this.i18n.locale()).map(entry => ({
+      item: entry.item,
+      free: entry.free.length,
+    }));
+  });
+
+  /** Under the slot, lined up with it; near an edge it goes above or lines up with its end. */
+  protected readonly slotMenuPositions: ConnectedPosition[] = (
+    [
+      ['bottom', 'start'],
+      ['bottom', 'end'],
+      ['top', 'start'],
+      ['top', 'end'],
+    ] as const
+  ).map(([side, edge]): ConnectedPosition => ({
+    originX: edge,
+    originY: side,
+    overlayX: edge,
+    overlayY: side === 'bottom' ? 'top' : 'bottom',
+    offsetY: side === 'bottom' ? 8 : -8,
+  }));
+
+  /** The menu of the slot, to move the focus into it. */
+  private readonly slotMenu = viewChild(SlotItemMenuComponent);
+
+  protected focusSlotMenu(): void {
+    afterNextRender(() => this.slotMenu()?.focus(), { injector: this.injector });
+  }
+
+  /** An item of the menu goes into the chosen slot, and the slot is let go. */
+  protected pickForSlot(itemId: string): void {
+    const target = this.targetInfo();
+    if (!target || this.saving()) return;
+    this.equipInto(itemId, target);
+    this.target.set(null);
+  }
+
+  /** Escape: the slot is let go and the focus goes back to it. */
+  protected releaseSlot(): void {
+    const anchor = this.slotAnchor();
+    this.target.set(null);
+    anchor?.querySelector<HTMLElement>('button')?.focus();
+  }
+
+  /** A click elsewhere on the page lets the slot go; the ones on this screen (the slots, the
+   * tiles) handle it themselves. */
+  protected closeSlotMenuOutside(event: MouseEvent): void {
+    const target = event.target;
+    if (target instanceof Node && this.host.nativeElement.contains(target)) return;
+    this.target.set(null);
   }
 
   /** The popup shows while the picked item is still there and its tile is drawn. */

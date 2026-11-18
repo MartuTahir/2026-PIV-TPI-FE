@@ -231,6 +231,19 @@
   border-top: 0;
 }
 
+/* Full screen: the message of a backpack with no items fills the list and sits in its middle. */
+.inventory:not(.menu-layout) .pool:has(> .empty) {
+  display: flex;
+  flex-direction: column;
+}
+
+.inventory:not(.menu-layout) .pool .empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .menu-layout .catalog-flat {
   display: block;
   min-width: 0;
@@ -278,4 +291,18 @@
   background: var(--tpi-surface);
   border: var(--border-width) solid var(--tpi-border);
   box-shadow: -8px 0 32px color-mix(in srgb, black 25%, transparent);
+}
+
+/* TODO(ui-kit): the plain empty state draws its title in bold and with little room under the icon;
+   the design has a semibold 16px message 8px under a 28px icon. */
+.inventory:not(.menu-layout) .pool .empty ::ng-deep .tpi-empty {
+  gap: var(--space-2);
+}
+
+.inventory:not(.menu-layout) .pool .empty ::ng-deep .tpi-empty b {
+  font-weight: 600;
+}
+
+.inventory:not(.menu-layout) .pool .empty ::ng-deep .tpi-empty p {
+  line-height: normal;
 }

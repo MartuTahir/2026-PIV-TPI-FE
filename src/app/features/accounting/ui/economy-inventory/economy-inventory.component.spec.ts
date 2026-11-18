@@ -191,6 +191,144 @@ describe('EconomyInventoryComponent', () => {
     expect(host.querySelector('.catalog generic-card')).toBeNull();
   });
 
+  describe('the menu of items of a chosen slot', () => {
+    const menu = (): HTMLElement | null =>
+      document.querySelector<HTMLElement>('app-slot-item-menu');
+    const choices = (): string[] =>
+      Array.from(document.querySelectorAll('app-slot-item-menu .choice .name')).map(
+        name => name.textContent?.trim() ?? '',
+      );
+    const settle = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    beforeEach(() =>
+      show({
+        ...course,
+        equippedItems: [],
+        unlockedItems: [
+          item('General', { quantity: 2 }),
+          item('Signals', { scope: 'THEORETICAL_ONLY', remainingUses: 2, maxCharges: 2 }),
+          item('Terminal', { scope: 'PRACTICAL_ONLY' }),
+        ],
+      }),
+    );
+
+    it('opens under a free slot with only the items that fit its row, titled after the row', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      expect(menu()?.querySelector('.title')?.textContent?.trim()).toBe(
+        'Elegí un ítem para Teóricos',
+      );
+      expect(menu()?.querySelector('.subtitle')?.textContent?.trim()).toBe(
+        'Solo se muestran los que entran en esta ranura.',
+      );
+      expect(choices()).toEqual(['General', 'Signals']);
+      expect(menu()?.querySelector('.choice:nth-child(2) .uses')?.textContent?.trim()).toBe(
+        '2 de 2 usos',
+      );
+    });
+
+    it('draws the chosen slot as chosen', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      expect(host.querySelector('.compartment:nth-child(2) .drop.chosen')).not.toBeNull();
+    });
+
+    it('puts the item pressed in the chosen slot, lets the slot go and closes the menu', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      document.querySelector<HTMLButtonElement>('app-slot-item-menu .choice:nth-child(2)')?.click();
+      await settle();
+
+      expect(
+        titles('.compartment:nth-child(2)').map(title => title.split(/[:·]/)[0].trim()),
+      ).toEqual(['Signals']);
+      expect(selection).toHaveBeenCalledTimes(1);
+      expect(menu()).toBeNull();
+      expect(host.querySelector('.drop.chosen')).toBeNull();
+    });
+
+    it('lets the slot go and closes the menu with Escape', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      menu()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle();
+
+      expect(menu()).toBeNull();
+      expect(host.querySelector('.drop.chosen')).toBeNull();
+      expect(selection).not.toHaveBeenCalled();
+    });
+
+    it('says nothing fits when no available item goes in the row', async () => {
+      show({
+        ...course,
+        equippedItems: [],
+        unlockedItems: [item('Terminal', { scope: 'PRACTICAL_ONLY' })],
+      });
+      click(freeSlots(1)[0]);
+      await settle();
+
+      expect(choices()).toEqual([]);
+      expect(menu()?.querySelector('.empty')?.textContent?.trim()).toBe(
+        'No tenés ítems que entren en esta ranura.',
+      );
+    });
+
+    it('does not open in the map menu, which keeps its own text for the chosen slot', async () => {
+      fixture.componentRef.setInput('menuLayout', true);
+      await settle();
+      click(freeSlots(1)[0]);
+      await settle();
+
+      expect(menu()).toBeNull();
+      expect(host.querySelector('.target')?.textContent).toContain('Ranura de Teóricos elegida');
+    });
+  });
+
+  describe('a backpack with no items', () => {
+    beforeEach(() => show({ ...course, equippedItems: [], unlockedItems: [] }));
+
+    it('draws a plain message with an inbox icon, with no dashed box, in the middle of the list', () => {
+      const empty = host.querySelector('.pool .empty generic-empty-state');
+
+      expect(empty?.classList).toContain('is-plain');
+      expect(empty?.querySelector('generic-icon[name="inbox"]')).not.toBeNull();
+      expect(empty?.textContent).toContain('No tenés ítems disponibles en este curso.');
+      // The search, the filters and the order stay, as in the design.
+      expect(host.querySelector('app-inventory-filters generic-search-field')).not.toBeNull();
+    });
+
+    it('says there is nothing equipped in the rows, instead of how to equip', () => {
+      expect(host.querySelector('.target')?.textContent?.trim()).toBe(
+        'Sin ítems equipados en esta fila.',
+      );
+      expect(host.querySelector('.suitcase .meta')?.textContent?.trim()).toBe('0 ranuras ocupadas');
+    });
+
+    it('keeps the boxed message in the map menu', () => {
+      fixture.componentRef.setInput('menuLayout', true);
+      fixture.detectChanges();
+
+      const empty = host.querySelector('.pool .empty generic-empty-state');
+      expect(empty?.classList).not.toContain('is-plain');
+      expect(empty?.querySelector('generic-icon[name="bag"]')).not.toBeNull();
+    });
+  });
+
+  it('still tells how to equip when the backpack has items', () => {
+    expect(host.querySelector('.target')?.textContent?.trim()).toBe(
+      'Tocá una ranura libre para elegir qué ítem va ahí.',
+    );
+  });
+
   it('opens the item movements in the kit panel, with the subtitle of the design and a primary footer to the full list', async () => {
     fixture.componentInstance.ledgerOpen.set(true);
     fixture.detectChanges();
@@ -339,7 +477,10 @@ describe('EconomyInventoryComponent', () => {
 
     expect(host.querySelector('.compartment:nth-child(2) .drop.chosen')).not.toBeNull();
     expect(freeSlots(1)[1].getAttribute('aria-label')).toBe('Ranura elegida de Teóricos');
-    expect(text()).toContain('Ranura de Teóricos elegida');
+    // On the full screen the chosen slot opens a menu, and the text under the slots stays the usual one.
+    expect(host.querySelector('.target')?.textContent?.trim()).toBe(
+      'Tocá una ranura libre para elegir qué ítem va ahí.',
+    );
 
     doubleClick(poolTile('General'));
 

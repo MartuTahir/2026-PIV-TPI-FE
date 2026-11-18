@@ -140,9 +140,17 @@
                   {{ 'accounting.inventory.filters.clear' | t }}
                 </generic-button>
               </generic-empty-state>
-            } @else {
+            } @else if (menuLayout()) {
               <generic-empty-state [description]="'accounting.inventory.noAvailable' | t">
                 <generic-icon icon name="bag" [size]="28" />
+              </generic-empty-state>
+            } @else {
+              <!-- A backpack with no items: a plain message centred in the room the list leaves. -->
+              <generic-empty-state
+                appearance="plain"
+                [title]="'accounting.inventory.noAvailable' | t"
+              >
+                <generic-icon icon name="inbox" [size]="28" />
               </generic-empty-state>
             }
           </div>
@@ -172,6 +180,25 @@
         </div>
       }
     </app-inventory-filters>
+  </ng-template>
+
+  <!-- The items that fit the chosen slot, under the slot. -->
+  <ng-template
+    cdkConnectedOverlay
+    [cdkConnectedOverlayOrigin]="slotAnchor() ?? host"
+    [cdkConnectedOverlayOpen]="slotMenuOpen()"
+    [cdkConnectedOverlayPositions]="slotMenuPositions"
+    (overlayOutsideClick)="closeSlotMenuOutside($event)"
+    (attach)="focusSlotMenu()"
+  >
+    @if (targetInfo(); as slot) {
+      <app-slot-item-menu
+        [scope]="slot.scope"
+        [choices]="slotChoices()"
+        (chosen)="pickForSlot($event)"
+        (closed)="releaseSlot()"
+      />
+    }
   </ng-template>
 
   <ng-template

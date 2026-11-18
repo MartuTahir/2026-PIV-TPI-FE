@@ -20059,6 +20059,12 @@
       "chosenSlot": "Chosen {{ scope }} slot",
       "targetHint": "{{ scope }} slot chosen: double-click an item to equip it there. Tap it again to release it.",
       "doesNotFitTarget": "{{ item }} does not fit the {{ scope }} row you chose.",
+      "slotMenu": {
+        "title": "Choose an item for {{ scope }}",
+        "subtitle": "Only the items that fit this slot are shown.",
+        "empty": "You have no items that fit this slot."
+      },
+      "emptyRowHint": "No items equipped in this row.",
       "slotHint": "Tap a free slot to choose which item goes there.",
       "equippedTitle": "Equipped items",
       "exams": {

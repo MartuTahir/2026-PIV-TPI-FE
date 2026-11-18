@@ -445,3 +445,41 @@
   background: none;
   border-color: transparent;
 }
+
+/* The chosen slot of the design: a solid primary border and a tint of it, not a ring around it. */
+.suitcase-body:not(.horizontal) .drop.chosen {
+  outline: 0;
+}
+
+.suitcase-body:not(.horizontal) .drop.chosen ::ng-deep .tpi-slot {
+  background: color-mix(in srgb, var(--accent-primary-fill) 15%, transparent);
+  border-color: var(--tpi-primary);
+  border-style: solid;
+}
+
+/* TODO(ui-kit): the browser draws the dashed border of a free slot with long dashes and wide gaps;
+   the design has dashes of 6px with gaps of 6px, centred on each side. The border is drawn instead
+   by a mask of that pattern in the colour of the border, so a slot ready to receive an item (the
+   kit colours its border) keeps its colour. */
+.suitcase-body:not(.horizontal) .drop ::ng-deep button.tpi-slot {
+  border-color: transparent;
+}
+
+.suitcase-body:not(.horizontal) .drop ::ng-deep button.tpi-slot::before {
+  position: absolute;
+  inset: -2px;
+  background: var(--tpi-border);
+  border-radius: inherit;
+  pointer-events: none;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72' preserveAspectRatio='none'%3E%3Crect x='1' y='1' width='70' height='70' rx='11' fill='none' stroke='black' stroke-width='2' stroke-dasharray='6 6' stroke-dashoffset='3' pathLength='264'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+  content: '';
+}
+
+.suitcase-body:not(.horizontal) .drop ::ng-deep button.tpi-slot.tpi-ready::before {
+  background: var(--border-highlight);
+}
+
+.suitcase-body:not(.horizontal) .drop.chosen ::ng-deep button.tpi-slot::before {
+  display: none;
+}

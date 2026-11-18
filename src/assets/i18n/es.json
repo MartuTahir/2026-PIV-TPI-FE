@@ -20059,6 +20059,12 @@
       "chosenSlot": "Ranura elegida de {{ scope }}",
       "targetHint": "Ranura de {{ scope }} elegida: hacé doble clic en un ítem para equiparlo ahí. Tocala de nuevo para soltarla.",
       "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste.",
+      "slotMenu": {
+        "title": "Elegí un ítem para {{ scope }}",
+        "subtitle": "Solo se muestran los que entran en esta ranura.",
+        "empty": "No tenés ítems que entren en esta ranura."
+      },
+      "emptyRowHint": "Sin ítems equipados en esta fila.",
       "slotHint": "Tocá una ranura libre para elegir qué ítem va ahí.",
       "equippedTitle": "Ítems equipados",
       "exams": {
