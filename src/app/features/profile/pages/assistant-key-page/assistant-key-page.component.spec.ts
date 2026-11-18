@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
@@ -107,6 +108,41 @@ describe('AssistantKeyPageComponent', () => {
     fixture.detectChanges();
   }
 
+  /** Opens the drawer of a provider from its card, as a person does. */
+  function openCard(label: string): void {
+    const card = host.querySelector<HTMLButtonElement>(`button[aria-label$="${label}"]`);
+    if (!card) throw new Error(`No card button for "${label}"`);
+    card.click();
+    fixture.detectChanges();
+  }
+
+  /** Renders the page and opens the drawer of a provider. */
+  function renderOpen(
+    initial: Observable<AssistantKeyOverview>,
+    courses: Observable<AssistantKeyCourseView> = of(view(['openai', 'gemini'])),
+    label = 'OpenAI',
+  ): void {
+    render(initial, courses);
+    openCard(label);
+  }
+
+  function providerCard(provider: string): HTMLElement {
+    return host.querySelector<HTMLElement>(`[aria-labelledby="assistant-provider-${provider}"]`)!;
+  }
+
+  function cardNames(): string[] {
+    return Array.from(host.querySelectorAll('app-assistant-key-provider .name')).map(name =>
+      (name.textContent ?? '').trim(),
+    );
+  }
+
+  function confirmDelete(): void {
+    fixture.debugElement
+      .query(el => el.name === 'app-llm-remove-provider-modal')
+      .triggerEventHandler('confirmed', undefined);
+    fixture.detectChanges();
+  }
+
   function keyInput(): HTMLInputElement {
     return host.querySelector<HTMLInputElement>('generic-input input')!;
   }
@@ -155,11 +191,12 @@ describe('AssistantKeyPageComponent', () => {
     seen.add(target);
     // The kit input is where the typed key is allowed to live; the page only points to it.
     if (target instanceof Node || target instanceof Observable) return [];
-    if (target.constructor.name === 'GenericInput') return [];
+    if (target.constructor?.name === 'GenericInput') return [];
     return Object.values(target).flatMap(value => heldStrings(value, seen, depth + 1));
   }
 
   beforeEach((): void => {
+    localStorage.removeItem('tpi.view.profile.assistantKey');
     service = {
       load: vi.fn(),
       save: vi.fn(),
@@ -186,9 +223,101 @@ describe('AssistantKeyPageComponent', () => {
     });
   });
 
+  describe('the providers, as cards or as a list', () => {
+    it('draws one card per provider some course admits, with its status in words', () => {
+      render(of(overview([storedKey()])));
+
+      expect(cardNames()).toEqual(['OpenAI', 'Google Gemini']);
+      expect(providerCard('openai').textContent).toContain('Conectado');
+      expect(providerCard('openai').textContent).toContain('sk-...7890');
+      expect(providerCard('gemini').textContent).toContain('Sin conectar');
+    });
+
+    it('opens as cards, and the toggle switches to a list that is remembered', () => {
+      render(of(overview()));
+      const toggle = (): { mode(): string } =>
+        fixture.debugElement.query(el => el.name === 'generic-view-toggle').componentInstance as {
+          mode(): string;
+        };
+
+      expect(host.querySelector('ul.list.cards')).not.toBeNull();
+      expect(host.querySelector('.provider.row')).toBeNull();
+      expect(toggle().mode()).toBe('cards');
+
+      fixture.debugElement
+        .query(el => el.name === 'generic-view-toggle')
+        .triggerEventHandler('modeChange', 'list');
+      fixture.detectChanges();
+
+      expect(host.querySelector('ul.list.cards')).toBeNull();
+      expect(host.querySelectorAll('.provider.row')).toHaveLength(2);
+      expect(localStorage.getItem('tpi.view.profile.assistantKey')).toContain('list');
+
+      fixture.destroy();
+      render(of(overview()));
+      expect(host.querySelectorAll('.provider.row')).toHaveLength(2);
+    });
+
+    it('the list shows the same providers and the same actions as the cards', () => {
+      render(of(overview([storedKey()])));
+      fixture.debugElement
+        .query(el => el.name === 'generic-view-toggle')
+        .triggerEventHandler('modeChange', 'list');
+      fixture.detectChanges();
+
+      expect(cardNames()).toEqual(['OpenAI', 'Google Gemini']);
+      expect(host.querySelector('button[aria-label="Administrar OpenAI"]')).not.toBeNull();
+      expect(host.querySelector('button[aria-label="Conectar Google Gemini"]')).not.toBeNull();
+    });
+
+    it('counts the connected providers', () => {
+      render(of(overview([storedKey()])));
+
+      expect(host.querySelector('.count')?.textContent).toContain('1 de 2 conectados');
+    });
+
+    it('filters by status and offers to clear the filter when nothing matches', () => {
+      render(of(overview([storedKey()])));
+      const segmented = (): DebugElement =>
+        fixture.debugElement.query(el => el.name === 'generic-segmented');
+
+      segmented().triggerEventHandler('valueChange', 'connected');
+      fixture.detectChanges();
+      expect(cardNames()).toEqual(['OpenAI']);
+
+      segmented().triggerEventHandler('valueChange', 'idle');
+      fixture.detectChanges();
+      expect(cardNames()).toEqual(['Google Gemini']);
+
+      fixture.destroy();
+      render(of(overview()));
+      segmented().triggerEventHandler('valueChange', 'connected');
+      fixture.detectChanges();
+      expect(cardNames()).toEqual([]);
+      expect(host.textContent).toContain('No hay proveedores en este filtro');
+
+      button('Limpiar filtros').click();
+      fixture.detectChanges();
+      expect(cardNames()).toEqual(['OpenAI', 'Google Gemini']);
+    });
+
+    it('opens a drawer from the card and closes it again', () => {
+      render(of(overview()));
+      expect(fixture.debugElement.query(el => el.name === 'generic-drawer')).toBeNull();
+
+      openCard('OpenAI');
+      expect(fixture.debugElement.query(el => el.name === 'generic-drawer')).not.toBeNull();
+      expect(host.textContent).toContain('Agregar una key');
+
+      button('Cancelar').click();
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(el => el.name === 'generic-drawer')).toBeNull();
+    });
+  });
+
   describe('the typed key (AC-25)', () => {
     it('asks for the key in a password input that never autocompletes nor comes prefilled', () => {
-      render(of(overview([storedKey()])));
+      renderOpen(of(overview([storedKey()])));
 
       const input = keyInput();
       expect(input.type).toBe('password');
@@ -197,7 +326,7 @@ describe('AssistantKeyPageComponent', () => {
     });
 
     it('keeps Save disabled until the consent is accepted', () => {
-      render(of(overview()));
+      renderOpen(of(overview()));
       type(SECRET);
 
       expect(button('Guardar key').disabled).toBe(true);
@@ -209,7 +338,7 @@ describe('AssistantKeyPageComponent', () => {
 
     it('reads the key from the input on submit, sends it to the service and clears the input', () => {
       service.save.mockReturnValue(of(storedKey()));
-      render(of(overview()));
+      renderOpen(of(overview()));
 
       save();
 
@@ -220,7 +349,7 @@ describe('AssistantKeyPageComponent', () => {
 
     it('does not hold the key in the component nor in the facade at any moment', () => {
       service.save.mockReturnValue(of(storedKey()));
-      render(of(overview()));
+      renderOpen(of(overview()));
       const facade = fixture.debugElement.injector.get(AssistantKeyFacade);
 
       type(SECRET);
@@ -237,19 +366,20 @@ describe('AssistantKeyPageComponent', () => {
       expect(host.innerHTML).not.toContain(SECRET);
     });
 
-    it('clears the typed key when the provider changes', () => {
-      render(of(overview()));
+    it('clears the typed key when the drawer is closed and another provider is opened', () => {
+      renderOpen(of(overview()));
       type(SECRET);
 
-      const select = fixture.debugElement.query(el => el.name === 'generic-select');
-      select.triggerEventHandler('valueChange', 'gemini');
+      button('Cancelar').click();
       fixture.detectChanges();
+      openCard('Google Gemini');
 
       expect(keyInput().value).toBe('');
+      expect(host.textContent).toContain('Google Gemini');
     });
 
     it('clears the typed key when the view is destroyed', () => {
-      render(of(overview()));
+      renderOpen(of(overview()));
       type(SECRET);
       const input = fixture.debugElement.query(el => el.name === 'generic-input')
         .componentInstance as { value(): string };
@@ -261,7 +391,7 @@ describe('AssistantKeyPageComponent', () => {
 
     it('tests the typed key and clears it', () => {
       service.test.mockReturnValue(of({ ok: true, latencyMs: 80 }));
-      render(of(overview()));
+      renderOpen(of(overview()));
       type(SECRET);
 
       button('Probar conexión').click();
@@ -273,7 +403,7 @@ describe('AssistantKeyPageComponent', () => {
 
     it('tests the stored key without sending any key', () => {
       service.test.mockReturnValue(of({ ok: true, latencyMs: 120 }));
-      render(of(overview([storedKey()])));
+      renderOpen(of(overview([storedKey()])));
 
       button('Probar conexión').click();
       fixture.detectChanges();
@@ -286,7 +416,7 @@ describe('AssistantKeyPageComponent', () => {
   describe('the test result when the refresh fails', () => {
     it('keeps the success visible and offers a retry that updates the keys', () => {
       service.test.mockReturnValue(of({ ok: true, latencyMs: 8 }));
-      render(of(overview([storedKey()])));
+      renderOpen(of(overview([storedKey()])));
       service.load.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
 
       button('Probar conexión').click();
@@ -311,7 +441,7 @@ describe('AssistantKeyPageComponent', () => {
       service.test.mockReturnValue(
         failure(424, { code: 'LLM_STUDENT_KEY', reason: 'STUDENT_KEY_INVALID' }),
       );
-      render(of(overview([storedKey()])));
+      renderOpen(of(overview([storedKey()])));
       service.load.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
 
       button('Probar conexión').click();
@@ -326,18 +456,18 @@ describe('AssistantKeyPageComponent', () => {
   });
 
   describe('the stored keys', () => {
-    it('draws each key with the provider card of the panel and its status', () => {
+    it('shows each key on the card of its provider, with its place in the order', () => {
       render(of(overview([storedKey(), GEMINI])));
 
-      const cards = host.querySelectorAll('app-llm-provider-card');
-      expect(cards).toHaveLength(2);
-      expect(host.textContent).toContain('sk-...7890');
-      expect(host.textContent).toContain('Principal');
-      expect(host.textContent).toContain('Respaldo');
-      expect(host.textContent).toContain('Activa');
+      expect(host.querySelectorAll('app-assistant-key-provider')).toHaveLength(2);
+      expect(providerCard('openai').textContent).toContain('sk-...7890');
+      expect(providerCard('openai').textContent).toContain('Principal');
+      expect(providerCard('gemini').textContent).toContain('AIza...4321');
+      expect(providerCard('gemini').textContent).toContain('Respaldo');
+      expect(host.textContent).toContain('Conectado');
     });
 
-    it('shows the failing and the suspended status and the reason', () => {
+    it('shows the failing and the suspended status on the card and the reason in the drawer', () => {
       render(
         of(
           overview([
@@ -347,19 +477,16 @@ describe('AssistantKeyPageComponent', () => {
         ),
       );
 
-      expect(host.textContent).toContain('Con fallas');
+      expect(providerCard('openai').textContent).toContain('Con fallas');
+      expect(providerCard('gemini').textContent).toContain('Suspendida');
+
+      openCard('OpenAI');
       expect(host.textContent).toContain('no tiene cuota o saldo');
-      expect(host.textContent).toContain('Suspendida');
+
+      button('Cancelar').click();
+      fixture.detectChanges();
+      openCard('Google Gemini');
       expect(host.textContent).toContain('Tu key está suspendida');
-    });
-
-    it('shows the keys in the order the server gives by priority', () => {
-      render(of(overview([GEMINI, storedKey()])));
-
-      const names = Array.from(host.querySelectorAll('app-llm-provider-card .name')).map(name =>
-        name.textContent?.trim(),
-      );
-      expect(names).toEqual(['OpenAI', 'Google Gemini']);
     });
 
     it('makes the backup the primary with one request and without reloading the keys', () => {
@@ -371,7 +498,7 @@ describe('AssistantKeyPageComponent', () => {
           ]),
         ),
       );
-      render(of(overview([storedKey(), GEMINI])));
+      renderOpen(of(overview([storedKey(), GEMINI])), undefined, 'Google Gemini');
       service.load.mockClear();
 
       button('Hacer principal').click();
@@ -379,73 +506,68 @@ describe('AssistantKeyPageComponent', () => {
 
       expect(service.reorder).toHaveBeenCalledWith(['gemini', 'openai']);
       expect(service.load).not.toHaveBeenCalled();
-      const names = Array.from(host.querySelectorAll('app-llm-provider-card .name')).map(name =>
-        name.textContent?.trim(),
-      );
-      expect(names).toEqual(['Google Gemini', 'OpenAI']);
+      expect(providerCard('gemini').textContent).toContain('Principal');
+      expect(providerCard('openai').textContent).toContain('Respaldo');
     });
 
     it('deletes through the in-app confirmation, not window.confirm', () => {
       const nativeConfirm = vi.spyOn(window, 'confirm');
       service.remove.mockReturnValue(of(undefined));
-      render(of(overview([storedKey()])));
+      renderOpen(of(overview([storedKey()])));
 
       button('Eliminar').click();
       fixture.detectChanges();
-      const modal = fixture.debugElement.query(el => el.name === 'app-llm-remove-provider-modal');
       expect(service.remove).not.toHaveBeenCalled();
       expect(host.textContent).toContain('Vas a eliminar tu key de OpenAI');
-      modal.triggerEventHandler('confirmed', undefined);
-      fixture.detectChanges();
+      confirmDelete();
 
       expect(service.remove).toHaveBeenCalledWith('openai');
       expect(nativeConfirm).not.toHaveBeenCalled();
       expect(host.textContent).not.toContain('sk-...7890');
+      expect(providerCard('openai').textContent).toContain('Sin conectar');
+      expect(fixture.debugElement.query(el => el.name === 'generic-drawer')).toBeNull();
     });
 
     it('promotes the backup to primary on screen when the primary is deleted', () => {
       service.remove.mockReturnValue(of(undefined));
-      render(of(overview([storedKey(), GEMINI])));
+      renderOpen(of(overview([storedKey(), GEMINI])));
 
       button('Eliminar').click();
       fixture.detectChanges();
-      fixture.debugElement
-        .query(el => el.name === 'app-llm-remove-provider-modal')
-        .triggerEventHandler('confirmed', undefined);
-      fixture.detectChanges();
+      confirmDelete();
 
-      expect(host.querySelectorAll('app-llm-provider-card')).toHaveLength(1);
-      expect(host.textContent).toContain('Google Gemini');
+      expect(providerCard('openai').textContent).toContain('Sin conectar');
+      expect(providerCard('gemini').textContent).toContain('Conectado');
       expect(host.textContent).not.toContain('Hacer principal');
     });
   });
 
   describe('the providers on offer (AC-75)', () => {
-    function optionLabels(): string[] {
-      const select = fixture.debugElement.query(el => el.name === 'generic-select');
-      return (select.componentInstance as { options(): { label: string }[] })
-        .options()
-        .map(option => option.label);
-    }
-
     it('offers only the providers some course admits', () => {
       render(of(overview()), of(view(['gemini'])));
 
-      expect(optionLabels()).toEqual(['Google Gemini']);
+      expect(cardNames()).toEqual(['Google Gemini']);
     });
 
     it('still shows and deletes a stored key of a provider no course admits', () => {
       service.remove.mockReturnValue(of(undefined));
       render(of(overview([storedKey()])), of(view(['gemini'])));
 
+      expect(cardNames()).toEqual(['Google Gemini', 'OpenAI']);
       expect(host.textContent).toContain('sk-...7890');
+
+      openCard('OpenAI');
       expect(host.textContent).toContain('Ningún curso admite este proveedor');
+      expect(host.querySelector('generic-input')).toBeNull();
+      expect(
+        Array.from(host.querySelectorAll('button')).some(candidate =>
+          (candidate.textContent ?? '').includes('Probar conexión'),
+        ),
+      ).toBe(false);
 
       button('Eliminar').click();
       fixture.detectChanges();
-      fixture.debugElement
-        .query(el => el.name === 'app-llm-remove-provider-modal')
-        .triggerEventHandler('confirmed', undefined);
+      confirmDelete();
 
       expect(service.remove).toHaveBeenCalledWith('openai');
     });
@@ -465,6 +587,7 @@ describe('AssistantKeyPageComponent', () => {
     it('offers nothing when no course admits a provider', () => {
       render(of(overview()), of(view([], [])));
 
+      expect(host.querySelector('app-assistant-key-provider')).toBeNull();
       expect(host.querySelector('generic-input')).toBeNull();
       expect(host.textContent).toContain('Ninguno de tus cursos admite keys propias');
     });
@@ -550,7 +673,7 @@ describe('AssistantKeyPageComponent', () => {
       service.save.mockReturnValue(
         failure(424, { code: 'LLM_STUDENT_KEY', reason: 'STUDENT_KEY_INVALID' }),
       );
-      render(of(overview()));
+      renderOpen(of(overview()));
 
       save();
 
@@ -564,7 +687,7 @@ describe('AssistantKeyPageComponent', () => {
       ['STUDENT_KEY_SUSPENDED', 'La key está suspendida. Revisala o cargá otra.'],
     ])('tells the shared reason %s by its specific message', (reason, message) => {
       service.test.mockReturnValue(failure(409, { code: 'LLM_STUDENT_KEY', reason }));
-      render(of(overview([storedKey()])));
+      renderOpen(of(overview([storedKey()])));
 
       button('Probar').click();
       fixture.detectChanges();
@@ -574,7 +697,7 @@ describe('AssistantKeyPageComponent', () => {
 
     it('tells a missing consent (422) by its reason', () => {
       service.save.mockReturnValue(failure(422, { reason: 'STUDENT_KEY_CONSENT_REQUIRED' }));
-      render(of(overview()));
+      renderOpen(of(overview()));
 
       save();
 
@@ -588,7 +711,7 @@ describe('AssistantKeyPageComponent', () => {
           errors: [{ field: 'api_key', code: 'STUDENT_KEY_FORMAT' }],
         }),
       );
-      render(of(overview()));
+      renderOpen(of(overview()));
 
       save();
 
@@ -602,7 +725,7 @@ describe('AssistantKeyPageComponent', () => {
           errors: [{ field: 'api_key', code: 'STUDENT_KEY_LENGTH' }],
         }),
       );
-      render(of(overview()));
+      renderOpen(of(overview()));
 
       save();
 
@@ -611,7 +734,7 @@ describe('AssistantKeyPageComponent', () => {
 
     it('tells a provider that is gone (404) on save and says what to do', () => {
       service.save.mockReturnValue(failure(404, {}));
-      render(of(overview()));
+      renderOpen(of(overview()));
 
       save();
 
@@ -621,15 +744,12 @@ describe('AssistantKeyPageComponent', () => {
 
     it('tells a key that is gone (404) on delete and refreshes the list', () => {
       service.remove.mockReturnValue(failure(404, {}));
-      render(of(overview([storedKey()])));
+      renderOpen(of(overview([storedKey()])));
       service.load.mockReturnValue(of(overview()));
 
       button('Eliminar').click();
       fixture.detectChanges();
-      fixture.debugElement
-        .query(el => el.name === 'app-llm-remove-provider-modal')
-        .triggerEventHandler('confirmed', undefined);
-      fixture.detectChanges();
+      confirmDelete();
 
       expect(host.textContent).toContain('Esa key ya no existe');
       expect(host.textContent).not.toContain('sk-...7890');
@@ -637,14 +757,11 @@ describe('AssistantKeyPageComponent', () => {
 
     it('tells an invalid delete (422) apart from a missing one', () => {
       service.remove.mockReturnValue(failure(422, {}));
-      render(of(overview([storedKey()])));
+      renderOpen(of(overview([storedKey()])));
 
       button('Eliminar').click();
       fixture.detectChanges();
-      fixture.debugElement
-        .query(el => el.name === 'app-llm-remove-provider-modal')
-        .triggerEventHandler('confirmed', undefined);
-      fixture.detectChanges();
+      confirmDelete();
 
       expect(host.textContent).toContain('No pudimos eliminar la key');
     });
@@ -653,7 +770,7 @@ describe('AssistantKeyPageComponent', () => {
       service.save.mockReturnValue(
         failure(429, { code: 'LLM_STUDENT_KEY_RATE_LIMITED', action: 'SAVE', retryAfter: 45 }),
       );
-      render(of(overview()));
+      renderOpen(of(overview()));
 
       save();
 
@@ -668,7 +785,7 @@ describe('AssistantKeyPageComponent', () => {
           retry_after: 130,
         }),
       );
-      render(of(overview([storedKey()])));
+      renderOpen(of(overview([storedKey()])));
 
       button('Probar conexión').click();
       fixture.detectChanges();
@@ -679,7 +796,7 @@ describe('AssistantKeyPageComponent', () => {
 
     it('tells a failed reorder (422) and refreshes the keys', () => {
       service.reorder.mockReturnValue(failure(422, {}));
-      render(of(overview([storedKey(), GEMINI])));
+      renderOpen(of(overview([storedKey(), GEMINI])), undefined, 'Google Gemini');
 
       button('Hacer principal').click();
       fixture.detectChanges();
@@ -741,16 +858,16 @@ describe('AssistantKeyPageComponent', () => {
       };
     }
 
-    function codexCard(): HTMLElement | null {
+    function codexDrawer(): HTMLElement | null {
       return host.querySelector<HTMLElement>('app-chatgpt-codex-connect');
     }
 
     function codexConsent(): HTMLInputElement {
-      return codexCard()!.querySelector<HTMLInputElement>('generic-checkbox input')!;
+      return codexDrawer()!.querySelector<HTMLInputElement>('generic-checkbox input')!;
     }
 
     function codexButton(label: string): HTMLButtonElement {
-      const found = Array.from(codexCard()!.querySelectorAll<HTMLButtonElement>('button')).find(
+      const found = Array.from(codexDrawer()!.querySelectorAll<HTMLButtonElement>('button')).find(
         candidate => (candidate.textContent ?? '').includes(label),
       );
       if (!found) throw new Error(`No Codex button "${label}"`);
@@ -762,30 +879,36 @@ describe('AssistantKeyPageComponent', () => {
     it('shows the ChatGPT card only when a course admits chatgpt-codex', () => {
       render(of(codexOverview()), of(view(['openai'])));
 
-      expect(codexCard()).toBeNull();
+      expect(cardNames()).toEqual(['OpenAI']);
 
       fixture.destroy();
       render(of(codexOverview()), of(view(['openai', 'chatgpt-codex'])));
 
-      expect(codexCard()).not.toBeNull();
+      expect(cardNames()).toEqual(['OpenAI', 'ChatGPT (Codex)']);
+      expect(providerCard('chatgpt-codex').textContent).toContain('Iniciar sesión');
+      expect(providerCard('chatgpt-codex').textContent).not.toContain('Key de API');
     });
 
-    it('the API key form never offers chatgpt-codex, also as default provider', () => {
+    it('opens the device login for ChatGPT and the key form for the others, never a key for ChatGPT', () => {
       render(of(codexOverview()), of(view(['openai', 'gemini', 'chatgpt-codex'])));
 
-      const select = fixture.debugElement.query(el => el.name === 'generic-select');
-      const component = select.componentInstance as {
-        options(): { value: string }[];
-        value(): string;
-      };
-      expect(component.options().map(option => option.value)).toEqual(['openai', 'gemini']);
-      expect(component.value()).toBe('openai');
+      openCard('ChatGPT (Codex)');
+      expect(codexDrawer()).not.toBeNull();
+      expect(host.querySelector('generic-input')).toBeNull();
+
+      button('Cancelar').click();
+      fixture.detectChanges();
+      expect(codexDrawer()).toBeNull();
+
+      openCard('OpenAI');
+      expect(codexDrawer()).toBeNull();
+      expect(host.querySelector('generic-input')).not.toBeNull();
     });
 
     it('with only chatgpt-codex offered there is no noneOffered callout', () => {
       render(of(codexOverview()), of(view(['chatgpt-codex'])));
 
-      expect(codexCard()).not.toBeNull();
+      expect(cardNames()).toEqual(['ChatGPT (Codex)']);
       expect(host.querySelector('generic-input')).toBeNull();
       expect(host.textContent).not.toContain('Ninguno de tus cursos admite keys propias');
     });
@@ -809,44 +932,58 @@ describe('AssistantKeyPageComponent', () => {
       service.load.mockReturnValue(of(codexOverview([CODEX])));
       service.load.mockClear();
 
+      openCard('ChatGPT (Codex)');
       codexConsent().click();
       fixture.detectChanges();
       codexButton('Conectar con ChatGPT').click();
       fixture.detectChanges();
 
       expect(service.startCodexLogin).toHaveBeenCalledWith('byok-v1');
-      expect(codexCard()!.textContent).toContain('ABCD-1234');
+      expect(codexDrawer()!.textContent).toContain('ABCD-1234');
 
       vi.advanceTimersByTime(5000);
       fixture.detectChanges();
       expect(service.pollCodexLogin).toHaveBeenCalledWith('h-1');
-      expect(codexCard()!.textContent).toContain('Esperando que autorices');
+      expect(codexDrawer()!.textContent).toContain('Esperando que autorices');
       expect(service.load).not.toHaveBeenCalled();
 
       vi.advanceTimersByTime(5000);
       fixture.detectChanges();
 
-      expect(codexCard()!.textContent).toContain('Tu cuenta de ChatGPT quedó conectada');
+      expect(codexDrawer()!.textContent).toContain('Tu cuenta de ChatGPT quedó conectada');
       expect(service.load).toHaveBeenCalledTimes(1);
-      expect(host.textContent).toContain('ChatGPT · plus');
+      expect(providerCard('chatgpt-codex').textContent).toContain('ChatGPT · plus');
+      expect(providerCard('chatgpt-codex').textContent).toContain('Conectado');
     });
 
-    it('rotating the stored ChatGPT key focuses the Codex consent, not the API key form', () => {
+    it('managing the saved ChatGPT account opens the device login, not the API key form', () => {
       render(of(codexOverview([CODEX])), of(view(['openai', 'chatgpt-codex'])));
 
-      fixture.debugElement
-        .query(el => el.name === 'app-assistant-key-item')
-        .triggerEventHandler('rotate', undefined);
-      fixture.detectChanges();
+      openCard('ChatGPT (Codex)');
 
-      expect(codexCard()).not.toBeNull();
-      expect(document.activeElement).toBe(codexConsent());
-      expect(document.activeElement).not.toBe(keyInput());
+      expect(codexDrawer()).not.toBeNull();
+      expect(codexButton('Reconectar ChatGPT')).toBeTruthy();
+      expect(host.querySelector('generic-input')).toBeNull();
+    });
+
+    it('disconnecting ChatGPT confirms first, removes the saved account and closes the drawer', () => {
+      service.remove.mockReturnValue(of(undefined));
+      render(of(codexOverview([CODEX])), of(view(['openai', 'chatgpt-codex'])));
+      openCard('ChatGPT (Codex)');
+
+      codexButton('Desconectar').click();
+      fixture.detectChanges();
+      expect(service.remove).not.toHaveBeenCalled();
+      confirmDelete();
+
+      expect(service.remove).toHaveBeenCalledWith('chatgpt-codex');
+      expect(codexDrawer()).toBeNull();
+      expect(providerCard('chatgpt-codex').textContent).toContain('Sin conectar');
     });
 
     it('OpenAI and Gemini behave as before', () => {
       service.save.mockReturnValue(of(storedKey()));
-      render(of(codexOverview()), of(view(['openai', 'gemini', 'chatgpt-codex'])));
+      renderOpen(of(codexOverview()), of(view(['openai', 'gemini', 'chatgpt-codex'])));
 
       type(SECRET);
       host.querySelector<HTMLInputElement>('form generic-checkbox input')!.click();

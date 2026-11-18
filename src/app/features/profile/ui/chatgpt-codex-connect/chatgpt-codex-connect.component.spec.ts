@@ -1,7 +1,7 @@
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type Mock, afterEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AssistantKeyFeedback } from '../../data-access/assistant-key.facade';
@@ -63,6 +63,8 @@ describe('ChatGptCodexConnectComponent', () => {
   let fixture: ComponentFixture<ChatGptCodexConnectComponent>;
   let host: HTMLElement;
   let login: FakeFacade;
+  let closed: Mock<() => void>;
+  let removeRequested: Mock<() => void>;
 
   function create(inputs: { storedKey?: AssistantKeyItem } = {}): void {
     login = fakeFacade();
@@ -73,6 +75,10 @@ describe('ChatGptCodexConnectComponent', () => {
     fixture = TestBed.createComponent(ChatGptCodexConnectComponent);
     if (inputs.storedKey) fixture.componentRef.setInput('storedKey', inputs.storedKey);
     host = fixture.nativeElement as HTMLElement;
+    closed = vi.fn<() => void>();
+    removeRequested = vi.fn<() => void>();
+    fixture.componentInstance.closed.subscribe(() => closed());
+    fixture.componentInstance.removeRequested.subscribe(() => removeRequested());
     fixture.detectChanges();
   }
 
@@ -107,6 +113,30 @@ describe('ChatGptCodexConnectComponent', () => {
     expect(button('Conectar con ChatGPT').disabled).toBe(true);
   });
 
+  it('is a drawer with a stepper that follows the phase', () => {
+    create();
+    const stepper = (): { currentIndex(): number; steps(): { label: string }[] } =>
+      fixture.debugElement.query(el => el.name === 'generic-stepper').componentInstance as {
+        currentIndex(): number;
+        steps(): { label: string }[];
+      };
+
+    expect(fixture.debugElement.query(el => el.name === 'generic-drawer')).not.toBeNull();
+    expect(
+      stepper()
+        .steps()
+        .map(step => step.label),
+    ).toEqual(['Aceptar', 'Autorizar', 'Listo']);
+    expect(stepper().currentIndex()).toBe(0);
+
+    waiting();
+    expect(stepper().currentIndex()).toBe(1);
+
+    login.phase.set('connected');
+    fixture.detectChanges();
+    expect(stepper().currentIndex()).toBe(2);
+  });
+
   it('accepting the consent enables the button and clicking it starts the login', () => {
     create();
 
@@ -118,11 +148,22 @@ describe('ChatGptCodexConnectComponent', () => {
     expect(login.start).toHaveBeenCalledTimes(1);
   });
 
-  it('with a stored key the button says Reconectar ChatGPT and shows the masked account', () => {
+  it('idle without a saved account: Cancelar closes the drawer', () => {
+    create();
+
+    button('Cancelar').click();
+
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(login.cancel).not.toHaveBeenCalled();
+  });
+
+  it('with a stored key the button says Reconectar ChatGPT, shows the mask and offers Desconectar', () => {
     create({ storedKey: storedKey() });
 
     expect(button('Reconectar ChatGPT')).toBeTruthy();
     expect(host.textContent).toContain('Tu cuenta de ChatGPT está conectada (ChatGPT · plus).');
+    button('Desconectar').click();
+    expect(removeRequested).toHaveBeenCalledTimes(1);
   });
 
   it('starting shows the spinner', () => {
@@ -138,33 +179,50 @@ describe('ChatGptCodexConnectComponent', () => {
     );
   });
 
-  it('waiting shows the four steps, the https link in a new tab, the code with its copy button and the countdown', () => {
+  it('waiting shows the four steps, the code with its copy button, the countdown and the https link in a new tab', () => {
     create();
 
     waiting();
 
     expect(host.querySelectorAll('.steps li')).toHaveLength(4);
-    const link = host.querySelector<HTMLAnchorElement>('.page-link')!;
-    expect(link.getAttribute('href')).toBe(VERIFICATION_URI);
-    expect(link.getAttribute('target')).toBe('_blank');
-    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(link.textContent).toContain('se abre en una pestaña nueva');
+    const links = host.querySelectorAll<HTMLAnchorElement>('a[target="_blank"]');
+    expect(links).toHaveLength(2);
+    links.forEach(link => {
+      expect(link.getAttribute('href')).toBe(VERIFICATION_URI);
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(link.textContent).toContain('se abre en una pestaña nueva');
+    });
+    expect(links[0].textContent).toContain(VERIFICATION_URI);
+    expect(links[1].textContent).toContain('Abrir la página de ChatGPT');
     expect(host.querySelector('.user-code')?.textContent?.trim()).toBe(USER_CODE);
     const copy = fixture.debugElement.query(el => el.name === 'generic-copy-button');
     expect((copy.componentInstance as { value(): string }).value()).toBe(USER_CODE);
     expect(host.querySelector('generic-countdown-timer')).not.toBeNull();
   });
 
-  it('cancel in waiting calls cancel', () => {
+  it('cancel in waiting cancels the login and closes the drawer', () => {
     create();
 
     waiting();
     button('Cancelar').click();
 
     expect(login.cancel).toHaveBeenCalledTimes(1);
+    expect(closed).toHaveBeenCalledTimes(1);
   });
 
-  it('connected shows the success callout and dismiss', () => {
+  it('dismissing the drawer in waiting cancels the login too', () => {
+    create();
+
+    waiting();
+    fixture.debugElement
+      .query(el => el.name === 'generic-drawer')
+      .triggerEventHandler('closed', undefined);
+
+    expect(login.cancel).toHaveBeenCalledTimes(1);
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('connected shows the success callout; Cerrar dismisses and closes; Desconectar asks to remove', () => {
     create();
 
     login.phase.set('connected');
@@ -172,8 +230,11 @@ describe('ChatGptCodexConnectComponent', () => {
     fixture.detectChanges();
 
     expect(host.textContent).toContain('Tu cuenta de ChatGPT quedó conectada');
-    button('Entendido').click();
+    button('Desconectar').click();
+    expect(removeRequested).toHaveBeenCalledTimes(1);
+    button('Cerrar').click();
     expect(login.dismiss).toHaveBeenCalledTimes(1);
+    expect(closed).toHaveBeenCalledTimes(1);
   });
 
   it('expired shows the expired message and Generar otro código calls retry', () => {
@@ -204,33 +265,28 @@ describe('ChatGptCodexConnectComponent', () => {
     expect(login.retry).toHaveBeenCalledTimes(1);
   });
 
-  it('moving to waiting focuses the steps heading; cancelling returns the focus to the consent', () => {
+  it('moving to waiting focuses the steps heading', () => {
     create();
 
     waiting();
 
     expect(document.activeElement).toBe(host.querySelector('.steps-title'));
-
-    login.phase.set('idle');
-    fixture.detectChanges();
-
-    expect(document.activeElement).toBe(host.querySelector('generic-checkbox input'));
   });
 
-  it('the code and the page are not rendered outside waiting', () => {
+  it('the code and the page link are not rendered outside waiting', () => {
     create();
 
     expect(host.querySelector('code')).toBeNull();
-    expect(host.querySelector('.page-link')).toBeNull();
+    expect(host.querySelector('a[target="_blank"]')).toBeNull();
 
     login.phase.set('starting');
     fixture.detectChanges();
     expect(host.querySelector('code')).toBeNull();
-    expect(host.querySelector('.page-link')).toBeNull();
+    expect(host.querySelector('a[target="_blank"]')).toBeNull();
 
     login.phase.set('connected');
     fixture.detectChanges();
     expect(host.querySelector('code')).toBeNull();
-    expect(host.querySelector('.page-link')).toBeNull();
+    expect(host.querySelector('a[target="_blank"]')).toBeNull();
   });
 });
