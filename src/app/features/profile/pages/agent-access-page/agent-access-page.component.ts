@@ -1,0 +1,223 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericConfirmModal,
+  GenericEmptyState,
+  GenericSkeleton,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
+
+import { RegionalFormatService } from '../../../../core/format';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
+import {
+  AgentToken,
+  AgentTokenStatus,
+  CreateAgentTokenRequest,
+  CreatedAgentToken,
+} from '../../data-access/agent-access.models';
+import { AgentAccessService } from '../../data-access/agent-access.service';
+import { TotpApi } from '../../data-access/totp.api';
+import { AgentTokenDialogComponent } from '../../ui/agent-token-dialog/agent-token-dialog.component';
+
+/** Back to the security tab of the profile, where the entry card lives. */
+export const AGENT_ACCESS_RETURN_URL = '/profile?tab=security';
+
+/** Error slug of the create call to the dialog text. */
+const CREATE_ERRORS: Record<string, string> = {
+  'invalid-password': 'profile.agentAccess.errors.invalidPassword',
+  'invalid-code': 'profile.agentAccess.errors.invalidCode',
+  'too-many-attempts': 'profile.agentAccess.errors.tooManyAttempts',
+  'agent-account-ineligible': 'profile.agentAccess.errors.ineligible',
+  conflict: 'profile.agentAccess.errors.limit',
+};
+
+const STATUS_TONES: Record<AgentTokenStatus, 'success' | 'secondary' | 'danger'> = {
+  ACTIVE: 'success',
+  EXPIRED: 'secondary',
+  REVOKED: 'danger',
+};
+
+/** The professor's access tokens for AI agents (MCP): create, list and revoke. */
+@Component({
+  selector: 'app-agent-access-page',
+  standalone: true,
+  imports: [
+    AgentTokenDialogComponent,
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericConfirmModal,
+    GenericEmptyState,
+    GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
+    PageComponent,
+    TPipe,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './agent-access-page.component.html',
+  styleUrl: './agent-access-page.component.css',
+})
+export class AgentAccessPageComponent {
+  private readonly service = inject(AgentAccessService);
+  private readonly totp = inject(TotpApi);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
+  private readonly router = inject(Router);
+
+  protected readonly tokensResource = this.service.tokensResource();
+  private readonly totpStatus = this.totp.statusResource();
+
+  protected readonly backTree = computed(() => this.router.parseUrl(AGENT_ACCESS_RETURN_URL));
+  protected readonly tones = STATUS_TONES;
+
+  protected readonly tokens = computed(() =>
+    this.tokensResource.hasValue() ? (this.tokensResource.value() ?? []) : [],
+  );
+  /** `null` until the status is known; the dialog then offers the code as optional. */
+  protected readonly totpActive = computed(() =>
+    this.totpStatus.hasValue() ? (this.totpStatus.value()?.enabled ?? null) : null,
+  );
+
+  protected readonly dialogOpen = signal(false);
+  protected readonly creating = signal(false);
+  protected readonly createError = signal<string | null>(null);
+  /** The secret, in memory only and only while the show-once panel is open. */
+  protected readonly created = signal<CreatedAgentToken | null>(null);
+
+  protected readonly revokeTarget = signal<AgentToken | null>(null);
+  protected readonly revokeOpen = signal(false);
+  protected readonly revoking = signal(false);
+
+  private readonly headers = {
+    name: this.i18n.translate('profile.agentAccess.columns.name'),
+    client: this.i18n.translate('profile.agentAccess.columns.client'),
+    scopes: this.i18n.translate('profile.agentAccess.columns.scopes'),
+    status: this.i18n.translate('profile.agentAccess.columns.status'),
+    lastUsed: this.i18n.translate('profile.agentAccess.columns.lastUsed'),
+    expires: this.i18n.translate('profile.agentAccess.columns.expires'),
+    actions: this.i18n.translate('profile.agentAccess.columns.actions'),
+  };
+
+  protected readonly columns = computed<GenericTableColumn[]>(() => [
+    { key: 'name', header: this.headers.name(), sortable: true },
+    { key: 'client', header: this.headers.client() },
+    { key: 'scopes', header: this.headers.scopes() },
+    { key: 'status', header: this.headers.status(), sortable: true },
+    { key: 'lastUsed', header: this.headers.lastUsed(), sortable: true },
+    { key: 'expires', header: this.headers.expires(), sortable: true },
+    { key: 'action', header: this.headers.actions(), align: 'right' as const },
+  ]);
+
+  protected readonly rows = computed<GenericTableRow[]>(() =>
+    this.tokens().map(token => ({
+      id: token.id,
+      name: `${token.name} · …${token.tokenHint}`,
+      client: token.clientId,
+      scopes: token.scopes.join(', '),
+      status: token.status,
+      statusLabel: this.i18n.t(`profile.agentAccess.status.${token.status}`),
+      statusTone: STATUS_TONES[token.status],
+      lastUsed: token.lastUsedAt ?? '',
+      lastUsedLabel: token.lastUsedAt
+        ? this.format.dateTime(token.lastUsedAt)
+        : this.i18n.t('profile.agentAccess.neverUsed'),
+      expires: token.expiresAt,
+      expiresLabel: this.format.dateTime(token.expiresAt),
+      revocable: token.status === 'ACTIVE',
+      action: '',
+    })),
+  );
+
+  protected readonly revokeMessage = computed(() =>
+    this.i18n.t('profile.agentAccess.revoke.message', { name: this.revokeTarget()?.name ?? '' }),
+  );
+
+  protected openCreate(): void {
+    this.createError.set(null);
+    this.created.set(null);
+    this.dialogOpen.set(true);
+  }
+
+  protected create(request: CreateAgentTokenRequest): void {
+    if (this.creating()) return;
+    this.createError.set(null);
+    this.creating.set(true);
+    this.service.create(request).subscribe({
+      next: token => {
+        this.creating.set(false);
+        this.created.set(token);
+        this.tokensResource.reload();
+      },
+      error: (error: unknown) => {
+        this.creating.set(false);
+        this.createError.set(this.messageOf(error));
+      },
+    });
+  }
+
+  /** Closes the dialog and drops the secret. */
+  protected closeDialog(): void {
+    this.dialogOpen.set(false);
+    this.created.set(null);
+    this.createError.set(null);
+  }
+
+  protected askRevoke(id: unknown): void {
+    const token = this.tokens().find(item => item.id === id && item.status === 'ACTIVE');
+    if (!token || this.revoking()) return;
+    this.revokeTarget.set(token);
+    this.revokeOpen.set(true);
+  }
+
+  protected cancelRevoke(): void {
+    if (this.revoking()) return;
+    this.revokeOpen.set(false);
+    this.revokeTarget.set(null);
+  }
+
+  protected confirmRevoke(): void {
+    const target = this.revokeTarget();
+    if (!target || this.revoking()) return;
+    this.revoking.set(true);
+    this.service.revoke(target.id).subscribe({
+      next: () => {
+        this.revoking.set(false);
+        this.revokeOpen.set(false);
+        this.revokeTarget.set(null);
+        this.tokensResource.reload();
+        this.toast.success(this.i18n.t('profile.agentAccess.revoke.done'));
+      },
+      error: () => {
+        this.revoking.set(false);
+        this.revokeOpen.set(false);
+        this.revokeTarget.set(null);
+        this.tokensResource.reload();
+        this.toast.error(
+          this.i18n.t('profile.agentAccess.revoke.errorTitle'),
+          this.i18n.t('profile.agentAccess.revoke.errorText'),
+        );
+      },
+    });
+  }
+
+  private messageOf(error: unknown): string {
+    const slug =
+      error instanceof ApiError ? (error.slug ?? error.problem.type?.split('/').pop()) : null;
+    return this.i18n.t(
+      (slug ? CREATE_ERRORS[slug] : undefined) ?? 'profile.agentAccess.errors.unknown',
+    );
+  }
+}

@@ -126,6 +126,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readTheoreticalBank',
     'manageChallengeGitAuthorizations',
     'viewPersonalGitCredentials',
+    'manageAgentAccess',
     'manageChallengeVariants',
     'readChallengeVariants',
     'recalculateGrades',

@@ -1,0 +1,23 @@
+.fields,
+.scopes {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.scopes {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.scopes legend {
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}

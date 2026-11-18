@@ -7426,6 +7426,96 @@
         "saved": "Alterações salvas."
       }
     },
+    "agentAccess": {
+      "card": {
+        "title": "Acesso para agentes (MCP)",
+        "lead": "Crie tokens pessoais para que um agente de IA (Claude Code, Codex, etc.) leia seus cursos e questionários e prepare rascunhos.",
+        "action": "Gerenciar acesso"
+      },
+      "back": "Segurança",
+      "title": "Acesso para agentes (MCP)",
+      "lead": "Um token dá a um agente de IA acesso limitado à sua conta de professor: ele pode ler e preparar rascunhos, nunca publicar. Você pode revogá-lo quando quiser.",
+      "create": "Criar token",
+      "loading": "Carregando tokens…",
+      "loadError": "Não foi possível carregar seus tokens.",
+      "retry": "Tentar de novo",
+      "emptyTitle": "Você ainda não criou tokens",
+      "emptyText": "Crie um para conectar um agente de IA aos seus cursos.",
+      "listLabel": "Tokens de acesso para agentes",
+      "neverUsed": "Sem uso",
+      "columns": {
+        "name": "Nome",
+        "client": "Cliente",
+        "scopes": "Permissões",
+        "status": "Status",
+        "lastUsed": "Último uso",
+        "expires": "Vence",
+        "actions": "Ações"
+      },
+      "status": {
+        "ACTIVE": "Ativo",
+        "EXPIRED": "Vencido",
+        "REVOKED": "Revogado"
+      },
+      "scopes": {
+        "agent.read": {
+          "label": "Ler",
+          "description": "Consultar seus cursos, questionários e rubricas."
+        },
+        "agent.draft": {
+          "label": "Preparar rascunhos",
+          "description": "Criar e editar rascunhos. Nada é publicado sem a sua revisão."
+        }
+      },
+      "dialog": {
+        "title": "Criar token para agente",
+        "lead": "Por segurança, confirme sua senha. O token é mostrado uma única vez.",
+        "name": "Nome",
+        "nameHint": "Por exemplo, o notebook onde você usa o agente.",
+        "client": "Cliente",
+        "clientHint": "Identificador do agente: minúsculas, números, ponto, hífen.",
+        "clientInvalid": "Use minúsculas, números, ponto, hífen ou sublinhado (até 64).",
+        "scopes": "Permissões",
+        "days": "Vence em (dias)",
+        "daysHint": "Entre {{ min }} e {{ max }} dias.",
+        "daysInvalid": "Informe um número inteiro entre {{ min }} e {{ max }}.",
+        "password": "Senha atual",
+        "passwordHint": "Confirma que é você quem cria o token.",
+        "code": "Código de verificação",
+        "codeHint": "Código do seu app autenticador ou um código de recuperação.",
+        "cancel": "Cancelar",
+        "create": "Criar token",
+        "creating": "Criando…",
+        "close": "Fechar",
+        "errorTitle": "Não foi possível criar o token"
+      },
+      "created": {
+        "title": "Token criado",
+        "warningTitle": "Copie o token agora",
+        "warning": "Ele não será mostrado de novo. Se perder, revogue e crie outro.",
+        "lead": "Token de \"{{ name }}\". Cole na configuração do seu agente.",
+        "saved": "Já guardei em um lugar seguro",
+        "done": "Pronto"
+      },
+      "revoke": {
+        "action": "Revogar",
+        "title": "Revogar token",
+        "message": "O agente que usa \"{{ name }}\" perde o acesso imediatamente.",
+        "confirm": "Revogar",
+        "cancel": "Cancelar",
+        "done": "Token revogado.",
+        "errorTitle": "Não foi possível revogar",
+        "errorText": "Tente de novo em instantes."
+      },
+      "errors": {
+        "invalidPassword": "A senha não está correta.",
+        "invalidCode": "O código não está correto.",
+        "tooManyAttempts": "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
+        "ineligible": "Sua conta não pode criar tokens de agente.",
+        "limit": "Você atingiu o máximo de tokens ativos. Revogue um para criar outro.",
+        "unknown": "Não foi possível criar o token. Revise os dados e tente de novo."
+      }
+    },
     "assistantKey": {
       "title": "Minha key de IA",
       "intro": "Conecte o provedor que você quer usar no assistente da IDE. Seus dados de acesso são armazenados criptografados e nunca são exibidos novamente.",
