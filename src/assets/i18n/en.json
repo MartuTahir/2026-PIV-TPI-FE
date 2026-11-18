@@ -41940,15 +41940,12 @@
       "intro": "Test the AI evaluator with sample conversations to see whether it gives the scores you would give.",
       "current": "Current calibration:",
       "currentUnnamed": "a rubric no longer listed in the course",
-      "currentUnknown": "could not be checked.",
-      "none": "No calibration yet",
-      "noneHint": "build one with the options below.",
       "readOnlyTitle": "Read only",
       "readOnlyBody": "You can see the calibrations and their history, but not create rubrics or launch calibrations in this course.",
       "pendingTitle": "You have a proposal in progress",
       "pendingBody": "The organization AI is building «{{ name }}». You can go back to it.",
       "resume": "Resume",
-      "howTitle": "How do you want to build the rubric?",
+      "howTitle": "Other ways to build the rubric",
       "viewLabel": "How to show the options",
       "viewCards": "Cards",
       "viewList": "List",
@@ -41979,9 +41976,8 @@
           "action": "Open: launch calibration"
         }
       },
-      "lastRun": "Last calibration:",
+      "lastRun": "Latest test:",
       "lastRunSee": "See the follow-up",
-      "lastRunKeepsActive": "The active calibration is still in effect: this run came later and does not replace it.",
       "lastRunState": {
         "QUEUED": "queued",
         "RUNNING": "running",
@@ -41989,6 +41985,30 @@
         "FAILED": "not passed",
         "CANCELLED": "cancelled",
         "EXPIRED": "expired"
+      },
+      "howHint": "Pick the way of working you prefer.",
+      "status": {
+        "retry": "Try again",
+        "unknown": {
+          "title": "We could not check the status",
+          "body": "We do not know which calibration is in force. Try the check again."
+        },
+        "active": {
+          "title": "It is used to evaluate",
+          "body": "The evaluator uses this calibration to give the scores."
+        },
+        "activeAfterFailed": {
+          "title": "The latest test did not pass",
+          "body": "The previous calibration is still active and is used to evaluate."
+        },
+        "inactive": {
+          "title": "There is no calibration yet",
+          "body": "Build one with the steps below."
+        },
+        "inactiveAfterFailed": {
+          "title": "The latest test did not pass",
+          "body": "So there is no active calibration yet. Review the result and try again."
+        }
       }
     },
     "modes": {
@@ -42669,26 +42689,26 @@
     },
     "bundle": {
       "title": "Calibrate with your AI agent",
-      "intro": "Download the package, give it to your AI agent and load the file it builds here. We check the file before creating anything.",
+      "intro": "Follow the four steps: your AI agent prepares the file and we check it here before creating anything.",
       "download": "Download the package for my AI agent",
       "downloading": "Downloading…",
       "downloadError": "We could not download the package. Try again in a few minutes.",
-      "upload": "Load file",
+      "upload": "Choose .json file",
       "file": "File: {{name}}",
       "checking": "Checking the file…",
-      "readError": "We could not read the file.",
-      "notJson": "The file is not valid JSON. Ask your agent to generate it again.",
+      "readError": "We could not read the file. Try again or choose another.",
+      "notJson": "Ask your AI to generate the calibration file again and choose it here.",
       "checkError": "We could not check the file right now. Nothing was saved.",
       "retryCheck": "Check again",
-      "errorsTitle": "The file has errors",
-      "errorsHint": "Copy the errors and pass them to your agent so it fixes them.",
-      "copyErrors": "Copy errors for my agent",
-      "copied": "Errors copied",
-      "copyFailed": "We could not copy the errors. Select and copy them by hand.",
-      "clipboardHeader": "Fix these errors of the calibration file and give it back to me complete:",
-      "warningsTitle": "Warnings: they do not stop the draft from being created",
-      "validTitle": "The file is fine",
-      "validBody": "It is created as a draft: nothing is calibrated yet.",
+      "errorsTitle": "Things to fix: {{count}}",
+      "errorsHint": "Ask your AI to fix them and choose the file again.",
+      "copyErrors": "Copy everything for my AI",
+      "copied": "Copied. You can paste it into your AI now.",
+      "copyFailed": "We could not copy automatically. Check the browser permissions.",
+      "clipboardHeader": "Please fix the calibration file:",
+      "warningsTitle": "Notices ({{count}}): they do not prevent creating the draft",
+      "validTitle": "The file is ready to create the draft",
+      "validBody": "Review the summary and create the draft. Nothing is calibrated yet.",
       "create": "Create draft",
       "creating": "Creating draft…",
       "createError": "We could not create the draft. Retrying will not duplicate anything.",
@@ -42696,18 +42716,101 @@
       "forbidden": "You do not have permission to create calibration drafts in this course.",
       "place": {
         "whole": "Whole file",
-        "dimensions": "Dimension",
+        "dimensions": "Criterion",
         "golden_cases": "Case",
-        "skills": "Skill",
+        "skills": "Evaluator guideline",
         "transcript": "Message",
         "levels": "Levels",
         "reference_scores": "Reference score",
         "score_source": "Score origin",
         "score_justifications": "Justification",
-        "rehearsal_scores": "Model rehearsal",
+        "rehearsal_scores": "Score the AI would give",
         "weight": "Weight",
-        "teacher_prompt": "Teacher prompt",
+        "teacher_prompt": "Teacher instruction",
         "schema_version": "File version"
+      },
+      "stepsLabel": "Steps to calibrate with your AI agent",
+      "step1": {
+        "title": "Download the package",
+        "body": "It brings the instructions and the material for your agent."
+      },
+      "step2": {
+        "title": "Ask your AI for the file",
+        "body": "Share the package and ask for the calibration file (.json)."
+      },
+      "step3": {
+        "title": "Load the file",
+        "body": "Pick the .json your AI built, not the .zip."
+      },
+      "step4": {
+        "title": "Review and calibrate",
+        "body": "Create the draft, review it and only then calibrate."
+      },
+      "stepDone": "Step done",
+      "downloaded": "Package downloaded. Open it and follow the instructions for your agent.",
+      "zoneLabel": "Calibration file",
+      "zoneTitle": "Drag and drop the file here",
+      "zoneHint": "The .json your AI built for you (not the .zip of the package).",
+      "remove": "Remove file",
+      "chooseAnother": "Choose another file",
+      "copyRequest": "Copy request for my AI",
+      "zipTitle": "This is the package ZIP",
+      "zipBody": "That file is for your AI. Choose the .json it prepared for you.",
+      "notJsonTitle": "We could not read this file",
+      "notJsonTechnical": "The file is not valid JSON.",
+      "technical": "See technical detail",
+      "technicalDetail": "Technical detail",
+      "howToFix": "How to fix it:",
+      "copiedRequest": "Copied. You can paste it into your AI now.",
+      "clipboardFooter": "Give me back the complete .json file.",
+      "clipboardRegenerate": "Please generate the calibration file again as valid JSON and give me back the complete .json file.",
+      "summaryTitle": "What you will create",
+      "summaryCriteria": "Criteria: {{count}}",
+      "summaryCases": "Test cases: {{count}}",
+      "summarySkills": "Guidelines for the evaluator: {{count}}",
+      "createBlocked": "Fix what is marked and choose the file again to create the draft.",
+      "explain": {
+        "group": {
+          "file": "In general",
+          "case": "Case {{n}}",
+          "criterion": "Criterion {{name}}"
+        },
+        "level": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high"
+        },
+        "levelMissing": "The {{level}} level of {{criterion}} is missing",
+        "levelField": {
+          "behavior": "The behavior is missing in the {{level}} level of {{criterion}}",
+          "example": "An example is missing in the {{level}} level of {{criterion}}",
+          "reference_score": "The reference score is missing in the {{level}} level of {{criterion}}"
+        },
+        "levelFix": "Ask your AI to complete the {{level}} level of {{criterion}} with its behavior and an example.",
+        "levelsMissing": "The levels of {{criterion}} are missing",
+        "levelsFix": "Ask your AI to add the low, medium and high levels of {{criterion}}, each with its behavior and an example.",
+        "weight": "The weight of {{criterion}} is not valid",
+        "criterion": "Something needs a look in {{criterion}}",
+        "criterionFix": "Ask your AI to review {{criterion}} and generate the file again.",
+        "scoreOf": "In case {{n}} your score for {{criterion}} is missing or not valid",
+        "scoresMissing": "In case {{n}} your scores are missing",
+        "scoreFix": "Say which score you would give case {{n}} in each criterion and ask your AI to add it.",
+        "rehearsal": "The scores the AI would give in case {{n}} will not be imported",
+        "rehearsalFix": "You can continue: nothing needs to be done.",
+        "transcript": "The conversation of case {{n}} is not valid",
+        "transcriptFix": "Ask your AI to review the messages of case {{n}}: there must be messages from the student and the tutor.",
+        "justification": "The reason given for a score in case {{n}} is not valid",
+        "justificationFix": "Ask your AI to review the reasons of case {{n}}.",
+        "caseGeneric": "Something needs a look in case {{n}}",
+        "caseFix": "Ask your AI to review case {{n}} and generate the file again.",
+        "criteria": "Something needs a look in the criteria",
+        "criteriaFix": "Ask your AI to review the criteria of the file.",
+        "cases": "Something needs a look in the test cases",
+        "casesFix": "Ask your AI to review the test cases of the file.",
+        "skills": "Something needs a look in the evaluator guidelines",
+        "skillsFix": "Ask your AI to review the guidelines of the file.",
+        "generic": "Something in the file needs a look",
+        "genericFix": "Ask your AI to review the file and generate it again."
       }
     },
     "review": {

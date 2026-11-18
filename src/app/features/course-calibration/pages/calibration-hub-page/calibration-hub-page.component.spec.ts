@@ -147,6 +147,7 @@ describe('CalibrationHubPageComponent', () => {
     create({ state: 'active' });
     expect(host().querySelector('h2')?.textContent).toContain('Calibración');
     expect(host().querySelector('generic-badge')?.textContent).toContain('Activa');
+    expect(host().querySelector('.status')?.getAttribute('data-status')).toBe('active');
     expect(host().querySelector('.current')?.textContent).toContain('Entrega TP1 · v2');
   });
 
@@ -158,20 +159,48 @@ describe('CalibrationHubPageComponent', () => {
     it('says that a later run that did not pass does not replace the active one', () => {
       withLastRun('FAILED');
       expect(host().querySelector('.last-run')?.textContent).toContain('no aprobada');
-      expect(host().querySelector('.last-run-note')?.textContent).toContain('sigue vigente');
+      const card = host().querySelector('.status');
+      expect(card?.getAttribute('data-status')).toBe('activeAfterFailed');
+      expect(card?.textContent).toContain('La última prueba no aprobó');
+      expect(card?.textContent).toContain('La calibración anterior sigue activa');
     });
 
     it('adds no note when the last run is the one that passed', () => {
       withLastRun('PASSED');
       expect(host().querySelector('.last-run')).not.toBeNull();
-      expect(host().querySelector('.last-run-note')).toBeNull();
+      expect(host().querySelector('.status')?.getAttribute('data-status')).toBe('active');
+      expect(host().querySelector('.status')?.textContent).not.toContain('no aprobó');
     });
+
+    it('says that a test that did not pass left the course without an active calibration', () => {
+      create({ state: 'inactive', lastRunState: 'FAILED' });
+      const card = host().querySelector('.status');
+      expect(card?.getAttribute('data-status')).toBe('inactiveAfterFailed');
+      expect(card?.textContent).toContain('todavía no hay una calibración activa');
+    });
+  });
+
+  it('tells a failed check apart from "no calibration" and asks again in place', () => {
+    create({ state: 'unknown' });
+    const card = host().querySelector('.status');
+    expect(card?.getAttribute('data-status')).toBe('unknown');
+    expect(card?.textContent).toContain('No pudimos consultar el estado');
+    expect(card?.textContent).not.toContain('Todavía no hay calibración');
+    const retry = card!.querySelector<HTMLElement>('generic-button')!;
+    retry.click();
+    expect(scope.reloadState).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a skeleton while the state loads, without offering a retry', () => {
+    create({ state: 'loading' });
+    expect(host().querySelector('.status generic-skeleton')).not.toBeNull();
+    expect(host().querySelector('.status generic-button')).toBeNull();
   });
 
   it('says in red that there is no calibration', () => {
     create({ state: 'inactive' });
     expect(host().querySelector('generic-badge')?.textContent).toContain('Inactiva');
-    expect(host().querySelector('.none')?.textContent).toContain('No existe calibración');
+    expect(host().querySelector('.status')?.textContent).toContain('Todavía no hay calibración');
   });
 
   it('offers the four ways in, all of them available', () => {

@@ -88,31 +88,147 @@ describe('BundleLoaderComponent', () => {
     expect(element.textContent).toContain('calibrationFlow.bundle.downloadError');
   });
 
-  it('shows the errors of an invalid file with their place and path, and copies them', async () => {
+  it('groups the errors by place with how to fix them, and copies them for the agent', async () => {
     api.validate.mockReturnValue(
       of({
         valid: false,
-        errors: [{ path: '/dimensions/0/weight', message: 'falta el peso' }],
+        errors: [
+          { path: '/dimensions/0/levels/medium', message: 'falta el nivel' },
+          { path: '/golden_cases/2/reference_scores', message: 'Falta el objeto' },
+          { path: '/golden_cases/2/transcript', message: 'conversación corta' },
+        ],
         warnings: [],
       }),
     );
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 
-    await load();
+    await load(
+      JSON.stringify({ dimensions: [{ key: 'autonomia', name: 'Autonomía' }], golden_cases: [] }),
+    );
 
-    expect(api.validate).toHaveBeenCalledWith('c1', JSON.parse(FILE_TEXT));
+    expect(page.errorGroups().map(group => group.id)).toEqual(['criterion-0', 'case-3']);
+    expect(page.errorGroups()[1].items).toHaveLength(2);
     expect(element.textContent).toContain('calibrationFlow.bundle.errorsTitle');
-    expect(element.textContent).toContain('falta el peso');
-    expect(element.querySelector('.path')?.textContent).toContain('/dimensions/0/weight');
-    expect(element.textContent).not.toContain('calibrationFlow.bundle.create');
+    expect(element.textContent).toContain('calibrationFlow.bundle.howToFix');
+    // The technical lines stay folded, for the agent.
+    expect(element.querySelector('.path')?.textContent).toContain('/dimensions/0/levels/medium');
+    expect(element.textContent).not.toMatch(/bundle\.create(?!Blocked)/);
 
     click('calibrationFlow.bundle.copyErrors');
     await flush();
-    expect(writeText).toHaveBeenCalledWith(
-      expect.stringContaining('- /dimensions/0/weight: falta el peso'),
-    );
+    const copied = writeText.mock.calls[0] as unknown as [string];
+    expect(copied[0]).toContain('calibrationFlow.bundle.clipboardHeader');
+    expect(copied[0]).toContain('/golden_cases/2/reference_scores');
+    expect(copied[0]).toContain('Falta el objeto');
+    expect(copied[0]).toContain('calibrationFlow.bundle.clipboardFooter');
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('says it when the browser cannot copy', async () => {
+    api.validate.mockReturnValue(
+      of({ valid: false, errors: [{ path: '/x', message: 'y' }], warnings: [] }),
+    );
+    const writeText = vi.fn(() => Promise.reject(new Error('denied')));
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await load();
+    click('calibrationFlow.bundle.copyErrors');
+    await flush();
+    expect(toast.warning).toHaveBeenCalled();
+  });
+
+  it('rejects the zip of the package without reading it', async () => {
+    page.pick([new File(['zip'], 'calibration-package.zip', { type: 'application/zip' })]);
+    await flush();
+    fixture.detectChanges();
+    expect(api.validate).not.toHaveBeenCalled();
+    expect(page.problem()).toBe('zip');
+    expect(element.textContent).toContain('calibrationFlow.bundle.zipTitle');
+    expect(element.textContent).toContain('calibrationFlow.bundle.chooseAnother');
+  });
+
+  it('opens the picker again from the message that asks for another file', async () => {
+    page.pick([new File(['zip'], 'paquete.zip')]);
+    await flush();
+    fixture.detectChanges();
+    const open = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
+    click('calibrationFlow.bundle.chooseAnother');
+    expect(open).toHaveBeenCalled();
+    open.mockRestore();
+  });
+
+  it('follows the four steps as the teacher advances', async () => {
+    expect(page.step()).toBe(1);
+    page.download();
+    expect(page.step()).toBe(2);
+    expect(page.downloaded()).toBe(true);
+    await load();
+    expect(page.step()).toBe(4);
+    fixture.detectChanges();
+    expect(element.querySelector('.step-current')?.getAttribute('aria-current')).toBe('step');
+    expect(element.querySelectorAll('.step-done')).toHaveLength(3);
+  });
+
+  it('stays on the third step while the file has errors', async () => {
+    api.validate.mockReturnValue(
+      of({ valid: false, errors: [{ path: '/x', message: 'y' }], warnings: [] }),
+    );
+    await load();
+    expect(page.step()).toBe(3);
+    expect(element.textContent).toContain('calibrationFlow.bundle.createBlocked');
+  });
+
+  it('summarizes what a valid file creates', async () => {
+    await load(
+      JSON.stringify({
+        dimensions: [{ name: 'Autonomía' }, { name: 'Razonamiento' }],
+        golden_cases: [{}, {}, {}],
+        skills: [{}],
+      }),
+    );
+    expect(page.summary()).toEqual({
+      criteria: ['Autonomía', 'Razonamiento'],
+      cases: 3,
+      skills: 1,
+    });
+    expect(page.criteriaNames()).toBe('Autonomía, Razonamiento');
+    expect(element.textContent).toContain('calibrationFlow.bundle.summaryTitle');
+    expect(element.textContent).toContain('Autonomía, Razonamiento');
+    expect(element.textContent).toContain('calibrationFlow.bundle.summarySkills');
+  });
+
+  it('removes the file and goes back to the empty zone', async () => {
+    await load();
+    expect(page.hasFile()).toBe(true);
+    page.clear();
+    fixture.detectChanges();
+    expect(page.hasFile()).toBe(false);
+    expect(element.querySelector('#bundle-file-title')).toBeNull();
+  });
+
+  it('reads a file dropped on the zone, and ignores it for someone who cannot write', async () => {
+    const zone = element.querySelector<HTMLElement>('.zone')!;
+    const over = new Event('dragover', { cancelable: true });
+    zone.dispatchEvent(over);
+    fixture.detectChanges();
+    expect(over.defaultPrevented).toBe(true);
+    expect(page.dragging()).toBe(true);
+
+    const drop = new Event('drop', { cancelable: true }) as Event & { dataTransfer: unknown };
+    drop.dataTransfer = { files: [file()] };
+    zone.dispatchEvent(drop);
+    await flush();
+    expect(page.dragging()).toBe(false);
+    expect(api.validate).toHaveBeenCalledTimes(1);
+
+    fixture.componentRef.setInput('canWrite', false);
+    fixture.detectChanges();
+    page.clear();
+    zone.dispatchEvent(
+      Object.assign(new Event('drop', { cancelable: true }), { dataTransfer: { files: [file()] } }),
+    );
+    await flush();
+    expect(api.validate).toHaveBeenCalledTimes(1);
   });
 
   it('offers to create the draft when the file is valid, showing the warnings without blocking', async () => {
@@ -121,6 +237,8 @@ describe('BundleLoaderComponent', () => {
     );
     await load();
     expect(element.textContent).toContain('sin nota');
+    expect(page.warningGroups()[0].id).toBe('case-1');
+    expect(element.textContent).toContain('calibrationFlow.bundle.explain.caseGeneric');
     expect(element.textContent).toContain('calibrationFlow.bundle.validTitle');
     expect(page.valid()).toBe(true);
   });
@@ -129,6 +247,17 @@ describe('BundleLoaderComponent', () => {
     await load('{no es json');
     expect(api.validate).not.toHaveBeenCalled();
     expect(element.textContent).toContain('calibrationFlow.bundle.notJson');
+    expect(element.textContent).toContain('calibrationFlow.bundle.chooseAnother');
+  });
+
+  it('copies a request to generate the file again when it is not JSON', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await load('{no es json');
+    click('calibrationFlow.bundle.copyRequest');
+    await flush();
+    expect(writeText).toHaveBeenCalledWith('calibrationFlow.bundle.clipboardRegenerate');
+    expect(toast.success).toHaveBeenCalled();
   });
 
   it('says a failed check in a banner and checks again on request', async () => {

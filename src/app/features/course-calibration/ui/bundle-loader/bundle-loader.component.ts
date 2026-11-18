@@ -6,16 +6,29 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Params, Router } from '@angular/router';
 import { finalize, map, Observable } from 'rxjs';
 
-import { GenericButton, GenericCallout, GenericCard, GenericImportButton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericDisclosure,
+  GenericIcon,
+  GenericImportButton,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ExportService } from '../../../../core/services/export.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import {
+  criteriaOfBundle,
+  explainBundleIssue,
+  summarizeBundle,
+} from '../../data-access/bundle-issue-explain';
 import { describeIssuePlace } from '../../data-access/bundle-issue-place';
 import { CALIBRATION_SCOPE, PlatformFlow } from '../../data-access/authoring-scope';
 import { failureAnswer } from '../../data-access/calibration.models';
@@ -27,15 +40,23 @@ import {
 } from '../../data-access/calibration-bundle.models';
 import { IdempotencyKeys } from '../../data-access/course-calibration-api';
 
-/** An error or a warning of the file, with where it is in words and the path the agent knows. */
+/** One error or warning of the file in the teacher's words, with how to fix it. */
 interface IssueRow {
-  place: string;
-  path: string;
-  message: string;
+  title: string;
+  fix: string;
+}
+
+/** The errors or warnings that are in the same place (a case, a criterion), with the technical lines. */
+interface IssueGroup {
+  id: string;
+  label: string;
+  items: IssueRow[];
+  /** `path: message` of each, for the agent; folded away from the teacher. */
+  technical: { path: string; message: string }[];
 }
 
 /** What went wrong with a request, to say it in words next to the button that retries it. */
-type Problem = 'read' | 'notJson' | 'check' | 'create' | 'conflict' | 'forbidden' | null;
+type Problem = 'read' | 'notJson' | 'zip' | 'check' | 'create' | 'conflict' | 'forbidden' | null;
 
 /**
  * Hub of the course calibration: the teacher downloads the package for their AI agent, loads the
@@ -45,7 +66,15 @@ type Problem = 'read' | 'notJson' | 'check' | 'create' | 'conflict' | 'forbidden
  */
 @Component({
   selector: 'app-bundle-loader',
-  imports: [GenericButton, GenericCallout, GenericCard, GenericImportButton, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericDisclosure,
+    GenericIcon,
+    GenericImportButton,
+    TPipe,
+  ],
   templateUrl: './bundle-loader.component.html',
   styleUrl: './bundle-loader.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -73,6 +102,11 @@ export class BundleLoaderComponent {
   readonly fileName = signal('');
   readonly downloading = signal(false);
   readonly downloadFailed = signal(false);
+  /** The package was downloaded in this visit: the next step is asking the agent for the file. */
+  readonly downloaded = signal(false);
+  /** A file is being dragged over the drop zone. */
+  readonly dragging = signal(false);
+  private readonly picker = viewChild(GenericImportButton);
   readonly checking = signal(false);
   readonly creating = signal(false);
   readonly problem = signal<Problem>(null);
@@ -84,9 +118,24 @@ export class BundleLoaderComponent {
   /** The file passed the check and can become a draft. */
   readonly valid = signal(false);
 
-  readonly errorRows = computed(() => this.rows(this.errors()));
-  readonly warningRows = computed(() => this.rows(this.warnings()));
+  readonly errorGroups = computed(() => this.groups(this.errors()));
+  readonly warningGroups = computed(() => this.groups(this.warnings()));
   readonly hasFile = computed(() => this.fileName() !== '');
+  /** What a valid file creates, read from the file. */
+  readonly summary = computed(() => summarizeBundle(this.bundle()));
+  /** The step of the guide the teacher is on (1 to 4). */
+  readonly step = computed(() => {
+    if (this.valid()) return 4;
+    if (this.hasFile()) return 3;
+    return this.downloaded() ? 2 : 1;
+  });
+  readonly steps = [1, 2, 3, 4] as const;
+  /** The names of the criteria of a valid file, to say what is created; empty when it names none. */
+  readonly criteriaNames = computed(() =>
+    this.summary()
+      .criteria.filter(name => name !== '')
+      .join(', '),
+  );
 
   /** Downloads the zip the teacher gives to their AI agent. */
   download(): void {
@@ -99,7 +148,10 @@ export class BundleLoaderComponent {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: blob => this.exporter.saveBlob(blob, 'calibration-package.zip'),
+        next: blob => {
+          this.exporter.saveBlob(blob, 'calibration-package.zip');
+          this.downloaded.set(true);
+        },
         error: () => this.downloadFailed.set(true),
       });
   }
@@ -110,10 +162,43 @@ export class BundleLoaderComponent {
     if (!file) return;
     this.reset();
     this.fileName.set(file.name);
+    if (/\.zip$/i.test(file.name) || file.type.includes('zip')) {
+      this.problem.set('zip');
+      return;
+    }
     file
       .text()
       .then(text => this.load(text))
       .catch(() => this.problem.set('read'));
+  }
+
+  /** @param event the drag over the zone: allows dropping the file */
+  dragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(this.canWrite());
+  }
+
+  /** @param event the file dropped on the zone: it is read like a picked one */
+  drop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(false);
+    if (!this.canWrite() || this.checking() || this.creating()) return;
+    this.pick([...(event.dataTransfer?.files ?? [])]);
+  }
+
+  /** Forgets the file and goes back to the empty zone; nothing was saved. */
+  clear(): void {
+    this.reset();
+  }
+
+  /** Opens the file picker again, from the message that asks for another file. */
+  chooseAgain(): void {
+    this.picker()?.openPicker();
+  }
+
+  /** Copies a request for the agent when the file could not even be read. */
+  copyRegenerate(): void {
+    this.copy(this.i18n.t('calibrationFlow.bundle.clipboardRegenerate'), 'copiedRequest');
   }
 
   /** Checks the file again, for when the check could not be done. */
@@ -123,10 +208,25 @@ export class BundleLoaderComponent {
 
   /** Copies the errors as a message the teacher can paste into their agent. */
   copyErrors(): void {
-    const lines = this.errors().map(issue => `- ${issue.path}: ${issue.message}`);
-    const text = [this.i18n.t('calibrationFlow.bundle.clipboardHeader'), ...lines].join('\n');
+    const t = (key: string, params?: Record<string, string | number>): string =>
+      this.i18n.t(key, params);
+    const lines = this.groups(this.errors()).flatMap(group =>
+      group.items.map(
+        (item, index) =>
+          `- ${group.label}: ${item.title}\n  ${item.fix}\n  ${t('calibrationFlow.bundle.technicalDetail')}: ${group.technical[index]?.path} · ${group.technical[index]?.message}`,
+      ),
+    );
+    const text = [
+      t('calibrationFlow.bundle.clipboardHeader'),
+      ...lines,
+      t('calibrationFlow.bundle.clipboardFooter'),
+    ].join('\n');
+    this.copy(text, 'copied');
+  }
+
+  private copy(text: string, done: 'copied' | 'copiedRequest'): void {
     navigator.clipboard.writeText(text).then(
-      () => this.toast.success(this.i18n.t('calibrationFlow.bundle.copied')),
+      () => this.toast.success(this.i18n.t(`calibrationFlow.bundle.${done}`)),
       () => this.toast.warning(this.i18n.t('calibrationFlow.bundle.copyFailed')),
     );
   }
@@ -247,12 +347,44 @@ export class BundleLoaderComponent {
     this.problem.set(null);
   }
 
-  private rows(issues: readonly BundleIssue[]): IssueRow[] {
+  /** Groups the issues by the place they are in, in the order the file has them. */
+  private groups(issues: readonly BundleIssue[]): IssueGroup[] {
+    const t = (text: { key: string; params?: Record<string, string | number> }): string =>
+      this.i18n.t(text.key, this.translatedParams(text.params));
+    const criteria = criteriaOfBundle(this.bundle());
+    const groups = new Map<string, IssueGroup>();
+    for (const issue of issues) {
+      const explained = explainBundleIssue(issue.path, criteria);
+      const group = groups.get(explained.group.id) ?? {
+        id: explained.group.id,
+        label: t(explained.group.label),
+        items: [],
+        technical: [],
+      };
+      group.items.push({ title: t(explained.title), fix: t(explained.fix) });
+      group.technical.push({ path: this.technicalPlace(issue.path), message: issue.message });
+      groups.set(explained.group.id, group);
+    }
+    return [...groups.values()];
+  }
+
+  /** A param that is a key of the dictionaries (a level) is translated; the rest stay as they are. */
+  private translatedParams(
+    params: Record<string, string | number> | undefined,
+  ): Record<string, string | number> | undefined {
+    if (!params) return params;
+    return Object.fromEntries(
+      Object.entries(params).map(([name, value]) => [
+        name,
+        typeof value === 'string' && value.startsWith('calibrationFlow.')
+          ? this.i18n.t(value)
+          : value,
+      ]),
+    );
+  }
+
+  private technicalPlace(path: string): string {
     const label = (name: string): string => this.i18n.t(`calibrationFlow.bundle.place.${name}`);
-    return issues.map(issue => ({
-      place: describeIssuePlace(issue.path, label),
-      path: issue.path,
-      message: issue.message,
-    }));
+    return `${describeIssuePlace(path, label)} (${path || '/'})`;
   }
 }
