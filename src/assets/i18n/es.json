@@ -1520,7 +1520,11 @@
       "short_functions": "Funciones cortas y simples",
       "single_responsibility": "Responsabilidad única",
       "student_tests": "Pruebas escritas por el alumno",
-      "text_count": "Conteo de texto en el proyecto"
+      "text_count": "Conteo de texto en el proyecto",
+      "aiPending": "La IA todavía está corrigiendo este criterio",
+      "aiNextAttempt": "Próximo intento: {{ time }}",
+      "strengths": "Lo que está bien",
+      "improvements": "Qué mejorar"
     },
     "dimensionState": {
       "PENDING_SANDBOX": "Pendiente de ejecución",
@@ -2335,7 +2339,25 @@
       "errors": {
         "generic": "Volvé a intentarlo en unos minutos."
       }
-    }
+    },
+    "provisional": {
+      "badge": "Nota provisoria",
+      "body": "La parte de IA se está corrigiendo; la nota se actualiza sola."
+    },
+    "aiRetry": {
+      "action": "Reintentar IA ahora",
+      "busy": "Reintentando…",
+      "region": "Corrección con IA",
+      "done": "Pedido enviado: la IA corrige ahora y la nota se actualiza sola.",
+      "error": "No se pudo pedir el reintento de la IA. Probá de nuevo en un momento."
+    },
+    "gradedWith": {
+      "personal": "Corrigió: tu key ({{ model }})",
+      "fallback": "Corrigió: key de la organización ({{ model }}) · tu key no respondió",
+      "organization": "Corrigió: key de la organización ({{ model }})",
+      "unknownModel": "modelo no informado"
+    },
+    "aiNotes": "Notas de la IA para el docente"
   },
   "challengeForm": {
     "titleCheck": {
@@ -17426,6 +17448,24 @@
           "title": "Tu organización no tiene IA configurada",
           "body": "Cada organización usa solo sus propias claves. Hasta que cargues la de un proveedor, el tutor, la evaluación y las demás funciones de tu organización no usan IA.",
           "action": "Cargar un proveedor"
+        },
+        "practicalGrader": {
+          "title": "Apto para corregir",
+          "lede": "Modelos con los que los profesores pueden corregir desafíos prácticos usando su propia key.",
+          "emptyMeansAny": "Si la lista está vacía, los profesores pueden usar cualquier modelo de chat para corregir.",
+          "noneMarked": "Ningún modelo marcado: se admite cualquier modelo de chat.",
+          "loadError": "No se pudo cargar la lista",
+          "loadErrorBody": "Probá de nuevo en un momento.",
+          "retry": "Reintentar",
+          "empty": {
+            "title": "Todavía no hay modelos",
+            "body": "Agregá un proveedor con un modelo de chat para poder marcarlo.",
+            "action": "Ir a Proveedores"
+          },
+          "readOnly": "Solo lectura: guardar la lista requiere permiso de escritura del catálogo.",
+          "save": "Guardar lista",
+          "saved": "Lista guardada",
+          "saveFailed": "No se pudo guardar la lista"
         }
       },
       "policy": {
@@ -24532,6 +24572,7 @@
         "activated": "Tu key quedó activada",
         "stopped": "Volvió a la IA de la organización",
         "modelsLoading": "Cargando los modelos de tus keys…",
+        "notAllowedForGrading": "Este modelo ya no está permitido para corregir; elegí otro",
         "embeddingDimensions": "El modelo tiene que dar vectores de 768 dimensiones.",
         "embeddingReindex": "Al activarla se reindexan los documentos del curso con tu key, y eso consume saldo de tu proveedor.",
         "embeddingLexical": "Mientras se reindexa, el tutor busca por texto.",
@@ -32622,6 +32663,59 @@
       "CRITERION_PARTIAL": "Un criterio activo cubre solo una parte de su significado en este lenguaje.",
       "generic": "Revisá este dato."
     },
+    "gradingKey": {
+      "chip": {
+        "personal": "Corrige: tu key ({{ model }})",
+        "other": "Corrige: la key de otro docente del curso",
+        "organization": "Corrige: la key de la organización",
+        "useMine": "Usar mi key",
+        "change": "Cambiar",
+        "loading": "Buscando qué key corrige…",
+        "unknown": "No pudimos saber qué key corrige.",
+        "region": "Key que corrige las evaluaciones de IA"
+      },
+      "issue": {
+        "suspended": "Tu key está suspendida: corrige la de la organización.",
+        "unavailable": "Tu key no está disponible: corrige la de la organización.",
+        "notAllowed": "El modelo de tu key ya no está permitido para corregir: corrige la de la organización."
+      },
+      "callout": {
+        "title": "Las evaluaciones de IA las corrige la key de la organización",
+        "body": "Podés usar tu propia key para corregirlas, sin salir del editor."
+      },
+      "drawer": {
+        "title": "Key para corregir",
+        "subtitle": "Elegí la key y el modelo que corrigen las evaluaciones de IA de este curso.",
+        "step": "Paso {{ current }} de {{ total }}",
+        "keyLabel": "Tu key",
+        "noKeys": "Todavía no agregaste ninguna key.",
+        "keysLoadError": "No pudimos cargar tus keys. Probá de nuevo.",
+        "addKey": "Agregar una key",
+        "modelLabel": "Modelo",
+        "modelPlaceholder": "Elegí un modelo",
+        "modelsLoading": "Buscando los modelos de tu key…",
+        "modelsError": "No pudimos consultar los modelos de esta key.",
+        "noModels": "Esta key no ofrece ningún modelo admitido para corregir.",
+        "termsTitle": "Términos de uso de los datos",
+        "termsLoading": "Cargando los términos…",
+        "termsError": "No pudimos cargar los términos. Probá de nuevo.",
+        "accept": "Leí y acepto los términos",
+        "next": "Siguiente",
+        "back": "Atrás",
+        "activate": "Activar para este curso",
+        "activating": "Activando…",
+        "activated": "Tu key quedó activada para corregir",
+        "keyAdded": "Tu key quedó agregada"
+      },
+      "errors": {
+        "notAllowed": "Este modelo no está permitido para corregir; elegí otro.",
+        "termsChanged": "Los términos cambiaron. Leelos de nuevo y aceptalos para seguir.",
+        "replaceTitle": "Otro docente ya activó su key en este curso",
+        "replaceBody": "Si seguís, tu key reemplaza a la suya para corregir.",
+        "replace": "Reemplazar su key",
+        "generic": "No pudimos activar tu key. Probá de nuevo."
+      }
+    },
     "gradingPlan": {
       "title": "Plan de evaluación",
       "intro": "Un solo plan con lo que corrige el sistema y lo que corrige la IA. Los pesos son porcentajes de la nota final y tienen que sumar exactamente 100 %. Al guardar se crea una versión candidata: se activa sola si ninguna evaluación de IA espera que apruebes su prompt.",
@@ -38458,7 +38552,8 @@
             "late": "Tardías",
             "score": "Nota promedio",
             "noData": "Sin datos",
-            "untitled": "Práctico {{ number }}"
+            "untitled": "Práctico {{ number }}",
+            "ai": "Corrección con IA"
           },
           "noData": {
             "title": "Todavía no hay entregas",
@@ -38471,6 +38566,11 @@
           "forbidden": {
             "title": "No tenés acceso a los prácticos",
             "description": "Los ven quienes administran el curso y quien lo dicta."
+          },
+          "ai": {
+            "pending": "{{ count }} con IA pendiente",
+            "reviewRequired": "{{ count }} esperan tu revisión",
+            "keyFallbacks": "Tu key falló {{ count }} veces"
           }
         }
       },

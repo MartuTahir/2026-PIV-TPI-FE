@@ -1520,7 +1520,11 @@
       "short_functions": "Short and simple functions",
       "single_responsibility": "Single responsibility",
       "student_tests": "Tests written by the student",
-      "text_count": "Text count in the project"
+      "text_count": "Text count in the project",
+      "aiPending": "The AI is still grading this criterion",
+      "aiNextAttempt": "Next attempt: {{ time }}",
+      "strengths": "What is going well",
+      "improvements": "What to improve"
     },
     "dimensionState": {
       "PENDING_SANDBOX": "Waiting for execution",
@@ -2335,7 +2339,25 @@
       "errors": {
         "generic": "Try again in a few minutes."
       }
-    }
+    },
+    "provisional": {
+      "badge": "Provisional grade",
+      "body": "The AI part is still being graded; the grade updates by itself."
+    },
+    "aiRetry": {
+      "action": "Retry the AI now",
+      "busy": "Retrying…",
+      "region": "AI grading",
+      "done": "Request sent: the AI is grading now and the grade updates by itself.",
+      "error": "The AI retry could not be requested. Try again in a moment."
+    },
+    "gradedWith": {
+      "personal": "Graded with: your key ({{ model }})",
+      "fallback": "Graded with: organization key ({{ model }}) · your key did not respond",
+      "organization": "Graded with: organization key ({{ model }})",
+      "unknownModel": "model not reported"
+    },
+    "aiNotes": "AI notes for the teacher"
   },
   "challengeForm": {
     "titleCheck": {
@@ -17426,6 +17448,24 @@
           "title": "Your organization has no AI configured",
           "body": "Each organization uses only its own keys. Until you add a provider key, the tutor, the grading and the other features of your organization do not use AI.",
           "action": "Add a provider"
+        },
+        "practicalGrader": {
+          "title": "Admitted for grading",
+          "lede": "Models teachers can use with their own key to grade practical challenges.",
+          "emptyMeansAny": "If the list is empty, teachers can use any chat model to grade.",
+          "noneMarked": "No model marked: any chat model is admitted.",
+          "loadError": "The list could not be loaded",
+          "loadErrorBody": "Try again in a moment.",
+          "retry": "Retry",
+          "empty": {
+            "title": "No models yet",
+            "body": "Add a provider with a chat model to mark it.",
+            "action": "Go to Providers"
+          },
+          "readOnly": "Read only: saving the list needs catalog write permission.",
+          "save": "Save list",
+          "saved": "List saved",
+          "saveFailed": "The list could not be saved"
         }
       },
       "policy": {
@@ -24532,6 +24572,7 @@
         "activated": "Your key is on",
         "stopped": "Back to the organization AI",
         "modelsLoading": "Loading the models of your keys…",
+        "notAllowedForGrading": "This model is no longer allowed for grading; pick another",
         "embeddingDimensions": "The model must give 768-dimension vectors.",
         "embeddingReindex": "Activating it reindexes the course documents with your key, which uses your provider balance.",
         "embeddingLexical": "While it reindexes, the tutor searches by text.",
@@ -32622,6 +32663,59 @@
       "CRITERION_PARTIAL": "An active criterion covers only part of its meaning in this language.",
       "generic": "Check this value."
     },
+    "gradingKey": {
+      "chip": {
+        "personal": "Graded by: your key ({{ model }})",
+        "other": "Graded by: another teacher's key in the course",
+        "organization": "Graded by: the organization key",
+        "useMine": "Use my key",
+        "change": "Change",
+        "loading": "Looking up which key grades…",
+        "unknown": "We could not tell which key grades.",
+        "region": "Key that grades the AI evaluations"
+      },
+      "issue": {
+        "suspended": "Your key is suspended: the organization key grades.",
+        "unavailable": "Your key is not available: the organization key grades.",
+        "notAllowed": "The model of your key is no longer allowed for grading: the organization key grades."
+      },
+      "callout": {
+        "title": "The organization key grades the AI evaluations",
+        "body": "You can use your own key to grade them, without leaving the editor."
+      },
+      "drawer": {
+        "title": "Grading key",
+        "subtitle": "Choose the key and the model that grade the AI evaluations of this course.",
+        "step": "Step {{ current }} of {{ total }}",
+        "keyLabel": "Your key",
+        "noKeys": "You have not added any key yet.",
+        "keysLoadError": "We could not load your keys. Try again.",
+        "addKey": "Add a key",
+        "modelLabel": "Model",
+        "modelPlaceholder": "Pick a model",
+        "modelsLoading": "Looking up the models of your key…",
+        "modelsError": "We could not query the models of this key.",
+        "noModels": "This key offers no model admitted for grading.",
+        "termsTitle": "Terms of use of the data",
+        "termsLoading": "Loading the terms…",
+        "termsError": "We could not load the terms. Try again.",
+        "accept": "I have read and accept the terms",
+        "next": "Next",
+        "back": "Back",
+        "activate": "Activate for this course",
+        "activating": "Activating…",
+        "activated": "Your key is now active for grading",
+        "keyAdded": "Your key was added"
+      },
+      "errors": {
+        "notAllowed": "This model is not allowed for grading; pick another.",
+        "termsChanged": "The terms changed. Read them again and accept them to continue.",
+        "replaceTitle": "Another teacher already activated their key in this course",
+        "replaceBody": "If you continue, your key replaces theirs for grading.",
+        "replace": "Replace their key",
+        "generic": "We could not activate your key. Try again."
+      }
+    },
     "gradingPlan": {
       "title": "Evaluation plan",
       "intro": "One plan with what the system grades and what the AI grades. Weights are percentages of the final grade and must add up to exactly 100 %. Saving creates a candidate version: it activates by itself unless an AI evaluation is waiting for its prompt to be approved.",
@@ -38458,7 +38552,8 @@
             "late": "Late",
             "score": "Average score",
             "noData": "No data",
-            "untitled": "Practical {{ number }}"
+            "untitled": "Practical {{ number }}",
+            "ai": "AI grading"
           },
           "noData": {
             "title": "No submissions yet",
@@ -38471,6 +38566,11 @@
           "forbidden": {
             "title": "You do not have access to the practicals",
             "description": "They are seen by those who manage the course and by its teacher."
+          },
+          "ai": {
+            "pending": "{{ count }} with AI pending",
+            "reviewRequired": "{{ count }} waiting for your review",
+            "keyFallbacks": "Your key failed {{ count }} times"
           }
         }
       },

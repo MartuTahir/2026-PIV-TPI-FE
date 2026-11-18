@@ -40,6 +40,12 @@ export interface CohortPracticalChallenge {
   late: number | null;
   /** From 0 to 100; `null` when no attempt of the challenge is graded. */
   averageScore: number | null;
+  /** Submissions with an AI criterion still pending; absent on a backend before the AI retries. */
+  aiPending?: number | null;
+  /** AI criteria that wait for the teacher's review. */
+  aiReviewRequired?: number | null;
+  /** Gradings in the last 30 days where the teacher's key failed and the organization's graded. */
+  teacherKeyFallbacks?: number | null;
 }
 
 export interface CohortPracticalSummary {
@@ -113,6 +119,9 @@ export function parseCohortPracticalSummary(raw: unknown): CohortPracticalSummar
                 submitted: numberOf(challenge['submitted']),
                 late: numberOf(challenge['late']),
                 averageScore: numberOf(challenge['averageScore']),
+                aiPending: numberOf(challenge['aiPending']),
+                aiReviewRequired: numberOf(challenge['aiReviewRequired']),
+                teacherKeyFallbacks: numberOf(challenge['teacherKeyFallbacks']),
               },
             ]
           : [],

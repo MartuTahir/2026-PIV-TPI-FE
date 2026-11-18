@@ -878,6 +878,15 @@ export class FunctionModelsService {
   }
 
   /**
+   * The terms of use of the data of a personal key, in force now.
+   *
+   * @returns the version to accept and its text
+   */
+  personalKeyTerms(): Observable<PersonalKeyTerms> {
+    return this.http.get<PersonalKeyTerms>(PERSONAL_KEY_TERMS_URL, { context: quiet() });
+  }
+
+  /**
    * Changes the per-student cap of my activation (only its owner; not for the generator or
    * authoring).
    *

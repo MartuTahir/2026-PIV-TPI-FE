@@ -187,6 +187,8 @@ interface EvaluatorFailure {
           [aiEnabled]="aiEnabled()"
           [language]="language()"
           [challengeType]="challengeType()"
+          [courseId]="courseId()"
+          [courseEditable]="courseEditable()"
         />
       } @else if (aiPending() || evaluatorLoading()) {
         <!-- Neither editor until the evaluator is known: edits in the wrong one would be lost. While
@@ -344,6 +346,10 @@ export class RubricAuthoringTabComponent {
    * is `undefined` the answer is still pending and no editor is shown.
    */
   readonly aiEnabled = input<boolean | undefined>(false);
+  /** Course of the challenge, so the plan can show and set the key that grades its AI criteria. */
+  readonly courseId = input<string | null>(null);
+  /** Whether the teacher may edit that course. */
+  readonly courseEditable = input(false);
   /**
    * Intention carried from the creation flow (`aiEvaluator=LLM`). When `LLM` and the course allows
    * AI, preselects LLM in the evaluator UI and prepares it; as soon as the teacher saves the LLM

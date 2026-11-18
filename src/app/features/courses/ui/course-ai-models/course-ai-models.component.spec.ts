@@ -98,7 +98,16 @@ describe('CourseAiModelsComponent', () => {
       'MODERATOR',
       'EVALUATOR',
       'GENERATOR',
+      'PRACTICAL_GRADER',
     ]);
+  });
+
+  it('alwaysOffersThePracticalGraderToTheCourseProfessors', () => {
+    const models = render();
+
+    // The ASSIGNMENTS of the course have no PRACTICAL_GRADER and its card is there anyway.
+    expect(models.cards().map(card => card.spec.key)).toContain('PRACTICAL_GRADER');
+    expect(host().querySelector('[data-item="PRACTICAL_GRADER"]')).not.toBeNull();
   });
 
   // The backend lists the Code agent for every course; the card shows whenever the list brings it.
@@ -116,6 +125,7 @@ describe('CourseAiModelsComponent', () => {
       'MODERATOR',
       'EVALUATOR',
       'GENERATOR',
+      'PRACTICAL_GRADER',
     ]);
   });
 
@@ -160,6 +170,7 @@ describe('CourseAiModelsComponent', () => {
       'TUTOR',
       'EVALUATOR',
       'GENERATOR',
+      'PRACTICAL_GRADER',
     ]);
     expect(document.activeElement).toBe(host().querySelector('[data-item="TUTOR"] .card-handle'));
     expect(localStorage.getItem('tpi.order.courses.aiModels')).toContain('MODERATOR');
