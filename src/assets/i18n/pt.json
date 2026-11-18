@@ -21075,7 +21075,7 @@
           "aiOff": "A IA do curso está desativada.",
           "publishTitle": "Publicação",
           "publishSwitch": "Publicar os desafios ao importar",
-          "publishHint": "Com o switch desligado os desafios ficam sem publicar e seus nós desabilitados: você os publica depois pelo editor."
+          "publishHint": "Com o switch desligado os desafios ficam sem publicar: seus nós são criados, mas não abrem para os alunos até você publicá-los pelo editor."
         }
       }
     },

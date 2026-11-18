@@ -21075,7 +21075,7 @@
           "aiOff": "The course AI is disabled.",
           "publishTitle": "Publication",
           "publishSwitch": "Publish the challenges on import",
-          "publishHint": "With the switch off the challenges stay unpublished and their nodes disabled: you publish them later from the editor."
+          "publishHint": "With the switch off the challenges stay unpublished: their nodes are created but stay closed to students until you publish them from the editor."
         }
       }
     },
