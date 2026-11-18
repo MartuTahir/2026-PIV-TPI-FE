@@ -6361,7 +6361,8 @@
     "tabs": {
       "account": "Minha conta",
       "appearance": "Aparência e cor",
-      "security": "Segurança e sessão"
+      "security": "Segurança e sessão",
+      "connections": "Conexões"
     },
     "professor": {
       "title": "Acessos para a sua equipe",
@@ -6438,11 +6439,22 @@
       "unlinkText": "Tem certeza de que deseja desvincular {{ provider }}?",
       "unlink": "Desvincular"
     },
+    "connections": {
+      "unused": "Sem uso",
+      "keyMeta": "{{ mask }} · adicionada em {{ date }}",
+      "aiKeys": {
+        "title": "Chaves de IA",
+        "add": "Adicionar chave",
+        "manage": "Gerenciar chaves",
+        "personal": "Suas chaves de IA pessoais são usadas apenas nos cursos em que você as ativa."
+      }
+    },
     "appearance": {
       "title": "Personalização e aparência",
-      "lead": "Escolha os modos visuais da plataforma. Eles são salvos neste navegador.",
-      "style": "Estilo de experiência",
-      "theme": "Tema visual",
+      "lead": "Escolha como a plataforma aparece. Fica salvo neste navegador e é aplicado na hora.",
+      "style": "Estilo",
+      "theme": "Tema",
+      "accessibility": "Acessibilidade",
       "vision": "Acessibilidade visual",
       "colorblind": "Modo daltonismo",
       "dyslexia": "Modo dislexia",
@@ -6450,11 +6462,13 @@
       "accentColorblindNote": "Com o modo daltonismo ativo, usa-se o destaque padrão. Sua cor fica salva e volta ao desativá-lo.",
       "accentSoberNote": "O estilo Sóbrio usa sua própria paleta. Sua cor fica salva e aparece no estilo Arcade.",
       "palettes": "Paletas recomendadas",
-      "preview": "Prévia das zonas-chave:",
+      "preview": "Prévia",
       "zoneButton": "Botão",
       "zoneSidebar": "Barra lateral",
       "zoneFocus": "Foco",
-      "freePicker": "Seletor livre · Espectro 2D",
+      "zoneSidebarItem": "Início",
+      "zoneFocusField": "Escreva…",
+      "freePicker": "Ou uma cor própria (código)",
       "spectrum": "Espectro de cores",
       "hue": "Tom do espectro",
       "hex": "Código hexadecimal de cor",
@@ -6476,7 +6490,9 @@
       "manageSessions": "Gerenciar sessões",
       "mustChangeTitle": "Atualize sua senha",
       "mustChange": "Pedimos que você atualize sua senha para proteger sua conta antes do próximo acesso.",
-      "lead": "Gerencie a senha da sua conta institucional."
+      "lead": "Gerencie a senha da sua conta institucional.",
+      "accessTitle": "Acesso à conta",
+      "sessionTitle": "Sessão"
     },
     "notificationPreferences": {
       "title": "Notificações de solicitação de acesso",
@@ -6530,7 +6546,9 @@
       "device": "Dispositivo",
       "actions": "Ações",
       "othersTitle": "Outras sessões",
-      "othersEmpty": "Você não tem outras sessões abertas."
+      "othersEmpty": "Você não tem outras sessões abertas.",
+      "noun": "sessões",
+      "othersCount": "{{ count }} sessões"
     },
     "terms": {
       "title": "Termos e condições",

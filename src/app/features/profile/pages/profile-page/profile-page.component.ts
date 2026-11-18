@@ -71,6 +71,12 @@ import {
 } from '../../data-access/profile.service';
 import { AccentPickerComponent } from '../../../../shared/ui/accent-picker/accent-picker.component';
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
+import {
+  ConnectionKeyRow,
+  ConnectionsAiKeysCardComponent,
+  aiKeysState,
+  keyBadge,
+} from '../../ui/connections-ai-keys-card/connections-ai-keys-card.component';
 import { LinkedProvidersPanelComponent } from '../linked-providers-panel/linked-providers-panel.component';
 import { ImageCropDialogComponent } from '../../../../core/ui/image-crop-dialog/image-crop-dialog.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
@@ -95,7 +101,7 @@ import { TermsSectionChangeComponent } from '../../../auth/ui/terms-section-chan
 import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
 
 /** Tabs the `?tab=` query can select. */
-const PROFILE_TAB_IDS = ['account', 'appearance', 'security'];
+const PROFILE_TAB_IDS = ['account', 'appearance', 'security', 'connections'];
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -146,6 +152,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GenericButtonStyle,
     LanguageSwitcherComponent,
     AccentPickerComponent,
+    ConnectionsAiKeysCardComponent,
     LinkedProvidersPanelComponent,
     GoogleAccountPanelComponent,
     SecondaryEmailPanelComponent,
@@ -167,7 +174,11 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
-  styleUrls: ['./profile-page.component.css', '../../ui/profile-panel.css'],
+  styleUrls: [
+    './profile-page.component.css',
+    '../../ui/profile-panel.css',
+    '../../../../shared/ui/security-row.css',
+  ],
 })
 export class ProfilePageComponent {
   protected readonly help = PROFILE_HELP_TOPICS;
@@ -349,7 +360,7 @@ export class ProfilePageComponent {
   protected readonly passwordOpen = signal(false);
   protected readonly logoutConfirmOpen = signal(false);
 
-  /** Active tab id: 'account', 'appearance' or 'security' (as in the redesign mock). */
+  /** Active tab id: 'account', 'appearance', 'security' or 'connections' (as in the redesign mock). */
   protected readonly activeTab = signal('account');
   /** The access history duplicates the active sessions list, so it is hidden for now. */
   protected readonly accessHistoryVisible = false;
@@ -370,7 +381,48 @@ export class ProfilePageComponent {
       { id: 'account', label: this.i18n.t('profile.tabs.account') },
       { id: 'appearance', label: this.i18n.t('profile.tabs.appearance') },
       { id: 'security', label: this.i18n.t('profile.tabs.security') },
+      { id: 'connections', label: this.i18n.t('profile.tabs.connections') },
     ];
+  });
+
+  /**
+   * The AI keys card of the connections tab. A student sees the keys of their IDE assistant; a
+   * teacher, who keeps personal keys elsewhere, gets the entry to that screen; any other role has
+   * no keys and no card.
+   */
+  protected readonly aiKeys = computed(() => {
+    this.i18n.lang();
+    if (
+      this.permissions.can('manageOwnAssistantKey') &&
+      this.assistantKey.status() !== 'unavailable'
+    ) {
+      const keys = this.assistantKey.keys().map<ConnectionKeyRow>(key => ({
+        provider: key.provider,
+        label: this.assistantKey.labelOf(key.provider),
+        mask: key.maskedKey,
+        addedOn: key.createdAt,
+        badge: keyBadge(key),
+      }));
+      return {
+        url: '/profile/assistant-key',
+        keys,
+        state: aiKeysState(this.assistantKey.status()),
+        description: this.i18n.t('profile.assistantKey.stored.empty'),
+        action: this.i18n.t(
+          keys.length ? 'profile.connections.aiKeys.manage' : 'profile.connections.aiKeys.add',
+        ),
+      };
+    }
+    if (this.permissions.can('managePersonalAiKeys')) {
+      return {
+        url: '/profile/ai-keys',
+        keys: [] as ConnectionKeyRow[],
+        state: 'ready' as const,
+        description: this.i18n.t('profile.connections.aiKeys.personal'),
+        action: this.i18n.t('profile.connections.aiKeys.manage'),
+      };
+    }
+    return null;
   });
 
   protected readonly themeOptions = computed<GenericSegmentedOption[]>(() => {

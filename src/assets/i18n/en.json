@@ -6361,7 +6361,8 @@
     "tabs": {
       "account": "My account",
       "appearance": "Appearance and color",
-      "security": "Security and session"
+      "security": "Security and session",
+      "connections": "Connections"
     },
     "professor": {
       "title": "Access for your team",
@@ -6438,11 +6439,22 @@
       "unlinkText": "Are you sure you want to unlink {{ provider }}?",
       "unlink": "Unlink"
     },
+    "connections": {
+      "unused": "Unused",
+      "keyMeta": "{{ mask }} · added on {{ date }}",
+      "aiKeys": {
+        "title": "AI keys",
+        "add": "Add key",
+        "manage": "Manage keys",
+        "personal": "Your personal AI keys are used only in the courses where you turn them on."
+      }
+    },
     "appearance": {
       "title": "Personalization and appearance",
-      "lead": "Choose the visual modes of the platform. They are saved in this browser.",
-      "style": "Experience style",
-      "theme": "Visual theme",
+      "lead": "Choose how the platform looks. It is saved in this browser and applied instantly.",
+      "style": "Style",
+      "theme": "Theme",
+      "accessibility": "Accessibility",
       "vision": "Visual accessibility",
       "colorblind": "Color blind mode",
       "dyslexia": "Dyslexia mode",
@@ -6450,11 +6462,13 @@
       "accentColorblindNote": "While color blind mode is on, the default accent is used. Your color stays saved and comes back when you turn it off.",
       "accentSoberNote": "The Sober style uses its own palette. Your color stays saved and shows in the Arcade style.",
       "palettes": "Recommended palettes",
-      "preview": "Preview of key zones:",
+      "preview": "Preview",
       "zoneButton": "Button",
       "zoneSidebar": "Sidebar",
       "zoneFocus": "Focus",
-      "freePicker": "Free picker · 2D spectrum",
+      "zoneSidebarItem": "Home",
+      "zoneFocusField": "Type…",
+      "freePicker": "Or your own color (code)",
       "spectrum": "Colour spectrum",
       "hue": "Spectrum hue",
       "hex": "Colour hex code",
@@ -6476,7 +6490,9 @@
       "manageSessions": "Manage sessions",
       "mustChangeTitle": "Update your password",
       "mustChange": "Please update your password to secure your account before your next sign-in.",
-      "lead": "Manage the password of your institutional account."
+      "lead": "Manage the password of your institutional account.",
+      "accessTitle": "Account access",
+      "sessionTitle": "Session"
     },
     "notificationPreferences": {
       "title": "Access request notifications",
@@ -6530,7 +6546,9 @@
       "device": "Device",
       "actions": "Actions",
       "othersTitle": "Other sessions",
-      "othersEmpty": "You have no other open sessions."
+      "othersEmpty": "You have no other open sessions.",
+      "noun": "sessions",
+      "othersCount": "{{ count }} sessions"
     },
     "terms": {
       "title": "Terms and conditions",
