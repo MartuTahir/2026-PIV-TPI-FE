@@ -24,13 +24,14 @@ import {
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
-  GenericTooltip,
+  GenericLabelInfo,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
+  isDynamicParameterKey,
   parameterCode,
   parameterDisplayName,
 } from '../../../admin/slices/01-parameters-catalog/data-access/global-parameter.model';
@@ -66,7 +67,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
     GenericSpinner,
     GenericTable,
     GenericTableCell,
-    GenericTooltip,
+    GenericLabelInfo,
     OverlayFocusDirective,
     ParameterValueComponent,
     ParameterValueEditorComponent,
@@ -110,16 +111,23 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
           [caption]="'courses.parameters.tableLabel' | t"
         >
           <!-- A dynamic key is the technical id of its micro: the cell stays empty and the key
-               moves to the name's tooltip. -->
+               is shown under the name. -->
           <ng-template genericTableCell="key" let-row>
             <span class="parameter-key">{{ row['code'] || missingValue }}</span>
           </ng-template>
 
           <ng-template genericTableCell="name" let-row>
             <div class="parameter-title">
-              <generic-tooltip [text]="row.key" [disabled]="!!row['code']" position="top">
-                <strong [attr.tabindex]="row['code'] ? null : 0">{{ row.name }}</strong>
-              </generic-tooltip>
+              <span class="parameter-name">
+                <strong>{{ row.name }}</strong>
+                @if (!row['code']) {
+                  <generic-label-info
+                    [label]="row.name"
+                    [text]="row.key"
+                    [buttonLabel]="'courses.parameters.technicalKey' | t"
+                  />
+                }
+              </span>
               <span class="parameter-description">{{ row.description }}</span>
             </div>
           </ng-template>
@@ -162,7 +170,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
           side="right"
           size="lg"
           [title]="'courses.parameters.editTitle' | t"
-          [subtitle]="key"
+          [subtitle]="parameterDisplayName({ key, name: parameter.name })"
           [closeLabel]="'courses.common.close' | t"
           [dismissable]="!saving()"
           (closed)="closeEditor()"
@@ -267,6 +275,8 @@ export class CohortParametersEditorComponent {
   readonly retryRequested = output<void>();
 
   readonly keys = COURSE_PARAMETER_KEYS;
+  /** Name of a parameter for the drawer subtitle: its catalog name, never its technical key. */
+  protected readonly parameterDisplayName = parameterDisplayName;
   /** "Clave" of a dynamic parameter, whose key is a technical id and not a code to show. */
   protected readonly missingValue = '—';
   readonly metadata = COURSE_PARAMETER_METADATA;
@@ -278,12 +288,11 @@ export class CohortParametersEditorComponent {
   private readonly editSource = computed<ParameterValueSource>(() => {
     const key = this.selectedKey();
     const parameter = key ? this.configuration()?.parameters[key] : undefined;
-    const name = parameter?.name?.trim();
     return {
       key: key ?? '',
       value: parameter?.value,
-      name: name === undefined || name === '' ? (key ?? '') : name,
-      isDynamic: key !== null && !key.startsWith('PAR-') && !key.startsWith('SYS-'),
+      name: parameterDisplayName({ key: key ?? '', name: parameter?.name }),
+      isDynamic: isDynamicParameterKey(key),
       valueType: parameter?.valueType,
       constraints: parameter?.constraints,
     };

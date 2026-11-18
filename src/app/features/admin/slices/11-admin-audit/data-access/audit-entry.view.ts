@@ -156,7 +156,8 @@ export function meaningfulSummaryLabel(
   entry: Pick<AuditEntry, 'entityType' | 'entityKey' | 'summaryLabel'>,
 ): string {
   const label = entry.summaryLabel?.trim() ?? '';
-  if (label === '') {
+  // An id where a name belongs (`summaryLabel` = UUID) names nothing: the key is used instead.
+  if (label === '' || isUuid(label)) {
     return '';
   }
   if (entry.entityType === 'COURSE_COHORT') {
@@ -215,8 +216,8 @@ export function courseCohortDisplayName(
  * (a parameter's catalog name), else its key from {@link resourceOf}. A UUID label is skipped.
  */
 export function resourceNameOf(entry: AuditEntry): string {
-  const label = entry.summaryLabel?.trim() ?? '';
-  return label !== '' && !isUuid(label) ? label : resourceOf(entry);
+  const label = meaningfulSummaryLabel(entry);
+  return label !== '' ? label : resourceOf(entry);
 }
 
 /**

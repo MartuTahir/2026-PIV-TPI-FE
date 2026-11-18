@@ -101,3 +101,11 @@ h3 {
     flex-direction: column-reverse;
   }
 }
+
+/* The name and, for a dynamic parameter, the info button with its technical key. */
+.parameter-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}

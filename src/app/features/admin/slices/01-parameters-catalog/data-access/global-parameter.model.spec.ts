@@ -108,4 +108,9 @@ describe('parameterCode', () => {
   it('parameterCode_dynamicKey_isNotShownAsACode', () => {
     expect(parameterCode('t08.coin_grants.max_amount')).toBe('');
   });
+
+  it('parameterCode_blankOrPaddedKey_isTrimmed', () => {
+    expect(parameterCode('   ')).toBe('');
+    expect(parameterCode(' PAR-13 ')).toBe('PAR-13');
+  });
 });

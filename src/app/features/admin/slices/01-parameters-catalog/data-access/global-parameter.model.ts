@@ -88,10 +88,11 @@ export function parameterDisplayName(param: { key: string; name?: string | null 
 /**
  * Code shown beside a parameter's name: its `PAR-`/`SYS-` code. A dynamic key
  * (`t08.coin_grants.max_amount`) is the technical id of the micro that declared it, so it is not
- * shown as a code; the screens keep it as a tooltip and in the edit form.
+ * shown as a code; the screens show it apart, as its "technical key", and in the edit form.
  */
 export function parameterCode(key: string): string {
-  return isDynamicParameterKey(key) ? '' : key;
+  const trimmed = key.trim();
+  return isDynamicParameterKey(trimmed) ? '' : trimmed;
 }
 
 /**

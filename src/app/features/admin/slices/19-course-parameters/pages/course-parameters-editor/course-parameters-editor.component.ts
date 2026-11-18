@@ -21,7 +21,7 @@ import {
   GenericSegmentedOption,
   GenericPageLoading,
   GenericTextarea,
-  GenericTooltip,
+  GenericLabelInfo,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
@@ -95,7 +95,7 @@ function hasBlankField(value: unknown): boolean {
     GenericSegmented,
     GenericPageLoading,
     GenericTextarea,
-    GenericTooltip,
+    GenericLabelInfo,
     ParameterValueComponent,
     ParameterValueEditorComponent,
     TPipe,
@@ -168,20 +168,16 @@ function hasBlankField(value: unknown): boolean {
             <li class="item">
               <div class="item-head">
                 <div class="item-name">
-                  <!-- A dynamic key is its micro's technical id: the name carries it as a tooltip. -->
-                  <h3 class="item-title">
-                    <generic-tooltip
-                      [text]="parameter.key"
-                      [disabled]="!!codeOf(parameter.key)"
-                      position="top"
-                    >
-                      <span [attr.tabindex]="codeOf(parameter.key) ? null : 0">
-                        {{ parameter.name }}
-                      </span>
-                    </generic-tooltip>
-                  </h3>
+                  <!-- A dynamic key is its micro's technical id: shown apart, not as a code. -->
+                  <h3 class="item-title">{{ parameter.name }}</h3>
                   @if (codeOf(parameter.key); as code) {
                     <span class="item-key">{{ code }}</span>
+                  } @else {
+                    <generic-label-info
+                      [label]="parameter.name"
+                      [text]="parameter.key"
+                      [buttonLabel]="'admin.courseParameters.technicalKey' | t"
+                    />
                   }
                 </div>
                 <div class="item-badges">

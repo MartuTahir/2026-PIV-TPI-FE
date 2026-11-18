@@ -90,8 +90,8 @@
         [emptyMessage]="'admin.backoffice.parameters.catalog.noMatch' | t"
       >
         <!-- A PAR-/SYS- code is a reference the ADMIN uses; a dynamic key is the technical id of
-             its micro, so its cell stays empty and the key moves to the name's tooltip. -->
-        <ng-template genericTableCell="key" let-row>
+             its micro, so its cell stays empty and the key is shown under the name. -->
+        <ng-template genericTableCell="code" let-row>
           <span class="param-key" [class.is-editing]="row.key === editingKey()">
             {{ row['code'] || missingValue }}
           </span>
@@ -99,11 +99,14 @@
 
         <ng-template genericTableCell="name" let-row>
           <div class="param-title">
-            <generic-tooltip [text]="row.key" [disabled]="!!row['code']" position="top">
-              <span class="param-name" [attr.tabindex]="row['code'] ? null : 0">
-                {{ row.name }}
-              </span>
-            </generic-tooltip>
+            <span class="param-name">{{ row.name }}</span>
+            @if (!row['code']) {
+              <generic-label-info
+                [label]="row.name"
+                [text]="row.key"
+                [buttonLabel]="'admin.backoffice.parameters.catalog.technicalKey' | t"
+              />
+            }
             @if (row.dynamic) {
               <generic-badge tone="secondary" size="sm">
                 {{ 'admin.backoffice.parameters.catalog.dynamicBadge' | t }}

@@ -48,6 +48,7 @@ import { TokenStoreService } from '../../../../../../core/services/token-store.s
 import { ApiError, httpStatusOf } from '../../../../../../core/models/problem-details.model';
 import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { parameterErrorMessage } from '../../../01-parameters-catalog/data-access/parameter-error-message';
+import { parameterDisplayName } from '../../../01-parameters-catalog/data-access/global-parameter.model';
 import { PARAMETER_CATALOG_HELP_TOPICS } from '../../../01-parameters-catalog/help-topics';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { OrganizationPeriodReportSectionComponent } from '../../../../../organization/pages/organization-period-report-section/organization-period-report-section.component';
@@ -412,7 +413,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
           this.isCreateDrawerOpen.set(false);
           this.toast.success(
             this.i18n.t('admin.backoffice.parameters.create.successToast', {
-              name: payload.name.trim() || payload.param_key,
+              name: parameterDisplayName({ key: payload.param_key, name: payload.name }),
             }),
           );
           // This screen lists nothing the new parameter could join, but a created setting can

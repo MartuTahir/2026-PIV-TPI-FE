@@ -15687,6 +15687,7 @@
             "all": "All"
           },
           "noMatch": "No parameter matches the search.",
+          "technicalKey": "Technical key of",
           "readOnlyHint": "Only ADMIN can edit parameters",
           "notInRegistry": "No value in the registry",
           "loading": "Loading parameters catalog...",
@@ -17958,6 +17959,7 @@
     },
     "courseParameters": {
       "title": "Course parameters",
+      "technicalKey": "Technical key of",
       "lead": "Values the course applies. Those that are not customized inherit the system value.",
       "listLabel": "Course parameters",
       "loading": "Loading course parameters...",
@@ -21082,6 +21084,7 @@
     "parameters": {
       "title": "Parameters",
       "subtitle": "Review and change the course parameters.",
+      "technicalKey": "Technical key of",
       "revision": "Revision {{ revision }}",
       "loading": "Loading parameters...",
       "errorTitle": "We couldn't load the parameters",

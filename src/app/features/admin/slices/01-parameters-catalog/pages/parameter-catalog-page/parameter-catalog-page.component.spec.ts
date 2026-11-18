@@ -8,7 +8,7 @@ import { By } from '@angular/platform-browser';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
-import { GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericLabelInfo } from '@2026-p4-fe/ui';
 
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
@@ -582,12 +582,14 @@ describe('ParameterCatalogPageComponent', () => {
     expect(row?.textContent).toContain('Tope de monedas por ajuste');
     expect(row?.textContent).not.toContain('t08.coin_grants.max_amount');
     expect(row?.querySelector('.param-key')?.textContent?.trim()).toBe('—');
-    const tooltip = fixture.debugElement
-      .queryAll(By.directive(GenericTooltip))
-      .map(element => element.componentInstance as GenericTooltip)
-      .find(candidate => !candidate.disabled());
-    expect(tooltip?.text()).toBe('t08.coin_grants.max_amount');
-    expect(row?.querySelector('.param-name')?.getAttribute('tabindex')).toBe('0');
+    // The key is behind an info button named for the parameter, not on focusable static text.
+    const info = fixture.debugElement.query(By.directive(GenericLabelInfo))?.componentInstance as
+      GenericLabelInfo | undefined;
+    expect(info?.text()).toBe('t08.coin_grants.max_amount');
+    expect(row?.querySelector('generic-label-info button')?.getAttribute('aria-label')).toBe(
+      'Clave técnica de Tope de monedas por ajuste',
+    );
+    expect(row?.querySelector('.param-name')?.hasAttribute('tabindex')).toBe(false);
     expect(
       actionsMenuOf('t08.coin_grants.max_amount')
         ?.querySelector('button')
@@ -2360,7 +2362,7 @@ describe('ParameterCatalogPageComponent', () => {
 
       // THEN
       expect(comp.activeTab()).toBe('course');
-      expect(comp.columns().map(c => c.key)).toEqual(['key', 'name', 'value', 'actions']);
+      expect(comp.columns().map(c => c.key)).toEqual(['code', 'name', 'value', 'actions']);
       expect(comp.columns().every(c => c.key === 'actions' || c.sortable)).toBe(true);
       // All filtered parameters in course tab are not system parameters
       expect(

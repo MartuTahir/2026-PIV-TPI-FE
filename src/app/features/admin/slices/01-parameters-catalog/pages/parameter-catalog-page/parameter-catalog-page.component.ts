@@ -34,7 +34,7 @@ import {
   GenericTableColumn,
   GenericTableRow,
   GenericTitle,
-  GenericTooltip,
+  GenericLabelInfo,
   GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
@@ -117,7 +117,7 @@ import { PARAMETER_CATALOG_HELP_TOPICS } from '../../help-topics';
     GenericTable,
     GenericTableCell,
     GenericTitle,
-    GenericTooltip,
+    GenericLabelInfo,
     HelpHintComponent,
     ParameterCreateDrawerComponent,
     ParameterEditModalComponent,
@@ -297,7 +297,9 @@ export class ParameterCatalogPageComponent {
 
   readonly courseColumns = computed<GenericTableColumn[]>(() => [
     {
-      key: 'key',
+      // The table sorts by the column key: `code` is the text the cell shows, so a dynamic
+      // parameter (no code) never sorts by its hidden technical key.
+      key: 'code',
       header: this.i18n.t('admin.backoffice.parameters.catalog.columns.key'),
       width: '6rem',
       sortable: true,

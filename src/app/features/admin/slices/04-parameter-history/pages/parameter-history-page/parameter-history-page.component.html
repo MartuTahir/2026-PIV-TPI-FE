@@ -3,8 +3,10 @@
   <header class="page-title">
     <div class="title-row">
       <generic-title [level]="1">
-        <generic-badge tone="secondary" size="sm">{{ key() }}</generic-badge>
-        {{ 'admin.backoffice.parameters.history.pageTitle' | t }}
+        @if (code(); as code) {
+          <generic-badge tone="secondary" size="sm">{{ code }}</generic-badge>
+        }
+        {{ 'admin.backoffice.parameters.history.title' | t: { name: displayName() } }}
       </generic-title>
       <app-help-hint [topic]="help.versionHistory" />
     </div>
@@ -27,7 +29,7 @@
     <generic-empty-state
       appearance="plain"
       [title]="'admin.backoffice.parameters.history.emptyTitle' | t"
-      [description]="'admin.backoffice.parameters.history.emptyBody' | t: { name: key() }"
+      [description]="'admin.backoffice.parameters.history.emptyBody' | t: { name: displayName() }"
     />
   } @else {
     <div class="versions-scroll">

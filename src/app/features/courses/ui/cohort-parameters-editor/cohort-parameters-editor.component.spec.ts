@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 
-import { GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericDrawer, GenericLabelInfo } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type {
@@ -246,12 +246,40 @@ describe('CohortParametersEditorComponent', () => {
     expect(rendered.textContent).toContain('Tope de monedas por ajuste');
     expect(rendered.textContent).not.toContain('t08.coin_grants.max_amount');
     expect(rendered.querySelector('.parameter-key')?.textContent?.trim()).toBe('—');
-    const tooltip = fixture.debugElement
-      .queryAll(By.directive(GenericTooltip))
-      .map(element => element.componentInstance as GenericTooltip)
-      .find(candidate => !candidate.disabled());
-    expect(tooltip?.text()).toBe('t08.coin_grants.max_amount');
-    expect(rendered.querySelector('.parameter-title strong')?.getAttribute('tabindex')).toBe('0');
+    const info = fixture.debugElement.query(By.directive(GenericLabelInfo))?.componentInstance as
+      GenericLabelInfo | undefined;
+    expect(info?.text()).toBe('t08.coin_grants.max_amount');
+    expect(rendered.querySelector('generic-label-info button')?.getAttribute('aria-label')).toBe(
+      'Clave técnica de Tope de monedas por ajuste',
+    );
+    expect(rendered.querySelector('.parameter-title strong')?.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('subtitles the edit drawer of a parameter of a micro with its catalog name', () => {
+    fixture.componentRef.setInput('configuration', {
+      courseCohortId: 'cohort-1',
+      revision: 5,
+      parameters: {
+        't08.coin_grants.max_amount': {
+          value: 500,
+          name: 'Tope de monedas por ajuste',
+          globalVersion: 1,
+          mode: 'DEFAULT',
+          overridden: false,
+          basedOnGlobalVersion: null,
+          updatedBy: null,
+          updatedAt: null,
+        },
+      },
+    } satisfies CohortParametersConfiguration);
+    fixture.detectChanges();
+
+    fixture.componentInstance.select('t08.coin_grants.max_amount');
+    fixture.detectChanges();
+
+    const drawer = fixture.debugElement.query(By.directive(GenericDrawer))?.componentInstance as
+      GenericDrawer | undefined;
+    expect(drawer?.subtitle()).toBe('Tope de monedas por ajuste');
   });
 
   it('displays dynamic parameters without metadata using the key as the name', () => {

@@ -364,6 +364,20 @@ describe('review of Damián (#878)', () => {
     expect(csvSafe(null)).toBeNull();
   });
 
+  it('resourceKeyOf_uuidSummaryLabel_isNotATitleSoTheKeyIsNotRepeated', () => {
+    // GIVEN: the backend sent an id where the name belongs
+    const byId: AuditEntry = {
+      ...entry,
+      entityKey: 'PAR-01',
+      summaryLabel: '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b',
+    };
+
+    // THEN: the entry is titled by its key, once, never by the id
+    expect(resourceNameOf(byId)).toBe('PAR-01');
+    expect(resourceKeyOf(byId)).toBe('');
+    expect(meaningfulSummaryLabel(byId)).toBe('');
+  });
+
   it('resourceKeyOf_entryTitledByItsName_answersItsKey', () => {
     // GIVEN
     const named: AuditEntry = { ...entry, entityKey: 'PAR-13', summaryLabel: 'Intentos' };

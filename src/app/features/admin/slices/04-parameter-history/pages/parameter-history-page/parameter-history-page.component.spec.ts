@@ -16,6 +16,8 @@ import { ParameterHistoryEntry } from '../../data-access/parameter-history.model
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
 import { AdminUser } from '../../../../data-access/admin-users.model';
 import { ParameterHistoryPageComponent } from './parameter-history-page.component';
+import { GlobalParameter } from '../../../01-parameters-catalog/data-access/global-parameter.model';
+import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
 import { tooltipOf } from '../../../../../../testing/tooltip.testing';
 
 interface FakeResource<T> {
@@ -57,6 +59,10 @@ describe('ParameterHistoryPageComponent', () => {
     usersLoading?: boolean;
     /** Makes every author lookup fail. */
     usersError?: boolean;
+    /** The catalog the page names the parameter from; omitted, it has not answered. */
+    catalog?: Pick<GlobalParameter, 'key' | 'name'>[];
+    /** Key of the route; `PAR-13` by default. */
+    key?: string;
   }): Promise<void> {
     resource = {
       value: (): ParameterHistoryEntry[] | undefined => state.value,
@@ -83,6 +89,15 @@ describe('ParameterHistoryPageComponent', () => {
             },
           },
         },
+        {
+          provide: ParametersService,
+          useValue: {
+            parametersResource: () => ({
+              hasValue: (): boolean => state.catalog !== undefined,
+              value: () => state.catalog,
+            }),
+          },
+        },
         provideSwitchableI18n(),
         provideSystemSettingsTesting(),
         provideHttpClient(),
@@ -93,7 +108,7 @@ describe('ParameterHistoryPageComponent', () => {
     http = TestBed.inject(HttpTestingController);
     lookups = [];
     fixture = TestBed.createComponent(ParameterHistoryPageComponent);
-    fixture.componentRef.setInput('key', 'PAR-13');
+    fixture.componentRef.setInput('key', state.key ?? 'PAR-13');
     fixture.detectChanges();
     if (!state.usersLoading) {
       answerLookups(state.usersError ? 500 : (state.users ?? []));
@@ -299,6 +314,38 @@ describe('ParameterHistoryPageComponent', () => {
     expect(element().querySelector('.unchanged')?.textContent).toContain('Medio, Difícil');
   });
 
+  it('should call a parameter of a micro by its catalog name, never by its technical key', async () => {
+    // GIVEN: the route of a dynamic parameter, which the catalog names
+    await createFixture({
+      key: 't08.coin_grants.max_amount',
+      value: [],
+      catalog: [{ key: 't08.coin_grants.max_amount', name: 'Tope de monedas por ajuste' }],
+    });
+
+    // THEN: the title and the empty state use the name; a dynamic key is not a code, so no badge
+    const title = element().querySelector('generic-title [role="heading"]');
+    expect(title?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Historial de «Tope de monedas por ajuste»',
+    );
+    expect(title?.querySelector('generic-badge')).toBeNull();
+    expect(element().querySelector('generic-empty-state')?.textContent).toContain(
+      '«Tope de monedas por ajuste»',
+    );
+    expect(element().textContent).not.toContain('t08.coin_grants.max_amount');
+  });
+
+  it('should keep the code beside the catalog name of a PAR- parameter', async () => {
+    await createFixture({
+      value: [entry],
+      catalog: [{ key: 'PAR-13', name: 'Multiplicador de XP' }],
+    });
+
+    const title = element().querySelector('generic-title [role="heading"]');
+    expect(title?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'PAR-13 Historial de «Multiplicador de XP»',
+    );
+  });
+
   it('should name the page with a visible level 1 heading and explain it beside it', async () => {
     // GIVEN / WHEN
     await createFixture({ value: [entry] });
@@ -306,7 +353,7 @@ describe('ParameterHistoryPageComponent', () => {
     // THEN: the page owns the only h1 under the Backoffice tabs (AD-07)
     const title = element().querySelector('generic-title [role="heading"]');
     expect(title?.getAttribute('aria-level')).toBe('1');
-    expect(title?.textContent?.replace(/\s+/g, ' ').trim()).toBe('PAR-13 Historial');
+    expect(title?.textContent?.replace(/\s+/g, ' ').trim()).toBe('PAR-13 Historial de «PAR-13»');
     expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
 
     // AND the help replaces the line that described the screen

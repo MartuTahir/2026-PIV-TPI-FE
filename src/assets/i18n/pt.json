@@ -15681,6 +15681,7 @@
             "placeholder": "Pesquise por chave, nome ou descrição"
           },
           "noMatch": "Nenhum parâmetro corresponde à pesquisa.",
+          "technicalKey": "Chave técnica de",
           "readOnlyHint": "Somente ADMIN pode editar parâmetros",
           "notInRegistry": "Sem valor no registro",
           "loading": "Carregando catálogo de parâmetros...",
@@ -17958,6 +17959,7 @@
     },
     "courseParameters": {
       "title": "Parâmetros do curso",
+      "technicalKey": "Chave técnica de",
       "lead": "Valores que o curso aplica. Os que não são personalizados herdam o valor do sistema.",
       "listLabel": "Parâmetros do curso",
       "loading": "Carregando parâmetros do curso...",
@@ -21082,6 +21084,7 @@
     "parameters": {
       "title": "Parâmetros",
       "subtitle": "Consulte e modifique os parâmetros do curso.",
+      "technicalKey": "Chave técnica de",
       "revision": "Revisão {{ revision }}",
       "loading": "Carregando parâmetros...",
       "errorTitle": "Não foi possível carregar os parâmetros",
