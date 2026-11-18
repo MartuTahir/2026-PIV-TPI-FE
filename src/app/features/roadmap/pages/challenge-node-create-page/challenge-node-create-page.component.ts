@@ -792,12 +792,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (this.nodeId()) return this.i18n.t('challengeNodeCreate.editTitle');
     return this.nodeName() || this.i18n.t('challengeNodeCreate.title');
   });
-  readonly pageSubtitle = computed(() => {
-    this.i18n.lang();
-    const section = this.unit()?.name;
-    if (this.nodeId() || this.recoveryIsGuided() || !section) return undefined;
-    return this.i18n.t('challengeNodeCreate.subtitle', { section });
-  });
   readonly backLink = computed(() => {
     const tree = this.router.parseUrl(this.exitUrl());
     if (this.nodeId()) tree.queryParams = { ...tree.queryParams, select: this.nodeId() };

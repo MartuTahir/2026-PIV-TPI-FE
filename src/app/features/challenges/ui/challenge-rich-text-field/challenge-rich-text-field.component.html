@@ -1,28 +1,30 @@
-<div class="rt-title-help-row">
-  <generic-input
-    class="field nochg full rt-title"
-    [label]="'challengeCreate.richText.titleLabel' | t"
-    [placeholder]="'challengeCreate.richText.titlePlaceholder' | t"
-    [hint]="
-      (titleFromNode()
-        ? 'challengeForm.inheritedTitleHint'
-        : 'challengeCreate.richText.challengeTitleHint'
-      ) | t
-    "
-    [disabled]="disabled() || readOnly()"
-    [maxlength]="100"
-    autocomplete="off"
-    name="title"
-    [error]="titleError()"
-    [value]="title()"
-    (valueChange)="onTitleInput($event)"
-  />
-  <app-help-hint [topic]="help.challengeTitle" />
-</div>
+@if (!titleHidden()) {
+  <div class="rt-title-help-row">
+    <generic-input
+      class="field nochg full rt-title"
+      [label]="'challengeCreate.richText.titleLabel' | t"
+      [placeholder]="'challengeCreate.richText.titlePlaceholder' | t"
+      [hint]="
+        (titleFromNode()
+          ? 'challengeForm.inheritedTitleHint'
+          : 'challengeCreate.richText.challengeTitleHint'
+        ) | t
+      "
+      [disabled]="disabled() || readOnly()"
+      [maxlength]="100"
+      autocomplete="off"
+      name="title"
+      [error]="titleError()"
+      [value]="title()"
+      (valueChange)="onTitleInput($event)"
+    />
+    <app-help-hint [topic]="help.challengeTitle" />
+  </div>
+}
 
 <div class="rt-top" [hidden]="mode() === 'manual'">
   <span class="lbl" id="tdLbl">
-    {{ 'challengeCreate.richText.descriptionLabel' | t }}
+    {{ descriptionLabel() || ('challengeCreate.richText.descriptionLabel' | t) }}
     <span class="opt">{{ 'challengeCreate.richText.optional' | t }}</span>
   </span>
   <app-field-help placement="right" field="description" />
@@ -239,7 +241,7 @@
   class="field nochg full rt-manual"
   [hidden]="mode() !== 'manual'"
   [label]="
-    ('challengeCreate.richText.descriptionLabel' | t) +
+    (descriptionLabel() || ('challengeCreate.richText.descriptionLabel' | t)) +
     ' ' +
     ('challengeCreate.richText.optional' | t)
   "

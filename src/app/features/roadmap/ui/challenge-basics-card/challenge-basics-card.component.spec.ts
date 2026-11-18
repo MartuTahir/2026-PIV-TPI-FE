@@ -3,15 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  GenericButton,
-  GenericInput,
-  GenericListItem,
-  GenericSectionCard,
-  GenericTextarea,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericInput, GenericListItem, GenericSectionCard } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ChallengeRichTextFieldComponent } from '../../../challenges/ui/challenge-rich-text-field/challenge-rich-text-field.component';
 import type { IconKey } from '../../data-access/roadmap/roadmap.models';
 import {
   ChallengeBasicsCardComponent,
@@ -124,7 +119,17 @@ describe('ChallengeBasicsCardComponent', () => {
     const sectionCard = fixture.debugElement.query(By.directive(GenericSectionCard))
       .componentInstance as GenericSectionCard;
     expect(sectionCard.headingLevel()).toBe(2);
-    expect(host.querySelector('h2')?.textContent?.trim()).toBe('¿Qué desafío vas a crear?');
+    expect(host.querySelector('h2')?.textContent?.trim()).toBe('Datos del desafío');
+    expect(host.querySelector('.required-legend')?.textContent?.trim()).toBe(
+      'Los campos con * son obligatorios.',
+    );
+
+    const cardButtons = fixture.debugElement
+      .queryAll(By.directive(GenericButton))
+      .filter(de => !(de.nativeElement as HTMLElement).closest('app-challenge-rich-text-field'));
+    const useExistingBtn = cardButtons[0].componentInstance as GenericButton;
+    expect(useExistingBtn.variant()).toBe('secondary');
+    expect(useExistingBtn.size()).toBe('sm');
     expect(host.textContent).toContain('Usar uno existente');
 
     // Title block
@@ -157,14 +162,22 @@ describe('ChallengeBasicsCardComponent', () => {
       'El alumno escribe código. Lo corrigen las pruebas que definas.',
     );
 
-    // Description block
-    const descLabel = host.querySelector('label[for*="generic-textarea"]');
+    // Description block (rich-text editor without duplicate title input)
+    expect(host.querySelector('app-challenge-rich-text-field .rt-title')).toBeNull();
+    expect(host.querySelector('app-challenge-rich-text-field #tm')).toBeNull();
+    const descLabel = host.querySelector('app-challenge-rich-text-field #tdLbl');
     expect(descLabel?.textContent).toContain('Consigna');
     expect(descLabel?.textContent).toContain('opcional');
-    const textarea = host.querySelector<HTMLTextAreaElement>('generic-textarea textarea');
-    expect(textarea?.rows).toBe(4);
+    expect(host.querySelectorAll('app-challenge-rich-text-field .rt-bar button').length).toBe(6);
+    expect(host.querySelector('app-challenge-rich-text-field .rt-count')?.textContent).toContain(
+      '0/20000',
+    );
+    const textarea = host.querySelector<HTMLTextAreaElement>(
+      'app-challenge-rich-text-field #rtEditor',
+    );
+    expect(textarea).not.toBeNull();
     expect(textarea?.placeholder).toBe(
-      'Escribí qué tiene que hacer el alumno. Podés usar negrita, listas y enlaces.',
+      'Descripción (opcional). Podés usar Markdown: **negrita**, *cursiva*, listas con -, [enlaces](https://…)',
     );
 
     // Icon block (default vs custom)
@@ -197,6 +210,9 @@ describe('ChallengeBasicsCardComponent', () => {
       hostComponent.title.set('Subconsultas');
       fixture.detectChanges();
       expect(inputEl.value).toBe('Subconsultas');
+      const richText = fixture.debugElement.query(By.directive(ChallengeRichTextFieldComponent))
+        .componentInstance as ChallengeRichTextFieldComponent;
+      expect(richText.title()).toBe('Subconsultas');
 
       // Type two-way binding via click and keyboard arrow keys
       const radios = Array.from(
@@ -229,12 +245,24 @@ describe('ChallengeBasicsCardComponent', () => {
       expect(radios[0].getAttribute('aria-checked')).toBe('true');
       expect(radios[1].getAttribute('aria-checked')).toBe('false');
 
-      // Description two-way binding
-      const textareaEl = host.querySelector<HTMLTextAreaElement>('generic-textarea textarea')!;
+      // Description two-way binding and formatting toolbar
+      const textareaEl = host.querySelector<HTMLTextAreaElement>(
+        'app-challenge-rich-text-field #rtEditor',
+      )!;
       textareaEl.value = '<p>Escribí una consulta.</p>';
       textareaEl.dispatchEvent(new Event('input'));
       fixture.detectChanges();
       expect(hostComponent.description()).toBe('<p>Escribí una consulta.</p>');
+
+      textareaEl.value = 'Escribí una consulta.';
+      textareaEl.dispatchEvent(new Event('input'));
+      textareaEl.focus();
+      textareaEl.setSelectionRange(12, 20);
+      host
+        .querySelector<HTMLButtonElement>('app-challenge-rich-text-field [data-cmd="bold"]')
+        ?.click();
+      fixture.detectChanges();
+      expect(hostComponent.description()).toBe('Escribí una **consulta**.');
 
       hostComponent.description.set('<p>Nueva consigna</p>');
       fixture.detectChanges();
@@ -262,7 +290,7 @@ describe('ChallengeBasicsCardComponent', () => {
     expect(titleErrorEl?.closest('[aria-live="polite"]')).not.toBeNull();
 
     // Type error wired via role="alert" and radiogroup aria-describedby
-    const typeErrorEl = host.querySelector<HTMLElement>('[role="alert"]');
+    const typeErrorEl = host.querySelector<HTMLElement>('.field-error[role="alert"]');
     expect(typeErrorEl?.textContent?.trim()).toBe('Elegí si es teórico o práctico.');
     const typeGroup = host.querySelector<HTMLElement>('[role="radiogroup"]');
     expect(typeGroup?.getAttribute('aria-describedby')).toBe(typeErrorEl?.id);
@@ -270,20 +298,27 @@ describe('ChallengeBasicsCardComponent', () => {
     expect(typeLabelId).not.toBe('');
     expect(host.querySelector(`#${typeLabelId}`)?.textContent).toContain('Tipo');
 
-    // Description error wired to textarea via aria-describedby and aria-invalid
-    const textareaEl = host.querySelector<HTMLTextAreaElement>('generic-textarea textarea')!;
+    // Description error wired to rich-text editor via aria-describedby, aria-invalid, and alert
+    const textareaEl = host.querySelector<HTMLTextAreaElement>(
+      'app-challenge-rich-text-field #rtEditor',
+    )!;
     const descErrorId = textareaEl.getAttribute('aria-describedby') ?? '';
     expect(descErrorId).not.toBe('');
     expect(textareaEl.getAttribute('aria-invalid')).toBe('true');
     const descErrorEl = host.querySelector<HTMLElement>(`#${descErrorId.split(' ')[0]}`);
     expect(descErrorEl?.textContent?.trim()).toBe('La consigna es inválida.');
     expect(descErrorEl?.closest('[aria-live="polite"]')).not.toBeNull();
+    expect(host.querySelector('#challenge-editor-errors[role="alert"]')?.textContent?.trim()).toBe(
+      'La consigna es inválida.',
+    );
   });
 
   it('emits useExisting and changeIcon events', async () => {
-    const { fixture, host, hostComponent } = await create();
+    const { fixture, hostComponent } = await create();
 
-    const buttons = fixture.debugElement.queryAll(By.directive(GenericButton));
+    const buttons = fixture.debugElement
+      .queryAll(By.directive(GenericButton))
+      .filter(de => !(de.nativeElement as HTMLElement).closest('app-challenge-rich-text-field'));
     expect(buttons.length).toBe(2);
 
     (buttons[0].nativeElement as HTMLElement).querySelector('button')?.click();
@@ -291,7 +326,6 @@ describe('ChallengeBasicsCardComponent', () => {
 
     (buttons[1].nativeElement as HTMLElement).querySelector('button')?.click();
     expect(hostComponent.changeIconCount).toBe(1);
-    expect(host.querySelectorAll('generic-button').length).toBe(2);
   });
 
   it('disables type options when typeLocked is true and disables all controls when disabled is true', async () => {
@@ -321,23 +355,36 @@ describe('ChallengeBasicsCardComponent', () => {
     // Other controls stay enabled when only typeLocked is true
     const inputInstance = fixture.debugElement.query(By.directive(GenericInput))
       .componentInstance as GenericInput;
-    const textareaInstance = fixture.debugElement.query(By.directive(GenericTextarea))
-      .componentInstance as GenericTextarea;
+    const richTextInstance = fixture.debugElement.query(
+      By.directive(ChallengeRichTextFieldComponent),
+    ).componentInstance as ChallengeRichTextFieldComponent;
+    const editorEl = host.querySelector<HTMLTextAreaElement>(
+      'app-challenge-rich-text-field #rtEditor',
+    )!;
     expect(inputInstance.disabled()).toBe(false);
-    expect(textareaInstance.disabled()).toBe(false);
+    expect(richTextInstance.disabled()).toBe(false);
+    expect(editorEl.disabled).toBe(false);
 
     // When disabled is true, every control is disabled
     hostComponent.typeLocked.set(false);
     hostComponent.disabled.set(true);
     fixture.detectChanges();
 
-    const buttons = fixture.debugElement.queryAll(By.directive(GenericButton));
+    const buttons = fixture.debugElement
+      .queryAll(By.directive(GenericButton))
+      .filter(de => !(de.nativeElement as HTMLElement).closest('app-challenge-rich-text-field'));
     expect((buttons[0].componentInstance as GenericButton).disabled()).toBe(true);
     expect((buttons[1].componentInstance as GenericButton).disabled()).toBe(true);
     expect(inputInstance.disabled()).toBe(true);
     expect(radioGroup.hasAttribute('inert')).toBe(true);
     expect(radioGroup.getAttribute('aria-disabled')).toBe('true');
-    expect(textareaInstance.disabled()).toBe(true);
+    expect(richTextInstance.disabled()).toBe(true);
+    expect(editorEl.disabled).toBe(true);
+    expect(
+      host.querySelector<HTMLButtonElement>(
+        'app-challenge-rich-text-field [data-cmd="bold"] button, app-challenge-rich-text-field button[data-cmd="bold"]',
+      )?.disabled,
+    ).toBe(true);
 
     radios[1].click();
     fixture.detectChanges();

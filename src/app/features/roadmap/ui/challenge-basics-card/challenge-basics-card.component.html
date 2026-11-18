@@ -1,16 +1,18 @@
 <generic-section-card
-  [title]="'challengeNodeCreate.basics.title' | t"
+  [title]="'challengeNodeCreate.basics.heading' | t"
   [headingLevel]="headingLevel()"
 >
   <generic-button
     headerEnd
-    variant="quiet"
+    variant="secondary"
     size="sm"
     [disabled]="disabled()"
     (click)="useExisting.emit()"
   >
     {{ 'challengeNodeCreate.basics.useExisting' | t }}
   </generic-button>
+
+  <p class="required-legend">{{ 'challengeNodeCreate.basics.requiredLegend' | t }}</p>
 
   <div class="fields">
     <div class="top-row">
@@ -101,19 +103,14 @@
       }
     </div>
 
-    <div class="field">
-      <label class="field-label" [attr.for]="descriptionTextarea.textareaId">
-        <span>{{ 'challengeNodeCreate.basics.descriptionLabel' | t }}</span>
-        <span class="field-optional">{{ 'challengeNodeCreate.basics.optional' | t }}</span>
-      </label>
-      <!-- ui-review: named by the <label for> above the control, which points at its textareaId. -->
-      <generic-textarea
-        #descriptionTextarea
-        [rows]="4"
-        [placeholder]="'challengeNodeCreate.basics.descriptionPlaceholder' | t"
+    <div class="create-page cn-cards rt-field-wrapper">
+      <app-challenge-rich-text-field
+        titleHidden
+        [descriptionLabel]="'challengeNodeCreate.basics.descriptionLabel' | t"
+        [title]="title()"
+        [(description)]="description"
         [disabled]="disabled()"
-        [error]="descriptionError()"
-        [(value)]="description"
+        [descriptionError]="descriptionError()"
       />
     </div>
   </div>

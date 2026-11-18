@@ -3,6 +3,12 @@
   min-width: 0;
 }
 
+.required-legend {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 .fields {
   display: flex;
   flex-direction: column;
@@ -102,6 +108,14 @@
   font-size: var(--fs-ui);
   color: var(--tpi-text);
   overflow-wrap: anywhere;
+}
+
+.rt-field-wrapper {
+  min-width: 0;
+}
+
+.rt-field-wrapper app-challenge-rich-text-field {
+  --tpi-text-muted: var(--tpi-text-secondary);
 }
 
 @media (width < 640px) {

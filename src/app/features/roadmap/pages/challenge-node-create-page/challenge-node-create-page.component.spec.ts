@@ -4598,11 +4598,9 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
       .forEach(request => request.flush({}));
   });
 
-  it('shows the section in the page subtitle when creating and hides it in edit mode', async () => {
+  it('does not render a page subtitle when creating or editing', async () => {
     await createPage({ mountStep1: true });
-    expect(host().querySelector('app-page header.head generic-subtitle')?.textContent?.trim()).toBe(
-      'Se agrega a «Unidad 1». Los campos con * son obligatorios.',
-    );
+    expect(host().querySelector('app-page header.head generic-subtitle')).toBeNull();
 
     const node: Activity = {
       id: 'node-edit',

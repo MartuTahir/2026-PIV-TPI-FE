@@ -460,4 +460,58 @@ describe('ChallengeRichTextFieldComponent', () => {
       });
     });
   });
+
+  describe('titleHidden and descriptionLabel', () => {
+    it('omits the title row, keeps description editing working, and uses passed title in preview', async () => {
+      const embedded = TestBed.createComponent(ChallengeRichTextFieldComponent);
+      embedded.componentRef.setInput('titleHidden', true);
+      embedded.componentRef.setInput('title', 'Consultas SQL');
+      embedded.componentRef.setInput('descriptionLabel', 'Consigna');
+      embedded.detectChanges();
+
+      const embeddedHost = embedded.nativeElement as HTMLElement;
+      expect(embeddedHost.querySelector('.rt-title-help-row')).toBeNull();
+      expect(embeddedHost.querySelector('#tm')).toBeNull();
+      expect(embeddedHost.querySelector('.rt-title')).toBeNull();
+
+      const editor = embeddedHost.querySelector<HTMLTextAreaElement>('#rtEditor')!;
+      expect(editor).not.toBeNull();
+      editor.value = 'Escribí un **JOIN**';
+      editor.dispatchEvent(new Event('input'));
+      embedded.detectChanges();
+      expect(embedded.componentInstance.description()).toBe('Escribí un **JOIN**');
+      expect(embeddedHost.querySelector('.rt-count')?.textContent).toContain('Consigna 19/20000');
+
+      embedded.componentInstance.togglePreview();
+      embedded.detectChanges();
+      await embedded.whenStable();
+      const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+      const frame = overlay.querySelector<HTMLIFrameElement>('iframe.rt-preview-frame')!;
+      expect(frame.srcdoc).toContain('<h1 class="challenge-title">Consultas SQL</h1>');
+      expect(frame.srcdoc).toContain('<p>Escribí un <strong>JOIN</strong></p>');
+
+      embedded.componentRef.setInput('title', 'Título actualizado');
+      embedded.componentRef.setInput('readOnly', true);
+      embedded.detectChanges();
+      await embedded.whenStable();
+      expect(frame.srcdoc).toContain('<h1 class="challenge-title">Título actualizado</h1>');
+      expect(editor.readOnly).toBe(true);
+    });
+
+    it('replaces the rt-top label text when descriptionLabel is set and falls back when empty', () => {
+      const label = host.querySelector<HTMLElement>('#tdLbl')!;
+      expect(label.textContent).toContain('Descripción');
+
+      fixture.componentRef.setInput('descriptionLabel', 'Consigna');
+      fixture.detectChanges();
+      expect(label.textContent).toContain('Consigna');
+      expect(label.textContent).not.toContain('Descripción');
+      expect(host.querySelector('.rt-count')?.textContent).toContain('Consigna 0/20000');
+
+      fixture.componentRef.setInput('descriptionLabel', '');
+      fixture.detectChanges();
+      expect(label.textContent).toContain('Descripción');
+      expect(host.querySelector('.rt-count')?.textContent).toContain('Descripción 0/20000');
+    });
+  });
 });

@@ -9,6 +9,7 @@ import {
 import {
   AfterViewInit,
   afterRenderEffect,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -89,8 +90,10 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   readonly mode = model<'rich' | 'manual'>('rich');
   readonly disabled = input(false);
   readonly readOnly = input(false);
+  readonly titleHidden = input(false, { transform: booleanAttribute });
   readonly titleError = input('');
   readonly titleFromNode = input(false);
+  readonly descriptionLabel = input('');
   readonly descriptionError = input('');
   readonly previewOpen = signal(false);
   readonly previewWidth = PREVIEW_WIDTH;
@@ -117,16 +120,24 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     const description = this.description();
     const mode = this.mode();
     const ro = this.readOnly();
+    const titleHidden = this.titleHidden();
+    this.descriptionLabel();
     if (!this.initialized) return;
     this.source().readOnly = ro;
-    this.titleInput().readOnly = ro;
+    const titleInput = titleHidden ? null : this.titleInput();
+    if (titleInput) titleInput.readOnly = ro;
     this.manualDescription().readOnly = ro;
     this.updatePreview(title, description);
-    if (this.ownOutput?.[0] === title && this.ownOutput[1] === description) return;
-    this.titleInput().value = title;
+    if (this.ownOutput?.[0] === title && this.ownOutput[1] === description) {
+      this.showCount();
+      return;
+    }
+    if (titleInput) titleInput.value = title;
     if (mode === 'manual') {
-      this.manualDescription().value = description;
-    } else {
+      if (this.manualDescription().value !== description) {
+        this.manualDescription().value = description;
+      }
+    } else if (this.source().value !== description) {
       this.source().value = description;
     }
     this.showCount();
@@ -185,7 +196,8 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
 
   ngAfterViewInit(): void {
     this.setupElementIds();
-    this.titleInput().value = this.title();
+    const titleInput = this.titleInput();
+    if (titleInput) titleInput.value = this.title();
     this.source().value = this.description();
     this.updatePreview(this.title(), this.description());
     this.initialized = true;
@@ -215,7 +227,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   }
 
   onTitleInput(val?: string): void {
-    const value = val ?? this.titleInput().value;
+    const value = val ?? this.titleInput()?.value ?? '';
     this.ownOutput = [value, this.description()];
     this.title.set(value);
     this.updatePreview(value, this.description());
@@ -367,21 +379,23 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   }
 
   private setupElementIds(): void {
-    const titleInput = this.element.nativeElement.querySelector<HTMLInputElement>(
-      '.rt-title generic-input input, .rt-title input',
-    );
-    if (titleInput) {
-      titleInput.id = 'tm';
-      titleInput.setAttribute('name', 'title');
-      titleInput.addEventListener('input', () => this.onTitleInput(titleInput.value));
-    }
-    const titleLabel = this.element.nativeElement.querySelector<HTMLLabelElement>(
-      '.rt-title generic-input label, .rt-title label',
-    );
-    if (titleLabel) {
-      titleLabel.classList.add('lbl');
-      titleLabel.setAttribute('for', 'tm');
-      titleLabel.innerHTML = `${this.i18n.t('challengeCreate.richText.titleLabel')} <span class="req">*</span>`;
+    if (!this.titleHidden()) {
+      const titleInput = this.element.nativeElement.querySelector<HTMLInputElement>(
+        '.rt-title generic-input input, .rt-title input',
+      );
+      if (titleInput) {
+        titleInput.id = 'tm';
+        titleInput.setAttribute('name', 'title');
+        titleInput.addEventListener('input', () => this.onTitleInput(titleInput.value));
+      }
+      const titleLabel = this.element.nativeElement.querySelector<HTMLLabelElement>(
+        '.rt-title generic-input label, .rt-title label',
+      );
+      if (titleLabel) {
+        titleLabel.classList.add('lbl');
+        titleLabel.setAttribute('for', 'tm');
+        titleLabel.innerHTML = `${this.i18n.t('challengeCreate.richText.titleLabel')} <span class="req">*</span>`;
+      }
     }
 
     const sourceArea = this.element.nativeElement.querySelector<HTMLTextAreaElement>(
@@ -408,7 +422,13 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     if (manualLabel) {
       manualLabel.classList.add('lbl');
       manualLabel.setAttribute('for', 'dm');
-      manualLabel.innerHTML = `${this.i18n.t('challengeCreate.richText.descriptionLabel')} <span class="opt">${this.i18n.t('challengeCreate.richText.optional')}</span>`;
+      const opt = manualLabel.ownerDocument.createElement('span');
+      opt.className = 'opt';
+      opt.textContent = this.i18n.t('challengeCreate.richText.optional');
+      manualLabel.replaceChildren(
+        manualLabel.ownerDocument.createTextNode(`${this.resolvedDescriptionLabel()} `),
+        opt,
+      );
     }
   }
 
@@ -418,10 +438,11 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
       this.element.nativeElement.querySelector<HTMLTextAreaElement>('.rt-doc textarea')!
     );
   }
-  private titleInput(): HTMLInputElement {
+  private titleInput(): HTMLInputElement | null {
+    if (this.titleHidden()) return null;
     return (
       this.element.nativeElement.querySelector<HTMLInputElement>('#tm') ??
-      this.element.nativeElement.querySelector<HTMLInputElement>('.rt-title input')!
+      this.element.nativeElement.querySelector<HTMLInputElement>('.rt-title input')
     );
   }
   private manualDescription(): HTMLTextAreaElement {
@@ -464,11 +485,15 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     this.previewDoc.set(buildPreviewDocument(title, normalizeDescription(description)));
   }
 
+  private resolvedDescriptionLabel(): string {
+    return this.descriptionLabel() || this.i18n.t('challengeCreate.richText.descriptionLabel');
+  }
+
   private showCount(): void {
     const count = this.element.nativeElement.querySelector<HTMLElement>('.rt-count');
     if (!count) return;
     const value = this.description().length;
-    count.textContent = `${this.i18n.t('challengeCreate.richText.descriptionLabel')} ${value}/${DESCRIPTION_HTML_MAX_LENGTH}`;
+    count.textContent = `${this.resolvedDescriptionLabel()} ${value}/${DESCRIPTION_HTML_MAX_LENGTH}`;
     count.title = this.i18n.t('challengeCreate.richText.countTitle');
     count.classList.toggle('over', value > DESCRIPTION_HTML_MAX_LENGTH);
   }

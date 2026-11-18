@@ -15,10 +15,10 @@ import {
   GenericListItem,
   GenericRadioList,
   GenericSectionCard,
-  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { ChallengeRichTextFieldComponent } from '../../../challenges/ui/challenge-rich-text-field/challenge-rich-text-field.component';
 import type { IconKey } from '../../data-access/roadmap/roadmap.models';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
 
@@ -40,7 +40,7 @@ let nextCardInstanceId = 0;
     GenericListItem,
     GenericRadioList,
     GenericSectionCard,
-    GenericTextarea,
+    ChallengeRichTextFieldComponent,
     TPipe,
     Icon3dComponent,
   ],
