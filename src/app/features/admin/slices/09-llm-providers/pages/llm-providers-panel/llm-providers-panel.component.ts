@@ -159,6 +159,19 @@ const PANEL_COPY: Readonly<
   },
 };
 
+/**
+ * @param before configuration the provider had
+ * @param after configuration just saved
+ * @returns whether a field the connection depends on (URL, headers...) changed
+ */
+function configurationChanged(
+  before: Readonly<Record<string, string>>,
+  after: Readonly<Record<string, string>>,
+): boolean {
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  return [...keys].some(key => (before[key] ?? '') !== (after[key] ?? ''));
+}
+
 /** Key of llm-service's test protocol, which answers canned replies. */
 const FAKE_PROTOCOL = 'fake';
 /** Embeddings inside llm-service: a personal key only answers chat, so it is not offered there. */
@@ -574,9 +587,8 @@ export class LlmProvidersPanelComponent {
     if (!card) {
       return;
     }
-    // The key cannot leave the Vault, so a new URL is tested with it right after saving.
-    const urlChanged =
-      (changes.configuration['baseUrl'] ?? '') !== (card.configuration['baseUrl'] ?? '');
+    // The key cannot leave the Vault, so a new URL or header is tested with it right after saving.
+    const credentialChanged = configurationChanged(card.configuration, changes.configuration);
     this.startSaving();
     this.service
       .update(this.scope(), card.id, changes)
@@ -588,7 +600,7 @@ export class LlmProvidersPanelComponent {
             this.i18n.t('admin.llm.providers.toast.edited'),
             this.i18n.t('admin.llm.providers.toast.editedBody', { name: updated.displayName }),
           );
-          if (urlChanged) {
+          if (credentialChanged) {
             this.testExisting(updated);
           }
           this.refresh();
@@ -614,6 +626,8 @@ export class LlmProvidersPanelComponent {
             this.i18n.t('admin.llm.providers.toast.rotated', { name: card.displayName }),
             this.i18n.t('admin.llm.providers.toast.rotatedBody'),
           );
+          // The last test was about the old key: test the new one instead of keeping "Rechazada".
+          this.testExisting(card);
           this.refresh();
         },
         error: (failure: unknown) => this.failSaving(failure, 'rotate'),

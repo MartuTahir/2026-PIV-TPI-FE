@@ -648,6 +648,43 @@ describe('LlmProvidersPanelComponent', () => {
     expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'No responde' });
   });
 
+  it('aChangedHeaderIsTestedToo_soTheCardDoesNotKeepTheOldResult', () => {
+    render();
+    panel.onAction(GROQ_CARD, 'edit');
+    panel.edit({
+      displayName: 'Groq',
+      configuration: { ...GROQ_CARD.configuration, organization: 'org-2' },
+    });
+
+    expect(service['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+    expect(panel.tests()['p1']).toEqual({ status: 'ok', latencyMs: 90 });
+  });
+
+  it('aRotatedKeyReplacesTheStaleRejection_withTheResultOfANewQuietTest', () => {
+    render();
+    service['testExisting'].mockReturnValueOnce(throwError(() => problem(422, {})));
+    panel.onAction(GROQ_CARD, 'test');
+    expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'Rechazada por el proveedor' });
+
+    panel.onAction(GROQ_CARD, 'rotate');
+    panel.rotate({ apiKey: 'gsk_new' });
+
+    expect(service['testExisting']).toHaveBeenCalledTimes(2);
+    expect(service['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+    expect(panel.tests()['p1']).toEqual({ status: 'ok', latencyMs: 90 });
+  });
+
+  it('aRotatedKeyThatTheProviderStillRefuses_saysItOnTheCardWithoutAnErrorToast', () => {
+    render();
+    service['testExisting'].mockReturnValue(throwError(() => problem(422, {})));
+
+    panel.onAction(GROQ_CARD, 'rotate');
+    panel.rotate({ apiKey: 'gsk_still_bad' });
+
+    expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'Rechazada por el proveedor' });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('removingTheLastCardOfAPageGoesBackToThePreviousPage', () => {
     const many = Array.from({ length: 13 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
     render(GLOBAL_SCOPE, many);
