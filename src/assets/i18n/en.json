@@ -1158,8 +1158,8 @@
     },
     "profile": {
       "title": "Set up my computer",
-      "lead": "Download at home what you need for the practical challenges.",
-      "action": "Set up my computer"
+      "lead": "Before your first practical challenge, follow a step-by-step guide to what you need to install and set up on your computer.",
+      "action": "View the setup guide"
     }
   },
   "practicalEnvironment": {
@@ -6680,7 +6680,6 @@
       "title": "Account activity",
       "last": "Last access",
       "memberSince": "Member since",
-      "viewHistory": "View access history →",
       "first": "First access"
     },
     "accessHistory": {
@@ -6715,7 +6714,9 @@
     },
     "details": {
       "title": "Profile details",
-      "subtitle": "Optional information about you that you can fill in and change.",
+      "subtitle": "Optional information you can fill in and change. It is edited in a side panel.",
+      "drawerTitle": "Edit details",
+      "drawerSubtitle": "Everything is optional. What you fill in shows on your profile.",
       "edit": "Edit details",
       "country": "Country",
       "countryPlaceholder": "Choose a country",

@@ -1158,8 +1158,8 @@
     },
     "profile": {
       "title": "Preparar meu computador",
-      "lead": "Baixe em casa o que você precisa para os desafios práticos.",
-      "action": "Preparar meu computador"
+      "lead": "Antes do primeiro desafio prático, siga um guia passo a passo com o que você precisa instalar e configurar no seu computador.",
+      "action": "Ver o guia de instalação"
     }
   },
   "practicalEnvironment": {
@@ -6680,7 +6680,6 @@
       "title": "Atividade da conta",
       "last": "Último acesso",
       "memberSince": "Membro desde",
-      "viewHistory": "Ver histórico de acessos →",
       "first": "Primeiro acesso"
     },
     "accessHistory": {
@@ -6715,7 +6714,9 @@
     },
     "details": {
       "title": "Dados do perfil",
-      "subtitle": "Informações opcionais sobre você que pode completar e alterar.",
+      "subtitle": "Informações opcionais que você pode completar e alterar. São editadas em um painel lateral.",
+      "drawerTitle": "Editar dados",
+      "drawerSubtitle": "Tudo é opcional. O que você preencher aparece no seu perfil.",
       "edit": "Editar dados",
       "country": "País",
       "countryPlaceholder": "Escolha um país",
