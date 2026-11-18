@@ -1,18 +1,20 @@
+import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
-import { Subject, of, throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../core/http';
 import {
   PendingCorrection,
+  PendingCorrectionsResult,
   PendingCorrectionsService,
   PendingScope,
   pendingReviewCommands,
 } from './pending-corrections.service';
 
 describe('PendingCorrectionsService', () => {
-  const get = vi.fn();
+  const getResponse = vi.fn();
   const scope: PendingScope = {
     cohortId: 'course-1',
     challenges: [
@@ -25,116 +27,128 @@ describe('PendingCorrectionsService', () => {
     ]),
   };
 
+  const page = (body: object[], total = body.length): HttpResponse<object[]> =>
+    new HttpResponse({ body, headers: new HttpHeaders({ 'X-Total-Count': String(total) }) });
+
   const service = (): PendingCorrectionsService => TestBed.inject(PendingCorrectionsService);
 
   beforeEach(() => {
-    get.mockReset();
+    getResponse.mockReset();
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: { get } }],
+      providers: [{ provide: HttpGenericService, useValue: { getResponse } }],
     });
   });
 
-  it('keeps only delivered attempts of the course students, oldest delivery first', () => {
-    get.mockImplementation((url: string) =>
+  it('reads the cohort queue once, filtered by pending status on the server', () => {
+    getResponse.mockReturnValue(of(page([])));
+
+    service().load(scope).subscribe();
+
+    expect(getResponse).toHaveBeenCalledTimes(1);
+    const [url, options] = getResponse.mock.calls[0] as [string, { params: object }];
+    expect(url).toBe('/engine-challenge/courses/course-1/attempts');
+    expect(options.params).toMatchObject({
+      status: 'SUBMITTED,EVALUATING,PENDING_MANUAL',
+      page: 0,
+    });
+  });
+
+  it('keeps only pending attempts of the scope challenges and students, oldest first', () => {
+    getResponse.mockReturnValue(
       of(
-        url.includes('c-practical')
-          ? [
-              {
-                attemptId: 'a2',
-                studentId: 's2',
-                status: 'PENDING_MANUAL',
-                submittedAt: '2026-11-02T10:00:00Z',
-              },
-              {
-                attemptId: 'a3',
-                studentId: 's1',
-                status: 'COMPLETED',
-                submittedAt: '2026-11-01T10:00:00Z',
-              },
-              {
-                attemptId: 'a4',
-                studentId: 'gone',
-                status: 'PENDING_MANUAL',
-                submittedAt: '2026-11-01T09:00:00Z',
-              },
-            ]
-          : [
-              {
-                attemptId: 'a1',
-                studentId: 's1',
-                status: 'SUBMITTED',
-                submittedAt: '2026-11-01T08:00:00Z',
-              },
-            ],
+        page([
+          {
+            attemptId: 'a2',
+            challengeId: 'c-practical',
+            studentId: 's2',
+            status: 'PENDING_MANUAL',
+            submittedAt: '2026-11-02T10:00:00Z',
+          },
+          {
+            attemptId: 'a3',
+            challengeId: 'c-practical',
+            studentId: 's1',
+            status: 'COMPLETED',
+            submittedAt: '2026-11-01T10:00:00Z',
+          },
+          {
+            attemptId: 'a4',
+            challengeId: 'c-practical',
+            studentId: 'gone',
+            status: 'PENDING_MANUAL',
+            submittedAt: '2026-11-01T09:00:00Z',
+          },
+          {
+            attemptId: 'a5',
+            challengeId: 'not-in-scope',
+            studentId: 's1',
+            status: 'SUBMITTED',
+            submittedAt: '2026-11-01T07:00:00Z',
+          },
+          {
+            attemptId: 'a1',
+            challengeId: 'c-theory',
+            studentId: 's1',
+            status: 'SUBMITTED',
+            submittedAt: '2026-11-01T08:00:00Z',
+          },
+        ]),
       ),
     );
 
-    let result: { items: PendingCorrection[]; failedChallenges: number } | undefined;
+    let result: PendingCorrectionsResult | undefined;
     service()
       .load(scope)
       .subscribe(value => (result = value));
 
     expect(result?.items.map(item => item.attemptId)).toEqual(['a1', 'a2']);
     expect(result?.items[0]).toMatchObject({ studentName: 'Ana', challengeTitle: 'Quiz' });
-    expect(result?.failedChallenges).toBe(0);
   });
 
-  it('flags a challenge that could not be read instead of failing the whole list', () => {
-    get.mockImplementation((url: string) =>
-      url.includes('c-theory')
-        ? throwError(() => new Error('boom'))
-        : of([{ attemptId: 'a1', studentId: 's1', status: 'PENDING_MANUAL', submittedAt: null }]),
-    );
+  it('walks every page announced by X-Total-Count', () => {
+    const first = Array.from({ length: 500 }, (_, index) => ({
+      attemptId: `a${index}`,
+      challengeId: 'c-theory',
+      studentId: 's1',
+      status: 'SUBMITTED',
+    }));
+    getResponse
+      .mockReturnValueOnce(of(page(first, 501)))
+      .mockReturnValueOnce(
+        of(
+          page(
+            [{ attemptId: 'last', challengeId: 'c-theory', studentId: 's2', status: 'SUBMITTED' }],
+            501,
+          ),
+        ),
+      );
 
-    let result: { items: PendingCorrection[]; failedChallenges: number } | undefined;
+    let result: PendingCorrectionsResult | undefined;
     service()
       .load(scope)
       .subscribe(value => (result = value));
 
-    expect(result?.items.map(item => item.attemptId)).toEqual(['a1']);
-    expect(result?.failedChallenges).toBe(1);
+    expect(getResponse).toHaveBeenCalledTimes(2);
+    expect(result?.items).toHaveLength(501);
   });
 
-  it('reads only a few challenges at once and keeps going as each one answers', () => {
-    const open: { url: string; reply: Subject<unknown[]>; done: boolean }[] = [];
-    get.mockImplementation((url: string) => {
-      const reply = new Subject<unknown[]>();
-      open.push({ url, reply, done: false });
-      return reply;
-    });
-    const many: PendingScope = {
-      ...scope,
-      challenges: Array.from({ length: 10 }, (_, i) => ({
-        challengeId: `c-${i}`,
-        title: `Challenge ${i}`,
-        contentType: 'PRACTICAL',
-      })),
-    };
+  it('fails the whole read, so a caller never takes a partial queue for the real one', () => {
+    getResponse.mockReturnValue(throwError(() => new Error('boom')));
+    const error = vi.fn();
 
-    let result: { items: PendingCorrection[]; failedChallenges: number } | undefined;
+    service().load(scope).subscribe({ error });
+
+    expect(error).toHaveBeenCalled();
+  });
+
+  it('asks nothing when the scope has no challenges', () => {
+    let result: PendingCorrectionsResult | undefined;
     service()
-      .load(many)
+      .load({ ...scope, challenges: [] })
       .subscribe(value => (result = value));
 
-    const inFlight = (): number => open.filter(call => !call.done).length;
-    const answerOne = (): void => {
-      const call = open.find(item => !item.done);
-      call?.reply.next([
-        { attemptId: `a-${call.url}`, studentId: 's1', status: 'SUBMITTED', submittedAt: null },
-      ]);
-      call?.reply.complete();
-      if (call) call.done = true;
-    };
-
-    expect(inFlight()).toBe(4);
-    answerOne();
-    expect(open.length).toBe(5);
-    expect(inFlight()).toBe(4);
-    while (open.some(call => !call.done)) answerOne();
-
-    expect(open.length).toBe(10);
-    expect(result?.items.length).toBe(10);
-    expect(result?.failedChallenges).toBe(0);
+    expect(getResponse).not.toHaveBeenCalled();
+    expect(result?.items).toEqual([]);
   });
 
   it('sends theory to the teacher attempt page and practice to the review', () => {

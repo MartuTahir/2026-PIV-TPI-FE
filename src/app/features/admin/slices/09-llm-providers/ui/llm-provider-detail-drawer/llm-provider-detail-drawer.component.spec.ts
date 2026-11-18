@@ -216,6 +216,21 @@ describe('LlmProviderDetailDrawerComponent', () => {
       ]);
     });
 
+    it('groupsDuplicateModelIdsAndKeepsDistinctTypes', () => {
+      const host = render({
+        ...GROQ_CARD,
+        models: [
+          { id: '1', modelId: 'same', kind: 'chat' },
+          { id: '2', modelId: 'same', kind: 'embedding' },
+          { id: '3', modelId: 'same', kind: 'chat' },
+        ],
+      });
+      const items = host.querySelectorAll('[aria-labelledby="provider-detail-models"] li');
+      expect(items.length).toBe(1);
+      expect(items[0].textContent).toContain('Chat');
+      expect(items[0].textContent).toContain('Embeddings');
+    });
+
     it('namesEmbeddingModels', () => {
       const host = render(ONNX_CARD, { needsKey: false });
 

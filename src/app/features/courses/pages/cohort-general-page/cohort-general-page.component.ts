@@ -45,6 +45,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CourseContentService } from '../../data-access/course-content.service';
+import type { CourseContent } from '../../data-access/course-content.models';
 import { countReadyResourcesBySection } from '../../data-access/section-resource-counts';
 import {
   actionErrorMessage,
@@ -89,7 +90,7 @@ import {
   type MaterialChoices,
   type Section as RoadmapSection,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
-import { RecoveryNodeService } from '../../../roadmap/data-access/recovery/recovery-node.service';
+import { RecoveryStore } from '../../../roadmap/data-access/recovery/recovery.store';
 import {
   CreateTypeChooserComponent,
   type CreateChoice,
@@ -173,7 +174,17 @@ const STUDENT_REVALIDATION_MS = 45_000;
           [heading]="'courses.general.contentTitle' | t"
           [description]="isStudent() ? '' : contentSummary()"
         >
-          <span titleExtra>
+          <span titleExtra class="title-extra">
+            @if (hasMultipleRoadmaps()) {
+              <generic-select
+                class="roadmap-select"
+                [label]="isStudent() ? ('courseEditor.roadmapSelect.label' | t) : ''"
+                [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
+                [options]="roadmapOptions()"
+                [value]="selectedRoadmapId()"
+                (valueChange)="onRoadmapChange($event)"
+              />
+            }
             @if (!isStudent()) {
               <app-help-hint [topic]="help.sectionVisibility" />
             }
@@ -201,28 +212,15 @@ const STUDENT_REVALIDATION_MS = 45_000;
               }}
             </generic-button>
           </div>
-          @if (
-            (canWrite() || isStudent()) && (commissionOptions().length > 1 || hasMultipleRoadmaps())
-          ) {
+          @if (canWrite() && commissionOptions().length > 1) {
             <div class="content-toolbar-filters">
-              @if (canWrite() && commissionOptions().length > 1) {
-                <generic-select
-                  class="commission-select"
-                  [ariaLabel]="'courseEditor.commissionSelect.label' | t"
-                  [options]="commissionOptions()"
-                  [value]="selectedGroupId() ?? ''"
-                  (valueChange)="onGroupChange($event)"
-                />
-              }
-              @if (hasMultipleRoadmaps()) {
-                <generic-select
-                  class="roadmap-select"
-                  [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
-                  [options]="roadmapOptions()"
-                  [value]="selectedRoadmapId()"
-                  (valueChange)="onRoadmapChange($event)"
-                />
-              }
+              <generic-select
+                class="commission-select"
+                [ariaLabel]="'courseEditor.commissionSelect.label' | t"
+                [options]="commissionOptions()"
+                [value]="selectedGroupId() ?? ''"
+                (valueChange)="onGroupChange($event)"
+              />
             </div>
           }
         </app-course-tab-header>
@@ -353,10 +351,12 @@ const STUDENT_REVALIDATION_MS = 45_000;
                   [mutatingId]="mutatingSectionId()"
                   [isDragging]="isDraggingSection()"
                   [resourceCounts]="resourceCounts()"
+                  [contentsBySection]="contentsBySection()"
                   [bulkExpanded]="bulkExpanded()"
                   [collapsedForStudent]="isStudent() && section.id !== currentSectionId()"
                   (action)="handleSectionAction($event.section, $event.item)"
                   (completionRequested)="toggleSectionCompletion($event)"
+                  (contentsChanged)="reloadSectionContents()"
                 />
               </div>
             }
@@ -432,6 +432,13 @@ const STUDENT_REVALIDATION_MS = 45_000;
     }
     .roadmap-select {
       min-width: 14rem;
+    }
+    .title-extra {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
     }
     .content-toolbar-filters {
       display: flex;
@@ -554,10 +561,12 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
-  private readonly recoveryNodes = inject(RecoveryNodeService);
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   protected readonly roadmapStore = inject(RoadmapStore);
+  private readonly recoveryStore = inject(RecoveryStore);
   private readonly sectionLoads = inject(SectionLoadTracker);
+  /** Una importación terminó: se ofrece la revisión secuencial de las recuperaciones pendientes. */
+  private readonly recoveryQueuePending = signal(false);
 
   /** Last time the student view revalidated its copy; throttles the visibility handler. */
   private lastRevalidationAt = 0;
@@ -596,9 +605,9 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
       : roadmapsVisibleToGroup(this.roadmaps(), this.selectedGroupId()),
   );
 
-  /** Students and a commission filter depend on the roadmap list to know what to show. */
+  /** Only viewers who request the list can derive an empty state from its response. */
   private readonly dependsOnRoadmapList = computed(
-    () => this.isStudent() || !!this.selectedGroupId(),
+    () => !!this.roadmapCourseIdSignal() && (this.isStudent() || !!this.selectedGroupId()),
   );
 
   /** Only the list can say there is no roadmap: its empty answer, or a404 that says so by
@@ -870,11 +879,41 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   });
   private readonly contentService = inject(CourseContentService);
 
+  /**
+   * Whether the contents of every section can be read in one request: Courses answers that to the
+   * teaching staff only. Undefined until the role of the user in the cohort is known, so a
+   * teacher does not start one request per section before the single one.
+   */
+  private readonly readsAllSectionContentsAtOnce = computed<boolean | undefined>(() => {
+    if (this.canListGroups()) return true;
+    if (this.isStudent()) return false;
+    return this.facade.membership() || this.cohort() ? false : undefined;
+  });
+
   /** Contents of every section, read once: the cards and the summary count its resources. */
   private readonly sectionContents = this.contentService.listContentsBySection(
     () => this.cohortId(),
     () => this.allSections().map(section => section.id),
+    { allSections: () => this.readsAllSectionContentsAtOnce() },
   );
+
+  /**
+   * Shares the overview's section reads with the expanded resource cards, so they do not repeat
+   * them: `null` while loading. After a failure it is `undefined` and each card reads its own
+   * files, with its own retry.
+   */
+  readonly contentsBySection = computed<
+    ReadonlyMap<string, readonly CourseContent[]> | null | undefined
+  >(() => {
+    if (this.sectionContents.error()) return undefined;
+    const contents = this.sectionContents.value();
+    return contents ? new Map(Object.entries(contents)) : null;
+  });
+
+  /** A card deleted or published a material: read the shared contents (and counts) again. */
+  reloadSectionContents(): void {
+    this.sectionContents.reload();
+  }
 
   /** Published resources per section id; null while they load or after a failure. */
   readonly resourceCounts = computed<ReadonlyMap<string, number> | null>(() => {
@@ -1030,14 +1069,21 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
 
   constructor() {
     this.bindStudentRevalidation();
-    const recoveryRemaining = this.route.snapshot.queryParamMap.get('recoveryRemaining');
-    let recoveryResumed = false;
+    // Después de importar, las recuperaciones pendientes se revisan una detrás de otra.
     effect(() => {
-      if (recoveryResumed || !recoveryRemaining || this.roadmapStore.roadmapStatus() !== 'ready')
+      if (!this.recoveryQueuePending() || !this.canWrite()) return;
+      if (this.recoveryStore.loading()) return;
+      const pending = this.recoveryStore
+        .jobs()
+        .filter(job => job.status === 'READY_FOR_REVIEW' || job.status === 'QUEUED');
+      if (pending.length === 0) {
+        this.recoveryQueuePending.set(false);
         return;
-      const units = recoveryRemaining.split(',').filter(id => !!this.roadmapStore.sectionById(id));
-      recoveryResumed = true;
-      if (units.length) untracked(() => this.openRecoveryPage(units));
+      }
+      untracked(() => {
+        this.recoveryQueuePending.set(false);
+        this.openRecoveryQueue(pending);
+      });
     });
     // Coming back from a creation page the address names the section the teacher was working in:
     // the page scrolls to it once its card is there (the sections arrive after the page).
@@ -1427,64 +1473,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Creates the recovery node every unit owes, at random. Without challenges to assign, it opens
-   * the node editor of each unit in turn so the teacher adds one.
-   */
-  openRecoveryNode(): void {
-    if (!this.canWrite()) return;
-    const outcome = this.recoveryNodes.createForMissingSections();
-    if (outcome === 'loading') {
-      // The catalog is on its way: the same click runs once it arrives.
-      this.pendingRecovery.set(true);
-      return;
-    }
-    if (outcome !== 'manual') return;
-    this.openRecoveryPage(this.roadmapStore.sectionsMissingRecovery().map(unit => unit.id));
-  }
-
-  /** The click that found the catalog loading, waiting for it to run. */
-  private readonly pendingRecovery = signal(false);
-
-  private readonly retryRecoveryWhenReady = effect(() => {
-    if (!this.pendingRecovery()) return;
-    const catalog = this.challengePoolStore.catalog();
-    if (catalog.PRACTICAL.status === 'loading' || catalog.THEORETICAL.status === 'loading') return;
-    untracked(() => {
-      this.pendingRecovery.set(false);
-      this.openRecoveryNode();
-    });
-  });
-
-  private openRecoveryPage(units: readonly string[]): void {
-    const [unitId, ...remaining] = units;
-    const cohortId = this.cohortId();
-    if (!unitId || !cohortId) return;
-    const sectionId = this.roadmapStore.sectionById(unitId)?.courseSectionId;
-    const returnTree = this.router.parseUrl(this.router.url);
-    delete returnTree.queryParams['recoveryRemaining'];
-    void this.router.navigate(
-      [
-        '/courses',
-        cohortId,
-        'general',
-        ...(sectionId ? ['sections', sectionId] : []),
-        'challenge',
-        'new',
-      ],
-      {
-        queryParams: {
-          nodeUnitId: unitId,
-          roadmapId: this.roadmapStore.roadmapId(),
-          group: this.roadmapStore.selectedGroupId(),
-          returnUrl: this.router.serializeUrl(returnTree),
-          recoveryOnly: '1',
-          recoveryRemaining: remaining.join(','),
-        },
-      },
-    );
-  }
-
-  /**
    * Imports of this course that stopped halfway. Read only when the JSON import is on and the
    * session may edit the course; a failed read shows no banner (the API answers an empty list).
    */
@@ -1550,6 +1538,30 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   /** The resumed run finished: the banner is read again, so a completed import leaves it. */
   onResumedImportFinished(): void {
     this.openImports.reload();
+    this.recoveryQueuePending.set(true);
+    this.recoveryStore.reload();
+  }
+
+  /** Abre la primera recuperación pendiente y deja el resto en la cola de la revisión. */
+  private openRecoveryQueue(
+    jobs: readonly { id: string; sectionId: string; modality: string }[],
+  ): void {
+    const [first, ...remaining] = jobs;
+    const cohortId = this.cohortId();
+    if (!first || !cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'general', 'challenge', 'new'], {
+      queryParams: {
+        nodeUnitId: first.sectionId,
+        roadmapId: this.roadmapStore.roadmapId(),
+        group: this.roadmapStore.selectedGroupId(),
+        recoveryOnly: '1',
+        recoveryGenerate: '1',
+        recoveryJobId: first.id,
+        recoveryType: first.modality,
+        recoveryQueue: remaining.map(job => `${job.id}:${job.sectionId}:${job.modality}`).join(','),
+        returnUrl: this.router.url,
+      },
+    });
   }
 
   closeResumedImport(): void {

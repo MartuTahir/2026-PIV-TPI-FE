@@ -1,10 +1,15 @@
 <section
   class="podium3d"
+  [class.nearby]="nearby()"
   [class.immersed]="sceneState() === 'ready'"
   [class.is-presenting]="!!presentation()"
-  [attr.aria-label]="'ranking.podium3d.stageLabel' | t"
+  [attr.aria-label]="
+    (nearby() ? 'ranking.podium3d.nearbyStageLabel' : 'ranking.podium3d.stageLabel') | t
+  "
 >
-  <h2 class="visually-hidden">{{ 'ranking.podium3d.stageLabel' | t }}</h2>
+  <h2 class="visually-hidden">
+    {{ (nearby() ? 'ranking.podium3d.nearbyStageLabel' : 'ranking.podium3d.stageLabel') | t }}
+  </h2>
 
   <!-- The scene mounts here; it is decoration: the DOM below carries every datum. -->
   <div class="podium3d-stage" aria-hidden="true" [attr.data-state]="sceneState()" #stage></div>
@@ -42,9 +47,16 @@
         size="sm"
         (click)="toggleTable()"
       >
-        {{ (viewingTable() ? 'ranking.podium3d.backToPodium' : 'ranking.podium3d.viewTable') | t }}
+        {{
+          (viewingTable()
+            ? nearby()
+              ? 'ranking.podium3d.backToNearby'
+              : 'ranking.podium3d.backToPodium'
+            : 'ranking.podium3d.viewTable'
+          ) | t
+        }}
       </button>
-      @if (canReplay() && hasPresentationCandidates()) {
+      @if (!nearby() && canReplay() && hasPresentationCandidates()) {
         <button
           data-podium-presentation
           genericButton
@@ -188,10 +200,13 @@
           [disabled]="!step.label"
           (click)="open(step)"
         >
-          @if (step.position && emoji[step.position]) {
+          @if (!nearby() && step.position && emoji[step.position]) {
             <span class="podium3d-medal" aria-hidden="true">{{ emoji[step.position] }}</span>
           }
-          <generic-badge [tone]="tone[step.tier]" size="sm">
+          <generic-badge
+            [tone]="nearby() ? (step.isMe ? 'primary' : 'neutral') : tone[step.tier]"
+            size="sm"
+          >
             @if (step.position) {
               {{
                 'ranking.page.topThree.place'
@@ -226,8 +241,19 @@
     <ol class="visually-hidden" [attr.aria-label]="'ranking.podium3d.boardTitle' | t">
       @for (row of rows(); track row.position + row.label) {
         <li>
-          {{ row.position }}. {{ row.label }} · {{ row.value ?? '—' }}
-          {{ (row.metric === 'score' ? 'ranking.page.col.score' : 'ranking.page.col.xp') | t }}
+          @if (row.hidden) {
+            {{ row.position }}. {{ 'ranking.page.hidden.data' | t }}
+          } @else {
+            {{ row.position }}.
+            {{ row.blurredFields?.includes('NAME') ? ('ranking.page.hidden.data' | t) : row.label }}
+            ·
+            @if (row.blurredFields?.includes('XP')) {
+              {{ 'ranking.page.hidden.data' | t }}
+            } @else {
+              {{ row.value ?? '—' }}
+              {{ (row.metric === 'score' ? 'ranking.page.col.score' : 'ranking.page.col.xp') | t }}
+            }
+          }
         </li>
       }
     </ol>

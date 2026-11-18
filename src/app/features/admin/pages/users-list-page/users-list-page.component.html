@@ -131,12 +131,12 @@
                   class="user-link"
                   [routerLink]="profilePath(user.publicRef ?? user.id)"
                 >
-                  <span class="user-name">{{ user.firstNames }} {{ user.lastNames }}</span>
+                  <span class="user-identity">
+                    <span class="user-name">{{ user.firstNames }} {{ user.lastNames }}</span>
+                    <span class="email" [title]="user.email">{{ user.email }}</span>
+                  </span>
                 </a>
               </app-user-mini-profile>
-            </ng-template>
-            <ng-template genericTableCell="email" let-row>
-              <span class="email" [title]="row['email']">{{ row['email'] }}</span>
             </ng-template>
             <ng-template genericTableCell="role" let-row>
               <span class="fit">{{ userOf(row).role | roleLabel }}</span>

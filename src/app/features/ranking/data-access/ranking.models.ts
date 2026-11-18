@@ -124,9 +124,10 @@ interface RankingDataState {
   roadmapId?: string;
 }
 
-/** STUDENT view (RF-RNK-03): strict anonymity except the own row. */
+/** STUDENT view: the teacher's settings decide which peer fields are disclosed. */
 export interface StudentRankingView extends RankingDataState {
   visibility?: 'COMPACT' | 'FULL';
+  hiddenFields?: readonly ('NAME' | 'LEVEL' | 'XP' | 'BADGES' | 'PERCENTILE' | 'STATE')[];
   role: 'STUDENT';
   /** Own row with full identity; null if the student is not in the cohort. */
   me: RankingRow | null;

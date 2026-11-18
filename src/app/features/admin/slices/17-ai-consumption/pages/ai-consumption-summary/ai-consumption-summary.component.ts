@@ -120,7 +120,7 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
             }
             <div class="body" [class.split]="domainItems()">
               @if (domainItems(); as items) {
-                <app-domain-cost-ranking [items]="items" />
+                <app-domain-cost-ranking [items]="items" [period]="domainsPeriod()" />
               }
               <div class="column">
                 <app-month-metrics [month]="current.month" />
@@ -163,6 +163,11 @@ export class AiConsumptionSummaryComponent {
     const items = this.domains.hasValue() ? this.domains.value()?.items : undefined;
     return items?.length ? items : undefined;
   });
+
+  /** Days the ranking was measured on, so its link opens the full table on the same month. */
+  protected readonly domainsPeriod = computed(() =>
+    this.domains.hasValue() ? this.domains.value()?.period : undefined,
+  );
 
   /** Retry of the summary also asks again for the ranking, which a failure leaves out. */
   protected retry(): void {

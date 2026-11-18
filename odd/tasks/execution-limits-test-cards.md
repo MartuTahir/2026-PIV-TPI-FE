@@ -77,6 +77,7 @@ tab opens.
 - T1 done (delegated writer). Gate is `selectorLanguage().gradingProfile !== null || hasComposition()`;
   the profile note picks classes vs files from `selectorKindForLanguage` (C# says classes, Vitest
   says files). `javaTestSelectors` computed removed from the page (no other users).
+  - Later dropped: the profile note was removed in `auto-grading-profile-minimums` (S5, 4874b4a8bf).
   - RED: `npx ng test --no-watch --include=<auto-grading-page.component.spec.ts>`: 4 failed | 94
     passed (JAVASCRIPT, TYPESCRIPT, CSHARP cards missing; CSHARP profile note said files).
     SQL text, JAVA/JAVASCRIPT note specs were guards and passed.

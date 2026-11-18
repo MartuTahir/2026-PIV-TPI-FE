@@ -20,6 +20,7 @@ import {
 import { unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
 import { fakeTokenStore, runCanMatchGuard } from '../../../testing/route-guard.testing';
 import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
+import { PRACTICE_ATTEMPT_ID } from './data-access/practice-attempt';
 import { THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
 
 /** HU86/HU87: the review of a generated draft. */
@@ -31,6 +32,7 @@ const EXPECTED_TITLES: Record<string, string> = {
   quizzes: 'Mis desafíos teóricos',
   'authoring/:challengeId': 'Mi cuestionario',
   'attempts/:attemptId': 'Desafío teórico',
+  'attempts/practica': 'Desafío de práctica',
   'attempts/:attemptId/review': 'Mis respuestas',
   'teacher/attempts/:attemptId': 'Entrega del intento',
   ':challengeId/rectify': 'Rectificar respuestas',
@@ -175,7 +177,22 @@ describe('theoretical challenge authorization', () => {
     }
   });
 
-  for (const route of ROUTES.filter(route => route.loadComponent)) {
+  // The onboarding practice quiz never calls the backend, and a student who just signed up has no
+  // attempt permission yet: it is the one mounted route left open to any signed-in user.
+  it('leaves the practice quiz open to a student without permissions, feeding its attempt id', () => {
+    const practice = ROUTES.find(route => route.path === `attempts/${PRACTICE_ATTEMPT_ID}`);
+    expect(practice?.canMatch).toBeUndefined();
+    expect(practice?.data?.['attemptId']).toBe(PRACTICE_ATTEMPT_ID);
+    // It goes before the param route, or `:attemptId` would match it first and ask for the permission.
+    const paths = ROUTES.map(route => route.path);
+    expect(paths.indexOf(`attempts/${PRACTICE_ATTEMPT_ID}`)).toBeLessThan(
+      paths.indexOf('attempts/:attemptId'),
+    );
+  });
+
+  for (const route of ROUTES.filter(
+    route => route.loadComponent && route.path !== `attempts/${PRACTICE_ATTEMPT_ID}`,
+  )) {
     it(`protects the mounted ${route.path} route with a capability`, () => {
       // A capability decides, see permissions.service.spec.ts: no route keeps a role of its own.
       expect(route.canMatch?.length).toBe(1);

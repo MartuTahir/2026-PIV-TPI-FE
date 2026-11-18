@@ -1,23 +1,28 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
   signal,
   untracked,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import {
+  AppearanceService,
+  GenericBadge,
   GenericButton,
-  GenericCallout,
   GenericIcon,
+  GenericOptionCards,
   GenericSpinner,
   GenericStepper,
   GenericTitle,
+  type AppearanceName,
   type GenericIconName,
+  type GenericOptionCard,
   type GenericStep,
 } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -26,77 +31,103 @@ import { primaryRole } from '../../../../core/layout/navigation/navigation';
 import { Role } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
+import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
+import { RobotHandoff, StudentTourService } from '../../../student-tour/student-tour.service';
 import { LinkedProvidersPanelComponent } from '../../../profile/pages/linked-providers-panel/linked-providers-panel.component';
 
-interface TourStep {
+/** Short tag shown as a chip in a step. */
+interface StepChip {
+  icon: GenericIconName;
+  tone: 'primary' | 'secondary' | 'gold' | 'success';
+  labelKey: string;
+}
+
+/**
+ * One wizard step: short copy and chips. `picksStyle` swaps the
+ * chips for the arcade/sober picker.
+ */
+interface WizardStep {
   id: string;
   icon: GenericIconName;
   titleKey: string;
   bodyKey: string;
-  highlightKeys: readonly string[];
+  chips: readonly StepChip[];
+  picksStyle?: boolean;
 }
 
 const ALL_PROVIDERS: readonly GitLinkProvider[] = ['GITHUB', 'BITBUCKET', 'GITLAB'];
 
-/** What each role does on the platform: the only tour text that depends on the role. */
-const ACCOUNT_HIGHLIGHTS: Record<Role, readonly string[]> = {
+const chip = (
+  icon: GenericIconName,
+  tone: StepChip['tone'],
+  role: string,
+  name: string,
+): StepChip => ({ icon, tone, labelKey: `onboarding.wizard.account.chips.${role}.${name}` });
+
+/** What each role does on the platform: the only step content that depends on the role. */
+const ACCOUNT_CHIPS: Record<Role, readonly StepChip[]> = {
   STUDENT: [
-    'onboarding.steps.account.highlights.challenges',
-    'onboarding.steps.account.highlights.roadmap',
-    'onboarding.steps.account.highlights.explore',
+    chip('swords', 'gold', 'student', 'challenges'),
+    chip('map', 'secondary', 'student', 'roadmap'),
+    chip('trophy', 'success', 'student', 'ranking'),
   ],
   PROFESSOR: [
-    'onboarding.steps.account.staffHighlights.professor.authoring',
-    'onboarding.steps.account.staffHighlights.professor.roadmap',
-    'onboarding.steps.account.staffHighlights.professor.correction',
+    chip('swords', 'gold', 'professor', 'challenges'),
+    chip('map', 'secondary', 'professor', 'roadmaps'),
+    chip('check', 'success', 'professor', 'grading'),
   ],
   GESTOR: [
-    'onboarding.steps.account.staffHighlights.gestor.users',
-    'onboarding.steps.account.staffHighlights.gestor.courses',
-    'onboarding.steps.account.staffHighlights.gestor.followUp',
+    chip('users', 'primary', 'gestor', 'users'),
+    chip('book', 'secondary', 'gestor', 'courses'),
+    chip('trending-up', 'success', 'gestor', 'followUp'),
   ],
   ADMIN: [
-    'onboarding.steps.account.staffHighlights.admin.organization',
-    'onboarding.steps.account.staffHighlights.admin.reports',
-    'onboarding.steps.account.staffHighlights.admin.config',
+    chip('users', 'primary', 'admin', 'organization'),
+    chip('trending-up', 'gold', 'admin', 'reports'),
+    chip('sliders', 'secondary', 'admin', 'config'),
   ],
 };
 
-function tourSteps(role: Role): TourStep[] {
+/** Tour steps, the same for every role but the account chips. Picking a style never blocks. */
+function tourSteps(role: Role): WizardStep[] {
   return [
     {
       id: 'account',
       icon: 'user',
       titleKey: 'onboarding.steps.account.title',
-      bodyKey: 'onboarding.steps.account.body',
-      highlightKeys: ACCOUNT_HIGHLIGHTS[role],
+      bodyKey: 'onboarding.wizard.account.body',
+      chips: ACCOUNT_CHIPS[role],
     },
     {
       id: 'security',
       icon: 'lock',
       titleKey: 'onboarding.steps.security.title',
-      bodyKey: 'onboarding.steps.security.body',
-      highlightKeys: [
-        'onboarding.steps.security.highlights.password',
-        'onboarding.steps.security.highlights.emailCode',
-        'onboarding.steps.security.highlights.notifications',
+      bodyKey: 'onboarding.wizard.security.body',
+      chips: [
+        { icon: 'key', tone: 'primary', labelKey: 'onboarding.wizard.security.chips.password' },
+        { icon: 'inbox', tone: 'gold', labelKey: 'onboarding.wizard.security.chips.emailCode' },
       ],
+    },
+    {
+      id: 'style',
+      icon: 'palette',
+      titleKey: 'onboarding.wizard.style.title',
+      bodyKey: 'onboarding.wizard.style.body',
+      chips: [],
+      picksStyle: true,
     },
   ];
 }
 
 /** Last step of the flow: provider linking. Shown after the tour steps. */
-const REPOSITORIES_STEP: TourStep = {
+const REPOSITORIES_STEP: WizardStep = {
   id: 'repositories',
   icon: 'link',
   titleKey: 'onboarding.steps.repositories.title',
-  bodyKey: 'onboarding.steps.repositories.body',
-  highlightKeys: [
-    'onboarding.steps.repositories.highlights.providers',
-    'onboarding.steps.repositories.highlights.oneIsEnough',
-    'onboarding.steps.repositories.highlights.invitationEmail',
-  ],
+  bodyKey: 'onboarding.wizard.repositories.body',
+  chips: [],
 };
 
 type Phase = 'checking' | 'entering' | 'tour' | 'link';
@@ -110,17 +141,19 @@ type Phase = 'checking' | 'entering' | 'tour' | 'link';
   selector: 'app-github-link-page',
   standalone: true,
   imports: [
+    PlatformMascotComponent,
+    GenericBadge,
     GenericButton,
-    GenericCallout,
     GenericIcon,
+    GenericOptionCards,
     GenericSpinner,
     GenericStepper,
     GenericTitle,
     LinkedProvidersPanelComponent,
-    NgTemplateOutlet,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.enter)': 'onEnter($event)' },
   templateUrl: './github-link-page.component.html',
   styleUrl: './github-link-page.component.css',
 })
@@ -130,9 +163,41 @@ export class GithubLinkPageComponent {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly appearanceService = inject(AppearanceService);
+  private readonly studentTour = inject(StudentTourService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  protected readonly steps = computed(() => tourSteps(primaryRole(this.tokenStore.roles())));
-  protected readonly repositoriesStep = REPOSITORIES_STEP;
+  private readonly role = computed(() => primaryRole(this.tokenStore.roles()));
+  protected readonly steps = computed(() => tourSteps(this.role()));
+  protected readonly appearance = this.appearanceService.appearance;
+  /** The organization's mascot; `NONE` shows the card alone. */
+  protected readonly mascot = inject(MascotVisibilityService).appMascot;
+  /** The robot cheers for a moment when something good happens (a style picked). */
+  protected readonly cheering = signal(false);
+  private cheerTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** The step on screen: the link phase shows the repositories step. */
+  protected readonly currentStep = computed<WizardStep>(() =>
+    this.phase() === 'link' ? REPOSITORIES_STEP : this.steps()[this.stepIndex()],
+  );
+
+  protected readonly styleOptions = computed<GenericOptionCard[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'arcade',
+        title: this.i18n.t('onboarding.wizard.style.arcade'),
+        description: this.i18n.t('onboarding.wizard.style.arcadeHint'),
+        icon: 'star',
+      },
+      {
+        value: 'sober',
+        title: this.i18n.t('onboarding.wizard.style.sober'),
+        description: this.i18n.t('onboarding.wizard.style.soberHint'),
+        icon: 'eye',
+      },
+    ];
+  });
   protected readonly stepIndex = signal(0);
   protected readonly phase = signal<Phase>('checking');
   /** Every provider answered provider-not-supported: the tour alone lets in. */
@@ -154,6 +219,7 @@ export class GithubLinkPageComponent {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.cheerTimer));
     if (!this.checksLinks) {
       // With a notice the answer would be ignored: the providers list reads the links itself.
       this.phase.set(this.linkRequired() ? 'link' : 'tour');
@@ -194,6 +260,23 @@ export class GithubLinkPageComponent {
     } else {
       this.submitTour();
     }
+  }
+
+  /**
+   * Enter moves the tour forward, like the primary button. Buttons, links and fields keep their
+   * own Enter, and nothing fires while a dialog (chat, notifications) has the focus.
+   */
+  protected onEnter(event: Event): void {
+    const key = event as KeyboardEvent;
+    const target = key.target as HTMLElement | null;
+    if (key.repeat || key.isComposing || this.phase() !== 'tour' || this.loading()) return;
+    if (
+      target?.closest('button, a, input:not([type="radio"]), textarea, select, [role="dialog"]')
+    ) {
+      return;
+    }
+    key.preventDefault();
+    this.next();
   }
 
   /** One step back: from the provider list to the last tour step, or to the previous tour step. */
@@ -244,6 +327,19 @@ export class GithubLinkPageComponent {
     });
   }
 
+  /** Applies and stores the picked appearance, like the account menu does. */
+  protected pickStyle(value: string | undefined): void {
+    if (value !== 'arcade' && value !== 'sober') return;
+    this.appearanceService.set(value satisfies AppearanceName);
+    this.cheer();
+  }
+
+  private cheer(): void {
+    clearTimeout(this.cheerTimer);
+    this.cheering.set(true);
+    this.cheerTimer = setTimeout(() => this.cheering.set(false), 1200);
+  }
+
   protected markUnavailable(provider: GitLinkProvider): void {
     const next = this.unavailableProviders().includes(provider)
       ? this.unavailableProviders()
@@ -256,6 +352,7 @@ export class GithubLinkPageComponent {
   enter(): void {
     if (this.entering) return;
     this.entering = true;
+    if (this.role() === 'STUDENT') this.studentTour.queueAfterOnboarding(this.robotBox());
     this.phase.set('entering');
     // Entering goes on whatever the refresh answers, so its failure is not worth a toast.
     this.authService.refresh({ quiet: true }).subscribe({
@@ -264,9 +361,24 @@ export class GithubLinkPageComponent {
     });
   }
 
+  /** A provider link leaves the app: the robot's box is kept so the tour can still fly it in. */
+  protected rememberRobot(): void {
+    if (this.role() === 'STUDENT') this.studentTour.rememberRobot(this.robotBox());
+  }
+
+  /** Where the robot's head is now, so the home tour can fly it in from there. */
+  private robotBox(): RobotHandoff | null {
+    const head = this.host.nativeElement.querySelector('app-platform-mascot');
+    if (!head) return null;
+    const box = head.getBoundingClientRect();
+    return { left: box.left, top: box.top, width: box.width };
+  }
+
   /** Refresh writes claims from /me and would put the gate back if it ran last. */
   private finishOnboarding(): void {
     this.authService.patchOnboardingClaims();
-    void this.router.navigateByUrl('/dashboard');
+    void this.router.navigateByUrl(
+      this.linkRequired() && this.role() === 'STUDENT' ? '/desktop-setup' : '/dashboard',
+    );
   }
 }

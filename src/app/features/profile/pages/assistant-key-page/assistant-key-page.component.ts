@@ -166,16 +166,35 @@ export class AssistantKeyPageComponent implements OnDestroy {
     }
     return null;
   });
-  protected readonly providerLabel = computed(() => this.facade.labelOf(this.provider()));
-  /** A stored key of a provider no course admits any more can only be deleted. */
-  protected readonly replaceable = computed(() => this.facade.isOffered(this.provider()));
+  /** A stored key of a provider no course admits, or the organization stopped offering, can only be deleted. */
+  protected readonly replaceable = computed(
+    () => this.facade.isOffered(this.provider()) && this.facade.isKeyOffered(this.provider()),
+  );
+  /** Whether the organization still offers the provider at all, to tell why the key is kept. */
+  protected readonly keyOffered = computed(() => this.facade.isKeyOffered(this.provider()));
   protected readonly busy = computed(() => this.facade.busy() !== null);
   /** Only a yes/no about the input, never its content. */
   private readonly hasKey = computed(() => (this.keyInput()?.value() ?? '').trim().length > 0);
+  /** Prefix the selected provider's key must start with; `null` when the backend does not validate it. */
+  protected readonly keyPrefix = computed(() => this.facade.prefixOf(this.provider()));
+  /** Only a yes/no: the typed key starts with something other than the provider's prefix. */
+  protected readonly prefixMismatch = computed(() => {
+    const prefix = this.keyPrefix();
+    const typed = (this.keyInput()?.value() ?? '').trim();
+    return prefix !== null && typed.length > 0 && !typed.startsWith(prefix);
+  });
+  /** Retention of what the selected provider receives, to word what the student consents to. */
+  protected readonly retentionClass = computed(() => this.facade.retentionOf(this.provider()));
+  protected readonly providerLabel = computed(() => this.facade.labelOf(this.provider()));
+  /** Courses of the student where no key can be used, with the reason they give. */
+  protected readonly coursesWithoutByok = computed(
+    () => this.facade.courses().filter(course => course.byokAvailable === false).length,
+  );
   protected readonly canSave = computed(
     () =>
       this.consentAccepted() &&
       this.hasKey() &&
+      !this.prefixMismatch() &&
       !this.busy() &&
       this.provider() !== '' &&
       this.replaceable(),
@@ -260,6 +279,8 @@ export class AssistantKeyPageComponent implements OnDestroy {
 
   private selectProvider(provider: string): void {
     this.provider.set(provider);
+    // The consent tells what a provider does with the data, so it is given again per provider.
+    this.consentAccepted.set(false);
     this.clearKey();
   }
 

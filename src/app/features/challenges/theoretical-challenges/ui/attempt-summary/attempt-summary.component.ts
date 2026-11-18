@@ -112,7 +112,7 @@ import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.compone
       </generic-card>
     }
     <div class="actions">
-      @if (result().items.length > 0) {
+      @if (canViewAnswers() && result().items.length > 0) {
         <generic-button variant="primary" (click)="viewAnswers.emit()">
           {{ 'theoretical.attempt.result.viewAnswers' | t }}
         </generic-button>
@@ -256,6 +256,9 @@ export class AttemptSummaryComponent {
   /** The summary of the items is still being read. */
   readonly itemsLoading = input(false);
   readonly animationActive = input(true);
+
+  /** Whether "Ver mis respuestas" is offered: a practice quiz has no review to show. */
+  readonly canViewAnswers = input(true);
 
   /** "Ver mis respuestas". */
   readonly viewAnswers = output<void>();

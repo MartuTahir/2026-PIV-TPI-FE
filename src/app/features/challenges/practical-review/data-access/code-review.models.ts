@@ -43,6 +43,12 @@ export interface CodeReviewList {
 export interface GradingFeedbackCriterion {
   readonly criterionId: string;
   readonly feedback: string;
+  /** Actionable guidance on how to score higher; null on legacy/v4 publications. */
+  readonly scoringGuidance?: string | null;
+  /** One or two things the student did well; absent on publications before prompt v6. */
+  readonly strengths?: readonly string[] | null;
+  /** One or two things to improve; absent on publications before prompt v6. */
+  readonly improvements?: readonly string[] | null;
 }
 
 /** One published observation of the automatic feedback, anchored to a file range. */
@@ -59,8 +65,21 @@ export interface GradingFeedbackComment {
 /** Public guidance of the automatic feedback: no private instructions, ever. */
 export interface GradingFeedbackContent {
   readonly summary: string | null;
+  /** Language of the stored LLM feedback (`es` | `en` | `pt`); null on legacy publications. */
+  readonly language?: string | null;
   readonly criteria: readonly GradingFeedbackCriterion[];
   readonly comments: readonly GradingFeedbackComment[];
+}
+
+/**
+ * Which key graded the AI criteria, as the teacher reads it. A student never receives it.
+ * `credentialScope` is `PERSONAL` (the teacher's key) or `ORGANIZATION` (the fallback).
+ */
+export interface GradedWith {
+  readonly credentialScope: string | null;
+  readonly modelId?: string | null;
+  /** Why the teacher's key did not grade; absent when it did or the teacher has none. */
+  readonly fallbackReason?: string | null;
 }
 
 /** Effective published automatic feedback of an attempt. */
@@ -88,6 +107,8 @@ export interface GradingFeedbackDraft {
 export interface GradingFeedbackView {
   readonly published?: GradingFeedback | null;
   readonly draft?: GradingFeedbackDraft | null;
+  /** Private notes of the AI for the teacher; the back never sends them to a student. */
+  readonly aiNotes?: string | null;
 }
 
 /** Textual edit of the teacher's draft; omitted fields keep the current value. */
@@ -253,7 +274,8 @@ export type ReviewAction =
   | 'feedbackSave'
   | 'feedbackPublish'
   | 'feedbackDiscard'
-  | 'feedbackComment';
+  | 'feedbackComment'
+  | 'retryAi';
 
 /** Failure of a review request, already mapped from the HTTP status. */
 export type ReviewFailureKind =

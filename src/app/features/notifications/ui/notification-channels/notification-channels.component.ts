@@ -29,6 +29,7 @@ import {
   type NotificationCategory,
   type UpdatePersonalPreferencesRequest,
 } from '../../data-access/models/personal-preferences.model';
+import { categoryAccent } from '../../data-access/notification-filter-tabs';
 import { telegramAppHref } from '../../data-access/telegram-app-link';
 import { NotificationPreferencesService } from '../../data-access/services/notification-preferences.service';
 import { PersonalPreferencesService } from '../../data-access/services/personal-preferences.service';
@@ -160,6 +161,10 @@ export class NotificationChannelsComponent {
 
   categoryHint(category: NotificationCategory): string {
     return this.i18n.t(`notifications.personalPreferences.matrix.categoryHints.${category}`);
+  }
+
+  categoryAccent(category: NotificationCategory): string {
+    return categoryAccent(category);
   }
 
   isSoundEnabled(): boolean {

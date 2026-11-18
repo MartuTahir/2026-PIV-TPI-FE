@@ -10,11 +10,15 @@ import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { RankingDataPort } from '../../data-access/ranking-data.port';
 import type { BackendStudentRankingView } from '../../data-access/ranking-http/backend-ranking.dto';
+import type { RankingSettings } from '../../data-access/ranking-settings.transport';
 import { RankingSettingsPageComponent } from './ranking-settings-page.component';
 
 interface PreviewState {
+  draft: WritableSignal<RankingSettings | undefined>;
   displayedPreview: WritableSignal<BackendStudentRankingView | undefined>;
   rows: Signal<GenericTableRow[]>;
+  fieldOptions: readonly { field: string; label: string }[];
+  previewFieldHidden(row: GenericTableRow, key: string): boolean;
 }
 
 describe('ranking settings threshold-only preview', () => {
@@ -71,5 +75,29 @@ describe('ranking settings threshold-only preview', () => {
     });
 
     expect(page.rows().map(row => row['id'])).toEqual(['p10']);
+  });
+
+  it('never offers the name of classmates as a visible field', () => {
+    // RF-RNK-03: a student only identifies their own row, whatever the teacher picks here.
+    expect(page.fieldOptions.map(option => option.field)).not.toContain('NAME');
+  });
+
+  it('updates blurred fields from the unsaved teacher selection', () => {
+    page.draft.set({
+      visibility: 'COMPACT',
+      order: 'XP',
+      compactHiddenFields: ['NAME', 'LEVEL'],
+      fullHiddenFields: [],
+    });
+    page.displayedPreview.set({ ...preview(), hiddenFields: [] });
+    const peer = { id: 'peer' };
+
+    expect(page.previewFieldHidden(peer, 'name')).toBe(true);
+    expect(page.previewFieldHidden(peer, 'level')).toBe(true);
+    expect(page.previewFieldHidden(peer, 'metric')).toBe(false);
+    expect(page.previewFieldHidden({ id: 'self' }, 'name')).toBe(false);
+
+    page.draft.update(settings => ({ ...settings!, compactHiddenFields: [] }));
+    expect(page.previewFieldHidden(peer, 'name')).toBe(false);
   });
 });

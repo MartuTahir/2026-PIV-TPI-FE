@@ -77,6 +77,8 @@ export interface BackendNodeResponse {
   contentId?: string | null;
   /** The Motor archived the node's challenge (T-32.1); cleared when the teacher picks another. */
   challengeUnavailable?: boolean;
+  /** False while the node's challenge is a draft; absent = published. Separate from `available`. */
+  challengePublished?: boolean;
   description?: string;
   difficulty?: BackendDifficulty;
   resourceUrl?: string;
@@ -363,9 +365,11 @@ export interface BackendMissingRule {
 export interface BackendNodeProgressView {
   nodeId: string;
   status: BackendNodeStatus;
+  /** Whether the node belongs in completion counters for this student's current lives/status. */
+  completionCountable?: boolean;
   /**
    * Why a `locked` node is not enabled (T-14.1): `not_enrolled`, `course_archived`,
-   * `content_not_read`, `prerequisite_pending`, `no_lives`, `challenge_unavailable` (the Motor
+   * `content_not_read`, `prerequisite_pending`, `no_lives`, `challenge_not_published`, `challenge_unavailable` (the Motor
    * archived the challenge, T-32.1) or `node_unavailable`. Null or omitted for
    * enabled/completed nodes. Typed as `string` on purpose: the backend may add reasons (HU-44/45)
    * before the front knows them.
@@ -396,6 +400,8 @@ export interface BackendStudentProgress {
   reservedLives?: number;
   /** Lives the student can still put in play (`currentLives - reservedLives`). */
   freeLives?: number;
+  /** Whether the enrollment needs a recovery node now. Optional: an older backend may omit it. */
+  recoveryPending?: boolean;
   /**
    * Current streak of consecutive days with activity (HU-73, T-73.2). Optional: an older backend
    * (or the streak flag off) may omit it, so the mapper defaults it to 0 instead of leaking

@@ -8,7 +8,7 @@
   } @else if (links() === null) {
     <generic-spinner size="sm" [label]="'profile.busy.loadingProviders' | t" />
   } @else {
-    <ul class="provider-list">
+    <ul class="provider-list" [class.rows]="!framed()">
       @for (provider of providers; track provider.id) {
         <li class="provider-row">
           <p class="provider-status">
@@ -21,23 +21,25 @@
           </p>
           @if (usernameOf(provider.id)) {
             <generic-button
-              [block]="true"
+              [block]="framed()"
               variant="ghost"
               size="md"
               [destructive]="true"
               [disabled]="busyProvider() !== null"
               (click)="unlinkRequested.emit(provider.id)"
             >
+              <generic-icon name="link" [size]="16" />
               {{ 'profile.linkedProviders.unlink' | t }}
             </generic-button>
           } @else {
             <generic-button
-              [block]="true"
-              variant="primary"
+              [block]="framed()"
+              variant="secondary"
               size="md"
               [disabled]="busyProvider() !== null"
               (click)="linkRequested.emit(provider.id)"
             >
+              <generic-icon name="link" [size]="16" />
               {{ 'profile.linkedProviders.link' | t }}
             </generic-button>
           }

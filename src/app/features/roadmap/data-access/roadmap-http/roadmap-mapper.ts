@@ -187,6 +187,7 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     livesPolicy: node.livesPolicy,
     available: node.available ?? true,
     challengeUnavailable: node.challengeUnavailable,
+    challengePublished: node.challengePublished ?? true,
     iconKey: backendIconKeyToFront(node.iconKey),
     contentId: node.contentId ?? undefined,
     biome: node.biome,
@@ -728,6 +729,7 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
     currentLives: dto.currentLives,
     ...(dto.reservedLives === undefined ? {} : { reservedLives: dto.reservedLives }),
     ...(dto.freeLives === undefined ? {} : { freeLives: dto.freeLives }),
+    ...(dto.recoveryPending === undefined ? {} : { recoveryPending: dto.recoveryPending }),
     currentStreak: dto.currentStreak ?? 0,
     maxStreak: dto.maxStreak ?? 0,
     nodes: dto.nodes.map((node): NodeProgress => {
@@ -736,6 +738,9 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
       const res: NodeProgress = {
         nodeId: node.nodeId,
         status: node.status,
+        ...(node.completionCountable === undefined
+          ? {}
+          : { completionCountable: node.completionCountable }),
       };
       if (blockReason !== undefined) {
         res.blockReason = blockReason;
@@ -780,6 +785,7 @@ const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'node_unavailable',
   'origin_unavailable',
   'challenge_unavailable',
+  'challenge_not_published',
   'date_restricted',
   'exam_date_restricted',
   'group_restricted',

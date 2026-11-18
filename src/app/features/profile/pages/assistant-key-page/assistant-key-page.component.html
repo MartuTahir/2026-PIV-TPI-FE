@@ -135,6 +135,12 @@
               </generic-callout>
             }
 
+            @if (coursesWithoutByok() > 0) {
+              <generic-callout class="no-byok" tone="info" density="compact">
+                <p>{{ 'profile.assistantKey.courses.someWithoutByok' | t }}</p>
+              </generic-callout>
+            }
+
             <app-assistant-key-courses [courses]="facade.courses()" [labelOf]="labelOf" />
           }
         }
@@ -204,8 +210,31 @@
               autocomplete="off"
               name="assistant-api-key"
               [label]="'profile.assistantKey.form.apiKey' | t"
-              [hint]="'profile.assistantKey.form.apiKeyHint' | t"
+              [hint]="
+                keyPrefix()
+                  ? ('profile.assistantKey.form.apiKeyHintPrefix'
+                    | t: { prefix: keyPrefix() ?? '' })
+                  : ('profile.assistantKey.form.apiKeyHint' | t)
+              "
+              [error]="
+                prefixMismatch()
+                  ? ('profile.assistantKey.feedback.errors.STUDENT_KEY_FORMAT_PREFIX'
+                    | t: { provider: providerLabel(), prefix: keyPrefix() ?? '' })
+                  : ''
+              "
             />
+            <generic-callout
+              class="retention"
+              density="compact"
+              [tone]="retentionClass() === 'FORCED_NO_STORE' ? 'info' : 'warning'"
+            >
+              <p>
+                {{
+                  'profile.assistantKey.retention.' + retentionClass()
+                    | t: { provider: providerLabel() }
+                }}
+              </p>
+            </generic-callout>
             <generic-checkbox
               [label]="'profile.assistantKey.consent.label' | t"
               [description]="'profile.assistantKey.consent.text' | t"
@@ -214,7 +243,14 @@
             />
           } @else {
             <generic-callout tone="info" density="compact">
-              <p>{{ 'profile.assistantKey.item.notOffered' | t }}</p>
+              <p>
+                {{
+                  (keyOffered()
+                    ? 'profile.assistantKey.item.notOffered'
+                    : 'profile.assistantKey.item.providerGone'
+                  ) | t
+                }}
+              </p>
             </generic-callout>
           }
         </form>

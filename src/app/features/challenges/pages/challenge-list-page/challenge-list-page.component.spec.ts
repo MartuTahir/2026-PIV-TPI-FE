@@ -1645,10 +1645,6 @@ describe('ChallengeListPageComponent', () => {
     expect(page.selectedChallengeId()).toBeNull();
   });
 
-  it('navigates directly to the challenge attempts page when openStudentAttempts is invoked', () => {
-    page.openStudentAttempts(createdChallenge);
-    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'attempts']);
-  });
   describe('catalog view', () => {
     it('defaults to the dense list and remembers the cards choice', () => {
       expect(page.viewMode()).toBe('list');

@@ -47,6 +47,12 @@
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-body);
+  scroll-margin-top: 5.5rem;
+}
+
+.table:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+  outline-offset: -2px;
 }
 
 .w-weight {
@@ -128,6 +134,44 @@
 
 .table .r {
   text-align: right;
+}
+
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sort-button:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+  outline-offset: 2px;
+}
+
+/* Same look as the sortable headers of the kit tables: a faint ↕, a full ↑ / ↓ on the sorted one. */
+.table th[aria-sort] {
+  color: var(--tpi-text);
+}
+
+.table th[aria-sort] .tpi-sort-icon {
+  opacity: 1;
+  color: var(--tpi-primary);
+}
+
+.table th:has(.sort-button):hover {
+  background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-bg));
+  cursor: pointer;
+}
+
+.table th:has(.sort-button):hover .tpi-sort-icon {
+  opacity: 0.75;
 }
 
 .th-content {
@@ -270,9 +314,21 @@
   font-weight: 500;
 }
 
+.note.next-attempt {
+  display: block;
+}
+
 .contrib {
-  font-size: var(--fs-small);
-  font-weight: 600;
+  font-size: var(--fs-h2);
+  font-weight: 700;
+}
+
+/* Keep the criterion weight easy to distinguish from supporting values. */
+.cell-weight {
+  color: var(--tpi-text);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .contrib.zero {
@@ -290,6 +346,22 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-5) var(--space-4);
   background: var(--tpi-bg);
+}
+
+.criterion-preview {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.criterion-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.criterion-preview p {
+  margin: 0;
 }
 
 .eval-detail.is-pass {
@@ -410,7 +482,8 @@
 }
 
 .total {
-  font-size: var(--fs-body);
+  font-size: var(--fs-h2);
+  font-weight: 700;
 }
 
 .facts.facts-compact {
@@ -418,4 +491,27 @@
   width: fit-content;
   min-width: min(18rem, 100%);
   max-width: 100%;
+}
+
+.guidance {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+
+.points {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.guidance-text {
+  max-width: 78ch;
+  margin: 0;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.language-note {
+  color: var(--tpi-text-secondary);
 }

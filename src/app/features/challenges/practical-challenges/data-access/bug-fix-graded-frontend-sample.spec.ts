@@ -162,6 +162,112 @@ describe('fitSampleToComposition', () => {
     }
   });
 
+  describe('when the backend component lives under components/api', () => {
+    const composed = JSON.stringify({
+      composition_version: 2,
+      components: [
+        { id: 'api', function: 'BACKEND', root: 'components/api' },
+        { id: 'web', function: 'FRONTEND', root: 'frontend', stack_id: 'typescript-frontend' },
+      ],
+    });
+    const draft: readonly WorkspaceFileDto[] = [
+      { path: COMPOSITION, content: composed },
+      { path: EVALUATION, content: selecting('api', 'web') },
+      { path: '.gitignore', content: 'node_modules/\n' },
+      { path: 'components/api/pom.xml', content: 'old pom' },
+      { path: FRONTEND_TEST, content: 'web test' },
+    ];
+
+    it('places the Java project under the root of the backend component', () => {
+      const fitted = paths(fitSampleToComposition(draft, sample));
+
+      expect(fitted).toContain('components/api/pom.xml');
+      expect(fitted).toContain('components/api/.gitignore');
+      expect(fitted).toContain('components/api/src/main/java/ar/edu/utn/Main.java');
+      expect(fitted).toContain(
+        'components/api/src/test/java/ar/edu/utn/visible/ShippingCalculatorVisibleTest.java',
+      );
+      expect(fitted).toContain(BACKEND_TEST);
+      expect(fitted).toContain('README.md');
+      expect(fitted).toContain(GRADING);
+      expect(fitted).not.toContain('pom.xml');
+      expect(fitted.some(path => path.startsWith('src/'))).toBe(false);
+      expect(fitted.some(path => path.startsWith('tests/src/'))).toBe(false);
+    });
+
+    it('keeps the root .gitignore of the draft', () => {
+      expect(fitSampleToComposition(draft, sample)).toContainEqual({
+        path: '.gitignore',
+        content: 'node_modules/\n',
+      });
+    });
+  });
+
+  it('still lays the sample out at the repository root for a backend with root ".", none or "./"', () => {
+    for (const root of [{ root: '.' }, {}, { root: './' }]) {
+      const composition = JSON.stringify({
+        composition_version: 2,
+        components: [{ id: 'api', function: 'BACKEND', ...root }],
+      });
+      const draft = [
+        { path: COMPOSITION, content: composition },
+        { path: EVALUATION, content: selecting('api') },
+      ];
+
+      const fitted = paths(fitSampleToComposition(draft, sample));
+
+      expect(fitted).toContain('pom.xml');
+      expect(fitted).toContain('src/main/java/ar/edu/utn/Main.java');
+      expect(fitted).toContain(BACKEND_TEST);
+    }
+  });
+
+  describe('the grading points', () => {
+    const pointsOf = (grading: string): number[] =>
+      [...grading.matchAll(/^\s*points:\s*(\d+)\s*$/gm)].map(match => Number(match[1]));
+    const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
+    const withSuites = (...points: number[]): WorkspaceFileDto[] => [
+      {
+        path: GRADING,
+        content: [
+          'schemaVersion: 1',
+          'suites:',
+          ...points.flatMap((value, i) => [
+            `  - id: s${i}`,
+            `    points: ${value}`,
+            '    scoring: proportional',
+          ]),
+          '',
+        ].join('\n'),
+      },
+    ];
+
+    it('add up to 100 with the frontend suite for the two suites of the sample', () => {
+      const points = pointsOf(gradingOf(fitSampleToComposition(DRAFT, sample)));
+
+      expect(points).toEqual([20, 30, 50]);
+      expect(sum(points)).toBe(100);
+    });
+
+    it('add up to 100 with the frontend suite for three suites that do not divide evenly', () => {
+      const points = pointsOf(gradingOf(fitSampleToComposition(DRAFT, withSuites(30, 30, 40))));
+
+      expect(points).toHaveLength(4);
+      expect(points[3]).toBe(50);
+      expect(sum(points)).toBe(100);
+
+      const uneven = pointsOf(gradingOf(fitSampleToComposition(DRAFT, withSuites(33, 33, 34))));
+      expect(sum(uneven)).toBe(100);
+      expect(uneven.every(value => value > 0)).toBe(true);
+    });
+
+    it('stay as the sample has them when no frontend suite is added', () => {
+      const backendOnly = draftSelecting(selecting('api'));
+
+      expect(pointsOf(gradingOf(fitSampleToComposition(backendOnly, sample)))).toEqual([40, 60]);
+    });
+  });
+
   it('never changes the files it was given', () => {
     const before = JSON.stringify([DRAFT, sample]);
 

@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
@@ -49,6 +50,37 @@ describe('ProviderModelDiscoveryService', () => {
     expect(first).toHaveBeenCalledWith(ANSWER.models);
     expect(second).toHaveBeenCalledTimes(2);
     expect(testExisting).toHaveBeenCalledTimes(1);
+  });
+
+  it('saysTheProviderRefusedAKeyOnlyForA4xx', () => {
+    const outcomes: unknown[] = [];
+    testExisting.mockReturnValue(
+      throwError(
+        () => new HttpErrorResponse({ status: 422, error: { code: 'LLM_PROVIDER_REJECTED' } }),
+      ),
+    );
+    service.discoverOutcome(GLOBAL_SCOPE, GROQ_CARD).subscribe(outcome => outcomes.push(outcome));
+    testExisting.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    service
+      .discoverOutcome(GLOBAL_SCOPE, { ...GROQ_CARD, id: 'other' })
+      .subscribe(outcome => outcomes.push(outcome));
+
+    expect(outcomes).toEqual([
+      { models: [], rejected: true },
+      { models: [], rejected: false },
+    ]);
+  });
+
+  it('doesNotCallASessionPermissionOrRateRefusalAKeyRefusal', () => {
+    const outcomes: unknown[] = [];
+    for (const [index, status] of [401, 403, 404, 429].entries()) {
+      testExisting.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      service
+        .discoverOutcome(GLOBAL_SCOPE, { ...GROQ_CARD, id: `other-${index}` })
+        .subscribe(outcome => outcomes.push(outcome));
+    }
+
+    expect(outcomes).toEqual(Array(4).fill({ models: [], rejected: false }));
   });
 
   it('keepsAPendingDiscoveryWhenThePanelIsDestroyedBeforeItAnswers', () => {

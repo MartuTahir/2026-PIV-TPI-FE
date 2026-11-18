@@ -315,6 +315,7 @@ describe('AttemptReviewPageComponent', () => {
         kind: 'pending',
         attemptId: ATTEMPT,
         status: 'PENDING',
+        pendingReason: null,
         lifeDelta: null,
         reason: null,
         resultRevision: null,
@@ -339,6 +340,7 @@ describe('AttemptReviewPageComponent', () => {
         kind: 'pending',
         attemptId: ATTEMPT,
         status: 'PENDING',
+        pendingReason: null,
         lifeDelta: null,
         reason: null,
         resultRevision: 1,
@@ -640,7 +642,7 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
       questions: [{ itemVersionId: 4, teacherFeedback: 'Faltó un ejemplo', aiAssisted: true }],
     });
 
-    expect(text()).toContain('Devolución de tu docente');
+    expect(text()).toContain('Justificación de tu nota');
     expect(text()).toContain('Faltó un ejemplo');
     expect(text()).toContain('Corregida con ayuda de IA y confirmada por tu docente');
   });
@@ -666,13 +668,13 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
     render({ questions: [{ itemVersionId: 4, teacherFeedback: null, aiAssisted: true }] });
 
     expect(text()).toContain('Corregida con ayuda de IA y confirmada por tu docente');
-    expect(text()).not.toContain('Devolución de tu docente');
+    expect(text()).not.toContain('Justificación de tu nota');
   });
 
   it('shows neither when the review could not be read for the feedback', () => {
     render(null);
 
-    expect(text()).not.toContain('Devolución de tu docente');
+    expect(text()).not.toContain('Justificación de tu nota');
     expect(text()).not.toContain('Corregida con ayuda de IA');
     expect(text()).toContain('Explica la JVM');
   });

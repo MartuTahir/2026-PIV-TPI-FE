@@ -14,6 +14,10 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { injectCourseName } from '../../data-access/course-name';
+import {
+  countableActivityCountOf,
+  minXpRuleCountOf,
+} from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapCourseStatusComponent } from '../../embeds/course-status/roadmap-course-status.component';
 import { CourseChestSettingsComponent } from '../../ui/course-chest-settings/course-chest-settings.component';
@@ -98,9 +102,24 @@ export class CourseEditorPageComponent {
     const sections = this.store.sections();
     return {
       sections: sections.length,
-      nodes: sections.reduce((n, s) => n + s.activities.length, 0),
-      prerequisites: this.store.connections().length,
+      nodes: countableActivityCountOf(sections),
+      // A rule with only a minimum XP draws no connection, but it is still a prerequisite.
+      prerequisites: this.store.connections().length + minXpRuleCountOf(sections),
     };
+  });
+
+  /** Header badges in order, each with its singular text when the count is 1 («1 unidad»). */
+  readonly countBadges = computed(() => {
+    const counts = this.counts();
+    const badge = (key: string, n: number): { key: string; n: number } => ({
+      key: n === 1 ? `${key}One` : key,
+      n,
+    });
+    return [
+      badge('courseEditor.unitsBadge', counts.sections),
+      badge('courseEditor.nodesBadge', counts.nodes),
+      badge('courseEditor.prereqBadge', counts.prerequisites),
+    ];
   });
 
   private readonly i18n = inject(I18nPort);
