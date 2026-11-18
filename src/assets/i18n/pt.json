@@ -1301,6 +1301,11 @@
   },
   "practicalReview": {
     "reviewQueueLink": "Ver na fila de revisão",
+    "reviews": {
+      "failed": "Não foi possível carregar a revisão publicada",
+      "failedBody": "A nota e o resultado continuam disponíveis. Tente novamente em instantes."
+    },
+    "run": { "title": "Execução de testes" },
     "sql": {
       "loading": "Carregando a consulta enviada…",
       "failed": "Não foi possível carregar a consulta",
@@ -1318,10 +1323,10 @@
     "tabs": {
       "summary": {
         "title": "Resumo",
-        "description": "Veja a nota e o resultado desta tentativa. Em Revisão da entrega você encontra a devolutiva; em Sua entrega, o código enviado e sua execução."
+        "description": "Veja a nota e o resultado desta tentativa. Em Devolutiva você encontra a devolutiva; em Sua entrega, o código enviado e sua execução."
       },
       "review": {
-        "title": "Revisão da entrega",
+        "title": "Devolutiva",
         "description": "Entenda o que foi corrigido e o que você pode melhorar. A correção técnica, a avaliação do uso de IA e as marcas docentes são apresentadas separadamente: não significam a mesma coisa."
       },
       "technical": {
@@ -1332,7 +1337,7 @@
       "openTechnical": "Ver revisão",
       "openSubmission": "Ver sua entrega",
       "markNotice": "Há uma marca docente para consultar",
-      "markNoticeBody": "Encontre o fundamento e o estado em Revisão da entrega. A marca não modifica sua nota.",
+      "markNoticeBody": "Encontre o fundamento e o estado em Devolutiva. A marca não modifica sua nota.",
       "runScope": "Estes dados descrevem os testes e os recursos de execução disponíveis; não medem quanto você trabalhou nem demonstram autoria.",
       "noRun": "Não há dados de execução publicados para esta tentativa. Isso não significa que os testes tenham falhado."
     },
@@ -1853,7 +1858,7 @@
           "description": "Veja a nota e o resultado desta tentativa. A devolutiva, as marcas docentes e o código entregue estão nas abas seguintes."
         },
         "review": {
-          "title": "Revisão da entrega",
+          "title": "Devolutiva",
           "description": "A correção técnica, a avaliação do uso de IA e as marcas docentes são apresentadas separadamente: não significam a mesma coisa."
         },
         "delivery": {

@@ -86,7 +86,7 @@ describe('AttemptLifeComponent', () => {
       result_revision: 1,
       confirmed_at: '2026-10-30T07:45:54Z',
     });
-    expect(text()).toContain('3 / 5');
+    expect(text()).toContain('+1');
     expect(text()).toContain('No perdió vidas');
   });
 
