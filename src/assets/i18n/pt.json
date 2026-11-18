@@ -16014,7 +16014,8 @@
           "label": "Status da plataforma",
           "alerts": {
             "label": "Alertas abertos",
-            "none": "Nenhum alerta ativo"
+            "none": "Nenhum alerta ativo",
+            "inCourses": "En {{ courses }} cursos"
           },
           "risk": {
             "label": "Alunos em alto risco",
@@ -16032,6 +16033,11 @@
             "of": "de {{ total }} fontes",
             "ok": "Nenhuma precisa de atenção",
             "attention": "{{ count }} precisam de atenção"
+          },
+          "aiCost": {
+            "label": "Costo de IA del mes",
+            "hint": "Sin límite configurado",
+            "percentOfLimit": "{{ pct }} % del límite"
           }
         },
         "attention": {
@@ -16065,6 +16071,28 @@
             "lastEvent": "Último evento {{ when }}",
             "never": "Nunca enviou eventos",
             "action": "Verifique a fonte"
+          },
+          "rows": {
+            "requests": "Solicitudes de acceso pendientes",
+            "alerts": "alertas de riesgo académico",
+            "ingestion": "fuentes de datos sin eventos a tiempo",
+            "aiCredits": "{{ course }} no tiene presupuesto de créditos de IA",
+            "aiCreditsMultiple": "{{ course }} y otros cursos no tienen presupuesto de créditos de IA",
+            "aiCreditsAllOk": "Todos los cursos tienen presupuesto de créditos de IA asignado"
+          },
+          "subtitles": {
+            "requests": "Revisá y aprobá las solicitudes de ingreso al sistema",
+            "requestsSummary": "Última solicitud de {{ email }} · esperando aprobación",
+            "alerts": "Revisá los casos activos en el panel de alertas",
+            "alertsSummary": "En {{ courses }} cursos · la más vieja, hace {{ days }} días",
+            "ingestion": "Revisá el estado de las fuentes en el monitor de datos",
+            "aiCredits": "El equipo docente no puede repartir créditos sin presupuesto"
+          },
+          "actions": {
+            "requests": "Ver solicitudes",
+            "alerts": "Ver alertas",
+            "ingestion": "Ver fuentes",
+            "aiCredits": "Ver presupuestos"
           }
         },
         "ago": {
@@ -16159,7 +16187,8 @@
           "subtitle": "Acesso rápido aos painéis de indicadores e relatórios",
           "all": "Ver todos",
           "view": "Ver painel",
-          "previewUnavailable": "Não há dados de pré-visualização disponíveis."
+          "previewUnavailable": "Não há dados de pré-visualização disponíveis.",
+          "noData": "No hay datos"
         },
         "updatedAt": "Atualizado {{ time }}"
       },
@@ -30210,15 +30239,13 @@
       "allHint": "Também os que entrarem no curso depois.",
       "groupsLabel": "Apenas algumas comissões",
       "groupsHint": "Alunos de outras comissões não veem nem podem abri-lo.",
-      "hidden": "Nenhum aluno (oculto)",
       "groups": "Comissões",
       "loading": "Carregando comissões do curso…",
       "loadError": "Não conseguimos carregar as comissões do curso.",
       "noGroups": "O curso ainda não tem comissões. Crie-as em Disciplinas para atribuir o roteiro a uma.",
       "withDeleted": "{{ names }} (excluídos: {{ count }})",
       "onlyDeleted": "Comissões excluídas: {{ count }}",
-      "deletedNote": "Comissões atribuídas que já não existem no curso: {{ count }}. São removidas ao salvar.",
-      "hidden": "Nenhum aluno (oculto)"
+      "deletedNote": "Comissões atribuídas que já não existem no curso: {{ count }}. São removidas ao salvar."
     },
     "groupAssignment": {
       "title": "Escolha um roteiro para este grupo",
