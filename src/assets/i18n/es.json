@@ -7350,7 +7350,7 @@
     },
     "assistantKey": {
       "title": "Mi key de IA",
-      "intro": "Podés usar tu propia key de IA, del proveedor que ofrezca tu organización, en el asistente del IDE cuando el curso lo habilite para las prácticas. La key solo se escribe: nunca se vuelve a mostrar.",
+      "intro": "Conectá el proveedor que quieras usar en el asistente del IDE. Tus datos de acceso se guardan cifrados y nunca se vuelven a mostrar.",
       "loading": "Cargando tu key de IA",
       "retry": "Reintentar",
       "loadError": "No pudimos cargar tu key de IA.",
@@ -7399,7 +7399,8 @@
         "save": "Guardar key",
         "rotate": "Reemplazar key",
         "delete": "Eliminar",
-        "makePrimary": "Hacer principal"
+        "makePrimary": "Hacer principal",
+        "cancel": "Cancelar"
       },
       "deleteConfirm": {
         "title": "Eliminar la key",
@@ -7521,6 +7522,97 @@
         "NOT_VISIBLE_TO_OWNER": "{{ provider }} puede guardar lo que se le envía, pero no es visible para el dueño de la key.",
         "OWNER_VISIBLE_POSSIBLE": "{{ provider }} puede guardar lo que se le envía y mostrarlo a quien administra la cuenta. Usá una key tuya, no de otra persona.",
         "UNKNOWN": "No sabemos cómo {{ provider }} retiene lo que se le envía. Usá solo una key tuya y no envíes datos que no quieras compartir."
+      },
+      "codex": {
+        "title": "Conectar tu cuenta de ChatGPT",
+        "lead": "Si tenés ChatGPT Plus o Pro, podés usar los modelos de Codex en el asistente sin crear una key de API. Vas a autorizar el acceso en la página de ChatGPT con un código.",
+        "connectedAs": "Tu cuenta de ChatGPT está conectada ({{ mask }}).",
+        "consent": {
+          "extra": "Se guardan los tokens de acceso de tu cuenta, cifrados, solo para el asistente de tus prácticas. Podés desconectarla cuando quieras eliminándola de tus keys guardadas."
+        },
+        "actions": {
+          "connect": "Conectar con ChatGPT",
+          "reconnect": "Reconectar ChatGPT",
+          "cancel": "Cancelar",
+          "newCode": "Generar otro código",
+          "retry": "Reintentar",
+          "dismiss": "Entendido",
+          "disconnect": "Desconectar"
+        },
+        "steps": {
+          "title": "Seguí estos pasos",
+          "open": "Abrí la página de ChatGPT",
+          "openLink": "Abrir la página de ChatGPT",
+          "newTab": "(se abre en una pestaña nueva)",
+          "signIn": "Iniciá sesión con tu cuenta de ChatGPT Plus o Pro. Es tu cuenta personal: no hace falta crear una key de API.",
+          "code": "Ingresá este código",
+          "codeLabel": "Código de verificación",
+          "copy": "Copiar código",
+          "copied": "Código copiado",
+          "copyError": "No se pudo copiar: seleccioná el código y copialo a mano.",
+          "confirm": "Confirmá el acceso y volvé a esta pestaña. La conexión se completa sola."
+        },
+        "status": {
+          "starting": "Pidiendo un código a ChatGPT…",
+          "waiting": "Esperando que autorices el acceso…",
+          "timeLeft": "El código vence en",
+          "timeExpired": "Vencido",
+          "connected": "¡Listo! Tu cuenta de ChatGPT quedó conectada."
+        },
+        "errors": {
+          "expired": "El código venció o ya no es válido. Generá uno nuevo.",
+          "startFailed": "No pudimos pedir el código a ChatGPT. Probá de nuevo en unos minutos.",
+          "pollFailed": "Perdimos la conexión mientras esperábamos tu autorización. Probá de nuevo.",
+          "inProgress": {
+            "seconds": "Ya hay una conexión con ChatGPT en curso. Volvé a intentar en {{ count }} s.",
+            "minutes": "Ya hay una conexión con ChatGPT en curso. Volvé a intentar en {{ count }} min.",
+            "unknown": "Ya hay una conexión con ChatGPT en curso. Esperá unos minutos y volvé a intentar."
+          },
+          "generic": "No pudimos conectar tu cuenta de ChatGPT. Probá de nuevo."
+        },
+        "stepper": {
+          "consent": "Aceptar",
+          "authorize": "Autorizar",
+          "done": "Listo"
+        }
+      },
+      "providers": {
+        "title": "Proveedores de IA"
+      },
+      "filter": {
+        "label": "Filtrar por estado",
+        "all": "Todos",
+        "connected": "Conectados",
+        "idle": "Sin conectar"
+      },
+      "count": "{{ connected }} de {{ total }} conectados",
+      "view": {
+        "label": "Vista",
+        "cards": "Tarjetas",
+        "list": "Lista"
+      },
+      "provider": {
+        "method": {
+          "account": "Iniciar sesión",
+          "key": "Key de API"
+        },
+        "status": {
+          "connected": "Conectado",
+          "idle": "Sin conectar"
+        },
+        "connect": "Conectar",
+        "manage": "Administrar",
+        "connectAria": "Conectar {{ provider }}",
+        "manageAria": "Administrar {{ provider }}"
+      },
+      "empty": {
+        "title": "No hay proveedores en este filtro",
+        "text": "Probá con otro filtro para ver tus proveedores.",
+        "clear": "Limpiar filtros"
+      },
+      "drawer": {
+        "close": "Cerrar",
+        "stored": "Key guardada: {{ mask }}"
       }
     }
   },

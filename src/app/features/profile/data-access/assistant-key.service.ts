@@ -7,10 +7,15 @@ import {
   AssistantKeyCourseView,
   AssistantKeyItem,
   AssistantKeyOverview,
+  ChatGptCodexDeviceAuthorization,
+  ChatGptCodexPoll,
 } from './assistant-key.models';
 
 /** Base path of the student's own assistant key in llm-service. */
 export const ASSISTANT_KEY_BASE = '/llm/me/assistant-key';
+
+/** Path of the ChatGPT device login. */
+export const CHATGPT_CODEX_DEVICE_PATH = `${ASSISTANT_KEY_BASE}/chatgpt-codex/device-authorization`;
 
 /** The server answers the per-course view for up to this many course ids at a time. */
 export const ASSISTANT_KEY_COURSES_CHUNK = 30;
@@ -106,6 +111,28 @@ export class AssistantKeyService {
         offeredProviders: [...new Set(views.flatMap(view => view.offeredProviders))],
         courses: views.flatMap(view => view.courses),
       })),
+    );
+  }
+
+  /**
+   * Starts the device login of the student's ChatGPT account.
+   *
+   * @param consentVersion version of the consent shown by the GET
+   */
+  startCodexLogin(consentVersion: string): Observable<ChatGptCodexDeviceAuthorization> {
+    return this.http.post<ChatGptCodexDeviceAuthorization>(
+      CHATGPT_CODEX_DEVICE_PATH,
+      { consentVersion, consentAccepted: true },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /** @param loginHandle the handle of the start; it is sent only in this body */
+  pollCodexLogin(loginHandle: string): Observable<ChatGptCodexPoll> {
+    return this.http.post<ChatGptCodexPoll>(
+      `${CHATGPT_CODEX_DEVICE_PATH}/poll`,
+      { loginHandle },
+      { context: skipErrorToast() },
     );
   }
 }

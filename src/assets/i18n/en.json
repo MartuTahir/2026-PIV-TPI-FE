@@ -7350,7 +7350,7 @@
     },
     "assistantKey": {
       "title": "My AI key",
-      "intro": "You can use your own AI key, from a provider your organization offers, in the IDE assistant when the course enables it for practice. The key is write-only: it is never shown again.",
+      "intro": "Connect the provider you want to use in the IDE assistant. Your access details are stored encrypted and are never shown again.",
       "loading": "Loading your AI key",
       "retry": "Retry",
       "loadError": "We could not load your AI key.",
@@ -7399,7 +7399,8 @@
         "save": "Save key",
         "rotate": "Replace key",
         "delete": "Delete",
-        "makePrimary": "Make primary"
+        "makePrimary": "Make primary",
+        "cancel": "Cancel"
       },
       "deleteConfirm": {
         "title": "Delete the key",
@@ -7521,6 +7522,97 @@
         "NOT_VISIBLE_TO_OWNER": "{{ provider }} may store what it receives, but it is not visible to the key owner.",
         "OWNER_VISIBLE_POSSIBLE": "{{ provider }} may store what it receives and show it to whoever manages the account. Use a key of your own, not someone else's.",
         "UNKNOWN": "We do not know how {{ provider }} retains what it receives. Use only a key of your own and do not send data you do not want to share."
+      },
+      "codex": {
+        "title": "Connect your ChatGPT account",
+        "lead": "If you have ChatGPT Plus or Pro, you can use the Codex models in the assistant without creating an API key. You will authorize access on the ChatGPT page with a code.",
+        "connectedAs": "Your ChatGPT account is connected ({{ mask }}).",
+        "consent": {
+          "extra": "Your account's access tokens are stored encrypted, only for the assistant in your practice work. You can disconnect it any time by deleting it from your saved keys."
+        },
+        "actions": {
+          "connect": "Connect with ChatGPT",
+          "reconnect": "Reconnect ChatGPT",
+          "cancel": "Cancel",
+          "newCode": "Get a new code",
+          "retry": "Try again",
+          "dismiss": "Got it",
+          "disconnect": "Disconnect"
+        },
+        "steps": {
+          "title": "Follow these steps",
+          "open": "Open the ChatGPT page",
+          "openLink": "Open the ChatGPT page",
+          "newTab": "(opens in a new tab)",
+          "signIn": "Sign in with your ChatGPT Plus or Pro account. It is your personal account: you do not need to create an API key.",
+          "code": "Enter this code",
+          "codeLabel": "Verification code",
+          "copy": "Copy code",
+          "copied": "Code copied",
+          "copyError": "Could not copy: select the code and copy it by hand.",
+          "confirm": "Confirm access and come back to this tab. The connection completes on its own."
+        },
+        "status": {
+          "starting": "Requesting a code from ChatGPT…",
+          "waiting": "Waiting for you to authorize access…",
+          "timeLeft": "The code expires in",
+          "timeExpired": "Expired",
+          "connected": "Done! Your ChatGPT account is connected."
+        },
+        "errors": {
+          "expired": "The code expired or is no longer valid. Get a new one.",
+          "startFailed": "We could not get a code from ChatGPT. Try again in a few minutes.",
+          "pollFailed": "We lost the connection while waiting for your authorization. Try again.",
+          "inProgress": {
+            "seconds": "A ChatGPT connection is already in progress. Try again in {{ count }} s.",
+            "minutes": "A ChatGPT connection is already in progress. Try again in {{ count }} min.",
+            "unknown": "A ChatGPT connection is already in progress. Wait a few minutes and try again."
+          },
+          "generic": "We could not connect your ChatGPT account. Try again."
+        },
+        "stepper": {
+          "consent": "Accept",
+          "authorize": "Authorize",
+          "done": "Done"
+        }
+      },
+      "providers": {
+        "title": "AI providers"
+      },
+      "filter": {
+        "label": "Filter by status",
+        "all": "All",
+        "connected": "Connected",
+        "idle": "Not connected"
+      },
+      "count": "{{ connected }} of {{ total }} connected",
+      "view": {
+        "label": "View",
+        "cards": "Cards",
+        "list": "List"
+      },
+      "provider": {
+        "method": {
+          "account": "Sign in",
+          "key": "API key"
+        },
+        "status": {
+          "connected": "Connected",
+          "idle": "Not connected"
+        },
+        "connect": "Connect",
+        "manage": "Manage",
+        "connectAria": "Connect {{ provider }}",
+        "manageAria": "Manage {{ provider }}"
+      },
+      "empty": {
+        "title": "No providers match this filter",
+        "text": "Try another filter to see your providers.",
+        "clear": "Clear filters"
+      },
+      "drawer": {
+        "close": "Close",
+        "stored": "Saved key: {{ mask }}"
       }
     }
   },

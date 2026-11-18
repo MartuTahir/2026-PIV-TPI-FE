@@ -127,3 +127,24 @@ export interface AssistantKeyCourseLevel {
   /** `false`: this level never uses the student's key (function off, no moderator, teacher key). */
   readonly byokApplicable?: boolean;
 }
+
+/** Provider id of the student's ChatGPT account (Codex): connected by device login, never by API key. */
+export const CHATGPT_CODEX_PROVIDER = 'chatgpt-codex';
+
+/** `POST .../chatgpt-codex/device-authorization` answer. */
+export interface ChatGptCodexDeviceAuthorization {
+  /** Opaque, single use. Never shown, logged or stored outside memory. */
+  readonly loginHandle: string;
+  readonly userCode: string;
+  readonly verificationUri: string;
+  readonly intervalSeconds: number;
+  readonly expiresAt: string;
+}
+
+export type ChatGptCodexPollStatus = 'PENDING' | 'CONNECTED';
+
+/** `POST .../chatgpt-codex/device-authorization/poll` answer; `key` only when `CONNECTED`. */
+export interface ChatGptCodexPoll {
+  readonly status: ChatGptCodexPollStatus;
+  readonly key?: AssistantKeyItem;
+}
