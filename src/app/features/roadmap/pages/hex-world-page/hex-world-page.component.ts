@@ -286,6 +286,7 @@ function isLookupFailure(err: unknown): boolean {
   host: {
     '[attr.data-shell-mode]': "'fullbleed'",
     '[attr.data-shell-fullbleed]': "''",
+    '[attr.data-worlds-header]': "''",
   },
   imports: [
     RouterLink,
