@@ -23,6 +23,11 @@
   } @else {
     <section class="block" aria-labelledby="review-dimensions-title">
       <h3 id="review-dimensions-title">{{ 'calibrationFlow.review.dimensionsTitle' | t }}</h3>
+      @if (dimensions().length === 0) {
+        <generic-callout tone="warning" role="status">
+          {{ 'calibrationFlow.review.noDimensions' | t }}
+        </generic-callout>
+      }
       <ul class="dimensions">
         @for (dimension of dimensions(); track dimension.key) {
           <li>

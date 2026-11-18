@@ -40944,6 +40944,7 @@
       "loadErrorBody": "Try again in a moment.",
       "retry": "Retry",
       "dimensionsTitle": "Dimensions",
+      "noDimensions": "This rubric has no dimensions to show. Check the file you loaded, or load it again before calibrating.",
       "weight": "Weight {{weight}}%",
       "level": {
         "low": "Low level",

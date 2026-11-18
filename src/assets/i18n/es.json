@@ -40944,6 +40944,7 @@
       "loadErrorBody": "Probá de nuevo en unos instantes.",
       "retry": "Reintentar",
       "dimensionsTitle": "Dimensiones",
+      "noDimensions": "Esta rúbrica no trae dimensiones para mostrar. Revisá el archivo cargado o volvé a cargarlo antes de calibrar.",
       "weight": "Peso {{weight}} %",
       "level": {
         "low": "Nivel bajo",

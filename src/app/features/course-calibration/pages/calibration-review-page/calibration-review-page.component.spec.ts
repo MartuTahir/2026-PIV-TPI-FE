@@ -86,7 +86,11 @@ describe('CalibrationReviewPageComponent', () => {
   };
   let navigate: ReturnType<typeof vi.spyOn>;
 
-  function render(canWrite = true, cases: GoldenSetDetail = GOLDEN): void {
+  function render(
+    canWrite = true,
+    cases: GoldenSetDetail = GOLDEN,
+    rubric: RubricVersion = RUBRIC,
+  ): void {
     resources = fakeResource<DraftResources | undefined>(RESOURCES);
     api = {
       startRun: vi.fn(() => of({ id: 'run-9', state: 'QUEUED' })),
@@ -114,7 +118,7 @@ describe('CalibrationReviewPageComponent', () => {
         },
         {
           provide: CourseRubricsService,
-          useValue: { rubricResource: () => fakeResource<RubricVersion | undefined>(RUBRIC) },
+          useValue: { rubricResource: () => fakeResource<RubricVersion | undefined>(rubric) },
         },
         {
           provide: CourseGoldenSetsService,
@@ -149,6 +153,50 @@ describe('CalibrationReviewPageComponent', () => {
     expect(cards[0].textContent).toContain('Primero');
     expect(cards[0].querySelector('.doubtful')).not.toBeNull();
     expect(cards[1].textContent).toContain('Segundo');
+  });
+
+  it('shows free-key dimensions of a bundle with their levels, reference and provenance', () => {
+    const custom = {
+      ...RUBRIC,
+      dimensions: [
+        {
+          key: 'razonamiento',
+          label: 'Razonamiento',
+          criterion: 'Explica por qué',
+          weight: 100,
+          anchors: {
+            low: { behavior: 'Sin argumento', reference_score: 10, example: null },
+            medium: { behavior: 'Argumento parcial', reference_score: 50, example: null },
+            high: { behavior: 'Argumento completo', reference_score: 90, example: null },
+          },
+        },
+      ],
+    } as unknown as RubricVersion;
+    const cases = {
+      ...GOLDEN,
+      cases: [
+        {
+          id: 'a',
+          order: 0,
+          transcript: [{ role: 'STUDENT', content: 'Hola', position: 0 }],
+          reference_scores: { razonamiento: 75 },
+          score_sources: { razonamiento: 'HUMAN' },
+        },
+      ],
+    } as unknown as GoldenSetDetail;
+    render(true, cases, custom);
+    expect(element.textContent).toContain('Razonamiento');
+    expect(element.textContent).toContain('Argumento parcial');
+    expect(element.textContent).not.toContain('calibrationFlow.review.noDimensions');
+    const card = element.querySelector('app-review-case-card');
+    expect(card?.textContent).toContain('75');
+    expect(card?.querySelector('.origin')).not.toBeNull();
+  });
+
+  it('warns instead of leaving the dimensions blank when the rubric brings none', () => {
+    render(true, GOLDEN, { ...RUBRIC, dimensions: [] });
+    expect(element.textContent).toContain('calibrationFlow.review.noDimensions');
+    expect(element.querySelectorAll('.dimensions li')).toHaveLength(0);
   });
 
   it('calibrates from the draft and follows the run, remembering the draft', () => {
