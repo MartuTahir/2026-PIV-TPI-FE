@@ -1,7 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import {
-  authMockBaseUrl,
   closeOpenSession,
   COURSE,
   loginAsTeacher,
@@ -19,7 +18,7 @@ import {
 // The app opens in the browser language; the copilot's texts are checked in Spanish.
 test.use({ locale: 'es-AR' });
 
-const API = `${authMockBaseUrl}/api/llm/courses/${COURSE}/calibration-copilot`;
+const API = `/api/llm/courses/${COURSE}/calibration-copilot`;
 
 test('the copilot answers, offers quick options, and shows the provider failure', async ({
   page,
@@ -224,7 +223,7 @@ test('a challenge starts with the course skills, "Cambiar" replaces them, and it
     expect(answer.ok(), stage).toBe(true);
     session = (await answer.json()) as typeof session;
   };
-  const level = (name: string) => ({
+  const level = (name: string): { behavior: string; example: string } => ({
     behavior: `Conducta de ${name} que se ve en la conversación.`,
     example: `Ejemplo de ${name} en una frase del alumno.`,
   });
@@ -388,7 +387,7 @@ test('the scope of a challenge picks its rubric, and inheriting is blocked when 
 
   // A course with no active calibration: there is no rubric to inherit.
   const bare = 'curso-sin-calibracion';
-  const bareApi = `${authMockBaseUrl}/api/llm/courses/${bare}/calibration-copilot`;
+  const bareApi = `/api/llm/courses/${bare}/calibration-copilot`;
   const stale = await page
     .context()
     .request.get(`${bareApi}/sessions/active?challenge_id=${challengeId}`);

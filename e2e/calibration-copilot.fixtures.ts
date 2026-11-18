@@ -1,8 +1,11 @@
 import { expect, type Page } from '@playwright/test';
 
-/** Shared by the calibration copilot specs: the mock's session, the course and the seeding. */
+/**
+ * Shared by the calibration copilot specs: the mock's session, the course and the seeding. Every
+ * request is relative to the project's baseURL, so it goes through the dev server's proxy like the
+ * page's own calls.
+ */
 
-export const authMockBaseUrl = process.env['E2E_AUTH_MOCK_URL'] ?? 'http://127.0.0.1:8001';
 export const COURSE = 'calibration-demo';
 export const PAGE = `/courses/${COURSE}/ai-consumption/calibration/assistant`;
 
@@ -14,22 +17,18 @@ export async function loginAsTeacher(
     password: 'profesor123',
   },
 ): Promise<void> {
-  const login = await page
-    .context()
-    .request.post(`${authMockBaseUrl}/api/users/public/auth/login`, {
-      data: account,
-    });
+  const login = await page.context().request.post(`/api/users/public/auth/login`, {
+    data: account,
+  });
   expect(login.ok()).toBe(true);
   const challenge = (await login.json()) as { challengeId: string };
-  const verify = await page
-    .context()
-    .request.post(`${authMockBaseUrl}/api/users/public/auth/2fa/verify`, {
-      data: { challengeId: challenge.challengeId, code: '000000' },
-    });
+  const verify = await page.context().request.post(`/api/users/public/auth/2fa/verify`, {
+    data: { challengeId: challenge.challengeId, code: '000000' },
+  });
   expect(verify.ok()).toBe(true);
 }
 
-export const API_BASE = `${authMockBaseUrl}/api/llm/courses/${COURSE}/calibration-copilot`;
+export const API_BASE = `/api/llm/courses/${COURSE}/calibration-copilot`;
 
 /**
  * A course of its own for a test that works on the course-wide session. The copilot keeps one open
@@ -41,7 +40,7 @@ export function ownCourse(slug: string): { course: string; page: string; api: st
   return {
     course,
     page: `/courses/${course}/ai-consumption/calibration/assistant`,
-    api: `${authMockBaseUrl}/api/llm/courses/${course}/calibration-copilot`,
+    api: `/api/llm/courses/${course}/calibration-copilot`,
   };
 }
 
@@ -75,7 +74,11 @@ export async function seedSessionAtSummary(
   });
   expect(created.ok()).toBe(true);
   let session = (await created.json()) as SeededSession;
-  const write = async (path: string, data: Record<string, unknown>, key?: string) => {
+  const write = async (
+    path: string,
+    data: Record<string, unknown>,
+    key?: string,
+  ): Promise<SeededSession & { id: string }> => {
     const response = await request.fetch(`${base}/sessions/${session.id}${path}`, {
       method: path.endsWith('/draft') ? 'PATCH' : 'POST',
       headers: key ? { 'Idempotency-Key': key } : {},
@@ -84,7 +87,7 @@ export async function seedSessionAtSummary(
     expect(response.ok(), `${path}: ${response.status()}`).toBe(true);
     return (await response.json()) as SeededSession & { id: string };
   };
-  const settle = async (turn: { id: string }) => {
+  const settle = async (turn: { id: string }): Promise<void> => {
     for (let i = 0; i < 40; i += 1) {
       const read = await request.get(`${base}/sessions/${session.id}/turns/${turn.id}`);
       const view = (await read.json()) as { status: string };
