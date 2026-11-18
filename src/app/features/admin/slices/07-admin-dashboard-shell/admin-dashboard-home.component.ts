@@ -359,6 +359,54 @@ export class AdminDashboardHomeComponent {
     return catalogState === 'error' || previewState === 'error' ? 'error' : 'ready';
   });
 
+  private readonly dashboardAccountingPreview = this.previewOf<unknown>((service, courseId) =>
+    service.getAccountingMetrics(undefined, undefined, courseId),
+  );
+
+  readonly dashboardAccountingPreviewState = computed<BlockState>(
+    () => (this.dashboardAccountingPreview() as { state: BlockState }).state,
+  );
+
+  readonly dashboardAccountingPoints = computed<GenericChartPoint[]>(() => {
+    const m = this.dashboardAccountingPreview().data as
+      | {
+          courseBalances: { courseName?: string; courseId: string; coins: number }[];
+          coinsEarned?: number | null;
+          coinsSpent?: number | null;
+          coinsReserved?: number | null;
+        }
+      | undefined;
+    if (!m) {
+      return [];
+    }
+    if (m.courseBalances.length > 0) {
+      return m.courseBalances.map(item => ({
+        label: item.courseName ?? item.courseId,
+        value: item.coins,
+      }));
+    }
+    const pts: GenericChartPoint[] = [];
+    if ((m.coinsEarned ?? 0) > 0) {
+      pts.push({
+        label: this.i18n.t('admin.dashboards.accounting.coinsEarned'),
+        value: m.coinsEarned!,
+      });
+    }
+    if ((m.coinsSpent ?? 0) > 0) {
+      pts.push({
+        label: this.i18n.t('admin.dashboards.accounting.coinsSpent'),
+        value: m.coinsSpent!,
+      });
+    }
+    if ((m.coinsReserved ?? 0) > 0) {
+      pts.push({
+        label: this.i18n.t('admin.dashboards.accounting.coinsReserved'),
+        value: m.coinsReserved!,
+      });
+    }
+    return pts;
+  });
+
   readonly dashboardUserPoints = computed<GenericChartPoint[]>(() => {
     this.i18n.lang();
     const preview = this.dashboardUserPreview();
@@ -769,7 +817,7 @@ export class AdminDashboardHomeComponent {
     const now = new Date();
     const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
     const to = now.toISOString().slice(0, 10);
-    return { from, to };
+    return { from, to, includeNonAi: false };
   });
 
   readonly alertsKpiHint = computed(() => {
@@ -786,11 +834,11 @@ export class AdminDashboardHomeComponent {
     if (!this.aiSummary.hasValue()) {
       return '—';
     }
-    const s = (this.aiSummary.value() ?? {}) as {
-      totalCostUsd?: number;
-      totalCost?: number;
-    };
-    const cost = s.totalCostUsd ?? s.totalCost ?? 0;
+    const raw = this.aiSummary.value()?.month?.costUsd;
+    const cost = raw !== undefined ? Number(raw) : 0;
+    if (Number.isNaN(cost)) {
+      return '—';
+    }
     return `US$ ${cost.toFixed(2).replace('.', ',')}`;
   });
 
@@ -798,18 +846,12 @@ export class AdminDashboardHomeComponent {
     if (!this.aiSummary.hasValue()) {
       return this.i18n.t('admin.backoffice.home.stats.aiCost.hint');
     }
-    const s = (this.aiSummary.value() ?? {}) as {
-      totalCostUsd?: number;
-      totalCost?: number;
-      monthlyLimitUsd?: number;
-      limitUsd?: number;
-    };
-    const limit = s.monthlyLimitUsd ?? s.limitUsd ?? 0;
-    const cost = s.totalCostUsd ?? s.totalCost ?? 0;
-    if (limit <= 0) {
+    const month = this.aiSummary.value()?.month;
+    const ceiling = month?.ceilingUsd !== undefined ? Number(month.ceilingUsd) : 0;
+    if (Number.isNaN(ceiling) || ceiling <= 0 || !month?.ceilingUsedPct) {
       return this.i18n.t('admin.backoffice.home.stats.aiCost.hint');
     }
-    const pct = ((cost / limit) * 100).toFixed(2).replace('.', ',');
+    const pct = String(month.ceilingUsedPct).replace('.', ',');
     return this.i18n.t('admin.backoffice.home.stats.aiCost.percentOfLimit', { pct });
   });
 

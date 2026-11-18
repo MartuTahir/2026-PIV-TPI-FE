@@ -5764,7 +5764,7 @@
     "language": "Idioma",
     "items": {
       "dashboard": "Inicio",
-      "courses": "Mis cursos",
+      "courses": "Cursos",
       "challenges": "Desafíos",
       "accounting": "Inventario",
       "marketplace": "Tienda",
@@ -15560,12 +15560,12 @@
       },
       "title": "Backoffice",
       "nav": {
-        "home": "Resumen",
+        "home": "Inicio",
         "location": "Ubicación en el Backoffice",
         "sections": "Secciones del grupo"
       },
       "groups": {
-        "accounts": "Cuentas",
+        "accounts": "Usuarios",
         "config": "Configuración",
         "ai": "IA",
         "aiUsage": "Consumo de IA",
@@ -15990,7 +15990,7 @@
             "staff": "Estado de cada fuente, con las mismas palabras que el monitor de datos, y cuándo llegó su último evento. «Datos al día» cuenta las fuentes sin errores sin resolver y con conexión."
           }
         },
-        "title": "Resumen",
+        "title": "Inicio",
         "greeting": "¡Hola, {{ name }}!",
         "lede": {
           "none": "Todo en orden",
@@ -16169,7 +16169,7 @@
           "emptyDescription": "Ningún curso tiene todavía una muestra suficiente de respuestas."
         },
         "freshness": {
-          "title": "Frescura de datos",
+          "title": "Salud de servicios",
           "sub": "Estado de cada fuente, como en el monitor de datos",
           "link": "Ver monitor de datos",
           "emptyTitle": "Sin fuentes registradas",
@@ -16191,6 +16191,7 @@
           "subtitle": "Acceso directo a dashboards de indicadores y reportes",
           "all": "Ver todos",
           "view": "Ver dashboard",
+          "noData": "No hay datos",
           "previewUnavailable": "No hay datos de vista previa disponibles."
         },
         "updatedAt": "Actualizado {{ time }}"
@@ -40186,7 +40187,7 @@
       "accountDescription": "Consultá los permisos efectivos y el origen de cada asignación.",
       "packDeleted": "Se borró el pack de permisos.",
       "tabs": {
-        "accounts": "Cuentas",
+        "accounts": "Usuarios",
         "packs": "Packs asignados",
         "roles": "Roles",
         "accesses": "Accesos"

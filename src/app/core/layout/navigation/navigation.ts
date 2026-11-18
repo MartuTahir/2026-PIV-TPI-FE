@@ -186,7 +186,19 @@ export function backofficeNavigation(can: (capability: Capability) => boolean): 
       section => section.match ?? section.route,
     ),
   };
-  return { primary: [overview, ...backofficeGroupItems(can)], secondary: [courses] };
+  const groups = backofficeGroupItems(can);
+  const settingsIndex = groups.findIndex(
+    item => item.path.includes('/parameters') || item.path.includes('/settings'),
+  );
+  const settings = settingsIndex >= 0 ? groups.splice(settingsIndex, 1)[0] : null;
+  const ordered = [
+    overview,
+    ...(groups.length > 0 ? [groups[0]] : []),
+    courses,
+    ...groups.slice(1),
+    ...(settings ? [settings] : []),
+  ];
+  return { primary: ordered, secondary: [] };
 }
 
 /** One rail item per Backoffice group that has at least one permitted screen. */

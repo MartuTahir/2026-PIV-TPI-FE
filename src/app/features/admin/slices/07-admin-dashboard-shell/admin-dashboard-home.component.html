@@ -262,9 +262,10 @@
                               aria-hidden="true"
                             />
                           } @else {
-                            <p class="preview-empty">
-                              {{ 'admin.backoffice.home.dashboards.previewUnavailable' | t }}
-                            </p>
+                            <div class="dashboard-empty">
+                              <generic-icon name="inbox" [size]="20" aria-hidden="true" />
+                              <span>{{ 'admin.backoffice.home.dashboards.noData' | t }}</span>
+                            </div>
                           }
                         </div>
                         <span class="dashboard-action">
@@ -310,9 +311,10 @@
                               aria-hidden="true"
                             />
                           } @else {
-                            <p class="preview-empty">
-                              {{ 'admin.backoffice.home.dashboards.previewUnavailable' | t }}
-                            </p>
+                            <div class="dashboard-empty">
+                              <generic-icon name="inbox" [size]="20" aria-hidden="true" />
+                              <span>{{ 'admin.backoffice.home.dashboards.noData' | t }}</span>
+                            </div>
                           }
                         </div>
                         <span class="dashboard-action">
@@ -345,6 +347,28 @@
                               </h4>
                             </span>
                           </div>
+                          <div
+                            class="dashboard-preview dashboard-preview-chart-only"
+                            [attr.aria-busy]="dashboardAccountingPreviewState() === 'loading'"
+                          >
+                            @if (dashboardAccountingPreviewState() === 'loading') {
+                              <ng-container
+                                *ngTemplateOutlet="loadingBlock; context: { lines: 2 }"
+                              />
+                            } @else if (dashboardAccountingPoints().length > 0) {
+                              <generic-chart
+                                type="donut"
+                                [data]="dashboardAccountingPoints()"
+                                [height]="112"
+                                aria-hidden="true"
+                              />
+                            } @else {
+                              <div class="dashboard-empty">
+                                <generic-icon name="inbox" [size]="20" aria-hidden="true" />
+                                <span>{{ 'admin.backoffice.home.dashboards.noData' | t }}</span>
+                              </div>
+                            }
+                          </div>
                           <span class="dashboard-action">
                             {{ 'admin.backoffice.home.dashboards.view' | t }}
                             <generic-icon name="arrow-right" [size]="16" aria-hidden="true" />
@@ -356,6 +380,62 @@
                 }
               </ul>
             </nav>
+          </section>
+        </generic-card>
+
+        <generic-card padding="md">
+          <section
+            aria-labelledby="csat-title"
+            [attr.aria-busy]="satisfactionState() === 'loading'"
+          >
+            <div class="panel-head">
+              <div class="title-row">
+                <h3 id="csat-title">{{ 'admin.backoffice.home.csatChart.title' | t }}</h3>
+                <app-help-hint [topic]="help.courseSatisfaction" />
+              </div>
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="scopePath('/admin/reports/kpis')"
+              >
+                {{ 'admin.backoffice.home.csatChart.link' | t }}
+              </a>
+              <span class="meta sub">{{ 'admin.backoffice.home.csatChart.caption' | t }}</span>
+            </div>
+            @switch (satisfactionState()) {
+              @case ('loading') {
+                <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
+              }
+              @case ('error') {
+                <ng-container
+                  *ngTemplateOutlet="failedBlock; context: { $implicit: reloadSatisfaction }"
+                />
+              }
+              @default {
+                @if (satisfactionRows().length === 0) {
+                  <generic-empty-state
+                    [title]="'admin.backoffice.home.csatChart.emptyTitle' | t"
+                    [description]="'admin.backoffice.home.csatChart.emptyDescription' | t"
+                  />
+                } @else {
+                  <ul class="meters">
+                    @for (row of satisfactionRows(); track row.key) {
+                      <li>
+                        <generic-progress
+                          size="sm"
+                          [label]="row.label"
+                          [tone]="row.tone"
+                          [value]="row.value"
+                          [max]="100"
+                          [showPercent]="true"
+                        />
+                      </li>
+                    }
+                  </ul>
+                }
+              }
+            }
           </section>
         </generic-card>
       </div>
@@ -558,62 +638,6 @@
         </generic-card>
 
         <div class="pair">
-          <generic-card padding="md">
-            <section
-              aria-labelledby="csat-title"
-              [attr.aria-busy]="satisfactionState() === 'loading'"
-            >
-              <div class="panel-head">
-                <div class="title-row">
-                  <h3 id="csat-title">{{ 'admin.backoffice.home.csatChart.title' | t }}</h3>
-                  <app-help-hint [topic]="help.courseSatisfaction" />
-                </div>
-                <a
-                  genericButton
-                  variant="secondary"
-                  size="sm"
-                  [routerLink]="scopePath('/admin/reports/kpis')"
-                >
-                  {{ 'admin.backoffice.home.csatChart.link' | t }}
-                </a>
-                <span class="meta sub">{{ 'admin.backoffice.home.csatChart.caption' | t }}</span>
-              </div>
-              @switch (satisfactionState()) {
-                @case ('loading') {
-                  <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
-                }
-                @case ('error') {
-                  <ng-container
-                    *ngTemplateOutlet="failedBlock; context: { $implicit: reloadSatisfaction }"
-                  />
-                }
-                @default {
-                  @if (satisfactionRows().length === 0) {
-                    <generic-empty-state
-                      [title]="'admin.backoffice.home.csatChart.emptyTitle' | t"
-                      [description]="'admin.backoffice.home.csatChart.emptyDescription' | t"
-                    />
-                  } @else {
-                    <ul class="meters">
-                      @for (row of satisfactionRows(); track row.key) {
-                        <li>
-                          <generic-progress
-                            size="sm"
-                            [label]="row.label"
-                            [tone]="row.tone"
-                            [value]="row.value"
-                            [max]="100"
-                            [showPercent]="true"
-                          />
-                        </li>
-                      }
-                    </ul>
-                  }
-                }
-              }
-            </section>
-          </generic-card>
-
           @if (canReadSourcesFreshness()) {
             <generic-card padding="md">
               <section
