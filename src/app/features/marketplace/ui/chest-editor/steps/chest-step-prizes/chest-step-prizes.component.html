@@ -89,7 +89,8 @@
               [value]="xpRarity()"
               (valueChange)="onXpRarityChange($event)"
             />
-            <generic-button type="submit" size="sm" variant="primary" [disabled]="full()">
+            <!-- The coins card above holds the primary action of the head (UI-035). -->
+            <generic-button type="submit" size="sm" variant="secondary" [disabled]="full()">
               {{ 'marketplace.chests.editor.prizes.xp.add' | t }}
             </generic-button>
           </form>
