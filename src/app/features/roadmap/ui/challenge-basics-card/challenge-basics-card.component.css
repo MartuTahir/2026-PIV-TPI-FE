@@ -1,0 +1,93 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.field-label {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.field-required {
+  color: var(--tpi-danger);
+}
+
+.field-optional {
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--tpi-text-secondary);
+}
+
+.field-error {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-danger);
+}
+
+/* ui-review: GenericOptionCards defaults to auto-fill 160px tracks and stays 2 columns on phones, without a columns input. */
+.type-cards ::ng-deep .tpi-tpl-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.icon-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.icon-preview {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.icon-tile {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-bg);
+}
+
+.icon-name {
+  min-width: 0;
+  font-size: var(--fs-ui);
+  color: var(--tpi-text);
+  overflow-wrap: anywhere;
+}
+
+@media (width <= 40rem) {
+  /* ui-review: stack the two type option cards below ~640 px as required for narrow viewports. */
+  .type-cards ::ng-deep .tpi-tpl-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

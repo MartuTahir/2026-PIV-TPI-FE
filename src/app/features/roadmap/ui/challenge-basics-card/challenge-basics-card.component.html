@@ -1,0 +1,104 @@
+<generic-section-card
+  [title]="'challengeNodeCreate.basics.title' | t"
+  [headingLevel]="headingLevel()"
+>
+  <generic-button
+    headerEnd
+    variant="quiet"
+    size="sm"
+    [disabled]="disabled()"
+    (click)="useExisting.emit()"
+  >
+    {{ 'challengeNodeCreate.basics.useExisting' | t }}
+  </generic-button>
+
+  <div class="fields">
+    <div class="field">
+      <label class="field-label" [attr.for]="titleInput.inputId">
+        <span>{{ 'challengeNodeCreate.basics.titleLabel' | t }}</span>
+        <span class="field-required" aria-hidden="true">*</span>
+        <span class="tpi-sr-only">{{ 'challengeNodeCreate.basics.required' | t }}</span>
+      </label>
+      <!-- ui-review: named by the <label for> above the control, which points at its inputId. -->
+      <generic-input
+        #titleInput
+        [placeholder]="'challengeNodeCreate.basics.titlePlaceholder' | t"
+        [required]="true"
+        [disabled]="disabled()"
+        [error]="titleError()"
+        [(value)]="title"
+      />
+    </div>
+
+    <div
+      class="field"
+      role="group"
+      [attr.aria-labelledby]="typeLabelId"
+      [attr.aria-describedby]="typeError() ? typeErrorId : null"
+    >
+      <div class="field-label" [id]="typeLabelId">
+        <span>{{ 'challengeNodeCreate.basics.typeLabel' | t }}</span>
+        <span class="field-required" aria-hidden="true">*</span>
+        <span class="tpi-sr-only">{{ 'challengeNodeCreate.basics.required' | t }}</span>
+      </div>
+      <generic-option-cards
+        class="type-cards"
+        name="challengeType"
+        density="comfortable"
+        [label]="'challengeNodeCreate.basics.typeLabel' | t"
+        [options]="typeOptions()"
+        [disabled]="disabled() || typeLocked()"
+        [value]="type() || undefined"
+        (valueChange)="onTypeChange($event)"
+      />
+      @if (typeError()) {
+        <p class="field-error" [id]="typeErrorId" role="alert">{{ typeError() }}</p>
+      }
+    </div>
+
+    <div class="field">
+      <label class="field-label" [attr.for]="descriptionTextarea.textareaId">
+        <span>{{ 'challengeNodeCreate.basics.descriptionLabel' | t }}</span>
+        <span class="field-optional">{{ 'challengeNodeCreate.basics.optional' | t }}</span>
+      </label>
+      <!-- ui-review: named by the <label for> above the control, which points at its textareaId. -->
+      <generic-textarea
+        #descriptionTextarea
+        [rows]="3"
+        [placeholder]="'challengeNodeCreate.basics.descriptionPlaceholder' | t"
+        [disabled]="disabled()"
+        [error]="descriptionError()"
+        [(value)]="description"
+      />
+    </div>
+
+    <div class="field" role="group" [attr.aria-labelledby]="iconLabelId">
+      <div class="field-label" [id]="iconLabelId">
+        <span>{{ 'challengeNodeCreate.basics.iconLabel' | t }}</span>
+        <span class="field-optional">{{ 'challengeNodeCreate.basics.optional' | t }}</span>
+      </div>
+      <div class="icon-row">
+        <div class="icon-preview">
+          <span class="icon-tile" aria-hidden="true">
+            <app-icon-3d [iconKey]="iconKey()" [size]="28" />
+          </span>
+          <span class="icon-name">
+            @if (isDefaultIcon()) {
+              {{ 'challengeNodeCreate.basics.iconDefault' | t: { name: iconLabel() } }}
+            } @else {
+              {{ iconLabel() }}
+            }
+          </span>
+        </div>
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="disabled()"
+          (click)="changeIcon.emit()"
+        >
+          {{ 'challengeNodeCreate.basics.changeIcon' | t }}
+        </generic-button>
+      </div>
+    </div>
+  </div>
+</generic-section-card>
