@@ -13,7 +13,18 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { Observable, filter, map, of, switchMap, take, timeout, timer } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  filter,
+  map,
+  of,
+  switchMap,
+  take,
+  throwError,
+  timeout,
+  timer,
+} from 'rxjs';
 
 import {
   GenericButton,
@@ -55,7 +66,12 @@ import {
 import { MISSING_VALUE } from '../../data-access/audit-entry.view';
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
-import { AuditErrorView, describeUsersAuditError } from '../../data-access/audit-error';
+import {
+  AuditErrorView,
+  describeAuditError,
+  describeUsersAuditError,
+} from '../../data-access/audit-error';
+import { backofficeErrorStatus } from '../../../08-resilience-error-api';
 import {
   AuditPerson,
   ORGANIZATION_AUDIT_KINDS,
@@ -345,13 +361,25 @@ export class UsersAuditPanelComponent {
 
   /** The rows of the page whose texts (as the table shows them) contain the search. */
   readonly visibleEntries = computed<UserAuditEntry[]>(() => {
-    const wanted = this.search().trim().toLocaleLowerCase();
-    if (wanted === '') {
-      return this.entries();
-    }
     this.i18n.lang();
     const naming = { names: this.names(), resolving: this.userLookup.pending() };
-    return this.entries().filter(entry =>
+    return this.matchingSearch(this.entries(), this.search(), naming);
+  });
+
+  /**
+   * The entries whose texts, as the table shows them, contain the search. The page and the export
+   * use the same rule, so a downloaded file never holds rows the screen would hide.
+   */
+  private matchingSearch(
+    entries: UserAuditEntry[],
+    search: string,
+    naming: { names: ReadonlyMap<string, string>; resolving: boolean },
+  ): UserAuditEntry[] {
+    const wanted = search.trim().toLocaleLowerCase();
+    if (wanted === '') {
+      return entries;
+    }
+    return entries.filter(entry =>
       [
         userAuditActorLabel(this.i18n, entry, naming),
         userAuditActionLabel(this.i18n, entry),
@@ -361,7 +389,7 @@ export class UsersAuditPanelComponent {
         this.format.dateTime(entry.changedAt),
       ].some(text => text.toLocaleLowerCase().includes(wanted)),
     );
-  });
+  }
 
   readonly failure = computed<AuditErrorView | null>(() => {
     const error: unknown = this.auditResource.error();
@@ -522,8 +550,28 @@ export class UsersAuditPanelComponent {
   readonly exportFailure = computed<AuditErrorView | null>(() => {
     this.i18n.lang();
     const error = this.exportError();
-    return error ? describeUsersAuditError(error, this.i18n) : null;
+    if (error === null) {
+      return null;
+    }
+    return error instanceof UsersAuditPdfFailure
+      ? this.describePdfFailure(error.cause)
+      : describeUsersAuditError(error, this.i18n);
   });
+
+  /**
+   * Why the PDF could not be printed. The Backoffice prints it, not users-service, so its failures
+   * are worded as the Backoffice's, and a 404 (the endpoint is not deployed) says the PDF is not
+   * available instead of reading as an empty history.
+   */
+  private describePdfFailure(cause: unknown): AuditErrorView {
+    if (backofficeErrorStatus(cause) === 404) {
+      return {
+        message: this.i18n.t('admin.backoffice.audit.users.export.pdfUnavailable'),
+        retryable: false,
+      };
+    }
+    return describeAuditError(cause, this.i18n);
+  }
 
   /**
    * Downloads every entry that matches the filters on screen (up to {@link MAX_EXPORT_ROWS}), not
@@ -536,26 +584,37 @@ export class UsersAuditPanelComponent {
     if (this.exporting() || this.exportDisabled() || query === undefined) {
       return;
     }
+    // The filters stay editable while the export reads: what it prints is fixed now, so the rows
+    // and the cover of the PDF always come from the same choice.
+    const scope = this.exportScope();
     this.exporting.set(true);
     this.exportTruncated.set(false);
     this.exportError.set(null);
     this.service
       .fetchForExport(query)
       .pipe(
-        // Both files name every actor of the export, not only the ones of the page on screen.
+        // Every file names every actor of the export, not only the ones of the page on screen.
         switchMap(result => this.withNames(result)),
+        map(result => ({
+          ...result,
+          entries: this.matchingSearch(result.entries, scope.search, {
+            names: this.names(),
+            resolving: false,
+          }),
+        })),
         switchMap(result =>
           format === 'pdf'
-            ? this.service
-                .exportPdf(this.pdfRequest(result.entries))
-                .pipe(map(pdf => ({ ...result, pdf })))
-            : of({ ...result, pdf: null }),
+            ? this.service.exportPdf(this.pdfRequest(result.entries, scope, result.truncated)).pipe(
+                catchError((error: unknown) => throwError(() => new UsersAuditPdfFailure(error))),
+                map(pdf => ({ kind: 'pdf' as const, pdf, truncated: result.truncated })),
+              )
+            : of({ kind: 'file' as const, entries: result.entries, truncated: result.truncated }),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: result => {
-          if (result.pdf) {
+          if (result.kind === 'pdf') {
             this.exportService.saveBlob(result.pdf, `${this.fileName()}.pdf`);
           } else {
             this.save(result.entries, format);
@@ -620,25 +679,49 @@ export class UsersAuditPanelComponent {
     );
   }
 
-  /** Name of a downloaded file, without its extension: the history and the day. */
+  /**
+   * Name of a downloaded file, without its extension: the history, the day and the time, so two
+   * exports of the same day do not overwrite each other.
+   */
   private fileName(): string {
-    const today = new Date();
-    const day = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
-      .map(part => String(part).padStart(2, '0'))
-      .join('-');
-    return `auditoria-usuarios-accesos-${day}`;
+    const now = new Date();
+    const pad = (part: number): string => String(part).padStart(2, '0');
+    const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(pad).join('-');
+    return `auditoria-usuarios-accesos-${day}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+  }
+
+  /** The choice an export prints, read once when it starts. */
+  private exportScope(): UsersAuditExportScope {
+    return {
+      period: this.period(),
+      customFrom: this.customFrom(),
+      customTo: this.customTo(),
+      kinds: [...this.kinds()],
+      actorId: this.actorId(),
+      accountId: this.accountId(),
+      search: this.search(),
+    };
   }
 
   /**
    * What the Backoffice prints: the rows as the table words them (no spreadsheet escaping), the
    * period as its select says it, and the filters chosen, by their names.
    */
-  private pdfRequest(entries: UserAuditEntry[]): UsersAuditPdfRequest {
+  private pdfRequest(
+    entries: UserAuditEntry[],
+    scope: UsersAuditExportScope,
+    truncated: boolean,
+  ): UsersAuditPdfRequest {
     const naming = { names: this.names(), resolving: false };
+    const filters = this.filtersText(scope);
+    // A cut export says so on its cover too, not only on the screen that made it.
+    const cut = truncated
+      ? this.i18n.t('admin.backoffice.audit.users.export.pdfTruncated', { max: MAX_EXPORT_ROWS })
+      : '';
     return {
       language: this.i18n.lang(),
-      period: this.periodText(),
-      filters: this.filtersText(),
+      period: this.periodText(scope),
+      filters: [filters, cut].filter(part => part !== '').join('. '),
       rows: entries.map(entry =>
         toUserAuditRowTexts(
           this.i18n,
@@ -650,23 +733,28 @@ export class UsersAuditPanelComponent {
     };
   }
 
-  // The period as its select says it, or the two days of a custom range.
-  private periodText(): string {
-    if (this.period() === 'custom') {
-      return `${this.customFrom()} – ${this.customTo()}`;
+  // The period as its select says it, or the two moments of a custom range, as the table writes
+  // dates; an open side is "…".
+  private periodText(scope: UsersAuditExportScope): string {
+    if (scope.period === 'custom') {
+      const side = (value: string): string => (value ? this.format.dateTime(value) || value : '…');
+      return `${side(scope.customFrom)} – ${side(scope.customTo)}`;
     }
-    return this.periodOptions().find(option => option.value === this.period())?.label ?? '';
+    return this.periodOptions().find(option => option.value === scope.period)?.label ?? '';
   }
 
-  // The filters chosen, by their names: modules, responsible, account and search.
-  private filtersText(): string {
+  // The filters chosen, by their names: modules, responsible, account and search. A person who is
+  // no longer among the options is still named, from the names read, never dropped.
+  private filtersText(scope: UsersAuditExportScope): string {
     const label = (options: { value: string; label: string }[], value: string): string =>
-      value === '' ? '' : (options.find(option => option.value === value)?.label ?? '');
+      value === ''
+        ? ''
+        : (options.find(option => option.value === value)?.label ?? this.names().get(value) ?? '');
     const parts = [
-      ...this.kinds().map(kind => userAuditKindLabel(this.i18n, kind)),
-      label(this.actorOptions(), this.actorId()),
-      label(this.accountOptions(), this.accountId()),
-      this.search().trim(),
+      ...scope.kinds.map(kind => userAuditKindLabel(this.i18n, kind)),
+      label(this.actorOptions(), scope.actorId),
+      label(this.accountOptions(), scope.accountId),
+      scope.search.trim(),
     ];
     return parts.filter(part => part !== '').join(', ');
   }
@@ -737,4 +825,20 @@ export class UsersAuditPanelComponent {
   private findPerson(found: AuditPerson[] | undefined, id: string): AuditPerson | null {
     return id === '' ? null : (found?.find(person => person.id === id) ?? null);
   }
+}
+
+/** The filters an export prints, as they were when it started. */
+interface UsersAuditExportScope {
+  period: string;
+  customFrom: string;
+  customTo: string;
+  kinds: string[];
+  actorId: string;
+  accountId: string;
+  search: string;
+}
+
+/** A failure of the Backoffice printing the PDF, told apart from one of reading the history. */
+class UsersAuditPdfFailure {
+  constructor(readonly cause: unknown) {}
 }

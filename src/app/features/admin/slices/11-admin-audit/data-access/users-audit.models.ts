@@ -89,10 +89,6 @@ export interface UserAuditPage {
 }
 
 /**
- * Everything that defines one request. Dates keep the `datetime-local` format (local time); an
- * empty string means "no bound". `page` is zero-based, as users-service pages.
- */
-/**
  * What the Backoffice prints as the PDF of the users and access history
  * (`POST /backoffice/audit/users/export`): the rows of the table, already worded, with the period
  * and the filters they were chosen with.
@@ -115,6 +111,10 @@ export interface UsersAuditPdfRequest {
   }[];
 }
 
+/**
+ * Everything that defines one request. Dates keep the `datetime-local` format (local time); an
+ * empty string means "no bound". `page` is zero-based, as users-service pages.
+ */
 export interface UserAuditQuery {
   kinds: string[];
   from: string;
