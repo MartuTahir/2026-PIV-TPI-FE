@@ -2,9 +2,12 @@
   <!-- One spinner over the whole page until the data, the scene and the figures are all in. -->
   @if (fullScreen() && !podiumSettled()) {
     <div class="page-loading page-loading-cover" aria-busy="true">
-      <app-avatar-run-loader
-        [label]="loading() ? 'ranking.page.loading' : 'ranking.podium3d.loading'"
-      />
+      <!-- three.js comes with the loader: deferred, so the preloaded ranking route does not carry it. -->
+      @defer (on immediate) {
+        <app-avatar-run-loader
+          [label]="loading() ? 'ranking.page.loading' : 'ranking.podium3d.loading'"
+        />
+      }
     </div>
   }
   <ng-template #pageHeader>

@@ -194,7 +194,7 @@ describe('AiConsumptionService', () => {
       );
     });
 
-    it('allDomainDetailsResource_asksT07ForTheDomainsItRecords', () => {
+    it('allDomainDetailsResource_asksT07ForTheFourteenDomainsItRecords', () => {
       // GIVEN / WHEN
       start(() =>
         service.allDomainDetailsResource(() => ({
@@ -204,7 +204,7 @@ describe('AiConsumptionService', () => {
         })),
       );
 
-      // THEN: authoring and practical_grader calls would be left out of every total otherwise
+      // THEN: authoring, practical_grader and assistant calls would be left out of every total otherwise
       expect(detailRequests().map(request => request.request.url.split('/').at(-1))).toEqual([
         'tutor',
         'agent',
@@ -217,6 +217,7 @@ describe('AiConsumptionService', () => {
         'open_answer_grader',
         'practical_grader',
         'calibration_copilot',
+        'assistant',
         'platform',
         'unattributed',
       ]);

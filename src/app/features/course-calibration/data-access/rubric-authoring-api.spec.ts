@@ -11,7 +11,7 @@ import {
   bundleErrorsOf,
   RubricAuthoringService,
 } from './rubric-authoring-api';
-import { RubricBundle } from './rubric-authoring.models';
+import { AUTHORING_POLICY_MESSAGE_KEYS, RubricBundle } from './rubric-authoring.models';
 
 const dimensions = [{ key: 'claridad', name: 'Claridad', weight: 100, description: 'Explica.' }];
 const bundle: RubricBundle = { schema_version: 1, dimensions: [], golden_cases: [] };
@@ -196,5 +196,18 @@ describe('authoring problems', () => {
     );
     expect(blockedUntilOf(failure(429, { retry_after: 60 }), 1_000)).toBe(61_000);
     expect(blockedUntilOf(failure(429, {}), 0)).toBeNull();
+  });
+
+  it('reads the policy codes of the authoring AI, whatever their status', () => {
+    expect(authoringErrorCode(failure(409, { code: 'LLM_FUNCTION_OFF' }))).toBe('LLM_FUNCTION_OFF');
+    expect(authoringErrorCode(failure(503, { code: 'LLM_TEACHER_KEY_UNAVAILABLE' }))).toBe(
+      'LLM_TEACHER_KEY_UNAVAILABLE',
+    );
+    expect(AUTHORING_POLICY_MESSAGE_KEYS.LLM_FUNCTION_REQUIRES_TEACHER_KEY).toBe(
+      'courses.aiPolicy.teacher.authoring.requiresTeacherKey',
+    );
+    expect(AUTHORING_POLICY_MESSAGE_KEYS.LLM_FALLBACK_CAP_REACHED).toBe(
+      'courses.aiPolicy.teacher.authoring.fallbackCapReached',
+    );
   });
 });

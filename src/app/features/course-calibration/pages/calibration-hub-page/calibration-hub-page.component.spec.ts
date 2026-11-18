@@ -19,6 +19,8 @@ import {
   CalibrationState,
 } from '../../data-access/authoring-scope';
 import { pendingJobStorage, readPendingJob, savePendingJob } from '../../data-access/pending-job';
+import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { CourseCalibrationRunsService } from '../../data-access/course-calibration-api';
 import { BundleLoaderComponent } from '../../ui/bundle-loader/bundle-loader.component';
 import { CourseChallengesSectionComponent } from '../../ui/course-challenges-section/course-challenges-section.component';
 import { AuthoringStartModalComponent } from '../../ui/authoring-start-modal/authoring-start-modal.component';
@@ -46,6 +48,7 @@ interface ScopeOptions {
   canAuthor?: boolean;
   readOnly?: boolean;
   retire?: () => Observable<void>;
+  lastRunState?: string;
 }
 
 function fakeScope(options: ScopeOptions = {}): CalibrationScope {
@@ -120,6 +123,17 @@ describe('CalibrationHubPageComponent', () => {
         provideHttpClientTesting(),
         { provide: CALIBRATION_SCOPE, useValue: scope },
         { provide: ToastService, useValue: toast },
+        ...(options.lastRunState
+          ? [
+              {
+                provide: CourseCalibrationRunsService,
+                useValue: {
+                  historyResource: () =>
+                    fakeResource({ items: [{ id: 'r9', state: options.lastRunState }], total: 1 }),
+                },
+              },
+            ]
+          : []),
       ],
     }).overrideComponent(CalibrationHubPageComponent, {
       remove: { imports: [CourseAiHeaderComponent] },
@@ -158,6 +172,24 @@ describe('CalibrationHubPageComponent', () => {
     expect(host().querySelector('h2')?.textContent).toContain('Calibración');
     expect(host().querySelector('generic-badge')?.textContent).toContain('Activa');
     expect(host().querySelector('.current')?.textContent).toContain('Entrega TP1 · v2');
+  });
+
+  describe('last run next to the active calibration', () => {
+    const withLastRun = (state: string): void => {
+      create({ state: 'active', lastRunState: state });
+    };
+
+    it('says that a later run that did not pass does not replace the active one', () => {
+      withLastRun('FAILED');
+      expect(host().querySelector('.last-run')?.textContent).toContain('no aprobada');
+      expect(host().querySelector('.last-run-note')?.textContent).toContain('sigue vigente');
+    });
+
+    it('adds no note when the last run is the one that passed', () => {
+      withLastRun('PASSED');
+      expect(host().querySelector('.last-run')).not.toBeNull();
+      expect(host().querySelector('.last-run-note')).toBeNull();
+    });
   });
 
   it('says in red that there is no calibration', () => {

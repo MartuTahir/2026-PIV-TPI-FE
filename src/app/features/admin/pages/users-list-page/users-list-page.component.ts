@@ -337,7 +337,6 @@ export class UsersListPageComponent {
     const header = (column: string): string => this.i18n.t(`admin.usersList.columns.${column}`);
     return [
       { key: 'name', header: header('user') },
-      { key: 'email', header: header('email'), priority: 'secondary' },
       { key: 'role', header: header('role'), priority: 'secondary', width: '1%' },
       { key: 'status', header: header('status'), width: '1%' },
       { key: 'createdAt', header: header('createdAt'), priority: 'secondary', width: '1%' },

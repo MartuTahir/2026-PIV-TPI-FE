@@ -246,6 +246,17 @@ export class IngestionHistoryPanelComponent {
   readonly total = computed(() => this.lastPage()?.totalElements ?? 0);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
+  /** Why the list is empty: the filtered source by its name, or every source. */
+  readonly emptyDescription = computed(() => {
+    this.i18n.lang();
+    const team = this.sourceTeam();
+    return team === ''
+      ? this.i18n.t(`${MONITOR_KEY}.history.emptyDescription`)
+      : this.i18n.t(`${MONITOR_KEY}.history.emptySourceDescription`, {
+          source: sourceLabel(team, this.i18n),
+        });
+  });
+
   readonly sourceOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [

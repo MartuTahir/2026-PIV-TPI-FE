@@ -109,6 +109,60 @@ describe('mapGradingProfiles', () => {
     ]);
   });
 
+  it('maps the optional profile minimums when the Sandbox sends them', () => {
+    const wire: GradingProfilesWire = {
+      profiles: [
+        {
+          id: 'java21-spring',
+          display_name: 'Java 21 + Spring',
+          desktop_toolchain_image: null,
+          card_types: [],
+          limits: {
+            default_timeout_sec: 60,
+            max_timeout_sec: 120,
+            min_timeout_sec: 30,
+            timeout_options_sec: [30, 60, 120],
+            default_memory_mb: 512,
+            max_memory_mb: 1024,
+            min_memory_mb: 320,
+            memory_options_mb: [320, 512, 1024],
+          },
+        },
+      ],
+    };
+
+    const [profile] = mapGradingProfiles(wire);
+
+    expect(profile.limits.minTimeoutSec).toBe(30);
+    expect(profile.limits.minMemoryMb).toBe(320);
+  });
+
+  it('leaves the minimums undefined when an older Sandbox omits them', () => {
+    const wire: GradingProfilesWire = {
+      profiles: [
+        {
+          id: 'java21-junit',
+          display_name: 'Java 21 + JUnit 5',
+          desktop_toolchain_image: null,
+          card_types: [],
+          limits: {
+            default_timeout_sec: 60,
+            max_timeout_sec: 120,
+            timeout_options_sec: [30, 60, 120],
+            default_memory_mb: 512,
+            max_memory_mb: 1024,
+            memory_options_mb: [256, 512, 1024],
+          },
+        },
+      ],
+    };
+
+    const [profile] = mapGradingProfiles(wire);
+
+    expect(profile.limits.minTimeoutSec).toBeUndefined();
+    expect(profile.limits.minMemoryMb).toBeUndefined();
+  });
+
   it('handles empty profiles list', () => {
     const wire: GradingProfilesWire = {
       profiles: [],

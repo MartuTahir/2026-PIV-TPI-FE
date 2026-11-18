@@ -226,6 +226,30 @@ describe('CalibrationRunPageComponent corrections', () => {
     expect(navigate).toHaveBeenCalledTimes(1);
   });
 
+  it('starts the next correction from the derived run once the page follows it', () => {
+    api.acceptAllModelScores.mockReturnValue(of(DERIVED));
+    render();
+    page.acceptAll();
+    fixture.componentRef.setInput('runId', 'run-2');
+    fixture.detectChanges();
+    page.acceptAll();
+    expect(api.acceptAllModelScores).toHaveBeenLastCalledWith(
+      'c1',
+      'run-2',
+      false,
+      expect.any(String),
+    );
+  });
+
+  it('numbers the case in the confirmation as the card does (from 1, not from 0)', () => {
+    api.correctReferenceScores.mockReturnValueOnce(throwError(confirmation));
+    render();
+    page.correctCase('k2', { claridad: 20 });
+    fixture.detectChanges();
+    // The server says position 1 (the second case); the teacher sees "Caso 2".
+    expect(page.pendingDifferences()[0].number).toBe(2);
+  });
+
   it('accepts the model scores of one case and of all of them', () => {
     api.acceptCaseModelScores.mockReturnValue(
       of({ ...DERIVED, sin_referencia_humana_independiente: true }),

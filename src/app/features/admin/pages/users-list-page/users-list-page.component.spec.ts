@@ -147,7 +147,7 @@ describe('UsersListPageComponent', () => {
     expect(table?.querySelector('caption')?.textContent?.trim()).toBe('Usuarios');
     expect(
       Array.from(table?.querySelectorAll('thead th') ?? []).map(th => th.textContent?.trim()),
-    ).toEqual(['Usuario', 'Email', 'Rol', 'Estado', 'Alta', 'Acciones']);
+    ).toEqual(['Usuario', 'Rol', 'Estado', 'Alta', 'Acciones']);
   });
 
   it('renders one page of 10 rows out of 25 users', async () => {
@@ -350,11 +350,12 @@ describe('UsersListPageComponent', () => {
     });
   });
 
-  it('puts the email in its own cell, with the full address as a tooltip', async () => {
+  it('puts the email below the name in the user cell, with the full address as a tooltip', async () => {
     await load(buildUsers(25));
     const email = rows()[0].querySelector<HTMLElement>('.email');
     expect(email?.textContent?.trim()).toBe('user24@example.com');
     expect(email?.getAttribute('title')).toBe('user24@example.com');
+    expect(email?.closest('td')?.querySelector('.user-name')).not.toBeNull();
   });
 
   it('says which rows are on screen, left of the page numbers', async () => {

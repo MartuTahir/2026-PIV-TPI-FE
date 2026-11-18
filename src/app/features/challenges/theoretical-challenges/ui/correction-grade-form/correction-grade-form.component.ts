@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { GenericButton, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericButton, GenericIcon, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 
@@ -14,7 +14,7 @@ let nextFormId = 0;
  */
 @Component({
   selector: 'app-correction-grade-form',
-  imports: [GenericButton, GenericInput, GenericTextarea, TPipe],
+  imports: [GenericButton, GenericIcon, GenericInput, GenericTextarea, TPipe],
   templateUrl: './correction-grade-form.component.html',
   styleUrl: './correction-grade-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

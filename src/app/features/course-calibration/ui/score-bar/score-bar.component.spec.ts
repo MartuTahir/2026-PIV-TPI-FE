@@ -51,7 +51,7 @@ describe('ScoreBarComponent', () => {
   it('reports the dragged value and the typed one, within 0 to 100', () => {
     const changes = vi.fn();
     fixture.componentInstance.valueChange.subscribe(changes);
-    slider().valueChange.emit(40.4);
+    slider().value.set(40.4);
     exact().value.set('150');
     exact().value.set('abc');
     expect(changes.mock.calls).toEqual([[40], [100]]);

@@ -528,3 +528,13 @@ export function scoresComplete(
     );
   });
 }
+
+/**
+ * "Calibrar con mi key": the run is paid with a model of one of the teacher's own keys. The terms
+ * version in force goes with it, accepted by the teacher when they launch.
+ */
+export interface PersonalKeyFunding {
+  /** Model of one of the teacher's keys (`PERSONAL_KEY` of the calibration models). */
+  readonly personalDeploymentId: string;
+  readonly acceptTermsVersion: string;
+}

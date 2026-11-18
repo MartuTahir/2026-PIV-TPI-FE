@@ -236,7 +236,7 @@ describe('course-content.models', () => {
     it('labels each content type', () => {
       expect(es.t(contentTypeLabel('FILE'))).toBe('Archivo');
       expect(es.t(contentTypeLabel('LINK'))).toBe('Enlace');
-      expect(es.t(contentTypeLabel('VIDEO_EXTERNAL'))).toBe('Video externo');
+      expect(es.t(contentTypeLabel('VIDEO_EXTERNAL'))).toBe('Video');
       expect(es.t(contentTypeLabel('GITHUB_REPO'))).toBe('Repositorio de GitHub');
     });
 

@@ -216,5 +216,21 @@ export const AUTHORING_ERROR_CODES = [
   'LLM_RUBRIC_DUPLICATE_CONTENT',
   'LLM_RUBRIC_VERSION_UNCHANGED',
   'LLM_GOLDEN_SET_NAME_TAKEN',
+  // Per-function policy (ADR-032): the platform AI of the authoring is off or needs the teacher key.
+  'LLM_FUNCTION_OFF',
+  'LLM_FUNCTION_REQUIRES_TEACHER_KEY',
+  'LLM_TEACHER_KEY_UNAVAILABLE',
+  'LLM_FALLBACK_CAP_REACHED',
+  'LLM_FUNCTION_DEPENDENCY_UNAVAILABLE',
 ] as const;
 export type AuthoringErrorCode = (typeof AUTHORING_ERROR_CODES)[number];
+
+/** What to tell the teacher, and what to do, for each policy code of the authoring. */
+export const AUTHORING_POLICY_MESSAGE_KEYS: Readonly<Partial<Record<AuthoringErrorCode, string>>> =
+  {
+    LLM_FUNCTION_OFF: 'courses.aiPolicy.teacher.authoring.off',
+    LLM_FUNCTION_REQUIRES_TEACHER_KEY: 'courses.aiPolicy.teacher.authoring.requiresTeacherKey',
+    LLM_TEACHER_KEY_UNAVAILABLE: 'courses.aiPolicy.teacher.authoring.teacherKeyUnavailable',
+    LLM_FALLBACK_CAP_REACHED: 'courses.aiPolicy.teacher.authoring.fallbackCapReached',
+    LLM_FUNCTION_DEPENDENCY_UNAVAILABLE: 'courses.aiPolicy.teacher.authoring.dependencyUnavailable',
+  };

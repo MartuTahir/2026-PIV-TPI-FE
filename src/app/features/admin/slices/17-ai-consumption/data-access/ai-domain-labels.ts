@@ -3,9 +3,10 @@ import { AiDomain } from './ai-consumption.models';
 /**
  * Translation keys of the domains: the dictionaries use camelCase keys, the service snake_case
  * values. The names follow `admin.llm.functions.<code>.name` whenever the domain runs through a
- * model function (tutor, agent, moderation, evaluator, generator, authoring, both graders and
- * rag), so the same function is named the same way in every screen; the rest name a scope
- * (`personalizedChallenge`, `platform`) or the missing one (`unattributed`).
+ * model function (tutor, agent, moderation — the chat moderator —, evaluator, generator, authoring, both graders, rag
+ * and `assistant`, the domain of the code agent), so the same function is named the same way in
+ * every screen; the rest name a scope (`personalizedChallenge`, `platform`) or the missing one
+ * (`unattributed`).
  */
 const DOMAIN_KEYS: Readonly<Record<AiDomain, string>> = {
   tutor: 'tutor',
@@ -19,6 +20,7 @@ const DOMAIN_KEYS: Readonly<Record<AiDomain, string>> = {
   open_answer_grader: 'openAnswerGrader',
   practical_grader: 'practicalGrader',
   calibration_copilot: 'calibrationCopilot',
+  assistant: 'assistant',
   platform: 'platform',
   unattributed: 'unattributed',
 };

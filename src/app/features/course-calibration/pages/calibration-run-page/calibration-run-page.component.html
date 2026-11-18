@@ -178,7 +178,7 @@
             </p>
           }
 
-          @if (pending(); as confirmation) {
+          @if (pending()) {
             <generic-callout
               tone="warning"
               [live]="true"
@@ -186,13 +186,13 @@
             >
               <p>{{ 'calibrationFlow.run.cases.confirmBody' | t }}</p>
               <ul class="differences">
-                @for (difference of confirmation.differences; track $index) {
+                @for (difference of pendingDifferences(); track $index) {
                   <li>
                     {{
                       'calibrationFlow.run.cases.difference'
                         | t
                           : {
-                              n: difference.caseOrder ?? '—',
+                              n: difference.number ?? '—',
                               dimension: difference.dimension,
                               original: difference.original,
                               proposed: difference.proposed,

@@ -412,6 +412,11 @@ const isQuiet = (view: QuestionView): boolean =>
   `,
   styles: [
     `
+      :host {
+        display: block;
+        /* A long timeline and text: the title scrolls away instead of floating over them. */
+        --page-head-position: static;
+      }
       .detail-page {
         display: grid;
         gap: var(--space-4);

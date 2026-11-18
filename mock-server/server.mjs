@@ -218,6 +218,18 @@ app.get('/api/practical-challenge/public/assessment/environment', (req, res) => 
       windows: `irm 'https://preview.invalid/assessment/launch/install.ps1?lang=${lang}' | iex`,
       linux: `curl -fsSL 'https://preview.invalid/assessment/launch/install.sh?lang=${lang}' | bash`,
     },
+    open_commands: {
+      windows: `irm 'https://preview.invalid/assessment/launch/open.ps1?lang=${lang}' | iex`,
+      linux: `curl -fsSL 'https://preview.invalid/assessment/launch/open.sh?lang=${lang}' | bash`,
+    },
+    toolchains: {
+      java: { status: 'ready', image_ref: `ghcr.io/example/tpi-java@sha256:${'b'.repeat(64)}` },
+      node: { status: 'ready', image_ref: `ghcr.io/example/tpi-node@sha256:${'c'.repeat(64)}` },
+      csharp: {
+        status: 'not-configured',
+        missing_property: 'app.assessment.toolchains.csharp.image-ref',
+      },
+    },
   });
 });
 

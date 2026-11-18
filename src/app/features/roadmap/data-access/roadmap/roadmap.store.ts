@@ -299,6 +299,11 @@ export interface SaveFailureOptions {
  */
 export interface AddActivityOptions {
   silent?: boolean;
+  /**
+   * Calls `onOk` only once the roadmap reload has finished (or failed), so a following add at
+   * `'__end'` reads the refreshed list and computes the next `sort_order`. Off by default.
+   */
+  awaitReload?: boolean;
 }
 
 /** Identity of one progress read: the fields that make the store ask for it again. */
@@ -1305,6 +1310,23 @@ export class RoadmapStore {
           : undefined
         : undefined;
 
+    // With `awaitReload` the caller continues only after the list is fresh; otherwise it continues
+    // right away, as it always did.
+    const reloadThen = (done: () => void): void => {
+      if (!options.awaitReload) {
+        this.reload();
+        done();
+        return;
+      }
+      let called = false;
+      const once = (): void => {
+        if (called) return;
+        called = true;
+        done();
+      };
+      this.reload(once, once);
+    };
+
     // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
     // (no step-by-step moves) and the position is exactly the one the teacher picked.
     this.port
@@ -1390,15 +1412,17 @@ export class RoadmapStore {
       )
       .subscribe({
         next: ({ chained, created }) => {
-          this.reload();
-          if (chained && !options.silent) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
-          onOk(created);
+          reloadThen(() => {
+            if (chained && !options.silent) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
+            onOk(created);
+          });
         },
         error: err => {
           if (isContentLinkFailure(err)) {
-            this.reload();
-            this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
-            onOk();
+            reloadThen(() => {
+              this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
+              onOk();
+            });
             return;
           }
           this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));

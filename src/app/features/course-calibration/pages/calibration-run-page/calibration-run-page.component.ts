@@ -305,6 +305,21 @@ export class CalibrationRunPageComponent {
   /** A change above 20 points waits here for the teacher's explicit yes. */
   readonly pending = signal<{ differences: ScoreDifference[]; resend: () => void } | null>(null);
 
+  /**
+   * The differences to confirm, numbered as the teacher sees the cases on the cards (from 1). The
+   * server sends the case's position in the golden set, which starts at 0.
+   */
+  readonly pendingDifferences = computed(() => {
+    const numbers = new Map(this.cases().map(row => [row.item.order, row.number]));
+    return (this.pending()?.differences ?? []).map(difference => ({
+      ...difference,
+      number:
+        difference.caseOrder === null
+          ? null
+          : (numbers.get(difference.caseOrder) ?? difference.caseOrder + 1),
+    }));
+  });
+
   reloadCases(): void {
     this.goldenSet.reload();
     this.metrics.reload();
