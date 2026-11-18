@@ -723,6 +723,40 @@ describe('UsersAuditPanelComponent', () => {
     await TestBed.inject(ApplicationRef).whenStable();
   }
 
+  it('exportPdf_cellOver500_isShortenedForTheBackofficeAndKeptWholeInTheCsv', async () => {
+    // GIVEN an account whose name alone is 501 characters long
+    const longName = 'B'.repeat(501);
+    const longRow = {
+      ...ROLE_CHANGE_WIRE,
+      snapshot: { ...ROLE_CHANGE_WIRE.snapshot, first_names: longName },
+    };
+    await answer({ items: [longRow], total: 1 });
+
+    // WHEN it is printed as a PDF
+    await startPdf([longRow]);
+    const print = http.expectOne('/api/backoffice/audit/users/export');
+    print.flush(new Blob(['%PDF'], { type: 'application/pdf' }));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN: every cell fits the 500 characters of UsersAuditPdfRowDto, the long one ending in "…"
+    const body = print.request.body as { rows: Record<string, string>[] };
+    const cells = Object.values(body.rows[0]);
+    expect(cells.every(cell => cell.length <= 500)).toBe(true);
+    expect(body.rows[0]['subject'].length).toBe(500);
+    expect(body.rows[0]['subject'].endsWith('…')).toBe(true);
+
+    // AND the CSV of the same rows keeps the text whole
+    fixture.componentInstance.exportHistory('csv');
+    TestBed.tick();
+    answerDirectory();
+    http
+      .expectOne(candidate => candidate.params.get('size') === '100')
+      .flush({ items: [longRow], total: 1 });
+    await TestBed.inject(ApplicationRef).whenStable();
+    const [rows] = exportService.exportToCsv.mock.calls[0] as [{ subject: string }[]];
+    expect(rows[0].subject).toContain(longName);
+  });
+
   it('exportPdf_longSearch_keepsTheCoverWithinTheBackofficeLimitAndFiltersWithTheWholeSearch', async () => {
     // GIVEN a search longer than the 500 characters the Backoffice accepts for the filters
     const other = {

@@ -118,6 +118,17 @@ const PEOPLE_SEARCH_MIN_CHARS = 2;
 
 export const USERS_AUDIT_VIEW_KEY = 'tpi.adminAudit.users.viewMode';
 
+/** Longest period and filters text the Backoffice accepts for the PDF (UsersAuditPdfRequestDto). */
+const PDF_COVER_TEXT_MAX = 500;
+
+/** Longest text of one cell the Backoffice accepts for the PDF (UsersAuditPdfRowDto). */
+const PDF_CELL_TEXT_MAX = 500;
+
+/** A text within a length, ending in "…" when it had to be cut. */
+function shortened(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
+}
+
 /**
  * Users and access tab of the audit screen: the history users-service keeps of accounts, the
  * whitelist, access requests, staff invitations, service clients, Git links and settings
@@ -125,14 +136,6 @@ export const USERS_AUDIT_VIEW_KEY = 'tpi.adminAudit.users.viewMode';
  * tab pages on the server. The page that hosts it provides the name lookup, so both tabs share the
  * names already read.
  */
-/** Longest period and filters text the Backoffice accepts for the PDF (UsersAuditPdfRequestDto). */
-const PDF_COVER_TEXT_MAX = 500;
-
-/** A text within a length, ending in "…" when it had to be cut. */
-function shortened(text: string, max: number): string {
-  return text.length <= max ? text : `${text.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
-}
-
 @Component({
   selector: 'app-users-audit-panel',
   standalone: true,
@@ -743,14 +746,24 @@ export class UsersAuditPanelComponent {
       language: this.i18n.lang(),
       period: shortened(this.periodText(scope), PDF_COVER_TEXT_MAX),
       filters: [filters, cut].filter(part => part !== '').join('. '),
-      rows: entries.map(entry =>
-        toUserAuditRowTexts(
+      rows: entries.map(entry => {
+        const texts = toUserAuditRowTexts(
           this.i18n,
           entry,
           naming,
           this.format.dateTime(entry.changedAt) || MISSING_VALUE,
-        ),
-      ),
+        );
+        // Each cell within what the Backoffice accepts: one long list of changed fields must not
+        // refuse the whole PDF. Only the PDF is shortened; the CSV and the JSON keep every text.
+        return {
+          changedAt: shortened(texts.changedAt, PDF_CELL_TEXT_MAX),
+          actor: shortened(texts.actor, PDF_CELL_TEXT_MAX),
+          action: shortened(texts.action, PDF_CELL_TEXT_MAX),
+          kind: shortened(texts.kind, PDF_CELL_TEXT_MAX),
+          subject: shortened(texts.subject, PDF_CELL_TEXT_MAX),
+          changes: shortened(texts.changes, PDF_CELL_TEXT_MAX),
+        };
+      }),
     };
   }
 
