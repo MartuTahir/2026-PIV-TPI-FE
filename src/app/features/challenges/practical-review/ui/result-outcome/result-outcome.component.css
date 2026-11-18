@@ -112,6 +112,15 @@
   color: var(--accent-gold);
 }
 
+.metric-lives {
+  min-width: 7rem;
+}
+
+.metric-lives dd {
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
+}
+
 .metric-muted,
 .metric-pending {
   color: var(--tpi-text-secondary);

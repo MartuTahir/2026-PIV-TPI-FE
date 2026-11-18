@@ -5,8 +5,8 @@
         <h2 id="evidence-charts-title" [class.tpi-sr-only]="!showReviewSignals()">
           {{ 'evidencePanel.charts.title' | t }}
         </h2>
-        <div class="telemetry-context" [class.telemetry-context-compact]="!showReviewSignals()">
-          @if (showReviewSignals()) {
+        @if (showReviewSignals()) {
+          <div class="telemetry-context">
             <div class="telemetry-context-description">
               @if (state() !== 'denied' && showReviewSignals() && reviewSignals(); as signals) {
                 <generic-callout
@@ -54,21 +54,28 @@
                 }
               }
             </div>
+            @if (state() !== 'denied' && showRangeControls()) {
+              <div class="telemetry-context-range">
+                <ng-container [ngTemplateOutlet]="rangeContext" />
+              </div>
+            }
+          </div>
+        } @else if (state() !== 'denied' && showRangeControls()) {
+          <div class="telemetry-context-range telemetry-context-range-compact">
+            <ng-container [ngTemplateOutlet]="rangeContext" />
+          </div>
+        }
+        <ng-template #rangeContext>
+          <p class="telemetry-context-label">
+            {{ 'evidencePanel.charts.localRangeTitle' | t: { zone: localTimeZone() } }}
+          </p>
+          <p class="telemetry-range">{{ rangeLabel() }}</p>
+          @if (showReviewSignals()) {
+            <p class="telemetry-context-refresh">
+              {{ 'evidencePanel.charts.autoRefresh' | t }}
+            </p>
           }
-          @if (state() !== 'denied' && showRangeControls()) {
-            <div class="telemetry-context-range">
-              <p class="telemetry-context-label">
-                {{ 'evidencePanel.charts.localRangeTitle' | t: { zone: localTimeZone() } }}
-              </p>
-              <p class="telemetry-range">{{ rangeLabel() }}</p>
-              @if (showReviewSignals()) {
-                <p class="telemetry-context-refresh">
-                  {{ 'evidencePanel.charts.autoRefresh' | t }}
-                </p>
-              }
-            </div>
-          }
-        </div>
+        </ng-template>
       </header>
       <ng-template #rangeControls>
         @if (state() !== 'denied' && showRangeControls()) {

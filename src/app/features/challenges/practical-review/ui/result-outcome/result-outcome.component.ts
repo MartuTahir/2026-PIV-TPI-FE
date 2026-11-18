@@ -223,7 +223,9 @@ export class ResultOutcomeComponent {
 
   readonly coinsText = computed(() => {
     const coins = this.coins();
-    return coins === null || coins <= 0 ? null : `+${this.regional.number(coins, '1.0-0')}`;
+    if (coins === null || coins === 0) return null;
+    const formatted = this.regional.number(Math.abs(coins), '1.0-0');
+    return coins > 0 ? `+${formatted}` : `−${formatted}`;
   });
 
   /** The backend's final award: the result field, else the breakdown total. */
