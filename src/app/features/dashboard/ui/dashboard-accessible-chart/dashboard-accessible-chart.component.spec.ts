@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   GenericChart,
   GenericChartPoint,
+  GenericProgress,
   GenericTableColumn,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
@@ -190,6 +191,37 @@ describe('DashboardAccessibleChartComponent', () => {
         .componentInstance as GenericChart;
       expect(chart.type()).toBe('bar');
       expect(chart.height()).toBe(300);
+    });
+
+    it('passes the top of the scale to the kit chart, and none when it is not given', () => {
+      render({ max: 500 });
+      const chart = (): GenericChart =>
+        fixture.debugElement.query(By.directive(GenericChart)).componentInstance as GenericChart;
+      expect(chart().max()).toBe(500);
+
+      // Without it, the kit scales to the data as before: the input is shared by other charts
+      fixture.componentRef.setInput('max', undefined);
+      fixture.detectChanges();
+      expect(chart().max()).toBeUndefined();
+    });
+
+    it('scales the horizontal bars to the same top as the chart, else to the highest value', () => {
+      // GIVEN a scale that ends above the busiest point
+      render({ max: 500 });
+      findButton(l => l.includes('Horizontal')).click();
+      fixture.detectChanges();
+      const tops = (): (number | undefined)[] =>
+        fixture.debugElement
+          .queryAll(By.directive(GenericProgress))
+          .map(bar => (bar.componentInstance as GenericProgress).max());
+
+      // THEN every bar ends at that top, as the line does
+      expect(tops()).toEqual([500, 500, 500]);
+
+      // WHEN there is no top: the highest value, as before
+      fixture.componentRef.setInput('max', undefined);
+      fixture.detectChanges();
+      expect(tops()).toEqual([450, 450, 450]);
     });
 
     it('lets the kit keep its aspect ratio when no height is given', () => {

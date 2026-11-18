@@ -679,7 +679,8 @@ export function weeklyChartName(
     const day = week.partial
       ? i18n.t(`${KEY}.weekly.chartPartial`, { date: week.label })
       : week.label;
-    return [`${day} ${week.activeStudents}`];
+    // The same words as the points of the chart («6 alumnos»), not a bare number.
+    return [`${day}: ${weeklyStudentsText(week.activeStudents, i18n)}`];
   });
   return points.length > 0 ? `${caption}: ${points.join(', ')}` : caption;
 }

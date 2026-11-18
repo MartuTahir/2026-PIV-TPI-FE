@@ -54,7 +54,7 @@
                 class="horizontal-bar-progress"
                 size="md"
                 [value]="point.value"
-                [max]="scaleMax()"
+                [max]="max() ?? scaleMax()"
                 [ariaLabel]="point.label + ': ' + formattedValue()(point.value)"
               />
             </div>

@@ -701,7 +701,7 @@ describe('weekly participation', () => {
     ]);
     // Announced and captioned with the year, and the partial week in words.
     expect(weeklyChartName(rows, 'Alumnos activos por semana', i18n)).toBe(
-      'Alumnos activos por semana: 02/11/2026 5, 09/11/2026 (parcial) 3',
+      'Alumnos activos por semana: 02/11/2026: 5 alumnos, 09/11/2026 (parcial): 3 alumnos',
     );
     expect(weeklyChartCaption(rows, 'Alumnos activos por semana', i18n)).toBe(
       'Alumnos activos por semana \u00B7 02/11/2026 \u2013 09/11/2026 (parcial)',
