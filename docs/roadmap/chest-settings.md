@@ -18,7 +18,7 @@ The API uses snake_case through the shared case-conversion interceptor:
 | `expirationMinutes` | `expiration_minutes` | `0`                    |
 | `showCountdown`     | `show_countdown`     | `true` when omitted    |
 
-Deploy the matching Roadmap backend and its additive V111 migration before enabling this frontend. The UI preserves the configured `jitterPercent`; individual waits still vary according to the server's existing calculation.
+Deploy the matching Roadmap backend and its additive V112 migration before enabling this frontend. The UI preserves the configured `jitterPercent`; individual waits still vary according to the server's existing calculation.
 
 ## Student presentation
 
