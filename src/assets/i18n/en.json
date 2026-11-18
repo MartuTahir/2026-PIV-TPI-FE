@@ -6844,7 +6844,7 @@
     },
     "assistantKey": {
       "title": "My AI key",
-      "intro": "You can use your own OpenAI or Gemini key in the IDE assistant when the course enables it for practice. The key is write-only: it is never shown again.",
+      "intro": "Connect the provider you want to use in the IDE assistant. Your access details are stored encrypted and are never shown again.",
       "loading": "Loading your AI key",
       "retry": "Retry",
       "loadError": "We could not load your AI key.",
@@ -6888,7 +6888,8 @@
           "cancel": "Cancel",
           "newCode": "Get a new code",
           "retry": "Try again",
-          "dismiss": "Got it"
+          "dismiss": "Got it",
+          "disconnect": "Disconnect"
         },
         "steps": {
           "title": "Follow these steps",
@@ -6920,6 +6921,11 @@
             "unknown": "A ChatGPT connection is already in progress. Wait a few minutes and try again."
           },
           "generic": "We could not connect your ChatGPT account. Try again."
+        },
+        "stepper": {
+          "consent": "Accept",
+          "authorize": "Authorize",
+          "done": "Done"
         }
       },
       "form": {
@@ -6939,7 +6945,8 @@
         "save": "Save key",
         "rotate": "Replace key",
         "delete": "Delete",
-        "makePrimary": "Make primary"
+        "makePrimary": "Make primary",
+        "cancel": "Cancel"
       },
       "deleteConfirm": {
         "title": "Delete the key",
@@ -7041,6 +7048,44 @@
           "failing": "{{ provider }}: your key failed the last time it was used.",
           "quota_cooldown": "{{ provider }}: your key is out of quota right now; it will be tried again later."
         }
+      },
+      "providers": {
+        "title": "AI providers"
+      },
+      "filter": {
+        "label": "Filter by status",
+        "all": "All",
+        "connected": "Connected",
+        "idle": "Not connected"
+      },
+      "count": "{{ connected }} of {{ total }} connected",
+      "view": {
+        "label": "View",
+        "cards": "Cards",
+        "list": "List"
+      },
+      "provider": {
+        "method": {
+          "account": "Sign in",
+          "key": "API key"
+        },
+        "status": {
+          "connected": "Connected",
+          "idle": "Not connected"
+        },
+        "connect": "Connect",
+        "manage": "Manage",
+        "connectAria": "Connect {{ provider }}",
+        "manageAria": "Manage {{ provider }}"
+      },
+      "empty": {
+        "title": "No providers match this filter",
+        "text": "Try another filter to see your providers.",
+        "clear": "Clear filters"
+      },
+      "drawer": {
+        "close": "Close",
+        "stored": "Saved key: {{ mask }}"
       }
     }
   },

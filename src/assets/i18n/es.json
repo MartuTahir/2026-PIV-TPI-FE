@@ -6844,7 +6844,7 @@
     },
     "assistantKey": {
       "title": "Mi key de IA",
-      "intro": "Podés usar tu propia key de OpenAI o Gemini en el asistente del IDE, cuando el curso lo habilite para las prácticas. La key solo se escribe: nunca se vuelve a mostrar.",
+      "intro": "Conectá el proveedor que quieras usar en el asistente del IDE. Tus datos de acceso se guardan cifrados y nunca se vuelven a mostrar.",
       "loading": "Cargando tu key de IA",
       "retry": "Reintentar",
       "loadError": "No pudimos cargar tu key de IA.",
@@ -6888,7 +6888,8 @@
           "cancel": "Cancelar",
           "newCode": "Generar otro código",
           "retry": "Reintentar",
-          "dismiss": "Entendido"
+          "dismiss": "Entendido",
+          "disconnect": "Desconectar"
         },
         "steps": {
           "title": "Seguí estos pasos",
@@ -6920,6 +6921,11 @@
             "unknown": "Ya hay una conexión con ChatGPT en curso. Esperá unos minutos y volvé a intentar."
           },
           "generic": "No pudimos conectar tu cuenta de ChatGPT. Probá de nuevo."
+        },
+        "stepper": {
+          "consent": "Aceptar",
+          "authorize": "Autorizar",
+          "done": "Listo"
         }
       },
       "form": {
@@ -6939,7 +6945,8 @@
         "save": "Guardar key",
         "rotate": "Reemplazar key",
         "delete": "Eliminar",
-        "makePrimary": "Hacer principal"
+        "makePrimary": "Hacer principal",
+        "cancel": "Cancelar"
       },
       "deleteConfirm": {
         "title": "Eliminar la key",
@@ -7041,6 +7048,44 @@
           "failing": "{{ provider }}: tu key falló la última vez que se usó.",
           "quota_cooldown": "{{ provider }}: tu key está sin cuota ahora; se vuelve a probar más tarde."
         }
+      },
+      "providers": {
+        "title": "Proveedores de IA"
+      },
+      "filter": {
+        "label": "Filtrar por estado",
+        "all": "Todos",
+        "connected": "Conectados",
+        "idle": "Sin conectar"
+      },
+      "count": "{{ connected }} de {{ total }} conectados",
+      "view": {
+        "label": "Vista",
+        "cards": "Tarjetas",
+        "list": "Lista"
+      },
+      "provider": {
+        "method": {
+          "account": "Iniciar sesión",
+          "key": "Key de API"
+        },
+        "status": {
+          "connected": "Conectado",
+          "idle": "Sin conectar"
+        },
+        "connect": "Conectar",
+        "manage": "Administrar",
+        "connectAria": "Conectar {{ provider }}",
+        "manageAria": "Administrar {{ provider }}"
+      },
+      "empty": {
+        "title": "No hay proveedores en este filtro",
+        "text": "Probá con otro filtro para ver tus proveedores.",
+        "clear": "Limpiar filtros"
+      },
+      "drawer": {
+        "close": "Cerrar",
+        "stored": "Key guardada: {{ mask }}"
       }
     }
   },
