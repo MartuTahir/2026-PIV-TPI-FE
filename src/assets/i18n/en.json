@@ -40207,6 +40207,7 @@
       },
       "lastRun": "Last calibration:",
       "lastRunSee": "See the follow-up",
+      "lastRunKeepsActive": "The active calibration is still in effect: this run came later and does not replace it.",
       "lastRunState": {
         "QUEUED": "queued",
         "RUNNING": "running",

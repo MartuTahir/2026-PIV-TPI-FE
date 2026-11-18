@@ -84,6 +84,14 @@
             {{ 'calibrationFlow.hub.lastRunSee' | t }}
           </a>
         </p>
+        @if (
+          state() === 'active' &&
+          run.state !== 'PASSED' &&
+          run.state !== 'RUNNING' &&
+          run.state !== 'QUEUED'
+        ) {
+          <p class="muted last-run-note">{{ 'calibrationFlow.hub.lastRunKeepsActive' | t }}</p>
+        }
       }
     }
     <app-bundle-loader

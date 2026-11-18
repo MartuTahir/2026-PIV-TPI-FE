@@ -40206,6 +40206,7 @@
       },
       "lastRun": "Última calibração:",
       "lastRunSee": "Ver o acompanhamento",
+      "lastRunKeepsActive": "A calibração ativa continua em vigor: esta execução é posterior e não a substitui.",
       "lastRunState": {
         "QUEUED": "na fila",
         "RUNNING": "em andamento",
