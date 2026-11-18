@@ -973,7 +973,7 @@ describe('ResultOutcomeComponent', () => {
     sub.unsubscribe();
   });
 
-  it('renders global edit callout under Criterios header, opens collapsed Criterios and all editable rows on click, and hides while editing', () => {
+  it('shows global edit callout only when Criterios panel is open and not editing, preserves header button focus on toggle, and restores banner on cancel', () => {
     const fixture = render({
       teacherPreview: true,
       editableFeedbackIds: ['c1'],
@@ -982,29 +982,61 @@ describe('ResultOutcomeComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
       .componentInstance as ResultBreakdownComponent;
+    const headerToggle = host.querySelector<HTMLButtonElement>(
+      'button.section-toggle[aria-controls="outcome-criteria-panel"]',
+    );
+    expect(headerToggle).not.toBeNull();
 
-    // Collapse Criterios first
+    // Collapse Criterios first (even with a selected criterion): banner must be absent
     component.criteriaOpen.set(false);
+    component.selectedCriterionId.set('STYLE');
+    fixture.detectChanges();
+    expect(host.querySelector('.criteria-edit-banner')).toBeNull();
+
+    // Open Criterios via the real header button while focused: banner appears and focus stays on toggle
+    headerToggle?.focus();
+    headerToggle?.click();
     fixture.detectChanges();
 
+    expect(component.criteriaOpen()).toBe(true);
+    expect(document.activeElement).toBe(headerToggle);
     const banner = host.querySelector('.criteria-edit-banner');
     expect(banner).not.toBeNull();
     expect(banner?.textContent).toContain(
       'Podés editar puntajes y explicaciones antes de publicar.',
     );
 
-    const editBtn = banner?.querySelector('generic-button') as HTMLElement | null;
+    // Opening a single row keeps the banner visible while not in editing session
+    child.toggle('CORRECTNESS');
+    fixture.detectChanges();
+    expect(component.selectedCriterionId()).toBe('CORRECTNESS');
+    expect(host.querySelector('.criteria-edit-banner')).not.toBeNull();
+
+    // Clicking Editar opens all editable rows, hides the entry banner, and shows only the editing callout
+    const editBtn = banner?.querySelector('generic-button button') as HTMLButtonElement | null;
+    expect(editBtn).not.toBeNull();
     editBtn?.click();
     fixture.detectChanges();
 
     expect(component.criteriaOpen()).toBe(true);
     expect(child.isEditingSession()).toBe(true);
     expect(host.querySelector('.criteria-edit-banner')).toBeNull();
+    const editingCallouts = host.querySelectorAll('app-result-breakdown generic-callout');
+    expect(editingCallouts).toHaveLength(1);
+    expect(editingCallouts[0]?.textContent).toContain('Estás editando las notas.');
 
-    // Closing session restores the banner
+    // Canceling editing restores the entry banner because Criterios is still open
     child.cancelEditingSession();
     fixture.detectChanges();
     expect(child.isEditingSession()).toBe(false);
     expect(host.querySelector('.criteria-edit-banner')).not.toBeNull();
+
+    // Closing Criterios via header button hides the banner again without moving focus
+    headerToggle?.focus();
+    headerToggle?.click();
+    fixture.detectChanges();
+    expect(component.criteriaOpen()).toBe(false);
+    expect(document.activeElement).toBe(headerToggle);
+    expect(host.querySelector('.criteria-edit-banner')).toBeNull();
   });
 });

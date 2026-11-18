@@ -93,7 +93,7 @@
           />
         </div>
       </div>
-      @if (canStartGlobalEdit() && !editingSessionOpen()) {
+      @if (criteriaOpen() && canStartGlobalEdit() && !editingSessionOpen()) {
         <div class="criteria-edit-banner">
           <generic-callout
             tone="info"
