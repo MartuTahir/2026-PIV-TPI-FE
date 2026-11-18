@@ -902,6 +902,7 @@ describe('ChallengeIntroPageComponent', () => {
         sectionId: 'unit-1',
         livesPolicy: 'STANDARD',
         itemsAllowed: true,
+        silentRefusal: true,
       });
       expect(entering).toBeTypeOf('function');
       expect(introStatement).toBe(INTRO.description);

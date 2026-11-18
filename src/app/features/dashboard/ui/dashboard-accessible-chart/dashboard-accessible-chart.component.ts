@@ -123,6 +123,13 @@ export class DashboardAccessibleChartComponent {
   readonly valueAxis = input(false, { transform: booleanAttribute });
 
   /**
+   * Fixed top of the scale of a bar or a line, as in the kit chart. With a value axis, a top the
+   * ticks divide into whole numbers keeps every tick a whole count. Without it the scale ends at
+   * the largest value.
+   */
+  readonly max = input<number | undefined>(undefined);
+
+  /**
    * How the labels under the points of a bar or a line are laid out, as in the kit chart: `auto`
    * drops some when they do not fit, `all` keeps every one and `rotate` keeps every one tilted.
    */

@@ -32,6 +32,12 @@ export interface ChallengeAuthoringContext {
   /** Programming language chosen when the challenge was created; absent means the default (Java). */
   readonly language?: string;
   /**
+   * Initial instruction for the practical authoring copilot when the flow already knows what the
+   * challenge is about, e.g. the guided recovery flow. It only prefills the panel; the professor
+   * still starts the generation and reviews the proposal.
+   */
+  readonly copilotInstruction?: string;
+  /**
    * The course page that opened the editor waits for it on a step of its own: `content` is the
    * «Contenido» step of the page that adds a challenge to a section. The way back names it.
    */
@@ -46,6 +52,9 @@ const LANGUAGE_PATTERN = /^[A-Z][A-Z0-9_]{0,31}$/;
 
 /** Plain identifier: roadmap ids are opaque, so only their character set is checked. */
 const ID_PATTERN = /^[\w-]{1,64}$/;
+
+/** Largest copilot instruction that travels in the URL; the panel trims what it receives. */
+const COPILOT_INSTRUCTION_MAX = 1_000;
 
 function readUuid(params: Pick<ParamMap, 'get'>, name: string): string | undefined {
   const value = params.get(name)?.trim() ?? '';
@@ -74,6 +83,7 @@ export function readChallengeAuthoringContext(
   const language = params.get('language')?.trim().toUpperCase() ?? '';
   const usesAi = params.get('usesAi')?.trim();
   const publishVisible = params.get('publishVisible')?.trim();
+  const copilotInstruction = params.get('copilotInstruction')?.trim() ?? '';
   const returnTo = params.get('returnTo')?.trim();
   let returnUrl = safeReturnUrl(params.get('returnUrl'));
   if (returnUrl) {
@@ -97,6 +107,9 @@ export function readChallengeAuthoringContext(
       ? { publishVisible: publishVisible === 'true' }
       : {}),
     ...(LANGUAGE_PATTERN.test(language) ? { language } : {}),
+    ...(copilotInstruction.length > 0 && copilotInstruction.length <= COPILOT_INSTRUCTION_MAX
+      ? { copilotInstruction }
+      : {}),
     // Only with a way back: the step it names is on the return page.
     ...(returnTo === 'content' && returnUrl ? { returnTo } : {}),
   };

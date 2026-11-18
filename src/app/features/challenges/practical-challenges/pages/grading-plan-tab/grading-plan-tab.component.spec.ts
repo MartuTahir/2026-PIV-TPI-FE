@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -15,6 +15,13 @@ import {
   GradingPlanState,
   PlanPromptEntry,
 } from '../../data-access/grading-plan.models';
+import {
+  fakeHttpResource,
+  fakeResource,
+} from '../../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { LlmProvidersService } from '../../../../admin/slices/09-llm-providers/data-access/llm-providers.service';
+import { PracticalGraderModelsService } from '../../../../admin/slices/10-llm-models/data-access/practical-grader-models.service';
+import { FunctionModelsService } from '../../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { GradingPlanService, GradingPlanWriteError } from '../../data-access/grading-plan.service';
 import { GradingPlanTemplatesService } from '../../data-access/grading-plan-templates.service';
 import {
@@ -166,6 +173,21 @@ describe('GradingPlanTabComponent', () => {
     };
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: FunctionModelsService,
+          useValue: { personalKeysResource: () => fakeResource([]) },
+        },
+        {
+          provide: LlmProvidersService,
+          useValue: {
+            cardsResource: () => fakeResource([]),
+            protocolsResource: () => fakeResource([]),
+          },
+        },
+        {
+          provide: PracticalGraderModelsService,
+          useValue: { courseResource: () => fakeHttpResource([]) },
+        },
         { provide: GradingPlanService, useValue: service },
         { provide: GradingPlanTemplatesService, useValue: { list: () => resource([]) } },
         provideFakeLanguageCatalog(),
@@ -1608,6 +1630,51 @@ describe('GradingPlanTabComponent', () => {
       expect(text).toContain('89,84 % de la nota');
       expect(text).toContain('10,16 % de la nota');
       expect(text).not.toContain('89.84');
+    });
+  });
+
+  describe('the key that grades the AI criteria', () => {
+    const addAiCriterion = (editable: boolean): void => {
+      permissions.can.mockReturnValue(true);
+      render();
+      fixture.componentRef.setInput('courseId', 'course-1');
+      fixture.componentRef.setInput('courseEditable', editable);
+      tab().addAi({ label: 'Clarity', description: 'Is the code easy to follow' });
+      fixture.detectChanges();
+    };
+    const chip = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-grading-key-chip');
+
+    it('shows which key will grade and offers the action to a professor who can edit', () => {
+      addAiCriterion(true);
+
+      expect(chip()?.textContent).toContain('Corrige: la key de la organización');
+      expect(chip()?.querySelector('generic-button button')?.textContent).toContain('Usar mi key');
+      // It is the first AI criterion of the course: the inline callout offers the same action.
+      expect(tab().keyCalloutOpen()).toBe(true);
+    });
+
+    it('hides the action for a read-only professor', () => {
+      addAiCriterion(false);
+
+      expect(chip()?.textContent).toContain('Corrige: la key de la organización');
+      expect(chip()?.querySelector('generic-button')).toBeNull();
+      expect(tab().keyCalloutOpen()).toBe(false);
+    });
+
+    it('keeps the unsaved rubric when the drawer closes', () => {
+      addAiCriterion(true);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+      const before = tab().draft()?.items.length;
+
+      tab().keyDrawerOpen.set(true);
+      fixture.detectChanges();
+      tab().keyDrawerOpen.set(false);
+      fixture.detectChanges();
+
+      expect(tab().draft()?.items.length).toBe(before);
+      expect(tab().isDirty()).toBe(true);
+      expect(navigate).not.toHaveBeenCalled();
     });
   });
 });
