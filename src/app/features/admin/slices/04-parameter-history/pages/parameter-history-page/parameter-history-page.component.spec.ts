@@ -92,9 +92,13 @@ describe('ParameterHistoryPageComponent', () => {
         {
           provide: ParametersService,
           useValue: {
-            parametersResource: () => ({
+            parametersResource: (): {
+              hasValue: () => boolean;
+              value: () => GlobalParameter[] | undefined;
+            } => ({
               hasValue: (): boolean => state.catalog !== undefined,
-              value: () => state.catalog,
+              value: (): GlobalParameter[] | undefined =>
+                state.catalog as GlobalParameter[] | undefined,
             }),
           },
         },
