@@ -43500,6 +43500,8 @@
     "subtitle": "Added to “{{ section }}”. Fields marked * are required.",
     "basics": {
       "title": "What challenge will you create?",
+      "heading": "Challenge details",
+      "requiredLegend": "Fields marked * are required.",
       "useExisting": "Use an existing one",
       "required": "required",
       "optional": "optional",

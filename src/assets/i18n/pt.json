@@ -43502,6 +43502,8 @@
     "subtitle": "Será adicionado a «{{ section }}». Os campos com * são obrigatórios.",
     "basics": {
       "title": "Que desafio você vai criar?",
+      "heading": "Dados do desafio",
+      "requiredLegend": "Os campos com * são obrigatórios.",
       "useExisting": "Usar um existente",
       "required": "obrigatório",
       "optional": "opcional",
