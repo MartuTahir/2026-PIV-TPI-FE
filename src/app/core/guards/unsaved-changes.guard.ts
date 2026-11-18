@@ -46,6 +46,11 @@ export const unsavedChangesGuard: CanDeactivateFn<LeaveConfirmable> = (
   if (!nextState) {
     return true;
   }
+  // A routed page that has nothing to confirm (no `canLeave`) never holds the navigation back:
+  // calling a missing method would throw and cancel the navigation.
+  if (typeof component?.canLeave !== 'function') {
+    return true;
+  }
   const currentNav = inject(Router).currentNavigation();
   const byHistory = currentNav?.trigger === 'popstate';
   const extras = currentNav?.extras;
