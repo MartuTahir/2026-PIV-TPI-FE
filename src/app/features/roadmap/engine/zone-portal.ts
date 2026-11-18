@@ -379,6 +379,66 @@ export function buildPortal(state: PortalState, biome: Biome = 'meadow'): ZonePo
   return { group, core, update, dispose: () => disposePortalGroup(group) };
 }
 
+/** Canvas text lines and the font size selected to fit their measured widths. */
+export interface PortalLabelTextLayout {
+  readonly lines: readonly string[];
+  readonly fontSize: number;
+}
+
+const PORTAL_LABEL_MAX_TEXT_WIDTH = 460;
+const PORTAL_LABEL_MIN_FONT_SIZE = 22;
+
+/** Wrap a portal name at measured canvas width, splitting a long word only when needed. */
+function wrapPortalLabelText(
+  text: string,
+  fontSize: number,
+  measureText: (text: string, fontSize: number) => number,
+): string[] {
+  const lines: string[] = [];
+  let line = '';
+
+  for (const word of text.trim().split(/\s+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (measureText(candidate, fontSize) <= PORTAL_LABEL_MAX_TEXT_WIDTH) {
+      line = candidate;
+      continue;
+    }
+
+    if (line) lines.push(line);
+    let fragment = '';
+    for (const character of Array.from(word)) {
+      const next = `${fragment}${character}`;
+      if (fragment && measureText(next, fontSize) > PORTAL_LABEL_MAX_TEXT_WIDTH) {
+        lines.push(fragment);
+        fragment = character;
+      } else {
+        fragment = next;
+      }
+    }
+    line = fragment;
+  }
+
+  if (line) lines.push(line);
+  return lines.length ? lines : [''];
+}
+
+/** Choose the largest readable font that keeps ordinary names to two lines when possible. */
+export function fitPortalLabelText(
+  text: string,
+  measureText: (text: string, fontSize: number) => number,
+): PortalLabelTextLayout {
+  const normalized = text.trim().replace(/\s+/g, ' ');
+  let fontSize = 48;
+  let lines = wrapPortalLabelText(normalized, fontSize, measureText);
+
+  while (lines.length > 2 && fontSize > PORTAL_LABEL_MIN_FONT_SIZE) {
+    fontSize -= 2;
+    lines = wrapPortalLabelText(normalized, fontSize, measureText);
+  }
+
+  return { lines, fontSize };
+}
+
 /**
  * A name tag floating over a portal, always facing the camera.
  * @param text the zone's name
@@ -391,26 +451,16 @@ export function portalLabel(text: string, state: PortalState = 'open'): THREE.Sp
   if (ctx) {
     const colors = PORTAL_LABEL_COLORS[state];
     const isBackPortal = /^↩\s*/.test(text);
-    const name = text.replace(/^↩\s*/, '');
-    const words = name.trim().split(/\s+/);
-    let title = name;
-    let subtitle = '';
-    if (words.length > 2 && name.length > 24) {
-      const target = name.length * 0.45;
-      let splitAt = 1;
-      let distance = Number.POSITIVE_INFINITY;
-      for (let index = 1; index < words.length; index++) {
-        const length = words.slice(0, index).join(' ').length;
-        const candidateDistance = Math.abs(length - target);
-        if (candidateDistance < distance) {
-          splitAt = index;
-          distance = candidateDistance;
-        }
-      }
-      title = words.slice(0, splitAt).join(' ');
-      subtitle = words.slice(splitAt).join(' ');
-    }
-    if (isBackPortal) title = `↩ ${title}`;
+    const name = text.replace(/^↩\s*/, '').trim().replace(/\s+/g, ' ');
+    const fullLabel = isBackPortal ? `↩ ${name}` : name;
+    const layout = fitPortalLabelText(fullLabel, (value, fontSize) => {
+      ctx.font = `bold ${fontSize}px sans-serif`;
+      return ctx.measureText(value).width;
+    });
+    const lineHeight = Math.ceil(layout.fontSize * 1.2);
+    const textBlockHeight = layout.lines.length * lineHeight;
+    const decorationY = Math.max(158, Math.ceil(16 + textBlockHeight + 30));
+    canvas.height = Math.max(192, decorationY + 34);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -418,24 +468,13 @@ export function portalLabel(text: string, state: PortalState = 'open'): THREE.Sp
     ctx.shadowColor = 'rgba(5, 7, 18, 0.95)';
     ctx.shadowBlur = 12;
     ctx.shadowOffsetY = 2;
-    let titleSize = 48;
-    ctx.font = `bold ${titleSize}px sans-serif`;
-    while (titleSize > 28 && ctx.measureText(title).width > 460) {
-      titleSize -= 2;
-      ctx.font = `bold ${titleSize}px sans-serif`;
-    }
-    ctx.fillText(title, 256, subtitle ? 54 : 72);
-
-    if (subtitle) {
-      let subtitleSize = 34;
-      ctx.fillStyle = '#eee4fa';
-      ctx.font = `500 ${subtitleSize}px sans-serif`;
-      while (subtitleSize > 22 && ctx.measureText(subtitle).width > 460) {
-        subtitleSize -= 2;
-        ctx.font = `500 ${subtitleSize}px sans-serif`;
-      }
-      ctx.fillText(subtitle, 256, 108);
-    }
+    const textAreaBottom = decorationY - 24;
+    const firstLineY = (textAreaBottom - textBlockHeight) / 2 + lineHeight / 2;
+    layout.lines.forEach((line, index) => {
+      ctx.font = `${index === 0 ? 'bold' : '500'} ${layout.fontSize}px sans-serif`;
+      ctx.fillStyle = index === 0 ? '#fff' : '#eee4fa';
+      ctx.fillText(line, 256, firstLineY + index * lineHeight, PORTAL_LABEL_MAX_TEXT_WIDTH);
+    });
 
     ctx.shadowOffsetY = 0;
     ctx.shadowBlur = 9;
@@ -449,12 +488,12 @@ export function portalLabel(text: string, state: PortalState = 'open'): THREE.Sp
     ctx.strokeStyle = line;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(70, 158);
-    ctx.lineTo(442, 158);
+    ctx.moveTo(70, decorationY);
+    ctx.lineTo(442, decorationY);
     ctx.stroke();
 
     ctx.save();
-    ctx.translate(256, 158);
+    ctx.translate(256, decorationY);
     ctx.rotate(Math.PI / 4);
     ctx.fillStyle = colors.highlight;
     ctx.shadowBlur = 14;
@@ -472,6 +511,8 @@ export function portalLabel(text: string, state: PortalState = 'open'): THREE.Sp
     }),
   );
   sprite.name = 'zone-portal-label';
-  sprite.scale.set(2.4, 0.9, 1);
+  sprite.scale.set(2.4, (2.4 * canvas.height) / canvas.width, 1);
+  sprite.userData['labelVisibleBottomInsetRatio'] =
+    (canvas.height - 16 - canvas.height / 2) / canvas.height;
   return sprite;
 }

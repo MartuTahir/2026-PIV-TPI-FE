@@ -5433,7 +5433,10 @@ export class World3dService {
     if (onePixelWorld === 0) return;
 
     const worldScale = portal.group.getWorldScale(new THREE.Vector3()).y;
-    const visibleBottomInset = ((176 - 96) / 192) * portal.label.scale.y * worldScale;
+    const labelInsetRatio: unknown = portal.label.userData['labelVisibleBottomInsetRatio'];
+    const visibleBottomInsetRatio =
+      typeof labelInsetRatio === 'number' ? labelInsetRatio : (176 - 96) / 192;
+    const visibleBottomInset = visibleBottomInsetRatio * portal.label.scale.y * worldScale;
     const centerOffsetPixels = visibleBottomInset / onePixelWorld + 18;
     const targetWorld = new THREE.Vector3(
       portalTopNdc.x,
