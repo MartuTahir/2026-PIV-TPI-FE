@@ -11892,7 +11892,7 @@
       "practice": {
         "title": "Desafio de prática",
         "backHome": "Voltar ao início",
-        "banner": "Prática — não conta para a sua disciplina. Não dá XP nem moedas e não gasta vidas.",
+        "backCourse": "Voltar ao curso",
         "resultNote": "Em um desafio real, passar te dá XP e moedas. Aqui não se creditou nada: é só para você conhecer a tela.",
         "restart": "Tentar de novo"
       },
@@ -19114,6 +19114,7 @@
     "stepper": {
       "account": "Sua conta",
       "security": "Segurança",
+      "equipment": "Equipamento",
       "repositories": "Repositórios",
       "style": "Seu estilo"
     },
@@ -19123,6 +19124,9 @@
       },
       "security": {
         "title": "Verificação em duas etapas"
+      },
+      "equipment": {
+        "title": "Prepare o seu equipamento"
       },
       "repositories": {
         "title": "Vincular um fornecedor"
@@ -19201,6 +19205,10 @@
         "arcadeHint": "Pixel, cor e um robô que voa.",
         "sober": "Sóbrio",
         "soberHint": "Simples e sem distrações."
+      },
+      "equipment": {
+        "body": "Baixe agora, em casa e com boa conexão, o que precisa para os desafios práticos. Abra o app com este comando.",
+        "continue": "Continuar para a plataforma"
       },
       "repositories": {
         "body": "Um basta. Use a conta com o mesmo e-mail do seu convite."
@@ -45386,9 +45394,23 @@
     "previous": "Anterior",
     "done": "Vamos jogar!",
     "close": "Fechar tour",
+    "skip": "Pular",
+    "practiceUnit": {
+      "title": "Unidade de prática",
+      "badge": "Prática",
+      "status": "Prática",
+      "theory": {
+        "name": "Desafio teórico de prática",
+        "detail": "Teórico · não dá XP nem moedas"
+      },
+      "practical": {
+        "name": "Desafio prático de prática",
+        "detail": "Prático · não dá XP nem moedas"
+      }
+    },
     "steps": {
       "welcome": {
-        "title": "Boas-vindas ao AulaQuest!",
+        "title": "Boas-vindas a {{ name }}!",
         "body": "Aqui você aprende jogando. Eu sou seu guia: vou te mostrar o básico em um minuto."
       },
       "homeCourses": {
@@ -45430,6 +45452,19 @@
       "courseNav": {
         "title": "Mais do curso",
         "body": "Aqui estão seu progresso, o ranking e a comunidade."
+      },
+      "theory": {
+        "title": "Entre no desafio teórico de prática",
+        "body": "É assim que se entra em um desafio: toque no nome dele na unidade. É só prática, não dá XP nem moedas."
+      },
+      "theoryDone": {
+        "title": "Você terminou o desafio de prática!",
+        "body": "É assim que se resolve um desafio teórico. Volte ao seu curso para seguir com o prático.",
+        "action": "Voltar ao curso"
+      },
+      "practical": {
+        "title": "Agora, o desafio prático de prática",
+        "body": "Resolve-se no app de desktop, com o equipamento que você já preparou. Toque no nome dele para ver como abri-lo."
       },
       "goShop": {
         "title": "Vamos à loja",
