@@ -253,12 +253,6 @@ app-challenge-node-create-page {
     font-weight: 600;
   }
 
-  .cn-chosen-field-optional {
-    color: var(--tpi-text-secondary);
-    font-size: var(--fs-small);
-    font-weight: 400;
-  }
-
   .cn-icon-row {
     display: flex;
     align-items: center;
@@ -1106,7 +1100,10 @@ app-challenge-node-create-page {
     gap: var(--space-2);
     padding-block: var(--space-3);
     border-top: 1px solid var(--tpi-border);
-    background: var(--tpi-bg);
+
+    /* Same background as the page and its sticky header: the top border alone separates the bar
+       from the content scrolling under it. */
+    background: var(--bg-surface);
   }
 
   .cn-actions .cn-next-hint {

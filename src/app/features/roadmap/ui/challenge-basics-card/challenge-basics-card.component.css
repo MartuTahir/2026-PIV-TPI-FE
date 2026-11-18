@@ -61,12 +61,6 @@
   color: var(--tpi-danger);
 }
 
-.field-optional {
-  font-size: var(--fs-small);
-  font-weight: 400;
-  color: var(--tpi-text-secondary);
-}
-
 .title-read {
   margin: 0;
   display: flex;
