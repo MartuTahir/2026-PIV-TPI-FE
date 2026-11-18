@@ -658,6 +658,14 @@ export const COURSES_ROUTES: Routes = [
               ),
           },
           {
+            path: 'exit/:classId',
+            title: () => inject(I18nPort).t('courses.attendance.start.qrExit.title'),
+            loadComponent: () =>
+              import('./pages/attendance/attendance-exit-page/attendance-exit-page.component').then(
+                m => m.AttendanceExitPageComponent,
+              ),
+          },
+          {
             path: 'history',
             title: () => inject(I18nPort).t('breadcrumb.attendanceHistory'),
             loadComponent: () =>
@@ -709,6 +717,16 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('../ranking/pages/ranking-page/ranking-page.component').then(
             m => m.RankingPageComponent,
+          ),
+      },
+      {
+        // The student's notebook: the course agent answering only from the sources they choose.
+        path: 'notebook',
+        title: titleOf('courses.notebook.pageTitle'),
+        canActivate: [cohortStudentGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/course-notebook-page/course-notebook-page.component').then(
+            m => m.CourseNotebookPageComponent,
           ),
       },
       {

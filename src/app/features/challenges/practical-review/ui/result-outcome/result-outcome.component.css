@@ -262,9 +262,6 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
-  background: var(--tpi-bg);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
   scroll-margin-top: 5.5rem;
 }
 
@@ -305,6 +302,10 @@
 .boost-xp {
   color: var(--tpi-warning);
   white-space: nowrap;
+}
+
+.boost-xp.is-danger {
+  color: var(--tpi-danger);
 }
 
 .formula {

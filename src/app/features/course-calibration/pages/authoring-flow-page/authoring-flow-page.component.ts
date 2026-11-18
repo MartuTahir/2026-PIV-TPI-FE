@@ -63,6 +63,7 @@ import {
 } from '../../data-access/rubric-authoring-api';
 import {
   AUTHORING_LIMITS,
+  AUTHORING_POLICY_MESSAGE_KEYS,
   AuthoringErrorCode,
   RubricBundleConfirmation,
   RubricBundleConfirmationInput,
@@ -103,6 +104,7 @@ const CONFIRM_ERRORS: Partial<Record<AuthoringErrorCode, string>> = {
   LLM_RUBRIC_DUPLICATE_CONTENT: 'calibrationFlow.confirm.duplicate',
   LLM_RUBRIC_VERSION_UNCHANGED: 'calibrationFlow.confirm.unchanged',
   LLM_GOLDEN_SET_NAME_TAKEN: 'calibrationFlow.confirm.nameTaken',
+  ...AUTHORING_POLICY_MESSAGE_KEYS,
 };
 
 /**
@@ -945,7 +947,10 @@ export class AuthoringFlowPageComponent {
 
   private confirmFailed(failure: unknown): void {
     const status = failureAnswer(failure)?.status;
-    if (status === undefined || status === 0 || status === 408 || status >= 500) {
+    // A policy code is a definitive answer even as a 503: it is not an uncertain result.
+    const policyCode = authoringErrorCode(failure);
+    const isPolicy = policyCode !== null && policyCode in AUTHORING_POLICY_MESSAGE_KEYS;
+    if (!isPolicy && (status === undefined || status === 0 || status === 408 || status >= 500)) {
       this.confirmUncertain.set(true);
       this.confirmError.set(this.i18n.t('calibrationFlow.confirm.uncertain'));
       return;

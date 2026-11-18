@@ -316,12 +316,13 @@ describe('RankingPageComponent', () => {
       expect(stage.steps().every(step => step.variant === 'podium')).toBe(true);
       const page = fixture.componentInstance as unknown as {
         podium(): { position: number | null }[];
-        selected(): RankingRow | null;
+        selected(): { position: number } | null;
       };
       expect(page.podium().map(step => step.position)).toEqual([1, 2, 3]);
       stage.stepOpened.emit('silver');
       fixture.detectChanges();
-      expect(page.selected()?.studentId).toBe(list[1].studentId);
+      // RF-RNK-03: classmates are anonymous, so the opened step is identified by its place.
+      expect(page.selected()?.position).toBe(list[1].position);
     });
 
     it('opens a nearby classmate in the compact view', () => {
@@ -331,8 +332,10 @@ describe('RankingPageComponent', () => {
       expect((fixture.nativeElement as HTMLElement).querySelector('app-confetti')).toBeNull();
       stage.stepOpened.emit('silver');
       fixture.detectChanges();
-      const page = fixture.componentInstance as unknown as { selected(): RankingRow | null };
-      expect(page.selected()?.studentId).toBe(list[0].studentId);
+      const page = fixture.componentInstance as unknown as {
+        selected(): { position: number } | null;
+      };
+      expect(page.selected()?.position).toBe(list[0].position);
     });
 
     it('replaces occupants and score values when the ranking reloads', () => {
@@ -1486,7 +1489,7 @@ describe('RankingPageComponent', () => {
     expect(el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule))').length).toBe(20);
   });
 
-  it('shows one spinner, announced once, while the ranking loads', () => {
+  it('shows one spinner, announced once, while the ranking loads', async () => {
     signedInRole = 'STUDENT';
     const ranking = new Subject<StaffRankingView>();
     TestBed.configureTestingModule({
@@ -1506,8 +1509,11 @@ describe('RankingPageComponent', () => {
     const fixture = TestBed.createComponent(RankingPageComponent);
     const el = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
-
-    expect(el.querySelectorAll('app-avatar-run-loader')).toHaveLength(1);
+    // The loader is a deferred block: its code arrives after the first pass.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelectorAll('app-avatar-run-loader')).toHaveLength(1);
+    });
     expect(el.querySelector('table')).toBeNull();
     expect(el.querySelector('app-avatar-run-loader p[role="status"]')?.textContent?.trim()).toBe(
       'Cargando el ranking...',

@@ -160,6 +160,7 @@ import {
   SubmissionCodeViewerComponent,
 } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.component';
+import { AttemptReviewPackageComponent } from '../../ui/attempt-review-package/attempt-review-package.component';
 
 /** How often a pending re-correction is asked again. */
 const REGRADE_POLL_MS = 5000;
@@ -321,6 +322,7 @@ interface SummaryKpi {
     InlineBugReviewComponent,
     InlineCompletionReviewComponent,
     GradeAdjustActionComponent,
+    AttemptReviewPackageComponent,
   ],
   templateUrl: './practical-review-page.component.html',
   styleUrl: './practical-review-page.component.css',
@@ -1279,21 +1281,28 @@ export class PracticalReviewPageComponent {
     source: this.attemptId,
     computation: () => 'changes',
   });
-  private readonly codeReadable = computed(() => {
-    if (!this.codeOpen() || this.submission.isLoading()) return false;
+  /** Whether the submitted repository can be read at all, whatever tab is open. */
+  private readonly submissionReadable = computed(() => {
+    if (this.submission.isLoading()) return false;
     // An inline attempt has no repository: its delivery is the answer, read from inline/review.
     if (!this.gitDelivery()) return false;
     // An SQL attempt frozen without a commit has nothing to read from Git: it is shown as absent.
     if (this.sqlGitWithoutDelivery()) return false;
     return !(this.submission.hasValue() && !this.submission.value().filesAvailable);
   });
+  private readonly codeReadable = computed(() => this.codeOpen() && this.submissionReadable());
   /** Set when a "show more lines" control of the changes needs the whole file. */
   readonly filesNeeded = linkedSignal<string | null, boolean>({
     source: this.attemptId,
     computation: () => false,
   });
+  /** The teacher's observation composer picks a file and checks its line range against it. */
+  private readonly feedbackNeedsFiles = computed(
+    () => this.isTeacher && !!this.gradingFeedback().draft && this.submissionReadable(),
+  );
   private readonly filesId = computed(() =>
-    this.codeReadable() && (this.codeView() === 'files' || this.filesNeeded())
+    (this.codeReadable() && (this.codeView() === 'files' || this.filesNeeded())) ||
+    this.feedbackNeedsFiles()
       ? this.projectId()
       : undefined,
   );
@@ -1969,7 +1978,26 @@ export class PracticalReviewPageComponent {
     const result = this.current();
     if (result?.consumedItemIds == null) return null;
     if (result.reservedItems?.length === 0 && result.consumedItemIds.length === 0) return [];
-    if (this.isTeacher || !this.itemMovements.hasValue()) return null;
+    if (this.isTeacher) {
+      if (!result.reservedItems) return null;
+      const consumed = result.consumedItemIds.map(id =>
+        result.reservedItems?.find(item => item.itemInstanceId === id),
+      );
+      if (consumed.some(item => !item)) return null;
+      return consumed.map(item => {
+        const effect = item?.itemEffect ?? null;
+        return {
+          id: item?.itemInstanceId ?? '',
+          art: itemArt(effect ?? undefined),
+          name: null,
+          nameKey:
+            effect && Object.hasOwn(ITEM_RECAP_KINDS, effect)
+              ? 'challengeItemRecap.itemNames.' + effect
+              : 'challengeItemRecap.itemUsed',
+        };
+      });
+    }
+    if (!this.itemMovements.hasValue()) return null;
     const ledger = this.itemMovements.value();
     if (!ledger || ledger.content.length < ledger.totalElements) return null;
     const movements = consumedItemsFromLedger(ledger.content, result.attemptId);
@@ -1996,6 +2024,29 @@ export class PracticalReviewPageComponent {
           effect && Object.hasOwn(ITEM_RECAP_KINDS, effect)
             ? 'challengeItemRecap.itemNames.' + effect
             : 'challengeItemRecap.itemUsed',
+      };
+    });
+  });
+  readonly summaryConsumedItems = computed(() => {
+    const items = this.consumedItems();
+    if (!items) return null;
+    const reserved = this.current()?.reservedItems ?? [];
+    const boosts = this.summaryXpBar().boosts.filter(boost => boost.kind === 'item');
+    return items.map(item => {
+      const effect = reserved.find(entry => entry.itemInstanceId === item.id)?.itemEffect;
+      const icon =
+        effect === 'BOOST_XP' ? 'xp-boost' : effect === 'BOOST_COINS' ? 'coins-boost' : null;
+      if (!icon) return item;
+      const sameEffect = items.filter(other =>
+        reserved.some(entry => entry.itemInstanceId === other.id && entry.itemEffect === effect),
+      );
+      const matches = boosts.filter(boost => boost.icon === icon);
+      if (sameEffect.length !== 1 || matches.length !== 1) return item;
+      const boost = matches[0];
+      return {
+        ...item,
+        name: boost.name,
+        art: { kind: boost.icon, tier: boost.tier, variant: undefined },
       };
     });
   });
@@ -2234,6 +2285,11 @@ export class PracticalReviewPageComponent {
     if (this.files.hasValue() && this.filesList().length === 0) return 'noFiles';
     return null;
   });
+  /** The composer waits for the files it offers, and a read failure lets the teacher retry. */
+  readonly feedbackFilesLoading = computed(
+    () => this.feedbackNeedsFiles() && this.files.isLoading(),
+  );
+  readonly feedbackFilesFailed = computed(() => this.feedbackNeedsFiles() && !!this.files.error());
   readonly codeState = computed<CodeState>(() =>
     stateOf(this.codeFailure(), this.files.hasValue()),
   );

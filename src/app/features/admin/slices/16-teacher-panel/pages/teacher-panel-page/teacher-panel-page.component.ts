@@ -800,7 +800,7 @@ export class TeacherPanelPageComponent {
     this.table()?.go(1);
   }
 
-  /** True while the list is sorted by a column that comes from users-service, not from the panel. */
+  /** True while the list is sorted by identity data supplied by users-service. */
   private readonly sortedByIdentity = computed(() => {
     const column = this.sortedColumn();
     return column === 'student' || column === 'email' || column === 'legajo';

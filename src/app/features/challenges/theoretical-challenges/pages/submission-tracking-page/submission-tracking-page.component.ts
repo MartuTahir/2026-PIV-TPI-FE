@@ -17,7 +17,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCheckbox,
   GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
@@ -134,7 +133,6 @@ interface BatchReopenSummary {
     GenericEmptyState,
     GenericIcon,
     GenericModal,
-    GenericCheckbox,
     GenericSelect,
     RouterLink,
     GenericSkeleton,
@@ -678,6 +676,49 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
         },
         error: () => this.removalFailed.set(true),
       });
+  }
+
+  /**
+   * The table's own selection (UI Kit): every row the table shows of a picked student is ticked. Rows
+   * hidden as not started are left out, so what the table reports back never drops their pick.
+   */
+  readonly selectedRowKeys = computed(() => {
+    const picked = this.batchPicked();
+    const shown = new Set(this.tableRows().map(row => String(row['id'])));
+    return this.rows()
+      .filter(row => picked.has(row.studentId) && shown.has(row.id))
+      .map(row => row.id);
+  });
+
+  /** Names the checkbox of each row by its student, without repeating the name on screen. */
+  readonly selectRowLabel = (row: GenericTableRow): string =>
+    this.i18n.t('studentException.batch.pickFor', { name: this.studentLabel(this.rowFor(row)) });
+
+  readonly selectionAnnouncement = (count: number): string =>
+    this.i18n.t('studentException.batch.selected', { count });
+
+  /**
+   * The table ticked or unticked rows. A student has one row per attempt and the table ticks them all
+   * together, so the click is read against the ticks it started from: a row that was ticked and is not
+   * any more unpicks its student, a row that was not and is now picks them. Reading the ticks that remain
+   * would keep a student with two attempts picked whichever row is unticked. Students the table does not
+   * show (hidden as not started) keep their pick.
+   * @param keys the ticked row keys, as the table reports them
+   */
+  selectTableRows(keys: string[]): void {
+    const ticked = new Set(keys);
+    const before = new Set(this.selectedRowKeys());
+    const studentOf = new Map(this.rows().map(row => [row.id, row.studentId]));
+    const next = new Set(this.batchPicked());
+    for (const key of ticked) {
+      const studentId = studentOf.get(key);
+      if (studentId && !before.has(key)) next.add(studentId);
+    }
+    for (const key of before) {
+      const studentId = studentOf.get(key);
+      if (studentId && !ticked.has(key)) next.delete(studentId);
+    }
+    this.batchPicked.set(next);
   }
 
   /** Whether the checkbox of a student of the table is ticked for the batch. */

@@ -1309,6 +1309,17 @@
             {{ 'common.actions.cancel' | t }}
           </generic-button>
           <!-- ui-review: one primary per step; the last step's primary saves instead of advancing -->
+          <!-- Editing saves from any step, and still walks the steps like the creation does. -->
+          @if (nodeId() && step() !== 'review') {
+            <generic-button
+              variant="secondary"
+              data-testid="edit-next-step"
+              [disabled]="saving()"
+              (click)="next()"
+            >
+              {{ 'common.actions.next' | t }}
+            </generic-button>
+          }
           @if (step() === 'review' || nodeId()) {
             <generic-button variant="primary" [disabled]="saving()" (click)="submit()">
               {{ submitLabelKey() | t }}
@@ -1337,7 +1348,7 @@
     destructive
     [open]="true"
     [title]="'challengeForm.unsavedLeave.title' | t"
-    [message]="'challengeForm.unsavedLeave.description' | t"
+    [message]="leaveMessageKey() | t"
     [confirmLabel]="'challengeForm.unsavedLeave.confirm' | t"
     [cancelLabel]="'challengeForm.unsavedLeave.stay' | t"
     (confirmed)="confirmLeave()"

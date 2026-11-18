@@ -69,10 +69,12 @@ export interface CodeProvenance {
   readonly pastedChars: number;
   readonly aiSimilarChars: number;
   readonly unexplainedChars: number;
+  /** Characters an agent edit added that nobody typed or pasted; absent in older responses. */
+  readonly agentAppliedChars?: number;
   readonly totalChars: number;
 }
 
-export type ProvenanceKey = 'typed' | 'pasted' | 'aiSimilar' | 'unexplained';
+export type ProvenanceKey = 'typed' | 'pasted' | 'aiSimilar' | 'unexplained' | 'agentApplied';
 
 export interface ProvenanceShare {
   readonly key: ProvenanceKey;
@@ -83,13 +85,14 @@ export interface ProvenanceShare {
 
 const PERCENT = 100;
 
-/** The four origins in display order, each with its share of the total. */
+/** The five origins in display order, each with its share of the total. */
 export function provenanceShares(provenance: CodeProvenance): readonly ProvenanceShare[] {
   const parts: readonly (readonly [ProvenanceKey, number])[] = [
     ['typed', provenance.typedChars],
     ['pasted', provenance.pastedChars],
     ['aiSimilar', provenance.aiSimilarChars],
     ['unexplained', provenance.unexplainedChars],
+    ['agentApplied', provenance.agentAppliedChars ?? 0],
   ];
   const total = parts.reduce((sum, [, chars]) => sum + Math.max(0, chars), 0);
   return parts.map(([key, chars]) => ({

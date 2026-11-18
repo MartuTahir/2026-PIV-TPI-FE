@@ -1,5 +1,5 @@
 export type FunctionModeValue = 'ORGANIZATION' | 'TEACHER_KEY_ONLY' | 'OFF';
-export type GatedFunction = 'tutor' | 'code_agent' | 'moderator';
+export type GatedFunction = 'tutor' | 'agent' | 'code_agent' | 'moderator';
 
 /** How a function is offered platform-wide: on, only with a teacher's key, or off. */
 export interface FunctionMode {
@@ -27,6 +27,8 @@ export function gatedFunctionOf(key: string): GatedFunction | null {
   switch (key) {
     case 'TUTOR':
       return 'tutor';
+    case 'AGENT':
+      return 'agent';
     case 'CODE_AGENT':
       return 'code_agent';
     case 'MODERATOR':

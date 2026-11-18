@@ -19,6 +19,7 @@ import {
   RubricDimension,
   RubricVersion,
   RunMetrics,
+  PersonalKeyFunding,
 } from './calibration.models';
 import { ImportFormat, ImportRow } from './golden-set-import';
 
@@ -454,13 +455,22 @@ export class CourseCalibrationRunsService {
     goldenSetVersionId: string,
     idempotencyKey?: string,
     deploymentId?: string,
+    personalKey?: PersonalKeyFunding,
   ): Observable<CalibrationRun> {
     return this.http.post<CalibrationRun>(
       `${coursePath(courseId)}/calibrations`,
       {
         rubric_version_id: rubricVersionId,
         golden_set_version_id: goldenSetVersionId,
-        ...(deploymentId ? { deployment_id: deploymentId } : {}),
+        ...(personalKey
+          ? {
+              funding: 'TEACHER_KEY',
+              personal_deployment_id: personalKey.personalDeploymentId,
+              accept_terms_version: personalKey.acceptTermsVersion,
+            }
+          : deploymentId
+            ? { deployment_id: deploymentId }
+            : {}),
       },
       idempotent(idempotencyKey, QUIET_WIRE),
     );

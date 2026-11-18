@@ -123,6 +123,15 @@ const ELEMENTS_WITH_PENDING: readonly CourseImportElementState[] = [
   { stepKey: 'roadmap-node:p1', ref: 'p1', kind: 'roadmap-node', status: 'blocked' },
 ];
 
+/** The import in its practical publication phase: one practical is waiting for its repository. */
+const ELEMENTS_WAITING_PRACTICAL: readonly CourseImportElementState[] = [
+  { stepKey: 'course', ref: '', kind: 'course', status: 'done', resourceId: 'cohort-1' },
+  { stepKey: 'challenge:p1', ref: 'p1', kind: 'challenge', status: 'done', resourceId: '11' },
+  { stepKey: 'practical:p1', ref: 'p1', kind: 'practical', status: 'done', resourceId: '11' },
+  { stepKey: 'roadmap-node:p1', ref: 'p1', kind: 'roadmap-node', status: 'done' },
+  { stepKey: 'publish:p1', ref: 'p1', kind: 'publish', status: 'running' },
+];
+
 const ALL_DONE: readonly CourseImportElementState[] = [
   { stepKey: 'course', ref: '', kind: 'course', status: 'done', resourceId: 'cohort-1' },
   { stepKey: 'challenge:p1', ref: 'p1', kind: 'challenge', status: 'done', resourceId: '11' },
@@ -355,6 +364,82 @@ describe('CourseImportRunComponent', () => {
 
     expect(closed).toHaveBeenCalledTimes(1);
     expect(orchestrator.current.observed).toBe(false);
+  });
+
+  describe('while practical publications wait for their repository', () => {
+    const notice = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.practical-wait');
+
+    it('shows the notice only while a practical publish is running', () => {
+      render({ submission: SUBMISSION });
+
+      orchestrator.current.next(stateOf('running', ELEMENTS_RUNNING));
+      fixture.detectChanges();
+      expect(notice()).toBeNull();
+
+      orchestrator.current.next(stateOf('running', ELEMENTS_WAITING_PRACTICAL));
+      fixture.detectChanges();
+      expect(notice()).not.toBeNull();
+      expect(textOf()).toContain('courses.import.run.practicalWait.title');
+      expect(fixture.componentInstance.waitingPracticals()).toBe(1);
+
+      orchestrator.current.next(
+        stateOf(
+          'running',
+          ELEMENTS_WAITING_PRACTICAL.map(element =>
+            element.kind === 'publish' ? { ...element, status: 'done' as const } : element,
+          ),
+        ),
+      );
+      fixture.detectChanges();
+      expect(notice()).toBeNull();
+    });
+
+    it('computes the percent from the resolved steps and never reaches 100 while it runs', () => {
+      render({ submission: SUBMISSION });
+
+      orchestrator.current.next(stateOf('running', ELEMENTS_WAITING_PRACTICAL));
+      // 4 of 5 steps are resolved.
+      expect(fixture.componentInstance.progressPercent()).toBe(80);
+      expect(fixture.componentInstance.practicalsTotal()).toBe(1);
+      expect(fixture.componentInstance.practicalsReady()).toBe(0);
+
+      orchestrator.current.next(
+        stateOf(
+          'running',
+          ELEMENTS_WAITING_PRACTICAL.map(element =>
+            element.kind === 'publish' ? { ...element, status: 'done' as const } : element,
+          ),
+        ),
+      );
+      expect(fixture.componentInstance.progressPercent()).toBe(99);
+      expect(fixture.componentInstance.practicalsReady()).toBe(1);
+
+      orchestrator.current.next(
+        stateOf(
+          'completed',
+          ELEMENTS_WAITING_PRACTICAL.map(element =>
+            element.kind === 'publish' ? { ...element, status: 'done' as const } : element,
+          ),
+        ),
+      );
+      expect(fixture.componentInstance.progressPercent()).toBe(100);
+    });
+
+    it('warns that leaving leaves the practicals pending, and keeps the usual warning otherwise', () => {
+      render({ submission: SUBMISSION });
+
+      orchestrator.current.next(stateOf('running', ELEMENTS_RUNNING));
+      expect(fixture.componentInstance.leaveMessage()).toBe('courses.import.run.leaveMessage');
+
+      orchestrator.current.next(stateOf('running', ELEMENTS_WAITING_PRACTICAL));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.leaveMessage()).toContain(
+        'courses.import.run.leavePracticalsMessage',
+      );
+      fixture.componentInstance.requestClose();
+      expect(fixture.componentInstance.leaveConfirmOpen()).toBe(true);
+    });
   });
 
   it('closes right away once the run has stopped', () => {

@@ -5,6 +5,7 @@ import {
   DestroyRef,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -14,19 +15,31 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericInput,
   GenericPagination,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
+  GenericTabs,
+  type GenericTabItem,
   type GenericTableColumn,
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { userErrorMessage } from '../../../../core/http/user-error-message';
-import { AppDateTimePipe } from '../../../../core/format';
+import { AppDateTimePipe, RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { CourseBudgetManagerComponent } from '../../../admin/slices/17-ai-consumption/pages/course-budget-manager/course-budget-manager.component';
+import { CourseCreditEconomyAdminComponent } from '../../../admin/slices/17-ai-consumption/pages/course-credit-economy-admin/course-credit-economy-admin.component';
+import { cohortStatusAndDates } from '../../../admin/slices/16-teacher-panel/data-access/teacher-panel.view';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import {
+  type CourseAiLeaveConfirmable,
+  CourseAiUnsavedChangesRegistry,
+} from '../../data-access/course-ai-unsaved-changes.guard';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import type {
@@ -39,7 +52,21 @@ import {
   formatCreditDecimal,
   hasCreditValue,
 } from '../../../../shared/ai-credits/data-access/ai-credit-format';
+import type { CourseCreditFinances } from '../../../../shared/ai-credits/data-access/credit-economy-v2.models';
+import {
+  CreditEconomyV2Service,
+  type CreditMarketPoolsScope,
+} from '../../../../shared/ai-credits/data-access/credit-economy-v2.service';
+import {
+  type CreditMarketPoolDetail,
+  MARKET_POOLS_PAGE_SIZE,
+  creditMarketPoolDetailOf,
+} from '../../../../shared/ai-credits/data-access/credit-market-pool.models';
 import { CreditAmountComponent } from '../../../../shared/ai-credits/ui/credit-amount/credit-amount.component';
+import {
+  CreditMarketPoolsComponent,
+  type CreditMarketPoolsPage,
+} from '../../../../shared/ai-credits/ui/credit-market-pools/credit-market-pools.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   canRetryCourseCredits,
@@ -62,8 +89,29 @@ import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/cour
 import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
+import { CourseCreditFundingComponent } from '../course-credit-funding/course-credit-funding.component';
 
 type CreditField = 'allocated' | 'consumed' | 'available';
+
+/** Sections of the course credits page. */
+export type CreditTab = 'balances' | 'distribution' | 'institutional' | 'contributions';
+const CREDIT_TABS: readonly CreditTab[] = [
+  'balances',
+  'distribution',
+  'institutional',
+  'contributions',
+];
+
+/**
+ * The tab a link opens (`?tab=`), or the balances. A student chosen on their detail
+ * (`?student=`) opens the distribution, where they receive credits.
+ *
+ * @param requested the `tab` query parameter, if any.
+ * @returns the tab to start on.
+ */
+export function initialTab(requested: string | null): CreditTab {
+  return CREDIT_TABS.includes(requested as CreditTab) ? (requested as CreditTab) : 'balances';
+}
 /** Sortable credit columns and the exact backend amount each one orders by. */
 const CREDIT_SORT_FIELDS: Readonly<Record<string, CreditField>> = {
   allocatedRank: 'allocated',
@@ -97,6 +145,7 @@ interface CreditStudent {
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    GenericTabs,
     ErrorStateComponent,
     CourseTabHeaderComponent,
     CourseAiSectionNavComponent,
@@ -104,22 +153,138 @@ interface CreditStudent {
     CreditAmountComponent,
     HelpHintComponent,
     CourseCreditAdministrationComponent,
+    CourseCreditFundingComponent,
+    CreditMarketPoolsComponent,
+    CourseBudgetManagerComponent,
+    CourseCreditEconomyAdminComponent,
+    GenericConfirmModal,
   ],
   providers: [CourseAiCreditCursorStore],
   templateUrl: './cohort-ai-credits-page.component.html',
   styleUrl: './cohort-ai-credits-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CohortAiCreditsPageComponent {
+export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
   readonly i18n = inject(I18nPort);
   /** Approved help beside the credit concepts. */
   protected readonly help = COURSES_HELP_TOPICS;
   readonly context = createCourseCreditContext();
   readonly cursor = inject(CourseAiCreditCursorStore);
   private readonly service = inject(CourseAiCreditsService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly facade = inject(CohortContextFacade);
+  private readonly format = inject(RegionalFormatService);
+  private readonly leaveRegistry = inject(CourseAiUnsavedChangesRegistry);
   readonly search = signal('');
   private readonly table = viewChild<GenericTable>('creditsTable');
   protected readonly administration = viewChild(CourseCreditAdministrationComponent);
+  private readonly funding = viewChild(CourseCreditFundingComponent);
+  private readonly budgetManager = viewChild(CourseBudgetManagerComponent);
+  private readonly economyAdmin = viewChild(CourseCreditEconomyAdminComponent);
+  /**
+   * The course budget is written by `manageCourseAiBudget` alone, from here as from the
+   * Backoffice: the cohort's write membership (which an ADMIN does not have) plays no part.
+   */
+  readonly canManageBudget = computed(() => this.permissions.can('manageCourseAiBudget'));
+  /**
+   * Who administers the credit economy V2 (ADMIN, `llm.budget-admin.write`) sees its panel here,
+   * as in the Backoffice, instead of the teacher's own contribution block.
+   */
+  readonly canManageEconomy = computed(() => this.permissions.can('manageCourseCreditEconomy'));
+  /**
+   * Sections of the page. They switch panels without leaving the page, and every panel stays
+   * mounted (only hidden), so a draft, a held command or its idempotency key survives a switch.
+   */
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    const ids: CreditTab[] = ['balances', 'distribution', 'institutional'];
+    if (!this.canManageEconomy()) ids.push('contributions');
+    return ids.map(id => ({ id, label: this.i18n.t('courseAiCredits.tabs.' + id) }));
+  });
+  readonly activeTab = signal<CreditTab>(
+    initialTab(inject(ActivatedRoute).snapshot?.queryParamMap?.get('tab') ?? null),
+  );
+  /** The tab id the kit reports, kept only when it is one of this page's tabs. */
+  selectTab(id: string): void {
+    if (this.tabs().some(tab => tab.id === id)) this.activeTab.set(id as CreditTab);
+  }
+  /** The course as the budget confirmation names it, from the cohort this layout loaded. */
+  readonly courseLabel = computed(() => {
+    this.i18n.lang();
+    const cohort = this.facade.cohort();
+    if (!cohort?.courseBaseName || cohort.id !== this.context.cohortId()) return '';
+    const context = cohortStatusAndDates(cohort, this.i18n.locale(), this.i18n, this.format);
+    return `${cohort.courseBaseName} · ${context}`;
+  });
+  /**
+   * The cohort reads MANAGED, from whichever V2 block this person sees. Then the V1 "available"
+   * of the students is the accounting balance, which may hold frozen or restricted credits.
+   */
+  readonly economyManaged = computed(
+    () => this.economyAdmin()?.managed() ?? this.funding()?.managed() ?? false,
+  );
+  /** MANAGED with an approved teacher contribution: the total is managed by contributions. */
+  readonly economyTeacherFunded = computed(() => this.economyAdmin()?.teacherFunded() ?? false);
+  /**
+   * The cohort position the V2 block on screen already read (ADMIN panel or teacher block), so
+   * the Market pools section adds no read of its own. Null while there is none: V2 off, a cohort
+   * without economy, a denial or a failure, and then the section is not shown.
+   */
+  readonly cohortFinances = computed<CourseCreditFinances | null>(() => {
+    const economy = this.economyAdmin()?.economy ?? this.funding()?.economy;
+    return economy?.hasValue() ? (economy.value()?.finances ?? null) : null;
+  });
+  /** The Market pools section is shown: a MANAGED cohort whose V2 position was read. */
+  readonly marketPoolsVisible = computed(() => this.economyManaged() && !!this.cohortFinances());
+  /** Page of the Market pools on display; another cohort starts again at the first one. */
+  readonly marketPoolsPage = signal<CreditMarketPoolsPage>({
+    offset: 0,
+    limit: MARKET_POOLS_PAGE_SIZE,
+  });
+  /**
+   * The pools are read only while their section is shown, for the cohort of the route: the
+   * service scopes them to it and to the organization, and answers 404 for another one.
+   */
+  private readonly marketPoolsScope = computed<CreditMarketPoolsScope | undefined>(() => {
+    const cohortId = this.context.query()?.cohortId;
+    return cohortId && this.marketPoolsVisible()
+      ? { cohortId, ...this.marketPoolsPage() }
+      : undefined;
+  });
+  readonly marketPools = inject(CreditEconomyV2Service).marketPoolsResource(this.marketPoolsScope);
+  /**
+   * Per-pool detail of the Market section (`GET /market/pools`, PROPOSED in tpi-llm#506). A
+   * deployed llm-service without that read, the Market flag off or an answer of another shape
+   * leave it pending: the cohort figures still show and V1 keeps working.
+   */
+  private readonly marketPoolRead = computed<CreditMarketPoolDetail>(() =>
+    this.marketPoolsScope()
+      ? creditMarketPoolDetailOf({
+          value: this.marketPools.hasValue() ? this.marketPools.value() : undefined,
+          error: this.marketPools.error(),
+          loading: this.marketPools.isLoading(),
+        })
+      : { kind: 'pending' },
+  );
+  /**
+   * The detail on display. While another page of the same cohort loads, the last page shown stays
+   * (table, pager and keyboard focus), instead of a skeleton that would take the focus away.
+   */
+  readonly marketPoolDetail = linkedSignal<
+    { cohortId: string | undefined; detail: CreditMarketPoolDetail },
+    CreditMarketPoolDetail
+  >({
+    source: () => ({ cohortId: this.marketPoolsScope()?.cohortId, detail: this.marketPoolRead() }),
+    computation: (read, previous) =>
+      read.detail.kind === 'loading' &&
+      previous?.value.kind === 'ready' &&
+      previous.source.cohortId === read.cohortId
+        ? previous.value
+        : read.detail,
+  });
+  /** Typed values of the credit forms are about to be dropped by leaving: asks first. */
+  readonly discardOpen = signal(false);
+  private leaveDecision: ((allow: boolean) => void) | null = null;
   /**
    * Student chosen on their detail to receive credits (`?student=`): read once, and chosen as soon
    * as the administration can take them.
@@ -295,7 +460,12 @@ export class CohortAiCreditsPageComponent {
     { key: 'name', header: this.i18n.t('courseAiCredits.students.name'), sortable: true },
     ...(['allocated', 'consumed', 'available'] as const).map(key => ({
       key: key + 'Rank',
-      header: this.i18n.t('courseAiCredits.students.' + key),
+      // In MANAGED the V1 "available" is the accounting balance: it may hold frozen credits, so it
+      // is never called spendable; what each student can use now is on their detail.
+      header: this.i18n.t(
+        'courseAiCredits.students.' +
+          (key === 'available' && this.economyManaged() ? 'accounting' : key),
+      ),
       align: 'right' as const,
       sortable: true,
     })),
@@ -327,6 +497,7 @@ export class CohortAiCreditsPageComponent {
   }
   /** Chooses the student of a row in the administration, so no search is needed. */
   charge(studentId: string): void {
+    this.activeTab.set('distribution');
     this.administration()?.choose(studentId);
   }
   /** Names start A to Z; credit columns start with the highest amount. */
@@ -346,7 +517,30 @@ export class CohortAiCreditsPageComponent {
     return ['students', studentId];
   }
   constructor() {
-    this.destroyRef.onDestroy(() => (this.destroyed = true));
+    effect(() => {
+      const available = this.tabs();
+      const current = this.activeTab();
+      if (!available.some(tab => tab.id === current)) {
+        untracked(() => this.activeTab.set('balances'));
+      }
+    });
+    // A page left out of range (pools closed meanwhile) goes back to the first one.
+    effect(() => {
+      const detail = this.marketPoolRead();
+      if (detail.kind === 'ready' && detail.total > 0 && detail.offset >= detail.total)
+        untracked(() => this.marketPoolsPage.set({ offset: 0, limit: detail.limit }));
+    });
+    // Another cohort starts at the first page of its Market pools.
+    effect(() => {
+      this.context.cohortId();
+      untracked(() => this.marketPoolsPage.set({ offset: 0, limit: MARKET_POOLS_PAGE_SIZE }));
+    });
+    this.leaveRegistry.register(this);
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      this.leaveRegistry.unregister(this);
+      this.leaveDecision?.(false);
+    });
     maintainCourseCreditPage(
       this.search,
       this.page,
@@ -405,7 +599,10 @@ export class CohortAiCreditsPageComponent {
             if (this.destroyed) return;
             // The administration may have been recreated while navigating: use the live one.
             const live = this.administration();
-            if (live?.editable()) live.choose(requested);
+            if (live?.editable()) {
+              this.activeTab.set('distribution');
+              live.choose(requested);
+            }
             // Not editable right now: ask again so the effect chooses the student once it is.
             else this.requestedStudent.set(requested);
           })
@@ -474,9 +671,45 @@ export class CohortAiCreditsPageComponent {
   /** Invalidate even an in-flight read that may have started before the write succeeded. */
   refreshAfterWrite(): void {
     this.pool.reload();
+    this.budgetManager()?.refresh();
     this.seenBalance = undefined;
     this.pendingStudentRefresh.set(undefined);
     this.summary.reload();
     this.cursor.refreshStudents();
+  }
+
+  /**
+   * Leaving the page (route guard): the budget decides first, since a write in flight holds the
+   * admin; then values typed in the distribution, the funding request or the economy panel are
+   * offered for discarding. Held commands are not drafts: they survive leaving.
+   */
+  canLeave(): Promise<boolean> {
+    const manager = this.budgetManager();
+    if (manager?.dirty()) {
+      this.activeTab.set('institutional');
+    }
+    return (manager ? manager.canLeave() : Promise.resolve(true)).then(allow =>
+      allow ? this.confirmDiscard() : false,
+    );
+  }
+
+  decideDiscard(allow: boolean): void {
+    this.discardOpen.set(false);
+    const resolve = this.leaveDecision;
+    this.leaveDecision = null;
+    resolve?.(allow);
+  }
+
+  private confirmDiscard(): Promise<boolean> {
+    const dirty =
+      !!this.administration()?.dirty() ||
+      !!this.funding()?.dirty() ||
+      !!this.economyAdmin()?.dirty();
+    if (!dirty) return Promise.resolve(true);
+    if (this.leaveDecision) return Promise.resolve(false);
+    this.discardOpen.set(true);
+    return new Promise(resolve => {
+      this.leaveDecision = resolve;
+    });
   }
 }

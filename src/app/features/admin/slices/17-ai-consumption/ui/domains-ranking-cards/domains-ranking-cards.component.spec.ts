@@ -52,7 +52,7 @@ describe('DomainsRankingCardsComponent', () => {
 
     expect(cards[0].textContent).toContain('Tutor');
     expect(cards[0].textContent).toContain('US$ 60,00');
-    expect(cards[1].textContent).toContain('RAG');
+    expect(cards[1].textContent).toContain('Búsqueda en el material');
     expect(cards[1].textContent).toContain('US$ 15,00');
   });
 

@@ -107,7 +107,6 @@ export class RankingSettingsPageComponent {
   protected readonly visibility = computed(() => this.draft()?.visibility ?? 'COMPACT');
   protected readonly published = computed(() => this.visibility() === 'FULL');
   protected readonly fieldOptions: readonly { field: RankingField; label: string }[] = [
-    { field: 'NAME', label: 'ranking.settings.field.name' },
     { field: 'LEVEL', label: 'ranking.settings.field.level' },
     { field: 'XP', label: 'ranking.settings.field.xp' },
     { field: 'BADGES', label: 'ranking.settings.field.badges' },
