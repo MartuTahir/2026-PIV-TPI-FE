@@ -158,7 +158,7 @@ import { XpBarComponent, XpBarTarget } from '../../ui/xp-bar/xp-bar.component';
 import { ReviewMarkWarningComponent } from '../../ui/review-mark-warning/review-mark-warning.component';
 import { RefactoringEvidenceComponent } from '../../ui/refactoring-evidence/refactoring-evidence.component';
 import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
-import { GradeAdjustActionComponent } from '../../ui/grade-adjust-action/grade-adjust-action.component';
+import { ReviewBarComponent } from '../../ui/review-bar/review-bar.component';
 import { InlineBugReviewComponent } from '../../ui/inline-bug-review/inline-bug-review.component';
 import { InlineCompletionReviewComponent } from '../../ui/inline-completion-review/inline-completion-review.component';
 import {
@@ -336,7 +336,7 @@ interface SummaryKpi {
     InlineResultComponent,
     InlineBugReviewComponent,
     InlineCompletionReviewComponent,
-    GradeAdjustActionComponent,
+    ReviewBarComponent,
     AttemptReviewPackageComponent,
   ],
   templateUrl: './practical-review-page.component.html',

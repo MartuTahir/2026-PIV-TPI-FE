@@ -97,6 +97,24 @@
   }
 
   @if (current()) {
+    @if (isTeacher && view() === 'ready') {
+      <app-review-bar
+        [draftCount]="reviewList()?.draft?.comments?.length ?? 0"
+        [reviewBusy]="reviewBusy()"
+        [reviewReady]="reviewReady()"
+        [reviewError]="reviewError()"
+        [regrade]="latestRegrade()"
+        [regradeAvailable]="regradeOffered()"
+        [regradeHidden]="regradeHidden()"
+        [regradeNeedsSuggestion]="regradeRound() === null"
+        [regradeBusy]="regrades.isLoading()"
+        [gradeAdjustments]="gradeInfo()"
+        [adjustAvailable]="lastPublished() !== null || (inlineDelivery() && !!inlineReview())"
+        (reviewPublish)="publishReview($event)"
+        (gradeAdjust)="adjustGrade($event)"
+        (regradeRequest)="requestRegrade()"
+      />
+    }
     <generic-tabs
       idPrefix="student-review"
       [tabs]="tabs()"
@@ -119,16 +137,6 @@
               <!-- ui-review: title is an app-help-hint input, not a native title tooltip. -->
               <app-help-hint [title]="tab.titleKey | t" [steps]="[tab.descriptionKey | t]" />
             </div>
-            <!-- The grade of an inline answer is adjusted next to the title: it has no code viewer to
-               hold it, and on the title row it costs no extra scroll. -->
-            @if (tab.id === 'technical' && inlineDelivery() && inlineReview()) {
-              <app-grade-adjust-action
-                [gradeAdjustments]="gradeInfo()"
-                [busy]="reviewBusy()"
-                [error]="reviewError()"
-                (adjust)="adjustGrade($event)"
-              />
-            }
           </header>
         }
         @switch (tab.id) {
@@ -745,20 +753,9 @@
           [reviewable]="isTeacher"
           [review]="reviewList()"
           [reviewBusy]="reviewBusy()"
-          [reviewReady]="reviewReady()"
           [reviewError]="reviewError()"
           (commentSave)="saveComment($event)"
           (commentDelete)="deleteComment($event)"
-          (reviewPublish)="publishReview($event)"
-          [regrade]="latestRegrade()"
-          [regradeAvailable]="regradeOffered()"
-          [regradeHidden]="regradeHidden()"
-          [regradeNeedsSuggestion]="regradeRound() === null"
-          [regradeBusy]="regrades.isLoading()"
-          (regradeRequest)="requestRegrade()"
-          [gradeAdjustments]="gradeInfo()"
-          [adjustAvailable]="lastPublished() !== null"
-          (gradeAdjust)="adjustGrade($event)"
         />
       }
     </section>

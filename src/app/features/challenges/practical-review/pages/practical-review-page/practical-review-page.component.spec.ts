@@ -27,11 +27,8 @@ import { EvidencePanelPageComponent } from '../../../practical-challenges/eviden
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
-import { GradeAdjustActionComponent } from '../../ui/grade-adjust-action/grade-adjust-action.component';
-import {
-  CODE_TOKENIZER,
-  SubmissionCodeViewerComponent,
-} from '../../ui/submission-code-viewer/submission-code-viewer.component';
+import { ReviewBarComponent } from '../../ui/review-bar/review-bar.component';
+import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import {
   BreadcrumbService,
   ParentCrumb,
@@ -2505,14 +2502,17 @@ describe('PracticalReviewPageComponent', () => {
       http.expectOne(GRADES).flush(gradesBody());
       http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
       await tick();
-      const viewer = (): SubmissionCodeViewerComponent =>
-        fixture.debugElement.query(By.directive(SubmissionCodeViewerComponent))
-          .componentInstance as SubmissionCodeViewerComponent;
+      const bar = (): ReviewBarComponent =>
+        fixture.debugElement.query(By.directive(ReviewBarComponent))
+          .componentInstance as ReviewBarComponent;
 
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('app-review-bar'),
+      ).toHaveLength(1);
       expect(fixture.componentInstance.reviewReady()).toBe(false);
-      expect(viewer().canPublish()).toBe(false);
-      viewer().openPublish();
-      expect(viewer().publishOpen()).toBe(false);
+      expect(bar().canPublish()).toBe(false);
+      bar().openPublish();
+      expect(bar().publishOpen()).toBe(false);
       fixture.componentInstance.publishReview({ summary: null, adjustment: null });
       http.expectNone(PUBLISH);
 
@@ -2522,8 +2522,8 @@ describe('PracticalReviewPageComponent', () => {
       });
       await tick();
       expect(fixture.componentInstance.reviewReady()).toBe(true);
-      expect(viewer().draftCount()).toBe(1);
-      expect(viewer().canPublish()).toBe(true);
+      expect(bar().draftCount()).toBe(1);
+      expect(bar().canPublish()).toBe(true);
     });
 
     it('confirms a grade for the newest published round without publishing', async () => {
@@ -3023,6 +3023,9 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(text()).toContain('inlineAttempt.result.bugsFound');
       expect(text()).not.toContain('practicalReview.technical.unavailable');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('app-review-bar'),
+      ).toHaveLength(0);
     });
 
     it('does not show the student a technical notice for an attempt solved on the desktop', async () => {
@@ -3129,9 +3132,17 @@ describe('PracticalReviewPageComponent', () => {
       http.expectOne(PRACTICAL('a1', 'inline/review')).flush(bugReview);
       await tick();
 
-      const action = fixture.debugElement.query(By.directive(GradeAdjustActionComponent));
-      expect(action).not.toBeNull();
-      (action.componentInstance as GradeAdjustActionComponent).adjust.emit({
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-submission-code-viewer'),
+      ).toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('app-review-bar'),
+      ).toHaveLength(1);
+      const bar = fixture.debugElement.query(By.directive(ReviewBarComponent));
+      expect(bar).not.toBeNull();
+      const barInstance = bar.componentInstance as ReviewBarComponent;
+      expect(barInstance.adjustAvailable()).toBe(true);
+      barInstance.gradeAdjust.emit({
         quality: 80,
         reason: 'Marcó bien el bug principal.',
       });
