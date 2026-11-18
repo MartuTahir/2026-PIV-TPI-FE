@@ -1,42 +1,12 @@
-<section class="ai-status" [attr.aria-label]="'courses.aiPolicy.title' | t">
-  <h3 class="ai-status-title">{{ 'courses.aiPolicy.title' | t }}</h3>
-  @if (aiFunctionsFailed()) {
-    <generic-callout tone="danger" [live]="true">
-      {{ 'courses.aiPolicy.loadError' | t }}
-      <button genericButton variant="ghost" size="sm" type="button" (click)="aiFunctions.reload()">
-        {{ 'common.actions.retry' | t }}
-      </button>
-    </generic-callout>
-  } @else {
-    <ul class="ai-status-list">
-      @for (item of statusViews(); track item.function) {
-        <li class="ai-status-item" [attr.data-function]="item.function">
-          <span class="ai-status-name">{{ item.name }}</span>
-          <generic-badge size="sm" [tone]="item.modeTone">{{ item.mode }}</generic-badge>
-          <generic-badge size="sm" [tone]="item.statusTone">{{ item.status }}</generic-badge>
-          @if (item.reason) {
-            <p class="ai-status-line" data-part="reason">{{ item.reason }}</p>
-          }
-          @if (item.change) {
-            <generic-badge size="sm" tone="gold">{{ item.change }}</generic-badge>
-          }
-          @if (item.pendingNotice) {
-            <p class="ai-status-line">{{ item.pendingNotice }}</p>
-          }
-          @if (item.activation) {
-            <p class="ai-status-line" data-part="activation">{{ item.activation }}</p>
-          }
-          @if (item.fallback) {
-            <p class="ai-status-line" data-part="fallback">{{ item.fallback }}</p>
-          }
-          @if (item.detail) {
-            <p class="ai-status-line">{{ item.detail }}</p>
-          }
-        </li>
-      }
-    </ul>
-  }
-</section>
+<!-- Each model card shows how its function stands; only a failed load is said up here. -->
+@if (aiFunctionsFailed()) {
+  <generic-callout class="ai-status" tone="danger" [live]="true">
+    {{ 'courses.aiPolicy.loadError' | t }}
+    <button genericButton variant="ghost" size="sm" type="button" (click)="aiFunctions.reload()">
+      {{ 'common.actions.retry' | t }}
+    </button>
+  </generic-callout>
+}
 
 <app-course-ai-models
   [assignments]="assignments.value()"
@@ -45,6 +15,7 @@
   [activations]="activations.value()"
   [drawerExtras]="extras()"
   [evaluatorPlaces]="evaluatorPlaces()"
+  [statuses]="cardStatuses()"
   [loading]="loading()"
   [failed]="failed()"
   [deploymentsFailed]="deploymentsFailed()"

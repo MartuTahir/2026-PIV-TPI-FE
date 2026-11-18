@@ -16,12 +16,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, map, Observable, of, switchMap } from 'rxjs';
 
-import {
-  GenericBadge,
-  GenericButtonStyle,
-  GenericCallout,
-  type GenericSelectOption,
-} from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericCallout, type GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -72,7 +67,10 @@ import {
   CourseAiFunctionStatus,
   PersonalKeyRow,
 } from '../../data-access/personal-key-row.models';
-import { CourseAiModelsComponent } from '../../ui/course-ai-models/course-ai-models.component';
+import {
+  CourseAiModelsComponent,
+  CourseFunctionStatus,
+} from '../../ui/course-ai-models/course-ai-models.component';
 import { PersonalKeyUseComponent } from '../../ui/personal-key-use/personal-key-use.component';
 
 /** Every use has its key controls in the drawer of the card of its function. */
@@ -168,7 +166,6 @@ const LOCAL_EMBEDDINGS = 'onnx-local';
   selector: 'app-course-ai-panel',
   imports: [
     CourseAiModelsComponent,
-    GenericBadge,
     GenericButtonStyle,
     GenericCallout,
     NgTemplateOutlet,
@@ -216,6 +213,26 @@ export class CourseAiPanelComponent {
   readonly aiFunctionsFailed = computed(() => !!this.aiFunctions.error());
   readonly statusViews = computed<AiFunctionStatusView[]>(() =>
     this.aiFunctionsFailed() ? [] : this.aiFunctions.value().map(item => this.viewOf(item)),
+  );
+  /** The same status, as each model card shows it under its model. */
+  readonly cardStatuses = computed<CourseFunctionStatus[]>(() =>
+    this.statusViews().map(view => ({
+      function: view.function,
+      status: view.status,
+      statusTone: view.statusTone,
+      change: view.change,
+      notes: (
+        [
+          ['reason', view.reason],
+          ['pending', view.pendingNotice],
+          ['activation', view.activation],
+          ['fallback', view.fallback],
+          ['detail', view.detail],
+        ] as const
+      )
+        .filter(([, text]) => !!text)
+        .map(([part, text]) => ({ part, text })),
+    })),
   );
   /** My personal keys; their models are the only ones that can be turned on. */
   readonly cards = this.providers.cardsResource(() => MINE_SCOPE);

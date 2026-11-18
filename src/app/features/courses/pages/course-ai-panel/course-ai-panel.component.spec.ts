@@ -880,8 +880,22 @@ describe('CourseAiPanelComponent', () => {
       effectiveMode: 'ORGANIZATION',
       fallback: { enabled: false },
     };
-    const item = (name: string, root: HTMLElement): HTMLElement =>
-      root.querySelector<HTMLElement>(`[data-function="${name}"]`)!;
+    // The status now lives in each model card; the Agent card only shows once the course runs it.
+    const item = (name: string, root: HTMLElement): HTMLElement => {
+      if (!assignments.value().some(row => row.function === 'AGENT')) {
+        assignments.value.set([
+          {
+            function: 'AGENT',
+            source: 'GLOBAL',
+            principalModelDeploymentId: null,
+            backups: [],
+            activationState: 'ACTIVE',
+          },
+        ]);
+        fixture.detectChanges();
+      }
+      return root.querySelector<HTMLElement>(`[data-item="${name}"]`)!;
+    };
 
     it('saysWhoCoversEachFunction_andItsStatus', () => {
       const root = render([MY_KEY], [], undefined, [
@@ -891,8 +905,12 @@ describe('CourseAiPanelComponent', () => {
         { ...base, function: 'EVALUATOR', effectiveStatus: 'DEGRADED' },
       ]);
 
-      expect(item('TUTOR', root).textContent).toContain('La org la cubre');
-      expect(item('TUTOR', root).textContent).toContain('Disponible');
+      // The card already says who answers ("Organización"): the mode badge is not repeated.
+      expect(item('TUTOR', root).textContent).not.toContain('La org la cubre');
+      expect(item('TUTOR', root).querySelector('[data-part="status"]')?.textContent).toContain(
+        'Disponible',
+      );
+      expect(root.querySelector('.ai-status-list')).toBeNull();
       expect(item('GENERATOR', root).textContent).toContain('Requiere tu key');
       expect(item('AGENT', root).textContent).toContain('Apagada');
       expect(item('AGENT', root).textContent).toContain('No disponible');
@@ -1004,7 +1022,7 @@ describe('CourseAiPanelComponent', () => {
       const text = root.textContent;
       expect(text).toContain('No se pudo cargar el estado de la IA del curso.');
       expect(text).not.toContain('SECRET');
-      expect(item('TUTOR', root)).toBeNull();
+      expect(item('TUTOR', root).querySelector('[data-part="status"]')).toBeNull();
     });
 
     it('offersAKitStyledRetryThatReloadsTheFunctionStatus', () => {

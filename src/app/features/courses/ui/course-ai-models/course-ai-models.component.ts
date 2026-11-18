@@ -42,6 +42,8 @@ import {
 } from '../../../../core/utils/persisted-view-mode.util';
 import {
   CourseFunctionState,
+  CourseStatusNote,
+  CourseStatusTone,
   LlmFunctionCardComponent,
 } from '../../../admin/slices/10-llm-models/ui/llm-function-card/llm-function-card.component';
 
@@ -81,6 +83,15 @@ export interface CourseModelCard {
   readonly state: CourseFunctionState;
 }
 
+/** How a function stands in the course today, already worded, for its card. */
+export interface CourseFunctionStatus {
+  readonly function: string;
+  readonly status: string;
+  readonly statusTone: CourseStatusTone;
+  readonly change: string;
+  readonly notes: readonly CourseStatusNote[];
+}
+
 /**
  * "Modelos del curso" for a teacher: the same function cards as the platform screen, read only.
  * Since 2026-10-21 only an ADMIN changes them; a teacher's personal key may answer any function
@@ -117,6 +128,8 @@ export class CourseAiModelsComponent {
   readonly drawerExtras = input<Partial<Record<LlmFunction, TemplateRef<unknown>>>>({});
   /** The three evaluator places, shown read only in the Evaluator drawer; null shows none. */
   readonly evaluatorPlaces = input<readonly EvaluatorSlot[] | null>(null);
+  /** The status of each function in the course; each card shows its own under the model. */
+  readonly statuses = input<readonly CourseFunctionStatus[]>([]);
   readonly loading = input(false);
   readonly failed = input(false);
   /** The models behind the cards could not be loaded: the cards stay, without the model name. */
@@ -132,7 +145,7 @@ export class CourseAiModelsComponent {
     this.i18n.lang();
     // The same functions as the ADMIN screen; Embeddings is infrastructure, not a choice to show.
     const cards = FUNCTIONS.filter(spec => spec.key !== 'EMBEDDING' && this.shown(spec.key)).map(
-      spec => ({ spec, state: this.stateOf(spec.key) }),
+      spec => ({ spec, state: this.withStatus(spec.key, this.stateOf(spec.key)) }),
     );
     // What has no saved place yet keeps its default one, after the ones that have.
     const order = this.order();
@@ -197,6 +210,19 @@ export class CourseAiModelsComponent {
       return true;
     }
     return this.assignments().some(item => item.function === fn);
+  }
+
+  private withStatus(fn: LlmFunction, state: CourseFunctionState): CourseFunctionState {
+    const status = this.statuses().find(item => item.function === fn);
+    return status
+      ? {
+          ...state,
+          status: status.status,
+          statusTone: status.statusTone,
+          change: status.change,
+          notes: status.notes,
+        }
+      : state;
   }
 
   private stateOf(fn: LlmFunction): CourseFunctionState {
