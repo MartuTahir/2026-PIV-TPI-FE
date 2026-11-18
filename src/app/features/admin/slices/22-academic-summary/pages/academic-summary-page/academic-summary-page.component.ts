@@ -6,6 +6,8 @@ import {
   OnInit,
   computed,
   inject,
+  input,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
@@ -87,7 +89,10 @@ export class AcademicSummaryPageComponent implements OnInit {
   private loadSubscription?: Subscription;
   private stopPollingFn?: () => void;
 
-  readonly selectedCourseId = signal<string>('');
+  /** Course a link asks for (`?courseId=`), such as the risk links of the home. */
+  readonly courseId = input<string | undefined>(undefined);
+  /** Course picked in the filter: the one of the link at first, then the one the admin picks. */
+  readonly selectedCourseId = linkedSignal<string>(() => this.courseId() ?? '');
   readonly fromDate = signal(defaultPeriodStartIsoDate());
   readonly toDate = signal(todayIsoDate());
   readonly searchQuery = signal('');
