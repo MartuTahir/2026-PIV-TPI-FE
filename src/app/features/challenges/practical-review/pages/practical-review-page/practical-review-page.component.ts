@@ -104,7 +104,7 @@ import { EvidencePanelPageComponent } from '../../../practical-challenges/eviden
 import { EvidencePanelService } from '../../../practical-challenges/evidence/evidence-panel.service';
 import { EvidenceStudentService } from '../../../practical-challenges/evidence/data-access/evidence-student.service';
 import { ReviewMarksService } from '../../../practical-challenges/evidence/data-access/review-marks.service';
-import { SubmissionFile } from '../../data-access/attempt-feedback.models';
+import { MotorAttemptReview, SubmissionFile } from '../../data-access/attempt-feedback.models';
 import {
   REVIEW_BACK_URL,
   correctionErrorOf,
@@ -129,10 +129,11 @@ import { AttemptFeedbackService } from '../../data-access/attempt-feedback.servi
 import {
   CodeCommentDraft,
   CodeReviewView,
-  GradingFeedbackCommentInput,
-  RegradeList,
   GradeChange,
+  GradeRectificationChange,
+  GradingFeedbackCommentInput,
   PublishRequest,
+  RegradeList,
   ReviewError,
 } from '../../data-access/code-review.models';
 import { CodeReviewService } from '../../data-access/code-review.service';
@@ -171,6 +172,12 @@ const REGRADE_POLL_MS = 5000;
 
 /** How often a result that is still pending is read again: a correction lands while the page is open. */
 const RESULT_POLL_MS = 5000;
+
+/** How often Motor is polled while a grade rectification is still pending. */
+const RECTIFICATION_POLL_MS = 3000;
+
+/** Maximum number of Motor reads for a pending rectification before offering a manual retry. */
+const RECTIFICATION_POLL_MAX = 20;
 
 /** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
 export type ReviewView =
@@ -554,10 +561,41 @@ export class PracticalReviewPageComponent {
   }
   // ---- Motor: composed review (result and technical detail), attempt list and progress ----
   readonly review = this.service.review(() => this.attemptId() ?? undefined);
-  /** The review of the attempt in the address bar; never the one of a previous attempt. */
-  private readonly reviewData = computed(() => {
-    const value = this.review.hasValue() ? this.review.value() : undefined;
-    return value?.attemptId === this.attemptId() ? value : undefined;
+  /**
+   * The review of the attempt in the address bar. Preserves the last known value across transient
+   * (non-403/404) reload errors only while a rectification poll or stale-revision reload is active.
+   */
+  private readonly reviewData = linkedSignal<
+    {
+      readonly attemptId: string | null;
+      readonly value: MotorAttemptReview | undefined;
+      readonly error: unknown;
+      readonly loading: boolean;
+    },
+    MotorAttemptReview | undefined
+  >({
+    source: () => ({
+      attemptId: this.attemptId(),
+      value: this.review.hasValue() ? this.review.value() : undefined,
+      error: this.review.error(),
+      loading: this.review.isLoading(),
+    }),
+    computation: ({ attemptId, value, error, loading }, previous) => {
+      if (value?.attemptId === attemptId) return value;
+      if (previous?.source.attemptId !== attemptId || !previous.value) return undefined;
+      if (loading && !error) return previous.value;
+      if (error) {
+        if (readFailure(error) === 'unavailable') return undefined;
+        const canRetainTransient = untracked(
+          () =>
+            this.pendingRectificationRevision() !== null ||
+            this.staleReloadInFlight ||
+            previous.value?.result?.rectification?.status === 'PENDING',
+        );
+        return canRetainTransient ? previous.value : undefined;
+      }
+      return previous.value;
+    },
   });
   /** The academic result of the attempt in the address bar. */
   readonly current = computed(() => this.reviewData()?.result);
@@ -814,6 +852,23 @@ export class PracticalReviewPageComponent {
   readonly expectedResultRevision = computed(
     () => this.current()?.rectification?.resultRevision ?? this.current()?.resultRevision ?? null,
   );
+  readonly hasAppliedRectification = computed(() => {
+    const rectification = this.current()?.rectification;
+    return (
+      !!rectification &&
+      (rectification.rectifiedAt != null ||
+        rectification.sourceQuality != null ||
+        (rectification.resultRevision ?? 1) > 1 ||
+        (rectification.sourceRevision ?? 1) > 1 ||
+        (rectification.criteria?.length ?? 0) > 0)
+    );
+  });
+  readonly effectiveRequiredMinimumsMet = computed(
+    () =>
+      this.current()?.rectification?.requiredMinimumsMet ??
+      this.current()?.requiredMinimumsMet ??
+      null,
+  );
   private readonly economicBreakdownTarget = computed(() => {
     const attemptId = this.attemptId();
     if (this.isTeacher || !attemptId || this.gate() !== 'visible') {
@@ -974,7 +1029,7 @@ export class PracticalReviewPageComponent {
 
   readonly view = computed<ReviewView>(() => {
     if (!this.attemptId()) return 'unavailable';
-    if (this.review.error()) {
+    if (this.review.error() && !this.current()) {
       return readFailure(this.review.error()) === 'unavailable' ? 'unavailable' : 'error';
     }
     if (!this.current()) return 'loading';
@@ -1500,6 +1555,185 @@ export class PracticalReviewPageComponent {
   );
   readonly reviewError = signal<ReviewError | null>(null);
 
+  /** Criterion/dimension rectification is in flight or waiting for Motor to apply it. */
+  readonly rectificationBusy = linkedSignal<string | null, boolean>({
+    source: this.attemptId,
+    computation: () => false,
+  });
+  /** Criterion/dimension editing was disabled by the backend (503 criteriaDisabled). */
+  readonly criteriaEditingDisabled = linkedSignal<string | null, boolean>({
+    source: this.attemptId,
+    computation: () => false,
+  });
+  /** Incremented once when the teacher's own rectification reaches APPLIED in Motor. */
+  readonly rectificationReset = linkedSignal<string | null, number>({
+    source: this.attemptId,
+    computation: () => 0,
+  });
+  readonly rectificationError = linkedSignal<string | null, ReviewError | null>({
+    source: this.attemptId,
+    computation: () => null,
+  });
+  private readonly pendingRectificationRevision = linkedSignal<string | null, number | null>({
+    source: this.attemptId,
+    computation: () => null,
+  });
+  readonly rectificationPollTimedOut = linkedSignal<string | null, boolean>({
+    source: this.attemptId,
+    computation: () => false,
+  });
+  readonly rectificationPollFailed = linkedSignal<string | null, boolean>({
+    source: this.attemptId,
+    computation: () => false,
+  });
+  private rectificationPollCount = 0;
+  private lastRectificationAttemptId: string | null = null;
+  private previousObservedPending = false;
+  private pendingNeedsFreshRead = false;
+  private staleReloadInFlight = false;
+
+  readonly rectificationStatus = computed(() => this.current()?.rectification?.status ?? null);
+  /** Keeps the child editor locked while a submitted revision is still pending in Motor. */
+  readonly rectificationEditorBusy = computed(
+    () => this.rectificationBusy() || this.pendingRectificationRevision() !== null,
+  );
+  readonly rectificationConflict = computed(
+    () => this.pendingRectificationRevision() === null && this.rectificationStatus() === 'CONFLICT',
+  );
+  readonly rectificationPendingNotice = computed(() => {
+    const target = this.pendingRectificationRevision();
+    const status = this.rectificationStatus();
+    if (target !== null) {
+      const sourceRevision = this.current()?.rectification?.sourceRevision ?? 1;
+      return status !== 'CONFLICT' && !(status === 'APPLIED' && sourceRevision >= target);
+    }
+    return status === 'PENDING';
+  });
+  readonly rectificationErrorMessage = computed(() => {
+    this.i18n.lang();
+    const error = this.rectificationError();
+    if (!error) return null;
+    const rawRevision = error.params?.['currentRevision'] ?? error.params?.['current_revision'];
+    const params =
+      typeof rawRevision === 'number' || typeof rawRevision === 'string'
+        ? { revision: rawRevision }
+        : undefined;
+    return this.i18n.t(`practicalReview.rectification.errors.${error.kind}`, params);
+  });
+
+  private readonly rectificationPoll = effect(onCleanup => {
+    const attemptId = this.attemptId();
+    if (attemptId !== this.lastRectificationAttemptId) {
+      this.lastRectificationAttemptId = attemptId;
+      this.rectificationPollCount = 0;
+      this.previousObservedPending = false;
+      this.pendingNeedsFreshRead = false;
+      this.staleReloadInFlight = false;
+    }
+
+    const targetRevision = this.pendingRectificationRevision();
+    const result = this.current();
+    const rectification = result?.rectification;
+    const status = rectification?.status ?? null;
+    const sourceRevision = rectification?.sourceRevision ?? 1;
+    const loading = this.review.isLoading();
+    const hasError = !!this.review.error();
+
+    if (!attemptId || !result) return;
+
+    if (loading) {
+      this.pendingNeedsFreshRead = false;
+      return;
+    }
+
+    if (this.staleReloadInFlight) {
+      this.staleReloadInFlight = false;
+      if (hasError) {
+        this.rectificationPollFailed.set(true);
+      }
+    }
+
+    if (targetRevision !== null) {
+      if (this.pendingNeedsFreshRead) return;
+
+      if (hasError) {
+        this.rectificationPollFailed.set(true);
+        this.rectificationBusy.set(false);
+        return;
+      }
+
+      if (status === 'APPLIED' && sourceRevision >= targetRevision) {
+        this.pendingRectificationRevision.set(null);
+        this.rectificationBusy.set(false);
+        this.rectificationPollTimedOut.set(false);
+        this.rectificationPollFailed.set(false);
+        this.rectificationPollCount = 0;
+        this.previousObservedPending = false;
+        this.rectificationReset.update(count => count + 1);
+        this.refreshAfterRectificationApplied();
+        return;
+      }
+
+      if (status === 'CONFLICT') {
+        this.pendingRectificationRevision.set(null);
+        this.rectificationBusy.set(false);
+        this.rectificationPollTimedOut.set(false);
+        this.rectificationPollFailed.set(false);
+        this.rectificationPollCount = 0;
+        this.previousObservedPending = false;
+        return;
+      }
+
+      if (this.rectificationPollTimedOut()) return;
+
+      if (this.rectificationPollCount >= RECTIFICATION_POLL_MAX) {
+        this.rectificationPollTimedOut.set(true);
+        this.rectificationBusy.set(false);
+        return;
+      }
+
+      const timer = setTimeout(() => {
+        this.rectificationPollCount += 1;
+        this.service.clearCache();
+        this.review.reload();
+      }, RECTIFICATION_POLL_MS);
+      onCleanup(() => clearTimeout(timer));
+      return;
+    }
+
+    if (status === 'PENDING') {
+      this.previousObservedPending = true;
+      if (hasError) {
+        this.rectificationPollFailed.set(true);
+        return;
+      }
+      if (this.rectificationPollTimedOut()) return;
+
+      if (this.rectificationPollCount >= RECTIFICATION_POLL_MAX) {
+        this.rectificationPollTimedOut.set(true);
+        return;
+      }
+
+      const timer = setTimeout(() => {
+        this.rectificationPollCount += 1;
+        this.service.clearCache();
+        this.review.reload();
+      }, RECTIFICATION_POLL_MS);
+      onCleanup(() => clearTimeout(timer));
+      return;
+    }
+
+    if (this.previousObservedPending && status === 'APPLIED') {
+      this.previousObservedPending = false;
+      this.rectificationPollTimedOut.set(false);
+      this.rectificationPollFailed.set(false);
+      this.rectificationPollCount = 0;
+      this.refreshAfterRectificationApplied();
+    } else {
+      this.previousObservedPending = false;
+    }
+  });
+
   saveComment(draft: CodeCommentDraft): void {
     const attemptId = this.attemptId();
     if (!attemptId) return;
@@ -1541,6 +1775,90 @@ export class PracticalReviewPageComponent {
     if (!attemptId) return;
     const codeReviewId = this.lastPublished()?.reviewId ?? null;
     this.runReview(this.reviews.adjustGrade(attemptId, { ...change, codeReviewId }));
+  }
+
+  /** Publishes a criterion or dimension rectification and polls Motor until the revision applies. */
+  rectifyGrade(change: GradeRectificationChange): void {
+    const attemptId = this.attemptId();
+    const expectedRevision = this.expectedResultRevision();
+    if (
+      !this.isTeacher ||
+      !attemptId ||
+      expectedRevision === null ||
+      !Number.isInteger(expectedRevision) ||
+      expectedRevision < 1 ||
+      !Number.isInteger(change.expectedRevision) ||
+      change.expectedRevision < 1 ||
+      this.rectificationBusy() ||
+      this.pendingRectificationRevision() !== null ||
+      this.criteriaEditingDisabled()
+    ) {
+      return;
+    }
+
+    this.rectificationError.set(null);
+    this.rectificationPollTimedOut.set(false);
+    this.rectificationPollFailed.set(false);
+    this.rectificationBusy.set(true);
+    this.rectificationPollCount = 0;
+
+    const codeReviewId = this.lastPublished()?.reviewId ?? null;
+    this.reviews.adjustGrade(attemptId, { ...change, codeReviewId }).subscribe({
+      next: adjustment => {
+        if (this.attemptId() !== attemptId) return;
+        this.pendingNeedsFreshRead = true;
+        this.pendingRectificationRevision.set(adjustment.gradeRevision);
+        this.service.clearCache();
+        this.review.reload();
+        this.gradeAdjustments.reload();
+      },
+      error: (error: unknown) => {
+        if (this.attemptId() !== attemptId) return;
+        const reviewError = error as ReviewError;
+        this.rectificationBusy.set(false);
+        this.rectificationError.set(reviewError);
+
+        if (reviewError.kind === 'criteriaDisabled') {
+          this.criteriaEditingDisabled.set(true);
+          return;
+        }
+
+        if (reviewError.kind === 'staleRevision') {
+          this.staleReloadInFlight = true;
+          this.service.clearCache();
+          this.review.reload();
+          this.gradeAdjustments.reload();
+          this.teacherAttempts.reload();
+          this.attempts.reload();
+          return;
+        }
+
+        if (reviewError.kind === 'conflict' || reviewError.kind === 'manualGrading') {
+          this.gradeAdjustments.reload();
+        }
+      },
+    });
+  }
+
+  /** Re-reads Motor status after polling timed out or failed, without resending the POST request. */
+  retryRectificationStatus(): void {
+    this.rectificationPollTimedOut.set(false);
+    this.rectificationPollFailed.set(false);
+    this.rectificationPollCount = 0;
+    this.pendingNeedsFreshRead = true;
+    this.staleReloadInFlight =
+      this.pendingRectificationRevision() === null && this.rectificationStatus() !== 'PENDING';
+    this.service.clearCache();
+    this.review.reload();
+  }
+
+  private refreshAfterRectificationApplied(): void {
+    this.service.clearCache();
+    this.gradeAdjustments.reload();
+    this.attempts.reload();
+    this.teacherAttempts.reload();
+    this.progress.reload();
+    this.countedAttempt.reload();
   }
 
   /**
@@ -1926,7 +2244,7 @@ export class PracticalReviewPageComponent {
    */
   private readonly planMinimumsTarget = computed(() => {
     const result = this.current();
-    return result?.requiredMinimumsMet === false && result.criteria?.length
+    return this.effectiveRequiredMinimumsMet() === false && result?.criteria?.length
       ? (this.projectId() ?? undefined)
       : undefined;
   });

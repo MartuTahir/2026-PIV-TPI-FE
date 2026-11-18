@@ -3,10 +3,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { By } from '@angular/platform-browser';
+
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { MotorExperienceBreakdown } from '../../data-access/attempt-feedback.models';
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
+import { ResultBreakdownComponent } from '../result-breakdown/result-breakdown.component';
 import { ResultOutcomeComponent } from './result-outcome.component';
 
 const row = (patch: Partial<BreakdownRow>): BreakdownRow => ({
@@ -844,5 +847,116 @@ describe('ResultOutcomeComponent', () => {
     );
     expect(item?.querySelector('.boost-rewards')).toBeNull();
     expect(item?.textContent).not.toContain('+0 XP');
+  });
+
+  it('uses originalContribution with contribution fallback for gradeAdjustment when rows were rectified', () => {
+    const fixture = render({
+      rectified: true,
+      score: 91.5,
+      breakdown: {
+        ...passed,
+        total: 91.5,
+        rows: [
+          row({
+            id: 'c1',
+            dimension: null,
+            label: 'C1',
+            weight: 50,
+            score: 100,
+            contribution: 50,
+            originalScore: 90,
+            originalContribution: 45,
+          }),
+          row({
+            id: 'c2',
+            dimension: null,
+            label: 'C2',
+            weight: 50,
+            score: 83,
+            contribution: 41.5,
+          }),
+        ],
+      },
+    });
+
+    expect(fixture.componentInstance.originalCriteriaTotal()).toBe(86.5);
+    expect(fixture.componentInstance.breakdownFooterTotal()).toBeNull();
+    expect(fixture.componentInstance.gradeAdjustment()).toEqual({
+      original: '86,5',
+      adjustment: '+5',
+      final: '91,5',
+    });
+
+    const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+      .componentInstance as ResultBreakdownComponent;
+    expect(child.totalText()).toBe('91,5');
+  });
+
+  it('shows original 55 in gradeAdjustment and current 85 in breakdown footer for rectified criterion rows', () => {
+    const fixture = render({
+      rectified: true,
+      score: 85,
+      breakdown: {
+        ...passed,
+        total: 85,
+        rows: [
+          row({
+            id: 'c1',
+            dimension: null,
+            label: 'C1',
+            weight: 50,
+            score: 100,
+            contribution: 50,
+            originalScore: 40,
+            originalContribution: 20,
+          }),
+          row({
+            id: 'c2',
+            dimension: null,
+            label: 'C2',
+            weight: 50,
+            score: 70,
+            contribution: 35,
+          }),
+        ],
+      },
+    });
+
+    expect(fixture.componentInstance.gradeAdjustment()).toEqual({
+      original: '55',
+      adjustment: '+30',
+      final: '85',
+    });
+    const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+      .componentInstance as ResultBreakdownComponent;
+    expect(child.totalText()).toBe('85');
+  });
+
+  it('forwards rectification inputs and output to ResultBreakdownComponent', () => {
+    const fixture = render({
+      expectedRevision: 3,
+      rectificationBusy: true,
+      criteriaEditingDisabled: true,
+      rectificationReset: 2,
+    });
+    const component = fixture.componentInstance;
+    const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+      .componentInstance as ResultBreakdownComponent;
+
+    expect(child.expectedRevision()).toBe(3);
+    expect(child.rectificationBusy()).toBe(true);
+    expect(child.criteriaEditingDisabled()).toBe(true);
+    expect(child.rectificationReset()).toBe(2);
+
+    const emitted: unknown[] = [];
+    const sub = component.rectificationRequested.subscribe(change => emitted.push(change));
+    const payload = {
+      reason: 'Ajuste por test',
+      expectedRevision: 3,
+      criteria: [{ criterionId: 'c1', score: 90 }],
+    };
+    child.rectificationRequested.emit(payload);
+    expect(emitted).toEqual([payload]);
+    sub.unsubscribe();
   });
 });

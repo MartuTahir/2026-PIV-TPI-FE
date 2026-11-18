@@ -775,12 +775,77 @@
           (retry)="retryRefactoringCorrection()"
         />
       }
+      @if (isTeacher && criteriaEditingDisabled() && !breakdown()) {
+        <generic-callout
+          class="rectification-callout"
+          tone="warning"
+          [title]="'practicalReview.rectification.criteriaDisabled.title' | t"
+          data-testid="rectification-criteria-disabled"
+        >
+          {{ 'practicalReview.rectification.criteriaDisabled.body' | t }}
+        </generic-callout>
+      }
+      @if (rectificationConflict()) {
+        <generic-callout
+          class="rectification-callout"
+          tone="danger"
+          [title]="'practicalReview.rectification.conflict.title' | t"
+          data-testid="rectification-conflict"
+        >
+          {{ 'practicalReview.rectification.conflict.body' | t }}
+        </generic-callout>
+      } @else if (rectificationPendingNotice() || rectificationPollFailed()) {
+        <generic-callout
+          class="rectification-callout"
+          [tone]="
+            rectificationPollFailed() ? 'danger' : rectificationPollTimedOut() ? 'warning' : 'info'
+          "
+          [title]="'practicalReview.rectification.pending.title' | t"
+          data-testid="rectification-pending"
+        >
+          {{
+            (rectificationPollFailed()
+              ? 'practicalReview.rectification.pending.failed'
+              : rectificationPollTimedOut()
+                ? 'practicalReview.rectification.pending.timedOut'
+                : 'practicalReview.rectification.pending.body'
+            ) | t
+          }}
+          @if (rectificationPollTimedOut() || rectificationPollFailed()) {
+            <generic-button
+              action
+              variant="secondary"
+              size="sm"
+              (click)="retryRectificationStatus()"
+            >
+              {{ 'practicalReview.retry' | t }}
+            </generic-button>
+          }
+        </generic-callout>
+      }
+      @if (isTeacher && rectificationErrorMessage(); as errorMessage) {
+        @if (rectificationError()?.kind !== 'criteriaDisabled') {
+          <generic-callout
+            class="rectification-callout"
+            [tone]="rectificationError()?.kind === 'staleRevision' ? 'warning' : 'danger'"
+            [title]="'practicalReview.rectification.error.title' | t"
+            data-testid="rectification-error"
+          >
+            {{ errorMessage }}
+          </generic-callout>
+        }
+      }
       <!-- One card: the verdict, how the reward was computed, and the criteria/boosts breakdown. -->
       <app-result-outcome
         [teacherPreview]="isTeacher"
         [aiEvaluation]="true"
         [breakdown]="breakdown()"
-        [rectified]="!!current()?.rectification"
+        [rectified]="hasAppliedRectification()"
+        [expectedRevision]="expectedResultRevision()"
+        [rectificationBusy]="rectificationEditorBusy()"
+        [criteriaEditingDisabled]="criteriaEditingDisabled()"
+        [rectificationReset]="rectificationReset()"
+        (rectificationRequested)="rectifyGrade($event)"
         [verdict]="current()?.verdict ?? null"
         [score]="current()?.score ?? null"
         [maxScore]="maxScore()"

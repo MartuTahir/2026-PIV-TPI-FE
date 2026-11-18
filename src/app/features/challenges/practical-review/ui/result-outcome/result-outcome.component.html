@@ -100,13 +100,18 @@
               [teacherPreview]="teacherPreview()"
               [breakdown]="result"
               [rectified]="rectified()"
-              [originalTotal]="originalCriteriaTotal()"
+              [originalTotal]="breakdownFooterTotal()"
+              [expectedRevision]="expectedRevision()"
+              [rectificationBusy]="rectificationBusy()"
+              [criteriaEditingDisabled]="criteriaEditingDisabled()"
+              [rectificationReset]="rectificationReset()"
               [experienceRows]="experienceBreakdown()?.rows ?? null"
               [selectedRowId]="selectedCriterionId()"
               [activeRowId]="markedCriterionId()"
               [selectionControlled]="true"
               [focusRowRequest]="focusRowRequest()"
               (rowToggled)="onCriterionToggled($event)"
+              (rectificationRequested)="rectificationRequested.emit($event)"
             />
             @if (gradeAdjustment(); as adjustment) {
               <generic-callout tone="info">

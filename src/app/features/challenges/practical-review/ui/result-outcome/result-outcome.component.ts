@@ -30,6 +30,7 @@ import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.co
 
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
+import { GradeRectificationChange } from '../../data-access/code-review.models';
 import {
   ExperienceModifier,
   MotorExperienceBreakdown,
@@ -102,18 +103,43 @@ export class ResultOutcomeComponent {
   readonly coins = input<number | null>(null);
   readonly experienceBreakdown = input<MotorExperienceBreakdown | null>(null);
   readonly rectified = input(false);
+  readonly expectedRevision = input<number | null>(null);
+  readonly rectificationBusy = input(false);
+  readonly criteriaEditingDisabled = input(false);
+  readonly rectificationReset = input(0);
+  readonly rectificationRequested = output<GradeRectificationChange>();
   readonly originalCriteriaTotal = computed(() => {
     const result = this.breakdown();
     if (!this.rectified() || result?.kind !== 'criteria' || this.maxScore() !== 100) return null;
     const rows = result.rows.filter(row => row.state !== 'notApplicable' && row.weight !== 0);
     if (
       !rows.length ||
-      rows.some(row => row.state !== 'graded' || row.contribution === null || row.weight === null)
+      rows.some(
+        row =>
+          row.state !== 'graded' ||
+          (row.originalContribution ?? row.contribution) === null ||
+          row.weight === null,
+      )
     )
       return null;
     const weight = rows.reduce((total, row) => total + (row.weight ?? 0), 0);
     if (Math.abs(weight - 100) > 0.1) return null;
-    return Math.round(rows.reduce((total, row) => total + (row.contribution ?? 0), 0) * 100) / 100;
+    return (
+      Math.round(
+        rows.reduce(
+          (total, row) => total + (row.originalContribution ?? row.contribution ?? 0),
+          0,
+        ) * 100,
+      ) / 100
+    );
+  });
+  readonly breakdownFooterTotal = computed(() => {
+    const result = this.breakdown();
+    if (!result) return null;
+    const hasRectifiedRows = result.rows.some(
+      row => row.originalContribution != null || row.originalScore != null,
+    );
+    return hasRectifiedRows ? null : this.originalCriteriaTotal();
   });
   readonly gradeAdjustment = computed(() => {
     const original = this.originalCriteriaTotal();
