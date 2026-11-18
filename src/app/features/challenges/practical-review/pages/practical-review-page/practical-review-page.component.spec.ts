@@ -5120,7 +5120,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(text()).toContain('attemptRewards.lifeKept');
     });
 
-    it('shows notVerifiable for UNKNOWN coins (never 0) and U+2212 for negative coins', async () => {
+    it('shows coins unavailable for UNKNOWN coins (never 0) and U+2212 for negative coins', async () => {
       economicBreakdownBody = accountingBreakdown({
         coins: { status: 'UNKNOWN', net_amount: null },
       });
@@ -5137,7 +5137,7 @@ describe('PracticalReviewPageComponent', () => {
           .trim() ?? '';
 
       expect(fixture.componentInstance.coins()).toBeNull();
-      expect(coinsText()).toContain('attemptResult.reward.notVerifiable');
+      expect(coinsText()).toContain('attemptResult.reward.coins.unavailable');
       expect(coinsText()).not.toContain('0');
 
       economicBreakdownBody = accountingBreakdown({

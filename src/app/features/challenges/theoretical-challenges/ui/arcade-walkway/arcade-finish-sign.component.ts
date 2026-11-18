@@ -157,6 +157,8 @@ export class ArcadeFinishSignComponent {
       step?.kind === 'settled' || step?.kind === 'timeout' || step?.kind === 'nothing'
         ? step.coinsStatus
         : undefined;
+    // Coins that cannot be determined (a historical reversal) will not arrive later.
+    if (status === 'UNKNOWN') return 'attemptResult.reward.coins.unavailable';
     return this.statusTextKey(status);
   });
 

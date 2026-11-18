@@ -425,7 +425,7 @@
               <strong class="earned-value">{{ amount }}</strong>
               <span class="earned-unit">{{ 'attemptResult.attempt.earned.coinsUnit' | t }}</span>
             } @else if (coinsStatus() === 'UNKNOWN') {
-              <span>{{ 'attemptResult.reward.notVerifiable' | t }}</span>
+              <span>{{ 'attemptResult.reward.coins.unavailable' | t }}</span>
             } @else if (coinsStatus() === 'PENDING') {
               <span>{{ 'attemptResult.reward.confirming' | t }}</span>
             } @else if (coins() === 0) {

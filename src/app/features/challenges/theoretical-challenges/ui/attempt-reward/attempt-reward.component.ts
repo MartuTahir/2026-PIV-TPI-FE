@@ -172,7 +172,7 @@ interface RewardView {
                   {{ 'attemptResult.reward.coinsLabel' | t }}
                 </dt>
                 @if (v.coinsStatus === 'UNKNOWN') {
-                  <dd class="hint">{{ 'attemptResult.reward.notVerifiable' | t }}</dd>
+                  <dd class="hint">{{ 'attemptResult.reward.coins.unavailable' | t }}</dd>
                 } @else if (v.coinsStatus === 'PENDING') {
                   <dd class="hint">{{ 'attemptResult.reward.confirming' | t }}</dd>
                 } @else if (v.coinsStatus === 'CONFIRMED' && v.coins !== null) {

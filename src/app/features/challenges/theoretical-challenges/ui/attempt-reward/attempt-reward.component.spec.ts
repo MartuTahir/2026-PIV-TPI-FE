@@ -700,7 +700,9 @@ describe('AttemptRewardComponent', () => {
       });
 
       const notVerifiable = i18n.t('attemptResult.reward.notVerifiable');
-      expect(el.querySelector('.coins .hint')?.textContent?.trim()).toBe(notVerifiable);
+      expect(el.querySelector('.coins .hint')?.textContent?.trim()).toBe(
+        i18n.t('attemptResult.reward.coins.unavailable'),
+      );
       expect(el.querySelector('.lives .hint')?.textContent?.trim()).toBe(notVerifiable);
       expect(el.querySelector('.items-col .status')?.textContent?.trim()).toBe(notVerifiable);
       expect(el.querySelector('.coins .amount-coins')).toBeNull();
@@ -724,7 +726,7 @@ describe('AttemptRewardComponent', () => {
       });
 
       const coins = el.querySelector('.coins .hint')?.textContent?.trim();
-      expect(coins).toBe(i18n.t('attemptResult.reward.notVerifiable'));
+      expect(coins).toBe(i18n.t('attemptResult.reward.coins.unavailable'));
       expect(coins).not.toBe(i18n.t('attemptResult.reward.notConfirmed'));
       expect(el.querySelector('.coins .amount-coins')).toBeNull();
     });
