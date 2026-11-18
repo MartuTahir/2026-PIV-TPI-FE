@@ -49,6 +49,8 @@ export interface CourseCohortItem {
   settings?: Record<string, unknown>;
   aiEnabled?: boolean;
   authoringEnabled?: boolean;
+  /** Whether the game room (casino) is enabled for this cohort. */
+  casinoEnabled?: boolean;
   calibrationStatus?: CalibrationStatus;
   shortDescription?: string;
   longDescription?: string;

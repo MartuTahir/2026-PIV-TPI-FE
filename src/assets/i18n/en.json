@@ -45118,6 +45118,8 @@
       "region": "Your courses",
       "emptyTitle": "You have no active courses",
       "emptyDescription": "Once you have an active course, its game rooms will show up here.",
+      "noneEnabledTitle": "No course has the game room enabled",
+      "noneEnabledDescription": "The teaching team can enable it in the course settings.",
       "toCourses": "Go to my courses",
       "enter": "View rooms",
       "enterAria": "View the rooms of {{ name }}"

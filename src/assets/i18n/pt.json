@@ -45119,6 +45119,8 @@
       "region": "Os seus cursos",
       "emptyTitle": "Você não tem cursos ativos",
       "emptyDescription": "Quando tiver um curso ativo, as salas de jogo dele vão aparecer aqui.",
+      "noneEnabledTitle": "Nenhum curso tem a sala de jogos habilitada",
+      "noneEnabledDescription": "A equipe docente pode habilitá-la nas configurações do curso.",
       "toCourses": "Ir para os meus cursos",
       "enter": "Ver salas",
       "enterAria": "Ver as salas de {{ name }}"

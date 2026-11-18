@@ -17,8 +17,8 @@ import { CasinoLoadErrorComponent } from '../../ui/casino-load-error/casino-load
 
 /**
  * Entry of the Game Room for every role: the active courses of the person (the same
- * `course-cohorts/me` the market picker reads). Nothing of the casino is asked before a course is
- * picked.
+ * `course-cohorts/me` the market picker reads) that have the game room enabled. Nothing of the
+ * casino is asked before a course is picked.
  */
 @Component({
   selector: 'app-casino-course-picker-page',
@@ -38,7 +38,12 @@ import { CasinoLoadErrorComponent } from '../../ui/casino-load-error/casino-load
       <generic-page-header [title]="'casino.title' | t" [subtitle]="'casino.picker.subtitle' | t" />
 
       @if (courses(); as list) {
-        @if (list.length === 0) {
+        @if (list.length === 0 && hasCohorts()) {
+          <generic-empty-state
+            [title]="'casino.picker.noneEnabledTitle' | t"
+            [description]="'casino.picker.noneEnabledDescription' | t"
+          />
+        } @else if (list.length === 0) {
           <generic-empty-state
             [title]="'casino.picker.emptyTitle' | t"
             [description]="'casino.picker.emptyDescription' | t"
@@ -87,11 +92,15 @@ export class CasinoCoursePickerPageComponent {
   // shortcut: the first 100 active courses, with no pager; page it if someone ever has more.
   private readonly cohorts = inject(CoursesService).getMyActiveCohortsResource(() => true);
 
-  /** `undefined` until the courses arrive. */
+  /** Whether the person has any active course, with or without the game room. */
+  protected readonly hasCohorts = computed(() => (this.cohorts.value()?.content.length ?? 0) > 0);
+
+  /** Courses with the game room enabled; `undefined` until the courses arrive. */
   protected readonly courses = computed(() =>
     this.cohorts
       .value()
-      ?.content.map(cohort => ({ id: cohort.id, name: cohortDisplayName(cohort) })),
+      ?.content.filter(cohort => cohort.casinoEnabled === true)
+      .map(cohort => ({ id: cohort.id, name: cohortDisplayName(cohort) })),
   );
   protected readonly error = computed(() => this.cohorts.error());
 
