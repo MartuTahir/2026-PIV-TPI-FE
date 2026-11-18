@@ -2020,7 +2020,12 @@
         "expandAll": "Expand all",
         "collapseAll": "Collapse all",
         "xpTotalEstimate": "~{{ value }} XP",
-        "xpTotalEstimateAria": "Approximate estimated XP: {{ value }} XP. Final XP is computed by the Engine."
+        "xpTotalEstimateAria": "Approximate estimated XP: {{ value }} XP. Final XP is computed by the Engine.",
+        "autoFeedback": {
+          "none": "The criterion is not met ({{ score }} out of 100).",
+          "full": "The criterion is fully met ({{ score }} out of 100).",
+          "partial": "The criterion is partially met ({{ score }} out of 100)."
+        }
       },
       "sortBy": "Sort by {{ column }}",
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",

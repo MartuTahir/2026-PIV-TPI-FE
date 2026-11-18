@@ -260,7 +260,7 @@
                           @if (canEditFeedback(item.row)) {
                             <generic-textarea
                               [label]="'practicalReview.resultBreakdown.editor.feedbackText' | t"
-                              [value]="rowEdit.feedback"
+                              [value]="effectiveFeedback(item.id)"
                               [rows]="4"
                               [disabled]="anyEditorBusy()"
                               (valueChange)="changePreview(item.id, { feedback: $event })"

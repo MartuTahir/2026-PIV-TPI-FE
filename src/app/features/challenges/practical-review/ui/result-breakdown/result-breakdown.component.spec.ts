@@ -2295,4 +2295,354 @@ describe('ResultBreakdownComponent', () => {
       expect(revertedFooterXp?.textContent).not.toContain('aproximada');
     });
   });
+
+  describe('automatic feedback derived from score', () => {
+    const setupCriteria = (
+      rows: readonly BreakdownRow[],
+      editableFeedbackIds: readonly string[],
+    ): {
+      fixture: ComponentFixture<ResultBreakdownComponent>;
+      component: ResultBreakdownComponent;
+      host: HTMLElement;
+    } => {
+      fixture.componentRef.setInput('teacherPreview', true);
+      fixture.componentRef.setInput('expectedRevision', 1);
+      fixture.componentRef.setInput('editableFeedbackIds', editableFeedbackIds);
+      fixture.componentRef.setInput('breakdown', {
+        kind: 'criteria',
+        total: 60,
+        passingThreshold: 60,
+        thresholdInclusive: true,
+        minimumsMet: true,
+        rows,
+      });
+      fixture.detectChanges();
+      return { fixture, component, host };
+    };
+
+    const textareaFor = (
+      targetFixture: ComponentFixture<ResultBreakdownComponent>,
+      rowId: string,
+    ): GenericTextarea | undefined => {
+      const detail = targetFixture.debugElement.query(By.css(`#result-breakdown-detail-${rowId}`));
+      return detail?.query(By.directive(GenericTextarea))?.componentInstance as
+        GenericTextarea | undefined;
+    };
+
+    it('derives none/partial/full auto-feedback across bar, scoreText, and contributionText, formatting 60.50 without trailing zero', () => {
+      const { fixture, component } = setupCriteria(
+        [
+          row({
+            id: 'c1',
+            dimension: null,
+            label: 'Criterio 1',
+            weight: 50,
+            score: 60,
+            contribution: 30,
+            minimum: null,
+            belowMinimum: false,
+            feedback: 'El criterio se cumple parcialmente (60 de 100).',
+          }),
+        ],
+        ['c1'],
+      );
+
+      component.startEditingAll();
+      fixture.detectChanges();
+      expect(textareaFor(fixture, 'c1')?.value()).toBe(
+        'El criterio se cumple parcialmente (60 de 100).',
+      );
+
+      // Bar -> 100
+      component.changeScore(component.views()[0], 100);
+      fixture.detectChanges();
+      expect(textareaFor(fixture, 'c1')?.value()).toBe(
+        'El criterio se cumple plenamente (100 de 100).',
+      );
+      expect(component.studentPreviewFor('c1')?.lines[0]?.text).toBe(
+        'El criterio se cumple plenamente (100 de 100).',
+      );
+
+      // Exact score text -> 60
+      component.changeScoreText(component.views()[0], '60');
+      fixture.detectChanges();
+      expect(textareaFor(fixture, 'c1')?.value()).toBe(
+        'El criterio se cumple parcialmente (60 de 100).',
+      );
+
+      // Decimal 60.50 -> 60,5 without trailing zero in es
+      component.changeScoreText(component.views()[0], '60.50');
+      fixture.detectChanges();
+      expect(textareaFor(fixture, 'c1')?.value()).toBe(
+        'El criterio se cumple parcialmente (60,5 de 100).',
+      );
+
+      // Contribution -> 0 (score 0)
+      component.changeContributionText(component.views()[0], '0');
+      fixture.detectChanges();
+      expect(textareaFor(fixture, 'c1')?.value()).toBe('El criterio no se cumple (0 de 100).');
+    });
+
+    it('preserves exact evidence suffix verbatim including newlines and punctuation', () => {
+      const evidence = ' Qué se encontró:\n- Caso A (1/2) falló;\n- Revisar bordes!';
+      const { fixture, component } = setupCriteria(
+        [
+          row({
+            id: 'c1',
+            dimension: null,
+            label: 'Criterio 1',
+            weight: 100,
+            score: 60,
+            contribution: 60,
+            minimum: null,
+            belowMinimum: false,
+            feedback: `El criterio se cumple parcialmente (60 de 100).${evidence}`,
+          }),
+        ],
+        ['c1'],
+      );
+
+      component.startEditingAll();
+      component.changeScore(component.views()[0], 100);
+      fixture.detectChanges();
+
+      const expected = `El criterio se cumple plenamente (100 de 100).${evidence}`;
+      expect(textareaFor(fixture, 'c1')?.value()).toBe(expected);
+      expect(component.studentPreviewFor('c1')?.lines[0]?.text).toBe(expected);
+    });
+
+    it('never overwrites original manual feedback or near-miss text on score change', () => {
+      const { fixture, component } = setupCriteria(
+        [
+          row({
+            id: 'c1',
+            dimension: null,
+            label: 'Criterio manual',
+            weight: 50,
+            score: 60,
+            contribution: 30,
+            minimum: null,
+            belowMinimum: false,
+            feedback: 'Buen enfoque general.',
+          }),
+          row({
+            id: 'c2',
+            dimension: null,
+            label: 'Criterio con extra',
+            weight: 50,
+            score: 60,
+            contribution: 30,
+            minimum: null,
+            belowMinimum: false,
+            feedback: 'El criterio se cumple parcialmente (60 de 100). Comentario docente.',
+          }),
+        ],
+        ['c1', 'c2'],
+      );
+
+      component.startEditingAll();
+      component.changeScore(component.views()[0], 100);
+      component.changeScore(component.views()[1], 100);
+      fixture.detectChanges();
+
+      expect(textareaFor(fixture, 'c1')?.value()).toBe('Buen enfoque general.');
+      expect(textareaFor(fixture, 'c2')?.value()).toBe(
+        'El criterio se cumple parcialmente (60 de 100). Comentario docente.',
+      );
+    });
+
+    it('exits auto mode on manual edit and resumes only when exact current auto phrase is restored', () => {
+      const { fixture, component } = setupCriteria(
+        [
+          row({
+            id: 'c1',
+            dimension: null,
+            label: 'Criterio 1',
+            weight: 100,
+            score: 60,
+            contribution: 60,
+            minimum: null,
+            belowMinimum: false,
+            feedback: 'El criterio se cumple parcialmente (60 de 100). Qué se encontró: detalle.',
+          }),
+        ],
+        ['c1'],
+      );
+
+      component.startEditingAll();
+      component.changeScore(component.views()[0], 80);
+      fixture.detectChanges();
+      expect(textareaFor(fixture, 'c1')?.value()).toBe(
+        'El criterio se cumple parcialmente (80 de 100). Qué se encontró: detalle.',
+      );
+
+      // Write manual text -> exits auto mode immediately
+      component.changePreview('c1', { feedback: 'Explicación propia del docente.' });
+      component.changeScore(component.views()[0], 100);
+      fixture.detectChanges();
+      expect(textareaFor(fixture, 'c1')?.value()).toBe('Explicación propia del docente.');
+
+      // Near-miss (wrong score) does not resume auto mode
+      component.changePreview('c1', {
+        feedback: 'El criterio se cumple plenamente (80 de 100). Qué se encontró: detalle.',
+      });
+      component.changeScore(component.views()[0], 50);
+      fixture.detectChanges();
+      expect(textareaFor(fixture, 'c1')?.value()).toBe(
+        'El criterio se cumple plenamente (80 de 100). Qué se encontró: detalle.',
+      );
+
+      // Restore exact current auto phrase for score 50 with matching evidence -> resumes auto mode
+      component.changePreview('c1', {
+        feedback: 'El criterio se cumple parcialmente (50 de 100). Qué se encontró: detalle.',
+      });
+      component.changeScore(component.views()[0], 100);
+      fixture.detectChanges();
+      expect(textareaFor(fixture, 'c1')?.value()).toBe(
+        'El criterio se cumple plenamente (100 de 100). Qué se encontró: detalle.',
+      );
+    });
+
+    it('preserves last valid feedback on invalid score input without clamping or falling back to 0', () => {
+      const { fixture, component } = setupCriteria(
+        [
+          row({
+            id: 'c1',
+            dimension: null,
+            label: 'Criterio 1',
+            weight: 100,
+            score: 60,
+            contribution: 60,
+            minimum: null,
+            belowMinimum: false,
+            feedback: 'El criterio se cumple parcialmente (60 de 100).',
+          }),
+        ],
+        ['c1'],
+      );
+
+      component.startEditingAll();
+      component.changeScoreText(component.views()[0], '85');
+      fixture.detectChanges();
+      expect(textareaFor(fixture, 'c1')?.value()).toBe(
+        'El criterio se cumple parcialmente (85 de 100).',
+      );
+
+      for (const invalid of ['', '150', '25.123', 'abc']) {
+        component.changeScoreText(component.views()[0], invalid);
+        fixture.detectChanges();
+        expect(textareaFor(fixture, 'c1')?.value()).toBe(
+          'El criterio se cumple parcialmente (85 de 100).',
+        );
+      }
+    });
+
+    it('does not auto-rewrite or publish feedback for rows outside editableFeedbackIds', () => {
+      const { fixture, component } = setupCriteria(
+        [
+          row({
+            id: 'c1',
+            dimension: null,
+            label: 'No editable',
+            weight: 100,
+            score: 60,
+            contribution: 60,
+            minimum: null,
+            belowMinimum: false,
+            feedback: 'El criterio se cumple parcialmente (60 de 100).',
+          }),
+        ],
+        [],
+      );
+
+      component.startEditingAll();
+      component.changeScore(component.views()[0], 100);
+      fixture.detectChanges();
+
+      expect(component.studentPreviewFor('c1')?.lines[0]?.text).toBe(
+        'El criterio se cumple parcialmente (60 de 100).',
+      );
+      component.saveAllPreviews();
+      expect(component.savedFeedbackEdits()).toEqual({});
+    });
+
+    it('publishes exact derived text after save, reverts on cancel, and avoids false changes when untouched', () => {
+      const { fixture, component } = setupCriteria(
+        [
+          row({
+            id: 'c1',
+            dimension: null,
+            label: 'Criterio 1',
+            weight: 50,
+            score: 60,
+            contribution: 30,
+            minimum: null,
+            belowMinimum: false,
+            feedback: 'El criterio se cumple parcialmente (60 de 100).',
+          }),
+          row({
+            id: 'c2',
+            dimension: null,
+            label: 'Criterio 2',
+            weight: 50,
+            score: 60,
+            contribution: 30,
+            minimum: null,
+            belowMinimum: false,
+            feedback: 'El criterio se cumple parcialmente (60 de 100).',
+          }),
+        ],
+        ['c1', 'c2'],
+      );
+
+      // Open and save without changes -> no saved previews, no false badges
+      component.startEditingAll();
+      component.saveAllPreviews();
+      expect(component.savedPreviews().size).toBe(0);
+
+      // Edit c1 auto-feedback via score, c2 manual, toggle collapse/expand, then cancel
+      component.startEditingAll();
+      component.changeScore(component.views()[0], 100);
+      component.changePreview('c2', { feedback: 'Manual c2' });
+      component.toggle('c1');
+      component.toggle('c1');
+      fixture.detectChanges();
+      expect(textareaFor(fixture, 'c1')?.value()).toBe(
+        'El criterio se cumple plenamente (100 de 100).',
+      );
+      expect(textareaFor(fixture, 'c2')?.value()).toBe('Manual c2');
+
+      component.cancelEditingSession();
+      component.confirmCancelSession();
+      fixture.detectChanges();
+      expect(component.savedPreviews().size).toBe(0);
+      expect(component.views()[0]?.lines[0]?.text).toBe(
+        'El criterio se cumple parcialmente (60 de 100).',
+      );
+
+      // Now edit c1 score -> save -> publish -> exact derived text emitted
+      const emitted: RectificationPublicationRequest[] = [];
+      const sub = component.publicationRequested.subscribe(req => emitted.push(req));
+      component.startEditingAll();
+      component.changeScore(component.views()[0], 100);
+      fixture.detectChanges();
+      component.saveAllPreviews();
+      component.changeReason('Ajuste');
+      component.confirmPublish();
+
+      expect(emitted).toEqual([
+        {
+          adjustment: {
+            reason: 'Ajuste',
+            expectedRevision: 1,
+            criteria: [{ criterionId: 'c1', score: 100 }],
+          },
+          criterionFeedback: {
+            c1: 'El criterio se cumple plenamente (100 de 100).',
+          },
+        },
+      ]);
+      sub.unsubscribe();
+    });
+  });
 });

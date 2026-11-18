@@ -90,16 +90,51 @@ function validateBoundedDecimal(
   return { valid: true, value: parsed };
 }
 
+/** Matches the 3 exact Spanish backend deterministic explanation variants with optional evidence suffix. */
+const SPANISH_AUTO_FEEDBACK_RE =
+  /^(?:El criterio no se cumple|El criterio se cumple plenamente|El criterio se cumple parcialmente) \(\d+(?:[.,]\d+)? de 100\)\.( Qué se encontró:[\s\S]*)?$/;
+
+type AutoFeedbackVariant = 'none' | 'full' | 'partial';
+
+function autoFeedbackVariantFor(score: number): AutoFeedbackVariant {
+  if (score <= 0) return 'none';
+  if (score >= 100) return 'full';
+  return 'partial';
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function spanishAutoFeedbackSentence(variant: AutoFeedbackVariant, formattedScore: string): string {
+  switch (variant) {
+    case 'none':
+      return `El criterio no se cumple (${formattedScore} de 100).`;
+    case 'full':
+      return `El criterio se cumple plenamente (${formattedScore} de 100).`;
+    case 'partial':
+      return `El criterio se cumple parcialmente (${formattedScore} de 100).`;
+  }
+}
+
 interface EditingState {
   readonly id: string;
   /** Canonical score text (0..100, up to 2 decimals) edited by the teacher. */
   readonly scoreText: string;
   /** Contribution text shown in the contribution box. */
   readonly contributionText: string;
-  /** Local explanation draft; kept independent of grade rectification. */
+  /** Raw manual explanation draft, or initial text before any score/feedback edit. */
   readonly feedback: string;
   /** Whether the teacher explicitly touched the score/contribution controls. */
   readonly scoreDirty: boolean;
+  /** Whether explanation derives automatically from `lastValidScore` or keeps manual text. */
+  readonly feedbackMode: 'auto' | 'manual';
+  /** Last valid canonical score (0..100) used to derive auto-feedback without reacting to invalid input. */
+  readonly lastValidScore: number;
+  /** Whether a valid score edit occurred in this session to trigger auto-feedback derivation. */
+  readonly scoreEditedInSession: boolean;
+  /** Literal ` Qué se encontró:...` suffix preserved from recognized auto-feedback. */
+  readonly evidenceSuffix: string;
 }
 
 interface SavedRowEdit {
@@ -487,6 +522,72 @@ export class ResultBreakdownComponent {
     return this.editingRows().get(id);
   }
 
+  /**
+   * Effective explanation per editing row, derived from `lastValidScore` when in auto mode and
+   * editable, or from the teacher's manual draft otherwise. Shared by the textarea,
+   * `studentPreviewFor`, `saveAllPreviews`, and `publicationRequested`.
+   */
+  readonly effectiveFeedbackMap = computed<ReadonlyMap<string, string>>(() => {
+    this.i18n.lang();
+    this.regional.numberLocale();
+    const rows = this.breakdown().rows;
+    const result = new Map<string, string>();
+    for (const [id, entry] of this.editingRows().entries()) {
+      const row = rows.find(item => item.id === id);
+      if (
+        entry.feedbackMode === 'auto' &&
+        entry.scoreEditedInSession &&
+        row &&
+        this.canEditFeedback(row)
+      ) {
+        result.set(id, this.formatAutoFeedback(entry.lastValidScore, entry.evidenceSuffix));
+      } else {
+        result.set(id, entry.feedback);
+      }
+    }
+    return result;
+  });
+
+  effectiveFeedback(id: string): string {
+    return this.effectiveFeedbackMap().get(id) ?? '';
+  }
+
+  private parseAutoFeedback(text: string): { readonly evidenceSuffix: string } | null {
+    const spanishMatch = SPANISH_AUTO_FEEDBACK_RE.exec(text);
+    if (spanishMatch) {
+      return { evidenceSuffix: spanishMatch[1] ?? '' };
+    }
+    const variants: readonly AutoFeedbackVariant[] = ['none', 'full', 'partial'];
+    for (const variant of variants) {
+      const template = this.t(`editor.autoFeedback.${variant}`, { score: '__SCORE__' });
+      // i18n-exempt: literal evidence marker emitted by the backend, matched not displayed
+      const pattern = `^${escapeRegExp(template).replace('__SCORE__', '\\d+(?:[.,]\\d+)?')}( Qué se encontró:[\\s\\S]*)?$`;
+      const match = new RegExp(pattern).exec(text);
+      if (match) {
+        return { evidenceSuffix: match[1] ?? '' };
+      }
+    }
+    return null;
+  }
+
+  private formatAutoFeedback(score: number, evidenceSuffix: string): string {
+    const rounded = roundTwo(score);
+    const variant = autoFeedbackVariantFor(rounded);
+    const formattedScore = this.regional.number(rounded, '1.0-2');
+    return `${this.t(`editor.autoFeedback.${variant}`, { score: formattedScore })}${evidenceSuffix}`;
+  }
+
+  private matchesCurrentAutoFeedback(text: string, score: number, evidenceSuffix: string): boolean {
+    if (!text.endsWith(evidenceSuffix)) return false;
+    const rounded = roundTwo(score);
+    if (text === this.formatAutoFeedback(rounded, evidenceSuffix)) return true;
+    const variant = autoFeedbackVariantFor(rounded);
+    const rawNumber = String(rounded);
+    const dotSpanish = `${spanishAutoFeedbackSentence(variant, rawNumber)}${evidenceSuffix}`;
+    const commaSpanish = `${spanishAutoFeedbackSentence(variant, rawNumber.replace('.', ','))}${evidenceSuffix}`;
+    return text === dotSpanish || text === commaSpanish;
+  }
+
   isEditingRow(id: string): boolean {
     return this.editingRows().has(id);
   }
@@ -504,12 +605,18 @@ export class ResultBreakdownComponent {
       const weight = original.weight ?? 0;
       const capped = this.isRowCapped(original);
       const contribution = capped ? 0 : roundTwo((score * weight) / 100);
+      const initialFeedback = saved?.feedbackChanged ? saved.feedback : (original.feedback ?? '');
+      const parsedAuto = this.canEditFeedback(row) ? this.parseAutoFeedback(initialFeedback) : null;
       map.set(row.id, {
         id: row.id,
         scoreText: String(score),
         contributionText: String(contribution),
-        feedback: saved?.feedbackChanged ? saved.feedback : (original.feedback ?? ''),
+        feedback: initialFeedback,
         scoreDirty: saved?.scoreChanged ?? false,
+        feedbackMode: parsedAuto ? 'auto' : 'manual',
+        lastValidScore: score,
+        scoreEditedInSession: false,
+        evidenceSuffix: parsedAuto?.evidenceSuffix ?? '',
       });
     }
     if (map.size === 0) return;
@@ -539,13 +646,15 @@ export class ResultBreakdownComponent {
     if (this.anyEditorBusy() || !this.isEditingSession()) return;
     const current = this.editingRows();
     const start = this.editingSessionStart();
+    const effective = this.effectiveFeedbackMap();
     let changed = false;
     for (const [id, entry] of current.entries()) {
       const initial = start.get(id);
+      const currentFeedback = effective.get(id) ?? entry.feedback;
       if (
         entry.scoreText !== initial?.scoreText ||
         entry.contributionText !== initial.contributionText ||
-        entry.feedback !== initial.feedback
+        currentFeedback !== initial.feedback
       ) {
         changed = true;
         break;
@@ -643,6 +752,7 @@ export class ResultBreakdownComponent {
       return;
     }
 
+    const effective = this.effectiveFeedbackMap();
     this.savedPreviews.update(previous => {
       const next = new Map(previous);
       for (const item of orderedItems) {
@@ -662,8 +772,9 @@ export class ResultBreakdownComponent {
         }
         const feedbackEditable = this.canEditFeedback(item.row);
         const originalFeedback = original.feedback ?? '';
+        const effectiveFeedback = effective.get(item.id) ?? edit.feedback;
         const nextFeedback = feedbackEditable
-          ? edit.feedback
+          ? effectiveFeedback
           : prevSaved?.feedbackChanged
             ? prevSaved.feedback
             : originalFeedback;
@@ -689,11 +800,26 @@ export class ResultBreakdownComponent {
 
   changePreview(rowId: string, change: Partial<Pick<EditingState, 'feedback'>>): void {
     if (this.anyEditorBusy()) return;
+    const nextFeedback = change.feedback;
+    if (nextFeedback === undefined) return;
+    const row = this.breakdown().rows.find(item => item.id === rowId);
+    const feedbackEditable = row ? this.canEditFeedback(row) : false;
     this.editingRows.update(previous => {
       const current = previous.get(rowId);
       if (!current) return previous;
+      const resumedAuto =
+        feedbackEditable &&
+        this.matchesCurrentAutoFeedback(
+          nextFeedback,
+          current.lastValidScore,
+          current.evidenceSuffix,
+        );
       const next = new Map(previous);
-      next.set(rowId, { ...current, ...change });
+      next.set(rowId, {
+        ...current,
+        feedback: nextFeedback,
+        feedbackMode: resumedAuto ? 'auto' : 'manual',
+      });
       return next;
     });
   }
@@ -743,6 +869,8 @@ export class ResultBreakdownComponent {
         scoreText: String(bounded),
         contributionText: String(contribution),
         scoreDirty: true,
+        lastValidScore: bounded,
+        scoreEditedInSession: true,
       });
       if (item.id === 'CORRECTNESS') {
         this.syncCappedDimensionContributions(next, bounded);
@@ -773,6 +901,8 @@ export class ResultBreakdownComponent {
         scoreText: text,
         contributionText,
         scoreDirty: true,
+        lastValidScore: validated.valid ? validated.value : current.lastValidScore,
+        scoreEditedInSession: current.scoreEditedInSession || validated.valid,
       });
       if (item.id === 'CORRECTNESS' && validated.valid) {
         this.syncCappedDimensionContributions(next, validated.value);
@@ -793,15 +923,16 @@ export class ResultBreakdownComponent {
     this.editingRows.update(previous => {
       const current = previous.get(item.id);
       if (!current) return previous;
-      const scoreText = validated.valid
-        ? String(roundTwo((validated.value / weight) * 100))
-        : current.scoreText;
+      const nextScore = validated.valid ? roundTwo((validated.value / weight) * 100) : null;
+      const scoreText = nextScore !== null ? String(nextScore) : current.scoreText;
       const next = new Map(previous);
       next.set(item.id, {
         ...current,
         contributionText: text,
         scoreText,
         scoreDirty: true,
+        lastValidScore: nextScore ?? current.lastValidScore,
+        scoreEditedInSession: current.scoreEditedInSession || nextScore !== null,
       });
       return next;
     });
@@ -1063,7 +1194,8 @@ export class ResultBreakdownComponent {
         validateBoundedDecimal(editing.contributionText, 0, weight, null).valid);
     const valid = scoreValid.valid && contribValid;
     const score = valid ? scoreValid.value : saved?.scoreChanged ? saved.score : base.score;
-    return this.editedView(base, index, score, editing.feedback, valid, capped);
+    const feedback = this.effectiveFeedbackMap().get(id) ?? editing.feedback;
+    return this.editedView(base, index, score, feedback, valid, capped);
   }
 
   private editedView(

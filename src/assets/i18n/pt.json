@@ -2020,7 +2020,12 @@
         "expandAll": "Expandir todas",
         "collapseAll": "Recolher todas",
         "xpTotalEstimate": "~{{ value }} XP",
-        "xpTotalEstimateAria": "XP estimada aproximada: {{ value }} XP. A XP definitiva é calculada pelo Motor."
+        "xpTotalEstimateAria": "XP estimada aproximada: {{ value }} XP. A XP definitiva é calculada pelo Motor.",
+        "autoFeedback": {
+          "none": "O critério não é atendido ({{ score }} de 100).",
+          "full": "O critério é atendido plenamente ({{ score }} de 100).",
+          "partial": "O critério é atendido parcialmente ({{ score }} de 100)."
+        }
       },
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abra uma avaliação para ver o que a correção encontrou e como ela soma ao seu resultado.",
