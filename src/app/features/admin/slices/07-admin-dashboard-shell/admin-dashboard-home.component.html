@@ -41,7 +41,7 @@
           "
         />
       </a>
-      <a class="stat" [routerLink]="riskRoute()" [queryParams]="riskQueryParams()">
+      <ng-template #riskStat>
         <generic-stat
           icon="users"
           [label]="'admin.backoffice.home.stats.risk.label' | t"
@@ -58,7 +58,17 @@
               : ('admin.backoffice.home.stats.risk.platform' | t)
           "
         />
-      </a>
+      </ng-template>
+      <!-- Without a screen to read them in, the figures are read here, not opened. -->
+      @if (riskTarget()) {
+        <a class="stat" [routerLink]="riskRoute()" [queryParams]="riskQueryParams()">
+          <ng-container *ngTemplateOutlet="riskStat" />
+        </a>
+      } @else {
+        <div class="stat">
+          <ng-container *ngTemplateOutlet="riskStat" />
+        </div>
+      }
       <a class="stat" [routerLink]="scopePath('/admin/reports/kpis')">
         <generic-stat
           icon="star"
@@ -328,20 +338,22 @@
                 <h3 id="risk-title">{{ 'admin.backoffice.home.riskChart.title' | t }}</h3>
                 <app-help-hint [topic]="help.academicRisk" />
               </div>
-              <a
-                genericButton
-                variant="secondary"
-                size="sm"
-                [routerLink]="riskRoute()"
-                [queryParams]="riskQueryParams()"
-              >
-                {{
-                  (riskOpensSummary()
-                    ? 'admin.backoffice.home.riskChart.linkSummary'
-                    : 'admin.backoffice.home.riskChart.link'
-                  ) | t
-                }}
-              </a>
+              @if (riskTarget()) {
+                <a
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  [routerLink]="riskRoute()"
+                  [queryParams]="riskQueryParams()"
+                >
+                  {{
+                    (riskOpensSummary()
+                      ? 'admin.backoffice.home.riskChart.linkSummary'
+                      : 'admin.backoffice.home.riskChart.link'
+                    ) | t
+                  }}
+                </a>
+              }
               @if (riskState() === 'ready' && riskFacts()) {
                 <span class="meta sub" role="status">{{ riskFacts() }}</span>
               }
@@ -412,7 +424,7 @@
                               [hint]="row.hint"
                             />
                           </ng-template>
-                          @if (isPlatformView() && !canOpenPlatformPanel()) {
+                          @if (!riskTarget() || (isPlatformView() && !canOpenPlatformPanel())) {
                             <!-- Without the platform panel (#1716) the level is read, not opened. -->
                             <div class="risk-level">
                               <ng-container *ngTemplateOutlet="levelStat" />

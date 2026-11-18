@@ -39,10 +39,11 @@ export interface AttentionInput {
   /** Course the risk figure belongs to, or null for the whole platform. */
   riskCourseId: string | null;
   /**
-   * Whether the risk item leads to the academic summary (an ADMIN, who has no teacher panel)
-   * instead of the teacher panel of the course staff. Omitted, it leads to the panel.
+   * Where the risk item leads: the teacher panel of the course staff, the academic summary (an
+   * ADMIN, who has no teacher panel), or nowhere, and then the item is not listed: the home shows
+   * the figure anyway. Omitted, it leads to the panel.
    */
-  riskOpensSummary?: boolean;
+  riskTarget?: 'panel' | 'summary' | null;
   /** Readable name of a course id; "unnamed course" when omitted, never the id itself. */
   courseName?: (courseId: string) => string;
   /**
@@ -138,7 +139,7 @@ export function buildAttentionItems(
     });
   }
 
-  if (input.highRiskStudents > 0) {
+  if (input.highRiskStudents > 0 && input.riskTarget !== null) {
     const count = input.highRiskStudents;
     ranked.push({
       age: 0,
@@ -154,7 +155,7 @@ export function buildAttentionItems(
         detail: input.riskCourseId
           ? t(`${KEYS}.risk.detail`, { course: courseName(input.riskCourseId) })
           : t(`${KEYS}.risk.detailPlatform`),
-        ...(input.riskOpensSummary
+        ...(input.riskTarget === 'summary'
           ? {
               action: t(`${KEYS}.risk.actionSummary`),
               route: scope('/admin/reports/academic-summary'),

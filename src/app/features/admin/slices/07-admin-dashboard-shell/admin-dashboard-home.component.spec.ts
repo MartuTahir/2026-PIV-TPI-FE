@@ -293,8 +293,9 @@ describe('AdminDashboardHomeComponent', () => {
             can: (c: Capability): boolean => {
               const now = granted();
               return (
-                now === 'all' ||
-                now.includes(c) ||
+                // 'all' is an ADMIN: everything but the teacher panel, closed to its role.
+                (now === 'all' && c !== 'openTeacherPanel') ||
+                (now !== 'all' && now.includes(c)) ||
                 (c === 'pickTeacherPanelCourse' && now.includes('editGlobalConfig'))
               );
             },
@@ -2025,6 +2026,23 @@ describe('AdminDashboardHomeComponent', () => {
       const links = host().querySelectorAll<HTMLAnchorElement>('a.risk-level');
       expect(links.length).toBe(3);
       expect(links[0].getAttribute('href')).toBe('/admin/reports/academic-summary');
+    });
+
+    it('reads the risk without links when the account has neither the panel nor the summary', async () => {
+      // GIVEN: an ADMIN without the codes of the academic summary, and no teacher panel
+      create(['editGlobalConfig', 'viewPlatformOverview']);
+      await settle(withOverview());
+      showRiskLevels();
+
+      // THEN: nothing leads to a closed route
+      expect(fixture.componentInstance.riskTarget()).toBeNull();
+      const hrefs = Array.from(
+        host().querySelectorAll('a'),
+        link => link.getAttribute('href') ?? '',
+      );
+      expect(hrefs.some(href => href.includes('/admin/reports/teacher'))).toBe(false);
+      expect(hrefs.some(href => href.includes('/admin/reports/academic-summary'))).toBe(false);
+      expect(host().querySelectorAll('div.stat').length).toBe(1);
     });
 
     it('showRiskLevels_platformWithoutPlatformPanel_listsTheLevelsWithoutLinks', async () => {

@@ -263,10 +263,17 @@ export class AdminDashboardHomeComponent {
     () => this.isAdmin() && this.permissions.can('viewPlatformOverview'),
   );
   /**
-   * Whether the risk links lead to the academic summary: an ADMIN reads its courses there, since the
-   * teacher panel is a screen of the course staff. The GESTOR keeps the teacher panel.
+   * Where the risk links lead: the teacher panel for whoever enters it (the course staff, such as a
+   * GESTOR), else the academic summary (an ADMIN, who has no teacher panel), else nowhere: the
+   * figures are read, not opened, so no link bounces off a closed route.
    */
-  readonly riskOpensSummary = computed(() => this.permissions.can('viewAcademicSummary'));
+  readonly riskTarget = computed<'panel' | 'summary' | null>(() => {
+    if (this.permissions.can('openTeacherPanel')) {
+      return 'panel';
+    }
+    return this.permissions.can('viewAcademicSummary') ? 'summary' : null;
+  });
+  readonly riskOpensSummary = computed(() => this.riskTarget() === 'summary');
   /** Whether the risk levels of the whole platform lead somewhere: the summary or the panel. */
   readonly canOpenPlatformPanel = computed(
     () => this.riskOpensSummary() || this.permissions.can('viewPlatformTeacherPanel'),
@@ -763,7 +770,7 @@ export class AdminDashboardHomeComponent {
         sources: this.status.sources(),
         highRiskStudents: this.highRiskStudents() ?? 0,
         riskCourseId: this.selectedCourse(),
-        riskOpensSummary: this.riskOpensSummary(),
+        riskTarget: this.riskTarget(),
         courseName: id => this.courses.label(id),
         scope: path => this.scopePath(path),
       },

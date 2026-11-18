@@ -13,6 +13,7 @@ import {
   teacherPanelOutsideBackofficeGuard,
 } from './authenticated-shell.routes';
 import { gatesGuard } from '../guards/gates.guard';
+import { adminToAcademicSummaryGuard } from '../../features/admin/slices/16-teacher-panel/teacher-panel.routes';
 import { hiddenPermissionGuard, permissionGuard } from '../guards/permission.guard';
 import { onboardingGuard } from '../../features/onboarding/onboarding.guard';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
@@ -251,13 +252,17 @@ function teacherPanelRoutes(): Routes {
   const backofficePanel: Routes = [
     {
       path: 'reports/teacher',
-      canMatch: [permissionGuard('openTeacherPanel')],
+      canMatch: [adminToAcademicSummaryGuard, permissionGuard('openTeacherPanel')],
       component: BlankPage,
       data: { where: 'backoffice' },
     },
     {
       path: 'reports/teacher/:courseId',
-      canMatch: [permissionGuard('openTeacherPanel'), permissionGuard('viewTeacherPanel')],
+      canMatch: [
+        adminToAcademicSummaryGuard,
+        permissionGuard('openTeacherPanel'),
+        permissionGuard('viewTeacherPanel'),
+      ],
       component: BlankPage,
       data: { where: 'backoffice' },
     },
@@ -364,8 +369,25 @@ describe('teacherPanelOutsideBackofficeGuard', () => {
       teacherPanelRoutes(),
     );
 
-    // THEN: neither the Backoffice panel nor the professor one
-    expect(url).not.toContain('/reports/teacher');
+    // THEN: neither the Backoffice panel nor the professor one; without the summary, the dashboard
+    expect(url).toBe('/o/slug-a/dashboard');
+  });
+
+  it('takes an ADMIN that reads the academic summary to the summary of the course of the link', async () => {
+    // GIVEN: an ADMIN with the codes of the academic summary
+    const admin: Account = {
+      permissions: ['users.users.write', 'backoffice.reports.read', 'backoffice.overview.read'],
+    };
+
+    // WHEN: it follows an old link to the panel of a course
+    const url = await navigate(
+      '/o/slug-a/admin/reports/teacher/CURS-1',
+      admin,
+      teacherPanelRoutes(),
+    );
+
+    // THEN: the summary of that course, inside the organization of the link
+    expect(url).toBe('/o/slug-a/admin/reports/academic-summary?courseId=CURS-1');
   });
 
   it('sends a STUDENT, who holds no report code, to the dashboard', async () => {

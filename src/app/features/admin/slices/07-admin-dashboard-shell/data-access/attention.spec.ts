@@ -229,12 +229,12 @@ describe('buildAttentionItems', () => {
 
   it('sends an ADMIN to the academic summary, on the course of the figure when there is one', () => {
     const course = buildAttentionItems(
-      input({ highRiskStudents: 2, riskCourseId: 'C-1', riskOpensSummary: true }),
+      input({ highRiskStudents: 2, riskCourseId: 'C-1', riskTarget: 'summary' }),
       t,
       NOW,
     );
     const platform = buildAttentionItems(
-      input({ highRiskStudents: 2, riskOpensSummary: true }),
+      input({ highRiskStudents: 2, riskTarget: 'summary' }),
       t,
       NOW,
     );
@@ -244,6 +244,12 @@ describe('buildAttentionItems', () => {
     expect(course.items[0].action).toBe('admin.backoffice.home.attention.risk.actionSummary');
     expect(platform.items[0].route).toBe('/admin/reports/academic-summary');
     expect(platform.items[0].queryParams).toBeUndefined();
+  });
+
+  it('lists no risk item when the account has no screen to read it in', () => {
+    const queue = buildAttentionItems(input({ highRiskStudents: 2, riskTarget: null }), t, NOW);
+
+    expect(queue.items.some(item => item.id === 'risk')).toBe(false);
   });
 
   it('counts the enrollments of the whole platform when no course is selected', () => {
