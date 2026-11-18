@@ -53,7 +53,11 @@ import {
   mapTheoryQuestion,
   type CourseImportPlanStep,
 } from './course-import.mapper';
-import { CourseImportStepsClient, CoursePublishNotReadyError } from './course-import.steps.client';
+import {
+  CourseImportStepsClient,
+  CoursePracticalProvisioningFailedError,
+  CoursePublishNotReadyError,
+} from './course-import.steps.client';
 import type {
   CourseImportDocument,
   ImportChallenge,
@@ -175,6 +179,9 @@ export const COURSE_IMPORT_COURSE_STEP_KEY = 'course';
 
 /** Maximum GitHub materials published at the same time. */
 export const COURSE_IMPORT_GITHUB_CONCURRENCY = 2;
+
+/** Practical publications waiting for their repository at once, after every chain has run. */
+export const COURSE_IMPORT_PRACTICAL_PUBLISH_CONCURRENCY = 4;
 
 /** Attempts of one remote call before it is treated as failed (network, 5xx, or 429). */
 const MAX_ATTEMPTS = 3;
@@ -354,7 +361,12 @@ const GIT_MISSING_CODES: ReadonlyMap<string, string> = new Map([
  * of an unconfigured Practical workspace is an answer too, as it stays so until an admin acts.
  */
 function isTransient(error: unknown): boolean {
-  if (error instanceof CoursePublishNotReadyError) return false;
+  if (
+    error instanceof CoursePublishNotReadyError ||
+    error instanceof CoursePracticalProvisioningFailedError
+  ) {
+    return false;
+  }
   const status = errorStatus(error);
   if (status === 503 && errorCode(error) === PRACTICAL_WORKSPACE_NOT_CONFIGURED) return false;
   return status === 0 || status >= 500;
@@ -606,6 +618,7 @@ export class CourseImportOrchestrator {
       this.githubChanges(ctx),
       this.roadmapChanges(ctx),
       this.challengeChanges(ctx),
+      this.practicalPublishChanges(ctx),
       this.completeChange(ctx),
     );
   }
@@ -685,6 +698,27 @@ export class CourseImportOrchestrator {
 
   private challengeChanges(ctx: RunContext): Observable<CourseImportChange> {
     return from(ctx.challenges).pipe(concatMap(entry => this.challengeChain(ctx, entry)));
+  }
+
+  /**
+   * The publication of the practical challenges, after every chain: each one waits for its
+   * repository to be provisioned (minutes, at worst), so they run in parallel and never hold up the
+   * rest of the import. A practical without a Motor challenge was already blocked by its chain.
+   */
+  private practicalPublishChanges(ctx: RunContext): Observable<CourseImportChange> {
+    const entries = ctx.challenges.filter(entry => entry.challenge.type === 'PRACTICAL');
+    return from(entries).pipe(
+      mergeMap(entry => {
+        const challengeId = ctx.challengeIds.get(entry.challenge.ref);
+        if (challengeId === undefined) return EMPTY;
+        return this.publish(
+          ctx,
+          entry,
+          challengeId,
+          ctx.done.has(stepKeys.practical(entry.challenge.ref)),
+        );
+      }, COURSE_IMPORT_PRACTICAL_PUBLISH_CONCURRENCY),
+    );
   }
 
   /** A challenge, then what depends on it: in order, so a failure is known before its dependents. */
@@ -794,7 +828,10 @@ export class CourseImportOrchestrator {
     });
   }
 
-  /** A practical challenge is provisioned; its node is still attempted when that is pending. */
+  /**
+   * A practical challenge is provisioned; its node is still attempted when that is pending. Its
+   * publication is a later phase (`practicalPublishChanges`).
+   */
   private practicalChain(
     ctx: RunContext,
     entry: PlannedChallenge,
@@ -804,9 +841,6 @@ export class CourseImportOrchestrator {
     return concat(
       challenge.type === 'PRACTICAL' ? this.practical(ctx, challengeId, challenge) : EMPTY,
       defer(() => this.roadmapNode(ctx, entry, challengeId, true)),
-      defer(() =>
-        this.publish(ctx, entry, challengeId, ctx.done.has(stepKeys.practical(challenge.ref))),
-      ),
     );
   }
 
@@ -888,11 +922,12 @@ export class CourseImportOrchestrator {
    * Publishes the challenge in the Motor and enables its node. The node is created disabled, so the
    * student only sees an openable node once its challenge can be opened.
    *
-   * The step is recorded SKIPPED (resolved, no message, node left disabled) when the teacher turned
-   * the publication off, and for a practical whose content is not publishable yet: its provisioning
-   * did not finish, or the Motor refuses the freeze or the status change. Completing it is the
-   * teacher's work in the editor, not a pending part of the import. `contentReady` false on a
-   * theoretical challenge means its composition failed, so the step is blocked.
+   * The step is recorded SKIPPED (resolved, no message, node left disabled) only when the teacher
+   * turned the publication off. A practical whose repository is not ready is never skipped: the step
+   * stays PENDING (COURSE_IMPORT_PRACTICAL_NOT_READY, or ..._PROVISIONING_FAILED), so the import is
+   * incomplete and a resume publishes it. `contentReady` false on a practical means its provisioning
+   * was not requested; on a theoretical challenge it means its composition failed, so the step is
+   * blocked.
    */
   private publish(
     ctx: RunContext,
@@ -908,15 +943,14 @@ export class CourseImportOrchestrator {
       if (!ctx.publish) return this.skip(ctx, step);
       if (!contentReady) {
         return challenge.type === 'PRACTICAL'
-          ? this.skip(ctx, step)
+          ? this.settle(ctx, step, 'pending', 'COURSE_IMPORT_PRACTICAL_NOT_READY')
           : this.settle(ctx, step, 'blocked', BLOCKED_CODE);
       }
-      const nodeId = ctx.nodeIds.get(challenge.ref);
-      if (nodeId === undefined) return this.settle(ctx, step, 'blocked', BLOCKED_CODE);
+      if (!ctx.nodeIds.has(challenge.ref)) return this.settle(ctx, step, 'blocked', BLOCKED_CODE);
       return this.runStep(ctx, {
         ...step,
         failure: { status: 'failed', code: 'COURSE_IMPORT_STEP_FAILED' },
-        request: () => this.client.publishChallenge(challengeId, challenge.type, nodeId),
+        request: () => this.client.publishChallenge(challengeId, challenge.type),
         resourceOf: () => challengeId,
       });
     });
@@ -1004,7 +1038,10 @@ export class CourseImportOrchestrator {
             return this.settle(ctx, spec, 'pending', gitMissing);
           }
           if (result.error instanceof CoursePublishNotReadyError) {
-            return this.skip(ctx, spec);
+            return this.settle(ctx, spec, 'pending', 'COURSE_IMPORT_PRACTICAL_NOT_READY');
+          }
+          if (result.error instanceof CoursePracticalProvisioningFailedError) {
+            return this.settle(ctx, spec, 'pending', 'COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED');
           }
           const conflict = status === 409;
           // GitHub still limiting after the retries is worth another run, not a missing material.

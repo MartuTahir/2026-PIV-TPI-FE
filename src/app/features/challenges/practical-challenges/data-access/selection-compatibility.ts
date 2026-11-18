@@ -37,12 +37,21 @@ const H2_STACK_PERSISTENCE = 'jpa_h2';
 /** Challenge type whose authoring contract does not accept the in-memory Spring stack. */
 const REFACTORING_TYPE = 'REFACTORING';
 
+/** Challenge types that cannot author a C# web stack (ASP.NET Core takes no console-scope challenge). */
+const CSHARP_UNSUPPORTED_TYPES: ReadonlySet<string> = new Set(['BUG_FIXING', 'REFACTORING']);
+
+/** Technology id of the C# stacks (`aspnet-core`, `aspnet-core-efcore-sqlite`). */
+const CSHARP_STACK_TECHNOLOGY = 'csharp';
+
 /** Normalized wire code of a stack persistence, independent of dash/underscore spelling. */
 const persistenceCode = (value: string | null | undefined): string =>
   (value ?? '').trim().toLowerCase().replaceAll('-', '_');
 
 /**
- * Whether the challenge type cannot author the stack, whatever the current pick says.
+ * Whether the challenge type cannot author the stack, whatever the current pick says. The backend
+ * publishes the types each stack refuses; when it does not (an older backend) the fixed rules stand
+ * in: the in-memory Spring stack is refused by refactoring and the C# stacks by bug fixing and
+ * refactoring.
  * @param stack the stack being offered
  * @param challengeType the challenge type being authored
  * @returns true for a stack the type must refuse
@@ -51,9 +60,17 @@ export function stackUnsupportedForType(
   stack: WebStackOption,
   challengeType: string | null | undefined,
 ): boolean {
+  const type = (challengeType ?? '').trim().toUpperCase();
+  if (!type) return false;
+  if (stack.unsupportedChallengeTypes != null) {
+    return stack.unsupportedChallengeTypes.some(refused => refused.trim().toUpperCase() === type);
+  }
+  if (type === REFACTORING_TYPE && persistenceCode(stack.persistence) === H2_STACK_PERSISTENCE) {
+    return true;
+  }
   return (
-    (challengeType ?? '').trim().toUpperCase() === REFACTORING_TYPE &&
-    persistenceCode(stack.persistence) === H2_STACK_PERSISTENCE
+    stack.technologyId.trim().toLowerCase() === CSHARP_STACK_TECHNOLOGY &&
+    CSHARP_UNSUPPORTED_TYPES.has(type)
   );
 }
 

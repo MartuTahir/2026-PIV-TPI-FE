@@ -379,6 +379,26 @@ describe('course calibration services (wire contract)', () => {
     request.flush({});
   });
 
+  it('starts a calibration paid by the teacher key: funding, personal model and the terms version', () => {
+    TestBed.inject(CourseCalibrationRunsService)
+      .start(COURSE, 'r1', 'g1', 'key-1', 'pk1', {
+        personalDeploymentId: 'pk1',
+        acceptTermsVersion: 'v3',
+      })
+      .subscribe();
+
+    const request = http.expectOne('/api/llm/courses/c1/calibrations');
+    expect(request.request.body).toEqual({
+      rubric_version_id: 'r1',
+      golden_set_version_id: 'g1',
+      funding: 'TEACHER_KEY',
+      personal_deployment_id: 'pk1',
+      accept_terms_version: 'v3',
+    });
+    expect(request.request.headers.get('Idempotency-Key')).toBe('key-1');
+    request.flush({});
+  });
+
   it('activates a calibration without the global toast: the tab explains its own failures', () => {
     TestBed.inject(CourseCalibrationRunsService).activate(COURSE, 'run-1', 'token', []).subscribe();
 

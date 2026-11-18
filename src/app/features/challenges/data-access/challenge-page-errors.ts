@@ -64,6 +64,14 @@ export function challengeLoadErrorKey(error: unknown, namespace: string): string
 /** Publication refusals name the missing content only when the response confirms that cause. */
 export function challengePublicationErrorKey(error: unknown): string {
   if (error instanceof PublicationFreezeRejectedError) {
+    // Each key tells the teacher what to do next: only the generic one asks to save again, because saving
+    // relaunches the baseline run that a not-ready refusal is waiting for.
+    if (error.diagnostics.includes('BASELINE_NOT_READY')) {
+      return 'teacherCatalog.publication.baselineNotReady';
+    }
+    if (error.diagnostics.includes('COMPOSITION_NOT_PUBLISHABLE')) {
+      return 'teacherCatalog.publication.compositionNotPublishable';
+    }
     return 'teacherCatalog.publication.freezeRejected';
   }
   const slug =

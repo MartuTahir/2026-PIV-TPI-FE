@@ -20,6 +20,7 @@ export type NavIconName =
   | 'bag'
   | 'store'
   | 'backpack'
+  | 'dice'
   | 'map'
   | 'bot'
   | 'survey'
@@ -142,6 +143,12 @@ const market: NavItem = {
   icon: 'store',
   courseSection: 'market',
   match: ['/marketplace'],
+};
+/** The game rooms of a course (Sala de Juegos): a global page that picks the course. */
+const gameRooms: NavItem = {
+  path: '/game-rooms',
+  labelKey: 'navbar.items.gameRooms',
+  icon: 'dice',
 };
 /** The inventory of the student (Mochila): a section of the global wallet with its own item. */
 const backpack: NavItem = {
@@ -292,8 +299,8 @@ function managerNavigation(navigation: RoleNavigation): RoleNavigation {
  * course (progress, ranking, community, grades, AI...) is a tab of the course, not a rail item.
  */
 export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
-  STUDENT: { primary: [studentCourses, market, wallet, backpack], secondary: [] },
-  PROFESSOR: { primary: [dashboard, courses], secondary: [] },
+  STUDENT: { primary: [studentCourses, market, gameRooms, wallet, backpack], secondary: [] },
+  PROFESSOR: { primary: [dashboard, courses, gameRooms], secondary: [] },
   GESTOR: managerNavigation(ADMIN_NAVIGATION),
   ADMIN: ADMIN_NAVIGATION,
 };

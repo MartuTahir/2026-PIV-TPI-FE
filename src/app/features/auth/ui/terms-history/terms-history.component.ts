@@ -10,8 +10,8 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
-  GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
   GenericListItem,
@@ -24,7 +24,6 @@ import { valueOr } from '../../../../core/http';
 import { TPipe } from '../../../../core/i18n';
 import { Role } from '../../../../core/models/auth.model';
 import { TermsSectionChangeComponent } from '../terms-section-change/terms-section-change.component';
-import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LegalTextComponent } from '../../../../core/ui/legal-text/legal-text.component';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
@@ -44,15 +43,14 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
   imports: [
     OverlayFocusDirective,
     GenericButton,
+    GenericButtonStyle,
     AnnouncePaginationDirective,
     GenericCallout,
-    GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
     GenericListItem,
     GenericPagination,
     GenericSpinner,
-    HelpHintBesideTitleDirective,
     HelpHintComponent,
     LegalTextComponent,
     TermsSectionChangeComponent,
@@ -60,7 +58,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './terms-history.component.html',
-  styleUrl: './terms-history.component.css',
+  styleUrls: ['./terms-history.component.css', '../../../../shared/ui/security-row.css'],
 })
 export class TermsHistoryComponent {
   private readonly termsService = inject(TermsService);

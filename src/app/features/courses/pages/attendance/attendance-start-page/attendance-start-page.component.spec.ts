@@ -179,4 +179,28 @@ describe('AttendanceStartPageComponent', () => {
       'today-qr',
     ]);
   });
+
+  it('opens an exit QR class on its own page', () => {
+    buttonWithText('Iniciar clase con QR de salida').click();
+    fixture.detectChanges();
+
+    expect(createClass).toHaveBeenCalledWith('cohort-1', { method: 'QR_EXIT' });
+    expect(router.navigate).toHaveBeenCalledWith([
+      '/courses',
+      'cohort-1',
+      'attendance',
+      'exit',
+      'new-class',
+    ]);
+  });
+
+  it('only offers to continue an exit class of the same kind', () => {
+    existing = [attendanceClass('today-qr', 'QR')];
+
+    buttonWithText('Iniciar clase con QR de salida').click();
+    fixture.detectChanges();
+
+    expect(document.body.textContent).not.toContain('Ya hay una clase hoy');
+    expect(createClass).toHaveBeenCalledWith('cohort-1', { method: 'QR_EXIT' });
+  });
 });

@@ -182,6 +182,7 @@ import {
   bugFixPreviewNotice,
   bugFixPreviewProblem,
   bugFixPreviewRequestProblem,
+  bugFixRequestProblemParams,
   bugFixSnapshotKey,
   bugFixPreviewStatus,
   bugFixRunStatus,
@@ -192,8 +193,10 @@ import {
 import {
   bugFixFrontendScope,
   evaluationExcludesBackend,
+  gradedFrontend,
 } from '../../data-access/bug-fix-frontend-scope';
 import { fitSampleToComposition } from '../../data-access/bug-fix-graded-frontend-sample';
+import { mergeSampleGitignores } from '../../data-access/sample-gitignore-merge';
 import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
 import {
   REFACTORING_BASELINE_DELAY_MS,
@@ -864,7 +867,7 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
             [title]="'practicalAuthoringV2.bugFixBaseline.previewFailedTitle' | t"
             data-testid="bug-fix-preview-error"
           >
-            <p>{{ feedback.key | t }}</p>
+            <p>{{ feedback.key | t: feedback.params }}</p>
           </generic-callout>
         }
         @if (previewTabEnabled()) {
@@ -1276,6 +1279,7 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                 <app-practical-authoring-panel
                   [showActivator]="false"
                   [(open)]="copilotOpen"
+                  [initialInstruction]="copilotInitialInstruction()"
                   [enabled]="copilotEnabled()"
                   [disabledReason]="copilotGateReason() ?? ''"
                   [phase]="copilotPhase()"
@@ -1475,6 +1479,8 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
               [aiEnabled]="rubricAiEnabled()"
               [language]="language().code"
               [challengeType]="challengeType()"
+              [courseId]="calibrationCourseId()"
+              [courseEditable]="calibrationCanWrite()"
               [evaluatorIntention]="evaluatorIntention()"
               [referenceRun]="mandatoryReferenceRun()"
               [minComplexityImprovementPct]="mandatoryMinComplexityPct()"
@@ -2093,6 +2099,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readonly practicalAuthoring = inject(PracticalAuthoringService);
   private readonly practicalAuthoringPoller = inject(PracticalAuthoringPoller);
   readonly copilotOpen = signal(false);
+  /** Instruction the flow already knows, e.g. the recovery unit contents; it only prefills the panel. */
+  readonly copilotInitialInstruction = computed(
+    () => this.authoringContext().copilotInstruction ?? '',
+  );
+  private copilotAutoOpened = false;
+  private readonly openCopilotFromContext = effect(() => {
+    if (this.copilotAutoOpened || !this.copilotInitialInstruction() || !this.copilotOffered())
+      return;
+    this.copilotAutoOpened = true;
+    untracked(() => this.copilotOpen.set(true));
+  });
   readonly copilotPhase = signal<AuthoringCopilotPhase>('idle');
   readonly copilotProposal = signal<PracticalAuthoringProposal | null>(null);
   readonly copilotStatus = signal('');
@@ -2581,8 +2598,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly sampleAvailable = computed(() => {
     if (!this.sampleLanguageSupported() || this.sampleBackendExcluded()) return false;
     const composed = this.draftFiles().some(file => file.path.startsWith('components/'));
+    // A bug-fixing draft with a graded frontend keeps its Java project under its component root
+    // (`components/api`), and the sample is fitted there by `fitSampleToComposition`.
+    const gradedFrontendLayout =
+      this.isBugFixing() && !!this.frontendKind() && !!gradedFrontend(this.draftFiles());
     return this.language().code === 'JAVA'
-      ? this.springSampleRoot() !== null || !composed
+      ? this.springSampleRoot() !== null || !composed || gradedFrontendLayout
       : !composed;
   });
   /**
@@ -2889,6 +2910,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly rerunningBaseline = signal(false);
   private readonly previewTimedOut = signal(false);
   private readonly previewRequestError = signal<string | null>(null);
+  /** Text parameters of the preview refusal that names a component; stale values are harmless without a placeholder. */
+  private readonly previewRequestParams = signal<{ component: string } | undefined>(undefined);
   private readonly previewIdentity = computed(() =>
     this.service.bugFixPreview.hasValue() ? this.service.bugFixPreview.value()?.previewId : null,
   );
@@ -2930,6 +2953,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (requestError || readError) {
       return {
         tone: 'danger' as const,
+        params: requestError ? this.previewRequestParams() : undefined,
         key:
           requestError ??
           bugFixAuthoringRequestProblem(
@@ -5332,6 +5356,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (kind === 'bugFixing' && this.frontendKind()) {
       files = fitSampleToComposition(this.draftFiles(), files);
     }
+    // The sample ignore rules join the draft ones instead of replacing them (node_modules/ next to Java).
+    files = mergeSampleGitignores(this.draftFiles(), files);
     const samplePaths = new Set(files.map(file => file.path));
     const frontendFiles = this.frontendKind()
       ? this.draftFiles().filter(
@@ -5639,7 +5665,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ];
     this.draftFiles.set(files);
     this.forgetRemovedPaths(removed);
-    this.componentAdd.markAdded({ id: intent.name, rootPath: intent.rootPath });
+    this.componentAdd.markAdded({
+      id: intent.name,
+      rootPath: intent.rootPath,
+      ...(intent.displayName ? { displayName: intent.displayName } : {}),
+    });
     this.undoStack.push({
       ...undoBase,
       componentName: intent.name,
@@ -5878,8 +5908,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
             failure,
             'practicalAuthoringV2.bugFixBaseline.rerunFailed',
           );
+          const params = bugFixRequestProblemParams(failure);
+          this.previewRequestParams.set(params);
           this.previewRequestError.set(key);
-          this.toast.error(this.i18n.t(key));
+          this.toast.error(this.i18n.t(key, params));
         },
       });
   }
@@ -6836,6 +6868,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
                 ? 'challengeForm.errors.gitNotConfigured'
                 : 'practicalAuthoringV2.saveError'),
             onSettled,
+            bugFixRequestProblemParams(failure),
           );
         },
       });
@@ -6947,8 +6980,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       : 'challengeProvisioning.baselineUpdated';
   }
 
-  private failSave(key: string, onSettled?: (saved: boolean) => void): void {
-    const error = this.i18n.t(key);
+  private failSave(
+    key: string,
+    onSettled?: (saved: boolean) => void,
+    params?: { component: string },
+  ): void {
+    const error = this.i18n.t(key, params);
     this.saveMessage.set(error);
     this.saveError.set(error);
     this.settleSave(false, onSettled);

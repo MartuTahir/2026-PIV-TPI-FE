@@ -1,9 +1,30 @@
-import { withSubsections, type Section } from '../data-access/roadmap/roadmap.models';
+import {
+  withSubsections,
+  type Activity,
+  type Section,
+} from '../data-access/roadmap/roadmap.models';
 
 /** A recovery node and the unit that holds it. */
 export interface RecoveryNode {
   readonly nodeId: string;
   readonly sectionId: string;
+}
+
+/**
+ * Whether a node is a challenge that can spend a life. Only a theoretical or practical challenge
+ * with the standard lives policy does; an exam, a recovery and the «no consume» profile do not.
+ * A node without a challenge cannot be taken, so it spends nothing.
+ * @param activity node to classify
+ * @returns true when a failed attempt on it can cost a life
+ */
+export function spendsLives(
+  activity: Pick<Activity, 'type' | 'livesPolicy' | 'challengeId'>,
+): boolean {
+  return (
+    (activity.type === 'theoretical-challenge' || activity.type === 'practical-challenge') &&
+    (activity.livesPolicy ?? 'STANDARD') === 'STANDARD' &&
+    !!activity.challengeId
+  );
 }
 
 /**

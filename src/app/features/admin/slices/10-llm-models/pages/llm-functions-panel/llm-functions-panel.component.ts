@@ -14,6 +14,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -34,7 +35,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCard,
+  GenericConfirmModal,
   GenericChatMessage,
   GenericEmptyState,
   GenericPopover,
@@ -47,7 +48,7 @@ import {
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../../../core/format';
-import { errorStatus, valueOr } from '../../../../../../core/http';
+import { valueOr } from '../../../../../../core/http';
 import { errorCode } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -90,6 +91,7 @@ import {
   holds,
   isUnassigned,
   FUNCTIONS,
+  FunctionPolicy,
   FunctionSpec,
   LlmFunction,
   MAX_MODELS_PER_PROVIDER,
@@ -97,16 +99,7 @@ import {
   NoFreeEvaluatorSlotError,
   SingleAssignment,
 } from '../../data-access/function-models.models';
-import { ByokModel, byokListOf, toByokRequest } from '../../data-access/byok-models.models';
-import { ByokModelsService } from '../../data-access/byok-models.service';
-import { ByokModelRowComponent } from '../../ui/byok-model-row/byok-model-row.component';
-import {
-  FunctionMode,
-  FunctionModeValue,
-  gatedFunctionOf,
-  modeListOf,
-} from '../../data-access/function-modes.models';
-import { FunctionModesService } from '../../data-access/function-modes.service';
+import { PracticalGraderModelsSectionComponent } from '../practical-grader-models-section/practical-grader-models-section.component';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { EvaluatorSlot, evaluatorSlotsOf, placesFull } from '../../data-access/evaluator-slots';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
@@ -121,6 +114,8 @@ const VIEW_KEY = 'tpi.view.admin.llmModels';
 const CHAT_MODERATION_ID = 'CHAT_MODERATION';
 /** The code of the 409 for an evaluator another organization held (llm-service before 4.66.0). */
 const HELD_ELSEWHERE_CODE = 'CONFLICT';
+/** What "Probar" asks a model: short, so the answer costs a few tokens. */
+const MODEL_PROBE_PROMPT = 'Reply with the single word: OK';
 
 /** A card of the screen: a function, or the chat moderator (no spec). */
 interface PanelItem {
@@ -179,20 +174,20 @@ interface OpenFunctionChat {
 @Component({
   selector: 'app-llm-functions-panel',
   imports: [
+    GenericConfirmModal,
     CdkDrag,
     CdkDropList,
     ChatModerationCardComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericCard,
     GenericEmptyState,
     GenericSkeleton,
     GenericPopover,
     GenericStatusIcon,
     GenericTitle,
     GenericViewToggle,
-    ByokModelRowComponent,
+    PracticalGraderModelsSectionComponent,
     LlmFunctionCardComponent,
     RouterLink,
     TPipe,
@@ -208,8 +203,6 @@ export class LlmFunctionsPanelComponent {
   private readonly providers = inject(LlmProvidersService);
   private readonly discovery = inject(ProviderModelDiscoveryService);
   private readonly models = inject(FunctionModelsService);
-  private readonly modesApi = inject(FunctionModesService);
-  private readonly byokApi = inject(ByokModelsService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly logger = inject(LoggerService);
@@ -221,8 +214,36 @@ export class LlmFunctionsPanelComponent {
 
   /** Its keys are the ones whose models can be picked: never a personal key (2026-10-21). */
   readonly scope = input.required<LlmScope>();
+  readonly functionFilter = input<LlmFunction | null>(null);
+  readonly inlineModelEditor = input(false);
+  /**
+   * The mode policies when the host screen already read them (the function screen does): the panel
+   * then reads none. `undefined` means nobody hands them over and the panel reads its own.
+   */
+  readonly hostPolicies = input<readonly FunctionPolicy[] | null | undefined>(undefined);
   /** "Ir a Calibración" from the platform evaluator candidate. */
   readonly goToCalibration = output<void>();
+  /** The end of a model save asked through `saveModel()`: `true` once it is stored. */
+  readonly modelSaved = output<boolean>();
+
+  /** The card of the function screen, whose model editor the page saves with its own bar. */
+  private readonly inlineCard = viewChild(LlmFunctionCardComponent);
+  /** The saved principal model, as the card names it. */
+  readonly principalLabel = computed(() => this.inlineCard()?.activeModelLabel() ?? '');
+  readonly modelDirty = computed(() => this.inlineCard()?.dirty() ?? false);
+  readonly modelChanges = computed(() => this.inlineCard()?.modelChanges() ?? []);
+  /** The model cannot be saved as it is (no principal, repeated provider): the page says why. */
+  readonly modelInvalid = computed(() => {
+    const card = this.inlineCard();
+    return !!card && card.dirty() && card.problem() !== null;
+  });
+  discardModel(): void {
+    this.inlineCard()?.discard();
+  }
+  /** Saves the model; the end comes through `modelSaved`. Nothing happens when it is not dirty. */
+  saveModel(): void {
+    this.inlineCard()?.save();
+  }
 
   private readonly courseId = computed(() => {
     const scope = this.scope();
@@ -230,14 +251,18 @@ export class LlmFunctionsPanelComponent {
   });
   readonly isCourse = computed(() => this.scope().kind === 'course');
   /** The page title on the Backoffice screen; a section under the host page title in a course. */
-  readonly headingLevel = computed(() => (this.scope().kind === 'global' ? 1 : 2));
+  readonly headingLevel = computed(() =>
+    this.scope().kind === 'global' && !this.functionFilter() ? 1 : 2,
+  );
   /**
    * A course only shows the functions it may override; the theory generator is platform only. The
    * practical grader and authoring show only while llm-service knows them: globally they are read,
    * in a course they must come in the course assignments (a teacher cannot read the global ones).
    */
   readonly functions = computed<readonly FunctionSpec[]>(() =>
-    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => this.visible(fn.key)),
+    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(
+      fn => this.visible(fn.key) && (!this.functionFilter() || this.functionFilter() === fn.key),
+    ),
   );
   /** The chat moderator shares a row with the practical grader, or goes before Embeddings. */
   readonly chatModerationBefore = computed<LlmFunction>(() =>
@@ -255,7 +280,7 @@ export class LlmFunctionsPanelComponent {
     const before = this.chatModerationBefore();
     const defaults: PanelItem[] = [];
     for (const spec of this.functions()) {
-      if (!this.isCourse() && spec.key === before) {
+      if (!this.isCourse() && !this.functionFilter() && spec.key === before) {
         defaults.push({ id: CHAT_MODERATION_ID, spec: null });
       }
       defaults.push({ id: spec.key, spec });
@@ -268,60 +293,80 @@ export class LlmFunctionsPanelComponent {
     return [...defaults].sort((a, b) => rank(a) - rank(b));
   });
   private readonly isGlobal = (): boolean => this.scope().kind === 'global';
+  /**
+   * Whether a platform read is needed: the overview shows every function, a function screen only
+   * its own, so it must not ask for the model of the other nine.
+   *
+   * @param fns the functions whose card uses the read
+   * @returns the condition of the read
+   */
+  private readonly reads =
+    (...fns: readonly LlmFunction[]) =>
+    (): boolean => {
+      const only = this.functionFilter();
+      return this.isGlobal() && (!only || fns.includes(only));
+    };
+  /** The overview only: a function screen shows neither the chat moderator nor the override counts. */
+  private readonly isOverview = (): boolean => this.isGlobal() && !this.functionFilter();
+  /** The models admitted for practical grading are chosen on the general global page only. */
+  readonly showsPracticalGraderModels = computed(() => this.isOverview());
   private readonly keys = computed<LlmScope>(() => this.scope());
   readonly cards = this.providers.cardsResource(() => this.keys());
 
   // Platform
-  readonly tutor = this.models.tutorResource(this.isGlobal);
+  readonly tutor = this.models.tutorResource(this.reads('TUTOR'));
   /** Optional: without a model (404) the code agent is disabled, so it never fails the screen. */
-  readonly codeAgent = this.models.chainResource('CODE_AGENT', this.isGlobal);
-  readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
+  readonly codeAgent = this.models.chainResource('CODE_AGENT', this.reads('CODE_AGENT'));
+  readonly moderator = this.models.singleResource('MODERATOR', this.reads('MODERATOR'));
   /**
    * The practical grader and authoring are read only globally; an llm-service that cannot read
    * them hides their card instead of failing the screen, so they stay out of `singles`. The
    * grader's 503 means "no model" (see `isGraderUnassigned`). In a course both come from the
    * course assignments.
    */
-  readonly practicalGrader = this.models.singleResource('PRACTICAL_GRADER', this.isGlobal);
-  readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
-  readonly authoring = this.models.singleResource('AUTHORING', this.isGlobal);
+  readonly practicalGrader = this.models.singleResource(
+    'PRACTICAL_GRADER',
+    this.reads('PRACTICAL_GRADER'),
+  );
+  readonly generator = this.models.singleResource('GENERATOR', this.reads('GENERATOR'));
+  readonly authoring = this.models.singleResource('AUTHORING', this.reads('AUTHORING'));
   /** Like the practical grader: shown only while llm-service knows the function. */
-  readonly openAnswerGrader = this.models.singleResource('OPEN_ANSWER_GRADER', this.isGlobal);
-  /** Without a model of its own the Agent uses the Tutor's (`inheritedFrom`). */
-  readonly agent = this.models.singleResource('AGENT', this.isGlobal);
-  readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
+  readonly openAnswerGrader = this.models.singleResource(
+    'OPEN_ANSWER_GRADER',
+    this.reads('OPEN_ANSWER_GRADER'),
+  );
+  /** The course agent has its own model assignment. */
+  readonly agent = this.models.singleResource('AGENT', this.reads('AGENT'));
+  readonly embedding = this.models.singleResource('EMBEDDING', this.reads('EMBEDDING'));
   private readonly singles = (): readonly HttpResourceRef<SingleAssignment | undefined>[] => [
     this.moderator,
     this.generator,
     this.embedding,
   ];
-  /** The platform Agent uses the Tutor's model until an admin gives it one. */
-  readonly agentInheritedFrom = computed(() =>
-    this.agent.error() ? null : (this.agent.value()?.inheritedFrom ?? null),
-  );
-  /** The model the Agent uses while it inherits (the Tutor's), readable; empty if unknown. */
-  readonly agentInheritedLabel = computed(() => {
-    if (!this.agentInheritedFrom()) {
-      return '';
-    }
-    const ref = this.refOf(this.agent.value()?.modelDeploymentId ?? null);
-    const choice = this.choices().find(item => item.ref === ref);
-    return choice ? `${choice.providerName} · ${choice.modelId}` : '';
-  });
-  /** The platform Agent has a model of its own: it can go back to the Tutor's. */
   readonly agentHasOwnModel = computed(
-    () => !this.agent.error() && !!this.agent.value() && !this.agentInheritedFrom(),
+    () => !this.agent.error() && !!this.agent.value()?.modelDeploymentId,
   );
-  readonly activeEvaluator = this.models.activeEvaluatorResource(this.isGlobal);
+  readonly confirmingAgentRemoval = signal(false);
+  readonly activeEvaluator = this.models.activeEvaluatorResource(this.reads('EVALUATOR'));
   /** The calibration target asks `llm.calibrations.read`; without it the card shows no candidate. */
   readonly evaluatorCandidate = this.models.evaluatorCandidateResource(
-    () => this.isGlobal() && this.permissions.can('viewAiCalibration'),
+    () => this.reads('EVALUATOR')() && this.permissions.can('viewAiCalibration'),
   );
   /** The evaluator places (principal and candidates), read before saving so a full set is seen. */
-  readonly evaluatorPlaces = this.models.evaluatorPlacesResource(this.isGlobal);
-  readonly overrides = this.models.overridesResource(this.isGlobal);
+  readonly evaluatorPlaces = this.models.evaluatorPlacesResource(this.reads('EVALUATOR'));
+  readonly overrides = this.models.overridesResource(this.isOverview);
+  /**
+   * Mode policy of every function: only the platform scope and an admin with `manageAiModels`, and
+   * only when the host screen did not read them already (one request, not two).
+   */
+  readonly policies = this.models.policiesResource(
+    () =>
+      this.isGlobal() &&
+      this.hostPolicies() === undefined &&
+      this.permissions.can('manageAiModels'),
+  );
   /** The classifiers assigned to the chat moderation; none until an admin picks them. */
-  readonly chatModerationChain = this.models.chatModerationChainResource(this.isGlobal);
+  readonly chatModerationChain = this.models.chatModerationChainResource(this.isOverview);
   readonly chatModerationBusy = signal(false);
   /**
    * The read failed for a reason other than "no assignment": the card says so instead of showing
@@ -338,146 +383,6 @@ export class LlmFunctionsPanelComponent {
     return !!error && !isCodeAgentUnassigned(error);
   });
 
-  // Platform mode of each gated function (ADMIN, global scope only)
-  readonly functionModes = this.modesApi.resource(this.isGlobal);
-  /** The mode read is in flight: the cards say so instead of showing no selector. */
-  readonly modesLoading = computed(() => this.isGlobal() && this.functionModes.isLoading());
-  /** The mode read failed: the screen says so and offers to read it again. */
-  readonly modesFailed = computed(() => this.isGlobal() && !!this.functionModes.error());
-  readonly modeBusy = signal<Readonly<Record<string, boolean>>>({});
-  private readonly modeOverride = signal<Readonly<Record<string, FunctionMode>>>({});
-
-  /**
-   * @param key the function card key
-   * @returns its platform mode, or null when the card shows no selector (course scope, or the
-   *   read failed or has not answered)
-   */
-  modeOf(key: LlmFunction): FunctionMode | null {
-    const fn = gatedFunctionOf(key);
-    if (!fn || !this.isGlobal() || this.functionModes.error()) {
-      return null;
-    }
-    return (
-      this.modeOverride()[fn] ??
-      modeListOf(this.functionModes.value()).find(item => item.function === fn) ??
-      null
-    );
-  }
-
-  /** Whether a gated card shows the mode placeholder while the read is in flight. */
-  modeLoading(key: LlmFunction): boolean {
-    return gatedFunctionOf(key) !== null && this.modesLoading() && !this.functionModes.error();
-  }
-
-  /** Reads the platform modes again after the screen said they failed. */
-  retryModes(): void {
-    this.functionModes.reload();
-  }
-
-  setMode(key: LlmFunction, mode: FunctionModeValue): void {
-    const fn = gatedFunctionOf(key);
-    if (!fn || !this.canWriteCatalog()) {
-      return;
-    }
-    this.modeBusy.update(busy => ({ ...busy, [key]: true }));
-    this.modesApi.setMode(fn, mode).subscribe({
-      next: saved => {
-        this.modeOverride.update(overrides => ({ ...overrides, [fn]: saved }));
-        this.modeBusy.update(busy => ({ ...busy, [key]: false }));
-        this.toast.success(this.i18n.t('admin.llm.functions.mode.saved'));
-      },
-      error: () => {
-        this.modeBusy.update(busy => ({ ...busy, [key]: false }));
-        this.toast.error(this.i18n.t('admin.llm.functions.mode.saveFailed'));
-      },
-    });
-  }
-
-  // Models students may use with their own key (BYOK)
-  readonly byokResource = this.byokApi.resource(this.isGlobal);
-  /** The marks as the ADMIN leaves them; reset whenever the server answer changes. */
-  readonly byokDraft = linkedSignal<readonly ByokModel[]>(() =>
-    byokListOf(this.byokResource.value()),
-  );
-  readonly byokBusy = signal(false);
-  readonly byokFailed = computed(() => this.isGlobal() && !!this.byokResource.error());
-  /** The first read is in flight: the section says so instead of looking empty. */
-  readonly byokLoading = computed(
-    () =>
-      this.isGlobal() &&
-      !this.byokResource.error() &&
-      this.byokResource.isLoading() &&
-      this.byokResource.value() === undefined,
-  );
-  /** Whether the person may change modes and BYOK marks (`llm.catalog.write`); else they only read. */
-  readonly canWriteCatalog = computed(() => this.permissions.can('manageAiModels'));
-  readonly byokDirty = computed(() => {
-    const saved = byokListOf(this.byokResource.value());
-    return this.byokDraft().some((item, index) => {
-      const before = saved[index];
-      return (
-        before?.tutorEnabled !== item.tutorEnabled ||
-        before.codeAgentEnabled !== item.codeAgentEnabled ||
-        before.retentionClass !== item.retentionClass ||
-        before.probeMode !== item.probeMode ||
-        before.acceptedForAssistedLevels !== item.acceptedForAssistedLevels
-      );
-    });
-  });
-
-  toggleByok(
-    deploymentId: string,
-    field: 'tutorEnabled' | 'codeAgentEnabled',
-    checked: boolean,
-  ): void {
-    this.byokDraft.update(list =>
-      list.map(item => (item.deploymentId === deploymentId ? { ...item, [field]: checked } : item)),
-    );
-  }
-
-  /** Changes the retention, the probe mode or the acceptance of one model in the draft. */
-  updateByok(
-    deploymentId: string,
-    patch: Partial<Pick<ByokModel, 'retentionClass' | 'probeMode' | 'acceptedForAssistedLevels'>>,
-  ): void {
-    this.byokDraft.update(list =>
-      list.map(item => (item.deploymentId === deploymentId ? { ...item, ...patch } : item)),
-    );
-  }
-
-  /** Reads the BYOK models again after the section said they failed. */
-  retryByok(): void {
-    this.byokResource.reload();
-  }
-
-  saveByok(): void {
-    if (this.byokBusy() || !this.canWriteCatalog()) {
-      return;
-    }
-    this.byokBusy.set(true);
-    this.byokApi
-      .save(toByokRequest(this.byokDraft(), byokListOf(this.byokResource.value())))
-      .subscribe({
-        next: saved => {
-          this.byokBusy.set(false);
-          this.byokDraft.set(saved);
-          this.byokResource.reload();
-          this.toast.success(this.i18n.t('admin.llm.functions.byok.saved'));
-        },
-        error: (error: unknown) => {
-          this.byokBusy.set(false);
-          const invalid = errorStatus(error) === 422;
-          this.toast.error(
-            this.i18n.t(
-              invalid
-                ? 'admin.llm.functions.byok.saveInvalid'
-                : 'admin.llm.functions.byok.saveFailed',
-            ),
-          );
-        },
-      });
-  }
-
   // Course
   readonly courseAssignments = this.models.courseAssignmentsResource(() => this.courseId());
   readonly courseDeployments = this.models.courseDeploymentsResource(() => this.courseId());
@@ -490,8 +395,16 @@ export class LlmFunctionsPanelComponent {
   private readonly assignmentList = computed(() => valueOr(this.courseAssignments, []));
   private readonly deploymentList = computed(() => valueOr(this.courseDeployments, []));
 
-  /** Models each provider offers, from one connection test per provider. */
+  /** Models each provider offers, from one model listing of every active key. */
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
+  /** Active keys the provider refused when listing their models: their models are missing. */
+  private readonly rejected = signal<ReadonlySet<string>>(new Set());
+  /** Names of those keys, for the notice above the functions. */
+  readonly rejectedKeys = computed(() =>
+    this.cardList()
+      .filter(card => card.state === 'ACTIVE' && this.rejected().has(card.id))
+      .map(card => card.displayName),
+  );
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
   /**
@@ -634,13 +547,17 @@ export class LlmFunctionsPanelComponent {
         this.discoveryContext = context;
         untracked(() => {
           this.discovered.set({});
+          this.rejected.set(new Set());
           this.tests.set({});
         });
       }
       if (this.cards.isLoading()) {
         return;
       }
-      // A disabled key cannot be tested (404): it only offers what it already registered.
+      // Listing the models of a key is a free GET /models on every provider (the one-token chat
+      // probe exists only for student keys) and the discovery service caches the answer: the
+      // selectors offer the models of every active key without a step of their own. A disabled key
+      // cannot be tested (404): it only offers what it already registered.
       for (const card of this.cardList().filter(item => item.state === 'ACTIVE')) {
         untracked(() => this.discover(scope, card, context));
       }
@@ -762,8 +679,7 @@ export class LlmFunctionsPanelComponent {
       case 'OPEN_ANSWER_GRADER':
         return this.singleDraft(this.openAnswerGrader);
       case 'AGENT':
-        // Inheriting the Tutor's model is not a model of its own: the draft stays empty.
-        return this.agentInheritedFrom() ? EMPTY_DRAFT : this.singleDraft(this.agent);
+        return this.singleDraft(this.agent);
       case 'EMBEDDING':
         return this.singleDraft(this.embedding);
       case 'EVALUATOR': {
@@ -812,19 +728,50 @@ export class LlmFunctionsPanelComponent {
    * @param fn a function
    * @returns how many courses override it
    */
+  /**
+   * @param fn a function
+   * @returns its policy for the card, or null in a course, without `manageAiModels` or while loading
+   */
+  policyOf(fn: LlmFunction): FunctionPolicy | null {
+    if (this.isCourse()) {
+      return null;
+    }
+    const fromHost = this.hostPolicies();
+    if (fromHost !== undefined) {
+      return fromHost?.find(policy => policy.function === fn) ?? null;
+    }
+    if (this.policies.error()) {
+      return null;
+    }
+    return this.policies.value().find(policy => policy.function === fn) ?? null;
+  }
+
+  /** A card saved or cancelled a policy: read them again so every card shows the stored one. */
+  onPolicyChanged(): void {
+    this.policies.reload();
+  }
+
   overridesOf(fn: LlmFunction): number {
     if (this.isCourse() || this.overrides.error()) return 0;
     return this.overrides.value().filter(item => item.function === fn).length;
   }
 
   /**
-   * "Probar": runs the connection test of the model's provider.
+   * "Probar": asks the model itself for a short answer through the administrator test chat, so a
+   * model that fails says so even when its key is fine (a key test said OK for a Tutor model that
+   * failed every request). Only a chat model registered on the platform can be asked: a course
+   * deployment, an embedding or moderation model, and a model that is only discovered (asking it
+   * would register it) keep the connection test of their provider.
    *
    * @param ref selector value
    */
   test(ref: string): void {
     const choice = this.choices().find(item => item.ref === ref);
     if (!choice) {
+      return;
+    }
+    if (this.isGlobal() && choice.deploymentId && choice.kind === 'chat') {
+      this.probeModel(ref, choice.deploymentId);
       return;
     }
     if (choice.credentialId.startsWith('platform:')) {
@@ -856,6 +803,50 @@ export class LlmFunctionsPanelComponent {
               message: this.i18n.t('admin.llm.providers.errors.unreachableShort'),
             },
           })),
+      });
+  }
+
+  /**
+   * Sends the probe prompt to a registered model and tells whether the model answered, with the
+   * time it took to finish.
+   *
+   * @param ref selector value, the key of the result
+   * @param deploymentId the registered model
+   */
+  private probeModel(ref: string, deploymentId: string): void {
+    const fail = (): void =>
+      this.tests.update(current => ({
+        ...current,
+        [ref]: { status: 'error', message: this.i18n.t('admin.llm.functions.modelTestFailed') },
+      }));
+    this.tests.update(current => ({ ...current, [ref]: { status: 'running' } }));
+    const started = performance.now();
+    let outcome: 'done' | 'error' | null = null;
+    this.models
+      .chatStream(deploymentId, MODEL_PROBE_PROMPT)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: event => {
+          if (event.type === 'error') {
+            // The provider text is never shown to a person: it is logged for diagnosis.
+            this.logger.warn('The model probe ended with an error', { message: event.message });
+            outcome = 'error';
+          } else if (event.type === 'done' && outcome === null) {
+            outcome = 'done';
+          }
+        },
+        error: () => fail(),
+        complete: () => {
+          // A stream that closes without `done` (a proxy timeout) is not an answer.
+          if (outcome !== 'done') {
+            fail();
+            return;
+          }
+          this.tests.update(current => ({
+            ...current,
+            [ref]: { status: 'ok', latencyMs: Math.round(performance.now() - started) },
+          }));
+        },
       });
   }
 
@@ -1105,7 +1096,7 @@ export class LlmFunctionsPanelComponent {
     const courseId = this.courseId();
     if (!courseId) {
       if (fn === 'AGENT') {
-        this.inheritAgent();
+        this.confirmingAgentRemoval.set(true);
       }
       return;
     }
@@ -1128,11 +1119,11 @@ export class LlmFunctionsPanelComponent {
       });
   }
 
-  /** "Volver a heredar del Tutor": the platform Agent drops its own model. */
-  private inheritAgent(): void {
+  /** Remove the global course agent model. */
+  removeAgentModel(): void {
     this.setBusy('AGENT', true);
     this.models
-      .inheritAgentFromTutor()
+      .removeAgentModel()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -1140,7 +1131,7 @@ export class LlmFunctionsPanelComponent {
             Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'AGENT')),
           );
           this.setBusy('AGENT', false);
-          this.toast.success(this.i18n.t('admin.llm.functions.toast.agentInherited'));
+          this.toast.success(this.i18n.t('admin.llm.functions.toast.agentRemoved'));
           this.agent.reload();
         },
         error: (failure: unknown) => {
@@ -1257,9 +1248,6 @@ export class LlmFunctionsPanelComponent {
   /** Retry after the screen failed to load. */
   retry(): void {
     this.cards.reload();
-    if (this.functionModes.error()) {
-      this.functionModes.reload();
-    }
     if (this.isCourse()) {
       this.courseAssignments.reload();
       this.courseDeployments.reload();
@@ -1283,12 +1271,21 @@ export class LlmFunctionsPanelComponent {
     const request = Symbol();
     this.discoveryRequests.set(card.id, request);
     this.discovery
-      .discover(scope, card)
+      .discoverOutcome(scope, card)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(models => {
+      .subscribe(({ models, rejected }) => {
         // An earlier course's response must not populate the current course's selectors.
         if (context === this.discoveryContext && this.discoveryRequests.get(card.id) === request) {
           this.discovered.update(current => ({ ...current, [card.id]: models }));
+          this.rejected.update(current => {
+            const next = new Set(current);
+            if (rejected) {
+              next.add(card.id);
+            } else {
+              next.delete(card.id);
+            }
+            return next;
+          });
         }
       });
   }

@@ -152,6 +152,21 @@ export class CodeReviewService {
   }
 
   /**
+   * Asks Practical to grade the pending AI criteria of the attempt now, instead of waiting for the
+   * next background attempt (teacher only). The back answers 202. Not toasted: the screen tells
+   * the failure itself.
+   */
+  retryAi(attemptId: string): Observable<void> {
+    return this.http
+      .post<void, null>(
+        `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(attemptId)}/ai-grading/retry`,
+        null,
+        { context: inlineErrors() },
+      )
+      .pipe(catchError(error => throwError(() => toReviewError('retryAi', error))));
+  }
+
+  /**
    * Confirmed grade revisions of the attempt (teacher only). Not toasted: the screen explains a
    * failed read itself.
    */

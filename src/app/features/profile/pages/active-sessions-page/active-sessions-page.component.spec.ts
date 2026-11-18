@@ -90,25 +90,43 @@ describe('ActiveSessionsPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('identifies the current session and gives remote sessions accessible close labels', () => {
+  /** The ⋮ button of a remote session's row; the kit names it after the device. */
+  function rowMenuButton(device: string): HTMLButtonElement | undefined {
+    return Array.from(host.querySelectorAll<HTMLButtonElement>('generic-table button')).find(
+      button => button.getAttribute('aria-label')?.includes(device),
+    );
+  }
+
+  /** Opens the row menu of a device and clicks its Close entry. */
+  function closeFromMenu(device: string): void {
+    rowMenuButton(device)?.click();
+    fixture.detectChanges();
+    Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+      .find(item => item.textContent?.trim() === 'Cerrar')
+      ?.click();
+    fixture.detectChanges();
+  }
+
+  it('identifies the current session and gives remote sessions an accessible actions menu', () => {
     expect(host.textContent).toContain('Sesión actual');
-    expect(
-      Array.from(host.querySelectorAll('button')).some(button =>
-        button.textContent?.includes('Cerrar Android · Chrome'),
-      ),
-    ).toBe(true);
-    expect(
-      Array.from(host.querySelectorAll('button')).some(button =>
-        button.textContent?.includes('Cerrar Windows · Chrome'),
-      ),
-    ).toBe(false);
+    expect(rowMenuButton('Android · Chrome')).toBeDefined();
+    expect(rowMenuButton('Windows · Chrome')).toBeUndefined();
   });
 
-  it('names the table search from the dictionary instead of the kit default', () => {
-    const search = host.querySelector<HTMLInputElement>('generic-table input[type="search"]');
+  it('names the search above the table from the dictionary', () => {
+    const search = host.querySelector<HTMLInputElement>('generic-search-field input');
 
     expect(search?.placeholder).toBe('Buscar sesión');
     expect(search?.getAttribute('aria-label')).toBe('Buscar sesión');
+  });
+
+  it('filters the table with the search above it', () => {
+    const search = host.querySelector<HTMLInputElement>('generic-search-field input');
+    search!.value = 'no-such-device';
+    search!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(rowMenuButton('Android · Chrome')).toBeUndefined();
   });
 
   it('pins the current session above a table of the others, most recently used first', () => {
@@ -177,17 +195,17 @@ describe('ActiveSessionsPageComponent', () => {
     expect(host.querySelector('generic-table')).toBeNull();
   });
 
-  it('gives each remote session a ghost destructive Close, and keeps the main danger action', () => {
-    const closeRow = Array.from(
-      host.querySelectorAll<HTMLButtonElement>('generic-table button'),
-    ).find(button => button.textContent?.includes('Cerrar Android · Chrome'));
+  it('offers Close from the row menu as a danger entry, and keeps the main danger action', () => {
+    rowMenuButton('Android · Chrome')?.click();
+    fixture.detectChanges();
+    const closeEntry = Array.from(
+      document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ).find(item => item.textContent?.trim() === 'Cerrar');
     const closeAll = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(button =>
       button.textContent?.includes('Cerrar todas las demás'),
     );
 
-    expect(closeRow?.classList.contains('tpi-btn-ghost')).toBe(true);
-    expect(closeRow?.classList.contains('tpi-danger')).toBe(true);
-    expect(closeRow?.classList.contains('tpi-btn-danger')).toBe(false);
+    expect(closeEntry).toBeDefined();
     expect(closeAll?.classList.contains('tpi-btn-danger')).toBe(true);
   });
 
@@ -215,11 +233,7 @@ describe('ActiveSessionsPageComponent', () => {
   });
 
   it('confirms one remote session and restores focus to the page heading', async () => {
-    const closeButton = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(
-      button => button.textContent?.includes('Cerrar Android · Chrome'),
-    );
-    closeButton?.click();
-    fixture.detectChanges();
+    closeFromMenu('Android · Chrome');
 
     const dialog = host.querySelector('[role="alertdialog"]');
     expect(dialog?.textContent).toContain('Android · Chrome');

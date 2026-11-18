@@ -1,0 +1,19 @@
+@if (visible()) {
+  <section class="status" [attr.aria-label]="'practicalReview.aiRetry.region' | t">
+    @if (gradedWithText(); as graded) {
+      <p class="graded-with">{{ graded }}</p>
+    }
+    @if (canRetry()) {
+      <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="retry.emit()">
+        {{ (busy() ? 'practicalReview.aiRetry.busy' : 'practicalReview.aiRetry.action') | t }}
+      </generic-button>
+    }
+    @if (state() === 'done') {
+      <p class="outcome" role="status">{{ 'practicalReview.aiRetry.done' | t }}</p>
+    } @else if (state() === 'error') {
+      <generic-callout tone="danger" role="alert">
+        {{ 'practicalReview.aiRetry.error' | t }}
+      </generic-callout>
+    }
+  </section>
+}

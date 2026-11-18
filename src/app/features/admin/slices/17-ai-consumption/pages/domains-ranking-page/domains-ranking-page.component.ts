@@ -126,6 +126,8 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
         [emptyDescriptionKey]="'admin.aiConsumption.domainsRanking.emptyDescription'"
         (retry)="query.reload()"
       >
+        <!-- "Consumo por curso" counts attempts and this screen counts calls: the figures differ. -->
+        <p class="measure-note">{{ 'admin.aiConsumption.domainsRanking.callsNote' | t }}</p>
         @if (viewMode() === 'list') {
           <app-domains-ranking-table
             [items]="paginatedItems()"
@@ -197,7 +199,9 @@ export class DomainsRankingPageComponent {
     return normalizeConsumptionFilters({
       from: this.from(),
       to: this.to(),
-      includeNonAi: false,
+      // Courses without AI still call models (the material search, which is always on, and work
+      // made before the course switched AI off): the ranking counts them so nothing is hidden.
+      includeNonAi: true,
     });
   });
 
@@ -248,6 +252,8 @@ export class DomainsRankingPageComponent {
   /**
    * The detail is its own page, so the browser Back button and the page's back link both work. The
    * query (period, filters, view, search) goes along so the way back restores the ranking as it was.
+   * The period is always written: when the list shows its default week the URL has no dates, and
+   * the detail would fall back to the default of the service (the month so far).
    */
   openDetail(domain: string): void {
     if (isAiDomain(domain)) {
@@ -257,7 +263,7 @@ export class DomainsRankingPageComponent {
         '/admin/ai-consumption/domains',
       );
       void this.router.navigate([base, domain], {
-        queryParams: { q: this.searchTerm().trim() || null },
+        queryParams: { from: this.from(), to: this.to(), q: this.searchTerm().trim() || null },
         queryParamsHandling: 'merge',
       });
     }

@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { Group } from 'three';
 import { describe, expect, it } from 'vitest';
 import { WORLD_BIOMES, type Biome } from '../domain/world-gen/world-gen';
-import { buildPortal, portalLabel, type PortalState } from './zone-portal';
+import { buildPortal, fitPortalLabelText, portalLabel, type PortalState } from './zone-portal';
 
 /** Meshes and point clouds of a portal: what it costs to draw. */
 function drawables(group: THREE.Object3D): THREE.Object3D[] {
@@ -109,5 +109,28 @@ describe('zone portal (HU-58)', () => {
 
     expect(label.name).toBe('zone-portal-label');
     expect(label.scale.x).toBeGreaterThan(label.scale.y);
+  });
+
+  it.each([
+    ['one word', 'electroencefalografistaAngularReactividadModerna'],
+    ['two words', 'ArquitecturaModerna ReactividadAngular'],
+    [
+      'several words',
+      'Reactividad en Angular con señales y arquitectura modular moderna para cursos',
+    ],
+    ['an 80-character word', 'W'.repeat(80)],
+  ])('keeps the full long portal name within the canvas for %s', (_caseName, name) => {
+    const measureText = (text: string, fontSize: number): number =>
+      Array.from(text).reduce(
+        (width, character) =>
+          width + fontSize * (character === 'W' ? 0.9 : /[il .,]/.test(character) ? 0.3 : 0.58),
+        0,
+      );
+    const layout = fitPortalLabelText(name, measureText);
+    const renderedName = layout.lines.join(name.includes(' ') ? ' ' : '');
+
+    expect(layout.lines.length).toBeGreaterThan(1);
+    expect(renderedName).toBe(name);
+    expect(layout.lines.every(line => measureText(line, layout.fontSize) <= 460)).toBe(true);
   });
 });

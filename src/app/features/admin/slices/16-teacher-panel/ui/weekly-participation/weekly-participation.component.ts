@@ -22,6 +22,8 @@ import {
   toWeeklyFigures,
   weeklyChartCaption,
   weeklyChartName,
+  weeklyChartScaleMax,
+  weeklyStudentsText,
 } from '../../data-access/course-insights';
 import { TeacherPanelInsightBlockComponent } from '../insight-block/insight-block.component';
 
@@ -125,6 +127,18 @@ export class TeacherPanelWeeklyParticipationComponent {
   protected readonly lastWeekLabelId = `weekly-last-week-${nextLabelId++}`;
 
   protected readonly points = computed(() => toWeeklyChartPoints(this.weeks()));
+
+  /** Top of the scale of the line: whole ticks, the busiest week at or under the top one. */
+  protected readonly scaleMax = computed(() => weeklyChartScaleMax(this.points()));
+
+  /**
+   * How the line writes a count: "20 alumnos" at the top of its axis and on the point the teacher
+   * points at or focuses, so the peak says what it counts.
+   */
+  protected readonly studentsFormat = computed(() => {
+    this.i18n.lang();
+    return (value: number): string => weeklyStudentsText(value, this.i18n);
+  });
 
   /**
    * Visible caption of the line: what it draws and the days it goes from and to, year included, a
