@@ -2160,11 +2160,12 @@ describe('ResultBreakdownComponent', () => {
       expect(footerXp?.textContent).toContain('~60 XP');
       expect(footerXp?.textContent).toContain('aproximada');
 
-      // Edit c1 from 80 (contrib 26.66) to 100 (contrib 33.33): 40 * (33.33 / 26.66) = 50.01 -> total 70.01 XP
+      // Edit c1 from 80 (contrib 26.66) to 100 (contrib 33.33):
+      // global rate = (40 + 20) / (26.66 + 1.5) = 60 / 28.16; c1 = 33.33 * (60 / 28.16) = 71.015625; total = 91.02 XP
       component.changeScoreText(component.views()[0], '100');
       fixture.detectChanges();
       footerXp = host.querySelector<HTMLElement>('tfoot span.total.xp-cell');
-      expect(footerXp?.textContent).toContain('~70,01 XP');
+      expect(footerXp?.textContent).toContain('~91,02 XP');
 
       // Invalid score input -> do NOT show incomplete partial subtotal; fall back to unavailable '?'
       component.changeScoreText(component.views()[0], '105');
@@ -2172,19 +2173,20 @@ describe('ResultBreakdownComponent', () => {
       expect(host.querySelector('tfoot span.total.xp-cell')).toBeNull();
       expect(host.querySelector('tfoot .xp-missing')?.textContent?.trim()).toBe('?');
 
-      // Fix back to 100 and save -> saved preview keeps estimated total (~70,01 XP)
+      // Fix back to 100 and save -> saved preview keeps estimated total (~91,02 XP)
       component.changeScoreText(component.views()[0], '100');
       component.saveAllPreviews();
       fixture.detectChanges();
       footerXp = host.querySelector<HTMLElement>('tfoot span.total.xp-cell');
-      expect(footerXp?.textContent).toContain('~70,01 XP');
+      expect(footerXp?.textContent).toContain('~91,02 XP');
       expect(footerXp?.textContent).toContain('aproximada');
 
-      // Reopen, edit c2 from 50 to 100 (20 * 2 = 40 -> 50.01 + 40 = 90.01), then cancel -> reverts to prior saved ~70,01 XP
+      // Reopen, edit c2 from 50 (contrib 1.5) to 100 (contrib 3):
+      // c2 = 3 * (60 / 28.16) = 6.3920... -> 71.015625 + 6.3920... = 77.41 XP; cancel reverts to ~91,02 XP
       component.startEditingAll();
       component.changeScoreText(component.views()[1], '100');
       fixture.detectChanges();
-      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~90,01 XP');
+      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~77,41 XP');
 
       component.cancelEditingSession();
       fixture.detectChanges();
@@ -2192,7 +2194,7 @@ describe('ResultBreakdownComponent', () => {
         .componentInstance as GenericConfirmModal;
       cancelModal.confirmed.emit();
       fixture.detectChanges();
-      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~70,01 XP');
+      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~91,02 XP');
 
       // Feedback-only edit with no saved score edits must NOT show estimated XP
       fixture.componentRef.setInput('rectificationReset', 1);
@@ -2243,10 +2245,11 @@ describe('ResultBreakdownComponent', () => {
       fixture.detectChanges();
 
       component.startEditingAll();
-      // Drop CORRECTNESS to 40 (below minimum 60): 40 * (24 / 48) = 20 XP; STYLE capped -> 0 XP -> total ~20 XP
+      // Drop CORRECTNESS to 40 (below minimum 60, contrib 24):
+      // global rate = (40 + 20) / (48 + 20) = 60 / 68; 24 * (60 / 68) = 21.1764...; STYLE capped -> 0 XP -> total ~21,18 XP
       component.changeScoreText(component.views()[0], '40');
       fixture.detectChanges();
-      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~20 XP');
+      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~21,18 XP');
 
       // Missing experience row for STYLE -> unavailable '?' instead of partial 20 XP
       fixture.componentRef.setInput('experienceRows', [
@@ -2276,7 +2279,7 @@ describe('ResultBreakdownComponent', () => {
 
       expect(host.querySelector('generic-callout')).not.toBeNull();
       const editingFooterXp = host.querySelector<HTMLElement>('tfoot span.total.xp-cell');
-      expect(editingFooterXp?.textContent).toContain('~70,01 XP');
+      expect(editingFooterXp?.textContent).toContain('~91,02 XP');
       expect(editingFooterXp?.textContent).toContain('aproximada');
 
       component.cancelEditingSession();
@@ -2643,6 +2646,177 @@ describe('ResultBreakdownComponent', () => {
         },
       ]);
       sub.unsubscribe();
+    });
+  });
+
+  describe('attempt-wide XP estimation rate', () => {
+    const rateBreakdown: ResultBreakdown = {
+      kind: 'criteria',
+      total: 40,
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      minimumsMet: true,
+      rows: [
+        row({
+          id: 'c1',
+          dimension: null,
+          label: 'Diseño',
+          grader: 'ai',
+          weight: 50,
+          score: 80,
+          contribution: 40,
+          minimum: null,
+          belowMinimum: false,
+        }),
+        row({
+          id: 'c2',
+          dimension: null,
+          label: 'Herencia y polimorfismo',
+          grader: 'ai',
+          weight: 50,
+          score: 0,
+          contribution: 0,
+          minimum: null,
+          belowMinimum: false,
+        }),
+      ],
+    };
+
+    it('estimates positive XP without span.xp-missing and updates total when raising a row from 0 contribution', () => {
+      // Row A: contribution 40 / XP 200; Row B: contribution 0 / XP 0 => rate = 200 / 40 = 5
+      fixture.componentRef.setInput('breakdown', rateBreakdown);
+      fixture.componentRef.setInput('teacherPreview', true);
+      fixture.componentRef.setInput('experienceRows', [
+        { rowId: 'criterion-c1', xpAwarded: 200 },
+        { rowId: 'criterion-c2', xpAwarded: 0 },
+      ]);
+      fixture.detectChanges();
+
+      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent?.trim()).toBe('200 XP');
+
+      // Raise Row B from score 0 (contrib 0) to score 20 (contrib 10): 10 * 5 = 50 XP, total = 250 XP
+      component.startEditingAll();
+      const rowB = component.views()[1];
+      component.changeScoreText(rowB, '20');
+      fixture.detectChanges();
+
+      expect(component.previewNumbers(rowB)).toEqual({ score: '20', xp: '50' });
+      expect(component.studentPreviewFor('c2')?.experienceText).toBe('50');
+      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~250 XP');
+      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('aproximada');
+
+      component.saveAllPreviews();
+      fixture.detectChanges();
+
+      const savedRowB = component.views()[1];
+      expect(savedRowB.experienceText).toBe('50');
+      const xpCells = host.querySelectorAll('tbody td.xp-cell');
+      expect(xpCells.length).toBe(2);
+      expect(xpCells[1].querySelector('span.xp-missing')).toBeNull();
+      expect(xpCells[1].querySelector('.xp-value')?.textContent).toContain('+50 XP');
+      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~250 XP');
+    });
+
+    it('computes expected XP using the attempt-wide rate when editing a row with positive contribution', () => {
+      // Row A: contrib 40 / XP 100; Row B: contrib 10 / XP 50 => global rate = 150 / 50 = 3
+      const multiBreakdown: ResultBreakdown = {
+        ...rateBreakdown,
+        total: 50,
+        rows: [rateBreakdown.rows[0], { ...rateBreakdown.rows[1], score: 20, contribution: 10 }],
+      };
+      fixture.componentRef.setInput('breakdown', multiBreakdown);
+      fixture.componentRef.setInput('teacherPreview', true);
+      fixture.componentRef.setInput('experienceRows', [
+        { rowId: 'criterion-c1', xpAwarded: 100 },
+        { rowId: 'criterion-c2', xpAwarded: 50 },
+      ]);
+      fixture.detectChanges();
+
+      // Edit Row B from score 20 (contrib 10) to score 60 (contrib 30):
+      // Row B estimated XP = 30 * 3 = 90; Row A stays at original 100 => total = 190 XP
+      component.startEditingAll();
+      const rowB = component.views()[1];
+      component.changeScoreText(rowB, '60');
+      fixture.detectChanges();
+
+      expect(component.previewNumbers(rowB)).toEqual({ score: '60', xp: '90' });
+      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~190 XP');
+    });
+
+    it('keeps estimation as null / ? when original total XP is 0 or no row has positive contribution', () => {
+      // Case 1: Original total XP is 0 (e.g. suppressed by unmet minimums)
+      fixture.componentRef.setInput('breakdown', rateBreakdown);
+      fixture.componentRef.setInput('teacherPreview', true);
+      fixture.componentRef.setInput('experienceRows', [
+        { rowId: 'criterion-c1', xpAwarded: 0 },
+        { rowId: 'criterion-c2', xpAwarded: 0 },
+      ]);
+      fixture.detectChanges();
+
+      component.startEditingAll();
+      component.changeScoreText(component.views()[1], '20');
+      fixture.detectChanges();
+
+      expect(component.previewNumbers(component.views()[1])).toEqual({ score: '20', xp: null });
+      expect(host.querySelector('tfoot span.total.xp-cell')).toBeNull();
+      expect(host.querySelector('tfoot .xp-missing')?.textContent?.trim()).toBe('?');
+
+      // Case 2: No row has positive original contribution
+      const zeroContribBreakdown: ResultBreakdown = {
+        ...rateBreakdown,
+        total: 0,
+        rows: [
+          { ...rateBreakdown.rows[0], score: 0, contribution: 0 },
+          { ...rateBreakdown.rows[1], score: 0, contribution: 0 },
+        ],
+      };
+      fixture.componentRef.setInput('rectificationReset', 1);
+      fixture.componentRef.setInput('breakdown', zeroContribBreakdown);
+      fixture.componentRef.setInput('experienceRows', [
+        { rowId: 'criterion-c1', xpAwarded: 10 },
+        { rowId: 'criterion-c2', xpAwarded: 0 },
+      ]);
+      fixture.detectChanges();
+
+      component.startEditingAll();
+      component.changeScoreText(component.views()[1], '20');
+      fixture.detectChanges();
+
+      expect(component.previewNumbers(component.views()[1])).toEqual({ score: '20', xp: null });
+      expect(host.querySelector('tfoot span.total.xp-cell')).toBeNull();
+      expect(host.querySelector('tfoot .xp-missing')?.textContent?.trim()).toBe('?');
+    });
+
+    it('keeps the exact original row XP when the achievement is unchanged', () => {
+      // Row A: contrib 40 / XP 100 (row rate 2.5); Row B: contrib 10 / XP 50 (row rate 5) => global rate 3
+      const multiBreakdown: ResultBreakdown = {
+        ...rateBreakdown,
+        total: 50,
+        rows: [rateBreakdown.rows[0], { ...rateBreakdown.rows[1], score: 20, contribution: 10 }],
+      };
+      fixture.componentRef.setInput('breakdown', multiBreakdown);
+      fixture.componentRef.setInput('teacherPreview', true);
+      fixture.componentRef.setInput('editableFeedbackIds', ['c1', 'c2']);
+      fixture.componentRef.setInput('experienceRows', [
+        { rowId: 'criterion-c1', xpAwarded: 100 },
+        { rowId: 'criterion-c2', xpAwarded: 50 },
+      ]);
+      fixture.detectChanges();
+
+      component.startEditingAll();
+      // Without changing score, previewNumbers and studentPreviewFor keep exact original XP (100 and 50), not 40*3=120 or 10*3=30
+      expect(component.previewNumbers(component.views()[0])).toEqual({ score: '80', xp: '100' });
+      expect(component.previewNumbers(component.views()[1])).toEqual({ score: '20', xp: '50' });
+      expect(component.studentPreviewFor('c1')?.experienceText).toBe('100');
+      expect(component.studentPreviewFor('c2')?.experienceText).toBe('50');
+
+      // Feedback-only edit saved: row still displays exact original XP
+      component.changePreview('c2', { feedback: 'Solo aclaración' });
+      component.saveAllPreviews();
+      fixture.detectChanges();
+
+      expect(component.views()[1].experienceText).toBe('50');
+      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent?.trim()).toBe('150 XP');
     });
   });
 });

@@ -1040,32 +1040,58 @@ export class ResultBreakdownComponent {
     if (weight === null || weight <= 0) return null;
     const capped = this.isRowCapped(item.row);
     const contribution = capped ? 0 : roundTwo((validated.value * weight) / 100);
+    const original = this.originalRow(item.row);
+    const unchanged =
+      validated.value === original.score && capped === Boolean(original.cappedByCorrectness);
+    const originalXp = this.experienceRow(original)?.xpAwarded;
+    const xp = unchanged
+      ? originalXp !== undefined && !(original.belowMinimum && originalXp <= 0)
+        ? this.regional.number(originalXp, '1.0-2')
+        : null
+      : this.estimatedXp(contribution);
     return {
       score: this.regional.number(validated.value, '1.0-2'),
-      xp: this.estimatedXp(item.row, contribution),
+      xp,
     };
   }
 
   /**
-   * Numeric XP of the row scaled by the edited contribution; null when the row has no
-   * XP or no positive previous contribution to scale from.
+   * Attempt-wide XP per contribution point across applicable rows with positive original
+   * contribution; null when no row has positive contribution, total XP is 0, or any such
+   * row lacks an XP entry.
    */
-  private estimatedXpValue(row: BreakdownRow, contribution: number): number | null {
-    const original = this.originalRow(row);
-    const originalXp = this.experienceRow(original)?.xpAwarded;
-    const previousContribution = original.contribution;
-    if (originalXp === undefined || previousContribution === null || previousContribution <= 0) {
-      return null;
+  private readonly xpPerContributionRate = computed<number | null>(() => {
+    if (!this.showXp()) return null;
+    let totalXp = 0;
+    let totalContribution = 0;
+    for (const row of this.breakdown().rows) {
+      if (row.state === 'notApplicable') continue;
+      if (row.contribution === null || row.contribution <= 0) continue;
+      const xp = this.experienceRow(row)?.xpAwarded;
+      if (xp === undefined) return null;
+      totalXp += xp;
+      totalContribution += row.contribution;
     }
-    return (originalXp * contribution) / previousContribution;
+    if (totalContribution <= 0 || totalXp <= 0) return null;
+    return totalXp / totalContribution;
+  });
+
+  /**
+   * Numeric XP of the row estimated from the edited contribution using the attempt-wide
+   * XP-per-contribution rate; null when the rate is unavailable.
+   */
+  private estimatedXpValue(contribution: number): number | null {
+    const rate = this.xpPerContributionRate();
+    if (rate === null) return null;
+    return contribution * rate;
   }
 
   /**
-   * The XP of the row scaled by the edited contribution, written for the reader; null when the row has no
-   * XP or no contribution to scale from. Only an estimate: Motor computes the real one.
+   * The XP of the row estimated from the edited contribution, written for the reader; null when
+   * the attempt-wide rate is unavailable. Only an estimate: Motor computes the real one.
    */
-  private estimatedXp(row: BreakdownRow, contribution: number): string | null {
-    const value = this.estimatedXpValue(row, contribution);
+  private estimatedXp(contribution: number): string | null {
+    const value = this.estimatedXpValue(contribution);
     return value === null ? null : this.regional.number(value, '1.0-2');
   }
   readonly selectedRowId = input<string | null>(null);
@@ -1225,8 +1251,9 @@ export class ResultBreakdownComponent {
           : base.cappedByCorrectness,
     };
     const view = this.viewOf(row, index);
+    const unchanged = score === base.score && capped === Boolean(base.cappedByCorrectness);
     const estimatedXp =
-      valid && contribution !== null ? this.estimatedXp(base, contribution) : null;
+      !unchanged && valid && contribution !== null ? this.estimatedXp(contribution) : null;
     return estimatedXp === null ? view : { ...view, experienceText: estimatedXp };
   }
 
@@ -1546,7 +1573,7 @@ export class ResultBreakdownComponent {
           return originalXp;
         }
         if (capped && original.contribution === 0 && originalXp === 0) return 0;
-        return this.estimatedXpValue(original, contribution);
+        return this.estimatedXpValue(contribution);
       }
     }
 
@@ -1563,7 +1590,7 @@ export class ResultBreakdownComponent {
       if (view.row.cappedByCorrectness && original.contribution === 0 && originalXp === 0) {
         return 0;
       }
-      return this.estimatedXpValue(original, contribution);
+      return this.estimatedXpValue(contribution);
     }
 
     if (
@@ -1574,7 +1601,7 @@ export class ResultBreakdownComponent {
         if (original.cappedByCorrectness || (original.contribution === 0 && originalXp === 0)) {
           return originalXp;
         }
-        return this.estimatedXpValue(original, 0);
+        return this.estimatedXpValue(0);
       }
       if (original.cappedByCorrectness) return null;
     }
