@@ -76,6 +76,19 @@
     >
       @switch (activeTab()) {
         @case ('account') {
+          <!-- Extended profile (editable); left out when it failed to load. -->
+          @if (profileDetails(); as extended) {
+            <app-profile-details-card
+              [details]="extended"
+              [editing]="editingDetails()"
+              [saving]="savingDetails()"
+              [errorMessage]="detailsError()"
+              (editRequested)="startEditingDetails()"
+              (cancelled)="cancelEditingDetails()"
+              (saved)="saveDetails($event)"
+            />
+          }
+
           @if (permissions.can('manageWhitelist')) {
             <generic-card>
               <section class="panel" aria-labelledby="profile-access-title">
@@ -112,7 +125,7 @@
                   </span>
                   <generic-button
                     [block]="true"
-                    variant="primary"
+                    variant="secondary"
                     size="md"
                     (click)="navigate('/admin/whitelist')"
                   >
@@ -122,19 +135,6 @@
                 </div>
               </section>
             </generic-card>
-          }
-
-          <!-- Extended profile (editable); left out when it failed to load. -->
-          @if (profileDetails(); as extended) {
-            <app-profile-details-card
-              [details]="extended"
-              [editing]="editingDetails()"
-              [saving]="savingDetails()"
-              [errorMessage]="detailsError()"
-              (editRequested)="startEditingDetails()"
-              (cancelled)="cancelEditingDetails()"
-              (saved)="saveDetails($event)"
-            />
           }
 
           @if (
