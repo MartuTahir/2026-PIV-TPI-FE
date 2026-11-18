@@ -10561,6 +10561,7 @@
         "retryLoadPrize": "Tentar carregar prêmio novamente",
         "coinsCreditedSoon": "As moedas são creditadas no seu saldo em alguns segundos.",
         "coinsCreditLate": "As moedas ainda não foram creditadas. Confira seu saldo em alguns minutos.",
+        "xpCreditedSoon": "O XP é somado ao seu progresso em alguns segundos.",
         "openHint": "Ao abri-lo, você recebe uma recompensa.",
         "balanceLine": "Saldo: {{ balance }} moedas",
         "prizesHint": "Chance de cada prêmio por abertura.",
