@@ -723,6 +723,72 @@ describe('UsersAuditPanelComponent', () => {
     await TestBed.inject(ApplicationRef).whenStable();
   }
 
+  it('exportPdf_longSearch_keepsTheCoverWithinTheBackofficeLimitAndFiltersWithTheWholeSearch', async () => {
+    // GIVEN a search longer than the 500 characters the Backoffice accepts for the filters
+    const other = {
+      ...ROLE_CHANGE_WIRE,
+      entity_id: OTHER_ADMIN,
+      version: 8,
+      snapshot: { first_names: 'Carla', last_names: 'López', role: 'STUDENT' },
+    };
+    await answer({ items: [ROLE_CHANGE_WIRE, other], total: 2 });
+    const search = `Beto${' '.repeat(600)}`;
+    fixture.componentInstance.search.set(search);
+
+    // WHEN
+    await startPdf([ROLE_CHANGE_WIRE, other]);
+    const print = http.expectOne('/api/backoffice/audit/users/export');
+    print.flush(new Blob(['%PDF'], { type: 'application/pdf' }));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN: the cover fits; the rows were chosen with the search as typed
+    const body = print.request.body as { filters: string; rows: { subject: string }[] };
+    expect(body.filters.length).toBeLessThanOrEqual(500);
+    expect(body.rows.map(row => row.subject)).toEqual(['Beto Gómez']);
+  });
+
+  it('exportPdf_cutWithASearch_saysTheSearchRanOverTheFirstRecordsOnScreenAndOnTheCover', async () => {
+    // GIVEN the role change on screen, its actor named, and a search
+    lookup.users.set(
+      new Map([[ADMIN, { id: ADMIN, firstNames: 'Ana', lastNames: 'Pérez', email: null }]]),
+    );
+    await answer();
+    fixture.componentInstance.search.set('Beto');
+
+    // WHEN the history holds more than the export reads: ten pages of 100, of 1500
+    fixture.componentInstance.exportHistory('pdf');
+    TestBed.tick();
+    answerDirectory();
+    for (let page = 0; page < 10; page++) {
+      http
+        .expectOne(
+          candidate =>
+            candidate.params.get('page') === String(page) && candidate.params.get('size') === '100',
+        )
+        .flush({
+          items: Array.from({ length: 100 }, (_, i) => ({
+            ...ROLE_CHANGE_WIRE,
+            version: page * 100 + i + 1,
+          })),
+          total: 1500,
+        });
+      await TestBed.inject(ApplicationRef).whenStable();
+    }
+    const print = http.expectOne('/api/backoffice/audit/users/export');
+    print.flush(new Blob(['%PDF'], { type: 'application/pdf' }));
+    await TestBed.inject(ApplicationRef).whenStable();
+    fixture.detectChanges();
+
+    // THEN: the cover and the screen say the search ran only over the first 1000
+    const body = print.request.body as { filters: string };
+    expect(body.filters).toBe(
+      'Beto. La búsqueda se aplicó solo a los primeros 1000 registros que coinciden con los filtros',
+    );
+    expect(fixture.componentInstance.exportNotice()).toBe(
+      'La búsqueda se aplicó solo a los primeros 1000 registros que coinciden con los filtros',
+    );
+  });
+
   it('exportPdf_withASearch_printsOnlyTheRowsTheSearchKeepsAndSaysSoOnTheCover', async () => {
     // GIVEN two changes on screen, searched by one of the people
     const other = {

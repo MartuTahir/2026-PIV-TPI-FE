@@ -125,6 +125,14 @@ export const USERS_AUDIT_VIEW_KEY = 'tpi.adminAudit.users.viewMode';
  * tab pages on the server. The page that hosts it provides the name lookup, so both tabs share the
  * names already read.
  */
+/** Longest period and filters text the Backoffice accepts for the PDF (UsersAuditPdfRequestDto). */
+const PDF_COVER_TEXT_MAX = 500;
+
+/** A text within a length, ending in "…" when it had to be cut. */
+function shortened(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
+}
+
 @Component({
   selector: 'app-users-audit-panel',
   standalone: true,
@@ -191,6 +199,8 @@ export class UsersAuditPanelComponent {
   /** True while the history is being read for an export. */
   readonly exporting = signal(false);
   private readonly exportTruncated = signal(false);
+  /** The last export was cut and had a search: it searched only the rows it read. */
+  private readonly exportSearchedCut = signal(false);
   private readonly exportError = signal<unknown>(null);
 
   /** Whether the page shows as a table or as cards. */
@@ -541,9 +551,13 @@ export class UsersAuditPanelComponent {
   /** Notice that the cap cut the last export short, in the active language. */
   readonly exportNotice = computed<string | null>(() => {
     this.i18n.lang();
-    return this.exportTruncated()
-      ? this.i18n.t('admin.backoffice.audit.export.truncated', { max: MAX_EXPORT_ROWS })
-      : null;
+    if (!this.exportTruncated()) {
+      return null;
+    }
+    // users-service has no text search: the search runs over the rows the export read.
+    return this.exportSearchedCut()
+      ? this.i18n.t('admin.backoffice.audit.users.export.searchTruncated', { max: MAX_EXPORT_ROWS })
+      : this.i18n.t('admin.backoffice.audit.export.truncated', { max: MAX_EXPORT_ROWS });
   });
 
   /** Why the last export failed, if it did. */
@@ -589,6 +603,7 @@ export class UsersAuditPanelComponent {
     const scope = this.exportScope();
     this.exporting.set(true);
     this.exportTruncated.set(false);
+    this.exportSearchedCut.set(false);
     this.exportError.set(null);
     this.service
       .fetchForExport(query)
@@ -620,6 +635,7 @@ export class UsersAuditPanelComponent {
             this.save(result.entries, format);
           }
           this.exportTruncated.set(result.truncated);
+          this.exportSearchedCut.set(result.truncated && scope.search.trim() !== '');
           this.exporting.set(false);
         },
         error: (error: unknown) => {
@@ -713,14 +729,19 @@ export class UsersAuditPanelComponent {
     truncated: boolean,
   ): UsersAuditPdfRequest {
     const naming = { names: this.names(), resolving: false };
-    const filters = this.filtersText(scope);
-    // A cut export says so on its cover too, not only on the screen that made it.
+    // A cut export says so on its cover too, not only on the screen that made it; with a search,
+    // that the search ran over the rows it read.
+    const cutKey = scope.search.trim() !== '' ? 'searchTruncated' : 'pdfTruncated';
     const cut = truncated
-      ? this.i18n.t('admin.backoffice.audit.users.export.pdfTruncated', { max: MAX_EXPORT_ROWS })
+      ? this.i18n.t(`admin.backoffice.audit.users.export.${cutKey}`, { max: MAX_EXPORT_ROWS })
       : '';
+    // The Backoffice accepts at most PDF_COVER_TEXT_MAX characters each: the cover keeps the notice
+    // of the cut whole and shortens the list of filters. The rows were chosen with the full search.
+    const room = cut === '' ? PDF_COVER_TEXT_MAX : PDF_COVER_TEXT_MAX - cut.length - 2;
+    const filters = shortened(this.filtersText(scope), room);
     return {
       language: this.i18n.lang(),
-      period: this.periodText(scope),
+      period: shortened(this.periodText(scope), PDF_COVER_TEXT_MAX),
       filters: [filters, cut].filter(part => part !== '').join('. '),
       rows: entries.map(entry =>
         toUserAuditRowTexts(

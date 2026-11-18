@@ -16362,7 +16362,8 @@
           "export": {
             "changes": "Campos modificados",
             "pdfUnavailable": "El PDF del historial de usuarios todavía no está disponible. Exportá en JSON o CSV.",
-            "pdfTruncated": "Solo los primeros {{ max }} registros"
+            "pdfTruncated": "Solo los primeros {{ max }} registros",
+            "searchTruncated": "La búsqueda se aplicó solo a los primeros {{ max }} registros que coinciden con los filtros"
           }
         },
         "diff": {
