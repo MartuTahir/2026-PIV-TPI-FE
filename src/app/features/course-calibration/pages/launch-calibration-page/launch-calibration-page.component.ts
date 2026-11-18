@@ -40,6 +40,7 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CourseAiSectionNavComponent } from '../../../courses/ui/course-ai-section-nav/course-ai-section-nav.component';
+import { teamAttemptOf } from '../../data-access/calibration-team-view';
 import { CALIBRATION_SCOPE, RunNumbers, ScopeGroup } from '../../data-access/authoring-scope';
 import {
   differenceByCriterion,
@@ -535,6 +536,15 @@ export class LaunchCalibrationPageComponent {
             ...item,
             name: labels.get(item.key) ?? item.key,
           })),
+          team: teamAttemptOf(
+            metrics,
+            numbers?.team,
+            caseId =>
+              this.i18n.t('calibrationFlow.cases.caseNumber', {
+                n: caseOrder.indexOf(caseId) + 1 || '?',
+              }),
+            key => labels.get(key) ?? key,
+          ),
           rows: metrics.map(metric => {
             const key = metric.dimension ?? metric.subcriterion_id ?? '';
             return {

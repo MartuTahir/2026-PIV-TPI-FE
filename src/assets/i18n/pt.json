@@ -41912,6 +41912,32 @@
     }
   },
   "calibrationFlow": {
+    "team": {
+      "title": "O que cada avaliador escolheu",
+      "incomplete": "Equipe incompleta: a calibração rodou só com o avaliador A. Você pode ativá-la mesmo assim; para incluir o segundo avaliador e o árbitro, atribua-os nos modelos do curso e recalibre.",
+      "doubtSummary": "{{ n }} caso(s) ficaram em dúvida: a equipe não conseguiu decidir o nível. Uma dúvida não conta como acerto; revise-a com a conversa.",
+      "doubt": "Dúvida",
+      "teacher": "Seu nível",
+      "team": "Nível da equipe",
+      "level": {
+        "low": "Baixo",
+        "medium": "Médio",
+        "high": "Alto"
+      },
+      "member": {
+        "a": "Avaliador A",
+        "b": "Avaliador B",
+        "arbiter": "Árbitro"
+      },
+      "resolution": {
+        "AGREED": "A e B escolheram o mesmo nível.",
+        "ARBITER_A": "A e B divergiram; o árbitro deu razão ao avaliador A.",
+        "ARBITER_B": "A e B divergiram; o árbitro deu razão ao avaliador B.",
+        "DOUBT": "A e B divergiram e o árbitro não conseguiu resolver: fica em dúvida."
+      },
+      "arbiterChose": "Deu razão a {{ side }}, pela regra:",
+      "arbiterDoubt": "Não conseguiu resolver."
+    },
     "routes": {
       "create": "Criar rubrica",
       "createDescription": "Critérios, níveis e casos de teste de uma rubrica nova, antes de calibrar.",
@@ -42524,7 +42550,8 @@
       "attemptDetail": "Ver rubrica: sua nota, a da IA e a diferença",
       "metricsError": "Não conseguimos carregar as notas caso a caso desta calibração.",
       "criterion": "Critério",
-      "onlyByCriterion": "Para esta execução o servidor só informa a diferença por critério."
+      "onlyByCriterion": "Para esta execução o servidor só informa a diferença por critério.",
+      "previousStaysActive": "Se você tinha uma calibração ativa, ela continua ativa: esta execução não a substituiu."
     },
     "help": {
       "calibration": {

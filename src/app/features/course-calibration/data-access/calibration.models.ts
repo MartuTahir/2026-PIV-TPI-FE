@@ -329,11 +329,63 @@ export interface RunMetric {
   threshold: number;
   /** Only on the per-dimension rows of a global rubric: the model's repetitions disagreed too much. */
   unstable?: boolean;
+  /** Only when the run used the evaluation team: what A, B and the arbiter chose in this criterion. */
+  team?: TeamDimension | null;
 }
 
 export interface RunMetrics {
   run_id: string;
   metrics: RunMetric[];
+  /** Only when the run used the evaluation team. */
+  team?: RunTeam | null;
+}
+
+/** The level of an anchor of the rubric. */
+export type TeamLevel = 'low' | 'medium' | 'high';
+
+/** How the team settled a criterion: both agreed, the arbiter sided with one, or it stayed in doubt. */
+export type TeamResolution = 'AGREED' | 'ARBITER_A' | 'ARBITER_B' | 'DOUBT';
+
+/** What one evaluator chose in a criterion, with the student's turn that backs it. */
+export interface TeamReading {
+  level: TeamLevel;
+  score: number;
+  turn?: number;
+  citation?: string;
+}
+
+/** The arbiter's decision when A and B differed: a side with the rule it cites, or doubt. */
+export interface TeamArbiter {
+  decision: 'CHOSEN' | 'DOUBT';
+  side?: 'A' | 'B';
+  rule?: string;
+  reason?: string;
+}
+
+/** The team's reading of one criterion of one case (`dimension` rows of the metrics). */
+export interface TeamDimension {
+  resolution: TeamResolution;
+  /** The level of the teacher's score. */
+  reference_level?: TeamLevel | null;
+  /** The level the team settled on; absent in doubt. */
+  level?: TeamLevel | null;
+  score?: number | null;
+  a?: TeamReading | null;
+  b?: TeamReading | null;
+  arbiter?: TeamArbiter | null;
+}
+
+/** The team of a run: who certified it and whether it was complete. */
+export interface RunTeam {
+  complete: boolean;
+  /** The functions without a model (`EVALUATOR_B`, `EVALUATOR_ARBITER`). */
+  missing: string[];
+  doubtful_cases: number;
+  members?: {
+    a?: { model_id: string } | null;
+    b?: { model_id: string } | null;
+    arbiter?: { model_id: string } | null;
+  } | null;
 }
 
 /** `GET /active-calibration` (404 when the course has none). */

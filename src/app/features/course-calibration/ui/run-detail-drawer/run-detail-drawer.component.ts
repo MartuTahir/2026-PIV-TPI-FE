@@ -31,6 +31,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { TeamAttemptView } from '../../data-access/calibration-team-view';
 import {
   CriterionDifference,
   RUN_STATUS_TONE,
@@ -44,6 +45,7 @@ import {
 import { acceptedChanges, ScoreEditRow, toCorrections } from '../../data-access/score-edits';
 import { CALIBRATION_HELP } from '../../help-topics';
 import { ScoreEditorComponent } from '../score-editor/score-editor.component';
+import { TeamCasesComponent } from '../team-cases/team-cases.component';
 
 /** What the drawer shows of one run, already resolved by the page. */
 export interface RunDetail {
@@ -70,6 +72,8 @@ export interface RunAttempt {
   byCriterion: (CriterionDifference & { name: string })[];
   /** Case by case and criterion by criterion: the teacher's score, the AI's and the gap. */
   rows: AttemptRow[];
+  /** What A, B and the arbiter chose case by case; absent when the run did not use the team. */
+  team?: TeamAttemptView | null;
 }
 
 /** One score of one case in one criterion, as a run of the detail lists it. */
@@ -116,6 +120,7 @@ export interface ScoreEditsFailure {
     HelpHintComponent,
     OverlayFocusDirective,
     ScoreEditorComponent,
+    TeamCasesComponent,
     TPipe,
   ],
   templateUrl: './run-detail-drawer.component.html',

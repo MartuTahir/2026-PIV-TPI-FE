@@ -42522,7 +42522,8 @@
       "attemptDetail": "See rubric: your score, the AI score and the gap",
       "metricsError": "We couldn't load the case by case scores of this calibration.",
       "criterion": "Criterion",
-      "onlyByCriterion": "For this run the server only reports the difference per criterion."
+      "onlyByCriterion": "For this run the server only reports the difference per criterion.",
+      "previousStaysActive": "If you had an active calibration, it stays active: this run did not replace it."
     },
     "help": {
       "calibration": {
@@ -42842,6 +42843,32 @@
           "failed": "We could not apply the change. Nothing was created twice: try again."
         }
       }
+    },
+    "team": {
+      "title": "What each evaluator chose",
+      "incomplete": "Incomplete team: the calibration ran with evaluator A only. You can still activate it; to add the second evaluator and the arbiter, assign them in the course models and recalibrate.",
+      "doubtSummary": "{{ n }} case(s) stayed in doubt: the team could not settle the level. A doubt does not count as a hit; review it with the conversation.",
+      "doubt": "Doubt",
+      "teacher": "Your level",
+      "team": "Team level",
+      "level": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "member": {
+        "a": "Evaluator A",
+        "b": "Evaluator B",
+        "arbiter": "Arbiter"
+      },
+      "resolution": {
+        "AGREED": "A and B chose the same level.",
+        "ARBITER_A": "A and B differed; the arbiter sided with evaluator A.",
+        "ARBITER_B": "A and B differed; the arbiter sided with evaluator B.",
+        "DOUBT": "A and B differed and the arbiter could not settle it: it stays in doubt."
+      },
+      "arbiterChose": "Sided with {{ side }}, by the rule:",
+      "arbiterDoubt": "Could not settle it."
     }
   },
   "contentNodeCreate": {

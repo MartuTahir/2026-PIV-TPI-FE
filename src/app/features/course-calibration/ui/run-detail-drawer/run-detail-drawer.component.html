@@ -18,6 +18,10 @@
         [tone]="run.status === 'notPassed' || run.status === 'serverFailed' ? 'warning' : 'info'"
       >
         {{ 'calibrationFlow.history.explain.' + run.status | t }}
+        @if (run.status === 'notPassed' || run.status === 'serverFailed') {
+          <br />
+          <strong>{{ 'calibrationFlow.history.previousStaysActive' | t }}</strong>
+        }
       </generic-callout>
 
       @if (metricsError()) {
@@ -126,7 +130,7 @@
                     <strong>{{ pointsOrPending(attempt.maxError) }}</strong>
                   </span>
                 </span>
-                @if (attempt.rows.length || attempt.byCriterion.length) {
+                @if (attempt.rows.length || attempt.byCriterion.length || attempt.team) {
                   <generic-disclosure [title]="'calibrationFlow.history.attemptDetail' | t" flush>
                     @if (attempt.rows.length) {
                       <generic-table
@@ -143,7 +147,7 @@
                           </generic-badge>
                         </ng-template>
                       </generic-table>
-                    } @else {
+                    } @else if (attempt.byCriterion.length) {
                       <ul class="attempt-criteria">
                         @for (item of attempt.byCriterion; track item.key) {
                           <li>
@@ -153,6 +157,9 @@
                         }
                       </ul>
                       <p class="hint">{{ 'calibrationFlow.history.onlyByCriterion' | t }}</p>
+                    }
+                    @if (attempt.team; as team) {
+                      <app-team-cases [team]="team" />
                     }
                   </generic-disclosure>
                 }

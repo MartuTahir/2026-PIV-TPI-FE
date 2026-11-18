@@ -42522,7 +42522,8 @@
       "attemptDetail": "Ver rúbrica: tu nota, la de la IA y la diferencia",
       "metricsError": "No pudimos cargar las notas caso por caso de esta calibración.",
       "criterion": "Criterio",
-      "onlyByCriterion": "Para esta corrida el servidor solo informa la diferencia por criterio."
+      "onlyByCriterion": "Para esta corrida el servidor solo informa la diferencia por criterio.",
+      "previousStaysActive": "Si tenías una calibración activa, sigue activa: esta prueba no la reemplazó."
     },
     "help": {
       "calibration": {
@@ -42842,6 +42843,32 @@
           "failed": "No pudimos aplicar el cambio. No se creó nada repetido: probá de nuevo."
         }
       }
+    },
+    "team": {
+      "title": "Qué eligió cada evaluador",
+      "incomplete": "Equipo incompleto: se calibró solo con el evaluador A. Podés activar la calibración igual; para sumar al segundo evaluador y al árbitro, asignalos en los modelos del curso y recalibrá.",
+      "doubtSummary": "{{ n }} caso(s) quedaron en duda: el equipo no pudo decidir el nivel. Una duda no cuenta como acierto; revisala con la conversación.",
+      "doubt": "Duda",
+      "teacher": "Tu nivel",
+      "team": "Nivel del equipo",
+      "level": {
+        "low": "Bajo",
+        "medium": "Medio",
+        "high": "Alto"
+      },
+      "member": {
+        "a": "Evaluador A",
+        "b": "Evaluador B",
+        "arbiter": "Árbitro"
+      },
+      "resolution": {
+        "AGREED": "A y B eligieron el mismo nivel.",
+        "ARBITER_A": "A y B no coincidieron; el árbitro le dio la razón al evaluador A.",
+        "ARBITER_B": "A y B no coincidieron; el árbitro le dio la razón al evaluador B.",
+        "DOUBT": "A y B no coincidieron y el árbitro no pudo resolverlo: queda en duda."
+      },
+      "arbiterChose": "Le dio la razón a {{ side }}, según la regla:",
+      "arbiterDoubt": "No pudo resolverlo."
     }
   },
   "contentNodeCreate": {
