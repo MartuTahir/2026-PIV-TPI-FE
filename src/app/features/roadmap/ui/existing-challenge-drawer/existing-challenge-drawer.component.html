@@ -1,0 +1,74 @@
+<generic-drawer
+  [(open)]="open"
+  side="right"
+  size="lg"
+  [modal]="true"
+  [title]="'challengeNodeCreate.existingDrawer.title' | t"
+  [subtitle]="'challengeNodeCreate.existingDrawer.subtitle' | t"
+  [closeLabel]="'common.actions.close' | t"
+>
+  <div class="drawer-body">
+    <generic-input
+      autocomplete="off"
+      [label]="'challengeNodeCreate.existingDrawer.searchLabel' | t"
+      [labelHidden]="true"
+      [placeholder]="'challengeNodeCreate.existingDrawer.searchPlaceholder' | t"
+      [disabled]="status() !== 'ready'"
+      [(value)]="query"
+    />
+
+    <generic-segmented
+      [label]="'challengeNodeCreate.existingDrawer.filterLabel' | t"
+      [options]="filterOptions()"
+      [fullWidth]="true"
+      [disabled]="status() !== 'ready'"
+      [value]="filter()"
+      (valueChange)="setFilter($event)"
+    />
+
+    @switch (status()) {
+      @case ('loading') {
+        <div class="drawer-state" aria-busy="true">
+          <generic-spinner size="sm" [label]="'challengeNodeCreate.existing.loading' | t" />
+          <span aria-hidden="true">{{ 'challengeNodeCreate.existing.loading' | t }}</span>
+        </div>
+      }
+      @case ('error') {
+        <generic-callout tone="danger" density="compact">
+          {{ 'challengeNodeCreate.existing.loadError' | t }}
+          <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+      @case ('empty') {
+        <generic-empty-state [description]="'challengeNodeCreate.existingDrawer.empty' | t" />
+      }
+      @case ('ready') {
+        @if (filteredItems().length === 0) {
+          <div role="status" aria-live="polite">
+            <generic-empty-state [description]="'challengeNodeCreate.existing.noResults' | t" />
+          </div>
+        } @else {
+          <generic-option-cards
+            [name]="radioGroupName"
+            density="compact"
+            [label]="'challengeNodeCreate.existingDrawer.listLabel' | t"
+            [options]="challengeOptions()"
+            [value]="pending() ?? undefined"
+            (valueChange)="selectChallenge($event)"
+          />
+        }
+      }
+    }
+  </div>
+
+  <div footer class="drawer-footer">
+    <generic-button variant="ghost" (click)="cancel()">
+      {{ 'common.actions.cancel' | t }}
+    </generic-button>
+    <generic-button variant="primary" [disabled]="!canConfirm()" (click)="confirm()">
+      {{ 'challengeNodeCreate.existingDrawer.confirm' | t }}
+    </generic-button>
+  </div>
+</generic-drawer>
