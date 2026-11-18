@@ -32,6 +32,10 @@ uses [Conventional Commits](https://www.conventionalcommits.org/).
   date-only date with the browser IANA time zone, or no expiration. Credential `expires_at` is
   nullable; the bootstrap expiry stays finite.
 
+### Changed
+
+- Practical challenges: the manual `docker run` command of the desktop app reserves 512 MB for the container and caps it at 2 GB (`--memory-reservation=512m --memory=2g --memory-swap=2g`) instead of a hard 1536 MB limit, matching the flags of the course launch script.
+
 ### Fixed
 
 - The C# refactoring sample of "Load sample challenge" has a starter the backend analyzer can measure: the earlier single-method starter scored 0 in complexity (clamped), so any change met the 25 % improvement of its policy. The starter now scores 35 and the reference 80; both pass the 2 visible and 9 private tests with the .NET 10 SDK. The exercise, its tests and its README are unchanged.
