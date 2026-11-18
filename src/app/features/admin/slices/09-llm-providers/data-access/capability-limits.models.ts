@@ -7,20 +7,13 @@
 /** Where the certified limits come from. */
 export type CapabilityLimitsSource = 'PROVIDER' | 'MANUAL';
 
-/**
- * The limits a registered model reports. This is the ONLY place that names the field and its
- * shape (`capability_limits` on each model of a provider credential): adjust here if the backend
- * contract uses another name.
- */
-export interface CapabilityLimits {
-  readonly certified: boolean;
-  readonly source: CapabilityLimitsSource | null;
-  readonly contextWindowTokens?: number;
-  readonly tokenizerId?: string;
+/** Flat fields of each model in llm-service (camelCased by the interceptor; contract 4.106.0). */
+export interface ModelLimitsFields {
+  /** Whether the model has a certified context window. Always sent. */
+  readonly limitsCertified?: boolean;
+  /** Origin of the certified limits; llm-service omits it when the model is not certified. */
+  readonly limitsSource?: CapabilityLimitsSource;
 }
-
-/** Key of the model's limits in the llm-service answer (already camelCased by the interceptor). */
-export const CAPABILITY_LIMITS_FIELD = 'capabilityLimits';
 
 /** Body of the manual load: same ranges as llm-service. */
 export interface CapabilityLimitsInput {
@@ -33,10 +26,12 @@ export interface CapabilityLimitsInput {
 export interface CapabilityLimitsSnapshot {
   readonly contextWindowTokens: number;
   readonly tokenizerId: string;
+  readonly snapshotVersion?: number | string;
+  readonly signature?: string;
+  readonly observedAt?: string;
   readonly source: 'MANUAL';
   readonly declaredByUserId?: string;
   readonly reason?: string;
-  readonly observedAt?: string;
 }
 
 export const CONTEXT_WINDOW_MIN = 1024;
@@ -50,27 +45,28 @@ export interface TokenizerOption {
   readonly labelKey: string;
 }
 
-/** Tokenizers offered in the form. Ids are assumed (see the delivery notes); adjust here. */
+/**
+ * Tokenizers offered in the form: the only ids llm-service accepts (any other answers 400). The
+ * generic one is the safe choice for models that are not OpenAI's.
+ */
 export const TOKENIZER_OPTIONS: readonly TokenizerOption[] = [
-  { id: 'o200k_base', labelKey: 'admin.llm.providers.limits.tokenizers.o200k' },
-  { id: 'cl100k_base', labelKey: 'admin.llm.providers.limits.tokenizers.cl100k' },
-  { id: 'claude', labelKey: 'admin.llm.providers.limits.tokenizers.claude' },
-  { id: 'deepseek', labelKey: 'admin.llm.providers.limits.tokenizers.deepseek' },
-  { id: 'llama3', labelKey: 'admin.llm.providers.limits.tokenizers.llama3' },
+  { id: 'utf8-codepoint/4', labelKey: 'admin.llm.providers.limits.tokenizers.generic' },
+  { id: 'jtokkit:o200k_base:ordinary', labelKey: 'admin.llm.providers.limits.tokenizers.o200k' },
+  { id: 'jtokkit:cl100k_base', labelKey: 'admin.llm.providers.limits.tokenizers.cl100k' },
 ];
 
 /** Visible state of a model's limits. */
 export type LimitsState = 'provider' | 'manual' | 'missing';
 
 /**
- * @param limits what the model reports, absent when llm-service sent nothing
- * @returns the state the panel shows: no certified limits counts as missing
+ * @param model what the model reports (`limitsCertified` / `limitsSource`)
+ * @returns the state the panel shows: not certified (or no data) counts as missing
  */
-export function limitsState(limits: CapabilityLimits | null | undefined): LimitsState {
-  if (!limits?.certified) {
+export function limitsState(model: ModelLimitsFields | null | undefined): LimitsState {
+  if (!model?.limitsCertified) {
     return 'missing';
   }
-  return limits.source === 'MANUAL' ? 'manual' : 'provider';
+  return model.limitsSource === 'MANUAL' ? 'manual' : 'provider';
 }
 
 /** Field errors as i18n keys; empty when the value is valid. */
@@ -124,7 +120,8 @@ export function limitsValid(errors: LimitsFormErrors): boolean {
 
 /**
  * @param status HTTP status of a failed save or removal
- * @returns the i18n key that explains it (409: the provider already publishes the data)
+ * @returns the i18n key that explains it (409 `PROVIDER_LIMITS_PUBLISHED`, the only conflict these routes answer: the provider already
+ *   publishes the data and it is never overwritten or removed)
  */
 export function limitsFailureKey(status: number): string {
   switch (status) {

@@ -828,7 +828,7 @@ describe('LlmProvidersPanelComponent', () => {
     it('aProviderThatAlreadyPublishesThemIsExplainedInsideTheModal', () => {
       openLimits();
       service['setCapabilityLimits'].mockReturnValue(
-        throwError(() => problem(409, { detail: 'x' })),
+        throwError(() => problem(409, { code: 'PROVIDER_LIMITS_PUBLISHED', detail: 'x' })),
       );
 
       panel.saveLimits(LIMITS);

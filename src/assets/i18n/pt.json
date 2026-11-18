@@ -16958,7 +16958,7 @@
           "window": "Janela de contexto (tokens)",
           "windowHint": "Quanto texto o modelo aceita por requisição. Procure na documentação do provedor; por exemplo, deepseek-v4.1-flash: 1.000.000.",
           "tokenizer": "Tokenizador",
-          "tokenizerHint": "Define como os tokens são contados. Na dúvida, escolha o da família do modelo.",
+          "tokenizerHint": "Define como os tokens são contados. Na dúvida, escolha o genérico; os da OpenAI apenas para modelos dessa família.",
           "tokenizerPlaceholder": "Escolha um tokenizador",
           "reason": "Motivo",
           "reasonHint": "Por que você carrega estes valores e de onde vêm (por exemplo, o link da documentação).",
@@ -16967,11 +16967,9 @@
           "clearTitle": "Remover os limites de {{ model }}",
           "clearBody": "O modelo volta a ficar sem limites certificados e não poderá ser usado para calibrar até que sejam carregados de novo.",
           "tokenizers": {
-            "o200k": "o200k_base (modelos recentes da OpenAI)",
-            "cl100k": "cl100k_base (OpenAI anteriores)",
-            "claude": "Claude (Anthropic)",
-            "deepseek": "DeepSeek",
-            "llama3": "Llama 3"
+            "generic": "Genérico (recomendado para modelos que não são da OpenAI, como deepseek ou claude)",
+            "o200k": "OpenAI moderno (GPT-OSS, GPT-4o)",
+            "cl100k": "OpenAI clássico (GPT-4, GPT-3.5)"
           },
           "errors": {
             "windowRequired": "Informe a janela de contexto.",

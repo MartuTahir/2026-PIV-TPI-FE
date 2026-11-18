@@ -167,7 +167,7 @@ export class LlmProviderDetailDrawerComponent {
     (this.card().models ?? [])
       .filter(model => model.kind === 'chat')
       .map(model => {
-        const state: LimitsState = limitsState(model.capabilityLimits);
+        const state: LimitsState = limitsState(model);
         return { model, state, textKey: LIMITS_TEXT[state] };
       }),
   );

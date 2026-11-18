@@ -16958,7 +16958,7 @@
           "window": "Context window (tokens)",
           "windowHint": "How much text the model accepts per request. Look it up in the provider's documentation; for example, deepseek-v4.1-flash: 1,000,000.",
           "tokenizer": "Tokenizer",
-          "tokenizerHint": "Defines how tokens are counted. If unsure, pick the one of the model's family.",
+          "tokenizerHint": "Defines how tokens are counted. If unsure, pick the generic one; the OpenAI ones only for models of that family.",
           "tokenizerPlaceholder": "Choose a tokenizer",
           "reason": "Reason",
           "reasonHint": "Why you load these values and where they come from (for example, a link to the documentation).",
@@ -16967,11 +16967,9 @@
           "clearTitle": "Remove the limits of {{ model }}",
           "clearBody": "The model goes back to having no certified limits and cannot be used for calibration until they are loaded again.",
           "tokenizers": {
-            "o200k": "o200k_base (recent OpenAI models)",
-            "cl100k": "cl100k_base (earlier OpenAI)",
-            "claude": "Claude (Anthropic)",
-            "deepseek": "DeepSeek",
-            "llama3": "Llama 3"
+            "generic": "Generic (recommended for non-OpenAI models such as deepseek or claude)",
+            "o200k": "Modern OpenAI (GPT-OSS, GPT-4o)",
+            "cl100k": "Classic OpenAI (GPT-4, GPT-3.5)"
           },
           "errors": {
             "windowRequired": "Enter the context window.",

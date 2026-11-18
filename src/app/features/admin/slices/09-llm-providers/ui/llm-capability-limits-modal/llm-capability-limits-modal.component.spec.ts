@@ -75,14 +75,14 @@ describe('LlmCapabilityLimitsModalComponent', () => {
     render('load');
 
     api().setWindow(' 1000000 ');
-    api().setTokenizer('deepseek');
+    api().setTokenizer('utf8-codepoint/4');
     api().setReason('  Documentación oficial del modelo  ');
     api().submit();
 
     expect(saved).toEqual([
       {
         contextWindowTokens: 1_000_000,
-        tokenizerId: 'deepseek',
+        tokenizerId: 'utf8-codepoint/4',
         reason: 'Documentación oficial del modelo',
       },
     ]);
@@ -92,7 +92,7 @@ describe('LlmCapabilityLimitsModalComponent', () => {
     render('load', { busy: true });
 
     api().setWindow('2000');
-    api().setTokenizer('claude');
+    api().setTokenizer('jtokkit:cl100k_base');
     api().setReason('Documentación oficial del modelo');
     api().submit();
 

@@ -13,9 +13,9 @@ describe('capability limits', () => {
   it('limitsState_readsTheSourceAndTreatsAbsentAsMissing', () => {
     expect(limitsState(undefined)).toBe('missing');
     expect(limitsState(null)).toBe('missing');
-    expect(limitsState({ certified: false, source: null })).toBe('missing');
-    expect(limitsState({ certified: true, source: 'PROVIDER' })).toBe('provider');
-    expect(limitsState({ certified: true, source: 'MANUAL' })).toBe('manual');
+    expect(limitsState({ limitsCertified: false })).toBe('missing');
+    expect(limitsState({ limitsCertified: true, limitsSource: 'PROVIDER' })).toBe('provider');
+    expect(limitsState({ limitsCertified: true, limitsSource: 'MANUAL' })).toBe('manual');
   });
 
   it('validateLimits_acceptsTheEdgesOfTheBackendRanges', () => {
