@@ -420,6 +420,14 @@
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "Não foi possível verificar se sua conta está habilitada para criar práticos. Tente novamente em instantes; seu formulário foi mantido.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "Este formato não preserva todas as perguntas ou seus critérios. Escolha JSON para baixar o banco completo.",
       "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "Não foi possível baixar o banco: ele ultrapassa o limite de {{ max }} perguntas por exportação. Fale com quem administra o curso para continuar.",
+      "GRADE_ADJUSTMENT_CRITERION_UNKNOWN": "Um dos critérios enviados não pertence ao plano de avaliação desta tentativa. Recarregue a página e tente novamente.",
+      "GRADE_ADJUSTMENT_CRITERION_NOT_EDITABLE": "Pelo menos um critério selecionado não permite edição nesta tentativa. Verifique os critérios habilitados e tente novamente.",
+      "GRADE_ADJUSTMENT_DIMENSION_NOT_EDITABLE": "Pelo menos uma dimensão selecionada não permite edição nesta tentativa. Verifique as dimensões habilitadas e tente novamente.",
+      "GRADE_ADJUSTMENT_SCORE_OUT_OF_RANGE": "Uma pontuação ficou fora do intervalo permitido de 0 a 100. Corrija e publique novamente.",
+      "GRADE_ADJUSTMENT_SCORE_PRECISION": "Uma pontuação tem mais de duas casas decimais. Reduza para no máximo duas casas decimais e publique novamente.",
+      "GRADE_ADJUSTMENT_CRITERIA_UNAVAILABLE": "O detalhamento de critérios não está disponível para retificar esta tentativa. Use o ajuste global de nota ou recarregue a página.",
+      "GRADE_ADJUSTMENT_STALE_REVISION": "Outro docente alterou a nota enquanto você editava. Recarregue a página para ver a revisão atual antes de publicar novamente.",
+      "GRADE_ADJUSTMENT_CRITERIA_DISABLED": "A retificação por critérios está desabilitada no momento. Tente mais tarde ou use o ajuste global, se disponível.",
       "FRONTEND_KIND_UNKNOWN": "O frontend escolhido não está disponível. Atualize a página e escolha uma opção da lista.",
       "FRONTEND_KIND_REQUIRES_JAVA": "O frontend escolhido só pode ser usado com desafios Java. Escolha Java ou “Sem frontend”.",
       "PRACTICAL_TEST_SOURCE_MISPLACED": "Há testes fora das pastas permitidas para a linguagem do desafio. Revise as pastas de testes da linguagem e salve novamente.",
@@ -1786,6 +1794,14 @@
             "validation": "Revise a nota e o motivo.",
             "conflict": "Não é possível ajustar a nota desta tentativa: ainda não tem uma correção final ou o curso está encerrado.",
             "manualGrading": "A nota desta tentativa é dada pelo docente no Motor, então não é ajustada daqui.",
+            "criterionUnknown": "Um dos critérios enviados não pertence a esta tentativa. Recarregue a página e tente novamente.",
+            "criterionNotEditable": "Um dos critérios selecionados não pode ser editado nesta tentativa. Revise suas alterações.",
+            "dimensionNotEditable": "Uma das dimensões selecionadas não pode ser editada nesta tentativa. Revise suas alterações.",
+            "scoreOutOfRange": "Uma das pontuações ficou fora do intervalo permitido (0 a 100). Corrija antes de publicar.",
+            "scorePrecision": "Uma das pontuações tem mais de duas casas decimais. Deixe com no máximo duas decimais e tente novamente.",
+            "criteriaUnavailable": "O detalhamento por critérios não está disponível para esta tentativa. Recarregue a página ou use o ajuste global.",
+            "staleRevision": "A nota mudou enquanto você editava. Recarregue a página para ver a revisão atual antes de publicar.",
+            "criteriaDisabled": "A retificação por critérios não está habilitada no momento.",
             "serviceDown": "O serviço de membros não está respondendo. Veja a nota atual antes de tentar novamente.",
             "failed": "Não sabemos se a nota foi salva. Veja a nota atual antes de tentar novamente."
           }
@@ -1967,7 +1983,32 @@
         "cancelConfirm": "Descartar alterações",
         "cancelKeep": "Continuar editando",
         "unpublished": "Não publicado",
-        "unpublishedHelp": "Você salvou esta retificação, mas ela ainda não foi publicada: o aluno continua vendo a nota anterior."
+        "unpublishedHelp": "Você salvou esta retificação, mas ela ainda não foi publicada: o aluno continua vendo a nota anterior.",
+        "disabledNotice": "A retificação por critérios e dimensões está temporariamente desabilitada.",
+        "scoreRequired": "Informe um aproveitamento entre 0 e 100.",
+        "scoreInvalid": "Informe um número válido para o aproveitamento.",
+        "scoreRange": "O aproveitamento deve estar entre 0 e 100.",
+        "scorePrecision": "Use no máximo duas casas decimais para o aproveitamento.",
+        "contributionRequired": "Informe a pontuação que contribui.",
+        "contributionInvalid": "Informe um número válido para a pontuação que contribui.",
+        "correctnessMinimumHint": "Abaixo de {{ minimum }}, as demais dimensões não somam.",
+        "correctnessBelowCapHint": "Abaixo do limite: as demais dimensões não somam.",
+        "cappedDimensionHint": "Não vai somar até que Corretude atinja o limite.",
+        "xpApproximationHint": "Estimativa aproximada: a XP definitiva é calculada pelo Motor.",
+        "totalEstimateLabel": "Total estimado",
+        "publishSectionLabel": "Publicar retificação",
+        "reasonLabel": "Motivo da retificação",
+        "reasonHint": "Obrigatório. Fica registrado no histórico de revisões de nota.",
+        "reasonRequired": "Escreva um motivo para publicar a retificação.",
+        "publishAction": "Publicar retificação",
+        "publishingAction": "Publicando retificação…",
+        "openEditorBlocksPublish": "Salve ou cancele a edição aberta antes de publicar.",
+        "publishConfirmTitle": "Publicar retificação?",
+        "publishConfirmBody": "A nota da tentativa será atualizada com as {{ count }} alterações salvas.",
+        "publishConfirmFailBody": "Esta retificação reprova a tentativa. Você confirma?",
+        "publishConfirmAction": "Publicar retificação",
+        "publishCancelAction": "Cancelar",
+        "staleSavedEdits": "As alterações salvas de {{ items }} não podem mais ser aplicadas na revisão atual. Revise antes de publicar."
       },
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abra uma avaliação para ver o que a correção encontrou e como ela soma ao seu resultado.",
@@ -2077,9 +2118,47 @@
       },
       "rectified": {
         "title": "A nota foi retificada depois desta correção",
-        "body": "O detalhamento mostra a correção original; a nota vigente é a do cabeçalho."
+        "body": "A nota vigente é a do cabeçalho; quando o detalhamento inclui valores anteriores, você pode ver a alteração ao lado de cada linha."
       },
-      "xpBelowMinimum": "Sem XP por ficar abaixo do mínimo"
+      "xpBelowMinimum": "Sem XP por ficar abaixo do mínimo",
+      "originalScoreBefore": "Aproveitamento original {{ original }}, retificado para {{ current }}",
+      "originalContributionBefore": "Contribuição original {{ original }}, retificada para {{ current }}"
+    },
+    "rectification": {
+      "criteriaDisabled": {
+        "title": "Retificação por critérios desabilitada",
+        "body": "A retificação por critérios e dimensões está temporariamente desabilitada. Você ainda pode usar o ajuste global de nota, se disponível."
+      },
+      "conflict": {
+        "title": "Não foi possível aplicar a retificação",
+        "body": "Não foi possível aplicar a retificação; a nota continua sendo a anterior."
+      },
+      "pending": {
+        "title": "Retificação em andamento",
+        "body": "Enviamos a retificação e a nota está sendo recalculada. Esta visualização será atualizada automaticamente assim que terminar.",
+        "timedOut": "Ainda não foi possível confirmar se a retificação terminou de ser aplicada. Consulte o status novamente para ver o resultado atualizado sem reenviar as alterações.",
+        "failed": "Não foi possível consultar o status da retificação. Mantivemos os dados anteriores; consulte o status novamente para ver se já foi aplicada."
+      },
+      "error": {
+        "title": "Não foi possível enviar a retificação"
+      },
+      "errors": {
+        "validation": "Revise as pontuações informadas e o motivo antes de publicar novamente.",
+        "forbidden": "Você não tem permissão para retificar a nota desta tentativa.",
+        "notFound": "Não encontramos a tentativa ou sua correção. Consulte a revisão novamente antes de tentar outra vez.",
+        "conflict": "Não é possível retificar a nota desta tentativa no estado atual. Verifique a revisão vigente antes de continuar.",
+        "manualGrading": "A nota desta tentativa é gerenciada manualmente, então não é retificada por critérios por aqui.",
+        "criterionUnknown": "Um dos critérios enviados não pertence a esta tentativa. Revise suas alterações antes de publicar novamente.",
+        "criterionNotEditable": "Pelo menos um dos critérios selecionados não pode ser editado nesta tentativa. Revise suas alterações.",
+        "dimensionNotEditable": "Pelo menos uma das dimensões selecionadas não pode ser editada nesta tentativa. Revise suas alterações.",
+        "scoreOutOfRange": "Uma das pontuações ficou fora do intervalo permitido (0 a 100). Corrija antes de publicar novamente.",
+        "scorePrecision": "Uma das pontuações tem mais de duas casas decimais. Deixe com no máximo duas decimais e tente novamente.",
+        "criteriaUnavailable": "O detalhamento por critérios não está disponível para retificar esta tentativa. Use o ajuste global de nota, se aplicável.",
+        "staleRevision": "Alguém retificou esta tentativa enquanto você editava. Já recarregamos a revisão vigente mantendo suas alterações locais para você decidir se deseja publicá-las.",
+        "criteriaDisabled": "A retificação por critérios está temporariamente desabilitada.",
+        "serviceDown": "Não foi possível se comunicar com o serviço neste momento. Suas alterações continuam aqui; tente novamente em alguns instantes.",
+        "failed": "Não foi possível confirmar se a retificação foi enviada. Veja a nota vigente antes de tentar novamente."
+      }
     },
     "resultSummary": {
       "checksLabel": "Motivos do resultado",

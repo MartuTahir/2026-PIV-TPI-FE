@@ -656,3 +656,29 @@
 .language-note {
   color: var(--tpi-text-secondary);
 }
+
+.rectified-origin {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  margin-inline-end: var(--space-1);
+}
+
+.rectification-notice {
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.rectification-publish {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--tpi-border);
+  background: var(--tpi-bg);
+}
+
+.rectification-publish-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

@@ -137,6 +137,17 @@
               } @else if (item.row.score !== null) {
                 <span class="score" [class.fail]="item.row.belowMinimum">
                   <span class="num">
+                    @if (item.originalScoreText && !item.unpublished) {
+                      <span class="rectified-origin">
+                        <span class="visually-hidden">
+                          {{
+                            'practicalReview.resultBreakdown.originalScoreBefore'
+                              | t: { original: item.originalScoreText, current: item.row.score }
+                          }}
+                        </span>
+                        <span aria-hidden="true">{{ item.originalScoreText }} →</span>
+                      </span>
+                    }
                     {{ item.row.score }}
                     <span class="of">/ 100</span>
                   </span>
@@ -154,6 +165,23 @@
             </td>
             @if (showContribution()) {
               <td class="r">
+                @if (item.originalContributionText && !item.unpublished) {
+                  <span class="rectified-origin num">
+                    <span class="visually-hidden">
+                      {{
+                        'practicalReview.resultBreakdown.originalContributionBefore'
+                          | t
+                            : {
+                                original: item.originalContributionText,
+                                current: item.row.cappedByCorrectness
+                                  ? ('practicalReview.resultBreakdown.capped' | t)
+                                  : (item.contributionText ?? ''),
+                              }
+                      }}
+                    </span>
+                    <span aria-hidden="true">{{ item.originalContributionText }} →</span>
+                  </span>
+                }
                 @if (item.row.cappedByCorrectness) {
                   <span class="contrib zero">
                     {{ 'practicalReview.resultBreakdown.capped' | t }}
@@ -200,12 +228,7 @@
                   [class.is-pass]="item.tone === 'success'"
                   [class.is-fail]="item.tone === 'danger'"
                 >
-                  @if (
-                    teacherPreview() &&
-                    breakdown().kind === 'criteria' &&
-                    item.row.weight &&
-                    item.row.contribution !== null
-                  ) {
+                  @if (canEditRow(item.row)) {
                     @if (editing()?.id === item.id) {
                       <section
                         class="criterion-preview"
@@ -220,6 +243,7 @@
                             [label]="'practicalReview.resultBreakdown.editor.feedbackText' | t"
                             [value]="editing()?.feedback ?? ''"
                             [rows]="4"
+                            [disabled]="rectificationBusy()"
                             (valueChange)="changePreview({ feedback: $event })"
                           />
                         </div>
@@ -234,6 +258,7 @@
                               [label]="'practicalReview.resultBreakdown.editor.score' | t"
                               [description]="scoreDescription(item)"
                               [value]="previewScore(item)"
+                              [disabled]="rectificationBusy()"
                               [marker]="passingMark(item)?.value ?? null"
                               [markerLabel]="passingMark(item)?.label ?? ''"
                               [style.--weight-color]="
@@ -245,11 +270,14 @@
                               class="preview-exact"
                               type="number"
                               inputmode="decimal"
+                              step="any"
                               unit="/ 100"
                               labelHidden
                               [stepper]="false"
                               [label]="'practicalReview.resultBreakdown.editor.scoreExact' | t"
-                              [value]="'' + previewScore(item)"
+                              [value]="editing()?.scoreText ?? ''"
+                              [error]="scoreError(item)"
+                              [disabled]="rectificationBusy()"
                               [min]="0"
                               [max]="100"
                               (valueChange)="changeScoreText(item, $event)"
@@ -266,19 +294,27 @@
                               class="preview-contribution-input"
                               type="number"
                               inputmode="decimal"
+                              step="any"
                               labelHidden
                               [stepper]="false"
                               [label]="'practicalReview.resultBreakdown.editor.contribution' | t"
-                              [value]="editing()?.contribution ?? ''"
+                              [value]="editing()?.contributionText ?? ''"
+                              [error]="contributionError(item)"
+                              [disabled]="rectificationBusy() || isRowCapped(item.row)"
                               [min]="0"
-                              [max]="item.row.weight"
-                              (valueChange)="changePreview({ contribution: $event })"
+                              [max]="item.row.weight ?? undefined"
+                              (valueChange)="changeContributionText(item, $event)"
                             />
                             <span class="preview-of">
                               {{ 'practicalReview.resultBreakdown.editor.contributionOf' | t }}
                               <span class="num">{{ item.weightText }}</span>
                             </span>
                           </div>
+                          @if (isRowCapped(item.row)) {
+                            <generic-callout tone="warning" density="compact" [live]="false">
+                              {{ 'practicalReview.resultBreakdown.editor.cappedDimensionHint' | t }}
+                            </generic-callout>
+                          }
                         </div>
                         <!-- The estimates use the figures of the table: the Logro column and the XP column. -->
                         <div class="preview-stats" aria-live="polite">
@@ -296,7 +332,13 @@
                               </span>
                               @if (previewBelowMinimum(item)) {
                                 <span class="preview-result-hint fail">
-                                  {{ 'practicalReview.resultBreakdown.editor.belowMinimum' | t }}
+                                  {{
+                                    (item.row.dimension === 'CORRECTNESS' &&
+                                    item.row.minimum !== null
+                                      ? 'practicalReview.resultBreakdown.editor.correctnessBelowCapHint'
+                                      : 'practicalReview.resultBreakdown.editor.belowMinimum'
+                                    ) | t
+                                  }}
                                 </span>
                               }
                             </div>
@@ -307,6 +349,11 @@
                               @if (preview.xp; as xp) {
                                 <span class="xp-value num">
                                   {{ 'practicalReview.resultSummary.xpRow' | t: { value: xp } }}
+                                </span>
+                                <span class="preview-result-hint">
+                                  {{
+                                    'practicalReview.resultBreakdown.editor.xpApproximationHint' | t
+                                  }}
                                 </span>
                               } @else {
                                 <span class="preview-result-hint">
@@ -324,13 +371,18 @@
                           }
                         </div>
                         <div class="criterion-actions">
-                          <generic-button variant="danger" size="sm" (click)="cancelEditing()">
+                          <generic-button
+                            variant="danger"
+                            size="sm"
+                            [disabled]="rectificationBusy()"
+                            (click)="cancelEditing()"
+                          >
                             {{ 'practicalReview.resultBreakdown.editor.cancel' | t }}
                           </generic-button>
                           <generic-button
                             variant="primary"
                             size="sm"
-                            [disabled]="!previewNumbers(item)"
+                            [disabled]="!canSavePreview(item)"
                             (click)="savePreview(item)"
                           >
                             {{ 'practicalReview.resultBreakdown.editor.save' | t }}
@@ -571,15 +623,14 @@
                       </generic-data-list>
                     }
                   </div>
-                  @if (
-                    teacherPreview() &&
-                    breakdown().kind === 'criteria' &&
-                    item.row.weight &&
-                    item.row.contribution !== null &&
-                    editing()?.id !== item.id
-                  ) {
+                  @if (canEditRow(item.row) && editing()?.id !== item.id) {
                     <div class="criterion-actions">
-                      <generic-button variant="secondary" size="sm" (click)="editCriterion(item)">
+                      <generic-button
+                        variant="secondary"
+                        size="sm"
+                        [disabled]="rectificationBusy()"
+                        (click)="editCriterion(item)"
+                      >
                         {{ 'practicalReview.resultBreakdown.editor.title' | t }}
                       </generic-button>
                     </div>
@@ -625,4 +676,76 @@
       }
     </table>
   </div>
+
+  @if (teacherPreview() && variant() === 'result' && criteriaEditingDisabled()) {
+    <div class="rectification-notice">
+      <generic-callout tone="info" density="compact">
+        {{ 'practicalReview.resultBreakdown.editor.disabledNotice' | t }}
+      </generic-callout>
+    </div>
+  } @else if (
+    teacherPreview() && variant() === 'result' && (hasAnySavedScoreEdits() || editing() !== null)
+  ) {
+    <section
+      class="rectification-publish"
+      [attr.aria-label]="'practicalReview.resultBreakdown.editor.publishSectionLabel' | t"
+    >
+      @if (invalidSavedEdits().length > 0) {
+        <generic-callout tone="warning" density="compact">
+          {{
+            'practicalReview.resultBreakdown.editor.staleSavedEdits'
+              | t: { items: invalidSavedEditsNames() }
+          }}
+        </generic-callout>
+      }
+      <generic-textarea
+        [label]="'practicalReview.resultBreakdown.editor.reasonLabel' | t"
+        [hint]="'practicalReview.resultBreakdown.editor.reasonHint' | t"
+        [error]="reasonError()"
+        [required]="true"
+        [rows]="2"
+        [disabled]="rectificationBusy()"
+        [value]="rectificationReason()"
+        (valueChange)="changeReason($event)"
+        (touch)="reasonTouched.set(true)"
+      />
+      @if (editing() !== null) {
+        <p class="hint" role="status">
+          {{ 'practicalReview.resultBreakdown.editor.openEditorBlocksPublish' | t }}
+        </p>
+      }
+      <div class="rectification-publish-actions">
+        <generic-button
+          variant="primary"
+          size="sm"
+          [disabled]="!canPublish()"
+          (click)="requestPublish()"
+        >
+          {{
+            (rectificationBusy()
+              ? 'practicalReview.resultBreakdown.editor.publishingAction'
+              : 'practicalReview.resultBreakdown.editor.publishAction'
+            ) | t
+          }}
+        </generic-button>
+      </div>
+      <generic-confirm-modal
+        [open]="publishConfirmOpen()"
+        [destructive]="anyCriterionBelowMinimum()"
+        [title]="'practicalReview.resultBreakdown.editor.publishConfirmTitle' | t"
+        [message]="
+          anyCriterionBelowMinimum()
+            ? ('practicalReview.resultBreakdown.editor.publishConfirmFailBody' | t)
+            : ('practicalReview.resultBreakdown.editor.publishConfirmBody'
+              | t: { count: savedScoreEdits().length })
+        "
+        [confirmLabel]="'practicalReview.resultBreakdown.editor.publishConfirmAction' | t"
+        [cancelLabel]="'practicalReview.resultBreakdown.editor.publishCancelAction' | t"
+        [confirmDisabled]="rectificationBusy()"
+        [cancelDisabled]="rectificationBusy()"
+        (confirmed)="confirmPublish()"
+        (cancelled)="cancelPublish()"
+      />
+    </section>
+  }
 </div>

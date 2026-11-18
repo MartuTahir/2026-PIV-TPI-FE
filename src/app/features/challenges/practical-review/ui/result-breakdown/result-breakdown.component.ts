@@ -37,6 +37,11 @@ import {
   ResultBreakdown,
 } from '../../data-access/attempt-feedback.rules';
 import { FeedbackSeverity } from '../../data-access/attempt-feedback.models';
+import {
+  GradeCriterionScore,
+  GradeDimensionScore,
+  GradeRectificationChange,
+} from '../../data-access/code-review.models';
 import { breakdownRowName, rowNamers } from '../../data-access/breakdown-row-name';
 import { feedbackLanguageNote, nonBlank } from '../../data-access/feedback-language';
 import { findingLocation, findingText } from '../../data-access/finding-text';
@@ -48,6 +53,55 @@ const VISIBLE_LINES = 4;
 
 /** Keeps a preview number to two decimals, the precision a criterion score is stored with. */
 const roundTwo = (value: number): number => Math.round(value * 100) / 100;
+
+/** Strict decimal pattern: optional sign, digits, optional decimal part with dot or comma. */
+const DECIMAL_INPUT_PATTERN = /^-?\d+(?:[.,]\d+)?$/;
+
+type NumberValidationError = 'required' | 'invalid' | 'range' | 'precision';
+
+type NumberValidationResult =
+  | { readonly valid: true; readonly value: number }
+  | { readonly valid: false; readonly error: NumberValidationError };
+
+function validateBoundedDecimal(
+  raw: string,
+  min: number,
+  max: number,
+  maxDecimals: number | null = 2,
+): NumberValidationResult {
+  const trimmed = raw.trim();
+  if (trimmed === '') return { valid: false, error: 'required' };
+  if (!DECIMAL_INPUT_PATTERN.test(trimmed)) return { valid: false, error: 'invalid' };
+  const normalized = trimmed.replace(',', '.');
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed)) return { valid: false, error: 'invalid' };
+  if (parsed < min || parsed > max) return { valid: false, error: 'range' };
+  if (maxDecimals !== null) {
+    const dotIndex = normalized.indexOf('.');
+    if (dotIndex >= 0 && normalized.length - dotIndex - 1 > maxDecimals) {
+      return { valid: false, error: 'precision' };
+    }
+  }
+  return { valid: true, value: parsed };
+}
+
+interface EditingState {
+  readonly id: string;
+  /** Canonical score text (0..100, up to 2 decimals) edited by the teacher. */
+  readonly scoreText: string;
+  /** Contribution text shown in the contribution box. */
+  readonly contributionText: string;
+  /** Local explanation draft; kept independent of grade rectification. */
+  readonly feedback: string;
+  /** Whether the teacher explicitly touched the score/contribution controls. */
+  readonly scoreDirty: boolean;
+}
+
+interface SavedRowEdit {
+  readonly score: number;
+  readonly scoreChanged: boolean;
+  readonly feedback: string;
+}
 
 /** Prefix of every text of the breakdown. */
 const KEY = 'practicalReview.resultBreakdown';
@@ -122,8 +176,10 @@ interface RowView {
   /** When the AI tries a pending criterion again; null when it is not pending or no try is set. */
   readonly nextAttemptText: string | null;
   readonly scoreText: string | null;
+  readonly originalScoreText: string | null;
   readonly weightText: string | null;
   readonly contributionText: string | null;
+  readonly originalContributionText: string | null;
   readonly experienceText: string | null;
   readonly experienceSuppressed: boolean;
   readonly description: string | null;
@@ -178,41 +234,130 @@ export class ResultBreakdownComponent {
 
   readonly breakdown = input.required<ResultBreakdown>();
   readonly teacherPreview = input(false);
-  readonly editing = signal<{ id: string; contribution: string; feedback: string } | null>(null);
+  readonly expectedRevision = input<number | null>(null);
+  readonly rectificationBusy = input(false);
+  readonly criteriaEditingDisabled = input(false);
+  readonly rectificationReset = input(0);
+  readonly rectificationRequested = output<GradeRectificationChange>();
+
+  /** Local row editor state; cleared only on explicit `rectificationReset` from the parent. */
+  readonly editing = linkedSignal<EditingState | null>(() => {
+    this.rectificationReset();
+    return null;
+  });
+  /** Saved row edits awaiting publication; preserved across `breakdown` / revision updates. */
   readonly savedPreviews = linkedSignal(() => {
-    this.breakdown();
-    return new Map<string, { contribution: string; feedback: string }>();
+    this.rectificationReset();
+    return new Map<string, SavedRowEdit>();
+  });
+  /** Mandatory audit reason for the grade rectification. */
+  readonly rectificationReason = linkedSignal(() => {
+    this.rectificationReset();
+    return '';
+  });
+  readonly reasonTouched = linkedSignal(() => {
+    this.rectificationReset();
+    return false;
+  });
+  /** Confirmation modal for publishing the saved rectifications. */
+  readonly publishConfirmOpen = linkedSignal(() => {
+    this.rectificationReset();
+    return false;
   });
 
+  /**
+   * Only applicable rows with positive effective weight and an available score can be edited
+   * (both criteria and dimensions, including deterministic rows).
+   */
+  canEditRow(row: BreakdownRow): boolean {
+    return (
+      this.teacherPreview() &&
+      !this.criteriaEditingDisabled() &&
+      this.variant() === 'result' &&
+      row.state !== 'notApplicable' &&
+      row.weight !== null &&
+      row.weight > 0 &&
+      row.score !== null
+    );
+  }
+
+  /**
+   * Effective correctness score in a `dimensions` breakdown, considering saved edits (or the live
+   * edited `CORRECTNESS` row when computing `studentPreview`).
+   */
+  private effectiveCorrectnessState(includeLiveEditing = false): {
+    threshold: number | null;
+    score: number | null;
+    below: boolean;
+  } {
+    if (this.breakdown().kind !== 'dimensions') {
+      return { threshold: null, score: null, below: false };
+    }
+    const correctness = this.breakdown().rows.find(r => r.id === 'CORRECTNESS');
+    if (correctness?.minimum === undefined || correctness.minimum === null) {
+      return { threshold: null, score: null, below: false };
+    }
+    let score = this.savedPreviews().get('CORRECTNESS')?.score ?? correctness.score;
+    if (includeLiveEditing) {
+      const editing = this.editing();
+      if (editing?.id === 'CORRECTNESS') {
+        const parsed = validateBoundedDecimal(editing.scoreText, 0, 100, 2);
+        if (parsed.valid) score = parsed.value;
+      }
+    }
+    return {
+      threshold: correctness.minimum,
+      score,
+      below: score !== null && score < correctness.minimum,
+    };
+  }
+
+  /** Whether a non-CORRECTNESS dimension is currently capped because CORRECTNESS < threshold. */
+  isRowCapped(row: BreakdownRow, includeLiveEditing = false): boolean {
+    if (this.breakdown().kind !== 'dimensions' || row.id === 'CORRECTNESS') return false;
+    return this.effectiveCorrectnessState(includeLiveEditing).below;
+  }
+
   editCriterion(item: RowView): void {
+    if (!this.canEditRow(item.row) || this.rectificationBusy()) return;
     const saved = this.savedPreviews().get(item.id);
-    const start = {
+    const original = this.originalRow(item.row);
+    const score = saved?.score ?? original.score ?? 0;
+    const weight = original.weight ?? 0;
+    const capped = this.isRowCapped(original);
+    const contribution = capped ? 0 : roundTwo((score * weight) / 100);
+    const start: EditingState = {
       id: item.id,
-      contribution:
-        saved?.contribution ??
-        (item.row.contribution === null ? '' : String(item.row.contribution)),
+      scoreText: String(score),
+      contributionText: String(contribution),
       feedback: saved?.feedback ?? item.row.feedback ?? '',
+      scoreDirty: saved?.scoreChanged ?? false,
     };
     this.editing.set(start);
     this.editingStart.set(start);
   }
 
   /** The values the editor opened with, to tell whether cancelling would lose anything. */
-  private readonly editingStart = signal<{
-    id: string;
-    contribution: string;
-    feedback: string;
-  } | null>(null);
+  private readonly editingStart = linkedSignal<EditingState | null>(() => {
+    this.rectificationReset();
+    return null;
+  });
   /** The confirmation that the unsaved changes of the criterion will be lost. */
-  readonly cancelOpen = signal(false);
+  readonly cancelOpen = linkedSignal(() => {
+    this.rectificationReset();
+    return false;
+  });
 
   /** Cancels the edit: right away when nothing changed, after a confirmation otherwise. */
   cancelEditing(): void {
+    if (this.rectificationBusy()) return;
     const editing = this.editing();
     const start = this.editingStart();
     const changed =
       !!editing &&
-      (editing.contribution !== start?.contribution || editing.feedback !== start?.feedback);
+      (editing.scoreText !== start?.scoreText ||
+        editing.contributionText !== start?.contributionText ||
+        editing.feedback !== start?.feedback);
     if (changed) {
       this.cancelOpen.set(true);
       return;
@@ -232,44 +377,149 @@ export class ResultBreakdownComponent {
   }
 
   savePreview(item: RowView): void {
+    if (this.rectificationBusy()) return;
     const editing = this.editing();
-    if (editing?.id !== item.id || !this.previewNumbers(item)) return;
+    if (editing?.id !== item.id) return;
+    const validated = this.validatedScore(item);
+    if (!validated.valid || this.contributionError(item) !== '') return;
+    const original = this.originalRow(item.row);
+    const scoreChanged = editing.scoreDirty || validated.value !== original.score;
     this.savedPreviews.update(previous =>
       new Map(previous).set(item.id, {
-        contribution: editing.contribution,
+        score: validated.value,
+        scoreChanged,
         feedback: editing.feedback,
       }),
     );
     this.closeEditor();
   }
 
-  changePreview(change: Partial<{ contribution: string; feedback: string }>): void {
+  changePreview(change: Partial<Pick<EditingState, 'feedback'>>): void {
+    if (this.rectificationBusy()) return;
     this.editing.update(current => (current ? { ...current, ...change } : null));
   }
 
-  /**
-   * The achievement the bar shows, from 0 to 100: the edited contribution over the weight. An empty or
-   * unreadable contribution puts the bar at 0 until the teacher moves it or types a valid number.
-   */
+  /** Canonical score shown on the bar (0..100). Keeps 0 when the current input is invalid. */
   previewScore(item: RowView): number {
-    const contribution = Number(this.editing()?.contribution ?? '');
-    const weight = item.row.weight;
-    if (weight === null || weight <= 0 || !Number.isFinite(contribution)) return 0;
-    return roundTwo(Math.min(100, Math.max(0, (contribution / weight) * 100)));
+    const editing = this.editing();
+    if (editing?.id !== item.id) return 0;
+    const parsed = validateBoundedDecimal(editing.scoreText, 0, 100, 2);
+    return parsed.valid ? parsed.value : 0;
   }
 
-  /** Moves the achievement with the bar: the contribution follows, kept to two decimals. */
+  /** Moves the achievement with the bar: canonical score updates and contribution follows. */
   changeScore(item: RowView, score: number): void {
+    if (this.rectificationBusy()) return;
     const weight = item.row.weight;
     if (weight === null || weight <= 0) return;
-    this.changePreview({ contribution: String(roundTwo((score * weight) / 100)) });
+    const bounded = roundTwo(Math.min(100, Math.max(0, score)));
+    const capped = this.isRowCapped(item.row);
+    const contribution = capped ? 0 : roundTwo((bounded * weight) / 100);
+    this.editing.update(current =>
+      current?.id === item.id
+        ? {
+            ...current,
+            scoreText: String(bounded),
+            contributionText: String(contribution),
+            scoreDirty: true,
+          }
+        : current,
+    );
   }
 
-  /** The exact achievement typed in the box; an empty or unreadable box changes nothing. */
+  /**
+   * Exact score typed in the box: stored verbatim without silent clamping or rounding so invalid
+   * values (e.g. `100.001`, `-0.01`, `25.123`, empty) surface an error and block saving.
+   */
   changeScoreText(item: RowView, text: string): void {
-    const typed = Number(text.replace(',', '.'));
-    if (text.trim() === '' || !Number.isFinite(typed)) return;
-    this.changeScore(item, Math.min(100, Math.max(0, typed)));
+    if (this.rectificationBusy()) return;
+    const weight = item.row.weight;
+    if (weight === null || weight <= 0) return;
+    const validated = validateBoundedDecimal(text, 0, 100, 2);
+    const capped = this.isRowCapped(item.row);
+    this.editing.update(current => {
+      if (current?.id !== item.id) return current;
+      const contributionText = validated.valid
+        ? String(capped ? 0 : roundTwo((validated.value * weight) / 100))
+        : current.contributionText;
+      return {
+        ...current,
+        scoreText: text,
+        contributionText,
+        scoreDirty: true,
+      };
+    });
+  }
+
+  /**
+   * Contribution typed in the box: stored verbatim; when valid, normalizes the canonical score to
+   * two decimals (`roundTwo((contribution / weight) * 100)`) so the backend never receives >2 decimals.
+   */
+  changeContributionText(item: RowView, text: string): void {
+    if (this.rectificationBusy()) return;
+    const weight = item.row.weight;
+    if (weight === null || weight <= 0) return;
+    const validated = validateBoundedDecimal(text, 0, weight, null);
+    this.editing.update(current => {
+      if (current?.id !== item.id) return current;
+      const scoreText = validated.valid
+        ? String(roundTwo((validated.value / weight) * 100))
+        : current.scoreText;
+      return {
+        ...current,
+        contributionText: text,
+        scoreText,
+        scoreDirty: true,
+      };
+    });
+  }
+
+  private validatedScore(item: RowView): NumberValidationResult {
+    const editing = this.editing();
+    if (editing?.id !== item.id) return { valid: false, error: 'required' };
+    return validateBoundedDecimal(editing.scoreText, 0, 100, 2);
+  }
+
+  scoreError(item: RowView): string {
+    const editing = this.editing();
+    if (editing?.id !== item.id) return '';
+    const result = this.validatedScore(item);
+    if (result.valid) return '';
+    switch (result.error) {
+      case 'required':
+        return this.t('editor.scoreRequired');
+      case 'range':
+        return this.t('editor.scoreRange');
+      case 'precision':
+        return this.t('editor.scorePrecision');
+      default:
+        return this.t('editor.scoreInvalid');
+    }
+  }
+
+  contributionError(item: RowView): string {
+    const editing = this.editing();
+    if (editing?.id !== item.id || this.isRowCapped(item.row)) return '';
+    const weight = item.row.weight;
+    if (weight === null || weight <= 0) return '';
+    const result = validateBoundedDecimal(editing.contributionText, 0, weight, null);
+    if (result.valid) return '';
+    switch (result.error) {
+      case 'required':
+        return this.t('editor.contributionRequired');
+      case 'range':
+        return this.t('editor.range', { max: item.weightText ?? String(weight) });
+      default:
+        return this.t('editor.contributionInvalid');
+    }
+  }
+
+  canSavePreview(item: RowView): boolean {
+    return (
+      !this.rectificationBusy() &&
+      this.validatedScore(item).valid &&
+      this.contributionError(item) === ''
+    );
   }
 
   /**
@@ -286,7 +536,10 @@ export class ResultBreakdownComponent {
       return {
         value: row.minimum,
         label: this.t('editor.minimumMark', { minimum: at(row.minimum) }),
-        hint: this.t('editor.minimumHint', { minimum: at(row.minimum) }),
+        hint: this.t(
+          row.dimension === 'CORRECTNESS' ? 'editor.correctnessMinimumHint' : 'editor.minimumHint',
+          { minimum: at(row.minimum) },
+        ),
       };
     }
     const { total, passingThreshold, thresholdInclusive } = this.breakdown();
@@ -325,20 +578,14 @@ export class ResultBreakdownComponent {
   }
 
   previewNumbers(item: RowView): { score: string; xp: string | null } | null {
-    const value = this.editing()?.contribution ?? '';
-    const contribution = Number(value);
+    const validated = this.validatedScore(item);
+    if (!validated.valid || this.contributionError(item) !== '') return null;
     const weight = item.row.weight;
-    if (
-      !value.trim() ||
-      !Number.isFinite(contribution) ||
-      weight === null ||
-      weight <= 0 ||
-      contribution < 0 ||
-      contribution > weight
-    )
-      return null;
+    if (weight === null || weight <= 0) return null;
+    const capped = this.isRowCapped(item.row);
+    const contribution = capped ? 0 : roundTwo((validated.value * weight) / 100);
     return {
-      score: this.regional.number((contribution / weight) * 100, '1.0-2'),
+      score: this.regional.number(validated.value, '1.0-2'),
       xp: this.estimatedXp(item.row, contribution),
     };
   }
@@ -414,23 +661,51 @@ export class ResultBreakdownComponent {
     this.i18n.lang();
     const rows = this.breakdown().rows;
     const saved = this.savedPreviews();
+    const correctness = this.effectiveCorrectnessState(true);
+    const liveCorrectnessEditing = this.editing()?.id === 'CORRECTNESS';
     return rows.flatMap((row, index) => {
       if (row.state === 'notApplicable' || row.weight === 0) return [];
       // A saved preview shows its edited figures in the row, flagged as not published yet.
       const edit = saved.get(row.id);
-      return [
-        edit
-          ? { ...this.editedView(row, index, edit), unpublished: true }
-          : this.viewOf(row, index),
-      ];
+      if (edit) {
+        const capped =
+          this.breakdown().kind === 'dimensions' && row.id !== 'CORRECTNESS' && correctness.below;
+        return [
+          {
+            ...this.editedView(row, index, edit.score, edit.feedback, true, capped),
+            unpublished: true,
+          },
+        ];
+      }
+      if (
+        this.breakdown().kind === 'dimensions' &&
+        row.id !== 'CORRECTNESS' &&
+        (saved.has('CORRECTNESS') || liveCorrectnessEditing) &&
+        row.score !== null &&
+        row.weight !== null &&
+        row.weight > 0
+      ) {
+        const capped = correctness.below;
+        const contribution = capped ? 0 : roundTwo((row.score * row.weight) / 100);
+        return [
+          this.viewOf(
+            {
+              ...row,
+              contribution,
+              cappedByCorrectness: capped && row.score > 0,
+            },
+            index,
+          ),
+        ];
+      }
+      return [this.viewOf(row, index)];
     });
   });
 
   /**
    * The edited row as the student will read it: the same view as the table, built from the edited
-   * explanation and contribution, with the achievement and the minimum recalculated. It follows every
-   * keystroke and every move of the bar. While the contribution is not a valid number, the row keeps
-   * its current figures and shows only the edited explanation.
+   * explanation and canonical score, with contribution and minimum recalculated. While the score or
+   * contribution input is invalid, the row keeps its current figures and shows only the edited explanation.
    */
   readonly studentPreview = computed<RowView | null>(() => {
     this.i18n.lang();
@@ -438,37 +713,51 @@ export class ResultBreakdownComponent {
     if (!editing) return null;
     const rows = this.breakdown().rows;
     const index = rows.findIndex(row => row.id === editing.id);
-    return index < 0 ? null : this.editedView(rows[index], index, editing);
+    if (index < 0) return null;
+    const base = rows[index];
+    const saved = this.savedPreviews().get(base.id);
+    const weight = base.weight;
+    const scoreValid = validateBoundedDecimal(editing.scoreText, 0, 100, 2);
+    const capped = this.isRowCapped(base, true);
+    const contribValid =
+      capped ||
+      (weight !== null &&
+        weight > 0 &&
+        validateBoundedDecimal(editing.contributionText, 0, weight, null).valid);
+    const valid = scoreValid.valid && contribValid;
+    const score = valid ? scoreValid.value : (saved?.score ?? base.score);
+    return this.editedView(base, index, score, editing.feedback, valid, capped);
   });
 
-  /**
-   * The view of a row with an edited explanation and contribution: the achievement and the minimum are
-   * recalculated, and the XP is estimated from the original row. An invalid contribution keeps the
-   * row's figures and applies only the explanation.
-   */
   private editedView(
     base: BreakdownRow,
     index: number,
-    edit: { contribution: string; feedback: string },
+    score: number | null,
+    feedback: string,
+    valid: boolean,
+    capped: boolean,
   ): RowView {
-    const contribution = Number(edit.contribution);
-    const valid =
-      edit.contribution.trim() !== '' &&
-      Number.isFinite(contribution) &&
-      base.weight !== null &&
-      base.weight > 0 &&
-      contribution >= 0 &&
-      contribution <= base.weight;
-    const score = valid && base.weight ? roundTwo((contribution / base.weight) * 100) : base.score;
+    const weight = base.weight;
+    const contribution =
+      valid && score !== null && weight !== null && weight > 0
+        ? capped
+          ? 0
+          : roundTwo((score * weight) / 100)
+        : base.contribution;
     const row: BreakdownRow = {
       ...base,
-      feedback: nonBlank(edit.feedback),
+      feedback: nonBlank(feedback),
       score,
-      contribution: valid ? contribution : base.contribution,
+      contribution,
       belowMinimum: base.minimum !== null && score !== null && score < base.minimum,
+      cappedByCorrectness:
+        this.breakdown().kind === 'dimensions' && base.id !== 'CORRECTNESS'
+          ? capped && (score ?? 0) > 0
+          : base.cappedByCorrectness,
     };
     const view = this.viewOf(row, index);
-    const estimatedXp = valid ? this.estimatedXp(base, contribution) : null;
+    const estimatedXp =
+      valid && contribution !== null ? this.estimatedXp(base, contribution) : null;
     return estimatedXp === null ? view : { ...view, experienceText: estimatedXp };
   }
 
@@ -527,7 +816,193 @@ export class ResultBreakdownComponent {
   /** Rows whose whole evidence list is open. */
   readonly showingAll = signal<ReadonlySet<string>>(new Set());
 
+  private isSavedScoreValidForRow(row: BreakdownRow | undefined, score: number): boolean {
+    if (!row || row.state === 'notApplicable') return false;
+    if (row.weight === null || row.weight <= 0 || row.score === null) return false;
+    return (
+      Number.isFinite(score) &&
+      score >= 0 &&
+      score <= 100 &&
+      validateBoundedDecimal(String(score), 0, 100, 2).valid
+    );
+  }
+
+  /** Saved score edits that are no longer valid against the current breakdown snapshot. */
+  readonly invalidSavedEdits = computed<readonly { id: string; name: string }[]>(() => {
+    this.i18n.lang();
+    const rows = this.breakdown().rows;
+    const invalid: { id: string; name: string }[] = [];
+    for (const [id, edit] of this.savedPreviews().entries()) {
+      if (!edit.scoreChanged) continue;
+      const row = rows.find(item => item.id === id);
+      if (!this.isSavedScoreValidForRow(row, edit.score)) {
+        invalid.push({ id, name: row ? breakdownRowName(row, this.namers) : id });
+      }
+    }
+    return invalid;
+  });
+
+  readonly invalidSavedEditsNames = computed(() =>
+    this.invalidSavedEdits()
+      .map(item => item.name)
+      .join(', '),
+  );
+
+  readonly savedScoreEdits = computed<readonly { id: string; score: number }[]>(() => {
+    const rows = this.breakdown().rows;
+    const edits: { id: string; score: number }[] = [];
+    for (const [id, edit] of this.savedPreviews().entries()) {
+      if (!edit.scoreChanged) continue;
+      const row = rows.find(item => item.id === id);
+      if (this.isSavedScoreValidForRow(row, edit.score)) {
+        edits.push({ id, score: edit.score });
+      }
+    }
+    return edits;
+  });
+
+  readonly hasSavedScoreEdits = computed(() => this.savedScoreEdits().length > 0);
+  readonly hasAnySavedScoreEdits = computed(() => {
+    for (const edit of this.savedPreviews().values()) {
+      if (edit.scoreChanged) return true;
+    }
+    return false;
+  });
+
+  readonly validRevision = computed(() => {
+    const revision = this.expectedRevision();
+    return revision !== null && Number.isInteger(revision) && revision >= 1;
+  });
+
+  /**
+   * Evaluates the full final snapshot (saved scores + current scores of unedited rows).
+   * Only applies to `criteria`: dimensions have no criterion-minimum veto, zero-weight rows do not
+   * participate in minimums, and global passing threshold is not a criterion minimum.
+   */
+  readonly anyCriterionBelowMinimum = computed(() => {
+    if (this.breakdown().kind !== 'criteria') return false;
+    const saved = this.savedPreviews();
+    for (const row of this.breakdown().rows) {
+      if (row.state === 'notApplicable' || row.weight === 0 || row.minimum === null) continue;
+      const effectiveScore = saved.get(row.id)?.score ?? row.score;
+      if (effectiveScore !== null && effectiveScore < row.minimum) return true;
+    }
+    return false;
+  });
+
+  readonly reasonError = computed(() => {
+    if (!this.reasonTouched()) return '';
+    return this.rectificationReason().trim() === '' ? this.t('editor.reasonRequired') : '';
+  });
+
+  readonly canPublish = computed(
+    () =>
+      this.teacherPreview() &&
+      !this.criteriaEditingDisabled() &&
+      !this.rectificationBusy() &&
+      this.variant() === 'result' &&
+      this.validRevision() &&
+      this.editing() === null &&
+      this.invalidSavedEdits().length === 0 &&
+      this.hasSavedScoreEdits() &&
+      this.rectificationReason().trim().length > 0,
+  );
+
+  changeReason(value: string): void {
+    if (this.rectificationBusy()) return;
+    this.rectificationReason.set(value);
+  }
+
+  requestPublish(): void {
+    this.reasonTouched.set(true);
+    if (!this.canPublish()) return;
+    this.publishConfirmOpen.set(true);
+  }
+
+  confirmPublish(): void {
+    if (this.rectificationBusy()) return;
+    const revision = this.expectedRevision();
+    const reason = this.rectificationReason().trim();
+    const rows = this.breakdown().rows;
+    const edits = this.savedScoreEdits();
+    const allValid =
+      edits.length > 0 &&
+      edits.every(entry =>
+        this.isSavedScoreValidForRow(
+          rows.find(item => item.id === entry.id),
+          entry.score,
+        ),
+      );
+    if (
+      revision === null ||
+      !Number.isInteger(revision) ||
+      revision < 1 ||
+      reason.length === 0 ||
+      this.invalidSavedEdits().length > 0 ||
+      !allValid ||
+      this.editing() !== null ||
+      this.criteriaEditingDisabled()
+    ) {
+      this.publishConfirmOpen.set(false);
+      return;
+    }
+    this.publishConfirmOpen.set(false);
+    if (this.breakdown().kind === 'dimensions') {
+      const dimensions: GradeDimensionScore[] = edits.map(entry => ({
+        dimension: entry.id,
+        score: entry.score,
+      }));
+      this.rectificationRequested.emit({
+        reason,
+        expectedRevision: revision,
+        dimensions,
+      });
+    } else {
+      const criteria: GradeCriterionScore[] = edits.map(entry => ({
+        criterionId: entry.id,
+        score: entry.score,
+      }));
+      this.rectificationRequested.emit({
+        reason,
+        expectedRevision: revision,
+        criteria,
+      });
+    }
+  }
+
+  cancelPublish(): void {
+    if (this.rectificationBusy()) return;
+    this.publishConfirmOpen.set(false);
+  }
+
+  private liveCorrectnessContribution(): number | null {
+    if (this.breakdown().kind !== 'dimensions') return null;
+    const editing = this.editing();
+    if (editing?.id !== 'CORRECTNESS') return null;
+    const parsed = validateBoundedDecimal(editing.scoreText, 0, 100, 2);
+    if (!parsed.valid) return null;
+    const row = this.breakdown().rows.find(item => item.id === 'CORRECTNESS');
+    if (row?.weight === undefined || row.weight === null || row.weight <= 0) return null;
+    return roundTwo((parsed.value * row.weight) / 100);
+  }
+
   readonly totalText = computed(() => {
+    const liveCorrectness = this.liveCorrectnessContribution();
+    if (this.hasSavedScoreEdits() || liveCorrectness !== null) {
+      let sum = 0;
+      let hasAny = false;
+      for (const view of this.views()) {
+        const contribution =
+          view.id === 'CORRECTNESS' && liveCorrectness !== null
+            ? liveCorrectness
+            : view.row.contribution;
+        if (contribution !== null) {
+          sum += contribution;
+          hasAny = true;
+        }
+      }
+      return hasAny ? this.regional.number(roundTwo(sum), '1.0-2') : null;
+    }
     const total = this.originalTotal() ?? this.breakdown().total;
     return total === null ? null : this.regional.number(total, '1.0-1');
   });
@@ -545,6 +1020,9 @@ export class ResultBreakdownComponent {
 
   readonly totalLabelKey = computed(() => {
     if (this.variant() === 'aiUse') return `${KEY}.aiUse.total`;
+    if (this.hasSavedScoreEdits() || this.liveCorrectnessContribution() !== null) {
+      return `${KEY}.editor.totalEstimateLabel`;
+    }
     if (this.originalTotal() !== null) return `${KEY}.total.original`;
     return this.breakdown().kind === 'dimensions'
       ? `${KEY}.total.quality`
@@ -649,9 +1127,17 @@ export class ResultBreakdownComponent {
       scoreText: graded
         ? this.t('scoreOf', { score: number(row.score) ?? '' })
         : this.stateText(row.state),
+      originalScoreText:
+        row.originalScore !== undefined && row.originalScore !== null
+          ? number(row.originalScore)
+          : null,
       weightText:
         row.weight === null ? null : this.t('percent', { value: number(row.weight) ?? '' }),
       contributionText: number(row.contribution),
+      originalContributionText:
+        row.originalContribution !== undefined && row.originalContribution !== null
+          ? number(row.originalContribution)
+          : null,
       experienceText:
         experienceSuppressed || rowExperience === undefined
           ? null

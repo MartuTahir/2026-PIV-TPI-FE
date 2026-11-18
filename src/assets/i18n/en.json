@@ -420,6 +420,14 @@
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "This format cannot preserve every question or grading rule. Choose JSON for a complete backup.",
       "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "The question bank exceeds the export limit of {{ max }} questions, so it could not be downloaded. Contact the course administrator to continue.",
+      "GRADE_ADJUSTMENT_CRITERION_UNKNOWN": "One of the submitted criteria does not belong to this attempt's grading plan. Reload the page and try again.",
+      "GRADE_ADJUSTMENT_CRITERION_NOT_EDITABLE": "At least one selected criterion cannot be edited on this attempt. Check the enabled criteria and try again.",
+      "GRADE_ADJUSTMENT_DIMENSION_NOT_EDITABLE": "At least one selected dimension cannot be edited on this attempt. Check the enabled dimensions and try again.",
+      "GRADE_ADJUSTMENT_SCORE_OUT_OF_RANGE": "A score is outside the allowed 0 to 100 range. Fix it and publish again.",
+      "GRADE_ADJUSTMENT_SCORE_PRECISION": "A score has more than two decimal places. Reduce it to at most two decimals and publish again.",
+      "GRADE_ADJUSTMENT_CRITERIA_UNAVAILABLE": "The criterion breakdown is unavailable to rectify this attempt. Use the global grade adjustment or reload the page.",
+      "GRADE_ADJUSTMENT_STALE_REVISION": "Another teacher updated the grade while you were editing. Reload the page to see the current revision before publishing again.",
+      "GRADE_ADJUSTMENT_CRITERIA_DISABLED": "Criterion-based rectification is currently disabled. Try again later or use the global adjustment if available.",
       "FRONTEND_KIND_UNKNOWN": "The selected frontend is unavailable. Reload the page and choose an option from the list.",
       "FRONTEND_KIND_REQUIRES_JAVA": "The selected frontend can only be used with Java challenges. Choose Java or “No frontend”.",
       "PRACTICAL_TEST_SOURCE_MISPLACED": "Some tests are outside the supported folders for the challenge language. Review the test folders for the challenge language and save again.",
@@ -1786,6 +1794,14 @@
             "validation": "Check the grade and the reason.",
             "conflict": "This attempt's grade cannot be adjusted: it has no final correction yet or the course is closed.",
             "manualGrading": "The teacher sets this attempt's grade in the Motor, so it cannot be adjusted from here.",
+            "criterionUnknown": "One of the submitted criteria does not belong to this attempt. Reload the page and try again.",
+            "criterionNotEditable": "One of the selected criteria cannot be edited on this attempt. Review your changes.",
+            "dimensionNotEditable": "One of the selected dimensions cannot be edited on this attempt. Review your changes.",
+            "scoreOutOfRange": "One of the scores is outside the allowed range (0 to 100). Fix it before publishing.",
+            "scorePrecision": "One of the scores has more than two decimal places. Keep at most two decimals and try again.",
+            "criteriaUnavailable": "The criterion breakdown is not available for this attempt. Reload the page or use the global adjustment.",
+            "staleRevision": "The grade changed while you were editing. Reload the page to see the current revision before publishing.",
+            "criteriaDisabled": "Criterion-based rectification is not enabled right now.",
             "serviceDown": "The membership service is not responding. Check the grade in force before trying again.",
             "failed": "We do not know if the grade was saved. Check the grade in force before trying again."
           }
@@ -1967,7 +1983,32 @@
         "cancelConfirm": "Discard changes",
         "cancelKeep": "Keep editing",
         "unpublished": "Not published",
-        "unpublishedHelp": "You saved this rectification but it is not published yet: the student still sees the previous grade."
+        "unpublishedHelp": "You saved this rectification but it is not published yet: the student still sees the previous grade.",
+        "disabledNotice": "Criterion and dimension rectification is temporarily disabled.",
+        "scoreRequired": "Enter an achievement between 0 and 100.",
+        "scoreInvalid": "Enter a valid number for the achievement.",
+        "scoreRange": "The achievement must be between 0 and 100.",
+        "scorePrecision": "Use at most two decimal places for the achievement.",
+        "contributionRequired": "Enter the points contributed.",
+        "contributionInvalid": "Enter a valid number for the points contributed.",
+        "correctnessMinimumHint": "Below {{ minimum }}, the other dimensions do not add points.",
+        "correctnessBelowCapHint": "Below the threshold: the other dimensions do not add points.",
+        "cappedDimensionHint": "It will not add points until Correctness reaches the threshold.",
+        "xpApproximationHint": "Approximate estimate: final XP is computed by the Engine.",
+        "totalEstimateLabel": "Estimated total",
+        "publishSectionLabel": "Publish rectification",
+        "reasonLabel": "Rectification reason",
+        "reasonHint": "Required. Recorded in the grade revision history.",
+        "reasonRequired": "Write a reason to publish the rectification.",
+        "publishAction": "Publish rectification",
+        "publishingAction": "Publishing rectification…",
+        "openEditorBlocksPublish": "Save or cancel the open edit before publishing.",
+        "publishConfirmTitle": "Publish rectification?",
+        "publishConfirmBody": "The attempt grade will be updated with the {{ count }} saved changes.",
+        "publishConfirmFailBody": "This rectification fails the attempt. Do you confirm?",
+        "publishConfirmAction": "Publish rectification",
+        "publishCancelAction": "Cancel",
+        "staleSavedEdits": "Saved changes for {{ items }} can no longer be applied on the current revision. Review them before publishing."
       },
       "sortBy": "Sort by {{ column }}",
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
@@ -2077,9 +2118,47 @@
       },
       "rectified": {
         "title": "The grade was corrected after this correction",
-        "body": "The breakdown shows the original correction; the current grade is the one in the header."
+        "body": "The current grade is shown in the header; when the breakdown includes previous values, you can see the change next to each row."
       },
-      "xpBelowMinimum": "No XP for scoring below minimum"
+      "xpBelowMinimum": "No XP for scoring below minimum",
+      "originalScoreBefore": "Original score {{ original }}, rectified to {{ current }}",
+      "originalContributionBefore": "Original contribution {{ original }}, rectified to {{ current }}"
+    },
+    "rectification": {
+      "criteriaDisabled": {
+        "title": "Criterion rectification disabled",
+        "body": "Criterion and dimension rectification is temporarily disabled. You can still use the global grade adjustment if available."
+      },
+      "conflict": {
+        "title": "Could not apply rectification",
+        "body": "The rectification could not be applied; the previous grade remains in effect."
+      },
+      "pending": {
+        "title": "Rectification in progress",
+        "body": "Your rectification was submitted and the grade is being recalculated. This view updates automatically as soon as it finishes.",
+        "timedOut": "We could not confirm yet whether the rectification finished applying. Check the status again to see the updated result without resending your changes.",
+        "failed": "We could not read the rectification status. The previous data was kept; check the status again to see if it was already applied."
+      },
+      "error": {
+        "title": "Could not submit rectification"
+      },
+      "errors": {
+        "validation": "Check the entered scores and reason before publishing again.",
+        "forbidden": "You do not have permission to rectify this attempt's grade.",
+        "notFound": "We could not find the attempt or its correction. Refresh the review status before trying again.",
+        "conflict": "This attempt's grade cannot be rectified in its current state. Check the active revision before continuing.",
+        "manualGrading": "This attempt's grade is managed manually, so it cannot be rectified by criteria from here.",
+        "criterionUnknown": "One of the submitted criteria does not belong to this attempt. Review your changes before publishing again.",
+        "criterionNotEditable": "At least one selected criterion cannot be edited on this attempt. Review your changes.",
+        "dimensionNotEditable": "At least one selected dimension cannot be edited on this attempt. Review your changes.",
+        "scoreOutOfRange": "One of the scores is outside the allowed range (0 to 100). Fix it before publishing again.",
+        "scorePrecision": "One of the scores has more than two decimal places. Keep at most two decimals and try again.",
+        "criteriaUnavailable": "The criterion breakdown is unavailable to rectify this attempt. Use the global grade adjustment if applicable.",
+        "staleRevision": "Someone rectified this attempt while you were editing. We reloaded the current revision while keeping your local changes so you can decide whether to publish them.",
+        "criteriaDisabled": "Criterion-based rectification is temporarily disabled.",
+        "serviceDown": "We could not reach the service right now. Your changes are still here; try again in a few moments.",
+        "failed": "We could not confirm whether the rectification was submitted. Check the current grade before trying again."
+      }
     },
     "resultSummary": {
       "checksLabel": "Reasons for the result",
