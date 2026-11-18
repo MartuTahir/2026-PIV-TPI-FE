@@ -363,12 +363,19 @@ export class AdminDashboardHomeComponent {
     service.getAccountingMetrics(undefined, undefined, courseId),
   );
 
-  readonly dashboardAccountingPreviewState = computed<BlockState>(
-    () => (this.dashboardAccountingPreview() as { state: BlockState }).state,
-  );
+  readonly dashboardAccountingPreviewState = computed<BlockState>(() => {
+    const p = this.dashboardAccountingPreview();
+    if (p.status === 'loading') return 'loading';
+    if (p.status === 'error') return 'error';
+    return 'ready';
+  });
 
   readonly dashboardAccountingPoints = computed<GenericChartPoint[]>(() => {
-    const m = this.dashboardAccountingPreview().data as
+    const p = this.dashboardAccountingPreview();
+    if (p.status !== 'ready') {
+      return [];
+    }
+    const m = p.value as
       | {
           courseBalances: { courseName?: string; courseId: string; coins: number }[];
           coinsEarned?: number | null;
