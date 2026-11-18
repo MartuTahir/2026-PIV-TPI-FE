@@ -834,13 +834,16 @@ describe('COURSES_ROUTES', () => {
       group?.children?.find(child => child.path === path);
 
     // Creating a rubric asks before leaving it unfinished; launching asks before dropping the
-    // scores modified in the run drawer and not launched yet.
+    // scores modified in the run drawer and not launched yet; the follow-up of a run holds none.
     expect(at('create')?.canDeactivate).toEqual([unsavedChangesGuard]);
     // `create` sends the retired organization-AI mode to the assistant, then checks the capability.
     expect(at('create')?.canActivate?.length).toBe(2);
     expect(at('create')?.canActivate?.[0]).toBe(retiredAiAuthoringGuard);
     expect(at('launch')?.canDeactivate).toEqual([unsavedChangesGuard]);
-    expect(at('runs/:runId')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    // The follow-up of a run has nothing to lose: every correction is saved when it is made, and
+    // the page has no `canLeave` for the guard to ask (the guard failed every way out of it).
+    expect(at('runs/:runId')?.loadComponent).toBeDefined();
+    expect(at('runs/:runId')?.canDeactivate).toBeUndefined();
     // The lists have nothing to lose.
     expect(at('history')?.loadComponent).toBeDefined();
     expect(at('history')?.canDeactivate).toBeUndefined();

@@ -194,50 +194,6 @@ export interface RubricBundleConfirmationInput {
   deployment_id?: string;
 }
 
-/** `GoldenCasesBundle`: only the test cases of a published rubric (no dimensions). */
-export interface GoldenCasesBundle {
-  schema_version: 1;
-  golden_cases: RubricBundle['golden_cases'];
-  provenance?: RubricBundle['provenance'];
-}
-
-/** `GoldenCasesExternalTemplate`. */
-export interface GoldenCasesExternalTemplate {
-  schema_version: 1;
-  instructions_text: string;
-  json_template: GoldenCasesBundle;
-}
-
-/** `GoldenCasesExternalValidation`: always answered with 200. */
-export interface GoldenCasesExternalValidation {
-  valid: boolean;
-  errors: RubricBundleError[];
-  bundle?: GoldenCasesBundle;
-}
-
-/** `GoldenCasesProposalInput`: without the statement the server uses the prompt. */
-export interface GoldenCasesProposalInput {
-  user_prompt: string;
-  case_count: number;
-  challenge_context?: { statement: string };
-}
-
-/** `CourseGoldenSetConfirmationInput`: new test cases for a published rubric, by hand or with AI. */
-export interface GoldenSetConfirmationInput {
-  origin: AuthoringOrigin;
-  name: string;
-  golden_cases: RubricBundle['golden_cases'];
-  /** The model the calibration runs with (a course candidate); the server's default without it. */
-  deployment_id?: string;
-}
-
-/** `GoldenSetConfirmation`. */
-export interface GoldenSetConfirmation {
-  golden_set_version_id: string;
-  calibration_run_id: string;
-  state: string;
-}
-
 /** `RubricBundleConfirmation`. */
 export interface RubricBundleConfirmation {
   rubric_version_id: string;

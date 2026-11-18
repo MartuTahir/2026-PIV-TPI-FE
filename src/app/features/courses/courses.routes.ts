@@ -1106,7 +1106,6 @@ export const COURSES_ROUTES: Routes = [
               {
                 path: 'runs/:runId',
                 title: titleOf('courses.routes.calibrationRun.title'),
-                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import('../course-calibration/pages/calibration-run-page/calibration-run-page.component').then(
                     m => m.CalibrationRunPageComponent,

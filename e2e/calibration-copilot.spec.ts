@@ -1,5 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import {
+  authMockBaseUrl,
+  closeOpenSession,
+  COURSE,
+  loginAsTeacher,
+  PAGE,
+  seedSessionAtSummary,
+} from './calibration-copilot.fixtures';
+
 /**
  * The calibration copilot against the calibration mock (`mock:calibration`): the teacher opens the
  * assistant page, sends a message, sees the answer and its quick option, and a message containing
@@ -9,143 +18,7 @@ import { expect, type Page, test } from '@playwright/test';
 // The app opens in the browser language; the copilot's texts are checked in Spanish.
 test.use({ locale: 'es-AR' });
 
-const authMockBaseUrl = process.env['E2E_AUTH_MOCK_URL'] ?? 'http://127.0.0.1:8001';
-const COURSE = 'calibration-demo';
-const PAGE = `/courses/${COURSE}/ai-consumption/calibration/assistant`;
 const API = `${authMockBaseUrl}/api/llm/courses/${COURSE}/calibration-copilot`;
-
-/** Teacher session: the mock's 2FA flow, on the page's own cookie jar. */
-async function loginAsTeacher(
-  page: Page,
-  account: { email: string; password: string } = {
-    email: 'profesor@utn.edu.ar',
-    password: 'profesor123',
-  },
-): Promise<void> {
-  const login = await page
-    .context()
-    .request.post(`${authMockBaseUrl}/api/users/public/auth/login`, {
-      data: account,
-    });
-  expect(login.ok()).toBe(true);
-  const challenge = (await login.json()) as { challengeId: string };
-  const verify = await page
-    .context()
-    .request.post(`${authMockBaseUrl}/api/users/public/auth/2fa/verify`, {
-      data: { challengeId: challenge.challengeId, code: '000000' },
-    });
-  expect(verify.ok()).toBe(true);
-}
-
-const API_BASE = `${authMockBaseUrl}/api/llm/courses/${COURSE}/calibration-copilot`;
-
-/** Deletes the open copilot session of the course, if any, so every run starts from nothing. */
-async function closeOpenSession(page: Page): Promise<void> {
-  const active = await page.context().request.get(`${API_BASE}/sessions/active`);
-  if (active.ok()) {
-    const session = (await active.json()) as { id: string };
-    await page.context().request.delete(`${API_BASE}/sessions/${session.id}`);
-  }
-}
-
-interface SeededSession {
-  id: string;
-  revision: number;
-}
-
-/**
- * Brings a fresh session to the last task through the copilot's own API, the way the guide would:
- * scope, three dimensions with their grades, no skills, three conversations confirmed and
- * rehearsed. Each write carries the revision the previous answer gave.
- */
-async function seedSessionAtSummary(
-  page: Page,
-  challengeId: string | null = null,
-): Promise<string> {
-  const request = page.context().request;
-  const created = await request.post(`${API_BASE}/sessions`, {
-    data: { challenge_id: challengeId },
-  });
-  expect(created.ok()).toBe(true);
-  let session = (await created.json()) as SeededSession;
-  const write = async (path: string, data: Record<string, unknown>, key?: string) => {
-    const response = await request.fetch(`${API_BASE}/sessions/${session.id}${path}`, {
-      method: path.endsWith('/draft') ? 'PATCH' : 'POST',
-      headers: key ? { 'Idempotency-Key': key } : {},
-      data: { revision: session.revision, ...data },
-    });
-    expect(response.ok(), `${path}: ${response.status()}`).toBe(true);
-    return (await response.json()) as SeededSession & { id: string };
-  };
-  const settle = async (turn: { id: string }) => {
-    for (let i = 0; i < 40; i += 1) {
-      const read = await request.get(`${API_BASE}/sessions/${session.id}/turns/${turn.id}`);
-      const view = (await read.json()) as { status: string };
-      if (view.status === 'SUCCEEDED') break;
-      await page.waitForTimeout(250);
-    }
-    const reread = await request.get(`${API_BASE}/sessions/${session.id}`);
-    session = (await reread.json()) as SeededSession;
-  };
-  const dimensions = [
-    ['autonomia', 'Autonomía', 30],
-    ['claridad', 'Claridad', 40],
-    ['correccion', 'Corrección', 30],
-  ] as const;
-  const patch: Record<string, unknown>[] = [
-    challengeId === null
-      ? { op: 'set_scope', kind: 'COURSE', own_rubric: false }
-      : { op: 'set_scope', kind: 'CHALLENGE', challenge_id: challengeId, own_rubric: true },
-  ];
-  for (const [key, name, weight] of dimensions) {
-    patch.push({
-      op: 'upsert_dimension',
-      key,
-      name,
-      weight,
-      description: `${name}: se observa en cómo la persona resuelve y explica cada paso.`,
-    });
-    patch.push({
-      op: 'set_levels',
-      key,
-      low: { behavior: 'Casi no lo logra.', example: 'Pide que se lo resuelvan.' },
-      medium: { behavior: 'Lo logra con ayuda.', example: 'Avanza si le dan una pista.' },
-      high: { behavior: 'Lo logra solo.', example: 'Explica su razonamiento.' },
-    });
-  }
-  patch.push({ op: 'set_skills_decision', use_skills: false });
-  session = await write('/draft', { patch }, 'e2e-seed-draft');
-  for (const stage of ['FOCUS', 'CRITERIA', 'SKILLS', 'CASES']) {
-    session = await write('/stage', { stage });
-  }
-  const generated = await request.fetch(`${API_BASE}/sessions/${session.id}/cases:generate`, {
-    method: 'POST',
-    data: {
-      revision: session.revision,
-      cases: [
-        { targets: { claridad: 70 } },
-        { targets: { claridad: 60 } },
-        { targets: { claridad: 50 } },
-      ],
-    },
-  });
-  expect(generated.status()).toBe(202);
-  await settle((await generated.json()) as { id: string });
-  session = await write(
-    '/draft',
-    { patch: [0, 1, 2].map(index => ({ op: 'confirm_case_notes', case: index })) },
-    'e2e-seed-confirm',
-  );
-  session = await write('/stage', { stage: 'REHEARSAL' });
-  const rehearsed = await request.fetch(`${API_BASE}/sessions/${session.id}/cases:rehearse`, {
-    method: 'POST',
-    data: { revision: session.revision },
-  });
-  expect(rehearsed.status()).toBe(202);
-  await settle((await rehearsed.json()) as { id: string });
-  session = await write('/stage', { stage: 'SUMMARY' });
-  return session.id;
-}
 
 test('the copilot answers, offers quick options, and shows the provider failure', async ({
   page,

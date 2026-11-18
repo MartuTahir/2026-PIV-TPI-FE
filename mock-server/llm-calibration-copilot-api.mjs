@@ -924,6 +924,7 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       }
       // Contract v1, operation 10: 200 with the draft the review by cards opens. The id is fixed:
       // llm-calibration-api.mjs makes that draft the first time it is read.
+      app.locals.resetCopilotDraft?.(session.course_id);
       return res.status(200).json({ calibration_draft_id: COPILOT_HANDOFF_DRAFT_ID });
     }
 

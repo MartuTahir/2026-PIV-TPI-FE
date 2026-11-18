@@ -1098,32 +1098,6 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       return send(res, 201, body);
     }),
   );
-  app.post(
-    '/api/llm/admin/rubric-templates/:versionId/golden-set-confirmations',
-    templateAdminRoute((req, res) => {
-      if (replay(req, res)) return;
-      if (!req.get('Idempotency-Key'))
-        return problem(res, 422, 'validation_error', 'Falta Idempotency-Key.');
-      const template = findTemplate(req.params.versionId);
-      if (!template) return problem(res, 404, 'LLM_RESOURCE_NOT_FOUND', 'No existe.');
-      if (template.state !== 'PUBLISHED')
-        return problem(res, 409, 'LLM_VERSION_SOURCE_NOT_PUBLISHED', 'No está publicada.');
-      const { origin, name, golden_cases: cases } = req.body ?? {};
-      if (origin !== 'MANUAL') return problem(res, 422, 'validation_error', 'origin');
-      if (!String(name ?? '').trim()) return problem(res, 422, 'validation_error', 'name');
-      if (!Array.isArray(cases) || cases.length < 3 || cases.length > 5)
-        return problem(res, 422, 'RUBRIC_BUNDLE_INVALID', 'Entre 3 y 5 casos.', {
-          errors: [{ path: 'golden_cases', code: 'CASE_COUNT', message: 'Entre 3 y 5 casos.' }],
-        });
-      if (platform.goldenSets.some(item => item.name === String(name).trim()))
-        return problem(res, 409, 'LLM_GOLDEN_SET_NAME_TAKEN', 'Ya hay casos con ese nombre.');
-      const set = publishGoldenSet(String(name).trim(), template, cases);
-      const run = startInstitutional(template.id, set.id);
-      const body = { golden_set_version_id: set.id, calibration_run_id: run.id, state: 'QUEUED' };
-      remember(req, 201, body);
-      return send(res, 201, body);
-    }),
-  );
 
   app.get(
     '/api/llm/courses/:courseId/golden-sets',
@@ -1512,6 +1486,169 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
             : metricsOf(run, findSet(state, run.goldenSetId)),
       });
     }),
+  );
+  // ---- Corrections of a finished run (G): each one creates a derived run, the original stays ----
+  // Instant ones (reference scores, accept the model's, re-verdict) answer 201 with a run that is
+  // already finished; a retry answers 202 with a run that goes through the clock. A change over 20
+  // points asks to confirm (409 `confirmation_required`).
+  const modelMedian = (run, set, item) => {
+    const scores = {};
+    for (const row of metricsOf(run, set))
+      if (row.case_id === item.id) scores[row.dimension] = row.model_score;
+    return scores;
+  };
+  const finishedRun = (state, parent, set, instant) => {
+    const run = newRun(state, {
+      rubricId: parent.rubricId,
+      goldenSetId: set.id,
+      seed: parent.seed,
+      outOfTolerance: parent.outOfTolerance,
+      deploymentId: parent.deploymentId,
+    });
+    run.parentRunId = parent.id;
+    if (instant) run.startedAt = Date.now() - RUN_MS - 1;
+    return run;
+  };
+  const correctionBody = (run, parent, set, reevaluating, noHuman) => ({
+    run_id: run.id,
+    parent_run_id: parent.id,
+    state: runView(run).state,
+    golden_set_version_id: set.id,
+    cases_to_reevaluate: reevaluating,
+    sin_referencia_humana_independiente: noHuman,
+  });
+  /** A copy of the set of the run with the given reference scores, published for the new run. */
+  const derivedSet = (state, parent, change) => {
+    const base = findSet(state, parent.goldenSetId);
+    const set = structuredClone(base);
+    set.id = randomUUID();
+    set.state = 'PUBLISHED';
+    set.version = (base.version ?? 1) + 1;
+    set.cases = set.cases.map(item => ({ ...item, reference_scores: change(item) }));
+    state.goldenSets.push(set);
+    return set;
+  };
+  /** Express 5 reads `:` as a parameter, so the verbs `:accept-model-scores` use a regex. */
+  const correctionRoute = (method, pattern, handler) =>
+    app[method](pattern, (req, res) => {
+      const user = requireSession(req, res);
+      if (!user) return;
+      if (user.role !== 'ADMIN' && user.role !== 'PROFESSOR')
+        return problem(
+          res,
+          403,
+          'forbidden',
+          'No tenés permiso para la calibración de este curso.',
+        );
+      req.calibrationActor = user.id;
+      req.params.courseId = req.params[0] ?? req.params.courseId;
+      const state = course(req.params.courseId);
+      if (replay(req, res)) return;
+      const parent = findRun(state, req.params[1] ?? req.params.runId);
+      if (!parent) return problem(res, 404, 'not_found', 'La corrida no existe.');
+      if (!['PASSED', 'FAILED'].includes(runView(parent).state))
+        return problem(res, 409, 'CALIBRATION_RUN_NOT_FINISHED', 'La corrida no terminó.');
+      handler(req, res, state, parent);
+    });
+  const differencesOf = (set, parent, state, change) =>
+    set.cases.flatMap((item, caseOrder) => {
+      const next = change(item);
+      return Object.keys(next)
+        .filter(key => Math.abs((item.reference_scores[key] ?? 0) - next[key]) > 20)
+        .map(dimension => ({
+          caseOrder,
+          dimension,
+          original: item.reference_scores[dimension] ?? 0,
+          proposed: next[dimension],
+          difference: Math.abs((item.reference_scores[dimension] ?? 0) - next[dimension]),
+        }));
+    });
+  const applyScores = (req, res, state, parent, change, noHuman) => {
+    const set = findSet(state, parent.goldenSetId);
+    const differences = differencesOf(set, parent, state, change);
+    if (differences.length && !req.body?.confirm)
+      return problem(res, 409, 'validation_error', 'Hay cambios grandes.', {
+        error: 'confirmation_required',
+        differences,
+      });
+    const derived = derivedSet(state, parent, change);
+    const run = finishedRun(state, parent, derived, true);
+    const body = correctionBody(run, parent, derived, 0, noHuman);
+    remember(req, 201, body);
+    return send(res, 201, body);
+  };
+  correctionRoute(
+    'patch',
+    /^\/api\/llm\/courses\/([^/]+)\/calibrations\/([^/]+)\/cases\/([^/]+)\/reference-scores$/,
+    (req, res, state, parent) => {
+      const caseId = req.params[2];
+      const set = findSet(state, parent.goldenSetId);
+      if (!set.cases.some(item => item.id === caseId))
+        return problem(res, 404, 'not_found', 'El caso no existe.');
+      const scores = req.body?.reference_scores;
+      if (!scores || Object.values(scores).some(value => !Number.isInteger(value)))
+        return problem(res, 422, 'validation_error', 'Notas inválidas.');
+      return applyScores(
+        req,
+        res,
+        state,
+        parent,
+        item =>
+          item.id === caseId ? { ...item.reference_scores, ...scores } : item.reference_scores,
+        false,
+      );
+    },
+  );
+  correctionRoute(
+    'post',
+    /^\/api\/llm\/courses\/([^/]+)\/calibrations\/([^/]+)\/cases\/([^/]+):accept-model-scores$/,
+    (req, res, state, parent) => {
+      const caseId = req.params[2];
+      const set = findSet(state, parent.goldenSetId);
+      const target = set.cases.find(item => item.id === caseId);
+      if (!target) return problem(res, 404, 'not_found', 'El caso no existe.');
+      return applyScores(
+        req,
+        res,
+        state,
+        parent,
+        item => (item.id === caseId ? modelMedian(parent, set, item) : item.reference_scores),
+        true,
+      );
+    },
+  );
+  correctionRoute(
+    'post',
+    /^\/api\/llm\/courses\/([^/]+)\/calibrations\/([^/]+):accept-model-scores$/,
+    (req, res, state, parent) => {
+      const set = findSet(state, parent.goldenSetId);
+      return applyScores(req, res, state, parent, item => modelMedian(parent, set, item), true);
+    },
+  );
+  correctionRoute(
+    'post',
+    /^\/api\/llm\/courses\/([^/]+)\/calibrations\/([^/]+)\/cases\/([^/]+):retry$/,
+    (req, res, state, parent) => {
+      const set = findSet(state, parent.goldenSetId);
+      if (!set.cases.some(item => item.id === req.params[2]))
+        return problem(res, 404, 'not_found', 'El caso no existe.');
+      const derived = derivedSet(state, parent, item => item.reference_scores);
+      const run = finishedRun(state, parent, derived, false);
+      const body = correctionBody(run, parent, derived, 1, false);
+      remember(req, 202, body);
+      return send(res, 202, body);
+    },
+  );
+  correctionRoute(
+    'post',
+    /^\/api\/llm\/courses\/([^/]+)\/calibrations\/([^/]+):re-verdict$/,
+    (req, res, state, parent) => {
+      const derived = derivedSet(state, parent, item => item.reference_scores);
+      const run = finishedRun(state, parent, derived, true);
+      const body = correctionBody(run, parent, derived, 0, false);
+      remember(req, 201, body);
+      return send(res, 201, body);
+    },
   );
   app.post(
     '/api/llm/courses/:courseId/calibrations/:runId/activate-preview',
@@ -2143,6 +2280,10 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       updatedAt: now(),
     });
   };
+  // Every handoff of the copilot makes a new draft (same id): the previous one, consumed or not,
+  // is forgotten so the next read builds it again.
+  app.locals.resetCopilotDraft = courseId =>
+    draftsOf(course(courseId)).delete(COPILOT_HANDOFF_DRAFT_ID);
   app.get(
     '/api/llm/courses/:courseId/calibration-drafts/:draftId',
     route((req, res, state) => {
@@ -2214,6 +2355,14 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       if (draft.state !== 'DRAFT')
         return problem(res, 409, 'conflict', 'El borrador ya inició una corrida.');
       const { rubric_version_id: rubricId, golden_set_version_id: goldenSetId } = draft.selection;
+      // Like llm-service, the run of the copilot's handoff publishes what the draft holds.
+      if (draft.id === COPILOT_HANDOFF_DRAFT_ID) {
+        for (const item of [
+          state.rubrics.find(item => item.id === rubricId),
+          findSet(state, goldenSetId),
+        ])
+          if (item?.state === 'DRAFT') item.state = 'PUBLISHED';
+      }
       if (!published(state.rubrics, rubricId) || !published(state.goldenSets, goldenSetId))
         return problem(
           res,
