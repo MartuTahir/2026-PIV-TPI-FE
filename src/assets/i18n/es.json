@@ -17473,7 +17473,7 @@
           "help": "Rige con la API key de la organización y con la del docente. Sin respaldo, si la API key del docente falla la función se corta.",
           "label": "Respaldo con la API key de la organización",
           "noOrganizationModel": "La organización no tiene un modelo guardado para esta función. Asigná uno y guardalo para poder usar el respaldo.",
-          "scheduledReadOnly": "Un cambio programado no modifica el respaldo ni su tope: rigen los actuales. Para cambiarlos, aplic? el cambio ?Ahora?.",
+          "scheduledReadOnly": "Un cambio programado no modifica el respaldo ni su tope: rigen los actuales. Para cambiarlos, aplicá el cambio «Ahora».",
           "subtitle": "Qué pasa si la API key del docente falla.",
           "info": "Si la API key del docente falla o se queda sin saldo, la función sigue andando con la API key de la organización. La organización paga ese uso, hasta el límite de gasto si lo ponés.",
           "infoLabel": "Cómo funciona el respaldo",

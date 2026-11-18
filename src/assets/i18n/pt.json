@@ -17474,7 +17474,7 @@
           "useOrganization": "Usar a API key da organização",
           "label": "Reserva com a chave de API da organização",
           "noOrganizationModel": "A organização não tem um modelo salvo para esta função. Atribua e salve um modelo para usar a reserva.",
-          "scheduledReadOnly": "Uma altera??o programada n?o modifica a reserva nem seu limite: as configura??es atuais continuam em vigor. Para alter?-las, aplique a altera??o ?Agora?.",
+          "scheduledReadOnly": "Uma alteração programada não modifica a reserva nem seu limite: as configurações atuais continuam em vigor. Para alterá-las, aplique a alteração «Agora».",
           "subtitle": "O que acontece se a chave de API do docente falhar.",
           "info": "Se a chave de API do docente falhar ou ficar sem saldo, a função continua com a chave de API da organização. A organização paga por esse uso, até o limite de gastos definido, se houver.",
           "infoLabel": "Como funciona a reserva"
