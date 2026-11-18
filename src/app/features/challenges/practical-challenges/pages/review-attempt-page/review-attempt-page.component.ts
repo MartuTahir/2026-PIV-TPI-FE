@@ -20,7 +20,7 @@ import {
   GenericInput,
   GenericPageLoading,
   GenericSelect,
-  GenericSelectOption,
+  type GenericSelectOption,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -48,6 +48,7 @@ import {
   VPCR_MAX_SUMMARY_CHARS,
   VPCR_PR_PARTS,
   VPCR_SEVERITIES,
+  VPCR_SIDES,
   VpcrBranchRole,
   VpcrCommentDraft,
   VpcrDecision,
@@ -62,6 +63,7 @@ import {
   isVpcrLanguage,
   isVpcrPrPart,
   isVpcrSeverity,
+  isVpcrSide,
   isVpcrTargetType,
   toVpcrCommentInput,
   vpcrCommentProblems,
@@ -92,7 +94,6 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
     GenericInput,
     GenericPageLoading,
     GenericSelect,
-    GenericSelectOption,
     GenericTextarea,
     TPipe,
     VpcrDiffViewerComponent,
@@ -466,8 +467,12 @@ export class ReviewAttemptPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly resolvedAttemptId = computed(() => this.attemptId());
-  readonly contentResource = this.submissionService.getReviewChallenge(this.resolvedAttemptId());
-  readonly submissionResource = this.submissionService.getSubmission(this.resolvedAttemptId());
+  readonly contentResource = this.submissionService.getReviewChallenge(() =>
+    this.resolvedAttemptId(),
+  );
+  readonly submissionResource = this.submissionService.getSubmission(() =>
+    this.resolvedAttemptId(),
+  );
 
   readonly localSubmission = signal<VpcrReviewSubmissionResponse | null>(null);
   readonly submittedReview = computed(
@@ -525,8 +530,9 @@ export class ReviewAttemptPageComponent {
     { value: 'FILE', label: this.i18n.t('vpcr.targetTypeFile') },
     { value: 'PR_MESSAGE', label: this.i18n.t('vpcr.targetTypePrMessage') },
   ];
-  protected readonly studentSides: readonly VpcrSide[] = ['NEW'];
+  protected readonly studentSides: readonly VpcrSide[] = VPCR_SIDES;
   protected readonly sideOptions: GenericSelectOption[] = [
+    { value: 'OLD', label: this.i18n.t('vpcr.sideOld') },
     { value: 'NEW', label: this.i18n.t('vpcr.sideNew') },
   ];
   protected readonly prPartOptions: GenericSelectOption[] = VPCR_PR_PARTS.map(part => ({
@@ -645,8 +651,8 @@ export class ReviewAttemptPageComponent {
   }
 
   protected setSide(value: string): void {
-    if (value === 'NEW') {
-      this.side.set('NEW');
+    if (isVpcrSide(value)) {
+      this.side.set(value);
       this.selection.set(null);
       this.invalidateKey();
     }
@@ -700,9 +706,8 @@ export class ReviewAttemptPageComponent {
   }
 
   protected pickLine(pick: VpcrDiffLinePick): void {
-    if (pick.kind === 'DEL') return;
-    const side = 'NEW';
-    const number = pick.newLine;
+    const side: VpcrSide = pick.kind === 'DEL' ? 'OLD' : 'NEW';
+    const number = side === 'OLD' ? pick.oldLine : pick.newLine;
     if (number === null) return;
     this.side.set(side);
     this.filePath.set(pick.filePath);
@@ -852,6 +857,32 @@ export class ReviewAttemptPageComponent {
     } else {
       void this.router.navigate(['/courses']);
     }
+  }
+
+  protected targetLabel(target: VpcrTargetType): string {
+    return target === 'PR_MESSAGE' ? 'vpcr.targetTypePrMessage' : 'vpcr.targetTypeFile';
+  }
+
+  protected severityLabel(severity: VpcrSeverity): string {
+    return `vpcr.severity${this.capitalize(severity)}`;
+  }
+
+  protected severityTone(severity: VpcrSeverity): 'danger' | 'gold' | 'primary' | 'neutral' {
+    if (severity === 'BLOCKER') return 'danger';
+    if (severity === 'MAJOR') return 'gold';
+    if (severity === 'MINOR') return 'primary';
+    return 'neutral';
+  }
+
+  protected commentLocation(comment: VpcrCommentDraft): string {
+    if (comment.targetType === 'PR_MESSAGE') {
+      const part = this.i18n.t(`vpcr.prPart${this.capitalize(comment.prPart)}`);
+      const role = comment.branchRole
+        ? ` / ${this.i18n.t(`vpcr.branchRole${this.capitalize(comment.branchRole)}`)}`
+        : '';
+      return `${part}${role}`;
+    }
+    return `${comment.filePath}:${comment.startLine}-${comment.endLine} [${comment.side}]`;
   }
 
   protected languageLabel(language: string | null): string {

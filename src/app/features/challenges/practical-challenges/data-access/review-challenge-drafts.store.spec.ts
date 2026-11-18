@@ -97,18 +97,15 @@ describe('VPCR local draft storage', () => {
     expect(readVpcrStudentDraft(key)).toEqual({ kind: 'draft', value: studentDraft });
   });
 
-  it('rejects student drafts containing OLD-side comments', () => {
+  it('keeps student drafts containing OLD-side comments readable', () => {
     const key = vpcrStudentDraftKey('attempt-1', studentDraft.contentVersionId);
-    localStorage.setItem(
-      key,
-      JSON.stringify({
-        ...studentDraft,
-        comments: studentDraft.comments.map(comment => ({ ...comment, side: 'OLD' })),
-      }),
-    );
+    const oldSideDraft = {
+      ...studentDraft,
+      comments: studentDraft.comments.map(comment => ({ ...comment, side: 'OLD' as const })),
+    };
+    localStorage.setItem(key, JSON.stringify(oldSideDraft));
 
-    expect(readVpcrStudentDraft(key)).toEqual({ kind: 'invalid' });
-    expect(localStorage.getItem(key)).toBeNull();
+    expect(readVpcrStudentDraft(key)).toEqual({ kind: 'draft', value: oldSideDraft });
   });
 
   it('saves and reads an authoring draft under its challenge and version', () => {

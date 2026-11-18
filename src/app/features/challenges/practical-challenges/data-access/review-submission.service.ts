@@ -22,20 +22,30 @@ export class ReviewSubmissionService {
 
   /** Reads the content pinned to the attempt, visible only to its owner. */
   getReviewChallenge(
-    attemptId: string,
+    attemptId: () => string,
   ): HttpResourceRef<VpcrReviewContentStudentResponse | undefined> {
-    return this.http.resource<VpcrReviewContentStudentResponse>(() => ({
-      url: `${VPCR_API_PATH}/attempts/${attemptId}/review-challenge`,
-      context: inlineErrors(),
-    }));
+    return this.http.resource<VpcrReviewContentStudentResponse>(() => {
+      const id = attemptId();
+      if (!id) return undefined;
+      return {
+        url: `${VPCR_API_PATH}/attempts/${id}/review-challenge`,
+        context: inlineErrors(),
+      };
+    });
   }
 
   /** Reads the student's own submission, if it exists. */
-  getSubmission(attemptId: string): HttpResourceRef<VpcrReviewSubmissionResponse | undefined> {
-    return this.http.resource<VpcrReviewSubmissionResponse>(() => ({
-      url: `${VPCR_API_PATH}/attempts/${attemptId}/review-submission`,
-      context: inlineErrors(),
-    }));
+  getSubmission(
+    attemptId: () => string,
+  ): HttpResourceRef<VpcrReviewSubmissionResponse | undefined> {
+    return this.http.resource<VpcrReviewSubmissionResponse>(() => {
+      const id = attemptId();
+      if (!id) return undefined;
+      return {
+        url: `${VPCR_API_PATH}/attempts/${id}/review-submission`,
+        context: inlineErrors(),
+      };
+    });
   }
 
   /** Reads a student's submission through the teacher projection. */

@@ -44,7 +44,9 @@ describe('ReviewSubmissionService', () => {
   afterEach(() => http.verify());
 
   it('reads the pinned student content from the attempt URL', () => {
-    const resource = TestBed.runInInjectionContext(() => service.getReviewChallenge('attempt-1'));
+    const resource = TestBed.runInInjectionContext(() =>
+      service.getReviewChallenge(() => 'attempt-1'),
+    );
     resource.value();
     TestBed.tick();
     const req = http.expectOne('/api/practical-challenge/attempts/attempt-1/review-challenge');
@@ -65,6 +67,16 @@ describe('ReviewSubmissionService', () => {
       },
       diff: { files: [] },
     });
+
+    expect(req.request.method).toBe('GET');
+  });
+
+  it('reads the student submission from its own URL', () => {
+    const resource = TestBed.runInInjectionContext(() => service.getSubmission(() => 'attempt-1'));
+    resource.value();
+    TestBed.tick();
+    const req = http.expectOne('/api/practical-challenge/attempts/attempt-1/review-submission');
+    req.flush({ submission_id: 's-1', status: 'SUBMITTED', comments: [] });
 
     expect(req.request.method).toBe('GET');
   });

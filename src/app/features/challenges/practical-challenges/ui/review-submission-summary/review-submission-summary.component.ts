@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { DatePipe } from '@angular/common';
 import { GenericBadge, GenericButton, GenericCallout } from '@2026-p4-fe/ui';
@@ -21,24 +21,24 @@ import {
       <header class="page-header">
         <h1>{{ 'vpcr.submittedReview' | t }}</h1>
         <div class="actions">
-          <generic-badge tone="success">{{ submission.status ?? 'SUBMITTED' }}</generic-badge>
-          <generic-badge tone="primary">{{ decisionLabel(submission.decision) | t }}</generic-badge>
+          <generic-badge tone="success">{{ data().status ?? 'SUBMITTED' }}</generic-badge>
+          <generic-badge tone="primary">{{ decisionLabel(data().decision) | t }}</generic-badge>
         </div>
       </header>
       <div class="meta">
-        @if (submission.submittedAt) {
-          <span>{{ 'vpcr.submittedAt' | t }}: {{ submission.submittedAt | date: 'medium' }}</span>
+        @if (data().submittedAt) {
+          <span>{{ 'vpcr.submittedAt' | t }}: {{ data().submittedAt | date: 'medium' }}</span>
         }
-        <span>{{ 'vpcr.decision' | t }}: {{ decisionLabel(submission.decision) | t }}</span>
+        <span>{{ 'vpcr.decision' | t }}: {{ decisionLabel(data().decision) | t }}</span>
       </div>
-      @if (submission.summary) {
+      @if (data().summary) {
         <generic-callout tone="info" [title]="'vpcr.submissionSummary' | t">
-          {{ submission.summary }}
+          {{ data().summary }}
         </generic-callout>
       }
       <section class="section">
         <h2>{{ 'vpcr.yourComments' | t }}</h2>
-        @for (comment of submission.comments; track comment.id ?? $index) {
+        @for (comment of data().comments; track comment.id ?? $index) {
           <article class="comment">
             <header>
               <generic-badge tone="primary">
@@ -129,6 +129,7 @@ export class ReviewSubmissionSummaryComponent {
   readonly back = output<void>();
 
   private readonly i18n = inject(I18nPort);
+  readonly data = computed(() => this.submission());
 
   decisionLabel(decision: VpcrDecision | null): string {
     if (decision === 'APPROVE') return 'vpcr.decisionApprove';

@@ -170,7 +170,7 @@ function isStudentComment(value: unknown): value is VpcrCommentDraft {
   return (
     isVpcrTargetType(value['targetType']) &&
     isString(value['filePath']) &&
-    value['side'] === 'NEW' &&
+    isVpcrSide(value['side']) &&
     isInteger(value['startLine']) &&
     isInteger(value['endLine']) &&
     isVpcrPrPart(value['prPart']) &&

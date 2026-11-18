@@ -201,7 +201,7 @@ describe('ReviewAttemptPageComponent', () => {
     });
   });
 
-  it('does not allow comments on deleted OLD-side lines', () => {
+  it('selects a deleted line on the OLD side', () => {
     call('pickLine', {
       filePath: 'src/Main.java',
       kind: 'DEL',
@@ -209,8 +209,31 @@ describe('ReviewAttemptPageComponent', () => {
       newLine: null,
     });
 
-    expect(component.selection()).toBeNull();
-    expect(component.side()).toBe('NEW');
+    expect(component.selection()).toEqual({
+      filePath: 'src/Main.java',
+      side: 'OLD',
+      startLine: 1,
+      endLine: 1,
+    });
+    expect(component.side()).toBe('OLD');
+  });
+
+  it('adds a FILE comment anchored to the OLD side', () => {
+    component.targetType.set('FILE');
+    component.filePath.set('src/Main.java');
+    component.side.set('OLD');
+    component.startLine.set('1');
+    component.endLine.set('1');
+    component.body.set('Old side feedback');
+
+    call('addComment');
+
+    expect(component.comments()[0]).toMatchObject({
+      targetType: 'FILE',
+      side: 'OLD',
+      startLine: 1,
+      endLine: 1,
+    });
   });
 
   it('adds a PR_MESSAGE comment without file fields', () => {
@@ -313,6 +336,37 @@ describe('ReviewAttemptPageComponent', () => {
     expect(component.decision()).toBe('REQUEST_CHANGES');
     expect(component.summary()).toBe('Please fix this.');
     expect(component.pendingLocalDraft()).toBeNull();
+  });
+
+  it('restores a compatible local draft with an OLD-side comment', () => {
+    const draft: VpcrStudentDraft = {
+      schemaVersion: 1,
+      contentVersionId: 'v1',
+      comments: [
+        {
+          targetType: 'FILE',
+          filePath: 'src/Main.java',
+          side: 'OLD',
+          startLine: 1,
+          endLine: 1,
+          prPart: 'GENERAL',
+          branchRole: null,
+          severity: 'MAJOR',
+          body: 'Review the removed line.',
+          suggestedFix: '',
+        },
+      ],
+      decision: 'REQUEST_CHANGES',
+      summary: 'Please review the removal.',
+      activeFile: 'src/Main.java',
+      updatedAt: '2026-11-16T00:00:00.000Z',
+    };
+    component.pendingLocalDraft.set(draft);
+
+    call('restoreLocalDraft');
+
+    expect(component.comments()[0].side).toBe('OLD');
+    expect(component.comments()[0].body).toBe('Review the removed line.');
   });
 
   it('clears the attempt draft after a successful submission', () => {
