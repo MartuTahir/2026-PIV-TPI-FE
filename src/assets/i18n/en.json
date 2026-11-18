@@ -43496,6 +43496,58 @@
       "timeLimit": "Time per attempt",
       "ai": "AI use",
       "inheritAll": "Use challenge values"
+    },
+    "subtitle": "Added to “{{ section }}”. Fields marked * are required.",
+    "basics": {
+      "title": "What challenge will you create?",
+      "useExisting": "Use an existing one",
+      "required": "required",
+      "optional": "optional",
+      "titleLabel": "Title",
+      "titlePlaceholder": "E.g.: Queries with JOIN",
+      "titleRequired": "Give the challenge a title.",
+      "typeLabel": "Type",
+      "typeRequired": "Choose whether it is theoretical or practical.",
+      "theoreticalTitle": "Theoretical",
+      "theoreticalDescription": "Questions. Closed ones grade themselves; open ones are graded by you or the AI.",
+      "practicalTitle": "Practical",
+      "practicalDescription": "The student writes code. The tests you define grade it.",
+      "descriptionLabel": "Instructions",
+      "descriptionPlaceholder": "Write what the student has to do. You can use bold, lists and links.",
+      "iconLabel": "Icon",
+      "iconDefault": "{{ name }} · default",
+      "changeIcon": "Change icon",
+      "chosenTitle": "Chosen challenge",
+      "chosenRules": "The course uses its rules as they are.",
+      "change": "Change",
+      "createNew": "Create a new one"
+    },
+    "missing": {
+      "title": "The challenge title is missing.",
+      "type": "The challenge type is missing.",
+      "titleAndType": "The challenge title and type are missing.",
+      "existing": "Choose the challenge first."
+    },
+    "iconDrawer": {
+      "title": "Choose an icon",
+      "subtitle": "It is the image that identifies the challenge in the course.",
+      "current": "Chosen now",
+      "grid": "Icons",
+      "confirm": "Use this icon"
+    },
+    "existingDrawer": {
+      "title": "Use an existing challenge",
+      "subtitle": "Its rules are already set: the course uses them as they are.",
+      "searchLabel": "Search challenge",
+      "searchPlaceholder": "Search by name",
+      "filterLabel": "Filter by type",
+      "theoretical": "Theoretical",
+      "practical": "Practical",
+      "listLabel": "Existing challenges",
+      "meta": "{{ type }} · {{ difficulty }} · {{ xp }} XP",
+      "metaNoXp": "{{ type }} · {{ difficulty }}",
+      "empty": "You have no challenges to reuse yet.",
+      "confirm": "Use this challenge"
     }
   },
   "gitLocalClone": {

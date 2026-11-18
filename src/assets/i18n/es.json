@@ -43496,6 +43496,58 @@
       "timeLimit": "Tiempo por intento",
       "ai": "Uso de IA",
       "inheritAll": "Usar los valores del desafío"
+    },
+    "subtitle": "Se agrega a «{{ section }}». Los campos con * son obligatorios.",
+    "basics": {
+      "title": "¿Qué desafío vas a crear?",
+      "useExisting": "Usar uno existente",
+      "required": "obligatorio",
+      "optional": "opcional",
+      "titleLabel": "Título",
+      "titlePlaceholder": "Ej.: Consultas con JOIN",
+      "titleRequired": "Poné un título para el desafío.",
+      "typeLabel": "Tipo",
+      "typeRequired": "Elegí si es teórico o práctico.",
+      "theoreticalTitle": "Teórico",
+      "theoreticalDescription": "Preguntas. Las cerradas se corrigen solas; las abiertas las corregís vos o la IA.",
+      "practicalTitle": "Práctico",
+      "practicalDescription": "El alumno escribe código. Lo corrigen las pruebas que definas.",
+      "descriptionLabel": "Consigna",
+      "descriptionPlaceholder": "Escribí qué tiene que hacer el alumno. Podés usar negrita, listas y enlaces.",
+      "iconLabel": "Ícono",
+      "iconDefault": "{{ name }} · por defecto",
+      "changeIcon": "Cambiar ícono",
+      "chosenTitle": "Desafío elegido",
+      "chosenRules": "El curso usa sus reglas tal como están.",
+      "change": "Cambiar",
+      "createNew": "Crear uno nuevo"
+    },
+    "missing": {
+      "title": "Falta el título del desafío.",
+      "type": "Falta el tipo de desafío.",
+      "titleAndType": "Falta el título y el tipo de desafío.",
+      "existing": "Falta elegir el desafío."
+    },
+    "iconDrawer": {
+      "title": "Elegí un ícono",
+      "subtitle": "Es la imagen que identifica al desafío dentro del curso.",
+      "current": "Elegido ahora",
+      "grid": "Íconos",
+      "confirm": "Usar este ícono"
+    },
+    "existingDrawer": {
+      "title": "Usar un desafío existente",
+      "subtitle": "Sus reglas ya están definidas: el curso las usa tal como están.",
+      "searchLabel": "Buscar desafío",
+      "searchPlaceholder": "Buscá por nombre",
+      "filterLabel": "Filtrar por tipo",
+      "theoretical": "Teóricos",
+      "practical": "Prácticos",
+      "listLabel": "Desafíos existentes",
+      "meta": "{{ type }} · {{ difficulty }} · {{ xp }} XP",
+      "metaNoXp": "{{ type }} · {{ difficulty }}",
+      "empty": "Todavía no tenés desafíos para reutilizar.",
+      "confirm": "Usar este desafío"
     }
   },
   "gitLocalClone": {
