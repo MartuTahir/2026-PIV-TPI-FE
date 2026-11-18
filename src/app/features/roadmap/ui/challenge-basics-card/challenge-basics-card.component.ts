@@ -1,26 +1,24 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   booleanAttribute,
-  computed,
-  inject,
   input,
   model,
   output,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 
 import {
   GenericButton,
   GenericInput,
-  GenericOptionCards,
+  GenericListItem,
+  GenericRadioList,
   GenericSectionCard,
   GenericTextarea,
-  type GenericOptionCard,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { TPipe } from '../../../../core/i18n';
 import type { IconKey } from '../../data-access/roadmap/roadmap.models';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
 
@@ -39,7 +37,8 @@ let nextCardInstanceId = 0;
   imports: [
     GenericButton,
     GenericInput,
-    GenericOptionCards,
+    GenericListItem,
+    GenericRadioList,
     GenericSectionCard,
     GenericTextarea,
     TPipe,
@@ -50,11 +49,10 @@ let nextCardInstanceId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeBasicsCardComponent {
-  private readonly i18n = inject(I18nPort);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly uid = `challenge-basics-card-${++nextCardInstanceId}`;
 
   private readonly titleInput = viewChild<GenericInput>('titleInput');
+  private readonly typeItems = viewChildren(GenericListItem);
 
   readonly headingLevel = input<2 | 3 | 4 | 5 | 6>(3);
   readonly title = model('');
@@ -76,28 +74,10 @@ export class ChallengeBasicsCardComponent {
   protected readonly typeErrorId = `${this.uid}-type-error`;
   protected readonly iconLabelId = `${this.uid}-icon-label`;
 
-  protected readonly typeOptions = computed<GenericOptionCard[]>(() => {
-    this.i18n.lang();
-    return [
-      {
-        value: 'THEORETICAL',
-        title: this.i18n.t('challengeNodeCreate.basics.theoreticalTitle'),
-        description: this.i18n.t('challengeNodeCreate.basics.theoreticalDescription'),
-        icon: 'quiz',
-      },
-      {
-        value: 'PRACTICAL',
-        title: this.i18n.t('challengeNodeCreate.basics.practicalTitle'),
-        description: this.i18n.t('challengeNodeCreate.basics.practicalDescription'),
-        icon: 'edit',
-      },
-    ];
-  });
-
   /**
    * Moves focus to the first invalid required control after a failed step advance:
-   * the title input when `titleError()` is set, otherwise the first type option card
-   * when `typeError()` is set.
+   * the title input when `titleError()` is set, otherwise the selected type radio (or the first
+   * one when none is selected) when `typeError()` is set.
    */
   focusFirstInvalid(): void {
     if (this.titleError()) {
@@ -105,20 +85,14 @@ export class ChallengeBasicsCardComponent {
       return;
     }
     if (this.typeError()) {
-      this.host.nativeElement
-        .querySelector<HTMLElement>(
-          'generic-option-cards input[type="radio"], generic-option-cards [role="radio"]',
-        )
-        ?.focus();
+      const items = this.typeItems();
+      const target = items.find(item => item.selected()) ?? items[0];
+      target?.element.nativeElement.querySelector<HTMLElement>('[role="radio"], button')?.focus();
     }
   }
 
-  protected onTypeChange(value: string | undefined): void {
+  protected setType(next: Exclude<ChallengeBasicsType, ''>): void {
     if (this.disabled() || this.typeLocked()) return;
-    if (value === 'THEORETICAL' || value === 'PRACTICAL') {
-      this.type.set(value);
-    } else if (!value) {
-      this.type.set('');
-    }
+    this.type.set(next);
   }
 }

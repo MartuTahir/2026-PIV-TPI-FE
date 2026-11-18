@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   GenericButton,
   GenericInput,
-  GenericOptionCards,
+  GenericListItem,
   GenericSectionCard,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -134,8 +134,20 @@ describe('ChallengeBasicsCardComponent', () => {
     const titleInput = host.querySelector<HTMLInputElement>('generic-input input');
     expect(titleInput?.placeholder).toBe('Ej.: Consultas con JOIN');
 
-    // Type block
+    // Type block (radiogroup with two GenericListItem radio rows)
     expect(host.textContent).toContain('Tipo');
+    const radioGroup = host.querySelector<HTMLElement>('[role="radiogroup"]');
+    expect(radioGroup).not.toBeNull();
+    const listItems = fixture.debugElement.queryAll(By.directive(GenericListItem));
+    expect(listItems.length).toBe(2);
+    const radios = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('[role="radiogroup"] [role="radio"]'),
+    );
+    expect(radios.length).toBe(2);
+    expect(radios[0].getAttribute('aria-checked')).toBe('false');
+    expect(radios[1].getAttribute('aria-checked')).toBe('false');
+    expect(radios[0].getAttribute('tabindex')).toBe('0');
+    expect(radios[1].getAttribute('tabindex')).toBe('-1');
     expect(host.textContent).toContain('Teórico');
     expect(host.textContent).toContain(
       'Preguntas. Las cerradas se corrigen solas; las abiertas las corregís vos o la IA.',
@@ -150,6 +162,7 @@ describe('ChallengeBasicsCardComponent', () => {
     expect(descLabel?.textContent).toContain('Consigna');
     expect(descLabel?.textContent).toContain('opcional');
     const textarea = host.querySelector<HTMLTextAreaElement>('generic-textarea textarea');
+    expect(textarea?.rows).toBe(4);
     expect(textarea?.placeholder).toBe(
       'Escribí qué tiene que hacer el alumno. Podés usar negrita, listas y enlaces.',
     );
@@ -158,7 +171,10 @@ describe('ChallengeBasicsCardComponent', () => {
     expect(host.textContent).toContain('Ícono');
     expect(host.textContent).toContain('Espada · por defecto');
     expect(host.textContent).toContain('Cambiar ícono');
-    expect(host.querySelector('app-icon-3d')).not.toBeNull();
+    const iconCanvas = host.querySelector<HTMLCanvasElement>('app-icon-3d canvas');
+    expect(iconCanvas).not.toBeNull();
+    expect(iconCanvas?.style.width).toBe('56px');
+    expect(iconCanvas?.style.height).toBe('56px');
 
     hostComponent.isDefaultIcon.set(false);
     hostComponent.iconLabel.set('Estrella');
@@ -167,45 +183,65 @@ describe('ChallengeBasicsCardComponent', () => {
     expect(host.textContent).not.toContain('por defecto');
   });
 
-  it('supports two-way binding for title, type, and description', async () => {
+  it('supports two-way binding for title, type (click and arrow keys), and description', async () => {
     const { fixture, host, hostComponent } = await create();
+    document.body.appendChild(host);
+    try {
+      // Title two-way binding
+      const inputEl = host.querySelector<HTMLInputElement>('generic-input input')!;
+      inputEl.value = 'Consultas SQL';
+      inputEl.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(hostComponent.title()).toBe('Consultas SQL');
 
-    // Title two-way binding
-    const inputEl = host.querySelector<HTMLInputElement>('generic-input input')!;
-    inputEl.value = 'Consultas SQL';
-    inputEl.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    expect(hostComponent.title()).toBe('Consultas SQL');
+      hostComponent.title.set('Subconsultas');
+      fixture.detectChanges();
+      expect(inputEl.value).toBe('Subconsultas');
 
-    hostComponent.title.set('Subconsultas');
-    fixture.detectChanges();
-    expect(inputEl.value).toBe('Subconsultas');
+      // Type two-way binding via click and keyboard arrow keys
+      const radios = Array.from(
+        host.querySelectorAll<HTMLButtonElement>('[role="radiogroup"] [role="radio"]'),
+      );
+      expect(radios.length).toBe(2);
 
-    // Type two-way binding
-    const practicalRadio = host.querySelector<HTMLInputElement>(
-      'generic-option-cards input[value="PRACTICAL"]',
-    )!;
-    practicalRadio.click();
-    fixture.detectChanges();
-    expect(hostComponent.type()).toBe('PRACTICAL');
+      radios[1].click();
+      fixture.detectChanges();
+      expect(hostComponent.type()).toBe('PRACTICAL');
+      expect(radios[0].getAttribute('aria-checked')).toBe('false');
+      expect(radios[1].getAttribute('aria-checked')).toBe('true');
+      expect(radios[0].getAttribute('tabindex')).toBe('-1');
+      expect(radios[1].getAttribute('tabindex')).toBe('0');
 
-    hostComponent.type.set('THEORETICAL');
-    fixture.detectChanges();
-    const theoreticalRadio = host.querySelector<HTMLInputElement>(
-      'generic-option-cards input[value="THEORETICAL"]',
-    )!;
-    expect(theoreticalRadio.checked).toBe(true);
+      radios[1].focus();
+      radios[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      fixture.detectChanges();
+      expect(hostComponent.type()).toBe('THEORETICAL');
+      expect(document.activeElement).toBe(radios[0]);
+      expect(radios[0].getAttribute('aria-checked')).toBe('true');
 
-    // Description two-way binding
-    const textareaEl = host.querySelector<HTMLTextAreaElement>('generic-textarea textarea')!;
-    textareaEl.value = '<p>Escribí una consulta.</p>';
-    textareaEl.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    expect(hostComponent.description()).toBe('<p>Escribí una consulta.</p>');
+      radios[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      fixture.detectChanges();
+      expect(hostComponent.type()).toBe('PRACTICAL');
+      expect(document.activeElement).toBe(radios[1]);
 
-    hostComponent.description.set('<p>Nueva consigna</p>');
-    fixture.detectChanges();
-    expect(textareaEl.value).toBe('<p>Nueva consigna</p>');
+      hostComponent.type.set('THEORETICAL');
+      fixture.detectChanges();
+      expect(radios[0].getAttribute('aria-checked')).toBe('true');
+      expect(radios[1].getAttribute('aria-checked')).toBe('false');
+
+      // Description two-way binding
+      const textareaEl = host.querySelector<HTMLTextAreaElement>('generic-textarea textarea')!;
+      textareaEl.value = '<p>Escribí una consulta.</p>';
+      textareaEl.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(hostComponent.description()).toBe('<p>Escribí una consulta.</p>');
+
+      hostComponent.description.set('<p>Nueva consigna</p>');
+      fixture.detectChanges();
+      expect(textareaEl.value).toBe('<p>Nueva consigna</p>');
+    } finally {
+      host.remove();
+    }
   });
 
   it('renders error messages with role and aria-describedby wiring', async () => {
@@ -225,11 +261,14 @@ describe('ChallengeBasicsCardComponent', () => {
     expect(titleErrorEl?.textContent?.trim()).toBe('Poné un título para el desafío.');
     expect(titleErrorEl?.closest('[aria-live="polite"]')).not.toBeNull();
 
-    // Type error wired via role="alert" and group aria-describedby
+    // Type error wired via role="alert" and radiogroup aria-describedby
     const typeErrorEl = host.querySelector<HTMLElement>('[role="alert"]');
     expect(typeErrorEl?.textContent?.trim()).toBe('Elegí si es teórico o práctico.');
-    const typeGroup = typeErrorEl?.closest('[role="group"]');
+    const typeGroup = host.querySelector<HTMLElement>('[role="radiogroup"]');
     expect(typeGroup?.getAttribute('aria-describedby')).toBe(typeErrorEl?.id);
+    const typeLabelId = typeGroup?.getAttribute('aria-labelledby') ?? '';
+    expect(typeLabelId).not.toBe('');
+    expect(host.querySelector(`#${typeLabelId}`)?.textContent).toContain('Tipo');
 
     // Description error wired to textarea via aria-describedby and aria-invalid
     const textareaEl = host.querySelector<HTMLTextAreaElement>('generic-textarea textarea')!;
@@ -261,18 +300,21 @@ describe('ChallengeBasicsCardComponent', () => {
       typeLocked: true,
     });
 
-    const optionCards = fixture.debugElement.query(By.directive(GenericOptionCards))
-      .componentInstance as GenericOptionCards;
-    expect(optionCards.disabled()).toBe(true);
+    const radioGroup = host.querySelector<HTMLElement>('[role="radiogroup"]')!;
+    expect(radioGroup.hasAttribute('inert')).toBe(true);
+    expect(radioGroup.getAttribute('aria-disabled')).toBe('true');
 
     const radios = Array.from(
-      host.querySelectorAll<HTMLInputElement>('generic-option-cards input[type="radio"]'),
+      host.querySelectorAll<HTMLButtonElement>('[role="radiogroup"] [role="radio"]'),
     );
     expect(radios.length).toBe(2);
-    expect(radios.every(radio => radio.getAttribute('aria-disabled') === 'true')).toBe(true);
 
-    // Clicking locked option does not change type
+    // Clicking or pressing arrow keys on a locked radiogroup does not change type
     radios[1].click();
+    fixture.detectChanges();
+    expect(hostComponent.type()).toBe('THEORETICAL');
+
+    radios[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     fixture.detectChanges();
     expect(hostComponent.type()).toBe('THEORETICAL');
 
@@ -293,18 +335,23 @@ describe('ChallengeBasicsCardComponent', () => {
     expect((buttons[0].componentInstance as GenericButton).disabled()).toBe(true);
     expect((buttons[1].componentInstance as GenericButton).disabled()).toBe(true);
     expect(inputInstance.disabled()).toBe(true);
-    expect(optionCards.disabled()).toBe(true);
+    expect(radioGroup.hasAttribute('inert')).toBe(true);
+    expect(radioGroup.getAttribute('aria-disabled')).toBe('true');
     expect(textareaInstance.disabled()).toBe(true);
+
+    radios[1].click();
+    fixture.detectChanges();
+    expect(hostComponent.type()).toBe('THEORETICAL');
   });
 
-  it('focusFirstInvalid focuses title input when titleError is set, else first option card when typeError is set', async () => {
+  it('focusFirstInvalid focuses title input, else selected type radio (or first when unselected)', async () => {
     const { fixture, host, hostComponent, card } = await create();
     document.body.appendChild(host);
     try {
       const titleInputEl = host.querySelector<HTMLInputElement>('generic-input input')!;
-      const firstTypeRadioEl = host.querySelector<HTMLInputElement>(
-        'generic-option-cards input[type="radio"]',
-      )!;
+      const radios = Array.from(
+        host.querySelectorAll<HTMLButtonElement>('[role="radiogroup"] [role="radio"]'),
+      );
 
       // Both errors present -> title takes priority
       hostComponent.titleError.set('Poné un título para el desafío.');
@@ -314,22 +361,31 @@ describe('ChallengeBasicsCardComponent', () => {
       card.focusFirstInvalid();
       expect(document.activeElement).toBe(titleInputEl);
 
-      // Only type error -> focuses first option card radio
+      // Only type error with nothing selected -> focuses first type radio
       hostComponent.titleError.set('');
       fixture.detectChanges();
 
       card.focusFirstInvalid();
-      expect(document.activeElement).toBe(firstTypeRadioEl);
+      expect(document.activeElement).toBe(radios[0]);
+
+      // Only type error with PRACTICAL selected -> focuses the selected radio
+      hostComponent.type.set('PRACTICAL');
+      fixture.detectChanges();
+
+      card.focusFirstInvalid();
+      expect(document.activeElement).toBe(radios[1]);
 
       // No errors -> does not move focus away
       const spyTitle = vi.spyOn(titleInputEl, 'focus');
-      const spyRadio = vi.spyOn(firstTypeRadioEl, 'focus');
+      const spyFirstRadio = vi.spyOn(radios[0], 'focus');
+      const spySecondRadio = vi.spyOn(radios[1], 'focus');
       hostComponent.typeError.set('');
       fixture.detectChanges();
 
       card.focusFirstInvalid();
       expect(spyTitle).not.toHaveBeenCalled();
-      expect(spyRadio).not.toHaveBeenCalled();
+      expect(spyFirstRadio).not.toHaveBeenCalled();
+      expect(spySecondRadio).not.toHaveBeenCalled();
     } finally {
       host.remove();
     }

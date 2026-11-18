@@ -4668,7 +4668,7 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
 
       expect(hint?.textContent?.trim()).toBe('Falta el tipo de desafío.');
       expect(document.activeElement).toBe(
-        host().querySelector('app-challenge-basics-card generic-option-cards input[type="radio"]'),
+        host().querySelector('app-challenge-basics-card generic-list-item [role="radio"]'),
       );
 
       // Selecting a type without title shows missing.title.

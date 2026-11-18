@@ -287,8 +287,8 @@ app-challenge-node-create-page {
     display: grid;
     place-items: center;
     flex: none;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 4.5rem;
+    height: 4.5rem;
     border: var(--border-width, 1px) solid var(--tpi-border);
     border-radius: var(--radius-control);
     background: var(--tpi-bg);

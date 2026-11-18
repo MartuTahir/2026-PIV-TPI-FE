@@ -10,6 +10,13 @@
   margin-top: var(--space-4);
 }
 
+.top-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-6);
+  align-items: start;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -44,19 +51,29 @@
   color: var(--tpi-danger);
 }
 
+.type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+/* --control-disabled-opacity is scoped to .tpi-control in kit.css, so 0.45 matches the kit fallback. */
+.type-grid[inert] {
+  opacity: var(--control-disabled-opacity, 0.45);
+}
+
+.type-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
 .icon-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.icon-preview {
-  display: flex;
-  align-items: center;
-  flex: 1 1 auto;
   gap: var(--space-3);
   min-width: 0;
 }
@@ -65,11 +82,19 @@
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 4.5rem;
+  height: 4.5rem;
   border: var(--border-width) solid var(--tpi-border);
   border-radius: var(--radius-control);
   background: var(--tpi-bg);
+}
+
+.icon-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .icon-name {
@@ -77,4 +102,15 @@
   font-size: var(--fs-ui);
   color: var(--tpi-text);
   overflow-wrap: anywhere;
+}
+
+@media (width < 640px) {
+  .top-row,
+  .type-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .top-row {
+    gap: var(--space-4);
+  }
 }
