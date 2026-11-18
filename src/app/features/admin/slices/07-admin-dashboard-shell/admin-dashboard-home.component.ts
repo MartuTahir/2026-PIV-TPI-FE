@@ -32,7 +32,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { AppDateTimePipe, formatRelativeTime } from '../../../../core/format';
+import { AppDateTimePipe, formatPlatformNumber, formatRelativeTime } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import {
@@ -395,8 +395,13 @@ export class AdminDashboardHomeComponent {
    * figure the backend does not report (`null`) is left out instead of drawn as zero; with none of
    * them the tile says there is no preview, like the other tiles.
    */
-  private readonly dashboardAccountingPreview = this.previewOf<AccountingMetricsData>(
-    (service, courseId) => service.getAccountingMetrics(undefined, undefined, courseId),
+  private readonly dashboardAccountingPreview = this.previewOf<AccountingMetricsData | null>(
+    // Without an accounting source the service emits nothing, which would leave the preview
+    // loading forever: it answers "no figures" instead, and no request goes out.
+    (service, courseId) =>
+      service.hasAccountingSource
+        ? service.getAccountingMetrics(undefined, undefined, courseId)
+        : of(null),
   );
   readonly dashboardAccountingPreviewState = computed(
     () => this.dashboardAccountingPreview().status,
@@ -404,19 +409,35 @@ export class AdminDashboardHomeComponent {
   readonly dashboardAccountingPoints = computed<GenericChartPoint[]>(() => {
     this.i18n.lang();
     const preview = this.dashboardAccountingPreview();
-    if (preview.status !== 'ready') {
+    if (preview.status !== 'ready' || preview.value === null) {
       return [];
     }
-    const figures: readonly [string, number | null][] = [
+    const figures: readonly [string, number | null | undefined][] = [
       ['coinsEarned', preview.value.coinsEarned],
       ['coinsSpent', preview.value.coinsSpent],
       ['coinsReserved', preview.value.coinsReserved],
     ];
+    // Only real numbers are drawn: a figure the backend leaves out (`null`, or missing from the
+    // payload) would reach the chart as `NaN`.
     return figures.flatMap(([key, value]) =>
-      value === null
-        ? []
-        : [{ label: this.i18n.t(`admin.backoffice.home.dashboards.economy.${key}`), value }],
+      typeof value === 'number' && Number.isFinite(value)
+        ? [{ label: this.i18n.t(`admin.backoffice.home.dashboards.economy.${key}`), value }]
+        : [],
     );
+  });
+  /** The same figures in words, for screen readers: the chart itself is hidden from them. */
+  readonly dashboardAccountingSummary = computed(() =>
+    this.dashboardAccountingPoints()
+      .map(
+        point =>
+          `${point.label}: ${formatPlatformNumber(point.value, '1.0-0', this.i18n.locale())}`,
+      )
+      .join('. '),
+  );
+  /** The economy tab opens on the course the preview shows, like the courses tile. */
+  readonly dashboardAccountingQueryParams = computed(() => {
+    const courseId = this.selectedCourse();
+    return courseId ? { tab: 'accounting', courseId } : { tab: 'accounting' };
   });
 
   private translatePreviewStatus(kind: 'userStatuses' | 'courseStatuses', status: string): string {

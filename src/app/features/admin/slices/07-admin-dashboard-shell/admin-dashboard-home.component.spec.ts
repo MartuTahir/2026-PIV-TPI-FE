@@ -8,7 +8,7 @@ import { Component, signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router, provideRouter } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 
 import { vi } from 'vitest';
 
@@ -22,6 +22,7 @@ import type { StudentActivitySummary } from '../../data-access/reports.models';
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import { AdminDashboardsService } from '../15-admin-dashboards/data-access/admin-dashboards.service';
 import type {
+  AccountingMetricsData,
   CourseMetricsData,
   UserMetricsData,
 } from '../15-admin-dashboards/data-access/admin-dashboards.models';
@@ -556,6 +557,53 @@ describe('AdminDashboardHomeComponent', () => {
       ]);
       const tile = host().querySelector('[aria-labelledby="dashboard-accounting-title"]');
       expect(tile?.querySelector('generic-chart')).not.toBeNull();
+      // The chart is hidden from screen readers, so the link describes the same figures in words
+      const summary = host().querySelector('#dashboard-accounting-summary');
+      expect(tile?.getAttribute('aria-describedby')).toBe('dashboard-accounting-summary');
+      expect(summary?.textContent?.trim()).toBe('Emitidas: 900. Consumidas: 300');
+    });
+
+    it('leaves out a figure missing from the payload instead of drawing NaN', async () => {
+      // GIVEN: a payload without the reserved coins at all (not even `null`)
+      const { coinsReserved: _omitted, ...withoutReserved } = ACCOUNTING_CONTRACT_FIELDS;
+      create('all', {
+        getAccountingMetrics: () =>
+          of({
+            totalCoins: 1200,
+            totalLives: 9,
+            courseBalances: [],
+            ...withoutReserved,
+            coinsEarned: 900,
+            coinsSpent: 300,
+          } as unknown as AccountingMetricsData),
+      });
+      await settle();
+
+      expect(
+        fixture.componentInstance.dashboardAccountingPoints().map(point => point.label),
+      ).toEqual(['Emitidas', 'Consumidas']);
+    });
+
+    it('shows the economy preview loading, busy, while its metrics are read', async () => {
+      create('all', { getAccountingMetrics: () => NEVER });
+      await settle();
+
+      expect(fixture.componentInstance.dashboardAccountingPreviewState()).toBe('loading');
+      const preview = host()
+        .querySelector('[aria-labelledby="dashboard-accounting-title"]')
+        ?.querySelector('.dashboard-preview');
+      expect(preview?.getAttribute('aria-busy')).toBe('true');
+      expect(preview?.querySelector('generic-chart')).toBeNull();
+    });
+
+    it('never asks for the accounting metrics, nor stays loading, without an accounting source', async () => {
+      const read = vi.fn(() => NEVER);
+      create('all', { hasAccountingSource: false, getAccountingMetrics: read });
+      await settle();
+
+      expect(read).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.dashboardAccountingPreviewState()).toBe('ready');
+      expect(fixture.componentInstance.dashboardAccountingPoints()).toEqual([]);
     });
 
     it('says there is no economy preview when the backend reports none of its figures', async () => {
@@ -2292,6 +2340,18 @@ describe('AdminDashboardHomeComponent', () => {
       const accountingShortcut =
         host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[2];
       expect(userShortcut?.getAttribute('href')).toBe('/admin/dashboards?tab=users');
+      // The economy tile reads the course too, so its tab opens on that course (#2837)
+      expect(accountingShortcut?.getAttribute('href')).toBe(
+        '/admin/dashboards?tab=accounting&courseId=C-1',
+      );
+
+      // Back to the whole platform: the economy tab opens consolidated again
+      fixture.componentInstance.selectCourse('');
+      fixture.detectChanges();
+      await settle();
+      expect(fixture.componentInstance.dashboardAccountingQueryParams()).toEqual({
+        tab: 'accounting',
+      });
       expect(accountingShortcut?.getAttribute('href')).toBe('/admin/dashboards?tab=accounting');
     });
 
@@ -2453,7 +2513,7 @@ describe('AdminDashboardHomeComponent', () => {
         expect(shortcuts.map(link => link.getAttribute('href'))).toEqual([
           '/o/tup/admin/dashboards?tab=users',
           '/o/tup/admin/dashboards?tab=courses&courseId=C-1',
-          '/o/tup/admin/dashboards?tab=accounting',
+          '/o/tup/admin/dashboards?tab=accounting&courseId=C-1',
         ]);
       } finally {
         url.mockRestore();

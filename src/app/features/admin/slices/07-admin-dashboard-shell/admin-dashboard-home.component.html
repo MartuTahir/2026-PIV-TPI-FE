@@ -290,8 +290,11 @@
                     <a
                       class="dashboard-shortcut"
                       aria-labelledby="dashboard-accounting-title"
+                      [attr.aria-describedby]="
+                        dashboardAccountingSummary() ? 'dashboard-accounting-summary' : null
+                      "
                       [routerLink]="scopePath('/admin/dashboards')"
-                      [queryParams]="{ tab: 'accounting' }"
+                      [queryParams]="dashboardAccountingQueryParams()"
                     >
                       <generic-card class="dashboard-tile" padding="sm">
                         <div class="dashboard-tile-content">
@@ -315,6 +318,9 @@
                                 *ngTemplateOutlet="loadingBlock; context: { lines: 2 }"
                               />
                             } @else if (dashboardAccountingPoints().length > 0) {
+                              <span id="dashboard-accounting-summary" class="tpi-sr-only">
+                                {{ dashboardAccountingSummary() }}
+                              </span>
                               <generic-chart
                                 type="bar"
                                 [data]="dashboardAccountingPoints()"
