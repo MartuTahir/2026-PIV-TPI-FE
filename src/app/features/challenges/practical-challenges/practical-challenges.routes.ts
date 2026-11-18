@@ -21,7 +21,9 @@ import { AttemptPreparingPageComponent } from './pages/attempt-preparing-page/at
  * (`AttemptWorkspacePageComponent`) is deprecated and no longer routed. The
  * Sokoban "code gates" minigame (`sokoban/:challengeId`) is played by the student
  * on its own lazy loaded screen. The professor authoring routes are lazy loaded,
- * so the authoring pages never add weight to opening an attempt. The retest of the submitted attempts after a
+ * so the authoring pages never add weight to opening an attempt. VPCR challenges
+ * author their review content on `setup/:challengeId`, where the workbench is
+ * embedded. The retest of the submitted attempts after a
  * challenge edit (`retest/:challengeId`) is a professor page of its own, also lazy loaded.
  *
  * New attempts first open `attempts/pending` and replace that URL when the identity arrives.

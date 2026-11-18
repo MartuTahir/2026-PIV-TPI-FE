@@ -42,7 +42,7 @@ export function challengeAuthoringDestination(
   }
   if (input.practicalType === String(ChallengeType.VirtualPeerCodeReview)) {
     return {
-      commands: ['/challenges', 'practical', 'review-authoring', challenge.id],
+      commands: ['/challenges', 'practical', 'setup', challenge.id],
       queryParams: {
         ...input.context,
         ...(input.destinationCohortId ? { courseCohortId: input.destinationCohortId } : {}),
