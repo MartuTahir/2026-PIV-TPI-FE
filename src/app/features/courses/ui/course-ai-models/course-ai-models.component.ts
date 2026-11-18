@@ -204,13 +204,19 @@ export class CourseAiModelsComponent {
     }
   }
 
-  /** The optional functions only show when the course has an assignment for them, as for ADMIN. */
+  /**
+   * The optional functions only show when the course has an assignment for them, as for ADMIN,
+   * or when the administration scheduled a change for them: the card is the only place that says it.
+   */
   private shown(fn: LlmFunction): boolean {
     // The practical grader is always offered: a professor can bring a key with no assignment.
     if (fn === 'PRACTICAL_GRADER' || !OPTIONAL_FUNCTIONS.includes(fn)) {
       return true;
     }
-    return this.assignments().some(item => item.function === fn);
+    return (
+      this.assignments().some(item => item.function === fn) ||
+      this.statuses().some(item => item.function === fn && !!item.change)
+    );
   }
 
   private withStatus(fn: LlmFunction, state: CourseFunctionState): CourseFunctionState {
