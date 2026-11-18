@@ -29,6 +29,29 @@ export interface PracticalEnvironmentInstallCommands {
 }
 
 /**
+ * One-line commands that open the desktop app WITHOUT a pairing code, for a student who already
+ * has the image. Present only when the deployment serves them; an older backend omits the field.
+ */
+export interface PracticalEnvironmentOpenCommands {
+  readonly windows: string;
+  readonly linux: string;
+}
+
+/** One toolchain of the platform: ready (with its pinned image) or not configured yet. */
+export interface PracticalEnvironmentToolchain {
+  readonly status: 'ready' | 'not-configured';
+  readonly imageRef?: string | null;
+  readonly missingProperty?: string | null;
+}
+
+/** Readiness of the three toolchains the platform runs. */
+export interface PracticalEnvironmentToolchains {
+  readonly java: PracticalEnvironmentToolchain;
+  readonly node: PracticalEnvironmentToolchain;
+  readonly csharp: PracticalEnvironmentToolchain;
+}
+
+/**
  * Practical environment of the platform: the desktop app (IDE) a student runs in Docker to solve
  * practical challenges. It is ONE image for every practical challenge, whatever its type or
  * language: the backend answers the global `app.assessment.desktop.image-ref`, the same value the
@@ -44,6 +67,10 @@ export interface PracticalEnvironment {
   readonly requirements?: PracticalEnvironmentRequirements | null;
   /** Install commands of Windows and Linux, `null` until the deployment configures their base URL. */
   readonly installCommands?: PracticalEnvironmentInstallCommands | null;
+  /** Commands that open the app without a pairing code. Absent on a backend that predates them. */
+  readonly openCommands?: PracticalEnvironmentOpenCommands | null;
+  /** Readiness of the Java, Node and C# toolchains. Absent on a backend that predates it. */
+  readonly toolchains?: PracticalEnvironmentToolchains | null;
 }
 
 /**

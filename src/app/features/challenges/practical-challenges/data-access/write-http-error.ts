@@ -12,6 +12,8 @@ export interface WriteHttpErrorDetails {
   readonly title: string | undefined;
   readonly detail: string | undefined;
   readonly retryAfter: string | undefined;
+  /** Component the problem names, when the backend sends one (`component` or `details.component`). */
+  readonly component?: string;
 }
 
 /**
@@ -23,6 +25,7 @@ export class WriteHttpError extends Error {
   readonly title: string | undefined;
   readonly detail: string | undefined;
   readonly retryAfter: string | undefined;
+  readonly component: string | undefined;
 
   constructor(
     readonly status: number,
@@ -41,6 +44,7 @@ export class WriteHttpError extends Error {
     this.title = details.title;
     this.detail = details.detail;
     this.retryAfter = details.retryAfter;
+    this.component = details.component;
   }
 }
 
@@ -85,6 +89,7 @@ export function writeHttpFailure(
         detail: problem.detail,
         retryAfter:
           problem.retryAfterSeconds !== undefined ? String(problem.retryAfterSeconds) : undefined,
+        component: problemComponent(problem as unknown as Record<string, unknown>),
       },
     };
   }
@@ -102,11 +107,20 @@ export function writeHttpFailure(
         title: stringProperty(record, 'title'),
         detail: textDetail ?? stringProperty(record, 'detail'),
         retryAfter: error.headers?.get('Retry-After') ?? undefined,
+        component: record ? problemComponent(record) : undefined,
       },
     };
   }
 
   return undefined;
+}
+
+/** Component id a problem names: a top-level `component`, or `details.component` when `details` is an object. */
+function problemComponent(record: Record<string, unknown>): string | undefined {
+  const own = stringProperty(record, 'component');
+  if (own) return own;
+  const nested = record['details'];
+  return isRecord(nested) ? stringProperty(nested, 'component') : undefined;
 }
 
 /**
@@ -207,11 +221,15 @@ function writeFailureKind(status: number): WriteFailureKind {
 /**
  * Seconds to wait from a `Retry-After` value; an HTTP date or anything else yields `undefined`.
  * @param value raw `Retry-After` value
+ * @param max longest wait honored, in seconds; a longer one yields `undefined`
  * @returns whole seconds, or undefined when the value is not a positive number of seconds
  */
-function retryAfterSeconds(value: string | undefined): number | undefined {
+export function retryAfterSeconds(
+  value: string | undefined,
+  max = Number.POSITIVE_INFINITY,
+): number | undefined {
   const seconds = value && /^\d+$/.test(value.trim()) ? Number(value.trim()) : NaN;
-  return seconds > 0 ? seconds : undefined;
+  return seconds > 0 && seconds <= max ? seconds : undefined;
 }
 
 /** Stable backend codes and their legacy problem slugs share the same recovery copy. */
@@ -272,6 +290,9 @@ const COMPOSITION_FAILURES: Readonly<Record<string, string>> = {
   COMPOSITION_VERSION_REQUIRED: 'versionRequired',
   EXECUTION_FUNCTION_REQUIRED: 'functionRequired',
   EXECUTION_FUNCTION_NOT_APPLICABLE: 'functionNotApplicable',
+  STACK_UNAVAILABLE: 'stackUnavailable',
+  FRONTEND_KIND_NOT_SUPPORTED: 'frontendNotSupported',
+  FRONTEND_KIND_UNAVAILABLE: 'frontendUnavailable',
 };
 
 /**

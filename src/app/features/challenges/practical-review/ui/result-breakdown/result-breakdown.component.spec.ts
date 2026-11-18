@@ -33,6 +33,8 @@ const row = (patch: Partial<BreakdownRow>): BreakdownRow => ({
   timedOutCount: null,
   summaries: [],
   feedback: null,
+  scoringGuidance: null,
+  feedbackLanguage: null,
   findings: [],
   styleChecks: null,
   ...patch,
@@ -113,6 +115,26 @@ describe('ResultBreakdownComponent', () => {
     expect(host.textContent).toContain('Bajo el mínimo');
   });
 
+  it('previews a criterion score and estimated XP without changing the source', () => {
+    fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
+    fixture.componentRef.setInput('teacherPreview', true);
+    fixture.componentRef.setInput('experienceRows', [
+      { rowId: 'dimension-CORRECTNESS', xpAwarded: 40 },
+    ]);
+    fixture.detectChanges();
+    const view = component.views()[0];
+    component.editCriterion(view);
+    component.changePreview({ contribution: '10', feedback: 'Preview only' });
+    expect(component.previewNumbers(view)).toEqual({ score: '20', xp: '16' });
+    expect(component.breakdown().rows[0].contribution).toBe(25);
+    component.savePreview(view);
+    expect(component.editing()).toBeNull();
+    component.editCriterion(view);
+    expect(component.editing()?.feedback).toBe('Preview only');
+    component.changePreview({ contribution: '51' });
+    expect(component.previewNumbers(view)).toBeNull();
+  });
+
   it('names grading-plan rows without a label through the criterion dictionary', () => {
     const plan = (id: string): BreakdownRow =>
       row({ id, dimension: null, label: id, state: 'graded', weight: 10, score: 80 });
@@ -126,6 +148,86 @@ describe('ResultBreakdownComponent', () => {
       'Correctitud',
       'Deteccion de la palabra bombazo',
     ]);
+  });
+
+  it('tells clean code from a dimension that was not measured and shows the analysis metrics', () => {
+    const staticRow = (patch: Partial<BreakdownRow>): BreakdownRow =>
+      row({
+        measuredBy: 'STATIC',
+        minimum: null,
+        belowMinimum: false,
+        testsPassed: null,
+        testsTotal: null,
+        failedCases: [],
+        ...patch,
+      });
+    fixture.componentRef.setInput('breakdown', {
+      ...breakdown,
+      rows: [
+        staticRow({
+          id: 'COMPLEXITY',
+          dimension: 'COMPLEXITY',
+          cyclomaticComplexity: 6,
+          maxNestingDepth: 2,
+          issueCount: 0,
+        }),
+        staticRow({ id: 'STYLE', dimension: 'STYLE', issueCount: 0 }),
+        staticRow({ id: 'PERFORMANCE', dimension: 'PERFORMANCE', issueCount: null }),
+      ],
+    });
+    fixture.detectChanges();
+    const [complexity, style, notMeasured] = component.views();
+    expect(complexity.lines.map(line => line.text)).toEqual([
+      'Complejidad ciclomática (promedio por función): 6 · Anidamiento máximo: 2.',
+      'Sin hallazgos de complejidad.',
+    ]);
+    expect(style.lines.map(line => line.text)).toEqual([
+      'Sin problemas en los controles de estilo.',
+    ]);
+    expect(notMeasured.lines).toEqual([]);
+  });
+
+  it('explains a visible row without a usable score with the reason of the back', () => {
+    // A not applicable row or one with weight 0 is not drawn at all, so the reason is for the rows that are:
+    // a dimension that is completed but could not be scored, as when the code could not be parsed.
+    fixture.componentRef.setInput('breakdown', {
+      ...breakdown,
+      rows: [
+        row({
+          id: 'COMPLEXITY',
+          dimension: 'COMPLEXITY',
+          state: 'graded',
+          score: null,
+          reason: 'PARSE_FAILURE',
+          testsPassed: null,
+          testsTotal: null,
+          failedCases: [],
+        }),
+        row({ id: 'STYLE', dimension: 'STYLE', reason: null }),
+      ],
+    });
+    fixture.detectChanges();
+    const [explained, plain] = component.views();
+    expect(explained.reasonText).toBe(
+      'No pudimos leer todo el código entregado para analizarlo, por eso esta evaluación puede ser parcial o no tener puntaje.',
+    );
+    expect(explained.lines).toEqual([]);
+    expect(plain.reasonText).toBeNull();
+  });
+
+  it('uses the description of the back for "what is evaluated" and the dictionary as the fallback', () => {
+    fixture.componentRef.setInput('breakdown', {
+      ...breakdown,
+      rows: [
+        row({ id: 'STYLE', dimension: 'STYLE', description: 'Se revisan nombres y literales.' }),
+        row({ id: 'COMPLEXITY', dimension: 'COMPLEXITY', description: null }),
+      ],
+    });
+    fixture.detectChanges();
+    const [fromBack, fallback] = component.views();
+    expect(fromBack.description).toBe('Se revisan nombres y literales.');
+    expect(fallback.description).not.toBeNull();
+    expect(fallback.description).not.toBe('Se revisan nombres y literales.');
   });
 
   it('labels missing numbers as unavailable and never styles them as zero', () => {
@@ -201,10 +303,10 @@ describe('ResultBreakdownComponent', () => {
     expect(text).toContain('50 × 50 % = 25 puntos');
     expect(text).toContain('60 / 100 para que sumen las demás evaluaciones');
     expect(text).toContain('Ejecutando tu código con casos de prueba');
-    const criterionFact = component.views()[0].facts.find(fact => fact.label === 'Criterio');
-    expect(criterionFact).toBeDefined();
-    expect(criterionFact?.wide).toBe(true);
-    expect(criterionFact?.value).toBeTruthy();
+    // The criterion description lives in "Qué se evalúa", not as a repeated fact.
+    expect(component.views()[0].facts.find(fact => fact.label === 'Criterio')).toBeUndefined();
+    expect(text).toContain('Qué se evalúa');
+    expect(component.views()[0].description).toBeTruthy();
   });
 
   it('explains a row the correctness minimum leaves out, and keeps long evidence one click away', () => {
@@ -523,7 +625,7 @@ describe('ResultBreakdownComponent', () => {
     );
   });
 
-  it('scrolls only for an explicit row navigation request and focuses its toggle', () => {
+  it('scrolls to and focuses the table for an explicit criterion navigation', () => {
     const originalScroll = HTMLElement.prototype.scrollIntoView;
     const scrollCalls: unknown[] = [];
     HTMLElement.prototype.scrollIntoView = function (
@@ -553,12 +655,102 @@ describe('ResultBreakdownComponent', () => {
 
       expect(scrollCalls.length).toBe(1);
       expect((scrollCalls[0] as ScrollIntoViewOptions).block).toBe('start');
-      const toggle = host.querySelector<HTMLButtonElement>(
-        'tr[data-row-id="c2"] button.row-toggle',
-      );
-      expect(document.activeElement).toBe(toggle);
+      expect(document.activeElement).toBe(host.querySelector('table'));
     } finally {
       HTMLElement.prototype.scrollIntoView = originalScroll;
     }
+  });
+
+  it('shows Qué se evalúa and Cómo sumar más puntaje for automatic and LLM criteria and hides missing ones', () => {
+    fixture.componentRef.setInput('breakdown', {
+      kind: 'criteria',
+      total: 80,
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      minimumsMet: true,
+      rows: [
+        row({
+          id: 'auto_tests',
+          dimension: null,
+          label: 'Casos de prueba',
+          grader: 'automatic',
+          description: 'Verifica la salida para entradas límite.',
+          scoringGuidance: 'Agregá manejo de listas vacías.',
+          feedback: null,
+          feedbackLanguage: null,
+        }),
+        row({
+          id: 'llm_quality',
+          dimension: null,
+          label: 'Claridad del código',
+          grader: 'ai',
+          description: 'Nombres expresivos y funciones cortas.',
+          scoringGuidance: 'Extraé el ciclo interno a un helper.',
+          feedback: 'Good naming overall.',
+          feedbackLanguage: 'en',
+        }),
+        row({
+          id: 'legacy_row',
+          dimension: null,
+          label: 'Legado',
+          grader: 'ai',
+          description: null,
+          scoringGuidance: null,
+          feedback: 'Comentario legado.',
+          feedbackLanguage: null,
+        }),
+      ],
+    });
+    fixture.componentRef.setInput('selectionControlled', true);
+
+    fixture.componentRef.setInput('selectedRowId', 'auto_tests');
+    fixture.detectChanges();
+    let detailText = host.querySelector('.detail-row')?.textContent ?? '';
+    expect(detailText).toContain('Qué se evalúa');
+    expect(detailText).toContain('Verifica la salida para entradas límite.');
+    expect(detailText).toContain('Cómo sumar más puntaje');
+    expect(detailText).toContain('Agregá manejo de listas vacías.');
+    expect(detailText).not.toContain('Explicación en');
+
+    fixture.componentRef.setInput('selectedRowId', 'llm_quality');
+    fixture.detectChanges();
+    detailText = host.querySelector('.detail-row')?.textContent ?? '';
+    expect(detailText).toContain('Qué se evalúa');
+    expect(detailText).toContain('Nombres expresivos y funciones cortas.');
+    expect(detailText).toContain('Cómo sumar más puntaje');
+    expect(detailText).toContain('Extraé el ciclo interno a un helper.');
+    expect(detailText).toContain('Explicación en inglés');
+
+    fixture.componentRef.setInput('selectedRowId', 'legacy_row');
+    fixture.detectChanges();
+    detailText = host.querySelector('.detail-row')?.textContent ?? '';
+    expect(detailText).not.toContain('Qué se evalúa');
+    expect(detailText).not.toContain('Cómo sumar más puntaje');
+    expect(detailText).not.toContain('Explicación en');
+  });
+
+  it('hides the language note when feedbackLanguage matches the active UI language', () => {
+    fixture.componentRef.setInput('breakdown', {
+      kind: 'criteria',
+      total: 90,
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      minimumsMet: true,
+      rows: [
+        row({
+          id: 'llm_es',
+          dimension: null,
+          label: 'Claridad',
+          grader: 'ai',
+          feedback: 'Buen trabajo.',
+          feedbackLanguage: 'es',
+        }),
+      ],
+    });
+    fixture.componentRef.setInput('selectionControlled', true);
+    fixture.componentRef.setInput('selectedRowId', 'llm_es');
+    fixture.detectChanges();
+
+    expect(host.querySelector('.detail-row')?.textContent).not.toContain('Explicación en');
   });
 });

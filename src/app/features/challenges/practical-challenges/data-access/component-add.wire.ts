@@ -51,6 +51,8 @@ export interface WebStackWire {
   readonly mode?: string | null;
   readonly available: boolean;
   readonly unavailableReason?: string | null;
+  /** Challenge types that cannot author the stack; absent on an older backend. */
+  readonly unsupportedChallengeTypes?: readonly string[] | null;
 }
 
 /** One warning the composition read publishes about what is being published. */
@@ -197,6 +199,9 @@ export function toWebStacks(
         persistence: stack.persistence ?? null,
         available,
         reasonCode: available ? null : (stack.unavailableReason ?? null),
+        ...(Array.isArray(stack.unsupportedChallengeTypes)
+          ? { unsupportedChallengeTypes: stack.unsupportedChallengeTypes }
+          : {}),
       },
     ];
   });

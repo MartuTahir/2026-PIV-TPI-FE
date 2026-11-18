@@ -12,6 +12,7 @@ import {
   retentionClassOf,
 } from '../../../../../../core/models/llm-retention.model';
 import { isUuid } from '../../../11-admin-audit/data-access/audit-entry.view';
+import { ByokMarkField } from '../../data-access/byok-model-groups';
 import { ByokModel } from '../../data-access/byok-models.models';
 
 /**
@@ -33,6 +34,8 @@ export class ByokModelRowComponent {
   readonly model = input.required<ByokModel>();
   /** A save is in flight or the person cannot change the catalog. */
   readonly disabled = input(false);
+  /** The function marks this screen shows: the Tutor page has no say on the code agent's. */
+  readonly marks = input<readonly ByokMarkField[]>(['tutorEnabled', 'codeAgentEnabled']);
 
   readonly tutorChange = output<boolean>();
   readonly codeAgentChange = output<boolean>();

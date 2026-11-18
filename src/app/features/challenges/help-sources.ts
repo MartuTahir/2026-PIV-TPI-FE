@@ -3,7 +3,6 @@ import type { CHALLENGES_HELP_TOPICS } from './help-topics';
 
 /** Repository and commit the definitions were checked against. */
 const REPO = '2026-PIV-TPI-FE@5fd27e86:src/app/features/challenges';
-const STUDENT_ATTEMPTS_REPO = '2026-PIV-TPI-FE@303955a3:src/app/features/challenges';
 
 /** The definitions were written and approved by the owner of the topic. */
 const OWNER = 'defined by Nicolás Castelli (Group 9, Challenges), 2026-10-17';
@@ -54,12 +53,6 @@ export const CHALLENGES_HELP_SOURCES: Readonly<
   marketplacePreviewQuestions: [
     `${REPO}/types/challenge-marketplace.ts (L42-50, L61-62)`,
     `${REPO}/ui/challenge-marketplace-preview/challenge-marketplace-preview.component.html (L30-33, L68-110)`,
-    OWNER,
-  ],
-  studentAttempts: [
-    `${STUDENT_ATTEMPTS_REPO}/pages/challenge-student-attempts-page/challenge-student-attempts-page.component.ts (L211-269, L480-579)`,
-    `${STUDENT_ATTEMPTS_REPO}/data-access/student-attempts.models.ts (L6-31, L40-44)`,
-    `${STUDENT_ATTEMPTS_REPO}/data-access/student-attempts.service.ts (L26-44)`,
     OWNER,
   ],
 };

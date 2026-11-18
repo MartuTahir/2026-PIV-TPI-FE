@@ -725,7 +725,7 @@ describe('ComposeQuizPageComponent', () => {
       page.addItem(firstQuestion);
       page.goToStep(1);
       fixture.detectChanges();
-      page.onAudienceChange({ groups: ['g-1'], students: [] });
+      page.onAudienceChange({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
       page.goToStep(0);
       fixture.detectChanges();
       page.goToStep(1);
@@ -741,7 +741,7 @@ describe('ComposeQuizPageComponent', () => {
       await start();
       page.addItem(firstQuestion);
       page.goToStep(1);
-      page.onAudienceChange({ groups: ['g-1'], students: [] });
+      page.onAudienceChange({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
       page.save();
 
       const put = http.expectOne(
@@ -758,7 +758,7 @@ describe('ComposeQuizPageComponent', () => {
       await start();
       page.addItem(firstQuestion);
       page.goToStep(1);
-      page.onAudienceChange({ groups: ['g-1'], students: [] });
+      page.onAudienceChange({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
       page.save();
 
       http
@@ -2399,6 +2399,29 @@ describe('ComposeQuizPageComponent', () => {
       expect(saved).toHaveBeenCalledWith(created);
       expect(navigate).not.toHaveBeenCalled();
       expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('embedded, the history comes back to «Contenido» of the steps, by link and by browser back', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('hostCourseCohortId', courseCohortId);
+      await start();
+      const replaceState = vi.spyOn(TestBed.inject(Location), 'replaceState');
+      const ui = page as unknown as {
+        historyQuery(): { returnUrl?: string; returnTo?: string };
+        leaveForHistory(): void;
+      };
+
+      expect(ui.historyQuery().returnTo).toBe('content');
+      expect(ui.historyQuery().returnUrl).toContain('resume=content');
+      ui.leaveForHistory();
+      expect(replaceState.mock.calls[0]?.[0]).toContain('resume=content');
+    });
+
+    it('on its own page, the history goes back to the quiz as before', async () => {
+      await start();
+      const ui = page as unknown as { historyQuery(): { returnTo?: string } };
+
+      expect(ui.historyQuery().returnTo).toBeUndefined();
     });
 
     it('embedded, it does not ask for the recalculation conflicts of the course', async () => {

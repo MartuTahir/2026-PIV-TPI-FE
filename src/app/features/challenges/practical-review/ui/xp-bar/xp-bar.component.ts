@@ -42,9 +42,9 @@ export interface XpBarSegment {
   readonly striped: boolean;
 }
 
-/** One group label above the XP bar (Criterios / Boosts). */
+/** One group label above the XP bar (Criterios / Boosts / Ajustes). */
 export interface XpBarGroup {
-  readonly key: 'criteria' | 'boosts';
+  readonly key: 'criteria' | 'boosts' | 'adjustments';
   readonly label: string;
   readonly xp: number;
   readonly xpText: string;

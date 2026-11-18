@@ -172,6 +172,10 @@
                   [editable]="isTeacher"
                   [busy]="feedbackBusy()"
                   [error]="feedbackError()"
+                  [files]="filesList()"
+                  [filesLoading]="feedbackFilesLoading()"
+                  [filesFailed]="feedbackFilesFailed()"
+                  (retryFiles)="reloadFiles()"
                   (openDraft)="openFeedbackDraft()"
                   (saveDraft)="saveFeedback($event)"
                   (addComment)="addFeedbackComment($event)"
@@ -191,6 +195,11 @@
           }
           @case ('technical') {
             @if (canInspectSubmission()) {
+              @if (isTeacher) {
+                @if (attemptId(); as id) {
+                  <app-attempt-review-package [attemptId]="id" />
+                }
+              }
               <ng-container [ngTemplateOutlet]="codeContent" />
               @if (isSqlReview()) {
                 <ng-container [ngTemplateOutlet]="feedbackContent" />
@@ -376,7 +385,8 @@
              row keeps its shape. -->
         <div
           class="summary-earned"
-          [class.has-items]="(consumedItems()?.length ?? 0) > 0"
+          [class.has-items]="(summaryConsumedItems()?.length ?? 0) > 0"
+          [class.has-lives]="!!attemptId()"
           role="group"
           [attr.aria-label]="'attemptResult.attempt.earned.label' | t"
         >
@@ -396,21 +406,24 @@
             @if (earnedCoins(); as amount) {
               <strong class="earned-value">{{ amount }}</strong>
               <span class="earned-unit">{{ 'attemptResult.attempt.earned.coinsUnit' | t }}</span>
+            } @else if (coinsStatus() === 'UNKNOWN') {
+              <span>{{ 'attemptResult.reward.notVerifiable' | t }}</span>
+            } @else if (coinsStatus() === 'PENDING') {
+              <span>{{ 'attemptResult.reward.confirming' | t }}</span>
             } @else if (coins() === 0) {
               <span>{{ 'attemptResult.attempt.earned.noCoins' | t }}</span>
             } @else {
               <span>{{ 'attemptResult.reward.notConfirmed' | t }}</span>
             }
-            @if (coinBoost(); as boost) {
-              <small class="earned-unit">{{ 'attemptResult.reward.coinBoost' | t: boost }}</small>
-            }
           </span>
-          @if (!isTeacher && attemptId(); as id) {
+          @if (attemptId(); as id) {
             <app-attempt-life
               class="earned-lives"
               [summary]="true"
               [inline]="true"
               [courseId]="current()?.courseId ?? null"
+              [staffView]="isTeacher"
+              [studentId]="current()?.studentId ?? null"
               [attemptId]="id"
               [ready]="view() === 'ready'"
               [startedAt]="current()?.startedAt ?? null"
@@ -418,19 +431,28 @@
               [approved]="current()?.verdict === 'PASSED'"
               [expectedRevision]="expectedResultRevision()"
               [lifeOutcome]="lifeOutcomeState()"
+              [accountNow]="breakdownAccountNow()"
             />
           }
           <div class="earned-items" [attr.aria-label]="'attemptResult.reward.items.heading' | t">
-            @if (consumedItems(); as items) {
+            @if (summaryConsumedItems(); as items) {
               @if (items.length === 0) {
                 <span class="earned-item is-empty">
                   <generic-icon name="inbox" [size]="18" aria-hidden="true" />
                   {{ 'attemptResult.attempt.earned.noItems' | t }}
                 </span>
               } @else {
+                <span class="summary-earned-label">
+                  {{ 'attemptResult.reward.items.heading' | t }}
+                </span>
                 <ul class="earned-chips">
                   @for (item of items; track item.id) {
-                    <li class="earned-chip">
+                    <li
+                      class="earned-chip"
+                      [class.is-xp]="item.art.kind === 'xp-boost'"
+                      [class.is-coins]="item.art.kind === 'coins-boost'"
+                      [class.is-shield]="item.art.kind === 'shield'"
+                    >
                       <generic-item-icon
                         [kind]="item.art.kind"
                         [tier]="item.art.tier"
@@ -443,6 +465,14 @@
                   }
                 </ul>
               }
+            } @else if (itemsStatus() === 'UNKNOWN') {
+              <span class="earned-item is-empty">
+                {{ 'attemptResult.reward.notVerifiable' | t }}
+              </span>
+            } @else if (itemsStatus() === 'PENDING') {
+              <span class="earned-item is-empty">
+                {{ 'attemptResult.reward.items.pending' | t }}
+              </span>
             } @else {
               <span class="earned-item is-empty">
                 {{ 'attemptResult.reward.items.unavailable' | t }}
@@ -730,6 +760,7 @@
       }
       <!-- One card: the verdict, how the reward was computed, and the criteria/boosts breakdown. -->
       <app-result-outcome
+        [teacherPreview]="isTeacher"
         [aiEvaluation]="true"
         [breakdown]="breakdown()"
         [rectified]="!!current()?.rectification"

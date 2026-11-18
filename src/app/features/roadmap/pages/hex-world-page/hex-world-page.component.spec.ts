@@ -199,6 +199,26 @@ describe('PlayComponent', () => {
     sessionStorage.clear();
   });
 
+  it.each(['light', 'dark'])(
+    'keeps building and Menu surfaces on the %s app theme',
+    async theme => {
+      const documentRoot = document.documentElement;
+      const previous = documentRoot.dataset['theme'];
+      documentRoot.dataset['theme'] = theme;
+      try {
+        const fixture = await mountWorldForFeedback();
+        const root = html(fixture).querySelector<HTMLElement>('.hex')!;
+        expect(root.dataset['theme']).toBeUndefined();
+        expect(root.classList.contains('rm-dark')).toBe(false);
+        expect(root.querySelector('.node-menu-surface.rm-dark')).toBeNull();
+        expect(documentRoot.dataset['theme']).toBe(theme);
+      } finally {
+        if (previous === undefined) delete documentRoot.dataset['theme'];
+        else documentRoot.dataset['theme'] = previous;
+      }
+    },
+  );
+
   it('allows a challenge while its content chests remain unread', async () => {
     const fixture = await mountWorldForFeedback();
     const comp = fixture.componentInstance;
@@ -690,6 +710,7 @@ describe('PlayComponent', () => {
     const { fixture } = await mountStudentWorld(() => new Promise<void>(() => undefined));
     const el = fixture.nativeElement as HTMLElement;
 
+    expect(el.hasAttribute('data-worlds-header')).toBe(true);
     const loader = el.querySelector('.hex-overlay app-avatar-run-loader');
     expect(loader?.getAttribute('aria-busy')).toBe('true');
     expect(loader?.querySelector('.message')?.textContent?.trim()).toBe('Cargando…');

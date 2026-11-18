@@ -394,18 +394,21 @@ describe('SectionResourcesContainerComponent', () => {
     ]);
     expect(host.textContent).toContain('Guía.pdf');
 
-    const menu = host.querySelector<HTMLElement>(
-      'app-roadmap-section-nodes generic-dropdown.row-menu',
-    );
-    const trigger = menu?.querySelector<HTMLButtonElement>('button');
-    expect(trigger?.getAttribute('aria-label')).toContain('Acciones del material');
-    expect(trigger?.getAttribute('aria-haspopup')).toBe('menu');
+    // Sin menú ⋮: la fila tiene «Editar», las flechas y ✕, como cualquier otra.
+    expect(host.querySelector('app-roadmap-section-nodes generic-dropdown')).toBeNull();
 
-    const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
-      .componentInstance as RoadmapSectionNodesComponent;
-    const actions = [...nodes.rowMenus().values()][0].map(item => item.label);
-    expect(actions).toContain('Editar nodo');
-    expect(actions).toContain('Eliminar');
+    // «Editar» es el texto de la fila. Se deshabilita sin unidad en el roadmap (no se edita el nodo).
+    const editButton = [
+      ...host.querySelectorAll<HTMLButtonElement>('app-roadmap-section-nodes button'),
+    ].find(button => button.textContent?.trim() === 'Editar');
+    expect(editButton).toBeDefined();
+    expect(editButton?.getAttribute('aria-label')).toContain('Guía.pdf');
+    expect(editButton?.disabled).toBe(true);
+    expect(
+      host
+        .querySelector<HTMLButtonElement>('app-roadmap-section-nodes .row-remove button')
+        ?.getAttribute('aria-label'),
+    ).toBe('Eliminar recurso Guía.pdf');
   });
 
   it('opens an OWN-unit repository file without using the roadmap unit as a Courses section', () => {
@@ -1084,6 +1087,21 @@ describe('SectionResourcesContainerComponent', () => {
         ['page-1', 'html'],
       ]);
       expect(fixture.componentInstance.resources()[1].detail).toBe('Página HTML');
+      expect(fixture.componentInstance.resources()[1].icon).toBe('book');
+    });
+
+    it('shows a file with the file icon whatever its type, as the assistant does', () => {
+      service.contentsValue.set([
+        { ...FILE_CONTENT, contentType: 'text/csv', fileName: 'datos.csv' },
+      ]);
+
+      expect(fixture.componentInstance.resources()[0].icon).toBe('pdf');
+    });
+
+    it('says the bytes of a small file, not «0 KB»', () => {
+      service.contentsValue.set([{ ...FILE_CONTENT, size: 300 }]);
+
+      expect(fixture.componentInstance.resources()[0].detail).toBe('Archivo · 300 B');
     });
 
     it('opens a page in its sandboxed viewer, never as a raw file', () => {

@@ -51,6 +51,7 @@ import {
 } from './roadmap.models';
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
 import { requirersOf as findRequirers, ruleWithoutRequirement } from '../../domain/node-requirers';
+import { spendsLives } from '../../domain/lives-recovery';
 import {
   combinedRuleOf,
   needsRuleTree,
@@ -299,6 +300,11 @@ export interface SaveFailureOptions {
  */
 export interface AddActivityOptions {
   silent?: boolean;
+  /**
+   * Calls `onOk` only once the roadmap reload has finished (or failed), so a following add at
+   * `'__end'` reads the refreshed list and computes the next `sort_order`. Off by default.
+   */
+  awaitReload?: boolean;
 }
 
 /** Identity of one progress read: the fields that make the store ask for it again. */
@@ -1305,6 +1311,23 @@ export class RoadmapStore {
           : undefined
         : undefined;
 
+    // With `awaitReload` the caller continues only after the list is fresh; otherwise it continues
+    // right away, as it always did.
+    const reloadThen = (done: () => void): void => {
+      if (!options.awaitReload) {
+        this.reload();
+        done();
+        return;
+      }
+      let called = false;
+      const once = (): void => {
+        if (called) return;
+        called = true;
+        done();
+      };
+      this.reload(once, once);
+    };
+
     // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
     // (no step-by-step moves) and the position is exactly the one the teacher picked.
     this.port
@@ -1390,15 +1413,17 @@ export class RoadmapStore {
       )
       .subscribe({
         next: ({ chained, created }) => {
-          this.reload();
-          if (chained && !options.silent) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
-          onOk(created);
+          reloadThen(() => {
+            if (chained && !options.silent) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
+            onOk(created);
+          });
         },
         error: err => {
           if (isContentLinkFailure(err)) {
-            this.reload();
-            this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
-            onOk();
+            reloadThen(() => {
+              this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
+              onOk();
+            });
             return;
           }
           this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
@@ -1641,8 +1666,22 @@ export class RoadmapStore {
     );
   });
 
-  /** Whether the open roadmap still owes the teacher a recovery node in some unit. */
-  readonly needsRecoveryNode = computed(() => this.sectionsMissingRecovery().length > 0);
+  /**
+   * Whether the roadmap has at least one challenge a failed attempt can cost a life on. Until it
+   * does, a recovery node has nothing to recover and the warning stays out of the way.
+   */
+  readonly hasLifeSpendingChallenge = computed(() =>
+    withSubsections(this.sections()).some(section => section.activities.some(spendsLives)),
+  );
+
+  /**
+   * Whether the open roadmap still owes the teacher a recovery node in some unit, once the roadmap
+   * has a challenge that can spend a life. The list itself keeps every unit: the warning asks for
+   * one recovery node per unit, not only in the units that already have a challenge.
+   */
+  readonly needsRecoveryNode = computed(
+    () => this.hasLifeSpendingChallenge() && this.sectionsMissingRecovery().length > 0,
+  );
 
   removeActivity(
     sectionId: string,

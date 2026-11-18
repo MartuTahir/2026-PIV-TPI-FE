@@ -2377,6 +2377,192 @@ describe('AttemptPageComponent', () => {
     expect(page.view()?.contentId).toBe('c-1');
   }, 15_000);
 
+  describe('the practice quiz: local, in production, counts for nothing', () => {
+    const PRACTICE = 'practica';
+    /** The five right answers, in the Spanish texts the page loads with the default language. */
+    const RIGHT_ANSWERS: [number, unknown][] = [
+      [9001, { selectedIndex: 1 }],
+      [9002, { value: false }],
+      [9003, { selectedIndexes: [0] }],
+      [
+        9004,
+        {
+          order: [
+            'Elegir la vista (clásica o arcade)',
+            'Responder las preguntas',
+            'Entregar',
+            'Ver la nota',
+          ],
+        },
+      ],
+      [
+        9005,
+        {
+          pairs: [
+            { left: 'Tienda', right: 'Comprar ítems' },
+            { left: 'Mochila', right: 'Ver los ítems que tenés' },
+            { left: 'Mi progreso', right: 'Ver tus notas' },
+          ],
+        },
+      ],
+    ];
+
+    /** Opens the practice quiz as the route does; `mode` is the view the student picked before, if any. */
+    const openPractice = async (
+      mode: 'CLASSIC' | 'ARCADE' | null,
+    ): Promise<AttemptPageComponent> => {
+      if (mode) sessionStorage.setItem(`tc.attempt-mode.${PRACTICE}`, mode);
+      fixture = TestBed.createComponent(AttemptPageComponent);
+      fixture.componentRef.setInput('attemptId', PRACTICE);
+      fixture.detectChanges();
+      TestBed.tick();
+      await settleDevAttempts();
+      fixture.detectChanges();
+      return fixture.componentInstance;
+    };
+
+    /** The notice of the practice quiz, in any view. */
+    const notice = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.practice-notice');
+
+    beforeEach(() => {
+      vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(false);
+    });
+
+    it('is local and never calls the backend, from the opening to the grade (a)', async () => {
+      const lifeOutcome = TestBed.inject(AttemptLifeOutcomeService);
+      const lifeOutcomeSpy = vi.spyOn(lifeOutcome, 'resolve');
+      const settlement = TestBed.inject(AttemptSettlementService);
+      const nodeFeedback = TestBed.inject(NodeFeedbackService);
+      const page = await openPractice('CLASSIC');
+
+      expect(page.practice()).toBe(true);
+      expect(page.dev()).toBe(false);
+      expect(page.local()).toBe(true);
+      expect(page.view()?.questions.length).toBe(5);
+
+      for (const [id, response] of RIGHT_ANSWERS) page.answer(id, response);
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS * 2);
+      page.submit();
+      fixture.detectChanges();
+
+      expect(page.submitted()).toBe(true);
+      Object.values(service).forEach(mock => expect(mock).not.toHaveBeenCalled());
+      expect(lifeOutcomeSpy).not.toHaveBeenCalled();
+      expect(settlement.settle).not.toHaveBeenCalled();
+      expect(nodeFeedback.settledSummary).not.toHaveBeenCalled();
+      expect(nodeFeedback.summary).not.toHaveBeenCalled();
+    });
+
+    it('never starts the integrity capture, neither picking a view nor answering (b)', async () => {
+      const integrity = TestBed.inject(IntegrityTelemetryService);
+      const page = await openPractice(null);
+      expect(page.needsModeChoice()).toBe(true);
+
+      page.chooseMode('CLASSIC');
+      fixture.detectChanges();
+      page.chooseMode('ARCADE');
+      fixture.detectChanges();
+      page.answer(9001, { selectedIndex: 1 });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS * 2);
+
+      expect(page.chosenMode()).toBe('ARCADE');
+      expect(integrity.start).not.toHaveBeenCalled();
+    });
+
+    it('a test attempt does not start the integrity capture either (b)', async () => {
+      // The test attempts exist in development mode only: this one is opened as such.
+      vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(true);
+      const integrity = TestBed.inject(IntegrityTelemetryService);
+      fixture = TestBed.createComponent(AttemptPageComponent);
+      fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
+      fixture.detectChanges();
+      TestBed.tick();
+      await settleDevAttempts();
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+      expect(page.dev()).toBe(true);
+
+      page.chooseMode('ARCADE');
+      fixture.detectChanges();
+
+      expect(page.arcade()).toBe(true);
+      expect(integrity.start).not.toHaveBeenCalled();
+    });
+
+    it('shows the practice notice over the classic view and not in a real attempt (c)', async () => {
+      await openPractice('CLASSIC');
+      expect(notice()).not.toBeNull();
+      expect(notice()?.textContent).toContain('theoretical.attempt.practice.banner');
+
+      render();
+      expect(notice()).toBeNull();
+    });
+
+    it('shows the practice notice over the arcade scene too (e)', async () => {
+      const page = await openPractice('ARCADE');
+      fixture.detectChanges();
+
+      expect(page.arcade()).toBe(true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-arcade-walkway'),
+      ).not.toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.practice-float .practice-notice'),
+      ).not.toBeNull();
+    });
+
+    it('grades every right answer as 100 without sending it (d)', async () => {
+      const page = await openPractice('CLASSIC');
+      for (const [id, response] of RIGHT_ANSWERS) page.answer(id, response);
+      page.submit();
+      fixture.detectChanges();
+
+      expect(page.result()?.status).toBe('GRADED');
+      expect(page.result()?.grade).toBe(100);
+      expect(service.submit).not.toHaveBeenCalled();
+      expect(service.saveDraft).not.toHaveBeenCalled();
+    });
+
+    it('offers no review, says the result counts for nothing, and restarts as practice (f)', async () => {
+      const page = await openPractice('CLASSIC');
+      for (const [id, response] of RIGHT_ANSWERS) page.answer(id, response);
+      page.submit();
+      vi.advanceTimersByTime(ANIMATION_MS);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('generic-tabs')).toBeNull();
+      expect(host.textContent).not.toContain('theoretical.attempt.result.viewAnswers');
+      expect(host.querySelector('.practice-result-note')?.textContent).toContain(
+        'theoretical.attempt.practice.resultNote',
+      );
+      expect(notice()).toBeNull();
+      expect(host.textContent).toContain('theoretical.attempt.practice.restart');
+      expect(host.textContent).not.toContain('theoretical.attempt.dev.restart');
+    });
+
+    it('is titled as practice, never claims a save and leads back home, not to the attempts', async () => {
+      const page = await openPractice('CLASSIC');
+      const [id, response] = RIGHT_ANSWERS[0];
+      page.answer(id, response);
+      vi.advanceTimersByTime(ANIMATION_MS);
+      fixture.detectChanges();
+
+      expect(page.title()).toBe('theoretical.attempt.practice.title');
+      expect(page.showSaveBadge()).toBe(false);
+
+      for (const [itemId, answer] of RIGHT_ANSWERS) page.answer(itemId, answer);
+      page.submit();
+      vi.advanceTimersByTime(ANIMATION_MS);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('theoretical.attempt.practice.backHome');
+      expect(host.textContent).not.toContain('theoretical.attempt.review.backToAttempts');
+    });
+  });
+
   for (const attemptId of ['dev-arcade-bridge', 'dev-arcade-order', 'dev-arcade-cyberpunk']) {
     it(`loads the ${attemptId} demo without engine requests or repeated loading`, async () => {
       fixture = TestBed.createComponent(AttemptPageComponent);
@@ -3497,6 +3683,45 @@ describe('AttemptPageComponent', () => {
         expect(page.arcadeLifeWait()).toBe(false);
       });
 
+      for (const { review, shown } of [
+        { review: { correctionVisible: false }, shown: false },
+        { review: { correctionVisible: true }, shown: true },
+      ]) {
+        it(`tells the walkway whether the professor shows the correction (shown=${shown})`, async () => {
+          service.view.mockReturnValue(
+            of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+          );
+          service.submit.mockReturnValue(
+            of({
+              ...open,
+              status: 'GRADED',
+              submitted: true,
+              grade: 66.67,
+              items: [{ itemVersionId: 7, pointsObtained: 66.67, pointsPossible: 100 }],
+            }),
+          );
+          service.review.mockReturnValue(of({ answersRevealed: true, questions: [], ...review }));
+          const page = render();
+          await settleArt();
+          fixture.detectChanges();
+
+          fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+          vi.advanceTimersByTime(ANIMATION_MS);
+          fixture.detectChanges();
+
+          expect(page.correctionVisible()).toBe(shown);
+          // The sign of the walkway: the grade and the score only with the correction shown; the
+          // items (the reward's part) always. The spec's i18n stub prints keys, so presence is checked.
+          vi.advanceTimersByTime(ANIMATION_MS * 10);
+          fixture.detectChanges();
+          const sign = host().querySelector('.finish-sign');
+          expect(sign).not.toBeNull();
+          expect(sign?.querySelector('.finish-grade') !== null).toBe(shown);
+          expect(sign?.querySelector('.finish-score') !== null).toBe(shown);
+          expect(sign?.querySelector('.finish-items')).not.toBeNull();
+        });
+      }
+
       it('keeps every mark waiting while the attempt is under review, the corrected ones too (#2547)', async () => {
         vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(
           of({ kind: 'timeout', retryable: true }),
@@ -3529,6 +3754,34 @@ describe('AttemptPageComponent', () => {
 
         // The ending still starts (#2519), with no mark that tells how a question went.
         expect(page.walkwayOutcomes()).toEqual({ 7: 'pending', 8: 'pending' });
+      });
+
+      it('reads whether the professor shows the correction while the attempt is under review', async () => {
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(
+          of({
+            ...open,
+            status: 'UNDER_REVIEW',
+            submitted: true,
+            correction: 'DEFERRED',
+            grade: null,
+            items: [{ itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 }],
+          }),
+        );
+        service.review.mockReturnValue(
+          of({ answersRevealed: true, questions: [], correctionVisible: true }),
+        );
+        const page = render();
+        await settleArt();
+        fixture.detectChanges();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        expect(page.correctionVisible()).toBe(true);
       });
 
       it('marks the questions as they went once the attempt is graded', async () => {

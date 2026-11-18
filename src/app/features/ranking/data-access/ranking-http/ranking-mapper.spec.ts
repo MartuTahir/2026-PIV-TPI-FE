@@ -168,6 +168,32 @@ describe('toRankingView — student view', () => {
       expect(JSON.stringify(other)).not.toMatch(/Mateo|Delgado|12345|mateo\.png|aaaaaaaa/);
     });
 
+    it('keeps a row of somebody else anonymous with COMPACT visibility', () => {
+      const view = toRankingView(
+        studentView({ visibility: 'COMPACT', list: [leaked(1), own(2), row(3)] }),
+        SELF,
+      ) as StudentRankingView;
+
+      const other = view.list[0];
+      expect(other).toHaveProperty('pseudonym');
+      expect(other).not.toHaveProperty('studentId');
+      expect(other).not.toHaveProperty('name');
+      expect(JSON.stringify(other)).not.toMatch(/Mateo|Delgado|12345|mateo\.png|aaaaaaaa/);
+    });
+
+    it('keeps a row of somebody else anonymous with FULL visibility', () => {
+      const view = toRankingView(
+        studentView({ visibility: 'FULL', list: [leaked(1), own(2), row(3)] }),
+        SELF,
+      ) as StudentRankingView;
+
+      const other = view.list[0];
+      expect(other).toHaveProperty('pseudonym');
+      expect(other).not.toHaveProperty('studentId');
+      expect(other).not.toHaveProperty('name');
+      expect(JSON.stringify(other)).not.toMatch(/Mateo|Delgado|12345|mateo\.png|aaaaaaaa/);
+    });
+
     it('still identifies the own row of the same list', () => {
       const view = toRankingView(
         studentView({ list: [leaked(1), own(2), leaked(3)] }),

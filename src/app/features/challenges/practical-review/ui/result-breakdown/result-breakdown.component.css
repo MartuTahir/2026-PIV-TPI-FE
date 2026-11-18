@@ -47,6 +47,12 @@
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-body);
+  scroll-margin-top: 5.5rem;
+}
+
+.table:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+  outline-offset: -2px;
 }
 
 .w-weight {
@@ -309,14 +315,16 @@
 }
 
 .contrib {
-  font-size: var(--fs-h3);
+  font-size: var(--fs-h2);
   font-weight: 700;
 }
 
-/* The weight (13 %) reads as large as the points it produces. */
+/* Keep the criterion weight easy to distinguish from supporting values. */
 .cell-weight {
-  font-size: var(--fs-h3);
+  color: var(--tpi-text);
+  font-size: var(--fs-h2);
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .contrib.zero {
@@ -334,6 +342,22 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-5) var(--space-4);
   background: var(--tpi-bg);
+}
+
+.criterion-preview {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.criterion-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.criterion-preview p {
+  margin: 0;
 }
 
 .eval-detail.is-pass {
@@ -463,4 +487,22 @@
   width: fit-content;
   min-width: min(18rem, 100%);
   max-width: 100%;
+}
+
+.guidance {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+
+.guidance-text {
+  max-width: 78ch;
+  margin: 0;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.language-note {
+  color: var(--tpi-text-secondary);
 }
