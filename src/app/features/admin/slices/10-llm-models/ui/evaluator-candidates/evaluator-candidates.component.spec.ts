@@ -104,14 +104,14 @@ describe('EvaluatorCandidatesComponent', () => {
     expect(discardButtons(host).length).toBe(0);
     expect(text(host)).toContain('Los cambia el administrador de la plataforma');
     expect(text(host)).not.toContain('Probado en chat');
-    expect(text(host)).not.toContain('Para activar un candidato');
+    expect(text(host)).not.toContain('Se activa al aprobar el chat de prueba');
   });
 
   it('explainsHowToActivate_toTheAdministrator', () => {
     const host = render([slot('a', 'inUse', 1)]);
 
-    expect(text(host)).toContain('Para activar un candidato tiene que responder bien en un chat');
-    expect(text(host)).toContain('«Guardar» no activa nada');
+    expect(text(host)).toContain('Se activa al aprobar el chat de prueba o la calibración');
+    expect(text(host)).toContain('«Guardar» no lo activa');
   });
 
   it('theModelAssignedToTheCourse_isShownApart_andDoesNotCountAsAPlace', () => {

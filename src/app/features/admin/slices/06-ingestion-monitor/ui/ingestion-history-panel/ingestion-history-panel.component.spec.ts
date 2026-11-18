@@ -223,6 +223,21 @@ describe('IngestionHistoryPanelComponent', () => {
     expect(fixture.componentInstance.hasPage()).toBe(false);
   });
 
+  it('sourceWithoutEvents_saysNoneArrivedFromItByItsName', async () => {
+    // GIVEN: opened from the menu of a source
+    await createFixture();
+    fixture.componentRef.setInput('sourceTeam', 'T02');
+
+    // WHEN
+    fakes.history.set({ value: page([]) });
+    fixture.detectChanges();
+
+    // THEN
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'No llegaron eventos de Cursos con estos filtros en el período.',
+    );
+  });
+
   it('reloadOfTheSameQueryFails_keepsTheRows', async () => {
     // GIVEN
     await createFixture();

@@ -1,0 +1,63 @@
+<div class="history">
+  <generic-input
+    type="search"
+    [label]="'courses.notebook.history.search' | t"
+    [placeholder]="'courses.notebook.history.searchHint' | t"
+    [value]="query()"
+    (valueChange)="query.set($event)"
+  />
+
+  <div class="list" role="list">
+    <generic-list-item
+      icon="chat"
+      [title]="'courses.notebook.chat.default' | t"
+      [meta]="'courses.notebook.history.defaultMeta' | t"
+      [clickable]="true"
+      [active]="activeId() === defaultId"
+      (itemClick)="choose(defaultId)"
+    />
+  </div>
+
+  @for (group of groups(); track group.period) {
+    <section class="group" [attr.aria-labelledby]="'notebook-history-' + group.period">
+      <h3 class="group-title" [id]="'notebook-history-' + group.period">
+        {{ 'courses.notebook.history.period.' + group.period | t }}
+      </h3>
+      <div class="list" role="list">
+        @for (item of group.items; track item.id) {
+          <generic-list-item
+            [title]="item.title"
+            [titleLines]="2"
+            [clickable]="true"
+            [active]="item.id === activeId()"
+            (itemClick)="choose(item.id)"
+          >
+            <span trailing class="trailing">
+              <time class="when" [attr.datetime]="item.updatedAt">
+                {{ item.updatedAt | appDateTime }}
+              </time>
+              <generic-dropdown
+                iconOnly
+                size="sm"
+                align="right"
+                [label]="'courses.notebook.history.options' | t: { name: item.title }"
+                [items]="menu()"
+                [disabled]="disabled()"
+                (itemSelect)="onMenu(item, $event)"
+              />
+            </span>
+          </generic-list-item>
+        }
+      </div>
+    </section>
+  } @empty {
+    @if (query().trim() !== '') {
+      <generic-empty-state
+        [title]="'courses.notebook.history.noMatchTitle' | t"
+        [description]="'courses.notebook.history.noMatchBody' | t"
+      />
+    } @else {
+      <p class="hint">{{ 'courses.notebook.history.empty' | t }}</p>
+    }
+  }
+</div>

@@ -105,3 +105,11 @@
 .line.has-open b {
   color: var(--tpi-danger);
 }
+
+/* A plain block: the pager measures its own box to choose its layout. Under the table and under
+   the cards it sits as far from them as in the parameters catalog (--space-4): the host gap gives
+   --space-3, the row adds the rest. */
+.pager-row {
+  display: block;
+  margin-top: calc(var(--space-4) - var(--space-3));
+}

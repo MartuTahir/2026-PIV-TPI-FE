@@ -199,4 +199,21 @@ describe('StudentAuctionCardComponent', () => {
     expect(host().querySelector('.name')?.textContent).toContain('Escudo de Roble');
     expect(host().querySelectorAll('.actions > *').length).toBe(2);
   });
+
+  it('tints its leading bid and its badges only for changes of its own auction', () => {
+    show(visible, 400);
+    const flashed = (): string[] =>
+      Array.from(host().querySelectorAll('[data-flash="true"]')).map(el => el.className);
+
+    fixture.componentRef.setInput('flash', new Set(['other-auction:leader']));
+    fixture.detectChanges();
+    expect(flashed()).toEqual([]);
+
+    fixture.componentRef.setInput('flash', new Set(['auction-1:leader', 'auction-1:status']));
+    fixture.detectChanges();
+    expect(flashed()).toEqual(['badges', '']);
+    expect(host().querySelector('.facts > div:first-child')?.getAttribute('data-flash')).toBe(
+      'true',
+    );
+  });
 });

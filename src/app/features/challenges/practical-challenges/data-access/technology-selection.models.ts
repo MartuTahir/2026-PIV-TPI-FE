@@ -60,6 +60,11 @@ export interface WebStackOption {
    * `TEMPLATE_PIN_MISSING`, ...); the screen translates it. Null when the backend gave none.
    */
   readonly reasonCode: string | null;
+  /**
+   * Challenge types (`BUG_FIXING`, `REFACTORING`) the backend says cannot author this stack. Absent
+   * when an older backend does not publish it, so the client falls back to its fixed rules.
+   */
+  readonly unsupportedChallengeTypes?: readonly string[] | null;
 }
 
 /** The function a standalone JavaScript challenge executes as. */

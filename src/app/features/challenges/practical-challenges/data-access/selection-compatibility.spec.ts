@@ -4,6 +4,7 @@ import {
   blockedFunctions,
   stackBlockCode,
   stackImpliedIds,
+  stackUnsupportedForType,
   technologyBlockCode,
 } from './selection-compatibility';
 import { TechnologyOption, WebStackOption } from './technology-selection.models';
@@ -122,6 +123,36 @@ describe('selection compatibility', () => {
         'CHALLENGE_TYPE_UNSUPPORTED',
       );
       expect(stackBlockCode(SPRING, input(['java'], null, [], 'REFACTORING'))).toBeNull();
+    });
+  });
+
+  describe('a stack against the challenge type', () => {
+    it('reads the types the backend publishes for the stack', () => {
+      const published = stack('aspnet-core', {
+        technologyId: 'csharp',
+        unsupportedChallengeTypes: ['BUG_FIXING'],
+      });
+      expect(stackUnsupportedForType(published, 'BUG_FIXING')).toBe(true);
+      expect(stackUnsupportedForType(published, 'bug_fixing')).toBe(true);
+      expect(stackUnsupportedForType(published, 'REFACTORING')).toBe(false);
+    });
+
+    it('trusts an empty published list over the fixed rules', () => {
+      const open = stack('aspnet-core', { technologyId: 'csharp', unsupportedChallengeTypes: [] });
+      expect(stackUnsupportedForType(open, 'REFACTORING')).toBe(false);
+    });
+
+    it('falls back to the in-memory Spring rule on an old backend', () => {
+      expect(stackUnsupportedForType(SPRING_H2, 'REFACTORING')).toBe(true);
+      expect(stackUnsupportedForType(SPRING_H2, 'BUG_FIXING')).toBe(false);
+      expect(stackUnsupportedForType(SPRING, 'REFACTORING')).toBe(false);
+    });
+
+    it('falls back to refusing the C# stacks for bug fixing and refactoring on an old backend', () => {
+      expect(stackUnsupportedForType(ASPNET, 'BUG_FIXING')).toBe(true);
+      expect(stackUnsupportedForType(ASPNET, 'REFACTORING')).toBe(true);
+      expect(stackUnsupportedForType(ASPNET, 'ALGORITHMS')).toBe(false);
+      expect(stackUnsupportedForType(ASPNET, null)).toBe(false);
     });
   });
 

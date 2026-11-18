@@ -97,7 +97,7 @@
 } @else if (rows().length === 0) {
   <generic-empty-state
     [title]="'admin.backoffice.ingestion.noEventsTitle' | t"
-    [description]="'admin.backoffice.ingestion.monitor.history.emptyDescription' | t"
+    [description]="emptyDescription()"
   />
 } @else {
   <!-- The table holds one page as it came: the pager below asks the backend for the others. -->
