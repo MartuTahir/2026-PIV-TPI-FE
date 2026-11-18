@@ -44,12 +44,6 @@
   color: var(--tpi-danger);
 }
 
-/* ui-review: GenericOptionCards defaults to auto-fill 160px tracks and stays 2 columns on phones, without a columns input. */
-.type-cards ::ng-deep .tpi-tpl-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
 .icon-row {
   display: flex;
   align-items: center;
@@ -83,11 +77,4 @@
   font-size: var(--fs-ui);
   color: var(--tpi-text);
   overflow-wrap: anywhere;
-}
-
-@media (width <= 40rem) {
-  /* ui-review: stack the two type option cards below ~640 px as required for narrow viewports. */
-  .type-cards ::ng-deep .tpi-tpl-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
