@@ -42,6 +42,8 @@ generic-page-loading {
 /* The course picker and the switch of section, one beside the other and wrapping together. */
 .title-tools {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;

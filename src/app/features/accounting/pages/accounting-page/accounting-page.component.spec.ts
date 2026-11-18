@@ -323,9 +323,9 @@ describe('AccountingPageComponent', () => {
 
   describe('picked course', () => {
     const [first, second, third] = COURSES_FIXTURE;
-    /** The course on screen, as the course switcher names it. */
+    /** The course on screen, as the course switcher (or, in the backpack, its pill) names it. */
     const crumb = (host: HTMLElement): string =>
-      host.querySelector('app-course-switcher')?.textContent ?? '';
+      host.querySelector('app-course-switcher, app-course-pill')?.textContent ?? '';
     const sectionLink = (host: HTMLElement, label: string): HTMLAnchorElement | undefined =>
       Array.from(host.querySelectorAll<HTMLAnchorElement>('generic-nav-tabs a')).find(a =>
         a.textContent?.includes(label),
@@ -621,6 +621,24 @@ describe('AccountingPageComponent', () => {
           button => button.textContent?.trim() === 'Movimientos de ítems',
         ),
       ).toBe(true);
+    });
+
+    it('shows the course of the backpack as the pill of the design, with level, lives and coins', async () => {
+      const { host } = await open(`/accounting/inventory?course=${second.courseId}`);
+      const pill = host.querySelector('app-course-pill');
+
+      expect(pill).not.toBeNull();
+      expect(host.querySelector('app-course-switcher')).toBeNull();
+      expect(pill?.querySelector('.name')?.textContent?.trim()).toBe(second.courseName);
+      expect(pill?.querySelector('.level')?.textContent?.trim()).not.toBe('');
+      expect(pill?.querySelector('.lives')?.textContent?.trim()).toBe(String(second.lives));
+    });
+
+    it('keeps the plain course switcher in the wallet', async () => {
+      const { host } = await open(`/accounting?course=${second.courseId}`);
+
+      expect(host.querySelector('app-course-switcher')).not.toBeNull();
+      expect(host.querySelector('app-course-pill')).toBeNull();
     });
 
     it('goes back to the resources from the full list of movements', async () => {

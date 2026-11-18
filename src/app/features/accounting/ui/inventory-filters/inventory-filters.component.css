@@ -14,15 +14,16 @@
   min-width: 0;
 }
 
-/* TODO(ui-kit): GenericFilter with showLabel sizes its button with --control-height,
-   --control-padding-x and --control-bg, which the kit only defines inside its form controls: out
-   here it would be 24px tall, with no padding and no background. They get the kit values here, so
-   it measures the 38px of the search and the order next to it. It also draws no arrow, and the
-   design has one that opens with the panel. */
+/* TODO(ui-kit): GenericFilter with showLabel does not look like the "Filtros" button of the design.
+   It sizes itself with --control-height, --control-padding-x and --control-bg, which the kit only
+   defines inside its form controls, so out here it would be 24px tall, with no padding. It also
+   fills the button (the design leaves it clear), draws no arrow and uses a thinner icon. They get
+   the kit sizes here and the rest is set to the design: the control border, a semibold label, the
+   1.67px strokes and the 16px arrow, which turns when the panel opens. */
 .filter {
   --control-height: 38px;
   --control-padding-x: 12px;
-  --control-bg: var(--bg-app);
+  --control-bg: transparent;
 }
 
 .filter ::ng-deep .trigger.has-label {
@@ -30,19 +31,22 @@
   font-weight: 600;
 }
 
+.filter ::ng-deep .trigger.has-label generic-icon svg {
+  stroke-width: 2.22;
+}
+
 .filter ::ng-deep .trigger.has-label::after {
-  width: 0.4rem;
-  height: 0.4rem;
-  margin-inline-start: var(--space-1);
-  border-inline-end: 2px solid currentcolor;
-  border-block-end: 2px solid currentcolor;
-  transform: translateY(-2px) rotate(45deg);
+  width: 1rem;
+  height: 1rem;
+  background: currentcolor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6L8 10L12 6' stroke='black' stroke-width='1.66667' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
   transition: transform 150ms ease;
   content: '';
 }
 
 .filter ::ng-deep .trigger.has-label.is-open::after {
-  transform: translateY(2px) rotate(-135deg);
+  transform: rotate(180deg);
 }
 
 @media (prefers-reduced-motion: reduce) {

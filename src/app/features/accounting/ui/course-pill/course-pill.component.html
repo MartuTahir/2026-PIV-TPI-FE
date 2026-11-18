@@ -1,0 +1,63 @@
+<ng-template #pill>
+  <span class="pill">
+    <span class="ring" aria-hidden="true">
+      <svg viewBox="0 0 28.08 28.08" width="28.08" height="28.08">
+        <circle class="track" cx="14.04" cy="14.04" [attr.r]="ringRadius" />
+        @if (level() !== null) {
+          <circle
+            class="arc"
+            cx="14.04"
+            cy="14.04"
+            [attr.r]="ringRadius"
+            [attr.stroke-dasharray]="arc()"
+          />
+        }
+      </svg>
+      <span class="level">{{ level() ?? '–' }}</span>
+    </span>
+    <span class="name">{{ currentName() }}</span>
+    <span class="rule" aria-hidden="true"></span>
+    <span class="stat lives" aria-hidden="true">
+      <img src="assets/course-pill/heart.svg" alt="" width="14" height="14" />
+      {{ lives() }}
+    </span>
+    <span class="rule" aria-hidden="true"></span>
+    <span class="stat coins" aria-hidden="true">
+      <img src="assets/course-pill/coin.svg" alt="" width="14" height="14" />
+      {{ coinsText() }}
+    </span>
+    @if (others().length > 0) {
+      <img class="chevron" src="assets/course-pill/chevron.svg" alt="" width="14" height="14" />
+    }
+  </span>
+</ng-template>
+
+@if (others().length > 0) {
+  <generic-popover
+    [(open)]="open"
+    [triggerLabel]="summary() + '. ' + ('accounting.coursePill.change' | t)"
+    [panelLabel]="'courseSwitcher.otherCourses' | t"
+    placement="bottom"
+    alignment="end"
+    [width]="288"
+  >
+    <ng-container popoverTrigger [ngTemplateOutlet]="pill" />
+    <div class="menu" role="group" [attr.aria-label]="'courseSwitcher.otherCourses' | t">
+      @for (course of others(); track course.id) {
+        <button
+          genericButton
+          variant="quiet"
+          type="button"
+          class="option"
+          (click)="pick(course.id)"
+        >
+          {{ course.label }}
+        </button>
+      }
+    </div>
+  </generic-popover>
+} @else {
+  <p class="single" [attr.aria-label]="summary()">
+    <ng-container [ngTemplateOutlet]="pill" />
+  </p>
+}

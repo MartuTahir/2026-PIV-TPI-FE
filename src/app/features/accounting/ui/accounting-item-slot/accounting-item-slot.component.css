@@ -182,3 +182,9 @@
   width: 2.5rem;
   height: 2.5rem;
 }
+
+/* The copy of a card that floats under the pointer while it is dragged shows the card alone: its
+   name and uses stay in the list. The copy hangs from the body, so it is found by its class. */
+:host-context(.cdk-drag-preview) .card-text {
+  display: none;
+}

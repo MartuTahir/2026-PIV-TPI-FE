@@ -19986,6 +19986,11 @@
       "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
       "levelMax": "Level {{ level }} · top level"
     },
+    "coursePill": {
+      "summary": "{{ name }}, level {{ level }}, lives: {{ lives }}, coins: {{ coins }}",
+      "summaryNoLevel": "{{ name }}, lives: {{ lives }}, coins: {{ coins }}",
+      "change": "Switch course"
+    },
     "inventory": {
       "uses": "{{ left }} of {{ max }} uses left",
       "backpackOf": "{{ course }} backpack",

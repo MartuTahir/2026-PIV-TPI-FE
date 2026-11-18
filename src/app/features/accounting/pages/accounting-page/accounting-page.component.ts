@@ -86,6 +86,7 @@ import {
 } from '../../data-access/movement-item';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
+import { CoursePillComponent } from '../../ui/course-pill/course-pill.component';
 import { isBagRow, type BagRow } from '../../data-access/equip-layout';
 import { economyPath } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
@@ -184,6 +185,7 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     GenericSectionCard,
     AccountingLoadErrorComponent,
     CourseSwitcherComponent,
+    CoursePillComponent,
     GenericPageLoading,
     GenericNavTabLink,
     GenericNavTabs,

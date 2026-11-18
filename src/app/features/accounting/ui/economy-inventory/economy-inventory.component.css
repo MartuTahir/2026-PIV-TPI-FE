@@ -117,8 +117,10 @@
   animation: scope-glow 2s ease-in-out infinite;
 }
 
-/* On the full screen the glow rings only the coloured art of the card, not the name under it. */
-.inventory:not(.menu-layout) .drag.glow::after {
+/* The glow of a card rings only its coloured art, with the 16px corners of the art, not the name
+   under it. It goes by the card and not by the screen it is on, because the copy that floats while
+   the card is dragged hangs from the body, outside of this screen. */
+.drag.glow:has(.card)::after {
   inset: 0 0 auto;
   block-size: 6.75rem;
   border-radius: 1rem;
