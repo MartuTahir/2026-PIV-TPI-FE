@@ -12743,6 +12743,8 @@
     "sqlDescription": "Sozinho, é um exercício de consultas: o aluno escreve SQL sobre as tabelas que você define e a correção compara os resultados. Com Java, é o banco de dados do projeto.",
     "sqlInlineDescription": "É a linguagem do arquivo que o aluno lê: SQL.",
     "h2Name": "Banco H2 no app",
+    "sqliteName": "Banco SQLite no app",
+    "pinnedByStack": "Vem com o stack {{ stack }}. Para removê-lo, escolha outro stack.",
     "h2Role": "Com Java",
     "h2Description": "Banco H2 em memória dentro do app Java, carregado com o seu schema.sql e data.sql.",
     "h2RemovedWithJava": "O banco H2 foi desmarcado porque requer Java.",

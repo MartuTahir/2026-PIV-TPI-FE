@@ -1,7 +1,7 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { GenericSegmented } from '@2026-p4-fe/ui';
+import { GenericConfirmModal, GenericSegmented, GenericTooltip } from '@2026-p4-fe/ui';
 import { NO_ERRORS_SCHEMA, signal, type DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -38,7 +38,7 @@ import {
 } from '../../../challenges/practical-challenges/data-access/technology-selection-testing';
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
 import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
-import { WebStackSelectorComponent } from '../../../challenges/practical-challenges/ui/web-stack-selector/web-stack-selector.component';
+import { WebStackChipsComponent } from '../../../challenges/practical-challenges/ui/web-stack-chips/web-stack-chips.component';
 import { CHALLENGE_ITEM_EFFECTS } from '../../../challenges/types/challenge-settings';
 import {
   CREATED_CHALLENGE_STATE_KEY,
@@ -248,10 +248,12 @@ async function createPage(
       ? {
           imports: [
             TechnologyIconComponent,
-            WebStackSelectorComponent,
+            WebStackChipsComponent,
             WebStackCatalogNoticeComponent,
             NgTemplateOutlet,
+            GenericConfirmModal,
             GenericSegmented,
+            GenericTooltip,
             TPipe,
           ],
           schemas: [NO_ERRORS_SCHEMA],
@@ -3670,12 +3672,47 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
   const selection = (): FakeTechnologySelectionStore =>
     page.form.selection as unknown as FakeTechnologySelectionStore;
 
-  const stackSelectors = (): DebugElement[] =>
-    fixture.debugElement.queryAll(By.directive(WebStackSelectorComponent));
+  const JAVA_ENTRY: TechnologyOption = {
+    id: 'java',
+    name: 'Java',
+    language: 'JAVA',
+    framework: null,
+    kind: 'backend',
+    available: true,
+    reason: null,
+    combinations: [],
+  };
+  const CSHARP_ENTRY: TechnologyOption = {
+    ...JAVA_ENTRY,
+    id: 'csharp',
+    name: 'C#',
+    language: 'CSHARP',
+  };
+  const ASPNET: WebStackOption = {
+    id: 'aspnet-core',
+    technologyId: 'csharp',
+    technology: 'C#',
+    framework: 'aspnet_core',
+    persistence: null,
+    available: true,
+    reasonCode: null,
+  };
+  const SPRING_PLAIN: WebStackOption = {
+    ...SPRING,
+    id: 'java-spring-boot',
+    persistence: null,
+  };
 
-  /** Clicks the card of a stack; the first card of the group clears the choice instead. */
+  const stackSelectors = (): DebugElement[] =>
+    fixture.debugElement.queryAll(By.directive(WebStackChipsComponent));
+
+  /** Ids of the stacks a chips group received, i.e. the ones the page decided to offer. */
+  const offeredIds = (chips: DebugElement): string[] =>
+    (chips.componentInstance as WebStackChipsComponent).stacks().map(stack => stack.id);
+
+  /** Clicks the chip of a stack; the first chip of the group clears the choice instead. */
   function pickStack(id: string): void {
-    const selector = stackSelectors()[0]?.nativeElement as HTMLElement | undefined;
+    const group = stackSelectors()[0]?.nativeElement as HTMLElement | undefined;
     const ids = [
       null,
       ...selection()
@@ -3683,7 +3720,7 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
         .map(stack => stack.id),
     ];
     const index = ids.indexOf(id);
-    selector?.querySelectorAll<HTMLInputElement>('input[type="radio"]')[index]?.click();
+    group?.querySelectorAll<HTMLInputElement>('input[type="radio"]')[index]?.click();
     fixture.detectChanges();
   }
 
@@ -3697,6 +3734,52 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     TestBed.inject(HttpTestingController)
       .match(() => true)
       .forEach(request => request.flush({}));
+  });
+
+  it('draws the stacks as chips inside the row of the technology that is picked', () => {
+    reachPracticalContent();
+    fakeLanguageCatalog().options.set([JAVA_ENTRY, CSHARP_ENTRY]);
+    selection().stackOptions.set([SPRING, ASPNET]);
+    fixture.detectChanges();
+
+    const rows = fixture.debugElement.queryAll(By.css('.cn-tech-row'));
+    const withChips = rows.filter(row => row.query(By.directive(WebStackChipsComponent)));
+
+    expect(withChips).toHaveLength(1);
+    expect(withChips[0]?.classes['is-picked']).toBe(true);
+    expect(offeredIds(stackSelectors()[0])).toEqual([SPRING.id]);
+  });
+
+  it('draws no stack of a technology that is not picked', () => {
+    reachPracticalContent();
+    fakeLanguageCatalog().options.set([JAVA_ENTRY, CSHARP_ENTRY]);
+    selection().selection.set(['csharp']);
+    selection().stackOptions.set([SPRING, ASPNET]);
+    fixture.detectChanges();
+
+    expect(stackSelectors()).toHaveLength(1);
+    expect(offeredIds(stackSelectors()[0])).toEqual([ASPNET.id]);
+  });
+
+  it('does not draw a stack the pick rules block or the platform does not offer', () => {
+    reachPracticalContent();
+    selection().stackOptions.set([
+      SPRING,
+      SPRING_PLAIN,
+      { ...SPRING, id: 'java-down', available: false, reasonCode: 'STACK_NOT_ENABLED' },
+    ]);
+    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'PERSISTENCE_CONFLICT' });
+    fixture.detectChanges();
+
+    expect(offeredIds(stackSelectors()[0])).toEqual([SPRING.id]);
+  });
+
+  it('keeps the old card selector out of the page', () => {
+    reachPracticalContent();
+    selection().stackOptions.set([SPRING]);
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('app-web-stack-selector'))).toBeNull();
   });
 
   it('offers the stacks the platform publishes in «Contenido», reading them only there', () => {
@@ -3715,7 +3798,13 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     expect(page.step()).toBe('content');
     expect(stackSelectors()).toHaveLength(1);
     expect(selection().stackReads).toBeGreaterThan(0);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Spring Boot');
+    // Icon-only chips: the name is their accessible name, the tooltip only repeats it.
+    const names = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+        'app-web-stack-chips input',
+      ),
+    ].map(input => input.getAttribute('aria-label'));
+    expect(names.some(name => name?.includes('Spring Boot'))).toBe(true);
   });
 
   it('offers no stacks, and says so, when the platform publishes none', () => {
@@ -3995,27 +4084,205 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
       disabled: false,
       reason: '',
     });
-    expect(sqlRow.description).toContain('schema.sql');
-    // The row is drawn as the project database, not as a silent switch.
-    expect(draw().textContent).toContain('Base H2 en memoria dentro de la app Java');
   });
 
-  it('describes every language as the file the student reads under an inline modality', () => {
-    publishCatalog([JAVA, JAVASCRIPT, SQL, H2]);
-    page.form.practicalType.set('BUG_HUNTING');
+  it('draws no description column: the stack chips take that place', () => {
     selection().selection.set(['java']);
-    draw();
+    const root = draw();
 
-    const rows = [...page.technologyRows(), ...page.queryRows()];
-    const row = (id: string): (typeof rows)[number] | undefined =>
-      rows.find(entry => entry.value === id);
-    for (const id of ['java', 'javascript']) {
-      expect(row(id)).toMatchObject({
-        kindLabel: 'Se resuelve en el navegador',
-        description: 'Lenguaje del archivo que el alumno lee; no se ejecuta.',
+    expect(root.querySelector('.cn-tech-description')).toBeNull();
+    expect(root.querySelector('.cn-tech-copy')).toBeNull();
+    expect(page.technologyRows()[0]).not.toHaveProperty('description');
+  });
+
+  describe('why a row cannot be picked', () => {
+    const REASON = 'Un ejercicio de solo SQL no lleva otras tecnologías';
+    /** The pick area of the blocked Java row: the only one that carries a reason here. */
+    const blockedPick = (): HTMLElement | null =>
+      draw().querySelector<HTMLElement>('.cn-tech-pick[tabindex]');
+    const feedback = (): string =>
+      draw().querySelector('.cn-tech-feedback')?.textContent?.trim() ?? '';
+
+    beforeEach(() => {
+      selection().selection.set(['sql-query']);
+    });
+
+    it('moves the reason into the tooltip of the pick area, not into a visible text line', () => {
+      draw();
+      const tips = fixture.debugElement
+        .queryAll(By.directive(GenericTooltip))
+        .map(tip => tip.componentInstance as GenericTooltip);
+
+      expect(draw().querySelector('.cn-tech-reason')).toBeNull();
+      expect(tips.some(tip => tip.text().includes(REASON))).toBe(true);
+    });
+
+    it('makes the blocked row reachable by keyboard with its reason in the accessible name', () => {
+      const pick = blockedPick();
+
+      expect(pick?.getAttribute('tabindex')).toBe('0');
+      expect(pick?.getAttribute('aria-label')).toContain(REASON);
+    });
+
+    it('says the reason of the last row the user reached in a polite live line', () => {
+      expect(feedback()).toBe('');
+      const live = draw().querySelector('.cn-tech-feedback');
+      expect(live?.getAttribute('aria-live')).toBe('polite');
+
+      blockedPick()?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+      expect(feedback()).toContain(REASON);
+    });
+  });
+
+  describe('the database a chosen stack carries', () => {
+    const SPRING_H2: WebStackOption = {
+      id: 'spring-boot-jpa-h2',
+      technologyId: 'java',
+      technology: 'Java',
+      framework: 'spring_boot',
+      persistence: 'jpa_h2',
+      available: true,
+      reasonCode: null,
+    };
+    const CSHARP: TechnologyOption = {
+      ...JAVA,
+      id: 'csharp',
+      name: 'C#',
+      language: 'CSHARP',
+    };
+    const ASPNET_SQLITE: WebStackOption = {
+      id: 'aspnet-core-efcore-sqlite',
+      technologyId: 'csharp',
+      technology: 'C#',
+      framework: 'aspnet_core',
+      persistence: 'efcore_sqlite',
+      available: true,
+      reasonCode: null,
+    };
+
+    it('ticks and disables the H2 row while the stack that carries it is chosen', () => {
+      selection().selection.set(['java', 'h2']);
+      selection().stackOptions.set([SPRING_H2]);
+      selection().chosenStackId.set(SPRING_H2.id);
+      const [row] = page.queryRows();
+
+      expect(row).toMatchObject({
+        label: 'Base H2 en la app',
+        picked: true,
+        disabled: true,
       });
-    }
-    expect(row('sql-query')?.description).toBe('Lenguaje del archivo que el alumno lee: SQL.');
+      expect(row.reason).toContain('La trae el stack');
+      expect(row.reason).toContain('Para quitarla, elegí otro stack.');
+    });
+
+    it('lets the H2 row be unticked again once no stack carries it', () => {
+      selection().selection.set(['java', 'h2']);
+      selection().stackOptions.set([SPRING_H2]);
+      const [row] = page.queryRows();
+
+      expect(row).toMatchObject({ picked: true, disabled: false, reason: '' });
+    });
+
+    it('reads «Base SQLite en la app», ticked and disabled, for the C# stack that carries SQLite', () => {
+      publishCatalog([JAVA, CSHARP, SQL, H2]);
+      selection().selection.set(['csharp']);
+      selection().stackOptions.set([ASPNET_SQLITE]);
+      selection().chosenStackId.set(ASPNET_SQLITE.id);
+      const [row] = page.queryRows();
+
+      expect(row).toMatchObject({
+        label: 'Base SQLite en la app',
+        picked: true,
+        disabled: true,
+        kind: 'persistence',
+      });
+      expect(row.reason).toContain('La trae el stack');
+    });
+
+    it('never adds SQLite to the selection it hands to the backend', () => {
+      publishCatalog([JAVA, CSHARP, SQL, H2]);
+      selection().selection.set(['csharp']);
+      selection().stackOptions.set([ASPNET_SQLITE]);
+      selection().chosenStackId.set(ASPNET_SQLITE.id);
+      draw();
+
+      expect(selection().toggles).toEqual([]);
+      expect(selection().selection()).toEqual(['csharp']);
+    });
+  });
+
+  describe('SQL alone from a project modality', () => {
+    const SQL_ONLY: TechnologyOption = {
+      ...SQL,
+      combinations: [
+        {
+          challengeType: 'SQL_QUERY',
+          frontendKind: 'none',
+          persistenceKind: 'none',
+          available: true,
+          reason: null,
+        },
+      ],
+    };
+    const confirmModal = (): GenericConfirmModal =>
+      fixture.debugElement.query(By.directive(GenericConfirmModal))
+        .componentInstance as GenericConfirmModal;
+    const tickSql = (): void => {
+      const [row] = page.queryRows();
+      page.toggleTechnologyRow(row, true);
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      publishCatalog([JAVA, SQL_ONLY, H2]);
+      selection().selection.set([]);
+    });
+
+    it('asks to confirm with the «Cambiar a solo SQL» copy instead of ticking right away', () => {
+      tickSql();
+
+      expect(confirmModal().open()).toBe(true);
+      expect(confirmModal().title()).toBe('Cambiar a solo SQL');
+      expect(confirmModal().confirmLabel()).toBe('Cambiar a solo SQL');
+      expect(confirmModal().cancelLabel()).toBe('Cancelar');
+      expect(selection().toggles).toEqual([]);
+    });
+
+    it('moves the modality to «Consulta SQL», picks SQL and says so once it is confirmed', () => {
+      tickSql();
+      confirmModal().confirm();
+      fixture.detectChanges();
+
+      expect(page.form.practicalType()).toBe('SQL_QUERY');
+      expect(selection().toggles).toEqual([{ id: 'sql-query', checked: true }]);
+      expect(selection().typeMoved()).toEqual({
+        from: PracticalChallengeType.AlgorithmsWithAutomaticTests,
+        to: 'SQL_QUERY',
+      });
+      expect(draw().textContent).toContain('El tipo de desafío cambió de');
+      expect(confirmModal().open()).toBe(false);
+    });
+
+    it('changes nothing when the question is cancelled', () => {
+      tickSql();
+      confirmModal().cancel();
+      fixture.detectChanges();
+
+      expect(page.form.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+      expect(selection().toggles).toEqual([]);
+      expect(selection().typeMoved()).toBeNull();
+      expect(confirmModal().open()).toBe(false);
+    });
+
+    it('still ticks the H2 database of a Java project without asking', () => {
+      selection().selection.set(['java']);
+      const [row] = page.queryRows();
+      page.toggleTechnologyRow(row, true);
+
+      expect(selection().toggles).toEqual([{ id: 'sql-query', checked: true }]);
+      expect(confirmModal().open()).toBe(false);
+    });
   });
 
   it('draws the SQL row as a query exercise on its own', () => {

@@ -12659,6 +12659,8 @@
     "sqlDescription": "Sola, es un ejercicio de consultas: el alumno escribe SQL sobre las tablas que vos definís y se corrige comparando resultados. Con Java, es la base de datos del proyecto.",
     "sqlInlineDescription": "Es el lenguaje del archivo que el alumno lee: SQL.",
     "h2Name": "Base H2 en la app",
+    "sqliteName": "Base SQLite en la app",
+    "pinnedByStack": "La trae el stack {{ stack }}. Para quitarla, elegí otro stack.",
     "h2Role": "Con Java",
     "h2Description": "Base H2 en memoria dentro de la app Java, cargada con tu schema.sql y data.sql.",
     "h2RemovedWithJava": "Se desmarcó la base H2 porque requiere Java.",

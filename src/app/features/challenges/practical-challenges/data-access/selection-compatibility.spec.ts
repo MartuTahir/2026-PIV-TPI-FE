@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   blockedFunctions,
   stackBlockCode,
+  stackCarriedDatabase,
   stackImpliedIds,
   stackUnsupportedForType,
   technologyBlockCode,
@@ -295,5 +296,19 @@ describe('blockedFunctions', () => {
   it('never blocks the language on account of itself', () => {
     expect(blockedFunctions(['javascript'], OPTIONS, 'javascript')).toEqual([]);
     expect(blockedFunctions(['java'], OPTIONS, 'java')).toEqual([]);
+  });
+});
+
+describe('stackCarriedDatabase', () => {
+  it('names the database a stack ships, whatever the spelling of its persistence', () => {
+    expect(stackCarriedDatabase(SPRING_H2)).toBe('h2');
+    expect(stackCarriedDatabase(stack('x', { persistence: 'JPA-H2' }))).toBe('h2');
+    expect(stackCarriedDatabase(stack('y', { persistence: 'efcore_sqlite' }))).toBe('sqlite');
+  });
+
+  it('names none for a stack with no database of its own, or no stack at all', () => {
+    expect(stackCarriedDatabase(SPRING)).toBeNull();
+    expect(stackCarriedDatabase(stack('z', { persistence: 'none' }))).toBeNull();
+    expect(stackCarriedDatabase(null)).toBeNull();
   });
 });
