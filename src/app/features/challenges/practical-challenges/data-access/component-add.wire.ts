@@ -258,7 +258,7 @@ export function toScaffoldPreviewRequest(
   const evaluationJson = draftFiles.find(
     file => file.path === COMPOSITION_EVALUATION_PATH,
   )?.content;
-  // Vacío u omitido no viaja: un backend que aún no conoce el campo recibe el cuerpo de siempre.
+  // Empty or omitted does not travel: a backend that does not know the field yet gets the usual body.
   const displayName = normalizeDisplayName(intent.displayName ?? '');
   return {
     expectedRefs: toCompositionRefs(refs),

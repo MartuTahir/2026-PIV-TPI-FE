@@ -55,6 +55,7 @@ const DIAGNOSTIC_KEY: Readonly<Record<string, string>> = {
   COMPONENT_ID_CONFLICT: 'nameTaken',
   ROOT_PATH_CONFLICT: 'rootTaken',
   FUNCTION_UNSUPPORTED: 'functionUnsupported',
+  DISPLAY_NAME_INVALID: 'displayNameInvalid',
 };
 
 const ERROR_PREFIX = 'practicalAuthoringV2.componentAdd.errors.';
@@ -531,7 +532,7 @@ export class ComponentAddDialogComponent {
       return;
     }
     const stackId = this.stackId();
-    // Un nombre vacío se omite: nunca viaja "" ni null.
+    // An empty name is omitted: it never travels as "" nor null.
     const displayName = normalizeDisplayName(this.displayName());
     this.add.emit({
       technologyId,

@@ -379,6 +379,15 @@ describe('ComponentAddDialogComponent', () => {
     expect(text()).not.toContain('SOMETHING_NEW');
   });
 
+  it('shows a rejected readable name next to its field instead of the generic text', () => {
+    set('diagnostics', [{ code: 'DISPLAY_NAME_INVALID', field: 'displayName' }]);
+
+    expect(text()).toContain(
+      'El nombre visible no puede contener saltos de línea, tabulaciones ni otros caracteres de control.',
+    );
+    expect(text()).not.toContain('No se pudo agregar el componente con estos datos');
+  });
+
   it('tells the owner a field changed so stale diagnostics can be cleared', () => {
     let edits = 0;
     fixture.componentInstance.edited.subscribe(() => edits++);
