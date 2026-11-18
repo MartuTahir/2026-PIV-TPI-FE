@@ -663,171 +663,280 @@
             }
 
             @case ('course') {
-              <div class="cn-grid cn-grid-even">
-                <!-- Fills the row: on a wide screen the prerequisites card is the taller one. -->
-                <!-- The description says what the dates switch means in its current state. -->
+              @if (rulesInWizard()) {
+                <!-- Figma 2.7a–d: one card; the prerequisites fold under the row of fields. -->
                 <generic-section-card
-                  [title]="'challengeNodeCreate.course.availabilityTitle' | t"
-                  [description]="
-                    (hasWindow()
-                      ? 'entityEditor.windowHint'
-                      : 'challengeNodeCreate.course.windowOff'
-                    ) | t
-                  "
+                  [title]="'challengeNodeCreate.courseStep.title' | t"
+                  [description]="'challengeNodeCreate.courseStep.description' | t"
                   [headingLevel]="3"
-                  fill
                 >
-                  <div class="cn-stack cn-course">
-                    <!-- Off: open from creation. The dates stay in place, dimmed, while off. -->
-                    <generic-switch
-                      [label]="'challengeNodeCreate.course.windowSwitch' | t"
-                      [disabled]="saving()"
-                      [checked]="hasWindow()"
-                      (checkedChange)="hasWindow.set($event)"
-                    />
-                    <div class="cn-pair" [class.is-off]="!hasWindow()">
+                  <div class="cn-course-step">
+                    <div class="cn-course-row">
+                      <!-- No dates switch: an empty end is sent as no bound, as before. -->
                       <generic-date-time-field
-                        [label]="'entityEditor.availableFrom' | t"
+                        [label]="'challengeNodeCreate.courseStep.opens' | t"
                         [dateLabel]="'entityEditor.date' | t"
+                        [hint]="'challengeNodeCreate.courseStep.opensHint' | t"
                         [min]="openedAt()"
                         [max]="availableUntil()"
                         [error]="fromError()"
-                        [disabled]="saving() || !hasWindow()"
-                        [(value)]="availableFrom"
+                        [disabled]="saving()"
+                        [value]="hasWindow() ? availableFrom() : ''"
+                        (valueChange)="setWindowDate('from', $event)"
                       />
                       <generic-date-time-field
-                        [label]="'entityEditor.availableUntil' | t"
+                        [label]="'challengeNodeCreate.courseStep.closes' | t"
                         [dateLabel]="'entityEditor.date' | t"
+                        [hint]="'challengeNodeCreate.courseStep.closesHint' | t"
                         [min]="availableFrom()"
                         [error]="windowError()"
-                        [disabled]="saving() || !hasWindow()"
-                        [(value)]="availableUntil"
+                        [disabled]="saving()"
+                        [value]="hasWindow() ? availableUntil() : ''"
+                        (valueChange)="setWindowDate('until', $event)"
                       />
-                    </div>
-                    <!-- The new challenge wizard asks for the lives in «Reglas» (Figma 2.4b). -->
-                    @if (!rulesInWizard()) {
-                      <div class="cn-field">
-                        <!-- An exam is taken without lives: the field shows «none», locked, and says why. -->
-                        <span class="cn-field-label" aria-hidden="true">
-                          {{ 'entityEditor.sections.lives' | t }}
-                        </span>
+                      @if (recoveryOnly() !== '1') {
                         <generic-select
-                          [label]="'entityEditor.livesPolicy' | t"
-                          [labelHidden]="true"
-                          [options]="livesModeOptions()"
-                          [value]="livesShown()"
-                          [hint]="examOn() ? ('challengeNodeCreate.course.examNoLives' | t) : ''"
-                          [disabled]="saving() || examOn() || recoveryOnly() === '1'"
-                          (valueChange)="setLivesMode($event)"
-                        />
-                      </div>
-                    }
-                    <generic-checkbox
-                      [label]="'entityEditor.challengeMandatory' | t"
-                      [description]="'entityEditor.challengeMandatoryHint' | t"
-                      [disabled]="saving()"
-                      [(checked)]="isMandatory"
-                    />
-                    <generic-checkbox
-                      [label]="'challengeNodeCreate.course.visible' | t"
-                      [description]="
-                        (ownsChallenge()
-                          ? 'challengeNodeCreate.course.visibleHint'
-                          : 'challengeNodeCreate.course.visibleHintExisting'
-                        ) | t
-                      "
-                      [disabled]="saving()"
-                      [checked]="publishVisible()"
-                      (checkedChange)="setPublishVisible($event)"
-                    />
-                  </div>
-                </generic-section-card>
-
-                @if (recoveryOnly() !== '1') {
-                  <generic-section-card
-                    [title]="'challengeNodeCreate.course.prerequisitesTitle' | t"
-                    [description]="'challengeNodeCreate.course.prerequisitesHint' | t"
-                    [headingLevel]="3"
-                    fill
-                    stack
-                  >
-                    <div class="cn-stack cn-fill">
-                      <!-- The same picker as the «Prerrequisitos» step of a content node, exam or not. -->
-                      <app-prerequisite-finder
-                        [sections]="prerequisiteTree()"
-                        [selected]="prerequisiteIds()"
-                        (toggled)="togglePrerequisite($event)"
-                      />
-                      @if (nodeId()) {
-                        <app-requirements-rule-panel
-                          [rows]="ruleRows()"
-                          [marked]="ruleMarked()"
-                          [mode]="ruleDraft().op"
-                          [editing]="true"
-                          (mark)="markRuleOperand($event)"
-                          (group)="groupRuleOperands($event)"
-                          (remove)="removeRuleOperand($event)"
-                          (modeChange)="setPrerequisiteMode($event)"
+                          [label]="'challengeNodeCreate.courseStep.prerequisite' | t"
+                          [options]="prerequisiteChoiceOptions()"
+                          [value]="prerequisitesOn() ? 'some' : 'none'"
+                          [disabled]="saving()"
+                          (valueChange)="setPrerequisitesOn($event)"
                         />
                       }
-                      <!-- What the student finishes first: the rule as it will be saved. -->
-                      <div
-                        class="cn-rule"
-                        role="status"
-                        [attr.aria-label]="'challengeNodeCreate.course.ruleLabel' | t"
-                      >
-                        @if (examTimeMissing()) {
-                          <p class="cn-rule-error" role="alert">
-                            <span>{{ 'challengeNodeCreate.course.examTimeMissing' | t }}</span>
-                            <button genericButton variant="link" type="button" (click)="goTo(1)">
-                              {{ 'challengeNodeCreate.course.examGoToRules' | t }}
-                            </button>
-                          </p>
-                        }
-                        @if (prerequisiteSummary().length === 0) {
-                          <p class="cn-rule-empty">
-                            {{
-                              (publishVisible()
-                                ? 'challengeNodeCreate.course.ruleAfterPrevious'
-                                : 'challengeNodeCreate.course.ruleAfterPreviousDraft'
-                              ) | t
-                            }}
-                          </p>
-                        } @else {
-                          <p class="cn-rule-title">
-                            {{ 'challengeNodeCreate.course.ruleLabel' | t }}
-                          </p>
-                          <ul class="cn-rule-list">
-                            @for (item of prerequisiteSummary(); track item.id) {
-                              <li>
-                                <span class="cn-rule-name">{{ item.name }}</span>
-                                <span class="cn-rule-kind">{{ item.kind }}</span>
-                              </li>
-                            }
-                          </ul>
-                        }
-                      </div>
-                      <!-- Always in place, so choosing a second prerequisite does not move the card;
-                         the exam switch shares its row, so the card keeps its height. -->
-                      <div class="cn-prereq-foot">
-                        <generic-segmented
-                          [label]="'challengeNodeCreate.course.modeLabel' | t"
-                          [options]="modeOptions()"
-                          [value]="prerequisiteMode()"
-                          (valueChange)="setPrerequisiteMode($event)"
+                      <div class="cn-course-checks">
+                        <generic-checkbox
+                          [label]="'challengeNodeCreate.courseStep.mandatory' | t"
+                          [description]="'challengeNodeCreate.courseStep.mandatoryHint' | t"
+                          [disabled]="saving()"
+                          [(checked)]="isMandatory"
                         />
+                        <generic-checkbox
+                          [label]="'challengeNodeCreate.course.visible' | t"
+                          [description]="'challengeNodeCreate.courseStep.visibleHint' | t"
+                          [disabled]="saving()"
+                          [checked]="publishVisible()"
+                          (checkedChange)="setPublishVisible($event)"
+                        />
+                        <!-- Out of the prerequisites, so an exam can go with them or without them. -->
                         <generic-switch
-                          class="cn-exam-switch"
                           [label]="'challengeNodeCreate.course.examMode' | t"
                           [checked]="examOn()"
-                          [disabled]="!examAvailable()"
+                          [disabled]="saving() || !examAvailable()"
                           (checkedChange)="setExamMode($event)"
                         />
                       </div>
                     </div>
+                    @if (examTimeMissing()) {
+                      <p class="cn-rule-error" role="alert">
+                        <span>{{ 'challengeNodeCreate.course.examTimeMissing' | t }}</span>
+                        <button genericButton variant="link" type="button" (click)="goTo(1)">
+                          {{ 'challengeNodeCreate.course.examGoToRules' | t }}
+                        </button>
+                      </p>
+                    }
+                    @if (recoveryOnly() !== '1') {
+                      <!-- «Sin prerrequisitos» leaves it closed and out of reach (Figma 2.7a). -->
+                      <div
+                        class="cn-prereq-box"
+                        [class.is-off]="!prerequisitesOn()"
+                        [attr.inert]="prerequisitesOn() ? null : ''"
+                      >
+                        <generic-disclosure
+                          chevron="start"
+                          [title]="'challengeNodeCreate.courseStep.prerequisitesTitle' | t"
+                          [summary]="prerequisiteLine()"
+                          [open]="prerequisitesOn() && prerequisitesOpen()"
+                          (openChange)="prerequisitesOpen.set($event)"
+                        >
+                          <div class="cn-stack">
+                            <p class="cn-prereq-line">{{ prerequisiteLine() }}</p>
+                            <app-prerequisite-finder
+                              layout="cards"
+                              [sections]="prerequisiteTree()"
+                              [selected]="prerequisiteIds()"
+                              (toggled)="togglePrerequisite($event)"
+                            />
+                            <div class="cn-prereq-foot">
+                              <generic-segmented
+                                [label]="'challengeNodeCreate.courseStep.modeLabel' | t"
+                                [options]="modeOptions()"
+                                [value]="prerequisiteMode()"
+                                (valueChange)="setPrerequisiteMode($event)"
+                              />
+                            </div>
+                          </div>
+                        </generic-disclosure>
+                      </div>
+                    }
+                  </div>
+                </generic-section-card>
+              } @else {
+                <div class="cn-grid cn-grid-even">
+                  <!-- Fills the row: on a wide screen the prerequisites card is the taller one. -->
+                  <!-- The description says what the dates switch means in its current state. -->
+                  <generic-section-card
+                    [title]="'challengeNodeCreate.course.availabilityTitle' | t"
+                    [description]="
+                      (hasWindow()
+                        ? 'entityEditor.windowHint'
+                        : 'challengeNodeCreate.course.windowOff'
+                      ) | t
+                    "
+                    [headingLevel]="3"
+                    fill
+                  >
+                    <div class="cn-stack cn-course">
+                      <!-- Off: open from creation. The dates stay in place, dimmed, while off. -->
+                      <generic-switch
+                        [label]="'challengeNodeCreate.course.windowSwitch' | t"
+                        [disabled]="saving()"
+                        [checked]="hasWindow()"
+                        (checkedChange)="hasWindow.set($event)"
+                      />
+                      <div class="cn-pair" [class.is-off]="!hasWindow()">
+                        <generic-date-time-field
+                          [label]="'entityEditor.availableFrom' | t"
+                          [dateLabel]="'entityEditor.date' | t"
+                          [min]="openedAt()"
+                          [max]="availableUntil()"
+                          [error]="fromError()"
+                          [disabled]="saving() || !hasWindow()"
+                          [(value)]="availableFrom"
+                        />
+                        <generic-date-time-field
+                          [label]="'entityEditor.availableUntil' | t"
+                          [dateLabel]="'entityEditor.date' | t"
+                          [min]="availableFrom()"
+                          [error]="windowError()"
+                          [disabled]="saving() || !hasWindow()"
+                          [(value)]="availableUntil"
+                        />
+                      </div>
+                      <!-- The new challenge wizard asks for the lives in «Reglas» (Figma 2.4b). -->
+                      @if (!rulesInWizard()) {
+                        <div class="cn-field">
+                          <!-- An exam is taken without lives: the field shows «none», locked, and says why. -->
+                          <span class="cn-field-label" aria-hidden="true">
+                            {{ 'entityEditor.sections.lives' | t }}
+                          </span>
+                          <generic-select
+                            [label]="'entityEditor.livesPolicy' | t"
+                            [labelHidden]="true"
+                            [options]="livesModeOptions()"
+                            [value]="livesShown()"
+                            [hint]="examOn() ? ('challengeNodeCreate.course.examNoLives' | t) : ''"
+                            [disabled]="saving() || examOn() || recoveryOnly() === '1'"
+                            (valueChange)="setLivesMode($event)"
+                          />
+                        </div>
+                      }
+                      <generic-checkbox
+                        [label]="'entityEditor.challengeMandatory' | t"
+                        [description]="'entityEditor.challengeMandatoryHint' | t"
+                        [disabled]="saving()"
+                        [(checked)]="isMandatory"
+                      />
+                      <generic-checkbox
+                        [label]="'challengeNodeCreate.course.visible' | t"
+                        [description]="
+                          (ownsChallenge()
+                            ? 'challengeNodeCreate.course.visibleHint'
+                            : 'challengeNodeCreate.course.visibleHintExisting'
+                          ) | t
+                        "
+                        [disabled]="saving()"
+                        [checked]="publishVisible()"
+                        (checkedChange)="setPublishVisible($event)"
+                      />
+                    </div>
                   </generic-section-card>
-                }
-              </div>
+
+                  @if (recoveryOnly() !== '1') {
+                    <generic-section-card
+                      [title]="'challengeNodeCreate.course.prerequisitesTitle' | t"
+                      [description]="'challengeNodeCreate.course.prerequisitesHint' | t"
+                      [headingLevel]="3"
+                      fill
+                      stack
+                    >
+                      <div class="cn-stack cn-fill">
+                        <!-- The same picker as the «Prerrequisitos» step of a content node, exam or not. -->
+                        <app-prerequisite-finder
+                          [sections]="prerequisiteTree()"
+                          [selected]="prerequisiteIds()"
+                          (toggled)="togglePrerequisite($event)"
+                        />
+                        @if (nodeId()) {
+                          <app-requirements-rule-panel
+                            [rows]="ruleRows()"
+                            [marked]="ruleMarked()"
+                            [mode]="ruleDraft().op"
+                            [editing]="true"
+                            (mark)="markRuleOperand($event)"
+                            (group)="groupRuleOperands($event)"
+                            (remove)="removeRuleOperand($event)"
+                            (modeChange)="setPrerequisiteMode($event)"
+                          />
+                        }
+                        <!-- What the student finishes first: the rule as it will be saved. -->
+                        <div
+                          class="cn-rule"
+                          role="status"
+                          [attr.aria-label]="'challengeNodeCreate.course.ruleLabel' | t"
+                        >
+                          @if (examTimeMissing()) {
+                            <p class="cn-rule-error" role="alert">
+                              <span>{{ 'challengeNodeCreate.course.examTimeMissing' | t }}</span>
+                              <button genericButton variant="link" type="button" (click)="goTo(1)">
+                                {{ 'challengeNodeCreate.course.examGoToRules' | t }}
+                              </button>
+                            </p>
+                          }
+                          @if (prerequisiteSummary().length === 0) {
+                            <p class="cn-rule-empty">
+                              {{
+                                (publishVisible()
+                                  ? 'challengeNodeCreate.course.ruleAfterPrevious'
+                                  : 'challengeNodeCreate.course.ruleAfterPreviousDraft'
+                                ) | t
+                              }}
+                            </p>
+                          } @else {
+                            <p class="cn-rule-title">
+                              {{ 'challengeNodeCreate.course.ruleLabel' | t }}
+                            </p>
+                            <ul class="cn-rule-list">
+                              @for (item of prerequisiteSummary(); track item.id) {
+                                <li>
+                                  <span class="cn-rule-name">{{ item.name }}</span>
+                                  <span class="cn-rule-kind">{{ item.kind }}</span>
+                                </li>
+                              }
+                            </ul>
+                          }
+                        </div>
+                        <!-- Always in place, so choosing a second prerequisite does not move the card;
+                         the exam switch shares its row, so the card keeps its height. -->
+                        <div class="cn-prereq-foot">
+                          <generic-segmented
+                            [label]="'challengeNodeCreate.course.modeLabel' | t"
+                            [options]="modeOptions()"
+                            [value]="prerequisiteMode()"
+                            (valueChange)="setPrerequisiteMode($event)"
+                          />
+                          <generic-switch
+                            class="cn-exam-switch"
+                            [label]="'challengeNodeCreate.course.examMode' | t"
+                            [checked]="examOn()"
+                            [disabled]="!examAvailable()"
+                            (checkedChange)="setExamMode($event)"
+                          />
+                        </div>
+                      </div>
+                    </generic-section-card>
+                  }
+                </div>
+              }
             }
 
             @case ('content') {

@@ -31,6 +31,7 @@ import {
   GenericDataList,
   type GenericDataItem,
   GenericDateTimeField,
+  GenericDisclosure,
   type GenericIconName,
   GenericIconPicker,
   type GenericIconPickerOption,
@@ -460,6 +461,7 @@ const NOTHING_SAVED: Progress = {
     GenericConfirmModal,
     GenericDataList,
     GenericDateTimeField,
+    GenericDisclosure,
     GenericIconPicker,
     GenericIconPickerPreview,
     GenericModal,
@@ -1566,6 +1568,44 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         ),
       };
     });
+  });
+  /**
+   * Figma 2.7a–b: the «Prerrequisito» select of the wizard. «Con» with nothing marked yet still
+   * counts as «Con», so the list opens to be filled.
+   */
+  readonly prerequisitesWanted = signal(false);
+  readonly prerequisitesOn = computed(
+    () => this.prerequisitesWanted() || this.prerequisiteIds().length > 0,
+  );
+  /** Whether the «Prerrequisitos» disclosure is unfolded; it only unfolds while it is «Con». */
+  readonly prerequisitesOpen = signal(true);
+  /** What «Sin» took out, so «Con» gives it back, as the items of the rules do. */
+  private lastPrerequisiteIds: readonly string[] = [];
+  readonly prerequisiteChoiceOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'none', label: this.i18n.t('challengeNodeCreate.courseStep.prerequisiteNone') },
+      { value: 'some', label: this.i18n.t('challengeNodeCreate.courseStep.prerequisiteSome') },
+    ];
+  });
+  /** The line under «Prerrequisitos»: what the student finishes first, or when it opens. */
+  readonly prerequisiteLine = computed(() => {
+    this.i18n.lang();
+    const names = this.prerequisiteSummary().map(item => item.name);
+    if (names.length === 0) {
+      return this.i18n.t(
+        this.publishVisible()
+          ? 'challengeNodeCreate.course.ruleAfterPrevious'
+          : 'challengeNodeCreate.course.ruleAfterPreviousDraft',
+      );
+    }
+    const key =
+      names.length === 1
+        ? 'challengeNodeCreate.courseStep.summaryOne'
+        : this.prerequisiteMode() === 'OR'
+          ? 'challengeNodeCreate.courseStep.summaryAny'
+          : 'challengeNodeCreate.courseStep.summaryAll';
+    return this.i18n.t(key, { count: names.length, names: names.join(', ') });
   });
   readonly windowError = computed(() => {
     this.i18n.lang();
@@ -3098,6 +3138,32 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   setExamMode(on: boolean): void {
     if (on && !this.examAvailable()) return;
     this.examMode.set(on);
+  }
+
+  /** «Sin» sends no prerequisite but keeps what was marked; «Con» gives it back and unfolds. */
+  setPrerequisitesOn(value: string): void {
+    if (value === 'some') {
+      this.prerequisitesWanted.set(true);
+      this.prerequisitesOpen.set(true);
+      if (this.prerequisiteIds().length === 0) this.prerequisiteIds.set(this.lastPrerequisiteIds);
+      return;
+    }
+    if (this.prerequisiteIds().length > 0) this.lastPrerequisiteIds = this.prerequisiteIds();
+    this.prerequisitesWanted.set(false);
+    this.prerequisiteIds.set([]);
+  }
+
+  /**
+   * The wizard has no dates switch (Figma 2.7a): a date typed while the window was off (a draft
+   * saved without one) turns it on with only that end set.
+   */
+  setWindowDate(end: 'from' | 'until', value: string): void {
+    if (!this.hasWindow()) {
+      this.availableFrom.set('');
+      this.availableUntil.set('');
+      this.hasWindow.set(true);
+    }
+    (end === 'from' ? this.availableFrom : this.availableUntil).set(value);
   }
 
   setIconKey(value: string): void {

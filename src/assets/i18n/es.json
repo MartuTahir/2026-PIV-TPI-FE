@@ -43556,6 +43556,25 @@
       "empty": "Todavía no tenés desafíos para reutilizar.",
       "confirm": "Usar este desafío"
     },
+    "courseStep": {
+      "title": "Cuándo se habilita",
+      "description": "Por defecto el alumno lo ve y puede empezarlo apenas lo publicás.",
+      "opens": "Abre",
+      "opensHint": "Vacío: abre al publicarlo.",
+      "closes": "Cierra (opcional)",
+      "closesHint": "Vacío: sin fecha de cierre.",
+      "prerequisite": "Prerrequisito",
+      "prerequisiteNone": "Sin prerrequisitos",
+      "prerequisiteSome": "Con prerrequisitos",
+      "mandatory": "Obligatorio",
+      "mandatoryHint": "Cuenta para completar la unidad y en el ranking.",
+      "visibleHint": "Se publica al guardar. El alumno igual necesita cumplir fechas y prerrequisitos.",
+      "prerequisitesTitle": "Prerrequisitos",
+      "summaryOne": "Tiene que completar 1 elemento antes: {{ names }}",
+      "summaryAll": "Tiene que completar {{ count }} elementos antes: {{ names }}",
+      "summaryAny": "Tiene que completar alguno de estos {{ count }} elementos antes: {{ names }}",
+      "modeLabel": "Tiene que completar"
+    },
     "rulesStep": {
       "title": "Reglas del desafío",
       "description": "Ya vienen con valores por defecto. Cambiá solo lo que necesites.",

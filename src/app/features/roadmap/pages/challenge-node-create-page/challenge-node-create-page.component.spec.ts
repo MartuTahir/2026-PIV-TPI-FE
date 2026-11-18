@@ -2859,6 +2859,56 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.contentState()).toBe('invalid');
   });
 
+  describe('the course step of the wizard (Figma 2.7a–d)', () => {
+    it('keeps what was marked when «Sin prerrequisitos» and gives it back with «Con»', () => {
+      page.prerequisiteIds.set(['a', 'b']);
+      expect(page.prerequisitesOn()).toBe(true);
+
+      page.setPrerequisitesOn('none');
+      expect(page.prerequisitesOn()).toBe(false);
+      expect(page.prerequisiteIds()).toEqual([]);
+
+      page.setPrerequisitesOn('some');
+      expect(page.prerequisitesOn()).toBe(true);
+      expect(page.prerequisiteIds()).toEqual(['a', 'b']);
+    });
+
+    it('stays «Con prerrequisitos» with nothing marked yet, so the list opens to be filled', () => {
+      page.setPrerequisitesOn('some');
+
+      expect(page.prerequisitesOn()).toBe(true);
+      expect(page.prerequisitesOpen()).toBe(true);
+      expect(page.prerequisiteIds()).toEqual([]);
+    });
+
+    it('says under «Prerrequisitos» what the student finishes first', () => {
+      page.publishVisible.set(true);
+      expect(page.prerequisiteLine()).toBe(
+        'Sin prerrequisitos: el nodo queda disponible apenas se crea.',
+      );
+
+      page.prerequisiteIds.set(['a']);
+      expect(page.prerequisiteLine()).toBe('Tiene que completar 1 elemento antes: a');
+
+      page.prerequisiteIds.set(['a', 'b']);
+      expect(page.prerequisiteLine()).toBe('Tiene que completar 2 elementos antes: a, b');
+      page.setPrerequisiteMode('OR');
+      expect(page.prerequisiteLine()).toBe(
+        'Tiene que completar alguno de estos 2 elementos antes: a, b',
+      );
+    });
+
+    it('turns the window on with only the end typed, for a draft saved without dates', () => {
+      page.hasWindow.set(false);
+
+      page.setWindowDate('until', '2026-12-01T10:00');
+
+      expect(page.hasWindow()).toBe(true);
+      expect(page.availableFrom()).toBe('');
+      expect(page.availableUntil()).toBe('2026-12-01T10:00');
+    });
+  });
+
   describe('publishing the new challenge', () => {
     it('requires the content before adding a challenge that will be published', () => {
       fillTheoretical();
@@ -4880,5 +4930,38 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     expect(host().querySelector('generic-icon-picker')).not.toBeNull();
     expect(host().querySelector('.cn-preview')).not.toBeNull();
     expect(host().querySelector('app-challenge-basics-card')).toBeNull();
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Figma 2.7a–d)', () => {
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+    page.publishVisible.set(false);
+  });
+
+  it('lays out one card, with the exam switch out of the prerequisites', () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.next();
+    page.next();
+    expect(page.step()).toBe('course');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    const box = host.querySelector('.cn-prereq-box');
+    const disclosure = box?.querySelector('generic-disclosure');
+    expect(disclosure).toBeTruthy();
+    // «Sin prerrequisitos» by default: folded and out of reach.
+    expect(box!.hasAttribute('inert')).toBe(true);
+    const exam = Array.from(
+      host.querySelectorAll<HTMLElement & { label?: string }>('generic-switch'),
+    ).find(element => element.label === 'Modo examen');
+    expect(exam).toBeDefined();
+    expect(disclosure!.contains(exam!)).toBe(false);
+
+    page.setPrerequisitesOn('some');
+    fixture.detectChanges();
+    expect(box!.hasAttribute('inert')).toBe(false);
+    expect(disclosure!.querySelector('app-prerequisite-finder')).not.toBeNull();
   });
 });

@@ -43556,6 +43556,25 @@
       "empty": "You have no challenges to reuse yet.",
       "confirm": "Use this challenge"
     },
+    "courseStep": {
+      "title": "When it opens",
+      "description": "By default the student sees it and can start it as soon as you publish it.",
+      "opens": "Opens",
+      "opensHint": "Empty: opens when published.",
+      "closes": "Closes (optional)",
+      "closesHint": "Empty: no closing date.",
+      "prerequisite": "Prerequisite",
+      "prerequisiteNone": "No prerequisites",
+      "prerequisiteSome": "With prerequisites",
+      "mandatory": "Mandatory",
+      "mandatoryHint": "It counts to complete the unit and in the ranking.",
+      "visibleHint": "It is published on save. The student still has to meet the dates and prerequisites.",
+      "prerequisitesTitle": "Prerequisites",
+      "summaryOne": "Has to complete 1 element first: {{ names }}",
+      "summaryAll": "Has to complete {{ count }} elements first: {{ names }}",
+      "summaryAny": "Has to complete any of these {{ count }} elements first: {{ names }}",
+      "modeLabel": "Has to complete"
+    },
     "rulesStep": {
       "title": "Challenge rules",
       "description": "They come with default values. Change only what you need.",

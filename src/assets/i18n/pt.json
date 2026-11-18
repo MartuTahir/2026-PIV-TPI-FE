@@ -43207,6 +43207,25 @@
     }
   },
   "challengeNodeCreate": {
+    "courseStep": {
+      "title": "Quando é liberado",
+      "description": "Por padrão o aluno o vê e pode começá-lo assim que você o publica.",
+      "opens": "Abre",
+      "opensHint": "Vazio: abre ao publicar.",
+      "closes": "Fecha (opcional)",
+      "closesHint": "Vazio: sem data de fechamento.",
+      "prerequisite": "Pré-requisito",
+      "prerequisiteNone": "Sem pré-requisitos",
+      "prerequisiteSome": "Com pré-requisitos",
+      "mandatory": "Obrigatório",
+      "mandatoryHint": "Conta para completar a unidade e no ranking.",
+      "visibleHint": "É publicado ao salvar. O aluno ainda precisa cumprir as datas e os pré-requisitos.",
+      "prerequisitesTitle": "Pré-requisitos",
+      "summaryOne": "Precisa completar 1 elemento antes: {{ names }}",
+      "summaryAll": "Precisa completar {{ count }} elementos antes: {{ names }}",
+      "summaryAny": "Precisa completar algum destes {{ count }} elementos antes: {{ names }}",
+      "modeLabel": "Precisa completar"
+    },
     "rulesStep": {
       "title": "Regras do desafio",
       "description": "Já vêm com valores padrão. Mude só o que precisar.",

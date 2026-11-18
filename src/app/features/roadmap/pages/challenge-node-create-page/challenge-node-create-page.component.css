@@ -1012,6 +1012,43 @@ app-challenge-node-create-page {
     width: auto;
   }
 
+  /* Figma 2.7a: dates, prerequisite and the checks in one row, the prerequisites folded below. */
+  .cn-course-step {
+    display: grid;
+    gap: var(--space-4);
+    margin-top: var(--space-3);
+  }
+
+  .cn-course-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: var(--space-3) var(--space-4);
+    align-items: start;
+  }
+
+  .cn-course-checks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: var(--space-3) var(--space-4);
+    padding-top: var(--space-5);
+  }
+
+  @media (width >= 80rem) {
+    .cn-course-row {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2.4fr);
+    }
+  }
+
+  .cn-prereq-box.is-off {
+    opacity: 0.6;
+  }
+
+  .cn-prereq-line {
+    margin: 0;
+    color: var(--tpi-text-secondary);
+    font-size: var(--fs-small);
+  }
+
   .cn-rule-list {
     display: grid;
     gap: var(--space-1);
