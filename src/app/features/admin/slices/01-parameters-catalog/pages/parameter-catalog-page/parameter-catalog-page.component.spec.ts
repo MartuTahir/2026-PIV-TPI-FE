@@ -1307,6 +1307,45 @@ describe('ParameterCatalogPageComponent', () => {
     });
   });
 
+  it('confirms a rename with the new name the server answers, not the old one', async () => {
+    // GIVEN: the server saves PAR-01 with a new name
+    updateResult = of({ key: 'PAR-01', value: 12, version: 2, name: 'Intentos por día' });
+    await createFixture();
+    pickAction('PAR-01', 'Editar');
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentInstance.saveParameter({
+      value: 12,
+      reason: 'renombre',
+      name: 'Intentos por día',
+    });
+    fixture.detectChanges();
+
+    // THEN
+    expect(toast.success).toHaveBeenCalledWith(
+      'El parámetro «Intentos por día» fue actualizado exitosamente.',
+    );
+  });
+
+  it('confirms a rename with the name sent when the server answers none', async () => {
+    updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
+    await createFixture();
+    pickAction('PAR-01', 'Editar');
+    fixture.detectChanges();
+
+    fixture.componentInstance.saveParameter({
+      value: 12,
+      reason: 'renombre',
+      name: 'Intentos por día',
+    });
+    fixture.detectChanges();
+
+    expect(toast.success).toHaveBeenCalledWith(
+      'El parámetro «Intentos por día» fue actualizado exitosamente.',
+    );
+  });
+
   describe('history in the drawer', () => {
     function historyPanel(): HTMLElement | null {
       return element().querySelector('app-parameter-history-panel');

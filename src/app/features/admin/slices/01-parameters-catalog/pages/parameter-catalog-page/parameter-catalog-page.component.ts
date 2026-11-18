@@ -972,12 +972,17 @@ export class ParameterCatalogPageComponent {
       .update(param.key, payload, this.idempotencyKey)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        next: updated => {
           this.saving.set(false);
           this.selectedParamForEdit.set(null);
+          // A rename is confirmed with the new name: the one the server answers, else the one sent,
+          // else the name it had (a change of value only).
+          const name = [updated?.name, payload.name, param.name].find(
+            candidate => (candidate?.trim() ?? '') !== '',
+          );
           this.toast.success(
             this.i18n.t('admin.backoffice.parameters.edit.successToast', {
-              name: parameterDisplayName(param),
+              name: parameterDisplayName({ key: param.key, name }),
             }),
           );
           this.parametersResource.reload();
