@@ -17558,24 +17558,6 @@
           "open": "View history",
           "hide": "Hide history"
         },
-        "fallbackUsage": {
-          "title": "Organization backup usage",
-          "lede": "How much the organization answered as a backup when a teacher's key could not, per course and function.",
-          "filterFunction": "Function",
-          "filterFrom": "From",
-          "filterTo": "To",
-          "allFunctions": "All functions",
-          "columnFunction": "Function",
-          "columnCourse": "Course",
-          "columnPeriod": "Period",
-          "columnCalls": "Backup calls",
-          "columnSpent": "Spent (USD)",
-          "columnCap": "Cap (USD)",
-          "noCap": "No cap",
-          "empty": "There was no backup usage in the chosen range.",
-          "loadError": "The backup usage report could not be loaded.",
-          "capReached": "Cap reached"
-        },
         "who": {
           "title": "API credential",
           "ORGANIZATION": {

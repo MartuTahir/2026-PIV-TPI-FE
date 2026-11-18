@@ -17558,24 +17558,6 @@
           "open": "Ver histórico",
           "hide": "Ocultar histórico"
         },
-        "fallbackUsage": {
-          "title": "Uso da reserva da organização",
-          "lede": "Quanto a organização respondeu como reserva quando a key de um docente não pôde, por curso e função.",
-          "filterFunction": "Função",
-          "filterFrom": "De",
-          "filterTo": "Até",
-          "allFunctions": "Todas as funções",
-          "columnFunction": "Função",
-          "columnCourse": "Curso",
-          "columnPeriod": "Período",
-          "columnCalls": "Chamadas de reserva",
-          "columnSpent": "Gasto (USD)",
-          "columnCap": "Limite (USD)",
-          "noCap": "Sem limite",
-          "empty": "Não houve uso de reserva no intervalo escolhido.",
-          "loadError": "Não foi possível carregar o relatório de uso da reserva.",
-          "capReached": "Limite atingido"
-        },
         "changes": {
           "mode": "Credencial de API",
           "fallback": "Reserva com a API key da organização",

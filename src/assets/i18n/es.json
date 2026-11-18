@@ -17558,24 +17558,6 @@
           "open": "Ver historial",
           "hide": "Ocultar historial"
         },
-        "fallbackUsage": {
-          "title": "Uso del respaldo de la organización",
-          "lede": "Cuánto respondió la organización como respaldo cuando la key de un docente no pudo, por curso y función.",
-          "filterFunction": "Función",
-          "filterFrom": "Desde",
-          "filterTo": "Hasta",
-          "allFunctions": "Todas las funciones",
-          "columnFunction": "Función",
-          "columnCourse": "Curso",
-          "columnPeriod": "Período",
-          "columnCalls": "Llamadas de respaldo",
-          "columnSpent": "Gasto (USD)",
-          "columnCap": "Tope (USD)",
-          "noCap": "Sin tope",
-          "empty": "No hubo uso de respaldo en el rango elegido.",
-          "loadError": "No se pudo cargar el informe de uso del respaldo.",
-          "capReached": "Tope alcanzado"
-        },
         "who": {
           "title": "Credencial de API",
           "ORGANIZATION": {
