@@ -96,51 +96,22 @@
         />
       </div>
 
-      <!-- The kit's own − and + step one minute at a time, so the field draws its own: they and the
-           arrow keys move between multiples of 15 (stepDuration), never to an invalid duration.
-           min and step keep the browser's spin arrows on those multiples too. The label is drawn
-           above the row; the field keeps it hidden as its accessible name. -->
-      <div class="duration-field">
-        <span class="duration-label" aria-hidden="true">
-          {{ 'admin.alerts.thresholdModal.durationLabel' | t }}
-        </span>
-        <div class="duration-row">
-          <generic-button
-            class="duration-step"
-            variant="secondary"
-            iconOnly
-            icon="minus"
-            [ariaLabel]="'admin.alerts.thresholdModal.durationDecrease' | t"
-            (click)="stepDuration(-1)"
-          />
-          <generic-input
-            class="duration-input"
-            type="number"
-            [stepper]="false"
-            [min]="durationStep"
-            [step]="durationStep"
-            align="center"
-            inputmode="numeric"
-            labelHidden
-            [label]="'admin.alerts.thresholdModal.durationLabel' | t"
-            [placeholder]="'admin.alerts.thresholdModal.durationPlaceholder' | t"
-            [hint]="'admin.alerts.thresholdModal.durationHint' | t"
-            [error]="durationError()"
-            [value]="durationText()"
-            (valueChange)="onDurationChange($event)"
-            (keydown.arrowup)="$event.preventDefault(); stepDuration(1)"
-            (keydown.arrowdown)="$event.preventDefault(); stepDuration(-1)"
-          />
-          <generic-button
-            class="duration-step"
-            variant="secondary"
-            iconOnly
-            icon="plus"
-            [ariaLabel]="'admin.alerts.thresholdModal.durationIncrease' | t"
-            (click)="stepDuration(1)"
-          />
-        </div>
-      </div>
+      <!-- The kit's stepper steps with the native stepUp/stepDown, which follow min and step, so − and
+           + move between multiples of 15 and never below 15 (the − is disabled there). -->
+      <generic-input
+        type="number"
+        inputmode="numeric"
+        [min]="durationStep"
+        [step]="durationStep"
+        [label]="'admin.alerts.thresholdModal.durationLabel' | t"
+        [placeholder]="'admin.alerts.thresholdModal.durationPlaceholder' | t"
+        [hint]="'admin.alerts.thresholdModal.durationHint' | t"
+        [error]="durationError()"
+        [value]="durationText()"
+        [decreaseLabel]="'admin.alerts.thresholdModal.durationDecrease' | t"
+        [increaseLabel]="'admin.alerts.thresholdModal.durationIncrease' | t"
+        (valueChange)="onDurationChange($event)"
+      />
 
       <generic-switch
         [label]="'admin.alerts.thresholdModal.enabledLabel' | t"

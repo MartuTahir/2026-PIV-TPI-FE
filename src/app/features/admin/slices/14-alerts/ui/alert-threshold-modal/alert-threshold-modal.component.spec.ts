@@ -649,15 +649,21 @@ describe('AlertThresholdModalComponent', () => {
     });
   });
 
-  describe('duration − and + (move between multiples of 15)', () => {
+  describe('duration field (kit stepper on multiples of 15)', () => {
     const DURATION_ERROR = 'La duración debe ser de al menos 15 minutos y múltiplo de 15.';
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
-    const durationField = (): HTMLInputElement =>
-      root().querySelector<HTMLInputElement>('.duration-input input')!;
-    const stepButton = (label: string): HTMLButtonElement =>
-      root().querySelector<HTMLButtonElement>(`.duration-row button[aria-label="${label}"]`)!;
-    const plus = (): HTMLButtonElement => stepButton('Aumentar la duración');
-    const minus = (): HTMLButtonElement => stepButton('Disminuir la duración');
+
+    /** The field the "Duración" label points to, as a screen reader finds it. */
+    const durationField = (): HTMLInputElement => {
+      const label = Array.from(root().querySelectorAll('label')).find(found =>
+        found.textContent?.includes('Duración'),
+      )!;
+      return root().querySelector<HTMLInputElement>(`#${label.getAttribute('for')}`)!;
+    };
+    const stepButton = (name: string): HTMLButtonElement =>
+      root().querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+    const plus = (): HTMLButtonElement => stepButton('Aumentar 15 minutos');
+    const minus = (): HTMLButtonElement => stepButton('Disminuir 15 minutos');
 
     function openCreating(): void {
       fixture.componentRef.setInput('isOpen', true);
@@ -677,41 +683,61 @@ describe('AlertThresholdModalComponent', () => {
       fixture.detectChanges();
     }
 
-    /** The duration the form holds, the number on screen and the error under the field. */
-    function shown(): { minutes: number | null; displayed: string; error: string } {
+    /** The duration the form holds, the number on screen and whether the field is flagged invalid. */
+    function shown(): { minutes: number | null; displayed: string; invalid: boolean } {
       return {
         minutes: component.durationMinutes(),
         displayed: durationField().value,
-        error: root().querySelector('.duration-input .tpi-err')?.textContent?.trim() ?? '',
+        invalid: durationField().getAttribute('aria-invalid') === 'true',
       };
     }
 
+    it('render_durationField_passesTheStepRuleAndTheLabelsToTheKit', () => {
+      // WHEN the form is open
+      openCreating();
+
+      // THEN the native field steps by 15 from 15, the visible label names the field and the
+      // buttons say how much they move
+      expect(durationField().getAttribute('min')).toBe('15');
+      expect(durationField().getAttribute('step')).toBe('15');
+      expect(durationField().type).toBe('number');
+      expect(plus()).not.toBeNull();
+      expect(minus()).not.toBeNull();
+    });
+
+    it('render_form_validatesItselfSoTheNativeStepDoesNotBlockEnter', () => {
+      // WHEN the form is open
+      openCreating();
+
+      // THEN the browser does not validate it (the component does, with its own messages)
+      expect(root().querySelector('form')!.hasAttribute('novalidate')).toBe(true);
+    });
+
     it.each([
+      ['', 15],
       ['7', 15],
-      ['9', 15],
+      ['0', 15],
       ['15', 30],
       ['16', 30],
-      ['0', 15],
     ])('plus_from%s_goesToTheNextMultipleOf15 (%s)', (typed, expected) => {
-      // GIVEN a duration typed by hand
+      // GIVEN a duration typed by hand (or none)
       openCreating();
       typeDuration(typed);
 
       // WHEN + is pressed
       press(plus());
 
-      // THEN the form value, the number on screen and the validity all show the next multiple
-      expect(shown()).toEqual({ minutes: expected, displayed: String(expected), error: '' });
+      // THEN the form value and the number on screen show the next multiple, and it is valid
+      expect(shown()).toEqual({ minutes: expected, displayed: String(expected), invalid: false });
       expect(component.durationError()).toBe('');
     });
 
     it.each([
       ['31', 30],
       ['30', 15],
+      ['20', 15],
       ['16', 15],
-      ['15', 15],
-      ['7', 15],
-    ])('minus_from%s_goesToThePreviousValidMultipleOf15 (%s)', (typed, expected) => {
+    ])('minus_from%s_goesToThePreviousMultipleOf15 (%s)', (typed, expected) => {
       // GIVEN a duration typed by hand
       openCreating();
       typeDuration(typed);
@@ -719,11 +745,20 @@ describe('AlertThresholdModalComponent', () => {
       // WHEN − is pressed
       press(minus());
 
-      // THEN it lands on the previous multiple of 15 and never below the minimum 15
-      expect(shown()).toEqual({ minutes: expected, displayed: String(expected), error: '' });
+      // THEN it lands on the previous multiple of 15
+      expect(shown()).toEqual({ minutes: expected, displayed: String(expected), invalid: false });
     });
 
-    it('plusAndMinus_onAnEmptyField_giveTheMinimum15', () => {
+    it.each(['15', '7', '0'])('minus_atOrBelowTheMinimum%s_isDisabled', typed => {
+      // GIVEN a duration at or below the shortest valid one
+      openCreating();
+      typeDuration(typed);
+
+      // THEN − has nothing to lower, so it never leaves an invalid number
+      expect(minus().disabled).toBe(true);
+    });
+
+    it('plus_onAnEmptyField_startsAtTheMinimumAndKeepsMinusForClearing', () => {
       // GIVEN the duration field is empty (no duration)
       openCreating();
       expect(component.durationMinutes()).toBeNull();
@@ -731,32 +766,34 @@ describe('AlertThresholdModalComponent', () => {
       // WHEN + is pressed
       press(plus());
 
-      // THEN it starts at 15
-      expect(shown()).toEqual({ minutes: 15, displayed: '15', error: '' });
+      // THEN it starts at 15 and − is off, so 15 is the lowest the buttons go
+      expect(shown()).toEqual({ minutes: 15, displayed: '15', invalid: false });
+      expect(minus().disabled).toBe(true);
 
-      // AND WHEN the field is emptied again and − is pressed
+      // AND WHEN the field is emptied again
       typeDuration('');
-      press(minus());
 
-      // THEN − also leaves the shortest valid duration, never 0
-      expect(shown()).toEqual({ minutes: 15, displayed: '15', error: '' });
+      // THEN it means no duration, not 15
+      expect(component.durationMinutes()).toBeNull();
+      expect(component.durationError()).toBe('');
     });
 
-    it('typedNonMultiple_keepsShowingTheErrorUntilAStepFixesIt', () => {
+    it('typedNonMultiple_showsTheErrorUntilAStepFixesIt', () => {
       // GIVEN a duration typed by hand off the step
       openCreating();
       component.onMinChange('5');
       typeDuration('20');
 
-      // THEN the existing validation error is shown and the save is blocked
-      expect(shown().error).toBe(DURATION_ERROR);
+      // THEN the field is flagged, the message is the existing one and the save is blocked
+      expect(shown().invalid).toBe(true);
+      expect(component.durationError()).toBe(DURATION_ERROR);
       expect(component.validationError()).toBe(DURATION_ERROR);
 
       // WHEN + is pressed
       press(plus());
 
       // THEN the duration becomes valid and the form can be saved
-      expect(shown()).toEqual({ minutes: 30, displayed: '30', error: '' });
+      expect(shown()).toEqual({ minutes: 30, displayed: '30', invalid: false });
       expect(component.validationError()).toBeNull();
     });
 
@@ -780,45 +817,22 @@ describe('AlertThresholdModalComponent', () => {
       press(minus());
 
       // THEN the edit form holds the previous multiple
-      expect(shown()).toEqual({ minutes: 30, displayed: '30', error: '' });
+      expect(shown()).toEqual({ minutes: 30, displayed: '30', invalid: false });
     });
 
-    it('arrowKeys_inTheField_stepBetweenMultiplesOf15', () => {
-      // GIVEN a duration typed by hand off the step
+    it('stepButtons_whenPressed_doNotSaveTheForm', () => {
+      // GIVEN the form is open and a listener on save
       openCreating();
-      typeDuration('7');
-
-      // WHEN ArrowUp is pressed in the field
-      const up = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true });
-      durationField().dispatchEvent(up);
-      fixture.detectChanges();
-
-      // THEN it goes to the next multiple instead of the browser's one-minute step
-      expect(up.defaultPrevented).toBe(true);
-      expect(shown()).toEqual({ minutes: 15, displayed: '15', error: '' });
-
-      // WHEN ArrowDown is pressed twice from 30
+      const saved = vi.fn();
+      component.save.subscribe(saved);
       typeDuration('30');
-      durationField().dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
-      );
-      durationField().dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
-      );
-      fixture.detectChanges();
 
-      // THEN it stops at the minimum 15
-      expect(shown()).toEqual({ minutes: 15, displayed: '15', error: '' });
-    });
+      // WHEN − and + are pressed
+      press(minus());
+      press(plus());
 
-    it('nativeField_keepsTheBrowserSpinArrowsOnMultiplesOf15', () => {
-      // GIVEN the form is open
-      openCreating();
-
-      // THEN the native field steps by 15 from 15, and the form validates itself on Enter
-      expect(durationField().getAttribute('min')).toBe('15');
-      expect(durationField().getAttribute('step')).toBe('15');
-      expect(root().querySelector('form')!.hasAttribute('novalidate')).toBe(true);
+      // THEN they only move the duration
+      expect(saved).not.toHaveBeenCalled();
     });
   });
 

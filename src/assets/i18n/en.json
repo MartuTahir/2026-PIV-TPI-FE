@@ -13040,8 +13040,8 @@
         "durationLabel": "Duration (minutes)",
         "durationPlaceholder": "Optional (e.g. 60)",
         "durationHint": "Optional. At least 15, in multiples of 15. Blank: activate on the first measurement outside the range.",
-        "durationDecrease": "Decrease the duration",
-        "durationIncrease": "Increase the duration"
+        "durationDecrease": "Decrease by 15 minutes",
+        "durationIncrease": "Increase by 15 minutes"
       },
       "notifyModal": {
         "title": "Notify at-risk students",

@@ -13040,8 +13040,8 @@
         "durationLabel": "Duración (minutos)",
         "durationPlaceholder": "Opcional (ej. 60)",
         "durationHint": "Opcional. Mínimo 15, en múltiplos de 15. Vacío: se activa en la primera medición fuera del rango.",
-        "durationDecrease": "Disminuir la duración",
-        "durationIncrease": "Aumentar la duración"
+        "durationDecrease": "Disminuir 15 minutos",
+        "durationIncrease": "Aumentar 15 minutos"
       },
       "notifyModal": {
         "title": "Notificar alumnos en riesgo",

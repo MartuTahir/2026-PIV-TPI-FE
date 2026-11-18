@@ -30,7 +30,12 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { indicatorName, unitText } from '../../data-access/alert-labels';
-import { DURATION_STEP_MINUTES, stepDurationMinutes } from '../../data-access/alert-duration';
+
+/**
+ * Shortest valid duration and distance between two valid ones, in minutes (the backend accepts a
+ * duration only when it is at least 15 and a multiple of 15).
+ */
+const DURATION_STEP_MINUTES = 15;
 
 /**
  * Presentational form to create or edit an alert threshold, shown in a drawer over the page
@@ -87,7 +92,10 @@ export class AlertThresholdModalComponent {
 
   readonly indicators = ALERT_INDICATORS;
 
-  /** Shortest duration and distance between two valid ones, for the native min and step. */
+  /**
+   * Shortest duration and distance between two valid ones: the `min` and `step` of the field, so its
+   * − and + move between multiples of 15.
+   */
   readonly durationStep = DURATION_STEP_MINUTES;
 
   readonly isEditing = computed(() => this.initialThreshold() !== null);
@@ -235,17 +243,6 @@ export class AlertThresholdModalComponent {
     }
     const parsed = Number(trimmed);
     this.durationMinutes.set(parsed);
-  }
-
-  /**
-   * Moves the duration to the next (`1`) or previous (`-1`) multiple of 15, never below 15, for the
-   * − and + buttons and the arrow keys of the field: a value typed off the step goes to the
-   * multiple on that side, so a step always leaves a valid duration.
-   *
-   * @param direction `1` for +, `-1` for −.
-   */
-  stepDuration(direction: 1 | -1): void {
-    this.onDurationChange(String(stepDurationMinutes(this.durationMinutes(), direction)));
   }
 
   readonly currentUnit = computed(() => ALERT_INDICATOR_UNITS[this.indicator()] ?? null);
