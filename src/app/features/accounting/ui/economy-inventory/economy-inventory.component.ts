@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,6 +29,7 @@ import type {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
@@ -149,10 +151,12 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     CdkDropList,
     CdkDropListGroup,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
     GenericIcon,
     GenericDrawer,
     GenericPagination,
+    RouterLink,
     AccountingItemSlotComponent,
     InventoryFiltersComponent,
     InventoryItemPopupComponent,
@@ -355,6 +359,12 @@ export class EconomyInventoryComponent {
     const backpack = this.backpack();
     return theme => buildBackpackModel(backpack, theme);
   });
+
+  /** The full list of item movements of this course, which the footer of the panel opens. */
+  protected readonly ledgerParams = computed(() => ({
+    course: this.course().courseId,
+    resource: 'items',
+  }));
 
   protected readonly backpackLabel = computed(() => {
     this.i18n.lang();

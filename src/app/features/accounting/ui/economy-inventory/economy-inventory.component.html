@@ -49,17 +49,30 @@
     <ng-container [ngTemplateOutlet]="suitcaseTpl" />
     <!-- The movements of the items open from the button of the page header, not beside the list. -->
     <generic-drawer
+      class="ledger-drawer"
       [(open)]="ledgerOpen"
-      [ariaLabel]="'accounting.itemLedger.title' | t"
+      [title]="'accounting.itemLedger.title' | t"
+      [subtitle]="'accounting.itemLedger.subtitle' | t"
       [closeLabel]="'common.actions.close' | t"
     >
       <app-item-ledger
         [entries]="ledgerEntries()"
-        [courseId]="course().courseId"
         [loading]="ledgerLoading()"
         [error]="ledgerError()"
         (retry)="ledgerRetry.emit()"
       />
+      <a
+        footer
+        genericButton
+        variant="primary"
+        size="sm"
+        routerLink="/accounting/movements"
+        [queryParams]="ledgerParams()"
+        [attr.aria-label]="'accounting.itemLedger.seeMore' | t"
+        (click)="ledgerOpen.set(false)"
+      >
+        {{ 'accounting.itemLedger.seeAll' | t }}
+      </a>
     </generic-drawer>
   }
   <!-- Share the same live items and interactions between the full catalog and the menu strip. -->

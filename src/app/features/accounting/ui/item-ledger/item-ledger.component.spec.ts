@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -25,20 +24,30 @@ describe('ItemLedgerComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeI18n()] });
+    TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
     fixture = TestBed.createComponent(ItemLedgerComponent);
     fixture.componentRef.setInput('entries', [PURCHASE]);
-    fixture.componentRef.setInput('courseId', 'c 1');
   });
 
-  it('lists each movement with its item and amount', async () => {
+  it('lists each movement with the sprite of its item, what happened and the signed change', async () => {
     await fixture.whenStable();
     expect(host().querySelector('.name')?.textContent).toContain('Escudo');
-    expect(host().querySelector('.ico')?.classList).toContain('purchase');
-    expect(host().querySelector('app-resource-amount')).not.toBeNull();
+    expect(host().querySelector('.ico generic-item-icon')).not.toBeNull();
+    expect(host().querySelector('.amount [aria-hidden="true"]')?.textContent?.trim()).toBe('+1');
+    expect(host().querySelector('.amount')?.classList).toContain('gain');
   });
 
-  it('lists the ten latest movements only, so the card never scrolls nor grows', async () => {
+  it('draws a spent charge with a minus sign and no green, and says it to a screen reader', async () => {
+    fixture.componentRef.setInput('entries', [
+      { ...PURCHASE, purchase: false, amount: -1, unit: 'use' },
+    ]);
+    await fixture.whenStable();
+    expect(host().querySelector('.amount [aria-hidden="true"]')?.textContent?.trim()).toBe('−1');
+    expect(host().querySelector('.amount')?.classList).not.toContain('gain');
+    expect(host().querySelector('.amount .tpi-sr-only')?.textContent).toContain('−1');
+  });
+
+  it('lists the ten latest movements only, so the panel stays short', async () => {
     const many = Array.from({ length: 14 }, (_, index) => ({ ...PURCHASE, id: `m-${index}` }));
     fixture.componentRef.setInput('entries', many);
     await fixture.whenStable();
@@ -46,17 +55,11 @@ describe('ItemLedgerComponent', () => {
     expect(host().querySelector('.list')?.hasAttribute('tabindex')).toBe(false);
   });
 
-  it('leads to the full list filtered by items of the course', async () => {
-    await fixture.whenStable();
-    const href = host().querySelector('.see-more')?.getAttribute('href');
-    expect(href).toBe('/accounting/movements?course=c%201&resource=items');
-  });
-
   it('leaves out the amount of a type it does not know', async () => {
     fixture.componentRef.setInput('entries', [{ ...PURCHASE, purchase: false, amount: null }]);
     await fixture.whenStable();
     expect(host().querySelector('.name')).not.toBeNull();
-    expect(host().querySelector('app-resource-amount')).toBeNull();
+    expect(host().querySelector('.amount')).toBeNull();
   });
 
   it('shows the loading state instead of the list', async () => {

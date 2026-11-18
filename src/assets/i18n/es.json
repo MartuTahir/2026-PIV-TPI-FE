@@ -20298,7 +20298,9 @@
         "useOne": "uso",
         "useOther": "usos"
       },
-      "seeMore": "Ver todos los movimientos de ítems"
+      "seeMore": "Ver todos los movimientos de ítems",
+      "seeAll": "Ver todos los movimientos",
+      "subtitle": "Lo último que compraste, ganaste o usaste en este curso."
     },
     "staffEconomy": {
       "title": "Coins y movimientos",

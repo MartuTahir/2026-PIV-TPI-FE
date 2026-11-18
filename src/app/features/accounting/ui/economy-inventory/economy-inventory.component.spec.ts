@@ -191,6 +191,37 @@ describe('EconomyInventoryComponent', () => {
     expect(host.querySelector('.catalog generic-card')).toBeNull();
   });
 
+  it('opens the item movements in the kit panel, with the subtitle of the design and a primary footer to the full list', async () => {
+    fixture.componentInstance.ledgerOpen.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const panel = document.querySelector('.ledger-drawer [role="dialog"]');
+    expect(panel?.querySelector('.tpi-drawer-head h2')?.textContent?.trim()).toBe(
+      'Movimientos de ítems',
+    );
+    expect(panel?.querySelector('.tpi-drawer-head p')?.textContent?.trim()).toBe(
+      'Lo último que compraste, ganaste o usaste en este curso.',
+    );
+    const more = panel?.querySelector<HTMLAnchorElement>('.tpi-drawer-foot a');
+    expect(more?.textContent?.trim()).toBe('Ver todos los movimientos');
+    expect(more?.getAttribute('href')).toContain('/accounting/movements?course=');
+    expect(more?.getAttribute('href')).toContain('resource=items');
+    // The list has no card of its own: the panel gives the title.
+    expect(panel?.querySelector('app-item-ledger generic-card')).toBeNull();
+  });
+
+  it('closes the panel when the footer leads to the full list', async () => {
+    fixture.componentInstance.ledgerOpen.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    document.querySelector<HTMLAnchorElement>('.ledger-drawer .tpi-drawer-foot a')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.ledgerOpen()).toBe(false);
+  });
+
   it('shows the backpack in 3D with no robot, under the "Ítems equipados" title, named after the course', () => {
     expect(host.querySelector('.suitcase generic-mascot')).toBeNull();
     expect(host.querySelector('.suitcase h2')?.textContent?.trim()).toBe('Ítems equipados');
