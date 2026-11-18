@@ -494,7 +494,7 @@ describe('MyAiCreditsPageComponent', () => {
     );
     expect(names).toEqual([
       'Uso de asistencia · Tutor',
-      'Reintegro de créditos · Agente',
+      'Reintegro de créditos · Agente del curso',
       'Uso de asistencia',
       'Recarga',
       'Uso de asistencia',

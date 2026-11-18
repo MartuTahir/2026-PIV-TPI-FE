@@ -17,8 +17,8 @@ import {
 } from './resource-wizard.state';
 import type { ResourceUploadEvent } from './resource-wizard.upload';
 
-/** A batch adds up to this many resources at once, as the boceto's list says. */
-export const MAX_BATCH_RESOURCES = 8;
+/** A batch adds up to this many resources at once; they are still created one by one. */
+export const MAX_BATCH_RESOURCES = 25;
 
 /** Where a file of the batch stands in Courses. `ready` keeps the confirmed content to reuse. */
 export type UploadStatus =
@@ -59,7 +59,7 @@ export interface BatchEntry {
   readonly upload: WritableSignal<UploadStatus>;
 }
 
-/** A resource ready to be added: its draft with the common availability and requirement. */
+/** A resource ready to be added: its draft with its own availability and requirement. */
 export interface BatchItemSubmission extends WizardSubmission {
   readonly id: number;
   readonly file: UploadedFile | null;
@@ -76,8 +76,8 @@ export interface LeftoverNotice {
 }
 
 /**
- * The resources of one alta, up to eight. Each one keeps its own content and its own upload; the
- * steps, the availability and the requirement are common to all of them. Files upload as soon as
+ * The resources of one alta, up to `MAX_BATCH_RESOURCES`. Each one keeps its own content, upload,
+ * availability and requirement; only the steps are common to all of them. Files upload as soon as
  * they are picked, in the background, and the alta waits for them.
  */
 export class ResourceBatchState {
@@ -132,8 +132,8 @@ export class ResourceBatchState {
    */
   seed(draft: ResourceDraft, availability: AvailabilityDraft, requirement: RequirementDraft): void {
     this.active().state.draft.set(draft);
-    this.shared.availability.set(availability);
-    this.shared.requirement.set(requirement);
+    this.active().state.availability.set(availability);
+    this.active().state.requirement.set(requirement);
     this.shared.reached.set(3);
   }
 
@@ -327,8 +327,8 @@ export class ResourceBatchState {
     return this.entries().map(entry => ({
       id: entry.id,
       draft: entry.state.draft(),
-      availability: this.shared.availability(),
-      requirement: this.shared.requirement(),
+      availability: entry.state.availability(),
+      requirement: entry.state.requirement(),
       file: this.uploadedOf(entry),
     }));
   }
@@ -341,7 +341,22 @@ export class ResourceBatchState {
   }
 
   private firstInvalidStep(): WizardStep | null {
-    return this.state.firstInvalidStep();
+    if (!this.state.contentValid()) return 1;
+    const availabilityInvalid = this.entries().find(
+      entry => entry.state.availabilityProblem() !== null,
+    );
+    if (availabilityInvalid) {
+      this.activeId.set(availabilityInvalid.id);
+      return 2;
+    }
+    const requirementInvalid = this.entries().find(
+      entry => entry.state.requirementProblem() !== null,
+    );
+    if (requirementInvalid) {
+      this.activeId.set(requirementInvalid.id);
+      return 3;
+    }
+    return null;
   }
 
   private find(id: number): BatchEntry | undefined {
@@ -364,7 +379,13 @@ export class ResourceBatchState {
     const id = this.nextId++;
     return {
       id,
-      state: new ResourceWizardState(this.shared),
+      // Step navigation and content validation remain shared, while availability and
+      // requirements belong to each resource in the batch.
+      state: new ResourceWizardState({
+        ...this.shared,
+        availability: signal(emptyAvailability()),
+        requirement: signal(emptyRequirement()),
+      }),
       upload: signal<UploadStatus>({ kind: 'none' }),
     };
   }

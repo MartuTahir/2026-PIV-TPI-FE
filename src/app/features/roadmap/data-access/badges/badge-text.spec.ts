@@ -5,6 +5,7 @@ import {
   badgeDescription,
   badgeName,
   nodeOfBadge,
+  ruleKey,
   type BadgeNodeRef,
   type BadgeTextSource,
 } from './badge-text';
@@ -69,6 +70,17 @@ describe('badge text', () => {
       expect(badgeDescription(i18n, built)).toBe(
         'T(badges.rule.MAX_STREAK|{"value":30,"node":""})',
       );
+    });
+
+    it('says a streak of one day in singular, never «1 días seguidos»', () => {
+      const oneDay = { ...base, valueCriterion: 1 };
+      const built = { ...oneDay, description: describeBadge(oneDay) };
+
+      expect(badgeDescription(i18n, built)).toBe(
+        'T(badges.rule.MAX_STREAKOne|{"value":1,"node":""})',
+      );
+      expect(ruleKey('MAX_STREAK', 2)).toBe('badges.rule.MAX_STREAK');
+      expect(ruleKey('MIN_XP', 1)).toBe('badges.rule.MIN_XP');
     });
 
     it('names the node of a badge of a node when its name is known', () => {

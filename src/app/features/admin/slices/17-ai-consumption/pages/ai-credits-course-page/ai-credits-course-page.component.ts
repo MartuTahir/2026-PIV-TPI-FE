@@ -46,10 +46,12 @@ import {
   AdminCourseCreditQuery,
   AdminCourseCreditSummary,
   AdminCreditPolicy,
+  CourseCreditCosts,
   CourseCreditGroup,
 } from '../../data-access/admin-ai-credit.models';
 import {
   ADMIN_CREDIT_BALANCE_KEYS,
+  costIsUnpriced,
   creditBalanceIsZero,
   creditFinanceDiscrepancies,
   creditUsdText,
@@ -238,17 +240,35 @@ export class AiCreditsCoursePageComponent {
     return warnings;
   });
 
-  /** Physical cost of the period: the full one, or the known part marked incomplete. */
+  /**
+   * Physical cost of the period: the full one, the known part marked incomplete, or "unpriced"
+   * when no attempt could be priced (a known part of zero is not a cost of zero).
+   */
   readonly physicalCost = computed(() => {
     this.i18n.lang();
     const costs = this.summaryData()?.physical.totals.costs;
     if (!costs) {
       return null;
     }
+    if (costIsUnpriced(costs)) {
+      return {
+        value: this.i18n.t('admin.aiConsumption.credits.course.costUnpriced'),
+        complete: false,
+        unpriced: true,
+      };
+    }
     const unknown = this.i18n.t('admin.aiConsumption.credits.amount.unknown');
     return costs.costUsd !== null
-      ? { value: creditUsdText(costs.costUsd, this.i18n.locale(), unknown), complete: true }
-      : { value: creditUsdText(costs.knownCostUsd, this.i18n.locale(), unknown), complete: false };
+      ? {
+          value: creditUsdText(costs.costUsd, this.i18n.locale(), unknown),
+          complete: true,
+          unpriced: false,
+        }
+      : {
+          value: creditUsdText(costs.knownCostUsd, this.i18n.locale(), unknown),
+          complete: false,
+          unpriced: false,
+        };
   });
 
   /** The features of the course with usage, as the service listed them. */
@@ -464,13 +484,20 @@ export class AiCreditsCoursePageComponent {
               value: numbers.format(usage.knownTokensTotal),
             })
           : numbers.format(usage.tokensTotal),
-      cost:
-        costs.costUsd === null
-          ? this.i18n.t('admin.aiConsumption.credits.course.partialValue', {
-              value: creditUsdText(costs.knownCostUsd, locale, unknown),
-            })
-          : creditUsdText(costs.costUsd, locale, unknown),
+      cost: this.featureCost(costs, locale, unknown),
     };
+  }
+
+  /** Cost of a feature: exact, its known part marked incomplete, or unpriced; never a false zero. */
+  private featureCost(costs: CourseCreditCosts, locale: string, unknown: string): string {
+    if (costIsUnpriced(costs)) {
+      return this.i18n.t('admin.aiConsumption.credits.course.costUnpriced');
+    }
+    return costs.costUsd === null
+      ? this.i18n.t('admin.aiConsumption.credits.course.partialValue', {
+          value: creditUsdText(costs.knownCostUsd, locale, unknown),
+        })
+      : creditUsdText(costs.costUsd, locale, unknown);
   }
 }
 

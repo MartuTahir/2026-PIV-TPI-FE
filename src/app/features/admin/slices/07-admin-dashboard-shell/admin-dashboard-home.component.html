@@ -300,8 +300,11 @@
                     <a
                       class="dashboard-shortcut"
                       aria-labelledby="dashboard-accounting-title"
+                      [attr.aria-describedby]="
+                        dashboardAccountingSummary() ? 'dashboard-accounting-summary' : null
+                      "
                       [routerLink]="scopePath('/admin/dashboards')"
-                      [queryParams]="{ tab: 'accounting' }"
+                      [queryParams]="dashboardAccountingQueryParams()"
                     >
                       <generic-card class="dashboard-tile" padding="sm">
                         <div class="dashboard-tile-content">
@@ -314,6 +317,32 @@
                                 {{ 'admin.dashboards.tabs.accounting' | t }}
                               </h4>
                             </span>
+                          </div>
+                          <!-- Coins issued, consumed and reserved, like the tab it opens. -->
+                          <div
+                            class="dashboard-preview dashboard-preview-chart-only"
+                            [attr.aria-busy]="dashboardAccountingPreviewState() === 'loading'"
+                          >
+                            @if (dashboardAccountingPreviewState() === 'loading') {
+                              <ng-container
+                                *ngTemplateOutlet="loadingBlock; context: { lines: 2 }"
+                              />
+                            } @else if (dashboardAccountingPoints().length > 0) {
+                              <span id="dashboard-accounting-summary" class="tpi-sr-only">
+                                {{ dashboardAccountingSummary() }}
+                              </span>
+                              <generic-chart
+                                type="bar"
+                                [data]="dashboardAccountingPoints()"
+                                [height]="112"
+                                [showValues]="true"
+                                aria-hidden="true"
+                              />
+                            } @else {
+                              <p class="preview-empty">
+                                {{ 'admin.backoffice.home.dashboards.previewUnavailable' | t }}
+                              </p>
+                            }
                           </div>
                           <span class="dashboard-action">
                             {{ 'admin.backoffice.home.dashboards.view' | t }}

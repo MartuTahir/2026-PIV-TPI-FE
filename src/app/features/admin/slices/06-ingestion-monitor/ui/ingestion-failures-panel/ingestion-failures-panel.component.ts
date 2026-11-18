@@ -7,6 +7,7 @@ import {
   linkedSignal,
   model,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -71,6 +72,18 @@ import { debouncedText, resolveIngestionSearch } from '../../data-access/ingesti
  * investigates. No identifier is shown. Errors from before V57 have no row: the screen says how
  * many there are instead of inventing their detail.
  */
+/**
+ * The status the list opens with for a source: the unresolved errors, or every error when that
+ * source has none unresolved, which would open an empty list although it may have solved ones.
+ */
+function openingStatus(
+  sourceTeam: string,
+  sources: readonly IngestionSourceOverview[],
+): IngestionFailureFilters['status'] {
+  const source = sourceTeam ? sources.find(found => found.sourceTeam === sourceTeam) : undefined;
+  return source?.openFailures === 0 ? '' : 'FAILED';
+}
+
 @Component({
   selector: 'app-ingestion-failures-panel',
   standalone: true,
@@ -117,7 +130,15 @@ export class IngestionFailuresPanelComponent {
   readonly dateFrom = signal('');
   readonly dateTo = signal('');
 
-  readonly status = signal<IngestionFailureFilters['status']>('FAILED');
+  /**
+   * Opens on the unresolved errors, or on all of them for a source that has none unresolved (see
+   * `openingStatus`). It is worked out again only when the source filter changes, so the refresh of
+   * the sources that the page does on its own never takes back what the admin chose.
+   */
+  readonly status = linkedSignal<string, IngestionFailureFilters['status']>({
+    source: () => this.sourceTeam(),
+    computation: sourceTeam => untracked(() => openingStatus(sourceTeam, this.sources())),
+  });
   readonly stage = signal<IngestionFailureFilters['stage']>('');
   /** What the admin types in the search box; the list searches once they stop typing. */
   readonly searchText = signal('');
@@ -189,12 +210,12 @@ export class IngestionFailuresPanelComponent {
       !current.valid && previous !== undefined ? previous.value : 0,
   });
 
-  /** Whether anything narrows the list beyond what it opens with (the unresolved errors). */
+  /** Whether anything narrows the list beyond what it opens with (see `openingStatus`). */
   readonly hasFilters = computed(
     () =>
       this.searchText() !== '' ||
       this.sourceTeam() !== '' ||
-      this.status() !== 'FAILED' ||
+      this.status() !== openingStatus(this.sourceTeam(), this.sources()) ||
       this.stage() !== '' ||
       this.dateFrom() !== '' ||
       this.dateTo() !== '',
@@ -256,6 +277,17 @@ export class IngestionFailuresPanelComponent {
       .filter(source => this.sourceTeam() === '' || source.sourceTeam === this.sourceTeam())
       .reduce((sum, source) => sum + source.deadLetteredWithoutDetail, 0),
   );
+
+  /** Why the list is empty: the filtered source by its name, or every source. */
+  readonly emptyDescription = computed(() => {
+    this.i18n.lang();
+    const team = this.sourceTeam();
+    return team === ''
+      ? this.i18n.t(`${MONITOR_KEY}.failures.emptyDescription`)
+      : this.i18n.t(`${MONITOR_KEY}.failures.emptySourceDescription`, {
+          source: sourceLabel(team, this.i18n),
+        });
+  });
 
   readonly sourceOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();

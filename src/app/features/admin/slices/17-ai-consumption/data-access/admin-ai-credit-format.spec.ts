@@ -5,11 +5,16 @@ import type {
 } from '../../../../../shared/ai-credits/data-access/ai-credit.models';
 import {
   ADMIN_CREDIT_BALANCE_KEYS,
+  costIsUnpriced,
   creditBalanceIsZero,
   creditFinanceDiscrepancies,
   creditUsdText,
 } from './admin-ai-credit-format';
-import { AdminCreditBalance, CourseCreditFinance } from './admin-ai-credit.models';
+import {
+  AdminCreditBalance,
+  CourseCreditCosts,
+  CourseCreditFinance,
+} from './admin-ai-credit.models';
 
 describe('admin-ai-credit-format', () => {
   const zeroAmount: AdminCreditAmount = {
@@ -156,6 +161,40 @@ describe('admin-ai-credit-format', () => {
 
       // WHEN & THEN
       expect(creditBalanceIsZero(balance)).toBe(false);
+    });
+  });
+
+  describe('costIsUnpriced', () => {
+    const costs = (costUsd: string | null, knownCostUsd: string): CourseCreditCosts => ({
+      costUsd,
+      knownCostUsd,
+      reportedAttempts: 1,
+      estimatedCostAttempts: 0,
+      unknownCostAttempts: costUsd === null ? 1 : 0,
+    });
+
+    it('whenTheCostIsNullAndNothingWasPriced_returnsTrue', () => {
+      // GIVEN a group whose only attempt used a model without a price
+      const unpriced = costs(null, '0.00000000');
+
+      // WHEN & THEN
+      expect(costIsUnpriced(unpriced)).toBe(true);
+    });
+
+    it('whenTheCostIsNullButPartOfItIsKnown_returnsFalse', () => {
+      // GIVEN a group with one priced attempt and one without a price
+      const partial = costs(null, '0.06010000');
+
+      // WHEN & THEN: the known part is still worth showing, marked incomplete
+      expect(costIsUnpriced(partial)).toBe(false);
+    });
+
+    it('whenTheServiceSentACostOfZero_returnsFalse', () => {
+      // GIVEN a cost the service did price, at zero
+      const free = costs('0.00000000', '0.00000000');
+
+      // WHEN & THEN: a real zero stays a zero
+      expect(costIsUnpriced(free)).toBe(false);
     });
   });
 });

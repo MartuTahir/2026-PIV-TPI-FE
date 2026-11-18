@@ -57,40 +57,63 @@ function todayIso(): string {
 
       <div class="method-cards">
         <generic-card padding="md">
-          <h2>{{ 'courses.attendance.start.manual.title' | t }}</h2>
-          <p>{{ 'courses.attendance.start.manual.body' | t }}</p>
-          <generic-button
-            variant="primary"
-            [disabled]="!canWrite() || isOpening()"
-            (click)="openList('MANUAL')"
-          >
-            {{
-              (isOpening()
-                ? 'courses.attendance.start.manual.opening'
-                : 'courses.attendance.start.manual.action'
-              ) | t
-            }}
-          </generic-button>
+          <div class="method">
+            <h2>{{ 'courses.attendance.start.manual.title' | t }}</h2>
+            <p>{{ 'courses.attendance.start.manual.body' | t }}</p>
+            <generic-button
+              variant="primary"
+              [disabled]="!canWrite() || isOpening()"
+              (click)="openList('MANUAL')"
+            >
+              {{
+                (isOpening()
+                  ? 'courses.attendance.start.manual.opening'
+                  : 'courses.attendance.start.manual.action'
+                ) | t
+              }}
+            </generic-button>
+          </div>
         </generic-card>
 
         <generic-card padding="md">
-          <div class="title-row">
-            <h2>{{ 'courses.attendance.start.qr.title' | t }}</h2>
-            <app-help-hint [topic]="help.qrAttendance" />
+          <div class="method">
+            <div class="title-row">
+              <h2>{{ 'courses.attendance.start.qr.title' | t }}</h2>
+              <app-help-hint [topic]="help.qrAttendance" />
+            </div>
+            <p>{{ 'courses.attendance.start.qr.body' | t }}</p>
+            <generic-button
+              variant="secondary"
+              [disabled]="!canWrite() || isOpening()"
+              (click)="openList('QR')"
+            >
+              {{
+                (isOpening()
+                  ? 'courses.attendance.start.qr.opening'
+                  : 'courses.attendance.start.qr.action'
+                ) | t
+              }}
+            </generic-button>
           </div>
-          <p>{{ 'courses.attendance.start.qr.body' | t }}</p>
-          <generic-button
-            variant="secondary"
-            [disabled]="!canWrite() || isOpening()"
-            (click)="openList('QR')"
-          >
-            {{
-              (isOpening()
-                ? 'courses.attendance.start.qr.opening'
-                : 'courses.attendance.start.qr.action'
-              ) | t
-            }}
-          </generic-button>
+        </generic-card>
+
+        <generic-card padding="md">
+          <div class="method">
+            <h2>{{ 'courses.attendance.start.qrExit.title' | t }}</h2>
+            <p>{{ 'courses.attendance.start.qrExit.body' | t }}</p>
+            <generic-button
+              variant="secondary"
+              [disabled]="!canWrite() || isOpening()"
+              (click)="openList('QR_EXIT')"
+            >
+              {{
+                (isOpening()
+                  ? 'courses.attendance.start.qrExit.opening'
+                  : 'courses.attendance.start.qrExit.action'
+                ) | t
+              }}
+            </generic-button>
+          </div>
         </generic-card>
       </div>
     </div>
@@ -127,10 +150,35 @@ function todayIso(): string {
       gap: var(--page-gap);
     }
 
+    /* The ways of taking attendance share one row, with equal widths and heights; narrow screens
+       stack them. */
     .method-cards {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 1rem;
+    }
+
+    @media (max-width: 60rem) {
+      .method-cards {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    /* A grid host stretches the card of the kit to the height and width of its column. */
+    .method-cards generic-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Title and text on top, the button always on the same line at the bottom. */
+    .method {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .method p {
+      flex: 1;
     }
 
     h2 {
@@ -267,6 +315,8 @@ export class AttendanceStartPageComponent {
     const base = ['/courses', this.activeCohortId(), 'attendance'];
     if (target.method === 'QR') {
       void this.router.navigate([...base, 'qr', target.id]);
+    } else if (target.method === 'QR_EXIT') {
+      void this.router.navigate([...base, 'exit', target.id]);
     } else {
       void this.router.navigate([...base, 'manual'], { queryParams: { classId: target.id } });
     }

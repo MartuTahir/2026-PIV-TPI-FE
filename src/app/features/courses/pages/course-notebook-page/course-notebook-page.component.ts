@@ -1,0 +1,881 @@
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  Injector,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
+
+import {
+  GenericButton,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericDrawer,
+  GenericEmptyState,
+  GenericInput,
+  GenericModal,
+} from '@2026-p4-fe/ui';
+
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { errorCode, errorStatus, userErrorMessage } from '../../../../core/http/user-error-message';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { pollEvery } from '../../../../core/utils/poll-every';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortIdSignal } from '../../data-access/cohort-route';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
+import { NotebookService } from '../../data-access/notebook.service';
+import {
+  NotebookAddFailure,
+  NotebookPending,
+  NotebookState,
+} from '../../ui/course-notebook/notebook.state';
+import {
+  NOTEBOOK_CONVERSATION_TITLE_MAX,
+  NotebookConversation,
+  NotebookNote,
+  NotebookNoteRequest,
+  NotebookProfileInput,
+  NotebookSource,
+  isProcessing,
+} from '../../data-access/notebook.models';
+import { AgentChatMessage } from '../../data-access/agent-chat.models';
+import { notebookAddFailure, notebookFailure } from '../../ui/course-notebook/notebook.state';
+import {
+  NotebookAddSourceModalComponent,
+  NotebookNewFile,
+  NotebookNewLink,
+} from '../../ui/course-notebook/notebook-add-source-modal/notebook-add-source-modal.component';
+import {
+  DEFAULT_CONVERSATION,
+  NotebookChatComponent,
+} from '../../ui/course-notebook/notebook-chat/notebook-chat.component';
+import {
+  NotebookHistoryComponent,
+  NotebookHistoryRequest,
+} from '../../ui/course-notebook/notebook-history/notebook-history.component';
+import { NotebookNoteModalComponent } from '../../ui/course-notebook/notebook-note-modal/notebook-note-modal.component';
+import { NotebookProfileFormComponent } from '../../ui/course-notebook/notebook-profile-form/notebook-profile-form.component';
+import {
+  forgetNotebookSelection,
+  loadNotebookSelection,
+  saveNotebookSelection,
+} from '../../ui/course-notebook/notebook-selection';
+import {
+  NotebookSourceEdit,
+  NotebookSourceEditModalComponent,
+} from '../../ui/course-notebook/notebook-source-edit-modal/notebook-source-edit-modal.component';
+import {
+  NotebookSourceRequest,
+  NotebookSourcesPanelComponent,
+} from '../../ui/course-notebook/notebook-sources-panel/notebook-sources-panel.component';
+
+/** How often the list is read again while a source is being processed. */
+export const NOTEBOOK_POLL_MS = 3_000;
+
+/** How long a question waits before it is sent, so one sent by mistake can be undone. */
+export const NOTEBOOK_UNDO_MS = 5_000;
+
+/** After this long the list stops being read on its own: a source stuck that long needs a retry. */
+export const NOTEBOOK_POLL_LIMIT_MS = 10 * 60_000;
+
+/** Screens up to this wide see the sources in a drawer instead of beside the chat. */
+const NARROW_QUERY = '(width <= 820px)';
+
+/** The idempotency key of an add, tied to what it was made for. */
+interface AddAttempt {
+  readonly key: string;
+  /** What was sent: another file or link is another add and needs another key. */
+  readonly payload: string;
+}
+
+/** Identifies what an add sends, so only the same file or link reuses a key. */
+export function addPayload(request: NotebookNewFile | NotebookNewLink): string {
+  if ('file' in request) {
+    const { name, size, lastModified } = request.file;
+    return `file:${name}:${size}:${lastModified}`;
+  }
+  return `link:${request.url.trim()}`;
+}
+
+/**
+ * "Mi cuaderno": the chat of the course agent, answering only from the sources the student
+ * chooses, among the course material and their own. Container: owns the HTTP resources, the
+ * state and the actions; everything it shows is composed from `ui/course-notebook`.
+ */
+@Component({
+  selector: 'app-course-notebook-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    OverlayFocusDirective,
+    GenericButton,
+    GenericCallout,
+    GenericConfirmModal,
+    GenericDrawer,
+    GenericEmptyState,
+    GenericInput,
+    GenericModal,
+    NgTemplateOutlet,
+    NotebookAddSourceModalComponent,
+    NotebookChatComponent,
+    NotebookHistoryComponent,
+    NotebookNoteModalComponent,
+    NotebookProfileFormComponent,
+    NotebookSourceEditModalComponent,
+    NotebookSourcesPanelComponent,
+    TPipe,
+  ],
+  templateUrl: './course-notebook-page.component.html',
+  styleUrl: './course-notebook-page.component.css',
+})
+export class CourseNotebookPageComponent {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly service = inject(NotebookService);
+  private readonly facade = inject(CohortContextFacade);
+  private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
+
+  /**
+   * The course comes from the route: this page sits in a child of `:cohortId`. It is a signal
+   * because the router reuses the page when only the course changes.
+   */
+  private readonly routeCohortId = cohortIdSignal(this.route);
+  readonly cohortId = computed(() => this.routeCohortId() ?? '');
+
+  protected readonly state = new NotebookState();
+
+  protected readonly courseName = computed(() => {
+    const cohort = this.facade.cohort();
+    return cohort?.id === this.cohortId() ? cohortDisplayName(cohort) : '';
+  });
+  protected readonly creditsLink = computed(() => ['/courses', this.cohortId(), 'my-ai-credits']);
+
+  // Reads: the first answer of each one fills the state; later ones (polling) refresh it.
+  private readonly requestCohortId = (): string | undefined => this.cohortId() || undefined;
+  protected readonly info = this.service.info(this.requestCohortId);
+  protected readonly sourcesRef = this.service.sources(this.requestCohortId);
+  protected readonly conversationId = signal(DEFAULT_CONVERSATION);
+  protected readonly history = this.service.history(
+    this.requestCohortId,
+    () => this.conversationId() || undefined,
+  );
+  protected readonly conversationsRef = this.service.conversations(this.requestCohortId);
+  /** The tutor profile in force in the conversation on screen. */
+  protected readonly profileRef = this.service.profile(
+    this.requestCohortId,
+    () => this.conversationId() || undefined,
+  );
+
+  // Tutor profile drawer.
+  protected readonly profileOpen = signal(false);
+  protected readonly profileBusy = signal(false);
+  protected readonly profileError = signal<string | null>(null);
+  protected readonly optionLabel = (field: string, value: string): string =>
+    this.i18n.t(`courses.notebook.profile.${field}.${value}`);
+
+  // Clearing the chat and saving summaries.
+  protected readonly clearOpen = signal(false);
+  protected readonly savedSummaries = signal<ReadonlySet<string>>(new Set());
+
+  protected readonly conversations = computed<readonly NotebookConversation[]>(() =>
+    this.conversationsRef.hasValue() ? (this.conversationsRef.value() ?? []) : [],
+  );
+
+  /** The course has no notebook for the student: no AI, the agent or the notebook is off. */
+  protected readonly unavailable = computed(
+    () =>
+      (this.info.hasValue() && this.info.value()?.available === false) ||
+      errorStatus(this.info.error()) === 409 ||
+      errorStatus(this.history.error()) === 409,
+  );
+  /** Any read failed for a reason other than "not available": the page offers to read again. */
+  protected readonly loadFailed = computed(
+    () =>
+      !this.unavailable() &&
+      (this.info.error() !== undefined ||
+        this.sourcesRef.error() !== undefined ||
+        this.history.error() !== undefined),
+  );
+  protected readonly firstLoad = computed(
+    () => !this.sourcesRef.hasValue() && this.sourcesRef.isLoading(),
+  );
+
+  // Own sources: what is being added, edited or deleted, and what each try answered.
+  protected readonly addOpen = signal(false);
+  protected readonly adding = signal(false);
+  protected readonly addFailure = signal<NotebookAddFailure | null>(null);
+  protected readonly editing = signal<NotebookSource | null>(null);
+  protected readonly editOpen = signal(false);
+  protected readonly editBusy = signal(false);
+  protected readonly editFailed = signal(false);
+  protected readonly deleting = signal<NotebookSource | null>(null);
+  protected readonly deleteOpen = signal(false);
+  protected readonly sourceActionFailed = signal(false);
+
+  // Notes: written in the notebook, read like any other own source.
+  protected readonly noteOpen = signal(false);
+  /** The note being edited, once read; `null` while writing a new one or reading it. */
+  protected readonly noteEditing = signal<NotebookNote | null>(null);
+  protected readonly noteLoading = signal(false);
+  protected readonly noteBusy = signal(false);
+  protected readonly noteFailure = signal<NotebookAddFailure | null>(null);
+  /** Id of the note being edited; `null` writes a new one. */
+  private noteSourceId: string | null = null;
+
+  // Conversations (F5): the history drawer, renaming and deleting.
+  protected readonly conversationBusy = signal(false);
+  protected readonly conversationFailed = signal(false);
+  protected readonly historyOpen = signal(false);
+  protected readonly deletingConversation = signal(false);
+  protected readonly conversationToDelete = signal<NotebookConversation | null>(null);
+  protected readonly renameOpen = signal(false);
+  protected readonly renaming = signal<NotebookConversation | null>(null);
+  protected readonly renameTitle = signal('');
+  protected readonly renameBusy = signal(false);
+  protected readonly renameFailed = signal(false);
+  protected readonly titleMax = NOTEBOOK_CONVERSATION_TITLE_MAX;
+
+  // Narrow screens: the sources open as a drawer.
+  protected readonly narrow = signal(false);
+  protected readonly drawerOpen = signal(false);
+
+  /** Bumped when a source starts being read again, so a poll that gave up starts over. */
+  private readonly pollRound = signal(0);
+
+  private addAttempt: AddAttempt | null = null;
+  private inFlight: Subscription | null = null;
+  /** The question waiting its few seconds to be undone, before it is sent. */
+  private queueTimer: ReturnType<typeof setTimeout> | null = null;
+
+  protected readonly currentConversation = computed(
+    () => this.conversations().find(item => item.id === this.conversationId()) ?? null,
+  );
+
+  /** The failure the chat tells; `forbidden` reads as "not available", as there is nothing to retry. */
+  protected readonly chatFailure = computed(() => {
+    const failure = this.state.failure();
+    return failure === 'forbidden' ? 'unavailable' : failure;
+  });
+
+  constructor() {
+    this.watchNarrowScreens();
+    this.resetOnCourseChange();
+    this.keepSelectionPerConversation();
+    this.destroyRef.onDestroy(() => this.clearQueue());
+
+    effect(() => {
+      if (this.info.hasValue()) {
+        const info = this.info.value();
+        if (info) untracked(() => this.state.loadInfo(info));
+      }
+    });
+    effect(() => {
+      if (!this.sourcesRef.hasValue()) return;
+      const sources = this.sourcesRef.value();
+      if (sources) untracked(() => this.state.loadSources(sources.items, sources.labels));
+    });
+    effect(() => {
+      if (!this.history.hasValue()) return;
+      const chat = this.history.value();
+      if (chat) untracked(() => this.state.load(chat));
+    });
+
+    // While a source is being read the list is asked for again; it stops by itself, and starts
+    // over when a source is added or retried.
+    effect(onCleanup => {
+      this.pollRound();
+      if (!this.state.polling()) return;
+      const started = Date.now();
+      const stop = pollEvery(
+        () => {
+          if (Date.now() - started > NOTEBOOK_POLL_LIMIT_MS) stop();
+          else this.sourcesRef.reload();
+        },
+        {
+          intervalMs: NOTEBOOK_POLL_MS,
+          isBusy: () => this.sourcesRef.isLoading(),
+          injector: this.injector,
+        },
+      );
+      onCleanup(stop);
+    });
+  }
+
+  /** Another course in the same page: nothing of the previous one carries over. */
+  private resetOnCourseChange(): void {
+    let previous: string | null = null;
+    effect(() => {
+      const id = this.cohortId();
+      untracked(() => {
+        if (previous !== null && previous !== id) {
+          this.inFlight?.unsubscribe();
+          this.inFlight = null;
+          this.clearQueue();
+          this.addAttempt = null;
+          this.state.reset();
+          this.conversationId.set(DEFAULT_CONVERSATION);
+          this.addOpen.set(false);
+          this.editOpen.set(false);
+          this.deleteOpen.set(false);
+          this.deletingConversation.set(false);
+          this.historyOpen.set(false);
+          this.renameOpen.set(false);
+          this.noteOpen.set(false);
+          this.drawerOpen.set(false);
+          this.sourceActionFailed.set(false);
+          this.conversationFailed.set(false);
+        }
+        previous = id;
+      });
+    });
+  }
+
+  private watchNarrowScreens(): void {
+    const query = this.document.defaultView?.matchMedia?.(NARROW_QUERY);
+    if (!query) return;
+    this.narrow.set(query.matches);
+    const listener = (event: MediaQueryListEvent): void => {
+      this.narrow.set(event.matches);
+      if (!event.matches) this.drawerOpen.set(false);
+    };
+    query.addEventListener('change', listener);
+    this.destroyRef.onDestroy(() => query.removeEventListener('change', listener));
+  }
+
+  protected reloadAll(): void {
+    this.info.reload();
+    this.sourcesRef.reload();
+    this.history.reload();
+  }
+
+  /** Reads the list again and lets the poll start over, as a source is being read again. */
+  private refreshProcessing(): void {
+    this.pollRound.update(round => round + 1);
+    this.sourcesRef.reload();
+  }
+
+  // ---- Choosing sources -------------------------------------------------------------------
+
+  protected onSourceChange(change: { id: string; selected: boolean }): void {
+    this.state.setSource(change.id, change.selected);
+    this.rememberSelection();
+  }
+
+  protected onAllChange(selected: boolean): void {
+    this.state.setAllSources(selected);
+    this.rememberSelection();
+  }
+
+  protected onUnitChange(change: { unit: string | null; selected: boolean }): void {
+    this.state.setUnit(change.unit, change.selected);
+    this.rememberSelection();
+  }
+
+  protected onSourceRequest({ source, action }: NotebookSourceRequest): void {
+    this.sourceActionFailed.set(false);
+    if (action === 'view') {
+      this.viewMaterial(source);
+    } else if (action === 'edit') {
+      this.editFailed.set(false);
+      this.editing.set(source);
+      this.editOpen.set(true);
+    } else if (action === 'note') {
+      this.editNote(source);
+    } else if (action === 'delete') {
+      this.deleting.set(source);
+      this.deleteOpen.set(true);
+    } else {
+      this.service
+        .retry(this.cohortId(), source.id)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: () => this.refreshProcessing(),
+          error: () => this.sourceActionFailed.set(true),
+        });
+    }
+  }
+
+  /**
+   * Opens the real material of a course source in the viewer of Cursos, which checks that the
+   * student can read it and hands a short-lived link; its way back is this notebook.
+   */
+  private viewMaterial(source: NotebookSource): void {
+    if (!source.contentId) return;
+    void this.router.navigate(['/courses', this.cohortId(), 'files', source.contentId], {
+      queryParams: { returnUrl: this.router.url },
+    });
+  }
+
+  // ---- Adding, editing and deleting an own source ----------------------------------------
+
+  protected openAdd(): void {
+    this.addFailure.set(null);
+    this.addAttempt = null;
+    this.addOpen.set(true);
+    this.drawerOpen.set(false);
+  }
+
+  protected addFile(request: NotebookNewFile): void {
+    const key = this.addKeyFor(request);
+    this.startAdding(this.service.addFile(this.cohortId(), request.file, key), request);
+  }
+
+  protected addLink(request: NotebookNewLink): void {
+    const key = this.addKeyFor(request);
+    this.startAdding(this.service.addLink(this.cohortId(), request.url, key), request);
+  }
+
+  /** The key of the last try when it sends the same file or link again; a new one otherwise. */
+  private addKeyFor(request: NotebookNewFile | NotebookNewLink): string {
+    const payload = addPayload(request);
+    if (this.addAttempt?.payload !== payload) {
+      this.addAttempt = { key: crypto.randomUUID(), payload };
+    }
+    return this.addAttempt.key;
+  }
+
+  private startAdding(
+    added: ReturnType<NotebookService['addFile']>,
+    extras: { name: string; labelIds: readonly string[] },
+  ): void {
+    this.adding.set(true);
+    this.addFailure.set(null);
+    added.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: source => {
+        this.addAttempt = null;
+        const changes = {
+          ...(extras.name && extras.name !== source.name ? { name: extras.name } : {}),
+          ...(extras.labelIds.length > 0 ? { labelIds: extras.labelIds } : {}),
+        };
+        if (Object.keys(changes).length === 0) return this.finishAdding();
+        // The source exists already: a failure naming or labelling it does not undo the upload.
+        this.service
+          .change(this.cohortId(), source.id, changes)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: () => this.finishAdding(),
+            // Told on the page: the source is there, but without the name or labels asked for.
+            error: () => {
+              this.finishAdding();
+              this.sourceActionFailed.set(true);
+            },
+          });
+      },
+      error: (error: unknown) => {
+        const failure = notebookAddFailure(error);
+        // Only a network or server failure keeps the key: the same try may then be repeated.
+        if (failure !== 'failed') this.addAttempt = null;
+        this.addFailure.set(failure);
+        this.adding.set(false);
+      },
+    });
+  }
+
+  private finishAdding(): void {
+    this.adding.set(false);
+    this.addOpen.set(false);
+    this.refreshProcessing();
+  }
+
+  protected saveEdit(edit: NotebookSourceEdit): void {
+    const source = this.editing();
+    if (!source) return;
+    this.editBusy.set(true);
+    this.editFailed.set(false);
+    this.service
+      .change(this.cohortId(), source.id, { name: edit.name, labelIds: edit.labelIds })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.editBusy.set(false);
+          this.editOpen.set(false);
+          this.sourcesRef.reload();
+        },
+        error: () => {
+          this.editBusy.set(false);
+          this.editFailed.set(true);
+        },
+      });
+  }
+
+  protected createLabel(name: string): void {
+    this.editFailed.set(false);
+    this.service
+      .createLabel(this.cohortId(), name, null)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.sourcesRef.reload(),
+        error: () => this.editFailed.set(true),
+      });
+  }
+
+  protected confirmDelete(): void {
+    const source = this.deleting();
+    if (!source) return;
+    this.service
+      .remove(this.cohortId(), source.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.sourcesRef.reload(),
+        error: () => this.sourceActionFailed.set(true),
+      });
+  }
+
+  // ---- Notes ------------------------------------------------------------------------------
+
+  protected writeNote(): void {
+    this.noteSourceId = null;
+    this.noteEditing.set(null);
+    this.noteLoading.set(false);
+    this.noteFailure.set(null);
+    this.noteOpen.set(true);
+    this.drawerOpen.set(false);
+  }
+
+  /** Reads the note with its text and opens it in the editor; a failed read tells it on the list. */
+  private editNote(source: NotebookSource): void {
+    this.noteSourceId = source.id;
+    this.noteEditing.set(null);
+    this.noteFailure.set(null);
+    this.noteLoading.set(true);
+    this.noteOpen.set(true);
+    this.drawerOpen.set(false);
+    this.service
+      .note(this.cohortId(), source.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: note => {
+          this.noteEditing.set(note);
+          this.noteLoading.set(false);
+        },
+        error: () => {
+          this.noteLoading.set(false);
+          this.noteOpen.set(false);
+          this.sourceActionFailed.set(true);
+        },
+      });
+  }
+
+  protected saveNote(request: NotebookNoteRequest): void {
+    const id = this.noteSourceId;
+    const saved = id
+      ? this.service.updateNote(this.cohortId(), id, request)
+      : this.service.createNote(this.cohortId(), request);
+    this.noteBusy.set(true);
+    this.noteFailure.set(null);
+    saved.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.noteBusy.set(false);
+        this.noteOpen.set(false);
+        this.refreshProcessing();
+      },
+      error: (error: unknown) => {
+        this.noteBusy.set(false);
+        this.noteFailure.set(notebookAddFailure(error));
+      },
+    });
+  }
+
+  /**
+   * Each conversation keeps its own checklist of sources in this browser. One that never had one
+   * starts from the checklist on screen, and from then on it is its own.
+   */
+  private keepSelectionPerConversation(): void {
+    effect(() => {
+      const cohortId = this.cohortId();
+      const conversationId = this.conversationId();
+      if (!cohortId) return;
+      untracked(() => {
+        const saved = loadNotebookSelection(cohortId, conversationId);
+        if (saved === null)
+          saveNotebookSelection(cohortId, conversationId, this.state.unselected());
+        else this.state.restoreSelection(saved);
+      });
+    });
+  }
+
+  private rememberSelection(): void {
+    saveNotebookSelection(this.cohortId(), this.conversationId(), this.state.unselected());
+  }
+
+  // ---- Conversations ----------------------------------------------------------------------
+
+  protected pickConversation(id: string): void {
+    if (id === this.conversationId()) return;
+    this.clearQueue();
+    this.inFlight?.unsubscribe();
+    this.state.leaveConversation();
+    this.conversationId.set(id);
+  }
+
+  /** Picks a conversation from the history, which closes. */
+  protected pickFromHistory(id: string): void {
+    this.historyOpen.set(false);
+    this.pickConversation(id);
+  }
+
+  protected onHistoryRequest({ conversation, action }: NotebookHistoryRequest): void {
+    if (action === 'delete') this.askDeleteConversation(conversation);
+    else this.openRename(conversation);
+  }
+
+  protected newConversation(): void {
+    this.conversationBusy.set(true);
+    this.conversationFailed.set(false);
+    this.service
+      .createConversation(this.cohortId(), this.i18n.t('courses.notebook.chat.newTitle'))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: created => {
+          this.conversationBusy.set(false);
+          this.conversationsRef.reload();
+          this.pickConversation(created.id);
+        },
+        error: () => {
+          this.conversationBusy.set(false);
+          this.conversationFailed.set(true);
+        },
+      });
+  }
+
+  /** Asks before deleting a conversation: the one on screen, or one picked in the history. */
+  protected askDeleteConversation(target = this.currentConversation()): void {
+    if (!target) return;
+    this.conversationToDelete.set(target);
+    this.deletingConversation.set(true);
+  }
+
+  protected confirmDeleteConversation(): void {
+    const id = this.conversationToDelete()?.id;
+    if (!id) return;
+    this.conversationBusy.set(true);
+    this.service
+      .removeConversation(this.cohortId(), id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.conversationBusy.set(false);
+          forgetNotebookSelection(this.cohortId(), id);
+          // Deleting the one on screen goes back to the default one; another one just leaves.
+          if (id === this.conversationId()) this.pickConversation(DEFAULT_CONVERSATION);
+          this.conversationsRef.reload();
+        },
+        error: () => {
+          this.conversationBusy.set(false);
+          this.conversationFailed.set(true);
+        },
+      });
+  }
+
+  /** Opens the rename of a conversation: the one on screen, or one picked in the history. */
+  protected openRename(target = this.currentConversation()): void {
+    if (!target) return;
+    this.renaming.set(target);
+    this.renameTitle.set(target.title);
+    this.renameFailed.set(false);
+    this.renameOpen.set(true);
+  }
+
+  protected saveRename(): void {
+    const target = this.renaming();
+    const title = this.renameTitle().trim();
+    if (!target || !title) return;
+    this.renameBusy.set(true);
+    this.renameFailed.set(false);
+    this.service
+      .renameConversation(this.cohortId(), target.id, title)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.renameBusy.set(false);
+          this.renameOpen.set(false);
+          this.conversationsRef.reload();
+        },
+        error: () => {
+          this.renameBusy.set(false);
+          this.renameFailed.set(true);
+        },
+      });
+  }
+
+  // ---- Asking -----------------------------------------------------------------------------
+
+  /**
+   * Sends the draft after a few seconds in which the student can undo it: a question sent by
+   * mistake then never reaches the server and costs nothing.
+   */
+  protected send(): void {
+    const pending = this.state.begin();
+    if (!pending) return;
+    this.state.queued.set(true);
+    this.queueTimer = setTimeout(() => {
+      this.queueTimer = null;
+      this.state.queued.set(false);
+      this.dispatch(pending);
+    }, NOTEBOOK_UNDO_MS);
+  }
+
+  /** Retries the pending question with its key, at once: it was already sent once. */
+  protected retry(): void {
+    const pending = this.state.begin();
+    if (pending) this.dispatch(pending);
+  }
+
+  /** Takes back the question still waiting: its text stays in the box. */
+  protected undoSend(): void {
+    this.clearQueue();
+    this.state.undo();
+  }
+
+  private clearQueue(): void {
+    if (this.queueTimer !== null) clearTimeout(this.queueTimer);
+    this.queueTimer = null;
+    this.state.undo();
+  }
+
+  private dispatch(pending: NotebookPending): void {
+    this.inFlight = this.service
+      .ask(this.cohortId(), pending.text, pending.key, {
+        ...(pending.documentIds ? { documentIds: pending.documentIds } : {}),
+        ...(pending.ownSourceIds.length > 0 ? { ownSourceIds: pending.ownSourceIds } : {}),
+        ...(this.conversationId() ? { conversationId: this.conversationId() } : {}),
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: turn => {
+          this.state.succeed(turn);
+          if (this.conversationId()) this.conversationsRef.reload();
+        },
+        error: (error: unknown) => {
+          const failure = notebookFailure(error);
+          this.state.fail(failure);
+          // A chosen source is gone or not ready: the list comes again to pick another.
+          if (failure === 'noSources' || failure === 'sourcesNotReady') this.sourcesRef.reload();
+          // A 409 may mean the turn was being saved: the history then brings it back.
+          if (failure === 'unavailable' || errorStatus(error) === 409) this.history.reload();
+        },
+      });
+  }
+
+  protected readonly isProcessing = isProcessing;
+
+  // ---- Cancelling, clearing and saving summaries -----------------------------------------
+
+  /**
+   * Cancels the question already sent: the answer is dropped and the question goes back to the
+   * quota. A turn that had just finished (409) comes back with the history.
+   */
+  protected cancelQuestion(): void {
+    const pending = this.state.cancel();
+    if (!pending) return;
+    this.inFlight?.unsubscribe();
+    this.inFlight = null;
+    this.service
+      .cancelQuestion(this.cohortId(), pending.key)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.info.reload(),
+        error: (error: unknown) => {
+          // The cancel did not take: never claim the question was given back. A turn that already
+          // finished was answered and spent, so its text leaves the box; on any other failure the
+          // history and the questions left tell what really happened.
+          // Only while this question is still the one on screen: a late answer never touches a
+          // question the student sent or started writing after the cancel.
+          const untouched = !this.state.sending() && this.state.pending() === null;
+          if (untouched && this.state.failure() === 'cancelled') this.state.failure.set(null);
+          if (
+            untouched &&
+            errorCode(error) === 'LLM_NOTEBOOK_TURN_ALREADY_COMPLETED' &&
+            this.state.draft().trim() === pending.text
+          ) {
+            this.state.draft.set('');
+          }
+          this.history.reload();
+          this.info.reload();
+        },
+      });
+  }
+
+  /** Deletes the messages of the conversation on screen, once confirmed. */
+  protected confirmClearChat(): void {
+    this.service
+      .clearChat(this.cohortId(), this.conversationId() || undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.state.leaveConversation();
+          this.history.reload();
+        },
+        error: () => this.conversationFailed.set(true),
+      });
+  }
+
+  /** Saves a summary of the agent as an own note; it shows in the sources once it is read. */
+  protected saveSummary(message: AgentChatMessage): void {
+    this.sourceActionFailed.set(false);
+    this.service
+      .saveSummaryAsNote(this.cohortId(), message.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.savedSummaries.update(ids => new Set([...ids, message.id]));
+          this.sourcesRef.reload();
+        },
+        error: () => this.sourceActionFailed.set(true),
+      });
+  }
+
+  // ---- Tutor profile ---------------------------------------------------------------------
+
+  protected openProfile(): void {
+    this.profileError.set(null);
+    this.profileOpen.set(true);
+  }
+
+  protected saveProfile(input: NotebookProfileInput): void {
+    this.profileBusy.set(true);
+    this.profileError.set(null);
+    this.service
+      .saveProfile(this.cohortId(), input, this.conversationId() || undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: profile => {
+          this.profileBusy.set(false);
+          this.profileRef.set(profile);
+          this.profileOpen.set(false);
+        },
+        error: (error: unknown) => {
+          this.profileBusy.set(false);
+          this.profileError.set(userErrorMessage(error, this.i18n));
+        },
+      });
+  }
+
+  protected resetProfile(): void {
+    this.profileBusy.set(true);
+    this.profileError.set(null);
+    this.service
+      .resetProfile(this.cohortId(), this.conversationId() || undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.profileBusy.set(false);
+          this.profileRef.reload();
+        },
+        error: (error: unknown) => {
+          this.profileBusy.set(false);
+          this.profileError.set(userErrorMessage(error, this.i18n));
+        },
+      });
+  }
+}
