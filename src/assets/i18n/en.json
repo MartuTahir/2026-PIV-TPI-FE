@@ -43051,9 +43051,10 @@
       "dimensions": "{{ count }} dimensions · weights {{ weights }}",
       "criteria": "{{ count }} criteria written",
       "cases": "{{ count }} conversations · {{ confirmed }} with confirmed notes",
-      "skillsUse": "With skills",
+      "skillsUse": "{{ count }} skills chosen",
       "skillsSkip": "No skills",
-      "rehearsal": "{{ done }} of {{ total }} rehearsed"
+      "rehearsal": "{{ done }} of {{ total }} rehearsed",
+      "skillsInherit": "The course skills"
     },
     "weights": {
       "ok": "{{ sum }} of 100 ✓",
@@ -43087,12 +43088,43 @@
       "teacherScore": "You: {{ score }}",
       "evaluatorScore": "Evaluator: {{ score }}",
       "noRehearsal": "Not rehearsed",
-      "skillsQuestion": "Does the evaluator follow a guideline from your course?",
+      "skillsQuestion": "Does the evaluator follow a guideline from your course? Pick skills from the catalog or write your own.",
       "skillsSkip": "Continue without skills",
-      "skillsUse": "Use skills",
       "toReview": "To review",
       "confirmed": "Confirmed",
-      "caseName": "Conversation {{ n }}"
+      "caseName": "Conversation {{ n }}",
+      "skillsInherited": "Inherited from the course",
+      "skillsInheritedHint": "This challenge uses the skills of the course. If you pick others, they replace them: they are not combined.",
+      "skillsInheritedError": "We could not read the skills of the course.",
+      "skillsInheritedEmpty": "The course has no active skills.",
+      "skillsRetry": "Try again",
+      "skillsChange": "Change",
+      "skillsChosen": "Chosen skills",
+      "skillsNoneChosen": "The evaluator will continue without skills.",
+      "skillsNoneYet": "You have not chosen any yet.",
+      "skillsInline": "Your own",
+      "skillsChars": "{{ count }} of {{ max }} characters",
+      "skillsRemove": "Remove",
+      "skillsTotal": "Total of your own skills: {{ count }} of {{ max }} characters",
+      "skillsCatalog": "Catalog skills",
+      "skillsCatalogError": "We could not read the skills catalog.",
+      "skillsCatalogEmpty": "The catalog has no skills available.",
+      "skillsInlineTitle": "Write your own skill",
+      "skillsInlineName": "Skill name",
+      "skillsInlineText": "Content in Markdown",
+      "skillsInlineAdd": "Add your own skill",
+      "skillsEmptyName": "Write a name for the skill.",
+      "skillsNameTooLong": "The name is too long (up to 120 characters).",
+      "skillsEmptyText": "Write the content of the skill.",
+      "skillsTextTooLong": "The skill is over 4000 characters.",
+      "skillsTotalTooLong": "Your own skills add up to more than 12000 characters. Shorten one or remove another.",
+      "skillsInherit": "Inherit the course skills",
+      "skillsProblem": {
+        "SKILL_UNKNOWN": "That skill is not in the catalog.",
+        "SKILL_KEY_UNAVAILABLE": "That skill is no longer available to you. Pick another from the catalog.",
+        "SKILL_CONTENT_REJECTED": "The content of the skill is not valid. Check it and try again.",
+        "SKILL_NOT_SELECTED": "That skill is no longer chosen."
+      }
     },
     "levels": {
       "low": "Low grade",
@@ -43142,7 +43174,6 @@
       "approve": "Approve summary",
       "approved": "Summary approved",
       "handoffHint": "Once the summary is approved, go to the final review.",
-      "handoffUnavailable": "The final review is not available yet. What you built is saved.",
       "doubtful": "These conversations rehearsed {{ gap }} points or more away from the target; review them before the handoff: {{ names }}."
     },
     "live": {

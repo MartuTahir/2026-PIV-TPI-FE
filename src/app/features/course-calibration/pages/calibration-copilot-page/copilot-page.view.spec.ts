@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COPILOT_ERROR_CODES,
   CopilotErrorCode,
+  SessionView,
   TurnView,
 } from '../../data-access/copilot/copilot.models';
 import { DOUBT_GAP } from '../../data-access/bundle-review';
@@ -18,13 +19,30 @@ import {
   itemsFor,
   missingKeyOf,
   progressText,
+  chooseSkillOps,
   quickOptionsOf,
   scoresOf,
+  SkillsSource,
+  skillsViewOf,
   summariesOf,
   upsertDimension,
 } from './copilot-page.view';
 
 const translate = (key: string): string => key;
+const SKILLS: SkillsSource = {
+  catalog: [
+    { skill_key: 'rigor', name: 'Rigor', description: 'Exige evidencia', is_active: false },
+    { skill_key: 'tono', name: 'Tono', description: 'Cuida el tono', is_active: false },
+  ],
+  catalogState: 'ready',
+  courseSkills: [
+    { skill_key: 'rigor', name: 'Rigor', description: 'Exige evidencia', is_active: true },
+    { skill_key: 'tono', name: 'Tono', description: 'Cuida el tono', is_active: false },
+  ],
+  courseState: 'ready',
+  problems: [],
+  busy: false,
+};
 const DIMENSIONS = [
   { key: 'claridad', name: 'Claridad', weight: 60, description: 'Explica su error.' },
   { key: 'autonomia', name: 'Autonomía', weight: 35, description: 'Prueba antes de pedir ayuda.' },
@@ -229,23 +247,22 @@ describe('copilot page view builders', () => {
       const dimensions = dimensionRows(
         sessionView({ bundle_draft: { schema_version: 2, dimensions: DIMENSIONS } }),
       );
-      expect(itemsFor(sessionView({ stage: 'FOCUS' }), dimensions, [], true)?.kind).toBe(
+      expect(itemsFor(sessionView({ stage: 'FOCUS' }), dimensions, [], true, SKILLS)?.kind).toBe(
         'dimensions',
       );
-      expect(itemsFor(sessionView({ stage: 'CRITERIA' }), dimensions, [], true)?.kind).toBe(
+      expect(itemsFor(sessionView({ stage: 'CRITERIA' }), dimensions, [], true, SKILLS)?.kind).toBe(
         'criteria',
       );
-      expect(itemsFor(sessionView({ stage: 'SKILLS' }), dimensions, [], true)).toEqual({
-        kind: 'skills',
-        decision: 'PENDING',
-      });
-      expect(itemsFor(sessionView({ stage: 'CASES' }), dimensions, [], false)).toEqual({
+      expect(itemsFor(sessionView({ stage: 'SKILLS' }), dimensions, [], true, SKILLS)?.kind).toBe(
+        'skills',
+      );
+      expect(itemsFor(sessionView({ stage: 'CASES' }), dimensions, [], false, SKILLS)).toEqual({
         kind: 'cases',
         rows: [],
         canGenerate: false,
       });
-      expect(itemsFor(sessionView({ stage: 'SCOPE' }), dimensions, [], true)).toBeNull();
-      expect(itemsFor(sessionView({ stage: 'SUMMARY' }), dimensions, [], true)).toBeNull();
+      expect(itemsFor(sessionView({ stage: 'SCOPE' }), dimensions, [], true, SKILLS)).toBeNull();
+      expect(itemsFor(sessionView({ stage: 'SUMMARY' }), dimensions, [], true, SKILLS)).toBeNull();
     });
 
     it('says the done summaries from the draft, not from the model', () => {
@@ -260,6 +277,84 @@ describe('copilot page view builders', () => {
       );
       expect(summaries.SKILLS).toBe('calibrationCopilot.done.skillsSkip');
       expect(summaries.FOCUS).toContain('"weights":"60 / 35"');
+    });
+
+    it('says the skills line by decision: how many were chosen, or the ones of the course', () => {
+      const say = (decision: 'USE' | 'INHERIT', skills: unknown[]): string | undefined =>
+        summariesOf(
+          sessionView({
+            skills_decision: decision,
+            bundle_draft: { schema_version: 2, skills } as never,
+          }),
+          [],
+          [],
+          (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key),
+        ).SKILLS;
+      expect(say('USE', [{ key: 'rigor' }, { name: 'Mía', markdown: 'x' }])).toBe(
+        'calibrationCopilot.done.skillsUse:{"count":2}',
+      );
+      expect(say('INHERIT', [])).toBe('calibrationCopilot.done.skillsInherit');
+    });
+  });
+
+  describe('skills task', () => {
+    const draftWith = (
+      skills: unknown[],
+      decision: 'USE' | 'INHERIT' = 'USE',
+      challenge = false,
+    ): SessionView =>
+      sessionView({
+        stage: 'SKILLS',
+        skills_decision: decision,
+        challenge_id: challenge ? 'ch-1' : null,
+        bundle_draft: { schema_version: 2, skills } as never,
+      });
+
+    it('lists the chosen skills in order: the catalog one by name, the inline one by size', () => {
+      const view = skillsViewOf(
+        draftWith([{ key: 'rigor' }, { name: 'Mía', markdown: 'a'.repeat(120) }, { key: 'x' }]),
+        SKILLS,
+      );
+      expect(view.selected.map(row => [row.kind, row.id, row.name, row.chars])).toEqual([
+        ['catalog', 'rigor', 'Rigor', 0],
+        ['inline', 'Mía', 'Mía', 120],
+        ['catalog', 'x', 'x', 0],
+      ]);
+      expect(view.inlineChars).toBe(120);
+      expect(view.challenge).toBe(false);
+    });
+
+    it('offers the catalog sorted as read and the active skills of the course as inherited', () => {
+      const view = skillsViewOf(draftWith([], 'INHERIT', true), SKILLS);
+      expect(view.challenge).toBe(true);
+      expect(view.decision).toBe('INHERIT');
+      expect(view.catalog.map(option => option.key)).toEqual(['rigor', 'tono']);
+      expect(view.inherited.map(option => option.key)).toEqual(['rigor']);
+    });
+
+    it('marks each rejection on its own row, the one past the list on the skill being added', () => {
+      const view = skillsViewOf(draftWith([{ key: 'rigor' }, { key: 'tono' }]), {
+        ...SKILLS,
+        busy: true,
+        problems: [
+          { index: 1, code: 'SKILL_CONTENT_REJECTED' },
+          { index: 2, code: 'SKILL_KEY_UNAVAILABLE' },
+          { index: null, code: 'SKILL_NOT_SELECTED' },
+        ],
+      });
+      expect(view.selected.map(row => row.problem)).toEqual([null, 'SKILL_CONTENT_REJECTED']);
+      expect(view.addProblem).toBe('SKILL_KEY_UNAVAILABLE');
+      expect(view.looseProblem).toBe('SKILL_NOT_SELECTED');
+      expect(view.busy).toBe(true);
+    });
+
+    it('says "use skills" first when the decision is not use or inherit', () => {
+      const pick = { op: 'select_skill', key: 'rigor' } as const;
+      const use = { op: 'set_skills_decision', use_skills: true } as const;
+      expect(chooseSkillOps('PENDING', pick)).toEqual([use, pick]);
+      expect(chooseSkillOps('SKIP', pick)).toEqual([use, pick]);
+      expect(chooseSkillOps('USE', pick)).toEqual([pick]);
+      expect(chooseSkillOps('INHERIT', pick)).toEqual([pick]);
     });
   });
 

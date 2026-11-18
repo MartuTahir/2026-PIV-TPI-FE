@@ -3,12 +3,14 @@ import {
   AssistantChatTarget,
 } from '../../../../core/ui/assistant-chat/assistant-chat.models';
 import { DOUBT_GAP } from '../../data-access/bundle-review';
-import { CopilotNotice } from '../../data-access/copilot/copilot.store';
+import { CopilotNotice, SkillProblem } from '../../data-access/copilot/copilot.store';
+import { EvaluatorSkill } from '../../data-access/evaluator-skills.models';
 import {
   CopilotBundleDraft,
   CopilotDimension,
   CopilotPatchOp,
   CopilotStage,
+  isInlineSkill,
   LEVEL_NAMES,
   levelFocusPath,
   SessionView,
@@ -21,7 +23,11 @@ import {
   CopilotDimensionRow,
   CopilotItemsView,
   CopilotLevelRow,
+  CopilotLoadState,
   CopilotScoreRow,
+  CopilotSkillOption,
+  CopilotSkillRow,
+  CopilotSkillsView,
   WEIGHTS_TOTAL,
 } from '../../ui/copilot/copilot-items.models';
 import { stageComplete, weightSum } from '../../ui/copilot/copilot-journey';
@@ -162,12 +168,93 @@ function scoreRows(
     }));
 }
 
+/** What the page has read for the skills task: the catalog, the course skills and the rejections. */
+export interface SkillsSource {
+  readonly catalog: readonly EvaluatorSkill[];
+  readonly catalogState: CopilotLoadState;
+  /** The skills of the course (the ones with `is_active`). */
+  readonly courseSkills: readonly EvaluatorSkill[];
+  readonly courseState: CopilotLoadState;
+  readonly problems: readonly SkillProblem[];
+  readonly busy: boolean;
+}
+
+/** An evaluator skill as an option of the picker or the inherited list. */
+function skillOption(skill: EvaluatorSkill): CopilotSkillOption {
+  return { key: skill.skill_key, name: skill.name, description: skill.description };
+}
+
+/**
+ * The skills task, from the draft: the chosen skills in order (a catalog one with its name from the
+ * catalog, an inline one with its size), each marked with the reason the server rejected it. A reason
+ * at the position after the last skill belongs to the one being added.
+ */
+export function skillsViewOf(session: SessionView, source: SkillsSource): CopilotSkillsView {
+  const skills = session.bundle_draft.skills ?? [];
+  const names = new Map(source.catalog.map(skill => [skill.skill_key, skill.name]));
+  const selected: CopilotSkillRow[] = skills.map((skill, index) => {
+    const problem = source.problems.find(found => found.index === index)?.code ?? null;
+    if (isInlineSkill(skill)) {
+      return {
+        kind: 'inline',
+        id: skill.name,
+        name: skill.name,
+        key: null,
+        chars: skill.markdown.length,
+        problem,
+      };
+    }
+    return {
+      kind: 'catalog',
+      id: skill.key,
+      name: names.get(skill.key) ?? skill.key,
+      key: skill.key,
+      chars: 0,
+      problem,
+    };
+  });
+  return {
+    kind: 'skills',
+    decision: session.skills_decision,
+    challenge: session.challenge_id !== null,
+    selected,
+    inlineChars: selected.reduce((total, row) => total + row.chars, 0),
+    catalog: source.catalog.map(skillOption),
+    catalogState: source.catalogState,
+    inherited: source.courseSkills.filter(skill => skill.is_active).map(skillOption),
+    inheritedState: source.courseState,
+    addProblem:
+      source.problems.find(found => found.index !== null && found.index >= skills.length)?.code ??
+      null,
+    looseProblem: source.problems.find(found => found.index === null)?.code ?? null,
+    busy: source.busy,
+  };
+}
+
+/**
+ * The operations of one skills choice, in the order the server needs. Choosing skills while the
+ * decision is not "use" says "use" first (in a challenge that inherits, choosing is enough: it
+ * replaces the course skills by itself).
+ *
+ * @param decision the decision now
+ * @param choose the operation that picks or writes a skill
+ */
+export function chooseSkillOps(
+  decision: SessionView['skills_decision'],
+  choose: CopilotPatchOp,
+): CopilotPatchOp[] {
+  return decision === 'PENDING' || decision === 'SKIP'
+    ? [{ op: 'set_skills_decision', use_skills: true }, choose]
+    : [choose];
+}
+
 /** The sublist of the current stage; null when the stage has none (scope, summary). */
 export function itemsFor(
   session: SessionView | null,
   dimensions: readonly CopilotDimensionRow[],
   cases: readonly CopilotCaseRow[],
   canSend: boolean,
+  skills: SkillsSource,
 ): CopilotItemsView | null {
   if (!session) return null;
   switch (session.stage) {
@@ -176,7 +263,7 @@ export function itemsFor(
     case 'CRITERIA':
       return { kind: 'criteria', rows: dimensions };
     case 'SKILLS':
-      return { kind: 'skills', decision: session.skills_decision };
+      return skillsViewOf(session, skills);
     case 'CASES':
       return { kind: 'cases', rows: cases, canGenerate: canSend };
     case 'REHEARSAL':
@@ -205,11 +292,7 @@ export function summariesOf(
       weights: dimensions.map(row => row.weight).join(' / '),
     }),
     CRITERIA: translate('calibrationCopilot.done.criteria', { count: dimensions.length }),
-    SKILLS: translate(
-      session.skills_decision === 'USE'
-        ? 'calibrationCopilot.done.skillsUse'
-        : 'calibrationCopilot.done.skillsSkip',
-    ),
+    SKILLS: skillsSummary(session, translate),
     CASES: translate('calibrationCopilot.done.cases', {
       count: cases.length,
       confirmed,
@@ -219,6 +302,20 @@ export function summariesOf(
       total: cases.length,
     }),
   };
+}
+
+/** The one line of the skills task once done: how many were chosen, none, or the course's. */
+function skillsSummary(session: SessionView, translate: Translate): string {
+  switch (session.skills_decision) {
+    case 'USE':
+      return translate('calibrationCopilot.done.skillsUse', {
+        count: session.bundle_draft.skills?.length ?? 0,
+      });
+    case 'INHERIT':
+      return translate('calibrationCopilot.done.skillsInherit');
+    default:
+      return translate('calibrationCopilot.done.skillsSkip');
+  }
 }
 
 /** What is missing in the current stage, as a translation key; null when the stage is complete. */

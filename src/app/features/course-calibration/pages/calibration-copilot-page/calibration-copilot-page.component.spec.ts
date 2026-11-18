@@ -7,9 +7,26 @@ import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { SessionView, TurnView } from '../../data-access/copilot/copilot.models';
-import { CopilotNotice, CopilotStore } from '../../data-access/copilot/copilot.store';
+import { CopilotNotice, CopilotStore, SkillProblem } from '../../data-access/copilot/copilot.store';
+import { CourseEvaluatorSkillsService } from '../../data-access/evaluator-skills-api';
+import { EvaluatorSkill } from '../../data-access/evaluator-skills.models';
 import { sessionView, turnView } from '../../data-access/copilot/copilot.testing';
 import { CalibrationCopilotPageComponent } from './calibration-copilot-page.component';
+
+const CATALOG: EvaluatorSkill[] = [
+  { skill_key: 'tono', name: 'Tono', description: 'Cuida el tono', is_active: false },
+  { skill_key: 'rigor', name: 'Rigor', description: 'Exige evidencia', is_active: true },
+];
+
+/** A read of the skills service as the page uses it, with the value the test wants and a spy. */
+function fakeSkillsResource(value: EvaluatorSkill[] | undefined): {
+  value: () => EvaluatorSkill[] | undefined;
+  isLoading: () => boolean;
+  error: () => unknown;
+  reload: Mock;
+} {
+  return { value: () => value, isLoading: () => false, error: () => undefined, reload: vi.fn() };
+}
 
 /** The root element of a fixture, typed (the test reads the DOM through it). */
 function root(fixture: ComponentFixture<unknown>): HTMLElement {
@@ -43,6 +60,7 @@ const WITH_DIMENSION = sessionView({
 interface FakeStore {
   session: WritableSignal<SessionView | null>;
   notice: WritableSignal<CopilotNotice | null>;
+  skillProblems: WritableSignal<readonly SkillProblem[]>;
   pendingTurn: WritableSignal<TurnView | null>;
   optimisticText: WritableSignal<string | null>;
   composer: WritableSignal<string>;
@@ -83,6 +101,7 @@ function fakeStore(options: FakeStoreOptions = {}): FakeStore {
   return {
     session,
     notice,
+    skillProblems: signal<readonly SkillProblem[]>([]),
     pendingTurn,
     optimisticText,
     composer: signal(options.composer ?? ''),
@@ -109,9 +128,13 @@ describe('CalibrationCopilotPageComponent', () => {
   let store: FakeStore;
   let fixture: ComponentFixture<CalibrationCopilotPageComponent>;
   let navigate: Mock<() => Promise<boolean>>;
+  let catalog: ReturnType<typeof fakeSkillsResource>;
+  let courseSkills: ReturnType<typeof fakeSkillsResource>;
 
   function setUp(options: FakeStoreOptions = {}, challengeId?: string): void {
     store = fakeStore(options);
+    catalog = fakeSkillsResource(CATALOG);
+    courseSkills = fakeSkillsResource(CATALOG);
     TestBed.configureTestingModule({
       imports: [CalibrationCopilotPageComponent],
       providers: [
@@ -120,6 +143,13 @@ describe('CalibrationCopilotPageComponent', () => {
         {
           provide: CALIBRATION_SCOPE,
           useValue: { hubLink: signal(['/courses', 'course-1', 'ai-consumption', 'calibration']) },
+        },
+        {
+          provide: CourseEvaluatorSkillsService,
+          useValue: {
+            catalogResource: (): typeof catalog => catalog,
+            courseSkillsResource: (): typeof courseSkills => courseSkills,
+          },
         },
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'course-1' }) } },
       ],
@@ -399,5 +429,83 @@ describe('CalibrationCopilotPageComponent', () => {
   it('renders the phases only once there is a session', () => {
     setUp({ session: null });
     expect(root(fixture).querySelector('app-copilot-phase-bar')).toBeFalsy();
+  });
+
+  describe('skills task', () => {
+    const inStage = (decision: SessionView['skills_decision'], challenge = false): SessionView =>
+      sessionView({
+        stage: 'SKILLS',
+        skills_decision: decision,
+        challenge_id: challenge ? 'ch-1' : null,
+        bundle_draft: { schema_version: 2, skills: [{ key: 'rigor' }] },
+      });
+
+    it('shows the task with the catalog by name and the chosen skill', () => {
+      setUp({ session: inStage('USE') });
+      expect(root(fixture).querySelector('app-copilot-skills-task')).toBeTruthy();
+      expect(text()).toContain('Rigor');
+      expect(text()).toContain('Tono');
+    });
+
+    it('says "use skills" before the first pick when nothing was decided', () => {
+      setUp({ session: inStage('PENDING') });
+      fixture.componentInstance.onItem({ type: 'skillSelect', key: 'tono' });
+      expect(store.editDraft).toHaveBeenCalledWith([
+        { op: 'set_skills_decision', use_skills: true },
+        { op: 'select_skill', key: 'tono' },
+      ]);
+    });
+
+    it('picks and writes skills in a challenge that inherits without a decision first', () => {
+      setUp({ session: inStage('INHERIT', true) });
+      fixture.componentInstance.onItem({ type: 'skillSelect', key: 'tono' });
+      fixture.componentInstance.onItem({ type: 'skillAttach', name: 'Mía', markdown: '# Pauta' });
+      expect(store.editDraft).toHaveBeenNthCalledWith(1, [{ op: 'select_skill', key: 'tono' }]);
+      expect(store.editDraft).toHaveBeenNthCalledWith(2, [
+        { op: 'attach_skill_markdown', name: 'Mía', markdown: '# Pauta' },
+      ]);
+    });
+
+    it('removes by key or by name, says none, inherits, and reads the lists again', () => {
+      setUp({ session: inStage('USE', true) });
+      const page = fixture.componentInstance;
+      page.onItem({ type: 'skillRemove', key: 'rigor', name: null });
+      page.onItem({ type: 'skillRemove', key: null, name: 'Mía' });
+      page.onItem({ type: 'skillRemove', key: null, name: null });
+      page.onItem({ type: 'skillsNone' });
+      page.onItem({ type: 'skillsInherit' });
+      page.onItem({ type: 'skillsReload' });
+      expect(store.editDraft.mock.calls).toEqual([
+        [[{ op: 'remove_skill', key: 'rigor' }]],
+        [[{ op: 'remove_skill', name: 'Mía' }]],
+        [[{ op: 'set_skills_decision', use_skills: false }]],
+        [[{ op: 'set_skills_decision', inherit: true }]],
+      ]);
+      expect(catalog.reload).toHaveBeenCalled();
+      expect(courseSkills.reload).toHaveBeenCalled();
+    });
+
+    it('lists the active skills of the course as inherited in a challenge', () => {
+      setUp({ session: inStage('INHERIT', true) });
+      expect(text()).toContain('calibrationCopilot.edit.skillsInherited');
+      const view = fixture.componentInstance.items();
+      expect(view?.kind === 'skills' ? view.inherited.map(item => item.key) : []).toEqual([
+        'rigor',
+      ]);
+    });
+
+    it('marks a rejected skill on its row and not as a global notice', () => {
+      setUp({ session: inStage('USE') });
+      store.skillProblems.set([{ index: 0, code: 'SKILL_KEY_UNAVAILABLE' }]);
+      fixture.detectChanges();
+      expect(text()).toContain('calibrationCopilot.edit.skillsProblem.SKILL_KEY_UNAVAILABLE');
+      expect(store.notice()).toBeNull();
+    });
+
+    it('marks the task as a course one: it cannot inherit', () => {
+      setUp({ session: inStage('USE') });
+      const view = fixture.componentInstance.items();
+      expect(view?.kind === 'skills' ? view.challenge : null).toBe(false);
+    });
   });
 });

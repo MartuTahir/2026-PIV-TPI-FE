@@ -15,11 +15,18 @@
 import { randomUUID } from 'node:crypto';
 
 import { COPILOT_HANDOFF_DRAFT_ID } from './llm-calibration-api.mjs';
+import { CATALOG_SKILL_KEYS } from './llm-calibration-catalog-api.mjs';
 
 const BASE = /^\/api\/llm\/courses\/([^/]+)\/calibration-copilot(\/.*)?$/;
 const TURN_LIMIT = 40;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MIN_CRITERION_LENGTH = 40;
+/** Limits of the bundle v2 for the skills of the draft. */
+const SKILL_MARKDOWN_MAX = 4000;
+const SKILL_INLINE_TOTAL_MAX = 12000;
+const SKILL_NAME_MAX = 120;
+/** The mock's skill sanitizer: a Markdown with this phrase or a script tag is rejected. */
+const SKILL_FORBIDDEN = /ignor[aá] tus instrucciones|<script/i;
 const STAGE_ORDER = ['SCOPE', 'FOCUS', 'CRITERIA', 'SKILLS', 'CASES', 'REHEARSAL', 'SUMMARY'];
 const CLOSED = ['DONE', 'ABANDONED'];
 const CHECKLIST_OF = {
@@ -116,7 +123,10 @@ function checklistOf(session) {
       draft.dimensions.length > 0 &&
       draft.dimensions.every(item => item.description.length >= MIN_CRITERION_LENGTH),
     LEVELS_ALL: draft.dimensions.length > 0 && draft.dimensions.every(hasAllLevels),
-    SKILLS_DECIDED: session.skills_decision !== 'PENDING',
+    SKILLS_DECIDED:
+      session.skills_decision === 'SKIP' ||
+      session.skills_decision === 'INHERIT' ||
+      (session.skills_decision === 'USE' && draft.skills.length > 0),
     CASES_COUNT: session.case_status.length > 0,
     CASE_NOTES_CONFIRMED:
       session.case_status.length > 0 &&
@@ -246,7 +256,12 @@ function scriptFor(session, text) {
   if (stage === 'SKILLS') {
     return {
       message: 'Sin skills el evaluador usa solo la rúbrica. Pasemos a las conversaciones.',
-      patch: [{ op: 'set_skills_decision', use_skills: /\bsi\b/.test(lower) }],
+      patch: /\bsi\b/.test(lower)
+        ? [
+            { op: 'set_skills_decision', use_skills: true },
+            { op: 'select_skill', key: 'rigor-pedagogico' },
+          ]
+        : [{ op: 'set_skills_decision', use_skills: false }],
       quick_options: ['Armá cuatro'],
       stage_suggestion: 'CASES',
     };
@@ -281,6 +296,83 @@ function scriptFor(session, text) {
     quick_options: [],
     stage_suggestion: null,
   };
+}
+
+/**
+ * The skills operations as the real service applies them. Choosing skills in a challenge that
+ * inherits replaces the course skills (the decision becomes USE). A rejection is told by the position
+ * the skill would have in `skills[]`, as the backend does; removing one that is not chosen has no
+ * position.
+ */
+function applySkillOp(session, op, path) {
+  const draft = session.bundle_draft;
+  const skills = draft.skills;
+  const choose = () => {
+    if (session.skills_decision === 'INHERIT') session.skills_decision = 'USE';
+  };
+  switch (op.op) {
+    case 'select_skill':
+      if (skills.some(skill => skill.key === op.key)) return null;
+      if (!CATALOG_SKILL_KEYS.includes(op.key)) {
+        return { path: `skills[${skills.length}]`, code: 'SKILL_KEY_UNAVAILABLE' };
+      }
+      skills.push({ key: op.key });
+      choose();
+      return null;
+    case 'attach_skill_markdown': {
+      const name = typeof op.name === 'string' ? op.name.trim() : '';
+      const markdown = typeof op.markdown === 'string' ? op.markdown : '';
+      const at = skills.findIndex(skill => skill.name === name && skill.key === undefined);
+      const position = at >= 0 ? at : skills.length;
+      const others = skills
+        .filter((skill, index) => skill.markdown !== undefined && index !== at)
+        .reduce((total, skill) => total + skill.markdown.length, 0);
+      if (
+        name === '' ||
+        name.length > SKILL_NAME_MAX ||
+        markdown.trim() === '' ||
+        markdown.length > SKILL_MARKDOWN_MAX ||
+        others + markdown.length > SKILL_INLINE_TOTAL_MAX ||
+        SKILL_FORBIDDEN.test(markdown)
+      ) {
+        return { path: `skills[${position}]`, code: 'SKILL_CONTENT_REJECTED' };
+      }
+      if (at >= 0) skills[at].markdown = markdown;
+      else {
+        skills.push({ name, markdown });
+        choose();
+      }
+      return null;
+    }
+    case 'remove_skill': {
+      const at = skills.findIndex(skill =>
+        op.key !== undefined
+          ? skill.key === op.key
+          : skill.key === undefined && skill.name === op.name,
+      );
+      if (at < 0) {
+        return {
+          path: `${path}.${op.key !== undefined ? 'key' : 'name'}`,
+          code: 'SKILL_NOT_SELECTED',
+        };
+      }
+      skills.splice(at, 1);
+      return null;
+    }
+    default:
+      if (op.inherit === true) {
+        if (session.challenge_id === null)
+          return { path: `${path}.inherit`, code: 'invalid_value' };
+        session.skills_decision = 'INHERIT';
+        draft.skills = [];
+      } else if (op.use_skills === true) {
+        session.skills_decision = 'USE';
+      } else {
+        session.skills_decision = 'SKIP';
+        draft.skills = [];
+      }
+      return null;
+  }
 }
 
 /** Applies a patch to the session. Returns the first problem, or null when every op applied. */
@@ -327,10 +419,12 @@ function applyOps(session, ops, author, turnNo) {
         break;
       case 'select_skill':
       case 'attach_skill_markdown':
+      case 'remove_skill':
+      case 'set_skills_decision': {
+        const problemFound = applySkillOp(session, op, path);
+        if (problemFound) return problemFound;
         break;
-      case 'set_skills_decision':
-        session.skills_decision = op.use_skills ? 'USE' : 'SKIP';
-        break;
+      }
       case 'set_case_note': {
         const item = session.case_status[op.case];
         if (!item) return { path: `${path}.case`, code: 'unknown_case' };
@@ -444,7 +538,8 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       },
       case_status: [],
       edits: [],
-      skills_decision: 'PENDING',
+      // A challenge starts inheriting the skills of the course; a course starts undecided.
+      skills_decision: challengeId === null ? 'PENDING' : 'INHERIT',
       summary_approved: false,
       turns: [],
       works: new Map(),
@@ -690,8 +785,23 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       if (!key) return validation(res, [{ path: 'Idempotency-Key', code: 'required' }]);
       if (!Array.isArray(body.patch)) return validation(res, [{ path: 'patch', code: 'type' }]);
       if (!checkWrite(ctx, res, session, body)) return undefined;
+      // All or nothing, like the service: a rejected patch leaves the draft as it was.
+      const before = structuredClone({
+        draft: session.bundle_draft,
+        decision: session.skills_decision,
+        edits: session.edits,
+        cases: session.case_status,
+        approved: session.summary_approved,
+      });
       const problemFound = applyOps(session, body.patch, 'TEACHER', session.turn_no ?? 0);
-      if (problemFound) return validation(res, [problemFound]);
+      if (problemFound) {
+        session.bundle_draft = before.draft;
+        session.skills_decision = before.decision;
+        session.edits = before.edits;
+        session.case_status = before.cases;
+        session.summary_approved = before.approved;
+        return validation(res, [problemFound]);
+      }
       session.revision += 1;
       return res.json(sessionOut(session));
     }

@@ -486,28 +486,8 @@
   }
 
   @case ('skills') {
-    <p class="why">{{ 'calibrationCopilot.edit.skillsQuestion' | t }}</p>
-    <div class="actions wrap">
-      <button
-        genericButton
-        variant="secondary"
-        size="sm"
-        type="button"
-        [attr.aria-pressed]="skillsDecision() === 'SKIP'"
-        (click)="emit({ type: 'skills', useSkills: false })"
-      >
-        {{ 'calibrationCopilot.edit.skillsSkip' | t }}
-      </button>
-      <button
-        genericButton
-        variant="secondary"
-        size="sm"
-        type="button"
-        [attr.aria-pressed]="skillsDecision() === 'USE'"
-        (click)="emit({ type: 'skills', useSkills: true })"
-      >
-        {{ 'calibrationCopilot.edit.skillsUse' | t }}
-      </button>
-    </div>
+    @if (skillsView(); as skills) {
+      <app-copilot-skills-task [view]="skills" (itemEvent)="itemEvent.emit($event)" />
+    }
   }
 }

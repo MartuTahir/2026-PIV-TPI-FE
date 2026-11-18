@@ -15,8 +15,8 @@ import {
   TurnAnswer,
   TurnView,
 } from './copilot.models';
-import { CopilotStore, NEAR_LIMIT_TURNS } from './copilot.store';
-import { copilotFailure, sessionView, turnView } from './copilot.testing';
+import { CopilotStore, NEAR_LIMIT_TURNS, skillProblemsOf } from './copilot.store';
+import { copilotFailure, copilotValidationFailure, sessionView, turnView } from './copilot.testing';
 
 /**
  * The copilot client with every operation as a spy, typed like the real one, so the specs can
@@ -245,6 +245,83 @@ describe('CopilotStore', () => {
       expect.any(String),
     );
     expect(store.revision()).toBe(8);
+  });
+
+  describe('skills edits', () => {
+    it('marks each rejected skill by its position and leaves the notice empty (told once)', () => {
+      setUp();
+      store.enter('c-1');
+      api.patchDraft.mockReturnValue(
+        throwError(() =>
+          copilotValidationFailure([
+            { path: 'skills[1]', code: 'SKILL_CONTENT_REJECTED' },
+            { path: '/patch/0/key', code: 'SKILL_NOT_SELECTED' },
+          ]),
+        ),
+      );
+
+      store.editDraft([{ op: 'attach_skill_markdown', name: 'Mía', markdown: 'x' }]);
+
+      expect(store.skillProblems()).toEqual([
+        { index: 1, code: 'SKILL_CONTENT_REJECTED' },
+        { index: null, code: 'SKILL_NOT_SELECTED' },
+      ]);
+      expect(store.notice()).toBeNull();
+      expect(JSON.stringify(store.skillProblems())).not.toContain('HOSTIL');
+    });
+
+    it('clears the reasons with the next edit and when the stage changes', () => {
+      setUp();
+      store.enter('c-1');
+      api.patchDraft.mockReturnValueOnce(
+        throwError(() => copilotValidationFailure([{ path: 'skills[0]', code: 'SKILL_UNKNOWN' }])),
+      );
+      store.editDraft([{ op: 'select_skill', key: 'nada' }]);
+      expect(store.skillProblems()).toHaveLength(1);
+
+      store.editDraft([{ op: 'set_skills_decision', use_skills: false }]);
+      expect(store.skillProblems()).toEqual([]);
+
+      api.patchDraft.mockReturnValueOnce(
+        throwError(() => copilotValidationFailure([{ path: 'skills[0]', code: 'SKILL_UNKNOWN' }])),
+      );
+      store.editDraft([{ op: 'select_skill', key: 'nada' }]);
+      store.goToStage('FOCUS');
+      expect(store.skillProblems()).toEqual([]);
+    });
+
+    it('keeps the generic notice when a validation error has no skill reason', () => {
+      setUp();
+      store.enter('c-1');
+      api.patchDraft.mockReturnValue(
+        throwError(() => copilotValidationFailure([{ path: '/patch/0/op', code: 'OUT_OF_FOCUS' }])),
+      );
+
+      store.editDraft([{ op: 'approve_summary' }]);
+
+      expect(store.notice()).toBe('COPILOT_VALIDATION');
+      expect(store.skillProblems()).toEqual([]);
+    });
+
+    it('reads only the skill reasons of the errors, from path or field, ignoring junk', () => {
+      const failure = new HttpErrorResponse({
+        status: 400,
+        error: {
+          code: 'COPILOT_VALIDATION',
+          errors: [
+            null,
+            { field: 'skills[3]', code: 'SKILL_KEY_UNAVAILABLE' },
+            { path: 'skills[x]', code: 'SKILL_UNKNOWN' },
+            { path: 'skills[0]', code: 'OTHER' },
+          ],
+        },
+      });
+      expect(skillProblemsOf(failure)).toEqual([
+        { index: 3, code: 'SKILL_KEY_UNAVAILABLE' },
+        { index: null, code: 'SKILL_UNKNOWN' },
+      ]);
+      expect(skillProblemsOf(new Error('x'))).toEqual([]);
+    });
   });
 
   it('goes back to a stage and keeps the draft already built', () => {

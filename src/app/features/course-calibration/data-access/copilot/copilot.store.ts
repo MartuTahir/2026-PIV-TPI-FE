@@ -13,6 +13,8 @@ import {
   isCopilotErrorCode,
   OPEN_COPILOT_STAGES,
   SessionView,
+  SKILL_ERROR_CODES,
+  SkillErrorCode,
   TurnView,
 } from './copilot.models';
 
@@ -25,6 +27,34 @@ export const NEAR_LIMIT_TURNS = 35;
  * `UNEXPECTED` are the front's own.
  */
 export type CopilotNotice = CopilotErrorCode | 'NETWORK' | 'STILL_THINKING' | 'UNEXPECTED';
+
+/**
+ * The server's reason for one skill of the draft. `index` is its position in `skills[]` (the one it
+ * would have if it were accepted); null when the reason is not tied to a position.
+ */
+export interface SkillProblem {
+  readonly index: number | null;
+  readonly code: SkillErrorCode;
+}
+
+/**
+ * @param failure a failed `PATCH .../draft`
+ * @returns the skill reasons of its `errors[]` (path `skills[i]`), never the text of the backend
+ */
+export function skillProblemsOf(failure: unknown): readonly SkillProblem[] {
+  const errors = failureAnswer(failure)?.body?.['errors'];
+  if (!Array.isArray(errors)) return [];
+  const found: SkillProblem[] = [];
+  for (const entry of errors as readonly unknown[]) {
+    const record = (entry ?? {}) as Record<string, unknown>;
+    const code = record['code'];
+    if (!(SKILL_ERROR_CODES as readonly unknown[]).includes(code)) continue;
+    const path = record['path'] ?? record['field'];
+    const match = typeof path === 'string' ? /^skills\[(\d+)\]$/.exec(path) : null;
+    found.push({ index: match ? Number(match[1]) : null, code: code as SkillErrorCode });
+  }
+  return found;
+}
 
 /** A message the teacher sent and the server has not accepted yet: kept to retry it. */
 interface SendIntent {
@@ -78,6 +108,11 @@ export class CopilotStore {
   readonly notice = signal<CopilotNotice | null>(null);
   /** The draft the handoff created: once set, the page navigates to the review by cards. */
   readonly handedOffDraftId = signal<string | null>(null);
+  /**
+   * Why the last edit of the skills was rejected, one entry per skill. The skills task marks each row
+   * with it, so the failure is told once and `notice` stays empty.
+   */
+  readonly skillProblems = signal<readonly SkillProblem[]>([]);
 
   readonly turns = computed(() => this.session()?.turns ?? []);
   readonly stage = computed<CopilotStage | null>(() => this.session()?.stage ?? null);
@@ -123,6 +158,7 @@ export class CopilotStore {
     this.optimisticText.set(null);
     this.notice.set(null);
     this.handedOffDraftId.set(null);
+    this.skillProblems.set([]);
     this.loading.set(true);
     this.api
       .activeSession(courseId, challengeId)
@@ -175,6 +211,7 @@ export class CopilotStore {
     const session = this.session();
     if (!session || !this.course || patch.length === 0) return;
     this.notice.set(null);
+    this.skillProblems.set([]);
     this.mutate(
       this.api.patchDraft(
         this.course,
@@ -195,6 +232,7 @@ export class CopilotStore {
     const session = this.session();
     if (!session || !this.course || this.hasPendingTurn()) return;
     this.notice.set(null);
+    this.skillProblems.set([]);
     this.mutate(this.api.goToStage(this.course, session.id, stage, session.revision));
   }
 
@@ -434,6 +472,11 @@ export class CopilotStore {
    */
   private onFailure(failure: unknown): void {
     const code = copilotCodeOf(failure);
+    const problems = code === 'COPILOT_VALIDATION' ? skillProblemsOf(failure) : [];
+    if (problems.length > 0) {
+      this.skillProblems.set(problems);
+      return;
+    }
     if (code === 'COPILOT_REVISION_CONFLICT' || code === 'COPILOT_TURN_IN_PROGRESS') {
       this.notice.set(code);
       this.reload();

@@ -1,6 +1,7 @@
 import {
   CaseRehearsal,
   CopilotLevelName,
+  SkillErrorCode,
   SkillsDecision,
 } from '../../data-access/copilot/copilot.models';
 
@@ -53,6 +54,56 @@ export interface CopilotCaseRow {
   readonly doubtful: readonly string[];
 }
 
+/** One skill the teacher chose, as the skills task lists it. */
+export interface CopilotSkillRow {
+  /** From the catalog (`key`) or written in the draft (`name` and Markdown). */
+  readonly kind: 'catalog' | 'inline';
+  /** Catalog key, or the name of an inline skill: what `remove_skill` needs. */
+  readonly id: string;
+  readonly name: string;
+  /** The catalog key; null for an inline skill. */
+  readonly key: string | null;
+  /** Characters of the Markdown of an inline skill (0 for a catalog one). */
+  readonly chars: number;
+  /** Why the server rejected this skill (`errors[]` with its `skills[i]` path); null when it did not. */
+  readonly problem: SkillErrorCode | null;
+}
+
+/** A skill of the catalog the teacher can pick, or one the course already uses. */
+export interface CopilotSkillOption {
+  readonly key: string;
+  readonly name: string;
+  readonly description: string;
+}
+
+/** A list that is read from the server: loading, ready or failed. */
+export type CopilotLoadState = 'loading' | 'ready' | 'error';
+
+/**
+ * The skills task: what is chosen, what the catalog offers and, in a challenge, what the course
+ * already gives. The page builds it (it owns the reads); the component only draws it and emits.
+ */
+export interface CopilotSkillsView {
+  readonly kind: 'skills';
+  readonly decision: SkillsDecision;
+  /** A challenge can inherit the skills of the course; a course cannot. */
+  readonly challenge: boolean;
+  readonly selected: readonly CopilotSkillRow[];
+  /** Sum of the characters of the inline skills, against the 12000 of the bundle. */
+  readonly inlineChars: number;
+  readonly catalog: readonly CopilotSkillOption[];
+  readonly catalogState: CopilotLoadState;
+  /** The skills of the course that rule a challenge that inherits. */
+  readonly inherited: readonly CopilotSkillOption[];
+  readonly inheritedState: CopilotLoadState;
+  /** Why the skill being added was rejected (it has no row yet); null when there is no reason. */
+  readonly addProblem: SkillErrorCode | null;
+  /** A rejection that points at no skill (e.g. removing one that is not chosen). */
+  readonly looseProblem: SkillErrorCode | null;
+  /** An edit is saving or the assistant is answering: the controls wait. */
+  readonly busy: boolean;
+}
+
 /** What the sublist of the current task shows. One closed shape per task. */
 export type CopilotItemsView =
   | { readonly kind: 'dimensions'; readonly rows: readonly CopilotDimensionRow[] }
@@ -67,7 +118,7 @@ export type CopilotItemsView =
       readonly rows: readonly CopilotCaseRow[];
       readonly canRehearse: boolean;
     }
-  | { readonly kind: 'skills'; readonly decision: SkillsDecision };
+  | CopilotSkillsView;
 
 /**
  * What the sublist asks the page to do. The page turns each one into store calls (`editDraft`,
@@ -97,7 +148,12 @@ export type CopilotItemEvent =
   | { readonly type: 'generate' }
   | { readonly type: 'rehearse'; readonly index: number | null }
   | { readonly type: 'skipRehearsal'; readonly index: number }
-  | { readonly type: 'skills'; readonly useSkills: boolean }
+  | { readonly type: 'skillSelect'; readonly key: string }
+  | { readonly type: 'skillAttach'; readonly name: string; readonly markdown: string }
+  | { readonly type: 'skillRemove'; readonly key: string | null; readonly name: string | null }
+  | { readonly type: 'skillsNone' }
+  | { readonly type: 'skillsInherit' }
+  | { readonly type: 'skillsReload' }
   | { readonly type: 'ask'; readonly path: string; readonly label: string };
 
 /** Smallest and largest weight of one dimension, and the total the weights must reach. */

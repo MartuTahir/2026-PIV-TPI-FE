@@ -265,12 +265,26 @@ describe('copilot presentational pieces', () => {
       expect(emitted).toEqual([{ type: 'confirmNotes', index: 2 }]);
     });
 
-    it('sends the skills decision as a boolean', () => {
-      const fixture = setUp({ kind: 'skills', decision: 'PENDING' });
+    it('shows the skills task for the skills stage and passes its events up', () => {
+      const fixture = setUp({
+        kind: 'skills',
+        decision: 'PENDING',
+        challenge: false,
+        selected: [],
+        inlineChars: 0,
+        catalog: [],
+        catalogState: 'ready',
+        inherited: [],
+        inheritedState: 'ready',
+        addProblem: null,
+        looseProblem: null,
+        busy: false,
+      });
+      expect(root(fixture).querySelector('app-copilot-skills-task')).toBeTruthy();
       const emitted: CopilotItemEvent[] = [];
       fixture.componentInstance.itemEvent.subscribe(event => emitted.push(event));
-      buttonByKey(fixture, 'calibrationCopilot.edit.skillsUse')?.click();
-      expect(emitted).toEqual([{ type: 'skills', useSkills: true }]);
+      buttonByKey(fixture, 'calibrationCopilot.edit.skillsSkip')?.click();
+      expect(emitted).toEqual([{ type: 'skillsNone' }]);
     });
 
     /** The text of the grade rows of the open criterion, one entry per grade. */
