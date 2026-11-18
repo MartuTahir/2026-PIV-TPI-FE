@@ -13,6 +13,7 @@ try {
   // Already initialized
 }
 
+import { resetSessionState } from '../../../core/auth/session-reset';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { EvaluationFormResponse, PendingSurvey, SubmitSurveyRequest } from './survey.models';
@@ -105,6 +106,94 @@ describe('SurveysService', () => {
 
     service.refreshPendingSurveys(11).subscribe();
     httpMock.expectOne('/api/course/students/me/pending-surveys').flush([]);
+  });
+
+  it('knows the pending surveys only after reading them, and forgets them on a session reset', () => {
+    expect(service.pendingSurveysKnown()).toBe(false);
+
+    service.refreshPendingSurveys().subscribe();
+    httpMock.expectOne('/api/course/students/me/pending-surveys').flush([]);
+    expect(service.pendingSurveysKnown()).toBe(true);
+
+    resetSessionState();
+    expect(service.pendingSurveysKnown()).toBe(false);
+    expect(service.pendingSurveys()).toEqual([]);
+  });
+
+  it('ignores a check that answers after a session reset', () => {
+    service.refreshPendingSurveys(50).subscribe();
+    const late = httpMock.expectOne('/api/course/students/me/pending-surveys');
+
+    resetSessionState();
+    late.flush([{ survey_id: 's-1', cohort_id: 'c-1', subject_name: 'X', title: 'T' }]);
+
+    expect(service.pendingSurveys()).toEqual([]);
+    expect(service.pendingSurveysKnown()).toBe(false);
+  });
+
+  it('does not know the pending surveys after a failed read', () => {
+    service.refreshPendingSurveys().subscribe({ error: () => undefined });
+    httpMock
+      .expectOne('/api/course/students/me/pending-surveys')
+      .flush('Service Unavailable', { status: 503, statusText: 'Service Unavailable' });
+
+    expect(service.pendingSurveysKnown()).toBe(false);
+  });
+
+  describe('watchForNewPendingSurveys', () => {
+    const found = { survey_id: 's-9', cohort_id: 'c-909', subject_name: 'X', title: 'T' };
+
+    it('emits only when the check finds a survey', () => {
+      const results: PendingSurvey[][] = [];
+      service.watchForNewPendingSurveys(20).subscribe(value => results.push(value));
+      httpMock.expectOne('/api/course/students/me/pending-surveys').flush([]);
+      expect(results).toEqual([]);
+
+      service.watchForNewPendingSurveys(21).subscribe(value => results.push(value));
+      httpMock.expectOne('/api/course/students/me/pending-surveys').flush([found]);
+      expect(results.map(surveys => surveys.map(survey => survey.cohortId))).toEqual([['c-909']]);
+      expect(service.hasPendingSurveys()).toBe(true);
+    });
+
+    it('starts a single check for the guards of one navigation', () => {
+      const results: PendingSurvey[][] = [];
+      service.watchForNewPendingSurveys(30).subscribe(value => results.push(value));
+      service.watchForNewPendingSurveys(30).subscribe(value => results.push(value));
+
+      httpMock.expectOne('/api/course/students/me/pending-surveys').flush([found]);
+      expect(results).toHaveLength(1);
+    });
+
+    it('does not emit a check that answers after a session reset', () => {
+      const results: PendingSurvey[][] = [];
+      let completed = false;
+      service.watchForNewPendingSurveys(60).subscribe({
+        next: value => results.push(value),
+        complete: () => (completed = true),
+      });
+      const late = httpMock.expectOne('/api/course/students/me/pending-surveys');
+
+      resetSessionState();
+      late.flush([found]);
+
+      expect(results).toEqual([]);
+      expect(completed).toBe(true);
+    });
+
+    it('completes in silence when the check fails', () => {
+      let failed = false;
+      let completed = false;
+      service.watchForNewPendingSurveys(40).subscribe({
+        error: () => (failed = true),
+        complete: () => (completed = true),
+      });
+      httpMock
+        .expectOne('/api/course/students/me/pending-surveys')
+        .flush('Service Unavailable', { status: 503, statusText: 'Service Unavailable' });
+
+      expect(failed).toBe(false);
+      expect(completed).toBe(true);
+    });
   });
 
   it('refreshPendingSurveys propagates the error on failure', () => {
