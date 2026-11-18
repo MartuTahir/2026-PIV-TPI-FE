@@ -41103,6 +41103,7 @@
         "FROZEN": "Frozen since the first attempt (it does not change even if you recalibrate)"
       },
       "frozenNote": "A new calibration is saved, but it does not replace the one that already graded the students.",
+      "frozenAt": "Frozen on {{ date }}",
       "sessionActive": "Conversation in progress",
       "newerTitle": "The course rubric is newer than this challenge's",
       "newerBody": "Nothing changes by itself. If you want this challenge to use the new rubric, recalibrate it with the assistant.",

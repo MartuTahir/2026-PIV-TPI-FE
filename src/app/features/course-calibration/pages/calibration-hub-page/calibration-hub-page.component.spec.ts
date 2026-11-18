@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseAiHeaderComponent } from '../../../courses/ui/course-ai-header/course-ai-header.component';
 import {
@@ -17,6 +18,7 @@ import {
   CalibrationScope,
   CalibrationState,
 } from '../../data-access/authoring-scope';
+import { pendingJobStorage, readPendingJob, savePendingJob } from '../../data-access/pending-job';
 import { BundleLoaderComponent } from '../../ui/bundle-loader/bundle-loader.component';
 import { CourseChallengesSectionComponent } from '../../ui/course-challenges-section/course-challenges-section.component';
 import { AuthoringStartModalComponent } from '../../ui/authoring-start-modal/authoring-start-modal.component';
@@ -106,7 +108,7 @@ describe('CalibrationHubPageComponent', () => {
   let toast: { success: Mock; error: Mock };
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-  const create = (options: ScopeOptions = {}): void => {
+  const create = (options: ScopeOptions = {}, beforeRender?: () => void): void => {
     scope = fakeScope(options);
     toast = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
@@ -123,9 +125,30 @@ describe('CalibrationHubPageComponent', () => {
       remove: { imports: [CourseAiHeaderComponent] },
       add: { imports: [HeaderStub] },
     });
+    beforeRender?.();
     fixture = TestBed.createComponent(CalibrationHubPageComponent);
     fixture.detectChanges();
   };
+
+  /** Leaves a request of the organization AI running in this browser, for the scope id. */
+  const leavePending = (scopeId: string) => (): void => {
+    savePendingJob(
+      scopeId,
+      {
+        kind: 'proposal',
+        id: 'p1',
+        rubricName: 'Entrega TP1',
+        caseCount: 3,
+        userPrompt: '',
+        criteria: [],
+        templateId: '',
+        startedAt: 1,
+      },
+      pendingJobStorage(TestBed.inject(OrganizationScopedStorageService)),
+    );
+  };
+  const pendingKept = (scopeId: string): boolean =>
+    !!readPendingJob(scopeId, pendingJobStorage(TestBed.inject(OrganizationScopedStorageService)));
 
   beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
@@ -321,6 +344,24 @@ describe('CalibrationHubPageComponent', () => {
     it('offers no retire button to whoever cannot author', () => {
       create({ canAuthor: false });
       expect(host().textContent).not.toContain('Dar de baja');
+    });
+  });
+
+  describe('a request left by the organization AI', () => {
+    it('is no longer offered to resume in a course, and is forgotten', () => {
+      create({}, leavePending('c1'));
+      expect(host().textContent).not.toContain('Retomar');
+      expect(host().textContent).not.toContain('Tenés una propuesta en curso');
+      expect(fixture.componentInstance.pending()).toBeNull();
+      expect(pendingKept('c1')).toBe(false);
+    });
+
+    it('is still offered to resume on the platform, which keeps that flow', () => {
+      create({ platform: true }, leavePending('platform'));
+      expect(host().textContent).toContain('Tenés una propuesta en curso');
+      expect(host().textContent).toContain('Entrega TP1');
+      expect(host().textContent).toContain('Retomar');
+      expect(pendingKept('platform')).toBe(true);
     });
   });
 

@@ -45,6 +45,20 @@ test('the course hub offers the platform assistant, and it opens the guide', asy
   await expect(page.getByRole('heading', { name: 'Asistente de calibración' })).toBeVisible();
 });
 
+test('an old link to the course AI flow lands on the assistant, and by hand still opens', async ({
+  page,
+}) => {
+  await signIn(page, 'profesor@utn.edu.ar', 'profesor123');
+  await page.goto(`${COURSE_HUB}/create?mode=ai&resume=1`);
+  await expect(page).toHaveURL(/\/ai-consumption\/calibration\/assistant$/, { timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Asistente de calibración' })).toBeVisible();
+
+  await page.goto(`${COURSE_HUB}/create?mode=manual`);
+  await expect(page).toHaveURL(/\/ai-consumption\/calibration\/create\?mode=manual$/, {
+    timeout: 60_000,
+  });
+});
+
 test('the platform hub keeps the AI of the organization and has no assistant card', async ({
   page,
 }) => {

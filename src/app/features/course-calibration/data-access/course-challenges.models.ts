@@ -28,6 +28,8 @@ export interface CourseChallengeRow {
   name: string;
   governing: ChallengeGoverning;
   courseCalibrationNewer: boolean;
+  /** When the calibration was frozen (ISO), only for a frozen challenge with a readable date. */
+  frozenAt: string | null;
   /** Continue the open conversation instead of starting one. */
   sessionActive: boolean;
 }
@@ -40,6 +42,13 @@ const KNOWN_GOVERNING: readonly ChallengeGoverning[] = ['INHERITS', 'OWN', 'FROZ
  */
 export function governingOf(value: string): ChallengeGoverning {
   return KNOWN_GOVERNING.find(known => known === value) ?? 'INHERITS';
+}
+
+/** @returns the moment a frozen challenge was frozen, or null (also when the date is unreadable) */
+function frozenAtOf(item: CourseChallengeCalibration): string | null {
+  const at = item.frozen_at;
+  if (governingOf(item.governing) !== 'FROZEN' || !at || Number.isNaN(Date.parse(at))) return null;
+  return at;
 }
 
 /**
@@ -58,6 +67,7 @@ export function toChallengeRows(
       challengeId: item.challenge_id,
       name: (item.title ?? titles.get(item.challenge_id) ?? '').trim(),
       governing: governingOf(item.governing),
+      frozenAt: frozenAtOf(item),
       courseCalibrationNewer: item.course_calibration_newer === true,
       sessionActive: item.copilot_session_active === true,
     }))

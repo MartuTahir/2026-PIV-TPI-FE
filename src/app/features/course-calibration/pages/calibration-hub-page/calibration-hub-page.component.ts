@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -32,7 +39,7 @@ import { CourseChallengesSectionComponent } from '../../ui/course-challenges-sec
 import { AuthoringMode } from '../../data-access/authoring-flow.store';
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
-import { pendingJobStorage, readPendingJob } from '../../data-access/pending-job';
+import { clearPendingJob, pendingJobStorage, readPendingJob } from '../../data-access/pending-job';
 import { CourseCalibrationRunsService, QUIET_WIRE } from '../../data-access/course-calibration-api';
 import { RubricRetirement } from '../../data-access/rubric-retirement';
 import { CALIBRATION_HELP } from '../../help-topics';
@@ -120,11 +127,22 @@ export class CalibrationHubPageComponent {
       }));
   });
 
-  /** A platform AI request left running in this browser, to resume it. */
+  /**
+   * An organization AI request left running in this browser, to resume it. Only the platform keeps
+   * that flow: in a course the assistant replaced it, so nothing is offered to resume.
+   */
   readonly pending = computed(() => {
     const id = this.scopeId();
-    return id ? readPendingJob(id, this.storage) : null;
+    return id && this.scope.platform ? readPendingJob(id, this.storage) : null;
   });
+
+  constructor() {
+    // A request the old course flow left in this browser can no longer be resumed: forget it.
+    effect(() => {
+      const id = this.scopeId();
+      if (id && !this.scope.platform) clearPendingJob(id, this.storage);
+    });
+  }
 
   readonly view = signal<ViewMode>(this.savedView());
   /** Said once above the options, not on each card, when the person cannot author. */

@@ -57,6 +57,13 @@
                 </span>
                 @if (row.governing === 'FROZEN') {
                   <span class="muted note">{{ 'calibrationFlow.challenges.frozenNote' | t }}</span>
+                  @if (row.frozenAt; as frozenAt) {
+                    <span class="muted note frozen-at">
+                      {{
+                        'calibrationFlow.challenges.frozenAt' | t: { date: frozenAt | appDateTime }
+                      }}
+                    </span>
+                  }
                 }
               </div>
               <button

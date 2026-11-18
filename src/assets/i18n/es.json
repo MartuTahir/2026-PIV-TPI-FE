@@ -41103,6 +41103,7 @@
         "FROZEN": "Congelada desde el primer intento (no cambia aunque recalibres)"
       },
       "frozenNote": "Una calibración nueva queda registrada, pero no reemplaza a la que ya calificó a los alumnos.",
+      "frozenAt": "Congelada el {{ date }}",
       "sessionActive": "Conversación en curso",
       "newerTitle": "La rúbrica del curso es más nueva que la de este desafío",
       "newerBody": "No cambiamos nada solo. Si querés que este desafío use la rúbrica nueva, recalibralo con el asistente.",

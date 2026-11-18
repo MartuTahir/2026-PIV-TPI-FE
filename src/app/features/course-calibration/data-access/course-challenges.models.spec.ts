@@ -63,6 +63,27 @@ describe('course challenges rows', () => {
     });
   });
 
+  it('carries the moment of the freeze only for a frozen challenge with a readable date', () => {
+    const at = '2026-10-20T14:30:00Z';
+    const rows = toChallengeRows(
+      [
+        item({ challenge_id: 'a', governing: 'FROZEN', frozen_at: at }),
+        item({ challenge_id: 'b', governing: 'FROZEN', frozen_at: null }),
+        item({ challenge_id: 'c', governing: 'FROZEN', frozen_at: 'no es una fecha' }),
+        item({ challenge_id: 'd', governing: 'OWN', frozen_at: at }),
+        item({ challenge_id: 'e', governing: 'FROZEN' }),
+      ],
+      new Map(),
+    );
+    expect(rows.map(row => [row.challengeId, row.frozenAt])).toEqual([
+      ['a', at],
+      ['b', null],
+      ['c', null],
+      ['d', null],
+      ['e', null],
+    ]);
+  });
+
   it('reads a governing it does not know as inheriting', () => {
     expect(governingOf('SOMETHING_NEW')).toBe('INHERITS');
     expect(governingOf('OWN')).toBe('OWN');

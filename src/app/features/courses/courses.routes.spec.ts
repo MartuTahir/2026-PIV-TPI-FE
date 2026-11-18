@@ -19,6 +19,7 @@ import {
   CapabilityLoadState,
   UserCapabilitiesService,
 } from '../../core/services/user-capabilities.service';
+import { retiredAiAuthoringGuard } from '../course-calibration/data-access/retired-ai-authoring.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
@@ -835,7 +836,9 @@ describe('COURSES_ROUTES', () => {
     // Creating a rubric asks before leaving it unfinished; launching asks before dropping the
     // scores modified in the run drawer and not launched yet.
     expect(at('create')?.canDeactivate).toEqual([unsavedChangesGuard]);
-    expect(at('create')?.canActivate?.length).toBe(1);
+    // `create` sends the retired organization-AI mode to the assistant, then checks the capability.
+    expect(at('create')?.canActivate?.length).toBe(2);
+    expect(at('create')?.canActivate?.[0]).toBe(retiredAiAuthoringGuard);
     expect(at('launch')?.canDeactivate).toEqual([unsavedChangesGuard]);
     expect(at('runs/:runId')?.canDeactivate).toEqual([unsavedChangesGuard]);
     // The lists have nothing to lose.

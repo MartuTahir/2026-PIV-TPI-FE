@@ -11,6 +11,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { AppDateTimePipe } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
 import { CourseChallengesCalibrationService } from '../../data-access/course-challenges-api';
 import { CourseChallengeRow, toChallengeRows } from '../../data-access/course-challenges.models';
@@ -31,6 +32,7 @@ import { CourseChallengeRow, toChallengeRows } from '../../data-access/course-ch
     GenericEmptyState,
     GenericIcon,
     GenericSkeleton,
+    AppDateTimePipe,
     TPipe,
   ],
   templateUrl: './course-challenges-section.component.html',

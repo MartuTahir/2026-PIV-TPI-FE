@@ -9,6 +9,7 @@ import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { environment } from '../../../../../environments/environment';
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseChallengeCalibration } from '../../data-access/course-challenges.models';
 import { CourseChallengesSectionComponent } from './course-challenges-section.component';
@@ -123,6 +124,29 @@ describe('CourseChallengesSectionComponent', () => {
       'no reemplaza a la que ya calificó a los alumnos',
     );
     expect(card('Parser').querySelector('.note')).toBeNull();
+  });
+
+  it('says when a frozen challenge was frozen, with the date format of the panel', async () => {
+    create();
+    await answer();
+    const regional = TestBed.inject(RegionalFormatService);
+    const frozenAt = card('Cajero').querySelector('.frozen-at')?.textContent?.trim();
+    expect(frozenAt).toBe(`Congelada el ${regional.dateTime('2026-10-20T14:30:00Z')}`);
+    for (const name of ['Calculadora', 'Parser', 'Cola', 'Árbol']) {
+      expect(card(name).querySelector('.frozen-at')).toBeNull();
+    }
+  });
+
+  it('shows no date for a frozen challenge whose date the server did not send', async () => {
+    create();
+    challengesRequest().flush({
+      challenges: [wire({ challenge_id: 'congelada', governing: 'FROZEN', frozen_at: null })],
+    });
+    titlesRequest().flush(TITLES);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(card('Cajero').querySelector('.note')).not.toBeNull();
+    expect(card('Cajero').querySelector('.frozen-at')).toBeNull();
   });
 
   it('warns only when the course rubric is newer, and changes nothing by itself', async () => {
