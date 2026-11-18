@@ -22417,6 +22417,11 @@
           "one": "1 link configurado",
           "many": "{{ count }} links e canais configurados"
         },
+        "gameRoom": {
+          "title": "Sala de Jogos",
+          "summaryOn": "Habilitada",
+          "summaryOff": "Desabilitada"
+        },
         "integrations": {
           "title": "Integrações",
           "none": "Nenhum serviço conectado",
@@ -22439,6 +22444,13 @@
           "modified": "Modificado",
           "invalid": "Com erros"
         }
+      },
+      "gameRoom": {
+        "switch": "Sala de Jogos",
+        "warningTitle": "Sala de Jogos só para maiores",
+        "warningMessage": "A sala de jogos é apenas para pessoas com 18 anos ou mais.",
+        "confirm": "Habilitar",
+        "cancel": "Cancelar"
       },
       "leave": {
         "title": "Alterações não salvas",
