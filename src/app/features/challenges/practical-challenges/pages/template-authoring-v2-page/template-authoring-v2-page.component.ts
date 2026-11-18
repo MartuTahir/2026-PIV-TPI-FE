@@ -5651,7 +5651,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ];
     this.draftFiles.set(files);
     this.forgetRemovedPaths(removed);
-    this.componentAdd.markAdded({ id: intent.name, rootPath: intent.rootPath });
+    this.componentAdd.markAdded({
+      id: intent.name,
+      rootPath: intent.rootPath,
+      ...(intent.displayName ? { displayName: intent.displayName } : {}),
+    });
     this.undoStack.push({
       ...undoBase,
       componentName: intent.name,
