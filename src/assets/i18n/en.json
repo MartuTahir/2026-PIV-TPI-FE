@@ -7675,6 +7675,56 @@
     }
   },
   "myQuiz": {
+    "wizard": {
+      "emptyTitle": "You have not added questions yet",
+      "emptyHint": "You need at least one to publish the challenge.",
+      "emptyMissing": "Add at least one question to go on.",
+      "add": {
+        "label": "Add questions",
+        "write": "Write",
+        "bank": "Bank",
+        "ai": "AI"
+      },
+      "points": "Points",
+      "rowMenu": "Actions of question {{ position }}",
+      "lockPoints": "Fix points",
+      "unlockPoints": "Release points",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "scoreLabel": "Score assigned",
+      "pointsMissing": "The points must add up to {{ total }}. {{ amount }} missing: assign them or use «Split evenly».",
+      "answer": {
+        "title": "How it is answered",
+        "navigation": {
+          "label": "Navigation",
+          "free": "Free",
+          "forward": "Sequential",
+          "freeHint": "They can go back and change their answers.",
+          "forwardHint": "Each answer is locked when moving to the next one."
+        },
+        "order": {
+          "label": "Question order",
+          "same": "Same for everyone",
+          "random": "Random",
+          "sameHint": "Everyone sees the order you loaded them in.",
+          "randomHint": "Each student sees them in their own order."
+        },
+        "perStudent": {
+          "label": "Questions per student",
+          "all": "All",
+          "draw": "Draw",
+          "allHint": "Each student gets every question.",
+          "drawHint": "Each student gets a different selection, in random order."
+        },
+        "correction": {
+          "label": "Correction",
+          "end": "When finished",
+          "never": "Do not show",
+          "endHint": "Otherwise, the student only sees their grade.",
+          "neverHint": "The student only sees their grade."
+        }
+      }
+    },
     "readOnly": {
       "title": "Read-only quiz",
       "description": "You can view this version and its history, but cannot change the challenge."

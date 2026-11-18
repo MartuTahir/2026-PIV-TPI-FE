@@ -337,3 +337,15 @@
     transition: none;
   }
 }
+
+/* The wizard's empty quiz (Figma 2.8a): a dashed frame, solid red once a question is needed (2.8d). */
+.wizard-empty {
+  display: block;
+  padding-block: 3rem;
+  border: 1px dashed var(--tpi-border);
+  border-radius: var(--tpi-radius-md);
+}
+
+.wizard-empty.is-missing {
+  border: 1px solid var(--tpi-danger);
+}

@@ -1317,6 +1317,58 @@ describe('ComposeQuizPageComponent', () => {
     });
   });
 
+  describe('in the new challenge wizard (Figma 2.8a–f)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('wizard', true);
+    });
+
+    it('starts as the empty frame with «Agregar preguntas», red once a question is needed', async () => {
+      await start();
+      fixture.detectChanges();
+
+      const empty = element.querySelector('.wizard-empty');
+      expect(empty?.textContent).toContain('Todavía no agregaste preguntas');
+      expect(empty?.querySelector('generic-dropdown')).not.toBeNull();
+      expect(element.querySelector('.head-buttons')).toBeNull();
+
+      fixture.componentRef.setInput('contentMissing', true);
+      fixture.detectChanges();
+      expect(empty?.classList).toContain('is-missing');
+      expect(empty?.textContent).toContain('Agregá al menos una pregunta para poder seguir.');
+    });
+
+    it('opens the editor or the bank from «Agregar preguntas»', async () => {
+      await start();
+      const write = vi.spyOn(page, 'openNewQuestion');
+
+      page.onAddSelect({ id: 'write', label: 'Escribir' });
+      page.onAddSelect({ id: 'bank', label: 'Banco' });
+
+      expect(write).toHaveBeenCalled();
+      expect(page.bankOpen()).toBe(true);
+    });
+
+    it('moves a question from its menu and says what is missing under the score', async () => {
+      await start([firstQuestion, secondQuestion]);
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+
+      expect(page.moveQuestion(0, 1)).toBe(true);
+      expect(page.questionRows().map(row => row.key)).toEqual(['bank-20', 'bank-10']);
+      expect(page.moveQuestion(1, 1)).toBe(false);
+
+      page.setSelectionPoints('bank-20', '40');
+      page.setSelectionPoints('bank-10', '40');
+      fixture.detectChanges();
+
+      expect(page.contentProblem()?.text).toBe(
+        'Los puntajes deben sumar 100,00. Faltan 20,00: asignalos o usá «Repartir equitativamente».',
+      );
+      expect(element.querySelector('.score-error')?.textContent).toContain('Faltan 20,00');
+    });
+  });
+
   describe('editor drawer', () => {
     describe('"Agregar y crear otra"', () => {
       /** Writes an open answer and leaves it ready to be added, without adding it. */

@@ -115,6 +115,21 @@
   }
 }
 
+/* The menu layout (Figma 2.8b): a plain number, «Tipo · Categoría» as text, «Puntos» beside the box.
+   The handle column stays in the grid, empty: the wizard reorders from the menu. */
+:host(.is-menu) .question-number {
+  width: auto;
+  border: 0;
+  color: var(--tpi-text-secondary);
+  font-weight: 600;
+}
+
+.meta-line,
+.points-caption {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 /* The open lock is dim: the points still split themselves. */
 .lock-toggle:not(.is-locked) {
   opacity: 0.55;

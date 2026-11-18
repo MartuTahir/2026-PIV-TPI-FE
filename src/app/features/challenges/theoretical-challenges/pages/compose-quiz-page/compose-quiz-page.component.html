@@ -234,57 +234,74 @@
                    later), so it costs no line of its own above the questions. -->
               <ng-content select="[quizHeadStart]" />
             </div>
-            <div class="head-buttons">
-              <generic-view-toggle
-                class="view-toggle"
-                [(mode)]="listView"
-                [groupLabel]="'myQuiz.composer.view.label' | t"
-                [cardsLabel]="'myQuiz.composer.view.cards' | t"
-                [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
-                [listLabel]="'myQuiz.composer.view.list' | t"
-                [listTitle]="'myQuiz.composer.view.listTitle' | t"
-              />
-              @if (isEditing()) {
-                @if (canDeactivate()) {
-                  <generic-button
-                    variant="danger"
-                    [disabled]="checkingDeactivation() || deactivating()"
-                    (click)="checkDeactivation()"
-                  >
-                    {{ 'myQuiz.deactivation.action' | t }}
-                  </generic-button>
-                }
-                <a
-                  genericButton
-                  variant="secondary"
-                  [routerLink]="['/challenges/theoretical/history', challengeId()]"
-                  [queryParams]="historyQuery()"
-                  (click)="leaveForHistory()"
-                >
-                  {{ 'quizHistory.action' | t }}
-                </a>
+            @if (wizard()) {
+              @if (selected().length > 0 || aiDraft()) {
+                <div class="head-buttons">
+                  <generic-view-toggle
+                    class="view-toggle"
+                    [(mode)]="listView"
+                    [groupLabel]="'myQuiz.composer.view.label' | t"
+                    [cardsLabel]="'myQuiz.composer.view.cards' | t"
+                    [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
+                    [listLabel]="'myQuiz.composer.view.list' | t"
+                    [listTitle]="'myQuiz.composer.view.listTitle' | t"
+                  />
+                  <ng-container [ngTemplateOutlet]="addMenu" />
+                </div>
               }
-              <generic-button
-                variant="secondary"
-                [attr.aria-expanded]="bankOpen()"
-                (click)="bankOpen.set(true)"
-              >
-                {{ 'myQuiz.composer.bankToggle' | t }}
-              </generic-button>
-              @if (canCreateAiQuiz()) {
-                <!-- One review at a time: a second request would hide the first one. -->
+            } @else {
+              <div class="head-buttons">
+                <generic-view-toggle
+                  class="view-toggle"
+                  [(mode)]="listView"
+                  [groupLabel]="'myQuiz.composer.view.label' | t"
+                  [cardsLabel]="'myQuiz.composer.view.cards' | t"
+                  [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
+                  [listLabel]="'myQuiz.composer.view.list' | t"
+                  [listTitle]="'myQuiz.composer.view.listTitle' | t"
+                />
+                @if (isEditing()) {
+                  @if (canDeactivate()) {
+                    <generic-button
+                      variant="danger"
+                      [disabled]="checkingDeactivation() || deactivating()"
+                      (click)="checkDeactivation()"
+                    >
+                      {{ 'myQuiz.deactivation.action' | t }}
+                    </generic-button>
+                  }
+                  <a
+                    genericButton
+                    variant="secondary"
+                    [routerLink]="['/challenges/theoretical/history', challengeId()]"
+                    [queryParams]="historyQuery()"
+                    (click)="leaveForHistory()"
+                  >
+                    {{ 'quizHistory.action' | t }}
+                  </a>
+                }
                 <generic-button
                   variant="secondary"
-                  [disabled]="aiDraft() !== null"
-                  (click)="aiQuizOpen.set(true)"
+                  [attr.aria-expanded]="bankOpen()"
+                  (click)="bankOpen.set(true)"
                 >
-                  {{ 'myQuiz.composer.aiQuiz' | t }}
+                  {{ 'myQuiz.composer.bankToggle' | t }}
                 </generic-button>
-              }
-              <generic-button variant="primary" (click)="openNewQuestion()">
-                {{ 'myQuiz.composer.newQuestion' | t }}
-              </generic-button>
-            </div>
+                @if (canCreateAiQuiz()) {
+                  <!-- One review at a time: a second request would hide the first one. -->
+                  <generic-button
+                    variant="secondary"
+                    [disabled]="aiDraft() !== null"
+                    (click)="aiQuizOpen.set(true)"
+                  >
+                    {{ 'myQuiz.composer.aiQuiz' | t }}
+                  </generic-button>
+                }
+                <generic-button variant="primary" (click)="openNewQuestion()">
+                  {{ 'myQuiz.composer.newQuestion' | t }}
+                </generic-button>
+              </div>
+            }
           </header>
           @if (drawExcluded().length > 0) {
             <generic-callout tone="warning" class="draw-open-notice">
@@ -311,9 +328,28 @@
           }
           <div class="quiz-list-frame">
             @if (selected().length === 0 && !aiDraft()) {
-              <generic-empty-state [title]="'myQuiz.empty.title' | t">
-                <generic-icon icon name="quiz" [size]="56" />
-              </generic-empty-state>
+              @if (wizard()) {
+                <!-- Figma 2.8a, and in red once «Siguiente» needs a question (2.8d). -->
+                <generic-empty-state
+                  class="wizard-empty"
+                  [class.is-missing]="contentMissing()"
+                  [tone]="contentMissing() ? 'error' : 'neutral'"
+                  [title]="'myQuiz.wizard.emptyTitle' | t"
+                  [description]="
+                    (contentMissing() ? 'myQuiz.wizard.emptyMissing' : 'myQuiz.wizard.emptyHint')
+                      | t
+                  "
+                >
+                  <generic-icon icon name="quiz" [size]="32" />
+                  <div action>
+                    <ng-container [ngTemplateOutlet]="addMenu" />
+                  </div>
+                </generic-empty-state>
+              } @else {
+                <generic-empty-state [title]="'myQuiz.empty.title' | t">
+                  <generic-icon icon name="quiz" [size]="56" />
+                </generic-empty-state>
+              }
             } @else {
               <ol
                 class="question-list"
@@ -328,8 +364,12 @@
                     [class.is-compact]="listView() === 'cards'"
                     app-quiz-question-row
                     cdkDrag
+                    [cdkDragDisabled]="wizard()"
                     [attr.data-question-position]="row.position"
                     [row]="row"
+                    [menuLayout]="wizard()"
+                    [last]="row.position === selected().length"
+                    (move)="moveQuestion(index, $event)"
                     [pointsOptions]="pointsLimits().get(row.key)?.options ?? []"
                     [pointsMaxCents]="pointsLimits().get(row.key)?.maxCents"
                     (pointsChange)="setSelectionPoints(row.key, $event)"
@@ -337,24 +377,26 @@
                     (edit)="editQuestion(row.key)"
                     (remove)="removeSelection(row.key)"
                   >
-                    <button
-                      #dragHandle
-                      genericButton
-                      variant="quiet"
-                      size="sm"
-                      iconOnly
-                      type="button"
-                      class="drag-handle"
-                      cdkDragHandle
-                      [attr.aria-label]="
-                        'myQuiz.composer.moveQuestion' | t: { position: row.position }
-                      "
-                      [title]="'myQuiz.composer.moveHint' | t"
-                      (keydown.arrowup)="moveWithKeyboard($event, index, -1)"
-                      (keydown.arrowdown)="moveWithKeyboard($event, index, 1)"
-                    >
-                      <span aria-hidden="true">⠿</span>
-                    </button>
+                    @if (!wizard()) {
+                      <button
+                        #dragHandle
+                        genericButton
+                        variant="quiet"
+                        size="sm"
+                        iconOnly
+                        type="button"
+                        class="drag-handle"
+                        cdkDragHandle
+                        [attr.aria-label]="
+                          'myQuiz.composer.moveQuestion' | t: { position: row.position }
+                        "
+                        [title]="'myQuiz.composer.moveHint' | t"
+                        (keydown.arrowup)="moveWithKeyboard($event, index, -1)"
+                        (keydown.arrowdown)="moveWithKeyboard($event, index, 1)"
+                      >
+                        <span aria-hidden="true">⠿</span>
+                      </button>
+                    }
                   </li>
                 }
               </ol>
@@ -374,65 +416,71 @@
               }
             }
           </div>
-          @if (randomDraw() && selected().length > 0) {
-            <!-- Question pool: how many of these questions each student gets, and what each is worth. -->
-            <div class="draw-panel" role="group" [attr.aria-label]="'myQuiz.draw.panelLabel' | t">
-              <span class="draw-line">
-                {{ 'myQuiz.draw.each' | t }}
-                <span class="draw-stepper">
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="drawLess() === null"
-                    [ariaLabel]="'myQuiz.draw.fewer' | t"
-                    (click)="onDrawStep(-1)"
-                  >
-                    −
-                  </generic-button>
-                  <output class="draw-count" aria-live="polite">{{ drawAmount() }}</output>
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="drawMore() === null"
-                    [ariaLabel]="'myQuiz.draw.more' | t"
-                    (click)="onDrawStep(1)"
-                  >
-                    +
-                  </generic-button>
-                </span>
-                {{ 'myQuiz.draw.of' | t: { total: selected().length } }}
-                <generic-tooltip
-                  [text]="
-                    (drawAmount() === selected().length
-                      ? 'myQuiz.draw.helpAll'
-                      : 'myQuiz.draw.helpSplit'
-                    ) | t
-                  "
-                  position="top"
-                >
-                  <button
-                    genericButton
-                    variant="quiet"
-                    size="sm"
-                    iconOnly
-                    type="button"
-                    class="help-dot"
-                    [attr.aria-label]="'myQuiz.draw.helpLabel' | t"
-                  >
-                    ?
-                  </button>
-                </generic-tooltip>
-              </span>
-              <span class="draw-share">
-                {{ 'myQuiz.draw.share' | t: { points: drawShareLabel() } }}
-              </span>
-            </div>
+          @if (!wizard()) {
+            <ng-container [ngTemplateOutlet]="drawPanel" />
           }
+          <ng-template #drawPanel>
+            @if (randomDraw() && selected().length > 0) {
+              <!-- Question pool: how many of these questions each student gets, and what each is worth. -->
+              <div class="draw-panel" role="group" [attr.aria-label]="'myQuiz.draw.panelLabel' | t">
+                <span class="draw-line">
+                  {{ 'myQuiz.draw.each' | t }}
+                  <span class="draw-stepper">
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="drawLess() === null"
+                      [ariaLabel]="'myQuiz.draw.fewer' | t"
+                      (click)="onDrawStep(-1)"
+                    >
+                      −
+                    </generic-button>
+                    <output class="draw-count" aria-live="polite">{{ drawAmount() }}</output>
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="drawMore() === null"
+                      [ariaLabel]="'myQuiz.draw.more' | t"
+                      (click)="onDrawStep(1)"
+                    >
+                      +
+                    </generic-button>
+                  </span>
+                  {{ 'myQuiz.draw.of' | t: { total: selected().length } }}
+                  <generic-tooltip
+                    [text]="
+                      (drawAmount() === selected().length
+                        ? 'myQuiz.draw.helpAll'
+                        : 'myQuiz.draw.helpSplit'
+                      ) | t
+                    "
+                    position="top"
+                  >
+                    <button
+                      genericButton
+                      variant="quiet"
+                      size="sm"
+                      iconOnly
+                      type="button"
+                      class="help-dot"
+                      [attr.aria-label]="'myQuiz.draw.helpLabel' | t"
+                    >
+                      ?
+                    </button>
+                  </generic-tooltip>
+                </span>
+                <span class="draw-share">
+                  {{ 'myQuiz.draw.share' | t: { points: drawShareLabel() } }}
+                </span>
+              </div>
+            }
+          </ng-template>
         </section>
       </div>
 
       <!-- The score of the quiz and how the student moves through it, next to the save. -->
       <app-quiz-score-footer
+        [wizard]="wizard()"
         [totalCents]="totalCents()"
         [fullScore]="fullScore()"
         [withinTolerance]="sumWithinTolerance()"
@@ -449,7 +497,13 @@
         [drawDisabled]="drawBlocked() !== null"
         [drawHelp]="(drawBlocked() ? 'myQuiz.draw.unsupportedHelp' : 'myQuiz.draw.help') | t"
         [canSave]="canSave()"
-        [blockedReason]="embedded() ? null : (problem()?.text ?? null)"
+        [blockedReason]="
+          wizard()
+            ? (contentProblem()?.text ?? null)
+            : embedded()
+              ? null
+              : (problem()?.text ?? null)
+        "
         [blockedPosition]="embedded() ? null : (problem()?.position ?? null)"
         [submitError]="submitError()"
         [reviewHidden]="embedded()"
@@ -462,7 +516,11 @@
         (review)="goToStep(1)"
         (jump)="jumpToQuestion($event)"
         (exit)="leaveEdit()"
-      />
+      >
+        @if (wizard()) {
+          <ng-container [ngTemplateOutlet]="drawPanel" />
+        }
+      </app-quiz-score-footer>
     } @else {
       <!-- Step 2: everything the student gets, at a glance, and the only save. -->
       @if (audienceSaveFailed()) {
@@ -502,6 +560,17 @@
     }
   }
 </section>
+
+<!-- The wizard's «Agregar preguntas» (Figma 2.8a): the editor, the bank and the AI behind one button. -->
+<ng-template #addMenu>
+  <generic-dropdown
+    variant="primary"
+    size="sm"
+    [label]="'myQuiz.wizard.add.label' | t"
+    [items]="addMenuItems()"
+    (itemSelect)="onAddSelect($event)"
+  />
+</ng-template>
 
 <!-- The bank, on demand: search, filter by type, look at a question and add it to the quiz. -->
 <generic-drawer

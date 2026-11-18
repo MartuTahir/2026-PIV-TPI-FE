@@ -7675,6 +7675,56 @@
     }
   },
   "myQuiz": {
+    "wizard": {
+      "emptyTitle": "Você ainda não adicionou perguntas",
+      "emptyHint": "É preciso pelo menos uma para publicar o desafio.",
+      "emptyMissing": "Adicione pelo menos uma pergunta para continuar.",
+      "add": {
+        "label": "Adicionar perguntas",
+        "write": "Escrever",
+        "bank": "Banco",
+        "ai": "IA"
+      },
+      "points": "Pontos",
+      "rowMenu": "Ações da pergunta {{ position }}",
+      "lockPoints": "Fixar pontos",
+      "unlockPoints": "Liberar pontos",
+      "moveUp": "Subir",
+      "moveDown": "Descer",
+      "scoreLabel": "Pontuação atribuída",
+      "pointsMissing": "As pontuações devem somar {{ total }}. Faltam {{ amount }}: atribua-as ou use «Distribuir por igual».",
+      "answer": {
+        "title": "Como se responde",
+        "navigation": {
+          "label": "Navegação",
+          "free": "Livre",
+          "forward": "Sequencial",
+          "freeHint": "Pode voltar e mudar suas respostas.",
+          "forwardHint": "Cada resposta fica fixa ao passar para a próxima."
+        },
+        "order": {
+          "label": "Ordem das perguntas",
+          "same": "Igual para todos",
+          "random": "Aleatória",
+          "sameHint": "Todos veem a ordem em que você as carregou.",
+          "randomHint": "Cada aluno as vê em sua própria ordem."
+        },
+        "perStudent": {
+          "label": "Perguntas por aluno",
+          "all": "Todas",
+          "draw": "Sortear",
+          "allHint": "Cada aluno recebe todas as perguntas.",
+          "drawHint": "Cada aluno recebe uma seleção diferente, em ordem aleatória."
+        },
+        "correction": {
+          "label": "Correção",
+          "end": "Ao terminar",
+          "never": "Não mostrar",
+          "endHint": "Se não, o aluno só vê sua nota.",
+          "neverHint": "O aluno só vê sua nota."
+        }
+      }
+    },
     "readOnly": {
       "title": "Questionário somente para leitura",
       "description": "Você pode consultar esta versão e o histórico, mas não pode alterar o desafio."

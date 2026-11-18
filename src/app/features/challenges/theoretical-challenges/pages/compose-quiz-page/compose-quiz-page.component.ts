@@ -5,7 +5,7 @@ import {
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
-import { Location } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -63,11 +63,13 @@ import {
   GenericCallout,
   GenericDisclosure,
   GenericDrawer,
+  GenericDropdown,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
   GenericConfirmModal,
   GenericInput,
+  GenericMenuItem,
   GenericPageLoading,
   GenericSelectOption,
   GenericSpinner,
@@ -377,6 +379,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericCallout,
     GenericDisclosure,
     GenericDrawer,
+    GenericDropdown,
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
@@ -391,6 +394,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericTextarea,
     GenericTooltip,
     GenericViewToggle,
+    NgTemplateOutlet,
     RouterLink,
     TPipe,
     HelpHintComponent,
@@ -529,6 +533,13 @@ export class ComposeQuizPageComponent {
    * holds it calls `save(id)` once the challenge exists.
    */
   readonly embedded = input(false);
+  /**
+   * Embedded in the new challenge wizard (Figma 2.8a–f): one «Agregar preguntas» menu, the rows with
+   * a ⋮ menu, the score on its own line and «Cómo se responde» as selects. What is saved is the same.
+   */
+  readonly wizard = input(false);
+  /** The wizard tried to go on without the questions a published challenge needs (Figma 2.8d). */
+  readonly contentMissing = input(false);
   /** The course new questions belong to, when the URL has none (an embedding page passes it). */
   readonly hostCourseCohortId = input<string | null>(null);
   /** Embedded: the challenge the page that holds the composer is writing, for "Crear con IA". */
@@ -752,6 +763,32 @@ export class ComposeQuizPageComponent {
       this.aiQuizCohortId() !== undefined &&
       this.authoringCourseAi() === 'allowed',
   );
+  /** The ways to add questions, behind the wizard's «Agregar preguntas» (Figma 2.8a). */
+  readonly addMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'write', label: this.i18n.t('myQuiz.wizard.add.write') },
+      { id: 'bank', label: this.i18n.t('myQuiz.wizard.add.bank') },
+      ...(this.canCreateAiQuiz()
+        ? [
+            {
+              id: 'ai',
+              label: this.i18n.t('myQuiz.wizard.add.ai'),
+              // One review at a time, as the button of the bar says.
+              disabled: this.aiDraft() !== null,
+            },
+          ]
+        : []),
+    ];
+  });
+
+  /** Opens what the «Agregar preguntas» entry names: the same editor, bank or AI dialog as the bar. */
+  onAddSelect(item: GenericMenuItem): void {
+    if (item.id === 'write') this.openNewQuestion();
+    else if (item.id === 'bank') this.bankOpen.set(true);
+    else if (item.id === 'ai') this.aiQuizOpen.set(true);
+  }
+
   readonly draftErrors = signal<Readonly<Record<string, FieldErrors>>>({});
   readonly pendingNavigation = signal<PendingNavigation>(null);
   /** The bank drawer; the bank is fetched only while it is open. */
@@ -1277,6 +1314,8 @@ export class ComposeQuizPageComponent {
       pointsHidden: this.randomDraw(),
       excludedFromDraw: this.drawExcluded().includes(index + 1),
       pendingBankWrite: selection.kind === 'bank' && !!selection.request,
+      categories:
+        selection.kind === 'bank' ? (selection.item.categories ?? []).map(({ name }) => name) : [],
     }));
   });
 
@@ -1364,10 +1403,13 @@ export class ComposeQuizPageComponent {
     if (this.sumWithinTolerance()) return null;
     if (this.totalCents() < this.fullScore()) {
       return {
-        text: this.i18n.t('myQuiz.validation.pointsMissing', {
-          amount: formatCents(this.fullScore() - this.totalCents(), this.i18n.locale()),
-          total: this.fullScoreLabel(),
-        }),
+        text: this.i18n.t(
+          this.wizard() ? 'myQuiz.wizard.pointsMissing' : 'myQuiz.validation.pointsMissing',
+          {
+            amount: formatCents(this.fullScore() - this.totalCents(), this.i18n.locale()),
+            total: this.fullScoreLabel(),
+          },
+        ),
         position: firstFixed,
       };
     }
@@ -1889,15 +1931,22 @@ export class ComposeQuizPageComponent {
 
   moveWithKeyboard(event: Event, index: number, offset: -1 | 1): void {
     event.preventDefault();
+    if (!this.moveQuestion(index, offset)) return;
     const target = index + offset;
-    if (target < 0 || target >= this.selected().length) return;
-    const next = [...this.selected()];
-    [next[index], next[target]] = [next[target], next[index]];
-    this.selected.set(next);
     afterNextRender(
       () => (this.dragHandles()[target]?.nativeElement as HTMLElement | undefined)?.focus(),
       { injector: this.injector },
     );
+  }
+
+  /** Swaps a question with its neighbour; false when there is none that way. */
+  moveQuestion(index: number, offset: -1 | 1): boolean {
+    const target = index + offset;
+    if (target < 0 || target >= this.selected().length) return false;
+    const next = [...this.selected()];
+    [next[index], next[target]] = [next[target], next[index]];
+    this.selected.set(next);
+    return true;
   }
 
   /** Takes the professor to the question the footer talks about and focuses its points. */

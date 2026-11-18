@@ -7675,6 +7675,56 @@
     }
   },
   "myQuiz": {
+    "wizard": {
+      "emptyTitle": "Todavía no agregaste preguntas",
+      "emptyHint": "Hace falta al menos una para poder publicar el desafío.",
+      "emptyMissing": "Agregá al menos una pregunta para poder seguir.",
+      "add": {
+        "label": "Agregar preguntas",
+        "write": "Escribir",
+        "bank": "Banco",
+        "ai": "IA"
+      },
+      "points": "Puntos",
+      "rowMenu": "Acciones de la pregunta {{ position }}",
+      "lockPoints": "Fijar puntos",
+      "unlockPoints": "Liberar puntos",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "scoreLabel": "Puntaje asignado",
+      "pointsMissing": "Los puntajes deben sumar {{ total }}. Faltan {{ amount }}: asignalos o usá «Repartir equitativamente».",
+      "answer": {
+        "title": "Cómo se responde",
+        "navigation": {
+          "label": "Navegación",
+          "free": "Libre",
+          "forward": "Secuencial",
+          "freeHint": "Puede volver y cambiar sus respuestas.",
+          "forwardHint": "Cada respuesta queda fija al pasar a la siguiente."
+        },
+        "order": {
+          "label": "Orden de las preguntas",
+          "same": "Igual para todos",
+          "random": "Aleatorio",
+          "sameHint": "Todos ven el orden en que las cargaste.",
+          "randomHint": "Cada alumno las ve en su propio orden."
+        },
+        "perStudent": {
+          "label": "Preguntas por alumno",
+          "all": "Todas",
+          "draw": "Sortear",
+          "allHint": "Cada alumno recibe todas las preguntas.",
+          "drawHint": "Cada alumno recibe una selección distinta, en orden aleatorio."
+        },
+        "correction": {
+          "label": "Corrección",
+          "end": "Al terminar",
+          "never": "No mostrar",
+          "endHint": "Si no, el alumno solo ve su nota.",
+          "neverHint": "El alumno solo ve su nota."
+        }
+      }
+    },
     "readOnly": {
       "title": "Cuestionario de solo lectura",
       "description": "Podés consultar esta versión y el historial, pero no modificar el desafío."

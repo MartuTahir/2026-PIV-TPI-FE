@@ -177,3 +177,50 @@
     order: 4;
   }
 }
+
+/* The new challenge wizard (Figma 2.8b–f): the score on its own line, then «Cómo se responde». */
+.wizard-footer {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.score-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+}
+
+.score-row .score-progress {
+  flex: 0 1 19rem;
+}
+
+.score-caption {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.score-total.is-danger,
+.score-error {
+  color: var(--tpi-danger);
+}
+
+.score-row .split-button {
+  margin-inline-start: auto;
+}
+
+.score-error {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.answer-title {
+  margin: 0.5rem 0 0;
+  font-size: var(--fs-body);
+}
+
+.answer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
+}
