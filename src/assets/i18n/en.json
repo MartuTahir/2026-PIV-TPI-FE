@@ -2008,7 +2008,13 @@
         "publishConfirmFailBody": "This rectification fails the attempt. Do you confirm?",
         "publishConfirmAction": "Publish rectification",
         "publishCancelAction": "Cancel",
-        "staleSavedEdits": "Saved changes for {{ items }} can no longer be applied on the current revision. Review them before publishing."
+        "staleSavedEdits": "Saved changes for {{ items }} can no longer be applied on the current revision. Review them before publishing.",
+        "feedbackUnavailable": "This row's explanation cannot be edited from here.",
+        "publishTextConfirmTitle": "Publish explanations?",
+        "publishTextConfirmBody": "The edited explanations for the selected criteria will be published.",
+        "saveChanges": "Save changes",
+        "sessionActionsLabel": "Editing session actions",
+        "cancelSessionBody": "The changes from this session will not be saved."
       },
       "sortBy": "Sort by {{ column }}",
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
@@ -2158,6 +2164,26 @@
         "criteriaDisabled": "Criterion-based rectification is temporarily disabled.",
         "serviceDown": "We could not reach the service right now. Your changes are still here; try again in a few moments.",
         "failed": "We could not confirm whether the rectification was submitted. Check the current grade before trying again."
+      },
+      "actions": {
+        "retryGrade": "Retry grade",
+        "retryText": "Retry explanation"
+      },
+      "partial": {
+        "title": "Partial publication",
+        "gradeSubmittedTextFailed": "The grade rectification was submitted and is being processed, but we could not publish the explanations. You can retry only the explanations without resending the grade.",
+        "gradeAppliedTextFailed": "The rectified grade is already applied, but we could not publish the explanations. You can retry only the explanations without rectifying the grade again.",
+        "textPublishedGradeFailed": "The explanations were published, but we could not submit the grade rectification. You can retry only the grade.",
+        "textPublishedGradeStale": "The explanations were published, but someone rectified the grade while you were editing. Review the current revision before publishing the grade again.",
+        "bothFailedTitle": "Could not publish rectification",
+        "bothFailedBody": "Both the grade submission and the explanation publication failed. Your changes were kept so you can retry each part.",
+        "gradeConflictTextFailed": "The grade rectification could not be applied (the previous grade remains in effect) and we could not publish the explanations either. You can retry only the explanations.",
+        "textPublishedGradeConflict": "The explanations were published, but the grade rectification could not be applied; the previous grade remains in effect."
+      },
+      "textErrors": {
+        "title": "Could not publish explanations",
+        "conflict": "The draft or published feedback changed while you were editing. Check the current state and try again without losing your text.",
+        "failed": "We could not publish the explanations right now. Your changes are still here; you can retry."
       }
     },
     "resultSummary": {
@@ -2270,7 +2296,10 @@
         "over": "{{ met }} of {{ total }} over the minimum",
         "below": "{{ below }} of {{ total }} below the minimum",
         "scoreTotal": "{{ score }} / {{ max }} pts",
-        "xpTotal": "{{ xp }} XP"
+        "xpTotal": "{{ xp }} XP",
+        "editBannerTitle": "You can edit scores and explanations before publishing.",
+        "editBannerBody": "The student will not see changes until you publish the rectification.",
+        "editAction": "Edit"
       },
       "boosts": {
         "title": "Modifiers",

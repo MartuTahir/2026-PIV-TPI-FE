@@ -5543,7 +5543,7 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
 
       expect(page.rectificationBusy()).toBe(false);
-      expect(page.rectificationReset()).toBe(1);
+      expect(page.acknowledgedScores()?.seq).toBeGreaterThan(0);
       expect(page.expectedResultRevision()).toBe(3);
       expect(page.current()?.score).toBe(90);
       expect(page.current()?.experience).toBe(180);
@@ -5682,16 +5682,20 @@ describe('PracticalReviewPageComponent', () => {
               contributionText: '40',
               feedback: '',
               scoreChanged: true,
+              feedbackChanged: false,
             },
           ],
         ]),
       );
       breakdownBefore.rectificationReason.set('Motivo preservado');
 
-      breakdownBefore.rectificationRequested.emit({
-        reason: 'Motivo preservado',
-        expectedRevision: 1,
-        dimensions: [{ dimension: 'CORRECTNESS', score: 80 }],
+      breakdownBefore.publicationRequested.emit({
+        adjustment: {
+          reason: 'Motivo preservado',
+          expectedRevision: 1,
+          dimensions: [{ dimension: 'CORRECTNESS', score: 80 }],
+        },
+        criterionFeedback: {},
       });
 
       http
@@ -5871,7 +5875,7 @@ describe('PracticalReviewPageComponent', () => {
         }),
       );
       await tick();
-      expect(page.rectificationReset()).toBe(1);
+      expect(page.acknowledgedScores()?.seq).toBeGreaterThan(0);
       http.match(() => true).forEach(req => req.cancelled || req.flush({}));
     });
 
@@ -5989,7 +5993,7 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
 
       expect(page.rectificationPollFailed()).toBe(false);
-      expect(page.rectificationReset()).toBe(1);
+      expect(page.acknowledgedScores()?.seq).toBeGreaterThan(0);
       http.match(() => true).forEach(req => req.cancelled || req.flush({}));
     });
 
@@ -6037,7 +6041,7 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
 
       expect(page.rectificationBusy()).toBe(false);
-      expect(page.rectificationReset()).toBe(1);
+      expect(page.acknowledgedScores()?.seq).toBeGreaterThan(0);
       http.match(() => true).forEach(req => req.cancelled || req.flush({}));
     });
 
@@ -6103,6 +6107,687 @@ describe('PracticalReviewPageComponent', () => {
       expect(page.current()).toBeUndefined();
       expect(page.view()).toBe('error');
       http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+    });
+
+    describe('textual explanation publication alongside rectification', () => {
+      const DRAFT = (id = 'a1'): string =>
+        `/api/practical-challenge/assessment/attempts/${id}/code-reviews/grading-feedback/draft`;
+      const PUBLISH_DRAFT = (id = 'a1'): string => `${DRAFT(id)}/publish`;
+
+      const publishedFeedback = (): Record<string, unknown> => ({
+        feedback_id: 'fb-1',
+        revision: 1,
+        teacher_modified: false,
+        published_at: '2026-10-09T12:00:00Z',
+        content: {
+          summary: 'Resumen',
+          language: 'es',
+          criteria: [{ criterion_id: 'crit-1', feedback: 'Explicación original' }],
+          comments: [],
+        },
+      });
+
+      const openCriteriaWithFeedback = async (withDraft = false): Promise<void> => {
+        await open(
+          { challengeId: 'c1', cohortId: 'cohort-1', tab: 'review' },
+          { reviewMode: 'teacher' },
+        );
+        http.expectOne(REVIEW('a1')).flush(
+          review({
+            submitted_at: '2026-10-09T11:55:00Z',
+            result_revision: 1,
+            score: 70,
+            criteria: [
+              {
+                criterion_id: 'crit-1',
+                label: 'Diseño',
+                weight: 100,
+                effective_weight: 100,
+                score: 70,
+                contribution: 70,
+              },
+            ],
+          }),
+        );
+        await tick();
+        http
+          .match(req => req.url.includes('/attempts?courseId='))
+          .forEach(req => req.cancelled || req.flush([listRow('a1', 1, 70)]));
+        http.match(TEACHER_REVIEWS).forEach(req => {
+          if (req.cancelled) return;
+          req.flush({
+            published: [],
+            draft: null,
+            grading_feedback: {
+              published: publishedFeedback(),
+              draft: withDraft
+                ? {
+                    feedback_id: 'fb-1',
+                    base_revision: 1,
+                    content: publishedFeedback()['content'],
+                  }
+                : null,
+            },
+          });
+        });
+        flushBackgroundTeacherReads('a1');
+        await tick();
+        flushBackgroundTeacherReads('a1');
+        await tick();
+      };
+
+      it('executes grade POST first, then open draft, PATCH criterion_feedback, and publish in order', async () => {
+        await openCriteriaWithFeedback(false);
+        const page = fixture.componentInstance;
+        expect(page.editableFeedbackIds()).toEqual(['crit-1']);
+
+        page.publishRectification({
+          adjustment: {
+            reason: 'Nota + texto',
+            expectedRevision: 1,
+            criteria: [{ criterionId: 'crit-1', score: 85 }],
+          },
+          criterionFeedback: { 'crit-1': 'Explicación rectificada' },
+        });
+
+        // 1) Grade POST happens first; draft is NOT opened yet
+        http.expectNone(DRAFT('a1'));
+        const gradePost = http.expectOne(
+          req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'),
+        );
+        gradePost.flush({ attempt_id: 'a1', grade_revision: 2, quality: 85 });
+
+        // 2) Open draft -> 3) PATCH -> 4) Publish
+        const openReq = http.expectOne(req => req.method === 'POST' && req.url === DRAFT('a1'));
+        openReq.flush({
+          feedback_id: 'fb-1',
+          base_revision: 1,
+          content: publishedFeedback()['content'],
+        });
+
+        const patchReq = http.expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'));
+        expect(patchReq.request.body).toEqual({
+          criterion_feedback: { 'crit-1': 'Explicación rectificada' },
+        });
+        patchReq.flush({
+          feedback_id: 'fb-1',
+          base_revision: 1,
+          content: {
+            summary: 'Resumen',
+            criteria: [{ criterion_id: 'crit-1', feedback: 'Explicación rectificada' }],
+            comments: [],
+          },
+        });
+
+        const pubReq = http.expectOne(
+          req => req.method === 'POST' && req.url === PUBLISH_DRAFT('a1'),
+        );
+        pubReq.flush({ ...publishedFeedback(), revision: 2, teacher_modified: true });
+        await tick();
+
+        expect(page.acknowledgedFeedback()?.feedback).toEqual({
+          'crit-1': 'Explicación rectificada',
+        });
+        expect(page.acknowledgedScores()).toBeNull();
+
+        // Motor APPLIED increments scoreReset without touching feedbackReset again
+        http.expectOne(REVIEW('a1')).flush(
+          review({
+            submitted_at: '2026-10-09T11:55:00Z',
+            result_revision: 2,
+            score: 85,
+            rectification: {
+              result_revision: 2,
+              source_revision: 2,
+              status: 'APPLIED',
+              source_quality: 85,
+              rectified_at: '2026-10-10T12:00:00Z',
+              criteria: [],
+            },
+          }),
+        );
+        await tick();
+        expect(page.acknowledgedScores()?.seq).toBeGreaterThan(0);
+        expect(page.acknowledgedFeedback()?.feedback).toEqual({
+          'crit-1': 'Explicación rectificada',
+        });
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+
+      it('publishes text-only without any grade-adjustments POST', async () => {
+        await openCriteriaWithFeedback(true);
+        const page = fixture.componentInstance;
+
+        page.publishRectification({
+          adjustment: null,
+          criterionFeedback: { 'crit-1': 'Solo texto' },
+        });
+
+        http.expectNone(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'));
+        http.expectNone(req => req.method === 'POST' && req.url === DRAFT('a1'));
+        const patchReq = http.expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'));
+        expect(patchReq.request.body).toEqual({
+          criterion_feedback: { 'crit-1': 'Solo texto' },
+        });
+        patchReq.flush({
+          feedback_id: 'fb-1',
+          base_revision: 1,
+          content: publishedFeedback()['content'],
+        });
+        http
+          .expectOne(req => req.method === 'POST' && req.url === PUBLISH_DRAFT('a1'))
+          .flush({ ...publishedFeedback(), revision: 2 });
+        await tick();
+
+        expect(page.acknowledgedFeedback()?.feedback).toEqual({
+          'crit-1': 'Solo texto',
+        });
+        expect(page.acknowledgedScores()).toBeNull();
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+
+      it('still publishes text when grade POST fails and retries only grade without re-sending text', async () => {
+        await openCriteriaWithFeedback(true);
+        const page = fixture.componentInstance;
+
+        page.publishRectification({
+          adjustment: {
+            reason: 'Falla nota',
+            expectedRevision: 1,
+            criteria: [{ criterionId: 'crit-1', score: 88 }],
+          },
+          criterionFeedback: { 'crit-1': 'Texto OK' },
+        });
+
+        http
+          .expectOne(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'))
+          .flush({ message: 'err' }, { status: 500, statusText: 'Server Error' });
+
+        // Text still executes and publishes
+        http
+          .expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'))
+          .flush({
+            feedback_id: 'fb-1',
+            base_revision: 1,
+            content: publishedFeedback()['content'],
+          });
+        http
+          .expectOne(req => req.method === 'POST' && req.url === PUBLISH_DRAFT('a1'))
+          .flush({ ...publishedFeedback(), revision: 2 });
+        await tick();
+
+        expect(page.acknowledgedFeedback()?.feedback).toEqual({
+          'crit-1': 'Texto OK',
+        });
+        expect(page.gradePublishOutcome()).toBe('failed');
+        expect(page.textPublishOutcome()).toBe('published');
+        expect(page.rectificationOutcomeNotice()?.canRetryGrade).toBe(true);
+        expect(page.rectificationOutcomeNotice()?.canRetryText).toBe(false);
+
+        // Retry sends ONLY grade POST
+        page.retryGradePublication();
+        http
+          .expectOne(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'))
+          .flush({ attempt_id: 'a1', grade_revision: 2, quality: 88 });
+        http.expectNone(DRAFT('a1'));
+        http.expectNone(PUBLISH_DRAFT('a1'));
+        await tick();
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+
+      it('retries only text when grade succeeds (or APPLIED) and text PATCH/publish fails, without double grade POST', async () => {
+        await openCriteriaWithFeedback(true);
+        const page = fixture.componentInstance;
+        const breakdownChild = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+          .componentInstance as ResultBreakdownComponent;
+        breakdownChild.savedPreviews.set(
+          new Map([
+            [
+              'crit-1',
+              {
+                score: 90,
+                scoreChanged: true,
+                feedback: 'Explicación fallida',
+                feedbackChanged: true,
+              },
+            ],
+          ]),
+        );
+
+        page.publishRectification({
+          adjustment: {
+            reason: 'Nota OK',
+            expectedRevision: 1,
+            criteria: [{ criterionId: 'crit-1', score: 90 }],
+          },
+          criterionFeedback: { 'crit-1': 'Explicación fallida' },
+        });
+
+        http
+          .expectOne(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'))
+          .flush({ attempt_id: 'a1', grade_revision: 2, quality: 90 });
+
+        // PATCH succeeds, publish fails with 500
+        http
+          .expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'))
+          .flush({
+            feedback_id: 'fb-1',
+            base_revision: 1,
+            content: publishedFeedback()['content'],
+          });
+        http
+          .expectOne(req => req.method === 'POST' && req.url === PUBLISH_DRAFT('a1'))
+          .flush({ message: 'err' }, { status: 500, statusText: 'Server Error' });
+        await tick();
+
+        // Grade reaches APPLIED before text is retried -> scoreReset clears ONLY score, preserving feedback!
+        http.expectOne(REVIEW('a1')).flush(
+          review({
+            submitted_at: '2026-10-09T11:55:00Z',
+            result_revision: 2,
+            score: 90,
+            rectification: {
+              result_revision: 2,
+              source_revision: 2,
+              status: 'APPLIED',
+              source_quality: 90,
+              rectified_at: '2026-10-10T12:00:00Z',
+              criteria: [],
+            },
+          }),
+        );
+        await tick();
+
+        expect(page.acknowledgedScores()?.seq).toBeGreaterThan(0);
+        expect(page.acknowledgedFeedback()).toBeNull();
+        expect(breakdownChild.savedPreviews().get('crit-1')?.feedbackChanged).toBe(true);
+        expect(breakdownChild.savedPreviews().get('crit-1')?.feedback).toBe('Explicación fallida');
+        expect(page.rectificationOutcomeNotice()?.canRetryText).toBe(true);
+        expect(page.rectificationOutcomeNotice()?.canRetryGrade).toBe(false);
+
+        // Retry text: sends PATCH + publish without re-sending grade POST!
+        page.retryTextPublication();
+        http.expectNone(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'));
+        const retryPatch = http.expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'));
+        expect(retryPatch.request.body).toEqual({
+          criterion_feedback: { 'crit-1': 'Explicación fallida' },
+        });
+        retryPatch.flush({
+          feedback_id: 'fb-1',
+          base_revision: 1,
+          content: publishedFeedback()['content'],
+        });
+        http
+          .expectOne(req => req.method === 'POST' && req.url === PUBLISH_DRAFT('a1'))
+          .flush({ ...publishedFeedback(), revision: 2 });
+        await tick();
+
+        expect(page.acknowledgedFeedback()?.feedback).toEqual({
+          'crit-1': 'Explicación fallida',
+        });
+        expect(breakdownChild.savedPreviews().size).toBe(0);
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+
+      it('shows bothFailed notice and preserves text on draft 409 conflict', async () => {
+        await openCriteriaWithFeedback(true);
+        const page = fixture.componentInstance;
+
+        page.publishRectification({
+          adjustment: {
+            reason: 'Ambos fallan',
+            expectedRevision: 1,
+            criteria: [{ criterionId: 'crit-1', score: 80 }],
+          },
+          criterionFeedback: { 'crit-1': 'Texto en conflicto' },
+        });
+
+        http
+          .expectOne(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'))
+          .flush({ message: 'err' }, { status: 500, statusText: 'Server Error' });
+        http
+          .expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'))
+          .flush({ message: 'conflict' }, { status: 409, statusText: 'Conflict' });
+        await tick();
+
+        const notice = page.rectificationOutcomeNotice();
+        expect(notice?.tone).toBe('danger');
+        expect(notice?.canRetryGrade).toBe(true);
+        expect(notice?.canRetryText).toBe(true);
+        expect(page.textPublishError()?.kind).toBe('conflict');
+        expect(page.pendingTextFeedback()).toEqual({ 'crit-1': 'Texto en conflicto' });
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+
+      it('returns empty editableFeedbackIds for dimensions or attempts without published feedback, and sends no PATCH on dimensions confirmation', async () => {
+        await openTeacherReview();
+        const page = fixture.componentInstance;
+        expect(page.editableFeedbackIds()).toEqual([]);
+
+        const breakdownChild = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+          .componentInstance as ResultBreakdownComponent;
+        const [dimRow] = breakdownChild.views();
+        breakdownChild.startEditingAll();
+        breakdownChild.changeScoreText(dimRow, '82');
+        breakdownChild.saveAllPreviews();
+        breakdownChild.changeReason('Solo dimensión');
+        breakdownChild.confirmPublish();
+
+        const gradePost = http.expectOne(
+          req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'),
+        );
+        expect(gradePost.request.body).toEqual({
+          reason: 'Solo dimensión',
+          expected_revision: 1,
+          dimensions: [{ dimension: 'CORRECTNESS', score: 82 }],
+          code_review_id: 'rev-pub-1',
+        });
+        gradePost.flush({ attempt_id: 'a1', grade_revision: 2, quality: 82 });
+        http.expectNone(DRAFT('a1'));
+        http.expectNone(PUBLISH_DRAFT('a1'));
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+
+      it('does not skip PATCH when teacher edits text B after PATCH A + publish 500 (Fix 3)', async () => {
+        await openCriteriaWithFeedback(true);
+        const page = fixture.componentInstance;
+
+        page.publishRectification({
+          adjustment: null,
+          criterionFeedback: { 'crit-1': 'Texto A' },
+        });
+        http
+          .expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'))
+          .flush({
+            feedback_id: 'fb-1',
+            base_revision: 1,
+            content: publishedFeedback()['content'],
+          });
+        http
+          .expectOne(req => req.method === 'POST' && req.url === PUBLISH_DRAFT('a1'))
+          .flush({ message: 'err' }, { status: 500, statusText: 'Server Error' });
+        await tick();
+
+        // Teacher edits new text B and publishes -> must PATCH B before publishing!
+        page.publishRectification({
+          adjustment: null,
+          criterionFeedback: { 'crit-1': 'Texto B' },
+        });
+        const patchB = http.expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'));
+        expect(patchB.request.body).toEqual({ criterion_feedback: { 'crit-1': 'Texto B' } });
+        patchB.flush({
+          feedback_id: 'fb-1',
+          base_revision: 1,
+          content: publishedFeedback()['content'],
+        });
+        http
+          .expectOne(req => req.method === 'POST' && req.url === PUBLISH_DRAFT('a1'))
+          .flush({ ...publishedFeedback(), revision: 2 });
+        await tick();
+
+        expect(page.acknowledgedFeedback()?.feedback).toEqual({ 'crit-1': 'Texto B' });
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+
+      it('preserves newer local edit when retrying prior snapshot after failure (Fix 2)', async () => {
+        await openCriteriaWithFeedback(true);
+        const page = fixture.componentInstance;
+        const breakdownChild = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+          .componentInstance as ResultBreakdownComponent;
+
+        breakdownChild.savedPreviews.set(
+          new Map([
+            [
+              'crit-1',
+              {
+                score: 70,
+                scoreChanged: false,
+                feedback: 'Texto viejo',
+                feedbackChanged: true,
+              },
+            ],
+          ]),
+        );
+
+        page.publishRectification({
+          adjustment: null,
+          criterionFeedback: { 'crit-1': 'Texto viejo' },
+        });
+        http
+          .expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'))
+          .flush({ message: 'err' }, { status: 500, statusText: 'Server Error' });
+        await tick();
+
+        // Teacher edits a newer value while retry button still holds prior snapshot
+        breakdownChild.startEditingAll();
+        breakdownChild.changePreview(breakdownChild.views()[0].id, {
+          feedback: 'Texto NUEVO local',
+        });
+        breakdownChild.saveAllPreviews();
+        fixture.detectChanges();
+
+        page.retryTextPublication();
+        http
+          .expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'))
+          .flush({
+            feedback_id: 'fb-1',
+            base_revision: 1,
+            content: publishedFeedback()['content'],
+          });
+        http
+          .expectOne(req => req.method === 'POST' && req.url === PUBLISH_DRAFT('a1'))
+          .flush({ ...publishedFeedback(), revision: 2 });
+        await tick();
+
+        // Newer local edit must stay intact and unpublished!
+        expect(breakdownChild.savedPreviews().get('crit-1')?.feedbackChanged).toBe(true);
+        expect(breakdownChild.savedPreviews().get('crit-1')?.feedback).toBe('Texto NUEVO local');
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+
+      it('updates gradePublishOutcome to conflict when Motor rejects accepted grade while text failed (Fix 6)', async () => {
+        await openCriteriaWithFeedback(true);
+        const page = fixture.componentInstance;
+
+        page.publishRectification({
+          adjustment: {
+            reason: 'Nota conflicto',
+            expectedRevision: 1,
+            criteria: [{ criterionId: 'crit-1', score: 85 }],
+          },
+          criterionFeedback: { 'crit-1': 'Texto fallido' },
+        });
+        http
+          .expectOne(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'))
+          .flush({ attempt_id: 'a1', grade_revision: 2, quality: 85 });
+        http
+          .expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'))
+          .flush({ message: 'err' }, { status: 500, statusText: 'Server Error' });
+        await tick();
+
+        // Motor returns CONFLICT for grade
+        http.expectOne(REVIEW('a1')).flush(
+          review({
+            submitted_at: '2026-10-09T11:55:00Z',
+            result_revision: 1,
+            score: 70,
+            rectification: {
+              result_revision: 1,
+              source_revision: 1,
+              status: 'CONFLICT',
+              source_quality: null,
+              rectified_at: null,
+              criteria: [],
+            },
+          }),
+        );
+        await tick();
+
+        expect(page.gradePublishOutcome()).toBe('conflict');
+        const notice = page.rectificationOutcomeNotice();
+        expect(notice?.tone).toBe('danger');
+        expect(notice?.canRetryGrade).toBe(false);
+        expect(notice?.canRetryText).toBe(true);
+        // No duplicate standalone conflict callout alongside partial outcome notice
+        expect(
+          (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-testid="rectification-conflict"]',
+          ),
+        ).toBeNull();
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+
+      it('preserves pending text when Motor APPLIED arrives before text PATCH fails (Fix 8)', async () => {
+        await openCriteriaWithFeedback(false);
+        const page = fixture.componentInstance;
+        const breakdownChild = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+          .componentInstance as ResultBreakdownComponent;
+        breakdownChild.savedPreviews.set(
+          new Map([
+            [
+              'crit-1',
+              {
+                score: 91,
+                scoreChanged: true,
+                feedback: 'Explicación luego fallida',
+                feedbackChanged: true,
+              },
+            ],
+          ]),
+        );
+
+        page.publishRectification({
+          adjustment: {
+            reason: 'Nota rápida',
+            expectedRevision: 1,
+            criteria: [{ criterionId: 'crit-1', score: 91 }],
+          },
+          criterionFeedback: { 'crit-1': 'Explicación luego fallida' },
+        });
+        http
+          .expectOne(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'))
+          .flush({ attempt_id: 'a1', grade_revision: 2, quality: 91 });
+        await tick();
+
+        // Motor APPLIED arrives immediately on reload before text open+PATCH finishes
+        http.expectOne(REVIEW('a1')).flush(
+          review({
+            submitted_at: '2026-10-09T11:55:00Z',
+            result_revision: 2,
+            score: 91,
+            rectification: {
+              result_revision: 2,
+              source_revision: 2,
+              status: 'APPLIED',
+              source_quality: 91,
+              rectified_at: '2026-10-10T12:00:00Z',
+              criteria: [],
+            },
+          }),
+        );
+        // Open succeeds, PATCH fails
+        http
+          .expectOne(req => req.method === 'POST' && req.url === DRAFT('a1'))
+          .flush({
+            feedback_id: 'fb-1',
+            base_revision: 1,
+            content: publishedFeedback()['content'],
+          });
+        http
+          .expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'))
+          .flush({ message: 'err' }, { status: 500, statusText: 'Server Error' });
+        await tick();
+
+        expect(page.acknowledgedScores()?.scores).toEqual({ 'crit-1': 91 });
+        expect(breakdownChild.savedPreviews().get('crit-1')?.scoreChanged).toBe(false);
+        expect(breakdownChild.savedPreviews().get('crit-1')?.feedbackChanged).toBe(true);
+        expect(breakdownChild.savedPreviews().get('crit-1')?.feedback).toBe(
+          'Explicación luego fallida',
+        );
+        expect(page.rectificationOutcomeNotice()?.canRetryText).toBe(true);
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+
+      it('hides open-draft prompt in GradingFeedback and starts global editing session from Criterios banner without HTTP', async () => {
+        await openCriteriaWithFeedback(false);
+        const host = fixture.nativeElement as HTMLElement;
+        const gradingEl = host.querySelector('app-grading-feedback');
+        expect(gradingEl?.textContent).not.toContain('Abrir borrador');
+
+        const banner = host.querySelector('.criteria-edit-banner');
+        expect(banner).not.toBeNull();
+        const editBtn = banner?.querySelector('generic-button') as HTMLElement | null;
+        editBtn?.click();
+        fixture.detectChanges();
+
+        http.expectNone(req => req.url.includes('/grading-feedback/draft'));
+        const breakdownChild = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+          .componentInstance as ResultBreakdownComponent;
+        expect(breakdownChild.isEditingSession()).toBe(true);
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+
+      it('never blind-publishes draftB at same baseRevision without PATCHing criterionFeedback first', async () => {
+        await openCriteriaWithFeedback(true);
+        const page = fixture.componentInstance;
+
+        // First attempt: PATCH Texto A succeeds, publish fails 500
+        page.publishRectification({
+          adjustment: null,
+          criterionFeedback: { 'crit-1': 'Texto A' },
+        });
+        http
+          .expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'))
+          .flush({
+            feedback_id: 'fb-1',
+            base_revision: 1,
+            content: publishedFeedback()['content'],
+          });
+        http
+          .expectOne(req => req.method === 'POST' && req.url === PUBLISH_DRAFT('a1'))
+          .flush({ message: 'err' }, { status: 500, statusText: 'Server Error' });
+        await tick();
+
+        // codeReviews reloads with a different draftB that shares base_revision: 1
+        http.match(TEACHER_REVIEWS).forEach(req => {
+          if (req.cancelled) return;
+          req.flush({
+            published: [],
+            draft: null,
+            grading_feedback: {
+              published: publishedFeedback(),
+              draft: {
+                feedback_id: 'fb-draft-b',
+                base_revision: 1,
+                content: {
+                  summary: 'Resumen',
+                  language: 'es',
+                  criteria: [{ criterion_id: 'crit-1', feedback: 'Otro borrador B' }],
+                  comments: [],
+                },
+              },
+            },
+          });
+        });
+        await tick();
+
+        // Retrying Texto A MUST PATCH Texto A onto draftB before publishing
+        page.retryTextPublication();
+        const patchReq = http.expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'));
+        expect(patchReq.request.body).toEqual({ criterion_feedback: { 'crit-1': 'Texto A' } });
+        patchReq.flush({
+          feedback_id: 'fb-draft-b',
+          base_revision: 1,
+          content: publishedFeedback()['content'],
+        });
+        http
+          .expectOne(req => req.method === 'POST' && req.url === PUBLISH_DRAFT('a1'))
+          .flush({ ...publishedFeedback(), revision: 2 });
+        await tick();
+
+        expect(page.acknowledgedFeedback()?.feedback).toEqual({ 'crit-1': 'Texto A' });
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
     });
   });
 });

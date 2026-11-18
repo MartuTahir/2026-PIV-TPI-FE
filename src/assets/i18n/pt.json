@@ -2008,7 +2008,13 @@
         "publishConfirmFailBody": "Esta retificação reprova a tentativa. Você confirma?",
         "publishConfirmAction": "Publicar retificação",
         "publishCancelAction": "Cancelar",
-        "staleSavedEdits": "As alterações salvas de {{ items }} não podem mais ser aplicadas na revisão atual. Revise antes de publicar."
+        "staleSavedEdits": "As alterações salvas de {{ items }} não podem mais ser aplicadas na revisão atual. Revise antes de publicar.",
+        "feedbackUnavailable": "A explicação desta linha não pode ser editada por aqui.",
+        "publishTextConfirmTitle": "Publicar explicações?",
+        "publishTextConfirmBody": "As explicações editadas para os critérios selecionados serão publicadas.",
+        "saveChanges": "Salvar alterações",
+        "sessionActionsLabel": "Ações da sessão de edição",
+        "cancelSessionBody": "As alterações desta sessão não serão salvas."
       },
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abra uma avaliação para ver o que a correção encontrou e como ela soma ao seu resultado.",
@@ -2158,6 +2164,26 @@
         "criteriaDisabled": "A retificação por critérios está temporariamente desabilitada.",
         "serviceDown": "Não foi possível se comunicar com o serviço neste momento. Suas alterações continuam aqui; tente novamente em alguns instantes.",
         "failed": "Não foi possível confirmar se a retificação foi enviada. Veja a nota vigente antes de tentar novamente."
+      },
+      "actions": {
+        "retryGrade": "Tentar nota novamente",
+        "retryText": "Tentar explicação novamente"
+      },
+      "partial": {
+        "title": "Publicação parcial",
+        "gradeSubmittedTextFailed": "A retificação da nota foi enviada e está em andamento, mas não conseguimos publicar as explicações. Você pode tentar novamente apenas as explicações sem reenviar a nota.",
+        "gradeAppliedTextFailed": "A nota retificada já foi aplicada, mas não conseguimos publicar as explicações. Você pode tentar novamente apenas as explicações sem retificar a nota de novo.",
+        "textPublishedGradeFailed": "As explicações já foram publicadas, mas não conseguimos enviar a retificação da nota. Você pode tentar novamente apenas a nota.",
+        "textPublishedGradeStale": "As explicações já foram publicadas, mas alguém retificou a nota enquanto você editava. Confira a revisão vigente antes de publicar a nota novamente.",
+        "bothFailedTitle": "Não foi possível publicar a retificação",
+        "bothFailedBody": "Falharam tanto o envio da nota quanto a publicação das explicações. Mantivemos suas alterações para que você possa tentar cada parte novamente.",
+        "gradeConflictTextFailed": "Não foi possível aplicar a retificação da nota (a nota anterior continua valendo) e também não conseguimos publicar as explicações. Você pode tentar novamente apenas as explicações.",
+        "textPublishedGradeConflict": "As explicações já foram publicadas, mas não foi possível aplicar a retificação da nota; a nota anterior continua valendo."
+      },
+      "textErrors": {
+        "title": "Não foi possível publicar as explicações",
+        "conflict": "O rascunho ou a devolutiva publicada mudou enquanto você editava. Verifique o estado atual e tente novamente sem perder seus textos.",
+        "failed": "Não foi possível publicar as explicações no momento. Suas alterações continuam aqui; você pode tentar novamente."
       }
     },
     "resultSummary": {
@@ -2270,7 +2296,10 @@
         "over": "{{ met }} de {{ total }} acima do mínimo",
         "below": "{{ below }} de {{ total }} abaixo do mínimo",
         "scoreTotal": "{{ score }} / {{ max }} pts",
-        "xpTotal": "{{ xp }} XP"
+        "xpTotal": "{{ xp }} XP",
+        "editBannerTitle": "Você pode editar pontuações e explicações antes de publicar.",
+        "editBannerBody": "O aluno não vê as alterações até que você publique a retificação.",
+        "editAction": "Editar"
       },
       "boosts": {
         "title": "Modificadores",

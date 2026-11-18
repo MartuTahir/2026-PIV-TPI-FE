@@ -93,6 +93,26 @@
           />
         </div>
       </div>
+      @if (canStartGlobalEdit() && !editingSessionOpen()) {
+        <div class="criteria-edit-banner">
+          <generic-callout
+            tone="info"
+            density="compact"
+            [title]="'practicalReview.outcome.criteria.editBannerTitle' | t"
+          >
+            {{ 'practicalReview.outcome.criteria.editBannerBody' | t }}
+            <generic-button
+              action
+              variant="secondary"
+              size="sm"
+              [disabled]="rectificationBusy() || feedbackBusy()"
+              (click)="onStartGlobalEdit()"
+            >
+              {{ 'practicalReview.outcome.criteria.editAction' | t }}
+            </generic-button>
+          </generic-callout>
+        </div>
+      }
       <div id="outcome-criteria-panel" class="section-panel" [hidden]="!criteriaOpen()">
         <div class="section-body">
           @if (breakdown(); as result) {
@@ -103,15 +123,21 @@
               [originalTotal]="breakdownFooterTotal()"
               [expectedRevision]="expectedRevision()"
               [rectificationBusy]="rectificationBusy()"
+              [feedbackBusy]="feedbackBusy()"
               [criteriaEditingDisabled]="criteriaEditingDisabled()"
+              [editableFeedbackIds]="editableFeedbackIds()"
               [rectificationReset]="rectificationReset()"
+              [startEditingRequest]="startEditingRequest()"
+              [acknowledgedScores]="acknowledgedScores()"
+              [acknowledgedFeedback]="acknowledgedFeedback()"
               [experienceRows]="experienceBreakdown()?.rows ?? null"
               [selectedRowId]="selectedCriterionId()"
               [activeRowId]="markedCriterionId()"
               [selectionControlled]="true"
               [focusRowRequest]="focusRowRequest()"
               (rowToggled)="onCriterionToggled($event)"
-              (rectificationRequested)="rectificationRequested.emit($event)"
+              (editingSessionChange)="editingSessionOpen.set($event)"
+              (publicationRequested)="publicationRequested.emit($event)"
             />
             @if (gradeAdjustment(); as adjustment) {
               <generic-callout tone="info">

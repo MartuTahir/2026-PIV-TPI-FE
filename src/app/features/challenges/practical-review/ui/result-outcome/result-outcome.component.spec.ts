@@ -932,12 +932,18 @@ describe('ResultOutcomeComponent', () => {
     expect(child.totalText()).toBe('85');
   });
 
-  it('forwards rectification inputs and output to ResultBreakdownComponent', () => {
+  it('forwards rectification and publication inputs/outputs to ResultBreakdownComponent', () => {
+    const scoreAck = { seq: 1, reason: 'Ok', scores: { c1: 90 } };
+    const feedbackAck = { seq: 2, feedback: { c1: 'Bien' } };
     const fixture = render({
       expectedRevision: 3,
       rectificationBusy: true,
+      feedbackBusy: true,
       criteriaEditingDisabled: true,
+      editableFeedbackIds: ['c1'],
       rectificationReset: 2,
+      acknowledgedScores: scoreAck,
+      acknowledgedFeedback: feedbackAck,
     });
     const component = fixture.componentInstance;
     const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
@@ -945,18 +951,60 @@ describe('ResultOutcomeComponent', () => {
 
     expect(child.expectedRevision()).toBe(3);
     expect(child.rectificationBusy()).toBe(true);
+    expect(child.feedbackBusy()).toBe(true);
     expect(child.criteriaEditingDisabled()).toBe(true);
+    expect(child.editableFeedbackIds()).toEqual(['c1']);
     expect(child.rectificationReset()).toBe(2);
+    expect(child.acknowledgedScores()).toEqual(scoreAck);
+    expect(child.acknowledgedFeedback()).toEqual(feedbackAck);
 
     const emitted: unknown[] = [];
-    const sub = component.rectificationRequested.subscribe(change => emitted.push(change));
+    const sub = component.publicationRequested.subscribe(req => emitted.push(req));
     const payload = {
-      reason: 'Ajuste por test',
-      expectedRevision: 3,
-      criteria: [{ criterionId: 'c1', score: 90 }],
+      adjustment: {
+        reason: 'Ajuste por test',
+        expectedRevision: 3,
+        criteria: [{ criterionId: 'c1', score: 90 }],
+      },
+      criterionFeedback: { c1: 'Explicación' },
     };
-    child.rectificationRequested.emit(payload);
+    child.publicationRequested.emit(payload);
     expect(emitted).toEqual([payload]);
     sub.unsubscribe();
+  });
+
+  it('renders global edit callout under Criterios header, opens collapsed Criterios and all editable rows on click, and hides while editing', () => {
+    const fixture = render({
+      teacherPreview: true,
+      editableFeedbackIds: ['c1'],
+    });
+    const component = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+    const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+      .componentInstance as ResultBreakdownComponent;
+
+    // Collapse Criterios first
+    component.criteriaOpen.set(false);
+    fixture.detectChanges();
+
+    const banner = host.querySelector('.criteria-edit-banner');
+    expect(banner).not.toBeNull();
+    expect(banner?.textContent).toContain(
+      'Podés editar puntajes y explicaciones antes de publicar.',
+    );
+
+    const editBtn = banner?.querySelector('generic-button') as HTMLElement | null;
+    editBtn?.click();
+    fixture.detectChanges();
+
+    expect(component.criteriaOpen()).toBe(true);
+    expect(child.isEditingSession()).toBe(true);
+    expect(host.querySelector('.criteria-edit-banner')).toBeNull();
+
+    // Closing session restores the banner
+    child.cancelEditingSession();
+    fixture.detectChanges();
+    expect(child.isEditingSession()).toBe(false);
+    expect(host.querySelector('.criteria-edit-banner')).not.toBeNull();
   });
 });

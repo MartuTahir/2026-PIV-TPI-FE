@@ -30,7 +30,11 @@ import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.co
 
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
-import { GradeRectificationChange } from '../../data-access/code-review.models';
+import {
+  FeedbackAckSnapshot,
+  RectificationPublicationRequest,
+  ScoreAckSnapshot,
+} from '../../data-access/code-review.models';
 import {
   ExperienceModifier,
   MotorExperienceBreakdown,
@@ -105,9 +109,13 @@ export class ResultOutcomeComponent {
   readonly rectified = input(false);
   readonly expectedRevision = input<number | null>(null);
   readonly rectificationBusy = input(false);
+  readonly feedbackBusy = input(false);
   readonly criteriaEditingDisabled = input(false);
+  readonly editableFeedbackIds = input<readonly string[]>([]);
   readonly rectificationReset = input(0);
-  readonly rectificationRequested = output<GradeRectificationChange>();
+  readonly acknowledgedScores = input<ScoreAckSnapshot | null>(null);
+  readonly acknowledgedFeedback = input<FeedbackAckSnapshot | null>(null);
+  readonly publicationRequested = output<RectificationPublicationRequest>();
   readonly originalCriteriaTotal = computed(() => {
     const result = this.breakdown();
     if (!this.rectified() || result?.kind !== 'criteria' || this.maxScore() !== 100) return null;
@@ -217,6 +225,31 @@ export class ResultOutcomeComponent {
   private readonly visibleRows = computed<readonly BreakdownRow[]>(() =>
     (this.breakdown()?.rows ?? []).filter(row => row.state !== 'notApplicable' && row.weight !== 0),
   );
+
+  readonly startEditingRequest = signal(0);
+  readonly editingSessionOpen = signal(false);
+
+  readonly canStartGlobalEdit = computed(() => {
+    if (!this.teacherPreview()) return false;
+    const result = this.breakdown();
+    if (!result) return false;
+    const feedbackIds = this.editableFeedbackIds();
+    return this.visibleRows().some(row => {
+      const canScore =
+        !this.criteriaEditingDisabled() &&
+        row.weight !== null &&
+        row.weight > 0 &&
+        row.score !== null;
+      const canFeedback = result.kind === 'criteria' && feedbackIds.includes(row.id);
+      return canScore || canFeedback;
+    });
+  });
+
+  onStartGlobalEdit(): void {
+    if (this.rectificationBusy() || this.feedbackBusy() || !this.canStartGlobalEdit()) return;
+    this.criteriaOpen.set(true);
+    this.startEditingRequest.update(n => n + 1);
+  }
 
   readonly verdictLabel = computed(() => {
     this.i18n.lang();

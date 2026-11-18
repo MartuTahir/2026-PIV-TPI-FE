@@ -129,12 +129,15 @@ import { AttemptFeedbackService } from '../../data-access/attempt-feedback.servi
 import {
   CodeCommentDraft,
   CodeReviewView,
+  FeedbackAckSnapshot,
   GradeChange,
   GradeRectificationChange,
   GradingFeedbackCommentInput,
   PublishRequest,
+  RectificationPublicationRequest,
   RegradeList,
   ReviewError,
+  ScoreAckSnapshot,
 } from '../../data-access/code-review.models';
 import { CodeReviewService } from '../../data-access/code-review.service';
 import {
@@ -1570,6 +1573,53 @@ export class PracticalReviewPageComponent {
     source: this.attemptId,
     computation: () => 0,
   });
+  /** Selective snapshot ack for score edits & reason when grade reaches APPLIED. */
+  readonly acknowledgedScores = linkedSignal<string | null, ScoreAckSnapshot | null>({
+    source: this.attemptId,
+    computation: () => null,
+  });
+  /** Selective snapshot ack for explanation edits when textual feedback publishes. */
+  readonly acknowledgedFeedback = linkedSignal<string | null, FeedbackAckSnapshot | null>({
+    source: this.attemptId,
+    computation: () => null,
+  });
+  readonly rectificationFeedbackBusy = linkedSignal<string | null, boolean>({
+    source: this.attemptId,
+    computation: () => false,
+  });
+  readonly pendingAdjustmentRetry = linkedSignal<string | null, GradeRectificationChange | null>({
+    source: this.attemptId,
+    computation: () => null,
+  });
+  readonly pendingTextFeedback = linkedSignal<
+    string | null,
+    Readonly<Record<string, string>> | null
+  >({
+    source: this.attemptId,
+    computation: () => null,
+  });
+  readonly gradePublishOutcome = linkedSignal<
+    string | null,
+    'idle' | 'submitted' | 'applied' | 'conflict' | 'failed'
+  >({
+    source: this.attemptId,
+    computation: () => 'idle',
+  });
+  readonly textPublishOutcome = linkedSignal<string | null, 'idle' | 'published' | 'failed'>({
+    source: this.attemptId,
+    computation: () => 'idle',
+  });
+  readonly textPublishError = linkedSignal<string | null, ReviewError | null>({
+    source: this.attemptId,
+    computation: () => null,
+  });
+  /** Criterion IDs whose explanation can be edited & published via `grading-feedback`. */
+  readonly editableFeedbackIds = computed<readonly string[]>(() => {
+    if (this.breakdown()?.kind !== 'criteria') return [];
+    const published = this.gradingFeedback().published;
+    if (!published) return [];
+    return published.content.criteria.map(item => item.criterionId);
+  });
   readonly rectificationError = linkedSignal<string | null, ReviewError | null>({
     source: this.attemptId,
     computation: () => null,
@@ -1591,6 +1641,11 @@ export class PracticalReviewPageComponent {
   private previousObservedPending = false;
   private pendingNeedsFreshRead = false;
   private staleReloadInFlight = false;
+  private rectificationAckSeq = 0;
+  private pendingScoreAck: {
+    readonly reason: string;
+    readonly scores: Readonly<Record<string, number>>;
+  } | null = null;
 
   readonly rectificationStatus = computed(() => this.current()?.rectification?.status ?? null);
   /** Keeps the child editor locked while a submitted revision is still pending in Motor. */
@@ -1629,6 +1684,7 @@ export class PracticalReviewPageComponent {
       this.previousObservedPending = false;
       this.pendingNeedsFreshRead = false;
       this.staleReloadInFlight = false;
+      this.pendingScoreAck = null;
     }
 
     const targetRevision = this.pendingRectificationRevision();
@@ -1669,7 +1725,16 @@ export class PracticalReviewPageComponent {
         this.rectificationPollFailed.set(false);
         this.rectificationPollCount = 0;
         this.previousObservedPending = false;
-        this.rectificationReset.update(count => count + 1);
+        this.gradePublishOutcome.set('applied');
+        const ack = this.pendingScoreAck;
+        this.pendingScoreAck = null;
+        if (ack) {
+          this.acknowledgedScores.set({
+            seq: ++this.rectificationAckSeq,
+            reason: ack.reason,
+            scores: ack.scores,
+          });
+        }
         this.refreshAfterRectificationApplied();
         return;
       }
@@ -1681,6 +1746,8 @@ export class PracticalReviewPageComponent {
         this.rectificationPollFailed.set(false);
         this.rectificationPollCount = 0;
         this.previousObservedPending = false;
+        this.pendingScoreAck = null;
+        this.gradePublishOutcome.set('conflict');
         return;
       }
 
@@ -1777,9 +1844,64 @@ export class PracticalReviewPageComponent {
     this.runReview(this.reviews.adjustGrade(attemptId, { ...change, codeReviewId }));
   }
 
+  /** Publishes a criterion/dimension grade adjustment and/or textual criterion explanations. */
+  publishRectification(request: RectificationPublicationRequest): void {
+    const attemptId = this.attemptId();
+    if (!this.isTeacher || !attemptId) return;
+
+    const hasAdjustment = request.adjustment !== null;
+    const hasFeedback = Object.keys(request.criterionFeedback).length > 0;
+    if (!hasAdjustment && !hasFeedback) return;
+
+    if (hasAdjustment && request.adjustment) {
+      const expectedRevision = this.expectedResultRevision();
+      if (
+        expectedRevision === null ||
+        !Number.isInteger(expectedRevision) ||
+        expectedRevision < 1 ||
+        !Number.isInteger(request.adjustment.expectedRevision) ||
+        request.adjustment.expectedRevision < 1 ||
+        this.rectificationBusy() ||
+        this.pendingRectificationRevision() !== null ||
+        this.criteriaEditingDisabled() ||
+        (hasFeedback && this.rectificationFeedbackBusy())
+      ) {
+        return;
+      }
+      this.gradePublishOutcome.set('idle');
+      if (hasFeedback) {
+        this.textPublishOutcome.set('idle');
+        this.textPublishError.set(null);
+      }
+      const adjustment = request.adjustment;
+      this.submitGradeChannel(
+        attemptId,
+        adjustment,
+        hasFeedback
+          ? (): void => this.submitTextChannel(attemptId, request.criterionFeedback)
+          : undefined,
+      );
+      return;
+    }
+
+    if (hasFeedback) {
+      this.gradePublishOutcome.set('idle');
+      this.submitTextChannel(attemptId, request.criterionFeedback);
+    }
+  }
+
   /** Publishes a criterion or dimension rectification and polls Motor until the revision applies. */
   rectifyGrade(change: GradeRectificationChange): void {
     const attemptId = this.attemptId();
+    if (!this.isTeacher || !attemptId) return;
+    this.submitGradeChannel(attemptId, change);
+  }
+
+  private submitGradeChannel(
+    attemptId: string,
+    change: GradeRectificationChange,
+    onSettled?: () => void,
+  ): void {
     const expectedRevision = this.expectedResultRevision();
     if (
       !this.isTeacher ||
@@ -1807,21 +1929,36 @@ export class PracticalReviewPageComponent {
       next: adjustment => {
         if (this.attemptId() !== attemptId) return;
         this.pendingNeedsFreshRead = true;
+        this.pendingAdjustmentRetry.set(null);
+        const scores: Record<string, number> = {};
+        if ('criteria' in change && change.criteria) {
+          for (const entry of change.criteria) scores[entry.criterionId] = entry.score;
+        } else if ('dimensions' in change && change.dimensions) {
+          for (const entry of change.dimensions) scores[entry.dimension] = entry.score;
+        }
+        this.pendingScoreAck = { reason: change.reason, scores };
+        this.gradePublishOutcome.set('submitted');
         this.pendingRectificationRevision.set(adjustment.gradeRevision);
         this.service.clearCache();
         this.review.reload();
         this.gradeAdjustments.reload();
+        onSettled?.();
       },
       error: (error: unknown) => {
         if (this.attemptId() !== attemptId) return;
         const reviewError = error as ReviewError;
         this.rectificationBusy.set(false);
         this.rectificationError.set(reviewError);
+        this.gradePublishOutcome.set('failed');
 
         if (reviewError.kind === 'criteriaDisabled') {
+          this.pendingAdjustmentRetry.set(null);
           this.criteriaEditingDisabled.set(true);
+          onSettled?.();
           return;
         }
+
+        this.pendingAdjustmentRetry.set(change);
 
         if (reviewError.kind === 'staleRevision') {
           this.staleReloadInFlight = true;
@@ -1830,15 +1967,178 @@ export class PracticalReviewPageComponent {
           this.gradeAdjustments.reload();
           this.teacherAttempts.reload();
           this.attempts.reload();
+          onSettled?.();
           return;
         }
 
         if (reviewError.kind === 'conflict' || reviewError.kind === 'manualGrading') {
           this.gradeAdjustments.reload();
         }
+        onSettled?.();
       },
     });
   }
+
+  private submitTextChannel(
+    attemptId: string,
+    criterionFeedback: Readonly<Record<string, string>>,
+  ): void {
+    if (this.rectificationFeedbackBusy() || Object.keys(criterionFeedback).length === 0) return;
+
+    this.rectificationFeedbackBusy.set(true);
+    this.textPublishError.set(null);
+    this.textPublishOutcome.set('idle');
+    this.pendingTextFeedback.set(criterionFeedback);
+
+    // Always PATCH criterionFeedback before publishing: the server draft may have been replaced
+    // or modified at the same baseRevision, so skipping PATCH is unsafe without draft identity.
+    const request$: Observable<unknown> = (
+      this.gradingFeedback().draft
+        ? of(this.gradingFeedback().draft)
+        : this.reviews.openGradingFeedbackDraft(attemptId)
+    ).pipe(
+      switchMap(() => this.reviews.saveGradingFeedbackDraft(attemptId, { criterionFeedback })),
+      switchMap(() => this.reviews.publishGradingFeedbackDraft(attemptId)),
+    );
+
+    request$.subscribe({
+      next: () => {
+        if (this.attemptId() !== attemptId) return;
+        this.rectificationFeedbackBusy.set(false);
+        this.pendingTextFeedback.set(null);
+        this.textPublishError.set(null);
+        this.textPublishOutcome.set('published');
+        this.acknowledgedFeedback.set({
+          seq: ++this.rectificationAckSeq,
+          feedback: criterionFeedback,
+        });
+        this.codeReviews.reload();
+      },
+      error: (error: unknown) => {
+        if (this.attemptId() !== attemptId) return;
+        const reviewError = error as ReviewError;
+        this.rectificationFeedbackBusy.set(false);
+        this.textPublishError.set(reviewError);
+        this.textPublishOutcome.set('failed');
+        this.codeReviews.reload();
+      },
+    });
+  }
+
+  /** Retries ONLY the failed grade adjustment without re-sending textual explanations. */
+  retryGradePublication(): void {
+    const attemptId = this.attemptId();
+    const adjustment = this.pendingAdjustmentRetry();
+    if (!attemptId || !adjustment) return;
+    this.submitGradeChannel(attemptId, adjustment);
+  }
+
+  /** Retries ONLY the failed textual explanation publication without re-sending grade adjustment. */
+  retryTextPublication(): void {
+    const attemptId = this.attemptId();
+    const feedback = this.pendingTextFeedback();
+    if (!attemptId || !feedback) return;
+    this.submitTextChannel(attemptId, feedback);
+  }
+
+  readonly canRetryGradePublication = computed(() => {
+    const error = this.rectificationError();
+    return (
+      this.pendingAdjustmentRetry() !== null &&
+      !this.rectificationBusy() &&
+      this.pendingRectificationRevision() === null &&
+      !this.criteriaEditingDisabled() &&
+      error?.kind !== 'staleRevision' &&
+      error?.kind !== 'manualGrading'
+    );
+  });
+
+  readonly rectificationOutcomeNotice = computed<{
+    readonly tone: 'warning' | 'danger';
+    readonly title: string;
+    readonly body: string;
+    readonly canRetryGrade: boolean;
+    readonly canRetryText: boolean;
+  } | null>(() => {
+    this.i18n.lang();
+    const grade = this.gradePublishOutcome();
+    const text = this.textPublishOutcome();
+    const textError = this.textPublishError();
+    const canRetryGrade = this.canRetryGradePublication();
+    const canRetryText = this.pendingTextFeedback() !== null && !this.rectificationFeedbackBusy();
+
+    if (grade === 'submitted' && text === 'failed') {
+      return {
+        tone: 'warning',
+        title: this.i18n.t('practicalReview.rectification.partial.title'),
+        body: this.i18n.t('practicalReview.rectification.partial.gradeSubmittedTextFailed'),
+        canRetryGrade: false,
+        canRetryText,
+      };
+    }
+    if (grade === 'applied' && text === 'failed') {
+      return {
+        tone: 'warning',
+        title: this.i18n.t('practicalReview.rectification.partial.title'),
+        body: this.i18n.t('practicalReview.rectification.partial.gradeAppliedTextFailed'),
+        canRetryGrade: false,
+        canRetryText,
+      };
+    }
+    if (grade === 'conflict' && text === 'failed') {
+      return {
+        tone: 'danger',
+        title: this.i18n.t('practicalReview.rectification.partial.title'),
+        body: this.i18n.t('practicalReview.rectification.partial.gradeConflictTextFailed'),
+        canRetryGrade: false,
+        canRetryText,
+      };
+    }
+    if (grade === 'conflict' && text === 'published') {
+      return {
+        tone: 'warning',
+        title: this.i18n.t('practicalReview.rectification.partial.title'),
+        body: this.i18n.t('practicalReview.rectification.partial.textPublishedGradeConflict'),
+        canRetryGrade: false,
+        canRetryText: false,
+      };
+    }
+    if (grade === 'failed' && text === 'published') {
+      return {
+        tone: 'warning',
+        title: this.i18n.t('practicalReview.rectification.partial.title'),
+        body:
+          this.rectificationError()?.kind === 'staleRevision'
+            ? this.i18n.t('practicalReview.rectification.partial.textPublishedGradeStale')
+            : this.i18n.t('practicalReview.rectification.partial.textPublishedGradeFailed'),
+        canRetryGrade,
+        canRetryText: false,
+      };
+    }
+    if (grade === 'failed' && text === 'failed') {
+      return {
+        tone: 'danger',
+        title: this.i18n.t('practicalReview.rectification.partial.bothFailedTitle'),
+        body: this.i18n.t('practicalReview.rectification.partial.bothFailedBody'),
+        canRetryGrade,
+        canRetryText,
+      };
+    }
+    if (grade === 'idle' && text === 'failed') {
+      const textErrorKey =
+        textError?.kind === 'conflict'
+          ? 'practicalReview.rectification.textErrors.conflict'
+          : 'practicalReview.rectification.textErrors.failed';
+      return {
+        tone: 'danger',
+        title: this.i18n.t('practicalReview.rectification.textErrors.title'),
+        body: this.i18n.t(textErrorKey),
+        canRetryGrade: false,
+        canRetryText,
+      };
+    }
+    return null;
+  });
 
   /** Re-reads Motor status after polling timed out or failed, without resending the POST request. */
   retryRectificationStatus(): void {

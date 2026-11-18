@@ -144,21 +144,23 @@ interface ServerCopy {
 
       @if (editable()) {
         @if (!draft()) {
-          <generic-callout
-            tone="info"
-            density="compact"
-            [title]="'practicalReview.gradingFeedback.openDraftHint' | t"
-          >
-            <generic-button
-              action
-              variant="secondary"
-              size="sm"
-              [disabled]="busy()"
-              (click)="openDraft.emit()"
+          @if (showOpenDraftPrompt()) {
+            <generic-callout
+              tone="info"
+              density="compact"
+              [title]="'practicalReview.gradingFeedback.openDraftHint' | t"
             >
-              {{ 'practicalReview.gradingFeedback.openDraft' | t }}
-            </generic-button>
-          </generic-callout>
+              <generic-button
+                action
+                variant="secondary"
+                size="sm"
+                [disabled]="busy()"
+                (click)="openDraft.emit()"
+              >
+                {{ 'practicalReview.gradingFeedback.openDraft' | t }}
+              </generic-button>
+            </generic-callout>
+          }
         } @else {
           @if (draftPending()) {
             <generic-callout tone="warning" density="compact">
@@ -493,6 +495,8 @@ export class GradingFeedbackComponent {
    * result table above already carries them, so they are not read twice.
    */
   readonly showCriteria = input(true);
+  /** Whether to show the prompt to open a draft when none is open yet. */
+  readonly showOpenDraftPrompt = input(true);
   readonly busy = input(false);
   readonly error = input<ReviewError | null>(null);
 

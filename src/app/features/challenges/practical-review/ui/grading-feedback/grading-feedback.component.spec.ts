@@ -626,4 +626,13 @@ describe('GradingFeedbackComponent', () => {
     expect(host().textContent).toContain('Notas de la IA para el docente');
     expect(host().textContent).toContain('The student pasted a generated solution.');
   });
+
+  it('hides the open-draft callout when showOpenDraftPrompt is false while keeping default true', () => {
+    render({ published, draft: null }, { editable: true });
+    expect(host().textContent).toContain('Abrir borrador');
+
+    fixture.componentRef.setInput('showOpenDraftPrompt', false);
+    fixture.detectChanges();
+    expect(host().textContent).not.toContain('Abrir borrador');
+  });
 });

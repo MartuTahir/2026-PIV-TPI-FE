@@ -1,10 +1,11 @@
+import { vi } from 'vitest';
 import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { RubricWeightSliderComponent } from '../../../practical-challenges/ui/rubric-weight-slider/rubric-weight-slider.component';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { GenericConfirmModal, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
-import { GradeRectificationChange } from '../../data-access/code-review.models';
+import { RectificationPublicationRequest } from '../../data-access/code-review.models';
 import {
   BreakdownComponent,
   BreakdownRow,
@@ -125,15 +126,16 @@ describe('ResultBreakdownComponent', () => {
     fixture.componentRef.setInput('experienceRows', [
       { rowId: 'dimension-CORRECTNESS', xpAwarded: 40 },
     ]);
+    fixture.componentRef.setInput('editableFeedbackIds', [breakdown.rows[0].id]);
     fixture.detectChanges();
     const view = component.views()[0];
-    component.editCriterion(view);
+    component.startEditingAll();
     component.changeContributionText(view, '10');
-    component.changePreview({ feedback: 'Preview only' });
+    component.changePreview(view.id, { feedback: 'Preview only' });
     expect(component.previewNumbers(view)).toEqual({ score: '20', xp: '16' });
     expect(component.breakdown().rows[0].contribution).toBe(25);
-    component.savePreview(view);
-    expect(component.editing()).toBeNull();
+    component.saveAllPreviews();
+    expect(component.isEditingSession()).toBe(false);
 
     // The saved row shows its edited figures, flagged as not published; the source stays as it was.
     const saved = component.views()[0];
@@ -146,8 +148,8 @@ describe('ResultBreakdownComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sin publicar');
 
     // Editing it again starts from the saved values and still estimates XP from the original row.
-    component.editCriterion(saved);
-    expect(component.editing()?.feedback).toBe('Preview only');
+    component.startEditingAll();
+    expect(component.editingRow(saved.id)?.feedback).toBe('Preview only');
     expect(component.previewNumbers(saved)).toEqual({ score: '20', xp: '16' });
     component.changeContributionText(saved, '51');
     expect(component.previewNumbers(view)).toBeNull();
@@ -156,15 +158,15 @@ describe('ResultBreakdownComponent', () => {
   it('shows the edited row below as the student will read it, updated on every change', () => {
     fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
     fixture.componentRef.setInput('teacherPreview', true);
+    fixture.componentRef.setInput('editableFeedbackIds', [breakdown.rows[0].id]);
     fixture.detectChanges();
     const view = component.views()[0];
-    component.toggle(view.id);
-    component.editCriterion(view);
-    component.changePreview({ feedback: 'Explicación nueva para el alumno' });
+    component.startEditingAll();
+    component.changePreview(view.id, { feedback: 'Explicación nueva para el alumno' });
     component.changeContributionText(view, '40');
     fixture.detectChanges();
 
-    const preview = component.studentPreview();
+    const preview = component.studentPreviewFor(view.id);
     expect(preview?.row.score).toBe(80);
     expect(preview?.row.belowMinimum).toBe(false);
     expect(preview?.contributionText).toBe('40');
@@ -181,9 +183,9 @@ describe('ResultBreakdownComponent', () => {
 
     // An invalid contribution keeps the current figures and still shows the edited text.
     component.changeContributionText(view, '999');
-    expect(component.studentPreview()?.row.contribution).toBe(25);
-    component.editing.set(null);
-    expect(component.studentPreview()).toBeNull();
+    expect(component.studentPreviewFor(view.id)?.row.contribution).toBe(25);
+    component.editingRows.set(new Map());
+    expect(component.studentPreviewFor(view.id)).toBeNull();
   });
 
   it('marks the achievement a criterion without its own minimum needs for the attempt to pass', () => {
@@ -199,8 +201,7 @@ describe('ResultBreakdownComponent', () => {
     fixture.componentRef.setInput('teacherPreview', true);
     fixture.detectChanges();
     const view = component.views()[0];
-    component.toggle(view.id);
-    component.editCriterion(view);
+    component.startEditingAll();
     fixture.detectChanges();
 
     expect(component.passingMark(view)?.value).toBe(87);
@@ -225,34 +226,35 @@ describe('ResultBreakdownComponent', () => {
   it('cancels right away without changes and asks before losing them', () => {
     fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
     fixture.componentRef.setInput('teacherPreview', true);
+    fixture.componentRef.setInput('editableFeedbackIds', [breakdown.rows[0].id]);
     fixture.detectChanges();
     const view = component.views()[0];
 
-    component.editCriterion(view);
-    component.cancelEditing();
+    component.startEditingAll();
+    component.cancelEditingSession();
     expect(component.cancelOpen()).toBe(false);
-    expect(component.editing()).toBeNull();
+    expect(component.isEditingSession()).toBe(false);
 
-    component.editCriterion(view);
-    component.changePreview({ feedback: 'Cambio sin guardar' });
-    component.cancelEditing();
+    component.startEditingAll();
+    component.changePreview(view.id, { feedback: 'Cambio sin guardar' });
+    component.cancelEditingSession();
     expect(component.cancelOpen()).toBe(true);
-    expect(component.editing()).not.toBeNull();
+    expect(component.isEditingSession()).toBe(true);
 
-    component.confirmCancel();
+    component.confirmCancelSession();
     expect(component.cancelOpen()).toBe(false);
-    expect(component.editing()).toBeNull();
+    expect(component.isEditingSession()).toBe(false);
     expect(component.savedPreviews().has(view.id)).toBe(false);
   });
 
   it('moves the achievement with the rubric bar and recalculates the contribution', () => {
     fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
     fixture.componentRef.setInput('teacherPreview', true);
+    fixture.componentRef.setInput('editableFeedbackIds', [breakdown.rows[0].id]);
     fixture.detectChanges();
     const view = component.views()[0];
     // The editor lives in the open row.
-    component.toggle(view.id);
-    component.editCriterion(view);
+    component.startEditingAll();
     fixture.detectChanges();
 
     const slider = fixture.debugElement.query(By.directive(RubricWeightSliderComponent));
@@ -265,17 +267,19 @@ describe('ResultBreakdownComponent', () => {
     expect(component.scoreDescription(view)).toContain('60');
 
     bar.valueChange.emit(83);
-    expect(component.editing()?.contributionText).toBe('41.5');
+    expect(component.editingRow(view.id)?.contributionText).toBe('41.5');
     expect(component.previewScore(view)).toBe(83);
     expect(component.previewNumbers(view)?.score).toBe('83');
     expect(component.previewBelowMinimum(view)).toBe(false);
 
     // The exact box takes a typed value, with a comma as decimal separator too; empty is invalid.
     component.changeScoreText(view, '72,5');
-    expect(component.editing()?.contributionText).toBe('36.25');
+    expect(component.editingRow(view.id)?.contributionText).toBe('36.25');
     component.changeScoreText(view, '');
     expect(component.scoreError(view)).not.toBe('');
-    expect(component.canSavePreview(view)).toBe(false);
+    component.saveAllPreviews();
+    expect(component.isEditingSession()).toBe(true);
+    expect(component.savedPreviews().has(view.id)).toBe(false);
   });
 
   it('names grading-plan rows without a label through the criterion dictionary', () => {
@@ -1050,11 +1054,11 @@ describe('ResultBreakdownComponent', () => {
       ],
     };
 
-    const emitted: GradeRectificationChange[] = [];
+    const emitted: RectificationPublicationRequest[] = [];
 
     beforeEach(() => {
       emitted.length = 0;
-      component.rectificationRequested.subscribe(req => emitted.push(req));
+      component.publicationRequested.subscribe(req => emitted.push(req));
       fixture.componentRef.setInput('breakdown', criteriaBreakdown);
       fixture.componentRef.setInput('teacherPreview', true);
       fixture.componentRef.setInput('expectedRevision', 4);
@@ -1063,8 +1067,7 @@ describe('ResultBreakdownComponent', () => {
 
     it('validates score boundaries (0 and 100 valid; negatives, >100, >2 decimals, NaN and empty invalid without clamping)', () => {
       const view = component.views()[0];
-      component.toggle(view.id);
-      component.editCriterion(view);
+      component.startEditingAll();
       fixture.detectChanges();
 
       const scoreInput = fixture.debugElement.query(By.css('.preview-exact'))
@@ -1075,30 +1078,26 @@ describe('ResultBreakdownComponent', () => {
         fixture.detectChanges();
         expect(component.scoreError(view)).toBe('');
         expect(scoreInput.error()).toBe('');
-        expect(component.canSavePreview(view)).toBe(true);
       }
 
       for (const invalid of ['-0.01', '100.001', '25.123', 'abc', '']) {
         scoreInput.value.set(invalid);
         fixture.detectChanges();
-        expect(component.editing()?.scoreText).toBe(invalid);
+        expect(component.editingRow(view.id)?.scoreText).toBe(invalid);
         expect(component.scoreError(view)).not.toBe('');
         expect(scoreInput.error()).not.toBe('');
-        expect(component.canSavePreview(view)).toBe(false);
-        component.savePreview(view);
+        component.saveAllPreviews();
+        expect(component.isEditingSession()).toBe(true);
         expect(component.savedPreviews().has(view.id)).toBe(false);
       }
     });
 
     it('preserves canonical score 83.33 with small weights (3 and 33.33) without round-trip drift', () => {
       const [c1, c2] = component.views();
-      component.editCriterion(c1);
+      component.startEditingAll();
       component.changeScoreText(c1, '83.33');
-      component.savePreview(c1);
-
-      component.editCriterion(c2);
       component.changeScoreText(c2, '83.33');
-      component.savePreview(c2);
+      component.saveAllPreviews();
 
       component.changeReason('Ajuste fino con pesos chicos');
       component.requestPublish();
@@ -1109,23 +1108,25 @@ describe('ResultBreakdownComponent', () => {
 
       expect(emitted).toEqual([
         {
-          reason: 'Ajuste fino con pesos chicos',
-          expectedRevision: 4,
-          criteria: [
-            { criterionId: 'c1', score: 83.33 },
-            { criterionId: 'c2', score: 83.33 },
-          ],
+          adjustment: {
+            reason: 'Ajuste fino con pesos chicos',
+            expectedRevision: 4,
+            criteria: [
+              { criterionId: 'c1', score: 83.33 },
+              { criterionId: 'c2', score: 83.33 },
+            ],
+          },
+          criterionFeedback: {},
         },
       ]);
     });
 
     it('computes and emits 2-decimal score when editing contribution, without feedback in payload', () => {
       const [, c2] = component.views();
-      component.toggle(c2.id);
-      component.editCriterion(c2);
-      component.changePreview({ feedback: 'Borrador local no incluido en nota' });
+      component.startEditingAll();
+      component.changePreview(c2.id, { feedback: 'Borrador local no incluido en nota' });
       component.changeContributionText(c2, '1'); // 1 / 3 * 100 = 33.33
-      component.savePreview(c2);
+      component.saveAllPreviews();
 
       component.changeReason('  Motivo con espacios  ');
       component.requestPublish();
@@ -1135,17 +1136,20 @@ describe('ResultBreakdownComponent', () => {
 
       expect(emitted).toEqual([
         {
-          reason: 'Motivo con espacios',
-          expectedRevision: 4,
-          criteria: [{ criterionId: 'c2', score: 33.33 }],
+          adjustment: {
+            reason: 'Motivo con espacios',
+            expectedRevision: 4,
+            criteria: [{ criterionId: 'c2', score: 33.33 }],
+          },
+          criterionFeedback: {},
         },
       ]);
-      expect('feedback' in emitted[0]).toBe(false);
+      expect('feedback' in (emitted[0].adjustment ?? {})).toBe(false);
     });
 
     it('blocks publish when reason is whitespace-only or an editor is still open', () => {
       const view = component.views()[0];
-      component.editCriterion(view);
+      component.startEditingAll();
       component.changeScoreText(view, '90');
       fixture.detectChanges();
 
@@ -1155,10 +1159,15 @@ describe('ResultBreakdownComponent', () => {
       expect(component.canPublish()).toBe(false);
       expect(host.textContent).toContain('Guardá o cancelá la edición abierta antes de publicar.');
 
-      component.savePreview(view);
+      component.saveAllPreviews();
       component.changeReason('   ');
       fixture.detectChanges();
-      expect(component.canPublish()).toBe(false);
+      expect(component.canPublish()).toBe(true);
+      // First click reveals the reason textarea; second click validates whitespace-only reason.
+      component.requestPublish();
+      expect(component.publishReasonOpen()).toBe(true);
+      expect(component.publishConfirmOpen()).toBe(false);
+
       component.requestPublish();
       expect(component.publishConfirmOpen()).toBe(false);
       expect(component.reasonError()).not.toBe('');
@@ -1167,9 +1176,9 @@ describe('ResultBreakdownComponent', () => {
     it('uses destructive modal with exact Spanish copy when any applicable criterion (even unedited) is below minimum, and non-destructive otherwise', () => {
       // Unedited c2 has score 50 >= minimum 50. Edit c1 to 55 < minimum 60 -> destructive.
       const [c1, c2] = component.views();
-      component.editCriterion(c1);
+      component.startEditingAll();
       component.changeScoreText(c1, '55');
-      component.savePreview(c1);
+      component.saveAllPreviews();
       component.changeReason('Bajando c1');
       component.requestPublish();
       fixture.detectChanges();
@@ -1188,9 +1197,9 @@ describe('ResultBreakdownComponent', () => {
           { ...criteriaBreakdown.rows[1], score: 40, belowMinimum: true },
         ],
       });
-      component.editCriterion(c1);
+      component.startEditingAll();
       component.changeScoreText(c1, '70');
-      component.savePreview(c1);
+      component.saveAllPreviews();
       component.requestPublish();
       fixture.detectChanges();
 
@@ -1209,9 +1218,9 @@ describe('ResultBreakdownComponent', () => {
           { ...criteriaBreakdown.rows[1], score: 60, minimum: 50, belowMinimum: false },
         ],
       });
-      component.editCriterion(c2);
+      component.startEditingAll();
       component.changeScoreText(c2, '60');
-      component.savePreview(c2);
+      component.saveAllPreviews();
       component.requestPublish();
       fixture.detectChanges();
 
@@ -1271,9 +1280,9 @@ describe('ResultBreakdownComponent', () => {
       expect(component.canEditRow(style.row)).toBe(true);
 
       // Drop CORRECTNESS to 49 (< 50): STYLE keeps score 100, contribution becomes 0, total becomes 39.2.
-      component.editCriterion(corr);
+      component.startEditingAll();
       component.changeScoreText(corr, '49');
-      component.savePreview(corr);
+      component.saveAllPreviews();
       fixture.detectChanges();
 
       expect(component.views()[1].row.score).toBe(100);
@@ -1282,19 +1291,18 @@ describe('ResultBreakdownComponent', () => {
       expect(component.totalText()).toBe('39,2');
 
       // Editing STYLE while capped shows the cap notice and preserves its score.
-      component.toggle(style.id);
-      component.editCriterion(component.views()[1]);
+      component.startEditingAll();
       fixture.detectChanges();
       expect(host.textContent).toContain('No va a sumar hasta que Correctitud llegue al umbral.');
       component.changeScoreText(component.views()[1], '85');
-      component.savePreview(component.views()[1]);
+      component.saveAllPreviews();
       expect(component.views()[1].row.score).toBe(85);
       expect(component.views()[1].row.contribution).toBe(0);
 
       // Raise CORRECTNESS to exactly 50 (equality restores): STYLE contribution restores using saved score 85 -> 17.
-      component.editCriterion(component.views()[0]);
+      component.startEditingAll();
       component.changeScoreText(component.views()[0], '50');
-      component.savePreview(component.views()[0]);
+      component.saveAllPreviews();
       fixture.detectChanges();
 
       expect(component.views()[0].row.belowMinimum).toBe(false);
@@ -1315,12 +1323,15 @@ describe('ResultBreakdownComponent', () => {
 
       expect(emitted).toEqual([
         {
-          reason: 'Ajuste dimensiones',
-          expectedRevision: 4,
-          dimensions: [
-            { dimension: 'CORRECTNESS', score: 50 },
-            { dimension: 'STYLE', score: 85 },
-          ],
+          adjustment: {
+            reason: 'Ajuste dimensiones',
+            expectedRevision: 4,
+            dimensions: [
+              { dimension: 'CORRECTNESS', score: 50 },
+              { dimension: 'STYLE', score: 85 },
+            ],
+          },
+          criterionFeedback: {},
         },
       ]);
     });
@@ -1341,9 +1352,9 @@ describe('ResultBreakdownComponent', () => {
 
     it('preserves local edits across breakdown/revision changes and clears only on rectificationReset', () => {
       const [c1] = component.views();
-      component.editCriterion(c1);
+      component.startEditingAll();
       component.changeScoreText(c1, '92');
-      component.savePreview(c1);
+      component.saveAllPreviews();
       component.changeReason('Motivo persistente');
 
       fixture.componentRef.setInput('breakdown', { ...criteriaBreakdown, total: 66 });
@@ -1357,16 +1368,19 @@ describe('ResultBreakdownComponent', () => {
       fixture.detectChanges();
 
       expect(component.savedPreviews().size).toBe(0);
-      expect(component.editing()).toBeNull();
+      expect(component.isEditingSession()).toBe(false);
       expect(component.rectificationReason()).toBe('');
       expect(component.publishConfirmOpen()).toBe(false);
     });
 
     it('disables publish/edit/modal and prevents duplicate emissions when rectificationBusy is true', () => {
       const [c1] = component.views();
-      component.editCriterion(c1);
+      component.startEditingAll();
       component.changeScoreText(c1, '92');
-      component.savePreview(c1);
+      component.saveAllPreviews();
+      fixture.detectChanges();
+      component.requestPublish(); // reveals reason textarea
+      fixture.detectChanges();
       component.changeReason('Motivo');
       fixture.componentRef.setInput('rectificationBusy', true);
       fixture.detectChanges();
@@ -1441,8 +1455,7 @@ describe('ResultBreakdownComponent', () => {
       fixture.detectChanges();
 
       const corr = component.views()[0];
-      component.toggle(corr.id);
-      component.editCriterion(corr);
+      component.startEditingAll();
       // Move CORRECTNESS to 49 WITHOUT saving: STYLE must show capped/0 and total 39,2 in DOM.
       component.changeScoreText(corr, '49');
       fixture.detectChanges();
@@ -1464,8 +1477,8 @@ describe('ResultBreakdownComponent', () => {
       expect(host.querySelector('tfoot')?.textContent).toContain('60');
 
       // Cancel without saving reverts to original 68 and STYLE 20.
-      component.cancelEditing();
-      component.confirmCancel();
+      component.cancelEditingSession();
+      component.confirmCancelSession();
       fixture.detectChanges();
 
       expect(component.views()[1].row.contribution).toBe(20);
@@ -1484,14 +1497,14 @@ describe('ResultBreakdownComponent', () => {
       fixture.detectChanges();
 
       const lowCorr = component.views()[0];
-      component.editCriterion(lowCorr);
+      component.startEditingAll();
       component.changeScoreText(lowCorr, '50');
       fixture.detectChanges();
       expect(component.views()[1].row.contribution).toBe(20);
       expect(component.totalText()).toBe('60');
 
-      component.cancelEditing();
-      component.confirmCancel();
+      component.cancelEditingSession();
+      component.confirmCancelSession();
       fixture.detectChanges();
       expect(component.views()[1].row.contribution).toBe(0);
       expect(component.views()[1].row.cappedByCorrectness).toBe(true);
@@ -1500,13 +1513,10 @@ describe('ResultBreakdownComponent', () => {
 
     it('revalidates saved edits against current snapshot, preserves them with warning if stale, and requires integer expectedRevision >= 1', () => {
       const [c1, c2] = component.views();
-      component.editCriterion(c1);
+      component.startEditingAll();
       component.changeScoreText(c1, '90');
-      component.savePreview(c1);
-
-      component.editCriterion(c2);
       component.changeScoreText(c2, '75');
-      component.savePreview(c2);
+      component.saveAllPreviews();
       component.changeReason('Ajuste válido');
       fixture.detectChanges();
       expect(component.canPublish()).toBe(true);
@@ -1574,9 +1584,9 @@ describe('ResultBreakdownComponent', () => {
       expect(custom.id).toBe('CUSTOM_CRITERIA');
       expect(component.canEditRow(custom.row)).toBe(true);
 
-      component.editCriterion(custom);
+      component.startEditingAll();
       component.changeScoreText(custom, '80');
-      component.savePreview(custom);
+      component.saveAllPreviews();
       component.changeReason('Ajuste de criterios custom');
       component.requestPublish();
       fixture.detectChanges();
@@ -1586,9 +1596,12 @@ describe('ResultBreakdownComponent', () => {
 
       expect(emitted).toEqual([
         {
-          reason: 'Ajuste de criterios custom',
-          expectedRevision: 4,
-          dimensions: [{ dimension: 'CUSTOM_CRITERIA', score: 80 }],
+          adjustment: {
+            reason: 'Ajuste de criterios custom',
+            expectedRevision: 4,
+            dimensions: [{ dimension: 'CUSTOM_CRITERIA', score: 80 }],
+          },
+          criterionFeedback: {},
         },
       ]);
     });
@@ -1610,9 +1623,9 @@ describe('ResultBreakdownComponent', () => {
       fixture.detectChanges();
 
       const [c1] = component.views();
-      component.editCriterion(c1);
+      component.startEditingAll();
       component.changeScoreText(c1, '85');
-      component.savePreview(c1);
+      component.saveAllPreviews();
       component.changeReason('Suba c1');
       component.requestPublish();
       fixture.detectChanges();
@@ -1621,6 +1634,351 @@ describe('ResultBreakdownComponent', () => {
       const publishModal = modals[modals.length - 1].componentInstance as GenericConfirmModal;
       expect(component.anyCriterionBelowMinimum()).toBe(false);
       expect(publishModal.destructive()).toBe(false);
+    });
+
+    it('tracks feedbackChanged separately from scoreChanged and avoids false scoreChanged when returning to original score', () => {
+      fixture.componentRef.setInput('editableFeedbackIds', ['c1']);
+      fixture.detectChanges();
+
+      const [c1] = component.views();
+      component.startEditingAll();
+      component.changeScore(c1, 90);
+      component.changeScore(c1, 80); // back to original 80
+      component.changePreview(c1.id, { feedback: 'Explicación aclarada' });
+      component.saveAllPreviews();
+      fixture.detectChanges();
+
+      const saved = component.savedPreviews().get('c1');
+      expect(saved?.scoreChanged).toBe(false);
+      expect(saved?.feedbackChanged).toBe(true);
+      expect(component.hasSavedScoreEdits()).toBe(false);
+      expect(component.hasSavedFeedbackEdits()).toBe(true);
+    });
+
+    it('publishes text-only without adjustment, reason, or destructive modal', () => {
+      fixture.componentRef.setInput('editableFeedbackIds', ['c1']);
+      fixture.detectChanges();
+
+      const [c1] = component.views();
+      component.startEditingAll();
+      component.changePreview(c1.id, { feedback: 'Nueva explicación sin nota' });
+      component.saveAllPreviews();
+      fixture.detectChanges();
+
+      expect(component.canPublish()).toBe(true);
+      component.requestPublish();
+      fixture.detectChanges();
+
+      const modals = fixture.debugElement.queryAll(By.directive(GenericConfirmModal));
+      const publishModal = modals[modals.length - 1].componentInstance as GenericConfirmModal;
+      expect(publishModal.destructive()).toBe(false);
+      expect(publishModal.title()).toContain('Publicar explicaciones');
+      publishModal.confirmed.emit();
+
+      expect(emitted).toEqual([
+        {
+          adjustment: null,
+          criterionFeedback: { c1: 'Nueva explicación sin nota' },
+        },
+      ]);
+    });
+
+    it('preserves pending feedbackChanged when reopening row via views() and saving a score-only edit (Fix 1)', () => {
+      fixture.componentRef.setInput('editableFeedbackIds', ['c1']);
+      fixture.detectChanges();
+
+      const [c1] = component.views();
+      component.startEditingAll();
+      component.changePreview(c1.id, { feedback: 'Explicación pendiente' });
+      component.saveAllPreviews();
+      fixture.detectChanges();
+
+      // Reopen via updated views() (whose row.feedback now shows the saved preview) and edit only score
+      const [reopened] = component.views();
+      expect(reopened.row.feedback).toBe('Explicación pendiente');
+      component.startEditingAll();
+      component.changeScoreText(reopened, '92');
+      component.saveAllPreviews();
+      fixture.detectChanges();
+
+      const saved = component.savedPreviews().get('c1');
+      expect(saved?.scoreChanged).toBe(true);
+      expect(saved?.score).toBe(92);
+      expect(saved?.feedbackChanged).toBe(true);
+      expect(saved?.feedback).toBe('Explicación pendiente');
+    });
+
+    it('applies acknowledgedScores and acknowledgedFeedback by snapshot without wiping newer local edits (Fix 2)', () => {
+      fixture.componentRef.setInput('editableFeedbackIds', ['c1']);
+      fixture.detectChanges();
+
+      const [c1] = component.views();
+      component.startEditingAll();
+      component.changeScoreText(c1, '92');
+      component.changePreview(c1.id, { feedback: 'Texto viejo' });
+      component.saveAllPreviews();
+      component.changeReason('Motivo viejo');
+      fixture.detectChanges();
+
+      // Teacher edits a newer text before old feedback ack arrives
+      component.startEditingAll();
+      component.changePreview(c1.id, { feedback: 'Texto NUEVO' });
+      component.saveAllPreviews();
+      fixture.detectChanges();
+
+      // Old feedback ack arrives for 'Texto viejo' -> must NOT wipe 'Texto NUEVO'
+      fixture.componentRef.setInput('acknowledgedFeedback', {
+        seq: 1,
+        feedback: { c1: 'Texto viejo' },
+      });
+      fixture.detectChanges();
+      expect(component.savedPreviews().get('c1')?.feedbackChanged).toBe(true);
+      expect(component.savedPreviews().get('c1')?.feedback).toBe('Texto NUEVO');
+
+      // Matching score ack clears score & reason while keeping 'Texto NUEVO'
+      fixture.componentRef.setInput('acknowledgedScores', {
+        seq: 2,
+        reason: 'Motivo viejo',
+        scores: { c1: 92 },
+      });
+      fixture.detectChanges();
+      expect(component.savedPreviews().get('c1')?.scoreChanged).toBe(false);
+      expect(component.rectificationReason()).toBe('');
+      expect(component.savedPreviews().get('c1')?.feedbackChanged).toBe(true);
+      expect(component.savedPreviews().get('c1')?.feedback).toBe('Texto NUEVO');
+
+      // Matching feedback ack clears 'Texto NUEVO'
+      fixture.componentRef.setInput('acknowledgedFeedback', {
+        seq: 3,
+        feedback: { c1: 'Texto NUEVO' },
+      });
+      fixture.detectChanges();
+      expect(component.savedPreviews().size).toBe(0);
+    });
+
+    it('shows muted note and no textarea when editableFeedbackIds is omitted (default []), and allows text-only publish under 503 with saved scores (Fix 4 & 5)', () => {
+      // Default editableFeedbackIds is [] -> no textarea
+      const [c1] = component.views();
+      component.startEditingAll();
+      fixture.detectChanges();
+      expect(host.querySelector('.preview-note-muted')?.textContent).toContain(
+        'La explicación de esta fila no se puede editar desde acá.',
+      );
+      component.cancelEditingSession();
+
+      // Save both score and text, then 503 criteriaEditingDisabled arrives
+      fixture.componentRef.setInput('editableFeedbackIds', ['c1']);
+      fixture.detectChanges();
+      component.startEditingAll();
+      component.changeScoreText(component.views()[0], '94');
+      component.changePreview(c1.id, { feedback: 'Texto con 503 en scores' });
+      component.saveAllPreviews();
+      fixture.componentRef.setInput('criteriaEditingDisabled', true);
+      fixture.detectChanges();
+
+      expect(component.canPublish()).toBe(true);
+      component.requestPublish();
+      fixture.detectChanges();
+      const modals = fixture.debugElement.queryAll(By.directive(GenericConfirmModal));
+      (modals[modals.length - 1].componentInstance as GenericConfirmModal).confirmed.emit();
+
+      // Publishes ONLY text; saved score stays preserved locally
+      expect(emitted).toEqual([
+        {
+          adjustment: null,
+          criterionFeedback: { c1: 'Texto con 503 en scores' },
+        },
+      ]);
+      expect(component.savedPreviews().get('c1')?.scoreChanged).toBe(true);
+      expect(component.savedPreviews().get('c1')?.score).toBe(94);
+    });
+
+    it('keeps invalidSavedEdits warning visible even when ALL saved score edits are invalid (Fix 4)', () => {
+      const [c1] = component.views();
+      component.startEditingAll();
+      component.changeScoreText(c1, '90');
+      component.saveAllPreviews();
+      fixture.detectChanges();
+
+      // Snapshot changes so c1 has weight 0 (invalid)
+      fixture.componentRef.setInput('breakdown', {
+        ...criteriaBreakdown,
+        rows: [{ ...criteriaBreakdown.rows[0], weight: 0 }, criteriaBreakdown.rows[1]],
+      });
+      fixture.detectChanges();
+
+      expect(component.hasSavedScoreEdits()).toBe(false);
+      expect(component.hasAnySavedScoreEdits()).toBe(true);
+      expect(component.invalidSavedEdits().length).toBe(1);
+      expect(host.textContent).toContain('ya no se pueden aplicar en la revisión vigente');
+    });
+
+    it('blocks all score controls and handlers during feedbackBusy (Fix 7)', () => {
+      const [c1] = component.views();
+      component.startEditingAll();
+      fixture.componentRef.setInput('feedbackBusy', true);
+      fixture.detectChanges();
+
+      component.changeScore(c1, 95);
+      component.changeScoreText(c1, '95');
+      component.changeContributionText(c1, '30');
+      component.changeReason('Bloqueado');
+      expect(component.editingRow(c1.id)?.scoreText).toBe('80');
+      expect(component.rectificationReason()).toBe('');
+
+      const scoreInput = fixture.debugElement.query(By.css('.preview-exact'))
+        .componentInstance as GenericInput;
+      expect(scoreInput.disabled()).toBe(true);
+    });
+
+    it('opens all editable rows together, saves only modified rows as Sin publicar, and validates atomically with focus on first invalid', () => {
+      fixture.componentRef.setInput('editableFeedbackIds', ['c1']);
+      fixture.detectChanges();
+
+      component.startEditingAll();
+      fixture.detectChanges();
+
+      // Both c1 and c2 editors are open simultaneously, with no per-row Editar buttons
+      expect(component.isEditingSession()).toBe(true);
+      expect(component.isOpen('c1')).toBe(true);
+      expect(component.isOpen('c2')).toBe(true);
+      expect(host.querySelectorAll('.criterion-preview').length).toBe(2);
+
+      // Edit c1 validly and c2 invalidly -> atomic validation blocks saving c1 and focuses c2 input
+      const [c1, c2] = component.views();
+      component.changeScoreText(c1, '91');
+      component.changeScoreText(c2, '105');
+      fixture.detectChanges();
+
+      const invalidHost = host.querySelector<HTMLElement>('[data-invalid-score-id="c2"]');
+      expect(invalidHost).not.toBeNull();
+      const focusTarget = invalidHost!.querySelector<HTMLElement>('input') ?? invalidHost!;
+      expect(focusTarget).not.toBeNull();
+      const focusSpy = vi.spyOn(focusTarget, 'focus');
+
+      component.saveAllPreviews();
+      expect(component.isEditingSession()).toBe(true);
+      expect(component.savedPreviews().size).toBe(0);
+      expect(focusSpy).toHaveBeenCalled();
+
+      // Fix c2 back to original 50 -> only c1 gets Sin publicar badge; c2 stays without badge
+      component.changeScoreText(c2, '50');
+      component.saveAllPreviews();
+      fixture.detectChanges();
+
+      expect(component.isEditingSession()).toBe(false);
+      expect(component.savedPreviews().size).toBe(1);
+      expect(component.savedPreviews().has('c1')).toBe(true);
+      expect(component.savedPreviews().has('c2')).toBe(false);
+      const badges = host.querySelectorAll('generic-badge');
+      const unpublishedBadges = Array.from(badges).filter(b =>
+        b.textContent?.includes('Sin publicar'),
+      );
+      expect(unpublishedBadges.length).toBe(1);
+    });
+
+    it('global Cancel opens one destructive modal, keeps session on dismiss, and reverts session edits while preserving prior savedPreviews on confirm', () => {
+      fixture.componentRef.setInput('editableFeedbackIds', ['c1']);
+      fixture.detectChanges();
+
+      // Save an edit to c1 first
+      const [c1, c2] = component.views();
+      component.startEditingAll();
+      component.changeScoreText(c1, '88');
+      component.saveAllPreviews();
+      fixture.detectChanges();
+      expect(component.savedPreviews().get('c1')?.score).toBe(88);
+
+      // Reopen global session, modify c2, then click global Cancel
+      component.startEditingAll();
+      component.changeScoreText(c2, '70');
+      fixture.detectChanges();
+
+      component.cancelEditingSession();
+      fixture.detectChanges();
+
+      // Exactly one destructive cancel modal
+      const cancelModal = fixture.debugElement.queryAll(By.directive(GenericConfirmModal))[0]
+        .componentInstance as GenericConfirmModal;
+      expect(cancelModal.open()).toBe(true);
+      expect(cancelModal.destructive()).toBe(true);
+
+      // Dismissing keeps session open
+      cancelModal.cancelled.emit();
+      fixture.detectChanges();
+      expect(component.isEditingSession()).toBe(true);
+      expect(component.editingRow('c2')?.scoreText).toBe('70');
+
+      // Confirming drops c2 session edit and preserves c1 prior savedPreview
+      component.cancelEditingSession();
+      fixture.detectChanges();
+      cancelModal.confirmed.emit();
+      fixture.detectChanges();
+
+      expect(component.isEditingSession()).toBe(false);
+      expect(component.savedPreviews().get('c1')?.score).toBe(88);
+      expect(component.savedPreviews().has('c2')).toBe(false);
+    });
+
+    it('projects clean channel from live breakdown row rather than stale savedPreviews when only the other channel is dirty', () => {
+      fixture.componentRef.setInput('editableFeedbackIds', ['c1']);
+      fixture.detectChanges();
+
+      const [c1] = component.views();
+      component.startEditingAll();
+      component.changeScoreText(c1, '92');
+      component.changePreview(c1.id, { feedback: 'Texto viejo pendiente' });
+      component.saveAllPreviews();
+      fixture.detectChanges();
+
+      // Text channel acks and breakdown updates published feedback on the server
+      fixture.componentRef.setInput('acknowledgedFeedback', {
+        seq: 1,
+        feedback: { c1: 'Texto viejo pendiente' },
+      });
+      fixture.componentRef.setInput('breakdown', {
+        ...criteriaBreakdown,
+        rows: [
+          { ...criteriaBreakdown.rows[0], feedback: 'Texto publicado nuevo' },
+          criteriaBreakdown.rows[1],
+        ],
+      });
+      fixture.detectChanges();
+
+      // Saved entry only has scoreChanged=true; feedback must come from live row, not stale saved.feedback
+      expect(component.savedPreviews().get('c1')?.feedbackChanged).toBe(false);
+      expect(component.views()[0].row.feedback).toBe('Texto publicado nuevo');
+
+      component.startEditingAll();
+      expect(component.editingRow('c1')?.feedback).toBe('Texto publicado nuevo');
+      expect(component.editingRow('c1')?.scoreText).toBe('92');
+      component.cancelEditingSession();
+    });
+
+    it('preserves rectificationReason when scoreAck matches reason but newer score edits still remain', () => {
+      const [c1] = component.views();
+      component.startEditingAll();
+      component.changeScoreText(c1, '90');
+      component.saveAllPreviews();
+      component.changeReason('Motivo compartido');
+      fixture.detectChanges();
+
+      // Teacher updates score to 95 locally before ack for 90 arrives
+      component.startEditingAll();
+      component.changeScoreText(component.views()[0], '95');
+      component.saveAllPreviews();
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('acknowledgedScores', {
+        seq: 1,
+        reason: 'Motivo compartido',
+        scores: { c1: 90 },
+      });
+      fixture.detectChanges();
+
+      expect(component.savedPreviews().get('c1')?.score).toBe(95);
+      expect(component.savedPreviews().get('c1')?.scoreChanged).toBe(true);
+      expect(component.rectificationReason()).toBe('Motivo compartido');
     });
   });
 });

@@ -4,11 +4,13 @@ import {
   ElementRef,
   afterRenderEffect,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  untracked,
   viewChild,
   viewChildren,
 } from '@angular/core';
@@ -38,9 +40,12 @@ import {
 } from '../../data-access/attempt-feedback.rules';
 import { FeedbackSeverity } from '../../data-access/attempt-feedback.models';
 import {
+  FeedbackAckSnapshot,
   GradeCriterionScore,
   GradeDimensionScore,
   GradeRectificationChange,
+  RectificationPublicationRequest,
+  ScoreAckSnapshot,
 } from '../../data-access/code-review.models';
 import { breakdownRowName, rowNamers } from '../../data-access/breakdown-row-name';
 import { feedbackLanguageNote, nonBlank } from '../../data-access/feedback-language';
@@ -101,6 +106,7 @@ interface SavedRowEdit {
   readonly score: number;
   readonly scoreChanged: boolean;
   readonly feedback: string;
+  readonly feedbackChanged: boolean;
 }
 
 /** Prefix of every text of the breakdown. */
@@ -231,45 +237,173 @@ export class ResultBreakdownComponent {
   private readonly i18n = inject(I18nPort);
   private readonly namers = rowNamers(this.i18n);
   private readonly regional = inject(RegionalFormatService);
+  private readonly hostElement = inject(ElementRef) as ElementRef<HTMLElement>;
 
   readonly breakdown = input.required<ResultBreakdown>();
   readonly teacherPreview = input(false);
   readonly expectedRevision = input<number | null>(null);
   readonly rectificationBusy = input(false);
+  readonly feedbackBusy = input(false);
   readonly criteriaEditingDisabled = input(false);
+  readonly editableFeedbackIds = input<readonly string[]>([]);
   readonly rectificationReset = input(0);
-  readonly rectificationRequested = output<GradeRectificationChange>();
+  readonly startEditingRequest = input(0);
+  readonly acknowledgedScores = input<ScoreAckSnapshot | null>(null);
+  readonly acknowledgedFeedback = input<FeedbackAckSnapshot | null>(null);
+  readonly publicationRequested = output<RectificationPublicationRequest>();
+  readonly editingSessionChange = output<boolean>();
 
-  /** Local row editor state; cleared only on explicit `rectificationReset` from the parent. */
-  readonly editing = linkedSignal<EditingState | null>(() => {
-    this.rectificationReset();
-    return null;
+  readonly anyEditorBusy = computed(() => this.rectificationBusy() || this.feedbackBusy());
+
+  /** Working copies for the global editing session, keyed by row id. */
+  readonly editingRows = linkedSignal<number, ReadonlyMap<string, EditingState>>({
+    source: () => this.rectificationReset(),
+    computation: () => new Map<string, EditingState>(),
   });
-  /** Saved row edits awaiting publication; preserved across `breakdown` / revision updates. */
-  readonly savedPreviews = linkedSignal(() => {
-    this.rectificationReset();
-    return new Map<string, SavedRowEdit>();
+  readonly isEditingSession = computed(() => this.editingRows().size > 0);
+
+  private lastStartEditingRequest = 0;
+
+  constructor() {
+    effect(() => {
+      const open = this.isEditingSession();
+      this.editingSessionChange.emit(open);
+    });
+    effect(() => {
+      const request = this.startEditingRequest();
+      if (request > 0 && request !== this.lastStartEditingRequest) {
+        this.lastStartEditingRequest = request;
+        untracked(() => this.startEditingAll());
+      }
+    });
+  }
+  /** Saved row edits awaiting publication; selective acknowledgement preserves newer local edits. */
+  readonly savedPreviews = linkedSignal<
+    {
+      readonly full: number;
+      readonly scoreAck: ScoreAckSnapshot | null;
+      readonly feedbackAck: FeedbackAckSnapshot | null;
+    },
+    Map<string, SavedRowEdit>
+  >({
+    source: () => ({
+      full: this.rectificationReset(),
+      scoreAck: this.acknowledgedScores(),
+      feedbackAck: this.acknowledgedFeedback(),
+    }),
+    computation: (source, previous) => {
+      if (source.full !== previous?.source.full) {
+        return new Map<string, SavedRowEdit>();
+      }
+      const next = new Map(previous.value);
+      const rows = this.breakdown().rows;
+
+      if (source.scoreAck && source.scoreAck.seq !== previous?.source.scoreAck?.seq) {
+        for (const [id, entry] of next.entries()) {
+          if (!entry.scoreChanged) continue;
+          if (source.scoreAck.scores[id] !== entry.score) continue;
+          const row = rows.find(item => item.id === id);
+          const originalScore = row ? this.originalRow(row).score : null;
+          if (!entry.feedbackChanged) {
+            next.delete(id);
+          } else {
+            next.set(id, {
+              ...entry,
+              score: originalScore ?? 0,
+              scoreChanged: false,
+            });
+          }
+        }
+      }
+
+      if (source.feedbackAck && source.feedbackAck.seq !== previous?.source.feedbackAck?.seq) {
+        for (const [id, entry] of next.entries()) {
+          if (!entry.feedbackChanged) continue;
+          if (source.feedbackAck.feedback[id] !== entry.feedback) continue;
+          const row = rows.find(item => item.id === id);
+          const originalFeedback = row ? (this.originalRow(row).feedback ?? '') : '';
+          if (!entry.scoreChanged) {
+            next.delete(id);
+          } else {
+            next.set(id, {
+              ...entry,
+              feedback: originalFeedback,
+              feedbackChanged: false,
+            });
+          }
+        }
+      }
+
+      return next;
+    },
   });
-  /** Mandatory audit reason for the grade rectification. */
-  readonly rectificationReason = linkedSignal(() => {
-    this.rectificationReset();
-    return '';
+  /** Mandatory audit reason for the grade rectification; cleared only when matching acked reason. */
+  readonly rectificationReason = linkedSignal<
+    { readonly full: number; readonly scoreAck: ScoreAckSnapshot | null },
+    string
+  >({
+    source: () => ({ full: this.rectificationReset(), scoreAck: this.acknowledgedScores() }),
+    computation: (source, previous) => {
+      if (source.full !== previous?.source.full) return '';
+      if (
+        source.scoreAck &&
+        source.scoreAck.seq !== previous?.source.scoreAck?.seq &&
+        previous.value.trim() === source.scoreAck.reason.trim()
+      ) {
+        const hasRemainingScoreEdits = untracked(() =>
+          [...this.savedPreviews().values()].some(entry => entry.scoreChanged),
+        );
+        if (!hasRemainingScoreEdits) return '';
+      }
+      return previous?.value ?? '';
+    },
   });
-  readonly reasonTouched = linkedSignal(() => {
-    this.rectificationReset();
-    return false;
+  readonly reasonTouched = linkedSignal<
+    { readonly full: number; readonly scoreAck: ScoreAckSnapshot | null },
+    boolean
+  >({
+    source: () => ({ full: this.rectificationReset(), scoreAck: this.acknowledgedScores() }),
+    computation: (source, previous) => {
+      if (source.full !== previous?.source.full) return false;
+      if (
+        source.scoreAck &&
+        source.scoreAck.seq !== previous?.source.scoreAck?.seq &&
+        this.rectificationReason().trim() === ''
+      ) {
+        return false;
+      }
+      return previous?.value ?? false;
+    },
   });
   /** Confirmation modal for publishing the saved rectifications. */
   readonly publishConfirmOpen = linkedSignal(() => {
     this.rectificationReset();
     return false;
   });
+  /** Whether the inline reason textarea is revealed for the current publish step. */
+  readonly publishReasonOpen = linkedSignal<
+    { readonly full: number; readonly scoreAck: ScoreAckSnapshot | null },
+    boolean
+  >({
+    source: () => ({ full: this.rectificationReset(), scoreAck: this.acknowledgedScores() }),
+    computation: (source, previous) => {
+      if (source.full !== previous?.source.full) return false;
+      if (
+        source.scoreAck &&
+        source.scoreAck.seq !== previous?.source.scoreAck?.seq &&
+        this.rectificationReason().trim() === ''
+      ) {
+        return false;
+      }
+      return previous?.value ?? false;
+    },
+  });
 
   /**
-   * Only applicable rows with positive effective weight and an available score can be edited
-   * (both criteria and dimensions, including deterministic rows).
+   * Whether the row's numeric score can be edited (applicable criteria/dimensions with positive
+   * weight and an available score, unless capability is disabled).
    */
-  canEditRow(row: BreakdownRow): boolean {
+  canEditScore(row: BreakdownRow): boolean {
     return (
       this.teacherPreview() &&
       !this.criteriaEditingDisabled() &&
@@ -279,6 +413,21 @@ export class ResultBreakdownComponent {
       row.weight > 0 &&
       row.score !== null
     );
+  }
+
+  /**
+   * Whether the row's textual explanation can be edited and published via `grading-feedback`.
+   * Dimensions and criteria without a published `gradingFeedback` entry cannot be edited here.
+   */
+  canEditFeedback(row: BreakdownRow): boolean {
+    if (!this.teacherPreview() || this.variant() !== 'result') return false;
+    if (this.breakdown().kind !== 'criteria') return false;
+    return this.editableFeedbackIds().includes(row.id);
+  }
+
+  /** Whether the row can open the inline editor for score, explanation, or both. */
+  canEditRow(row: BreakdownRow): boolean {
+    return this.canEditScore(row) || this.canEditFeedback(row);
   }
 
   /**
@@ -297,10 +446,11 @@ export class ResultBreakdownComponent {
     if (correctness?.minimum === undefined || correctness.minimum === null) {
       return { threshold: null, score: null, below: false };
     }
-    let score = this.savedPreviews().get('CORRECTNESS')?.score ?? correctness.score;
+    const savedCorrectness = this.savedPreviews().get('CORRECTNESS');
+    let score = savedCorrectness?.scoreChanged ? savedCorrectness.score : correctness.score;
     if (includeLiveEditing) {
-      const editing = this.editing();
-      if (editing?.id === 'CORRECTNESS') {
+      const editing = this.editingRows().get('CORRECTNESS');
+      if (editing) {
         const parsed = validateBoundedDecimal(editing.scoreText, 0, 100, 2);
         if (parsed.valid) score = parsed.value;
       }
@@ -318,113 +468,226 @@ export class ResultBreakdownComponent {
     return this.effectiveCorrectnessState(includeLiveEditing).below;
   }
 
-  editCriterion(item: RowView): void {
-    if (!this.canEditRow(item.row) || this.rectificationBusy()) return;
-    const saved = this.savedPreviews().get(item.id);
-    const original = this.originalRow(item.row);
-    const score = saved?.score ?? original.score ?? 0;
-    const weight = original.weight ?? 0;
-    const capped = this.isRowCapped(original);
-    const contribution = capped ? 0 : roundTwo((score * weight) / 100);
-    const start: EditingState = {
-      id: item.id,
-      scoreText: String(score),
-      contributionText: String(contribution),
-      feedback: saved?.feedback ?? item.row.feedback ?? '',
-      scoreDirty: saved?.scoreChanged ?? false,
-    };
-    this.editing.set(start);
-    this.editingStart.set(start);
+  editingRow(id: string): EditingState | undefined {
+    return this.editingRows().get(id);
   }
 
-  /** The values the editor opened with, to tell whether cancelling would lose anything. */
-  private readonly editingStart = linkedSignal<EditingState | null>(() => {
-    this.rectificationReset();
-    return null;
+  isEditingRow(id: string): boolean {
+    return this.editingRows().has(id);
+  }
+
+  /** Opens a single global editing session across all editable rows without HTTP calls. */
+  startEditingAll(): void {
+    if (this.anyEditorBusy() || this.isEditingSession()) return;
+    const map = new Map<string, EditingState>();
+    const savedMap = this.savedPreviews();
+    for (const row of this.visibleRows()) {
+      if (!this.canEditRow(row)) continue;
+      const saved = savedMap.get(row.id);
+      const original = this.originalRow(row);
+      const score = saved?.scoreChanged ? saved.score : (original.score ?? 0);
+      const weight = original.weight ?? 0;
+      const capped = this.isRowCapped(original);
+      const contribution = capped ? 0 : roundTwo((score * weight) / 100);
+      map.set(row.id, {
+        id: row.id,
+        scoreText: String(score),
+        contributionText: String(contribution),
+        feedback: saved?.feedbackChanged ? saved.feedback : (original.feedback ?? ''),
+        scoreDirty: saved?.scoreChanged ?? false,
+      });
+    }
+    if (map.size === 0) return;
+    this.publishReasonOpen.set(false);
+    this.editingRows.set(map);
+    this.editingSessionStart.set(map);
+  }
+
+  /** The values each row opened with in the current session, to detect unsaved session changes. */
+  private readonly editingSessionStart = linkedSignal<number, ReadonlyMap<string, EditingState>>({
+    source: () => this.rectificationReset(),
+    computation: () => new Map<string, EditingState>(),
   });
-  /** The confirmation that the unsaved changes of the criterion will be lost. */
+  /** Confirmation modal that unsaved changes of the global editing session will be lost. */
   readonly cancelOpen = linkedSignal(() => {
     this.rectificationReset();
     return false;
   });
 
-  /** Cancels the edit: right away when nothing changed, after a confirmation otherwise. */
-  cancelEditing(): void {
-    if (this.rectificationBusy()) return;
-    const editing = this.editing();
-    const start = this.editingStart();
-    const changed =
-      !!editing &&
-      (editing.scoreText !== start?.scoreText ||
-        editing.contributionText !== start?.contributionText ||
-        editing.feedback !== start?.feedback);
+  /** Cancels the global editing session: immediately if unchanged, after confirmation otherwise. */
+  cancelEditingSession(): void {
+    if (this.anyEditorBusy() || !this.isEditingSession()) return;
+    const current = this.editingRows();
+    const start = this.editingSessionStart();
+    let changed = false;
+    for (const [id, entry] of current.entries()) {
+      const initial = start.get(id);
+      if (
+        entry.scoreText !== initial?.scoreText ||
+        entry.contributionText !== initial.contributionText ||
+        entry.feedback !== initial.feedback
+      ) {
+        changed = true;
+        break;
+      }
+    }
     if (changed) {
       this.cancelOpen.set(true);
       return;
     }
-    this.closeEditor();
+    this.closeEditingSession();
   }
 
-  /** The teacher confirmed: the changes are dropped and the row shows its saved values again. */
-  confirmCancel(): void {
+  /** The teacher confirmed: session working copies are dropped and saved previews remain intact. */
+  confirmCancelSession(): void {
     this.cancelOpen.set(false);
-    this.closeEditor();
+    this.closeEditingSession();
   }
 
-  private closeEditor(): void {
-    this.editing.set(null);
-    this.editingStart.set(null);
+  private closeEditingSession(): void {
+    this.editingRows.set(new Map());
+    this.editingSessionStart.set(new Map());
   }
 
-  savePreview(item: RowView): void {
-    if (this.rectificationBusy()) return;
-    const editing = this.editing();
-    if (editing?.id !== item.id) return;
-    const validated = this.validatedScore(item);
-    if (!validated.valid || this.contributionError(item) !== '') return;
-    const original = this.originalRow(item.row);
-    const scoreChanged = editing.scoreDirty || validated.value !== original.score;
-    this.savedPreviews.update(previous =>
-      new Map(previous).set(item.id, {
-        score: validated.value,
-        scoreChanged,
-        feedback: editing.feedback,
-      }),
-    );
-    this.closeEditor();
+  /**
+   * Validates all open rows atomically before saving any change.
+   * On validation failure, keeps the session open and focuses the first invalid control.
+   */
+  saveAllPreviews(): void {
+    if (this.anyEditorBusy() || !this.isEditingSession()) return;
+    const current = this.editingRows();
+    const orderedItems = this.sortedViews().filter(item => current.has(item.id));
+    let firstInvalid: { kind: 'score' | 'contribution'; id: string } | null = null;
+
+    for (const item of orderedItems) {
+      if (!this.canEditScore(item.row)) continue;
+      if (!this.validatedScore(item).valid) {
+        firstInvalid = { kind: 'score', id: item.id };
+        break;
+      }
+      if (this.contributionError(item) !== '') {
+        firstInvalid = { kind: 'contribution', id: item.id };
+        break;
+      }
+    }
+
+    if (firstInvalid) {
+      const attrSelector =
+        firstInvalid.kind === 'score'
+          ? `[data-invalid-score-id="${firstInvalid.id}"]`
+          : `[data-invalid-contribution-id="${firstInvalid.id}"]`;
+      const host = this.hostElement.nativeElement.querySelector<HTMLElement>(attrSelector);
+      const focusTarget = host?.querySelector<HTMLElement>('input') ?? host;
+      focusTarget?.focus?.();
+      return;
+    }
+
+    this.savedPreviews.update(previous => {
+      const next = new Map(previous);
+      for (const item of orderedItems) {
+        const edit = current.get(item.id);
+        if (!edit) continue;
+        const original = this.originalRow(item.row);
+        const prevSaved = previous.get(item.id);
+        const scoreEditable = this.canEditScore(item.row);
+        let nextScore = prevSaved?.scoreChanged ? prevSaved.score : (original.score ?? 0);
+        let scoreChanged = prevSaved?.scoreChanged ?? false;
+        if (scoreEditable) {
+          const validated = this.validatedScore(item);
+          if (validated.valid) {
+            nextScore = validated.value;
+            scoreChanged = validated.value !== original.score;
+          }
+        }
+        const feedbackEditable = this.canEditFeedback(item.row);
+        const originalFeedback = original.feedback ?? '';
+        const nextFeedback = feedbackEditable
+          ? edit.feedback
+          : prevSaved?.feedbackChanged
+            ? prevSaved.feedback
+            : originalFeedback;
+        const feedbackChanged = feedbackEditable
+          ? nextFeedback !== originalFeedback
+          : (prevSaved?.feedbackChanged ?? false);
+
+        if (!scoreChanged && !feedbackChanged) {
+          next.delete(item.id);
+        } else {
+          next.set(item.id, {
+            score: nextScore,
+            scoreChanged,
+            feedback: nextFeedback,
+            feedbackChanged,
+          });
+        }
+      }
+      return next;
+    });
+    this.closeEditingSession();
   }
 
-  changePreview(change: Partial<Pick<EditingState, 'feedback'>>): void {
-    if (this.rectificationBusy()) return;
-    this.editing.update(current => (current ? { ...current, ...change } : null));
+  changePreview(rowId: string, change: Partial<Pick<EditingState, 'feedback'>>): void {
+    if (this.anyEditorBusy()) return;
+    this.editingRows.update(previous => {
+      const current = previous.get(rowId);
+      if (!current) return previous;
+      const next = new Map(previous);
+      next.set(rowId, { ...current, ...change });
+      return next;
+    });
   }
 
   /** Canonical score shown on the bar (0..100). Keeps 0 when the current input is invalid. */
   previewScore(item: RowView): number {
-    const editing = this.editing();
-    if (editing?.id !== item.id) return 0;
+    const editing = this.editingRows().get(item.id);
+    if (!editing) return 0;
     const parsed = validateBoundedDecimal(editing.scoreText, 0, 100, 2);
     return parsed.valid ? parsed.value : 0;
   }
 
+  private syncCappedDimensionContributions(
+    next: Map<string, EditingState>,
+    correctnessScore: number,
+  ): void {
+    if (this.breakdown().kind !== 'dimensions') return;
+    const correctness = this.breakdown().rows.find(r => r.id === 'CORRECTNESS');
+    const threshold = correctness?.minimum;
+    if (threshold === undefined || threshold === null) return;
+    const capped = correctnessScore < threshold;
+    for (const row of this.breakdown().rows) {
+      if (row.id === 'CORRECTNESS' || row.weight === null || row.weight <= 0) continue;
+      const entry = next.get(row.id);
+      if (!entry) continue;
+      const parsed = validateBoundedDecimal(entry.scoreText, 0, 100, 2);
+      if (!parsed.valid) continue;
+      const contribution = capped ? 0 : roundTwo((parsed.value * row.weight) / 100);
+      next.set(row.id, { ...entry, contributionText: String(contribution) });
+    }
+  }
+
   /** Moves the achievement with the bar: canonical score updates and contribution follows. */
   changeScore(item: RowView, score: number): void {
-    if (this.rectificationBusy()) return;
+    if (this.anyEditorBusy()) return;
     const weight = item.row.weight;
     if (weight === null || weight <= 0) return;
     const bounded = roundTwo(Math.min(100, Math.max(0, score)));
-    const capped = this.isRowCapped(item.row);
+    const capped = this.isRowCapped(item.row, true);
     const contribution = capped ? 0 : roundTwo((bounded * weight) / 100);
-    this.editing.update(current =>
-      current?.id === item.id
-        ? {
-            ...current,
-            scoreText: String(bounded),
-            contributionText: String(contribution),
-            scoreDirty: true,
-          }
-        : current,
-    );
+    this.editingRows.update(previous => {
+      const current = previous.get(item.id);
+      if (!current) return previous;
+      const next = new Map(previous);
+      next.set(item.id, {
+        ...current,
+        scoreText: String(bounded),
+        contributionText: String(contribution),
+        scoreDirty: true,
+      });
+      if (item.id === 'CORRECTNESS') {
+        this.syncCappedDimensionContributions(next, bounded);
+      }
+      return next;
+    });
   }
 
   /**
@@ -432,22 +695,28 @@ export class ResultBreakdownComponent {
    * values (e.g. `100.001`, `-0.01`, `25.123`, empty) surface an error and block saving.
    */
   changeScoreText(item: RowView, text: string): void {
-    if (this.rectificationBusy()) return;
+    if (this.anyEditorBusy()) return;
     const weight = item.row.weight;
     if (weight === null || weight <= 0) return;
     const validated = validateBoundedDecimal(text, 0, 100, 2);
-    const capped = this.isRowCapped(item.row);
-    this.editing.update(current => {
-      if (current?.id !== item.id) return current;
+    const capped = this.isRowCapped(item.row, true);
+    this.editingRows.update(previous => {
+      const current = previous.get(item.id);
+      if (!current) return previous;
       const contributionText = validated.valid
         ? String(capped ? 0 : roundTwo((validated.value * weight) / 100))
         : current.contributionText;
-      return {
+      const next = new Map(previous);
+      next.set(item.id, {
         ...current,
         scoreText: text,
         contributionText,
         scoreDirty: true,
-      };
+      });
+      if (item.id === 'CORRECTNESS' && validated.valid) {
+        this.syncCappedDimensionContributions(next, validated.value);
+      }
+      return next;
     });
   }
 
@@ -456,33 +725,36 @@ export class ResultBreakdownComponent {
    * two decimals (`roundTwo((contribution / weight) * 100)`) so the backend never receives >2 decimals.
    */
   changeContributionText(item: RowView, text: string): void {
-    if (this.rectificationBusy()) return;
+    if (this.anyEditorBusy()) return;
     const weight = item.row.weight;
     if (weight === null || weight <= 0) return;
     const validated = validateBoundedDecimal(text, 0, weight, null);
-    this.editing.update(current => {
-      if (current?.id !== item.id) return current;
+    this.editingRows.update(previous => {
+      const current = previous.get(item.id);
+      if (!current) return previous;
       const scoreText = validated.valid
         ? String(roundTwo((validated.value / weight) * 100))
         : current.scoreText;
-      return {
+      const next = new Map(previous);
+      next.set(item.id, {
         ...current,
         contributionText: text,
         scoreText,
         scoreDirty: true,
-      };
+      });
+      return next;
     });
   }
 
   private validatedScore(item: RowView): NumberValidationResult {
-    const editing = this.editing();
-    if (editing?.id !== item.id) return { valid: false, error: 'required' };
+    const editing = this.editingRows().get(item.id);
+    if (!editing) return { valid: false, error: 'required' };
     return validateBoundedDecimal(editing.scoreText, 0, 100, 2);
   }
 
   scoreError(item: RowView): string {
-    const editing = this.editing();
-    if (editing?.id !== item.id) return '';
+    const editing = this.editingRows().get(item.id);
+    if (!editing) return '';
     const result = this.validatedScore(item);
     if (result.valid) return '';
     switch (result.error) {
@@ -498,8 +770,8 @@ export class ResultBreakdownComponent {
   }
 
   contributionError(item: RowView): string {
-    const editing = this.editing();
-    if (editing?.id !== item.id || this.isRowCapped(item.row)) return '';
+    const editing = this.editingRows().get(item.id);
+    if (!editing || this.isRowCapped(item.row, true)) return '';
     const weight = item.row.weight;
     if (weight === null || weight <= 0) return '';
     const result = validateBoundedDecimal(editing.contributionText, 0, weight, null);
@@ -512,14 +784,6 @@ export class ResultBreakdownComponent {
       default:
         return this.t('editor.contributionInvalid');
     }
-  }
-
-  canSavePreview(item: RowView): boolean {
-    return (
-      !this.rectificationBusy() &&
-      this.validatedScore(item).valid &&
-      this.contributionError(item) === ''
-    );
   }
 
   /**
@@ -662,7 +926,7 @@ export class ResultBreakdownComponent {
     const rows = this.breakdown().rows;
     const saved = this.savedPreviews();
     const correctness = this.effectiveCorrectnessState(true);
-    const liveCorrectnessEditing = this.editing()?.id === 'CORRECTNESS';
+    const liveCorrectnessEditing = this.editingRows().has('CORRECTNESS');
     return rows.flatMap((row, index) => {
       if (row.state === 'notApplicable' || row.weight === 0) return [];
       // A saved preview shows its edited figures in the row, flagged as not published yet.
@@ -670,9 +934,11 @@ export class ResultBreakdownComponent {
       if (edit) {
         const capped =
           this.breakdown().kind === 'dimensions' && row.id !== 'CORRECTNESS' && correctness.below;
+        const effectiveScore = edit.scoreChanged ? edit.score : row.score;
+        const effectiveFeedback = edit.feedbackChanged ? edit.feedback : (row.feedback ?? '');
         return [
           {
-            ...this.editedView(row, index, edit.score, edit.feedback, true, capped),
+            ...this.editedView(row, index, effectiveScore, effectiveFeedback, true, capped),
             unpublished: true,
           },
         ];
@@ -707,12 +973,12 @@ export class ResultBreakdownComponent {
    * explanation and canonical score, with contribution and minimum recalculated. While the score or
    * contribution input is invalid, the row keeps its current figures and shows only the edited explanation.
    */
-  readonly studentPreview = computed<RowView | null>(() => {
+  studentPreviewFor(id: string): RowView | null {
     this.i18n.lang();
-    const editing = this.editing();
+    const editing = this.editingRows().get(id);
     if (!editing) return null;
     const rows = this.breakdown().rows;
-    const index = rows.findIndex(row => row.id === editing.id);
+    const index = rows.findIndex(row => row.id === id);
     if (index < 0) return null;
     const base = rows[index];
     const saved = this.savedPreviews().get(base.id);
@@ -725,9 +991,9 @@ export class ResultBreakdownComponent {
         weight > 0 &&
         validateBoundedDecimal(editing.contributionText, 0, weight, null).valid);
     const valid = scoreValid.valid && contribValid;
-    const score = valid ? scoreValid.value : (saved?.score ?? base.score);
+    const score = valid ? scoreValid.value : saved?.scoreChanged ? saved.score : base.score;
     return this.editedView(base, index, score, editing.feedback, valid, capped);
-  });
+  }
 
   private editedView(
     base: BreakdownRow,
@@ -862,6 +1128,10 @@ export class ResultBreakdownComponent {
   });
 
   readonly hasSavedScoreEdits = computed(() => this.savedScoreEdits().length > 0);
+  readonly publishableScoreEdits = computed(() =>
+    this.criteriaEditingDisabled() ? [] : this.savedScoreEdits(),
+  );
+  readonly hasPublishableScoreEdits = computed(() => this.publishableScoreEdits().length > 0);
   readonly hasAnySavedScoreEdits = computed(() => {
     for (const edit of this.savedPreviews().values()) {
       if (edit.scoreChanged) return true;
@@ -884,7 +1154,8 @@ export class ResultBreakdownComponent {
     const saved = this.savedPreviews();
     for (const row of this.breakdown().rows) {
       if (row.state === 'notApplicable' || row.weight === 0 || row.minimum === null) continue;
-      const effectiveScore = saved.get(row.id)?.score ?? row.score;
+      const savedEntry = saved.get(row.id);
+      const effectiveScore = savedEntry?.scoreChanged ? savedEntry.score : row.score;
       if (effectiveScore !== null && effectiveScore < row.minimum) return true;
     }
     return false;
@@ -895,107 +1166,141 @@ export class ResultBreakdownComponent {
     return this.rectificationReason().trim() === '' ? this.t('editor.reasonRequired') : '';
   });
 
-  readonly canPublish = computed(
-    () =>
-      this.teacherPreview() &&
-      !this.criteriaEditingDisabled() &&
-      !this.rectificationBusy() &&
-      this.variant() === 'result' &&
-      this.validRevision() &&
-      this.editing() === null &&
-      this.invalidSavedEdits().length === 0 &&
-      this.hasSavedScoreEdits() &&
-      this.rectificationReason().trim().length > 0,
+  readonly savedFeedbackEdits = computed<Readonly<Record<string, string>>>(() => {
+    if (this.breakdown().kind !== 'criteria') return {};
+    const rows = this.breakdown().rows;
+    const edits: Record<string, string> = {};
+    for (const [id, edit] of this.savedPreviews().entries()) {
+      if (!edit.feedbackChanged) continue;
+      const row = rows.find(item => item.id === id);
+      if (row && this.canEditFeedback(row)) {
+        edits[id] = edit.feedback;
+      }
+    }
+    return edits;
+  });
+
+  readonly hasSavedFeedbackEdits = computed(
+    () => Object.keys(this.savedFeedbackEdits()).length > 0,
+  );
+  readonly hasAnyPublishableEdits = computed(
+    () => this.hasPublishableScoreEdits() || this.hasSavedFeedbackEdits(),
   );
 
+  readonly canPublish = computed(() => {
+    if (
+      !this.teacherPreview() ||
+      this.anyEditorBusy() ||
+      this.variant() !== 'result' ||
+      this.isEditingSession() ||
+      !this.hasAnyPublishableEdits()
+    ) {
+      return false;
+    }
+    if (this.hasPublishableScoreEdits()) {
+      return this.validRevision() && this.invalidSavedEdits().length === 0;
+    }
+    return true;
+  });
+
   changeReason(value: string): void {
-    if (this.rectificationBusy()) return;
+    if (this.anyEditorBusy()) return;
     this.rectificationReason.set(value);
   }
 
   requestPublish(): void {
-    this.reasonTouched.set(true);
     if (!this.canPublish()) return;
+    if (this.hasPublishableScoreEdits()) {
+      const reasonEmpty = this.rectificationReason().trim().length === 0;
+      if (!this.publishReasonOpen() && reasonEmpty) {
+        this.publishReasonOpen.set(true);
+        return;
+      }
+      this.publishReasonOpen.set(true);
+      this.reasonTouched.set(true);
+      if (reasonEmpty) return;
+    }
     this.publishConfirmOpen.set(true);
   }
 
   confirmPublish(): void {
-    if (this.rectificationBusy()) return;
-    const revision = this.expectedRevision();
-    const reason = this.rectificationReason().trim();
-    const rows = this.breakdown().rows;
-    const edits = this.savedScoreEdits();
-    const allValid =
-      edits.length > 0 &&
-      edits.every(entry =>
-        this.isSavedScoreValidForRow(
-          rows.find(item => item.id === entry.id),
-          entry.score,
-        ),
-      );
-    if (
-      revision === null ||
-      !Number.isInteger(revision) ||
-      revision < 1 ||
-      reason.length === 0 ||
-      this.invalidSavedEdits().length > 0 ||
-      !allValid ||
-      this.editing() !== null ||
-      this.criteriaEditingDisabled()
-    ) {
+    if (this.anyEditorBusy()) return;
+    const hasScores = this.hasPublishableScoreEdits();
+    const criterionFeedback = this.savedFeedbackEdits();
+    const hasFeedback = Object.keys(criterionFeedback).length > 0;
+    if ((!hasScores && !hasFeedback) || this.isEditingSession()) {
       this.publishConfirmOpen.set(false);
       return;
     }
-    this.publishConfirmOpen.set(false);
-    if (this.breakdown().kind === 'dimensions') {
-      const dimensions: GradeDimensionScore[] = edits.map(entry => ({
-        dimension: entry.id,
-        score: entry.score,
-      }));
-      this.rectificationRequested.emit({
-        reason,
-        expectedRevision: revision,
-        dimensions,
-      });
-    } else {
-      const criteria: GradeCriterionScore[] = edits.map(entry => ({
-        criterionId: entry.id,
-        score: entry.score,
-      }));
-      this.rectificationRequested.emit({
-        reason,
-        expectedRevision: revision,
-        criteria,
-      });
+
+    let adjustment: GradeRectificationChange | null = null;
+    if (hasScores) {
+      const revision = this.expectedRevision();
+      const reason = this.rectificationReason().trim();
+      const rows = this.breakdown().rows;
+      const edits = this.publishableScoreEdits();
+      const allValid =
+        edits.length > 0 &&
+        edits.every(entry =>
+          this.isSavedScoreValidForRow(
+            rows.find(item => item.id === entry.id),
+            entry.score,
+          ),
+        );
+      if (
+        revision === null ||
+        !Number.isInteger(revision) ||
+        revision < 1 ||
+        reason.length === 0 ||
+        this.invalidSavedEdits().length > 0 ||
+        !allValid ||
+        this.criteriaEditingDisabled()
+      ) {
+        this.publishConfirmOpen.set(false);
+        return;
+      }
+      if (this.breakdown().kind === 'dimensions') {
+        const dimensions: GradeDimensionScore[] = edits.map(entry => ({
+          dimension: entry.id,
+          score: entry.score,
+        }));
+        adjustment = { reason, expectedRevision: revision, dimensions };
+      } else {
+        const criteria: GradeCriterionScore[] = edits.map(entry => ({
+          criterionId: entry.id,
+          score: entry.score,
+        }));
+        adjustment = { reason, expectedRevision: revision, criteria };
+      }
     }
+
+    this.publishConfirmOpen.set(false);
+    this.publicationRequested.emit({ adjustment, criterionFeedback });
   }
 
   cancelPublish(): void {
-    if (this.rectificationBusy()) return;
+    if (this.anyEditorBusy()) return;
     this.publishConfirmOpen.set(false);
   }
 
-  private liveCorrectnessContribution(): number | null {
-    if (this.breakdown().kind !== 'dimensions') return null;
-    const editing = this.editing();
-    if (editing?.id !== 'CORRECTNESS') return null;
+  private liveRowContribution(row: BreakdownRow): number | null {
+    const editing = this.editingRows().get(row.id);
+    if (!editing || !this.canEditScore(row)) return null;
     const parsed = validateBoundedDecimal(editing.scoreText, 0, 100, 2);
     if (!parsed.valid) return null;
-    const row = this.breakdown().rows.find(item => item.id === 'CORRECTNESS');
-    if (row?.weight === undefined || row.weight === null || row.weight <= 0) return null;
+    if (row.weight === null || row.weight <= 0) return null;
+    if (this.isRowCapped(row, true)) return 0;
     return roundTwo((parsed.value * row.weight) / 100);
   }
 
   readonly totalText = computed(() => {
-    const liveCorrectness = this.liveCorrectnessContribution();
-    if (this.hasSavedScoreEdits() || liveCorrectness !== null) {
+    const editingSession = this.isEditingSession();
+    if (this.hasSavedScoreEdits() || editingSession) {
       let sum = 0;
       let hasAny = false;
       for (const view of this.views()) {
-        const contribution =
-          view.id === 'CORRECTNESS' && liveCorrectness !== null
-            ? liveCorrectness
-            : view.row.contribution;
+        const live = editingSession ? this.liveRowContribution(view.row) : null;
+        const contribution = live ?? view.row.contribution;
         if (contribution !== null) {
           sum += contribution;
           hasAny = true;
@@ -1020,7 +1325,7 @@ export class ResultBreakdownComponent {
 
   readonly totalLabelKey = computed(() => {
     if (this.variant() === 'aiUse') return `${KEY}.aiUse.total`;
-    if (this.hasSavedScoreEdits() || this.liveCorrectnessContribution() !== null) {
+    if (this.hasSavedScoreEdits() || this.isEditingSession()) {
       return `${KEY}.editor.totalEstimateLabel`;
     }
     if (this.originalTotal() !== null) return `${KEY}.total.original`;
@@ -1071,6 +1376,7 @@ export class ResultBreakdownComponent {
   }
 
   isOpen(id: string): boolean {
+    if (this.editingRows().has(id)) return true;
     return this.selectionControlled()
       ? this.selectedRowId() === id || this.hoveredBarRowId() === id
       : this.defaultOpenId() === id || this.hoveredBarRowId() === id;

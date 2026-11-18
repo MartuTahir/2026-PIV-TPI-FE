@@ -246,6 +246,25 @@ export type GradeRectificationChange =
 /** Any grade adjustment payload accepted by `POST /grade-adjustments`. */
 export type GradeAdjustmentChange = GradeChange | GradeRectificationChange;
 
+/** Combined rectification publication request emitted by the breakdown editor. */
+export interface RectificationPublicationRequest {
+  readonly adjustment: GradeRectificationChange | null;
+  readonly criterionFeedback: Readonly<Record<string, string>>;
+}
+
+/** Snapshot of grade scores & reason acknowledged by Motor as APPLIED. */
+export interface ScoreAckSnapshot {
+  readonly seq: number;
+  readonly reason: string;
+  readonly scores: Readonly<Record<string, number>>;
+}
+
+/** Snapshot of criterion explanations acknowledged as published. */
+export interface FeedbackAckSnapshot {
+  readonly seq: number;
+  readonly feedback: Readonly<Record<string, string>>;
+}
+
 /** What the teacher asks when publishing: the summary and, optionally, a new grade. */
 export interface PublishRequest {
   readonly summary: string | null;

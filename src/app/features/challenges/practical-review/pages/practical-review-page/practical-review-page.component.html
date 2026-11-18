@@ -176,6 +176,7 @@
                   [view]="gradingFeedback()"
                   [criteria]="gradingCriteria()"
                   [showCriteria]="!criteriaInTable()"
+                  [showOpenDraftPrompt]="false"
                   [editable]="isTeacher"
                   [showAiNotes]="isTeacher"
                   [busy]="feedbackBusy()"
@@ -785,7 +786,10 @@
           {{ 'practicalReview.rectification.criteriaDisabled.body' | t }}
         </generic-callout>
       }
-      @if (rectificationConflict()) {
+      @if (
+        rectificationConflict() &&
+        !(isTeacher && rectificationOutcomeNotice() && gradePublishOutcome() === 'conflict')
+      ) {
         <generic-callout
           class="rectification-callout"
           tone="danger"
@@ -823,7 +827,26 @@
           }
         </generic-callout>
       }
-      @if (isTeacher && rectificationErrorMessage(); as errorMessage) {
+      @if (isTeacher && rectificationOutcomeNotice(); as notice) {
+        <generic-callout
+          class="rectification-callout"
+          [tone]="notice.tone"
+          [title]="notice.title"
+          data-testid="rectification-outcome-notice"
+        >
+          {{ notice.body }}
+          @if (notice.canRetryGrade) {
+            <generic-button action variant="secondary" size="sm" (click)="retryGradePublication()">
+              {{ 'practicalReview.rectification.actions.retryGrade' | t }}
+            </generic-button>
+          }
+          @if (notice.canRetryText) {
+            <generic-button action variant="secondary" size="sm" (click)="retryTextPublication()">
+              {{ 'practicalReview.rectification.actions.retryText' | t }}
+            </generic-button>
+          }
+        </generic-callout>
+      } @else if (isTeacher && rectificationErrorMessage(); as errorMessage) {
         @if (rectificationError()?.kind !== 'criteriaDisabled') {
           <generic-callout
             class="rectification-callout"
@@ -843,9 +866,13 @@
         [rectified]="hasAppliedRectification()"
         [expectedRevision]="expectedResultRevision()"
         [rectificationBusy]="rectificationEditorBusy()"
+        [feedbackBusy]="rectificationFeedbackBusy()"
         [criteriaEditingDisabled]="criteriaEditingDisabled()"
+        [editableFeedbackIds]="editableFeedbackIds()"
         [rectificationReset]="rectificationReset()"
-        (rectificationRequested)="rectifyGrade($event)"
+        [acknowledgedScores]="acknowledgedScores()"
+        [acknowledgedFeedback]="acknowledgedFeedback()"
+        (publicationRequested)="publishRectification($event)"
         [verdict]="current()?.verdict ?? null"
         [score]="current()?.score ?? null"
         [maxScore]="maxScore()"

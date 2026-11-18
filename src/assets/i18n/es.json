@@ -2008,7 +2008,13 @@
         "publishConfirmFailBody": "Esta rectificación desaprueba el intento. ¿Confirmás?",
         "publishConfirmAction": "Publicar rectificación",
         "publishCancelAction": "Cancelar",
-        "staleSavedEdits": "Los cambios guardados de {{ items }} ya no se pueden aplicar en la revisión vigente. Revisalos antes de publicar."
+        "staleSavedEdits": "Los cambios guardados de {{ items }} ya no se pueden aplicar en la revisión vigente. Revisalos antes de publicar.",
+        "feedbackUnavailable": "La explicación de esta fila no se puede editar desde acá.",
+        "publishTextConfirmTitle": "¿Publicar explicaciones?",
+        "publishTextConfirmBody": "Se van a publicar las explicaciones editadas para los criterios seleccionados.",
+        "saveChanges": "Guardar cambios",
+        "sessionActionsLabel": "Acciones de la sesión de edición",
+        "cancelSessionBody": "Los cambios de esta sesión no se van a guardar."
       },
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
@@ -2158,6 +2164,26 @@
         "criteriaDisabled": "La rectificación por criterios está deshabilitada temporalmente.",
         "serviceDown": "No pudimos comunicarnos con el servicio en este momento. Tus cambios siguen acá; probá de nuevo en unos instantes.",
         "failed": "No pudimos confirmar si la rectificación se envió. Revisá la nota vigente antes de volver a intentar."
+      },
+      "actions": {
+        "retryGrade": "Reintentar nota",
+        "retryText": "Reintentar explicación"
+      },
+      "partial": {
+        "title": "Publicación parcial",
+        "gradeSubmittedTextFailed": "La rectificación de nota se envió y está en proceso, pero no pudimos publicar las explicaciones. Podés reintentar solo las explicaciones sin reenviar la nota.",
+        "gradeAppliedTextFailed": "La nota rectificada ya se aplicó, pero no pudimos publicar las explicaciones. Podés reintentar solo las explicaciones sin volver a rectificar la nota.",
+        "textPublishedGradeFailed": "Las explicaciones ya se publicaron, pero no pudimos enviar la rectificación de nota. Podés reintentar solo la nota.",
+        "textPublishedGradeStale": "Las explicaciones ya se publicaron, pero alguien rectificó la nota mientras editabas. Revisá la revisión vigente antes de volver a publicar la nota.",
+        "bothFailedTitle": "No pudimos publicar la rectificación",
+        "bothFailedBody": "Fallaron tanto el envío de la nota como la publicación de las explicaciones. Conservamos tus cambios para que puedas reintentar cada parte.",
+        "gradeConflictTextFailed": "No se pudo aplicar la rectificación de nota (la nota sigue siendo la anterior) y tampoco pudimos publicar las explicaciones. Podés reintentar solo las explicaciones.",
+        "textPublishedGradeConflict": "Las explicaciones ya se publicaron, pero no se pudo aplicar la rectificación de nota; la nota sigue siendo la anterior."
+      },
+      "textErrors": {
+        "title": "No pudimos publicar las explicaciones",
+        "conflict": "El borrador o la devolución publicada cambió mientras editabas. Revisá el estado vigente y volvé a intentar sin perder tus textos.",
+        "failed": "No pudimos publicar las explicaciones en este momento. Tus cambios siguen acá; podés reintentar."
       }
     },
     "resultSummary": {
@@ -2270,7 +2296,10 @@
         "over": "{{ met }} de {{ total }} sobre el mínimo",
         "below": "{{ below }} de {{ total }} bajo el mínimo",
         "scoreTotal": "{{ score }} / {{ max }} pts",
-        "xpTotal": "{{ xp }} XP"
+        "xpTotal": "{{ xp }} XP",
+        "editBannerTitle": "Podés editar puntajes y explicaciones antes de publicar.",
+        "editBannerBody": "El alumno no ve los cambios hasta que publiques la rectificación.",
+        "editAction": "Editar"
       },
       "boosts": {
         "title": "Modificadores",
