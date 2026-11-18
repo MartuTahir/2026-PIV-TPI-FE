@@ -5,6 +5,7 @@ import {
   closeOpenSession,
   COURSE,
   loginAsTeacher,
+  ownCourse,
   PAGE,
   seedSessionAtSummary,
 } from './calibration-copilot.fixtures';
@@ -23,6 +24,7 @@ const API = `${authMockBaseUrl}/api/llm/courses/${COURSE}/calibration-copilot`;
 test('the copilot answers, offers quick options, and shows the provider failure', async ({
   page,
 }) => {
+  const own = ownCourse('answers');
   const consoleErrors: string[] = [];
   page.on('console', message => {
     const text = message.text();
@@ -39,9 +41,9 @@ test('the copilot answers, offers quick options, and shows the provider failure'
   await loginAsTeacher(page);
 
   // Start from no open session, so the page creates a fresh one.
-  await closeOpenSession(page);
+  await closeOpenSession(page, own.api);
 
-  await page.goto(PAGE);
+  await page.goto(own.page);
   await expect(page.getByRole('heading', { name: 'Asistente de calibración' })).toBeVisible();
 
   const composer = page.getByPlaceholder('Escribí lo que quieras evaluar');
@@ -136,12 +138,13 @@ test('the copilot answers, offers quick options, and shows the provider failure'
   expect(consoleErrors, consoleErrors.join('\n')).toEqual([]);
 
   // Leave no session behind for the next run.
-  await closeOpenSession(page);
+  await closeOpenSession(page, own.api);
 });
 
 test('the summary asks to review the far rehearsals, and the handoff opens the review by cards', async ({
   page,
 }) => {
+  const own = ownCourse('summary');
   const consoleErrors: string[] = [];
   page.on('console', message => {
     const text = message.text();
@@ -159,10 +162,10 @@ test('the summary asks to review the far rehearsals, and the handoff opens the r
   });
 
   await loginAsTeacher(page);
-  await closeOpenSession(page);
-  await seedSessionAtSummary(page);
+  await closeOpenSession(page, own.api);
+  await seedSessionAtSummary(page, null, own.api);
 
-  await page.goto(PAGE);
+  await page.goto(own.page);
   // The second conversation was rehearsed far from its target: the summary says so by its name.
   await expect(page.getByText('Aprobar resumen', { exact: true })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/revisalas antes de la entrega: Caso 2/)).toBeVisible();
@@ -186,7 +189,7 @@ test('the summary asks to review the far rehearsals, and the handoff opens the r
   await expect(page.getByText('Para revisar').first()).toBeVisible();
 
   expect(consoleErrors, consoleErrors.join('\n')).toEqual([]);
-  await closeOpenSession(page);
+  await closeOpenSession(page, own.api);
 });
 
 test('a challenge starts with the course skills, "Cambiar" replaces them, and it can inherit again', async ({

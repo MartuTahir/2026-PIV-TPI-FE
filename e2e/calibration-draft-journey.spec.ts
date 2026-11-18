@@ -2,9 +2,8 @@ import { expect, type Page, test } from '@playwright/test';
 
 import {
   closeOpenSession,
-  COURSE,
   loginAsTeacher,
-  PAGE,
+  ownCourse,
   seedSessionAtSummary,
 } from './calibration-copilot.fixtures';
 
@@ -17,7 +16,7 @@ import {
 
 test.use({ locale: 'es-AR' });
 
-const RUN_URL = new RegExp(`/courses/${COURSE}/ai-consumption/calibration/runs/([^/?]+)`);
+const RUN_URL = /\/courses\/[^/]+\/ai-consumption\/calibration\/runs\/([^/?]+)/;
 
 /** The id of the run the page follows now. */
 function runIdOf(page: Page): string {
@@ -29,6 +28,7 @@ function runIdOf(page: Page): string {
 test('a draft of the copilot is reviewed, calibrated, followed, corrected and judged again', async ({
   page,
 }) => {
+  const own = ownCourse('journey');
   const consoleErrors: string[] = [];
   page.on('console', message => {
     const text = message.text();
@@ -45,11 +45,11 @@ test('a draft of the copilot is reviewed, calibrated, followed, corrected and ju
   });
 
   await loginAsTeacher(page);
-  await closeOpenSession(page);
-  await seedSessionAtSummary(page);
+  await closeOpenSession(page, own.api);
+  await seedSessionAtSummary(page, null, own.api);
 
   // Copilot → handoff → review by cards of the draft.
-  await page.goto(PAGE);
+  await page.goto(own.page);
   await expect(page.getByText('Aprobar resumen', { exact: true })).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Aprobar resumen', exact: true }).click();
   await page.getByRole('button', { name: 'Ir a la revisión final' }).click();
@@ -107,17 +107,18 @@ test('a draft of the copilot is reviewed, calibrated, followed, corrected and ju
   await expect(page.getByText('Se calculó al instante, sin llamar al modelo.')).toBeVisible();
 
   expect(consoleErrors, consoleErrors.join('\n')).toEqual([]);
-  await closeOpenSession(page);
+  await closeOpenSession(page, own.api);
 });
 
 test('a change of more than 20 points waits for the explicit yes of the teacher', async ({
   page,
 }) => {
+  const own = ownCourse('journey-gate');
   await loginAsTeacher(page);
-  await closeOpenSession(page);
-  await seedSessionAtSummary(page);
+  await closeOpenSession(page, own.api);
+  await seedSessionAtSummary(page, null, own.api);
 
-  await page.goto(PAGE);
+  await page.goto(own.page);
   await page.getByRole('button', { name: 'Aprobar resumen', exact: true }).click({
     timeout: 60_000,
   });
@@ -152,5 +153,5 @@ test('a change of more than 20 points waits for the explicit yes of the teacher'
   await expect(page.getByText('Corrida derivada')).toBeVisible({ timeout: 60_000 });
   expect(runIdOf(page)).not.toBe(original);
 
-  await closeOpenSession(page);
+  await closeOpenSession(page, own.api);
 });

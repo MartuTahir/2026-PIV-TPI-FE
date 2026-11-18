@@ -31,12 +31,26 @@ export async function loginAsTeacher(
 
 export const API_BASE = `${authMockBaseUrl}/api/llm/courses/${COURSE}/calibration-copilot`;
 
+/**
+ * A course of its own for a test that works on the course-wide session. The copilot keeps one open
+ * session per teacher, course and challenge, and the mock keeps its state per course, so specs
+ * running in parallel must not share the course-wide one: each gets a course named after it.
+ */
+export function ownCourse(slug: string): { course: string; page: string; api: string } {
+  const course = `${COURSE}-${slug}`;
+  return {
+    course,
+    page: `/courses/${course}/ai-consumption/calibration/assistant`,
+    api: `${authMockBaseUrl}/api/llm/courses/${course}/calibration-copilot`,
+  };
+}
+
 /** Deletes the open copilot session of the course, if any, so every run starts from nothing. */
-export async function closeOpenSession(page: Page): Promise<void> {
-  const active = await page.context().request.get(`${API_BASE}/sessions/active`);
+export async function closeOpenSession(page: Page, api: string = API_BASE): Promise<void> {
+  const active = await page.context().request.get(`${api}/sessions/active`);
   if (active.ok()) {
     const session = (await active.json()) as { id: string };
-    await page.context().request.delete(`${API_BASE}/sessions/${session.id}`);
+    await page.context().request.delete(`${api}/sessions/${session.id}`);
   }
 }
 
@@ -53,15 +67,16 @@ interface SeededSession {
 export async function seedSessionAtSummary(
   page: Page,
   challengeId: string | null = null,
+  base: string = API_BASE,
 ): Promise<string> {
   const request = page.context().request;
-  const created = await request.post(`${API_BASE}/sessions`, {
+  const created = await request.post(`${base}/sessions`, {
     data: { challenge_id: challengeId },
   });
   expect(created.ok()).toBe(true);
   let session = (await created.json()) as SeededSession;
   const write = async (path: string, data: Record<string, unknown>, key?: string) => {
-    const response = await request.fetch(`${API_BASE}/sessions/${session.id}${path}`, {
+    const response = await request.fetch(`${base}/sessions/${session.id}${path}`, {
       method: path.endsWith('/draft') ? 'PATCH' : 'POST',
       headers: key ? { 'Idempotency-Key': key } : {},
       data: { revision: session.revision, ...data },
@@ -71,12 +86,12 @@ export async function seedSessionAtSummary(
   };
   const settle = async (turn: { id: string }) => {
     for (let i = 0; i < 40; i += 1) {
-      const read = await request.get(`${API_BASE}/sessions/${session.id}/turns/${turn.id}`);
+      const read = await request.get(`${base}/sessions/${session.id}/turns/${turn.id}`);
       const view = (await read.json()) as { status: string };
       if (view.status === 'SUCCEEDED') break;
       await page.waitForTimeout(250);
     }
-    const reread = await request.get(`${API_BASE}/sessions/${session.id}`);
+    const reread = await request.get(`${base}/sessions/${session.id}`);
     session = (await reread.json()) as SeededSession;
   };
   const dimensions = [
@@ -110,7 +125,7 @@ export async function seedSessionAtSummary(
   for (const stage of ['FOCUS', 'CRITERIA', 'SKILLS', 'CASES']) {
     session = await write('/stage', { stage });
   }
-  const generated = await request.fetch(`${API_BASE}/sessions/${session.id}/cases:generate`, {
+  const generated = await request.fetch(`${base}/sessions/${session.id}/cases:generate`, {
     method: 'POST',
     data: {
       revision: session.revision,
@@ -129,7 +144,7 @@ export async function seedSessionAtSummary(
     'e2e-seed-confirm',
   );
   session = await write('/stage', { stage: 'REHEARSAL' });
-  const rehearsed = await request.fetch(`${API_BASE}/sessions/${session.id}/cases:rehearse`, {
+  const rehearsed = await request.fetch(`${base}/sessions/${session.id}/cases:rehearse`, {
     method: 'POST',
     data: { revision: session.revision },
   });
