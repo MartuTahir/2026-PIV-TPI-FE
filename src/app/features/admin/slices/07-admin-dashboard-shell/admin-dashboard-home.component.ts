@@ -808,7 +808,10 @@ export class AdminDashboardHomeComponent {
     return { ...queue, total: queue.total + unread, hidden: queue.hidden + unread };
   });
 
-  private readonly canManageWhitelist = computed(() => this.permissions.can('manageWhitelist'));
+  protected readonly canManageWhitelist = computed(() => this.permissions.can('manageWhitelist'));
+  protected readonly canViewAiConsumption = computed(
+    () => this.permissions.can('viewAiConsumption') && Boolean(this.session()),
+  );
 
   private readonly whitelistRequests = rxResource({
     params: () => (this.canManageWhitelist() ? true : undefined),
@@ -823,11 +826,14 @@ export class AdminDashboardHomeComponent {
     return this.whitelistRequests.value().totalElements;
   });
 
-  private readonly selectedCourseBudget = this.aiCredits.budgetResource(
-    () => this.selectedCourse() ?? '',
+  private readonly selectedCourseBudget = this.aiCredits.budgetResource(() =>
+    this.canViewAiConsumption() ? (this.selectedCourse() ?? '') : '',
   );
 
   private readonly aiSummary = this.aiConsumption.summaryResource(() => {
+    if (!this.canViewAiConsumption()) {
+      return undefined;
+    }
     const now = new Date();
     const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
     const to = now.toISOString().slice(0, 10);

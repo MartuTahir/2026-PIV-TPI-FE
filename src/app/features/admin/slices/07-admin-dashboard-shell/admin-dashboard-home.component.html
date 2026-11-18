@@ -80,15 +80,17 @@
           />
         </a>
       }
-      <a class="stat" [routerLink]="scopePath('/admin/ai-consumption')">
-        <generic-stat
-          icon="coin"
-          [label]="'admin.backoffice.home.stats.aiCost.label' | t"
-          [value]="aiCostValue()"
-          tone="primary"
-          [hint]="aiCostHint()"
-        />
-      </a>
+      @if (canViewAiConsumption()) {
+        <a class="stat" [routerLink]="scopePath('/admin/ai-consumption')">
+          <generic-stat
+            icon="coin"
+            [label]="'admin.backoffice.home.stats.aiCost.label' | t"
+            [value]="aiCostValue()"
+            tone="primary"
+            [hint]="aiCostHint()"
+          />
+        </a>
+      }
     </section>
 
     <div class="grid">
