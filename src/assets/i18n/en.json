@@ -25054,6 +25054,8 @@
           "MALFORMED_MODEL_RESPONSE": "The model answered in a format that could not be read.",
           "PROVIDER_RATE_LIMIT": "The provider limited the requests. Try again in a few minutes.",
           "PROVIDER_UNAVAILABLE": "The provider was not available.",
+          "PROVIDER_TIMEOUT": "The provider took too long to answer. Try again in a few minutes.",
+          "CALIBRATION_TIME_BUDGET_EXCEEDED": "The calibration exceeded the maximum time because the provider answered slowly. Try again in a few minutes.",
           "PROVIDER_CONNECTION_FAILED": "Could not connect to the provider.",
           "CALIBRATION_EXECUTION_FAILED": "The run could not be completed.",
           "QUOTA_EXCEEDED": "The evaluator's quota for today ran out.",

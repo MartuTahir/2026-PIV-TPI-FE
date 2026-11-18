@@ -25054,6 +25054,8 @@
           "MALFORMED_MODEL_RESPONSE": "El modelo respondió en un formato que no se pudo leer.",
           "PROVIDER_RATE_LIMIT": "El proveedor limitó los pedidos. Probá de nuevo en unos minutos.",
           "PROVIDER_UNAVAILABLE": "El proveedor no estaba disponible.",
+          "PROVIDER_TIMEOUT": "El proveedor tardó demasiado en responder. Probá de nuevo en unos minutos.",
+          "CALIBRATION_TIME_BUDGET_EXCEEDED": "La calibración superó el tiempo máximo porque el proveedor respondió lento. Probá de nuevo en unos minutos.",
           "PROVIDER_CONNECTION_FAILED": "No se pudo conectar con el proveedor.",
           "CALIBRATION_EXECUTION_FAILED": "La corrida no pudo completarse.",
           "QUOTA_EXCEEDED": "Se agotó la cuota del evaluador para hoy.",

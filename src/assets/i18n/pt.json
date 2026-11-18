@@ -25054,6 +25054,8 @@
           "MALFORMED_MODEL_RESPONSE": "O modelo respondeu em um formato que não podia ser lido.",
           "PROVIDER_RATE_LIMIT": "O provedor limitou os pedidos. Tente de novo em alguns minutos.",
           "PROVIDER_UNAVAILABLE": "O provedor não estava disponível.",
+          "PROVIDER_TIMEOUT": "O provedor demorou demais para responder. Tente de novo em alguns minutos.",
+          "CALIBRATION_TIME_BUDGET_EXCEEDED": "A calibração excedeu o tempo máximo porque o provedor respondeu devagar. Tente de novo em alguns minutos.",
           "PROVIDER_CONNECTION_FAILED": "Não foi possível conectar-se ao provedor.",
           "CALIBRATION_EXECUTION_FAILED": "A execução não pôde ser concluída.",
           "QUOTA_EXCEEDED": "A cota do avaliador para hoje se esgotou.",
