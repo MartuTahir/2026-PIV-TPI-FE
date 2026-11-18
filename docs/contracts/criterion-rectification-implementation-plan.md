@@ -13,12 +13,12 @@ Relevado sobre `origin/develop` de cada repo el 2026-11-17:
 
 ## Resumen
 
-| Repo       | Nivel     | Qué cambia                                                                                                                            |
-| ---------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Prácticos  | **Alto**  | Recibe la rectificación por criterio, recalcula la nota y los mínimos, guarda los criterios de cada revisión y los manda en el evento |
-| Motor      | **Alto**  | Lee los criterios de la revisión, los guarda por revisión, recalcula la XP con ellos y los muestra en la revisión                     |
-| Accounting | **Chico** | Ningún cambio de lógica: verificación del flujo actual                                                                                |
-| Front      | **Medio** | Reemplaza la vista previa local por la rectificación real y muestra sus estados                                                       |
+| Repo       | Nivel     | Qué cambia                                                                                                                                            |
+| ---------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prácticos  | **Alto**  | Recibe la rectificación por criterio o por dimensión, recalcula la nota y los mínimos, guarda los criterios de cada revisión y los manda en el evento |
+| Motor      | **Alto**  | Lee los criterios o dimensiones de la revisión, los guarda por revisión, recalcula la XP con ellos y los muestra en la revisión                       |
+| Accounting | **Chico** | Ningún cambio de lógica: verificación del flujo actual                                                                                                |
+| Front      | **Medio** | Reemplaza la vista previa local por la rectificación real y muestra sus estados                                                                       |
 
 ## Lo que ya existe y se reutiliza
 
@@ -293,6 +293,54 @@ Hay que hacer:
 - **Feature flag:** la edición solo se muestra si Prácticos tiene la capacidad prendida, ya sea con un campo en la vista del ajuste o con un error de capacidad no disponible.
 - **Tests:** specs del servicio (cuerpo y errores), de `result-breakdown` (validación de rangos y confirmación) y de la página (estado pendiente y refresco).
 
+## Alcance ampliado: intentos corregidos por dimensiones
+
+Además de los criterios de una rúbrica (de IA o un plan de corrección), el docente también puede rectificar intentos corregidos por **dimensiones** del motor de corrección: Correctitud, Complejidad, Estilo, Rendimiento y, si la rúbrica lo tiene, el bloque de criterios propios (`CUSTOM_CRITERIA`). Es el caso de las rúbricas preset, como `introductory`.
+
+### Cómo se calcula hoy (Prácticos, `QualityAggregator`)
+
+- Los pesos de la rúbrica se renormalizan sobre las dimensiones que aplican al lenguaje de la entrega. Una dimensión `NOT_APPLICABLE` pesa 0.
+- La contribución de cada dimensión es `sub_score * peso_efectivo / 100`. La nota es la suma, redondeada una vez a dos decimales (`HALF_UP`). Las contribuciones que se muestran se reparten por resto mayor, así que suman exactamente la nota.
+- **Tope de Correctitud:** si Correctitud queda por debajo de `correctness_threshold` de la rúbrica (50 en los presets), las demás dimensiones aportan 0. No desaprueba el intento, pero recorta la nota.
+- No hay mínimos que desaprueben, como en los planes: `required_minimums_met` no aplica.
+
+Motor no guarda las dimensiones. Las lee de la corrección de Prácticos cuando arma la revisión (`AttemptFeedbackQuery.withDimensionBreakdown`) y con sus contribuciones reparte la XP (`ExperienceBreakdown.DimensionShare`).
+
+### Prácticos
+
+- **Pedido:** `grade-adjustments` acepta `dimensions` (lista de `dimension` y `score`), además de `criteria`, con las mismas reglas: es excluyente con `quality`, pide `expected_revision` y `reason`, y es un cambio parcial (lo que no viene conserva su valor). No se aceptan `criteria` y `dimensions` en la misma revisión.
+- **Validación:** la dimensión existe en la corrección del intento, aplica y tiene peso efectivo mayor a 0. El `score` va de 0 a 100, con dos decimales como máximo. Error nuevo: `GRADE_ADJUSTMENT_DIMENSION_NOT_EDITABLE`.
+- **Cálculo:** se reutiliza `QualityAggregator.aggregate` con los `sub_score` editados y el perfil congelado del intento, sin escribir otra cuenta. Así se respetan la renormalización, el tope de Correctitud, el redondeo y el reparto por resto mayor, igual que en la corrección automática.
+- **Persistencia:** la tabla `attempt_grade_adjustment_criteria` suma la columna `kind` (`CRITERION | DIMENSION`), o se crea una tabla hermana. Guarda la foto completa de las dimensiones de la revisión, con `sub_score`, peso efectivo, contribución y si quedó recortada por el tope.
+- **Evento:** las dimensiones viajan en el mismo `criteria` de `CHALLENGE_GRADE_RECTIFIED`, con `criterion_id` = nombre de la dimensión y un campo `kind: "DIMENSION"`, más `capped: true` en las que el tope dejó en 0. `required_minimums_met` va vacío.
+- **Tests:** el tope de Correctitud en los dos sentidos (bajar por debajo del umbral recorta el resto; subir por encima lo devuelve), una dimensión que no aplica, el reparto por resto mayor y que la nota coincida con la de una corrección automática con los mismos `sub_score`.
+
+### Motor
+
+- **Lectura del evento:** acepta entradas con `kind: "DIMENSION"` y las guarda en `attempt_grade_revision_criterion` con el mismo `kind`.
+- **Verificación (decisión 2):** Motor no recalcula el tope de Correctitud. Verifica que la suma de las contribuciones sea la nota. Si no coincide, aplica la suma, marca `source_mismatch` y suma la métrica.
+- **Revisión:** si la revisión vigente trae dimensiones, `withDimensionBreakdown` usa esas contribuciones en lugar de las de la corrección de Prácticos, para la tabla y para repartir la XP. `rectification.criteria` las expone con `kind`.
+- **Tests:** un intento por dimensiones rectificado, con XP repartida según la revisión, y uno sin rectificar, que sigue igual que hoy.
+
+### Front
+
+- **Editor:** se habilita también para filas de tipo dimensión (hoy lo limita `breakdown().kind === 'criteria'`). No se pueden editar las que no aplican ni las de peso 0.
+- **Tope de Correctitud en la vista previa:**
+  - Al editar Correctitud, la marca de la barra es el umbral (ya llega como `minimum` de esa fila), con el texto "Por debajo, las demás dimensiones no suman" en lugar de "el intento quedaría desaprobado".
+  - Si queda por debajo, la vista del alumno muestra las demás filas en 0, como hace hoy la tabla (`cappedByCorrectness`).
+  - Si se edita otra dimensión mientras Correctitud está por debajo del umbral, la fila avisa que no va a sumar hasta que Correctitud llegue al umbral.
+- **Envío:** `dimensions` en lugar de `criteria`, con el mismo `expected_revision`.
+
+### Accounting
+
+Sin cambios. Las monedas siguen siendo fijas por aprobar, igual que con los criterios.
+
+### Pendiente de confirmar
+
+1. **¿El tope de Correctitud se aplica también a las notas rectificadas?** Recomendado: sí, con la misma regla que la corrección automática. Si el docente baja Correctitud por debajo del umbral, las demás dimensiones dejan de sumar; si la sube, vuelven a sumar.
+2. **¿Qué edita el docente: el logro o el puntaje que aporta?** El contrato de arriba recibe `contribution` para los criterios. En una dimensión, la contribución depende de la renormalización y del tope, así que no sirve como dato de entrada. Recomendado: que el pedido reciba el **logro** (`score`, de 0 a 100) para criterios y dimensiones, y que Prácticos calcule la contribución. Coincide con la barra del front, que ya edita el logro. Si se acepta, el campo `contribution` de `criteria` en el pedido pasa a ser `score`.
+3. **El bloque de criterios propios** (`CUSTOM_CRITERIA`), ¿se edita como una sola dimensión o por cada criterio de adentro? Recomendado: como una sola dimensión en esta versión. Editar sus criterios internos implica recalcular el `sub_score` del bloque a partir de ellos, que es otro cálculo.
+
 ## Orden de despliegue
 
 1. **Acordar** la forma final de los campos nuevos con los equipos (las decisiones de abajo ya están tomadas).
@@ -317,6 +365,8 @@ Hay que hacer:
 - Motor caído durante la publicación: queda pendiente y se aplica al volver.
 - Intento viejo sin criterios congelados: el endpoint lo rechaza con un error claro.
 - Rectificación global (sin criterios) después de una por criterio, y al revés.
+- Intento corregido por dimensiones: bajar Correctitud por debajo del umbral deja las demás dimensiones en 0, y subirla las devuelve.
+- Intento corregido por dimensiones: la nota rectificada coincide con la de una corrección automática con los mismos logros.
 
 ## Decisiones tomadas
 
