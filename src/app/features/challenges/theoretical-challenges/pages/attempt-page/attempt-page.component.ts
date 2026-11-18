@@ -54,7 +54,7 @@ import { RegionalFormatService } from '../../../../../core/format';
 import { errorCodeMessage, userErrorMessage } from '../../../../../core/http/user-error-message';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { pollEvery } from '../../../../../core/utils/poll-every';
-import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { DEFAULT_LANG, I18nPort, LangCode, TPipe } from '../../../../../core/i18n';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -81,6 +81,12 @@ import {
   loadDevAttempts,
   loadedDevAttempts,
 } from '../../data-access/dev-attempts';
+import {
+  PracticeAttemptData,
+  isPracticeAttempt,
+  loadPractice,
+  loadedPractice,
+} from '../../data-access/practice-attempt';
 import {
   FORWARD_ONLY_KEY,
   hasBackendProblem,
@@ -299,6 +305,17 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         <!-- The arcade has no title bar, but the page keeps its heading for the outline and for readers. -->
         <h1 class="visually-hidden">{{ title() }}</h1>
       }
+      <!-- The practice quiz says over the scene, in the arcade, that nothing it gives counts. -->
+      @if (shownArcade() && practice() && !submitted()) {
+        <div class="practice-float">
+          <ng-container [ngTemplateOutlet]="practiceNotice" />
+        </div>
+      }
+      <ng-template #practiceNotice>
+        <generic-callout tone="info" density="compact" class="practice-notice">
+          {{ 'theoretical.attempt.practice.banner' | t }}
+        </generic-callout>
+      </ng-template>
       <!-- The time and the save status: in the header, or over the scene in the arcade. -->
       <ng-template #status>
         @if (view() && !submitted()) {
@@ -402,10 +419,16 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           @if (attempt.status !== 'GRADED' && confirmedReward(); as step) {
             <app-attempt-reward [step]="step" [standalone]="true" />
           }
+          @if (practice() && attempt.submitted) {
+            <generic-callout tone="info" class="practice-result-note">
+              {{ 'theoretical.attempt.practice.resultNote' | t }}
+            </generic-callout>
+          }
           <app-attempt-result [result]="attempt" [onTimeLimit]="view()?.onTimeLimit ?? null" />
-          @if (attempt.submitted && attempt.status === 'GRADED') {
+          @if (attempt.submitted && attempt.status === 'GRADED' && !practice()) {
             <!-- Same shape as the practical result: the reward on one tab, the review (with the
-                 answers to each question) on the other. -->
+                 answers to each question) on the other. The practice quiz has no review: its result
+                 is the summary alone. -->
             <generic-tabs
               idPrefix="theory-result"
               [tabs]="outcomeTabs()"
@@ -429,9 +452,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 [animationActive]="outcomeTab() === 'reward'"
                 (viewAnswers)="selectOutcomeTab('review')"
               >
-                @if (dev()) {
+                @if (local()) {
                   <generic-button variant="ghost" (click)="restart()">
-                    {{ 'theoretical.attempt.dev.restart' | t }}
+                    {{ restartLabel() | t }}
                   </generic-button>
                 }
               </app-attempt-summary>
@@ -453,11 +476,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [result]="attempt"
               [reward]="confirmedReward()"
               [items]="attemptItems()"
+              [canViewAnswers]="!practice()"
               (viewAnswers)="openReview()"
             >
-              @if (dev()) {
+              @if (local()) {
                 <generic-button variant="ghost" (click)="restart()">
-                  {{ 'theoretical.attempt.dev.restart' | t }}
+                  {{ restartLabel() | t }}
                 </generic-button>
               }
             </app-attempt-summary>
@@ -511,7 +535,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             [subtitle]="title()"
             [backLink]="attemptsLink()"
             [backQueryParams]="attemptsQuery()"
-            [backLabel]="'theoretical.attempt.review.backToAttempts' | t"
+            [backLabel]="attemptsBackKey() | t"
           >
             <app-help-hint titleAside placement="bottom" alignment="start" [topic]="reviewHelp" />
           </app-page>
@@ -539,12 +563,15 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                   [routerLink]="attemptsLink()"
                   [queryParams]="attemptsQuery()"
                 >
-                  {{ 'theoretical.attempt.review.backToAttempts' | t }}
+                  {{ attemptsBackKey() | t }}
                 </a>
               }
             </div>
             <div class="titles">
               <h1 class="challenge-title" [attr.title]="title()">{{ title() }}</h1>
+              @if (practice()) {
+                <ng-container [ngTemplateOutlet]="practiceNotice" />
+              }
             </div>
             <div class="header-side">
               @if (!preparing()) {
@@ -637,6 +664,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
               [hasCourse]="courseLink() !== null"
               [gradeLabel]="gradeLabel()"
+              [correctionVisible]="correctionVisible() === true"
               [reward]="confirmedReward()"
               [items]="attemptItems()"
               [navigation]="view()?.navigation ?? 'FREE'"
@@ -930,6 +958,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
        * would scroll a little.
        */
       .attempt-page {
+        position: relative;
         display: grid;
         grid-template-rows: auto minmax(0, 1fr);
         gap: 1rem;
@@ -1046,6 +1075,34 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         .attempt-page:has(> .attempt-detail) .attempt-header {
           grid-template-columns: minmax(auto, 1fr) minmax(0, 2fr) minmax(auto, 1fr);
         }
+      }
+
+      /*
+       * The practice quiz's notice over the arcade scene: at the top of the page, centered, and
+       * let through to the scene under it (it asks nothing).
+       */
+      .practice-float {
+        position: absolute;
+        inset-inline: 0;
+        inset-block-start: var(--space-3);
+        z-index: 5;
+        display: flex;
+        justify-content: center;
+        padding-inline: var(--space-4);
+        pointer-events: none;
+      }
+
+      .practice-notice {
+        margin-block-start: var(--space-2);
+      }
+
+      .practice-float .practice-notice {
+        max-width: 40rem;
+        margin-block-start: 0;
+      }
+
+      .practice-result-note {
+        margin-block-end: var(--space-2);
       }
 
       .header-status {
@@ -1353,8 +1410,10 @@ export class AttemptPageComponent {
   readonly challengeTitle = signal<string | null>(null);
 
   /** The heading of the page: the challenge's own title, or a generic one while there is none. */
-  readonly title = computed(
-    () => this.challengeTitle() ?? this.i18n.t('theoretical.attempt.header.title'),
+  readonly title = computed(() =>
+    this.practice()
+      ? this.i18n.t('theoretical.attempt.practice.title')
+      : (this.challengeTitle() ?? this.i18n.t('theoretical.attempt.header.title')),
   );
 
   /** Whether and how the attempt was submitted. */
@@ -1365,7 +1424,7 @@ export class AttemptPageComponent {
   private resolveLegacyLifeOutcomeFallback(): { attemptId: string; nonce: number } | undefined {
     const result = this.result();
     const reward = this.reward();
-    if (!result || this.dev()) {
+    if (!result || this.local()) {
       return undefined;
     }
     if (result.attemptId !== this.attemptId() || result.status === 'OPEN') {
@@ -1386,7 +1445,7 @@ export class AttemptPageComponent {
   readonly lifeGateLoading = computed(() => {
     const result = this.result();
     if (
-      this.dev() ||
+      this.local() ||
       !result ||
       (result.attemptId === this.attemptId() && result.status === 'OPEN') ||
       !result.submitted ||
@@ -1416,7 +1475,7 @@ export class AttemptPageComponent {
   });
   readonly feedbackConfirmed = computed(
     () =>
-      this.dev() ||
+      this.local() ||
       !this.result() ||
       (this.result()?.attemptId === this.attemptId() && this.result()?.status === 'OPEN') ||
       !this.result()?.submitted ||
@@ -1430,7 +1489,7 @@ export class AttemptPageComponent {
   );
   readonly confirmedReward = computed<AttemptSettlementStep | null>(() => {
     const reward = this.reward();
-    if (!reward || !this.feedbackConfirmed() || this.dev()) return this.dev() ? reward : null;
+    if (!reward || !this.feedbackConfirmed() || this.local()) return this.local() ? reward : null;
     const outcome = this.resolvedLifeOutcome();
     if (outcome?.kind !== 'confirmed') return null;
     if (
@@ -1482,6 +1541,8 @@ export class AttemptPageComponent {
       return;
     }
     this.startReward(this.attemptId(), { deliveredAt: this.result()?.submittedAt ?? null });
+    // A local attempt belongs to no course of the backend: its items never come from accounting.
+    if (this.local()) return undefined;
   }
 
   private readonly settlement = inject(AttemptSettlementService);
@@ -1653,6 +1714,20 @@ export class AttemptPageComponent {
   /** Whether this is a local test attempt, graded in the front. */
   readonly dev = computed(() => isDevAttempt(this.attemptId()));
 
+  /** Whether this is the practice quiz: shipped to production, graded in the front, counts for nothing. */
+  readonly practice = computed(() => isPracticeAttempt(this.attemptId()));
+
+  /** Whether the attempt is local (a test attempt or the practice): it never calls the backend. */
+  readonly local = computed(() => this.dev() || this.practice());
+
+  /** The key of the restart button: the practice's own wording, or the test attempts' one. */
+  readonly restartLabel = computed(() =>
+    this.practice() ? 'theoretical.attempt.practice.restart' : 'theoretical.attempt.dev.restart',
+  );
+
+  /** The language the practice quiz was loaded in: its key follows it, so a change in the middle does not break grading. */
+  private practiceLang: LangCode = DEFAULT_LANG;
+
   /** The question the student is on in the classic view of a free navigation, from 0. */
   readonly freeStep = signal(0);
 
@@ -1796,9 +1871,18 @@ export class AttemptPageComponent {
 
   /** "Mis intentos": the course's list when the attempt came from a course, or else the student's own. */
   protected readonly attemptsLink = computed(() => {
+    // The practice quiz has no list of attempts behind it: a new student goes back home.
+    if (this.practice()) return '/dashboard';
     const courseId = this.courseCohortId();
     return courseId ? `/courses/${encodeURIComponent(courseId)}/progress/attempts` : '/attempts';
   });
+
+  /** The label of the way back from a closed attempt: home for the practice quiz. */
+  protected readonly attemptsBackKey = computed(() =>
+    this.practice()
+      ? 'theoretical.attempt.practice.backHome'
+      : 'theoretical.attempt.review.backToAttempts',
+  );
 
   /** The course's list opens filtered on this challenge. */
   protected readonly attemptsQuery = computed(() => {
@@ -1858,14 +1942,23 @@ export class AttemptPageComponent {
    */
   readonly answerKeys = signal<Record<number, unknown> | null>(null);
 
+  /**
+   * Whether the professor shows the correction, as the review says it. Null until the review
+   * answers: the arcade then shows no mark, no score and no way to the answers, so a hidden
+   * correction never shows for a moment.
+   */
+  readonly correctionVisible = signal<boolean | null>(null);
+
   /** Reads the keys the back reveals when the correction ends; the arcade review marks the options. */
   private loadAnswerKeys(): void {
-    if (this.answerKeys() !== null) return;
+    // A local attempt has no review to read from the back.
+    if (this.answerKeys() !== null || this.local()) return;
     this.attempts
       .review(this.attemptId())
       .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: review => {
+          this.correctionVisible.set(review.correctionVisible !== false);
           // A professor who hid the correction gets no keys here either, even when revealed.
           if (!review.answersRevealed || review.correctionVisible === false) return;
           const keys: Record<number, unknown> = {};
@@ -2069,7 +2162,8 @@ export class AttemptPageComponent {
    * There is no "Sin cambios" badge.
    */
   readonly showSaveBadge = computed(
-    () => this.canAnswer() && !!this.view() && this.saveState() !== 'idle',
+    // The practice quiz keeps its answers only in the page: "saved" would be a lie.
+    () => this.canAnswer() && !!this.view() && this.saveState() !== 'idle' && !this.practice(),
   );
 
   /** Status badge text. */
@@ -2141,8 +2235,11 @@ export class AttemptPageComponent {
       if (!this.deliveryArrived() || this.delivery() !== 'sending') return;
       untracked(() => this.tickWhenReady());
     });
+    // Under review the arcade already shows what was corrected, so it needs the review's visibility
+    // too; without it the score and the detail stay hidden even when the professor shows them.
     effect(() => {
-      if (this.arcade() && this.result()?.status === 'GRADED') {
+      const status = this.result()?.status;
+      if (this.arcade() && (status === 'GRADED' || status === 'UNDER_REVIEW')) {
         untracked(() => this.loadAnswerKeys());
       }
     });
@@ -2387,7 +2484,7 @@ export class AttemptPageComponent {
    */
   private closedAtTimeUp(attemptId: string, result: AttemptResult): void {
     this.engineClosing.set(false);
-    if (!isDevAttempt(attemptId)) {
+    if (!this.local()) {
       this.syncChannel.broadcast({ type: 'roadmap_updated' });
     }
     if (!result.submitted) return;
@@ -2569,6 +2666,8 @@ export class AttemptPageComponent {
    * @param attemptId the attempt
    */
   private startIntegrity(attemptId: string): void {
+    // A local attempt (a test attempt or the practice) has no delivery to watch: nothing is sent.
+    if (this.local()) return;
     if (this.integrityOn || (this.arcadeEnabled && this.chosenMode() === null)) return;
     this.integrityOn = true;
     this.integrity.start(attemptId, () => {
@@ -2586,7 +2685,7 @@ export class AttemptPageComponent {
 
   /** Starts a test attempt over, with no answers. */
   restart(): void {
-    loadedDevAttempts()?.resetDevDeadline(this.attemptId());
+    if (this.dev()) loadedDevAttempts()?.resetDevDeadline(this.attemptId());
     this.showDetail.set(false);
     this.delivery.set('idle');
     this.freeStep.set(0);
@@ -2681,13 +2780,21 @@ export class AttemptPageComponent {
     if (canSave && this.forward()) {
       this.saveState.set('pending');
     }
-    // The test attempts grade in the front, once the pending answers are in.
+    // The local attempts grade in the front, once the pending answers are in: the practice quiz
+    // with the key it was loaded with, the test attempts with theirs. Only a real one is sent.
+    const local = this.local();
     const devData = isDevAttempt(attemptId) ? loadedDevAttempts() : null;
-    const submit$ = defer(() =>
-      devData
+    const submit$ = defer(() => {
+      if (this.practice()) {
+        const quiz = loadedPractice();
+        return quiz
+          ? of(quiz.gradePracticeAttempt(this.practiceLang, this.answers()))
+          : throwError(() => new Error('The practice quiz is not loaded'));
+      }
+      return devData
         ? of(devData.gradeDevAttempt(attemptId, this.answers()))
-        : this.attempts.submit(attemptId),
-    );
+        : this.attempts.submit(attemptId);
+    });
     // HU102: a save that arrives after the deadline is rejected, but the delivery still goes:
     // what was saved before the deadline is what counts.
     const saved$ = canSave
@@ -2719,12 +2826,12 @@ export class AttemptPageComponent {
           }
           // A real delivery may complete its roadmap node: let the roadmap refresh its progress
           // without a manual reload. A local test attempt grades in the front and completes nothing.
-          if (!devData) {
+          if (!local) {
             this.syncChannel.broadcast({ type: 'roadmap_updated' });
           }
           this.finishSending();
-          // A real delivery shows what it changed in the account (a test attempt has no account).
-          if (!devData && result.submitted) this.startReward(attemptId);
+          // A real delivery shows what it changed in the account (a local attempt has no account).
+          if (!local && result.submitted) this.startReward(attemptId);
         },
         error: (error: unknown) => {
           this.submitting.set(false);
@@ -2844,6 +2951,7 @@ export class AttemptPageComponent {
     this.deliveryArrived.set(false);
     this.recapSeen.set(false);
     this.answerKeys.set(null);
+    this.correctionVisible.set(null);
     this.answers.set({});
     this.committed.set(new Set());
     this.showDetail.set(false);
@@ -2866,6 +2974,11 @@ export class AttemptPageComponent {
     this.challengeTitle.set(null);
     if (isDevAttempt(attemptId)) {
       this.loadDevAttempt(attemptId);
+      return;
+    }
+    // The practice quiz is local too: no title, no draft, no engine.
+    if (isPracticeAttempt(attemptId)) {
+      this.loadPracticeAttempt(attemptId);
       return;
     }
     // The title is only the heading: when the engine cannot say it, the generic one stays.
@@ -2964,6 +3077,52 @@ export class AttemptPageComponent {
           this.loadError.set(this.i18n.t('theoretical.attempt.errors.notFound'));
         },
       });
+  }
+
+  /**
+   * Opens the practice quiz. It is shipped to production, so it is loaded on demand like the test
+   * attempts, but it never calls the backend: no title, no draft, no delivery.
+   * @param attemptId the practice quiz id from the route
+   */
+  private loadPracticeAttempt(attemptId: string): void {
+    const ready = loadedPractice();
+    if (ready) {
+      this.showPracticeAttempt(ready);
+      return;
+    }
+    from(loadPractice())
+      .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        // A slower load must not paint over the attempt the route moved to meanwhile.
+        next: data => {
+          if (this.attemptId() === attemptId) {
+            this.showPracticeAttempt(data);
+          }
+        },
+        error: () => {
+          this.loading.set(false);
+          this.loadError.set(this.i18n.t('theoretical.attempt.errors.notFound'));
+        },
+      });
+  }
+
+  /**
+   * Shows the practice quiz with no answers. Its language is kept now, so the grade uses the key
+   * of the texts the student answers, even if the language changes meanwhile.
+   * @param data the practice quiz module
+   */
+  private showPracticeAttempt(data: PracticeAttemptData): void {
+    this.practiceLang = this.i18n.lang();
+    this.answers.set({});
+    this.committed.set(new Set());
+    this.viewReceivedAt.set(Date.now());
+    this.view.set(data.practiceContent(this.practiceLang));
+    this.worlds.use(data.practiceWorld());
+    this.pets.use(devPetFrom(null));
+    this.sceneReady.set(true);
+    this.result.set(data.practiceOpenResult());
+    this.saveState.set('idle');
+    this.loading.set(false);
   }
 
   /**
@@ -3093,7 +3252,8 @@ export class AttemptPageComponent {
       const sent = this.changes;
       const attemptId = this.attemptId();
       this.saveState.set('saving');
-      const write$ = isDevAttempt(attemptId)
+      // A local attempt keeps its draft in the page only: nothing is sent.
+      const write$ = this.local()
         ? of({ savedAt: new Date().toISOString() })
         : this.attempts.saveDraft(attemptId, answers);
       const request: Observable<DraftSaved> = write$.pipe(

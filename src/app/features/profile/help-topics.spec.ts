@@ -93,5 +93,16 @@ describe('PROFILE_HELP_TOPICS', () => {
     expect(lookup(en, 'profile.help.dyslexia.step1')).toBe(
       'Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on.',
     );
+
+    expect(PROFILE_HELP_TOPICS.gitCredentials.stepKeys).toEqual([
+      'profile.help.gitCredentials.step1',
+      'profile.help.gitCredentials.step2',
+    ]);
+    expect(lookup(es, 'profile.help.gitCredentials.step1')).toBe(
+      'Estas credenciales permiten clonar tus repositorios de desafíos en tu computadora.',
+    );
+    expect(lookup(en, 'profile.help.gitCredentials.step1')).toBe(
+      'These credentials let you clone your challenge repositories on your own computer.',
+    );
   });
 });

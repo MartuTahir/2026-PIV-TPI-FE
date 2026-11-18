@@ -51,6 +51,16 @@ export interface CourseContent {
   size: number | null;
   status: CourseContentStatus;
   createdDatetime: string;
+  /** Optional note the teacher writes about the content. */
+  description?: string | null;
+  /** Revision of the content, sent back as the quoted `If-Match` of an edit. */
+  rowVersion?: number;
+}
+
+/** Payload of PATCH /course-contents/{id}: the title and the description, without replacing anything. */
+export interface UpdateCourseContentRequest {
+  title?: string;
+  description?: string;
 }
 
 /** Payload of POST /course-cohorts/{id}/contents. */
@@ -141,6 +151,7 @@ export const MAX_CONTENT_FILE_MB = 20;
 
 /** Maximum lengths accepted by the backend. */
 export const CONTENT_TITLE_MAX_LENGTH = 200;
+export const CONTENT_DESCRIPTION_MAX_LENGTH = 2000;
 export const CONTENT_URL_MAX_LENGTH = 2048;
 
 /** Accepted files: the MIME type each extension is sent under. */

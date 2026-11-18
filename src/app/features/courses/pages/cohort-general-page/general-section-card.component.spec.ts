@@ -221,13 +221,13 @@ describe('GeneralSectionCardComponent', () => {
       );
 
     pick({ id: 'add-challenge', label: 'Desafío' });
-    pick({ id: 'add-resource', label: 'Actividad o recurso' });
+    pick({ id: 'add-resource', label: 'Recurso' });
 
     expect(resources.addChallenge).toHaveBeenCalledTimes(1);
     expect(emitted.map(action => action.item.id)).toEqual(['add-resource']);
   });
 
-  it('opens the node dialog on a new reading from «Actividad o recurso» when the section is a roadmap unit', () => {
+  it('opens the node dialog on a new reading from «Recurso» when the section is a roadmap unit', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.detectChanges();
     const emitted: SectionCardAction[] = [];
@@ -236,7 +236,7 @@ describe('GeneralSectionCardComponent', () => {
 
     fixture.componentInstance.onContentAction(
       SECTION,
-      { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-resource', label: 'Recurso' },
       resources as unknown as Parameters<GeneralSectionCardComponent['onContentAction']>[2],
     );
 
@@ -331,7 +331,7 @@ describe('GeneralSectionCardComponent', () => {
     expect(text('.subsection-card')).toContain('Material teórico');
     const component = fixture.componentInstance;
     expect(component.contentActionItems(false)).toEqual([
-      { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-resource', label: 'Recurso' },
       { id: 'add-repository', label: 'Repositorio de GitHub' },
       { id: 'add-challenge', label: 'Desafío' },
     ]);
@@ -876,7 +876,7 @@ describe('GeneralSectionCardComponent', () => {
         'add-subsection',
       ]);
       expect(items.map(item => item.label)).toEqual([
-        'Actividad o recurso',
+        'Recurso',
         'Repositorio de GitHub',
         'Desafío',
         'Subsección',

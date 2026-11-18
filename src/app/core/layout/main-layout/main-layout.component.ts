@@ -175,7 +175,10 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
             <router-outlet />
           </main>
           @if (!isPlatform() && !agentBubbleShown()) {
-            <app-help-assistant />
+            <!-- Not on screen when the shell paints: its code arrives once the browser is idle. -->
+            @defer (on idle) {
+              <app-help-assistant />
+            }
           }
         </div>
       </generic-app-shell>
@@ -209,7 +212,10 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
       [secondary]="navigation().secondary"
       [routePrefix]="organizationRoutePrefix()"
     />
-    <app-badge-award-celebration-host />
+    <!-- Celebrations happen after an attempt, never at load: the host arrives when idle. -->
+    @defer (on idle) {
+      <app-badge-award-celebration-host />
+    }
   `,
   styles: [
     `
@@ -368,6 +374,13 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
       .content:has(app-challenge-create-page) > app-challenge-create-page {
         flex: 1;
         min-height: 0;
+      }
+
+      /* The node's challenge wizard is challenge authoring too: the same width, so its cards and its
+         bar of actions run to the edges. Only the width: the wizard manages its own height. */
+      .content:has(app-challenge-node-create-page) {
+        max-width: none;
+        margin-inline: 0;
       }
 
       .content:has([data-editor-viewport]) {

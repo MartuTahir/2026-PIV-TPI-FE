@@ -15,7 +15,7 @@ describe('contentActionItems', () => {
 
   it('offers one challenge entry, after the resource, only where the roadmap is edited', () => {
     expect(contentActionItems(true, translate, true)).toEqual([
-      { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-resource', label: 'Recurso' },
       { id: 'add-repository', label: 'Repositorio de GitHub' },
       { id: 'add-challenge', label: 'Desafío' },
       { id: 'add-subsection', label: 'Subsección' },
@@ -35,7 +35,7 @@ describe('contentActionItems', () => {
 
   it('never offers a subsection inside a subsection', () => {
     expect(contentActionItems(false, translate)).toEqual([
-      { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-resource', label: 'Recurso' },
       { id: 'add-repository', label: 'Repositorio de GitHub' },
     ]);
   });

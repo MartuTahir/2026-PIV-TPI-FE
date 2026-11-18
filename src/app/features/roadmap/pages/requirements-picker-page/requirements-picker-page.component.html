@@ -241,7 +241,7 @@
               {{ 'graphEditor.unlock.xp' | t }}
               <span class="field-optional">{{ 'graphEditor.unlock.optional' | t }}</span>
             </span>
-            <div class="xp-row" (focusin)="xpFocused.set(true)" (focusout)="xpFocused.set(false)">
+            <div class="xp-row">
               <generic-input
                 type="number"
                 [stepper]="false"
@@ -250,7 +250,7 @@
                 [labelHidden]="true"
                 [label]="'graphEditor.unlock.xpAria' | t"
                 [placeholder]="'graphEditor.unlock.xpPlaceholder' | t"
-                [hint]="xpFocused() ? ('requirementsPicker.xpHint' | t) : ''"
+                [hint]="'requirementsPicker.xpHint' | t"
                 [error]="invalidXp() ? ('requirementsPicker.xpInvalid' | t) : ''"
                 [value]="draft().minXpText"
                 (valueChange)="setXp($event)"

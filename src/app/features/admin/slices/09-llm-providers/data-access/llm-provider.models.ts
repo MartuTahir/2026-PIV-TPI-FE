@@ -175,6 +175,15 @@ export function toProviderProblem(failure: unknown): ProviderProblem {
   };
 }
 
+/**
+ * @param status HTTP status of a failed connection test
+ * @returns whether the provider refused the key (400/422); 401, 403, 404 and 429 are about the
+ *   session, the permission or the rate, and 5xx or a network error may be transient
+ */
+export function isKeyRefusal(status: number): boolean {
+  return status === 400 || status === 422;
+}
+
 /** @returns whether a protocol needs a key (ONNX local, for instance, does not) */
 export function needsKey(protocol: ProviderProtocol): boolean {
   return protocol.credentialFields.some(field => field.secret);

@@ -88,6 +88,8 @@ const fileRequest = vi.fn((): Observable<Blob> => of(new Blob(['%PDF'])));
 const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
 
 interface Internals {
+  onViewChange: (view: 'list' | 'cards') => void;
+  downloading: WritableSignal<boolean>;
   uploadOpen: WritableSignal<boolean>;
   uploadAudience: WritableSignal<HelpManualAudience>;
   uploadError: WritableSignal<string | null>;
@@ -111,8 +113,11 @@ interface Internals {
   menuItems: (row: {
     audience: HelpManualAudience;
     indexing: boolean;
+    hasFile?: boolean;
+    isMarkdown?: boolean;
   }) => { id: string; label: string; danger?: boolean; disabled?: boolean }[];
   runMenu: (row: { audience: HelpManualAudience }, item: { id: string }) => void;
+  previewUnavailableText: (row: Record<string, unknown>) => string;
   manualsResource: ManualsResource;
 }
 
@@ -156,6 +161,13 @@ describe('HelpManualsPageComponent', () => {
     return fixture.componentInstance as unknown as Internals;
   }
 
+  /** Runs a row-menu action for that audience and returns everything on screen, drawer included. */
+  function viewFromMenu(audience: HelpManualAudience, id: 'viewError' | 'viewReport'): string {
+    internals().runMenu({ audience }, { id });
+    fixture.detectChanges();
+    return document.body.textContent ?? '';
+  }
+
   function manualsValue(manuals: HelpManual[]): void {
     resource.value.set(manuals);
     fixture.detectChanges();
@@ -195,8 +207,12 @@ describe('HelpManualsPageComponent', () => {
     manualsValue([
       sampleManual('ADMIN', { status: 'FAILED', failureReason: 'Estructura inválida' }),
     ]);
-    expect(root().textContent).toContain('Error al cargar');
-    expect(root().textContent).toContain('Estructura inválida');
+    expect(root().textContent).toContain('Error');
+    expect(root().textContent).not.toContain('Error al cargar');
+    expect(root().textContent).not.toContain('Estructura inválida');
+    const detail = viewFromMenu('ADMIN', 'viewError');
+    expect(detail).toContain('Error al cargar · Administradores');
+    expect(detail).toContain('Estructura inválida');
     const reupload = Array.from(root().querySelectorAll('generic-button')).find(b =>
       b.textContent?.includes('Resubir'),
     );
@@ -223,7 +239,8 @@ describe('HelpManualsPageComponent', () => {
       sampleManual('STUDENT'),
       sampleManual('STUDENT', { status: 'FAILED', failureReason: 'Estructura inválida' }),
     ]);
-    expect(root().textContent).toContain(
+    expect(root().textContent).not.toContain('Estructura inválida');
+    expect(viewFromMenu('STUDENT', 'viewError')).toContain(
       'La versión activa se sigue usando. La última carga falló: Estructura inválida',
     );
   });
@@ -245,6 +262,28 @@ describe('HelpManualsPageComponent', () => {
     const items = instance.menuItems(row('PROFESSOR'));
     expect(items.map(item => item.id)).toEqual(['update', 'discard']);
     expect(items.find(item => item.id === 'discard')?.danger).toBe(true);
+  });
+
+  it('ofrece Ver error con un intento fallido y Ver informe cuando el manual tiene reporte', () => {
+    manualsValue([
+      sampleManual('PROFESSOR', { status: 'FAILED', failureReason: 'Estructura inválida' }),
+      markdownManual('STUDENT'),
+      sampleManual('GESTOR'),
+    ]);
+    const instance = internals();
+    const idsFor = (audience: HelpManualAudience): string[] => {
+      return instance
+        .menuItems({
+          audience,
+          indexing: false,
+          failureHint: audience === 'PROFESSOR' ? 'Estructura inválida' : null,
+        } as never)
+        .map(item => item.id);
+    };
+    expect(idsFor('PROFESSOR')).toContain('viewError');
+    expect(idsFor('STUDENT')).toContain('viewReport');
+    expect(idsFor('GESTOR')).not.toContain('viewError');
+    expect(idsFor('GESTOR')).not.toContain('viewReport');
   });
 
   it('abre el diálogo de subida con la audiencia de la fila preseleccionada y se cierra', () => {
@@ -278,6 +317,48 @@ describe('HelpManualsPageComponent', () => {
     const instance = internals();
     instance.retry();
     expect(resource.reload).toHaveBeenCalled();
+  });
+
+  it('keeps read actions available while a new version indexes', () => {
+    manualsValue([
+      markdownManual('STUDENT'),
+      indexingManual('STUDENT'),
+      sampleManual('STUDENT', { status: 'FAILED' }),
+    ]);
+    const dropdown = root().querySelector<HTMLButtonElement>('generic-dropdown button')!;
+    expect(dropdown.disabled).toBe(false);
+    const row = { audience: 'STUDENT' as const, indexing: true, hasFile: true, isMarkdown: true };
+    const items = internals().menuItems(row);
+    expect(items.find(item => item.id === 'downloadMarkdown')?.disabled).toBe(false);
+    expect(items.find(item => item.id === 'viewReport')?.disabled).not.toBe(true);
+    expect(items.find(item => item.id === 'update')?.disabled).toBe(true);
+    expect(items.find(item => item.id === 'discard')?.disabled).toBe(true);
+    internals().downloading.set(true);
+    expect(
+      internals()
+        .menuItems(row)
+        .find(item => item.id === 'downloadMarkdown')?.disabled,
+    ).toBe(true);
+  });
+
+  it('shows a failure badge alongside the active status in both views without duplicating failed status', () => {
+    const failed = sampleManual('STUDENT', {
+      status: 'FAILED',
+      failureReason: 'Invalid structure',
+    });
+    manualsValue([sampleManual('STUDENT'), failed]);
+    for (const view of ['cards', 'list'] as const) {
+      internals().onViewChange(view);
+      fixture.detectChanges();
+      const statuses = root().querySelector('.status-cell')!;
+      expect(statuses.textContent).toContain('Activo');
+      expect(statuses.textContent).toContain('Error');
+      manualsValue([failed]);
+      expect(root().querySelector('.status-cell')!.querySelectorAll('generic-badge').length).toBe(
+        1,
+      );
+      manualsValue([sampleManual('STUDENT'), failed]);
+    }
   });
 
   it('shows the indexing of a new version next to the active one', () => {
@@ -365,24 +446,60 @@ describe('HelpManualsPageComponent', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
   describe('manual Markdown', () => {
-    it('muestra el reporte con número, título y motivo de lo omitido, y la fecha de la versión activa', () => {
+    it('muestra la fecha de la versión activa y deja el reporte, con totales, número, título y motivo, para el detalle', () => {
       manualsValue([markdownManual('STUDENT')]);
       const text = root().textContent ?? '';
-      expect(text).toContain('49 funcionalidades publicadas');
-      expect(text).toContain('1 omitidas');
-      expect(text).toContain('1.1');
-      expect(text).toContain('Acceso al curso');
-      expect(text).toContain('No tiene ninguno de los cinco apartados del molde.');
       expect(text).toContain('Activa desde');
+      expect(text).not.toContain('49 funcionalidades publicadas');
+      expect(text).not.toContain('1 omitidas');
+      expect(text).not.toContain('Acceso al curso');
+      const detail = viewFromMenu('STUDENT', 'viewReport');
+      expect(detail).toContain('49 funcionalidades publicadas');
+      expect(detail).toContain('1 omitidas');
+      expect(detail).toContain('1.1');
+      expect(detail).toContain('Acceso al curso');
+      expect(detail).toContain('No tiene ninguno de los cinco apartados del molde.');
     });
 
-    it('ofrece Descargar Markdown y no Vista previa', () => {
+    it('deja Vista previa deshabilitada y ofrece Descargar Markdown en el menú', () => {
       manualsValue([markdownManual('STUDENT')]);
+      const preview = Array.from(root().querySelectorAll('generic-button')).find(b =>
+        b.textContent?.includes('Vista previa'),
+      );
+      expect(preview).toBeDefined();
+      expect(preview?.querySelector('button')?.disabled).toBe(true);
+      expect(internals().previewUnavailableText({ formatName: 'Markdown' })).toBe(
+        'No hay vista previa porque el manual es de formato Markdown.',
+      );
       const labels = Array.from(root().querySelectorAll('generic-button')).map(b =>
         (b.textContent ?? '').trim(),
       );
-      expect(labels).toContain('Descargar Markdown');
-      expect(labels).not.toContain('Vista previa');
+      expect(labels).not.toContain('Descargar Markdown');
+      const ids = internals()
+        .menuItems({ audience: 'STUDENT', indexing: false, hasFile: true, isMarkdown: true })
+        .map(item => item.id);
+      expect(ids).toContain('downloadMarkdown');
+    });
+
+    it('links the unavailable preview reason and exposes it to keyboard focus', () => {
+      manualsValue([markdownManual('STUDENT'), markdownManual('PROFESSOR')]);
+      const tooltips = root().querySelectorAll<HTMLElement>('generic-tooltip.preview-disabled');
+      expect(tooltips.length).toBe(2);
+      const ids = Array.from(tooltips, tooltip => {
+        const button = tooltip.querySelector('button')!;
+        const id = button.getAttribute('aria-describedby')!;
+        expect(tooltip.tabIndex).toBe(0);
+        expect(tooltip.getAttribute('aria-describedby')).toBe(id);
+        expect(document.getElementById(id)?.textContent).toContain('No hay vista previa');
+        return id;
+      });
+      expect(ids[0]).not.toBe(ids[1]);
+      tooltips[0].focus();
+      expect(document.activeElement).toBe(tooltips[0]);
+      fixture.detectChanges();
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(
+        'No hay vista previa',
+      );
     });
 
     it('un manual PDF sigue mostrando Vista previa, sin reporte ni Descargar Markdown', () => {
@@ -392,6 +509,11 @@ describe('HelpManualsPageComponent', () => {
       );
       expect(labels).toContain('Vista previa');
       expect(labels).not.toContain('Descargar Markdown');
+      expect(
+        internals()
+          .menuItems({ audience: 'STUDENT', indexing: false, hasFile: true, isMarkdown: false })
+          .map(item => item.id),
+      ).not.toContain('downloadMarkdown');
       expect(root().querySelector('app-help-manual-report')).toBeNull();
     });
 

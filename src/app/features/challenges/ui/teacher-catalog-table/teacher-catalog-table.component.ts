@@ -90,8 +90,6 @@ export class TeacherCatalogTableComponent {
   readonly publish = output<Challenge>();
   readonly remove = output<Challenge>();
   readonly content = output<Challenge>();
-  /** Opens the student attempts view for the challenge. */
-  readonly viewStudentAttempts = output<Challenge>();
   /** Shares the challenge in the professors' marketplace (G09-HU46). */
   readonly share = output<Challenge>();
   /** Withdraws the challenge from the professors' marketplace. */
@@ -166,13 +164,11 @@ export class TeacherCatalogTableComponent {
     const editable = this.canEdit(item);
     const actions: GenericMenuItem[] = [
       { id: 'preview', label: this.i18n.t('teacherCatalog.preview') },
-      // A single attempts entry for both views: the cohort tracking drawer when the
-      // viewer can open it, the student attempts page otherwise.
-      {
-        id: this.canTrack(item) ? 'tracking' : 'studentAttempts',
-        label: this.i18n.t('teacherCatalog.viewAttempts'),
-      },
     ];
+    // The tracking drawer is the single entry to the attempts of a challenge; a draft has none.
+    if (this.canTrack(item)) {
+      actions.push({ id: 'tracking', label: this.i18n.t('teacherCatalog.viewAttempts') });
+    }
     if (editable) {
       if (offersQuizEdit(item, manage)) {
         // Only an archived challenge closes its questions, and an archived one never gets here.
@@ -212,9 +208,6 @@ export class TeacherCatalogTableComponent {
 
   onActionSelect(item: Challenge, actionId: string): void {
     switch (actionId) {
-      case 'studentAttempts':
-        this.viewStudentAttempts.emit(item);
-        break;
       case 'preview':
         this.preview.emit(item);
         break;

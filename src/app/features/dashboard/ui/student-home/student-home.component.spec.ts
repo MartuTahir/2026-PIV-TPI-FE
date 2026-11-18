@@ -193,6 +193,18 @@ describe('StudentHomeComponent', () => {
       expect(cards[1].textContent).toContain('Base de Datos I');
       expect(cards[1].textContent).toContain('Inscripción pendiente de aprobación');
     });
+
+    it('does not link the pending course nor show a level or progress it has not got (#2708)', () => {
+      pendingCourseIds.set(new Set(['cohort-2']));
+      render(cohorts);
+
+      const [validated, pending] = [...element().querySelectorAll('generic-course-card')];
+      expect(validated.querySelector('a[href="/courses/cohort-1"]')).not.toBeNull();
+      expect(validated.querySelector('[role="progressbar"]')).not.toBeNull();
+      expect(pending.querySelector('a')).toBeNull();
+      expect(pending.querySelector('[role="progressbar"]')).toBeNull();
+      expect(pending.textContent).not.toContain('Nivel');
+    });
   });
 
   describe('reminder of a pending survey', () => {

@@ -10,6 +10,7 @@ import {
   inject,
   Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -32,6 +33,7 @@ import {
   GenericDrawer,
   GenericEmptyState,
   GenericInput,
+  GenericPagination,
   GenericRadioGroup,
   GenericRadioOption,
   GenericSelect,
@@ -47,6 +49,7 @@ import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
+import { PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
 import { correctionFailure, reasonError } from '../../data-access/correction-grading';
 import { isCorrectionExpired } from '../../data-access/correction-deadline';
 import { gradeError, typedCents } from '../../data-access/grade-input';
@@ -92,6 +95,7 @@ import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page
     GenericDrawer,
     GenericEmptyState,
     GenericInput,
+    GenericPagination,
     GenericRadioGroup,
     GenericSelect,
     GenericSkeleton,
@@ -206,6 +210,38 @@ export class RectifyAnswersPageComponent {
     ),
   );
   readonly filteredItems = computed(() => filterSettledCorrections(this.items(), this.filters()));
+  /** The answers go by pages: a version with many attempts would otherwise be one endless column. */
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+  protected readonly pageSize = signal(PAGE_SIZE_OPTIONS.list[0]);
+  private readonly page = signal(0);
+  /** The page shown, kept inside the list when a settle or a filter leaves it shorter. */
+  protected readonly currentPage = computed(() =>
+    Math.min(
+      this.page(),
+      Math.max(0, Math.ceil(this.filteredItems().length / this.pageSize()) - 1),
+    ),
+  );
+  protected readonly pagedItems = computed(() => {
+    const start = this.currentPage() * this.pageSize();
+    return this.filteredItems().slice(start, start + this.pageSize());
+  });
+  /** What the professor filters by: a new version or filter starts again from the first page. */
+  private readonly filterKey = computed(() =>
+    ['version', 'question', 'result', 'graded_by'].map(key => this.query().get(key)).join('|'),
+  );
+  private readonly restartPage = effect(() => {
+    this.filterKey();
+    untracked(() => this.page.set(0));
+  });
+
+  protected setPage(page: number): void {
+    this.page.set(page);
+  }
+
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
   /** `appealed` swaps the settled answers for the appeals still waiting in any version of this challenge (HU122). */
   readonly status = computed<'' | 'appealed'>(() =>
     this.query().get('status') === 'appealed' ? 'appealed' : '',

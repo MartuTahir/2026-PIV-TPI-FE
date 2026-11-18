@@ -527,6 +527,8 @@ export function contentDetails(i18n: I18nPort, content: CourseContent): string {
 
 function fileSize(i18n: I18nPort, size: number | null): string {
   if (size === null) return i18n.t('courses.resourceList.sizeUnavailable');
-  if (size < 1024 * 1024) return String(Math.max(1, Math.round(size / 1024)) + ' KB');
+  // Under a kilobyte the bytes say it: a small file must not read as «0 KB» or as a bigger one.
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
   return String((size / (1024 * 1024)).toFixed(1) + ' MB');
 }
