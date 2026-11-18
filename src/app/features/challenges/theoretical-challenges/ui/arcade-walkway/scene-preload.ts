@@ -7,7 +7,8 @@ const IMAGE_FILE = /\.(png|jpe?g|svg|webp)$/i;
  * definition does not list them. Keyed by the scene's `key`; the paths match the stylesheets.
  */
 const SCENE_FRAME_ART: Readonly<Partial<Record<string, readonly string[]>>> = {
-  // arcade-meadow-frame and the meadow's dialog title and avatar (arcade-meadow-panel, walkway).
+  // arcade-meadow-frame and the meadow's dialog title and avatar (arcade-question-ribbon and
+  // arcade-question-portrait; the signs' titles in arcade-sign-title).
   MEADOW: [
     `${ART}/cliffs/panels-v5/meadow-frame.png`,
     `${ART}/cliffs/panels-v4/ui/frame/title_left.png`,
