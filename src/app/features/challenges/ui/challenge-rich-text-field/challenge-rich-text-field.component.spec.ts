@@ -2,7 +2,9 @@ import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
-import { GenericIcon } from '@2026-p4-fe/ui';
+
+import { GenericButton, GenericIcon } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChallengeRichTextFieldComponent } from './challenge-rich-text-field.component';
 
@@ -225,6 +227,68 @@ describe('ChallengeRichTextFieldComponent', () => {
       expect(closeIconEl).not.toBeNull();
       expect(closeIconEl?.querySelector('.icon.line-set')).not.toBeNull();
       expect(closeIconEl?.querySelector('svg.pixel')).toBeNull();
+    });
+
+    it('gives all toolbar buttons the same square box and shared sm iconOnly sizing across appearances', () => {
+      const genericButtons = fixture.debugElement.queryAll(By.css('.rt-bar generic-button'));
+      expect(genericButtons.length).toBe(5);
+      for (const de of genericButtons) {
+        const instance = de.componentInstance as GenericButton;
+        expect(instance.size()).toBe('sm');
+        expect(instance.iconOnly()).toBe(true);
+        const nativeBtn = (de.nativeElement as HTMLElement).querySelector('button')!;
+        expect(nativeBtn.classList.contains('tpi-btn-sm')).toBe(true);
+        expect(nativeBtn.classList.contains('tpi-btn-icon')).toBe(true);
+      }
+
+      const allButtons = Array.from(host.querySelectorAll<HTMLButtonElement>('.rt-bar button'));
+      expect(allButtons.length).toBe(6);
+
+      const glyphs = Array.from(host.querySelectorAll<HTMLElement>('.rt-bar .rt-glyph'));
+      expect(glyphs.length).toBe(4);
+      for (const glyph of glyphs) {
+        expect(glyph.getAttribute('aria-hidden')).toBe('true');
+      }
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'create-page';
+      document.body.appendChild(wrapper);
+      wrapper.appendChild(host);
+      const previousAppearance = document.documentElement.getAttribute('data-appearance');
+      try {
+        for (const appearance of ['arcade', 'sober'] as const) {
+          if (appearance === 'sober') {
+            document.documentElement.setAttribute('data-appearance', 'sober');
+          } else {
+            document.documentElement.removeAttribute('data-appearance');
+          }
+          const sizes = allButtons.map(button => {
+            const style = getComputedStyle(button);
+            return {
+              width: style.width,
+              height: style.height,
+              paddingLeft: style.paddingLeft,
+              paddingRight: style.paddingRight,
+              borderTopWidth: style.borderTopWidth,
+            };
+          });
+          for (const size of sizes) {
+            expect(size.width).toBe('24px');
+            expect(size.height).toBe('24px');
+            expect(size.width).toBe(size.height);
+            expect(size.paddingLeft).toBe('0px');
+            expect(size.paddingRight).toBe('0px');
+            expect(size.borderTopWidth).toBe('0px');
+          }
+        }
+      } finally {
+        if (previousAppearance === null) {
+          document.documentElement.removeAttribute('data-appearance');
+        } else {
+          document.documentElement.setAttribute('data-appearance', previousAppearance);
+        }
+        wrapper.remove();
+      }
     });
   });
 
@@ -543,6 +607,7 @@ describe('ChallengeRichTextFieldComponent', () => {
     it('replaces the rt-top label text and keeps the field name sr-only in the counter when descriptionLabel is set', () => {
       const label = host.querySelector<HTMLElement>('#tdLbl')!;
       expect(label.textContent).toContain('Descripción');
+      expect(label.querySelector('.opt')?.textContent?.trim()).toBe('opcional');
       expect(visibleCounterText(host)).toBe('Descripción 0/20000');
       expect(host.querySelector('.rt-count .tpi-sr-only')).toBeNull();
 
@@ -550,6 +615,9 @@ describe('ChallengeRichTextFieldComponent', () => {
       fixture.detectChanges();
       expect(label.textContent).toContain('Consigna');
       expect(label.textContent).not.toContain('Descripción');
+      expect(label.querySelector('.opt')).toBeNull();
+      expect(label.textContent).not.toContain('opcional');
+      expect(host.querySelector('.rt-manual label .opt')).toBeNull();
       expect(visibleCounterText(host)).toBe('0/20000');
       expect(host.querySelector('.rt-count .tpi-sr-only')?.textContent?.trim()).toBe('Consigna');
       expect(host.querySelector('.rt-count')?.textContent?.trim()).toBe('Consigna 0/20000');
@@ -559,9 +627,16 @@ describe('ChallengeRichTextFieldComponent', () => {
       fixture.detectChanges();
       expect(host.querySelector('.rt-count-value')).toBe(stableCounterNode);
 
+      fixture.componentRef.setInput('descriptionLabel', '   ');
+      fixture.detectChanges();
+      expect(label.textContent).toContain('Descripción');
+      expect(label.querySelector('.opt')?.textContent?.trim()).toBe('opcional');
+
       fixture.componentRef.setInput('descriptionLabel', '');
       fixture.detectChanges();
       expect(label.textContent).toContain('Descripción');
+      expect(label.querySelector('.opt')?.textContent?.trim()).toBe('opcional');
+      expect(host.querySelector('.rt-manual label .opt')?.textContent?.trim()).toBe('opcional');
       expect(visibleCounterText(host)).toBe('Descripción 0/20000');
       expect(host.querySelector('.rt-count .tpi-sr-only')).toBeNull();
     });

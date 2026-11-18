@@ -25,7 +25,9 @@
 <div class="rt-top" [hidden]="mode() === 'manual'">
   <span class="lbl" id="tdLbl">
     {{ descriptionLabel().trim() || ('challengeCreate.richText.descriptionLabel' | t) }}
-    <span class="opt">{{ 'challengeCreate.richText.optional' | t }}</span>
+    @if (!descriptionLabel().trim()) {
+      <span class="opt">{{ 'challengeCreate.richText.optional' | t }}</span>
+    }
   </span>
   <app-field-help placement="right" field="description" />
   <span class="sp"></span>
@@ -56,7 +58,7 @@
         (mousedown)="$event.preventDefault()"
         (click)="runCommand('bold')"
       >
-        <b>B</b>
+        <b class="rt-glyph" aria-hidden="true">B</b>
       </generic-button>
     </generic-tooltip>
     <generic-tooltip
@@ -77,7 +79,7 @@
         (mousedown)="$event.preventDefault()"
         (click)="runCommand('italic')"
       >
-        <i>I</i>
+        <i class="rt-glyph" aria-hidden="true">I</i>
       </generic-button>
     </generic-tooltip>
     <generic-tooltip
@@ -98,7 +100,7 @@
         (mousedown)="$event.preventDefault()"
         (click)="runCommand('code')"
       >
-        <code>&lt;/&gt;</code>
+        <code class="rt-glyph" aria-hidden="true">&lt;/&gt;</code>
       </generic-button>
     </generic-tooltip>
     <generic-tooltip
@@ -139,7 +141,7 @@
         (mousedown)="$event.preventDefault()"
         (click)="runCommand('list')"
       >
-        •≡
+        <span class="rt-glyph" aria-hidden="true">•≡</span>
       </generic-button>
     </generic-tooltip>
     <generic-tooltip
@@ -171,7 +173,7 @@
         (pointerdown)="placePreview()"
         (keydown)="placePreview()"
       >
-        <generic-icon popoverTrigger name="eye" [size]="14" rendering="line" />
+        <generic-icon popoverTrigger name="eye" [size]="16" rendering="line" />
         <div
           #previewPanel
           class="rt-preview-panel"
@@ -244,8 +246,7 @@
   [hidden]="mode() !== 'manual'"
   [label]="
     (descriptionLabel().trim() || ('challengeCreate.richText.descriptionLabel' | t)) +
-    ' ' +
-    ('challengeCreate.richText.optional' | t)
+    (!descriptionLabel().trim() ? ' ' + ('challengeCreate.richText.optional' | t) : '')
   "
   [maxLength]="descriptionMax"
   [placeholder]="'challengeCreate.richText.manualDescriptionPlaceholder' | t"

@@ -124,6 +124,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     const titleHidden = this.titleHidden();
     this.descriptionLabel();
     if (!this.initialized) return;
+    this.syncManualLabel();
     this.source().readOnly = ro;
     const titleInput = titleHidden ? null : this.titleInput();
     if (titleInput) titleInput.readOnly = ro;
@@ -417,20 +418,25 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
       manualArea.addEventListener('input', () => this.onManualInput(manualArea.value));
       manualArea.addEventListener('focus', () => this.onManualInput(manualArea.value));
     }
+    this.syncManualLabel();
+  }
+
+  private syncManualLabel(): void {
     const manualLabel = this.element.nativeElement.querySelector<HTMLLabelElement>(
       '.rt-manual generic-textarea label, .rt-manual label',
     );
-    if (manualLabel) {
-      manualLabel.classList.add('lbl');
-      manualLabel.setAttribute('for', 'dm');
-      const opt = manualLabel.ownerDocument.createElement('span');
-      opt.className = 'opt';
-      opt.textContent = this.i18n.t('challengeCreate.richText.optional');
-      manualLabel.replaceChildren(
-        manualLabel.ownerDocument.createTextNode(`${this.resolvedDescriptionLabel()} `),
-        opt,
-      );
+    if (!manualLabel) return;
+    manualLabel.classList.add('lbl');
+    manualLabel.setAttribute('for', 'dm');
+    const label = this.resolvedDescriptionLabel();
+    if (this.descriptionLabel().trim()) {
+      manualLabel.textContent = label;
+      return;
     }
+    const opt = manualLabel.ownerDocument.createElement('span');
+    opt.className = 'opt';
+    opt.textContent = this.i18n.t('challengeCreate.richText.optional');
+    manualLabel.replaceChildren(manualLabel.ownerDocument.createTextNode(`${label} `), opt);
   }
 
   private source(): HTMLTextAreaElement {
