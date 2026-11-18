@@ -725,6 +725,10 @@ export interface BreakdownRow {
   readonly configuredWeight: number | null;
   readonly score: number | null;
   readonly contribution: number | null;
+  /** Original score before rectification, present only when the rectified score changed. */
+  readonly originalScore?: number | null;
+  /** Original contribution before rectification, present only when the rectified contribution changed. */
+  readonly originalContribution?: number | null;
   readonly minimum: number | null;
   /** Whether the row did not reach its minimum. */
   readonly belowMinimum: boolean;
@@ -1157,6 +1161,230 @@ function criteriaBreakdown(
   };
 }
 
+/** Attaches `originalScore` / `originalContribution` only when the rectified value actually changed. */
+function originalDeltas(
+  score: number | null,
+  contribution: number | null,
+  origScore: number | null,
+  origContribution: number | null,
+): Pick<BreakdownRow, 'originalScore' | 'originalContribution'> {
+  return {
+    ...(origScore !== null && origScore !== score ? { originalScore: origScore } : {}),
+    ...(origContribution !== null && origContribution !== contribution
+      ? { originalContribution: origContribution }
+      : {}),
+  };
+}
+
+function rectifiedDimensionRowOf(
+  row: MotorAttemptCriterion,
+  correction: Correction | undefined,
+  findings: Map<string, FeedbackItem[]>,
+  correctnessThreshold: number | null,
+  correctnessScore: number | null,
+): BreakdownRow {
+  const dimResult = correction?.dimensions?.find(item => item.dimension === row.criterionId);
+  const evidence = dimResult?.evidence ?? null;
+  const rubric = correction?.rubric ?? null;
+  const score = toNumber(row.score);
+  const contribution = toNumber(row.contribution);
+  const weight = toNumber(row.weight) ?? toNumber(dimResult?.weight);
+  const effective = toNumber(row.effectiveWeight);
+  const isCorrectness = row.criterionId === 'CORRECTNESS';
+  const failedCases = evidence?.failedCases ?? [];
+  const failedCaseSet = isCorrectness ? new Set(failedCases) : null;
+  const rowFindings = (findings.get(row.criterionId) ?? []).filter(
+    item => !failedCaseSet || !isCoveredByFailedCases(item, failedCaseSet),
+  );
+  const correctnessBelow =
+    correctnessThreshold !== null &&
+    correctnessScore !== null &&
+    correctnessScore < correctnessThreshold;
+  const origScore =
+    dimResult && rowStateOf(dimResult.state) === 'graded' ? toNumber(dimResult.subScore) : null;
+  const origContribution = toNumber(dimResult?.contribution);
+
+  return {
+    id: row.criterionId,
+    dimension: row.criterionId,
+    label: nonBlank(row.label),
+    description: nonBlank(row.description) ?? nonBlank(dimResult?.description),
+    grader: row.source ? graderOf(row.source) : 'automatic',
+    measuredBy: dimResult?.source ?? null,
+    state: row.notApplicable
+      ? 'notApplicable'
+      : score === null
+        ? dimResult
+          ? rowStateOf(dimResult.state)
+          : 'unavailable'
+        : 'graded',
+    weight: effective ?? weight,
+    configuredWeight: effective !== null && weight !== null && effective !== weight ? weight : null,
+    score,
+    contribution,
+    ...originalDeltas(score, contribution, origScore, origContribution),
+    minimum: isCorrectness ? correctnessThreshold : toNumber(row.minimum),
+    belowMinimum: isCorrectness
+      ? correctnessThreshold !== null && score !== null && score < correctnessThreshold
+      : row.minimumMet === false,
+    cappedByCorrectness:
+      typeof row.capped === 'boolean'
+        ? row.capped
+        : !isCorrectness && correctnessBelow && contribution === 0 && (score ?? 0) > 0,
+    testsPassed: toNumber(evidence?.testsPassed),
+    testsTotal: toNumber(evidence?.testsTotal),
+    failedCases,
+    suites: suitesOf(evidence),
+    components: componentsOf(evidence),
+    avgExecutionTimeMs: toNumber(evidence?.avgExecutionTimeMs),
+    avgRamKb: toNumber(evidence?.avgRamKb),
+    timedOutCount: toNumber(evidence?.timedOutCount),
+    summaries: evidence?.findings ?? [],
+    feedback: null,
+    scoringGuidance: null,
+    feedbackLanguage: null,
+    findings: rowFindings,
+    styleChecks: row.criterionId === 'STYLE' ? (rubric?.styleChecks ?? null) : null,
+    cyclomaticComplexity: toNumber(evidence?.cyclomaticComplexity),
+    maxNestingDepth: toNumber(evidence?.maxNestingDepth),
+    issueCount: toNumber(evidence?.issueCount),
+    reason: reasonOf(dimResult?.reason),
+  };
+}
+
+function rectifiedCriterionRowOf(
+  row: MotorAttemptCriterion,
+  result: MotorAttemptResult | undefined,
+  correction: Correction | undefined,
+  pinned: readonly LlmGradingCriterion[],
+  published: GradingFeedback | null | undefined,
+  plan: GradingPlanResult | null | undefined,
+): BreakdownRow {
+  const origCriterion = result?.criteria?.find(item => item.criterionId === row.criterionId);
+  const snapshot = pinned.find(item => item.criterionId === row.criterionId);
+  const explanation = published?.content.criteria.find(
+    item => item.criterionId === row.criterionId,
+  );
+  const gradingPlan = plan ?? correction?.gradingPlan;
+  const planItem = gradingPlan?.items?.find(item => item.itemId === row.criterionId);
+  const score = toNumber(row.score);
+  const contribution = toNumber(row.contribution);
+  const weight =
+    toNumber(row.weight) ?? toNumber(origCriterion?.weight) ?? toNumber(snapshot?.weight);
+  const effective = toNumber(row.effectiveWeight);
+  const minimum =
+    toNumber(row.minimum) ?? toNumber(origCriterion?.minimum) ?? toNumber(planItem?.minimum);
+  const belowMinimum =
+    row.minimumMet === false
+      ? true
+      : row.minimumMet === true
+        ? false
+        : minimum !== null && score !== null
+          ? score < minimum
+          : false;
+  const source = row.source ?? origCriterion?.source ?? planItem?.source;
+  const origScore = toNumber(origCriterion?.score) ?? toNumber(planItem?.score);
+  const origContribution =
+    toNumber(origCriterion?.contribution) ?? toNumber(planItem?.contribution);
+
+  return {
+    id: row.criterionId,
+    dimension: null,
+    label:
+      nonBlank(row.label) ??
+      nonBlank(origCriterion?.label) ??
+      nonBlank(snapshot?.label) ??
+      nonBlank(planItem?.label) ??
+      row.criterionId,
+    description:
+      nonBlank(row.description) ??
+      nonBlank(origCriterion?.description) ??
+      nonBlank(snapshot?.description) ??
+      nonBlank(planItem?.description),
+    grader: graderOf(source),
+    measuredBy: null,
+    state: row.notApplicable ? 'notApplicable' : score === null ? 'unavailable' : 'graded',
+    weight: effective ?? weight,
+    configuredWeight: effective !== null && weight !== null && effective !== weight ? weight : null,
+    score,
+    contribution,
+    ...originalDeltas(score, contribution, origScore, origContribution),
+    minimum,
+    belowMinimum,
+    cappedByCorrectness: false,
+    testsPassed: null,
+    testsTotal: null,
+    failedCases: [],
+    suites: [],
+    components: [],
+    avgExecutionTimeMs: null,
+    avgRamKb: null,
+    timedOutCount: null,
+    summaries: [],
+    feedback:
+      nonBlank(explanation?.feedback) ??
+      nonBlank(row.feedback) ??
+      nonBlank(origCriterion?.feedback),
+    scoringGuidance:
+      nonBlank(row.scoringGuidance) ??
+      nonBlank(origCriterion?.scoringGuidance) ??
+      nonBlank(explanation?.scoringGuidance),
+    feedbackLanguage:
+      source === 'DETERMINISTIC'
+        ? null
+        : (normalizeLanguage(row.feedbackLanguage) ??
+          normalizeLanguage(origCriterion?.feedbackLanguage) ??
+          normalizeLanguage(published?.content.language)),
+    strengths: listOf(explanation?.strengths),
+    improvements: listOf(explanation?.improvements),
+    findings: [],
+    styleChecks: null,
+  };
+}
+
+/** Breakdown derived from Motor's `rectification.criteria` snapshot when present and non-empty. */
+function rectifiedBreakdown(
+  correction: Correction | undefined,
+  result: MotorAttemptResult | undefined,
+  pinned: readonly LlmGradingCriterion[],
+  published: GradingFeedback | null | undefined,
+  plan: GradingPlanResult | null | undefined,
+): ResultBreakdown | null {
+  const rectified = result?.rectification;
+  const criteria = rectified?.criteria;
+  if (!criteria?.length) return null;
+
+  const kind: BreakdownKind = criteria.some(row => row.kind === 'DIMENSION')
+    ? 'dimensions'
+    : 'criteria';
+  const findings = correction ? findingsByDimension(correction) : new Map<string, FeedbackItem[]>();
+  const correctnessThreshold = toNumber(correction?.rubric?.correctnessThreshold);
+  const correctnessRow = criteria.find(row => row.criterionId === 'CORRECTNESS');
+  const correctnessScore = correctnessRow ? toNumber(correctnessRow.score) : null;
+
+  const rows = criteria.map(row =>
+    kind === 'dimensions' || row.kind === 'DIMENSION'
+      ? rectifiedDimensionRowOf(row, correction, findings, correctnessThreshold, correctnessScore)
+      : rectifiedCriterionRowOf(row, result, correction, pinned, published, plan),
+  );
+
+  const minimumsMet = rectified?.requiredMinimumsMet ?? result?.requiredMinimumsMet ?? null;
+
+  const total = toNumber(rectified?.sourceQuality) ?? (correction ? qualityOf(correction) : null);
+
+  return {
+    kind,
+    rows,
+    total,
+    passingThreshold: result ? thresholdOf(result) : null,
+    thresholdInclusive: result?.thresholdInclusive === true,
+    minimumsMet,
+    ...(kind === 'criteria'
+      ? { provisional: (plan ?? correction?.gradingPlan)?.provisional === true }
+      : {}),
+  };
+}
+
 /**
  * How the result of the attempt was computed. The rubric criteria Motor keeps for the grade win,
  * since they are what set it; without them, the engine dimensions of the correction. Each source
@@ -1177,7 +1405,8 @@ export function resultBreakdown(
   published?: GradingFeedback | null,
   plan?: GradingPlanResult | null,
 ): ResultBreakdown | null {
-  return (
+  const breakdown =
+    rectifiedBreakdown(correction, result, pinned, published, plan) ??
     criteriaBreakdown(
       result,
       correction,
@@ -1186,6 +1415,10 @@ export function resultBreakdown(
       plan,
     ) ??
     (correction ? dimensionBreakdown(correction, result) : null) ??
-    criteriaBreakdown(result, undefined, pinned, published, plan)
-  );
+    criteriaBreakdown(result, undefined, pinned, published, plan);
+  if (!breakdown) return null;
+  const rectifiedMinimumsMet = result?.rectification?.requiredMinimumsMet;
+  return rectifiedMinimumsMet !== undefined && rectifiedMinimumsMet !== null
+    ? { ...breakdown, minimumsMet: rectifiedMinimumsMet }
+    : breakdown;
 }

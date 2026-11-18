@@ -18,8 +18,8 @@ import {
   CodeReview,
   CodeReviewList,
   GradeAdjustment,
+  GradeAdjustmentChange,
   GradeAdjustments,
-  GradeChange,
   GradingFeedback,
   GradingFeedbackCommentInput,
   GradingFeedbackDraft,
@@ -70,22 +70,87 @@ function isManualGradingProblem(type: unknown): boolean {
   return typeof type === 'string' && type.endsWith('/grade-adjustment-manual-grading');
 }
 
+const GRADE_ADJUSTMENT_KINDS: Readonly<Record<string, ReviewFailureKind>> = {
+  GRADE_ADJUSTMENT_CRITERION_UNKNOWN: 'criterionUnknown',
+  GRADE_ADJUSTMENT_CRITERION_NOT_EDITABLE: 'criterionNotEditable',
+  GRADE_ADJUSTMENT_DIMENSION_NOT_EDITABLE: 'dimensionNotEditable',
+  GRADE_ADJUSTMENT_SCORE_OUT_OF_RANGE: 'scoreOutOfRange',
+  GRADE_ADJUSTMENT_SCORE_PRECISION: 'scorePrecision',
+  GRADE_ADJUSTMENT_CRITERIA_UNAVAILABLE: 'criteriaUnavailable',
+  GRADE_ADJUSTMENT_STALE_REVISION: 'staleRevision',
+  GRADE_ADJUSTMENT_CRITERIA_DISABLED: 'criteriaDisabled',
+};
+
+interface ProblemErrorItem {
+  field?: unknown;
+  code?: unknown;
+  params?: unknown;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function mergeProblemParams(
+  rootParams: unknown,
+  itemParams: unknown,
+): Readonly<Record<string, unknown>> | undefined {
+  const merged = {
+    ...(asRecord(rootParams) ?? {}),
+    ...(asRecord(itemParams) ?? {}),
+  };
+  return Object.keys(merged).length > 0 ? merged : undefined;
+}
+
 /**
  * Maps a failed review request to the error the screen explains (fields from `errors[].field`).
  * The failure is the `ApiError` the interceptor makes of a problem+json answer, or the raw
  * `HttpErrorResponse` of any other one.
  */
 export function toReviewError(action: ReviewAction, error: unknown): ReviewError {
-  const body = errorBody(error) as { type?: unknown; errors?: { field?: unknown }[] } | null;
+  const body = errorBody(error) as {
+    type?: unknown;
+    code?: unknown;
+    params?: unknown;
+    errors?: ProblemErrorItem[];
+  } | null;
   const baseKind = kindOf(httpStatusOf(error));
-  const kind =
-    action === 'adjust' && baseKind === 'conflict' && isManualGradingProblem(body?.type)
-      ? 'manualGrading'
-      : baseKind;
-  const fields = (body?.errors ?? [])
+  const items = Array.isArray(body?.errors) ? body.errors : [];
+  const fields = items
     .map(item => item.field)
     .filter((field): field is string => typeof field === 'string');
-  return { action, kind, fields: kind === 'validation' ? fields : [] };
+
+  if (action === 'adjust') {
+    const rootCode = typeof body?.code === 'string' ? body.code : undefined;
+    const matchedItem = items.find(
+      item => typeof item.code === 'string' && item.code in GRADE_ADJUSTMENT_KINDS,
+    );
+    const matchedCode =
+      rootCode && rootCode in GRADE_ADJUSTMENT_KINDS
+        ? rootCode
+        : typeof matchedItem?.code === 'string'
+          ? matchedItem.code
+          : undefined;
+
+    if (matchedCode) {
+      const params = mergeProblemParams(body?.params, matchedItem?.params);
+      return {
+        action,
+        kind: GRADE_ADJUSTMENT_KINDS[matchedCode],
+        fields,
+        code: matchedCode,
+        ...(params ? { params } : {}),
+      };
+    }
+
+    if (baseKind === 'conflict' && isManualGradingProblem(body?.type)) {
+      return { action, kind: 'manualGrading', fields: [] };
+    }
+  }
+
+  return { action, kind: baseKind, fields: baseKind === 'validation' ? fields : [] };
 }
 
 /**
@@ -186,10 +251,10 @@ export class CodeReviewService {
    */
   adjustGrade(
     attemptId: string,
-    change: GradeChange & { readonly codeReviewId: string | null },
+    change: GradeAdjustmentChange & { readonly codeReviewId: string | null },
   ): Observable<GradeAdjustment> {
     return this.http
-      .post<GradeAdjustment, GradeChange & { codeReviewId: string | null }>(
+      .post<GradeAdjustment, GradeAdjustmentChange & { readonly codeReviewId: string | null }>(
         this.adjustmentsBase(attemptId),
         change,
         { context: inlineErrors() },

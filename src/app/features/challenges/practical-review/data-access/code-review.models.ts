@@ -207,10 +207,66 @@ export interface GradeChange {
   readonly minimumsWaived?: true;
 }
 
+/** One criterion score in a criterion-based rectification request. */
+export interface GradeCriterionScore {
+  readonly criterionId: string;
+  /** 0-100 with at most two decimals. */
+  readonly score: number;
+}
+
+/** One dimension score in a dimension-based rectification request. */
+export interface GradeDimensionScore {
+  readonly dimension: string;
+  /** 0-100 with at most two decimals. */
+  readonly score: number;
+}
+
+/**
+ * Partial criterion or dimension rectification request. Criteria and dimensions are mutually
+ * exclusive with each other and with a global `quality` override.
+ */
+export type GradeRectificationChange =
+  | {
+      readonly reason: string;
+      readonly expectedRevision: number;
+      readonly minimumsWaived?: true;
+      readonly criteria: readonly GradeCriterionScore[];
+      readonly dimensions?: never;
+      readonly quality?: never;
+    }
+  | {
+      readonly reason: string;
+      readonly expectedRevision: number;
+      readonly minimumsWaived?: true;
+      readonly dimensions: readonly GradeDimensionScore[];
+      readonly criteria?: never;
+      readonly quality?: never;
+    };
+
+/** Any grade adjustment payload accepted by `POST /grade-adjustments`. */
+export type GradeAdjustmentChange = GradeChange | GradeRectificationChange;
+
 /** What the teacher asks when publishing: the summary and, optionally, a new grade. */
 export interface PublishRequest {
   readonly summary: string | null;
   readonly adjustment: GradeChange | null;
+}
+
+/** Criterion or dimension snapshot row stored in a criterion-based grade revision. */
+export interface GradeAdjustmentCriterion {
+  readonly kind: 'CRITERION' | 'DIMENSION' | (string & {});
+  readonly criterionId: string;
+  readonly label?: string | null;
+  readonly weight: number | string;
+  readonly effectiveWeight: number | string;
+  readonly score: number | string;
+  readonly contribution: number | string;
+  readonly minimum?: number | string | null;
+  readonly minimumMet?: boolean | null;
+  readonly notApplicable: boolean;
+  readonly edited: boolean;
+  readonly source?: string | null;
+  readonly capped?: boolean | null;
 }
 
 /** One confirmed grade revision. The automatic correction is revision 1 and is not listed. */
@@ -232,6 +288,12 @@ export interface GradeAdjustment {
    * attempt whose capture was proven disabled). Absent on an older backend.
    */
   readonly origin?: string | null;
+  /** Effective required minimums compliance of this revision when applicable. */
+  readonly requiredMinimumsMet?: boolean | null;
+  /** True when this revision carries a criterion or dimension snapshot. */
+  readonly criteriaRevision?: boolean | null;
+  /** Complete criterion or dimension snapshot of the revision, absent on global revisions. */
+  readonly criteria?: readonly GradeAdjustmentCriterion[] | null;
 }
 
 /** The current grade of the attempt and its confirmed revisions, newest first. */
@@ -279,11 +341,29 @@ export type ReviewAction =
 
 /** Failure of a review request, already mapped from the HTTP status. */
 export type ReviewFailureKind =
-  'validation' | 'forbidden' | 'notFound' | 'conflict' | 'manualGrading' | 'serviceDown' | 'failed';
+  | 'validation'
+  | 'forbidden'
+  | 'notFound'
+  | 'conflict'
+  | 'manualGrading'
+  | 'criterionUnknown'
+  | 'criterionNotEditable'
+  | 'dimensionNotEditable'
+  | 'scoreOutOfRange'
+  | 'scorePrecision'
+  | 'criteriaUnavailable'
+  | 'staleRevision'
+  | 'criteriaDisabled'
+  | 'serviceDown'
+  | 'failed';
 
 export interface ReviewError {
   readonly action: ReviewAction;
   readonly kind: ReviewFailureKind;
   /** Names of the invalid fields, as the backend sends them (`body`, `start_line`, ...). */
   readonly fields: readonly string[];
+  /** Backend problem or field error code when present. */
+  readonly code?: string;
+  /** Named parameters from the problem root or matching field error. */
+  readonly params?: Readonly<Record<string, unknown>>;
 }
