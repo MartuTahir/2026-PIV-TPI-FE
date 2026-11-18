@@ -18,6 +18,7 @@ import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
 import {
   Activity,
+  countableActivityCountOf,
   CONTENT_LINK_FAILED,
   isEditableActivity,
   NewActivity,
@@ -227,6 +228,18 @@ describe('RoadmapStore', () => {
     expect(store.sections().length).toBeGreaterThan(0);
   });
 
+  it('opens an already loaded roadmap without issuing another read', () => {
+    store.open(COURSE_SEED_ID);
+    const roadmap = store.roadmap();
+    expect(roadmap).not.toBeNull();
+    const getRoadmap = vi.spyOn(port, 'getRoadmap');
+    store.openWithRoadmap(COURSE_SEED_ID, roadmap!);
+
+    expect(store.roadmap()).toBe(roadmap);
+    expect(store.roadmapStatus()).toBe('ready');
+    expect(getRoadmap).not.toHaveBeenCalled();
+  });
+
   it('reads the roadmap quietly for a teacher too: each screen shows a missing or failed read', () => {
     const getRoadmap = vi.spyOn(port, 'getRoadmap');
 
@@ -309,7 +322,7 @@ describe('RoadmapStore', () => {
     const seed = store.courses().find(c => c.courseCohortId === COURSE_SEED_ID);
     const other = store.courses().find(c => c.courseCohortId === OTHER_COURSE);
     expect(seed?.sections).toBe(store.sections().length);
-    expect(seed?.nodes).toBe(store.sections().reduce((n, s) => n + s.activities.length, 0));
+    expect(seed?.nodes).toBe(countableActivityCountOf(store.sections()));
     expect(other).toMatchObject({ sections: 1, nodes: 0 });
   });
 
@@ -566,6 +579,92 @@ describe('RoadmapStore', () => {
 
       expect(store.sectionById(section.id)?.activities.length).toBe(before + 1);
       expect(error).toHaveBeenCalled();
+      expect(closed).toBe(true);
+    });
+  });
+
+  describe('addActivityAt() awaitReload (several nodes in a row at the end)', () => {
+    const reading: NewActivity = {
+      name: 'Lectura nueva',
+      type: 'theory',
+      isMandatory: true,
+      allowedRetries: 1,
+    };
+
+    it('calls onOk only after the reload finishes, so the next add gets the next sort_order', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const realGetRoadmap = port.getRoadmap.bind(port);
+      const reloadAnswer = new Subject<Roadmap>();
+      const getRoadmap = vi.spyOn(port, 'getRoadmap').mockReturnValue(reloadAnswer);
+      const addActivity = vi.spyOn(port, 'addActivity');
+      const events: string[] = [];
+
+      const second = (): void =>
+        store.addActivityAt(
+          section.id,
+          { ...reading, name: 'Segunda' },
+          '__end',
+          () => events.push('second ok'),
+          () => events.push('second error'),
+          undefined,
+          { silent: true, awaitReload: true },
+        );
+      store.addActivityAt(
+        section.id,
+        { ...reading, name: 'Primera' },
+        '__end',
+        () => {
+          events.push('first ok');
+          second();
+        },
+        () => events.push('first error'),
+        undefined,
+        { silent: true, awaitReload: true },
+      );
+
+      // The reload of the first add has not answered: nobody was told, and the second did not start.
+      expect(getRoadmap).toHaveBeenCalledTimes(1);
+      expect(events).toEqual([]);
+      expect(addActivity).toHaveBeenCalledTimes(1);
+
+      getRoadmap.mockImplementation(realGetRoadmap);
+      realGetRoadmap(COURSE_SEED_ID).subscribe(roadmap => reloadAnswer.next(roadmap));
+
+      expect(events).toEqual(['first ok', 'second ok']);
+      const orders = addActivity.mock.calls.map(call => call[3]!);
+      expect(orders[1]).toBe(orders[0] + 1);
+      const names = (store.sectionById(section.id)?.activities ?? []).map(a => a.name);
+      expect(names.slice(-2)).toEqual(['Primera', 'Segunda']);
+    });
+
+    it('still reports the node when the reload fails', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(throwError(() => new Error('down')));
+      let closed = false;
+
+      store.addActivityAt(
+        section.id,
+        reading,
+        '__end',
+        () => (closed = true),
+        undefined,
+        undefined,
+        { awaitReload: true },
+      );
+
+      expect(closed).toBe(true);
+    });
+
+    it('without the option does not wait for the reload', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(new Subject<Roadmap>());
+      let closed = false;
+
+      store.addActivityAt(section.id, reading, '__end', () => (closed = true));
+
       expect(closed).toBe(true);
     });
   });
@@ -1831,6 +1930,18 @@ describe('RoadmapStore', () => {
       expect(store.roadmap()).toBeNull();
     });
 
+    it('treats a plain 400 roadmap response as a malformed id, not a retryable failure', () => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => ({ status: 400, code: 'BAD_REQUEST' })),
+      );
+
+      store.open(OTHER_COURSE);
+
+      expect(store.roadmapStatus()).toBe('missing');
+      expect(store.roadmapMissing()).toBe(true);
+      expect(store.roadmap()).toBeNull();
+    });
+
     it('does not request progress without a group while the roadmap is still resolving', () => {
       const roadmapResponse = new Subject<Roadmap>();
       const getRoadmap = vi.spyOn(port, 'getRoadmap').mockReturnValue(roadmapResponse);
@@ -1992,6 +2103,79 @@ describe('RoadmapStore', () => {
       TestBed.tick();
 
       expect(getMyLevel.mock.calls.length).toBe(callsBefore);
+    });
+
+    describe('staff filter by commission', () => {
+      const roadmapFor = (courseCohortId: string, groupId?: string): Roadmap => ({
+        courseCohortId,
+        name: 'Curso',
+        sections: [{ id: groupId ? `unit-of-${groupId}` : 'every-unit', activities: [] } as never],
+        connections: [],
+      });
+
+      it('reads the roadmap with only the units of the commission, and the whole one when cleared', () => {
+        const getRoadmap = vi
+          .spyOn(port, 'getRoadmap')
+          .mockImplementation((courseCohortId: string, groupId?: string) =>
+            of(roadmapFor(courseCohortId, groupId)),
+          );
+        store.open(OTHER_COURSE);
+        expect(store.sections().map(s => s.id)).toEqual(['every-unit']);
+
+        store.filterByGroup('g-2');
+
+        expect(getRoadmap).toHaveBeenLastCalledWith(OTHER_COURSE, 'g-2', { quiet: true });
+        expect(store.sections().map(s => s.id)).toEqual(['unit-of-g-2']);
+        expect(store.roadmapStatus()).toBe('ready');
+
+        store.filterByGroup(null);
+
+        expect(getRoadmap).toHaveBeenLastCalledWith(OTHER_COURSE, undefined, { quiet: true });
+        expect(store.sections().map(s => s.id)).toEqual(['every-unit']);
+      });
+
+      it('does not read again when the commission is the same, nor when an empty one is cleared', () => {
+        const getRoadmap = vi
+          .spyOn(port, 'getRoadmap')
+          .mockImplementation((courseCohortId: string, groupId?: string) =>
+            of(roadmapFor(courseCohortId, groupId)),
+          );
+        store.open(OTHER_COURSE);
+        const callsAfterOpen = getRoadmap.mock.calls.length;
+
+        store.filterByGroup(null);
+        store.filterByGroup('');
+        expect(getRoadmap.mock.calls.length).toBe(callsAfterOpen);
+
+        store.filterByGroup('g-1');
+        store.filterByGroup('g-1');
+        expect(getRoadmap.mock.calls.length).toBe(callsAfterOpen + 1);
+      });
+
+      it('keeps the units on screen while the filtered roadmap loads', () => {
+        const filtered = new Subject<Roadmap>();
+        vi.spyOn(port, 'getRoadmap').mockImplementation(
+          (courseCohortId: string, groupId?: string) =>
+            groupId ? filtered : of(roadmapFor(courseCohortId)),
+        );
+        store.open(OTHER_COURSE);
+
+        store.filterByGroup('g-1');
+
+        expect(store.roadmapStatus()).toBe('ready');
+        expect(store.sections().map(s => s.id)).toEqual(['every-unit']);
+        filtered.next(roadmapFor(OTHER_COURSE, 'g-1'));
+        expect(store.sections().map(s => s.id)).toEqual(['unit-of-g-1']);
+      });
+
+      it('remembers the commission without reading while no course is open', () => {
+        const getRoadmap = vi.spyOn(port, 'getRoadmap');
+
+        store.filterByGroup('g-1');
+
+        expect(getRoadmap).not.toHaveBeenCalled();
+        expect(store.selectedGroupId()).toBe('g-1');
+      });
     });
   });
 

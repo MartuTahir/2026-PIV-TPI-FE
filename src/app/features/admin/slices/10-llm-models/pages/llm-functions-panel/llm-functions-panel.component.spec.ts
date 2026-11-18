@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
@@ -12,6 +13,7 @@ import { LoggerService } from '../../../../../../core/logger/logger.service';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import {
   ANTHROPIC_CARD,
   GROQ_CARD,
@@ -31,6 +33,7 @@ import {
   CourseAssignment,
   CourseDeployment,
   EvaluatorDeployment,
+  FunctionPolicy,
 } from '../../data-access/function-models.models';
 import {
   ChatStreamEvent,
@@ -39,11 +42,15 @@ import {
   MAX_CHAT_MESSAGE_LENGTH,
 } from '../../data-access/chat-stream';
 import { FunctionModelsService } from '../../data-access/function-models.service';
+import { LlmFunctionCardComponent } from '../../ui/llm-function-card/llm-function-card.component';
+import { byokGroupKey } from '../../data-access/byok-model-groups';
+import { ByokModel } from '../../data-access/byok-models.models';
 import { ByokModelsService } from '../../data-access/byok-models.service';
-import { FunctionModesService } from '../../data-access/function-modes.service';
 import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
 
 const COURSE: LlmScope = { kind: 'course', courseId: 'c1' };
+/** The group of the only BYOK model of the fixture. */
+const BYOK_KEY = byokGroupKey({ provider: 'openai', modelId: 'gpt-x' });
 
 /** What the interceptor throws for a ProblemDetail with that status. */
 const problem = (status: number, code?: string): ApiError =>
@@ -60,12 +67,21 @@ const problem = (status: number, code?: string): ApiError =>
     null,
   );
 
+const TUTOR_POLICY: FunctionPolicy = {
+  function: 'TUTOR',
+  mode: 'TEACHER_KEY_ONLY',
+  fallbackToOrganization: true,
+  aiHoldHours: 72,
+  version: 2,
+  updatedAt: '2026-11-01T12:00:00Z',
+  isDefault: false,
+};
+
 describe('LlmFunctionsPanelComponent', () => {
   let fixture: ComponentFixture<LlmFunctionsPanelComponent>;
   let panel: LlmFunctionsPanelComponent;
   let providers: Record<string, ReturnType<typeof vi.fn>>;
   let models: Record<string, ReturnType<typeof vi.fn>>;
-  let modesApi: Record<string, ReturnType<typeof vi.fn>>;
   let byokApi: Record<string, ReturnType<typeof vi.fn>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let logger: { warn: ReturnType<typeof vi.fn> };
@@ -77,6 +93,7 @@ describe('LlmFunctionsPanelComponent', () => {
     scope: LlmScope = GLOBAL_SCOPE,
     cards: readonly ProviderCard[] = [GROQ_CARD, ANTHROPIC_CARD],
     course: { assignments?: CourseAssignment[]; deployments?: CourseDeployment[] } = {},
+    test?: (id: string) => Observable<unknown>,
   ): HTMLElement {
     resources = {
       cards: fakeHttpResource<readonly ProviderCard[]>(cards),
@@ -93,7 +110,7 @@ describe('LlmFunctionsPanelComponent', () => {
       generator: fakeHttpResource({ modelDeploymentId: 'd1' }),
       authoring: fakeHttpResource({ modelDeploymentId: 'd3' }),
       open_answer_grader: fakeHttpResource({ modelDeploymentId: 'd2' }),
-      agent: fakeHttpResource({ modelDeploymentId: 'd1', inheritedFrom: 'TUTOR' }),
+      agent: fakeHttpResource(undefined),
       embedding: fakeHttpResource(undefined),
       chatModerationChain: fakeHttpResource(undefined),
       active: fakeHttpResource({
@@ -106,12 +123,13 @@ describe('LlmFunctionsPanelComponent', () => {
       overrides: fakeHttpResource([
         { function: 'TUTOR', courseCohortId: 'c1', activationState: 'ACTIVE' },
       ]),
+      policies: fakeHttpResource<readonly FunctionPolicy[]>([
+        TUTOR_POLICY,
+        { ...TUTOR_POLICY, function: 'MODERATOR', mode: 'OFF' },
+      ]),
+      coursePolicies: fakeHttpResource([]),
       assignments: fakeHttpResource(course.assignments ?? []),
       deployments: fakeHttpResource(course.deployments ?? []),
-      modes: fakeHttpResource([
-        { function: 'tutor', mode: 'ORGANIZATION', updatedAt: null, updatedBy: null },
-        { function: 'moderator', mode: 'ORGANIZATION', updatedAt: null, updatedBy: null },
-      ]),
       byok: fakeHttpResource([
         {
           deploymentId: 'b1',
@@ -122,12 +140,6 @@ describe('LlmFunctionsPanelComponent', () => {
           codeAgentEnabled: false,
         },
       ]),
-    };
-    modesApi = {
-      resource: vi.fn(() => resources['modes']),
-      setMode: vi.fn((fn: string, mode: string) =>
-        of({ function: fn, mode, updatedAt: null, updatedBy: 'me' }),
-      ),
     };
     byokApi = {
       resource: vi.fn(() => resources['byok']),
@@ -144,11 +156,13 @@ describe('LlmFunctionsPanelComponent', () => {
     };
     providers = {
       cardsResource: vi.fn(() => resources['cards']),
-      testExisting: vi.fn(() =>
-        of({
-          latencyMs: 50,
-          models: [{ modelId: 'llama-3.1-8b-instant', displayName: 'x', kind: 'chat' }],
-        }),
+      testExisting: vi.fn((_scope: unknown, id: string): Observable<unknown> =>
+        test
+          ? test(id)
+          : of({
+              latencyMs: 50,
+              models: [{ modelId: 'llama-3.1-8b-instant', displayName: 'x', kind: 'chat' }],
+            }),
       ),
       registerModel: vi.fn(() => of({ id: 'd9', modelId: 'llama-3.1-8b-instant', kind: 'chat' })),
     };
@@ -162,6 +176,14 @@ describe('LlmFunctionsPanelComponent', () => {
       evaluatorCandidateResource: vi.fn(() => resources['candidate']),
       evaluatorPlacesResource: vi.fn(() => resources['places']),
       overridesResource: vi.fn(() => resources['overrides']),
+      policiesResource: vi.fn(() => resources['policies']),
+      coursePoliciesResource: vi.fn(() => resources['coursePolicies']),
+      policyHistoryResource: vi.fn(() => ({
+        value: (): never[] => [],
+        error: (): undefined => undefined,
+        isLoading: (): boolean => false,
+        reload: vi.fn(),
+      })),
       courseAssignmentsResource: vi.fn(() => resources['assignments']),
       courseDeploymentsResource: vi.fn(() => resources['deployments']),
       saveTutor: vi.fn(() => of({})),
@@ -186,7 +208,7 @@ describe('LlmFunctionsPanelComponent', () => {
       dropEvaluatorCandidate: vi.fn(() => of(undefined)),
       saveForCourse: vi.fn(() => of({})),
       resetForCourse: vi.fn(() => of({})),
-      inheritAgentFromTutor: vi.fn(() => of(undefined)),
+      removeAgentModel: vi.fn(() => of(undefined)),
       chatStream: vi.fn(() =>
         of(
           { type: 'delta' as const, text: 'Hola ' },
@@ -205,7 +227,10 @@ describe('LlmFunctionsPanelComponent', () => {
         provideSystemSettingsTesting(),
         { provide: LlmProvidersService, useValue: providers },
         { provide: FunctionModelsService, useValue: models },
-        { provide: FunctionModesService, useValue: modesApi },
+        {
+          provide: AdminCourseCatalogService,
+          useValue: { entries: () => [], ensureLoaded: vi.fn() },
+        },
         { provide: ByokModelsService, useValue: byokApi },
         { provide: ToastService, useValue: toast },
         { provide: LoggerService, useValue: logger },
@@ -213,7 +238,7 @@ describe('LlmFunctionsPanelComponent', () => {
         {
           provide: PermissionsService,
           useValue: {
-            can: (flag: string) =>
+            can: (flag: string): boolean =>
               flag === 'viewAiCalibration' ? canReadCalibration : canWriteCatalog,
           },
         },
@@ -287,6 +312,14 @@ describe('LlmFunctionsPanelComponent', () => {
     canReadCalibration = true;
   });
 
+  it('aFunctionScreenShowsOnlyItsFunctionWithoutTheSocialModerationCard', () => {
+    render();
+    fixture.componentRef.setInput('functionFilter', 'EMBEDDING');
+    fixture.detectChanges();
+
+    expect(panel.items().map(item => item.id)).toEqual(['EMBEDDING']);
+  });
+
   it('aCourseEvaluatorStaysEditableWithoutTheCatalogWriteCode', () => {
     canWriteCatalog = false;
     render(COURSE);
@@ -314,15 +347,37 @@ describe('LlmFunctionsPanelComponent', () => {
     });
   }
 
-  it('discoversTheModelsOfEachProviderOnce_andReadsWhatEachFunctionUses', () => {
+  it('namesTheKeysTheProviderRefused_aboveTheFunctions', () => {
+    const host = render(GLOBAL_SCOPE, [GROQ_CARD, ANTHROPIC_CARD], {}, id =>
+      id === 'p1'
+        ? throwError(() => new HttpErrorResponse({ status: 422 }))
+        : throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+
+    expect(panel.rejectedKeys()).toEqual(['Groq']);
+    expect(host.querySelector('[data-part="rejected-keys"]')?.textContent).toContain(
+      'El proveedor rechazó Groq',
+    );
+  });
+
+  it('givenTheModelsScreen_whenItLoads_thenEachActiveKeyListsItsModelsOnce', () => {
     const host = render();
 
+    // Listing the models of a key is free and cached: no step of its own before picking one.
     expect(providers['testExisting']).toHaveBeenCalledTimes(2);
+    expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+    expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p2', { quiet: true });
     expect(
       panel
         .choices()
         .some(choice => choice.modelId === 'llama-3.1-8b-instant' && !choice.deploymentId),
     ).toBe(true);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(10);
+  });
+
+  it('readsWhatEachFunctionUses', () => {
+    const host = render();
+
     expect(panel.savedDrafts().TUTOR).toEqual({
       principal: 'p1|llama-3.3-70b-versatile',
       backups: ['p2|claude-haiku-5-5'],
@@ -486,18 +541,47 @@ describe('LlmFunctionsPanelComponent', () => {
   });
 
   describe('theAgent', () => {
-    it('withoutAModelOfItsOwn_usesTheTutorsAndSavesNothing', () => {
+    it('withoutAModelIsOffAndSavesNothing', () => {
       const host = render();
-
-      expect(panel.agentInheritedFrom()).toBe('TUTOR');
       expect(panel.agentHasOwnModel()).toBe(false);
-      expect(panel.agentInheritedLabel()).toContain('llama-3.3-70b-versatile');
       expect(panel.savedDrafts().AGENT).toEqual({ principal: null, backups: [] });
-      expect(host.textContent).toContain('Agente');
-      expect(host.textContent).toContain('Usa el modelo del Tutor');
+      expect(host.textContent).toContain('agente del curso está apagado');
     });
 
-    it('withAModelOfItsOwn_canGoBackToTheTutorsOne', () => {
+    it('aNullModelResponseKeepsTheAgentVisibleAndOff', () => {
+      const host = render();
+      resources['agent'].value.set({ modelDeploymentId: null, inheritedFrom: null });
+      fixture.detectChanges();
+      expect(panel.functions().map(fn => fn.key)).toContain('AGENT');
+      expect(panel.savedDrafts().AGENT.principal).toBeNull();
+      expect(panel.agentHasOwnModel()).toBe(false);
+      expect(host.textContent).toContain('agente del curso está apagado');
+    });
+
+    it('offersRemovalInTheInlineEditorAndConfirmsBeforeDeleting', () => {
+      const host = render();
+      resources['agent'].value.set({ modelDeploymentId: 'd2', inheritedFrom: null });
+      fixture.componentRef.setInput('functionFilter', 'AGENT');
+      fixture.componentRef.setInput('inlineModelEditor', true);
+      fixture.detectChanges();
+      TestBed.tick();
+      const button = Array.from(host.querySelectorAll('button')).find(
+        item => item.textContent?.trim() === 'Quitar modelo',
+      );
+      expect(button).toBeTruthy();
+      button!.click();
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(models['removeAgentModel']).not.toHaveBeenCalled();
+      expect(document.body.textContent).toContain('quedará apagado');
+      const confirm = Array.from(document.body.querySelectorAll('button'))
+        .filter(item => item.textContent?.trim() === 'Quitar modelo')
+        .at(-1);
+      confirm!.click();
+      expect(models['removeAgentModel']).toHaveBeenCalled();
+    });
+
+    it('withAModelCanRemoveItAfterConfirmation', () => {
       render();
       resources['agent'].value.set({ modelDeploymentId: 'd2', inheritedFrom: null });
       fixture.detectChanges();
@@ -507,10 +591,12 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(panel.savedDrafts().AGENT.principal).toBe('p1|meta-llama/llama-guard-4-12b');
 
       panel.reset('AGENT');
+      expect(panel.confirmingAgentRemoval()).toBe(true);
+      panel.removeAgentModel();
 
-      expect(models['inheritAgentFromTutor']).toHaveBeenCalled();
+      expect(models['removeAgentModel']).toHaveBeenCalled();
       expect(resources['agent'].reload).toHaveBeenCalled();
-      expect(toast.success).toHaveBeenCalledWith('El agente vuelve a usar el modelo del tutor.');
+      expect(toast.success).toHaveBeenCalledWith('El agente del curso quedó sin modelo y apagado.');
     });
 
     it('savesItsOwnModelAsASingleModel', () => {
@@ -522,12 +608,13 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(resources['agent'].reload).toHaveBeenCalled();
     });
 
-    it('anInheritanceThatCannotBeUndone_showsTheProblemAndKeepsTheModel', () => {
+    it('aRemovalThatFailsShowsTheProblemAndKeepsTheModel', () => {
       render();
       resources['agent'].value.set({ modelDeploymentId: 'd2', inheritedFrom: null });
-      models['inheritAgentFromTutor'].mockReturnValue(throwError(() => problem(500)));
+      models['removeAgentModel'].mockReturnValue(throwError(() => problem(500)));
 
       panel.reset('AGENT');
+      panel.removeAgentModel();
 
       expect(toast.error).toHaveBeenCalled();
       expect(panel.busy().AGENT).toBe(false);
@@ -733,7 +820,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
     expect(host.textContent).not.toContain('Evaluador Práctico');
     const moderator = host.querySelector('app-chat-moderation-card');
-    expect(moderator?.nextElementSibling?.textContent).toContain('RAG');
+    expect(moderator?.nextElementSibling?.textContent).toContain('Búsqueda en el material');
   });
 
   it('thePracticalGeneratorWithoutModel_showsItsCardEmpty', () => {
@@ -1725,18 +1812,100 @@ describe('LlmFunctionsPanelComponent', () => {
     );
   });
 
-  it('testingAModelRunsItsProviderTest', () => {
-    render();
+  describe('testingAModel', () => {
+    it('givenARegisteredChatModel_whenTested_thenTheModelItselfIsAskedAndItsLatencyShown', () => {
+      render();
+      // Loading lists the models of each key; only what "Probar" asks counts here.
+      providers['testExisting'].mockClear();
+      const now = vi.spyOn(performance, 'now').mockReturnValueOnce(1000).mockReturnValueOnce(1420);
 
-    panel.test('p1|llama-3.3-70b-versatile');
-    expect(panel.tests()['p1|llama-3.3-70b-versatile']).toEqual({
-      status: 'error',
-      message: 'El proveedor ya no ofrece este modelo',
+      panel.test('p1|llama-3.3-70b-versatile');
+
+      expect(models['chatStream']).toHaveBeenCalledWith('d1', expect.any(String));
+      // The key test is not the proof any more: it said OK for a model that failed every request.
+      expect(providers['testExisting']).not.toHaveBeenCalled();
+      expect(panel.tests()['p1|llama-3.3-70b-versatile']).toEqual({ status: 'ok', latencyMs: 420 });
+      now.mockRestore();
     });
 
-    panel.test('p1|llama-3.1-8b-instant');
-    expect(panel.tests()['p1|llama-3.1-8b-instant']).toEqual({ status: 'ok', latencyMs: 50 });
-    expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+    it('givenAModelThatFails_whenTested_thenItSaysTheModelDidNotAnswer_evenIfItsKeyWorks', () => {
+      render();
+      models['chatStream'].mockReturnValue(
+        of({ type: 'error' as const, message: 'deepseek: 402 insufficient balance' }),
+      );
+
+      panel.test('p1|llama-3.3-70b-versatile');
+
+      expect(panel.tests()['p1|llama-3.3-70b-versatile']).toEqual({
+        status: 'error',
+        message: 'El modelo no respondió',
+      });
+      expect(logger.warn).toHaveBeenCalled();
+    });
+
+    it('givenARequestThatFails_whenTested_thenItSaysTheModelDidNotAnswerWithoutTheServerText', () => {
+      render();
+      models['chatStream'].mockReturnValue(
+        throwError(
+          () => new HttpErrorResponse({ status: 502, error: { detail: 'upstream secret' } }),
+        ),
+      );
+
+      panel.test('p1|llama-3.3-70b-versatile');
+
+      expect(panel.tests()['p1|llama-3.3-70b-versatile']).toEqual({
+        status: 'error',
+        message: 'El modelo no respondió',
+      });
+    });
+
+    it('givenAStreamThatClosesWithoutFinishing_whenTested_thenItIsNotAnAnswer', () => {
+      render();
+      models['chatStream'].mockReturnValue(of({ type: 'delta' as const, text: 'O' }));
+
+      panel.test('p1|llama-3.3-70b-versatile');
+
+      expect(panel.tests()['p1|llama-3.3-70b-versatile']?.status).toBe('error');
+    });
+
+    it('givenAModelStillAnswering_whenTested_thenTheTestIsRunning', () => {
+      render();
+      models['chatStream'].mockReturnValue(new Subject<ChatStreamEvent>());
+
+      panel.test('p1|llama-3.3-70b-versatile');
+
+      expect(panel.tests()['p1|llama-3.3-70b-versatile']).toEqual({ status: 'running' });
+    });
+
+    it('givenAModelThatIsOnlyDiscovered_whenTested_thenItsKeyIsTested_notRegisteringIt', () => {
+      render();
+      providers['testExisting'].mockClear();
+
+      panel.test('p1|llama-3.1-8b-instant');
+
+      expect(panel.tests()['p1|llama-3.1-8b-instant']).toEqual({ status: 'ok', latencyMs: 50 });
+      expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+      expect(providers['registerModel']).not.toHaveBeenCalled();
+      expect(models['chatStream']).not.toHaveBeenCalled();
+    });
+
+    it('givenAnEmbeddingModel_whenTested_thenItsKeyIsTested_becauseItCannotAnswerAChat', () => {
+      render(GLOBAL_SCOPE, [
+        {
+          ...GROQ_CARD,
+          models: [...GROQ_CARD.models, { id: 'e1', modelId: 'text-embed-3', kind: 'embedding' }],
+        },
+      ]);
+
+      panel.test('p1|text-embed-3');
+
+      expect(models['chatStream']).not.toHaveBeenCalled();
+      expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+      expect(panel.tests()['p1|text-embed-3']).toEqual({
+        status: 'error',
+        message: 'El proveedor ya no ofrece este modelo',
+      });
+    });
   });
 
   it('aProviderTestFailureUsesSafeLocalizedCopy', () => {
@@ -1955,7 +2124,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.courseState('EVALUATOR')?.pending).toBe(true);
     panel.save('EVALUATOR', { principal: 'platform|d1', backups: [] });
     expect(toast.success).toHaveBeenCalledWith(
-      'Evaluador Tutor actualizado',
+      'Evaluador del trabajo con el tutor actualizado',
       'Queda pendiente de la calibración del curso.',
     );
   });
@@ -2045,12 +2214,244 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.discovered()).toEqual({});
   });
 
-  describe('byokModelsAndFunctionModes', () => {
+  describe('mode policy', () => {
+    const cardOf = (_host: HTMLElement, fn: string): LlmFunctionCardComponent =>
+      fixture.debugElement
+        .queryAll(By.directive(LlmFunctionCardComponent))
+        .map(d => d.componentInstance as LlmFunctionCardComponent)
+        .find(card => card.key() === fn)!;
+
+    it('readsThePoliciesOnlyForAnAdminWithManageAiModelsOnThePlatform', () => {
+      render();
+      const when = (models['policiesResource'].mock.calls[0] as [() => boolean])[0];
+      expect(when()).toBe(true);
+
+      canWriteCatalog = false;
+      expect(when()).toBe(false);
+      canWriteCatalog = true;
+    });
+
+    it('handsEachCardItsOwnPolicy_andNullWhenTheFunctionHasNone', () => {
+      const host = render();
+
+      expect(cardOf(host, 'TUTOR').policy()).toEqual(TUTOR_POLICY);
+      expect(cardOf(host, 'MODERATOR').policy()?.mode).toBe('OFF');
+      expect(cardOf(host, 'EMBEDDING').policy()).toBeNull();
+    });
+
+    it('doesNotHandOverPoliciesInACourse', () => {
+      const host = render(COURSE);
+
+      expect(cardOf(host, 'TUTOR').policy()).toBeNull();
+      expect(panel.policyOf('TUTOR')).toBeNull();
+    });
+
+    it('doesNotHandOverPoliciesWhenTheyFailedToLoad', () => {
+      const host = render();
+      resources['policies'].error.set(new Error('boom'));
+      fixture.detectChanges();
+
+      expect(cardOf(host, 'TUTOR').policy()).toBeNull();
+    });
+
+    it('readsThePoliciesAgainWhenACardChangesOne', () => {
+      const host = render();
+
+      cardOf(host, 'TUTOR').policyChanged.emit({ ...TUTOR_POLICY, mode: 'OFF' });
+
+      expect(resources['policies'].reload).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('aFunctionScreen', () => {
+    /** The condition a read was created with: the fake resources ignore it. */
+    const condition = (mock: ReturnType<typeof vi.fn>, call = 0): (() => boolean) =>
+      (mock.mock.calls[call] as unknown[]).find(
+        (argument): argument is () => boolean => typeof argument === 'function',
+      )!;
+    const singleCondition = (fn: string): (() => boolean) =>
+      condition(
+        models['singleResource'],
+        models['singleResource'].mock.calls.findIndex(call => call[0] === fn),
+      );
+
+    it('givenTheOverview_whenItLoads_thenEveryFunctionIsRead', () => {
+      render();
+
+      expect(condition(models['tutorResource'])()).toBe(true);
+      expect(condition(models['chainResource'])()).toBe(true);
+      expect(singleCondition('EMBEDDING')()).toBe(true);
+      expect(singleCondition('MODERATOR')()).toBe(true);
+      expect(condition(models['activeEvaluatorResource'])()).toBe(true);
+      expect(condition(models['evaluatorPlacesResource'])()).toBe(true);
+      expect(condition(models['overridesResource'])()).toBe(true);
+      expect(condition(models['chatModerationChainResource'])()).toBe(true);
+      expect(condition(models['policiesResource'])()).toBe(true);
+      expect(condition(byokApi['resource'])()).toBe(true);
+    });
+
+    it('givenTheEmbeddingScreen_whenItLoads_thenOnlyItsOwnModelIsRead', () => {
+      render();
+      fixture.componentRef.setInput('functionFilter', 'EMBEDDING');
+      fixture.componentRef.setInput('hostPolicies', [TUTOR_POLICY]);
+      fixture.detectChanges();
+
+      expect(singleCondition('EMBEDDING')()).toBe(true);
+      for (const other of [
+        'MODERATOR',
+        'PRACTICAL_GRADER',
+        'GENERATOR',
+        'AUTHORING',
+        'OPEN_ANSWER_GRADER',
+        'AGENT',
+      ]) {
+        expect(singleCondition(other)()).toBe(false);
+      }
+      expect(condition(models['tutorResource'])()).toBe(false);
+      expect(condition(models['chainResource'])()).toBe(false);
+      expect(condition(models['activeEvaluatorResource'])()).toBe(false);
+      expect(condition(models['evaluatorCandidateResource'])()).toBe(false);
+      expect(condition(models['evaluatorPlacesResource'])()).toBe(false);
+      expect(condition(models['overridesResource'])()).toBe(false);
+      expect(condition(models['chatModerationChainResource'])()).toBe(false);
+      // Student keys do not apply to the search in the material.
+      expect(condition(byokApi['resource'])()).toBe(false);
+    });
+
+    it('givenTheEvaluatorScreen_whenItLoads_thenTheEvaluatorReadsAreTheOnlyOnes', () => {
+      render();
+      fixture.componentRef.setInput('functionFilter', 'EVALUATOR');
+      fixture.detectChanges();
+
+      expect(condition(models['activeEvaluatorResource'])()).toBe(true);
+      expect(condition(models['evaluatorCandidateResource'])()).toBe(true);
+      expect(condition(models['evaluatorPlacesResource'])()).toBe(true);
+      expect(condition(models['tutorResource'])()).toBe(false);
+      expect(singleCondition('EMBEDDING')()).toBe(false);
+    });
+
+    it('givenPoliciesFromTheHostScreen_whenItLoads_thenThePanelDoesNotReadThemAgain', () => {
+      const host = render();
+      fixture.componentRef.setInput('hostPolicies', [{ ...TUTOR_POLICY, mode: 'OFF' }]);
+      fixture.detectChanges();
+
+      expect(condition(models['policiesResource'])()).toBe(false);
+      expect(panel.policyOf('TUTOR')?.mode).toBe('OFF');
+      expect(panel.policyOf('MODERATOR')).toBeNull();
+      expect(host.querySelectorAll('app-llm-function-card').length).toBe(10);
+    });
+
+    it('givenAHostThatCouldNotReadThePolicies_whenItLoads_thenThePanelStillDoesNotReadThem', () => {
+      render();
+      fixture.componentRef.setInput('hostPolicies', null);
+      fixture.detectChanges();
+
+      expect(condition(models['policiesResource'])()).toBe(false);
+      expect(panel.policyOf('TUTOR')).toBeNull();
+    });
+  });
+
+  describe('byokModels', () => {
+    const deployment = (deploymentId: string, tutorEnabled: boolean): ByokModel => ({
+      deploymentId,
+      provider: 'api-groq-com',
+      modelId: 'openai/gpt-oss-120b',
+      displayName: 'openai/gpt-oss-120b',
+      tutorEnabled,
+      codeAgentEnabled: false,
+    });
+    const GROQ_KEY = byokGroupKey({ provider: 'api-groq-com', modelId: 'openai/gpt-oss-120b' });
+
+    it('givenAModelServedByThreeKeys_whenListed_thenItIsOneRowThatSaysHowManyKeys', () => {
+      const host = render();
+      resources['byok'].value.set([
+        deployment('g1', false),
+        deployment('g2', false),
+        deployment('g3', false),
+      ]);
+      fixture.detectChanges();
+
+      const rows = host.querySelectorAll('.byok-row');
+      expect(rows.length).toBe(1);
+      expect(rows[0].textContent).toContain('openai/gpt-oss-120b');
+      expect(rows[0].textContent).toContain('api-groq-com');
+      expect(rows[0].textContent).toContain('3 keys de la organización');
+    });
+
+    it('givenAGroup_whenAMarkIsToggled_thenTheSaveSendsItForEveryDeploymentOfTheGroup', () => {
+      render();
+      resources['byok'].value.set([
+        deployment('g1', false),
+        deployment('g2', false),
+        { ...deployment('other', false), modelId: 'llama-3.3-70b' },
+      ]);
+
+      panel.toggleByokGroup(GROQ_KEY, 'tutorEnabled', true);
+      expect(panel.byokDirty()).toBe(true);
+      panel.saveByok();
+
+      expect(byokApi['save']).toHaveBeenCalledWith({
+        models: [
+          { deploymentId: 'g1', tutorEnabled: true, codeAgentEnabled: false },
+          { deploymentId: 'g2', tutorEnabled: true, codeAgentEnabled: false },
+          { deploymentId: 'other', tutorEnabled: false, codeAgentEnabled: false },
+        ],
+      });
+    });
+
+    it('givenKeysThatDisagree_whenListed_thenTheMarkIsMixedAndSaysSo', () => {
+      const host = render();
+      resources['byok'].value.set([deployment('g1', true), deployment('g2', false)]);
+      fixture.detectChanges();
+
+      expect(panel.byokGroups()[0].tutorEnabled).toBe('mixed');
+      expect(panel.byokGroups()[0].codeAgentEnabled).toBe(false);
+      expect(host.querySelector('.byok-row')?.textContent).toContain(
+        'Mixto: sus keys no tienen la misma configuración',
+      );
+      // Mixed is not a change: nothing is dirty until the ADMIN decides.
+      expect(panel.byokDirty()).toBe(false);
+
+      panel.toggleByokGroup(GROQ_KEY, 'tutorEnabled', true);
+      fixture.detectChanges();
+
+      expect(panel.byokGroups()[0].tutorEnabled).toBe(true);
+      expect(host.querySelector('.byok-row')?.textContent).not.toContain('Mixto');
+    });
+
+    it('givenTheGeneralPage_whenItLoads_thenBothStudentKeyMarksAreShown', () => {
+      const host = render();
+
+      expect(panel.byokFields()).toEqual(['tutorEnabled', 'codeAgentEnabled']);
+      const section = host.querySelector('.byok');
+      expect(section?.textContent).toContain('Tutor socrático');
+      expect(section?.textContent).toContain('Ask/Agent');
+    });
+
+    it('givenTheScreenOfAFunction_whenItLoads_thenTheStudentKeySectionIsNotShown', () => {
+      const host = render();
+      for (const fn of [
+        'TUTOR',
+        'CODE_AGENT',
+        'EMBEDDING',
+        'MODERATOR',
+        'EVALUATOR',
+        'GENERATOR',
+        'AGENT',
+      ]) {
+        fixture.componentRef.setInput('functionFilter', fn);
+        fixture.detectChanges();
+
+        expect(panel.byokFields()).toEqual([]);
+        expect(host.querySelector('.byok')).toBeNull();
+      }
+    });
+
     it('theAdminMarksTheSocraticTutorAndAskAgentOfAModelAndSaves', () => {
       const host = render();
       expect(panel.byokDirty()).toBe(false);
-      panel.toggleByok('b1', 'tutorEnabled', true);
-      panel.toggleByok('b1', 'codeAgentEnabled', true);
+      panel.toggleByokGroup(BYOK_KEY, 'tutorEnabled', true);
+      panel.toggleByokGroup(BYOK_KEY, 'codeAgentEnabled', true);
       fixture.detectChanges();
       expect(panel.byokDirty()).toBe(true);
       expect(host.textContent).toContain('Tutor socrático');
@@ -2068,73 +2469,149 @@ describe('LlmFunctionsPanelComponent', () => {
     it('keepsTheMarksAndToastsWhenSavingFails', () => {
       render();
       byokApi['save'].mockReturnValue(throwError(() => new Error('x')));
-      panel.toggleByok('b1', 'tutorEnabled', true);
+      panel.toggleByokGroup(BYOK_KEY, 'tutorEnabled', true);
       panel.saveByok();
       expect(toast.error).toHaveBeenCalled();
       expect(panel.byokDraft()[0].tutorEnabled).toBe(true);
       expect(panel.byokBusy()).toBe(false);
     });
 
-    it('theByokSectionIsNotShownInACourse', () => {
-      const host = render(COURSE);
-      expect(host.textContent).not.toContain('Modelos habilitados para keys de alumnos');
-      expect(panel.modeOf('TUTOR')).toBeNull();
-    });
-
-    it('savesTheModeOfAFunction', () => {
-      render();
-      expect(panel.modeOf('TUTOR')?.mode).toBe('ORGANIZATION');
-      expect(panel.modeOf('EMBEDDING')).toBeNull();
-
-      panel.setMode('TUTOR', 'OFF');
-
-      expect(modesApi['setMode']).toHaveBeenCalledWith('tutor', 'OFF');
-      expect(panel.modeOf('TUTOR')?.mode).toBe('OFF');
-      expect(panel.modeOf('MODERATOR')?.function).toBe('moderator');
-    });
-
-    it('keepsTheModeAndToastsWhenSavingItFails', () => {
-      render();
-      modesApi['setMode'].mockReturnValue(throwError(() => new Error('x')));
-      panel.setMode('TUTOR', 'OFF');
-      expect(panel.modeOf('TUTOR')?.mode).toBe('ORGANIZATION');
-      expect(toast.error).toHaveBeenCalled();
-    });
-
-    it('whileTheModesLoad_saysSoInsteadOfShowingNoSelector', () => {
+    it('showsTheRetentionHostAndAcceptanceOfAModelOfAnyProvider', () => {
       const host = render();
-      resources['modes'].value.set(undefined);
-      resources['modes'].isLoading.set(true);
+      resources['byok'].value.set([
+        {
+          deploymentId: 'g1',
+          provider: 'api-groq-com',
+          providerLabel: 'Groq',
+          host: 'api.groq.com',
+          modelId: 'llama',
+          displayName: 'llama',
+          tutorEnabled: true,
+          codeAgentEnabled: false,
+          retentionClass: 'UNKNOWN',
+          acceptedForAssistedLevels: false,
+          acceptedBy: null,
+          acceptedAt: null,
+          probeMode: 'MODELS',
+        },
+      ]);
       fixture.detectChanges();
 
-      expect(host.textContent).toContain('Cargando los modos…');
-      expect(host.textContent).not.toContain('No pudimos cargar los modos de las funciones');
-      expect(panel.modeOf('TUTOR')).toBeNull();
+      const row = host.querySelector('app-byok-model-row')?.textContent ?? '';
+      expect(row).toContain('Groq');
+      expect(row).toContain('api.groq.com');
+      expect(row).toContain('El proveedor Groq no documenta');
+      expect(host.querySelector('.byok')?.textContent).toContain(
+        'La retención dice si el proveedor',
+      );
     });
 
-    it('aFailedModeReadSaysSo_offersRetry_andShowsTheModesOnceItRecovers', () => {
+    it('sendsOnlyTheChangedRetentionAcceptanceAndProbeMode', () => {
+      render();
+      resources['byok'].value.set([
+        {
+          deploymentId: 'g1',
+          provider: 'api-groq-com',
+          modelId: 'llama',
+          displayName: 'llama',
+          tutorEnabled: true,
+          codeAgentEnabled: false,
+          retentionClass: 'UNKNOWN',
+          acceptedForAssistedLevels: false,
+          probeMode: 'MODELS',
+        },
+      ]);
+      fixture.detectChanges();
+      expect(panel.byokDirty()).toBe(false);
+
+      panel.updateByokGroup(byokGroupKey({ provider: 'api-groq-com', modelId: 'llama' }), {
+        acceptedForAssistedLevels: true,
+      });
+      panel.updateByokGroup(byokGroupKey({ provider: 'api-groq-com', modelId: 'llama' }), {
+        probeMode: 'CHAT_1_TOKEN',
+      });
+      expect(panel.byokDirty()).toBe(true);
+      panel.saveByok();
+
+      expect(byokApi['save']).toHaveBeenCalledWith({
+        models: [
+          {
+            deploymentId: 'g1',
+            tutorEnabled: true,
+            codeAgentEnabled: false,
+            acceptedForAssistedLevels: true,
+            probeMode: 'CHAT_1_TOKEN',
+          },
+        ],
+      });
+    });
+
+    it('tellsAnInvalidValueWhenTheBackendAnswers422', () => {
+      render();
+      byokApi['save'].mockReturnValue(throwError(() => problem(422)));
+      panel.toggleByokGroup(BYOK_KEY, 'tutorEnabled', true);
+      panel.saveByok();
+
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Algún valor no es válido'));
+    });
+
+    it('explainsWhatToDoWhenNoModelCanBeOffered_insteadOfHidingTheSection', () => {
       const host = render();
-      resources['modes'].error.set(problem(503));
-      resources['modes'].value.set(undefined);
-      resources['modes'].isLoading.set(false);
+      resources['byok'].value.set([]);
       fixture.detectChanges();
 
-      expect(host.textContent).toContain('No pudimos cargar los modos de las funciones');
-      const retry = Array.from(host.querySelectorAll('button')).find(button =>
+      expect(host.textContent).toContain('Modelos habilitados para keys de alumnos');
+      expect(host.querySelector('.byok-empty')?.textContent).toContain(
+        'Todavía no hay modelos para ofrecer a los alumnos',
+      );
+      expect(host.querySelector('.byok-empty a')?.getAttribute('href')).toBe(
+        '/admin/llm/providers',
+      );
+    });
+
+    it('showsAReadingStateWhileTheFirstReadIsInFlight', () => {
+      const host = render();
+      resources['byok'].value.set(undefined);
+      resources['byok'].isLoading.set(true);
+      fixture.detectChanges();
+
+      expect(host.querySelector('#byok-title')).not.toBeNull();
+      expect(host.querySelector('.byok-empty')).toBeNull();
+      expect(host.querySelector('.byok')?.getAttribute('aria-busy')).toBe('true');
+    });
+
+    it('aFailedByokReadSaysSo_andOffersToReadItAgain', () => {
+      const host = render();
+      resources['byok'].error.set(problem(503));
+      resources['byok'].value.set(undefined);
+      fixture.detectChanges();
+
+      const callout = host.querySelector('.byok-error');
+      expect(callout?.textContent).toContain('No pudimos cargar los modelos habilitados');
+      expect(host.querySelector('.byok-empty')).toBeNull();
+      const retry = Array.from(callout?.querySelectorAll('button') ?? []).find(button =>
         button.textContent?.includes('Reintentar'),
       );
       retry?.click();
-      expect(resources['modes'].reload).toHaveBeenCalled();
+      expect(resources['byok'].reload).toHaveBeenCalled();
+    });
 
-      resources['modes'].error.set(undefined);
-      resources['modes'].value.set([
-        { function: 'tutor', mode: 'OFF', updatedAt: null, updatedBy: null },
-      ]);
-      resources['modes'].isLoading.set(false);
-      fixture.detectChanges();
+    it('withoutTheCatalogWriteCode_theMarksAndTheSaveAreDisabledAndTheScreenSaysWhy', () => {
+      canWriteCatalog = false;
+      const host = render();
+      canWriteCatalog = true;
 
-      expect(host.textContent).not.toContain('No pudimos cargar los modos de las funciones');
-      expect(panel.modeOf('TUTOR')?.mode).toBe('OFF');
+      expect(panel.canWriteCatalog()).toBe(false);
+      expect(host.querySelector('.read-only')?.textContent).toContain('llm.catalog.write');
+
+      panel.toggleByokGroup(BYOK_KEY, 'tutorEnabled', true);
+      panel.saveByok();
+      expect(byokApi['save']).not.toHaveBeenCalled();
+    });
+
+    it('theByokSectionIsNotShownInACourse', () => {
+      const host = render(COURSE);
+      expect(host.textContent).not.toContain('Modelos habilitados para keys de alumnos');
     });
   });
 });

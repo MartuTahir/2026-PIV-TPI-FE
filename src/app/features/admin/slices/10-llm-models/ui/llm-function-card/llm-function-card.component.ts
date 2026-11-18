@@ -10,25 +10,37 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
+  ApplicationRef,
   ElementRef,
+  EnvironmentInjector,
   inject,
   input,
   linkedSignal,
   output,
   signal,
   TemplateRef,
+  viewChild,
   viewChildren,
 } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable } from 'rxjs';
 
 import {
   type ButtonVariant,
+  type GenericSegmentedOption,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
+  GenericTextarea,
+  GenericDateTimeField,
+  GenericSegmented,
+  GenericCheckbox,
   GenericDrawer,
   GenericPopover,
   GenericSelect,
@@ -38,26 +50,36 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { organizationPathPrefix } from '../../../../../../core/organization/organization-route.util';
 import type { HelpTopic } from '../../../../../../core/ui/help-hint/help-hint.models';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
 import { LLM_MODELS_HELP_TOPICS } from '../../help-topics';
 import { EvaluatorSlot } from '../../data-access/evaluator-slots';
 import {
   FunctionDraft,
+  CourseFunctionPolicy,
+  FunctionMode,
+  FunctionPolicy,
   FunctionSpec,
   fitsKind,
   LlmFunction,
   MAX_BACKUPS,
   ModelChoice,
   sameDraft,
+  SCHEDULED_MODES,
   tutorProblem,
 } from '../../data-access/function-models.models';
-import { FunctionMode, FunctionModeValue, modesFor } from '../../data-access/function-modes.models';
+import { FunctionModelsService } from '../../data-access/function-models.service';
 import { EvaluatorCandidatesComponent } from '../evaluator-candidates/evaluator-candidates.component';
 import {
   FunctionChatState,
   LlmChatProbeComponent,
 } from '../llm-chat-probe/llm-chat-probe.component';
+import { openFunctionPolicyImpactDialog } from '../function-policy-impact-dialog/function-policy-impact-dialog.component';
+import { LlmFunctionPolicyComponent, PolicyChangeDecision } from './llm-function-policy.component';
+import { cardBadge, PolicyBadge, summarizePolicy } from './llm-function-policy-summary';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 
 const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TOPICS> = {
   TUTOR: 'tutor',
@@ -75,6 +97,7 @@ const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TO
 /** How a course stands on a function, for the course variant of the card. */
 export interface CourseFunctionState {
   readonly source: 'COURSE' | 'GLOBAL';
+  readonly policyLabel?: string;
   readonly pending: boolean;
   /** What the course uses today, readable ("Groq · llama-3.3-70b-versatile"). */
   readonly currentLabel: string;
@@ -108,12 +131,17 @@ export interface EvaluatorState {
     CdkDragHandle,
     CdkDropList,
     EvaluatorCandidatesComponent,
+    RouterLink,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
+    GenericTextarea,
+    GenericDateTimeField,
+    GenericSegmented,
+    GenericCheckbox,
     GenericDrawer,
     GenericPopover,
     GenericSelect,
@@ -121,7 +149,9 @@ export interface EvaluatorState {
     NgTemplateOutlet,
     OverlayFocusDirective,
     LlmChatProbeComponent,
+    LlmFunctionPolicyComponent,
     TPipe,
+    CoursePickerComponent,
   ],
   templateUrl: './llm-function-card.component.html',
   styleUrl: './llm-function-card.component.css',
@@ -129,6 +159,19 @@ export interface EvaluatorState {
 })
 export class LlmFunctionCardComponent {
   private readonly i18n = inject(I18nPort);
+  /**
+   * The models page under the organization the router is on: a link without `/o/<org>` is
+   * redirected, and the redirect rebuilds the panel and aborts its requests.
+   */
+  protected readonly modelsPath = `${organizationPathPrefix(inject(Router).url)}/admin/llm/models`;
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly models = inject(FunctionModelsService);
+  private readonly courseCatalog = inject(AdminCourseCatalogService);
+  private readonly loadCourseCatalog = effect(() => {
+    if (this.showPolicy() && this.drawerOpen()) this.courseCatalog.ensureLoaded();
+  });
+  private readonly environment = inject(EnvironmentInjector);
+  private readonly appRef = inject(ApplicationRef);
   private readonly dragHandles = viewChildren('dragHandle', { read: ElementRef });
 
   readonly spec = input.required<FunctionSpec>();
@@ -157,6 +200,16 @@ export class LlmFunctionCardComponent {
   readonly course = input<CourseFunctionState | null>(null);
   /** Whether whoever looks may save the function or drop its candidate; otherwise it only reads. */
   readonly editable = input(true);
+  readonly linkToFunctionPage = input(false);
+  /** Render the model chain in the function page, keeping policy and exceptions in their tabs. */
+  readonly inlineModelEditor = input(false);
+  readonly navigatesToFunction = computed(
+    () =>
+      this.linkToFunctionPage() &&
+      this.scopeKind() === 'global' &&
+      this.editable() &&
+      !this.readOnly(),
+  );
   /**
    * Only shows what the function runs with: no selectors, no test, no save. A teacher sees the
    * course AI this way, since only an ADMIN changes the models of a course.
@@ -167,12 +220,160 @@ export class LlmFunctionCardComponent {
    * the theory generator). When it is set the card offers a link to it.
    */
   readonly drawerExtra = input<TemplateRef<unknown> | null>(null);
-  /** Platform Agent: `TUTOR` while it has no model of its own and uses the Tutor's. */
-  readonly inheritsFrom = input<'TUTOR' | null>(null);
-  /** Platform Agent with a model of its own: it can go back to the Tutor's. */
-  readonly canInherit = input(false);
-  /** The model it inherits, readable ("Groq · llama-3.3-70b-versatile"), when `inheritsFrom` is set. */
-  readonly inheritedLabel = input('');
+  /** Platform agent with a global model that can be removed. */
+  readonly canRemoveAgentModel = input(false);
+  /**
+   * The mode policy of this function (ADR-032), read by the panel. The policy section is shown
+   * only on the platform variant, to whoever has `manageAiModels`, and once this is set.
+   */
+  readonly policy = input<FunctionPolicy | null>(null);
+  readonly courseExceptionCourse = signal('');
+  readonly selectedCourseException = signal<CourseFunctionPolicy | null>(null);
+  readonly removingCourseException = signal<CourseFunctionPolicy | null>(null);
+  readonly removalReason = signal('');
+  readonly confirmingCourseExceptionRemoval = signal(false);
+  readonly removalFailure = signal(false);
+  readonly removalEffectiveAt = signal('');
+  readonly removalChoice = signal<'now' | 'default' | 'scheduled'>('default');
+  readonly acknowledgeRemovalDependents = signal(false);
+  readonly removalNeedsDate = computed(() =>
+    SCHEDULED_MODES.includes(this.policy()?.mode ?? 'ORGANIZATION'),
+  );
+  readonly removalNeedsAcknowledge = computed(
+    () => this.key() === 'MODERATOR' && (this.policy()?.mode ?? 'ORGANIZATION') !== 'ORGANIZATION',
+  );
+  readonly removalEffectiveOptions = computed<GenericSegmentedOption[]>(() => [
+    { value: 'now', label: this.i18n.t('admin.llm.policy.effectiveAt.now') },
+    { value: 'default', label: this.i18n.t('admin.llm.policy.effectiveAt.default') },
+    { value: 'scheduled', label: this.i18n.t('admin.llm.policy.effectiveAt.scheduled') },
+  ]);
+  readonly courseExceptions = this.models.coursePoliciesResource(
+    () => this.key(),
+    () => this.drawerOpen() && this.showPolicy(),
+  );
+  readonly availableExceptionCourses = computed(() => {
+    const excluded = new Set(
+      (this.courseExceptions.hasValue() ? this.courseExceptions.value() : []).map(
+        item => item.courseId,
+      ),
+    );
+    if (this.selectedCourseException()) excluded.delete(this.selectedCourseException()!.courseId);
+    return this.courseCatalog
+      .entries()
+      .map(item => item.id)
+      .filter(id => !excluded.has(id));
+  });
+  readonly courseExceptionName = (item: CourseFunctionPolicy): string =>
+    item.courseName ??
+    this.courseCatalog.entries().find(course => course.id === item.courseId)?.name ??
+    this.i18n.t('admin.courseCatalog.unnamed');
+  readonly exceptionPolicy = computed<FunctionPolicy | null>(() => {
+    const selected = this.selectedCourseException();
+    return selected ? { ...selected, isDefault: false } : null;
+  });
+  readonly courseExceptionBadge = (item: CourseFunctionPolicy): PolicyBadge =>
+    cardBadge(summarizePolicy({ ...item, isDefault: false }), this.translate);
+  policyDate(value: string): string {
+    const date = new Date(value);
+    const pad = (part: number): string => String(part).padStart(2, '0');
+    return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
+  }
+  setRemovalChoice(value: string | undefined): void {
+    if (value === 'now' || value === 'default' || value === 'scheduled') {
+      this.removalChoice.set(value);
+    }
+  }
+  minPolicyDate(): string {
+    const date = new Date();
+    const pad = (value: number): string => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  chooseExceptionCourse(courseId: string): void {
+    this.courseExceptionCourse.set(courseId);
+    this.selectedCourseException.set(null);
+  }
+
+  editCourseException(item: CourseFunctionPolicy): void {
+    this.selectedCourseException.set(item);
+    this.courseExceptionCourse.set(item.courseId);
+  }
+
+  startRemovingCourseException(item: CourseFunctionPolicy): void {
+    this.removingCourseException.set(item);
+    this.removalReason.set('');
+    this.removalEffectiveAt.set('');
+    this.removalChoice.set('default');
+    this.acknowledgeRemovalDependents.set(false);
+    this.removalFailure.set(false);
+  }
+
+  cancelCourseExceptionRemoval(): void {
+    this.removingCourseException.set(null);
+    this.confirmingCourseExceptionRemoval.set(false);
+    this.removalReason.set('');
+    this.removalEffectiveAt.set('');
+    this.acknowledgeRemovalDependents.set(false);
+  }
+
+  addCourseException(): void {
+    if (this.courseExceptionCourse()) this.selectedCourseException.set(null);
+  }
+
+  saveCourseException(): void {
+    this.policyForms()
+      .find(form => form.courseId() === this.courseExceptionCourse())
+      ?.save();
+  }
+
+  toggleCourseExceptionHistory(): void {
+    this.policyForms()
+      .find(form => form.courseId() === this.courseExceptionCourse())
+      ?.toggleHistory();
+  }
+
+  onCourseExceptionSaved(saved: FunctionPolicy): void {
+    this.courseExceptions.reload();
+    this.selectedCourseException.set(null);
+    this.courseExceptionCourse.set('');
+    this.policyChanged.emit(saved);
+  }
+
+  removeCourseException(): void {
+    const item = this.removingCourseException();
+    const reason = this.removalReason().trim();
+    if (!item || !reason) return;
+    const effectiveAt = this.removalNeedsDate()
+      ? this.removalChoice() === 'now'
+        ? new Date().toISOString()
+        : this.removalChoice() === 'scheduled' && this.removalEffectiveAt()
+          ? new Date(this.removalEffectiveAt()).toISOString()
+          : undefined
+      : undefined;
+    if (this.removalNeedsDate() && this.removalChoice() === 'scheduled' && !effectiveAt) return;
+    this.removalFailure.set(false);
+    this.models
+      .removeCoursePolicy(this.key(), item.courseId, {
+        reason,
+        version: item.version,
+        ...(effectiveAt ? { effectiveAt } : {}),
+        ...(this.removalNeedsAcknowledge() && this.acknowledgeRemovalDependents()
+          ? { acknowledgeDependents: true }
+          : {}),
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.removingCourseException.set(null);
+          this.confirmingCourseExceptionRemoval.set(false);
+          this.removalReason.set('');
+          this.removalEffectiveAt.set('');
+          this.acknowledgeRemovalDependents.set(false);
+          this.courseExceptions.reload();
+        },
+        error: () => this.removalFailure.set(true),
+      });
+  }
   /** The open administrator chat of this function, or null when it is closed. */
   readonly chat = input<FunctionChatState | null>(null);
 
@@ -180,24 +381,23 @@ export class LlmFunctionCardComponent {
   readonly layout = input<'card' | 'row'>('card');
   /** Whether the card shows its drag handle (the panel lets the person reorder the cards). */
   readonly sortable = input(false);
-  /** The platform mode of this function; without it the card shows no mode selector. */
-  readonly mode = input<FunctionMode | null>(null);
-  /** The mode read is in flight: the card says so instead of showing no selector. */
-  readonly modeLoading = input(false);
-  /** The mode is being saved. */
-  readonly modeBusy = input(false);
   /** The handle was used with the keyboard: the panel moves the card one place. */
-  readonly modeChange = output<FunctionModeValue>();
   readonly moveRequested = output<-1 | 1>();
+
+  /** A policy was saved or its scheduled change cancelled: the panel keeps the new one. */
+  readonly policyChanged = output<FunctionPolicy>();
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
+  /** The keys the person can ask for the models they offer but have not registered. */
   /** "Probar en chat" of a saved or picked model. */
   readonly chatRequested = output<string>();
   readonly chatSent = output<string>();
   /** The function whose chat ended, so only that conversation is dropped. */
   readonly chatClosed = output<LlmFunction>();
   readonly resetRequested = output<void>();
+  /** The end of a save of the inline editor: `true` once the model is stored, `false` if it failed. */
+  readonly modelSaved = output<boolean>();
   readonly dropCandidate = output<string>();
   readonly goToCalibration = output<void>();
 
@@ -211,9 +411,31 @@ export class LlmFunctionCardComponent {
   /** The "discard the unsaved changes?" question is open. */
   readonly confirmingDiscard = signal(false);
   readonly helpOpen = signal(false);
-  readonly drawerHelpOpen = signal(false);
   readonly pipelineHelpOpen = signal(false);
   readonly saving = signal(false);
+  /** The policy is being saved: the model waits for it (the policy goes first). */
+  readonly policySaving = signal(false);
+  /** The policy section of the drawer: its form is read and saved from here. */
+  readonly policyForm = viewChild(LlmFunctionPolicyComponent);
+  readonly policyForms = viewChildren(LlmFunctionPolicyComponent);
+
+  /**
+   * The only point the impact dialog plugs into: asked before a policy is saved.
+   *
+   * @param fn the function being changed
+   * @param mode the mode it moves to
+   * @returns whether to save, and whether the admin acknowledged the dependent functions
+   */
+  readonly confirmChange = (
+    fn: LlmFunction,
+    mode: FunctionMode,
+    courseId?: string,
+  ): Observable<PolicyChangeDecision> =>
+    openFunctionPolicyImpactDialog(
+      { function: fn, mode, ...(courseId ? { courseId } : {}) },
+      this.environment,
+      this.appRef,
+    );
 
   readonly key = computed(() => this.spec().key);
   /** Tutor and Code agent: principal plus failover backups. */
@@ -221,6 +443,10 @@ export class LlmFunctionCardComponent {
   readonly isEvaluator = computed(() => this.key() === 'EVALUATOR');
   readonly isEmbedding = computed(() => this.key() === 'EMBEDDING');
   readonly isCourse = computed(() => this.scopeKind() === 'course');
+  /** Platform variant with a policy to show; the section hides itself without `manageAiModels`. */
+  readonly showPolicy = computed(
+    () => !this.isCourse() && !this.readOnly() && this.policy() !== null,
+  );
   readonly name = computed(() => this.i18n.t(`admin.llm.functions.${this.key()}.name`));
   readonly description = computed(() =>
     this.i18n.t(`admin.llm.functions.${this.key()}.description`),
@@ -285,6 +511,74 @@ export class LlmFunctionCardComponent {
 
   readonly dirty = computed(() => !sameDraft(this.draft(), this.savedValue()));
 
+  /** The policy form has a change that is not stored yet. */
+  readonly policyDirty = computed(() => this.policyForm()?.dirty() ?? false);
+  /** Either the model or the policy has a change: the drawer asks before it closes. */
+  readonly hasChanges = computed(() => this.dirty() || this.policyDirty());
+  /** The one Save of the drawer: the policy first, then the model. */
+  readonly canSave = computed(
+    () =>
+      this.hasChanges() &&
+      !this.busy() &&
+      !this.loading() &&
+      !this.proposalBlocked() &&
+      !this.saving() &&
+      !this.policySaving() &&
+      !(this.dirty() && this.problem() !== null),
+  );
+
+  /** The stored policy, read as a summary for the card line and the drawer status. */
+  /** What the model editor changes, as `before → after` lines for the review of the page. */
+  readonly modelChanges = computed(() => {
+    const none = this.i18n.t('admin.llm.functions.changes.none');
+    const nameOf = (ref: string | null | undefined): string => {
+      if (!ref) {
+        return none;
+      }
+      const choice = this.choices().find(c => c.ref === ref);
+      return choice ? this.label(choice) : ref;
+    };
+    const draft = this.draft();
+    const saved = this.savedValue();
+    const changes: { label: string; before: string; after: string }[] = [];
+    if (draft.principal !== saved.principal) {
+      changes.push({
+        label: this.i18n.t('admin.llm.functions.changes.principal'),
+        before: nameOf(saved.principal),
+        after: nameOf(draft.principal),
+      });
+    }
+    const slots = Math.max(draft.backups.length, saved.backups.length);
+    for (let index = 0; index < slots; index++) {
+      if ((draft.backups[index] ?? null) !== (saved.backups[index] ?? null)) {
+        changes.push({
+          label: this.i18n.t('admin.llm.functions.changes.backup', { n: index + 1 }),
+          before: nameOf(saved.backups[index]),
+          after: nameOf(draft.backups[index]),
+        });
+      }
+    }
+    return changes;
+  });
+
+  readonly policySummary = computed(() => summarizePolicy(this.policy()));
+  private readonly translate = (key: string, params?: Record<string, string | number>): string =>
+    this.i18n.t(key, params);
+  /** The card line: the mode, the fallback and the cap, with the scheduled change as a chip. */
+  readonly policyBadge = computed<PolicyBadge>(() => {
+    const summary = this.policySummary();
+    // Without an organization model the fallback cannot happen: the card says "sin respaldo".
+    const blocked = !this.activeModelRef();
+    return cardBadge(
+      blocked ? { ...summary, fallback: false, cap: null } : summary,
+      this.translate,
+    );
+  });
+  /** The history button sits on the title, for whoever manages the policy. */
+  readonly showHistoryButton = computed(
+    () => this.showPolicy() && !!this.policyForm()?.canManage(),
+  );
+
   readonly problem = computed(() => {
     const draft = this.draft();
     if (!draft.principal) {
@@ -309,24 +603,6 @@ export class LlmFunctionCardComponent {
     }
     const choice = this.choices().find(c => c.ref === ref);
     return choice ? this.label(choice) : ref;
-  }
-
-  /** The modes the function offers (the moderator has no TEACHER_KEY_ONLY). */
-  readonly modeOptions = computed<GenericSelectOption[]>(() => {
-    const current = this.mode();
-    return current
-      ? modesFor(current.function).map(value => ({
-          value,
-          label: this.i18n.t(`admin.llm.functions.mode.${value}`),
-        }))
-      : [];
-  });
-
-  onModePick(value: string): void {
-    const current = this.mode();
-    if (current && value !== current.mode && modesFor(current.function).some(m => m === value)) {
-      this.modeChange.emit(value as FunctionModeValue);
-    }
   }
 
   readonly options = computed<GenericSelectOption[]>(() => {
@@ -379,7 +655,7 @@ export class LlmFunctionCardComponent {
   });
 
   readonly saveLabel = computed(() => {
-    if (this.busy()) {
+    if (this.busy() || this.policySaving()) {
       return this.i18n.t('admin.llm.functions.saving');
     }
     return this.i18n.t(
@@ -421,17 +697,35 @@ export class LlmFunctionCardComponent {
 
   /** The Code agent without a model is disabled; it never falls back to the Tutor's. */
   readonly unassignedKey = computed(() =>
-    this.key() === 'CODE_AGENT'
-      ? 'admin.llm.functions.CODE_AGENT.unassigned'
-      : 'admin.llm.functions.noModelAssigned',
+    this.key() === 'AGENT'
+      ? 'admin.llm.functions.AGENT.unassigned'
+      : this.key() === 'CODE_AGENT'
+        ? 'admin.llm.functions.CODE_AGENT.unassigned'
+        : 'admin.llm.functions.noModelAssigned',
   );
 
   /** A course card without a model: the Code agent says it is disabled, the rest say none. */
   readonly noCourseModelKey = computed(() =>
-    this.key() === 'CODE_AGENT' ? this.unassignedKey() : 'admin.llm.functions.none',
+    this.key() === 'CODE_AGENT' || this.key() === 'AGENT'
+      ? this.unassignedKey()
+      : 'admin.llm.functions.none',
   );
 
   readonly pickedRef = computed(() => this.draft().principal);
+
+  /**
+   * The platform evaluator keeps no draft of its own (picking one proposes a candidate), so its
+   * model in use is what the select shows until another one is picked.
+   */
+  private readonly inUseRef = computed(() =>
+    this.isEvaluator() && !this.isCourse() ? (this.evaluator()?.activeRef ?? null) : null,
+  );
+
+  /** What the model select shows: the pick, or the model in use; empty only with none assigned. */
+  readonly selectValue = computed(() => this.pickedRef() ?? this.inUseRef());
+
+  /** Shown only when there is no model to show: it says why, never a bare "pick a model". */
+  readonly selectPlaceholder = computed(() => this.i18n.t('admin.llm.functions.noModelPick'));
 
   readonly activeModelLabel = computed(() => {
     if (this.isCourse()) {
@@ -450,11 +744,6 @@ export class LlmFunctionCardComponent {
     }
     const ref = this.saved().principal;
     if (!ref) {
-      // The Agent without a model of its own is served by the Tutor's.
-      if (this.inheritsFrom()) {
-        // It does inherit: when the Tutor's model is not in the list, say so instead of "none".
-        return this.inheritedLabel() || this.i18n.t('admin.llm.functions.inheritedUnknown');
-      }
       return this.i18n.t(this.unassignedKey());
     }
     const choice = this.choices().find(c => c.ref === ref);
@@ -476,6 +765,7 @@ export class LlmFunctionCardComponent {
       const saved = this.savedValue();
       if (this.saving() && sameDraft(this.draft(), saved)) {
         this.saving.set(false);
+        this.modelSaved.emit(true);
         // Saving closes the drawer without going through closeDrawer(): the chat must end too,
         // or its stream would keep running for a panel that is no longer shown.
         this.endChat();
@@ -486,6 +776,7 @@ export class LlmFunctionCardComponent {
     effect(() => {
       if (this.saving() && !this.busy() && this.dirty()) {
         this.saving.set(false);
+        this.modelSaved.emit(false);
       }
     });
   }
@@ -543,7 +834,8 @@ export class LlmFunctionCardComponent {
    * @param ref picked model, or empty
    */
   pick(index: number, ref: string): void {
-    const value = ref || null;
+    // Picking the model that is already in use is not a candidate: the draft stays clean.
+    const value = ref && !(index === 0 && ref === this.inUseRef()) ? ref : null;
     this.draft.update(draft =>
       index === 0
         ? { ...draft, principal: value }
@@ -654,7 +946,15 @@ export class LlmFunctionCardComponent {
    * changes that were not saved, so they are never dropped without a word.
    */
   requestClose(): void {
-    if (!this.busy() && !this.saving() && this.dirty()) {
+    if (this.inlineModelEditor()) {
+      if (!this.busy() && !this.saving() && this.hasChanges()) {
+        this.confirmingDiscard.set(true);
+      } else {
+        this.discard();
+      }
+      return;
+    }
+    if (!this.busy() && !this.saving() && !this.policySaving() && this.hasChanges()) {
       // The kit drawer closes itself on X, Esc and the backdrop: it stays for the question.
       this.drawerOpen.set(true);
       this.confirmingDiscard.set(true);
@@ -702,13 +1002,45 @@ export class LlmFunctionCardComponent {
   discard(): void {
     this.draft.set(this.savedValue());
     this.customizing.set(false);
+    this.policyForm()?.resetForm();
   }
 
+  /**
+   * The drawer's one Save. A changed policy goes first: its impact dialog may refuse, and then the
+   * model waits. The model is saved (`saveRequested`) once the policy is stored, if it changed too.
+   */
   save(): void {
-    if (!this.problem() && !this.busy() && !this.loading()) {
+    if (!this.canSave()) {
+      return;
+    }
+    const form = this.policyForm();
+    if (this.policyDirty() && form) {
+      this.policySaving.set(true);
+      form.save();
+      return;
+    }
+    this.saving.set(true);
+    this.saveRequested.emit(this.draft());
+  }
+
+  /**
+   * The end of the policy save: `saved` is false when the policy was not stored, which keeps the
+   * drawer open with its changes. Otherwise the model goes next, or the drawer closes when only the
+   * policy changed.
+   *
+   * @param saved whether the policy was stored
+   */
+  onPolicySaveDone(saved: boolean): void {
+    this.policySaving.set(false);
+    if (!saved) {
+      return;
+    }
+    if (this.dirty() && !this.problem()) {
       this.saving.set(true);
       this.saveRequested.emit(this.draft());
+      return;
     }
+    this.closeDrawer();
   }
 
   personalize(): void {

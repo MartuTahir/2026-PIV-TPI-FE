@@ -9,7 +9,7 @@ How a screen tells the user where they are and how to get out of it. Applies to 
 | **Rail**        | Move between the sections of a role that has many. Admin and manager.   | `NAVIGATION_BY_ROLE` (`core/layout/navigation/`) |
 | **Breadcrumb**  | Where am I, and go up the hierarchy. On its own line under the top bar. | `BreadcrumbService` (`core/layout/breadcrumb/`)  |
 | **Page header** | Where am I, back link, title and actions in one header.                 | `<app-page>` (`core/layout/page/`)               |
-| **Tabs**        | Move between siblings of one section. Hidden on detail screens.         | `<app-route-tabs>` / `generic-tabs`              |
+| **Tabs**        | Move between siblings of one section. Hidden on detail screens.         | `<generic-nav-tabs>` / `generic-tabs`            |
 
 ## Where each destination lives
 
@@ -70,7 +70,7 @@ Pass `backLink` (+ `backQueryParams`) only when the way back needs state the cru
 
 `<app-back-link>` (`shared/ui/back-link`) is used exclusively inside `<app-page>`: do not use `<app-back-link>` directly in screens (`scripts/check-back-links.mjs` enforces this). Do not write a back link by hand (a button, `generic-back-link`, or an arrow drawn in SVG): `scripts/check-back-links.mjs` rejects the kit `<generic-back-link>` and hand-drawn arrows.
 
-Tabs that change the URL use `<app-route-tabs>` (`core/layout/route-tabs/`). It renders `<generic-nav-tabs>` with in-app `routerLink` tabs and renders nothing when there are fewer than two tabs. Detail screens have no tabs: they have the back link.
+Tabs that change the URL use the kit `<generic-nav-tabs>` with `link` (and `queryParams`) on each item: it renders in-app `routerLink` tabs and marks the tab of the current URL (the longest match wins, so a parent tab never shadows its children). Pass `activeId` only when the current tab is not the URL match. Draw it only with two tabs or more: wrap it in `@if (tabs().length > 1)`. Detail screens have no tabs: they have the back link.
 
 Leaving a flow (cancel, exit, previous step) is **not** a back link: it is an action button, worded as the action ("Cancelar", "Salir", the step name).
 

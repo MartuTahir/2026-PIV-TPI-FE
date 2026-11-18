@@ -1,5 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { switchMap } from 'rxjs';
@@ -23,9 +32,11 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { statusView } from '../../../../core/ui/status/status-tone';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
+import { AUCTION_DETAIL_POLL_MS, auctionIsSettled } from '../../data-access/auction-live-refresh';
 import {
   formatAuctionDateTime,
   formatAuctionDuration,
@@ -560,7 +571,41 @@ export class AuctionDetailManagePageComponent {
    * Mutations stay locked while a command runs and while the detail reloads after it: until the
    * reload lands the resource still holds the previous state and version.
    */
-  readonly locked = computed(() => this.busy() || this.detail.isLoading());
+  readonly locked = computed(
+    () => this.busy() || (this.detail.isLoading() && !this.backgroundRead()),
+  );
+  /**
+   * True only while a background read of the detail runs: that read does not change what the
+   * professor may do, so it does not lock the actions. Any other reload (a command, a retry) locks
+   * them as before.
+   */
+  private readonly backgroundRead = signal(false);
+
+  constructor() {
+    // The background read landed (or failed): the next reload is someone else's and locks again.
+    effect(() => {
+      if (!this.detail.isLoading()) untracked(() => this.backgroundRead.set(false));
+    });
+
+    // Students keep bidding and the auction may end while the professor looks at it: the detail
+    // and the bids are read again in the background. A tick is skipped while a command runs, while
+    // a read is still in flight and once the auction is in a state that no longer changes.
+    pollEvery(
+      () => {
+        this.backgroundRead.set(true);
+        this.detail.reload();
+        this.bids.reload();
+      },
+      {
+        intervalMs: AUCTION_DETAIL_POLL_MS,
+        isBusy: () =>
+          auctionIsSettled(this.auction()?.status) ||
+          this.busy() ||
+          this.detail.isLoading() ||
+          this.bids.isLoading(),
+      },
+    );
+  }
 
   readonly closeOpen = signal(false);
 
@@ -573,6 +618,7 @@ export class AuctionDetailManagePageComponent {
     const auction = this.auction();
     if (auction?.status !== 'OPEN' || this.readOnly() || this.locked()) return;
     this.busy.set(true);
+    this.backgroundRead.set(false);
     this.closing.set(true);
     const course = this.courseId();
     this.service
@@ -629,6 +675,7 @@ export class AuctionDetailManagePageComponent {
     if (!auction || this.readOnly() || this.locked()) return;
     const draft = auction.status === 'DRAFT';
     this.busy.set(true);
+    this.backgroundRead.set(false);
     const course = this.courseId();
     // `/detail` may come without the version: it is read from `GET /{id}` first, never guessed.
     this.service

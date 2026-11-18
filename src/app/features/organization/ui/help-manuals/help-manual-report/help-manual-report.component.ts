@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { GenericBadge, GenericDisclosure } from '@2026-p4-fe/ui';
+import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 import { HelpManualReport } from '../../../data-access/help-manuals.models';
@@ -10,13 +10,13 @@ import { HelpManualReport } from '../../../data-access/help-manuals.models';
  * with a warning, and the list of those that need attention (number, title and reason, as the
  * backend writes them). Presentational: it only receives the report.
  *
- * The list sits in a disclosure so a manual with many skipped features does not push the rest of
- * the screen away; each line names its kind in text, not only by color.
+ * It is shown only in the detail drawer that the «View report» action of the row menu opens, so
+ * a manual with many skipped features does not push the cards or the table around. Each line names its kind in text, not only by color.
  */
 @Component({
   selector: 'app-help-manual-report',
   standalone: true,
-  imports: [GenericBadge, GenericDisclosure, TPipe],
+  imports: [GenericBadge, TPipe],
   templateUrl: './help-manual-report.component.html',
   styleUrl: './help-manual-report.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

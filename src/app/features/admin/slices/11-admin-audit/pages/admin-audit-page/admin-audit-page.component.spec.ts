@@ -140,6 +140,7 @@ describe('AdminAuditPageComponent', () => {
     pending: ReturnType<typeof signal<boolean>>;
     request: ReturnType<typeof vi.fn>;
   };
+  let catalogExplainStub: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     localStorage.clear();
@@ -163,6 +164,7 @@ describe('AdminAuditPageComponent', () => {
       pending: signal(false),
       request: vi.fn(),
     };
+    catalogExplainStub = vi.fn();
     resource = stubResource(state);
     exportFilters = [];
     exportSorts = [];
@@ -196,6 +198,7 @@ describe('AdminAuditPageComponent', () => {
               { id: 'cohort-1', name: 'Test course', status: 'ACTIVE', startDate: '', endDate: '' },
             ]),
             ensureLoaded: vi.fn(),
+            explainFailuresWhileOnDisplay: catalogExplainStub,
             names: signal<ReadonlyMap<string, string>>(new Map([['cohort-1', 'Test course']])),
             state: signal('ready'),
           },
@@ -258,6 +261,11 @@ describe('AdminAuditPageComponent', () => {
         filters: { course_id: 'cohort-1' },
       },
     ]);
+  });
+
+  it('onInit_subscribesCourseCatalogFailureExplainerToComponentLifetime', async () => {
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    expect(catalogExplainStub).toHaveBeenCalledOnce();
   });
 
   it('openChangeActor_historicName_winsOverCurrentLookup', async () => {
@@ -467,7 +475,7 @@ describe('AdminAuditPageComponent', () => {
       const page = fixture.componentInstance;
       expect(page.openChange()?.eventId).toBe('evt-1');
       expect(page.openChangeTitle()).toBe('Intentos por desafío');
-      expect(page.openChangeSubtitle()).toBe('Parámetros');
+      expect(page.openChangeSubtitle()).toBe('Administración');
       expect(page.openChangeMoment()).toBe('26/09/2026 12:00');
       expect(document.body.querySelector('app-audit-diff')).not.toBeNull();
     });
@@ -491,6 +499,53 @@ describe('AdminAuditPageComponent', () => {
       expect(fixture.componentInstance.openChangeTitle()).toBe('Actualización de parámetro');
       // AND its trace, an implementation detail, is not on screen
       expect(document.body.textContent).not.toContain('req-9f2c');
+    });
+
+    it('showChange_courseCohortWithSyntheticSummaryLabel_usesCatalogSnapshotOrUnnamedCourse', async () => {
+      const syntheticFromCatalog: AuditEntry = {
+        ...entry,
+        eventId: 'evt-course-cat',
+        eventType: 'COURSE_COHORT_AI_TOGGLED',
+        entityType: 'COURSE_COHORT',
+        entityKey: 'COH-1A2B3C4D',
+        summaryLabel: 'COH-1A2B3C4D',
+        courseId: 'cohort-1',
+        actorId: null,
+        actorName: null,
+        actorKind: 'SYSTEM',
+        newValue: { ai_enabled: true },
+      };
+      const syntheticFromSnapshot: AuditEntry = {
+        ...syntheticFromCatalog,
+        eventId: 'evt-course-snap',
+        courseId: 'cohort-missing',
+        newValue: { ai_enabled: true, course_name: 'Arquitectura' },
+      };
+      const syntheticUnnamed: AuditEntry = {
+        ...syntheticFromCatalog,
+        eventId: 'evt-course-unnamed',
+        courseId: 'cohort-missing',
+      };
+      await createFixture({
+        value: {
+          items: [syntheticFromCatalog, syntheticFromSnapshot, syntheticUnnamed],
+          total: 3,
+          nextOffset: null,
+        },
+      });
+
+      fixture.componentInstance.showChange('evt-course-cat');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Test course');
+
+      fixture.componentInstance.showChange('evt-course-snap');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Arquitectura');
+
+      fixture.componentInstance.showChange('evt-course-unnamed');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Curso sin nombre');
+      expect(document.body.textContent).not.toContain('COH-1A2B3C4D');
     });
 
     it('openChangeActor_accountWithName_isThePersonsName', async () => {
@@ -605,7 +660,7 @@ describe('AdminAuditPageComponent', () => {
       const tabs = Array.from(element().querySelectorAll('generic-tabs [role="tab"]'), tab =>
         tab.textContent?.trim(),
       );
-      expect(tabs).toEqual(['Parámetros', 'Usuarios y accesos']);
+      expect(tabs).toEqual(['Administración', 'Usuarios y accesos']);
       expect(fixture.componentInstance.activeTab()).toBe('parameters');
       expect(element().querySelector('app-users-audit-panel')).toBeNull();
     });
@@ -1622,7 +1677,7 @@ describe('AdminAuditPageComponent', () => {
     fixture.componentInstance.exportHistory('csv');
 
     expect(exportService.exportToCsv).toHaveBeenCalledWith(
-      [expect.objectContaining({ actor: 'Sin autor informado' })],
+      [expect.objectContaining({ actor: 'Responsable no identificado' })],
       expect.any(String),
       expect.any(Array),
     );

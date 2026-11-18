@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -33,6 +34,7 @@ import {
   SHOES_COLORS,
   SHOES_OPTIONS,
   TORSO_OPTIONS,
+  canonicalShoesStyle,
   type AvatarOption,
   type ColorSwatch,
 } from '../../data-access/avatar-options';
@@ -260,6 +262,7 @@ export const MAX_DIALOGUE_LENGTH = 200;
             [options]="currentOptions()"
             [selectedValue]="selectedOption()"
             [announcement]="announcementKey()"
+            (optionHovered)="onOptionHovered($event)"
             (optionSelected)="selectOption($event)"
           />
           @if (currentCat() === 'dances') {
@@ -588,7 +591,19 @@ export class HarborAvatarHudComponent {
   readonly configChange = output<AvatarModularConfig>();
   readonly ready = output<void>();
   readonly categoryFocus = output<HudCategory>();
+  readonly subtabFocus = output<keyof AvatarModularConfig>();
+  readonly itemHover = output<{ subtab: keyof AvatarModularConfig; value: string }>();
   readonly danceRequested = output<AvatarDanceId | null>();
+
+  constructor() {
+    afterNextRender((): void => {
+      const cat = this.currentCat();
+      if (cat !== 'dialogue') {
+        this.categoryFocus.emit(cat);
+      }
+      this.subtabFocus.emit(this.currentSubtab());
+    });
+  }
 
   protected readonly categories = computed<CategoryDef[]>(() => {
     let list = this.showDances()
@@ -708,6 +723,7 @@ export class HarborAvatarHudComponent {
       const firstSub = HUD_SUBTABS[cat.id]?.[0]?.key ?? 'headStyle';
       this.currentSubtab.set(firstSub);
       this.categoryFocus.emit(cat.id);
+      this.subtabFocus.emit(firstSub);
     }
   }
 
@@ -732,12 +748,25 @@ export class HarborAvatarHudComponent {
   }
 
   protected selectSubtab(sub: string): void {
-    this.currentSubtab.set(sub as keyof AvatarModularConfig);
+    const subKey = sub as keyof AvatarModularConfig;
+    this.currentSubtab.set(subKey);
+    this.subtabFocus.emit(subKey);
   }
 
-  protected readonly selectedOption = computed(() =>
-    String(this.config()[this.currentSubtab()] ?? ''),
-  );
+  protected onOptionHovered(val: string): void {
+    this.itemHover.emit({ subtab: this.currentSubtab(), value: val });
+  }
+
+  /**
+   * Resolves the currently active option for the selected subtab.
+   * For `shoesStyle`, shared class meshes (`Ranger`, `Rogue`, `Skeleton_Rogue`, `Skeleton_Minion`)
+   * and legacy `sneakers` are normalized to their canonical unique 3D model in `SHOES_OPTIONS`.
+   */
+  protected readonly selectedOption = computed(() => {
+    const sub = this.currentSubtab();
+    const raw = String(this.config()[sub] ?? '');
+    return sub === 'shoesStyle' ? canonicalShoesStyle(raw) : raw;
+  });
 
   protected selectOption(val: string): void {
     const sub = this.currentSubtab();

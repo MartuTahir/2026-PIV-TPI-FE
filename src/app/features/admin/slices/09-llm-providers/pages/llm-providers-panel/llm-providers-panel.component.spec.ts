@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+﻿import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Event as RouterEvent, NavigationStart, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
@@ -163,6 +163,13 @@ describe('LlmProvidersPanelComponent', () => {
   });
 
   describe('reordering the providers', () => {
+    it('explainsThatTheOrderIsLocalAndVisual', () => {
+      render();
+      expect(document.body.textContent).toContain(
+        'El orden es solo visual y se guarda en este navegador',
+      );
+    });
+
     beforeEach(() => localStorage.clear());
     afterEach(() => localStorage.clear());
 
@@ -218,7 +225,7 @@ describe('LlmProvidersPanelComponent', () => {
     expect(text).toContain('Proveedores: 3 · Claves: 2');
     // The platform note now lives in the help beside the title.
     expect(text).not.toContain('Configuración global.');
-    expect(host.querySelector('.note')).toBeNull();
+    expect(host.querySelector('.intro .note')).toBeNull();
     // The title keeps its "i"; how the keys are kept is a lock beside the status, with no text.
     expect(host.querySelectorAll('app-help-hint').length).toBe(1);
     expect(host.querySelector('.secure-trigger')?.textContent?.trim()).toBe('');

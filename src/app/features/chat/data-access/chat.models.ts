@@ -420,9 +420,25 @@ export interface TypingEvent {
   readonly expiresAt: string;
 }
 
+/**
+ * Ephemeral soundboard effect sent from the chat panel. Not persisted in history; it is only
+ * meant to be heard live by participants with the chat open.
+ */
+export interface SoundEffectEvent {
+  readonly eventType: 'SOUND_EFFECT';
+  readonly channelId: string;
+  readonly userId: string;
+  readonly soundId: string;
+}
+
 /** Every event of `/topic/channels/{channelId}/events`. */
 export type ChannelEvent =
-  PinnedChangedEvent | PollUpdatedEvent | AudioMessageEvent | ReadStateUpdatedEvent | TypingEvent;
+  | PinnedChangedEvent
+  | PollUpdatedEvent
+  | AudioMessageEvent
+  | ReadStateUpdatedEvent
+  | TypingEvent
+  | SoundEffectEvent;
 
 /** Body of `POST /api/notifications/chat/groups`: a name and the people to invite (HU-06). */
 export interface CreateFriendGroupRequest {

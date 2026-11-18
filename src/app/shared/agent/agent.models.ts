@@ -13,6 +13,8 @@ export interface AgentCitation {
   readonly pageNumber?: number | null;
   readonly chunkIndex?: number | null;
   readonly excerpt: string;
+  /** Where the cited source comes from; the notebook sets it, the bubble ignores it. */
+  readonly origin?: 'course' | 'own';
 }
 
 /** `(ver archivo.pdf)` / `(see doc.pdf, p. 3)`: only a file name counts, never a plain `(ver Figura 3)`. */

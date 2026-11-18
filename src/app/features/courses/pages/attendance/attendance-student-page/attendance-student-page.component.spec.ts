@@ -119,12 +119,12 @@ describe('AttendanceStudentPageComponent', () => {
     expect(host().querySelector('generic-title app-help-hint')).toBeNull();
   });
 
-  it('shows the date, the type, the status and the note of each class', () => {
+  it('shows the date and status together, with the type and note of each class', () => {
     const headers = Array.from(host().querySelectorAll('thead th')).map(th =>
       th.textContent?.trim(),
     );
 
-    expect(headers).toEqual(['Fecha', 'Tipo', 'Estado', 'Observación']);
+    expect(headers).toEqual(['Fecha', 'Tipo', 'Observación']);
   });
 
   it('draws one row per class, the newest first, with present or absent and the tags', () => {
@@ -134,12 +134,12 @@ describe('AttendanceStudentPageComponent', () => {
     expect(rows[0].textContent).toContain('14/10/2026 · Tarde');
     expect(rows[0].textContent).toContain('Manual');
     expect(rows[1].textContent).toContain('13/10/2026');
-    const cells = host().querySelectorAll('tbody .cell');
+    const dateCells = host().querySelectorAll('tbody tr td:first-child');
     // A class without a saved mark is absent, never "unmarked".
-    expect(cells[0].textContent).toContain('A');
-    expect(cells[0].textContent).not.toContain('–');
-    expect(cells[1].textContent).toContain('P');
-    expect(cells[1].textContent).toContain('T');
+    expect(dateCells[0].textContent).toContain('A');
+    expect(dateCells[0].textContent).not.toContain('–');
+    expect(dateCells[1].textContent).toContain('P');
+    expect(dateCells[1].textContent).toContain('T');
   });
 
   it('shows the QR classes with their type, without repeating it next to the date', () => {

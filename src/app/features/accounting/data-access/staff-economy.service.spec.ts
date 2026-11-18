@@ -33,6 +33,24 @@ describe('StaffEconomyService', () => {
     ]);
   });
 
+  it('reads the legajo of each student from Users, quietly, and leaves out who has none or fails', () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.legajosResource(() => ({ courseId: 'c1', studentIds: ['a', 'b', 'c'] })),
+    );
+    TestBed.tick();
+    const requests = ['a', 'b', 'c'].map(id =>
+      http.expectOne(r => r.url.endsWith(`/users/profile/${id}/cohorts/c1`)),
+    );
+    expect(requests.every(({ request }) => request.context.get(SKIP_ERROR_TOAST))).toBe(true);
+
+    requests[0].flush({ legajo: '421489' });
+    requests[1].flush({ legajo: null });
+    requests[2].flush(null, { status: 403, statusText: 'Forbidden' });
+    TestBed.tick();
+
+    expect([...(resource.value() ?? [])]).toEqual([['a', '421489']]);
+  });
+
   it('asks the policy of the adjustments quietly, for the course', () => {
     TestBed.runInInjectionContext(() => service.coinGrantPolicyResource(() => 'c/1'));
     TestBed.tick();

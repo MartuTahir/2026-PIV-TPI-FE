@@ -1,4 +1,9 @@
-import { draftComponents, gradedFrontend, selectedComponents } from './bug-fix-frontend-scope';
+import {
+  componentRootPrefix,
+  draftComponents,
+  gradedFrontend,
+  selectedComponents,
+} from './bug-fix-frontend-scope';
 import { COMPOSITION_EVALUATION_PATH, COMPOSITION_PATH } from './component-add.wire';
 import { WorkspaceFileDto } from './practical-challenges.models';
 
@@ -14,6 +19,14 @@ const VITEST_FILE = /\.(?:test|spec)\.[mc]?[jt]s$/i;
 /** Folder of the private tests of a component. */
 const componentTests = (id: string): string => `tests/components/${id}/`;
 
+/** Points of the frontend suite; the suites of the sample share the rest of the 100 the Sandbox requires. */
+const FRONTEND_POINTS = 50;
+const TOTAL_POINTS = 100;
+
+/** The files of the Java project in the sample; the README, the grading file and the private tests are not. */
+const isJavaProjectFile = (path: string): boolean =>
+  path === 'pom.xml' || path === '.gitignore' || path.startsWith('src/');
+
 /**
  * Fits a plain Java bug-fixing sample into a draft that has a composition. The sample is the Java side of the
  * challenge and replaces the exercise, never the structure: loading it must not delete the composition, the evaluation
@@ -23,7 +36,11 @@ const componentTests = (id: string): string => `tests/components/${id}/`;
  * What the draft declares decides how the sample is laid out:
  * - The composition and the evaluation are kept as the draft holds them, with the private tests of every component
  *   other than the backend the sample fills.
- * - When the evaluation selects the backend at the repository root, each component is graded from its own folder, so
+ * - The Java project of the sample (pom, sources, visible tests and its `.gitignore`) goes under the root of the
+ *   backend component the composition declares: the repository root of an old draft, `components/api` of a newer one.
+ *   Its `.gitignore` is then a nested one, which the editor merges into the one the draft has at that path, and the
+ *   root `.gitignore` of the draft is kept untouched, as the rest of the editor treats nested ignore files.
+ * - When the evaluation selects the backend, each component is graded from its own folder, so
  *   the private tests of the sample move from the classic folder to the backend component's. Otherwise they stay in
  *   the classic folder, where a run without that selection reads them.
  * - The grading file gets a frontend suite next to the sample's own suites only when the frontend is graded: it has a
@@ -41,9 +58,8 @@ export function fitSampleToComposition(
   sample: readonly WorkspaceFileDto[],
 ): WorkspaceFileDto[] {
   if (!draft.some(file => file.path === COMPOSITION_PATH)) return sample.map(file => ({ ...file }));
-  const backend = selectedComponents(draft).find(
-    component => component.function === 'BACKEND' && component.root === '.',
-  );
+  const backend = selectedComponents(draft).find(component => component.function === 'BACKEND');
+  const prefix = componentRootPrefix(backend);
   const otherTests = draftComponents(draft)
     .filter(component => component.id !== backend?.id)
     .map(component => componentTests(component.id));
@@ -51,6 +67,7 @@ export function fitSampleToComposition(
     file =>
       file.path === COMPOSITION_PATH ||
       file.path === COMPOSITION_EVALUATION_PATH ||
+      (!!backend && prefix !== '' && file.path === '.gitignore') ||
       otherTests.some(folder => file.path.startsWith(folder)),
   );
   const vitestFiles = gradedVitestFiles(draft, kept);
@@ -63,6 +80,9 @@ export function fitSampleToComposition(
     }
     if (file.path === GRADING_PATH && vitestFiles.length > 0) {
       return { path: file.path, content: withFrontendSuite(file.content, vitestFiles) };
+    }
+    if (backend && prefix !== '' && isJavaProjectFile(file.path)) {
+      return { path: `${prefix}${file.path}`, content: file.content };
     }
     return { ...file };
   });
@@ -92,16 +112,44 @@ function gradedVitestFiles(
 
 /** Appends the suite that grades the frontend's private Vitest files to a grading file. */
 function withFrontendSuite(grading: string, vitestFiles: readonly string[]): string {
-  const base = grading.endsWith('\n') ? grading : `${grading}\n`;
+  const rescaled = rescaleSuitePoints(grading, TOTAL_POINTS - FRONTEND_POINTS);
+  const base = rescaled.endsWith('\n') ? rescaled : `${rescaled}\n`;
   return [
     base,
     '  - id: frontend',
     '    name: "Frontend tests"',
-    '    points: 50',
+    `    points: ${FRONTEND_POINTS}`,
     '    scoring: proportional',
     '    select:',
     '      classes:',
     ...vitestFiles.map(file => `        - ${file}`),
     '',
   ].join('\n');
+}
+
+/**
+ * Scales the points of the suites of a grading file so they add up to `target`, in integer points: each suite gets its
+ * proportional share rounded down (at least 1) and the remainder goes to the suite with the most points. The Sandbox
+ * rejects a grading file whose suites do not add up to 100.
+ */
+function rescaleSuitePoints(grading: string, target: number): string {
+  const pointsLine = /^(\s*points:\s*)(\d+)(\s*)$/;
+  const lines = grading.split('\n');
+  const suites: { index: number; points: number }[] = [];
+  lines.forEach((text, index) => {
+    const match = pointsLine.exec(text);
+    if (match) suites.push({ index, points: Number(match[2]) });
+  });
+  const total = suites.reduce((sum, suite) => sum + suite.points, 0);
+  if (suites.length === 0 || total <= 0) return grading;
+  const scaled = suites.map(suite => Math.max(1, Math.floor((suite.points * target) / total)));
+  const largest = suites.reduce(
+    (best, suite, i) => (suite.points > suites[best].points ? i : best),
+    0,
+  );
+  scaled[largest] += target - scaled.reduce((sum, points) => sum + points, 0);
+  suites.forEach((suite, i) => {
+    lines[suite.index] = lines[suite.index].replace(pointsLine, `$1${scaled[i]}$3`);
+  });
+  return lines.join('\n');
 }

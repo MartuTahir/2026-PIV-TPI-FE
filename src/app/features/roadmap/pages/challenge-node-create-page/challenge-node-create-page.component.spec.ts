@@ -471,6 +471,69 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     fixture.detectChanges();
   });
 
+  it('names the node in the review banner, since the page title only says it is an edit', () => {
+    expect(page.pageTitle()).not.toBe(page.nodeName());
+    expect(page.reviewShowsName()).toBe(true);
+  });
+
+  it('walks the steps with «Siguiente» while editing, until the review only saves', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const nextButton = (): HTMLElement | null =>
+      host.querySelector('[data-testid="edit-next-step"]');
+    expect(page.step()).toBe('challenge');
+
+    nextButton()?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.stepIndex()).toBeGreaterThan(0);
+    page.goTo(4);
+    fixture.detectChanges();
+    expect(nextButton()).toBeNull();
+  });
+
+  it('does not ask to discard an untouched existing challenge after opening its steps', () => {
+    expect(page.hasUnsavedChanges()).toBe(false);
+    page.goTo(1);
+    fixture.detectChanges();
+    page.goTo(2);
+    fixture.detectChanges();
+    expect(page.hasUnsavedChanges()).toBe(false);
+    expect(page.canLeave('/back-to-course')).toBe(true);
+    expect(page.pendingNavigation()).toBeNull();
+  });
+
+  it('detects a changed challenge title and becomes pristine when it is restored', () => {
+    const title = page.form.title();
+    page.form.title.set(title + ' edited');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    page.form.title.set(title);
+    expect(page.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('detects availability date edits and becomes pristine after restoring them', () => {
+    const opening = page.availableFrom();
+    page.availableFrom.set('2026-12-01T10:00');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    page.availableFrom.set(opening);
+    expect(page.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('detects publication changes independently of the challenge title', () => {
+    const visible = page.publishVisible();
+    page.publishVisible.set(!visible);
+    expect(page.hasUnsavedChanges()).toBe(true);
+    page.publishVisible.set(visible);
+    expect(page.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('detects prerequisite edits without touching the linked challenge', () => {
+    const rule = page.ruleDraft();
+    page.ruleDraft.set({ ...rule, minXpText: '100' });
+    expect(page.hasUnsavedChanges()).toBe(true);
+    page.ruleDraft.set(rule);
+    expect(page.hasUnsavedChanges()).toBe(false);
+  });
+
   it('shows the linked challenge definition pre-filled and locks its type', () => {
     const card = (fixture.nativeElement as HTMLElement).querySelector(
       'app-challenge-definition-card',
@@ -727,6 +790,42 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(store.saveNodeEdit).toHaveBeenCalledOnce();
     expect(updateChallenge).not.toHaveBeenCalled();
     expect(urls.serialize(navigateByUrl.mock.calls[0][0] as UrlTree)).toContain('select=node-edit');
+  });
+
+  /** A loaded quiz with unsaved edits whose save reports back as the real composer does. */
+  function editedQuiz(): ReturnType<typeof vi.fn> {
+    const save = vi.fn(() => page.onContentSaved());
+    Object.defineProperty(page, 'composer', {
+      value: signal({
+        editLoad: signal('ready'),
+        selected: signal([{}]),
+        contentProblem: signal(null),
+        totalLabel: signal('100'),
+        hasUnsavedComposition: () => true,
+        save,
+      }),
+    });
+    return save;
+  }
+
+  it('saves an edited quiz without opening the general rules', async () => {
+    const save = editedQuiz();
+    page.submit();
+    await settle();
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(updateChallenge).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledWith(CREATED.id);
+    expect(urls.serialize(navigateByUrl.mock.calls[0][0] as UrlTree)).toContain('select=node-edit');
+  });
+
+  it('saves an edited quiz after the general rules too', async () => {
+    const save = editedQuiz();
+    page.setRuleScope('challenge');
+    page.form.retries.set('3');
+    page.submit();
+    await settle();
+    expect(updateChallenge).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith(CREATED.id);
   });
 
   it('updates the challenge when its rules changed', async () => {
@@ -1499,6 +1598,19 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
   });
 
+  it('warns that leaving keeps the generated draft in the challenge catalog (#2736)', () => {
+    expect(page.leaveMessageKey()).toBe('challengeForm.unsavedLeave.description');
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+
+    expect(page.challengeLocked()).toBe(true);
+    expect(page.leaveMessageKey()).toBe('challengeNodeCreate.leaveDraft');
+    expect(page.canLeave('/back-to-course')).toBe(false);
+    expect(page.pendingNavigation()).toEqual({ url: '/back-to-course' });
+  });
+
   it('opens «Contenido» from its draft when the editor hands the challenge back generated', () => {
     sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
     fixture.componentRef.setInput('resume', 'content');
@@ -1808,7 +1920,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(call[6]).toEqual({ silent: true });
   });
 
-  it('offers an exam only whole units and subsections, without their challenges', () => {
+  it('offers an exam the same units and challenges as any other challenge', () => {
     const node = (id: string, blocked = false): object => ({
       id,
       kind: 'node',
@@ -1853,12 +1965,12 @@ describe('ChallengeNodeCreatePageComponent', () => {
     page.setExamMode(true);
 
     expect(shape(page.prerequisiteTree())).toEqual([
-      ['unit-1', [], [['sub-1', [], []]]],
+      ['unit-1', ['node-a', 'node-b'], [['sub-1', ['node-c'], []]]],
       ['unit-2', [], []],
     ]);
   });
 
-  it('saves an exam: whole units only, as an EXAM node with its time per attempt', async () => {
+  it('saves an exam with units and challenges, as an EXAM node with its time per attempt', async () => {
     const options = {
       sections: [],
       elements: [
@@ -1875,7 +1987,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     page.prerequisiteIds.set(['node-a', 'unit-b']);
 
     page.setExamMode(true);
-    expect(page.prerequisiteIds()).toEqual(['unit-b']);
+    expect(page.prerequisiteIds()).toEqual(['node-a', 'unit-b']);
     expect(page.reviewNode().some(item => item.key === 'exam')).toBe(true);
 
     page.submit();
@@ -1883,7 +1995,11 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     const [, dto, , , , rule] = store.addActivityAt.mock.calls[0];
     expect(dto).toMatchObject({ type: 'boss', timeLimitMinutes: 45 });
-    expect(rule?.operands).toEqual([{ elementId: 'unit-b', elementType: 'SECTION' }]);
+    expect(rule?.operands).toEqual([
+      expect.objectContaining({ elementId: 'node-a' }),
+      { elementId: 'unit-b', elementType: 'SECTION' },
+    ]);
+    expect(rule?.operands[0]).not.toMatchObject({ elementType: 'SECTION' });
   });
 
   it('does not claim the unit is missing when the roadmap failed to load', () => {
@@ -1947,16 +2063,20 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.livesPolicy()).toBe('RECOVERY');
   });
 
-  it('asks an exam for at least one whole unit instead of the node before it', () => {
+  it('lets an exam without prerequisites go after the previous node', async () => {
     readyExam();
+    reachReview();
     page.setExamMode(true);
 
-    expect(page.examUnitsMissing()).toBe(true);
-    expect(page.courseStepValid()).toBe(false);
-
-    page.prerequisiteIds.set(['unit-b']);
-    expect(page.examUnitsMissing()).toBe(false);
+    expect(page.prerequisiteIds()).toEqual([]);
     expect(page.courseStepValid()).toBe(true);
+
+    page.submit();
+    await settle();
+
+    expect(store.addActivityAt).not.toHaveBeenCalled();
+    const [, dto] = store.addActivityAfterPrevious.mock.calls[0];
+    expect(dto).toMatchObject({ type: 'boss', timeLimitMinutes: 45 });
   });
 
   it('adds an existing challenge to the course without creating one or opening its content', async () => {
@@ -2153,6 +2273,32 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     page.form.settings.update(settings => ({ ...settings, itemsAllowed: false }));
     expect(page.reviewItems()).toEqual([]);
+  });
+
+  it('names a new node once, in the page title, and not again in the review banner', () => {
+    page.form.title.set('Recursión');
+
+    expect(page.pageTitle()).toBe('Recursión');
+    expect(page.reviewShowsName()).toBe(false);
+  });
+
+  it('tells the grading rules of a new challenge, and leaves an existing one to its scope list', () => {
+    page.form.retries.set('2');
+    page.form.settings.update(settings => ({
+      ...settings,
+      countedAttempt: 'LAST',
+      latePolicy: 'REJECT',
+    }));
+    const labels = (): string[] => page.reviewChallenge().map(item => item.label);
+
+    expect(labels()).toEqual(
+      expect.arrayContaining(['Corrección', 'Intento que cuenta', 'Entregas tardías']),
+    );
+    // The store items keep the last row, across the whole card.
+    expect(labels().at(-1)).toBe('Ítems de la tienda');
+
+    page.source.set('existing');
+    expect(labels()).not.toContain('Corrección');
   });
 
   it('does not let the node open before the page was opened, to the minute', () => {
@@ -3761,6 +3907,21 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     fixture.detectChanges();
     expect(host().querySelector('.cn-grid-review')).not.toBeNull();
     expect(host().querySelector('.cn-wizard')?.classList.contains('is-fit')).toBe(false);
+  });
+
+  it('reviews without edit buttons: the steps beside the title are the way back', () => {
+    reachQuizContent();
+    page.step.set('review');
+    fixture.detectChanges();
+
+    const labels = [
+      ...host().querySelectorAll('.cn-banner generic-button, .cn-grid-review generic-button'),
+    ].map(button => button.textContent?.trim());
+    expect(labels).toEqual([]);
+    expect(host().querySelector('.cn-banner-content generic-badge')?.textContent?.trim()).toBe(
+      page.reviewContent().label,
+    );
+    expect(host().querySelectorAll('.cn-steps button').length).toBe(page.steps().length);
   });
 });
 

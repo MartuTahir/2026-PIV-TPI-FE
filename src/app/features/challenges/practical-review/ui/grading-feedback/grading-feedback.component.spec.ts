@@ -80,6 +80,9 @@ describe('GradingFeedbackComponent', () => {
     fixture.componentRef.setInput('criteria', [
       { criterionId: 'code_quality', label: 'Calidad de código' },
     ]);
+    fixture.componentRef.setInput('files', [
+      { path: 'src/App.java', content: 'line\n'.repeat(320) },
+    ]);
     fixture.componentRef.setInput('editable', options.editable ?? false);
     if (options.busy !== undefined) fixture.componentRef.setInput('busy', options.busy);
     if (options.error !== undefined) fixture.componentRef.setInput('error', options.error);
@@ -91,6 +94,57 @@ describe('GradingFeedbackComponent', () => {
     TestBed.configureTestingModule({
       providers: [{ provide: SystemSettingsService, useValue: settings }, provideSpanishI18n()],
     });
+  });
+
+  it('defaults the end line to the start and retains a later end', () => {
+    render({ published, draft }, { editable: true });
+    fixture.componentInstance.changeStartLine('8');
+    expect(fixture.componentInstance.composer().endLine).toBe('8');
+    expect(fixture.componentInstance.minimumEndLine()).toBe(8);
+    fixture.componentInstance.changeComposer({ endLine: '12' });
+    fixture.componentInstance.changeStartLine('10');
+    expect(fixture.componentInstance.composer().endLine).toBe('12');
+    fixture.componentInstance.changeComposer({ endLine: '9' });
+    expect(fixture.componentInstance.composerError('range')).not.toBe('');
+  });
+
+  it('limits both lines to the selected file and resets the range on file change', () => {
+    render({ published, draft }, { editable: true });
+    fixture.componentRef.setInput('files', [
+      { path: 'first', content: 'one\ntwo\n' },
+      { path: 'second', content: 'one' },
+      { path: 'empty', content: '' },
+    ]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.changeFile('first');
+    component.changeStartLine('3');
+    component.changeComposer({ body: 'Comment' });
+    expect(component.selectedLineCount()).toBe(2);
+    expect(component.canAddComment()).toBe(false);
+    expect(component.composerError('start')).toContain('2');
+    component.changeStartLine('1');
+    component.changeComposer({ endLine: '3' });
+    expect(component.canAddComment()).toBe(false);
+    expect(component.composerError('range')).toContain('2');
+    component.changeFile('second');
+    expect(component.composer().startLine).toBe('');
+    expect(component.selectedLineCount()).toBe(1);
+    component.changeStartLine('1');
+    expect(component.canAddComment()).toBe(true);
+    component.changeFile('empty');
+    expect(component.selectedLineCount()).toBe(0);
+    expect(component.canAddComment()).toBe(false);
+  });
+
+  it('offers criteria from the saved draft when rubric labels are unavailable', () => {
+    render({ published, draft }, { editable: true });
+    fixture.componentRef.setInput('criteria', []);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.criterionOptions().map(option => option.value)).toEqual([
+      '',
+      ...draft.content.criteria.map(criterion => criterion.criterionId),
+    ]);
   });
 
   it('updates the publication date and grade when regional settings change', () => {
@@ -285,7 +339,7 @@ describe('GradingFeedbackComponent', () => {
 
     fixture.componentInstance.changeComposer({
       criterionId: 'code_quality',
-      path: ' src/App.java ',
+      path: 'src/App.java',
       startLine: '3',
       endLine: '4',
       body: ' Revisá este método. ',
@@ -313,6 +367,26 @@ describe('GradingFeedbackComponent', () => {
       body: '',
     });
     expect(fixture.componentInstance.composerError('path')).toBe('');
+  });
+
+  it('offers submission files and explains why an empty draft cannot be published', () => {
+    render(
+      { published, draft: { ...draft, content: { ...draft.content, comments: [] } } },
+      { editable: true },
+    );
+    expect(fixture.componentInstance.fileOptions()[1]).toEqual({
+      value: 'src/App.java',
+      label: 'src/App.java',
+    });
+    expect(fixture.componentInstance.canPublish()).toBe(false);
+    expect(host().textContent).toContain('Para publicar, agregá al menos una observación');
+    fixture.componentInstance.changeComposer({
+      path: 'other.java',
+      startLine: '1',
+      endLine: '1',
+      body: 'Comentario',
+    });
+    expect(fixture.componentInstance.canAddComment()).toBe(false);
   });
 
   it('keeps the observation when the backend rejects it', () => {
@@ -432,5 +506,77 @@ describe('GradingFeedbackComponent', () => {
 
     expect(fixture.componentInstance.canSave()).toBe(false);
     expect(fixture.componentInstance.canPublish()).toBe(false);
+  });
+
+  it('shows Qué se evalúa, Cómo sumar más puntaje, and language note when present and hides missing ones', () => {
+    fixture = TestBed.createComponent(GradingFeedbackComponent);
+    fixture.componentRef.setInput('view', {
+      published: {
+        ...published,
+        content: {
+          summary: 'Summary.',
+          language: 'en',
+          criteria: [
+            {
+              criterionId: 'code_quality',
+              feedback: 'Improve naming.',
+              scoringGuidance: 'Rename single-letter variables.',
+            },
+            {
+              criterionId: 'legacy_criterion',
+              feedback: 'Legacy feedback.',
+              scoringGuidance: null,
+            },
+          ],
+          comments: [],
+        },
+      },
+      draft: null,
+    });
+    fixture.componentRef.setInput('criteria', [
+      {
+        criterionId: 'code_quality',
+        label: 'Calidad de código',
+        description: 'Evalúa claridad y nombres.',
+      },
+      {
+        criterionId: 'legacy_criterion',
+        label: 'Criterio legado',
+        description: null,
+      },
+    ]);
+    fixture.detectChanges();
+
+    const text = host().textContent ?? '';
+    expect(text).toContain('Qué se evalúa');
+    expect(text).toContain('Evalúa claridad y nombres.');
+    expect(text).toContain('Cómo sumar más puntaje');
+    expect(text).toContain('Rename single-letter variables.');
+    expect(text).toContain('Explicación en inglés');
+
+    const items = host().querySelectorAll('.criterion-item');
+    expect(items[1].textContent).not.toContain('Qué se evalúa');
+    expect(items[1].textContent).not.toContain('Cómo sumar más puntaje');
+    expect(items[1].textContent).toContain('Explicación en inglés');
+  });
+
+  it('hides the language note when content language is null or matches the active UI language', () => {
+    render({
+      published: {
+        ...published,
+        content: { ...published.content, language: 'es' },
+      },
+      draft: null,
+    });
+    expect(host().textContent).not.toContain('Explicación en');
+
+    render({
+      published: {
+        ...published,
+        content: { ...published.content, language: null },
+      },
+      draft: null,
+    });
+    expect(host().textContent).not.toContain('Explicación en');
   });
 });

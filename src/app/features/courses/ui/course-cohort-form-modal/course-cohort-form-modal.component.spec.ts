@@ -1014,7 +1014,7 @@ describe('CourseCohortFormModalComponent', () => {
       email: 'gestor@utn.edu.ar',
       firstName: 'Ana',
       lastName: 'Gestora',
-      role: 'gestor',
+      role: 'GESTOR',
     });
     fixture.detectChanges();
 
@@ -1031,7 +1031,7 @@ describe('CourseCohortFormModalComponent', () => {
       email: 'gestor@utn.edu.ar',
       firstName: 'Ana',
       lastName: 'Gestora',
-      role: 'gestor',
+      role: 'GESTOR',
     });
     fixture.detectChanges();
     component.addProfessor(MOCK_PROFESSORS[0]);

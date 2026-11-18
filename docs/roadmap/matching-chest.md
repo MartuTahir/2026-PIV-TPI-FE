@@ -2,6 +2,41 @@
 
 The island's chest sits beside the market approach. Learners inspect 14 pairs (28 cards), press Start, watch the cards turn over, gather, shuffle and redeal, then select exactly two cards. A mismatch ends the round. A match opens the gold-only chest and awards coins via the backend accounting integration. Close the modal and interact again for a new round. Lives never participate.
 
+## Modal layout and theme
+
+The board fits the modal's actual available height and width. A `ResizeObserver` measures the
+projected game and modal chrome; header, footer, padding, instructions and result callouts get
+space before card sizing. Measurements use untransformed layout sizes so shuffling does not
+affect the budget. Updates are coalesced with `requestAnimationFrame`, and observers, listeners
+and queued frames are released when the view changes or is destroyed.
+
+The existing layouts remain seven columns on desktop, five on narrow screens, and fourteen
+on short, wide screens. Cards stay between 44 and 96 CSS pixels high; the victory decoration
+also yields height to reward text. Losing keeps all 28 cards visible alongside the full message.
+Normal desktop and mobile portrait sizes fit without scrolling. Extreme heights (for example,
+844 × 390 with a result) or enlarged text may need the modal's accessible scrolling fallback;
+content is never clipped merely to hide the scrollbar.
+
+World and island HUDs inherit the app's selected theme, including the Menu button and building
+panels. Do not add a local `rm-dark` or `data-theme="dark"` override: kit text tokens would become
+dark-theme colors while root-resolved `--tpi-*` surface aliases still describe the light theme.
+
+### Regression checks
+
+- `chest-board-layout.spec.ts`: reserve result space, board gaps and padding; fit narrow widths;
+  cap large cards; retain minimum targets at extreme heights; support the landscape board.
+- `chest-game.component.spec.ts`: react to observed content and viewport changes and release
+  resize resources on destruction, alongside the existing attempt/reward/error scenarios.
+- World page tests: inherit the selected app theme without mutating the document theme.
+- Browser review: preview, playing, loss, start retry, error and confirmed victory at 1366 × 768,
+  1920 × 1080, 390 × 844 and 844 × 390, in light/dark and sober/arcade. Verify text contrast,
+  complete result messages, footer visibility, keyboard focus and reduced motion. A standalone
+  component fixture proves layout only; backend settlement and physical touch are separate checks.
+
+Run the targeted suites with `npx ng test --no-watch` and `--include` arguments for the chest
+specs and the hex/world page specs. Run `npm run verify` and `npm run ui:review:pr` before review.
+The production build runs in CI; do not run `ng build` locally.
+
 ## Backend Contract (`tpi-roadmap` & `tpi-accounting#420`)
 
 Identity and tenant context are derived entirely from the authentication token on the server (no `studentId`, `organization`, or `islandId` in request bodies). `courseId` corresponds to the current course id (`aid()`).

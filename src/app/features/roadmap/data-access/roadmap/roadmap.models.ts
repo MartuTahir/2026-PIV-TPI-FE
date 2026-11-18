@@ -274,6 +274,25 @@ export function isEditableActivity(node: Activity): node is EditableActivity {
   return !isBoundaryNode(node) && node.type !== undefined;
 }
 
+/** Nodes teachers and students count as learning objectives; life-recovery nodes are a utility. */
+export function isCountableActivity(node: Activity): boolean {
+  return isEditableActivity(node) && node.livesPolicy !== 'RECOVERY';
+}
+
+/**
+ * Student completion metric, same rule as the backend's `completion_countable` (roadmap #478):
+ * boundaries never count and a recovery utility counts only while the enrollment has a recovery
+ * pending, whatever its status, so progress and health totals agree.
+ */
+export function isCountableStudentActivity(
+  node: Pick<Activity, 'boundary' | 'livesPolicy'>,
+  recoveryPending: boolean | null | undefined,
+): boolean {
+  if (isBoundaryNode(node)) return false;
+  if (node.livesPolicy !== 'RECOVERY') return true;
+  return recoveryPending === true;
+}
+
 /** A Courses file a content node can be linked to (HU-04). */
 export interface LinkableMaterial {
   contentId: string;
@@ -503,6 +522,22 @@ export function activitiesOf(sections: readonly Section[]): Activity[] {
   return withSubsections(sections).flatMap(section => section.activities);
 }
 
+/** Learning objectives in a roadmap, excluding system boundaries and recovery utilities. */
+export function countableActivityCountOf(sections: readonly Section[]): number {
+  return activitiesOf(sections).filter(isCountableActivity).length;
+}
+
+/**
+ * Nodes and units, zones included, whose rule asks for a minimum XP above zero (HU-58). A rule
+ * with only XP draws no arrow, so the prerequisites count adds these to the connections.
+ */
+export function minXpRuleCountOf(sections: readonly Section[]): number {
+  const asksXp = (owner: { rule?: RuleGroup }): boolean => (owner.rule?.minXp ?? 0) > 0;
+  return (
+    withSubsections(sections).filter(asksXp).length + activitiesOf(sections).filter(asksXp).length
+  );
+}
+
 /** Zones (direct subsections) of a section in their order among siblings (HU-58). */
 export function zonesOf(section: Section): Section[] {
   return [...(section.subsections ?? [])].sort((a, b) => a.order - b.order);
@@ -688,6 +723,8 @@ export interface MissingRule {
 export interface NodeProgress {
   nodeId: string;
   status: NodeStatus;
+  /** Whether this node belongs in the student's completion counters (backend HU-14). */
+  completionCountable?: boolean;
   /** Only meaningful when `status` is 'locked'; absent otherwise or when the backend omits it. */
   blockReason?: NodeBlockReason;
   /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
@@ -716,6 +753,11 @@ export interface Progress {
    * {@link freeLivesOf}, which falls back to the balance.
    */
   freeLives?: number;
+  /**
+   * Whether the enrollment needs a recovery node now (backend `recovery_pending`). Decides whether
+   * recovery nodes count in completion totals. Absent when the backend does not report it.
+   */
+  recoveryPending?: boolean;
   /** Current streak of consecutive days with activity (HU-73, T-73.2). */
   currentStreak: number;
   /** Longest streak reached by the student in the cohort (HU-73, T-73.2). */

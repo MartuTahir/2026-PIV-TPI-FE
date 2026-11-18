@@ -19,19 +19,54 @@
   gap: var(--space-2);
 }
 
+.chart-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 .chart-title {
   margin: 0;
   color: var(--tpi-text);
 }
 
-/* Horizontal bar chart layout */
+/* With a fixed height the chart view is a grid as tall as the view, and so is the host of the kit
+   chart inside it: its card (the only child) stretches to the bottom, with the free room of a
+   caption of one line under the caption, inside the card. Without a fixed height both stay
+   blocks and the chart is as tall as the kit draws it. */
+.chart-view.is-fixed-height,
+.chart-view.is-fixed-height generic-chart {
+  display: grid;
+}
+
+/* Horizontal bar chart layout. It is drawn here, not by the kit, so it takes the card of the kit
+   chart (same surface, border and corners) to look like the views next to it. */
 .dashboard-horizontal-chart {
   display: flex;
   flex-direction: column;
   justify-content: center;
   margin: 0;
-  padding: var(--space-3) var(--space-2);
+  padding: var(--space-3);
   min-height: 220px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface-alt);
+}
+
+/* With a fixed height the bars scroll inside it instead of making the chart taller. The box is
+   focusable then, so the keyboard can scroll it. */
+.dashboard-horizontal-chart.is-fixed-height {
+  min-height: 0;
+  overflow-y: auto;
+
+  /* Centred while the bars fit; from the top, so the first one is reachable, when they do not. */
+  justify-content: safe center;
+}
+
+.dashboard-horizontal-chart.is-fixed-height:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: calc(var(--focus-ring-offset) * -1);
 }
 
 .horizontal-bars-container {

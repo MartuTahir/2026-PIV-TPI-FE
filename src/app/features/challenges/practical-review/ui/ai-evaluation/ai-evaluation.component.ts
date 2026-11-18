@@ -16,6 +16,15 @@ const KNOWN_DIMENSIONS: ReadonlySet<string> = new Set([
   'progression',
 ]);
 
+/** Reasons the dictionary names; any other is said without one. */
+const NOT_EVALUATED_REASONS: ReadonlySet<string> = new Set([
+  'NO_CHAT',
+  'NO_USABLE_TUTOR_RESPONSE',
+  'AI_NOT_ALLOWED',
+  'EVALUATION_FAILED',
+  'EVALUATION_TIMED_OUT',
+]);
+
 /** Displays published criterion explanations without reconstructing the evaluator's reasoning. */
 @Component({
   selector: 'app-ai-evaluation',
@@ -29,6 +38,28 @@ export class AiEvaluationComponent {
   readonly evaluation = input.required<AiEvaluation>();
 
   /**
+   * What the evaluation holds: `done` when it has a score, `notEvaluated` when the attempt was left out
+   * (with the reason it gives), `pending` while it is still being evaluated. A backend that does not send
+   * the status has only evaluations that exist.
+   */
+  readonly state = computed<'done' | 'notEvaluated' | 'pending'>(() => {
+    const status = this.evaluation().status;
+    if (status === undefined || status === null || status === 'DONE') return 'done';
+    return status === 'NOT_EVALUATED' ? 'notEvaluated' : 'pending';
+  });
+
+  /** The sentence that says why there is no evaluation, in the language of the screen. */
+  readonly notEvaluatedText = computed(() => {
+    this.i18n.lang();
+    const reason = this.evaluation().notEvaluatedReason;
+    return reason && NOT_EVALUATED_REASONS.has(reason)
+      ? this.i18n.t('practicalReview.aiEvaluation.notEvaluated.withReason', {
+          reason: this.i18n.t(`practicalReview.aiEvaluation.notEvaluated.reasons.${reason}`),
+        })
+      : this.i18n.t('practicalReview.aiEvaluation.notEvaluated.generic');
+  });
+
+  /**
    * The criteria as the table of the result shows them, so the student reads the evaluation of the
    * AI use the same way as the correction of the code. A criterion is named in the language of the
    * screen: a name the evaluator wrote is kept, and a bare key (`clarity`, which is what it sends
@@ -40,7 +71,7 @@ export class AiEvaluationComponent {
     return {
       kind: 'criteria',
       rows: evaluation.dimensions.map(dimension => this.rowOf(dimension)),
-      total: evaluation.score,
+      total: evaluation.score ?? 0,
       passingThreshold: null,
       thresholdInclusive: false,
       minimumsMet: null,
@@ -74,6 +105,8 @@ export class AiEvaluationComponent {
       timedOutCount: null,
       summaries: [],
       feedback: dimension.justification?.trim() ? dimension.justification : null,
+      scoringGuidance: null,
+      feedbackLanguage: null,
       findings: [],
       styleChecks: null,
     };

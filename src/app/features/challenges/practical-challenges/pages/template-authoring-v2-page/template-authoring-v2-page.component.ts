@@ -182,6 +182,7 @@ import {
   bugFixPreviewNotice,
   bugFixPreviewProblem,
   bugFixPreviewRequestProblem,
+  bugFixRequestProblemParams,
   bugFixSnapshotKey,
   bugFixPreviewStatus,
   bugFixRunStatus,
@@ -192,8 +193,10 @@ import {
 import {
   bugFixFrontendScope,
   evaluationExcludesBackend,
+  gradedFrontend,
 } from '../../data-access/bug-fix-frontend-scope';
 import { fitSampleToComposition } from '../../data-access/bug-fix-graded-frontend-sample';
+import { mergeSampleGitignores } from '../../data-access/sample-gitignore-merge';
 import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
 import {
   REFACTORING_BASELINE_DELAY_MS,
@@ -698,21 +701,19 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                       </generic-popover>
                     </div>
                   } @else {
-                    <!-- Opened from «Contenido»: the way out is the dialog a save shows, not a
-                         second button for the same destination. -->
-                    @if (!opensFromContent()) {
-                      <generic-tooltip position="bottom" [text]="exitHint()">
-                        <generic-button
-                          data-testid="exit-without-saving"
-                          variant="ghost"
-                          size="md"
-                          [disabled]="headerSaving()"
-                          (click)="cancelHeader()"
-                        >
-                          {{ exitLabel() }}
-                        </generic-button>
-                      </generic-tooltip>
-                    }
+                    <!-- Also opened from «Contenido»: without it, a teacher who does not save
+                         has no way back to the wizard (#2736). A landed commit still asks. -->
+                    <generic-tooltip position="bottom" [text]="exitHint()">
+                      <generic-button
+                        data-testid="exit-without-saving"
+                        variant="ghost"
+                        size="md"
+                        [disabled]="headerSaving()"
+                        (click)="cancelHeader()"
+                      >
+                        {{ exitLabel() }}
+                      </generic-button>
+                    </generic-tooltip>
                   }
                   @if (canOpenCloneDrawer()) {
                     <generic-button
@@ -815,7 +816,11 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
             (tabChange)="selectTab($event.id)"
           />
         </header>
-        <tpi-retest-notice [challengeId]="challengeId()" />
+        <tpi-retest-notice
+          [challengeId]="challengeId()"
+          [revision]="retestRevision()"
+          [dirty]="headerDirty()"
+        />
         @if (inheritsEvaluation()) {
           <generic-callout tone="info" [title]="'challengeVariants.inherited.title' | t">
             <p>{{ 'challengeVariants.inherited.body' | t }}</p>
@@ -862,7 +867,7 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
             [title]="'practicalAuthoringV2.bugFixBaseline.previewFailedTitle' | t"
             data-testid="bug-fix-preview-error"
           >
-            <p>{{ feedback.key | t }}</p>
+            <p>{{ feedback.key | t: feedback.params }}</p>
           </generic-callout>
         }
         @if (previewTabEnabled()) {
@@ -1795,8 +1800,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
 
   /**
-   * Whether the challenge was opened from «Contenido», which is the flow that leaves through the
-   * dialog a landed commit shows instead of a second button for the same destination.
+   * Whether the challenge was opened from «Contenido»: besides the exit button, a landed commit asks
+   * whether to go back to the wizard.
    */
   readonly opensFromContent = computed(() => this.authoringContext().returnTo === 'content');
 
@@ -2579,8 +2584,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly sampleAvailable = computed(() => {
     if (!this.sampleLanguageSupported() || this.sampleBackendExcluded()) return false;
     const composed = this.draftFiles().some(file => file.path.startsWith('components/'));
+    // A bug-fixing draft with a graded frontend keeps its Java project under its component root
+    // (`components/api`), and the sample is fitted there by `fitSampleToComposition`.
+    const gradedFrontendLayout =
+      this.isBugFixing() && !!this.frontendKind() && !!gradedFrontend(this.draftFiles());
     return this.language().code === 'JAVA'
-      ? this.springSampleRoot() !== null || !composed
+      ? this.springSampleRoot() !== null || !composed || gradedFrontendLayout
       : !composed;
   });
   /**
@@ -2887,6 +2896,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly rerunningBaseline = signal(false);
   private readonly previewTimedOut = signal(false);
   private readonly previewRequestError = signal<string | null>(null);
+  /** Text parameters of the preview refusal that names a component; stale values are harmless without a placeholder. */
+  private readonly previewRequestParams = signal<{ component: string } | undefined>(undefined);
   private readonly previewIdentity = computed(() =>
     this.service.bugFixPreview.hasValue() ? this.service.bugFixPreview.value()?.previewId : null,
   );
@@ -2928,6 +2939,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (requestError || readError) {
       return {
         tone: 'danger' as const,
+        params: requestError ? this.previewRequestParams() : undefined,
         key:
           requestError ??
           bugFixAuthoringRequestProblem(
@@ -3362,6 +3374,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly headerPending = computed(() => this.pendingChanges() + this.rubricPending());
   readonly headerSaving = computed(() => this.saving() || !!this.rubricTab()?.isSaving());
 
+  /** Goes up each time a save finishes, so the retest notice compares the saved tests again. */
+  readonly retestRevision = signal(0);
+  private wasSaving = false;
+
   /** Label of the save button: the retry wait is named so a long save does not look frozen. */
   readonly saveLabelKey = computed(() => {
     if (!this.headerSaving()) return 'practicalAuthoringV2.save';
@@ -3423,6 +3439,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
 
   constructor() {
+    effect(() => {
+      const saving = this.headerSaving();
+      untracked(() => {
+        if (this.wasSaving && !saving) this.retestRevision.update(revision => revision + 1);
+        this.wasSaving = saving;
+      });
+    });
     // The targets load as soon as the repository is known, so the Execution tab opens with them.
     effect(() => {
       const scope = this.testsScope();
@@ -4859,8 +4882,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Leaves through the destination the removed «Volver a Contenido» button had, after a landed
-   * commit. A pending prompt keeps holding the exit, as it does everywhere else.
+   * Leaves through the same destination as «Volver a «Contenido»», after a landed commit. A pending
+   * prompt keeps holding the exit, as it does everywhere else.
    */
   leaveAfterCommit(): void {
     this.postCommitOpen.set(false);
@@ -5027,8 +5050,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.clearPendingSave();
     this.commitMessageError.set(null);
     this.savePromptOpen.set(false);
-    // Only the Contenido step lost its exit button to this dialog; every other entry keeps the
-    // header exit, so asking there would interrupt the save and name a destination it is not.
+    // Only the Contenido step asks after the commit: the wizard is waiting for it. Elsewhere asking
+    // would interrupt the save and name a destination it is not.
     this.askExitAfterCommit = this.opensFromContent();
     this.saveWithMessage(message, onSettled);
   }
@@ -5319,6 +5342,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (kind === 'bugFixing' && this.frontendKind()) {
       files = fitSampleToComposition(this.draftFiles(), files);
     }
+    // The sample ignore rules join the draft ones instead of replacing them (node_modules/ next to Java).
+    files = mergeSampleGitignores(this.draftFiles(), files);
     const samplePaths = new Set(files.map(file => file.path));
     const frontendFiles = this.frontendKind()
       ? this.draftFiles().filter(
@@ -5865,8 +5890,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
             failure,
             'practicalAuthoringV2.bugFixBaseline.rerunFailed',
           );
+          const params = bugFixRequestProblemParams(failure);
+          this.previewRequestParams.set(params);
           this.previewRequestError.set(key);
-          this.toast.error(this.i18n.t(key));
+          this.toast.error(this.i18n.t(key, params));
         },
       });
   }
@@ -6823,6 +6850,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
                 ? 'challengeForm.errors.gitNotConfigured'
                 : 'practicalAuthoringV2.saveError'),
             onSettled,
+            bugFixRequestProblemParams(failure),
           );
         },
       });
@@ -6934,8 +6962,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       : 'challengeProvisioning.baselineUpdated';
   }
 
-  private failSave(key: string, onSettled?: (saved: boolean) => void): void {
-    const error = this.i18n.t(key);
+  private failSave(
+    key: string,
+    onSettled?: (saved: boolean) => void,
+    params?: { component: string },
+  ): void {
+    const error = this.i18n.t(key, params);
     this.saveMessage.set(error);
     this.saveError.set(error);
     this.settleSave(false, onSettled);

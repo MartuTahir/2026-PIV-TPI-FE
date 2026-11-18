@@ -47,6 +47,7 @@ import {
   sameCopy,
   workingCopyOf,
 } from '../../data-access/grading-feedback.rules';
+import { feedbackLanguageNote, nonBlank } from '../../data-access/feedback-language';
 
 /** What the editor asks the page to do: save the texts and, optionally, publish right after. */
 export interface GradingFeedbackSave {
@@ -136,7 +137,9 @@ interface ServerCopy {
       </header>
 
       @if (error(); as failure) {
-        <generic-callout tone="danger" density="compact" [title]="errorText(failure)" />
+        @if (failure.action !== 'feedbackComment') {
+          <generic-callout tone="danger" density="compact" [title]="errorText(failure)" />
+        }
       }
 
       @if (editable()) {
@@ -170,6 +173,30 @@ interface ServerCopy {
         }
       }
 
+      @if (editable() && draft()) {
+        @if (!busy() && comments().length === 0) {
+          <generic-callout tone="warning" density="compact">
+            {{ 'practicalReview.gradingFeedback.publishNeedsComment' | t }}
+          </generic-callout>
+        }
+        @if (!busy() && blankText()) {
+          <generic-callout tone="warning" density="compact">
+            {{ 'practicalReview.gradingFeedback.publishNeedsText' | t }}
+          </generic-callout>
+        }
+        <footer class="actions">
+          <generic-button variant="ghost" [disabled]="busy()" (click)="discardOpen.set(true)">
+            {{ 'practicalReview.gradingFeedback.discard' | t }}
+          </generic-button>
+          <generic-button variant="secondary" [disabled]="!canSave()" (click)="requestSave(false)">
+            {{ 'practicalReview.gradingFeedback.save' | t }}
+          </generic-button>
+          <generic-button variant="primary" [disabled]="!canPublish()" (click)="requestSave(true)">
+            {{ 'practicalReview.gradingFeedback.publish' | t }}
+          </generic-button>
+        </footer>
+      }
+
       @if (!hasAny()) {
         <generic-empty-state
           [title]="'practicalReview.gradingFeedback.emptyTitle' | t"
@@ -192,9 +219,30 @@ interface ServerCopy {
             </h3>
             <dl class="criteria">
               @for (row of criteriaRows(); track row.criterionId) {
-                <div>
+                <div class="criterion-item">
                   <dt>{{ row.label }}</dt>
-                  <dd class="preserve">{{ row.feedback }}</dd>
+                  @if (row.description; as description) {
+                    <dd class="criterion-section">
+                      <span class="criterion-section-title">
+                        {{ 'practicalReview.resultBreakdown.whatIsEvaluated' | t }}
+                      </span>
+                      <p class="preserve">{{ description }}</p>
+                    </dd>
+                  }
+                  <dd class="criterion-feedback">
+                    <p class="preserve">{{ row.feedback }}</p>
+                    @if (row.languageNote; as langNote) {
+                      <p class="muted language-note">{{ langNote }}</p>
+                    }
+                  </dd>
+                  @if (row.scoringGuidance; as guidance) {
+                    <dd class="criterion-section">
+                      <span class="criterion-section-title">
+                        {{ 'practicalReview.resultBreakdown.howToScoreMore' | t }}
+                      </span>
+                      <p class="preserve">{{ guidance }}</p>
+                    </dd>
+                  }
                 </div>
               }
             </dl>
@@ -282,6 +330,23 @@ interface ServerCopy {
             <fieldset class="composer">
               <legend>{{ 'practicalReview.gradingFeedback.addCommentTitle' | t }}</legend>
               <p class="muted">{{ 'practicalReview.gradingFeedback.addCommentHint' | t }}</p>
+              @if (error(); as failure) {
+                @if (failure.action === 'feedbackComment') {
+                  <generic-callout tone="danger" density="compact" [title]="errorText(failure)" />
+                }
+              }
+              @if (filesLoading()) {
+                <p role="status">{{ 'practicalReview.gradingFeedback.filesLoading' | t }}</p>
+              } @else if (filesFailed()) {
+                <generic-callout tone="danger">
+                  {{ 'practicalReview.gradingFeedback.filesFailed' | t }}
+                  <generic-button variant="secondary" size="sm" (click)="retryFiles.emit()">
+                    {{ 'practicalReview.gradingFeedback.retryFiles' | t }}
+                  </generic-button>
+                </generic-callout>
+              } @else if (files().length === 0) {
+                <p>{{ 'practicalReview.gradingFeedback.filesEmpty' | t }}</p>
+              }
               <div class="composer-grid">
                 <generic-select
                   [label]="'practicalReview.gradingFeedback.criterionField' | t"
@@ -290,14 +355,12 @@ interface ServerCopy {
                   [disabled]="busy()"
                   (valueChange)="changeComposer({ criterionId: $event })"
                 />
-                <generic-input
+                <generic-select
                   [label]="'practicalReview.gradingFeedback.pathField' | t"
-                  [placeholder]="'practicalReview.gradingFeedback.pathPlaceholder' | t"
+                  [options]="fileOptions()"
                   [value]="composer().path"
-                  [disabled]="busy()"
-                  [required]="true"
-                  [error]="composerError('path')"
-                  (valueChange)="changeComposer({ path: $event })"
+                  [disabled]="busy() || filesLoading() || filesFailed()"
+                  (valueChange)="changeFile($event)"
                 />
                 <generic-input
                   type="number"
@@ -306,9 +369,11 @@ interface ServerCopy {
                   [label]="'practicalReview.gradingFeedback.startLine' | t"
                   [value]="composer().startLine"
                   [min]="1"
-                  [disabled]="busy()"
+                  [max]="selectedLineCount() ?? undefined"
+                  [disabled]="busy() || !selectedLineCount()"
                   [required]="true"
-                  (valueChange)="changeComposer({ startLine: $event })"
+                  [error]="composerError('start')"
+                  (valueChange)="changeStartLine($event)"
                 />
                 <generic-input
                   type="number"
@@ -316,13 +381,21 @@ interface ServerCopy {
                   inputmode="numeric"
                   [label]="'practicalReview.gradingFeedback.endLine' | t"
                   [value]="composer().endLine"
-                  [min]="1"
-                  [disabled]="busy()"
+                  [min]="minimumEndLine()"
+                  [max]="selectedLineCount() ?? undefined"
+                  [disabled]="busy() || !selectedLineCount()"
                   [required]="true"
                   [error]="composerError('range')"
                   (valueChange)="changeComposer({ endLine: $event })"
                 />
               </div>
+              @if (selectedLineCount(); as count) {
+                <p class="muted">
+                  {{ 'practicalReview.gradingFeedback.fileLineCount' | t: { count } }}
+                </p>
+              } @else if (selectedLineCount() === 0) {
+                <p>{{ 'practicalReview.gradingFeedback.fileEmpty' | t }}</p>
+              }
               <generic-textarea
                 [label]="'practicalReview.gradingFeedback.commentBodyLabel' | t"
                 [value]="composer().body"
@@ -343,18 +416,6 @@ interface ServerCopy {
             </fieldset>
           </div>
         </generic-disclosure>
-
-        <footer class="actions">
-          <generic-button variant="ghost" [disabled]="busy()" (click)="discardOpen.set(true)">
-            {{ 'practicalReview.gradingFeedback.discard' | t }}
-          </generic-button>
-          <generic-button variant="secondary" [disabled]="!canSave()" (click)="requestSave(false)">
-            {{ 'practicalReview.gradingFeedback.save' | t }}
-          </generic-button>
-          <generic-button variant="primary" [disabled]="!canPublish()" (click)="requestSave(true)">
-            {{ 'practicalReview.gradingFeedback.publish' | t }}
-          </generic-button>
-        </footer>
       }
 
       <generic-confirm-modal
@@ -379,7 +440,20 @@ export class GradingFeedbackComponent {
   /** Published feedback and the caller's draft; a student always receives a null draft. */
   readonly view = input.required<GradingFeedbackView>();
   /** Public criteria of the attempt, to show and pick human-readable labels. */
-  readonly criteria = input<readonly { criterionId: string; label: string }[]>([]);
+  readonly criteria = input<
+    readonly { criterionId: string; label: string; description?: string | null }[]
+  >([]);
+  readonly files = input<readonly { path: string; content: string }[]>([]);
+  readonly filesLoading = input(false);
+  readonly filesFailed = input(false);
+  readonly retryFiles = output<void>();
+  readonly fileOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('practicalReview.gradingFeedback.selectFile') },
+      ...this.files().map(file => ({ value: file.path, label: file.path })),
+    ];
+  });
   readonly editable = input(false);
   /**
    * Whether the explanation of each criterion is listed here. The page turns it off when the
@@ -471,13 +545,17 @@ export class GradingFeedbackComponent {
     const summary = this.source().summary.trim();
     return summary && !isFixedPlanSummary(summary) ? summary : null;
   });
-  readonly criteriaRows = computed(() =>
-    this.source().criteria.map(criterion => ({
+  readonly criteriaRows = computed(() => {
+    const langNote = feedbackLanguageNote(this.i18n, this.source().language);
+    return this.source().criteria.map(criterion => ({
       criterionId: criterion.criterionId,
       label: this.labelOf(criterion.criterionId),
+      description: this.descriptionOf(criterion.criterionId),
       feedback: criterion.feedback,
-    })),
-  );
+      scoringGuidance: nonBlank(criterion.scoringGuidance),
+      languageNote: langNote,
+    }));
+  });
   readonly comments = computed(() =>
     this.source().comments.filter(comment => !this.removed().includes(comment.commentId)),
   );
@@ -510,11 +588,12 @@ export class GradingFeedbackComponent {
 
   readonly criterionOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
+    const ids = this.draft()?.content.criteria.map(criterion => criterion.criterionId) ?? [];
     return [
       { value: '', label: this.i18n.t('practicalReview.gradingFeedback.noCriterion') },
-      ...this.criteria().map(criterion => ({
-        value: criterion.criterionId,
-        label: criterion.label || criterion.criterionId,
+      ...ids.map(id => ({
+        value: id,
+        label: this.labelOf(id),
       })),
     ];
   });
@@ -522,6 +601,11 @@ export class GradingFeedbackComponent {
   labelOf(criterionId: string): string {
     const found = this.criteria().find(criterion => criterion.criterionId === criterionId);
     return found?.label ?? criterionId;
+  }
+
+  private descriptionOf(criterionId: string): string | null {
+    const found = this.criteria().find(criterion => criterion.criterionId === criterionId);
+    return nonBlank(found?.description);
   }
 
   positionOf(comment: { path: string; startLine: number; endLine: number }): string {
@@ -572,7 +656,35 @@ export class GradingFeedbackComponent {
     this.composerState.set({ ...state, composer: { ...state.composer, ...change } });
   }
 
-  composerError(field: 'path' | 'range' | 'body'): string {
+  readonly selectedLineCount = computed(() => {
+    const file = this.files().find(item => item.path === this.composer().path);
+    if (!file) return null;
+    const lines = file.content.split('\n');
+    if (lines[lines.length - 1] === '') lines.pop();
+    return lines.length;
+  });
+
+  changeFile(path: string): void {
+    if (path === this.composer().path) return;
+    this.changeComposer({ path, startLine: '', endLine: '' });
+  }
+
+  readonly minimumEndLine = computed(() => {
+    const start = Number(this.composer().startLine);
+    return Number.isInteger(start) && start > 0 ? start : 1;
+  });
+
+  changeStartLine(startLine: string): void {
+    const start = Number(startLine);
+    const end = Number(this.composer().endLine);
+    const valid = Number.isInteger(start) && start > 0;
+    this.changeComposer({
+      startLine,
+      ...(valid && (!Number.isInteger(end) || end < start) ? { endLine: startLine } : {}),
+    });
+  }
+
+  composerError(field: 'path' | 'start' | 'range' | 'body'): string {
     const composer = this.composer();
     if (field === 'path' && !composer.path.trim() && this.composerTouched()) {
       return this.i18n.t('practicalReview.gradingFeedback.errors.pathRequired');
@@ -580,13 +692,27 @@ export class GradingFeedbackComponent {
     if (field === 'body' && !composer.body.trim() && this.composerTouched()) {
       return this.i18n.t('practicalReview.gradingFeedback.errors.bodyRequired');
     }
-    if (field === 'range') {
+    if (field === 'start' || field === 'range') {
       const start = Number(composer.startLine);
       const end = Number(composer.endLine);
-      if (this.composerTouched() && (!Number.isInteger(start) || start < 1)) {
+      const limit = this.selectedLineCount();
+      if (
+        field === 'start' &&
+        (this.composerTouched() || !!composer.startLine) &&
+        (!Number.isInteger(start) || start < 1)
+      ) {
         return this.i18n.t('practicalReview.gradingFeedback.errors.startLine');
       }
-      if (this.composerTouched() && (!Number.isInteger(end) || end < start)) {
+      const value = field === 'start' ? start : end;
+      const text = field === 'start' ? composer.startLine : composer.endLine;
+      if (text && limit !== null && value > limit) {
+        return this.i18n.t('practicalReview.gradingFeedback.errors.lineLimit', { count: limit });
+      }
+      if (
+        field === 'range' &&
+        (this.composerTouched() || !!composer.endLine) &&
+        (!Number.isInteger(end) || end < start)
+      ) {
         return this.i18n.t('practicalReview.gradingFeedback.errors.endLine');
       }
     }
@@ -597,13 +723,16 @@ export class GradingFeedbackComponent {
     const composer = this.composer();
     const start = Number(composer.startLine);
     const end = Number(composer.endLine);
+    const limit = this.selectedLineCount();
     return (
-      !!composer.path.trim() &&
+      this.files().some(file => file.path === composer.path) &&
       !!composer.body.trim() &&
       Number.isInteger(start) &&
       Number.isInteger(end) &&
       start >= 1 &&
-      end >= start
+      end >= start &&
+      limit !== null &&
+      end <= limit
     );
   }
 
@@ -643,6 +772,9 @@ export class GradingFeedbackComponent {
 
   errorText(error: ReviewError): string {
     if (error.kind === 'conflict') {
+      if (error.action === 'feedbackComment') {
+        return this.i18n.t('practicalReview.gradingFeedback.errors.conflictComment');
+      }
       return this.i18n.t(
         error.action === 'feedbackPublish' || error.action === 'publish'
           ? 'practicalReview.gradingFeedback.errors.conflictPublish'

@@ -9,16 +9,20 @@ import {
   linkedSignal,
   output,
   signal,
+  viewChild,
   viewChildren,
 } from '@angular/core';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericDataList,
   GenericDataValue,
   GenericIcon,
+  GenericInput,
+  GenericTextarea,
   type GenericDataItem,
 } from '@2026-p4-fe/ui';
 
@@ -33,6 +37,7 @@ import {
 } from '../../data-access/attempt-feedback.rules';
 import { FeedbackSeverity } from '../../data-access/attempt-feedback.models';
 import { breakdownRowName, rowNamers } from '../../data-access/breakdown-row-name';
+import { feedbackLanguageNote, nonBlank } from '../../data-access/feedback-language';
 import { findingLocation, findingText } from '../../data-access/finding-text';
 import { breakdownColor } from './breakdown-colors';
 
@@ -45,6 +50,8 @@ const KEY = 'practicalReview.resultBreakdown';
 /** Columns of the table, in order; the numeric ones are right-aligned. */
 const COLUMNS = ['name', 'weight', 'score', 'contribution', 'xp'] as const;
 const NUMERIC_COLUMNS: ReadonlySet<string> = new Set(['weight', 'contribution', 'xp']);
+/** The name is not sortable: only the figures are. */
+const SORTABLE_COLUMNS: ReadonlySet<string> = new Set(['weight', 'score', 'contribution', 'xp']);
 
 const SEVERITY_TONES: Readonly<Record<string, 'danger' | 'gold' | 'primary'>> = {
   ERROR: 'danger',
@@ -85,11 +92,18 @@ interface ComponentView {
   readonly lines: readonly LineView[];
 }
 
+/** Column the table can be ordered by, and which way: biggest first, or smallest first. */
+interface SortState {
+  readonly key: string;
+  readonly direction: 'asc' | 'desc';
+}
+
 /** One column header of the table. */
 interface ColumnView {
   readonly key: string;
   readonly header: string;
   readonly numeric: boolean;
+  readonly sortable: boolean;
 }
 
 interface RowView {
@@ -105,12 +119,17 @@ interface RowView {
   readonly contributionText: string | null;
   readonly experienceText: string | null;
   readonly experienceSuppressed: boolean;
+  readonly description: string | null;
+  readonly scoringGuidance: string | null;
+  readonly feedbackLanguageNote: string | null;
   readonly lines: readonly LineView[];
   /** Components of the run, when the correction graded it in parts. */
   readonly components: readonly ComponentView[];
   readonly facts: GenericDataItem[];
   readonly graderText: string | null;
   readonly graderHelp: string | null;
+  /** Why the row has no usable score, in the reader's language; null when the back gave no reason. */
+  readonly reasonText: string | null;
 }
 
 /**
@@ -126,10 +145,13 @@ interface RowView {
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericDataList,
     GenericDataValue,
     GenericIcon,
+    GenericInput,
+    GenericTextarea,
     TPipe,
   ],
   templateUrl: './result-breakdown.component.html',
@@ -142,6 +164,61 @@ export class ResultBreakdownComponent {
   private readonly regional = inject(RegionalFormatService);
 
   readonly breakdown = input.required<ResultBreakdown>();
+  readonly teacherPreview = input(false);
+  readonly editing = signal<{ id: string; contribution: string; feedback: string } | null>(null);
+  readonly savedPreviews = linkedSignal(() => {
+    this.breakdown();
+    return new Map<string, { contribution: string; feedback: string }>();
+  });
+
+  editCriterion(item: RowView): void {
+    const saved = this.savedPreviews().get(item.id);
+    this.editing.set({
+      id: item.id,
+      contribution:
+        saved?.contribution ??
+        (item.row.contribution === null ? '' : String(item.row.contribution)),
+      feedback: saved?.feedback ?? item.row.feedback ?? '',
+    });
+  }
+
+  savePreview(item: RowView): void {
+    const editing = this.editing();
+    if (editing?.id !== item.id || !this.previewNumbers(item)) return;
+    this.savedPreviews.update(previous =>
+      new Map(previous).set(item.id, {
+        contribution: editing.contribution,
+        feedback: editing.feedback,
+      }),
+    );
+    this.editing.set(null);
+  }
+
+  changePreview(change: Partial<{ contribution: string; feedback: string }>): void {
+    this.editing.update(current => (current ? { ...current, ...change } : null));
+  }
+
+  previewNumbers(item: RowView): { score: string; xp: string | null } | null {
+    const value = this.editing()?.contribution ?? '';
+    const contribution = Number(value);
+    const weight = item.row.weight;
+    if (
+      !value.trim() ||
+      !Number.isFinite(contribution) ||
+      weight === null ||
+      weight <= 0 ||
+      contribution < 0 ||
+      contribution > weight
+    )
+      return null;
+    const originalXp = this.experienceRow(item.row)?.xpAwarded;
+    const previousContribution = item.row.contribution;
+    const xp =
+      originalXp !== undefined && previousContribution !== null && previousContribution > 0
+        ? this.regional.number((originalXp * contribution) / previousContribution, '1.0-2')
+        : null;
+    return { score: this.regional.number((contribution / weight) * 100, '1.0-2'), xp };
+  }
   readonly selectedRowId = input<string | null>(null);
   readonly activeRowId = input<string | null>(null);
   readonly hoveredBarRowId = input<string | null>(null);
@@ -151,6 +228,7 @@ export class ResultBreakdownComponent {
   readonly rowHovered = output<string | null>();
   /** Whether the grade was rectified after this correction, so the rows no longer add up to it. */
   readonly rectified = input(false);
+  readonly originalTotal = input<number | null>(null);
   /** Total XP awarded by Motor; the row amounts are an estimated proportional split. */
   readonly experienceRows = input<readonly { rowId: string; xpAwarded: number }[] | null>(null);
   /**
@@ -192,6 +270,7 @@ export class ResultBreakdownComponent {
       key,
       header: this.t(`columns.${key}`),
       numeric: NUMERIC_COLUMNS.has(key),
+      sortable: SORTABLE_COLUMNS.has(key),
     }));
   });
 
@@ -203,38 +282,58 @@ export class ResultBreakdownComponent {
     );
   });
 
+  /** Biggest weight first until the reader picks another column. */
+  readonly sort = signal<SortState>({ key: 'weight', direction: 'desc' });
+
+  /**
+   * The rows in the order the reader asked for. A row with no value in the column goes last either
+   * way, and rows that tie keep the order the back sent them in.
+   */
+  readonly sortedViews = computed<RowView[]>(() => {
+    const { key, direction } = this.sort();
+    const views = this.views();
+    if (!this.columns().some(column => column.key === key && column.sortable)) return views;
+    const sign = direction === 'asc' ? 1 : -1;
+    return [...views].sort((left, right) => {
+      const a = this.sortValue(left, key);
+      const b = this.sortValue(right, key);
+      if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+      return sign * (a - b);
+    });
+  });
+
   readonly defaultOpenId = linkedSignal(() =>
     this.variant() === 'aiUse' ? (this.views()[0]?.id ?? null) : null,
   );
 
   private readonly criterionRows = viewChildren<ElementRef<HTMLTableRowElement>>('criterionRow');
+  private readonly breakdownTable = viewChild<ElementRef<HTMLTableElement>>('breakdownTable');
   private readonly scrollToSelectedRow = afterRenderEffect(() => {
     const request = this.focusRowRequest();
     if (!request) return;
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    this.criterionRows()
-      .find(row => row.nativeElement.dataset['rowId'] === request.id)
-      ?.nativeElement.scrollIntoView?.({
+    if (this.criterionRows().some(row => row.nativeElement.dataset['rowId'] === request.id)) {
+      this.breakdownTable()?.nativeElement.scrollIntoView?.({
         behavior: reduced ? 'auto' : 'smooth',
         block: 'start',
       });
+    }
   });
   private readonly focusSelectedRow = afterRenderEffect(() => {
     const req = this.focusRowRequest();
     if (!req) return;
-    const rowEl = this.criterionRows().find(
-      row => row.nativeElement.dataset['rowId'] === req.id,
-    )?.nativeElement;
-    rowEl?.querySelector<HTMLButtonElement>('button.row-toggle')?.focus({ preventScroll: true });
+    if (this.criterionRows().some(row => row.nativeElement.dataset['rowId'] === req.id)) {
+      this.breakdownTable()?.nativeElement.focus({ preventScroll: true });
+    }
   });
 
   /** Rows whose whole evidence list is open. */
   readonly showingAll = signal<ReadonlySet<string>>(new Set());
 
   readonly totalText = computed(() => {
-    const total = this.breakdown().total;
+    const total = this.originalTotal() ?? this.breakdown().total;
     return total === null ? null : this.regional.number(total, '1.0-1');
   });
 
@@ -251,10 +350,52 @@ export class ResultBreakdownComponent {
 
   readonly totalLabelKey = computed(() => {
     if (this.variant() === 'aiUse') return `${KEY}.aiUse.total`;
+    if (this.originalTotal() !== null) return `${KEY}.total.original`;
     return this.breakdown().kind === 'dimensions'
       ? `${KEY}.total.quality`
       : `${KEY}.total.criteria`;
   });
+
+  /** Same as every table of the kit: a new column starts smallest first, the same one flips. */
+  sortBy(key: string): void {
+    this.sort.update(current =>
+      current.key === key
+        ? { key, direction: current.direction === 'asc' ? 'desc' : 'asc' }
+        : { key, direction: 'asc' },
+    );
+  }
+
+  /** ↕ on a column that can be sorted, ↑ / ↓ on the sorted one, as the kit tables draw it. */
+  sortIcon(key: string): 'sort' | 'arrow-up' | 'arrow-down' {
+    const { key: current, direction } = this.sort();
+    if (current !== key) return 'sort';
+    return direction === 'asc' ? 'arrow-up' : 'arrow-down';
+  }
+
+  ariaSort(key: string): 'ascending' | 'descending' | null {
+    const { key: current, direction } = this.sort();
+    if (current !== key) return null;
+    return direction === 'asc' ? 'ascending' : 'descending';
+  }
+
+  sortLabel(header: string): string {
+    return this.t('sortBy', { column: header });
+  }
+
+  private sortValue(view: RowView, key: string): number | null {
+    switch (key) {
+      case 'weight':
+        return view.row.weight;
+      case 'score':
+        return view.row.score;
+      case 'contribution':
+        return view.row.contribution;
+      case 'xp':
+        return this.experienceRow(view.row)?.xpAwarded ?? null;
+      default:
+        return null;
+    }
+  }
 
   isOpen(id: string): boolean {
     return this.selectionControlled()
@@ -299,6 +440,9 @@ export class ResultBreakdownComponent {
     const rowExperience = this.experienceRow(row)?.xpAwarded;
     const experienceSuppressed =
       row.belowMinimum && (rowExperience === undefined || rowExperience <= 0);
+    const description =
+      row.description ??
+      (row.dimension ? this.i18n.t(`${KEY}.description.${row.dimension}`) : null);
     return {
       id: row.id,
       name,
@@ -317,11 +461,17 @@ export class ResultBreakdownComponent {
           ? null
           : this.regional.number(rowExperience, '1.0-2'),
       experienceSuppressed,
+      description: nonBlank(description),
+      scoringGuidance: nonBlank(row.scoringGuidance),
+      feedbackLanguageNote: row.feedback
+        ? feedbackLanguageNote(this.i18n, row.feedbackLanguage)
+        : null,
       lines: this.linesOf(row),
       components: this.componentsOf(row),
       facts: this.factsOf(row, name),
       graderText,
       graderHelp: row.grader ? this.t(`grader.${row.grader}Help`) : null,
+      reasonText: row.reason ? this.t(`reason.${row.reason}`) : null,
     };
   }
 
@@ -379,6 +529,21 @@ export class ResultBreakdownComponent {
     if (row.timedOutCount !== null && row.timedOutCount > 0) {
       add('timeouts', this.t('lines.timeouts', { count: whole(row.timedOutCount) }));
     }
+    const cyclomatic = row.cyclomaticComplexity ?? null;
+    const nesting = row.maxNestingDepth ?? null;
+    if (cyclomatic !== null && nesting !== null) {
+      add(
+        'complexity',
+        this.t('lines.complexityMetrics', {
+          cyclomatic: whole(cyclomatic),
+          nesting: whole(nesting),
+        }),
+      );
+    }
+    // Zero is a measurement: clean code is told apart from a dimension that was not measured.
+    if (row.issueCount === 0 && row.dimension === 'COMPLEXITY')
+      add('clean', this.t('lines.complexityClean'));
+    if (row.issueCount === 0 && row.dimension === 'STYLE') add('clean', this.t('lines.styleClean'));
     row.summaries.forEach((summary, index) => add(`summary-${index}`, summary));
     row.findings.forEach((item, index) => {
       const severity = (item.severity ?? 'INFO').toUpperCase() as FeedbackSeverity;
@@ -471,12 +636,6 @@ export class ResultBreakdownComponent {
     // The short facts go side by side in one row; the long texts take a full row below them.
     if (this.variant() === 'result' || row.contribution !== null) {
       facts.push({ label: this.t('facts.contribution'), value: this.accountOf(row) });
-    }
-    const description =
-      row.description ??
-      (row.dimension ? this.i18n.t(`${KEY}.description.${row.dimension}`) : null);
-    if (description) {
-      facts.push({ label: this.t('facts.criterion'), value: description, wide: true });
     }
     if (row.styleChecks !== null) {
       facts.push({

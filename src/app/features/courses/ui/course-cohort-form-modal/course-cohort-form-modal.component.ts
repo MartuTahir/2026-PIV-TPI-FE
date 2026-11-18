@@ -3424,7 +3424,7 @@ export class CourseCohortFormModalComponent {
 
   /** The logged-in user is the platform Gestor, who joins the courses it creates as GESTOR. */
   private isGestor(): boolean {
-    return this.authService?.currentUser()?.role === 'gestor';
+    return this.authService?.currentUser()?.role?.toUpperCase() === 'GESTOR';
   }
   removeProfessor(profId: string): void {
     this.assignedProfessors.update(list => list.filter(p => p.id !== profId));
