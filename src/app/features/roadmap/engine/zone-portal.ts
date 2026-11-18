@@ -33,6 +33,13 @@ const PORTAL_COLORS: Record<PortalState, { core: number; ring: number; opacity: 
   complete: { core: 0x16a34a, ring: 0x4ade80, opacity: 0.8 },
 };
 
+const PORTAL_LABEL_COLORS: Record<PortalState, { line: string; highlight: string; glow: string }> =
+  {
+    open: { line: '#a78bfa', highlight: '#f0c8ff', glow: 'rgba(167, 139, 250, 0.95)' },
+    locked: { line: '#dc2626', highlight: '#fecaca', glow: 'rgba(220, 38, 38, 0.95)' },
+    complete: { line: '#4ade80', highlight: '#dcfce7', glow: 'rgba(74, 222, 128, 0.95)' },
+  };
+
 /** A portal built: what is added to the scene, its surface, and what moves it every frame. */
 export interface ZonePortal {
   readonly group: THREE.Group;
@@ -376,31 +383,95 @@ export function buildPortal(state: PortalState, biome: Biome = 'meadow'): ZonePo
  * A name tag floating over a portal, always facing the camera.
  * @param text the zone's name
  */
-export function portalLabel(text: string): THREE.Sprite {
+export function portalLabel(text: string, state: PortalState = 'open'): THREE.Sprite {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
-  canvas.height = 128;
+  canvas.height = 192;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = 'rgba(30, 27, 75, 0.82)';
-    ctx.fillRect(0, 0, 512, 128);
-    ctx.fillStyle = '#ede9fe';
+    const colors = PORTAL_LABEL_COLORS[state];
+    const isBackPortal = /^↩\s*/.test(text);
+    const name = text.replace(/^↩\s*/, '');
+    const words = name.trim().split(/\s+/);
+    let title = name;
+    let subtitle = '';
+    if (words.length > 2 && name.length > 24) {
+      const target = name.length * 0.45;
+      let splitAt = 1;
+      let distance = Number.POSITIVE_INFINITY;
+      for (let index = 1; index < words.length; index++) {
+        const length = words.slice(0, index).join(' ').length;
+        const candidateDistance = Math.abs(length - target);
+        if (candidateDistance < distance) {
+          splitAt = index;
+          distance = candidateDistance;
+        }
+      }
+      title = words.slice(0, splitAt).join(' ');
+      subtitle = words.slice(splitAt).join(' ');
+    }
+    if (isBackPortal) title = `↩ ${title}`;
+
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    let px = 56;
-    ctx.font = `bold ${px}px sans-serif`;
-    while (px > 24 && ctx.measureText(text).width > 480) {
-      px -= 2;
-      ctx.font = `bold ${px}px sans-serif`;
+    ctx.fillStyle = '#fff';
+    ctx.shadowColor = 'rgba(5, 7, 18, 0.95)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 2;
+    let titleSize = 48;
+    ctx.font = `bold ${titleSize}px sans-serif`;
+    while (titleSize > 28 && ctx.measureText(title).width > 460) {
+      titleSize -= 2;
+      ctx.font = `bold ${titleSize}px sans-serif`;
     }
-    ctx.fillText(text, 256, 64);
+    ctx.fillText(title, 256, subtitle ? 54 : 72);
+
+    if (subtitle) {
+      let subtitleSize = 34;
+      ctx.fillStyle = '#eee4fa';
+      ctx.font = `500 ${subtitleSize}px sans-serif`;
+      while (subtitleSize > 22 && ctx.measureText(subtitle).width > 460) {
+        subtitleSize -= 2;
+        ctx.font = `500 ${subtitleSize}px sans-serif`;
+      }
+      ctx.fillText(subtitle, 256, 108);
+    }
+
+    ctx.shadowOffsetY = 0;
+    ctx.shadowBlur = 9;
+    ctx.shadowColor = colors.glow;
+    const line = ctx.createLinearGradient(70, 0, 442, 0);
+    line.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    line.addColorStop(0.2, colors.line);
+    line.addColorStop(0.5, colors.highlight);
+    line.addColorStop(0.8, colors.line);
+    line.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(70, 158);
+    ctx.lineTo(442, 158);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(256, 158);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = colors.highlight;
+    ctx.shadowBlur = 14;
+    ctx.fillRect(-7, -7, 14, 14);
+    ctx.restore();
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }),
+    new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    }),
   );
   sprite.name = 'zone-portal-label';
-  sprite.scale.set(2.4, 0.6, 1);
+  sprite.scale.set(2.4, 0.9, 1);
   return sprite;
 }
