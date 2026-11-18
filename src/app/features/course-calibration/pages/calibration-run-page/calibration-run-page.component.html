@@ -78,7 +78,30 @@
 
     @if (passed()) {
       <generic-callout tone="success" [title]="'calibrationFlow.run.passedTitle' | t">
-        <p>{{ 'calibrationFlow.run.passed' | t }}</p>
+        @switch (passedStatus()) {
+          @case ('active') {
+            <p>{{ 'calibrationFlow.run.passed.active' | t }}</p>
+          }
+          @case ('challenge') {
+            <p>
+              {{
+                (governedChallengeName()
+                  ? 'calibrationFlow.run.passed.challengeNamed'
+                  : 'calibrationFlow.run.passed.challenge'
+                ) | t: { name: governedChallengeName() }
+              }}
+            </p>
+          }
+          @case ('pending') {
+            <p>{{ 'calibrationFlow.run.passed.pending' | t }}</p>
+          }
+          @case ('unknown') {
+            <p>{{ 'calibrationFlow.run.passed.unknown' | t }}</p>
+          }
+          @case ('platform') {
+            <p>{{ 'calibrationFlow.run.passed.platform' | t }}</p>
+          }
+        }
       </generic-callout>
     }
 

@@ -41040,7 +41040,14 @@
         "EXPIRED": "Expired"
       },
       "passedTitle": "Calibration passed",
-      "passed": "Active: the evaluator already uses this calibration.",
+      "passed": {
+        "active": "Active: the evaluator already uses this calibration.",
+        "challengeNamed": "It rules the challenge “{{name}}”: the evaluator uses this calibration only in that challenge.",
+        "challenge": "It rules one challenge of this course: the evaluator uses this calibration only in that challenge.",
+        "pending": "It is not active yet: the evaluator does not use it until you activate it.",
+        "unknown": "We could not check whether it is active. Try again in a few moments.",
+        "platform": "The template calibration passed."
+      },
       "notPassedTitle": "The calibration did not become active",
       "expired": "The calibration expired before it was activated.",
       "cancelled": "The calibration was cancelled.",

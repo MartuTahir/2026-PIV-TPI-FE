@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { GenericButtonStyle, GenericModal } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../core/i18n';
 import { CopilotPhaseKey, CopilotTaskView, STAGE_KEY } from './copilot-journey';
 
@@ -12,7 +13,7 @@ import { CopilotPhaseKey, CopilotTaskView, STAGE_KEY } from './copilot-journey';
 @Component({
   selector: 'app-copilot-journey-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericButtonStyle, GenericModal, TPipe],
+  imports: [GenericButtonStyle, GenericModal, OverlayFocusDirective, TPipe],
   templateUrl: './copilot-journey-map.component.html',
   styleUrl: './copilot-journey-map.component.scss',
 })

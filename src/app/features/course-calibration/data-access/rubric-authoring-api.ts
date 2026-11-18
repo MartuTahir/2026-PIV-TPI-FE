@@ -30,9 +30,13 @@ import {
  * everything and starts the calibration. Every screen explains its own failures, so all requests
  * go without the global error toast. A 404 means the server has the feature switched off.
  *
- * Every method takes a scope: a course id, or `PLATFORM_SCOPE` for the admin, whose same routes hang
- * from `/admin/rubric-authoring/*` and save the institutional template (llm-service P8).
+ * The prompt, template, validation and confirmation take a scope: a course id, or `PLATFORM_SCOPE`
+ * for the admin, whose same routes hang from `/admin/rubric-authoring/*` and save the institutional
+ * template (llm-service P8). The AI jobs (preflight, proposal, lock) are platform-only: the course
+ * routes were retired.
  */
+const PLATFORM_AI_PATH = '/llm/admin/rubric-authoring/';
+
 @Injectable({ providedIn: 'root' })
 export class RubricAuthoringService {
   private readonly http = inject(HttpGenericService);
@@ -82,46 +86,45 @@ export class RubricAuthoringService {
     );
   }
 
+  /** The AI jobs of the platform mode: only the admin has them, a course no longer has these routes. */
   requestPreflight(
-    courseId: string,
     input: RubricAssistInput,
     idempotencyKey: string,
   ): Observable<RubricAssistJob<PreflightResult>> {
     return this.http.post<RubricAssistJob<PreflightResult>>(
-      this.path(courseId, 'preflights'),
+      PLATFORM_AI_PATH + 'preflights',
       input,
       idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
-  preflight(courseId: string, id: string): Observable<RubricAssistJob<PreflightResult>> {
+  preflight(id: string): Observable<RubricAssistJob<PreflightResult>> {
     return this.http.get<RubricAssistJob<PreflightResult>>(
-      this.path(courseId, `preflights/${encodeURIComponent(id)}`),
+      `${PLATFORM_AI_PATH}preflights/${encodeURIComponent(id)}`,
       QUIET_WIRE,
     );
   }
 
   requestProposal(
-    courseId: string,
     input: RubricAssistInput,
     idempotencyKey: string,
   ): Observable<RubricAssistJob<RubricBundle>> {
     return this.http.post<RubricAssistJob<RubricBundle>>(
-      this.path(courseId, 'proposals'),
+      PLATFORM_AI_PATH + 'proposals',
       input,
       idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
-  proposal(courseId: string, id: string): Observable<RubricAssistJob<RubricBundle>> {
+  proposal(id: string): Observable<RubricAssistJob<RubricBundle>> {
     return this.http.get<RubricAssistJob<RubricBundle>>(
-      this.path(courseId, `proposals/${encodeURIComponent(id)}`),
+      `${PLATFORM_AI_PATH}proposals/${encodeURIComponent(id)}`,
       QUIET_WIRE,
     );
   }
 
-  lock(courseId: string): Observable<RubricAuthoringLock> {
-    return this.http.get<RubricAuthoringLock>(this.path(courseId, 'lock'), QUIET_WIRE);
+  lock(): Observable<RubricAuthoringLock> {
+    return this.http.get<RubricAuthoringLock>(PLATFORM_AI_PATH + 'lock', QUIET_WIRE);
   }
 
   /** One transaction: nothing is created when it fails. The same key replays the first answer. */

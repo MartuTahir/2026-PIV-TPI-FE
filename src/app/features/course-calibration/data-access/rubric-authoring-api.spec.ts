@@ -128,23 +128,23 @@ describe('rubric authoring (wire contract)', () => {
 
   it('sends the platform jobs with their Idempotency-Key and reads them back', () => {
     const input = { user_prompt: 'p', dimensions, case_count: 3 };
-    service.requestPreflight(PLATFORM_SCOPE, input, 'k1').subscribe();
+    service.requestPreflight(input, 'k1').subscribe();
     const preflight = http.expectOne(`${adminBase}/preflights`);
     expect(preflight.request.headers.get('Idempotency-Key')).toBe('k1');
     expect(preflight.request.body).toEqual(input);
     preflight.flush({ id: 'p1', status: 'QUEUED', attempts: 0 });
 
-    service.preflight(PLATFORM_SCOPE, 'p/1').subscribe();
+    service.preflight('p/1').subscribe();
     expect(http.expectOne(`${adminBase}/preflights/p%2F1`).request.method).toBe('GET');
 
-    service.requestProposal(PLATFORM_SCOPE, { ...input, preflight_id: 'p1' }, 'k2').subscribe();
+    service.requestProposal({ ...input, preflight_id: 'p1' }, 'k2').subscribe();
     const proposal = http.expectOne(`${adminBase}/proposals`);
     expect((proposal.request.body as { preflight_id: string }).preflight_id).toBe('p1');
     expect(proposal.request.headers.get('Idempotency-Key')).toBe('k2');
 
-    service.proposal(PLATFORM_SCOPE, 'x1').subscribe();
+    service.proposal('x1').subscribe();
     http.expectOne(`${adminBase}/proposals/x1`);
-    service.lock(PLATFORM_SCOPE).subscribe();
+    service.lock().subscribe();
     http.expectOne(`${adminBase}/lock`);
   });
 

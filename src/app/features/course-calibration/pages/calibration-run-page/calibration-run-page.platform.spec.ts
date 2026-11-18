@@ -15,6 +15,7 @@ import {
   CourseRubricsService,
 } from '../../data-access/course-calibration-api';
 import { fakePlatformFlow, fakePlatformScope } from '../../data-access/platform-flow.testing';
+import { CourseChallengesCalibrationService } from '../../data-access/course-challenges-api';
 import { CalibrationRunPageComponent } from './calibration-run-page.component';
 
 function render(run: HistoryRun | undefined) {
@@ -38,7 +39,17 @@ function render(run: HistoryRun | undefined) {
       },
       {
         provide: CourseCalibrationRunsService,
-        useValue: { metricsResource: () => fakeResource(undefined) },
+        useValue: {
+          metricsResource: () => fakeResource(undefined),
+          activeResource: () => fakeResource(undefined),
+        },
+      },
+      {
+        provide: CourseChallengesCalibrationService,
+        useValue: {
+          challengesResource: () => fakeResource(undefined),
+          titlesResource: () => fakeResource(new Map<string, string>()),
+        },
       },
       {
         provide: CohortContextFacade,
@@ -62,6 +73,12 @@ describe('CalibrationRunPageComponent for the platform', () => {
     expect(fixture.componentInstance.platform()).toBe(true);
     expect(fixture.componentInstance.courseId()).toBeUndefined();
     expect(element.textContent).toContain('calibrationFlow.run.following');
+  });
+
+  it('never says an approved platform run is active: it has no course activation', () => {
+    const { element } = render({ id: 'r1', state: 'PASSED', progress: 100 });
+    expect(element.textContent).toContain('calibrationFlow.run.passed.platform');
+    expect(element.textContent).not.toContain('calibrationFlow.run.passed.active');
   });
 
   it('keeps polling while the run is not final', () => {

@@ -271,10 +271,11 @@ export function registerRubricAuthoringMock(
     req.params.courseId = 'platform';
     next();
   };
+  const platformOnly = /\/rubric-authoring\/(preflights|proposals|lock)/;
   const twice =
     method =>
     (path, ...handlers) => {
-      server[method](path, ...handlers);
+      if (!platformOnly.test(path)) server[method](path, ...handlers);
       if (path.startsWith(base) && !path.endsWith('/confirmations'))
         server[method](path.replace(base, adminBase), asPlatform, ...handlers);
     };
@@ -560,13 +561,6 @@ export function registerRubricAuthoringMock(
         return problem(res, 422, 'validation_error', 'rubric_name');
       if (origin !== 'MANUAL' && !String(prompt ?? '').trim())
         return problem(res, 422, 'validation_error', 'user_prompt');
-      if (
-        !baseVersion &&
-        (state.packs ?? []).some(
-          item => item.name.toLowerCase() === String(name).trim().toLowerCase(),
-        )
-      )
-        return problem(res, 409, 'LLM_RUBRIC_NAME_TAKEN', 'Ya hay una rúbrica con ese nombre.');
       if (origin === 'AI_ASSISTED' && authoringOf(state, actor).blockedUntil > Date.now())
         return problem(res, 429, 'EVALUATION_AUTHORING_BLOCKED', 'Bloqueado.', {
           retry_after: 60,
@@ -590,6 +584,14 @@ export function registerRubricAuthoringMock(
           'AUTHORING_CALIBRATION_UNAVAILABLE',
           'No hay un modelo listo para calibrar.',
         );
+      // Like llm-service: the bundle and the model are checked before the name is looked up.
+      if (
+        !baseVersion &&
+        (state.packs ?? []).some(
+          item => item.name.toLowerCase() === String(name).trim().toLowerCase(),
+        )
+      )
+        return problem(res, 409, 'LLM_RUBRIC_NAME_TAKEN', 'Ya hay una rúbrica con ese nombre.');
       const packs = (state.packs ??= []);
       const pack = {
         id: randomUUID(),

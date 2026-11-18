@@ -24,6 +24,7 @@ import {
   CourseGoldenSetsService,
   CourseRubricsService,
 } from '../../data-access/course-calibration-api';
+import { CourseChallengesCalibrationService } from '../../data-access/course-challenges-api';
 import { CalibrationRunPageComponent } from './calibration-run-page.component';
 
 const RUN: CalibrationRun = {
@@ -128,7 +129,17 @@ describe('CalibrationRunPageComponent corrections', () => {
         { provide: CourseRubricsService, useValue: { rubricResource: () => fakeResource(RUBRIC) } },
         {
           provide: CourseCalibrationRunsService,
-          useValue: { metricsResource: () => fakeResource(METRICS) },
+          useValue: {
+            metricsResource: () => fakeResource(METRICS),
+            activeResource: () => fakeResource(undefined),
+          },
+        },
+        {
+          provide: CourseChallengesCalibrationService,
+          useValue: {
+            challengesResource: () => fakeResource(undefined),
+            titlesResource: () => fakeResource(new Map<string, string>()),
+          },
         },
         { provide: CalibrationCorrectionsService, useValue: api },
         {

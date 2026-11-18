@@ -41040,7 +41040,14 @@
         "EXPIRED": "Vencida"
       },
       "passedTitle": "Calibración aprobada",
-      "passed": "Activa: el evaluador ya usa esta calibración.",
+      "passed": {
+        "active": "Activa: el evaluador ya usa esta calibración.",
+        "challengeNamed": "Rige el desafío «{{name}}»: el evaluador usa esta calibración solo en ese desafío.",
+        "challenge": "Rige un desafío de este curso: el evaluador usa esta calibración solo en ese desafío.",
+        "pending": "Todavía no está activa: el evaluador no la usa hasta que la actives.",
+        "unknown": "No pudimos comprobar si ya está activa. Probá de nuevo en unos instantes.",
+        "platform": "La calibración de la plantilla aprobó."
+      },
       "notPassedTitle": "La calibración no quedó activa",
       "expired": "La calibración venció antes de activarse.",
       "cancelled": "La calibración se canceló.",
