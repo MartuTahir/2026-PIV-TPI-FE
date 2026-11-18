@@ -35,7 +35,7 @@ export class OrganizationPeriodReportFormComponent {
 
   /**
    * The days each calendar offers: "Desde" up to "Hasta" and today, "Hasta" from "Desde" up to
-   * today, and no wider than the longest period the report accepts.
+   * today. A typed day outside them is still refused by the problem of the period.
    */
   protected readonly limits = computed(() => summaryPeriodLimits(this.period(), new Date()));
 

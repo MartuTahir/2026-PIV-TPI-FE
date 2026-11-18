@@ -5,7 +5,6 @@
       name="reportFrom"
       [label]="'admin.settings.periodReport.from' | t"
       [value]="period().from"
-      [min]="limits().fromMin || undefined"
       [max]="limits().fromMax"
       (valueChange)="fromChange.emit($event)"
     />
@@ -14,7 +13,7 @@
       name="reportTo"
       [label]="'admin.settings.periodReport.to' | t"
       [value]="period().to"
-      [min]="limits().toMin || undefined"
+      [min]="limits().toMin"
       [max]="limits().toMax"
       (valueChange)="toChange.emit($event)"
     />

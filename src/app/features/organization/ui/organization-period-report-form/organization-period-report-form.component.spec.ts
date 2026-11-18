@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { isoDay } from '../../data-access/organization-summary-report';
@@ -10,6 +10,9 @@ describe('OrganizationPeriodReportFormComponent', () => {
   let element: HTMLElement;
 
   beforeEach(() => {
+    // A fixed today, so the limits never depend on the day the suite runs
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 7, 12));
     TestBed.configureTestingModule({
       imports: [OrganizationPeriodReportFormComponent],
       providers: [provideSpanishI18n()],
@@ -29,12 +32,34 @@ describe('OrganizationPeriodReportFormComponent', () => {
     expect(inputs.map(input => input.value)).toEqual(['2026-10-09', '2026-11-07']);
   });
 
-  it('limits each calendar so "Desde" can never be after "Hasta"', () => {
-    const [from, to] = Array.from(element.querySelectorAll<HTMLInputElement>('input[type="date"]'));
+  afterEach(() => vi.useRealTimers());
 
-    expect(from.max).toBe('2026-11-07');
+  const dateInputs = (): HTMLInputElement[] =>
+    Array.from(element.querySelectorAll<HTMLInputElement>('input[type="date"]'));
+
+  it('limits each calendar so "Desde" can never be after "Hasta" nor a day be in the future', () => {
+    fixture.componentRef.setInput('period', { from: '2026-10-09', to: '2026-11-01' });
+    fixture.detectChanges();
+    const [from, to] = dateInputs();
+
+    expect(from.max).toBe('2026-11-01');
+    expect(from.min).toBe('');
     expect(to.min).toBe('2026-10-09');
-    expect(to.max).toBe(isoDay(new Date()));
+    expect(to.max).toBe(isoDay(new Date(2026, 10, 7)));
+  });
+
+  it('follows the period: a new "Desde" moves the first day "Hasta" offers', () => {
+    fixture.componentRef.setInput('period', { from: '2026-09-01', to: '2026-11-07' });
+    fixture.detectChanges();
+
+    expect(dateInputs()[1].min).toBe('2026-09-01');
+  });
+
+  it('leaves "Hasta" open below while "Desde" is empty', () => {
+    fixture.componentRef.setInput('period', { from: '', to: '2026-11-07' });
+    fixture.detectChanges();
+
+    expect(dateInputs()[1].hasAttribute('min')).toBe(false);
   });
 
   it('asks for the report when the button is pressed', () => {

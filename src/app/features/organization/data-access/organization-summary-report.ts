@@ -94,40 +94,33 @@ export function summaryPeriodProblem(period: SummaryPeriod, today: Date): Summar
   return days + 1 > ORGANIZATION_SUMMARY_MAX_DAYS ? 'tooLong' : null;
 }
 
-/** The days each date of the period can be picked between; empty when a side has no limit. */
+/** The days each calendar of the period offers, as YYYY-MM-DD; `undefined` leaves a side open. */
 export interface SummaryPeriodLimits {
-  fromMin: string;
   fromMax: string;
-  toMin: string;
+  toMin: string | undefined;
   toMax: string;
 }
 
 /**
- * The days the calendars of the period offer, so a period the report refuses cannot be picked:
- * "Desde" never after "Hasta" nor after today, "Hasta" never before "Desde" nor after today, and the
- * two never more than {@link ORGANIZATION_SUMMARY_MAX_DAYS} days apart, today included.
+ * The days the calendars of the period offer: "Desde" up to "Hasta" and today, "Hasta" from "Desde"
+ * up to today. The calendars only offer days: a typed date still reaches
+ * {@link summaryPeriodProblem}, which refuses it.
+ *
+ * The longest period ({@link ORGANIZATION_SUMMARY_MAX_DAYS} days) does not narrow the calendars:
+ * tying each one to the other by a year would keep the ADMIN from moving to a distant period in
+ * one step. A period too long is refused, with its message, by {@link summaryPeriodProblem}.
  *
  * @param period the period as it stands; a missing day leaves the other side open
  * @param today the current day
- * @returns the limits of each calendar, as YYYY-MM-DD
+ * @returns the limits of each calendar
  */
 export function summaryPeriodLimits(period: SummaryPeriod, today: Date): SummaryPeriodLimits {
   const last = isoDay(today);
-  const span = ORGANIZATION_SUMMARY_MAX_DAYS - 1;
-  const fromMax = period.to && period.to < last ? period.to : last;
-  const furthestTo = period.from ? shiftDays(period.from, span) : '';
   return {
-    fromMin: period.to ? shiftDays(period.to, -span) : '',
-    fromMax,
-    toMin: period.from,
-    toMax: furthestTo && furthestTo < last ? furthestTo : last,
+    fromMax: period.to && period.to < last ? period.to : last,
+    toMin: period.from || undefined,
+    toMax: last,
   };
-}
-
-/** A day plus some days (or minus, with a negative count), as YYYY-MM-DD. */
-function shiftDays(day: string, days: number): string {
-  const [year, month, date] = dateParts(day);
-  return isoDay(new Date(year, month, date + days));
 }
 
 /**
