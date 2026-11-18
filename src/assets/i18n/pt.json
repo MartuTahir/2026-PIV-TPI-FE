@@ -33582,6 +33582,10 @@
         "label": "Identificador",
         "hint": "Letras minúsculas, números e hifens. Não pode repetir o identificador de outro componente."
       },
+      "displayName": {
+        "label": "Nome visível (opcional)",
+        "hint": "Nome legível que o aluno verá, por exemplo “API de alunos”. Até 60 caracteres. Se deixar vazio, usa-se o identificador."
+      },
       "rootPath": {
         "label": "Pasta raiz",
         "hint": "Pasta relativa, sem “..”. Não pode coincidir com a de outro componente nem ficar dentro dela."
@@ -33596,6 +33600,8 @@
       "errors": {
         "required": "Preencha este campo.",
         "invalidName": "Use apenas letras minúsculas, números e hifens, por exemplo “java-backend”.",
+        "displayNameTooLong": "O nome visível pode ter no máximo 60 caracteres.",
+        "displayNameInvalid": "O nome visível não pode conter quebras de linha, tabulações nem outros caracteres de controle.",
         "invalidRoot": "Use uma pasta relativa com letras, números, pontos, hifens e barras, sem “..”.",
         "nameTaken": "Já existe um componente com este identificador. Escolha outro.",
         "rootTaken": "Outro componente já usa esta pasta ou uma dentro dela. Escolha outra.",
