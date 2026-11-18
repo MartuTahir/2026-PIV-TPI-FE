@@ -778,8 +778,6 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
     this.commit(setDraftMinXp(this.draft(), ROOT_GROUP, text));
   }
 
-  /** «XP mínimo»: its help shows only while the field has focus. Set by the row's focus events. */
-  readonly xpFocused = signal(false);
   /**
    * Set by `save()` when the minimum is not a whole number of zero or more; the field shows the
    * error. Cleared by the next change of the field, removing it, «Descartar» or an owner change.

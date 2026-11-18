@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { challengePublicationErrorKey } from './challenge-page-errors';
@@ -32,6 +34,24 @@ describe('PublicationFreezeRejectedError', () => {
     expect(challengePublicationErrorKey(error)).toBe('teacherCatalog.publication.freezeRejected');
     expect(challengePublicationErrorKey(new HttpErrorResponse({ status: 409 }))).toBe(
       'teacherCatalog.publication.invalidState',
+    );
+  });
+});
+
+describe('challengePublicationErrorKey for a refused freeze', () => {
+  it.each<[string, string]>([
+    ['BASELINE_NOT_READY', 'teacherCatalog.publication.baselineNotReady'],
+    ['COMPOSITION_NOT_PUBLISHABLE', 'teacherCatalog.publication.compositionNotPublishable'],
+    ['SOMETHING_ELSE', 'teacherCatalog.publication.freezeRejected'],
+  ])('maps the diagnostic %s', (code, key) => {
+    expect(
+      challengePublicationErrorKey(new PublicationFreezeRejectedError('REJECTED', [code])),
+    ).toBe(key);
+  });
+
+  it('keeps the generic text without diagnostics', () => {
+    expect(challengePublicationErrorKey(new PublicationFreezeRejectedError('REJECTED', []))).toBe(
+      'teacherCatalog.publication.freezeRejected',
     );
   });
 });

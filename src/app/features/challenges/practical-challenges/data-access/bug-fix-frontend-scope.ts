@@ -63,20 +63,34 @@ export function selectedComponents(files: DraftFiles): DraftComponent[] {
 }
 
 /**
- * Tells whether a valid evaluation leaves out the backend at the repository root, which is the project a plain Java
- * sample fills. Its suites would then belong to no selected component, and the backend refuses that save
+ * Tells whether a valid evaluation leaves out the backend component, which is the project a plain Java sample fills
+ * wherever its root is (the repository root of an old draft, `components/api` of a newer one). Its suites would then belong to no selected component, and the backend refuses that save
  * (`PRACTICAL_GRADING_SUITE_WITHOUT_COMPONENT`). A draft without a composition, or whose evaluation is missing, cannot
  * be read or selects nothing, excludes nothing: there the tests are read from the classic folder.
  *
  * @param files the files of the draft
- * @returns true when the evaluation selects components and the backend at the root is not one of them
+ * @returns true when the evaluation selects components and the backend is not one of them
  */
 export function evaluationExcludesBackend(files: DraftFiles): boolean {
   const selected = selectedComponents(files);
-  return (
-    selected.length > 0 &&
-    !selected.some(component => component.function === 'BACKEND' && component.root === '.')
-  );
+  return selected.length > 0 && !selected.some(component => component.function === 'BACKEND');
+}
+
+/**
+ * The folder a component lives in, as a path prefix: empty for the repository root (`.`, empty or missing, which old
+ * drafts use for the backend) and `folder/` otherwise, without leading `./` or duplicate slashes.
+ *
+ * @param component the component of the composition
+ * @returns the prefix to put before a path relative to the component
+ */
+export function componentRootPrefix(component: DraftComponent | undefined): string {
+  if (typeof component?.root !== 'string') return '';
+  const root = component.root
+    .trim()
+    .split(/[\\/]+/)
+    .filter(part => part !== '' && part !== '.')
+    .join('/');
+  return root === '' ? '' : `${root}/`;
 }
 
 /**

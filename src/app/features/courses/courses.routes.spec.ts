@@ -401,7 +401,7 @@ describe('COURSES_ROUTES', () => {
     expect((await groups.loadComponent()) as Type<unknown>).toBe(CohortGroupsPageComponent);
   });
 
-  it('lazy loads the attendance shell with its six screens', async () => {
+  it('lazy loads the attendance shell with its seven screens', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const attendance = children.find(child => child.path === 'attendance');
     if (!attendance?.loadComponent) {
@@ -414,6 +414,7 @@ describe('COURSES_ROUTES', () => {
       '',
       'manual',
       'qr/:classId',
+      'exit/:classId',
       'history',
       'settings',
       'ranking',

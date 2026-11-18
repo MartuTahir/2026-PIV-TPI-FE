@@ -316,6 +316,7 @@ export class SectionResourcesContainerComponent {
     if (
       node.available === false ||
       node.challengeUnavailable ||
+      node.challengePublished === false ||
       nodeProgress?.status === 'locked' ||
       (!!progress && !nodeProgress)
     ) {
@@ -343,8 +344,18 @@ export class SectionResourcesContainerComponent {
 
   /** Why a blocked node is blocked, from the student's progress; empty when the server does not say. */
   blockedDetail(node: Activity): string {
-    const reason =
-      this.progressNodesById().get(node.id)?.blockReason ?? this.entryRefusalOf()(node);
+    const progressNode = this.progressNodesById().get(node.id);
+    const reason = progressNode?.blockReason ?? this.entryRefusalOf()(node);
+    // A pure XP gate has no missing element to name: show the XP it still needs, as the world does.
+    if (reason === 'prerequisite_pending' || reason === 'unit_prerequisite_pending') {
+      const missing = progressNode?.missing ?? progressNode?.unitMissing;
+      const xp = missing?.missingXp ?? 0;
+      const elements = missing?.missingElements?.length ?? 0;
+      const groups = missing?.missingGroups?.length ?? 0;
+      if (xp > 0 && elements === 0 && groups === 0) {
+        return this.i18n.t('unitNodeList.missingXp', { xp });
+      }
+    }
     return reason ? this.blockReasonLabel(reason) : '';
   }
 
@@ -926,7 +937,12 @@ export class SectionResourcesContainerComponent {
         courseSectionId: content.courseSectionId,
         title: content.title,
         kind: roadmapKindOf(content),
-        icon: contentIconName(content),
+        // The icon of the kind as the resource assistant shows it: a file, a text page, a link.
+        icon: richContentFormat
+          ? 'book'
+          : content.type === 'FILE'
+            ? 'pdf'
+            : contentIconName(content),
         detail: htmlPage
           ? this.i18n.t('courses.htmlPage.kind')
           : contentDetails(this.i18n, content),

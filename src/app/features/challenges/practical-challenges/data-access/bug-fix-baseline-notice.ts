@@ -134,6 +134,36 @@ export function bugFixAuthoringReadProblem(failure: unknown, fallback: string): 
   }
 }
 
+/**
+ * Component a refusal names, for the messages that interpolate it. The backend puts it in the problem body as
+ * `component` (or `details.component`).
+ * @param failure rejection of a preview or save request
+ * @returns the component id, or undefined when the problem does not carry one
+ */
+export function bugFixRequestProblemComponent(failure: unknown): string | undefined {
+  const details = failure instanceof WriteHttpError ? failure : writeHttpFailure(failure)?.details;
+  const component = details?.component?.trim();
+  return component === '' ? undefined : component;
+}
+
+/**
+ * Text parameters of a mapped problem key, for the pages to pass to the translator.
+ * @param failure rejection of a preview or save request
+ * @returns `{ component }` when the key names the component, otherwise undefined
+ */
+export function bugFixRequestProblemParams(failure: unknown): { component: string } | undefined {
+  if (requestCode(failure) !== HIDDEN_TESTS_UNSELECTED) return undefined;
+  const component = bugFixRequestProblemComponent(failure);
+  return component ? { component } : undefined;
+}
+
+/** Private tests of a component that the evaluation does not select (named or not, depending on the body). */
+const HIDDEN_TESTS_UNSELECTED = 'HIDDEN_TESTS_OF_UNSELECTED_COMPONENT';
+
+function hiddenTestsUnselectedKey(failure: unknown): string {
+  return `${KEY}.${bugFixRequestProblemComponent(failure) ? 'hiddenTestsUnselected' : 'hiddenTestsUnselectedUnnamed'}`;
+}
+
 /** Maps authoritative save refusals to localized recovery instructions. */
 export function bugFixSaveRequestProblem(failure: unknown): string | undefined {
   const code = requestCode(failure);
@@ -166,6 +196,8 @@ export function bugFixSaveRequestProblem(failure: unknown): string | undefined {
       return `${KEY}.saveGate.suiteInSupportComponent`;
     case 'GRADING_SUITE_MAP_UNWRITABLE':
       return `${KEY}.saveGate.suiteMapUnwritable`;
+    case HIDDEN_TESTS_UNSELECTED:
+      return hiddenTestsUnselectedKey(failure);
     default:
       return bugFixAuthoringRequestProblem(failure, 'practicalAuthoringV2.saveError');
   }
@@ -176,6 +208,16 @@ export function bugFixPreviewRequestProblem(failure: unknown): string {
   const code = requestCode(failure);
   if (code === 'TEST_SOURCE_MISPLACED' || code === 'MISPLACED_TEST_SOURCE') {
     return `${KEY}.previewMisplaced`;
+  }
+  switch (code) {
+    case 'GRADING_SUITE_SPANS_COMPONENTS':
+      return `${KEY}.previewSuiteSpansComponents`;
+    case 'GRADING_SUITE_WITHOUT_COMPONENT':
+      return `${KEY}.previewSuiteWithoutComponent`;
+    case 'GRADING_SUITE_IN_SUPPORT_COMPONENT':
+      return `${KEY}.previewSuiteInSupportComponent`;
+    case HIDDEN_TESTS_UNSELECTED:
+      return hiddenTestsUnselectedKey(failure);
   }
   return bugFixAuthoringRequestProblem(
     failure,

@@ -123,6 +123,27 @@
             </generic-card>
           }
 
+          @if (permissions.can('viewOwnAttempts')) {
+            <generic-card>
+              <section class="panel" aria-labelledby="profile-desktop-setup-title">
+                <h2 id="profile-desktop-setup-title">{{ 'desktopSetup.profile.title' | t }}</h2>
+                <p class="lead">{{ 'desktopSetup.profile.lead' | t }}</p>
+                <div class="row end">
+                  <generic-button
+                    [block]="true"
+                    variant="primary"
+                    size="md"
+                    (click)="navigate('/desktop-setup')"
+                    data-testid="profile-desktop-setup"
+                  >
+                    <generic-icon name="download" [size]="16" />
+                    {{ 'desktopSetup.profile.action' | t }}
+                  </generic-button>
+                </div>
+              </section>
+            </generic-card>
+          }
+
           <!-- Extended profile (editable); left out when it failed to load. -->
           @if (profileDetails(); as extended) {
             <app-profile-details-card

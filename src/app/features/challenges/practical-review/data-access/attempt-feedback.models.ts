@@ -84,7 +84,17 @@ export interface DimensionEvidence {
   suites?: SuiteOutcome[] | null;
   /** Components of the challenge, with their own status and points; absent on single-component runs. */
   components?: ComponentOutcome[] | null;
+  /** Average cyclomatic complexity per function; only the static complexity dimension sends it. */
+  cyclomaticComplexity?: number | null;
+  /** Deepest nesting level of the analyzed functions; only the static complexity dimension sends it. */
+  maxNestingDepth?: number | null;
+  /** How many findings a static dimension produced. `0` is a value (clean code), not an absence. */
+  issueCount?: number | null;
 }
+
+/** Closed codes that explain a dimension without a usable score. Older backends do not send them. */
+export type DimensionReason =
+  'WEIGHT_ZERO' | 'PARSE_FAILURE' | 'STATIC_ANALYSIS_UNAVAILABLE' | 'NO_STATIC_ANALYZER';
 
 export interface DimensionResult {
   dimension: string;
@@ -97,6 +107,10 @@ export interface DimensionResult {
   weight: number | string | null;
   contribution: number | string | null;
   evidence?: DimensionEvidence | null;
+  /** Why the dimension has no usable score; any code this client does not know is ignored. */
+  reason?: string | null;
+  /** What the dimension measures under the applied rubric, localized by the back. */
+  description?: string | null;
 }
 
 /**
@@ -395,7 +409,13 @@ export interface MotorExperienceBreakdown {
 
 export const STREAK_BOOST_TYPES = ['DAILY_STREAK_BOOST', 'CHALLENGE_STREAK_BOOST'] as const;
 export const STREAK_BONUS_TYPES = ['DAILY_GOAL', 'DAILY_STREAK', 'CHALLENGE_STREAK'] as const;
-export const ADJUSTMENT_TYPES = ['AI_ADJUSTMENT', 'CAP'] as const;
+export const ADJUSTMENT_TYPES = [
+  'AI_ADJUSTMENT',
+  'CAP',
+  'RETRY_PENALTY',
+  'LIFE_LOSS_PENALTY',
+  'RECOVERY_PENALTY',
+] as const;
 export interface StreakBoostModifier {
   type: (typeof STREAK_BOOST_TYPES)[number];
   bonusXp: number;
@@ -412,6 +432,13 @@ export interface StreakBonusModifier {
 export type ExperienceModifier =
   | { type: 'AI_ADJUSTMENT'; aiUsageScore: number; bonusXp: number }
   | { type: 'CAP'; bonusXp: number }
+  | {
+      type: 'RETRY_PENALTY' | 'LIFE_LOSS_PENALTY' | 'RECOVERY_PENALTY';
+      bonusXp: number;
+      occurrences?: number;
+      penaltyPercent?: number;
+      capped?: boolean;
+    }
   | { type: 'ITEM_XP_BOOST'; effect: string; multiplier: number; bonusXp: number }
   | {
       type: 'ITEM_COINS_BOOST';
@@ -431,7 +458,10 @@ export function isStreakBonus(value: ExperienceModifier): value is StreakBonusMo
 }
 export function isAdjustmentModifier(
   value: ExperienceModifier,
-): value is Extract<ExperienceModifier, { type: 'AI_ADJUSTMENT' | 'CAP' }> {
+): value is Extract<
+  ExperienceModifier,
+  { type: 'AI_ADJUSTMENT' | 'CAP' | 'RETRY_PENALTY' | 'LIFE_LOSS_PENALTY' | 'RECOVERY_PENALTY' }
+> {
   return (ADJUSTMENT_TYPES as readonly string[]).includes(value.type);
 }
 

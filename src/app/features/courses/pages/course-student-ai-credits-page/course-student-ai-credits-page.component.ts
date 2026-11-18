@@ -33,6 +33,11 @@ import type {
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import type { CreditHistoryView } from '../../../../shared/ai-credits/data-access/ai-credit.models';
 import { CreditAvailabilityComponent } from '../../../../shared/ai-credits/ui/credit-availability/credit-availability.component';
+import { CreditEconomyV2Service } from '../../../../shared/ai-credits/data-access/credit-economy-v2.service';
+import {
+  StudentCreditEconomyComponent,
+  canRefreshCreditEconomy,
+} from '../../../../shared/ai-credits/ui/student-credit-economy/student-credit-economy.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   canRetryCourseCredits,
@@ -68,6 +73,7 @@ import { CourseCreditHistoryComponent } from '../../ui/course-credit-history/cou
     CourseCreditFinancialComponent,
     CourseCreditHistoryComponent,
     CreditAvailabilityComponent,
+    StudentCreditEconomyComponent,
   ],
   providers: [CourseAiCreditCursorStore],
   templateUrl: './course-student-ai-credits-page.component.html',
@@ -127,6 +133,14 @@ export class CourseStudentAiCreditsPageComponent {
     return q && studentId ? { ...q, studentId } : undefined;
   });
   readonly detail = this.service.studentResource(this.studentQuery);
+  /**
+   * Credit economy V2 of the student: breakdown by origin and economic states. It only shows in
+   * MANAGED and never replaces the V1 figures above; it has no commercial action.
+   */
+  readonly position = inject(CreditEconomyV2Service).studentPositionResource(() => {
+    const query = this.studentQuery();
+    return query ? { cohortId: query.cohortId, studentId: query.studentId } : undefined;
+  });
   readonly name = computed(
     () =>
       this.names()[this.context.studentId() ?? ''] ??
@@ -185,7 +199,10 @@ export class CourseStudentAiCreditsPageComponent {
     });
     // Angular 22 idles an undefined request without aborting its previous load.
     effect(() => {
-      if (!this.studentQuery()) this.detail.set(undefined);
+      if (!this.studentQuery()) {
+        this.detail.set(undefined);
+        this.position.set(undefined);
+      }
       if (!this.context.query()) this.roster.set(undefined);
     });
     effect(() => this.cursor.setHistoryQuery(this.historyQuery()));
@@ -198,6 +215,17 @@ export class CourseStudentAiCreditsPageComponent {
       canRetryCourseCredits(this.detail.error())
     )
       this.detail.reload();
+    this.refreshPosition();
+  }
+
+  /** The V2 position follows the same refresh; a denial or a disabled economy stops asking. */
+  refreshPosition(): void {
+    if (
+      this.studentQuery() &&
+      !this.position.isLoading() &&
+      canRefreshCreditEconomy(this.position.error())
+    )
+      this.position.reload();
   }
 }
 

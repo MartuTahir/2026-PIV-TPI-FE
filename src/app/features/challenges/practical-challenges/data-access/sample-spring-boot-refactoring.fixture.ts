@@ -4,6 +4,7 @@ import {
 } from './sample-refactoring.fixture';
 import { WorkspaceFileDto } from './practical-challenges.models';
 import {
+  keepDraftGradingHeader,
   replaceOwnedFiles,
   springBootHiddenTests,
   springBootSampleOwnership,
@@ -71,10 +72,14 @@ export function replaceSpringBootRefactoringExercise(
   readme: string,
 ): readonly WorkspaceFileDto[] {
   const owned = springBootSampleOwnership(root);
-  return replaceOwnedFiles(draft, buildSpringBootRefactoringSample(root, readme), {
-    exact: [...owned.exact, REFACTORING_SAMPLE_POLICY_PATH],
-    prefixes: owned.prefixes,
-  });
+  return replaceOwnedFiles(
+    draft,
+    keepDraftGradingHeader(draft, buildSpringBootRefactoringSample(root, readme)),
+    {
+      exact: [...owned.exact, REFACTORING_SAMPLE_POLICY_PATH],
+      prefixes: owned.prefixes,
+    },
+  );
 }
 
 function springGrading(): string {
@@ -82,8 +87,8 @@ function springGrading(): string {
     'schemaVersion: 1',
     'profile: java21-spring',
     'limits:',
-    '  timeoutSec: 120',
-    '  memoryMb: 1024',
+    '  timeoutSec: 60',
+    '  memoryMb: 512',
     'suites:',
     '  - id: prices',
     '    name: "Price table"',
