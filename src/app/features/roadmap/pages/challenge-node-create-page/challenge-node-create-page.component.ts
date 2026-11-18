@@ -69,7 +69,10 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { SearchableSelectComponent } from '../../../../shared/ui/searchable-select/searchable-select.component';
-import { createChallengeDraftForm } from '../../../challenges/data-access/challenge-draft-form';
+import {
+  CREATE_SETTINGS,
+  createChallengeDraftForm,
+} from '../../../challenges/data-access/challenge-draft-form';
 import {
   challengeGitAuthoringErrorKey,
   challengeMutationErrorKey,
@@ -301,6 +304,17 @@ interface PageDraft {
    * leaving for the practical editor is still valid on return.
    */
   readonly openedAt?: string;
+}
+
+/** New-challenge draft values preserved while the teacher inspects an existing challenge. */
+interface NewDraftSnapshot {
+  readonly title: string;
+  readonly description: string;
+  readonly type: ChallengeType;
+  readonly difficulty: ChallengeDifficulty;
+  readonly retries: string;
+  readonly approvalThreshold: string;
+  readonly settings: ChallengeSettings;
 }
 
 /** Query value the editor hands back with, so the page reopens «Contenido» from its draft. */
@@ -932,6 +946,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     );
   });
   private editSnapshot = '';
+  private newDraftSnapshot: NewDraftSnapshot | null = null;
   private challengeSnapshot(): string {
     return JSON.stringify({
       title: this.form.title(),
@@ -2968,8 +2983,47 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /** Switches to an existing challenge chosen from the drawer and applies its type. */
   useExisting(id: string): void {
+    if (this.identityLocked()) return;
+    if (this.source() === 'new') {
+      const settings = this.form.settings();
+      this.newDraftSnapshot = {
+        title: this.form.title(),
+        description: this.form.description(),
+        type: this.form.type(),
+        difficulty: this.form.difficulty(),
+        retries: this.form.retries(),
+        approvalThreshold: this.form.approvalThreshold(),
+        settings: { ...settings, allowedItemEffects: [...settings.allowedItemEffects] },
+      };
+    }
     this.setSource('existing');
     this.chooseExisting(id);
+    if (!this.nodeId() && this.loadedChallengeId() !== id) {
+      const challenge = this.poolItems().find(item => item.challengeId === id);
+      this.form.title.set(challenge?.title ?? '');
+      this.form.description.set('');
+    }
+  }
+
+  /**
+   * Returns to creating a new challenge, restoring the saved draft snapshot or resetting to the
+   * page's empty defaults when no snapshot was recorded.
+   */
+  createNew(): void {
+    if (this.identityLocked() || !this.permissions.can('authorChallenges')) return;
+    this.setSource('new');
+    const draft = this.newDraftSnapshot;
+    this.form.title.set(draft?.title ?? '');
+    this.form.description.set(draft?.description ?? '');
+    this.form.type.set(draft?.type ?? ('' as ChallengeType));
+    this.form.difficulty.set(draft?.difficulty ?? 'MEDIUM');
+    this.form.retries.set(draft?.retries ?? '0');
+    this.form.approvalThreshold.set(draft?.approvalThreshold ?? '60');
+    this.form.loadSettings(draft?.settings ?? CREATE_SETTINGS);
+    this.newDraftSnapshot = null;
+    this.existingId.set('');
+    this.loadedChallengeId.set('');
+    this.triedStep.set(null);
   }
 
   /** Chooses the existing challenge; once the node is saved with one, it stays. */

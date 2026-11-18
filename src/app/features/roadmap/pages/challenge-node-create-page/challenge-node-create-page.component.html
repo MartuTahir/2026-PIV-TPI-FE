@@ -284,56 +284,50 @@
                       <p>{{ 'challengeNodeCreate.lockedHint' | t }}</p>
                     </generic-callout>
                   }
+                } @else if (existingId()) {
+                  <app-challenge-basics-card
+                    readOnly
+                    [headingLevel]="3"
+                    [(title)]="form.title"
+                    [type]="basicsType()"
+                    [(description)]="form.description"
+                    [iconKey]="iconKey()"
+                    [iconLabel]="iconLabel()"
+                    [isDefaultIcon]="isDefaultIcon()"
+                    [loading]="editChallengeLoading()"
+                    [disabled]="saving() || identityLocked()"
+                    [canCreateNew]="permissions.can('authorChallenges')"
+                    (changeExisting)="existingDrawerOpen.set(true)"
+                    (createNew)="createNew()"
+                    (changeIcon)="iconDrawerOpen.set(true)"
+                  />
+                  @if (editChallengeFailed()) {
+                    <generic-callout tone="danger">
+                      {{ 'challengeNodeCreate.errors.contentFailed' | t }}
+                    </generic-callout>
+                  }
                 } @else {
                   <generic-section-card
-                    [title]="'challengeNodeCreate.basics.chosenTitle' | t"
+                    [title]="'challengeNodeCreate.existing.title' | t"
                     [headingLevel]="3"
                   >
-                    <div headerEnd class="cn-chosen-actions">
-                      <generic-button
-                        #existingChangeButton
-                        variant="secondary"
-                        size="sm"
-                        [disabled]="saving() || identityLocked()"
-                        (click)="existingDrawerOpen.set(true)"
-                      >
-                        {{ 'challengeNodeCreate.basics.change' | t }}
-                      </generic-button>
-                      @if (permissions.can('authorChallenges')) {
-                        <generic-button
-                          variant="quiet"
-                          size="sm"
-                          [disabled]="saving() || identityLocked()"
-                          (click)="setSource('new')"
-                        >
-                          {{ 'challengeNodeCreate.basics.createNew' | t }}
-                        </generic-button>
-                      }
-                    </div>
+                    <generic-button
+                      #existingChangeButton
+                      headerEnd
+                      variant="secondary"
+                      size="sm"
+                      [disabled]="saving() || identityLocked()"
+                      (click)="existingDrawerOpen.set(true)"
+                    >
+                      {{ 'challengeNodeCreate.basics.useExisting' | t }}
+                    </generic-button>
 
                     <div class="cn-chosen-body">
-                      @if (existing(); as chosen) {
-                        <div class="cn-existing">
-                          <p class="cn-existing-name">{{ chosen.title }}</p>
-                          <div class="cn-badges">
-                            <generic-badge tone="primary" appearance="soft" size="sm">
-                              {{ reviewTypeLabel() }}
-                            </generic-badge>
-                            <generic-badge tone="gold" appearance="soft" size="sm">
-                              {{ reviewDifficultyLabel() }}
-                            </generic-badge>
-                          </div>
-                          <p class="cn-existing-note">
-                            {{ 'challengeNodeCreate.basics.chosenRules' | t }}
-                          </p>
-                        </div>
-                      } @else {
-                        <div class="cn-existing is-empty">
-                          <p class="cn-existing-note">
-                            {{ 'challengeNodeCreate.existing.pickHint' | t }}
-                          </p>
-                        </div>
-                      }
+                      <div class="cn-existing is-empty">
+                        <p class="cn-existing-note">
+                          {{ 'challengeNodeCreate.existing.pickHint' | t }}
+                        </p>
+                      </div>
                       @if (existingError()) {
                         <p class="cn-chosen-error" role="alert">{{ existingError() }}</p>
                       }
