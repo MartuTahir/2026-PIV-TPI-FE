@@ -1489,7 +1489,7 @@ describe('RankingPageComponent', () => {
     expect(el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule))').length).toBe(20);
   });
 
-  it('shows one spinner, announced once, while the ranking loads', () => {
+  it('shows one spinner, announced once, while the ranking loads', async () => {
     signedInRole = 'STUDENT';
     const ranking = new Subject<StaffRankingView>();
     TestBed.configureTestingModule({
@@ -1509,8 +1509,11 @@ describe('RankingPageComponent', () => {
     const fixture = TestBed.createComponent(RankingPageComponent);
     const el = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
-
-    expect(el.querySelectorAll('app-avatar-run-loader')).toHaveLength(1);
+    // The loader is a deferred block: its code arrives after the first pass.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelectorAll('app-avatar-run-loader')).toHaveLength(1);
+    });
     expect(el.querySelector('table')).toBeNull();
     expect(el.querySelector('app-avatar-run-loader p[role="status"]')?.textContent?.trim()).toBe(
       'Cargando el ranking...',

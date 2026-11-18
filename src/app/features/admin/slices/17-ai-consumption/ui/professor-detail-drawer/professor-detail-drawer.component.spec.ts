@@ -155,9 +155,22 @@ describe('ProfessorDetailDrawerComponent', () => {
     expect(text()).not.toContain('de su costo');
   });
 
-  it('render_anyDetail_saysTheMonthlyHistoryIsNotPublishedYet', async () => {
+  it('render_anyDetail_hidesTheMonthlyHistoryTheServiceDoesNotPublish', async () => {
     // GIVEN
     await setUp();
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect(text()).toContain('Por curso');
+    expect(text()).not.toContain('Historial mensual');
+    expect(text()).not.toContain('Todavía no hay historial por mes');
+  });
+
+  it('render_monthlyHistoryTurnedOn_saysTheMonthlyHistoryIsNotPublishedYet', async () => {
+    // GIVEN
+    await setUp({ showMonthlyHistory: true });
 
     // WHEN
     fixture.detectChanges();

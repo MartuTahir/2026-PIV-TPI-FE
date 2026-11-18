@@ -143,16 +143,36 @@ describe('CohortProfessorNavComponent', () => {
 
     expect(hrefs).toEqual([
       '/courses/test-cohort-123/general',
+      '/courses/test-cohort-123/notebook',
       '/courses/test-cohort-123/progress',
       '/courses/test-cohort-123/ranking',
       '/courses/test-cohort-123/market',
       '/courses/test-cohort-123/community',
       '/courses/test-cohort-123/my-ai-credits',
     ]);
+    expect(compiled.textContent).toContain('Mi cuaderno');
     expect(compiled.textContent).toContain('Mi progreso');
     expect(compiled.textContent).toContain('Comunidad');
     expect(compiled.textContent).toContain('Mis créditos de IA');
     expect(hrefs.some(href => href?.endsWith('/ai-consumption'))).toBe(false);
+  });
+
+  it('offers the student the notebook between General and Mi progreso, only with AI enabled', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+    const labels = () =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-link .nav-label'),
+      ).map(label => label.textContent?.trim());
+    expect(labels().slice(0, 3)).toEqual(['General', 'Mi cuaderno', 'Mi progreso']);
+
+    fixture.componentRef.setInput('aiEnabled', false);
+    fixture.detectChanges();
+    expect(labels()).not.toContain('Mi cuaderno');
+  });
+
+  it('never offers the notebook to the professor', () => {
+    expect((fixture.nativeElement as HTMLElement).querySelector('a[href$="/notebook"]')).toBeNull();
   });
 
   it('offers the student their AI credits only in a course with AI enabled', () => {

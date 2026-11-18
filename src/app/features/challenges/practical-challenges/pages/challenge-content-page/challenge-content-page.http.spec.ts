@@ -16,6 +16,7 @@ import { TeachingOptionsService } from '../../../data-access/teaching-options.se
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { provideFakeTechnologySelection } from '../../data-access/technology-selection-testing';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 
 describe('SQL setup HTTP lifecycle', () => {
@@ -81,6 +82,8 @@ describe('SQL setup HTTP lifecycle', () => {
         ],
       },
     });
+    // These specs cover the HTTP flow; the real editor would boot Monaco, which jsdom cannot host.
+    TestBed.overrideComponent(MonacoEditorComponent, { set: { template: '', imports: [] } });
     await TestBed.compileComponents();
     http = TestBed.inject(HttpTestingController);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

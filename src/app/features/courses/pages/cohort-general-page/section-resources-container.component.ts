@@ -936,7 +936,12 @@ export class SectionResourcesContainerComponent {
         courseSectionId: content.courseSectionId,
         title: content.title,
         kind: roadmapKindOf(content),
-        icon: contentIconName(content),
+        // The icon of the kind as the resource assistant shows it: a file, a text page, a link.
+        icon: richContentFormat
+          ? 'book'
+          : content.type === 'FILE'
+            ? 'pdf'
+            : contentIconName(content),
         detail: htmlPage
           ? this.i18n.t('courses.htmlPage.kind')
           : contentDetails(this.i18n, content),

@@ -111,6 +111,12 @@
   cursor: pointer;
 }
 
+.user-identity {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
 .user-link:hover,
 .user-link:focus-visible {
   text-decoration: underline;

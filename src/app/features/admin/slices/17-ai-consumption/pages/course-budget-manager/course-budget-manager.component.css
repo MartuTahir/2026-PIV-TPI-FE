@@ -1,0 +1,43 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.block {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.meta {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-4);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+}
+
+/* One column on phones and at 200 % zoom, as the standard breakpoint asks. */
+@media (width <= 40rem) {
+  .stats {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A value and its help button side by side; the row never shrinks under the button. */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}

@@ -173,6 +173,16 @@
   <generic-button class="back-button" variant="quiet" size="sm" (click)="back.emit()">
     {{ 'myQuiz.composer.closeBankBack' | t }}
   </generic-button>
+  @if (checkedCount() > 0) {
+    <generic-button
+      class="clear-checked-button"
+      variant="quiet"
+      size="sm"
+      (click)="clearChecked.emit()"
+    >
+      {{ 'myQuiz.composer.clearChecked' | t }}
+    </generic-button>
+  }
   <generic-button
     class="add-checked-button"
     variant="primary"

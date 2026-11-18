@@ -151,7 +151,7 @@
         </generic-empty-state>
       } @else {
         <ol class="queue">
-          @for (item of filteredItems(); track item.correctionId) {
+          @for (item of pagedItems(); track item.correctionId) {
             <li>
               <app-correction-card
                 [item]="item"
@@ -188,6 +188,22 @@
             </li>
           }
         </ol>
+        <generic-pagination
+          [page]="currentPage()"
+          (pageChange)="setPage($event)"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
+          (pageSizeChange)="setPageSize($event)"
+          [total]="filteredItems().length"
+          [noun]="'rectifyAnswers.pagination.noun' | t"
+          [navLabel]="'rectifyAnswers.pagination.nav' | t"
+          [showingLabel]="'common.pagination.showing' | t"
+          [ofLabel]="'common.pagination.of' | t"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
+          [previousLabel]="'common.pagination.previous' | t"
+          [nextLabel]="'common.pagination.next' | t"
+          [pageLabel]="'common.pagination.page' | t"
+        />
       }
     }
     @if (selected(); as item) {

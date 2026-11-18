@@ -219,9 +219,14 @@ export class StudentHomeComponent {
    * approval, that it does. Such a course has no level, lives or XP to show yet.
    */
   protected datesOf(course: StudentCourse): string {
-    return this.statsService.pendingCourseIds()?.has(course.id)
+    return this.isPending(course)
       ? this.i18n.t(`${KEY}.courses.pendingEnrollment`, { period: course.period })
       : course.period;
+  }
+
+  /** The enrollment still waits for approval: the student is not a member of the course yet. */
+  protected isPending(course: StudentCourse): boolean {
+    return this.statsService.pendingCourseIds()?.has(course.id) === true;
   }
 
   protected progressOf(course: StudentCourse): number {

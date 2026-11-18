@@ -98,9 +98,18 @@ export class TechnologySelectionStore {
     const ticked = this.picked();
     const javaTicked = options.some(option => option.language === 'JAVA' && ticked.has(option.id));
     const hasH2 = options.some(option => option.kind === 'persistence');
-    const takesType = (option: TechnologyOption): boolean =>
-      disabledReasonOf(option, type) === null;
     const pairs = options.flatMap(option => option.combinations);
+    // A standalone language that publishes no pair at all, in a catalog that publishes pairs for others,
+    // has no combination the backend can create for any type, so it is not offered as a dead end.
+    const catalogPublishesPairs = pairs.length > 0;
+    const takesType = (option: TechnologyOption): boolean =>
+      disabledReasonOf(option, type) === null &&
+      !(
+        catalogPublishesPairs &&
+        option.combinations.length === 0 &&
+        isStandaloneLanguage(option) &&
+        (option.kind === 'dual' || option.kind === 'backend')
+      );
     // A framework has no pairs of its own: the languages say with which modalities they can host it. An old
     // catalogue that publishes no pair for that frontend at all cannot say, so it is not hidden.
     const hostedFor = (option: TechnologyOption): boolean => {
@@ -135,9 +144,10 @@ export class TechnologySelectionStore {
    * another pick (a draft saved while TypeScript alone still offered the control) is not an answer
    * to the current one, so it reads as none and is never sent.
    */
-  readonly chosenFunction = computed<ExecutionFunction | null>(() =>
-    this.asksExecutionFunction() ? this.answer() : null,
-  );
+  readonly chosenFunction = computed<ExecutionFunction | null>(() => {
+    const answer = this.asksExecutionFunction() ? this.answer() : null;
+    return answer && this.functionBlocks().includes(answer) ? null : answer;
+  });
 
   private readonly stacksStarted = signal(false);
   private readonly stackChoice = signal<string | null>(null);
@@ -239,11 +249,15 @@ export class TechnologySelectionStore {
     const offered = new Set(this.offeredOptions().map(option => option.id));
     const blocks = this.stackBlocks();
     const chosen = this.chosenStackId();
-    return this.stackOptions().filter(
-      stack =>
-        stack.id === chosen ||
-        (offered.has(stack.technologyId) && blocks[stack.id] !== 'TECHNOLOGY_REQUIRED'),
-    );
+    const ticked = this.selection();
+    const type = this.challengeType();
+    return this.stackOptions().filter(stack => {
+      if (stackUnsupportedForType(stack, type)) return false;
+      if (stack.id === chosen) return true;
+      // Once something is ticked, a stack of another technology is not drawn, whatever blocks it.
+      if (ticked.length > 0 && !ticked.includes(stack.technologyId)) return false;
+      return offered.has(stack.technologyId) && blocks[stack.id] !== 'TECHNOLOGY_REQUIRED';
+    });
   });
 
   /**
@@ -367,7 +381,7 @@ export class TechnologySelectionStore {
     () => {
       const technologies = this.requested();
       if (technologies.length === 0) return undefined;
-      const answer = this.asksExecutionFunction() ? this.answer() : null;
+      const answer = this.chosenFunction();
       const challengeType = this.challengeType();
       return {
         technologies,
