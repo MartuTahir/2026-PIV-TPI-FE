@@ -4,6 +4,7 @@ import {
   defaultSummaryPeriod,
   isoDay,
   summaryCourseOf,
+  summaryPeriodLimits,
   summaryPeriodProblem,
 } from './organization-summary-report';
 
@@ -49,6 +50,52 @@ describe('organization summary report', () => {
       expect(summaryPeriodProblem({ from: isoDay(tooLong), to: '2026-11-07' }, today)).toBe(
         'tooLong',
       );
+    });
+  });
+
+  describe('summaryPeriodLimits', () => {
+    it('keeps "Desde" up to "Hasta" and "Hasta" from "Desde", both up to today', () => {
+      expect(summaryPeriodLimits({ from: '2026-10-09', to: '2026-11-01' }, today)).toEqual({
+        fromMax: '2026-11-01',
+        toMin: '2026-10-09',
+        toMax: '2026-11-07',
+      });
+    });
+
+    it('lets "Desde" go to a distant past in one step: the longest period does not tie it', () => {
+      // GIVEN the default period, and the ADMIN wants a report of 2025
+      const limits = summaryPeriodLimits({ from: '2026-10-09', to: '2026-11-07' }, today);
+
+      // THEN: nothing keeps "Desde" from January 2025; the period it makes is refused as too long,
+      // with its message, until "Hasta" follows
+      expect(Object.keys(limits)).not.toContain('fromMin');
+      expect(summaryPeriodProblem({ from: '2025-01-01', to: '2026-11-07' }, today)).toBe('tooLong');
+    });
+
+    it('lets "Hasta" go up to today whatever "Desde" is', () => {
+      expect(summaryPeriodLimits({ from: '2025-01-01', to: '2025-02-01' }, today).toMax).toBe(
+        '2026-11-07',
+      );
+    });
+
+    it('never offers a future day to "Desde", even when "Hasta" was typed in the future', () => {
+      expect(summaryPeriodLimits({ from: '2026-10-09', to: '2026-12-01' }, today).fromMax).toBe(
+        '2026-11-07',
+      );
+    });
+
+    it('leaves "Hasta" open below while "Desde" is missing', () => {
+      expect(summaryPeriodLimits({ from: '', to: '' }, today)).toEqual({
+        fromMax: '2026-11-07',
+        toMin: undefined,
+        toMax: '2026-11-07',
+      });
+    });
+
+    it('offers a period of one day', () => {
+      const limits = summaryPeriodLimits({ from: '2026-11-07', to: '2026-11-07' }, today);
+      expect(limits.fromMax).toBe('2026-11-07');
+      expect(limits.toMin).toBe('2026-11-07');
     });
   });
 
