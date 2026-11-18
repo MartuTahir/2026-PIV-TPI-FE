@@ -191,7 +191,8 @@ describe('ChallengeBasicsCardComponent', () => {
     expect(host.querySelector('app-challenge-rich-text-field #tm')).toBeNull();
     const descLabel = host.querySelector('app-challenge-rich-text-field #tdLbl');
     expect(descLabel?.textContent).toContain('Consigna');
-    expect(descLabel?.textContent).toContain('opcional');
+    // Step 1 shows no «opcional» marker: only the required fields carry one (the asterisk).
+    expect(descLabel?.textContent).not.toContain('opcional');
     expect(host.querySelectorAll('app-challenge-rich-text-field .rt-bar button').length).toBe(6);
     expect(host.querySelector('app-challenge-rich-text-field .rt-count')?.textContent).toContain(
       '0/20000',
