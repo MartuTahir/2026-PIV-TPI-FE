@@ -64,6 +64,14 @@ const DIAGNOSTIC_KEY: Readonly<Record<string, string>> = {
 const ERROR_PREFIX = 'practicalAuthoringV2.componentAdd.errors.';
 const KEY_PREFIX = 'practicalAuthoringV2.componentAdd.';
 
+/** Label of each field a local error can be about, in the order the dialog reads them. */
+const FIELD_LABEL_KEYS: readonly (readonly [ComponentAddField, string])[] = [
+  ['function', `${KEY_PREFIX}function.label`],
+  ['technology', `${KEY_PREFIX}technology.label`],
+  ['name', `${KEY_PREFIX}name.label`],
+  ['rootPath', `${KEY_PREFIX}rootPath.label`],
+];
+
 interface NameSource {
   readonly open: boolean;
   readonly id: string | null;
@@ -267,6 +275,9 @@ interface Touched {
         }
       </div>
       <div footer class="footer">
+        <p class="add-blocked" role="status" data-testid="component-add-blocked">
+          {{ addBlockedText() }}
+        </p>
         <generic-button variant="ghost" [disabled]="busy()" (click)="closed.emit()">
           {{ 'common.actions.cancel' | t }}
         </generic-button>
@@ -596,6 +607,24 @@ export class ComponentAddDialogComponent {
       this.selectedFunction() !== null &&
       Object.keys(this.localErrors()).length === 0,
   );
+
+  /**
+   * Why «Agregar» is disabled, in words: the first field that still needs a value, read in the
+   * dialog's order. A disabled button is never the only signal, even for a field nobody touched.
+   * Empty while it can add, while busy, and while the capability callout already says why.
+   */
+  protected readonly addBlockedText = computed(() => {
+    this.i18n.lang();
+    if (this.busy() || this.unavailable() || this.canAdd()) return '';
+    const errors = this.localErrors();
+    const first = FIELD_LABEL_KEYS.find(([field]) => errors[field]);
+    if (!first) return '';
+    const [field, labelKey] = first;
+    return this.i18n.t(`${KEY_PREFIX}addBlocked`, {
+      field: this.i18n.t(labelKey),
+      error: this.i18n.t(`${ERROR_PREFIX}${errors[field]}`),
+    });
+  });
 
   /** A rejection that is about no field in particular is said in one callout. */
   protected readonly generalDiagnostic = computed(() => {

@@ -3782,6 +3782,23 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     fixture.detectChanges();
 
     expect(offeredIds(stackSelectors()[0])).toEqual([SPRING.id, down.id]);
+    const notice = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="cn-chosen-stack-unavailable"]',
+    );
+    expect(notice?.getAttribute('role')).toBe('status');
+    expect(notice?.textContent?.trim()).toBe(
+      '«Spring Boot · sin base de datos» ya no está disponible: La plataforma todavía no habilitó este stack. Elegí otro stack o quitalo.',
+    );
+  });
+
+  it('says nothing about availability while the chosen stack is still offered', () => {
+    reachPracticalContent();
+    selection().stackOptions.set([SPRING]);
+    selection().chosenStackId.set(SPRING.id);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[data-testid="cn-chosen-stack-unavailable"]')).toBeNull();
   });
 
   it('keeps the old card selector out of the page', () => {

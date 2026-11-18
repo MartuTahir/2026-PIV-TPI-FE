@@ -893,14 +893,27 @@
                         </div>
                         @if (row.picked && offersStacks()) {
                           @if (stackChoices()[row.value]; as stacks) {
-                            <app-web-stack-chips
-                              class="cn-tech-stacks"
-                              [stacks]="stacks"
-                              [value]="form.selection.chosenStackId()"
-                              [label]="'webStackSelector.legend' | t"
-                              [disabled]="saving() || (challengeLocked() && !nodeId())"
-                              (chosen)="form.selection.chooseStack($event)"
-                            />
+                            <div class="cn-tech-stacks">
+                              <app-web-stack-chips
+                                [stacks]="stacks"
+                                [value]="form.selection.chosenStackId()"
+                                [label]="'webStackSelector.legend' | t"
+                                [disabled]="saving() || (challengeLocked() && !nodeId())"
+                                (chosen)="form.selection.chooseStack($event)"
+                              />
+                              <!-- The chosen stack the platform stopped offering says so in words. -->
+                              @if (chosenStackNotice(); as notice) {
+                                @if (notice.technologyId === row.value) {
+                                  <p
+                                    class="cn-tech-stack-notice"
+                                    role="status"
+                                    data-testid="cn-chosen-stack-unavailable"
+                                  >
+                                    {{ notice.text }}
+                                  </p>
+                                }
+                              }
+                            </div>
                           }
                         }
                       </div>

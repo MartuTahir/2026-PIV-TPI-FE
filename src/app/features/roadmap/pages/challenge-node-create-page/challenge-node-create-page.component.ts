@@ -130,7 +130,10 @@ import { LanguageCatalogNoticeComponent } from '../../../challenges/practical-ch
 import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
 import { WebStackChipsComponent } from '../../../challenges/practical-challenges/ui/web-stack-chips/web-stack-chips.component';
-import { stackFullNameOf } from '../../../challenges/practical-challenges/ui/web-stack-shared/web-stack-shared';
+import {
+  stackFullNameOf,
+  stackUnavailableReasonOf,
+} from '../../../challenges/practical-challenges/ui/web-stack-shared/web-stack-shared';
 import { FieldHelpComponent } from '../../../challenges/ui/field-help/field-help.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { elementFitHeight } from '../../../challenges/theoretical-challenges/ui/window-fit';
@@ -1617,6 +1620,26 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * when the platform stops offering it, so the author sees what the pick carries and can change it; the
    * store already forgets a chosen stack the modality does not admit.
    */
+  /**
+   * The chosen stack once the platform stops offering it: which row it belongs to and, in words, which
+   * stack it is and why it is gone, so its chip is never the only sign that it must be changed.
+   */
+  readonly chosenStackNotice = computed<{
+    readonly technologyId: string;
+    readonly text: string;
+  } | null>(() => {
+    this.i18n.lang();
+    const id = this.form.selection.chosenStackId();
+    const stack = this.form.selection.offeredStacks().find(option => option.id === id);
+    if (!stack || stack.available) return null;
+    return {
+      technologyId: stack.technologyId,
+      text: this.i18n.t('webStackChips.chosenUnavailable', {
+        name: stackFullNameOf(this.i18n, stack),
+        reason: stackUnavailableReasonOf(this.i18n, stack),
+      }),
+    };
+  });
   readonly stackChoices = computed<Readonly<Record<string, readonly WebStackOption[]>>>(() => {
     const blocks = this.form.selection.stackBlocks();
     const chosen = this.form.selection.chosenStackId();

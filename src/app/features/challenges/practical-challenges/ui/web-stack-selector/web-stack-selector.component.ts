@@ -23,6 +23,7 @@ import {
   persistenceNameOf,
   stackSummaryOf,
   stackTitleOf,
+  stackUnavailableReasonOf,
 } from '../web-stack-shared/web-stack-shared';
 
 /**
@@ -368,15 +369,9 @@ export class WebStackSelectorComponent {
 
   /** Brand mark of the stack, by the framework family that identifies it; null when none does. */
 
-  /**
-   * Why the platform does not offer the stack. The backend sends a code, so it is translated here;
-   * a code this screen does not know yet reads as a generic "not available now".
-   */
+  /** Why the platform does not offer the stack, shared with the screens that draw it as a chip. */
   private reasonOf(stack: WebStackOption): string {
-    const code = stack.reasonCode;
-    if (!code) return this.i18n.t('webStackSelector.notOffered');
-    const key = `webStackSelector.reasons.${code}`;
-    return this.i18n.has(key) ? this.i18n.t(key) : this.i18n.t('webStackSelector.unavailable');
+    return stackUnavailableReasonOf(this.i18n, stack);
   }
 
   /**

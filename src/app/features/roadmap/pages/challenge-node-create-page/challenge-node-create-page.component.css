@@ -448,7 +448,16 @@ app-challenge-node-create-page {
   }
 
   .cn-tech-stacks {
+    display: grid;
+    gap: var(--space-1);
     min-width: 0;
+  }
+
+  .cn-tech-stack-notice {
+    margin: 0;
+    font-size: var(--fs-small);
+    line-height: 1.45;
+    color: var(--tpi-warning);
   }
 
   /* Why the last row the user reached cannot be picked, never only by colour or a disabled control. */

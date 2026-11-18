@@ -119,6 +119,18 @@
   gap: var(--space-2, 0.5rem);
 }
 
+/* Why «Agregar» is disabled; takes the free start of the footer and wraps above the buttons. */
+.add-blocked {
+  flex: 1 1 12rem;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.add-blocked:empty {
+  display: none;
+}
+
 @media (width <= 36rem) {
   .fields {
     grid-template-columns: minmax(0, 1fr);

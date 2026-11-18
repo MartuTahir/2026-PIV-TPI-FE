@@ -12757,6 +12757,7 @@
   },
   "webStackChips": {
     "fullName": "{{ framework }} · {{ persistence }}",
+    "chosenUnavailable": "«{{ name }}» ya no está disponible: {{ reason }} Elegí otro stack o quitalo.",
     "withDescription": "{{ name }}: {{ description }}",
     "default": "Por defecto",
     "badge": {
@@ -33589,6 +33590,7 @@
         "limit": "La composición ya tiene el máximo de servicios HTTP ({{ max }}), así que este componente no lleva stack."
       },
       "add": "Agregar",
+      "addBlocked": "No se puede agregar todavía. {{ field }}: {{ error }}",
       "adding": "Agregando…",
       "errors": {
         "required": "Completá este campo.",

@@ -89,6 +89,17 @@ export function stackSummaryOf(i18n: I18nPort, stack: WebStackOption): string {
   });
 }
 
+/**
+ * Why the platform does not offer a stack. The backend sends a code, so it is translated here; a code
+ * this screen does not know yet reads as a generic "not available now".
+ */
+export function stackUnavailableReasonOf(i18n: I18nPort, stack: WebStackOption): string {
+  const code = stack.reasonCode;
+  if (!code) return i18n.t('webStackSelector.notOffered');
+  const key = `webStackSelector.reasons.${code}`;
+  return i18n.has(key) ? i18n.t(key) : i18n.t('webStackSelector.unavailable');
+}
+
 /** Full name of a stack: its framework (or language) and its persistence, e.g. "Spring Boot · JPA + H2". */
 export function stackFullNameOf(i18n: I18nPort, stack: WebStackOption): string {
   return i18n.t('webStackChips.fullName', {

@@ -330,6 +330,22 @@ describe('ComponentAddDialogComponent', () => {
     expect(text()).not.toContain('Usá solo minúsculas');
   });
 
+  it('says next to «Agregar» why it is disabled, and nothing while it can add', () => {
+    const hint = (): string =>
+      root().querySelector('[data-testid="component-add-blocked"]')?.textContent?.trim() ?? '';
+    expect(hint()).toBe('');
+
+    type(inputs()[1], '');
+    expect(button('Agregar').disabled).toBe(true);
+    expect(hint()).toBe('No se puede agregar todavía. Carpeta raíz: Completá este campo.');
+    expect(
+      root().querySelector('[data-testid="component-add-blocked"]')?.getAttribute('role'),
+    ).toBe('status');
+
+    type(inputs()[1], 'api-2');
+    expect(hint()).toBe('');
+  });
+
   it('keeps the values and shows the callout when the backend rejects the intent', () => {
     type(inputs()[0], 'reports-api');
     button('Agregar').click();
