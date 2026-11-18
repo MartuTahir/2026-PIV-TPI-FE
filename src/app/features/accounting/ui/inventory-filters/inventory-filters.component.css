@@ -4,13 +4,49 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   min-height: 0;
-  margin-top: var(--space-2);
 }
 
-/* The order takes what a short word needs, so the search keeps the room. */
+/* The order takes what "Ordenar por: Nombre" needs, so the search keeps the room. */
 .sort {
-  flex: 0 1 13rem;
+  flex: 0 1 14rem;
   min-width: 0;
+}
+
+/* TODO(ui-kit): GenericFilter with showLabel sizes its button with --control-height,
+   --control-padding-x and --control-bg, which the kit only defines inside its form controls: out
+   here it would be 24px tall, with no padding and no background. They get the kit values here, so
+   it measures the 38px of the search and the order next to it. It also draws no arrow, and the
+   design has one that opens with the panel. */
+.filter {
+  --control-height: 38px;
+  --control-padding-x: 12px;
+  --control-bg: var(--bg-app);
+}
+
+.filter ::ng-deep .trigger.has-label {
+  border-color: var(--border-control);
+  font-weight: 600;
+}
+
+.filter ::ng-deep .trigger.has-label::after {
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-inline-start: var(--space-1);
+  border-inline-end: 2px solid currentcolor;
+  border-block-end: 2px solid currentcolor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 150ms ease;
+  content: '';
+}
+
+.filter ::ng-deep .trigger.has-label.is-open::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter ::ng-deep .trigger.has-label::after {
+    transition: none;
+  }
 }

@@ -20033,6 +20033,7 @@
         "noun": "itens",
         "option": "{{ label }} ({{ count }})",
         "sortLabel": "Classificar por",
+        "sortOption": "Ordenar por: {{ label }}",
         "bar": "Filtros do inventário"
       },
       "detailTitle": "Item selecionado",
@@ -20063,6 +20064,7 @@
         "usable": "O E indica que também serve em exames.",
         "notUsable": "Não é usado em exames: em um exame fica na mochila."
       },
+      "slotHint": "Toque em uma vaga livre para escolher qual item vai ali.",
       "equippedTitle": "Itens equipados"
     },
     "slot": {
@@ -20070,7 +20072,8 @@
       "usableInExams": "Também serve em exames",
       "units": "unidades",
       "inUse": "em uso em um desafio",
-      "uses": "{{ charges }} usos disponíveis"
+      "uses": "{{ charges }} usos disponíveis",
+      "usesShort": "{{ left }} de {{ max }} usos"
     },
     "backpack": {
       "label": "Mochila do curso"

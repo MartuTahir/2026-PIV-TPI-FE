@@ -1,27 +1,31 @@
 <div class="inventory" [class.menu-layout]="menuLayout()" cdkDropListGroup>
-  <app-inventory-suitcase
-    class="suitcase"
-    [label]="backpackLabel()"
-    [horizontal]="menuLayout()"
-    [backpack]="course().backpack"
-    [model]="backpackModel()"
-    [stashMove]="stashMove()"
-    [usedLabel]="equippedLabel()"
-    [used]="placedCount()"
-    [capacity]="capacity"
-    [rows]="suitcaseRows()"
-    [saving]="saving()"
-    [status]="suitcaseStatus()"
-    [canEnter]="canEnterSlot"
-    (dropped)="dropOnSlot($event)"
-    (picked)="pickFromSlot($event)"
-    (removed)="quickRemove($event)"
-    (placed)="placePicked($event.row, $event.index)"
-    (chosen)="chooseSlot($event.row, $event.index)"
-    (dragStarted)="dragStarted($event)"
-    (dragEnded)="dragEnded()"
-  />
+  <!-- The same backpack in both layouts; the menu draws it above its strip, the screen after the list. -->
+  <ng-template #suitcaseTpl>
+    <app-inventory-suitcase
+      class="suitcase"
+      [label]="backpackLabel()"
+      [horizontal]="menuLayout()"
+      [backpack]="course().backpack"
+      [model]="backpackModel()"
+      [stashMove]="stashMove()"
+      [usedLabel]="equippedLabel()"
+      [used]="placedCount()"
+      [capacity]="capacity"
+      [rows]="suitcaseRows()"
+      [saving]="saving()"
+      [status]="suitcaseStatus()"
+      [canEnter]="canEnterSlot"
+      (dropped)="dropOnSlot($event)"
+      (picked)="pickFromSlot($event)"
+      (removed)="quickRemove($event)"
+      (placed)="placePicked($event.row, $event.index)"
+      (chosen)="chooseSlot($event.row, $event.index)"
+      (dragStarted)="dragStarted($event)"
+      (dragEnded)="dragEnded()"
+    />
+  </ng-template>
   @if (menuLayout()) {
+    <ng-container [ngTemplateOutlet]="suitcaseTpl" />
     <section
       class="catalog catalog-flat"
       [attr.aria-label]="'accounting.inventory.filters.title' | t"
@@ -35,27 +39,28 @@
       <ng-container [ngTemplateOutlet]="catalogContent" />
     </section>
   } @else {
-    <generic-section-card
-      class="catalog"
-      icon="bag"
-      [headingLevel]="2"
-      [title]="'accounting.inventory.filters.title' | t"
-    >
+    <section class="catalog" [attr.aria-label]="'accounting.inventory.filters.title' | t">
+      <header class="catalog-heading">
+        <h2 class="catalog-title">{{ 'accounting.inventory.filters.title' | t }}</h2>
+        <app-help-hint [topic]="help.available" />
+      </header>
       <ng-container [ngTemplateOutlet]="catalogContent" />
-    </generic-section-card>
-    <app-help-hint
-      class="title-hint"
-      appHelpHintBesideTitle="generic-section-card.catalog header h2"
-      [topic]="help.available"
-    />
-    <app-item-ledger
-      class="ledger"
-      [entries]="ledgerEntries()"
-      [courseId]="course().courseId"
-      [loading]="ledgerLoading()"
-      [error]="ledgerError()"
-      (retry)="ledgerRetry.emit()"
-    />
+    </section>
+    <ng-container [ngTemplateOutlet]="suitcaseTpl" />
+    <!-- The movements of the items open from the button of the page header, not beside the list. -->
+    <generic-drawer
+      [(open)]="ledgerOpen"
+      [ariaLabel]="'accounting.itemLedger.title' | t"
+      [closeLabel]="'common.actions.close' | t"
+    >
+      <app-item-ledger
+        [entries]="ledgerEntries()"
+        [courseId]="course().courseId"
+        [loading]="ledgerLoading()"
+        [error]="ledgerError()"
+        (retry)="ledgerRetry.emit()"
+      />
+    </generic-drawer>
   }
   <!-- Share the same live items and interactions between the full catalog and the menu strip. -->
   <ng-template #catalogContent>
@@ -103,6 +108,7 @@
           >
             <app-accounting-item-slot
               [item]="entry.item"
+              [layout]="menuLayout() ? 'tile' : 'card'"
               [quantity]="entry.free.length"
               [selected]="isPicked({ from: 'pool', itemId: entry.item.id })"
               (picked)="pickFromPool(entry.item)"

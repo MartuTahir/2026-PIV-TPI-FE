@@ -2,13 +2,14 @@
   display: block;
 }
 
-/* Backpack, available items and the item ledger side by side; the ledger drops under them and
-   then everything stacks on smaller screens. The picked item opens in a popup beside its tile. */
+/* Available items on the left, the equipped items panel on the right (Figma "Mochila"): the panel is
+   a column with a rule on its left, not a card. The item movements open in a drawer from the page
+   header. The picked item opens in a popup beside its tile. */
 .inventory {
   position: relative;
   display: grid;
-  grid-template-areas: 'bag items ledger';
-  grid-template-columns: minmax(0, 28.7rem) minmax(0, 1fr) minmax(0, 24rem);
+  grid-template-areas: 'items bag';
+  grid-template-columns: minmax(0, 1fr) minmax(0, 32.5rem);
   gap: var(--space-4);
   align-items: start;
 }
@@ -19,26 +20,33 @@
   font-size: var(--fs-small);
 }
 
-/* Suitcase: a card with the backpack in 3D and one compartment per scope. */
+/* Equipped items: a column with a rule on its left. */
 .suitcase {
-  position: sticky;
-  top: var(--space-4);
   grid-area: bag;
+  min-width: 0;
 }
 
 .catalog {
   grid-area: items;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
-.ledger {
-  grid-area: ledger;
+.catalog-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-/* Laid over the card header, right after its title (HelpHintBesideTitleDirective places it). */
-.title-hint {
-  position: absolute;
-  margin-left: var(--space-1);
-  visibility: hidden;
+/* "Ítems disponibles": the small bold secondary title of the design. */
+.catalog-title {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-family: var(--font-display);
+  font-size: var(--fs-body);
+  font-weight: 700;
 }
 
 /* The list keeps its look while an item is dragged over it. */
@@ -109,6 +117,13 @@
   animation: scope-glow 2s ease-in-out infinite;
 }
 
+/* On the full screen the glow rings only the coloured art of the card, not the name under it. */
+.inventory:not(.menu-layout) .drag.glow::after {
+  inset: 0 0 auto;
+  block-size: 6.75rem;
+  border-radius: 1rem;
+}
+
 @keyframes scope-glow {
   50% {
     opacity: 0.45;
@@ -125,20 +140,13 @@
   opacity: 0.9;
 }
 
+/* Cards of 148px in as many columns as fit, 24px between rows and 16px between columns. */
 .pool {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
-  gap: var(--space-3) var(--space-2);
+  grid-template-columns: repeat(auto-fill, 9.25rem);
+  gap: var(--space-5) var(--space-4);
   align-content: start;
   min-height: 8.5rem;
-  padding: var(--space-3);
-  border-top: 1px solid var(--border-subtle);
-}
-
-/* TODO(ui-kit): generic-item-tile has a fixed 52px size; the list draws its tiles a quarter
-   larger, as a whole so the icon, the scope marker and the units badge keep their proportions. */
-.pool app-accounting-item-slot {
-  zoom: 1.25;
 }
 
 .pool:focus-visible {
@@ -148,6 +156,11 @@
 
 .pool .empty {
   grid-column: 1 / -1;
+}
+
+/* With nothing to list there are no card columns to span, so a narrow list shows the message whole. */
+.pool:has(> .empty) {
+  display: block;
 }
 
 .pagination {
@@ -166,39 +179,17 @@
   color: var(--urgent);
 }
 
-/* Side by side, the list card is as tall as the suitcase and the list fills what its card leaves:
-   a page is as many tiles as fit there (EconomyInventoryComponent measures it), so the list pages
-   instead of growing the card. */
+/* Side by side, the list takes the height the panel gives the row, and a page is as many cards as
+   fit there (EconomyInventoryComponent measures it), so the list pages instead of growing. */
 @media (width >= 900px) {
   .inventory {
     align-items: stretch;
   }
 
+  /* The panel: a rule on its left, 32px of air after it. */
   .suitcase {
-    position: relative;
-    top: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .catalog {
-    display: flex;
-    flex-direction: column;
-  }
-
-  /* TODO(ui-kit#179): drop these ::ng-deep rules once GenericSectionCard can fill its cell.
-     ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#179. */
-  .catalog ::ng-deep generic-card {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-  }
-
-  /* ui-review: UI-004; the list takes the height left in the kit card, pending ui-kit#179. */
-  .catalog ::ng-deep .tpi-card {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
+    padding-inline-start: var(--space-6);
+    border-inline-start: var(--border-width) solid var(--tpi-border);
   }
 
   /* Its own content does not size it, so a long list never stretches the row. */
@@ -210,52 +201,13 @@
   }
 }
 
-/* Short windows (e.g. 1360x760) draw the list tiles closer to the smaller slots of the suitcase,
-   which the full inventory keeps up to 900px of height. */
-@media (width >= 900px) and (height < 900px) {
-  .pool app-accounting-item-slot {
-    zoom: 1.05;
-  }
-}
-
-/* Narrower screens give the list a bit more room, while the suitcase keeps enough width for its
-   row hints to wrap in two lines and its slots in use to sit beside the backpack. */
-@media (width < 1400px) {
-  .inventory {
-    grid-template-columns: minmax(0, 25.2rem) minmax(0, 1fr) minmax(0, 22rem);
-  }
-}
-
-/* Below 1200px the ledger drops under the backpack and the list, across both columns. */
-@media (width < 1200px) {
-  .inventory {
-    grid-template:
-      'bag items'
-      'ledger ledger'
-      / minmax(0, 25.2rem) minmax(0, 1fr);
-  }
-}
-
-/* The half centimetre the suitcase gained goes back below 1100px, so the list does not get narrower
-   than it was. */
-@media (width < 1100px) {
-  .inventory {
-    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
-  }
-}
-
+/* Under 900px the panel goes under the list, across the whole width and without the rule. */
 @media (width < 900px) {
   .inventory {
     grid-template:
-      'bag'
       'items'
-      'ledger'
+      'bag'
       / minmax(0, 1fr);
-  }
-
-  .suitcase {
-    position: relative;
-    top: 0;
   }
 }
 

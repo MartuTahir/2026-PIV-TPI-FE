@@ -307,3 +307,141 @@
   border-radius: 0;
   padding: 0;
 }
+
+/* Full screen: the equipped items panel of the Figma design, a flat column instead of a card. It
+   comes last and is scoped to what is not the map menu, so the menu keeps every rule above. */
+.panel-heading {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-family: var(--font-display);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.suitcase-body:not(.horizontal) {
+  gap: var(--space-5);
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+/* The backpack in 3D on the left, its name, the meter and the slots in use on its right. */
+.suitcase-body:not(.horizontal) .pack-head {
+  flex-flow: row wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.suitcase-body:not(.horizontal) .pack-meta {
+  flex: 1 1 10rem;
+  flex-shrink: 1;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.suitcase-body:not(.horizontal) .pack-title {
+  color: var(--tpi-text);
+  font-size: var(--fs-lead);
+  font-weight: 700;
+}
+
+/* The 3D showcase of the backpack. The model fills about 70% of its canvas, while the picture of
+   the design fills the 160x154 box, so the canvas is drawn 40% larger and the margins give the
+   extra back: the backpack looks as large as in the design and the row keeps its size. */
+.suitcase-body:not(.horizontal) .pack-art {
+  flex: none;
+  width: 14rem;
+  min-width: 0;
+  margin-block: calc(-1 * var(--space-6) - var(--space-1));
+  margin-inline: calc(-1 * var(--space-5) - var(--space-1));
+}
+
+.suitcase-body:not(.horizontal) .slot-meter {
+  gap: var(--space-1);
+}
+
+.suitcase-body:not(.horizontal) .slot-meter i {
+  background: var(--tpi-border);
+  border: 0;
+  border-radius: 3px;
+}
+
+.suitcase-body:not(.horizontal) .slot-meter i.on {
+  background: var(--tpi-primary);
+}
+
+.suitcase-body:not(.horizontal) .title-row {
+  gap: var(--space-2);
+}
+
+.suitcase-body:not(.horizontal) .meta {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+
+/* One row per kind of challenge: its name and what it takes, then the slots under it. */
+.suitcase-body:not(.horizontal) .compartments {
+  gap: var(--space-5);
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.suitcase-body:not(.horizontal) .compartment {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: 0;
+  border-top: 0;
+}
+
+.suitcase-body:not(.horizontal) .comp-label {
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.comp-name {
+  margin: 0;
+  color: var(--tpi-text);
+  font-family: var(--font-display);
+  font-size: var(--fs-lead);
+  font-weight: 700;
+}
+
+.suitcase-body:not(.horizontal) .comp-label small {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+
+.suitcase-body:not(.horizontal) .slots {
+  justify-content: flex-start;
+  gap: var(--space-3);
+}
+
+/* The slots are the 72px squares of the design, not the kit slot drawn smaller. */
+.suitcase-body:not(.horizontal) .drop {
+  zoom: 1;
+}
+
+/* TODO(ui-kit): the kit slot is 60px and the design draws 72px squares with a 12px radius and a 2px
+   dashed border. The free slot (the kit's) and the box of an equipped item (ours, with the kit
+   classes) are sized to the design; the kit button needs ::ng-deep. */
+.suitcase-body:not(.horizontal) .drop ::ng-deep .tpi-slot,
+.suitcase-body:not(.horizontal) .tpi-slot.tpi-filled {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-width: 2px;
+  border-radius: 0.75rem;
+}
+
+.suitcase-body:not(.horizontal) .tpi-slot.tpi-filled {
+  background: none;
+  border-color: transparent;
+}

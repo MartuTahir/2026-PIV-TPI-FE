@@ -75,6 +75,30 @@ describe('InventorySuitcaseComponent', () => {
     expect(host.querySelectorAll('.slot-meter i.on').length).toBe(1);
   });
 
+  it('draws the design of the full screen: the panel title, the name of each row and the 72px slots', () => {
+    expect(host.querySelector('.panel-title h2')?.textContent?.trim()).toBe('Ítems equipados');
+    expect(host.querySelector('.pack-meta .pack-title')?.textContent?.trim()).toBe(
+      'Mochila del curso',
+    );
+    expect(host.querySelector('.comp-name')).not.toBeNull();
+    expect(host.querySelector('.compartment generic-badge')).toBeNull();
+    expect(host.querySelector('app-accounting-item-slot button.card.slot')).not.toBeNull();
+  });
+
+  it('keeps the look it had in the map menu: the title with its help beside the meter, badges for the rows and the kit tile', () => {
+    fixture.componentRef.setInput('horizontal', true);
+    fixture.detectChanges();
+
+    expect(host.querySelector('.panel-title')).toBeNull();
+    expect(host.querySelector('.pack-meta h2.pack-title')?.textContent?.trim()).toBe(
+      'Ítems equipados',
+    );
+    expect(host.querySelector('.comp-name')).toBeNull();
+    expect(host.querySelector('.compartment generic-badge')).not.toBeNull();
+    expect(host.querySelector('app-accounting-item-slot generic-item-tile')).not.toBeNull();
+    expect(host.querySelector('app-accounting-item-slot button.card')).toBeNull();
+  });
+
   it('has the backpack show how many items are equipped, not the course initials', () => {
     const viewer = fixture.debugElement.query(By.directive(ItemViewer3dComponent))
       .componentInstance as ItemViewer3dComponent;
@@ -96,7 +120,8 @@ describe('InventorySuitcaseComponent', () => {
   it('puts the title with the help of the items a challenge uses first, the meter with the equip help next and the slots in use last', () => {
     const labelOf = (row: Element): string | null | undefined =>
       row.querySelector('app-help-hint button[aria-haspopup]')?.getAttribute('aria-label');
-    const [titleRow, meterRow] = Array.from(host.querySelectorAll('.pack-meta .title-row'));
+    const titleRow = host.querySelector('.panel-title')!;
+    const meterRow = host.querySelector('.pack-meta .title-row')!;
 
     expect(titleRow.querySelector('h2')?.textContent?.trim()).toBe('Ítems equipados');
     expect(labelOf(titleRow)).toBe('Ayuda: ¿Qué ítems se usan en un desafío?');

@@ -38,12 +38,14 @@ describe('EconomyInventoryComponent', () => {
   const text = (): string => `${(host.textContent ?? '').replace(/\s+/g, ' ')} ${popupText()}`;
   /** Names of the tiles, without the exam line every item that goes into exams adds. */
   const titles = (selector: string): string[] =>
-    Array.from(host.querySelectorAll(`${selector} generic-item-tile button`)).map(tile =>
+    Array.from(host.querySelectorAll(`${selector} app-accounting-item-slot button`)).map(tile =>
       (tile.getAttribute('title') ?? '').replace(' · También sirve en exámenes', ''),
     );
   const rows = (): Element[] => Array.from(host.querySelectorAll('.compartment'));
   const poolTile = (name: string): HTMLButtonElement | null =>
-    host.querySelector<HTMLButtonElement>(`.catalog generic-item-tile button[title^="${name}"]`);
+    host.querySelector<HTMLButtonElement>(
+      `.catalog app-accounting-item-slot button[title^="${name}"]`,
+    );
   const press = (label: string): void => {
     Array.from(document.querySelectorAll<HTMLButtonElement>('.popup generic-button button'))
       .find(button => button.textContent?.includes(label))
@@ -62,7 +64,7 @@ describe('EconomyInventoryComponent', () => {
     fixture.detectChanges();
   };
   const poolNames = (): string[] =>
-    Array.from(host.querySelectorAll('.pool generic-item-tile button')).map(
+    Array.from(host.querySelectorAll('.pool app-accounting-item-slot button')).map(
       tile => (tile.getAttribute('title') ?? '').split(':')[0].split(' · ')[0],
     );
   const filterButton = (): HTMLButtonElement | null =>
@@ -149,10 +151,12 @@ describe('EconomyInventoryComponent', () => {
         .querySelector(`${selector} app-help-hint button[aria-haspopup]`)
         ?.getAttribute('aria-label') ?? null;
 
-    // The equip help sits beside the meter of the slots, in the second row under the title.
-    expect(help('.suitcase .pack-meta .title-row:nth-child(2)')).toBe('Ayuda: Cómo equipar');
+    // The equip help sits beside the meter of the slots, next to the name of the backpack.
+    expect(help('.suitcase .pack-meta .title-row')).toBe('Ayuda: Cómo equipar');
     expect(
-      host.querySelector('.title-hint button[aria-haspopup]')?.getAttribute('aria-label'),
+      host
+        .querySelector('.catalog-heading app-help-hint button[aria-haspopup]')
+        ?.getAttribute('aria-label'),
     ).toBe('Ayuda: Ítems disponibles');
   });
 
@@ -216,7 +220,7 @@ describe('EconomyInventoryComponent', () => {
   });
 
   it('has three rows of three slots: Prácticos, Teóricos and Todos los desafíos', () => {
-    expect(rows().map(row => row.querySelector('generic-badge')?.textContent?.trim())).toEqual([
+    expect(rows().map(row => row.querySelector('.comp-name')?.textContent?.trim())).toEqual([
       'Prácticos',
       'Teóricos',
       'Todos los desafíos',
@@ -396,7 +400,7 @@ describe('EconomyInventoryComponent', () => {
 
   it('takes an equipped item back to the list with a double click, but not while saving', () => {
     const reloj = (): HTMLElement | null =>
-      host.querySelector<HTMLElement>('.compartment:nth-child(2) generic-item-tile button');
+      host.querySelector<HTMLElement>('.compartment:nth-child(2) app-accounting-item-slot button');
 
     fixture.componentRef.setInput('saving', true);
     fixture.detectChanges();
@@ -438,7 +442,7 @@ describe('EconomyInventoryComponent', () => {
       true,
     );
 
-    click(filled[0].querySelector<HTMLButtonElement>('generic-item-tile button'));
+    click(filled[0].querySelector<HTMLButtonElement>('app-accounting-item-slot button'));
 
     expect(popupText()).not.toContain('De repuesto');
   });
@@ -447,7 +451,9 @@ describe('EconomyInventoryComponent', () => {
     expect(host.querySelector('.tpi-slot-x')).toBeNull();
 
     click(
-      host.querySelector<HTMLButtonElement>('.compartment:nth-child(2) generic-item-tile button'),
+      host.querySelector<HTMLButtonElement>(
+        '.compartment:nth-child(2) app-accounting-item-slot button',
+      ),
     );
     expect(text()).toContain('En la mochila');
 
@@ -457,7 +463,9 @@ describe('EconomyInventoryComponent', () => {
     expect(poolTile('Reloj de prórroga')).not.toBeNull();
 
     click(
-      host.querySelector<HTMLButtonElement>('.compartment:nth-child(1) generic-item-tile button'),
+      host.querySelector<HTMLButtonElement>(
+        '.compartment:nth-child(1) app-accounting-item-slot button',
+      ),
     );
     press('Quitar');
 
@@ -808,14 +816,15 @@ describe('EconomyInventoryComponent', () => {
     expect(text()).toContain('Ningún ítem coincide con tus filtros');
   });
 
-  it('lists the orders as name, fewest uses left, most units and challenge type, under a label', () => {
+  it('lists the orders as name, fewest uses left, most units and challenge type, each saying "Ordenar por" inside the selector', () => {
     expect(
       sortSelect()
         .options()
         .map(option => option.value),
     ).toEqual(['name', 'usesLeft', 'units', 'scope']);
-    expect(sortSelect().label()).toBe('Ordenar por');
-    expect(sortSelect().labelHidden()).toBe(false);
+    expect(sortSelect().label()).toBe('');
+    expect(sortSelect().ariaLabel()).toBe('Ordenar por');
+    expect(sortSelect().options()[0].label).toBe('Ordenar por: Nombre');
   });
 
   it('orders the list as the student picks, without counting the order as a filter', () => {
@@ -846,7 +855,9 @@ describe('EconomyInventoryComponent', () => {
 
   it('sends the new row of a general item moved to Teóricos and draws it where Accounting says', () => {
     click(
-      host.querySelector<HTMLButtonElement>('.compartment:nth-child(1) generic-item-tile button'),
+      host.querySelector<HTMLButtonElement>(
+        '.compartment:nth-child(1) app-accounting-item-slot button',
+      ),
     );
     press('Quitar');
     click(poolTile('Pergamino de pistas'));

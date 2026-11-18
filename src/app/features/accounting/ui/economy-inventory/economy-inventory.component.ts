@@ -11,6 +11,7 @@ import {
   inject,
   input,
   linkedSignal,
+  model,
   output,
   signal,
   untracked,
@@ -27,10 +28,10 @@ import type {
 
 import {
   GenericButton,
+  GenericDrawer,
   GenericEmptyState,
   GenericIcon,
   GenericPagination,
-  GenericSectionCard,
   GenericText,
 } from '@2026-p4-fe/ui';
 import type { GenericSelectOption, ItemSlotState } from '@2026-p4-fe/ui';
@@ -91,7 +92,6 @@ import { buildBackpackModel } from '../accounting-backpack/backpack-model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import type { MascotMood } from '../../../../core/mascot/mascot.models';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
@@ -151,15 +151,14 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     GenericButton,
     GenericEmptyState,
     GenericIcon,
+    GenericDrawer,
     GenericPagination,
-    GenericSectionCard,
     AccountingItemSlotComponent,
     InventoryFiltersComponent,
     InventoryItemPopupComponent,
     InventorySuitcaseComponent,
     ItemLedgerComponent,
     HelpHintComponent,
-    HelpHintBesideTitleDirective,
   ],
   templateUrl: './economy-inventory.component.html',
   styleUrl: './economy-inventory.component.css',
@@ -185,6 +184,8 @@ export class EconomyInventoryComponent {
   readonly ledgerEntries = input<readonly ItemLedgerEntry[]>([]);
   readonly ledgerLoading = input(false);
   readonly ledgerError = input(false);
+  /** The drawer with the item movements is open; the page header opens it. */
+  readonly ledgerOpen = model(false);
 
   /** Emitted with every instance that must stay EQUIPPED, and its row, after a change of the backpack. */
   readonly selectionChange = output<BackendEquipSelectionItem[]>();
@@ -440,7 +441,11 @@ export class EconomyInventoryComponent {
     if (notice) return notice;
     const target = this.targetInfo();
     if (target) return this.i18n.t('accounting.inventory.targetHint', { scope: target.scope });
-    return isOverflowing(this.layout()) ? this.i18n.t('accounting.inventory.overflow') : null;
+    return isOverflowing(this.layout())
+      ? this.i18n.t('accounting.inventory.overflow')
+      : this.menuLayout()
+        ? null
+        : this.i18n.t('accounting.inventory.slotHint');
   });
 
   /** Items with units outside the backpack, the ones the list can show. */

@@ -1,22 +1,71 @@
-<generic-item-tile
-  [label]="label()"
-  [quantity]="quantity()"
-  [quantityLabel]="unitsLabel()"
-  [scope]="scope()"
-  [scopeLabel]="scopeLabel()"
-  [selected]="selected()"
-  (picked)="press()"
->
-  <span class="art">
-    <generic-item-icon
-      [kind]="item().art.kind"
-      [tier]="item().art.tier"
-      [variant]="item().art.variant ?? 'default'"
-      [size]="30"
-    />
-    <!-- The kit tile has no marker of its own; the accessible name already says it. -->
-    @if (usableInExams()) {
-      <span class="exam-mark" aria-hidden="true">{{ examMark() }}</span>
+@if (layout() === 'tile') {
+  <generic-item-tile
+    [label]="label()"
+    [quantity]="quantity()"
+    [quantityLabel]="unitsLabel()"
+    [scope]="scope()"
+    [scopeLabel]="scopeLabel()"
+    [selected]="selected()"
+    (picked)="press()"
+  >
+    <span class="art">
+      <generic-item-icon
+        [kind]="item().art.kind"
+        [tier]="item().art.tier"
+        [variant]="item().art.variant ?? 'default'"
+        [size]="30"
+      />
+      <!-- The kit tile has no marker of its own; the accessible name already says it. -->
+      @if (usableInExams()) {
+        <span class="exam-mark" aria-hidden="true">{{ examMark() }}</span>
+      }
+    </span>
+  </generic-item-tile>
+} @else {
+  <!-- The kit tile is a fixed 52px square with no room for the coloured art of the design, so this
+       one is a kit button reset to draw it (the accessible name is the same as the tile's). -->
+  <button
+    genericButton
+    variant="quiet"
+    type="button"
+    class="card"
+    [class.slot]="layout() === 'slot'"
+    [class.selected]="selected()"
+    [attr.data-tone]="tone()"
+    [attr.aria-label]="cardLabel()"
+    [attr.title]="label()"
+    [attr.aria-pressed]="selected()"
+    (click)="press()"
+  >
+    <span class="card-art">
+      <span class="card-icon">
+        @if (glyph(); as src) {
+          <img class="glyph" [src]="src" alt="" />
+        } @else {
+          <generic-item-icon
+            [kind]="item().art.kind"
+            [tier]="item().art.tier"
+            [variant]="item().art.variant ?? 'default'"
+            [size]="30"
+          />
+        }
+      </span>
+      @if (layout() === 'card') {
+        @if (usableInExams()) {
+          <span class="card-exam" aria-hidden="true">{{ examMark() }}</span>
+        }
+        @if (quantity() > 1) {
+          <span class="card-units" aria-hidden="true">x{{ quantity() }}</span>
+        }
+      }
+    </span>
+    @if (layout() === 'card') {
+      <span class="card-text">
+        <span class="card-name">{{ item().name }}</span>
+        @if (usesText(); as uses) {
+          <span class="card-uses">{{ uses }}</span>
+        }
+      </span>
     }
-  </span>
-</generic-item-tile>
+  </button>
+}

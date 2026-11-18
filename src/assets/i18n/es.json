@@ -20037,6 +20037,7 @@
         "noMatchDescription": "Probá con otra búsqueda o limpiá los filtros para ver todos tus ítems.",
         "noun": "ítems",
         "sortLabel": "Ordenar por",
+        "sortOption": "Ordenar por: {{ label }}",
         "bar": "Filtros del inventario",
         "option": "{{ label }} ({{ count }})"
       },
@@ -20058,6 +20059,7 @@
       "chosenSlot": "Ranura elegida de {{ scope }}",
       "targetHint": "Ranura de {{ scope }} elegida: hacé doble clic en un ítem para equiparlo ahí. Tocala de nuevo para soltarla.",
       "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste.",
+      "slotHint": "Tocá una ranura libre para elegir qué ítem va ahí.",
       "equippedTitle": "Ítems equipados",
       "exams": {
         "badge": "Exámenes",
@@ -20070,7 +20072,8 @@
       "usableInExams": "También sirve en exámenes",
       "units": "unidades",
       "inUse": "en uso en un desafío",
-      "uses": "{{ charges }} usos disponibles"
+      "uses": "{{ charges }} usos disponibles",
+      "usesShort": "{{ left }} de {{ max }} usos"
     },
     "backpack": {
       "label": "Mochila del curso"

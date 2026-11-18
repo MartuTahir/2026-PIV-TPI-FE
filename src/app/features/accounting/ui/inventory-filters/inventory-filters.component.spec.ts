@@ -132,12 +132,16 @@ describe('InventoryFiltersComponent', () => {
     expect(host.querySelector('[role="status"]')?.textContent?.trim()).toBe('1 resultado');
   });
 
-  it('offers the order in a select with a visible label and reports the pick', () => {
+  it('offers the order in a select that says it inside, with no label above, and reports the pick', () => {
     const select = fixture.debugElement.query(By.directive(GenericSelect));
     const component = select.componentInstance as GenericSelect;
 
-    expect(component.label()).toBe('Ordenar por');
-    expect(component.labelHidden()).toBe(false);
+    expect(component.label()).toBe('');
+    expect(component.ariaLabel()).toBe('Ordenar por');
+    expect(component.options().map(option => option.label)).toEqual([
+      'Ordenar por: Nombre',
+      'Ordenar por: Más unidades',
+    ]);
     expect(component.options().map(option => option.value)).toEqual(['name', 'units']);
 
     select.triggerEventHandler('valueChange', 'units');

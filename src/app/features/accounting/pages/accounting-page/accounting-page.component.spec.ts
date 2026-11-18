@@ -600,18 +600,27 @@ describe('AccountingPageComponent', () => {
       );
     });
 
-    it('marks the section it shows, with real links that navigate', async () => {
-      const { harness, host } = await open(`/accounting/inventory?course=${second.courseId}`);
-      expect(sectionLink(host, 'Mochila')?.getAttribute('aria-current')).toBe('page');
-      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBeNull();
+    it('marks the wallet section it shows, with real links that navigate to the backpack', async () => {
+      const { harness, host } = await open(`/accounting?course=${second.courseId}`);
+      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBe('page');
+      expect(sectionLink(host, 'Mochila')?.getAttribute('aria-current')).toBeNull();
 
-      sectionLink(host, 'Billetera')?.click();
+      sectionLink(host, 'Mochila')?.click();
       await settle(harness);
 
       const url = TestBed.inject(Router).url;
       expect(url).toContain(`course=${second.courseId}`);
-      expect(url).not.toContain('inventory');
-      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBe('page');
+      expect(url).toContain('inventory');
+    });
+
+    it('swaps the section tabs of the backpack for the button of the item movements', async () => {
+      const { host } = await open(`/accounting/inventory?course=${second.courseId}`);
+      expect(sectionLink(host, 'Mochila')).toBeFalsy();
+      expect(
+        Array.from(host.querySelectorAll('generic-button button')).some(
+          button => button.textContent?.trim() === 'Movimientos de ítems',
+        ),
+      ).toBe(true);
     });
 
     it('goes back to the resources from the full list of movements', async () => {

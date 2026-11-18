@@ -41,29 +41,41 @@
             [currentName]="switcherName()"
             (courseChange)="onCourseChange($event)"
           />
-          <generic-nav-tabs
-            [items]="sectionItems()"
-            [activeId]="economySection()"
-            [navLabel]="'accounting.nav.label' | t"
-          >
-            <!-- Real links, so each section opens in a new tab and reads as navigation; the
+          @if (isInventory()) {
+            <!-- The movements of the items open in a drawer beside the page. -->
+            <generic-button variant="secondary" size="sm" (click)="ledgerOpen.set(true)">
+              {{ 'accounting.itemLedger.title' | t }}
+            </generic-button>
+          } @else {
+            <generic-nav-tabs
+              [items]="sectionItems()"
+              [activeId]="economySection()"
+              [navLabel]="'accounting.nav.label' | t"
+            >
+              <!-- Real links, so each section opens in a new tab and reads as navigation; the
                  current one is the filled button. -->
-            <ng-template genericNavTabLink let-item let-active="active">
-              <a
-                genericButton
-                size="sm"
-                [variant]="active ? 'primary' : 'ghost'"
-                [routerLink]="item.link"
-                [queryParams]="item.queryParams"
-                [attr.aria-current]="active ? 'page' : null"
-              >
-                {{ item.label }}
-              </a>
-            </ng-template>
-          </generic-nav-tabs>
+              <ng-template genericNavTabLink let-item let-active="active">
+                <a
+                  genericButton
+                  size="sm"
+                  [variant]="active ? 'primary' : 'ghost'"
+                  [routerLink]="item.link"
+                  [queryParams]="item.queryParams"
+                  [attr.aria-current]="active ? 'page' : null"
+                >
+                  {{ item.label }}
+                </a>
+              </ng-template>
+            </generic-nav-tabs>
+          }
         </div>
       }
     </div>
+    @if (isInventory() && course(); as loaded) {
+      <p class="subtitle">
+        {{ 'accounting.inventory.backpackOf' | t: { course: loaded.courseName } }}
+      </p>
+    }
   </header>
 
   @if (cohorts.isLoading()) {
@@ -83,6 +95,7 @@
           [ledgerEntries]="itemLedger()"
           [ledgerLoading]="itemMovements.isLoading()"
           [ledgerError]="!!itemMovements.error()"
+          [(ledgerOpen)]="ledgerOpen"
           (selectionChange)="saveEquipment($event)"
           (ledgerRetry)="itemMovements.reload()"
         />

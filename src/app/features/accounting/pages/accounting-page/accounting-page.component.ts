@@ -252,6 +252,9 @@ export class AccountingPageComponent {
     ),
     { initialValue: 'wallet' },
   );
+  /** The drawer with the movements of the items, opened from the header of the inventory. */
+  protected readonly ledgerOpen = signal(false);
+
   protected readonly isInventory = computed(() => this.view() === 'inventory');
   protected readonly isMovements = computed(() => this.view() === 'movements');
   /** Section the switch marks: the full list of movements counts as the wallet. */
