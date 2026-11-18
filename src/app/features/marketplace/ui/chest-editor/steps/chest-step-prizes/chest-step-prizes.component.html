@@ -55,7 +55,7 @@
     }
 
     @if (xpPrizesEnabled) {
-      <!-- XP needs no offer either (DEC-033); with no coin value, its rarity is always picked. -->
+      <!-- XP needs no offer either (DEC-033); its rarity is suggested from the amount, as for coins. -->
       <generic-card padding="sm" class="xp-card">
         <section class="coins-prize" aria-labelledby="chest-xp-prize-title">
           <generic-item-icon kind="xp" [size]="40" aria-hidden="true" />
@@ -74,23 +74,12 @@
               [maxlength]="xpAmountLength"
               [label]="'marketplace.chests.manage.form.xpAmountLabel' | t"
               [placeholder]="'marketplace.chests.manage.form.pricePlaceholder' | t"
-              [hint]="'marketplace.chests.manage.form.xpAmountHint' | t"
+              [hint]="xpAmountHint()"
               [error]="xpAmountError()"
               [value]="xpAmount()"
               (valueChange)="onXpAmountChange($event)"
             />
-            <generic-select
-              class="xp-rarity"
-              [label]="'marketplace.chests.editor.prizes.xp.rarityLabel' | t"
-              [placeholder]="'marketplace.chests.editor.prizes.xp.rarityPlaceholder' | t"
-              [required]="true"
-              [error]="xpRarityError()"
-              [options]="rarityOptions()"
-              [value]="xpRarity()"
-              (valueChange)="onXpRarityChange($event)"
-            />
-            <!-- The coins card above holds the primary action of the head (UI-035). -->
-            <generic-button type="submit" size="sm" variant="secondary" [disabled]="full()">
+            <generic-button type="submit" size="sm" variant="primary" [disabled]="full()">
               {{ 'marketplace.chests.editor.prizes.xp.add' | t }}
             </generic-button>
           </form>

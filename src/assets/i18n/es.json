@@ -10640,10 +10640,7 @@
           "xp": {
             "title": "XP",
             "description": "Suma experiencia al progreso del alumno, sin oferta del catálogo. No desbloquea nodos ni cuenta para la racha.",
-            "add": "Agregar XP",
-            "rarityLabel": "Rareza",
-            "rarityPlaceholder": "Elegí una rareza",
-            "rarityRequired": "Elegí la rareza: el XP no tiene una sugerida."
+            "add": "Agregar XP"
           }
         },
         "rarities": {

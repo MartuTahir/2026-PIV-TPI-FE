@@ -10640,10 +10640,7 @@
           "xp": {
             "title": "XP",
             "description": "Adds experience to the student's progress, with no catalog offer. It does not unlock nodes nor count for the streak.",
-            "add": "Add XP",
-            "rarityLabel": "Rarity",
-            "rarityPlaceholder": "Pick a rarity",
-            "rarityRequired": "Pick the rarity: XP has no suggested one."
+            "add": "Add XP"
           }
         },
         "rarities": {

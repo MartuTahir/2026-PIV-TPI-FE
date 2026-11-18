@@ -27,15 +27,15 @@ Mercado refuses with 400, before the draw, the purchase of a chest with an XP pr
 Before this change every prize that was not coins was read as an item. A chest with an XP prize broke the detail (`BigInt(null)` in the average) and lost the prize when the step editor saved it (an item without an offer is left out). Now:
 
 - **Detail:** the type column says "XP" (`marketplace.chests.xpPrize.type`), the value column "Sin valor en monedas" (`marketplace.chests.manage.noCoinValue`) without the coin, and no "Rareza sugerida" is shown. The prize never gets the "worth more than the chest" mark.
-- **Average return:** an XP prize counts as 0 coins (`chest-prize-groups.ts`, `chest-editor-rarities.ts`), as tpi-market does.
-- **Step editor, load and save:** `chestEditorFormFromResponse` loads it as `kind: 'XP'` with its `xpAmount` and its rarity as a custom one, and `chestEditorFormToRequest` sends `{ rewardKind: 'XP', xpAmount, rarity }`. `resuggestChestRarities` leaves it where it is; "Volver a lo sugerido" does not count it, since it has no suggestion. It is never marked as a sold-out offer.
+- **Average return:** an XP prize counts as 0 coins (`chest-prize-groups.ts`, `chest-editor-rarities.ts`), as tpi-market does. The 1 XP = 1 coin of the step editor only places the prize in a rarity.
+- **Step editor, load and save:** `chestEditorFormFromResponse` loads it as `kind: 'XP'` with its `xpAmount`; tpi-market sends no suggestion, so the editor suggests it from the amount and the price, and the prize is a custom one only when its rarity differs. `chestEditorFormToRequest` sends `{ rewardKind: 'XP', xpAmount, rarity }`. `chestPrizeSuggestionValue` judges it by its amount, so `resuggestChestRarities` and "Volver a lo sugerido" treat it as a coins prize. It is never marked as a sold-out offer.
 
 ## Step editor: adding XP (`ui/chest-editor`)
 
 - `CHEST_XP_PRIZES_ENABLED` (`data-access/chest-xp-prizes.flag.ts`) reads `environment.chestXpPrizesEnabled` (on in `environment.ts` and the previews, off in production). It only shows the card; a saved XP prize is loaded and shown either way.
-- The prizes step shows an "XP" card under the coins one, also when the course has no offers: the `xp` sprite, the amount (digits, `maxlength` from `MAX_CHEST_XP_PRIZE`), a rarity select with the four rarities and none picked, and "Agregar XP".
-- XP has no coin value, so nothing can be suggested (DEC-031): the professor picks the rarity before adding it. Without one, "Elegí la rareza: el XP no tiene una sugerida." shows under the select; an invalid amount shows "Ingresá un número entero de 1 a 999.999.". The form is `novalidate`, so the browser does not answer first.
-- `addChestEditorXpPrize(form, amount, rarity)` adds it at the end with `suggestedRarity: null` and `isCustomRarity: true`; the same amount can be added twice. `parseChestXpAmount` validates what is typed.
+- The prizes step shows an "XP" card under the coins one, also when the course has no offers: the `xp` sprite, the amount (digits, `maxlength` from `MAX_CHEST_XP_PRIZE`) and "Agregar XP", the same primary button as "Agregar monedas".
+- The rarity is suggested as for coins (DEC-031), one XP judged as one coin: the field hint shows "Rareza sugerida: …" for the typed amount at the current price, and the professor moves the prize later in the rarities step if needed. An invalid amount shows "Ingresá un número entero de 1 a 999.999.". The form is `novalidate`, so the browser does not answer first.
+- `addChestEditorXpPrize(form, amount)` adds it at the end in its suggested rarity (Común with no suggestion while the price is not valid) and `isCustomRarity: false`; the same amount can be added twice. `parseChestXpAmount` validates what is typed.
 - The preview and the server error names count XP prizes like coins ones.
 
 ## Student opening (`pages/course-chests-student-page`)
@@ -53,7 +53,7 @@ Before this change every prize that was not coins was read as an item. A chest w
 ## Decisions (2026-11-18)
 
 1. A front flag, `chestXpPrizesEnabled` in `environment*.ts` (off in production), gates the professor's XP card. It is turned on together with the backend flag.
-2. The rarity of an XP prize is picked in the card before adding it, instead of adding it as Common and moving it later.
+2. An XP prize gets a suggested rarity as a coins prize does, one XP judged as one coin; the card asks only for the amount.
 3. The front builds the prize label from `xpAmount` with an i18n key, as for coins.
 4. No wallet flight and no reloads for XP.
 5. The XP of a chest is joined to the chest purchase in the wallet movements.

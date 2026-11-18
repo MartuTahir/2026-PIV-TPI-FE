@@ -42,8 +42,9 @@ export type ChestEditorStep = (typeof CHEST_EDITOR_STEPS)[number];
 
 /**
  * Representation of one prize entry in the editor state. An `ITEM` prize names its offer; a
- * `COINS` prize carries `coinAmount` and no offer (DEC-035 H6); an `XP` prize carries `xpAmount`,
- * no offer and no suggested rarity, since it has no coin value (DEC-033).
+ * `COINS` prize carries `coinAmount` and no offer (DEC-035 H6); an `XP` prize carries `xpAmount`
+ * and no offer (DEC-033). Coins and XP suggest their rarity from their amount, one XP judged as one
+ * coin ({@link chestPrizeSuggestionValue}).
  */
 export interface ChestEditorPrize {
   readonly id: number;
@@ -195,14 +196,23 @@ export function chestEditorFormFromResponse(chest: ChestResponse): ChestEditorFo
     iconShape: icon.shape,
     iconVariant: icon.variant,
     rarityWeights: chestEditorWeightsText(chest.rarityWeights),
-    prizes: chest.prizes.map((prize, index) => ({
-      id: index + 1,
-      ...editorPrizeKind(prize),
-      rarity: prize.rarity,
-      suggestedRarity: prize.suggestedRarity,
-      // An XP prize has no suggestion: its rarity is always the professor's pick.
-      isCustomRarity: prize.suggestedRarity == null || prize.rarity !== prize.suggestedRarity,
-    })),
+    prizes: chest.prizes.map((prize, index) => {
+      const kind = editorPrizeKind(prize);
+      // tpi-market sends no suggestion for XP: the editor suggests it from the amount, as it does
+      // when the prize is added.
+      const suggestedRarity =
+        prize.suggestedRarity ??
+        (kind.kind === 'XP' && kind.xpAmount != null && chest.coinPrice > 0
+          ? suggestRarity(kind.xpAmount, chest.coinPrice)
+          : null);
+      return {
+        id: index + 1,
+        ...kind,
+        rarity: prize.rarity,
+        suggestedRarity,
+        isCustomRarity: suggestedRarity == null || prize.rarity !== suggestedRarity,
+      };
+    }),
   };
 }
 
@@ -483,22 +493,23 @@ export function addChestEditorCoinsPrize(
 }
 
 /**
- * Adds an XP prize, at the end, in the rarity the professor picked (DEC-031, DEC-033). XP has no
- * coin value, so there is no suggested rarity: the rarity is always the professor's, and a price
- * change leaves it where it is. The same amount can be added more than once. An amount out of
- * range, or a chest that already has {@link MAX_CHEST_PRIZES}, leaves the form as it is.
+ * Adds an XP prize, at the end, in the rarity its amount suggests for the current price, one XP
+ * judged as one coin, as a coins prize does (DEC-031, DEC-033). The suggestion only places the
+ * prize: XP still counts as 0 coins in the average return. The same amount can be added more than
+ * once. An amount out of range, or a chest that already has {@link MAX_CHEST_PRIZES}, leaves the
+ * form as it is.
  * @param form the editor state
  * @param amount XP the prize gives, 1 to `MAX_CHEST_XP_PRIZE`
- * @param rarity the rarity the professor picked
  * @returns the new editor state
  */
 export function addChestEditorXpPrize(
   form: ChestEditorFormValue,
   amount: number,
-  rarity: ChestRarity,
 ): ChestEditorFormValue {
   if (form.prizes.length >= MAX_CHEST_PRIZES) return form;
   if (parseChestXpAmount(String(amount)) == null) return form;
+  const price = validChestPrice(form);
+  const suggested = price != null ? suggestRarity(amount, price) : null;
   const id = form.prizes.reduce((max, prize) => Math.max(max, prize.id), 0) + 1;
   return {
     ...form,
@@ -509,9 +520,9 @@ export function addChestEditorXpPrize(
         kind: 'XP',
         sourceOfferId: null,
         xpAmount: amount,
-        rarity,
-        suggestedRarity: null,
-        isCustomRarity: true,
+        rarity: suggested ?? 'COMMON',
+        suggestedRarity: suggested,
+        isCustomRarity: false,
       },
     ],
   };
@@ -545,8 +556,24 @@ export function removeChestEditorOffer(
 }
 
 /**
- * Suggests again the rarity of every prize for the current price (DEC-031); a coins prize is judged
- * by its amount, and an XP prize, which has no coin value, keeps its rarity. A prize that follows
+ * Value a prize suggests its rarity from (DEC-031): the amount of a coins prize, the XP of an XP
+ * prize (one XP judged as one coin) or the value of the offer of an item prize.
+ * @param prize the editor prize
+ * @param values value of each offer, from {@link chestPrizeValues}
+ * @returns the value, or `undefined` when there is none to judge by
+ */
+export function chestPrizeSuggestionValue(
+  prize: ChestEditorPrize,
+  values: ChestPrizeValues,
+): number | undefined {
+  if (isChestEditorCoinsPrize(prize)) return prize.coinAmount ?? undefined;
+  if (isChestEditorXpPrize(prize)) return prize.xpAmount ?? undefined;
+  return prize.sourceOfferId == null ? undefined : values.get(prize.sourceOfferId);
+}
+
+/**
+ * Suggests again the rarity of every prize for the current price (DEC-031); a coins or XP prize is
+ * judged by its amount ({@link chestPrizeSuggestionValue}). A prize that follows
  * its suggestion moves with it; one whose rarity the professor picked keeps it and only updates
  * the suggestion. While the price is not a valid one, nothing changes.
  * @param form the editor state
@@ -561,12 +588,7 @@ export function resuggestChestRarities(
   if (price == null) return form;
   let changed = false;
   const prizes = form.prizes.map(prize => {
-    if (isChestEditorXpPrize(prize)) return prize;
-    const value = isChestEditorCoinsPrize(prize)
-      ? (prize.coinAmount ?? undefined)
-      : prize.sourceOfferId == null
-        ? undefined
-        : values.get(prize.sourceOfferId);
+    const value = chestPrizeSuggestionValue(prize, values);
     if (value == null) return prize;
     const suggested = suggestRarity(value, price);
     const rarity = prize.isCustomRarity ? prize.rarity : suggested;

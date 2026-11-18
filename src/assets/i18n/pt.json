@@ -10640,10 +10640,7 @@
           "xp": {
             "title": "XP",
             "description": "Soma experiência ao progresso do aluno, sem oferta do catálogo. Não desbloqueia nós nem conta para a sequência.",
-            "add": "Adicionar XP",
-            "rarityLabel": "Raridade",
-            "rarityPlaceholder": "Escolha uma raridade",
-            "rarityRequired": "Escolha a raridade: o XP não tem uma sugerida."
+            "add": "Adicionar XP"
           }
         },
         "rarities": {

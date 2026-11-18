@@ -7,6 +7,7 @@ import {
   addChestEditorXpPrize,
   chestEditorFormFromResponse,
   chestEditorFormToRequest,
+  chestPrizeSuggestionValue,
   chestPrizeValues,
   emptyChestEditorForm,
   hasCustomChestRarities,
@@ -30,14 +31,15 @@ describe('chest-editor-form: XP prizes', () => {
     id: number,
     xpAmount: number,
     rarity: ChestEditorPrize['rarity'],
+    suggestedRarity: ChestEditorPrize['rarity'] | null = rarity,
   ): ChestEditorPrize => ({
     id,
     kind: 'XP',
     sourceOfferId: null,
     xpAmount,
     rarity,
-    suggestedRarity: null,
-    isCustomRarity: true,
+    suggestedRarity,
+    isCustomRarity: suggestedRarity == null || rarity !== suggestedRarity,
   });
 
   describe('a saved chest', () => {
@@ -82,17 +84,32 @@ describe('chest-editor-form: XP prizes', () => {
       version: 3,
     };
 
-    it('loads an XP prize as one, with its amount, no offer and no suggestion', () => {
+    it('loads an XP prize with its amount, no offer and the rarity its amount suggests', () => {
       const value = chestEditorFormFromResponse(chest);
 
+      // tpi-market sends no suggestion: 1500 XP in a chest of 100 coins suggests Legendaria, and
+      // the professor left it in Rara.
       expect(value.prizes[0]).toEqual({
         id: 1,
         kind: 'XP',
         sourceOfferId: null,
         xpAmount: 1500,
         rarity: 'RARE',
-        suggestedRarity: null,
+        suggestedRarity: 'LEGENDARY',
         isCustomRarity: true,
+      });
+    });
+
+    it('loads an XP prize in its suggested rarity as one that follows the price', () => {
+      const value = chestEditorFormFromResponse({
+        ...chest,
+        prizes: [{ ...xpPrize, xpAmount: 120 }],
+      });
+
+      expect(value.prizes[0]).toMatchObject({
+        rarity: 'RARE',
+        suggestedRarity: 'RARE',
+        isCustomRarity: false,
       });
     });
 
@@ -127,55 +144,69 @@ describe('chest-editor-form: XP prizes', () => {
   });
 
   describe('addChestEditorXpPrize', () => {
-    it('adds the amount at the end in the picked rarity, with no suggestion', () => {
-      const next = addChestEditorXpPrize(form({ prizes: [xp(3, 10, 'COMMON')] }), 1500, 'EPIC');
+    it('adds the amount at the end in the rarity it suggests, one XP judged as one coin', () => {
+      const base = form({ prizes: [xp(3, 10, 'COMMON')] });
 
-      expect(next.prizes[1]).toEqual(xp(4, 1500, 'EPIC'));
+      expect(addChestEditorXpPrize(base, 99).prizes[1]).toEqual(xp(4, 99, 'COMMON'));
+      expect(addChestEditorXpPrize(base, 100).prizes[1]).toEqual(xp(4, 100, 'RARE'));
+      expect(addChestEditorXpPrize(base, 150).prizes[1]).toEqual(xp(4, 150, 'EPIC'));
+      expect(addChestEditorXpPrize(base, 250).prizes[1]).toEqual(xp(4, 250, 'LEGENDARY'));
     });
 
     it('lets the same amount be added twice', () => {
-      const once = addChestEditorXpPrize(form(), 50, 'RARE');
+      const once = addChestEditorXpPrize(form(), 50);
 
-      expect(addChestEditorXpPrize(once, 50, 'RARE').prizes.length).toBe(2);
+      expect(addChestEditorXpPrize(once, 50).prizes.length).toBe(2);
     });
 
-    it('does not depend on a valid price, since XP has no coin value', () => {
-      const next = addChestEditorXpPrize(form({ coinPrice: '' }), 500, 'LEGENDARY');
+    it('adds it as Común with no suggestion while the price is not a valid one', () => {
+      const next = addChestEditorXpPrize(form({ coinPrice: '' }), 500);
 
-      expect(next.prizes[0]).toMatchObject({ rarity: 'LEGENDARY', suggestedRarity: null });
+      expect(next.prizes[0]).toEqual({ ...xp(1, 500, 'COMMON', null), isCustomRarity: false });
     });
 
     it('leaves the form as it is for an amount out of range or a full chest', () => {
       const empty = form();
-      expect(addChestEditorXpPrize(empty, 0, 'COMMON')).toBe(empty);
-      expect(addChestEditorXpPrize(empty, 1_000_000, 'COMMON')).toBe(empty);
+      expect(addChestEditorXpPrize(empty, 0)).toBe(empty);
+      expect(addChestEditorXpPrize(empty, 1_000_000)).toBe(empty);
 
       const full = form({
         prizes: Array.from({ length: MAX_CHEST_PRIZES }, (_, i) => xp(i + 1, 10, 'COMMON')),
       });
-      expect(addChestEditorXpPrize(full, 50, 'COMMON')).toBe(full);
+      expect(addChestEditorXpPrize(full, 50)).toBe(full);
     });
 
     it('is sent with its amount and rarity and no offer', () => {
-      const value = addChestEditorXpPrize(form(), 300, 'RARE');
+      const value = addChestEditorXpPrize(form(), 300);
 
       expect(chestEditorFormToRequest(value).prizes).toEqual([
-        { rewardKind: 'XP', xpAmount: 300, rarity: 'RARE' },
+        { rewardKind: 'XP', xpAmount: 300, rarity: 'LEGENDARY' },
       ]);
     });
   });
 
-  it('keeps an XP prize where the professor put it when the price changes', () => {
-    const value = form({ prizes: [xp(1, 300, 'LEGENDARY')] });
-
-    expect(resuggestChestRarities({ ...value, coinPrice: '5' }, new Map())).toEqual({
-      ...value,
-      coinPrice: '5',
-    });
+  it('judges an XP prize by its amount', () => {
+    expect(chestPrizeSuggestionValue(xp(1, 300, 'COMMON'), new Map())).toBe(300);
   });
 
-  it('moves an XP prize to any rarity as a custom one', () => {
-    const value = form({ prizes: [xp(1, 300, 'COMMON')] });
+  it('moves an XP prize that follows its suggestion when the price changes', () => {
+    const value = form({ prizes: [xp(1, 300, 'LEGENDARY')] });
+
+    expect(resuggestChestRarities({ ...value, coinPrice: '1000' }, new Map()).prizes[0]).toEqual(
+      xp(1, 300, 'COMMON'),
+    );
+  });
+
+  it('keeps an XP prize the professor moved and only updates its suggestion', () => {
+    const value = form({ prizes: [xp(1, 300, 'EPIC', 'LEGENDARY')] });
+
+    expect(resuggestChestRarities({ ...value, coinPrice: '1000' }, new Map()).prizes[0]).toEqual(
+      xp(1, 300, 'EPIC', 'COMMON'),
+    );
+  });
+
+  it('moves an XP prize to another rarity as a custom one', () => {
+    const value = form({ prizes: [xp(1, 300, 'LEGENDARY')] });
 
     expect(moveChestEditorPrize(value, 1, 'EPIC').prizes[0]).toMatchObject({
       rarity: 'EPIC',
@@ -183,11 +214,11 @@ describe('chest-editor-form: XP prizes', () => {
     });
   });
 
-  it('does not count an XP prize as out of its suggestion, so resetting leaves it alone', () => {
-    const value = form({ prizes: [xp(1, 300, 'EPIC')] });
+  it('puts a moved XP prize back in its suggestion with "Volver a lo sugerido"', () => {
+    const value = form({ prizes: [xp(1, 300, 'EPIC', 'LEGENDARY')] });
 
-    expect(hasCustomChestRarities(value)).toBe(false);
-    expect(resetAllChestPrizeRarities(value)).toBe(value);
+    expect(hasCustomChestRarities(value)).toBe(true);
+    expect(resetAllChestPrizeRarities(value).prizes[0]).toEqual(xp(1, 300, 'LEGENDARY'));
   });
 
   it('counts a chest with only XP prizes as one with prizes', () => {

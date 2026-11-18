@@ -326,24 +326,26 @@ describe('ChestEditorComponent', () => {
       expect(component.value().prizes).toEqual([]);
     });
 
-    it('adds an XP prize in the picked rarity that the preview names by its amount (DEC-033)', () => {
+    it('adds an XP prize in its suggested rarity that the preview names by its amount (DEC-033)', () => {
       component.patch({ name: 'Cofre', coinPrice: '100' });
-      component.addXpPrize({ amount: 1500, rarity: 'RARE' });
+      component.addXpPrize(120);
       fixture.detectChanges();
 
       expect(component.value().prizes[0]).toMatchObject({
         kind: 'XP',
-        xpAmount: 1500,
+        xpAmount: 120,
         rarity: 'RARE',
+        suggestedRarity: 'RARE',
+        isCustomRarity: false,
       });
       const row = host().querySelector('app-chest-preview .prize-row')!;
-      expect(row.textContent).toContain('1.500 XP');
+      expect(row.textContent).toContain('120 XP');
       expect(row.textContent).toContain('Rara');
     });
 
     it('names the XP prizes among the sent ones for the server errors', () => {
       component.patch({ name: 'Cofre', coinPrice: '100' });
-      component.addXpPrize({ amount: 300, rarity: 'EPIC' });
+      component.addXpPrize(300);
       let names: readonly string[] = [];
       component.submitted.subscribe(event => (names = event.prizeNames));
 
