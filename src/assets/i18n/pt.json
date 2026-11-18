@@ -1158,8 +1158,8 @@
     },
     "profile": {
       "title": "Preparar meu computador",
-      "lead": "Baixe em casa o que você precisa para os desafios práticos.",
-      "action": "Preparar meu computador"
+      "lead": "Antes do primeiro desafio prático, siga um guia passo a passo com o que você precisa instalar e configurar no seu computador.",
+      "action": "Ver o guia de instalação"
     }
   },
   "practicalEnvironment": {
@@ -1520,7 +1520,11 @@
       "short_functions": "Funções curtas e simples",
       "single_responsibility": "Responsabilidade única",
       "student_tests": "Testes escritos pelo aluno",
-      "text_count": "Contagem de texto no projeto"
+      "text_count": "Contagem de texto no projeto",
+      "aiPending": "A IA ainda está corrigindo este critério",
+      "aiNextAttempt": "Próxima tentativa: {{ time }}",
+      "strengths": "O que está bom",
+      "improvements": "O que melhorar"
     },
     "dimensionState": {
       "PENDING_SANDBOX": "Execução pendente",
@@ -2335,7 +2339,25 @@
       "errors": {
         "generic": "Tente de novo em alguns minutos."
       }
-    }
+    },
+    "provisional": {
+      "badge": "Nota provisória",
+      "body": "A parte de IA ainda está sendo corrigida; a nota é atualizada automaticamente."
+    },
+    "aiRetry": {
+      "action": "Tentar a IA agora",
+      "busy": "Tentando novamente…",
+      "region": "Correção com IA",
+      "done": "Pedido enviado: a IA corrige agora e a nota é atualizada automaticamente.",
+      "error": "Não foi possível pedir a nova tentativa da IA. Tente novamente em instantes."
+    },
+    "gradedWith": {
+      "personal": "Corrigiu: sua key ({{ model }})",
+      "fallback": "Corrigiu: key da organização ({{ model }}) · sua key não respondeu",
+      "organization": "Corrigiu: key da organização ({{ model }})",
+      "unknownModel": "modelo não informado"
+    },
+    "aiNotes": "Notas da IA para o docente"
   },
   "challengeForm": {
     "titleCheck": {
@@ -6658,7 +6680,6 @@
       "title": "Atividade da conta",
       "last": "Último acesso",
       "memberSince": "Membro desde",
-      "viewHistory": "Ver histórico de acessos →",
       "first": "Primeiro acesso"
     },
     "accessHistory": {
@@ -6693,7 +6714,9 @@
     },
     "details": {
       "title": "Dados do perfil",
-      "subtitle": "Informações opcionais sobre você que pode completar e alterar.",
+      "subtitle": "Informações opcionais que você pode completar e alterar. São editadas em um painel lateral.",
+      "drawerTitle": "Editar dados",
+      "drawerSubtitle": "Tudo é opcional. O que você preencher aparece no seu perfil.",
       "edit": "Editar dados",
       "country": "País",
       "countryPlaceholder": "Escolha um país",
@@ -7592,13 +7615,15 @@
     "unidentifiedStudent": "Não foi possível identificar o aluno",
     "save": "Salvar audiência",
     "saveFailed": "Não conseguimos salvar quem pode fazer. Você pode tentar de novo em Audiência.",
-    "notEnabled": "Este desafio não está habilitado para você. Consulte seu professor.",
+    "restrictedLocked": "Este desafio está habilitado apenas para alguns alunos do curso. Se você acha que é um erro, consulte seu professor.",
     "action": "Audiência",
+    "actionTooltip": "Escolha quais alunos podem começar este desafio",
+    "nobodyPicked": "Escolha pelo menos um grupo ou aluno, ou volte para «Todos».",
     "modifiedBy": "Modificado por {{ name }} em {{ date }}",
     "modifiedAt": "Modificado em {{ date }}",
     "modifiedNobody": "Sem alterações desde a criação",
     "drawerTitle": "Quem pode fazer",
-    "drawerDescription": "Escolha os grupos e alunos que podem começar este desafio. Sem escolher ninguém, podem fazer todos.",
+    "drawerDescription": "Escolha os grupos e alunos que podem começar este desafio, ou deixe em Todos os alunos.",
     "continue": "Continuar",
     "cancel": "Cancelar"
   },
@@ -17424,6 +17449,24 @@
           "title": "Sua organização não tem IA configurada",
           "body": "Cada organização usa apenas suas próprias chaves. Até você cadastrar a chave de um provedor, o tutor, a avaliação e as demais funções da sua organização não usam IA.",
           "action": "Cadastrar um provedor"
+        },
+        "practicalGrader": {
+          "title": "Apto para corrigir",
+          "lede": "Modelos com os quais os professores podem corrigir desafios práticos usando a própria key.",
+          "emptyMeansAny": "Se a lista estiver vazia, os professores podem usar qualquer modelo de chat para corrigir.",
+          "noneMarked": "Nenhum modelo marcado: qualquer modelo de chat é admitido.",
+          "loadError": "Não foi possível carregar a lista",
+          "loadErrorBody": "Tente novamente em instantes.",
+          "retry": "Tentar novamente",
+          "empty": {
+            "title": "Ainda não há modelos",
+            "body": "Adicione um provedor com um modelo de chat para marcá-lo.",
+            "action": "Ir para Provedores"
+          },
+          "readOnly": "Somente leitura: salvar a lista exige permissão de escrita do catálogo.",
+          "save": "Salvar lista",
+          "saved": "Lista salva",
+          "saveFailed": "Não foi possível salvar a lista"
         }
       },
       "policy": {
@@ -21085,7 +21128,7 @@
           "aiOff": "A IA do curso está desativada.",
           "publishTitle": "Publicação",
           "publishSwitch": "Publicar os desafios ao importar",
-          "publishHint": "Com o switch desligado os desafios ficam sem publicar e seus nós desabilitados: você os publica depois pelo editor."
+          "publishHint": "Com o switch desligado os desafios ficam sem publicar: seus nós são criados, mas não abrem para os alunos até você publicá-los pelo editor."
         }
       }
     },
@@ -24518,6 +24561,7 @@
         "activated": "Sua key foi ativada",
         "stopped": "Voltou à IA da organização",
         "modelsLoading": "Carregando os modelos das suas keys…",
+        "notAllowedForGrading": "Este modelo não é mais permitido para corrigir; escolha outro",
         "embeddingDimensions": "O modelo precisa gerar vetores de 768 dimensões.",
         "embeddingReindex": "Ao ativá-la, os documentos do curso são reindexados com sua key, o que consome saldo do seu provedor.",
         "embeddingLexical": "Enquanto reindexa, o tutor busca por texto.",
@@ -29057,6 +29101,7 @@
       "unit_prerequisite_pending": "Falta completar uma unidade anterior",
       "origin_unavailable": "Não foi possível verificar se você pode entrar: um serviço não está respondendo. Tente em alguns minutos",
       "challenge_unavailable": "O desafio deste nó não está mais disponível",
+      "challenge_not_published": "Este desafio ainda não foi publicado",
       "date_restricted": "Habilita-se em {{ date }}",
       "exam_date_restricted": "Habilita-se em {{ date }} às {{ time }}",
       "lives_available": "Habilita quando você ficar sem vidas."
@@ -30206,8 +30251,7 @@
       "noGroups": "O curso ainda não tem comissões. Crie-as em Disciplinas para atribuir o roteiro a uma.",
       "withDeleted": "{{ names }} (excluídos: {{ count }})",
       "onlyDeleted": "Comissões excluídas: {{ count }}",
-      "deletedNote": "Comissões atribuídas que já não existem no curso: {{ count }}. São removidas ao salvar.",
-      "hidden": "Nenhum aluno (oculto)"
+      "deletedNote": "Comissões atribuídas que já não existem no curso: {{ count }}. São removidas ao salvar."
     },
     "groupAssignment": {
       "title": "Escolha um roteiro para este grupo",
@@ -30250,6 +30294,7 @@
   "courseBuilder": {
     "unavailable": "Não disponível",
     "challengeUnavailable": "Desafio desativado: escolha outro",
+    "challengeNotPublished": "Aguardando a publicação do desafio",
     "available": "Disponível",
     "mandatory": "Obrigatório",
     "optional": "Opcional",
@@ -30287,6 +30332,7 @@
     "rulesAria": "Regras do nó {{ name }}",
     "challengeUnavailable": "Desafio desativado",
     "notAvailable": "Indisponível: os alunos não o veem",
+    "challengeNotPublished": "Aguardando a publicação do desafio",
     "removePendingAria": "{{ name }} ainda não é um nó: não há nada para remover",
     "noNodeYet": "Os alunos o veem na lista, mas não no mapa até você convertê-lo em nó",
     "resourceOnlyBadge": "Recurso sem nó",
@@ -31002,6 +31048,7 @@
     "date_restricted": "Este desafio ainda não está habilitado por data",
     "origin_unavailable": "Não foi possível verificar se você pode entrar: um serviço não está respondendo. Tente em alguns minutos",
     "challenge_unavailable": "O desafio deste nó não está mais disponível",
+    "challenge_not_published": "Este desafio ainda não foi publicado",
     "lives_available": "Só pode ser feito quando você não tiver mais vidas"
   },
   "attemptEntry": {
@@ -32606,6 +32653,59 @@
       "CRITERION_NOT_APPLICABLE": "Um critério ativo não se aplica a esta linguagem e fica de fora.",
       "CRITERION_PARTIAL": "Um critério ativo cobre apenas parte do seu significado nesta linguagem.",
       "generic": "Verifique esta informação."
+    },
+    "gradingKey": {
+      "chip": {
+        "personal": "Corrige: sua key ({{ model }})",
+        "other": "Corrige: a key de outro docente do curso",
+        "organization": "Corrige: a key da organização",
+        "useMine": "Usar minha key",
+        "change": "Alterar",
+        "loading": "Procurando qual key corrige…",
+        "unknown": "Não conseguimos saber qual key corrige.",
+        "region": "Key que corrige as avaliações de IA"
+      },
+      "issue": {
+        "suspended": "Sua key está suspensa: corrige a da organização.",
+        "unavailable": "Sua key não está disponível: corrige a da organização.",
+        "notAllowed": "O modelo da sua key não é mais permitido para corrigir: corrige a da organização."
+      },
+      "callout": {
+        "title": "As avaliações de IA são corrigidas pela key da organização",
+        "body": "Você pode usar sua própria key para corrigi-las, sem sair do editor."
+      },
+      "drawer": {
+        "title": "Key para corrigir",
+        "subtitle": "Escolha a key e o modelo que corrigem as avaliações de IA deste curso.",
+        "step": "Passo {{ current }} de {{ total }}",
+        "keyLabel": "Sua key",
+        "noKeys": "Você ainda não adicionou nenhuma key.",
+        "keysLoadError": "Não conseguimos carregar suas keys. Tente de novo.",
+        "addKey": "Adicionar uma key",
+        "modelLabel": "Modelo",
+        "modelPlaceholder": "Escolha um modelo",
+        "modelsLoading": "Procurando os modelos da sua key…",
+        "modelsError": "Não conseguimos consultar os modelos desta key.",
+        "noModels": "Esta key não oferece nenhum modelo admitido para corrigir.",
+        "termsTitle": "Termos de uso dos dados",
+        "termsLoading": "Carregando os termos…",
+        "termsError": "Não conseguimos carregar os termos. Tente de novo.",
+        "accept": "Li e aceito os termos",
+        "next": "Próximo",
+        "back": "Voltar",
+        "activate": "Ativar para este curso",
+        "activating": "Ativando…",
+        "activated": "Sua key foi ativada para corrigir",
+        "keyAdded": "Sua key foi adicionada"
+      },
+      "errors": {
+        "notAllowed": "Este modelo não é permitido para corrigir; escolha outro.",
+        "termsChanged": "Os termos mudaram. Leia-os de novo e aceite-os para continuar.",
+        "replaceTitle": "Outro docente já ativou sua key neste curso",
+        "replaceBody": "Se continuar, sua key substitui a dele para corrigir.",
+        "replace": "Substituir a key dele",
+        "generic": "Não conseguimos ativar sua key. Tente de novo."
+      }
     },
     "gradingPlan": {
       "title": "Plano de avaliação",
@@ -38580,7 +38680,8 @@
             "late": "Atrasados",
             "score": "Nota média",
             "noData": "Sem dados",
-            "untitled": "Prático {{ number }}"
+            "untitled": "Prático {{ number }}",
+            "ai": "Correção com IA"
           },
           "noData": {
             "title": "Ainda não há entregas",
@@ -38593,6 +38694,11 @@
           "forbidden": {
             "title": "Você não tem acesso aos práticos",
             "description": "Eles são vistos por quem administra o curso e por quem o leciona."
+          },
+          "ai": {
+            "pending": "{{ count }} com IA pendente",
+            "reviewRequired": "{{ count }} aguardam sua revisão",
+            "keyFallbacks": "Sua key falhou {{ count }} vezes"
           }
         }
       },

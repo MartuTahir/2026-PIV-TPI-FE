@@ -946,12 +946,11 @@ export class CourseImportOrchestrator {
           ? this.settle(ctx, step, 'pending', 'COURSE_IMPORT_PRACTICAL_NOT_READY')
           : this.settle(ctx, step, 'blocked', BLOCKED_CODE);
       }
-      const nodeId = ctx.nodeIds.get(challenge.ref);
-      if (nodeId === undefined) return this.settle(ctx, step, 'blocked', BLOCKED_CODE);
+      if (!ctx.nodeIds.has(challenge.ref)) return this.settle(ctx, step, 'blocked', BLOCKED_CODE);
       return this.runStep(ctx, {
         ...step,
         failure: { status: 'failed', code: 'COURSE_IMPORT_STEP_FAILED' },
-        request: () => this.client.publishChallenge(challengeId, challenge.type, nodeId),
+        request: () => this.client.publishChallenge(challengeId, challenge.type),
         resourceOf: () => challengeId,
       });
     });

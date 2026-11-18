@@ -44,6 +44,7 @@ import {
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { LlmFunctionCardComponent } from '../../ui/llm-function-card/llm-function-card.component';
 import { ByokModelsService } from '../../data-access/byok-models.service';
+import { PracticalGraderModelsService } from '../../data-access/practical-grader-models.service';
 import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
 
 const COURSE: LlmScope = { kind: 'course', courseId: 'c1' };
@@ -227,6 +228,10 @@ describe('LlmFunctionsPanelComponent', () => {
           useValue: { entries: () => [], ensureLoaded: vi.fn() },
         },
         { provide: ByokModelsService, useValue: byokApi },
+        {
+          provide: PracticalGraderModelsService,
+          useValue: { resource: () => fakeHttpResource<unknown>([]), save: vi.fn(() => of([])) },
+        },
         { provide: ToastService, useValue: toast },
         { provide: LoggerService, useValue: logger },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },

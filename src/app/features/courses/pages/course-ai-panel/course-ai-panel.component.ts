@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, map, Observable, of, switchMap } from 'rxjs';
+import { finalize, switchMap } from 'rxjs';
 
 import { GenericButtonStyle, GenericCallout, type GenericSelectOption } from '@2026-p4-fe/ui';
 
@@ -60,8 +60,11 @@ import {
   modelKindOfUse,
   noPersonalModelsKey,
   PERSONAL_KEY_USES,
+  registeredDeploymentId,
   tutorFallbackOf,
 } from '../../../admin/slices/10-llm-models/data-access/personal-key-uses';
+import { practicalGraderListOf } from '../../../admin/slices/10-llm-models/data-access/practical-grader-models.models';
+import { PracticalGraderModelsService } from '../../../admin/slices/10-llm-models/data-access/practical-grader-models.service';
 import {
   CourseAiFunction,
   CourseAiFunctionStatus,
@@ -193,6 +196,10 @@ export class CourseAiPanelComponent {
   readonly assignments = this.models.courseAssignmentsResource(() => this.courseId());
   readonly deployments = this.models.courseDeploymentsResource(() => this.courseId());
   readonly activations = this.models.personalKeysResource(() => this.courseId());
+  /** Models admitted for grading, read from the course; unreadable admits any here. */
+  private readonly graderAdmitted = inject(PracticalGraderModelsService).courseResource(() =>
+    this.courseId(),
+  );
   /** The models the course can calibrate with: the evaluator places, read only. */
   private readonly calibrationModels = inject(CalibrationModelsService).modelsResource(() =>
     this.courseId(),
@@ -305,7 +312,9 @@ export class CourseAiPanelComponent {
       USES.map(use => [
         use,
         this.choicesOfUse(use)
-          .filter(choice => admitsPersonalModel(use, choice, evaluatorModel))
+          .filter(choice =>
+            admitsPersonalModel(use, choice, evaluatorModel, this.admittedForGrading()),
+          )
           .map(choice => ({
             value: choice.ref,
             label: `${choice.providerName} · ${choice.modelId}`,
@@ -327,6 +336,10 @@ export class CourseAiPanelComponent {
       .find(item => item.function === 'EVALUATOR')?.principalModelDeploymentId;
     return this.deployments.value().find(item => item.id === id)?.modelId ?? null;
   });
+  /** The list apt for grading; empty when it cannot be read, so the server stays the authority. */
+  private readonly admittedForGrading = computed(() =>
+    this.graderAdmitted.error() ? [] : practicalGraderListOf(this.graderAdmitted.value()),
+  );
   readonly hasKeys = computed(() => !this.cards.error() && this.cards.value().length > 0);
   /** The cards wait for the assignments; the key controls only need the activations to be there. */
   readonly loading = computed(
@@ -468,7 +481,7 @@ export class CourseAiPanelComponent {
     }
     this.setErrorCode(use, undefined);
     this.setBusy(use, true);
-    this.registered(choice)
+    registeredDeploymentId(this.providers, choice)
       .pipe(
         switchMap(deploymentId =>
           this.models.activatePersonalKey(this.courseId(), use, deploymentId, options),
@@ -755,7 +768,7 @@ export class CourseAiPanelComponent {
         failure: '',
       };
     }
-    const summary = this.summaryOfMine(activation);
+    const summary = this.summaryOfMine(activation, use);
     const failure = activation.lastFailureAt
       ? this.i18n.t(FAILURE_KEY[use] ?? FAILURE_KEY_DEFAULT, {
           date: this.formatAt(activation.lastFailureAt),
@@ -764,9 +777,12 @@ export class CourseAiPanelComponent {
     return { use, state: 'mine', activation, summary, failure };
   }
 
-  private summaryOfMine(activation: PersonalKeyActivation): string {
+  private summaryOfMine(activation: PersonalKeyActivation, use: PersonalKeyUse): string {
     if (activation.status === 'SUSPENDED') {
       return this.suspendedSummary(activation);
+    }
+    if (use === 'practical_grader' && activation.allowed === false) {
+      return this.i18n.t('courses.aiSettings.personal.notAllowedForGrading');
     }
     if (activation.status === 'UNAVAILABLE' || !activation.model) {
       return this.i18n.t('courses.aiSettings.personal.unavailable');
@@ -801,16 +817,6 @@ export class CourseAiPanelComponent {
       return '';
     }
     return this.regionalFormat.dateTime(iso);
-  }
-
-  /** Deployment id of the picked model, registering it when it is only discovered. */
-  private registered(choice: ModelChoice): Observable<string> {
-    if (choice.deploymentId) {
-      return of(choice.deploymentId);
-    }
-    return this.providers
-      .registerModel(MINE_SCOPE, choice.credentialId, choice.modelId, choice.kind ?? undefined)
-      .pipe(map(model => model.id));
   }
 
   private discover(credentialId: string): void {
