@@ -9209,7 +9209,12 @@
         "leader": "Lance líder",
         "yourBid": "Seu lance",
         "noBid": "Você ainda não deu lance neste leilão.",
-        "place": "Posição {{ n }}"
+        "place": "Posição {{ n }}",
+        "announce": {
+          "outbid": "Você foi superado. O lance líder agora é de {{ n }} moedas.",
+          "leading": "Você voltou ao primeiro lugar.",
+          "position": "Agora você está na posição {{ position }} de {{ total }}."
+        }
       },
       "bidPanel": {
         "title": "Dar lance",
@@ -10240,6 +10245,7 @@
           "amount": "Valor",
           "placedAt": "Data e hora",
           "statusHeader": "Estado",
+          "newBid": "Lance novo",
           "status": {
             "WINNING": "Vencedor",
             "ACTIVE": "Vigente",

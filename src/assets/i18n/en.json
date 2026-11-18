@@ -9209,7 +9209,12 @@
         "leader": "Leading bid",
         "yourBid": "Your bid",
         "noBid": "You haven't bid in this auction yet.",
-        "place": "Place {{ n }}"
+        "place": "Place {{ n }}",
+        "announce": {
+          "outbid": "You were outbid. The leading bid is now {{ n }} coins.",
+          "leading": "You're back in first place.",
+          "position": "You're now in place {{ position }} of {{ total }}."
+        }
       },
       "bidPanel": {
         "title": "Bid",
@@ -10240,6 +10245,7 @@
           "amount": "Amount",
           "placedAt": "Date and time",
           "statusHeader": "Status",
+          "newBid": "New bid",
           "status": {
             "WINNING": "Winning",
             "ACTIVE": "Current",
