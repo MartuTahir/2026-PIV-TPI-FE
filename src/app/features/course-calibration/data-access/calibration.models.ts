@@ -192,6 +192,8 @@ export interface CalibrationRun {
   /** The text of the verdict when the run did not pass. */
   reason?: string;
   expiration_reason?: string;
+  /** Only present (true) on the run that governs the course when its skills changed since. */
+  skills_outdated?: boolean;
 }
 
 /** `GET /calibration-history` items: the run of the course list, without the course id. */
@@ -341,6 +343,11 @@ export interface ActiveCalibration {
   course_id: string;
   calibration_run_id: string;
   activated_at: string;
+  /**
+   * Only present (true) when the course's skills are no longer the ones the calibration ran with:
+   * the grader keeps using the calibrated ones until the course is calibrated again.
+   */
+  skills_outdated?: boolean;
 }
 
 /** Stable `code` values the screens decide on (OpenAPI 3.21.0), never the `detail` text. */

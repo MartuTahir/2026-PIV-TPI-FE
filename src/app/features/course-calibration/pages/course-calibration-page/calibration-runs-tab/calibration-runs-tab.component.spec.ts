@@ -158,6 +158,33 @@ describe('CalibrationRunsTabComponent', () => {
     expect(host.textContent).not.toContain('courses.calibration.activation');
   });
 
+  it('warnsToRecalibrateWhenTheCoursesSkillsChangedAfterTheActiveCalibration', () => {
+    const host = render({
+      active: {
+        course_id: COURSE,
+        calibration_run_id: 'run-1',
+        activated_at: '2026-10-17T12:00:00Z',
+        skills_outdated: true,
+      },
+    });
+    const active = host.querySelector('[aria-labelledby="calibration-active-title"]');
+    expect(active?.querySelector('generic-callout[tone="warning"]')?.textContent).toContain(
+      'courses.calibration.active.skillsOutdated',
+    );
+  });
+
+  it('showsNoSkillsWarningWhenTheActiveCalibrationIsCurrent', () => {
+    const host = render({
+      active: {
+        course_id: COURSE,
+        calibration_run_id: 'run-1',
+        activated_at: '2026-10-17T12:00:00Z',
+      },
+    });
+    const active = host.querySelector('[aria-labelledby="calibration-active-title"]');
+    expect(active?.querySelector('generic-callout')).toBeNull();
+  });
+
   it('linksToTheHistoryOfRunsInsteadOfListingGroups', () => {
     const host = render();
     const link = host.querySelector<HTMLAnchorElement>(

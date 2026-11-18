@@ -24968,6 +24968,8 @@
         "title": "Calibração ativa",
         "badge": "Ativo",
         "since": "Ativa desde {{ date }}.",
+        "skillsOutdatedTitle": "É preciso recalibrar",
+        "skillsOutdated": "As skills do curso mudaram depois desta calibração. A IA continua avaliando com as skills com que foi calibrada. Calibre de novo (abaixo) para que as atuais passem a valer.",
         "none": "O curso ainda não possui calibração ativa. Enquanto isso, a IA não corrige com o avaliador do curso."
       },
       "readiness": {
