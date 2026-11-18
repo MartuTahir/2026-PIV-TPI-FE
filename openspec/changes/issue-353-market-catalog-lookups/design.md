@@ -34,10 +34,11 @@ interface OfferPicker {
   readonly itemType: WritableSignal<ItemType | undefined>;
   readonly page: WritableSignal<number>; // zero-based
   readonly size: number;
-  readonly offers: Signal<readonly RawManageOffer[]>; // lastLoaded page content, [] while none
+  readonly offers: Signal<readonly ManageOfferRow[]>; // lastLoaded page content, [] while none
   readonly total: Signal<number | undefined>; // total_elements of the current answer
   readonly loading: Signal<boolean>;
   readonly error: Signal<unknown>;
+  readonly unfiltered: Signal<boolean>; // no applied search and no type: empty = course has none
   reload(): void;
 }
 function offerPicker(

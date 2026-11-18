@@ -23,13 +23,16 @@ Result: the 3 specs above, 125 tests, 0 failures; ESLint and Prettier clean on t
 
 ## 2. T02 — Offer picker helper (D2)
 
-- [ ] 2.1 `data-access/offer-picker.ts`: `offerPicker(courseId, purpose, size)` over
+- [x] 2.1 `data-access/offer-picker.ts`: `offerPicker(courseId, purpose, size)` over
       `catalogPageResource`, `debouncedTerm`, `lastLoaded`, `clampToLastPage`; page back to 0 on a new
-      term or type
-- [ ] 2.2 `offer-picker.spec.ts`: query string, debounce, page reset, clamp, previous page kept while
-      loading, reset on course change, error
+      course, term or type; `unfiltered` for the "course has none" empty states
+- [x] 2.2 `offer-picker.spec.ts`: query string, debounce, page reset, clamp, previous page kept while
+      loading, reset on course change, error and reload, `GOAL_REWARD` size
 
 Done when: the helper is covered on its own and not yet used by any screen.
+
+Result: `offer-picker.spec.ts` 8 tests, 0 failures. The kept page relies on `lastLoaded`, a lazy
+`linkedSignal`: the screen must read `offers()` while it shows (the template does).
 
 ## 3. T03 — Chest prize grid on the server (F2)
 
