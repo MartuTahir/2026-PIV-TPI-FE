@@ -108,10 +108,56 @@ describe('AttemptReviewPackageComponent', () => {
     expect(readId()).toBe('a1');
   });
 
+  it('shows the desktop entry before the read and starts the code once the package arrives', () => {
+    packageValue.set(null);
+    status.set('idle');
+    fixture.detectChanges();
+
+    expect(readId()).toBeUndefined();
+    const entry = root().querySelector<HTMLButtonElement>(
+      '[data-testid="review-desktop-open"] button',
+    );
+    expect(entry?.textContent).toContain('Ver en desktop');
+
+    entry?.click();
+    fixture.detectChanges();
+
+    expect(readId()).toBe('a1');
+    expect(createSession).not.toHaveBeenCalled();
+
+    packageValue.set(PACKAGE);
+    status.set('success');
+    fixture.detectChanges();
+
+    expect(createSession).toHaveBeenCalledWith('a1');
+    expect(openDeepLink).toHaveBeenCalledWith(SESSION.launchUri);
+    expect(root().querySelector('[data-testid="review-desktop-open"]')).toBeNull();
+  });
+
+  it('hides the desktop entry when the delivery cannot run in the desktop app', () => {
+    expect(root().querySelector('[data-testid="review-desktop-open"]')).not.toBeNull();
+
+    packageValue.set({ ...PACKAGE, submittedSha: null });
+    fixture.detectChanges();
+    expect(root().querySelector('[data-testid="review-desktop-open"]')).toBeNull();
+
+    packageValue.set({ ...PACKAGE, reviewMode: 'TESTS_ONLY' });
+    fixture.detectChanges();
+    expect(root().querySelector('[data-testid="review-desktop-open"]')).toBeNull();
+  });
+
+  it('hides the desktop entry when the package read failed', () => {
+    status.set('error');
+    fixture.detectChanges();
+
+    expect(root().querySelector('[data-testid="review-desktop-open"]')).toBeNull();
+    expect(textOf(root())).toContain('No pudimos cargar el paquete de la entrega');
+  });
+
   it('summarizes the tests of the package', () => {
     expect(textOf(root())).toContain('Paquete de entrega');
     expect(textOf(root())).toContain('9 de 10 pruebas');
-    expect(textOf(root())).toContain('Ejecución en Desktop');
+    expect(textOf(root())).toContain('Revisión en Desktop');
     expect(textOf(root())).toContain('9 / 10');
   });
 
@@ -122,7 +168,7 @@ describe('AttemptReviewPackageComponent', () => {
     fixture.detectChanges();
 
     expect(root().querySelector('app-attempt-review-desktop-action')).toBeNull();
-    expect(textOf(root())).not.toContain('Ejecución en Desktop');
+    expect(textOf(root())).not.toContain('Revisión en Desktop');
   });
 
   it('tells the package failure in place and retries the read', () => {
@@ -163,7 +209,7 @@ describe('AttemptReviewPackageComponent', () => {
     fixture.componentInstance.prepareSession();
     fixture.detectChanges();
 
-    expect(textOf(root())).toContain('No pudimos preparar la ejecución');
+    expect(textOf(root())).toContain('No pudimos preparar la revisión');
     expect(textOf(root())).toContain('Volvé a intentarlo en unos minutos.');
     expect(textOf(root())).not.toContain('backend said no');
   });
