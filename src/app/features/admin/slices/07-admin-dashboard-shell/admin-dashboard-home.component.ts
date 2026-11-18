@@ -808,17 +808,19 @@ export class AdminDashboardHomeComponent {
     return { ...queue, total: queue.total + unread, hidden: queue.hidden + unread };
   });
 
+  private readonly canManageWhitelist = computed(() => this.permissions.can('manageWhitelist'));
+
   private readonly whitelistRequests = rxResource({
-    stream: () => this.adminUsers.listWhitelist(0, 50),
+    params: () => (this.canManageWhitelist() ? true : undefined),
+    stream: () =>
+      this.adminUsers.listWhitelistRequestsPage({ status: 'PENDING', size: 1, quiet: true }),
   });
 
   readonly pendingRequestsCount = computed(() => {
-    if (!this.whitelistRequests.hasValue()) {
+    if (!this.canManageWhitelist() || !this.whitelistRequests.hasValue()) {
       return 0;
     }
-    const items = this.whitelistRequests.value().content as { status?: string }[];
-    const pending = items.filter(r => !r.status || r.status === 'PENDING');
-    return pending.length;
+    return this.whitelistRequests.value().totalElements;
   });
 
   private readonly selectedCourseBudget = this.aiCredits.budgetResource(
@@ -901,28 +903,35 @@ export class AdminDashboardHomeComponent {
 
   readonly aiCreditsMissing = computed(() => {
     const selected = this.selectedCourse();
-    if (!selected) {
-      return false;
-    }
-    if (this.selectedCourseBudget.isLoading() || this.selectedCourseBudget.error()) {
+    if (!selected || this.selectedCourseBudget.isLoading() || this.selectedCourseBudget.error()) {
       return false;
     }
     return this.selectedCourseBudget.hasValue() && !this.selectedCourseBudget.value();
   });
 
+  readonly aiCreditsVerifiedOk = computed(() => {
+    const selected = this.selectedCourse();
+    if (!selected || this.selectedCourseBudget.isLoading() || this.selectedCourseBudget.error()) {
+      return false;
+    }
+    return this.selectedCourseBudget.hasValue() && Boolean(this.selectedCourseBudget.value());
+  });
+
   readonly aiCreditsTitle = computed(() => {
     const selected = this.selectedCourse();
     if (!selected) {
-      return this.i18n.t('admin.backoffice.home.attention.rows.aiCreditsAllOk');
+      return this.i18n.t('admin.backoffice.home.attention.rows.aiCreditsSelectCourse');
     }
-    if (this.selectedCourseBudget.isLoading() || this.selectedCourseBudget.error()) {
-      return this.i18n.t('admin.backoffice.home.attention.rows.aiCreditsAllOk');
+    if (this.selectedCourseBudget.isLoading()) {
+      return this.i18n.t('common.loading');
     }
-    const budget = this.selectedCourseBudget.hasValue()
-      ? this.selectedCourseBudget.value()
-      : undefined;
-    if (budget) {
-      return this.i18n.t('admin.backoffice.home.attention.rows.aiCreditsAllOk');
+    if (this.selectedCourseBudget.error()) {
+      return this.i18n.t('admin.backoffice.home.attention.rows.aiCreditsSelectCourse');
+    }
+    if (this.aiCreditsVerifiedOk()) {
+      return this.i18n.t('admin.backoffice.home.attention.rows.aiCreditsCourseOk', {
+        course: this.selectedCourseName(),
+      });
     }
     return this.i18n.t('admin.backoffice.home.attention.rows.aiCredits', {
       course: this.selectedCourseName(),

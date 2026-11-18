@@ -16055,7 +16055,9 @@
             "ingestion": "fuentes de datos sin eventos a tiempo",
             "aiCredits": "{{ course }} no tiene presupuesto de créditos de IA",
             "aiCreditsMultiple": "{{ course }} y otros cursos no tienen presupuesto de créditos de IA",
-            "aiCreditsAllOk": "Todos los cursos tienen presupuesto de créditos de IA asignado"
+            "aiCreditsAllOk": "Todos los cursos tienen presupuesto de créditos de IA asignado",
+            "aiCreditsSelectCourse": "Elegí un curso para ver su presupuesto de créditos de IA",
+            "aiCreditsCourseOk": "{{ course }} tiene presupuesto de créditos de IA asignado"
           },
           "subtitles": {
             "requests": "Revisá y aprobá las solicitudes de ingreso al sistema",

@@ -185,7 +185,7 @@
                   <li class="attention-row">
                     <div class="attention-copy">
                       <span class="attention-title">
-                        @if (!aiCreditsMissing()) {
+                        @if (aiCreditsVerifiedOk()) {
                           <generic-icon name="check" [size]="16" aria-hidden="true" />
                         }
                         {{ aiCreditsTitle() }}
