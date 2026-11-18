@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { rxResource } from '@angular/core/rxjs-interop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -72,6 +73,9 @@ import {
 } from '../16-teacher-panel/data-access/teacher-panel.models';
 import { TeacherPanelService } from '../16-teacher-panel/data-access/teacher-panel.service';
 import { ALERTS_TAB_QUERY, agoOf, buildAttentionItems } from './data-access/attention';
+import { AdminUsersService } from '../../data-access/admin-users.service';
+import { AdminAiCreditsService } from '../17-ai-consumption/data-access/admin-ai-credits.service';
+import { AiConsumptionService } from '../17-ai-consumption/data-access/ai-consumption.service';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
 import { platformRiskCounts } from './data-access/platform-overview.models';
 import { PlatformOverviewService } from './data-access/platform-overview.service';
@@ -245,6 +249,9 @@ export class AdminDashboardHomeComponent {
   private readonly courses = inject(CourseLookupService);
   private readonly i18n = inject(I18nPort);
   private readonly auth = inject(AuthService);
+  private readonly adminUsers = inject(AdminUsersService);
+  private readonly aiCredits = inject(AdminAiCreditsService);
+  private readonly aiConsumption = inject(AiConsumptionService);
   private readonly status = inject(BackofficeStatusService);
   private readonly injector = inject(Injector);
   private readonly session = sessionScope(inject(TokenStoreService));
@@ -744,6 +751,126 @@ export class AdminDashboardHomeComponent {
     // as left out, so the queue never says fewer than the navigation counter does.
     const unread = this.status.activeAlertOverflow();
     return { ...queue, total: queue.total + unread, hidden: queue.hidden + unread };
+  });
+
+  private readonly whitelistRequests = rxResource({
+    stream: () => this.adminUsers.listWhitelist(0, 1),
+  });
+
+  readonly pendingRequestsCount = computed(() =>
+    this.whitelistRequests.hasValue() ? this.whitelistRequests.value().totalElements : 0,
+  );
+
+  private readonly selectedCourseBudget = this.aiCredits.budgetResource(
+    () => this.selectedCourse() ?? '',
+  );
+
+  private readonly aiSummary = this.aiConsumption.summaryResource(() => {
+    const now = new Date();
+    const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+    const to = now.toISOString().slice(0, 10);
+    return { from, to };
+  });
+
+  readonly alertsKpiHint = computed(() => {
+    const count = this.activeAlertCount();
+    if (count === 0) {
+      return this.i18n.t('admin.backoffice.home.stats.alerts.none');
+    }
+    const alerts = this.status.alerts() ?? [];
+    const courses = new Set(alerts.map(a => a.courseId).filter(Boolean)).size || 1;
+    return this.i18n.t('admin.backoffice.home.stats.alerts.inCourses', { courses });
+  });
+
+  readonly aiCostValue = computed(() => {
+    if (!this.aiSummary.hasValue()) {
+      return '—';
+    }
+    const s = (this.aiSummary.value() ?? {}) as {
+      totalCostUsd?: number;
+      totalCost?: number;
+    };
+    const cost = s.totalCostUsd ?? s.totalCost ?? 0;
+    return `US$ ${cost.toFixed(2).replace('.', ',')}`;
+  });
+
+  readonly aiCostHint = computed(() => {
+    if (!this.aiSummary.hasValue()) {
+      return this.i18n.t('admin.backoffice.home.stats.aiCost.hint');
+    }
+    const s = (this.aiSummary.value() ?? {}) as {
+      totalCostUsd?: number;
+      totalCost?: number;
+      monthlyLimitUsd?: number;
+      limitUsd?: number;
+    };
+    const limit = s.monthlyLimitUsd ?? s.limitUsd ?? 0;
+    const cost = s.totalCostUsd ?? s.totalCost ?? 0;
+    if (limit <= 0) {
+      return this.i18n.t('admin.backoffice.home.stats.aiCost.hint');
+    }
+    const pct = ((cost / limit) * 100).toFixed(2).replace('.', ',');
+    return this.i18n.t('admin.backoffice.home.stats.aiCost.percentOfLimit', { pct });
+  });
+
+  readonly pendingRequestsMeta = computed(() => {
+    if (!this.whitelistRequests.hasValue()) {
+      return this.i18n.t('admin.backoffice.home.attention.subtitles.requests');
+    }
+    const first = this.whitelistRequests.value().content[0];
+    return first
+      ? this.i18n.t('admin.backoffice.home.attention.subtitles.requestsSummary', {
+          email: first.email,
+        })
+      : this.i18n.t('admin.backoffice.home.attention.subtitles.requests');
+  });
+
+  readonly alertsSummaryMeta = computed(() => {
+    const alerts = this.status.alerts();
+    if (!alerts || alerts.length === 0) {
+      return this.i18n.t('admin.backoffice.home.attention.subtitles.alerts');
+    }
+    const courses = new Set(alerts.map(a => a.courseId).filter(Boolean)).size || 1;
+    const oldestMs = alerts.reduce((min, a) => {
+      const raw =
+        (a as { openedAt?: string; createdAt?: string }).openedAt ??
+        (a as { createdAt?: string }).createdAt;
+      const ts = raw ? Date.parse(raw) : Date.now();
+      return Number.isNaN(ts) ? min : Math.min(min, ts);
+    }, Date.now());
+    const days = Math.max(0, Math.floor((Date.now() - oldestMs) / 86_400_000));
+    return this.i18n.t('admin.backoffice.home.attention.subtitles.alertsSummary', {
+      courses,
+      days,
+    });
+  });
+
+  readonly aiCreditsTitle = computed(() => {
+    const selected = this.selectedCourse();
+    if (selected) {
+      const budget = this.selectedCourseBudget.hasValue()
+        ? this.selectedCourseBudget.value()
+        : undefined;
+      if (budget) {
+        return this.i18n.t('admin.backoffice.home.attention.rows.aiCreditsAllOk');
+      }
+      return this.i18n.t('admin.backoffice.home.attention.rows.aiCredits', {
+        course: this.selectedCourseName(),
+      });
+    }
+    const ids = this.seenCourseIds();
+    if (ids.length === 0) {
+      return this.i18n.t('admin.backoffice.home.attention.rows.aiCreditsAllOk');
+    }
+    const firstCourse = this.courses.label(ids[0]);
+    if (ids.length === 1) {
+      return this.i18n.t('admin.backoffice.home.attention.rows.aiCredits', {
+        course: firstCourse,
+      });
+    }
+    return this.i18n.t('admin.backoffice.home.attention.rows.aiCreditsMultiple', {
+      course: firstCourse,
+    });
   });
 
   /** "Alertas abiertas" and "see more" open the list of alerts, not the thresholds tab. */

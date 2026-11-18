@@ -15949,11 +15949,11 @@
           }
         },
         "title": "Resumen",
-        "greeting": "¡Bienvenido, {{ name }}!",
+        "greeting": "¡Hola, {{ name }}!",
         "lede": {
           "none": "Todo en orden",
-          "one": "1 cosa necesita tu atención",
-          "many": "{{ count }} cosas necesitan tu atención"
+          "one": "Hay 1 cosa para atender",
+          "many": "Hay {{ count }} cosas para atender"
         },
         "stale": {
           "title": "Sin actualizar",
@@ -15980,6 +15980,16 @@
             "hint": "Curso {{ course }}",
             "platform": "Toda la plataforma (matrículas)"
           },
+          "aiCost": {
+            "label": "Costo de IA del mes",
+            "hint": "Sin límite configurado",
+            "percentOfLimit": "{{ pct }} % del límite"
+          },
+          "alerts": {
+            "label": "Alertas abiertas",
+            "none": "Sin alertas",
+            "inCourses": "En {{ courses }} cursos"
+          },
           "csat": {
             "label": "Satisfacción",
             "hint": "{{ count }} respuestas",
@@ -15997,6 +16007,28 @@
           "sub": "Ordenado por urgencia",
           "allClear": "Todo en orden. No hay nada que atender.",
           "more": "Ver {{ count }} más",
+          "rows": {
+            "requests": "Solicitudes de acceso pendientes",
+            "alerts": "alertas de riesgo académico",
+            "ingestion": "fuentes de datos sin eventos a tiempo",
+            "aiCredits": "{{ course }} no tiene presupuesto de créditos de IA",
+            "aiCreditsMultiple": "{{ course }} y otros cursos no tienen presupuesto de créditos de IA",
+            "aiCreditsAllOk": "Todos los cursos tienen presupuesto de créditos de IA asignado"
+          },
+          "subtitles": {
+            "requests": "Revisá y aprobá las solicitudes de ingreso al sistema",
+            "requestsSummary": "Última solicitud de {{ email }} · esperando aprobación",
+            "alerts": "Revisá los casos activos en el panel de alertas",
+            "alertsSummary": "En {{ courses }} cursos · la más vieja, hace {{ days }} días",
+            "ingestion": "Revisá el estado de las fuentes en el monitor de datos",
+            "aiCredits": "El equipo docente no puede repartir créditos sin presupuesto"
+          },
+          "actions": {
+            "requests": "Ver solicitudes",
+            "alerts": "Ver alertas",
+            "ingestion": "Ver fuentes",
+            "aiCredits": "Ver presupuestos"
+          },
           "severity": {
             "danger": "Urgente",
             "warning": "Atención"

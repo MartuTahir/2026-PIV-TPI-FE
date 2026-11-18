@@ -28,19 +28,6 @@
     }
 
     <section class="band" [attr.aria-label]="'admin.backoffice.home.stats.label' | t">
-      <a class="stat" [routerLink]="scopePath('/admin/alerts')" [queryParams]="alertsTab">
-        <generic-stat
-          icon="alert"
-          [label]="'admin.backoffice.home.stats.alerts.label' | t"
-          [value]="alertsState() === 'ready' ? activeAlertCount() : '—'"
-          [tone]="activeAlertCount() > 0 ? 'danger' : 'success'"
-          [hint]="
-            alertsState() === 'ready' && activeAlertCount() === 0
-              ? ('admin.backoffice.home.stats.alerts.none' | t)
-              : ''
-          "
-        />
-      </a>
       <a class="stat" [routerLink]="riskRoute()">
         <generic-stat
           icon="users"
@@ -57,6 +44,15 @@
               ? ('admin.backoffice.home.stats.risk.hint' | t: { course: selectedCourseName() })
               : ('admin.backoffice.home.stats.risk.platform' | t)
           "
+        />
+      </a>
+      <a class="stat" [routerLink]="scopePath('/admin/alerts')" [queryParams]="alertsTab">
+        <generic-stat
+          icon="alert"
+          [label]="'admin.backoffice.home.stats.alerts.label' | t"
+          [value]="alertsState() === 'ready' ? activeAlertCount() : '—'"
+          [tone]="activeAlertCount() > 0 ? 'danger' : 'success'"
+          [hint]="alertsState() === 'ready' ? alertsKpiHint() : ''"
         />
       </a>
       <a class="stat" [routerLink]="scopePath('/admin/reports/kpis')">
@@ -84,6 +80,15 @@
           />
         </a>
       }
+      <a class="stat" [routerLink]="scopePath('/admin/ai-consumption')">
+        <generic-stat
+          icon="coin"
+          [label]="'admin.backoffice.home.stats.aiCost.label' | t"
+          [value]="aiCostValue()"
+          tone="primary"
+          [hint]="aiCostHint()"
+        />
+      </a>
     </section>
 
     <div class="grid">
@@ -110,59 +115,94 @@
                 />
               }
               @default {
-                <app-attention-queue
-                  [items]="attention().items"
-                  [hidden]="attention().hidden"
-                  [moreRoute]="scopePath('/admin/alerts')"
-                />
+                <ul class="attention-list">
+                  <li class="attention-row">
+                    <div class="attention-copy">
+                      <span class="attention-title">
+                        {{ pendingRequestsCount() }}
+                        {{ 'admin.backoffice.home.attention.rows.requests' | t }}
+                      </span>
+                      <span class="attention-meta">
+                        {{ pendingRequestsMeta() }}
+                      </span>
+                    </div>
+                    <button
+                      genericButton
+                      type="button"
+                      class="attention-btn"
+                      variant="secondary"
+                      size="sm"
+                      [routerLink]="scopePath('/admin/whitelist')"
+                    >
+                      {{ 'admin.backoffice.home.attention.actions.requests' | t }}
+                    </button>
+                  </li>
+                  <li class="attention-row">
+                    <div class="attention-copy">
+                      <span class="attention-title">
+                        {{ activeAlertCount() }}
+                        {{ 'admin.backoffice.home.attention.rows.alerts' | t }}
+                      </span>
+                      <span class="attention-meta">
+                        {{ alertsSummaryMeta() }}
+                      </span>
+                    </div>
+                    <button
+                      genericButton
+                      type="button"
+                      class="attention-btn"
+                      variant="secondary"
+                      size="sm"
+                      [routerLink]="scopePath('/admin/alerts')"
+                    >
+                      {{ 'admin.backoffice.home.attention.actions.alerts' | t }}
+                    </button>
+                  </li>
+                  <li class="attention-row">
+                    <div class="attention-copy">
+                      <span class="attention-title">
+                        {{ sourcesNeedingAttention() }}
+                        {{ 'admin.backoffice.home.attention.rows.ingestion' | t }}
+                      </span>
+                      <span class="attention-meta">
+                        {{ 'admin.backoffice.home.attention.subtitles.ingestion' | t }}
+                      </span>
+                    </div>
+                    <button
+                      genericButton
+                      type="button"
+                      class="attention-btn"
+                      variant="secondary"
+                      size="sm"
+                      [routerLink]="scopePath('/admin/ingestion')"
+                    >
+                      {{ 'admin.backoffice.home.attention.actions.ingestion' | t }}
+                    </button>
+                  </li>
+                  <li class="attention-row">
+                    <div class="attention-copy">
+                      <span class="attention-title">
+                        {{ aiCreditsTitle() }}
+                      </span>
+                      <span class="attention-meta">
+                        {{ 'admin.backoffice.home.attention.subtitles.aiCredits' | t }}
+                      </span>
+                    </div>
+                    <button
+                      genericButton
+                      type="button"
+                      class="attention-btn"
+                      variant="secondary"
+                      size="sm"
+                      [routerLink]="scopePath('/admin/ai-consumption/credits')"
+                    >
+                      {{ 'admin.backoffice.home.attention.actions.aiCredits' | t }}
+                    </button>
+                  </li>
+                </ul>
               }
             }
           </section>
-
-          @if (canReadAudit()) {
-            <section class="changes" aria-labelledby="changes-title">
-              <div class="panel-head">
-                <div class="title-row">
-                  <h3 id="changes-title">{{ 'admin.backoffice.home.changes.title' | t }}</h3>
-                  <app-help-hint [topic]="help.recentChanges" />
-                </div>
-                <a
-                  genericButton
-                  variant="secondary"
-                  size="sm"
-                  [routerLink]="scopePath('/admin/audit')"
-                >
-                  {{ 'admin.backoffice.home.changes.link' | t }}
-                </a>
-              </div>
-              @switch (changesState()) {
-                @case ('loading') {
-                  <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
-                }
-                @case ('error') {
-                  <ng-container
-                    *ngTemplateOutlet="failedBlock; context: { $implicit: reloadChanges }"
-                  />
-                }
-                @default {
-                  @if (recentChanges().length === 0) {
-                    <p class="muted">{{ 'admin.backoffice.home.changes.empty' | t }}</p>
-                  } @else {
-                    <ul class="feed">
-                      @for (entry of recentChanges(); track entry.eventId) {
-                        <li>
-                          <time [attr.datetime]="entry.occurredAt">
-                            {{ entry.occurredAt | appDateTime }}
-                          </time>
-                          <span>{{ entry.label }}</span>
-                        </li>
-                      }
-                    </ul>
-                  }
-                }
-              }
-            </section>
-          }
         </generic-card>
 
         <generic-card padding="md">
@@ -321,6 +361,54 @@
       </div>
 
       <div class="stack">
+        @if (canReadAudit()) {
+          <generic-card padding="md">
+            <section class="changes" aria-labelledby="changes-title">
+              <div class="panel-head">
+                <div class="title-row">
+                  <h3 id="changes-title">{{ 'admin.backoffice.home.changes.title' | t }}</h3>
+                  <app-help-hint [topic]="help.recentChanges" />
+                </div>
+                <button
+                  genericButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  [routerLink]="scopePath('/admin/audit')"
+                >
+                  {{ 'admin.backoffice.home.changes.link' | t }}
+                </button>
+              </div>
+              @switch (changesState()) {
+                @case ('loading') {
+                  <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
+                }
+                @case ('error') {
+                  <ng-container
+                    *ngTemplateOutlet="failedBlock; context: { $implicit: reloadChanges }"
+                  />
+                }
+                @default {
+                  @if (recentChanges().length === 0) {
+                    <p class="muted">{{ 'admin.backoffice.home.changes.empty' | t }}</p>
+                  } @else {
+                    <ul class="feed">
+                      @for (entry of recentChanges(); track entry.eventId) {
+                        <li>
+                          <time [attr.datetime]="entry.occurredAt">
+                            {{ entry.occurredAt | appDateTime }}
+                          </time>
+                          <span>{{ entry.label }}</span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
+              }
+            </section>
+          </generic-card>
+        }
+
         <generic-card padding="md">
           <section aria-labelledby="risk-title" [attr.aria-busy]="riskState() === 'loading'">
             <div class="panel-head">
