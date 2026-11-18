@@ -1855,7 +1855,24 @@
           "integrity": {
             "title": "Nota 0 automática por uma interrupção da captura.",
             "message": "Foi aplicada uma nota 0 automática porque outra extensão do ambiente viu desabilitada a extensão que registra a atividade. Revise a evidência e, se for o caso, corrija a nota com “Ajustar nota”."
-          }
+          },
+          "discardTotalTitle": "Descartar a nota total?",
+          "discardTotalMessage": "Você tem uma nota total digitada sem publicar. Se editar a rubrica, ela será descartada.",
+          "discardTotalConfirm": "Descartar e editar rubrica"
+        },
+        "rectification": {
+          "discardTitle": "Descartar as alterações da rubrica?",
+          "discardMessage": "Você tem edições na rubrica sem publicar. Se alterar apenas a nota total, elas serão descartadas.",
+          "discardConfirm": "Descartar e alterar nota",
+          "reasonLabel": "Motivo da retificação",
+          "reasonRequired": "Informe o motivo da retificação.",
+          "belowMinimumTitle": "Confirmar retificação",
+          "belowMinimumMessage": "Esta retificação reprova a tentativa. Você confirma?",
+          "belowMinimumConfirm": "Publicar retificação",
+          "editingOpen": "Salve ou cancele a edição da rubrica antes de publicar.",
+          "invalid": "Há edições da rubrica com valores inválidos.",
+          "estimated": "→ {{ score }} estimada",
+          "pending": "Retificação em andamento"
         }
       }
     },

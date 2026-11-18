@@ -1855,7 +1855,24 @@
           "integrity": {
             "title": "Nota 0 automática por una interrupción de la captura.",
             "message": "Se aplicó una nota 0 automática porque otra extensión del entorno vio deshabilitada la extensión que registra la actividad. Revisá la evidencia y, si corresponde, corregí la nota con «Ajustar nota»."
-          }
+          },
+          "discardTotalTitle": "¿Descartar la nota total?",
+          "discardTotalMessage": "Tenés una nota total escrita sin publicar. Si editás la rúbrica, se va a descartar.",
+          "discardTotalConfirm": "Descartar y editar rúbrica"
+        },
+        "rectification": {
+          "discardTitle": "¿Descartar los cambios de la rúbrica?",
+          "discardMessage": "Tenés ediciones en la rúbrica sin publicar. Si cambiás solo la nota total, se van a descartar.",
+          "discardConfirm": "Descartar y cambiar nota",
+          "reasonLabel": "Motivo de la rectificación",
+          "reasonRequired": "Ingresá el motivo de la rectificación.",
+          "belowMinimumTitle": "Confirmar rectificación",
+          "belowMinimumMessage": "Esta rectificación desaprueba el intento. ¿Confirmás?",
+          "belowMinimumConfirm": "Publicar rectificación",
+          "editingOpen": "Guardá o cancelá la edición de la rúbrica antes de publicar.",
+          "invalid": "Hay ediciones de la rúbrica con valores inválidos.",
+          "estimated": "→ {{ score }} estimada",
+          "pending": "Rectificación en proceso"
         }
       }
     },

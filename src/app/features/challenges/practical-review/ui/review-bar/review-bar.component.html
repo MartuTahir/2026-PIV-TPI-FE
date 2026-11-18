@@ -9,8 +9,29 @@
   } @else if (reviewReady()) {
     <p class="review-state muted">{{ 'practicalReview.code.review.none' | t }}</p>
   }
-  @if (gradeLine(); as line) {
-    <p class="grade-line">{{ line }}</p>
+  @if (gradeLine() || hasRubricEdits()) {
+    <div class="grade-status" aria-live="polite">
+      @if (gradeLine(); as line) {
+        <p class="grade-line">{{ line }}</p>
+      }
+      @if (estimatedScoreText(); as estimated) {
+        <span class="estimated-score">{{ estimated }}</span>
+      }
+      @if (hasRubricEdits()) {
+        <generic-badge
+          tone="gold"
+          size="sm"
+          [explanation]="'practicalReview.resultBreakdown.editor.unpublishedHelp' | t"
+        >
+          {{ 'practicalReview.resultBreakdown.editor.unpublished' | t }}
+        </generic-badge>
+      }
+    </div>
+  }
+  @if (rectificationPending()) {
+    <p class="rectification-pending" role="status">
+      {{ 'practicalReview.code.review.rectification.pending' | t }}
+    </p>
   }
   @if (integrityGrade()) {
     <generic-callout tone="danger" density="compact">
@@ -32,7 +53,7 @@
     <generic-button
       variant="secondary"
       size="sm"
-      [disabled]="!adjustAvailable() || reviewBusy()"
+      [disabled]="!canOpenAdjust()"
       (click)="openAdjust()"
     >
       {{ 'practicalReview.code.review.grade.adjustAction' | t }}
@@ -42,6 +63,9 @@
     </generic-button>
   </div>
   <div class="regrade-status" role="status">
+    @if (rubricPublishBlocker(); as blockerKey) {
+      <p class="status rubric-blocker">{{ blockerKey | t }}</p>
+    }
     @if (regradeResult(); as result) {
       <p class="regrade-result">{{ result }}</p>
     } @else if (!regradeHidden() && !regradeAvailable() && regradeNeedsSuggestion()) {
@@ -77,15 +101,47 @@
     [value]="publishSummary()"
     (valueChange)="setPublishSummary($event)"
   />
-  <app-grade-adjustment-form
-    [(quality)]="adjustQuality"
-    [(reason)]="adjustReason"
-    [(minimumsWaived)]="adjustWaived"
-    [currentQuality]="currentQuality()"
-    [regradeQuality]="regradeQuality()"
-    [requiredMinimumsMet]="requiredMinimumsMet()"
-    [disabled]="reviewBusy()"
-  />
+  @if (hasRubricEdits()) {
+    @if (hasScoreEdits()) {
+      <generic-textarea
+        [label]="'practicalReview.code.review.rectification.reasonLabel' | t"
+        [rows]="3"
+        [value]="rectificationReason()"
+        [error]="rectificationReasonError()"
+        [disabled]="reviewBusy()"
+        (valueChange)="setRectificationReason($event)"
+        (focusout)="markRectificationReasonTouched()"
+      />
+      @if (requiredMinimumsMet() === false) {
+        <div class="minimums">
+          <generic-callout tone="warning" density="compact">
+            {{ 'practicalReview.code.review.grade.minimums.failedNotice' | t }}
+          </generic-callout>
+          <generic-checkbox
+            [label]="'practicalReview.code.review.grade.minimums.waiveLabel' | t"
+            [checked]="rectificationWaived()"
+            [disabled]="reviewBusy()"
+            (checkedChange)="rectificationWaived.set($event)"
+          />
+          @if (rectificationWaived()) {
+            <generic-callout tone="info" density="compact">
+              {{ 'practicalReview.code.review.grade.minimums.waiveNotice' | t }}
+            </generic-callout>
+          }
+        </div>
+      }
+    }
+  } @else {
+    <app-grade-adjustment-form
+      [(quality)]="adjustQuality"
+      [(reason)]="adjustReason"
+      [(minimumsWaived)]="adjustWaived"
+      [currentQuality]="currentQuality()"
+      [regradeQuality]="regradeQuality()"
+      [requiredMinimumsMet]="requiredMinimumsMet()"
+      [disabled]="reviewBusy()"
+    />
+  }
   @if (publishNotice(); as key) {
     <generic-callout tone="danger" density="compact">{{ key | t }}</generic-callout>
   }
@@ -101,7 +157,7 @@
     <generic-button variant="ghost" [disabled]="reviewBusy()" (click)="cancelPublish()">
       {{ 'practicalReview.code.review.cancel' | t }}
     </generic-button>
-    <generic-button variant="primary" [disabled]="!canPublish()" (click)="confirmPublish()">
+    <generic-button variant="primary" [disabled]="!canConfirmPublish()" (click)="confirmPublish()">
       {{
         (waiverConfirming()
           ? 'practicalReview.code.review.grade.minimums.confirmAction'
@@ -154,3 +210,36 @@
     </generic-button>
   </div>
 </generic-modal>
+
+<generic-confirm-modal
+  destructive
+  [title]="'practicalReview.code.review.grade.discardTotalTitle' | t"
+  [message]="'practicalReview.code.review.grade.discardTotalMessage' | t"
+  [confirmLabel]="'practicalReview.code.review.grade.discardTotalConfirm' | t"
+  [cancelLabel]="'practicalReview.code.review.cancel' | t"
+  [open]="discardTotalOpen()"
+  (confirmed)="confirmDiscardTotal()"
+  (cancelled)="cancelDiscardTotal()"
+/>
+
+<generic-confirm-modal
+  destructive
+  [title]="'practicalReview.code.review.rectification.discardTitle' | t"
+  [message]="'practicalReview.code.review.rectification.discardMessage' | t"
+  [confirmLabel]="'practicalReview.code.review.rectification.discardConfirm' | t"
+  [cancelLabel]="'practicalReview.code.review.cancel' | t"
+  [open]="discardRubricOpen()"
+  (confirmed)="confirmDiscardRubric()"
+  (cancelled)="cancelDiscardRubric()"
+/>
+
+<generic-confirm-modal
+  destructive
+  [title]="'practicalReview.code.review.rectification.belowMinimumTitle' | t"
+  [message]="'practicalReview.code.review.rectification.belowMinimumMessage' | t"
+  [confirmLabel]="'practicalReview.code.review.rectification.belowMinimumConfirm' | t"
+  [cancelLabel]="'practicalReview.code.review.cancel' | t"
+  [open]="belowMinimumConfirmOpen()"
+  (confirmed)="confirmBelowMinimum()"
+  (cancelled)="cancelBelowMinimum()"
+/>

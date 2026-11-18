@@ -1855,7 +1855,24 @@
           "integrity": {
             "title": "Automatic grade 0 after a capture interruption.",
             "message": "An automatic grade 0 was applied because another extension in the environment saw the extension that records the activity disabled. Review the evidence and, if warranted, correct the grade with “Adjust grade”."
-          }
+          },
+          "discardTotalTitle": "Discard the total grade?",
+          "discardTotalMessage": "You have an unpublished total grade typed. If you edit the rubric, it will be discarded.",
+          "discardTotalConfirm": "Discard and edit rubric"
+        },
+        "rectification": {
+          "discardTitle": "Discard rubric changes?",
+          "discardMessage": "You have unpublished rubric edits. If you change only the total grade, they will be discarded.",
+          "discardConfirm": "Discard and change grade",
+          "reasonLabel": "Reason for rectification",
+          "reasonRequired": "Enter the reason for the rectification.",
+          "belowMinimumTitle": "Confirm rectification",
+          "belowMinimumMessage": "This rectification fails the attempt. Do you confirm?",
+          "belowMinimumConfirm": "Publish rectification",
+          "editingOpen": "Save or cancel the rubric edit before publishing.",
+          "invalid": "Some rubric edits have invalid values.",
+          "estimated": "→ {{ score }} estimated",
+          "pending": "Rectification in progress"
         }
       }
     },

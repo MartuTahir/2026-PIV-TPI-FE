@@ -286,10 +286,12 @@ export interface FeedbackAckSnapshot {
   readonly feedback: Readonly<Record<string, string>>;
 }
 
-/** What the teacher asks when publishing: the summary and, optionally, a new grade. */
+/** What the teacher asks when publishing: the summary and, optionally, a new grade or rectification. */
 export interface PublishRequest {
   readonly summary: string | null;
   readonly adjustment: GradeChange | null;
+  /** Rubric rectification published with the review; null when the rubric has no unpublished edits. */
+  readonly rectification?: { readonly reason: string; readonly minimumsWaived: boolean } | null;
 }
 
 /** Criterion or dimension snapshot row stored in a criterion-based grade revision. */

@@ -10,6 +10,7 @@ import {
   GradeAdjustments,
   GradeChange,
   PublishRequest,
+  RectificationDraft,
   Regrade,
   ReviewError,
 } from '../../data-access/code-review.models';
@@ -620,6 +621,418 @@ describe('ReviewBarComponent', () => {
 
       expect($('.review-bar generic-callout')?.textContent).toContain(
         'practicalReview.code.review.errors.forbidden',
+      );
+    });
+  });
+
+  describe('rubric rectification', () => {
+    const scoreDraft = (patch: Partial<RectificationDraft> = {}): RectificationDraft => ({
+      scores: { kind: 'criteria', criteria: [{ criterionId: 'c1', score: 68 }] },
+      expectedRevision: 3,
+      criterionFeedback: {},
+      estimatedScore: 68,
+      belowMinimum: false,
+      editingOpen: false,
+      invalid: false,
+      ...patch,
+    });
+
+    const feedbackOnlyDraft = (patch: Partial<RectificationDraft> = {}): RectificationDraft => ({
+      scores: null,
+      expectedRevision: 3,
+      criterionFeedback: { c1: 'Explicación actualizada.' },
+      estimatedScore: null,
+      belowMinimum: false,
+      editingOpen: false,
+      invalid: false,
+      ...patch,
+    });
+
+    const adjustments = (
+      revision: number,
+      quality: number | null,
+      requiredMinimumsMet: boolean | null = null,
+      latestWaived = false,
+    ): GradeAdjustments => ({
+      attemptId: 'a1',
+      currentRevision: revision,
+      currentQuality: quality,
+      requiredMinimumsMet,
+      adjustments:
+        revision < 2
+          ? []
+          : [
+              {
+                adjustmentId: 'j1',
+                attemptId: 'a1',
+                gradeRevision: revision,
+                previousQuality: 70,
+                quality: quality ?? 0,
+                reason: 'Motivo',
+                performedByUserId: 'p1',
+                confirmedAt: STAMP,
+                correctionId: null,
+                codeReviewId: null,
+                minimumsWaived: latestWaived,
+              },
+            ],
+    });
+
+    const adjustButton = (): HTMLButtonElement | null =>
+      $$('.review-action button').find(item =>
+        item.textContent?.includes('practicalReview.code.review.grade.adjustAction'),
+      ) as HTMLButtonElement | null;
+
+    const publishButton = (): HTMLButtonElement | null =>
+      $$('.review-action button').find(item =>
+        item.textContent?.includes('practicalReview.code.review.publish'),
+      ) as HTMLButtonElement | null;
+
+    const modalConfirmButton = (): HTMLButtonElement | null =>
+      Array.from(document.body.querySelectorAll<HTMLButtonElement>('.modal-actions button')).find(
+        item =>
+          item.textContent?.includes('practicalReview.code.review.publish') ||
+          item.textContent?.includes('practicalReview.code.review.grade.minimums.confirmAction'),
+      ) ?? null;
+
+    const confirmModalAction = (labelKey: string): HTMLButtonElement | null =>
+      Array.from(
+        document.body.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+      ).find(item => item.textContent?.includes(labelKey)) ?? null;
+
+    it('emits editRubricRequested and skips total form when rubricEditable is true', () => {
+      setup(0, true);
+      fixture.componentRef.setInput('rubricEditable', true);
+      fixture.componentRef.setInput('adjustAvailable', false);
+      flush();
+
+      let requested = 0;
+      component().editRubricRequested.subscribe(() => (requested += 1));
+
+      expect(adjustButton()?.disabled).toBe(false);
+      adjustButton()?.click();
+      flush();
+
+      expect(requested).toBe(1);
+      expect(component().adjustOpen()).toBe(false);
+    });
+
+    it('opens the total form when rubricEditable is false and adjustAvailable is true', () => {
+      setup(0, true);
+      fixture.componentRef.setInput('rubricEditable', false);
+      fixture.componentRef.setInput('adjustAvailable', true);
+      flush();
+
+      let requested = 0;
+      component().editRubricRequested.subscribe(() => (requested += 1));
+
+      adjustButton()?.click();
+      flush();
+
+      expect(requested).toBe(0);
+      expect(component().adjustOpen()).toBe(true);
+    });
+
+    it('asks destructive confirmation to discard a typed total grade before editing the rubric', () => {
+      setup(0, true);
+      fixture.componentRef.setInput('rubricEditable', true);
+      component().adjustQuality.set('75');
+      flush();
+
+      let requested = 0;
+      component().editRubricRequested.subscribe(() => (requested += 1));
+
+      adjustButton()?.click();
+      flush();
+
+      expect(requested).toBe(0);
+      expect(component().discardTotalOpen()).toBe(true);
+      expect(document.body.textContent).toContain(
+        'practicalReview.code.review.grade.discardTotalTitle',
+      );
+
+      confirmModalAction('practicalReview.code.review.cancel')?.click();
+      flush();
+      expect(component().discardTotalOpen()).toBe(false);
+      expect(requested).toBe(0);
+      expect(component().adjustQuality()).toBe('75');
+
+      adjustButton()?.click();
+      flush();
+      confirmModalAction('practicalReview.code.review.grade.discardTotalConfirm')?.click();
+      flush();
+      expect(component().discardTotalOpen()).toBe(false);
+      expect(component().adjustQuality()).toBe('');
+      expect(requested).toBe(1);
+    });
+
+    it('opens total grade form on totalGradeRequest increment, and confirms discard when rubric has edits', () => {
+      setup(0, true);
+      let discarded = 0;
+      component().discardRectification.subscribe(() => (discarded += 1));
+
+      fixture.componentRef.setInput('totalGradeRequest', 1);
+      flush();
+      expect(component().adjustOpen()).toBe(true);
+      expect(discarded).toBe(0);
+
+      component().cancelAdjust();
+      fixture.componentRef.setInput('rectificationDraft', scoreDraft());
+      fixture.componentRef.setInput('totalGradeRequest', 2);
+      flush();
+
+      expect(component().adjustOpen()).toBe(false);
+      expect(component().discardRubricOpen()).toBe(true);
+      expect(document.body.textContent).toContain(
+        'practicalReview.code.review.rectification.discardTitle',
+      );
+
+      confirmModalAction('practicalReview.code.review.cancel')?.click();
+      flush();
+      expect(component().discardRubricOpen()).toBe(false);
+      expect(component().adjustOpen()).toBe(false);
+      expect(discarded).toBe(0);
+
+      fixture.componentRef.setInput('totalGradeRequest', 3);
+      flush();
+      confirmModalAction('practicalReview.code.review.rectification.discardConfirm')?.click();
+      flush();
+      expect(component().discardRubricOpen()).toBe(false);
+      expect(discarded).toBe(1);
+      expect(component().adjustOpen()).toBe(true);
+    });
+
+    it('requires a dedicated rectification reason when publishing score edits and ignores summary', () => {
+      setup(0, true);
+      fixture.componentRef.setInput('rectificationDraft', scoreDraft());
+      flush();
+
+      const published: PublishRequest[] = [];
+      component().reviewPublish.subscribe(value => published.push(value));
+
+      publishButton()?.click();
+      flush();
+
+      expect(component().publishOpen()).toBe(true);
+      expect(document.body.querySelector('app-grade-adjustment-form')).toBeNull();
+      expect(document.body.textContent).toContain(
+        'practicalReview.code.review.rectification.reasonLabel',
+      );
+      expect(modalConfirmButton()?.disabled).toBe(true);
+
+      component().setPublishSummary('Resumen para el alumno');
+      flush();
+      expect(modalConfirmButton()?.disabled).toBe(true);
+
+      component().setRectificationReason('  ');
+      flush();
+      expect(component().rectificationReasonError()).toBe(
+        'practicalReview.code.review.rectification.reasonRequired',
+      );
+      expect(modalConfirmButton()?.disabled).toBe(true);
+
+      component().setRectificationReason('  Ajuste por criterio 1  ');
+      flush();
+      expect(component().rectificationReasonError()).toBe('');
+      expect(modalConfirmButton()?.disabled).toBe(false);
+
+      modalConfirmButton()?.click();
+      flush();
+      expect(published).toEqual([
+        {
+          summary: 'Resumen para el alumno',
+          adjustment: null,
+          rectification: { reason: 'Ajuste por criterio 1', minimumsWaived: false },
+        },
+      ]);
+
+      fixture.componentRef.setInput('reviewBusy', true);
+      flush();
+      fixture.componentRef.setInput('reviewBusy', false);
+      flush();
+      expect(component().publishOpen()).toBe(false);
+      expect(component().rectificationReason()).toBe('');
+      expect(component().publishSummary()).toBe('');
+    });
+
+    it('publishes explanation-only rubric edits without asking for a reason, even with zero draft comments', () => {
+      setup(0, true);
+      fixture.componentRef.setInput('rectificationDraft', feedbackOnlyDraft());
+      flush();
+
+      const published: PublishRequest[] = [];
+      component().reviewPublish.subscribe(value => published.push(value));
+
+      publishButton()?.click();
+      flush();
+
+      expect(document.body.textContent).not.toContain(
+        'practicalReview.code.review.rectification.reasonLabel',
+      );
+      expect(modalConfirmButton()?.disabled).toBe(false);
+
+      modalConfirmButton()?.click();
+      flush();
+      expect(published).toEqual([
+        {
+          summary: null,
+          adjustment: null,
+          rectification: { reason: '', minimumsWaived: false },
+        },
+      ]);
+    });
+
+    it('shows destructive confirmation when belowMinimum is true unless minimums are waived', () => {
+      setup(0, true);
+      fixture.componentRef.setInput('gradeAdjustments', adjustments(1, 70, false));
+      fixture.componentRef.setInput('rectificationDraft', scoreDraft({ belowMinimum: true }));
+      flush();
+
+      const published: PublishRequest[] = [];
+      component().reviewPublish.subscribe(value => published.push(value));
+
+      publishButton()?.click();
+      flush();
+      component().setRectificationReason('Faltó test');
+      flush();
+
+      modalConfirmButton()?.click();
+      flush();
+      expect(published).toEqual([]);
+      expect(component().belowMinimumConfirmOpen()).toBe(true);
+      expect(document.body.textContent).toContain(
+        'practicalReview.code.review.rectification.belowMinimumMessage',
+      );
+
+      confirmModalAction('practicalReview.code.review.cancel')?.click();
+      flush();
+      expect(component().belowMinimumConfirmOpen()).toBe(false);
+      expect(published).toEqual([]);
+
+      modalConfirmButton()?.click();
+      flush();
+      confirmModalAction('practicalReview.code.review.rectification.belowMinimumConfirm')?.click();
+      flush();
+      expect(published).toEqual([
+        {
+          summary: null,
+          adjustment: null,
+          rectification: { reason: 'Faltó test', minimumsWaived: false },
+        },
+      ]);
+    });
+
+    it('offers minimums waiver only when requiredMinimumsMet is false and hasScoreEdits is true', () => {
+      setup(0, true);
+      fixture.componentRef.setInput('gradeAdjustments', adjustments(1, 70, null));
+      fixture.componentRef.setInput('rectificationDraft', scoreDraft({ belowMinimum: true }));
+      flush();
+
+      publishButton()?.click();
+      flush();
+      expect(document.body.textContent).not.toContain(
+        'practicalReview.code.review.grade.minimums.waiveLabel',
+      );
+      component().cancelPublish();
+
+      fixture.componentRef.setInput('gradeAdjustments', adjustments(1, 70, false));
+      fixture.componentRef.setInput('rectificationDraft', feedbackOnlyDraft());
+      flush();
+      publishButton()?.click();
+      flush();
+      expect(document.body.textContent).not.toContain(
+        'practicalReview.code.review.grade.minimums.waiveLabel',
+      );
+      component().cancelPublish();
+
+      fixture.componentRef.setInput('rectificationDraft', scoreDraft({ belowMinimum: true }));
+      flush();
+      publishButton()?.click();
+      flush();
+      expect(document.body.textContent).toContain(
+        'practicalReview.code.review.grade.minimums.waiveLabel',
+      );
+
+      const published: PublishRequest[] = [];
+      component().reviewPublish.subscribe(value => published.push(value));
+      component().rectificationWaived.set(true);
+      component().setRectificationReason('Dispensado');
+      flush();
+
+      modalConfirmButton()?.click();
+      flush();
+      expect(component().waiverConfirming()).toBe(true);
+      expect(component().belowMinimumConfirmOpen()).toBe(false);
+      expect(published).toEqual([]);
+
+      modalConfirmButton()?.click();
+      flush();
+      expect(component().belowMinimumConfirmOpen()).toBe(false);
+      expect(published).toEqual([
+        {
+          summary: null,
+          adjustment: null,
+          rectification: { reason: 'Dispensado', minimumsWaived: true },
+        },
+      ]);
+    });
+
+    it('disables publish and shows status text on editingOpen, invalid, and rectificationPending', () => {
+      setup(0, true);
+      fixture.componentRef.setInput('rectificationDraft', scoreDraft({ editingOpen: true }));
+      flush();
+
+      expect(component().canPublish()).toBe(false);
+      expect(publishButton()?.disabled).toBe(true);
+      expect($('[role="status"]')?.textContent).toContain(
+        'practicalReview.code.review.rectification.editingOpen',
+      );
+
+      fixture.componentRef.setInput('rectificationDraft', scoreDraft({ invalid: true }));
+      flush();
+      expect(component().canPublish()).toBe(false);
+      expect($('[role="status"]')?.textContent).toContain(
+        'practicalReview.code.review.rectification.invalid',
+      );
+
+      fixture.componentRef.setInput('rectificationDraft', scoreDraft());
+      fixture.componentRef.setInput('rectificationPending', true);
+      flush();
+      expect(component().canPublish()).toBe(false);
+      expect(text()).toContain('practicalReview.code.review.rectification.pending');
+    });
+
+    it('shows estimated score and unpublished badge in aria-live status when score edits exist', () => {
+      setup(0, true);
+      fixture.componentRef.setInput('gradeAdjustments', adjustments(3, 75));
+      flush();
+
+      expect($('.grade-status')).not.toBeNull();
+      expect(text()).not.toContain('practicalReview.resultBreakdown.editor.unpublished');
+      expect(text()).not.toContain('practicalReview.code.review.rectification.estimated');
+
+      const translate = vi.spyOn(TestBed.inject(I18nPort), 't');
+      fixture.componentRef.setInput('rectificationDraft', scoreDraft({ estimatedScore: 68 }));
+      flush();
+
+      expect(translate).toHaveBeenCalledWith(
+        'practicalReview.code.review.rectification.estimated',
+        { score: '68' },
+      );
+      expect($('[aria-live="polite"]')?.textContent).toContain(
+        'practicalReview.code.review.rectification.estimated',
+      );
+      expect($('[aria-live="polite"] generic-badge')?.textContent).toContain(
+        'practicalReview.resultBreakdown.editor.unpublished',
+      );
+
+      fixture.componentRef.setInput('rectificationDraft', feedbackOnlyDraft());
+      flush();
+      expect($('[aria-live="polite"]')?.textContent).not.toContain(
+        'practicalReview.code.review.rectification.estimated',
+      );
+      expect($('[aria-live="polite"] generic-badge')?.textContent).toContain(
+        'practicalReview.resultBreakdown.editor.unpublished',
       );
     });
   });
