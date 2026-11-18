@@ -261,9 +261,16 @@ describe('component add wire', () => {
       toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: null }),
     ).toBeNull();
     expect(
-      toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: 0 }),
+      toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: -1 }),
+    ).toBeNull();
+    expect(
+      toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: 1.5 }),
     ).toBeNull();
     expect(toHttpServicesLimit(undefined)).toBeNull();
+  });
+
+  it('reads a published limit of zero as zero: the deployment admits no HTTP service', () => {
+    expect(toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: 0 })).toBe(0);
   });
 
   it('accepts a proposal that only adds files', () => {

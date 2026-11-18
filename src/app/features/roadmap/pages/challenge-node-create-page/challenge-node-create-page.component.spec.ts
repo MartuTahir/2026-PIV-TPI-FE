@@ -3774,6 +3774,16 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     expect(offeredIds(stackSelectors()[0])).toEqual([SPRING.id]);
   });
 
+  it('keeps drawing the chosen stack after the platform stops offering it, so it can be changed', () => {
+    reachPracticalContent();
+    const down = { ...SPRING_PLAIN, available: false, reasonCode: 'STACK_NOT_ENABLED' };
+    selection().stackOptions.set([SPRING, down]);
+    selection().chosenStackId.set(down.id);
+    fixture.detectChanges();
+
+    expect(offeredIds(stackSelectors()[0])).toEqual([SPRING.id, down.id]);
+  });
+
   it('keeps the old card selector out of the page', () => {
     reachPracticalContent();
     selection().stackOptions.set([SPRING]);

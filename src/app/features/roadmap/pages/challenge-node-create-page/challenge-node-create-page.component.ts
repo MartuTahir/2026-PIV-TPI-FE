@@ -1613,13 +1613,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /**
    * The web stacks a technology row offers as chips: the platform's own, minus what the pick rules block
    * for the current selection and what the platform does not offer, so nothing invalid can be ticked.
-   * The chips only show while the row's technology is picked; the stack already chosen stays.
+   * The chips only show while the row's technology is picked. The stack already chosen stays drawn even
+   * when the platform stops offering it, so the author sees what the pick carries and can change it; the
+   * store already forgets a chosen stack the modality does not admit.
    */
   readonly stackChoices = computed<Readonly<Record<string, readonly WebStackOption[]>>>(() => {
     const blocks = this.form.selection.stackBlocks();
+    const chosen = this.form.selection.chosenStackId();
     const byTechnology: Record<string, WebStackOption[]> = {};
     for (const stack of this.form.selection.offeredStacks()) {
-      if (!stack.available || blocks[stack.id] != null) continue;
+      if (stack.id !== chosen && (!stack.available || blocks[stack.id] != null)) continue;
       (byTechnology[stack.technologyId] ??= []).push(stack);
     }
     return byTechnology;

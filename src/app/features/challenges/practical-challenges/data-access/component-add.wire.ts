@@ -225,7 +225,8 @@ export function toWebStacks(
  */
 export function toHttpServicesLimit(wire: CompositionCapabilitiesWire | undefined): number | null {
   const limit = wire?.maxHttpServices;
-  return typeof limit === 'number' && Number.isInteger(limit) && limit > 0 ? limit : null;
+  // Zero is a real limit (the deployment admits no HTTP service); only a non-count means "not published".
+  return typeof limit === 'number' && Number.isInteger(limit) && limit >= 0 ? limit : null;
 }
 
 /**
