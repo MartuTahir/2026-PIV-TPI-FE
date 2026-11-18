@@ -171,6 +171,15 @@ describe('IngestionMonitorPageComponent', () => {
     ]);
   });
 
+  /** Runs the action the menu of a source asks for, as the sources table emits it. */
+  function sourceAction(sourceTeam: string, action: 'failures' | 'history'): void {
+    (
+      fixture.componentInstance as unknown as {
+        onSourceAction: (event: { sourceTeam: string; action: 'failures' | 'history' }) => void;
+      }
+    ).onSourceAction({ sourceTeam, action });
+  }
+
   it('sourceAction_opensThatViewFilteredBySource', async () => {
     // GIVEN
     await createFixture();
@@ -179,17 +188,58 @@ describe('IngestionMonitorPageComponent', () => {
     navigate.mockClear();
 
     // WHEN
-    (
-      fixture.componentInstance as unknown as {
-        onSourceAction: (event: { sourceTeam: string; action: 'failures' }) => void;
-      }
-    ).onSourceAction({ sourceTeam: 'T03', action: 'failures' });
+    sourceAction('T03', 'failures');
 
     // THEN: a new entry of the history, so the back button returns to the sources
-    expect(fixture.componentInstance.sourceTeam()).toBe('T03');
     const extras = navigate.mock.calls.at(-1)?.[1];
     expect(extras?.queryParams).toEqual({ view: 'errors', period: null, source: 'T03' });
     expect(extras?.replaceUrl).toBeUndefined();
+  });
+
+  it('sourceAction_renderBeforeTheNavigationLands_doesNotSendTheAdminBackToTheSources', async () => {
+    // GIVEN
+    await createFixture();
+    fakes.overview.set({ value: overview([sourceOverview({ sourceTeam: 'T03' })]) });
+    fixture.detectChanges();
+    navigate.mockClear();
+
+    // WHEN: the page renders again while the navigation to the events is on its way
+    sourceAction('T03', 'history');
+    fixture.detectChanges();
+
+    // THEN: no navigation to the sources view replaces (and cancels) the one to the events
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate.mock.calls[0][1]?.queryParams).toEqual({
+      view: 'events',
+      period: null,
+      source: 'T03',
+    });
+  });
+
+  it('sourceActionLands_focusesTheHeadingOfTheViewThatNamesTheSource', async () => {
+    // GIVEN: a source without any error
+    await createFixture();
+    fakes.overview.set({ value: overview([sourceOverview({ sourceTeam: 'T03' })]) });
+    fakes.failures.set({ value: page([]) });
+    fixture.detectChanges();
+    navigate.mockClear();
+
+    // WHEN: the menu asks for its errors and the navigation lands
+    sourceAction('T03', 'failures');
+    fixture.componentRef.setInput('view', 'errors');
+    fixture.componentRef.setInput('source', 'T03');
+    await navigate.mock.results[0].value;
+    fixture.detectChanges();
+    // The focus moves after the next render, as in the browser.
+    TestBed.tick();
+
+    // THEN: the errors of that source, the focus on their heading and an empty list that says so
+    const heading = element('#ingestion-view-title [role="heading"]');
+    expect(element('app-ingestion-failures-panel')).not.toBeNull();
+    expect(fixture.componentInstance.sourceTeam()).toBe('T03');
+    expect(document.activeElement).toBe(heading);
+    expect(heading?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Errores de Desafíos');
+    expect(text()).toContain('Desafíos no tiene errores con estos filtros en el período.');
   });
 
   it('sourceChange_isWrittenToTheUrlWithoutANewHistoryEntry', async () => {

@@ -1,4 +1,8 @@
-import { AttendanceHistory, AttendanceStatus } from './attendance/attendance.models';
+import {
+  AttendanceHistory,
+  AttendanceStatus,
+  collectsMarksWhileOpen,
+} from './attendance/attendance.models';
 import { RoadmapDataStatus, RoadmapXpTimeline } from './cohort-progress.models';
 import { XpWeekRange } from './cohort-xp-weeks';
 
@@ -63,7 +67,8 @@ export function studentXpAsSeries(
 
 /**
  * The classes of a period that count in the attendance, as Courses counts them: both class dates
- * included, and a QR class still taking attendance left out (nobody is absent from an open class).
+ * included, and a QR or exit QR class still taking attendance left out (nobody is absent from an
+ * open class).
  *
  * @param history attendance history of the cohort
  * @param range first and last class dates, both inclusive
@@ -76,7 +81,7 @@ export function countedClassesInPeriod(
     item =>
       item.classDate >= range.from &&
       item.classDate <= range.to &&
-      !(item.method === 'QR' && item.status === 'OPEN'),
+      !(collectsMarksWhileOpen(item.method) && item.status === 'OPEN'),
   );
 }
 

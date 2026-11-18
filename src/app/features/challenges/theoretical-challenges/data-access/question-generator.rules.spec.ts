@@ -614,6 +614,28 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
       true,
     );
   });
+
+  it.each([
+    [409, 'LLM_FUNCTION_OFF', 'apagó la IA', false],
+    [409, 'LLM_FUNCTION_REQUIRES_TEACHER_KEY', 'activar tu key personal', false],
+    [503, 'LLM_TEACHER_KEY_UNAVAILABLE', 'Tu key no está disponible', true],
+    [429, 'LLM_FALLBACK_CAP_REACHED', 'tope de respaldo', false],
+  ])(
+    'tells the teacher what to do for %i %s, before the status rules',
+    (status, code, text, retryable) => {
+      const view = describeGeneratorError(problem(status, { code }));
+
+      expect(view.message).toContain(text);
+      expect(view.retryable).toBe(retryable);
+    },
+  );
+
+  it('keeps the status rules for a 409 or a 429 without a policy code', () => {
+    expect(describeGeneratorError(problem(409, {})).retryable).toBe(true);
+    expect(describeGeneratorError(problem(429, { error: 'quota_exceeded' })).message).not.toContain(
+      'tope de respaldo',
+    );
+  });
 });
 
 describe('describeGeneratorError behind authInterceptor (HU92, the ApiError of a problem+json)', () => {

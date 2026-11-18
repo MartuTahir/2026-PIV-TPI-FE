@@ -210,6 +210,23 @@ describe('LlmProviderDrawerComponent', () => {
     expect(Object.keys(added[1].configuration)).not.toContain('sessionHeader');
   });
 
+  it('showsTheSessionFieldOnlyForOpenCodeOrAnExistingValue', () => {
+    render('add', { protocols: [openAiCompatible(true)] });
+    drawer.pickProtocol('openai-compatible:groq');
+    expect(drawer.configFields().some(field => field.key === 'sessionHeader')).toBe(false);
+    drawer.setValue('baseUrl', 'https://opencode.ai/inference');
+    expect(drawer.configFields().some(field => field.key === 'sessionHeader')).toBe(true);
+    drawer.setValue('baseUrl', 'https://opencode.ai.example.com');
+    expect(drawer.configFields().some(field => field.key === 'sessionHeader')).toBe(false);
+    fixture.componentRef.setInput('mode', 'edit');
+    fixture.componentRef.setInput('card', {
+      ...GROQ_CARD,
+      configuration: { baseUrl: 'https://example.com', sessionHeader: 'existing' },
+    });
+    fixture.detectChanges();
+    expect(drawer.configFields().some(field => field.key === 'sessionHeader')).toBe(true);
+  });
+
   it('theOpencodePresetSendsNoSessionHeader_whenTheProtocolDoesNotDeclareIt', () => {
     render('add', { protocols: [openAiCompatible(false)] });
     drawer.pickedProtocol.set('openai-compatible');
