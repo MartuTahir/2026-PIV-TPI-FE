@@ -1,18 +1,27 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { GenericSegmented } from '@2026-p4-fe/ui';
 import { NO_ERRORS_SCHEMA, signal, type DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { DefaultUrlSerializer, Router, type UrlTree } from '@angular/router';
 
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericSectionCard,
+  GenericSegmented,
+} from '@2026-p4-fe/ui';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { provideFakeAuthoringParameters } from '../../../challenges/data-access/authoring-parameters.testing';
@@ -73,6 +82,10 @@ import type { RecoveryJob } from '../../data-access/recovery/recovery.models';
 import { RecoveryService } from '../../data-access/recovery/recovery.service';
 import { RecoveryStore } from '../../data-access/recovery/recovery.store';
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
+import { ChallengeBasicsCardComponent } from '../../ui/challenge-basics-card/challenge-basics-card.component';
+import { ChallengeIconDrawerComponent } from '../../ui/challenge-icon-drawer/challenge-icon-drawer.component';
+import { ExistingChallengeDrawerComponent } from '../../ui/existing-challenge-drawer/existing-challenge-drawer.component';
+import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { ChallengeNodeCreatePageComponent } from './challenge-node-create-page.component';
 
 const COHORT_ID = '865d70ba-e2e5-44d0-9f13-95e1bc70c65a';
@@ -216,12 +229,14 @@ const getChallengeVersions = vi.fn((_id: string, _options?: unknown) => of<Chall
 async function createPage(
   options: {
     realTemplate?: boolean;
+    mountStep1?: boolean;
     canAuthor?: boolean;
     query?: boolean;
     recovery?: { type?: 'THEORETICAL' | 'PRACTICAL'; jobId?: string; jobsSettled?: boolean };
   } = {},
 ): Promise<void> {
-  const realTemplate = options.realTemplate ?? false;
+  const realTemplate = options.realTemplate ?? options.mountStep1 ?? false;
+  const mountStep1 = options.mountStep1 ?? false;
   store = new RoadmapStoreStub();
   createChallenge = vi.fn(() => of(CREATED));
   navigate.mockReset().mockResolvedValue(true);
@@ -253,6 +268,20 @@ async function createPage(
             NgTemplateOutlet,
             GenericSegmented,
             TPipe,
+            ...(mountStep1
+              ? [
+                  PageComponent,
+                  ChallengeBasicsCardComponent,
+                  ChallengeIconDrawerComponent,
+                  ExistingChallengeDrawerComponent,
+                  GenericButton,
+                  GenericButtonStyle,
+                  GenericBadge,
+                  GenericCallout,
+                  GenericSectionCard,
+                  Icon3dComponent,
+                ]
+              : []),
           ],
           schemas: [NO_ERRORS_SCHEMA],
           styleUrls: [],
@@ -272,6 +301,7 @@ async function createPage(
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
+      ...(mountStep1 ? [{ provide: BreadcrumbService, useValue: { parent: signal(null) } }] : []),
       // Java, publishing the modality a practical challenge of the page is generated in.
       provideFakeLanguageCatalog([JAVA_LANGUAGE], {
         options: [
@@ -1694,16 +1724,17 @@ describe('ChallengeNodeCreatePageComponent', () => {
   });
 
   describe('«Siguiente» with invalid data', () => {
-    it('is blocked while the challenge step is invalid and free once it is valid', () => {
-      expect(page.nextBlocked()).toBe(true);
-
-      page.form.title.set('Parcial');
-
+    it('leaves step 1 unblocked and shows the missing summary on click', () => {
       expect(page.nextBlocked()).toBe(false);
+      page.next();
+
+      expect(page.step()).toBe('challenge');
+      expect(page.step1MissingHint()).toBe('Falta el título y el tipo de desafío.');
     });
 
     it('is blocked again when the rules hold an invalid approval threshold', () => {
       page.form.title.set('Parcial');
+      page.form.type.set('PRACTICAL');
       page.next();
       expect(page.step()).toBe('rules');
 
@@ -4206,14 +4237,15 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     expect(warning).toHaveBeenCalledWith('Faltan 20 puntos');
   });
 
-  it('keeps the steps beside the title and the way on under the step, as every screen', () => {
+  it('places the steps below the header and Cancel first in the footer', () => {
     reachQuizContent();
 
-    expect(host().querySelector('[actions].cn-head .cn-steps')).not.toBeNull();
+    expect(host().querySelector('[actions] .cn-steps')).toBeNull();
+    expect(host().querySelector('app-page .cn-steps')).not.toBeNull();
     const buttons = [...host().querySelectorAll('footer.cn-actions generic-button')];
     expect(buttons.map(button => button.textContent?.trim())).toEqual([
-      'Atrás',
       'Cancelar',
+      'Atrás',
       'Siguiente',
     ]);
   });
@@ -4256,10 +4288,6 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
 
 describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
-  const nextButton = (): Element | undefined =>
-    [...host().querySelectorAll('footer.cn-actions generic-button')].find(
-      button => button.textContent?.trim() === 'Siguiente',
-    );
 
   beforeEach(async () => {
     await createPage({ realTemplate: true });
@@ -4276,14 +4304,36 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
       .forEach(request => request.flush({}));
   });
 
-  it('is disabled with an invalid step and says why', () => {
-    expect(nextButton()).toBeDefined();
-    expect(page.nextBlocked()).toBe(true);
-    expect(host().querySelector('[data-testid="next-blocked-hint"]')).not.toBeNull();
+  it('keeps Siguiente enabled on an empty step 1 and shows the missing summary on click', () => {
+    const button = host().querySelector<HTMLElement & { disabled?: boolean }>(
+      '[data-testid="next-step"]',
+    );
+    expect(button).not.toBeNull();
+    expect(button?.textContent?.trim()).toBe('Siguiente');
+    expect(button?.disabled).toBeFalsy();
+    expect(page.nextBlocked()).toBe(false);
+    expect(host().querySelector('[data-testid="next-blocked-hint"]')).toBeNull();
+
+    button?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.step()).toBe('challenge');
+    const hint = host().querySelector('[data-testid="step1-missing-hint"]');
+    expect(hint?.getAttribute('role')).toBe('status');
+    expect(hint?.textContent?.trim()).toBe('Falta el título y el tipo de desafío.');
   });
 
-  it('is enabled once the step is valid', () => {
+  it('disables Siguiente with a hint on invalid rules and enables it once valid', () => {
     page.form.title.set('Parcial');
+    page.form.type.set('PRACTICAL');
+    page.next();
+    page.form.approvalThreshold.set('150');
+    fixture.detectChanges();
+
+    expect(page.nextBlocked()).toBe(true);
+    expect(host().querySelector('[data-testid="next-blocked-hint"]')).not.toBeNull();
+
+    page.form.approvalThreshold.set('60');
     fixture.detectChanges();
 
     expect(page.nextBlocked()).toBe(false);
@@ -4475,9 +4525,9 @@ describe('ChallengeNodeCreatePageComponent first step (issue #2284)', () => {
   });
 
   const card = (): Element | null =>
-    (fixture.nativeElement as HTMLElement).querySelector('.cn-step app-challenge-definition-card');
+    (fixture.nativeElement as HTMLElement).querySelector('.cn-step app-challenge-basics-card');
 
-  it('asks for a new challenge, its difficulty included, on «Desafío»', () => {
+  it('asks for a new challenge on «Desafío»', () => {
     expect(page.step()).toBe('challenge');
     expect(page.source()).toBe('new');
     expect(card()).not.toBeNull();
@@ -4527,5 +4577,248 @@ describe('ChallengeNodeCreatePageComponent recovery actions', () => {
     expect(footerText()).toContain('Guardar como borrador');
     expect(footerText()).toContain('Publicar y crear recuperación');
     expect(footerText()).not.toContain('Cambiar');
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () => {
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  const buttonByText = (label: string): HTMLButtonElement => {
+    const button = [...host().querySelectorAll('button')].find(
+      candidate => candidate.textContent?.trim() === label,
+    );
+    if (!button) throw new Error(`Button "${label}" not found`);
+    return button;
+  };
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({}));
+  });
+
+  it('shows the section in the page subtitle when creating and hides it in edit mode', async () => {
+    await createPage({ mountStep1: true });
+    expect(host().querySelector('app-page header.head generic-subtitle')?.textContent?.trim()).toBe(
+      'Se agrega a «Unidad 1». Los campos con * son obligatorios.',
+    );
+
+    const node: Activity = {
+      id: 'node-edit',
+      name: 'Original',
+      type: 'theoretical-challenge',
+      challengeId: CREATED.id,
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [node] }]);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-page header.head generic-subtitle')).toBeNull();
+  });
+
+  it('renders the stepper outside header actions and above the wizard', async () => {
+    await createPage({ mountStep1: true });
+
+    expect(host().querySelector('app-page header.head .actions .cn-steps')).toBeNull();
+    const pageSection = host().querySelector('app-page section.page');
+    const stepper = pageSection?.querySelector(':scope > nav.cn-steps');
+    const wizard = pageSection?.querySelector(':scope > .cn-wizard');
+    expect(stepper).not.toBeNull();
+    expect(wizard).not.toBeNull();
+    expect(Boolean(stepper && wizard && stepper.compareDocumentPosition(wizard) & 4)).toBe(true);
+  });
+
+  it('shows the basics card when creating with an unselected type and default icon', async () => {
+    await createPage({ mountStep1: true });
+
+    const card = host().querySelector('app-challenge-basics-card');
+    expect(card).not.toBeNull();
+    expect(page.basicsType()).toBe('');
+    expect(page.isDefaultIcon()).toBe(true);
+    expect(card?.textContent).toContain('Estrella · por defecto');
+  });
+
+  it('keeps Siguiente enabled on empty step 1, shows missing.titleAndType and focuses first invalid', async () => {
+    await createPage({ mountStep1: true });
+    document.body.appendChild(host());
+    try {
+      const nextBtn = host().querySelector<HTMLButtonElement>('[data-testid="next-step"] button')!;
+      expect(nextBtn.disabled).toBe(false);
+
+      nextBtn.click();
+      fixture.detectChanges();
+
+      expect(page.step()).toBe('challenge');
+      const hint = host().querySelector('[data-testid="step1-missing-hint"]');
+      expect(hint?.getAttribute('role')).toBe('status');
+      expect(hint?.textContent?.trim()).toBe('Falta el título y el tipo de desafío.');
+      expect(document.activeElement).toBe(
+        host().querySelector('app-challenge-basics-card generic-input input'),
+      );
+
+      // Filling only the title updates the summary to missing.type and focuses the type options.
+      page.form.title.set('Consultas SQL');
+      fixture.detectChanges();
+      nextBtn.click();
+      fixture.detectChanges();
+
+      expect(hint?.textContent?.trim()).toBe('Falta el tipo de desafío.');
+      expect(document.activeElement).toBe(
+        host().querySelector('app-challenge-basics-card generic-option-cards input[type="radio"]'),
+      );
+
+      // Selecting a type without title shows missing.title.
+      page.form.title.set('');
+      page.setBasicsType('THEORETICAL');
+      fixture.detectChanges();
+      nextBtn.click();
+      fixture.detectChanges();
+      expect(hint?.textContent?.trim()).toBe('Falta el título del desafío.');
+    } finally {
+      host().remove();
+    }
+  });
+
+  it('opens existing drawer via «Usar uno existente», fills existingId on choose, and returns via «Crear uno nuevo»', async () => {
+    await createPage({ mountStep1: true });
+
+    buttonByText('Usar uno existente').click();
+    fixture.detectChanges();
+
+    expect(page.existingDrawerOpen()).toBe(true);
+    const existingRadio = host().querySelector<HTMLInputElement>(
+      'app-existing-challenge-drawer generic-option-cards input[value="existing-1"]',
+    );
+    expect(existingRadio).not.toBeNull();
+    existingRadio?.click();
+    fixture.detectChanges();
+
+    buttonByText('Usar este desafío').click();
+    fixture.detectChanges();
+
+    expect(page.existingDrawerOpen()).toBe(false);
+    expect(page.source()).toBe('existing');
+    expect(page.existingId()).toBe('existing-1');
+    expect(host().querySelector('app-challenge-basics-card')).toBeNull();
+    const chosenText = host().querySelector('.cn-step')?.textContent ?? '';
+    expect(chosenText).toContain('Desafío elegido');
+    expect(chosenText).toContain('Listas enlazadas');
+    expect(chosenText).toContain('El curso usa sus reglas tal como están.');
+
+    buttonByText('Crear uno nuevo').click();
+    fixture.detectChanges();
+
+    expect(page.source()).toBe('new');
+    expect(host().querySelector('app-challenge-basics-card')).not.toBeNull();
+  });
+
+  it('opens the icon drawer via «Cambiar ícono» and updates iconKey on chosen', async () => {
+    await createPage({ mountStep1: true });
+
+    buttonByText('Cambiar ícono').click();
+    fixture.detectChanges();
+
+    expect(page.iconDrawerOpen()).toBe(true);
+    const gemRadio = host().querySelector<HTMLButtonElement>(
+      'app-challenge-icon-drawer generic-icon-picker button[role="radio"][aria-label="Gema"]',
+    );
+    expect(gemRadio).not.toBeNull();
+    gemRadio?.click();
+    fixture.detectChanges();
+
+    buttonByText('Usar este ícono').click();
+    fixture.detectChanges();
+
+    expect(page.iconDrawerOpen()).toBe(false);
+    expect(page.iconKey()).toBe('generic_gem');
+    expect(page.isDefaultIcon()).toBe(false);
+    expect(host().querySelector('app-challenge-basics-card')?.textContent).toContain('Gema');
+  });
+
+  it('keeps non-authors in existing mode without «Crear uno nuevo» and shows missing.existing on submit', async () => {
+    await createPage({ mountStep1: true, canAuthor: false });
+
+    expect(host().querySelector('app-challenge-basics-card')).toBeNull();
+    expect(host().textContent).not.toContain('Crear uno nuevo');
+
+    host().querySelector<HTMLButtonElement>('[data-testid="next-step"] button')?.click();
+    fixture.detectChanges();
+
+    expect(page.step()).toBe('challenge');
+    expect(page.existingError()).not.toBe('');
+    expect(host().querySelector('[data-testid="step1-missing-hint"]')?.textContent?.trim()).toBe(
+      'Falta elegir el desafío.',
+    );
+  });
+
+  it('derives poolStatus from both catalog modalities and resolves xpFor safely', async () => {
+    await createPage();
+    const pool = TestBed.inject(ChallengePoolStore) as unknown as {
+      catalog: ReturnType<typeof signal<ChallengePoolCatalog>>;
+    };
+
+    expect(page.poolStatus()).toBe('ready');
+
+    pool.catalog.set({
+      THEORETICAL: { status: 'loading', challenges: [] },
+      PRACTICAL: { status: 'ready', challenges: [] },
+    });
+    expect(page.poolStatus()).toBe('loading');
+
+    pool.catalog.set({
+      THEORETICAL: { status: 'error', challenges: [] },
+      PRACTICAL: { status: 'ready', challenges: [] },
+    });
+    expect(page.poolStatus()).toBe('error');
+
+    pool.catalog.set({
+      THEORETICAL: { status: 'empty', challenges: [] },
+      PRACTICAL: { status: 'empty', challenges: [] },
+    });
+    expect(page.poolStatus()).toBe('empty');
+
+    TestBed.tick();
+    TestBed.inject(HttpTestingController)
+      .match(req => req.url.endsWith(`/course-cohorts/${COHORT_ID}/configuration`))
+      .forEach(req =>
+        req.flush({
+          courseCohortId: COHORT_ID,
+          revision: 1,
+          parameters: { 'PAR-01': { value: { easy: 120, medium: 300, hard: 600 } } },
+        }),
+      );
+    await settle();
+    TestBed.tick();
+    expect(page.xpFor('BASIC')).toBe(120);
+    expect(page.xpFor('easy')).toBe(120);
+    expect(page.xpFor('CUSTOM')).toBeNull();
+  });
+
+  it('keeps rendering the old step-1 grid in edit mode', async () => {
+    await createPage({ realTemplate: true });
+    const node: Activity = {
+      id: 'node-edit',
+      name: 'Original',
+      type: 'theoretical-challenge',
+      challengeId: CREATED.id,
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [node] }]);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+
+    expect(host().querySelector('.cn-grid.cn-grid-side')).not.toBeNull();
+    expect(host().querySelector('app-challenge-definition-card')).not.toBeNull();
+    expect(host().querySelector('generic-icon-picker')).not.toBeNull();
+    expect(host().querySelector('.cn-preview')).not.toBeNull();
+    expect(host().querySelector('app-challenge-basics-card')).toBeNull();
   });
 });

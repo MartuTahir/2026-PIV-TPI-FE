@@ -171,39 +171,21 @@ app-challenge-node-create-page {
     min-height: 0;
   }
 
-  /*
-   * The title is the challenge's name, typed in the first step: it takes the room the steps leave and
-   * ends in an ellipsis, so typing it never moves the steps, which keep their place at the right.
-   */
-  .head > .title-row {
-    flex-wrap: nowrap;
-  }
-
-  .title-row > .titles {
-    flex: 1 1 0;
+  /* Full-width stepper bar under the header and above the wizard: numbered buttons spread with a
+     connector line that grows to fill between them and lights up once a step is behind. */
+  .cn-steps {
+    width: 100%;
     min-width: 0;
+    padding: var(--space-4) var(--space-5);
+    border: var(--border-width, 1px) solid var(--tpi-border);
+    border-radius: var(--radius-card);
+    background: var(--tpi-surface);
   }
 
-  .title-row generic-title {
-    min-width: 0;
-  }
-
-  .title-row generic-title .tpi-t-title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .title-row > .actions {
-    flex: none;
-  }
-
-  /* Steps beside the title: a numbered button per step, its name as caption, a line between them
-     that fills once the step is behind. */
   .cn-steps ol {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -211,6 +193,7 @@ app-challenge-node-create-page {
 
   .cn-step-item {
     display: flex;
+    flex: none;
     align-items: center;
     gap: var(--space-2);
   }
@@ -227,7 +210,8 @@ app-challenge-node-create-page {
   }
 
   .cn-step-line {
-    width: var(--space-6);
+    flex: 1 1 0;
+    min-width: var(--space-3);
     height: 2px;
     border-radius: 1px;
     background: var(--tpi-border);
@@ -235,6 +219,86 @@ app-challenge-node-create-page {
 
   .cn-step-item.is-done + .cn-step-line {
     background: var(--tpi-primary);
+  }
+
+  /* Creating step 1 with an existing challenge: chosen summary, actions, error, and node icon row. */
+  .cn-chosen-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .cn-chosen-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+  }
+
+  .cn-chosen-error {
+    margin: 0;
+    color: var(--tpi-danger);
+    font-size: var(--fs-small);
+    font-weight: 600;
+  }
+
+  .cn-chosen-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .cn-chosen-field-label {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    color: var(--tpi-text);
+    font-size: var(--fs-small);
+    font-weight: 600;
+  }
+
+  .cn-chosen-field-optional {
+    color: var(--tpi-text-secondary);
+    font-size: var(--fs-small);
+    font-weight: 400;
+  }
+
+  .cn-icon-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  .cn-icon-preview {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  .cn-icon-tile {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: var(--border-width, 1px) solid var(--tpi-border);
+    border-radius: var(--radius-control);
+    background: var(--tpi-bg);
+  }
+
+  .cn-icon-name {
+    min-width: 0;
+    color: var(--tpi-text);
+    font-size: var(--fs-ui);
+    overflow-wrap: anywhere;
   }
 
   /* First step: a narrow column for the node (source, icon, preview) and the form beside it. */
@@ -1037,8 +1101,8 @@ app-challenge-node-create-page {
     font-size: var(--fs-small);
   }
 
-  /* Back alone on the far left; cancel and go on on the right, the primary always rightmost. The bar
-     stays at the bottom of the window, so on a short screen the way on never scrolls out of view. */
+  /* Cancel alone on the far left; hint, back (from step 2), and primary action on the right. The
+     bar stays at the bottom of the window, so on a short screen the way on never scrolls out of view. */
   .cn-actions {
     position: sticky;
     bottom: 0;
@@ -1059,7 +1123,12 @@ app-challenge-node-create-page {
     font-size: var(--fs-small);
   }
 
-  .cn-actions .cn-back {
+  .cn-actions .cn-next-hint.cn-next-hint-danger {
+    color: var(--tpi-danger);
+    font-weight: 600;
+  }
+
+  .cn-actions .cn-cancel {
     margin-inline-end: auto;
   }
 
@@ -1094,9 +1163,9 @@ app-challenge-node-create-page {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    /* On a phone the steps keep their numbers, under the title; only the current one says its name. */
-    .head > .title-row {
-      flex-wrap: wrap;
+    /* On a phone only the active step keeps its label so the bar fits without wrapping. */
+    .cn-steps {
+      padding: var(--space-3) var(--space-4);
     }
 
     .cn-step-item:not(.is-active) .cn-step-label {
@@ -1104,7 +1173,7 @@ app-challenge-node-create-page {
     }
 
     .cn-step-line {
-      width: var(--space-3);
+      min-width: var(--space-2);
     }
 
     .create-page.cn-cards app-challenge-definition-card .card > .grid2 {

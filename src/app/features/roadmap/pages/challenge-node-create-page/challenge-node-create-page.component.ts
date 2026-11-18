@@ -155,7 +155,10 @@ import type {
 import { toNodeDifficulty } from '../../data-access/challenge-pool/challenge-pool-mapper';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
-import type { ChallengePoolItem } from '../../data-access/challenge-pool/challenge-pool.models';
+import type {
+  ChallengePoolChoices,
+  ChallengePoolItem,
+} from '../../data-access/challenge-pool/challenge-pool.models';
 import {
   ICON_KEYS,
   AI_ROLES,
@@ -219,6 +222,12 @@ import {
   windowClosesBeforeItOpens,
 } from '../../ui/entity-editor-dialog/editor-mappers';
 import type { EditorResult } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
+import {
+  ChallengeBasicsCardComponent,
+  type ChallengeBasicsType,
+} from '../../ui/challenge-basics-card/challenge-basics-card.component';
+import { ChallengeIconDrawerComponent } from '../../ui/challenge-icon-drawer/challenge-icon-drawer.component';
+import { ExistingChallengeDrawerComponent } from '../../ui/existing-challenge-drawer/existing-challenge-drawer.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { ICON_KEY_LABEL } from '../../ui/labels';
 import { StickyActionsDirective } from '../../../../core/ui/sticky-actions/sticky-actions.directive';
@@ -397,6 +406,18 @@ interface Progress {
   readonly published: boolean;
 }
 
+/** Maps pool difficulty aliases (both Motor enums and PAR-01 keys) to `ChallengeDifficulty`. */
+const CHALLENGE_DIFFICULTY_BY_ALIAS: Readonly<Record<string, ChallengeDifficulty>> = {
+  BASIC: 'BASIC',
+  MEDIUM: 'MEDIUM',
+  ADVANCED: 'ADVANCED',
+  easy: 'BASIC',
+  medium: 'MEDIUM',
+  hard: 'ADVANCED',
+};
+
+let nextChosenIconLabelId = 0;
+
 const NOTHING_SAVED: Progress = {
   challenge: null,
   practicalReady: false,
@@ -420,9 +441,12 @@ const NOTHING_SAVED: Progress = {
     StickyActionsDirective,
     AllowedItemsPickerComponent,
     ErrorStateComponent,
+    ChallengeBasicsCardComponent,
     ChallengeDefinitionCardComponent,
+    ChallengeIconDrawerComponent,
     ChallengeRulesCardComponent,
     ComposeQuizPageComponent,
+    ExistingChallengeDrawerComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -542,6 +566,20 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /** The challenge's definition and rules: the same values and validation as the challenge editor. */
   readonly form = createChallengeDraftForm();
+  private readonly basicsCard = viewChild(ChallengeBasicsCardComponent);
+  private readonly existingChangeButton = viewChild<GenericButton>('existingChangeButton');
+  readonly chosenIconLabelId = `cn-chosen-icon-label-${++nextChosenIconLabelId}`;
+
+  /** Challenge kind shown on the step-1 basics card (`''` until the teacher picks one). */
+  readonly basicsType = computed<ChallengeBasicsType>(() => {
+    const value = this.form.type() as ChallengeBasicsType;
+    return value === 'THEORETICAL' || value === 'PRACTICAL' ? value : '';
+  });
+
+  /** Updates the challenge kind from the step-1 basics card. */
+  setBasicsType(value: ChallengeBasicsType): void {
+    this.form.type.set(value as ChallengeType);
+  }
 
   // ---- Context.
   readonly unit = computed(() => {
@@ -754,6 +792,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (this.nodeId()) return this.i18n.t('challengeNodeCreate.editTitle');
     return this.nodeName() || this.i18n.t('challengeNodeCreate.title');
   });
+  readonly pageSubtitle = computed(() => {
+    this.i18n.lang();
+    const section = this.unit()?.name;
+    if (this.nodeId() || this.recoveryIsGuided() || !section) return undefined;
+    return this.i18n.t('challengeNodeCreate.subtitle', { section });
+  });
   readonly backLink = computed(() => {
     const tree = this.router.parseUrl(this.exitUrl());
     if (this.nodeId()) tree.queryParams = { ...tree.queryParams, select: this.nodeId() };
@@ -911,6 +955,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const catalog = this.pool.catalog();
     return [...catalog.THEORETICAL.challenges, ...catalog.PRACTICAL.challenges];
   });
+  readonly poolStatus = computed<ChallengePoolChoices['status']>(() => {
+    const { THEORETICAL, PRACTICAL } = this.pool.catalog();
+    if (THEORETICAL.status === 'loading' || PRACTICAL.status === 'loading') return 'loading';
+    if (THEORETICAL.status === 'error' || PRACTICAL.status === 'error') return 'error';
+    if (
+      (THEORETICAL.status === 'empty' && PRACTICAL.status === 'empty') ||
+      (THEORETICAL.challenges.length === 0 && PRACTICAL.challenges.length === 0)
+    ) {
+      return 'empty';
+    }
+    return 'ready';
+  });
   readonly poolFilter = signal<'ALL' | 'THEORETICAL' | 'PRACTICAL'>('ALL');
   readonly nodeEditableFields = new Set<'retries' | 'timeLimit' | 'ai'>([
     'retries',
@@ -983,11 +1039,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       ? this.poolItems().find(item => item.challengeId === this.existingId())
       : undefined,
   );
+  readonly iconDrawerOpen = signal(false);
+  readonly existingDrawerOpen = signal(false);
   readonly iconKey = signal<IconKey>(ICON_KEYS[0]);
   readonly iconOptions = computed<GenericIconPickerOption[]>(() => {
     this.i18n.lang();
     return ICON_KEYS.map(key => ({ value: key, label: this.i18n.t(ICON_KEY_LABEL[key]) }));
   });
+  readonly iconLabel = computed(
+    () =>
+      this.iconOptions().find(option => option.value === this.iconKey())?.label ?? this.iconKey(),
+  );
+  readonly isDefaultIcon = computed(() => this.iconKey() === ICON_KEYS[0]);
   /** Name the node takes: the challenge title as plain text. */
   readonly nodeName = computed(() => {
     const existing = this.existing();
@@ -1036,6 +1099,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const existing = this.existing();
     if (this.source() === 'existing' && !existing) return '';
     const type = existing?.type ?? this.form.type();
+    if (!type) return '';
     const difficulty = existing?.difficulty ?? this.form.difficulty();
     return `${this.i18n.t('teacherCatalog.types.' + type)} · ${this.i18n.t(
       'teacherCatalog.difficulties.' + difficulty,
@@ -1119,6 +1183,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       baseXpFor(this.courseXp(), this.form.difficulty()) ??
       FALLBACK_XP_BY_DIFFICULTY[toNodeDifficulty(this.form.difficulty())],
   );
+
+  /** Resolves the course base XP for a pool challenge difficulty, or null when unknown. */
+  readonly xpFor = (difficulty: string): number | null => {
+    const trimmed = difficulty.trim();
+    const mapped =
+      CHALLENGE_DIFFICULTY_BY_ALIAS[trimmed] ??
+      CHALLENGE_DIFFICULTY_BY_ALIAS[trimmed.toLowerCase()] ??
+      CHALLENGE_DIFFICULTY_BY_ALIAS[trimmed.toUpperCase()];
+    return mapped ? baseXpFor(this.courseXp(), mapped) : null;
+  };
   /** The rules card validates its own fields; the page only needs to know whether it may go on. */
   private readonly rulesCard = viewChild(ChallengeRulesCardComponent);
   readonly rulesStepValid = computed(
@@ -1472,7 +1546,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * (hidden outside «Contenido»), so its questions survive going back and forth.
    */
   readonly composesQuiz = computed(
-    () => (!!this.nodeId() || this.source() === 'new') && this.form.type() !== 'PRACTICAL',
+    () => (!!this.nodeId() || this.source() === 'new') && this.form.type() === 'THEORETICAL',
   );
   private readonly composer = viewChild(ComposeQuizPageComponent);
   /** Questions of the quiz, and its points out of the full score, for the review. */
@@ -1903,7 +1977,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   );
   readonly reviewTypeLabel = computed(() => {
     this.i18n.lang();
-    return this.i18n.t('teacherCatalog.types.' + (this.existing()?.type ?? this.form.type()));
+    const type = this.existing()?.type ?? this.form.type();
+    return type ? this.i18n.t('teacherCatalog.types.' + type) : '';
   });
   readonly reviewDifficultyLabel = computed(() => {
     this.i18n.lang();
@@ -2243,6 +2318,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   constructor() {
     // A challenge added to a course starts with one attempt: retries are a choice, not a default.
     this.form.retries.set('0');
+    // Step 1 starts without a preselected challenge type when creating; edit, recovery and `?type=` set it.
+    this.form.type.set('' as ChallengeType);
     effect(() => {
       const cohortId = this.cohortId();
       const roadmapId = this.roadmapId();
@@ -2892,6 +2969,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.ruleScope.set('node');
     this.generalEdited.set(false);
     this.triedStep.set(null);
+    this.form.hasSubmitted.set(false);
+  }
+
+  /** Switches to an existing challenge chosen from the drawer and applies its type. */
+  useExisting(id: string): void {
+    this.setSource('existing');
+    this.chooseExisting(id);
   }
 
   /** Chooses the existing challenge; once the node is saved with one, it stays. */
@@ -2964,12 +3048,47 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   /**
-   * The current step holds values the engine would refuse, so "Next" stays off. The content step is
-   * left out: its own warning explains what is missing and needs the click to appear.
+   * Specific summary of what is missing on step 1 after a failed click on «Siguiente»
+   * while creating a challenge node.
+   */
+  readonly step1MissingHint = computed(() => {
+    this.i18n.lang();
+    if (
+      this.nodeId() ||
+      this.recoveryIsGuided() ||
+      this.step() !== 'challenge' ||
+      this.triedStep() !== 'challenge' ||
+      this.challengeStepValid()
+    ) {
+      return '';
+    }
+    if (this.source() === 'existing' || !this.permissions.can('authorChallenges')) {
+      return this.i18n.t('challengeNodeCreate.missing.existing');
+    }
+    const missingTitle = !this.form.title().trim();
+    const missingType = this.basicsType() === '';
+    if (missingTitle && missingType) {
+      return this.i18n.t('challengeNodeCreate.missing.titleAndType');
+    }
+    if (missingTitle) {
+      return this.i18n.t('challengeNodeCreate.missing.title');
+    }
+    if (missingType) {
+      return this.i18n.t('challengeNodeCreate.missing.type');
+    }
+    return this.titleError();
+  });
+
+  /**
+   * The current step holds values the engine would refuse, so "Next" stays off. Step 1 (when
+   * creating) and the content step are left out: their own warning explains what is missing and
+   * needs the click to appear.
    */
   readonly nextBlocked = computed(() => {
     const current = this.step();
-    return current !== 'content' && current !== 'review' && !this.stepValid(current);
+    if (current === 'content' || current === 'review') return false;
+    if (current === 'challenge' && !this.nodeId() && !this.recoveryIsGuided()) return false;
+    return !this.stepValid(current);
   });
 
   /** Jumps to a step the stepper offers (reached and not locked). */
@@ -4175,6 +4294,22 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   private focusFirstInvalidField(): void {
+    if (this.step() === 'challenge' && !this.nodeId() && !this.recoveryIsGuided()) {
+      afterNextRender(
+        () => {
+          const card = this.basicsCard();
+          if (card) {
+            card.focusFirstInvalid();
+            return;
+          }
+          if (this.existingError()) {
+            this.existingChangeButton()?.focus();
+          }
+        },
+        { injector: this.injector },
+      );
+      return;
+    }
     afterNextRender(
       // The description keeps a hidden twin for the other writing mode: only a shown field takes it.
       () =>

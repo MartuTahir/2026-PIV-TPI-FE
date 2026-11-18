@@ -1,12 +1,35 @@
 <!-- No back link: «Cancelar» leads out to where the teacher came from, and the breadcrumb stays
      the way up, so the step keeps that height for its work. -->
-<app-page [title]="pageTitle()" backHidden>
-  <!--
-    The steps beside the title: each number is a button that goes to its step; the name is only its
-    caption. GenericStepper makes the whole step one button, number and name together.
-  -->
-  @if (!loading() && canWrite() && !unitMissing() && !nodeMissing()) {
-    <div actions class="cn-head">
+<app-page [title]="pageTitle()" [subtitle]="pageSubtitle()" backHidden>
+  <generic-page-loading
+    [level]="2"
+    [title]="'challengeNodeCreate.loading' | t"
+    [loading]="loading()"
+  />
+  @if (!loading()) {
+    @if (!canWrite()) {
+      <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
+        <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>
+      </generic-callout>
+    } @else if (roadmapStatus() === 'error') {
+      <app-error-state
+        [description]="'courseEditor.loadErrorBody' | t"
+        [retryLabel]="'courseEditor.retry' | t"
+        (retry)="store.reload()"
+      />
+    } @else if (nodeMissing()) {
+      <app-error-state [description]="'challengeNodeCreate.errors.unitMissing' | t">
+        <generic-button stateAction variant="ghost" (click)="cancel()">
+          {{ 'challengeNodeCreate.backToCourse' | t }}
+        </generic-button>
+      </app-error-state>
+    } @else if (unitMissing()) {
+      <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.unitMissingTitle' | t">
+        <p>{{ 'challengeNodeCreate.errors.unitMissing' | t }}</p>
+      </generic-callout>
+    } @else {
+      <!-- Full-width stepper bar: each number is a button that goes to its step; the name is its
+           caption. GenericStepper makes the whole step one button, number and name together. -->
       <nav class="cn-steps" [attr.aria-label]="'challengeNodeCreate.steps.label' | t">
         <ol>
           @for (item of steps(); track item.id; let i = $index; let last = $last) {
@@ -38,36 +61,6 @@
           }
         </ol>
       </nav>
-    </div>
-  }
-
-  <generic-page-loading
-    [level]="2"
-    [title]="'challengeNodeCreate.loading' | t"
-    [loading]="loading()"
-  />
-  @if (!loading()) {
-    @if (!canWrite()) {
-      <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
-        <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>
-      </generic-callout>
-    } @else if (roadmapStatus() === 'error') {
-      <app-error-state
-        [description]="'courseEditor.loadErrorBody' | t"
-        [retryLabel]="'courseEditor.retry' | t"
-        (retry)="store.reload()"
-      />
-    } @else if (nodeMissing()) {
-      <app-error-state [description]="'challengeNodeCreate.errors.unitMissing' | t">
-        <generic-button stateAction variant="ghost" (click)="cancel()">
-          {{ 'challengeNodeCreate.backToCourse' | t }}
-        </generic-button>
-      </app-error-state>
-    } @else if (unitMissing()) {
-      <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.unitMissingTitle' | t">
-        <p>{{ 'challengeNodeCreate.errors.unitMissing' | t }}</p>
-      </generic-callout>
-    } @else {
       <div #wizard class="cn-wizard" [style.min-height.px]="wizardHeight()">
         @if (errorMessage(); as message) {
           <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.saveTitle' | t">
@@ -104,7 +97,7 @@
                     </div>
                   </generic-section-card>
                 </div>
-              } @else {
+              } @else if (nodeId()) {
                 <div class="cn-grid cn-grid-side">
                   <!-- Narrow column: where the challenge comes from, its icon and how the node looks. -->
                   <generic-section-card
@@ -267,6 +260,124 @@
                     </generic-section-card>
                   }
                 </div>
+              } @else {
+                @if (source() === 'new' && permissions.can('authorChallenges')) {
+                  <app-challenge-basics-card
+                    [headingLevel]="3"
+                    [(title)]="form.title"
+                    [titleError]="titleError()"
+                    [type]="basicsType()"
+                    (typeChange)="setBasicsType($event)"
+                    [typeError]="form.typeError()"
+                    [typeLocked]="challengeLocked()"
+                    [(description)]="form.description"
+                    [descriptionError]="form.descriptionError()"
+                    [iconKey]="iconKey()"
+                    [iconLabel]="iconLabel()"
+                    [isDefaultIcon]="isDefaultIcon()"
+                    [disabled]="saving() || challengeLocked()"
+                    (useExisting)="existingDrawerOpen.set(true)"
+                    (changeIcon)="iconDrawerOpen.set(true)"
+                  />
+                  @if (challengeLocked()) {
+                    <generic-callout tone="info" density="compact" [live]="false">
+                      <p>{{ 'challengeNodeCreate.lockedHint' | t }}</p>
+                    </generic-callout>
+                  }
+                } @else {
+                  <generic-section-card
+                    [title]="'challengeNodeCreate.basics.chosenTitle' | t"
+                    [headingLevel]="3"
+                  >
+                    <div headerEnd class="cn-chosen-actions">
+                      <generic-button
+                        #existingChangeButton
+                        variant="secondary"
+                        size="sm"
+                        [disabled]="saving() || identityLocked()"
+                        (click)="existingDrawerOpen.set(true)"
+                      >
+                        {{ 'challengeNodeCreate.basics.change' | t }}
+                      </generic-button>
+                      @if (permissions.can('authorChallenges')) {
+                        <generic-button
+                          variant="quiet"
+                          size="sm"
+                          [disabled]="saving() || identityLocked()"
+                          (click)="setSource('new')"
+                        >
+                          {{ 'challengeNodeCreate.basics.createNew' | t }}
+                        </generic-button>
+                      }
+                    </div>
+
+                    <div class="cn-chosen-body">
+                      @if (existing(); as chosen) {
+                        <div class="cn-existing">
+                          <p class="cn-existing-name">{{ chosen.title }}</p>
+                          <div class="cn-badges">
+                            <generic-badge tone="primary" appearance="soft" size="sm">
+                              {{ reviewTypeLabel() }}
+                            </generic-badge>
+                            <generic-badge tone="gold" appearance="soft" size="sm">
+                              {{ reviewDifficultyLabel() }}
+                            </generic-badge>
+                          </div>
+                          <p class="cn-existing-note">
+                            {{ 'challengeNodeCreate.basics.chosenRules' | t }}
+                          </p>
+                        </div>
+                      } @else {
+                        <div class="cn-existing is-empty">
+                          <p class="cn-existing-note">
+                            {{ 'challengeNodeCreate.existing.pickHint' | t }}
+                          </p>
+                        </div>
+                      }
+                      @if (existingError()) {
+                        <p class="cn-chosen-error" role="alert">{{ existingError() }}</p>
+                      }
+
+                      <div
+                        class="cn-chosen-field"
+                        role="group"
+                        [attr.aria-labelledby]="chosenIconLabelId"
+                      >
+                        <div class="cn-chosen-field-label" [id]="chosenIconLabelId">
+                          <span>{{ 'challengeNodeCreate.basics.iconLabel' | t }}</span>
+                          <span class="cn-chosen-field-optional">
+                            {{ 'challengeNodeCreate.basics.optional' | t }}
+                          </span>
+                        </div>
+                        <div class="cn-icon-row">
+                          <div class="cn-icon-preview">
+                            <span class="cn-icon-tile" aria-hidden="true">
+                              <app-icon-3d [iconKey]="iconKey()" [size]="28" />
+                            </span>
+                            <span class="cn-icon-name">
+                              @if (isDefaultIcon()) {
+                                {{
+                                  'challengeNodeCreate.basics.iconDefault'
+                                    | t: { name: iconLabel() }
+                                }}
+                              } @else {
+                                {{ iconLabel() }}
+                              }
+                            </span>
+                          </div>
+                          <generic-button
+                            variant="secondary"
+                            size="sm"
+                            [disabled]="saving()"
+                            (click)="iconDrawerOpen.set(true)"
+                          >
+                            {{ 'challengeNodeCreate.basics.changeIcon' | t }}
+                          </generic-button>
+                        </div>
+                      </div>
+                    </div>
+                  </generic-section-card>
+                }
               }
             }
 
@@ -1338,14 +1449,25 @@
         </section>
 
         <footer class="cn-actions" appStickyActions>
-          <!-- Back on the far left (from the second step); cancel and go on on the right. -->
-          @if (stepIndex() > 0) {
-            <generic-button class="cn-back" variant="ghost" [disabled]="saving()" (click)="back()">
-              {{ 'challengeNodeCreate.actions.back' | t }}
-            </generic-button>
-          }
-          <!-- Why «Siguiente» is off, before the actions, so it never sits between them. -->
-          @if (step() !== 'review' && !nodeId() && nextBlocked() && !nextGenerates()) {
+          <!-- Cancel on the far left; hint, Back (from step 2), and primary action on the right. -->
+          <generic-button
+            class="cn-cancel"
+            variant="ghost"
+            [disabled]="saving()"
+            (click)="cancel()"
+          >
+            {{ 'common.actions.cancel' | t }}
+          </generic-button>
+          <!-- Why «Siguiente» is off or failed, before the actions, so it never sits between them. -->
+          @if (step1MissingHint(); as missing) {
+            <p
+              class="cn-next-hint cn-next-hint-danger"
+              role="status"
+              data-testid="step1-missing-hint"
+            >
+              {{ missing }}
+            </p>
+          } @else if (step() !== 'review' && !nodeId() && nextBlocked() && !nextGenerates()) {
             <p class="cn-next-hint" role="status" data-testid="next-blocked-hint">
               {{ 'challengeNodeCreate.actions.nextBlocked' | t }}
             </p>
@@ -1355,14 +1477,11 @@
               {{ 'recovery.actions.reviewBlocked' | t }}
             </p>
           }
-          <generic-button
-            class="cn-cancel"
-            variant="ghost"
-            [disabled]="saving()"
-            (click)="cancel()"
-          >
-            {{ 'common.actions.cancel' | t }}
-          </generic-button>
+          @if (stepIndex() > 0) {
+            <generic-button class="cn-back" variant="ghost" [disabled]="saving()" (click)="back()">
+              {{ 'challengeNodeCreate.actions.back' | t }}
+            </generic-button>
+          }
           <!-- ui-review: one primary per step; the last step's primary saves instead of advancing -->
           <!-- Editing saves from any step, and still walks the steps like the creation does. -->
           @if (nodeId() && step() !== 'review') {
@@ -1413,6 +1532,22 @@
     }
   }
 </app-page>
+
+<app-challenge-icon-drawer
+  [(open)]="iconDrawerOpen"
+  [options]="iconOptions()"
+  [value]="iconKey()"
+  (chosen)="setIconKey($event)"
+/>
+<app-existing-challenge-drawer
+  [(open)]="existingDrawerOpen"
+  [items]="poolItems()"
+  [status]="poolStatus()"
+  [value]="existingId() || null"
+  [xpFor]="xpFor"
+  (chosen)="useExisting($event)"
+  (retry)="pool.reload()"
+/>
 
 @if (recoveryRegenerateOpen()) {
   <generic-modal
