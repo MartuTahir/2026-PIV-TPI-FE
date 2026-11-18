@@ -1531,6 +1531,141 @@ describe('SectionResourcesContainerComponent counted attempts', () => {
   });
 });
 
+describe('SectionResourcesContainerComponent · audience of the theoretical challenges', () => {
+  const theory = (id: string): Activity =>
+    ({
+      id,
+      name: 'Teórico ' + id,
+      type: 'theoretical-challenge',
+      challengeId: 'challenge-' + id,
+    }) as Activity;
+  const batchUrl = (req: { url: string }): boolean =>
+    req.url.endsWith('/theoretical-challenge/contents/eligibility');
+  const RESTRICTED_TEXT = 'Este desafío está habilitado solo para algunos alumnos del curso';
+
+  function setup(isStudent: boolean): {
+    fixture: ComponentFixture<SectionResourcesContainerComponent>;
+    http: HttpTestingController;
+  } {
+    TestBed.configureTestingModule({
+      imports: [SectionResourcesContainerComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        provideRoadmapEditorTesting(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: CourseContentService, useValue: new CourseContentServiceStub() },
+        {
+          provide: NodeFeedbackService,
+          useValue: { countedAttempt: (): Observable<null> => of(null) },
+        },
+        {
+          provide: CohortContextFacade,
+          useValue: { isStudent: signal(isStudent), cohort: signal(null) },
+        },
+        {
+          provide: ChallengeAttemptService,
+          useValue: {
+            opening: signal(false),
+            isLocked: (): boolean => false,
+            canReattach: (): boolean => false,
+            entryConfirmation: signal(null),
+            entryConfirmationItems: signal([]),
+          },
+        },
+      ],
+    });
+    const store = TestBed.inject(RoadmapStore);
+    vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+      id: 'unit-1',
+      name: 'Unidad 1',
+      activities: [theory('a'), theory('b')],
+    } as never);
+    const fixture = TestBed.createComponent(SectionResourcesContainerComponent);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.componentRef.setInput('courseSectionId', 'section-1');
+    fixture.detectChanges();
+    TestBed.tick();
+    return { fixture, http: TestBed.inject(HttpTestingController) };
+  }
+
+  /** The native buttons of the challenge list: the ones a student can still press. */
+  function buttons(fixture: ComponentFixture<SectionResourcesContainerComponent>): HTMLElement[] {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '.challenge-list generic-button button',
+      ),
+    );
+  }
+
+  it('asks one batch for the unit and locks the challenge the audience leaves out', () => {
+    const { fixture, http } = setup(true);
+    const requests = http.match(batchUrl);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].request.method).toBe('POST');
+    expect(requests[0].request.body).toEqual({ challengeIds: ['challenge-a', 'challenge-b'] });
+    requests[0].flush({
+      items: [
+        { challengeId: 'challenge-a', eligible: false, reason: 'NOT_IN_AUDIENCE' },
+        { challengeId: 'challenge-b', eligible: true, reason: null },
+      ],
+    });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const blocked = host.querySelectorAll('.challenge-list .node-blocked');
+    expect(blocked).toHaveLength(1);
+    expect(blocked[0].textContent).toContain('Teórico a');
+    expect(blocked[0].querySelector('.node-state-heading-blocked generic-icon')).not.toBeNull();
+    expect(host.textContent).toContain(RESTRICTED_TEXT);
+    expect(host.textContent).not.toContain('challenge-a');
+    expect(buttons(fixture)).toHaveLength(1);
+  });
+
+  it('keeps a challenge the audience admits open to the student', () => {
+    const { fixture, http } = setup(true);
+    http.match(batchUrl)[0].flush({
+      items: [
+        { challengeId: 'challenge-a', eligible: true, reason: null },
+        { challengeId: 'challenge-b', eligible: true, reason: null },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.node-blocked')).toBeNull();
+    expect(buttons(fixture)).toHaveLength(2);
+  });
+
+  it('blocks nothing when the batch read fails', () => {
+    const { fixture, http } = setup(true);
+    http.match(batchUrl)[0].flush('boom', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.node-blocked')).toBeNull();
+    expect(buttons(fixture)).toHaveLength(2);
+  });
+
+  it('asks the batch once for the screen, not again when it renders again', () => {
+    const { fixture, http } = setup(true);
+    http.match(batchUrl)[0].flush({ items: [] });
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    http.expectNone(batchUrl);
+  });
+
+  it('does not check a teacher: no batch and no lock', () => {
+    const { fixture, http } = setup(false);
+    TestBed.tick();
+    fixture.detectChanges();
+
+    http.expectNone(batchUrl);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.node-blocked')).toBeNull();
+  });
+});
+
 describe('SectionResourcesContainerComponent · counted attempt of the viewer', () => {
   const isStudent = signal(true);
   const progress = signal({

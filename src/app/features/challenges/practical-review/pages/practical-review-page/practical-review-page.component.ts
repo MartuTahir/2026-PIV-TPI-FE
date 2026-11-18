@@ -44,6 +44,10 @@ import {
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import {
+  AiGradingStatusComponent,
+  AiRetryState,
+} from '../../ui/ai-grading-status/ai-grading-status.component';
 import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-correction-bar/pending-correction-bar.component';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -276,6 +280,7 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
     NgTemplateOutlet,
     AttemptLifeComponent,
     PendingCorrectionBarComponent,
+    AiGradingStatusComponent,
     GenericTabs,
     RouterLink,
     TPipe,
@@ -1431,6 +1436,9 @@ export class PracticalReviewPageComponent {
     }));
   });
   /** A feedback write is in flight; the panel waits for it. */
+  /** Whether the "retry the AI now" request is in flight. */
+  readonly aiRetryBusy = signal(false);
+  readonly aiRetryState = signal<AiRetryState>('idle');
   readonly feedbackBusy = signal(false);
   readonly feedbackError = signal<ReviewError | null>(null);
   // ---- teacher only: "what if" re-grades of the newest published round with suggestions ----
@@ -1553,6 +1561,28 @@ export class PracticalReviewPageComponent {
     if (!attemptId) return;
     const codeReviewId = this.lastPublished()?.reviewId ?? null;
     this.runReview(this.reviews.adjustGrade(attemptId, { ...change, codeReviewId }));
+  }
+
+  /**
+   * Teacher only: the AI criteria still pending, or waiting for review, are graded now instead of
+   * at the next background attempt. The correction is read again once Practical accepted it.
+   */
+  retryAiNow(): void {
+    const attemptId = this.attemptId();
+    if (!attemptId || !this.isTeacher || this.aiRetryBusy()) return;
+    this.aiRetryBusy.set(true);
+    this.aiRetryState.set('idle');
+    this.reviews.retryAi(attemptId).subscribe({
+      next: () => {
+        this.aiRetryBusy.set(false);
+        this.aiRetryState.set('done');
+        this.reloadCorrection();
+      },
+      error: () => {
+        this.aiRetryBusy.set(false);
+        this.aiRetryState.set('error');
+      },
+    });
   }
 
   requestRegrade(): void {
@@ -1920,7 +1950,24 @@ export class PracticalReviewPageComponent {
       ? (this.projectId() ?? undefined)
       : undefined;
   });
-  private readonly planCorrection = this.service.latestCorrection(this.planMinimumsTarget);
+  /**
+   * Attempt whose own correction is read for the key that graded it. Practical sends `gradedWith`
+   * to teachers only, and only an attempt with an AI criterion has one.
+   */
+  private readonly gradedWithTarget = computed(() => {
+    if (!this.isTeacher) return undefined;
+    const aiGraded =
+      (this.current()?.criteria ?? []).some(
+        criterion => criterion.source === 'NON_DETERMINISTIC',
+      ) ||
+      (this.correctionData()?.gradingPlan?.items ?? []).some(
+        item => item.source === 'NON_DETERMINISTIC',
+      );
+    return aiGraded ? (this.projectId() ?? undefined) : undefined;
+  });
+  private readonly planCorrection = this.service.latestCorrection(
+    computed(() => this.planMinimumsTarget() ?? this.gradedWithTarget()),
+  );
   /** How the result was computed: the criteria Motor keeps, else the correction's dimensions. */
   readonly breakdown = computed(() =>
     resultBreakdown(
@@ -1931,7 +1978,24 @@ export class PracticalReviewPageComponent {
       this.planCorrection.hasValue() ? this.planCorrection.value()?.gradingPlan : null,
     ),
   );
-  readonly breakdownLoading = computed(() => this.llmCriteria.isLoading());
+  /** Which key graded the AI criteria, as Practical's correction tells; teachers only. */
+  readonly gradedWith = computed(() => {
+    if (!this.isTeacher || !this.planCorrection.hasValue()) return null;
+    return this.planCorrection.value()?.gradedWith ?? null;
+  });
+  /** Some AI criterion has no grade yet, so the teacher can ask for another attempt now. */
+  readonly canRetryAi = computed(
+    () =>
+      this.isTeacher &&
+      (this.breakdown()?.provisional === true ||
+        (this.breakdown()?.rows ?? []).some(row => row.state === 'aiPending')),
+  );
+  readonly breakdownLoading = computed(
+    () =>
+      this.llmCriteria.isLoading() ||
+      this.studentReviews.isLoading() ||
+      this.codeReviews.isLoading(),
+  );
   readonly breakdownFailed = computed(
     () => !!this.llmCriteria.error() || !!this.correctionFailure(),
   );

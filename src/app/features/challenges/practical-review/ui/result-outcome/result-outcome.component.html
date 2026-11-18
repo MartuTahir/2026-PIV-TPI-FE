@@ -8,7 +8,18 @@
       />
     </span>
     <div class="head-copy">
-      <p class="eyebrow">{{ 'practicalReview.outcome.eyebrow' | t }}</p>
+      <div class="eyebrow-row">
+        <p class="eyebrow">{{ 'practicalReview.outcome.eyebrow' | t }}</p>
+        @if (provisional()) {
+          <generic-badge
+            tone="gold"
+            size="sm"
+            [explanation]="'practicalReview.provisional.body' | t"
+          >
+            {{ 'practicalReview.provisional.badge' | t }}
+          </generic-badge>
+        }
+      </div>
       <h2 class="verdict">{{ verdictLabel() }}</h2>
     </div>
     <dl class="metrics">

@@ -47,6 +47,7 @@ export interface CourseAiOwnActivation {
 export interface CourseAiFunction {
   readonly function: LlmFunction;
   readonly effectiveStatus: CourseAiFunctionStatus;
+  readonly unavailableReason?: 'COURSE_AI_DISABLED' | null;
   /** The mode that applies today. */
   readonly effectiveMode: FunctionMode;
   readonly pendingChange?: CourseAiPendingChange;

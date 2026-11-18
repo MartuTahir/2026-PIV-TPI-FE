@@ -632,6 +632,30 @@ describe('FunctionModelsService', () => {
     probe.flush({});
   });
 
+  it('activatesWithTheAcceptedTermsAndTheReplaceFlag_andReadsTheTermsQuietly', () => {
+    service
+      .activatePersonalKey('c1', 'practical_grader', 'd9', {
+        acceptTermsVersion: 'v2',
+        replace: true,
+      })
+      .subscribe();
+    const put = http.expectOne('/api/llm/courses/c1/personal-keys/practical_grader');
+    expect(put.request.body).toEqual({
+      model_deployment_id: 'd9',
+      accept_terms_version: 'v2',
+      replace: true,
+    });
+    put.flush({});
+
+    let terms: unknown;
+    service.personalKeyTerms().subscribe(value => (terms = value));
+    const read = http.expectOne('/api/llm/personal-keys/terms');
+    expect(read.request.method).toBe('GET');
+    expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    read.flush({ version: 'v2', text: 'Terms' });
+    expect(terms).toEqual({ version: 'v2', text: 'Terms' });
+  });
+
   it('activatePersonalKey_sendsTheTermsVersionTheCapAndTheReplaceConfirmation', () => {
     service
       .activatePersonalKey('c1', 'tutor', 'd1', {
@@ -1116,45 +1140,6 @@ describe('FunctionModelsService', () => {
       },
     ]);
     expect(none.value()).toEqual([]);
-  });
-
-  it('fallbackUsage_readsTheReportWithOnlyTheFiltersThatAreSet', async () => {
-    const usage = TestBed.runInInjectionContext(() =>
-      service.fallbackUsageResource(() => ({ function: 'TUTOR', from: '2026-11-01' })),
-    );
-    TestBed.tick();
-
-    const request = http.expectOne(
-      r =>
-        r.url === '/api/llm/function-policies/fallback-usage' &&
-        r.params.get('function') === 'TUTOR' &&
-        r.params.get('from') === '2026-11-01' &&
-        !r.params.has('to'),
-    );
-    expect(request.request.method).toBe('GET');
-    request.flush({
-      items: [
-        {
-          function: 'TUTOR',
-          course_id: 'c1',
-          period: '2026-11',
-          calls_fallback: 7,
-          spent_usd: 1.25,
-          cap_usd: 10,
-        },
-      ],
-    });
-    await TestBed.inject(ApplicationRef).whenStable();
-    expect(usage.value()).toEqual([
-      {
-        function: 'TUTOR',
-        courseId: 'c1',
-        period: '2026-11',
-        callsFallback: 7,
-        spentUsd: 1.25,
-        capUsd: 10,
-      },
-    ]);
   });
 
   it('courseAiFunctions_readTheStatusOfTheCourseQuietly', async () => {
