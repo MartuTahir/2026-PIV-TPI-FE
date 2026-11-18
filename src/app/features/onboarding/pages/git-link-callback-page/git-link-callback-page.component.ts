@@ -173,7 +173,7 @@ export class GitLinkCallbackPageComponent {
     if (isStudent) this.studentTour.queueAfterOnboarding();
     this.authService.patchOnboardingClaims();
     void this.router.navigateByUrl(
-      this.tokenStore.gitLinkRequired() && isStudent ? '/desktop-setup' : '/dashboard',
+      this.tokenStore.gitLinkRequired() && isStudent ? '/onboarding/equipo' : '/dashboard',
     );
   }
 

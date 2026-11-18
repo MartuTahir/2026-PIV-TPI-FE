@@ -92,6 +92,11 @@ export interface Challenge {
   sharingId?: string | null;
   /** ISO-8601 instant of the active marketplace publication, or `null`. */
   sharedAt?: string | null;
+  /**
+   * Origen del desafío cuando el motor lo informa: `RECOVERY` para los generados por la
+   * recuperación de vida. La biblioteca genérica no los muestra.
+   */
+  origin?: string | null;
 }
 
 /**

@@ -13,11 +13,13 @@ import {
   CorrectionRubric,
   DIMENSION_TYPES,
   DimensionEvidence,
+  DimensionReason,
   DimensionResult,
   DimensionType,
   FEEDBACK_SEVERITIES,
   FeedbackItem,
   FeedbackSeverity,
+  GradingPlanItemResult,
   GradingPlanResult,
   MotorAttemptCriterion,
   MotorAttemptResult,
@@ -608,6 +610,7 @@ export function correctionOfReview(review: MotorAttemptReview | undefined): Corr
     feedbackItems: detail.feedbackItems ?? null,
     dimensions: detail.dimensions ?? null,
     rubric: detail.rubric ?? null,
+    gradingPlan: detail.gradingPlan ?? null,
     submittedSha: detail.submittedSha ?? null,
     evaluatedAt: detail.evaluatedAt ?? null,
   };
@@ -672,7 +675,13 @@ export type BreakdownGrader = 'automatic' | 'ai' | null;
 
 /** Where a row of the breakdown stands. */
 export type BreakdownRowState =
-  'graded' | 'pending' | 'pendingReview' | 'notApplicable' | 'notGraded' | 'unavailable';
+  | 'graded'
+  | 'pending'
+  | 'pendingReview'
+  | 'aiPending'
+  | 'notApplicable'
+  | 'notGraded'
+  | 'unavailable';
 
 /** One test suite of the run, as the student may see it. */
 export interface BreakdownSuite {
@@ -738,10 +747,36 @@ export interface BreakdownRow {
   readonly scoringGuidance: string | null;
   /** Language code of the stored criterion feedback (`es`, `en`, `pt`), or null when localized/legacy. */
   readonly feedbackLanguage: string | null;
+  /** Things done well, from the published AI feedback; absent when none were published. */
+  readonly strengths?: readonly string[];
+  /** Things to improve, from the published AI feedback; absent when none were published. */
+  readonly improvements?: readonly string[];
+  /** When the next background AI attempt of a pending row runs; null when none is scheduled. */
+  readonly nextAttemptAt?: string | null;
   /** Findings of the row, errors first. */
   readonly findings: readonly FeedbackItem[];
   /** Active style criteria; only for the style dimension. */
   readonly styleChecks: readonly string[] | null;
+  /** Average cyclomatic complexity per function; only the static complexity dimension has it. */
+  readonly cyclomaticComplexity?: number | null;
+  /** Deepest nesting level; only the static complexity dimension has it. */
+  readonly maxNestingDepth?: number | null;
+  /** Findings of a static dimension; `0` means the code is clean, `null` that nothing was measured. */
+  readonly issueCount?: number | null;
+  /** Why a dimension has no usable score; only dimensions can have it. */
+  readonly reason?: DimensionReason | null;
+}
+
+const DIMENSION_REASONS: readonly DimensionReason[] = [
+  'WEIGHT_ZERO',
+  'PARSE_FAILURE',
+  'STATIC_ANALYSIS_UNAVAILABLE',
+  'NO_STATIC_ANALYZER',
+];
+
+/** Narrows the wire code of a reason; a code from a newer back is ignored instead of shown raw. */
+function reasonOf(value: string | null | undefined): DimensionReason | null {
+  return DIMENSION_REASONS.find(reason => reason === value) ?? null;
 }
 
 /** Where the rows of the breakdown come from. */
@@ -758,6 +793,8 @@ export interface ResultBreakdown {
   readonly thresholdInclusive: boolean;
   /** Whether every minimum was met; null when the source has no minimums. */
   readonly minimumsMet: boolean | null;
+  /** The total was published without the AI criteria that are still pending. */
+  readonly provisional?: boolean;
 }
 
 const SEVERITY_ORDER: Readonly<Record<FeedbackSeverity, number>> = {
@@ -894,7 +931,8 @@ function dimensionBreakdown(
         id: dimension,
         dimension,
         label: null,
-        description: null,
+        // The back explains the dimension under the applied rubric; the dictionary is the fallback.
+        description: nonBlank(result.description),
         grader: 'automatic',
         measuredBy: result.source ?? null,
         state,
@@ -921,6 +959,10 @@ function dimensionBreakdown(
         feedbackLanguage: null,
         findings: rowFindings,
         styleChecks: dimension === 'STYLE' ? (rubric?.styleChecks ?? null) : null,
+        cyclomaticComplexity: toNumber(evidence?.cyclomaticComplexity),
+        maxNestingDepth: toNumber(evidence?.maxNestingDepth),
+        issueCount: toNumber(evidence?.issueCount),
+        reason: reasonOf(result.reason),
       },
     ];
   });
@@ -949,6 +991,63 @@ function thresholdOf(result: MotorAttemptResult): number | null {
   return max > 0 ? (threshold * 100) / max : null;
 }
 
+/** Non-blank entries of an optional list of short texts. */
+function listOf(values: readonly string[] | null | undefined): string[] {
+  return (values ?? []).flatMap(value => {
+    const text = nonBlank(value);
+    return text ? [text] : [];
+  });
+}
+
+/** Row of an AI criterion that only Practical's grading plan knows: pending or rectified. */
+function aiCriterionRowOf(
+  item: GradingPlanItemResult,
+  pinned: readonly LlmGradingCriterion[],
+  published: GradingFeedback | null | undefined,
+): BreakdownRow {
+  const snapshot = pinned.find(criterion => criterion.criterionId === item.itemId);
+  const explanation = published?.content.criteria.find(
+    criterion => criterion.criterionId === item.itemId,
+  );
+  const score = toNumber(item.score);
+  const weight = toNumber(item.weight) ?? toNumber(snapshot?.weight);
+  const effective = toNumber(item.effectiveWeight);
+  const aiPending = item.aiPending === true && score === null;
+  return {
+    id: item.itemId,
+    dimension: null,
+    label: nonBlank(item.label) ?? nonBlank(snapshot?.label) ?? item.itemId,
+    description: nonBlank(item.description) ?? nonBlank(snapshot?.description),
+    grader: 'ai',
+    measuredBy: null,
+    state: aiPending ? 'aiPending' : score === null ? 'unavailable' : 'graded',
+    weight: effective ?? weight,
+    configuredWeight: effective !== null && effective !== weight ? weight : null,
+    score,
+    contribution: toNumber(item.contribution),
+    minimum: toNumber(item.minimum),
+    belowMinimum: false,
+    cappedByCorrectness: false,
+    testsPassed: null,
+    testsTotal: null,
+    failedCases: [],
+    suites: [],
+    components: [],
+    avgExecutionTimeMs: null,
+    avgRamKb: null,
+    timedOutCount: null,
+    summaries: [],
+    feedback: nonBlank(explanation?.feedback),
+    scoringGuidance: nonBlank(explanation?.scoringGuidance),
+    feedbackLanguage: normalizeLanguage(published?.content.language),
+    strengths: listOf(explanation?.strengths),
+    improvements: listOf(explanation?.improvements),
+    nextAttemptAt: aiPending ? (item.nextAttemptAt ?? null) : null,
+    findings: [],
+    styleChecks: null,
+  };
+}
+
 /** Result criteria enriched only with the attempt-pinned public rubric. */
 function criteriaBreakdown(
   result: MotorAttemptResult | undefined,
@@ -963,7 +1062,17 @@ function criteriaBreakdown(
         criterionId: criterion.criterionId,
         feedback: criterion.feedback,
       }));
-  if (list.length === 0) {
+  const gradingPlanOfRows = plan ?? correction?.gradingPlan;
+  // Practical's plan can carry an AI criterion the Motor result lacks: still pending, or graded
+  // after the provisional grade was published (rectified).
+  const extraItems = (gradingPlanOfRows?.items ?? []).filter(
+    item =>
+      item.source === 'NON_DETERMINISTIC' &&
+      !list.some(criterion => criterion.criterionId === item.itemId) &&
+      !item.notApplicable &&
+      (item.aiPending === true || toNumber(item.score) !== null),
+  );
+  if (list.length === 0 && extraItems.length === 0) {
     return null;
   }
   const rows = list.map((criterion: MotorAttemptCriterion): BreakdownRow => {
@@ -979,6 +1088,7 @@ function criteriaBreakdown(
     const score = toNumber(criterion.score);
     const weight = toNumber(criterion.weight) ?? toNumber(snapshot?.weight);
     const effective = toNumber(criterion.effectiveWeight);
+    const aiPending = planItem?.aiPending === true && score === null;
     return {
       id: criterion.criterionId,
       dimension: null,
@@ -993,7 +1103,13 @@ function criteriaBreakdown(
         nonBlank(planItem?.description),
       grader: graderOf(criterion.source),
       measuredBy: null,
-      state: criterion.notApplicable ? 'notApplicable' : score === null ? 'unavailable' : 'graded',
+      state: criterion.notApplicable
+        ? 'notApplicable'
+        : aiPending
+          ? 'aiPending'
+          : score === null
+            ? 'unavailable'
+            : 'graded',
       weight: effective ?? weight,
       configuredWeight: effective !== null && effective !== weight ? weight : null,
       score,
@@ -1020,17 +1136,24 @@ function criteriaBreakdown(
           ? null
           : (normalizeLanguage(criterion.feedbackLanguage) ??
             normalizeLanguage(published?.content.language)),
+      strengths: listOf(explanation?.strengths),
+      improvements: listOf(explanation?.improvements),
+      nextAttemptAt: aiPending ? (planItem?.nextAttemptAt ?? null) : null,
       findings: [],
       styleChecks: null,
     };
   });
+  const extraRows = extraItems.map((item): BreakdownRow =>
+    aiCriterionRowOf(item, pinned, published),
+  );
   return {
     kind: 'criteria',
-    rows,
+    rows: [...rows, ...extraRows],
     total: correction ? qualityOf(correction) : null,
     passingThreshold: result ? thresholdOf(result) : null,
     thresholdInclusive: result?.thresholdInclusive === true,
     minimumsMet: result?.requiredMinimumsMet ?? null,
+    provisional: gradingPlanOfRows?.provisional === true,
   };
 }
 

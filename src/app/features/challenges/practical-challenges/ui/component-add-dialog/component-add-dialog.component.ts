@@ -33,8 +33,11 @@ import {
   ComponentAddIntent,
   ComponentAddTechnology,
   ComponentFunction,
+  DISPLAY_NAME_MAX_LENGTH,
   ExistingComponentRef,
+  displayNameError,
   isValidComponentName,
+  normalizeDisplayName,
   isValidRootPath,
   normalizeRootPath,
   rootsOverlap,
@@ -52,6 +55,7 @@ const DIAGNOSTIC_KEY: Readonly<Record<string, string>> = {
   COMPONENT_ID_CONFLICT: 'nameTaken',
   ROOT_PATH_CONFLICT: 'rootTaken',
   FUNCTION_UNSUPPORTED: 'functionUnsupported',
+  DISPLAY_NAME_INVALID: 'displayNameInvalid',
 };
 
 const ERROR_PREFIX = 'practicalAuthoringV2.componentAdd.errors.';
@@ -164,6 +168,16 @@ interface StackSource {
             [error]="errorText('rootPath')"
             [value]="rootPath()"
             (valueChange)="editRootPath($event)"
+          />
+          <generic-input
+            autocomplete="off"
+            [label]="'practicalAuthoringV2.componentAdd.displayName.label' | t"
+            [hint]="'practicalAuthoringV2.componentAdd.displayName.hint' | t"
+            [maxlength]="displayNameMaxLength"
+            [disabled]="busy() || unavailable()"
+            [error]="errorText('displayName')"
+            [value]="displayName()"
+            (valueChange)="editDisplayName($event)"
           />
         </div>
         <generic-checkbox
@@ -349,6 +363,14 @@ export class ComponentAddDialogComponent {
     },
   });
 
+  /** Optional readable name the student sees; empty on every opening and never suggested. */
+  protected readonly displayName = linkedSignal<boolean, string>({
+    source: this.open,
+    computation: () => '',
+  });
+
+  protected readonly displayNameMaxLength = DISPLAY_NAME_MAX_LENGTH;
+
   protected readonly rootPath = linkedSignal<RootSource, string>({
     source: () => ({
       open: this.open(),
@@ -428,6 +450,8 @@ export class ComponentAddDialogComponent {
     if (name.length === 0) errors.name = 'required';
     else if (!isValidComponentName(name)) errors.name = 'invalidName';
     else if (existing.some(component => component.id === name)) errors.name = 'nameTaken';
+    const displayNameIssue = displayNameError(this.displayName());
+    if (displayNameIssue) errors.displayName = displayNameIssue;
     if (normalizeRootPath(root).length === 0) errors.rootPath = 'required';
     else if (!isValidRootPath(root)) errors.rootPath = 'invalidRoot';
     else if (existing.some(component => rootsOverlap(component.rootPath, root))) {
@@ -488,6 +512,11 @@ export class ComponentAddDialogComponent {
     this.edited.emit();
   }
 
+  protected editDisplayName(value: string): void {
+    this.displayName.set(value);
+    this.edited.emit();
+  }
+
   protected editRootPath(value: string): void {
     this.rootPath.set(value);
     this.edited.emit();
@@ -503,11 +532,14 @@ export class ComponentAddDialogComponent {
       return;
     }
     const stackId = this.stackId();
+    // An empty name is omitted: it never travels as "" nor null.
+    const displayName = normalizeDisplayName(this.displayName());
     this.add.emit({
       technologyId,
       function: fn,
       name: this.name().trim(),
       rootPath: normalizeRootPath(this.rootPath()),
+      ...(displayName ? { displayName } : {}),
       ...(stackId ? { stackId } : {}),
       ...(this.includeExamples() ? { includeExamples: true } : {}),
     });

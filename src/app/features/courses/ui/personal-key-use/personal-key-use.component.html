@@ -30,16 +30,30 @@
     "
   >
     <div class="opt-head">
-      <h3 class="opt-title">{{ 'courses.aiSettings.personal.optPlatform' | t }}</h3>
+      <h3 class="opt-title">
+        {{
+          (teacherKeyOnly()
+            ? 'courses.aiSettings.personal.teacherOnlyTitle'
+            : 'courses.aiSettings.personal.optPlatform'
+          ) | t
+        }}
+      </h3>
       @if (row().state === 'platform' && (!effectiveMode() || effectiveMode() === 'ORGANIZATION')) {
         <generic-badge tone="success" size="sm">
           {{ 'courses.aiSettings.personal.inUse' | t }}
         </generic-badge>
       }
     </div>
-    <p class="model">
-      {{ platformModel() || ('courses.aiSettings.functions.setByAdmin' | t) }}
-    </p>
+    <!-- Only a teacher's key answers this mode: the organization model would not take over. -->
+    @if (teacherKeyOnly()) {
+      <p class="hint" data-part="teacher-only">
+        {{ 'courses.aiSettings.personal.teacherOnlyNoKey' | t }}
+      </p>
+    } @else {
+      <p class="model">
+        {{ platformModel() || ('courses.aiSettings.functions.setByAdmin' | t) }}
+      </p>
+    }
     @if (row().state !== 'platform') {
       @if (canDeactivate()) {
         <div class="actions">
@@ -49,14 +63,14 @@
             [disabled]="busy()"
             (click)="deactivate.emit()"
           >
-            {{
-              (busy()
-                ? 'courses.aiSettings.personal.stopping'
-                : 'courses.aiSettings.personal.stopOther'
-              ) | t
-            }}
+            {{ (busy() ? 'courses.aiSettings.personal.stopping' : stopKey()) | t }}
           </generic-button>
         </div>
+        @if (teacherKeyOnly()) {
+          <p class="hint" data-part="stop-hint">
+            {{ 'courses.aiSettings.personal.stopTeacherOnlyHint' | t }}
+          </p>
+        }
       } @else {
         <p class="hint">{{ 'courses.aiSettings.personal.deactivate.ownerOrManagerOnly' | t }}</p>
       }

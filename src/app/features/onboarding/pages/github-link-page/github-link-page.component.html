@@ -71,7 +71,18 @@
           }
         </section>
 
-        @if (phase() === 'tour') {
+        @if (phase() === 'equipment') {
+          <app-desktop-setup-panel [framed]="false" [showWhat]="false" />
+
+          <div class="actions">
+            <generic-button variant="secondary" size="md" [disabled]="loading()" (click)="enter()">
+              {{ 'desktopSetup.actions.skip' | t }}
+            </generic-button>
+            <generic-button variant="primary" size="md" [disabled]="loading()" (click)="enter()">
+              {{ 'onboarding.wizard.equipment.continue' | t }}
+            </generic-button>
+          </div>
+        } @else if (phase() === 'tour') {
           @if (errorMessage()) {
             <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
           }

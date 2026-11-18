@@ -1,35 +1,13 @@
-:host {
+/* The list takes the content column; the bulk action sits at its top right. */
+.srow-body.body {
   display: flex;
   flex-direction: column;
-}
-
-/* The card grows with the row so cards side by side end at the same height. */
-generic-card {
-  display: grid;
-  flex: 1;
-}
-
-/* Heading with its help button beside it, never inside it. */
-.title-row {
-  display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: var(--space-2);
 }
 
-/* Same heading as the other profile cards, so every title and its help sit in the same place. */
-h2 {
-  margin: 0;
-  font-size: var(--fs-h1);
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--text-primary);
-}
-
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  height: 100%;
+.revoke-all {
+  align-self: flex-end;
 }
 
 .loading {
@@ -70,11 +48,6 @@ h2 {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-}
-
-/* The bulk action sits in the top right corner of the card, across from the title. */
-.revoke-all {
-  margin-left: auto;
 }
 
 .row-actions,

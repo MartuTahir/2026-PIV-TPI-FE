@@ -114,6 +114,8 @@ interface RowView {
   /** Colour of the row: its dot here and its segment in the summary bar. */
   readonly color: string;
   readonly stateText: string | null;
+  /** When the AI tries a pending criterion again; null when it is not pending or no try is set. */
+  readonly nextAttemptText: string | null;
   readonly scoreText: string | null;
   readonly weightText: string | null;
   readonly contributionText: string | null;
@@ -121,6 +123,8 @@ interface RowView {
   readonly experienceSuppressed: boolean;
   readonly description: string | null;
   readonly scoringGuidance: string | null;
+  readonly strengths: readonly string[];
+  readonly improvements: readonly string[];
   readonly feedbackLanguageNote: string | null;
   readonly lines: readonly LineView[];
   /** Components of the run, when the correction graded it in parts. */
@@ -128,6 +132,8 @@ interface RowView {
   readonly facts: GenericDataItem[];
   readonly graderText: string | null;
   readonly graderHelp: string | null;
+  /** Why the row has no usable score, in the reader's language; null when the back gave no reason. */
+  readonly reasonText: string | null;
 }
 
 /**
@@ -448,6 +454,7 @@ export class ResultBreakdownComponent {
       tone: row.minimum === null ? null : row.belowMinimum ? 'danger' : graded ? 'success' : null,
       color: breakdownColor(index),
       stateText: graded ? null : this.stateText(row.state),
+      nextAttemptText: this.nextAttemptText(row),
       scoreText: graded
         ? this.t('scoreOf', { score: number(row.score) ?? '' })
         : this.stateText(row.state),
@@ -461,6 +468,8 @@ export class ResultBreakdownComponent {
       experienceSuppressed,
       description: nonBlank(description),
       scoringGuidance: nonBlank(row.scoringGuidance),
+      strengths: row.strengths ?? [],
+      improvements: row.improvements ?? [],
       feedbackLanguageNote: row.feedback
         ? feedbackLanguageNote(this.i18n, row.feedbackLanguage)
         : null,
@@ -469,10 +478,21 @@ export class ResultBreakdownComponent {
       facts: this.factsOf(row, name),
       graderText,
       graderHelp: row.grader ? this.t(`grader.${row.grader}Help`) : null,
+      reasonText: row.reason ? this.t(`reason.${row.reason}`) : null,
     };
   }
 
+  private nextAttemptText(row: BreakdownRow): string | null {
+    if (row.state !== 'aiPending' || !row.nextAttemptAt) return null;
+    const at = new Date(row.nextAttemptAt);
+    if (Number.isNaN(at.getTime())) return null;
+    return this.i18n.t('practicalReview.criterion.aiNextAttempt', {
+      time: this.regional.dateTime(at),
+    });
+  }
+
   private stateText(state: BreakdownRowState): string {
+    if (state === 'aiPending') return this.i18n.t('practicalReview.criterion.aiPending');
     return this.t(`state.${state}`);
   }
 
@@ -526,6 +546,21 @@ export class ResultBreakdownComponent {
     if (row.timedOutCount !== null && row.timedOutCount > 0) {
       add('timeouts', this.t('lines.timeouts', { count: whole(row.timedOutCount) }));
     }
+    const cyclomatic = row.cyclomaticComplexity ?? null;
+    const nesting = row.maxNestingDepth ?? null;
+    if (cyclomatic !== null && nesting !== null) {
+      add(
+        'complexity',
+        this.t('lines.complexityMetrics', {
+          cyclomatic: whole(cyclomatic),
+          nesting: whole(nesting),
+        }),
+      );
+    }
+    // Zero is a measurement: clean code is told apart from a dimension that was not measured.
+    if (row.issueCount === 0 && row.dimension === 'COMPLEXITY')
+      add('clean', this.t('lines.complexityClean'));
+    if (row.issueCount === 0 && row.dimension === 'STYLE') add('clean', this.t('lines.styleClean'));
     row.summaries.forEach((summary, index) => add(`summary-${index}`, summary));
     row.findings.forEach((item, index) => {
       const severity = (item.severity ?? 'INFO').toUpperCase() as FeedbackSeverity;

@@ -1138,4 +1138,12 @@ app-challenge-node-create-page {
     align-items: center;
     gap: var(--space-3);
   }
+
+  /* The actions row of the recovery confirmation modals. */
+  .recovery-modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
 }

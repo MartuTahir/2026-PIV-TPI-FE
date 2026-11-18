@@ -228,6 +228,29 @@ describe('CodeReviewService', () => {
     expect(error).toEqual({ action: 'regrade', kind: 'conflict', fields: [] });
   });
 
+  it('calls the retry endpoint and confirms it', () => {
+    let confirmed = false;
+    service.retryAi('a1').subscribe({ complete: () => (confirmed = true) });
+
+    const request = http.expectOne('/api/practical-challenge/attempts/a1/ai-grading/retry');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(null, { status: 202, statusText: 'Accepted' });
+
+    expect(confirmed).toBe(true);
+  });
+
+  it('maps the refusal of the AI retry to an error of that action', () => {
+    let error: unknown;
+    service.retryAi('a1').subscribe({ error: (value: unknown) => (error = value) });
+
+    http
+      .expectOne('/api/practical-challenge/attempts/a1/ai-grading/retry')
+      .flush(null, { status: 404, statusText: 'Not Found' });
+
+    expect(error).toEqual({ action: 'retryAi', kind: 'notFound', fields: [] });
+  });
+
   it('reads the grade revisions in camelCase, without the toast', async () => {
     const resource = TestBed.runInInjectionContext(() => service.gradeAdjustments(() => 'a1'));
     TestBed.tick();

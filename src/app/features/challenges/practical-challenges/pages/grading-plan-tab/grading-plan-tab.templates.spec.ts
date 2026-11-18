@@ -10,6 +10,8 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import { GradingPlanDocument, GradingPlanItem } from '../../data-access/grading-plan.models';
+import { fakeResource } from '../../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { FunctionModelsService } from '../../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { GradingPlanTemplate } from '../../data-access/grading-plan-templates.models';
 import {
@@ -78,6 +80,10 @@ describe('GradingPlanTabComponent professor templates', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: FunctionModelsService,
+          useValue: { personalKeysResource: () => fakeResource([]) },
+        },
         {
           provide: GradingPlanService,
           useValue: {

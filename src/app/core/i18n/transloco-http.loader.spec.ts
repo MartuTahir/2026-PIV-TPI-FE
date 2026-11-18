@@ -25,6 +25,8 @@ describe('TranslocoHttpLoader', () => {
     const req = http.expectOne('assets/i18n/es.json');
     expect(req.request.method).toBe('GET');
     expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
+    // Revalidated on every load: a deploy never pairs new code with a cached dictionary.
+    expect(req.request.cache).toBe('no-cache');
     req.flush({ common: { some_key: 'valor' } });
 
     expect(result).toEqual({ common: { some_key: 'valor' } });

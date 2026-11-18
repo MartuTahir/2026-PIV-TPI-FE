@@ -126,6 +126,8 @@ export interface ModelChoice {
   readonly ref: string;
   readonly credentialId: string;
   readonly providerName: string;
+  /** Protocol of the provider (`openai-compatible`...), which with `modelId` tells a model apart. */
+  readonly providerKey: string;
   readonly modelId: string;
   /** Unknown for platform models seen from a course (the course list does not say it). */
   readonly kind: ModelKind | null;
@@ -238,6 +240,7 @@ export function choicesOf(
       ref: choiceRef(card.id, model.modelId),
       credentialId: card.id,
       providerName: card.displayName,
+      providerKey: card.providerKey,
       modelId: model.modelId,
       kind: model.kind,
       deploymentId: model.id,
@@ -252,6 +255,7 @@ export function choicesOf(
         ref: choiceRef(card.id, model.modelId),
         credentialId: card.id,
         providerName: card.displayName,
+        providerKey: card.providerKey,
         modelId: model.modelId,
         kind: model.kind,
         deploymentId: null,
@@ -443,6 +447,8 @@ export interface PersonalKeyActivation {
     readonly credentialId: string;
     readonly credentialName: string;
   } | null;
+  /** `false` when the model is no longer admitted for grading; the platform answers meanwhile. */
+  readonly allowed?: boolean;
   /** Last failed call with the key in the course in the last 24 h (ISO-8601), only for its owner. */
   readonly lastFailureAt?: string | null;
   /** Per-student cap in USD, only for its owner; `null` or absent: the historical rule applies. */
@@ -571,6 +577,7 @@ export function courseChoicesOf(
     ref: `platform|${deployment.id}`,
     credentialId: keyOf(deployment),
     providerName: deployment.credentialName ?? deployment.provider,
+    providerKey: deployment.provider,
     modelId: deployment.modelId,
     kind: deployment.kind ?? null,
     deploymentId: deployment.id,
@@ -729,23 +736,4 @@ export interface FunctionPolicyHistoryEntry {
   /** ISO-8601. */
   readonly changedAt: string;
   readonly courseCohortId?: string | null;
-}
-
-/** `GET /llm/function-policies/fallback-usage` item: what the organization answered as a backup. */
-export interface FallbackUsageEntry {
-  readonly function: LlmFunction;
-  readonly courseId: string;
-  readonly period: string;
-  readonly callsFallback: number;
-  readonly spentUsd: number;
-  readonly capUsd?: number | null;
-}
-
-/** Query of the fallback usage report; every field is optional. */
-export interface FallbackUsageQuery {
-  readonly function?: LlmFunction;
-  /** ISO-8601 date. */
-  readonly from?: string;
-  /** ISO-8601 date. */
-  readonly to?: string;
 }
