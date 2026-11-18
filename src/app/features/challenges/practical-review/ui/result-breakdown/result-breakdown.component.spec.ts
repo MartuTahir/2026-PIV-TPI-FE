@@ -131,8 +131,21 @@ describe('ResultBreakdownComponent', () => {
     expect(component.breakdown().rows[0].contribution).toBe(25);
     component.savePreview(view);
     expect(component.editing()).toBeNull();
-    component.editCriterion(view);
+
+    // The saved row shows its edited figures, flagged as not published; the source stays as it was.
+    const saved = component.views()[0];
+    expect(saved.unpublished).toBe(true);
+    expect(saved.row.contribution).toBe(10);
+    expect(saved.row.score).toBe(20);
+    expect(saved.experienceText).toBe('16');
+    expect(component.breakdown().rows[0].contribution).toBe(25);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sin publicar');
+
+    // Editing it again starts from the saved values and still estimates XP from the original row.
+    component.editCriterion(saved);
     expect(component.editing()?.feedback).toBe('Preview only');
+    expect(component.previewNumbers(saved)).toEqual({ score: '20', xp: '16' });
     component.changePreview({ contribution: '51' });
     expect(component.previewNumbers(view)).toBeNull();
   });

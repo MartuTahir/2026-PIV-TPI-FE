@@ -1935,7 +1935,6 @@
       "selectedCriterion": "Seleccionado",
       "editor": {
         "save": "Guardar cambios",
-        "saved": "Vista previa guardada en esta página. La nota y las recompensas no cambiaron.",
         "title": "Editar rúbrica",
         "feedback": "Qué encontramos",
         "contribution": "Puntaje que aporta",
@@ -1960,7 +1959,9 @@
         "cancelTitle": "¿Descartar los cambios?",
         "cancelBody": "Los cambios de este criterio no se van a guardar.",
         "cancelConfirm": "Descartar cambios",
-        "cancelKeep": "Seguir editando"
+        "cancelKeep": "Seguir editando",
+        "unpublished": "Sin publicar",
+        "unpublishedHelp": "Guardaste esta rectificación, pero todavía no se publicó: el alumno sigue viendo la nota anterior."
       },
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",

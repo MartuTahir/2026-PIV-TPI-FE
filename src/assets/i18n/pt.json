@@ -1935,7 +1935,6 @@
       "selectedCriterion": "Selecionado",
       "editor": {
         "save": "Salvar alterações",
-        "saved": "Prévia salva nesta página. A nota e as recompensas não mudaram.",
         "title": "Editar rubrica",
         "feedback": "O que encontramos",
         "contribution": "Pontuação contribuída",
@@ -1960,7 +1959,9 @@
         "cancelTitle": "Descartar as alterações?",
         "cancelBody": "As alterações deste critério não serão salvas.",
         "cancelConfirm": "Descartar alterações",
-        "cancelKeep": "Continuar editando"
+        "cancelKeep": "Continuar editando",
+        "unpublished": "Não publicado",
+        "unpublishedHelp": "Você salvou esta retificação, mas ela ainda não foi publicada: o aluno continua vendo a nota anterior."
       },
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abra uma avaliação para ver o que a correção encontrou e como ela soma ao seu resultado.",

@@ -1935,7 +1935,6 @@
       "selectedCriterion": "Selected",
       "editor": {
         "save": "Save changes",
-        "saved": "Preview saved on this page. The grade and rewards have not changed.",
         "title": "Edit rubric",
         "feedback": "What we found",
         "contribution": "Points contributed",
@@ -1960,7 +1959,9 @@
         "cancelTitle": "Discard the changes?",
         "cancelBody": "The changes to this criterion will not be saved.",
         "cancelConfirm": "Discard changes",
-        "cancelKeep": "Keep editing"
+        "cancelKeep": "Keep editing",
+        "unpublished": "Not published",
+        "unpublishedHelp": "You saved this rectification but it is not published yet: the student still sees the previous grade."
       },
       "sortBy": "Sort by {{ column }}",
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",

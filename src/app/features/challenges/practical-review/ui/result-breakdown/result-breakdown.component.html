@@ -97,6 +97,16 @@
                     {{ 'practicalReview.resultBreakdown.selectedCriterion' | t }}
                   </generic-badge>
                 }
+                @if (item.unpublished) {
+                  <!-- Saved in the teacher's preview, not sent yet: the row already shows the edited values. -->
+                  <generic-badge
+                    tone="gold"
+                    size="sm"
+                    [explanation]="'practicalReview.resultBreakdown.editor.unpublishedHelp' | t"
+                  >
+                    {{ 'practicalReview.resultBreakdown.editor.unpublished' | t }}
+                  </generic-badge>
+                }
                 @if (item.tone === 'danger') {
                   <generic-badge tone="danger" size="sm">
                     {{ 'practicalReview.resultBreakdown.belowMinimum' | t }}
@@ -532,9 +542,6 @@
                     item.row.contribution !== null &&
                     editing()?.id !== item.id
                   ) {
-                    @if (savedPreviews().has(item.id)) {
-                      <p>{{ 'practicalReview.resultBreakdown.editor.saved' | t }}</p>
-                    }
                     <div class="criterion-actions">
                       <generic-button variant="secondary" size="sm" (click)="editCriterion(item)">
                         {{ 'practicalReview.resultBreakdown.editor.title' | t }}

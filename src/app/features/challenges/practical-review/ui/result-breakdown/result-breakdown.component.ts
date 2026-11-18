@@ -135,6 +135,8 @@ interface RowView {
   readonly graderHelp: string | null;
   /** Why the row has no usable score, in the reader's language; null when the back gave no reason. */
   readonly reasonText: string | null;
+  /** The row shows a saved teacher preview that was not published yet. */
+  readonly unpublished?: boolean;
 }
 
 /**
@@ -274,7 +276,7 @@ export class ResultBreakdownComponent {
    * threshold is unknown.
    */
   passingMark(item: RowView): { value: number; label: string; hint: string } | null {
-    const row = item.row;
+    const row = this.originalRow(item.row);
     const at = (value: number): string => this.regional.number(value, '1.0-2');
     if (row.minimum !== null && row.minimum > 0) {
       return {
@@ -342,8 +344,9 @@ export class ResultBreakdownComponent {
    * XP or no contribution to scale from. Only an estimate: Motor computes the real one.
    */
   private estimatedXp(row: BreakdownRow, contribution: number): string | null {
-    const originalXp = this.experienceRow(row)?.xpAwarded;
-    const previousContribution = row.contribution;
+    const original = this.originalRow(row);
+    const originalXp = this.experienceRow(original)?.xpAwarded;
+    const previousContribution = original.contribution;
     return originalXp !== undefined && previousContribution !== null && previousContribution > 0
       ? this.regional.number((originalXp * contribution) / previousContribution, '1.0-2')
       : null;
@@ -406,9 +409,17 @@ export class ResultBreakdownComponent {
   readonly views = computed<RowView[]>(() => {
     this.i18n.lang();
     const rows = this.breakdown().rows;
-    return rows.flatMap((row, index) =>
-      row.state === 'notApplicable' || row.weight === 0 ? [] : [this.viewOf(row, index)],
-    );
+    const saved = this.savedPreviews();
+    return rows.flatMap((row, index) => {
+      if (row.state === 'notApplicable' || row.weight === 0) return [];
+      // A saved preview shows its edited figures in the row, flagged as not published yet.
+      const edit = saved.get(row.id);
+      return [
+        edit
+          ? { ...this.editedView(row, index, edit), unpublished: true }
+          : this.viewOf(row, index),
+      ];
+    });
   });
 
   /**
@@ -423,11 +434,22 @@ export class ResultBreakdownComponent {
     if (!editing) return null;
     const rows = this.breakdown().rows;
     const index = rows.findIndex(row => row.id === editing.id);
-    if (index < 0) return null;
-    const base = rows[index];
-    const contribution = Number(editing.contribution);
+    return index < 0 ? null : this.editedView(rows[index], index, editing);
+  });
+
+  /**
+   * The view of a row with an edited explanation and contribution: the achievement and the minimum are
+   * recalculated, and the XP is estimated from the original row. An invalid contribution keeps the
+   * row's figures and applies only the explanation.
+   */
+  private editedView(
+    base: BreakdownRow,
+    index: number,
+    edit: { contribution: string; feedback: string },
+  ): RowView {
+    const contribution = Number(edit.contribution);
     const valid =
-      editing.contribution.trim() !== '' &&
+      edit.contribution.trim() !== '' &&
       Number.isFinite(contribution) &&
       base.weight !== null &&
       base.weight > 0 &&
@@ -436,7 +458,7 @@ export class ResultBreakdownComponent {
     const score = valid && base.weight ? roundTwo((contribution / base.weight) * 100) : base.score;
     const row: BreakdownRow = {
       ...base,
-      feedback: nonBlank(editing.feedback),
+      feedback: nonBlank(edit.feedback),
       score,
       contribution: valid ? contribution : base.contribution,
       belowMinimum: base.minimum !== null && score !== null && score < base.minimum,
@@ -444,7 +466,12 @@ export class ResultBreakdownComponent {
     const view = this.viewOf(row, index);
     const estimatedXp = valid ? this.estimatedXp(base, contribution) : null;
     return estimatedXp === null ? view : { ...view, experienceText: estimatedXp };
-  });
+  }
+
+  /** The row as the back sent it, before any saved preview replaced its figures. */
+  private originalRow(row: BreakdownRow): BreakdownRow {
+    return this.breakdown().rows.find(item => item.id === row.id) ?? row;
+  }
 
   /** Biggest weight first until the reader picks another column. */
   readonly sort = signal<SortState>({ key: 'weight', direction: 'desc' });
