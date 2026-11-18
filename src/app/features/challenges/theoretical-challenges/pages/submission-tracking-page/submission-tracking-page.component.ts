@@ -208,6 +208,8 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   readonly audienceSaveFailed = signal(false);
   /** The picker's last change; null means the audience as it was read. */
   readonly audiencePick = signal<ChallengeAudienceSelection | null>(null);
+  /** False while "Solo algunos" has nobody picked: saving would open the challenge to everyone. */
+  readonly audiencePickValid = signal(true);
   /** Read only while the drawer is open, so the audience is the one stored now. */
   readonly audience = this.audienceService.audienceResource(() =>
     this.audienceOpen() ? this.challengeId() : undefined,
@@ -461,6 +463,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   /** The integrity alerts of this challenge in this course: the review reads both from its URL. */
   openAudience(): void {
     this.audiencePick.set(null);
+    this.audiencePickValid.set(true);
     this.audienceSaveFailed.set(false);
     this.audienceOpen.set(true);
   }
@@ -478,7 +481,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   saveAudience(): void {
     const id = this.challengeId();
     const current = this.audience.value();
-    if (!id || !current) return;
+    if (!id || !current || !this.audiencePickValid()) return;
     const selection = this.audiencePick() ?? audienceToSelection(current);
     this.audienceSaving.set(true);
     this.audienceSaveFailed.set(false);
