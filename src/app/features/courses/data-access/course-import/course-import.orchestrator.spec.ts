@@ -400,7 +400,6 @@ describe('CourseImportOrchestrator', () => {
       `POST /roadmap/sections/rs-u1/nodes [imp-${IMPORT_ID}-d1-n]`,
       `PUT ${stepPath('roadmap-node:d1')}`,
       'PATCH /engine-challenge/challenges/ch-d1/estado',
-      'PATCH /roadmap/nodes/node-ch-d1/availability',
       `PUT ${stepPath('publish:d1')}`,
       `POST /engine-challenge/challenges [imp-${IMPORT_ID}-p1]`,
       `PUT ${stepPath('challenge:p1')}`,
@@ -410,7 +409,6 @@ describe('CourseImportOrchestrator', () => {
       `PUT ${stepPath('roadmap-node:p1')}`,
       'POST /engine-challenge/challenges/ch-p1/publication/freeze',
       'PATCH /engine-challenge/challenges/ch-p1/estado',
-      'PATCH /roadmap/nodes/node-ch-p1/availability',
       `PUT ${stepPath('publish:p1')}`,
       `POST ${PREFIX}/complete`,
     ]);
@@ -456,9 +454,9 @@ describe('CourseImportOrchestrator', () => {
       sortOrder: 1,
       mandatory: true,
       challengeId: 'ch-d1',
-      available: false,
+      available: true,
     });
-    expect(bodyOf('/roadmap/nodes/node-ch-d1/availability')).toEqual({ available: true });
+    expect(log.some(entry => entry.line.includes('/availability'))).toBe(false);
     expect(bodyOf('/engine-challenge/challenges/ch-d1/estado')).toEqual({ status: 'PUBLISHED' });
     expect(bodyOf(stepPath('publish:d1'))).toEqual({
       service: 'engine',
@@ -1145,7 +1143,7 @@ describe('CourseImportOrchestrator', () => {
       const last = lastOf(states);
       expect(statusOf(last, 'publish:p1')).toMatchObject({ status: 'done' });
       expect(statusOf(last, 'publish:p1')?.errorCode).toBeUndefined();
-      // The theoretical challenge is published and enabled regardless.
+      // The theoretical challenge is published regardless.
       expect(statusOf(last, 'publish:d1')?.status).toBe('done');
       expect(last.phase).toBe('completed');
     });
@@ -1179,7 +1177,7 @@ describe('CourseImportOrchestrator', () => {
       expect(lastOf(states).phase).toBe('completed');
     });
 
-    it('goes on to the node when the refused challenge is already published', () => {
+    it('settles the publish step when the refused challenge is already published', () => {
       const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
       serve(request => {
         if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-d1/estado')) {
@@ -1191,7 +1189,7 @@ describe('CourseImportOrchestrator', () => {
         return happyRoute(request);
       });
 
-      expect(log.some(entry => entry.line.includes('/nodes/node-ch-d1/availability'))).toBe(true);
+      expect(log.some(entry => entry.line.includes('/availability'))).toBe(false);
       expect(statusOf(lastOf(states), 'publish:d1')?.status).toBe('done');
     });
 
@@ -1224,11 +1222,9 @@ describe('CourseImportOrchestrator', () => {
         `GET /roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`,
         `GET /roadmap/courses/${COHORT_ID}`,
         'PATCH /engine-challenge/challenges/ch-d1/estado',
-        'PATCH /roadmap/nodes/node-ch-d1/availability',
         `PUT ${stepPath('publish:d1')}`,
         'POST /engine-challenge/challenges/ch-p1/publication/freeze',
         'PATCH /engine-challenge/challenges/ch-p1/estado',
-        'PATCH /roadmap/nodes/node-ch-p1/availability',
         `PUT ${stepPath('publish:p1')}`,
         `POST ${PREFIX}/complete`,
       ]);
@@ -1349,7 +1345,6 @@ describe('CourseImportOrchestrator', () => {
         `POST /roadmap/sections/rs-u1/nodes [imp-${IMPORT_ID}-d1-n]`,
         `PUT ${stepPath('roadmap-node:d1')}`,
         'PATCH /engine-challenge/challenges/ch-d1/estado',
-        'PATCH /roadmap/nodes/node-ch-d1/availability',
         `PUT ${stepPath('publish:d1')}`,
         `POST /engine-challenge/challenges [imp-${IMPORT_ID}-p1]`,
         `PUT ${stepPath('challenge:p1')}`,
@@ -1359,7 +1354,6 @@ describe('CourseImportOrchestrator', () => {
         `PUT ${stepPath('roadmap-node:p1')}`,
         'POST /engine-challenge/challenges/ch-p1/publication/freeze',
         'PATCH /engine-challenge/challenges/ch-p1/estado',
-        'PATCH /roadmap/nodes/node-ch-p1/availability',
         `PUT ${stepPath('publish:p1')}`,
         `POST /engine-challenge/challenges [imp-${IMPORT_ID}-p2]`,
         `PUT ${stepPath('challenge:p2')}`,
@@ -1373,12 +1367,11 @@ describe('CourseImportOrchestrator', () => {
         `POST ${PREFIX}/complete`,
       ]);
 
-      // Every node is created disabled; only the published challenges enable theirs.
+      // Every node is created on and waits for its challenge; nothing patches the availability.
       for (const ref of ['d1', 'p1', 'p2']) {
-        expect(bodyOf(`imp-${IMPORT_ID}-${ref}-n`)).toMatchObject({ available: false });
+        expect(bodyOf(`imp-${IMPORT_ID}-${ref}-n`)).toMatchObject({ available: true });
       }
-      expect(bodyOf('/nodes/node-ch-d1/availability')).toEqual({ available: true });
-      expect(log.some(entry => entry.line.includes('/nodes/node-ch-p2/availability'))).toBe(false);
+      expect(log.some(entry => entry.line.includes('/availability'))).toBe(false);
       expect(bodyOf(stepPath('publish:d1'))).toMatchObject({ status: 'COMPLETED' });
       expect(bodyOf(stepPath('publish:p1'))).toMatchObject({ status: 'COMPLETED' });
       expect(bodyOf(stepPath('publish:p2'))).toEqual({ service: 'engine', status: 'SKIPPED' });
@@ -1462,7 +1455,6 @@ describe('CourseImportOrchestrator', () => {
         expect(log.some(entry => entry.line.includes('/ch-d1/'))).toBe(false);
         expect(bodyOf(stepPath('challenge:p1'))).toMatchObject({ status: 'COMPLETED' });
         expect(bodyOf(stepPath('practical:p1'))).toMatchObject({ status: 'COMPLETED' });
-        expect(bodyOf('/nodes/node-ch-p1/availability')).toEqual({ available: true });
         expect(bodyOf(stepPath('publish:p1'))).toMatchObject({ status: 'COMPLETED' });
         expect(bodyOf(stepPath('publish:p2'))).toEqual({ service: 'engine', status: 'SKIPPED' });
         expect(lastOf(third).phase).toBe('completed');
@@ -1481,7 +1473,7 @@ describe('CourseImportOrchestrator', () => {
       });
     });
 
-    it('with the switch off skips every publication, leaves the nodes disabled and keeps the choice on a retry', () => {
+    it('with the switch off skips every publication, leaves the nodes on, waiting for their challenge, and keeps the choice on a retry', () => {
       const states = collect(orchestrator.start(createRequestFor(E2E_DOC), { publish: false }));
       serve(e2eRoute);
 
@@ -1489,7 +1481,7 @@ describe('CourseImportOrchestrator', () => {
         log.some(line => /\/estado|\/availability|\/publication\/freeze/.test(line.line)),
       ).toBe(false);
       for (const ref of ['d1', 'p1', 'p2']) {
-        expect(bodyOf(`imp-${IMPORT_ID}-${ref}-n`)).toMatchObject({ available: false });
+        expect(bodyOf(`imp-${IMPORT_ID}-${ref}-n`)).toMatchObject({ available: true });
         expect(bodyOf(stepPath(`publish:${ref}`))).toEqual({
           service: 'engine',
           status: 'SKIPPED',

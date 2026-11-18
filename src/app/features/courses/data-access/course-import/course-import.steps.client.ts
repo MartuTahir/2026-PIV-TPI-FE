@@ -19,7 +19,6 @@ import type {
 } from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
 import { ITEMS_PATH } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
 import type {
-  BackendAvailabilityRequest,
   BackendNodeResponse,
   BackendRoadmapResponse,
   BackendSyncJobResponse,
@@ -255,30 +254,21 @@ export class CourseImportStepsClient {
   }
 
   /**
-   * Step `publish:{ref}`: publishes the challenge in the Motor and then enables its roadmap node, the
-   * same two things the manual editor does. Every call is repeatable: the status change of a
-   * practical freezes its publication first (see `ChallengesService.updateChallengeStatus`); when it
-   * is refused but the challenge is already PUBLISHED (an earlier attempt got that far) the step goes
-   * on to the node; and enabling an enabled node changes nothing.
+   * Step `publish:{ref}`: publishes the challenge in the Motor. The roadmap node is created on and
+   * opens by itself once the challenge is published, so nothing touches the node here. Every call is
+   * repeatable: the status change of a practical freezes its publication first (see
+   * `ChallengesService.updateChallengeStatus`); when it is refused but the challenge is already
+   * PUBLISHED (an earlier attempt got that far) the step is done.
    * @param challengeId the Motor challenge
    * @param type its type, which decides whether a publication freeze is asked
-   * @param nodeId the roadmap node of the challenge
    * @throws CoursePublishNotReadyError when a practical cannot be published yet
    */
-  publishChallenge(challengeId: string, type: ChallengeType, nodeId: string): Observable<void> {
+  publishChallenge(challengeId: string, type: ChallengeType): Observable<void> {
     return this.challenges
       .updateChallengeStatus(challengeId, 'PUBLISHED', undefined, undefined, type)
       .pipe(
         map((): void => undefined),
         catchError((error: unknown) => this.publishedOrRefused(challengeId, type, error)),
-        switchMap(() =>
-          this.httpService.patch<CourseImportNodeEnvelope, BackendAvailabilityRequest>(
-            `${ROADMAP_PATH}/nodes/${encodeURIComponent(nodeId)}/availability`,
-            { available: true },
-            { context: skipErrorToast() },
-          ),
-        ),
-        map((): void => undefined),
       );
   }
 

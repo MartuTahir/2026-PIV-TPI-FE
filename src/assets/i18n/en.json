@@ -29041,6 +29041,7 @@
       "unit_prerequisite_pending": "You still have to complete an earlier unit",
       "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
       "challenge_unavailable": "This node's challenge is no longer available",
+      "challenge_not_published": "This challenge is not published yet",
       "date_restricted": "Available on {{ date }}",
       "exam_date_restricted": "Available on {{ date }} at {{ time }}",
       "lives_available": "Unlocks when you run out of lives."
@@ -30231,6 +30232,7 @@
   "courseBuilder": {
     "unavailable": "Not available",
     "challengeUnavailable": "Challenge archived: pick another",
+    "challengeNotPublished": "Waiting for the challenge to be published",
     "available": "Available",
     "mandatory": "Mandatory",
     "optional": "Optional",
@@ -30268,6 +30270,7 @@
     "rulesAria": "Rules of the node {{ name }}",
     "challengeUnavailable": "Challenge archived",
     "notAvailable": "Not available: students do not see it",
+    "challengeNotPublished": "Waiting for the challenge to be published",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
     "noNodeYet": "Students see it in the list, but not on the map until you turn it into a node",
     "resourceOnlyBadge": "Resource without node",
@@ -30983,6 +30986,7 @@
     "date_restricted": "This challenge is not open on this date yet",
     "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
     "challenge_unavailable": "This node's challenge is no longer available",
+    "challenge_not_published": "This challenge is not published yet",
     "lives_available": "It can only be taken when you have no lives left"
   },
   "attemptEntry": {

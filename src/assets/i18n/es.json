@@ -29041,6 +29041,7 @@
       "unit_prerequisite_pending": "Te falta completar una unidad anterior",
       "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
       "challenge_unavailable": "El desafío de este nodo ya no está disponible",
+      "challenge_not_published": "Este desafío todavía no está publicado",
       "date_restricted": "Se habilita el {{ date }}",
       "exam_date_restricted": "Se habilita el {{ date }} a las {{ time }}",
       "lives_available": "Se habilita cuando te quedes sin vidas."
@@ -30231,6 +30232,7 @@
   "courseBuilder": {
     "unavailable": "No disponible",
     "challengeUnavailable": "Desafío dado de baja: elegí otro",
+    "challengeNotPublished": "Esperando que se publique el desafío",
     "available": "Disponible",
     "mandatory": "Obligatorio",
     "optional": "Opcional",
@@ -30268,6 +30270,7 @@
     "rulesAria": "Reglas del nodo {{ name }}",
     "challengeUnavailable": "Desafío dado de baja",
     "notAvailable": "No disponible: los alumnos no lo ven",
+    "challengeNotPublished": "Esperando que se publique el desafío",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
     "noNodeYet": "Los alumnos lo ven en la lista, pero no en el mapa hasta que lo conviertas en nodo",
     "resourceOnlyBadge": "Recurso sin nodo",
@@ -30983,6 +30986,7 @@
     "date_restricted": "Este desafío todavía no está habilitado por fecha",
     "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
     "challenge_unavailable": "El desafío de este nodo ya no está disponible",
+    "challenge_not_published": "Este desafío todavía no está publicado",
     "lives_available": "Solo se puede rendir cuando no te queden vidas"
   },
   "attemptEntry": {

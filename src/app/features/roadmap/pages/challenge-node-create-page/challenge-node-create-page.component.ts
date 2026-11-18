@@ -3390,9 +3390,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         : {}),
       challengeId: existing?.challengeId ?? challenge?.id,
       livesPolicy: this.livesPolicy(),
-      // A new challenge is a draft while it is being written: the node is born not startable, and
-      // the course enables it once the challenge is published and the teacher asked for it.
-      available: this.source() === 'existing' ? this.publishVisible() : false,
+      // The node is created with the teacher's intent: a new challenge is a draft, and the roadmap
+      // keeps the node waiting until the challenge is published.
+      available: this.publishVisible(),
       iconKey: this.iconKey(),
       ...(availableFrom ? { availableFrom } : {}),
       ...(availableUntil ? { availableUntil } : {}),
