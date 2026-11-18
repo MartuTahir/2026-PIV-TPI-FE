@@ -11,10 +11,12 @@ import {
 
 import {
   GenericButton,
+  GenericCallout,
   GenericInput,
   GenericListItem,
   GenericRadioList,
   GenericSectionCard,
+  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
@@ -36,10 +38,12 @@ let nextCardInstanceId = 0;
   selector: 'app-challenge-basics-card',
   imports: [
     GenericButton,
+    GenericCallout,
     GenericInput,
     GenericListItem,
     GenericRadioList,
     GenericSectionCard,
+    GenericSpinner,
     ChallengeRichTextFieldComponent,
     TPipe,
     Icon3dComponent,
@@ -66,10 +70,16 @@ export class ChallengeBasicsCardComponent {
   readonly iconLabel = input('');
   readonly isDefaultIcon = input(false, { transform: booleanAttribute });
   readonly disabled = input(false, { transform: booleanAttribute });
+  readonly readOnly = input(false, { transform: booleanAttribute });
+  readonly canCreateNew = input(false, { transform: booleanAttribute });
+  readonly loading = input(false, { transform: booleanAttribute });
 
   readonly useExisting = output<void>();
+  readonly changeExisting = output<void>();
+  readonly createNew = output<void>();
   readonly changeIcon = output<void>();
 
+  protected readonly titleLabelId = `${this.uid}-title-label`;
   protected readonly typeLabelId = `${this.uid}-type-label`;
   protected readonly typeErrorId = `${this.uid}-type-error`;
   protected readonly iconLabelId = `${this.uid}-icon-label`;
@@ -80,6 +90,7 @@ export class ChallengeBasicsCardComponent {
    * one when none is selected) when `typeError()` is set.
    */
   focusFirstInvalid(): void {
+    if (this.readOnly()) return;
     if (this.titleError()) {
       this.titleInput()?.focus();
       return;
@@ -92,7 +103,7 @@ export class ChallengeBasicsCardComponent {
   }
 
   protected setType(next: Exclude<ChallengeBasicsType, ''>): void {
-    if (this.disabled() || this.typeLocked()) return;
+    if (this.disabled() || this.typeLocked() || this.readOnly()) return;
     this.type.set(next);
   }
 }

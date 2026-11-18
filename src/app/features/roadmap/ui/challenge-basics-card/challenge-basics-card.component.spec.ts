@@ -3,7 +3,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { describe, expect, it, vi } from 'vitest';
 
-import { GenericButton, GenericInput, GenericListItem, GenericSectionCard } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericInput,
+  GenericListItem,
+  GenericSectionCard,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChallengeRichTextFieldComponent } from '../../../challenges/ui/challenge-rich-text-field/challenge-rich-text-field.component';
@@ -29,7 +36,12 @@ import {
       [iconLabel]="iconLabel()"
       [isDefaultIcon]="isDefaultIcon()"
       [disabled]="disabled()"
+      [readOnly]="readOnly()"
+      [canCreateNew]="canCreateNew()"
+      [loading]="loading()"
       (useExisting)="useExistingCount = useExistingCount + 1"
+      (changeExisting)="changeExistingCount = changeExistingCount + 1"
+      (createNew)="createNewCount = createNewCount + 1"
       (changeIcon)="changeIconCount = changeIconCount + 1"
     />
   `,
@@ -47,8 +59,13 @@ class TestHostComponent {
   readonly iconLabel = signal('Espada');
   readonly isDefaultIcon = signal(true);
   readonly disabled = signal(false);
+  readonly readOnly = signal(false);
+  readonly canCreateNew = signal(false);
+  readonly loading = signal(false);
 
   useExistingCount = 0;
+  changeExistingCount = 0;
+  createNewCount = 0;
   changeIconCount = 0;
 }
 
@@ -67,6 +84,9 @@ describe('ChallengeBasicsCardComponent', () => {
       iconLabel: string;
       isDefaultIcon: boolean;
       disabled: boolean;
+      readOnly: boolean;
+      canCreateNew: boolean;
+      loading: boolean;
     }> = {},
   ): Promise<{
     fixture: ComponentFixture<TestHostComponent>;
@@ -99,6 +119,10 @@ describe('ChallengeBasicsCardComponent', () => {
       hostComponent.isDefaultIcon.set(overrides.isDefaultIcon);
     }
     if (overrides.disabled !== undefined) hostComponent.disabled.set(overrides.disabled);
+    if (overrides.readOnly !== undefined) hostComponent.readOnly.set(overrides.readOnly);
+    if (overrides.canCreateNew !== undefined)
+      hostComponent.canCreateNew.set(overrides.canCreateNew);
+    if (overrides.loading !== undefined) hostComponent.loading.set(overrides.loading);
 
     fixture.detectChanges();
 
@@ -177,7 +201,7 @@ describe('ChallengeBasicsCardComponent', () => {
     );
     expect(textarea).not.toBeNull();
     expect(textarea?.placeholder).toBe(
-      'Descripción (opcional). Podés usar Markdown: **negrita**, *cursiva*, listas con -, [enlaces](https://…)',
+      'Escribí qué tiene que hacer el alumno. Podés usar negrita, listas y enlaces.',
     );
 
     // Icon block (default vs custom)
@@ -436,5 +460,121 @@ describe('ChallengeBasicsCardComponent', () => {
     } finally {
       host.remove();
     }
+  });
+
+  it('marks the selected type list item host with is-selected', async () => {
+    const { fixture, host, hostComponent } = await create({ type: 'THEORETICAL' });
+    const items = Array.from(host.querySelectorAll<HTMLElement>('.type-grid generic-list-item'));
+    expect(items.length).toBe(2);
+    expect(items[0].classList.contains('is-selected')).toBe(true);
+    expect(items[1].classList.contains('is-selected')).toBe(false);
+
+    hostComponent.type.set('PRACTICAL');
+    fixture.detectChanges();
+    expect(items[0].classList.contains('is-selected')).toBe(false);
+    expect(items[1].classList.contains('is-selected')).toBe(true);
+  });
+
+  it('renders read-only mode with text title, inert type, read-only rich text, callout, header actions, and editable icon', async () => {
+    const { fixture, host, hostComponent } = await create({
+      title: 'Listas enlazadas',
+      type: 'PRACTICAL',
+      description: 'Implementá una lista.',
+      readOnly: true,
+      canCreateNew: true,
+    });
+
+    // No required legend or asterisks
+    expect(host.querySelector('.required-legend')).toBeNull();
+    expect(host.querySelectorAll('.field-required').length).toBe(0);
+    expect(host.querySelectorAll('.field-label .tpi-sr-only').length).toBe(0);
+
+    // Compact non-live info callout with chosenRules
+    const calloutDe = fixture.debugElement.query(By.directive(GenericCallout));
+    expect(calloutDe).not.toBeNull();
+    const callout = calloutDe.componentInstance as GenericCallout;
+    expect(callout.tone()).toBe('info');
+    expect(callout.density()).toBe('compact');
+    expect(callout.live()).toBe(false);
+    expect((calloutDe.nativeElement as HTMLElement).textContent).toContain(
+      'El curso usa sus reglas tal como están.',
+    );
+
+    // Title is plain text with its label, not generic-input
+    expect(host.querySelector('.top-row generic-input')).toBeNull();
+    expect(host.querySelector('.title-read')?.textContent?.trim()).toBe('Listas enlazadas');
+    expect(host.textContent).toContain('Título');
+
+    // Type radio list shows the chosen type and is inert + aria-disabled
+    const radioGroup = host.querySelector<HTMLElement>('[role="radiogroup"]')!;
+    expect(radioGroup.hasAttribute('inert')).toBe(true);
+    expect(radioGroup.getAttribute('aria-disabled')).toBe('true');
+    const radios = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('[role="radiogroup"] [role="radio"]'),
+    );
+    expect(radios[0].getAttribute('aria-checked')).toBe('false');
+    expect(radios[1].getAttribute('aria-checked')).toBe('true');
+    radios[0].click();
+    fixture.detectChanges();
+    expect(hostComponent.type()).toBe('PRACTICAL');
+
+    // Rich text receives readOnly and hides toolbar & counter
+    const richText = fixture.debugElement.query(By.directive(ChallengeRichTextFieldComponent))
+      .componentInstance as ChallengeRichTextFieldComponent;
+    expect(richText.readOnly()).toBe(true);
+    expect(host.querySelector<HTMLElement>('app-challenge-rich-text-field .rt-bar')?.hidden).toBe(
+      true,
+    );
+    expect(host.querySelector<HTMLElement>('app-challenge-rich-text-field .rt-count')?.hidden).toBe(
+      true,
+    );
+
+    // Header actions: «Cambiar» and «Crear uno nuevo» (both secondary), no «Usar uno existente»
+    const cardButtons = fixture.debugElement
+      .queryAll(By.directive(GenericButton))
+      .filter(de => !(de.nativeElement as HTMLElement).closest('app-challenge-rich-text-field'));
+    expect(host.textContent).not.toContain('Usar uno existente');
+    const changeBtn = cardButtons[0].componentInstance as GenericButton;
+    const createNewBtn = cardButtons[1].componentInstance as GenericButton;
+    const changeIconBtn = cardButtons[2].componentInstance as GenericButton;
+    expect(changeBtn.variant()).toBe('secondary');
+    expect(createNewBtn.variant()).toBe('secondary');
+    expect(changeIconBtn.disabled()).toBe(false);
+
+    (cardButtons[0].nativeElement as HTMLElement).querySelector('button')?.click();
+    (cardButtons[1].nativeElement as HTMLElement).querySelector('button')?.click();
+    (cardButtons[2].nativeElement as HTMLElement).querySelector('button')?.click();
+    expect(hostComponent.changeExistingCount).toBe(1);
+    expect(hostComponent.createNewCount).toBe(1);
+    expect(hostComponent.changeIconCount).toBe(1);
+
+    // Hiding «Crear uno nuevo» when canCreateNew is false
+    hostComponent.canCreateNew.set(false);
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Cambiar');
+    expect(host.textContent).not.toContain('Crear uno nuevo');
+  });
+
+  it('shows a spinner in place of fields while loading and keeps the header', async () => {
+    const { fixture, host } = await create({
+      readOnly: true,
+      canCreateNew: true,
+      loading: true,
+    });
+
+    expect(host.querySelector('h3')?.textContent?.trim()).toBe('Datos del desafío');
+    expect(host.textContent).toContain('Cambiar');
+    expect(host.textContent).toContain('Crear uno nuevo');
+    expect(host.querySelector('.required-legend')).toBeNull();
+    expect(host.querySelector('.fields')).toBeNull();
+
+    const spinnerDe = fixture.debugElement.query(By.directive(GenericSpinner));
+    expect(spinnerDe).not.toBeNull();
+    expect((spinnerDe.componentInstance as GenericSpinner).label()).toBe('Cargando la sección…');
+    expect(
+      (spinnerDe.nativeElement as HTMLElement)
+        .querySelector('[role="status"]')
+        ?.getAttribute('aria-label'),
+    ).toBe('Cargando la sección…');
   });
 });

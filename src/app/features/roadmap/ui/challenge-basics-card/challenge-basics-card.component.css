@@ -3,6 +3,23 @@
   min-width: 0;
 }
 
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chosen-callout {
+  margin-top: var(--space-3);
+}
+
+.loading-state {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6) 0;
+}
+
 .required-legend {
   margin: var(--space-2) 0 0;
   font-size: var(--fs-small);
@@ -50,6 +67,17 @@
   color: var(--tpi-text-secondary);
 }
 
+.title-read {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height, 2.5rem);
+  color: var(--tpi-text);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .field-error {
   margin: 0;
   font-size: var(--fs-small);
@@ -68,13 +96,22 @@
   opacity: var(--control-disabled-opacity, 0.45);
 }
 
-.type-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+/* Emulated styles reach the generic-list-item host element directly, overriding its :not(:first-child) top border. */
+.type-grid generic-list-item {
   min-width: 0;
   border: var(--border-width) solid var(--tpi-border);
   border-radius: var(--radius-control);
   overflow: hidden;
+}
+
+.type-grid generic-list-item.is-selected {
+  border-color: var(--tpi-primary);
+  box-shadow: inset 0 0 0 var(--border-width) var(--tpi-primary);
+}
+
+.type-grid generic-list-item:has(:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .icon-row {
