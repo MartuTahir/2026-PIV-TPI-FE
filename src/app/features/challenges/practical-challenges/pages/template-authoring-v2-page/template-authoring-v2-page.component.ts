@@ -1556,6 +1556,8 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
             [open]="true"
             [technologies]="componentAdd.technologies()"
             [existingComponents]="componentAdd.existing()"
+            [maxComponents]="componentAdd.maxComponents()"
+            [maxHttpServices]="componentAdd.maxHttpServices()"
             [diagnostics]="componentAddDiagnostics()"
             [unavailableReason]="componentAddUnavailable()"
             [busy]="componentAddBusy()"
@@ -5665,10 +5667,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ];
     this.draftFiles.set(files);
     this.forgetRemovedPaths(removed);
+    // A backend with a stack is an HTTP service: it counts against the composition limit before the
+    // save makes the backend read it.
     this.componentAdd.markAdded({
       id: intent.name,
       rootPath: intent.rootPath,
       ...(intent.displayName ? { displayName: intent.displayName } : {}),
+      ...(intent.stackId ? { httpService: true } : {}),
     });
     this.undoStack.push({
       ...undoBase,

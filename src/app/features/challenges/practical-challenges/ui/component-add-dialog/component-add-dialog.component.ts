@@ -13,15 +13,16 @@ import {
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCheckbox,
   GenericInput,
   GenericModal,
-  GenericOptionCard,
-  GenericOptionCards,
-  GenericSelect,
-  GenericSelectOption,
+  GenericSegmented,
+  GenericTooltip,
+  type GenericSegmentedOption,
+  type Tone,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
@@ -35,6 +36,7 @@ import {
   ComponentFunction,
   DISPLAY_NAME_MAX_LENGTH,
   ExistingComponentRef,
+  countHttpServices,
   displayNameError,
   isValidComponentName,
   normalizeDisplayName,
@@ -46,7 +48,8 @@ import {
 } from '../../data-access/component-add.models';
 import { ComponentAddStore } from '../../data-access/component-add.store';
 import { WebStackOption } from '../../data-access/technology-selection.models';
-import { WebStackSelectorComponent } from '../web-stack-selector/web-stack-selector.component';
+import { TechnologyIconComponent } from '../technology-icon/technology-icon.component';
+import { WebStackChipsComponent } from '../web-stack-chips/web-stack-chips.component';
 
 const FUNCTIONS: readonly ComponentFunction[] = ['BACKEND', 'FRONTEND'];
 
@@ -59,6 +62,7 @@ const DIAGNOSTIC_KEY: Readonly<Record<string, string>> = {
 };
 
 const ERROR_PREFIX = 'practicalAuthoringV2.componentAdd.errors.';
+const KEY_PREFIX = 'practicalAuthoringV2.componentAdd.';
 
 interface NameSource {
   readonly open: boolean;
@@ -78,6 +82,26 @@ interface StackSource {
   readonly fn: ComponentFunction | null;
   readonly technologyId: string | null;
   readonly stacks: readonly WebStackOption[];
+  readonly limited: boolean;
+}
+
+/** One technology of the chosen function, drawn as a row of the list. */
+interface TechnologyRow {
+  readonly id: string;
+  readonly name: string;
+  readonly picked: boolean;
+  /** Why the row cannot be picked; null when it can. */
+  readonly reason: string | null;
+  readonly kindLabel: string;
+  readonly kindTone: Tone;
+  /** Accessible name of the radio. */
+  readonly ariaLabel: string;
+}
+
+/** Which of the two typed fields the author has edited, so its error shows while typing. */
+interface Touched {
+  readonly name: boolean;
+  readonly rootPath: boolean;
 }
 
 /**
@@ -87,6 +111,11 @@ interface StackSource {
  * conflicts found by the owner of the composition arrive as `diagnostics`. Cancelling emits
  * `closed` and nothing else, so no draft changes.
  *
+ * Only what the backend publishes can be picked: a technology it cannot create stays in the list
+ * but disabled, with its reason in text; the stacks offered for a backend are the available ones of
+ * its technology, drawn inside that technology's row, and none is offered once the composition
+ * holds the most HTTP services it allows. «Agregar» is enabled only with every value valid.
+ *
  * A backend component also picks its web stack: the stack already names the language and the
  * persistence, so it replaces a second persistence control instead of duplicating it. The example
  * endpoints are authoring only and never reach the composition document.
@@ -94,16 +123,18 @@ interface StackSource {
 @Component({
   selector: 'app-component-add-dialog',
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
     GenericInput,
     GenericModal,
-    GenericOptionCards,
-    GenericSelect,
+    GenericSegmented,
+    GenericTooltip,
     OverlayFocusDirective,
     TPipe,
-    WebStackSelectorComponent,
+    TechnologyIconComponent,
+    WebStackChipsComponent,
   ],
   template: `
     <generic-modal
@@ -121,33 +152,75 @@ interface StackSource {
             <p>{{ unavailableText() }}</p>
           </generic-callout>
         }
-        <generic-option-cards
-          name="component-add-function"
-          density="compact"
-          [label]="'practicalAuthoringV2.componentAdd.function.label' | t"
-          [options]="functionCards()"
-          [value]="selectedFunction() ?? undefined"
-          (valueChange)="chooseFunction($event)"
-        />
-        @if (stackChoices().length > 0) {
-          <app-web-stack-selector
-            size="sm"
-            [stacks]="stackChoices()"
-            [value]="stackId()"
+        <p class="summary">{{ summaryText() }}</p>
+        <div class="function">
+          <span class="label">
+            {{ 'practicalAuthoringV2.componentAdd.function.label' | t }}
+          </span>
+          <generic-segmented
+            [label]="'practicalAuthoringV2.componentAdd.function.label' | t"
+            [options]="functionOptions()"
+            [value]="selectedFunction() ?? ''"
             [disabled]="busy() || unavailable()"
-            (chosen)="chooseStack($event)"
+            (valueChange)="chooseFunction($event)"
           />
-        }
-        <generic-select
-          [label]="'practicalAuthoringV2.componentAdd.technology.label' | t"
-          [options]="technologyOptions()"
-          [disabled]="busy() || unavailable() || selectedFunction() === null"
-          [required]="true"
-          [hint]="technologyHint()"
-          [error]="errorText('technology')"
-          [value]="technologyId() ?? ''"
-          (valueChange)="chooseTechnology($event)"
-        />
+        </div>
+        <fieldset class="technologies" [disabled]="busy() || unavailable()">
+          <legend class="label">
+            {{ 'practicalAuthoringV2.componentAdd.technology.label' | t }}
+          </legend>
+          <ul class="rows">
+            @for (row of technologyRows(); track row.id) {
+              <li class="row" [class.picked]="row.picked" [class.locked]="row.reason !== null">
+                <generic-tooltip [text]="row.reason ?? ''" [disabled]="row.reason === null">
+                  <label class="pick">
+                    <app-technology-icon [technologyId]="row.id" />
+                    <!-- ui-kit#355: GenericRadioOption has no row with a brand icon, a kind badge and an inline stack choice yet. -->
+                    <input
+                      type="radio"
+                      name="component-add-technology"
+                      [value]="row.id"
+                      [checked]="row.picked"
+                      [disabled]="row.reason !== null"
+                      [attr.aria-label]="row.ariaLabel"
+                      (change)="chooseTechnology(row.id)"
+                    />
+                    <span class="name">{{ row.name }}</span>
+                  </label>
+                </generic-tooltip>
+                <span class="kind">
+                  @if (row.reason === null) {
+                    <generic-badge [tone]="row.kindTone" appearance="soft" size="sm">
+                      {{ row.kindLabel }}
+                    </generic-badge>
+                  } @else {
+                    <span class="blocked">
+                      {{ 'practicalAuthoringV2.componentAdd.technology.unavailableShort' | t }}
+                    </span>
+                  }
+                </span>
+                <span class="stacks">
+                  @if (row.picked) {
+                    @if (stackChoices().length > 0) {
+                      <app-web-stack-chips
+                        [stacks]="stackChoices()"
+                        [value]="stackId()"
+                        [disabled]="busy() || unavailable()"
+                        [label]="
+                          'practicalAuthoringV2.componentAdd.stack.label' | t: { name: row.name }
+                        "
+                        (chosen)="chooseStack($event)"
+                      />
+                    } @else if (httpLimitReached()) {
+                      <span class="limit">{{ limitText() }}</span>
+                    }
+                  }
+                </span>
+              </li>
+            }
+          </ul>
+          <p class="feedback" role="status" aria-live="polite">{{ feedbackText() }}</p>
+        </fieldset>
         <div class="fields">
           <generic-input
             autocomplete="off"
@@ -197,7 +270,7 @@ interface StackSource {
         <generic-button variant="ghost" [disabled]="busy()" (click)="closed.emit()">
           {{ 'common.actions.cancel' | t }}
         </generic-button>
-        <generic-button variant="primary" [disabled]="busy() || unavailable()" (click)="submit()">
+        <generic-button variant="primary" [disabled]="!canAdd()" (click)="submit()">
           {{
             (busy()
               ? 'practicalAuthoringV2.componentAdd.adding'
@@ -222,6 +295,13 @@ export class ComponentAddDialogComponent {
   readonly technologies = input<readonly ComponentAddTechnology[]>([]);
   /** Components already in the composition; new ids and roots are suggested around them. */
   readonly existingComponents = input<readonly ExistingComponentRef[]>([]);
+  /** Most components the composition may hold, or null when it is not known. */
+  readonly maxComponents = input<number | null>(null);
+  /**
+   * Most HTTP services the composition may hold, or null when the backend does not publish it: the
+   * dialog then offers every stack and the backend judges.
+   */
+  readonly maxHttpServices = input<number | null>(null);
   /** Rejections of the last intent, reported by the owner of the composition. */
   readonly diagnostics = input<readonly ComponentAddDiagnostic[]>([]);
   /** Text of why no component can be added right now; null when one can. */
@@ -287,35 +367,53 @@ export class ComponentAddDialogComponent {
     },
   });
 
+  /** HTTP services the composition holds, pending components included. */
+  private readonly httpServices = computed(() => countHttpServices(this.existingComponents()));
+
   /**
-   * Web stacks the dialog offers: only a backend carries one, and only the stacks of a technology
-   * the platform can create right now. The framework is chosen first because the stack already
-   * names the language; each card names the persistence the stack carries, so there is no second
-   * persistence control.
+   * Whether the composition holds as many HTTP services as it may. Without a published limit it is
+   * never reached here: the backend rejects what it does not admit.
+   */
+  protected readonly httpLimitReached = computed(() => {
+    const max = this.maxHttpServices();
+    return this.selectedFunction() === 'BACKEND' && max !== null && this.httpServices() >= max;
+  });
+
+  /** Available web stacks of every technology: the only ones the dialog can ever offer. */
+  private readonly availableStacks = computed(() =>
+    this.componentAdd.stackOptions().filter(stack => stack.available),
+  );
+
+  /**
+   * Web stacks offered for the chosen technology: only a backend carries one, only the available
+   * stacks of that technology, and none once the composition holds the most HTTP services it
+   * allows. The stack already names the language, so there is no second persistence control.
    */
   protected readonly stackChoices = computed<readonly WebStackOption[]>(() => {
-    const fn = this.selectedFunction();
-    if (fn !== 'BACKEND') return [];
-    const offered = new Set(this.candidates(fn).map(technology => technology.id));
-    return this.componentAdd.stackOptions().filter(stack => offered.has(stack.technologyId));
+    if (this.selectedFunction() !== 'BACKEND' || this.httpLimitReached()) return [];
+    const technologyId = this.technologyId();
+    return this.availableStacks().filter(stack => stack.technologyId === technologyId);
   });
 
   /**
-   * The chosen stack, or null for none. It survives only while the chosen technology still backs it,
-   * the same rule the creation flow applies: choosing another language drops it instead of hiding
-   * it, so a stack the author did not pick again is never sent.
+   * The chosen stack, or null for none. It survives only while the chosen technology still offers
+   * it, the same rule the creation flow applies: choosing another language, or reaching the HTTP
+   * services limit, drops it instead of hiding it, so a stack the author did not pick again is
+   * never sent.
    */
   protected readonly stackId = linkedSignal<StackSource, string | null>({
     source: () => ({
       open: this.open(),
       fn: this.selectedFunction(),
       technologyId: this.technologyId(),
-      stacks: this.componentAdd.stackOptions(),
+      stacks: this.availableStacks(),
+      limited: this.httpLimitReached(),
     }),
     computation: (source, previous) => {
       const usable = (id: string | null): boolean =>
         id !== null &&
         source.fn === 'BACKEND' &&
+        !source.limited &&
         source.stacks.some(stack => stack.id === id && stack.technologyId === source.technologyId);
       return previous?.source.open === source.open && usable(previous.value)
         ? previous.value
@@ -386,26 +484,24 @@ export class ComponentAddDialogComponent {
     },
   });
 
-  /** Local errors appear on the first try to send; reported ones are always shown. */
+  /** Local errors of a field show as soon as the author edits it, and all of them once he tries. */
   private readonly attempted = linkedSignal<boolean, boolean>({
     source: this.open,
     computation: () => false,
   });
 
-  protected readonly functionCards = computed<GenericOptionCard[]>(() => {
+  private readonly touched = linkedSignal<boolean, Touched>({
+    source: this.open,
+    computation: () => ({ name: false, rootPath: false }),
+  });
+
+  protected readonly functionOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    return FUNCTIONS.map(fn => {
-      const enabled = this.enabledFunctions().includes(fn);
-      return {
-        value: fn,
-        title: this.i18n.t(`practicalAuthoringV2.componentAdd.function.${fn}`),
-        description: this.i18n.t(`practicalAuthoringV2.componentAdd.function.${fn}Hint`),
-        disabled: !enabled,
-        disabledReason: enabled
-          ? undefined
-          : this.i18n.t('practicalAuthoringV2.componentAdd.function.none'),
-      };
-    });
+    return FUNCTIONS.map(fn => ({
+      value: fn,
+      label: this.i18n.t(`${KEY_PREFIX}function.${fn}`),
+      disabled: !this.enabledFunctions().includes(fn),
+    }));
   });
 
   private readonly forFunction = computed(() => {
@@ -413,32 +509,64 @@ export class ComponentAddDialogComponent {
     return fn ? this.technologies().filter(tech => tech.functions.includes(fn)) : [];
   });
 
-  protected readonly technologyOptions = computed<GenericSelectOption[]>(() => {
+  /** The technologies of the chosen function as rows; one that cannot be created keeps its reason. */
+  protected readonly technologyRows = computed<readonly TechnologyRow[]>(() => {
     this.i18n.lang();
-    return this.forFunction().map(tech => ({
-      value: tech.id,
-      label: tech.available
-        ? tech.name
-        : this.i18n.t('practicalAuthoringV2.componentAdd.technology.unavailable', {
-            name: tech.name,
-          }),
-      disabled: !tech.available,
-    }));
+    const picked = this.technologyId();
+    return this.forFunction().map(tech => {
+      const reason = tech.available
+        ? null
+        : (tech.reason ?? this.i18n.t(`${KEY_PREFIX}technology.noReason`));
+      const both = tech.functions.length > 1;
+      const single = tech.functions[0];
+      return {
+        id: tech.id,
+        name: tech.name,
+        picked: tech.available && tech.id === picked,
+        reason,
+        kindLabel: both
+          ? this.i18n.t(`${KEY_PREFIX}kind.both`)
+          : this.i18n.t(`${KEY_PREFIX}function.${single}`),
+        kindTone: both ? 'neutral' : single === 'BACKEND' ? 'danger' : 'primary',
+        ariaLabel: tech.available
+          ? tech.name
+          : this.i18n.t(`${KEY_PREFIX}technology.unavailable`, { name: tech.name }),
+      };
+    });
   });
 
-  /** Why each unavailable technology of the chosen function cannot be picked. */
-  protected readonly technologyHint = computed(() => {
+  /** Why each unavailable technology of the chosen function cannot be picked, said politely. */
+  protected readonly feedbackText = computed(() => {
     this.i18n.lang();
-    return this.forFunction()
+    const reasons = this.forFunction()
       .filter(tech => !tech.available)
       .map(tech =>
-        this.i18n.t('practicalAuthoringV2.componentAdd.technology.reason', {
+        this.i18n.t(`${KEY_PREFIX}technology.reason`, {
           name: tech.name,
-          reason:
-            tech.reason ?? this.i18n.t('practicalAuthoringV2.componentAdd.technology.noReason'),
+          reason: tech.reason ?? this.i18n.t(`${KEY_PREFIX}technology.noReason`),
         }),
-      )
-      .join(' ');
+      );
+    const blockedFunctions = FUNCTIONS.filter(fn => !this.enabledFunctions().includes(fn)).map(fn =>
+      this.i18n.t(`${KEY_PREFIX}function.noneNamed`, {
+        name: this.i18n.t(`${KEY_PREFIX}function.${fn}`),
+      }),
+    );
+    return [...blockedFunctions, ...reasons].join(' ');
+  });
+
+  protected readonly limitText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`${KEY_PREFIX}stack.limit`, { max: this.maxHttpServices() ?? 0 });
+  });
+
+  /** One line about the components the composition already holds, with its limit when known. */
+  protected readonly summaryText = computed(() => {
+    this.i18n.lang();
+    const count = this.existingComponents().length;
+    const max = this.maxComponents();
+    return max === null
+      ? this.i18n.t(`${KEY_PREFIX}existing.noMax`, { count })
+      : this.i18n.t(`${KEY_PREFIX}existing.withMax`, { count, max });
   });
 
   private readonly localErrors = computed<Partial<Record<ComponentAddField, string>>>(() => {
@@ -460,6 +588,15 @@ export class ComponentAddDialogComponent {
     return errors;
   });
 
+  /** «Agregar» is enabled only when every value is valid and nothing is being resolved. */
+  protected readonly canAdd = computed(
+    () =>
+      !this.busy() &&
+      !this.unavailable() &&
+      this.selectedFunction() !== null &&
+      Object.keys(this.localErrors()).length === 0,
+  );
+
   /** A rejection that is about no field in particular is said in one callout. */
   protected readonly generalDiagnostic = computed(() => {
     const general = this.diagnostics().find(item => item.field === null);
@@ -469,9 +606,14 @@ export class ComponentAddDialogComponent {
   protected errorText(field: ComponentAddField): string {
     this.i18n.lang();
     const reported = this.diagnostics().find(item => item.field === field);
+    const touched = this.touched();
+    const shown =
+      this.attempted() ||
+      (field === 'name' && touched.name) ||
+      (field === 'rootPath' && touched.rootPath);
     const code = reported
       ? (DIAGNOSTIC_KEY[reported.code] ?? 'generic')
-      : this.attempted()
+      : shown
         ? this.localErrors()[field]
         : undefined;
     return code ? this.i18n.t(`${ERROR_PREFIX}${code}`) : '';
@@ -479,24 +621,21 @@ export class ComponentAddDialogComponent {
 
   protected chooseFunction(value: string | undefined): void {
     const fn = FUNCTIONS.find(candidate => candidate === value);
-    if (!fn || this.busy()) return;
+    if (!fn || this.busy() || fn === this.selectedFunction()) return;
     this.selectedFunction.set(fn);
     this.edited.emit();
   }
 
-  protected chooseTechnology(value: string): void {
+  protected chooseTechnology(id: string): void {
     if (this.busy()) return;
-    this.technologyId.set(value || null);
+    if (!this.candidates(this.selectedFunction() ?? 'BACKEND').some(tech => tech.id === id)) return;
+    this.technologyId.set(id);
     this.edited.emit();
   }
 
   protected chooseStack(id: string | null): void {
     if (this.busy()) return;
-    const stack = id === null ? null : this.stackChoices().find(option => option.id === id);
-    if (id !== null && !stack) return;
-    // The stack already names the language it runs, so picking the framework picks the
-    // technology. Clearing the stack leaves the technology where the author left it.
-    if (stack) this.technologyId.set(stack.technologyId);
+    if (id !== null && !this.stackChoices().some(option => option.id === id)) return;
     this.stackId.set(id);
     this.edited.emit();
   }
@@ -509,6 +648,7 @@ export class ComponentAddDialogComponent {
 
   protected editName(value: string): void {
     this.name.set(value);
+    this.touched.update(state => ({ ...state, name: true }));
     this.edited.emit();
   }
 
@@ -519,11 +659,12 @@ export class ComponentAddDialogComponent {
 
   protected editRootPath(value: string): void {
     this.rootPath.set(value);
+    this.touched.update(state => ({ ...state, rootPath: true }));
     this.edited.emit();
   }
 
   protected submit(): void {
-    if (this.busy() || this.unavailable()) return;
+    if (!this.canAdd()) return;
     this.attempted.set(true);
     const fn = this.selectedFunction();
     const technologyId = this.technologyId();

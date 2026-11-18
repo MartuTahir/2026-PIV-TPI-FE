@@ -7,9 +7,12 @@ import {
   fakeComponentAddStore,
   provideFakeComponentAddStore,
 } from '../../data-access/component-add-testing';
-import { ComponentAddIntent, ComponentAddTechnology } from '../../data-access/component-add.models';
+import {
+  ComponentAddIntent,
+  ComponentAddTechnology,
+  ExistingComponentRef,
+} from '../../data-access/component-add.models';
 import { WebStackOption } from '../../data-access/technology-selection.models';
-import { NO_STACK_VALUE } from '../web-stack-selector/web-stack-selector.component';
 
 import { ComponentAddDialogComponent } from './component-add-dialog.component';
 
@@ -17,6 +20,11 @@ const TECHNOLOGIES: readonly ComponentAddTechnology[] = [
   { id: 'java', name: 'Java', functions: ['BACKEND'], available: true, reason: null },
   { id: 'csharp', name: 'C#', functions: ['BACKEND'], available: false, reason: 'En preparación.' },
   { id: 'angular', name: 'Angular', functions: ['FRONTEND'], available: true, reason: null },
+];
+
+const BOTH_BACKENDS: readonly ComponentAddTechnology[] = [
+  { id: 'java', name: 'Java', functions: ['BACKEND'], available: true, reason: null },
+  { id: 'csharp', name: 'C#', functions: ['BACKEND'], available: true, reason: null },
 ];
 
 /** The two backends the platform offers here, each with the persistence its stack already names. */
@@ -40,6 +48,11 @@ const ASPNET: WebStackOption = {
   reasonCode: null,
 };
 
+/** Value of the chip that clears the stack choice. */
+const NO_STACK = '__no_stack__';
+
+const httpService = (id: string): ExistingComponentRef => ({ id, rootPath: id, httpService: true });
+
 describe('ComponentAddDialogComponent', () => {
   let fixture: ComponentFixture<ComponentAddDialogComponent>;
   let store: FakeComponentAddStore;
@@ -48,13 +61,25 @@ describe('ComponentAddDialogComponent', () => {
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => root().textContent ?? '';
   const inputs = (): HTMLInputElement[] =>
-    [...root().querySelectorAll('input[type="text"], input:not([type])')] as HTMLInputElement[];
-  /** Radios of the shared stack selector, in reading order: the card that clears the choice first. */
-  const stackRadios = (): HTMLInputElement[] => [
-    ...root().querySelectorAll<HTMLInputElement>('app-web-stack-selector input[type="radio"]'),
+    [...root().querySelectorAll<HTMLInputElement>('input')].filter(
+      input => input.type !== 'radio' && input.type !== 'checkbox',
+    );
+  /** Radios of the technology rows, in reading order. */
+  const techRadios = (): HTMLInputElement[] => [
+    ...root().querySelectorAll<HTMLInputElement>('input[name="component-add-technology"]'),
   ];
-  const stackOf = (id: string): HTMLInputElement => {
-    const found = stackRadios().find(radio => radio.value === id);
+  const techRadio = (id: string): HTMLInputElement => {
+    const found = techRadios().find(radio => radio.value === id);
+    if (!found) throw new Error(`no technology "${id}"`);
+    return found;
+  };
+  const rowOf = (id: string): HTMLElement | null => techRadio(id).closest('li');
+  /** Radios of the stack chips, in reading order: the chip that clears the choice first. */
+  const chipRadios = (): HTMLInputElement[] => [
+    ...root().querySelectorAll<HTMLInputElement>('app-web-stack-chips input[type="radio"]'),
+  ];
+  const chipOf = (id: string): HTMLInputElement => {
+    const found = chipRadios().find(radio => radio.value === id);
     if (!found) throw new Error(`no stack "${id}"`);
     return found;
   };
@@ -95,14 +120,33 @@ describe('ComponentAddDialogComponent', () => {
     fixture.detectChanges();
   });
 
-  it('offers the catalog technologies of the chosen function and names the unavailable ones', () => {
-    const options = [...root().querySelectorAll('option')].map(option =>
-      option.textContent?.trim(),
+  it('lists the technologies of the chosen function as rows and keeps an unavailable one disabled, with its reason', () => {
+    expect(techRadios().map(radio => radio.value)).toEqual(['java', 'csharp']);
+    expect(techRadio('java').checked).toBe(true);
+    expect(techRadio('java').disabled).toBe(false);
+    expect(techRadio('csharp').disabled).toBe(true);
+    expect(techRadio('csharp').checked).toBe(false);
+    expect(root().querySelector('generic-select')).toBeNull();
+    expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain(
+      'C#: En preparación.',
     );
-    expect(options).toEqual(['Java', 'C# (no disponible)']);
-    expect(text()).toContain('C#: En preparación.');
     expect(text()).toContain('Backend');
     expect(text()).toContain('Frontend');
+  });
+
+  it('never picks a technology the backend cannot create', () => {
+    techRadio('csharp').click();
+    fixture.detectChanges();
+
+    expect(techRadio('java').checked).toBe(true);
+    button('Agregar').click();
+    expect(intents[0]?.technologyId).toBe('java');
+  });
+
+  it('chooses the function with a segmented control', () => {
+    expect(root().querySelector('generic-segmented')).not.toBeNull();
+    expect(button('Backend').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Frontend').getAttribute('aria-pressed')).toBe('false');
   });
 
   it('suggests an id and a root and emits only the intent', () => {
@@ -116,12 +160,10 @@ describe('ComponentAddDialogComponent', () => {
   });
 
   it('switches to the frontend function with its own technologies and defaults', () => {
-    const frontend = [...root().querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(
-      radio => radio.value === 'FRONTEND',
-    );
-    frontend?.click();
+    button('Frontend').click();
     fixture.detectChanges();
 
+    expect(techRadios().map(radio => radio.value)).toEqual(['angular']);
     expect(inputs().map(input => input.value)).toEqual(['angular-frontend', 'web', '']);
     button('Agregar').click();
     expect(intents[0]).toEqual({
@@ -132,108 +174,41 @@ describe('ComponentAddDialogComponent', () => {
     });
   });
 
-  it('offers the web stacks of the platform, each naming the persistence it already carries', () => {
+  it('draws the stack chips only in the row of the chosen backend technology', () => {
+    set('technologies', BOTH_BACKENDS);
     store.stackOptions.set([SPRING, ASPNET]);
     fixture.detectChanges();
 
-    const cards = stackRadios().map(radio => radio.closest('label'));
-    // C# cannot be created right now, so its framework is not offered yet.
-    expect(stackRadios().map(radio => radio.value)).toEqual([NO_STACK_VALUE, SPRING.id]);
-    expect(cards[1]?.textContent).toContain('Spring Boot');
-    // The dialog draws the compact row: the framework already names the language.
-    expect(cards[1]?.textContent).toContain('JPA + H2 en memoria');
-    expect(cards[1]?.textContent).not.toContain('Java ·');
-    expect(text()).toContain('Quiero endpoints de ejemplo');
+    expect(rowOf('java')?.querySelector('app-web-stack-chips')).not.toBeNull();
+    expect(rowOf('csharp')?.querySelector('app-web-stack-chips')).toBeNull();
+    expect(chipRadios().map(radio => radio.value)).toEqual([NO_STACK, SPRING.id]);
+
+    techRadio('csharp').click();
+    fixture.detectChanges();
+
+    expect(rowOf('java')?.querySelector('app-web-stack-chips')).toBeNull();
+    expect(rowOf('csharp')?.querySelector('app-web-stack-chips')).not.toBeNull();
+    expect(chipRadios().map(radio => radio.value)).toEqual([NO_STACK, ASPNET.id]);
   });
 
-  it('asks for the framework before the technology, at the compact size, and hides it for a frontend', () => {
+  it('offers only the available stacks, and none for a frontend', () => {
+    store.stackOptions.set([{ ...SPRING, id: 'java-spring-boot', available: false }, SPRING]);
+    fixture.detectChanges();
+    expect(chipRadios().map(radio => radio.value)).toEqual([NO_STACK, SPRING.id]);
+
+    button('Frontend').click();
+    fixture.detectChanges();
+
+    expect(root().querySelector('app-web-stack-chips')).toBeNull();
+  });
+
+  it('sends the stack chosen for the chosen technology and the example endpoints flag', () => {
+    set('technologies', BOTH_BACKENDS);
     store.stackOptions.set([SPRING, ASPNET]);
     fixture.detectChanges();
-
-    const functions = root().querySelector('generic-option-cards');
-    const framework = root().querySelector('app-web-stack-selector');
-    const technology = root().querySelector('generic-select');
-    if (!functions || !framework || !technology) throw new Error('missing block');
-
-    // Function → framework → technology: the framework is chosen first and the technology
-    // follows it, still visible, reflecting the choice.
-    expect(
-      functions.compareDocumentPosition(framework) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      framework.compareDocumentPosition(technology) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(framework.querySelector('section')?.classList.contains('sm')).toBe(true);
-
-    const frontend = [...root().querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(
-      radio => radio.value === 'FRONTEND',
-    );
-    frontend?.click();
+    techRadio('csharp').click();
     fixture.detectChanges();
-
-    expect(root().querySelector('app-web-stack-selector')).toBeNull();
-    expect(root().querySelector('generic-select')).not.toBeNull();
-  });
-
-  it('selects the technology a chosen framework is written in', () => {
-    set('technologies', [
-      { id: 'java', name: 'Java', functions: ['BACKEND'], available: true, reason: null },
-      { id: 'csharp', name: 'C#', functions: ['BACKEND'], available: true, reason: null },
-    ]);
-    store.stackOptions.set([SPRING, ASPNET]);
-    fixture.detectChanges();
-
-    stackOf(ASPNET.id).click();
-    fixture.detectChanges();
-
-    const select = root().querySelector<HTMLSelectElement>('generic-select select');
-    if (!select) throw new Error('no technology select');
-    expect(select.value).toBe('csharp');
-    expect(text()).toContain('ASP.NET Core');
-
-    button('Agregar').click();
-    expect(intents).toEqual([
-      {
-        technologyId: 'csharp',
-        function: 'BACKEND',
-        name: 'csharp-backend',
-        rootPath: 'api',
-        stackId: ASPNET.id,
-      },
-    ]);
-  });
-
-  it('leaves the technology free when no specific stack is chosen', () => {
-    set('technologies', [
-      { id: 'java', name: 'Java', functions: ['BACKEND'], available: true, reason: null },
-      { id: 'csharp', name: 'C#', functions: ['BACKEND'], available: true, reason: null },
-    ]);
-    store.stackOptions.set([SPRING, ASPNET]);
-    fixture.detectChanges();
-    stackOf(ASPNET.id).click();
-    fixture.detectChanges();
-
-    stackOf(NO_STACK_VALUE).click();
-    fixture.detectChanges();
-
-    const select = root().querySelector<HTMLSelectElement>('generic-select select');
-    if (!select) throw new Error('no technology select');
-    expect(select.value).toBe('csharp');
-
-    button('Agregar').click();
-    expect(intents[0]).toEqual({
-      technologyId: 'csharp',
-      function: 'BACKEND',
-      name: 'csharp-backend',
-      rootPath: 'api',
-    });
-    expect('stackId' in (intents[0] ?? {})).toBe(false);
-  });
-
-  it('sends the chosen stack and the example endpoints flag with the intent', () => {
-    store.stackOptions.set([SPRING]);
-    fixture.detectChanges();
-    stackOf(SPRING.id).click();
+    chipOf(ASPNET.id).click();
     exampleBox().click();
     fixture.detectChanges();
 
@@ -241,11 +216,11 @@ describe('ComponentAddDialogComponent', () => {
 
     expect(intents).toEqual([
       {
-        technologyId: 'java',
+        technologyId: 'csharp',
         function: 'BACKEND',
-        name: 'java-backend',
+        name: 'csharp-backend',
         rootPath: 'api',
-        stackId: SPRING.id,
+        stackId: ASPNET.id,
         includeExamples: true,
       },
     ]);
@@ -253,6 +228,10 @@ describe('ComponentAddDialogComponent', () => {
 
   it('sends the same intent it sent before when no stack is chosen and no examples are asked', () => {
     store.stackOptions.set([SPRING]);
+    fixture.detectChanges();
+    chipOf(SPRING.id).click();
+    fixture.detectChanges();
+    chipOf(NO_STACK).click();
     fixture.detectChanges();
 
     button('Agregar').click();
@@ -264,45 +243,113 @@ describe('ComponentAddDialogComponent', () => {
     expect('includeExamples' in (intents[0] ?? {})).toBe(false);
   });
 
-  it('drops a stack the chosen technology no longer backs, as creation does', () => {
-    set('technologies', [
-      { id: 'java', name: 'Java', functions: ['BACKEND'], available: true, reason: null },
-      { id: 'csharp', name: 'C#', functions: ['BACKEND'], available: true, reason: null },
-    ]);
+  it('drops a stack when another technology is chosen, as creation does', () => {
+    set('technologies', BOTH_BACKENDS);
     store.stackOptions.set([SPRING, ASPNET]);
     fixture.detectChanges();
-    stackOf(SPRING.id).click();
+    chipOf(SPRING.id).click();
     fixture.detectChanges();
 
-    const select = root().querySelector<HTMLSelectElement>('generic-select select');
-    if (!select) throw new Error('no technology select');
-    select.value = 'csharp';
-    select.dispatchEvent(new Event('change'));
+    techRadio('csharp').click();
+    fixture.detectChanges();
+    techRadio('java').click();
     fixture.detectChanges();
 
-    // Every framework the platform can create right now stays offered; the one that no longer
-    // backs the chosen technology is simply no longer selected.
-    expect(stackRadios().map(radio => radio.value)).toEqual([NO_STACK_VALUE, SPRING.id, ASPNET.id]);
+    expect(chipOf(NO_STACK).checked).toBe(true);
     button('Agregar').click();
-    expect(intents[0]).toEqual({
-      technologyId: 'csharp',
-      function: 'BACKEND',
-      name: 'csharp-backend',
-      rootPath: 'api',
-    });
     expect('stackId' in (intents[0] ?? {})).toBe(false);
+  });
+
+  describe('the HTTP services limit', () => {
+    beforeEach(() => {
+      store.stackOptions.set([SPRING]);
+      set('maxHttpServices', 2);
+    });
+
+    it('offers stacks while the composition holds fewer HTTP services than the limit', () => {
+      set('existingComponents', [httpService('api')]);
+
+      expect(chipRadios().map(radio => radio.value)).toEqual([NO_STACK, SPRING.id]);
+      expect(text()).not.toContain('máximo de servicios HTTP');
+    });
+
+    it('draws no chips at the limit and says why, counting only the HTTP services', () => {
+      set('existingComponents', [
+        httpService('api'),
+        httpService('svc'),
+        { id: 'web', rootPath: 'web' },
+      ]);
+
+      expect(root().querySelector('app-web-stack-chips')).toBeNull();
+      expect(text()).toContain('máximo de servicios HTTP (2)');
+    });
+
+    it('does not count a component that is not an HTTP service', () => {
+      set('existingComponents', [httpService('api'), { id: 'console', rootPath: 'console' }]);
+
+      expect(chipRadios().length).toBeGreaterThan(0);
+    });
+
+    it('never sends a chosen stack once the limit is reached', () => {
+      set('existingComponents', [httpService('api')]);
+      chipOf(SPRING.id).click();
+      fixture.detectChanges();
+
+      set('existingComponents', [httpService('api'), httpService('svc')]);
+      button('Agregar').click();
+
+      expect(intents.length).toBe(1);
+      expect('stackId' in (intents[0] ?? {})).toBe(false);
+    });
+
+    it('offers stacks when the backend publishes no limit, and the backend judges', () => {
+      set('maxHttpServices', null);
+      set('existingComponents', [httpService('a'), httpService('b'), httpService('c')]);
+
+      expect(chipRadios().map(radio => radio.value)).toEqual([NO_STACK, SPRING.id]);
+    });
+  });
+
+  it('summarizes the components already in the composition against their maximum', () => {
+    set('existingComponents', [{ id: 'api', rootPath: 'api' }]);
+    set('maxComponents', 3);
+
+    expect(text()).toContain('Componentes en la composición: 1/3.');
+  });
+
+  it('enables «Agregar» only with a valid id and root, showing the error while typing', () => {
+    expect(button('Agregar').disabled).toBe(false);
+
+    type(inputs()[0], 'Bad Name');
+    expect(button('Agregar').disabled).toBe(true);
+    expect(text()).toContain('Usá solo minúsculas');
+    expect(inputs()[0].getAttribute('aria-invalid')).toBe('true');
+
+    type(inputs()[0], 'good-name');
+    expect(button('Agregar').disabled).toBe(false);
+    expect(text()).not.toContain('Usá solo minúsculas');
+  });
+
+  it('keeps the values and shows the callout when the backend rejects the intent', () => {
+    type(inputs()[0], 'reports-api');
+    button('Agregar').click();
+    set('diagnostics', [{ code: 'SOMETHING_NEW', field: null }]);
+
+    expect(text()).toContain('No se pudo agregar el componente con estos datos');
+    expect(inputs()[0].value).toBe('reports-api');
+    expect(button('Agregar').disabled).toBe(false);
   });
 
   it('reads the stack catalog when it opens, and only then', () => {
     store.stackReads = 0;
-    const closed = TestBed.createComponent(ComponentAddDialogComponent);
-    closed.componentRef.setInput('technologies', TECHNOLOGIES);
-    closed.componentRef.setInput('open', false);
-    closed.detectChanges();
+    const closedDialog = TestBed.createComponent(ComponentAddDialogComponent);
+    closedDialog.componentRef.setInput('technologies', TECHNOLOGIES);
+    closedDialog.componentRef.setInput('open', false);
+    closedDialog.detectChanges();
     expect(store.stackReads).toBe(0);
 
-    closed.componentRef.setInput('open', true);
-    closed.detectChanges();
+    closedDialog.componentRef.setInput('open', true);
+    closedDialog.detectChanges();
     expect(store.stackReads).toBe(1);
   });
 
@@ -352,6 +399,7 @@ describe('ComponentAddDialogComponent', () => {
     fixture.detectChanges();
 
     expect(intents).toEqual([]);
+    expect(button('Agregar').disabled).toBe(true);
     expect(text()).toContain('Ya existe un componente con este identificador');
     expect(text()).toContain('Otro componente ya usa esta carpeta');
   });
@@ -363,6 +411,7 @@ describe('ComponentAddDialogComponent', () => {
     fixture.detectChanges();
 
     expect(intents).toEqual([]);
+    expect(button('Agregar').disabled).toBe(true);
     expect(text()).toContain('Usá solo minúsculas');
     expect(text()).toContain('sin “..”');
     expect(inputs()[0].getAttribute('aria-invalid')).toBe('true');

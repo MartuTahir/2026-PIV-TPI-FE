@@ -33550,13 +33550,15 @@
         "BACKENDHint": "A service that runs on the server.",
         "FRONTEND": "Frontend",
         "FRONTENDHint": "An interface that runs in the browser.",
-        "none": "No technologies are available for this function."
+        "none": "No technologies are available for this function.",
+        "noneNamed": "{{ name }}: no technologies are available."
       },
       "technology": {
         "label": "Technology",
         "unavailable": "{{ name }} (unavailable)",
         "reason": "{{ name }}: {{ reason }}",
-        "noReason": "it is not available right now."
+        "noReason": "it is not available right now.",
+        "unavailableShort": "Unavailable"
       },
       "name": {
         "label": "Identifier",
@@ -33575,6 +33577,17 @@
         "hint": "Also copies the example endpoints the template ships. It only affects this component and never enters the composition."
       },
       "noTechnology": "Components cannot be added right now: no technologies are available.",
+      "kind": {
+        "both": "Both"
+      },
+      "existing": {
+        "withMax": "Components in the composition: {{ count }}/{{ max }}.",
+        "noMax": "Components in the composition: {{ count }}."
+      },
+      "stack": {
+        "label": "{{ name }} stack",
+        "limit": "The composition already has the maximum of HTTP services ({{ max }}), so this component takes no stack."
+      },
       "add": "Add",
       "adding": "Adding…",
       "errors": {
@@ -33619,7 +33632,7 @@
         "legacy": "This challenge uses the original layout and cannot receive components yet. Your draft was not changed.",
         "notRepresentable": "This challenge stack (for example SQL or standalone TypeScript) cannot be described as components yet. Your draft was not changed.",
         "stackUnavailable": "The chosen stack is not available right now, so this component cannot be generated. It cannot be fixed from this dialog: try again later or choose another stack.",
-        "multiServiceUnavailable": "This composition already has another HTTP service, and the component you are adding would be one too. Remove the second service or change its function, then try again.",
+        "multiServiceUnavailable": "This composition already has the maximum of HTTP services, and the component you are adding would be one too. Remove one of those services or change its function, then try again.",
         "initialPathExists": "The first composition would replace files your draft already has with other content. Nothing was changed: rename or remove those files and try again.",
         "rootMoved": "The original project was moved to its own folder so the new component can sit next to it. Review the moved files and save to apply the change.",
         "rootMoveUnsaved": "Some files of the original project have no saved content yet, so the project cannot be moved. Save your draft first and add the component again.",
