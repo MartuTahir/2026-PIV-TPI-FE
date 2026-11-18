@@ -201,7 +201,8 @@ describe('GithubLinkPageComponent', () => {
       fixture.detectChanges();
 
       expect(queueAfterOnboarding).toHaveBeenCalledTimes(1);
-      expect(patchOnboardingClaims).toHaveBeenCalled();
+      // The link already closed the onboarding: nothing is refreshed on the way out.
+      expect(patchOnboardingClaims).not.toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledWith('/dashboard');
     });

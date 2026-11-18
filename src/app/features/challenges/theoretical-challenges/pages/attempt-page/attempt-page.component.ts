@@ -2382,8 +2382,8 @@ export class AttemptPageComponent {
     if (!free) return;
     key.preventDefault();
     const last = Math.max((this.view()?.questions.length ?? 1) - 1, 0);
-    if (this.currentIndex() >= last) this.askToSubmit();
-    else this.next();
+    if (this.currentIndex() < last) this.next();
+    else if (this.canDeliver()) this.askToSubmit();
   }
 
   /** "Seguir respondiendo": the student does not deliver yet. */

@@ -47,7 +47,9 @@ interface RequirementRow {
   template: `
     <ng-template #what>
       <section class="panel" aria-labelledby="desktop-setup-what-title">
-        <h2 id="desktop-setup-what-title">{{ 'desktopSetup.what.title' | t }}</h2>
+        <h2 id="desktop-setup-what-title" [attr.aria-level]="headingLevel()">
+          {{ 'desktopSetup.what.title' | t }}
+        </h2>
         <p>{{ 'desktopSetup.what.body' | t }}</p>
         <ul>
           <li>{{ 'desktopSetup.what.stepOpen' | t }}</li>
@@ -60,7 +62,7 @@ interface RequirementRow {
 
     <ng-template #requirements>
       <section class="panel" aria-labelledby="desktop-setup-requirements-title">
-        <h2 id="desktop-setup-requirements-title">
+        <h2 id="desktop-setup-requirements-title" [attr.aria-level]="headingLevel()">
           {{ 'practicalEnvironment.requirements.title' | t }}
         </h2>
         <dl class="requirements" data-testid="desktop-setup-requirements">
@@ -79,7 +81,9 @@ interface RequirementRow {
 
     <ng-template #command>
       <section class="panel" aria-labelledby="desktop-setup-command-title">
-        <h2 id="desktop-setup-command-title">{{ 'desktopSetup.command.title' | t }}</h2>
+        <h2 id="desktop-setup-command-title" [attr.aria-level]="headingLevel()">
+          {{ 'desktopSetup.command.title' | t }}
+        </h2>
         <p>{{ 'desktopSetup.command.lead' | t }}</p>
         <generic-segmented
           [options]="osOptions()"
@@ -225,7 +229,7 @@ interface RequirementRow {
     }
 
     .panel ul {
-      padding-left: 1.25rem;
+      padding-inline-start: 1.25rem;
     }
 
     .panel generic-code-block {
@@ -257,7 +261,7 @@ interface RequirementRow {
 
     .requirement dd {
       margin: 0;
-      text-align: right;
+      text-align: end;
     }
   `,
   host: { '[class.compact]': '!framed()' },
@@ -270,6 +274,8 @@ export class DesktopSetupPanelComponent {
 
   /** Wraps each block in a card; the onboarding step is already inside one. */
   readonly framed = input(true);
+  /** Under the title of the step it sits in (the onboarding), its titles are one level down. */
+  protected readonly headingLevel = computed(() => (this.framed() ? 2 : 3));
   /** The explanation of what the setup is; the onboarding step has its own copy for it. */
   readonly showWhat = input(true);
 

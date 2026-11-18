@@ -40,6 +40,13 @@ export class StudentTourState {
   readonly running = signal(false);
 
   /**
+   * Set right before the tour is left on purpose (into a practice node, or back to the course from
+   * the card of the quiz): the tour keeps the flag then. Any other end (the X, Escape, a click
+   * outside, the student going elsewhere) drops it, so the tour never starts again by itself.
+   */
+  keepResume = false;
+
+  /**
    * The course page opened (`course` is its id): the tour goes on from the step it left for when
    * the flag it left is for this course. A flag of another course, or none, starts nothing; the
    * flag of another course is dropped, so coming back to its own course does not start the tour
@@ -75,6 +82,7 @@ export class StudentTourState {
   enter(node: PracticeNodeId, courseId: string): void {
     const { url, resumeAt } = PRACTICE_NODES[node];
     this.storage().setSessionItem(TOUR_FEATURE, TOUR_RESUME_KEY, resumeFlag(resumeAt, courseId));
+    this.keepResume = true;
     void this.injector
       .get(Router)
       .navigateByUrl(url.replace(':course', encodeURIComponent(courseId)));

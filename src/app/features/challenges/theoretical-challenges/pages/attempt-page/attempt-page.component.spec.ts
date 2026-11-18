@@ -2626,6 +2626,16 @@ describe('AttemptPageComponent', () => {
         expect(page.delivery()).toBe('confirm');
       });
 
+      it('does not move on over the arcade scene, which has no stepper', async () => {
+        const page = await openPractice('ARCADE');
+        expect(page.arcade()).toBe(true);
+
+        pressEnter();
+
+        expect(page.currentIndex()).toBe(0);
+        expect(page.delivery()).toBe('idle');
+      });
+
       it('leaves Enter to an option outside the question', async () => {
         const page = await openPractice('CLASSIC');
         const radio = document.body.appendChild(document.createElement('input'));

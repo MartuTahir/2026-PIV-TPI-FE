@@ -387,6 +387,11 @@ export class GithubLinkPageComponent {
     // From the equipment step the way on is the home; from anywhere else it passes through it.
     this.leaveTo = this.onEquipment || !this.needsEquipment() ? '/dashboard' : '/onboarding/equipo';
     if (this.role() === 'STUDENT') this.studentTour.queueAfterOnboarding(this.robotBox());
+    if (this.onEquipment) {
+      // The link already closed the onboarding and its claims were refreshed: only the way on is left.
+      void this.router.navigateByUrl(this.leaveTo);
+      return;
+    }
     this.phase.set('entering');
     // Entering goes on whatever the refresh answers, so its failure is not worth a toast.
     this.authService.refresh({ quiet: true }).subscribe({

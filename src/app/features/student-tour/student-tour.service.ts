@@ -194,12 +194,6 @@ export class StudentTourService {
         this.addSkip(popover);
         this.focusNext(popover);
       },
-      // The X turns the tour down: no flag is left to start it again when the student opens the
-      // course. Leaving for a practice node destroys it without this hook and keeps the flag.
-      onCloseClick: () => {
-        this.state.clearResume();
-        this.tour?.destroy();
-      },
       onDestroyed: () => this.stop(),
     });
     // Leaving the pages of the tour (the profile or the logout of the account menu, say) ends it:
@@ -283,6 +277,8 @@ export class StudentTourService {
   /** Ends the card and opens the course the challenge was started from. */
   private backToCourse(): void {
     const url = `/courses/${encodeURIComponent(this.openCourse())}/general`;
+    // On purpose: the course goes on with the tour from the flag.
+    this.state.keepResume = true;
     this.tour?.destroy();
     void this.router.navigateByUrl(url);
   }
@@ -299,8 +295,17 @@ export class StudentTourService {
     // The footer button class is what the tour's stylesheet themes; without it the button is native.
     skip.className = 'driver-popover-footer-btn driver-popover-prev-btn student-tour-skip';
     skip.textContent = this.i18n.t('studentTour.skip');
-    skip.addEventListener('click', () => this.tour?.moveNext());
+    skip.addEventListener('click', () => this.advance());
     popover.footerButtons.insertBefore(skip, popover.nextButton);
+  }
+
+  /** «Saltar»: the next step, crossing to its page first when it lives on another one. */
+  private advance(): void {
+    const index = this.tour?.getActiveIndex() ?? -1;
+    const current = this.steps[index];
+    const next = this.steps[index + 1];
+    if (current && next && next.page !== current.page) this.goTo(next.page, 'next');
+    else this.tour?.moveNext();
   }
 
   private goTo(page: TourPage, direction: 'next' | 'previous'): void {
@@ -535,6 +540,12 @@ export class StudentTourService {
     this.leaving?.unsubscribe();
     this.leaving = null;
     this.state.running.set(false);
+    // Out of the walk the unit goes, unless the student is on the way to a practice node and the
+    // course will start the tour again.
+    // The flag stays only when the tour was left on purpose (see `keepResume`); the X, Escape or a
+    // click outside end it for good.
+    if (this.state.keepResume) this.state.keepResume = false;
+    else this.state.clearResume();
     // Out of the walk the unit goes, unless the student is on the way to a practice node and the
     // course will start the tour again.
     if (!this.storage.getSessionItem(TOUR_FEATURE, TOUR_RESUME_KEY)) {

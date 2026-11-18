@@ -48,6 +48,7 @@ describe('StudentTourState', () => {
     state.enter('theory', 'c1');
 
     expect(setSessionItem).toHaveBeenCalledWith('student-tour', 'resume', 'practical:c1');
+    expect(state.keepResume).toBe(true);
     expect(navigateByUrl).toHaveBeenCalledWith(
       '/challenges/theoretical/attempts/practica?courseId=c1&tour=1',
     );

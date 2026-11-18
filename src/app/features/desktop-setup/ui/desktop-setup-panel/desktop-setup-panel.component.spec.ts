@@ -53,6 +53,17 @@ describe('DesktopSetupPanelComponent', () => {
     expect(host().querySelectorAll('generic-card').length).toBe(3);
   });
 
+  it('keeps its titles at level 2 on its own page and one level under a step that has its own', () => {
+    fixture.detectChanges();
+    const levels = (): (string | null)[] =>
+      Array.from(host().querySelectorAll('h2')).map(title => title.getAttribute('aria-level'));
+    expect(levels()).toEqual(['2', '2', '2']);
+
+    fixture.componentRef.setInput('framed', false);
+    fixture.detectChanges();
+    expect(levels().every(level => level === '3')).toBe(true);
+  });
+
   it('lets the explanation and the requirements share a row, with the command across', () => {
     fixture.detectChanges();
 
