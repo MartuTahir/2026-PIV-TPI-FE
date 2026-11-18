@@ -1940,6 +1940,8 @@
         "notice": "Local preview: changes are not saved and do not change the grade or rewards. XP is a proportional estimate.",
         "feedback": "What we found",
         "contribution": "Points contributed",
+        "score": "Achievement",
+        "scoreHint": "Drag the bar or type the achievement, from 0 to 100. The points it adds are recalculated for you.",
         "scorePreview": "Estimated achievement: {{ score }} / 100",
         "xpPreview": "Estimated XP: {{ xp }}",
         "xpUnavailable": "XP will be calculated when the service is connected.",

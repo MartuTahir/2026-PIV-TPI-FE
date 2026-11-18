@@ -39,10 +39,14 @@ import { FeedbackSeverity } from '../../data-access/attempt-feedback.models';
 import { breakdownRowName, rowNamers } from '../../data-access/breakdown-row-name';
 import { feedbackLanguageNote, nonBlank } from '../../data-access/feedback-language';
 import { findingLocation, findingText } from '../../data-access/finding-text';
+import { RubricWeightSliderComponent } from '../../../practical-challenges/ui/rubric-weight-slider/rubric-weight-slider.component';
 import { breakdownColor } from './breakdown-colors';
 
 /** Lines of evidence a row shows before "show more"; the rest stays one click away. */
 const VISIBLE_LINES = 4;
+
+/** Keeps a preview number to two decimals, the precision a criterion score is stored with. */
+const roundTwo = (value: number): number => Math.round(value * 100) / 100;
 
 /** Prefix of every text of the breakdown. */
 const KEY = 'practicalReview.resultBreakdown';
@@ -152,6 +156,7 @@ interface RowView {
     GenericIcon,
     GenericInput,
     GenericTextarea,
+    RubricWeightSliderComponent,
     TPipe,
   ],
   templateUrl: './result-breakdown.component.html',
@@ -196,6 +201,24 @@ export class ResultBreakdownComponent {
 
   changePreview(change: Partial<{ contribution: string; feedback: string }>): void {
     this.editing.update(current => (current ? { ...current, ...change } : null));
+  }
+
+  /**
+   * The achievement the bar shows, from 0 to 100: the edited contribution over the weight. An empty or
+   * unreadable contribution puts the bar at 0 until the teacher moves it or types a valid number.
+   */
+  previewScore(item: RowView): number {
+    const contribution = Number(this.editing()?.contribution ?? '');
+    const weight = item.row.weight;
+    if (weight === null || weight <= 0 || !Number.isFinite(contribution)) return 0;
+    return roundTwo(Math.min(100, Math.max(0, (contribution / weight) * 100)));
+  }
+
+  /** Moves the achievement with the bar: the contribution follows, kept to two decimals. */
+  changeScore(item: RowView, score: number): void {
+    const weight = item.row.weight;
+    if (weight === null || weight <= 0) return;
+    this.changePreview({ contribution: String(roundTwo((score * weight) / 100)) });
   }
 
   previewNumbers(item: RowView): { score: string; xp: string | null } | null {

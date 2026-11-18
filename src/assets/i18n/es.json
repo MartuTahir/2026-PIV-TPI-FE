@@ -1940,6 +1940,8 @@
         "notice": "Vista previa local: los cambios no se guardan ni modifican la nota o las recompensas. La XP es una estimación proporcional.",
         "feedback": "Qué encontramos",
         "contribution": "Puntaje que aporta",
+        "score": "Logro",
+        "scoreHint": "Mové la barra o escribí el logro, de 0 a 100. El puntaje que aporta se recalcula solo.",
         "scorePreview": "Logro estimado: {{ score }} / 100",
         "xpPreview": "XP estimada: {{ xp }}",
         "xpUnavailable": "La XP se calculará al conectar el servicio.",

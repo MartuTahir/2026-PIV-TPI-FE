@@ -204,6 +204,14 @@
                           [rows]="4"
                           (valueChange)="changePreview({ feedback: $event })"
                         />
+                        <app-rubric-weight-slider
+                          layout="field"
+                          [heading]="'practicalReview.resultBreakdown.editor.score' | t"
+                          [label]="'practicalReview.resultBreakdown.editor.score' | t"
+                          [description]="'practicalReview.resultBreakdown.editor.scoreHint' | t"
+                          [value]="previewScore(item)"
+                          (valueChange)="changeScore(item, $event)"
+                        />
                         <generic-input
                           type="number"
                           [stepper]="false"

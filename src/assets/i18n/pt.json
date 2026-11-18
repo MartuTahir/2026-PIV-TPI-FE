@@ -1940,6 +1940,8 @@
         "notice": "Prévia local: as alterações não são salvas e não mudam a nota ou as recompensas. O XP é uma estimativa proporcional.",
         "feedback": "O que encontramos",
         "contribution": "Pontuação contribuída",
+        "score": "Desempenho",
+        "scoreHint": "Arraste a barra ou digite o desempenho, de 0 a 100. A pontuação que ele soma é recalculada automaticamente.",
         "scorePreview": "Desempenho estimado: {{ score }} / 100",
         "xpPreview": "XP estimado: {{ xp }}",
         "xpUnavailable": "O XP será calculado quando o serviço estiver conectado.",

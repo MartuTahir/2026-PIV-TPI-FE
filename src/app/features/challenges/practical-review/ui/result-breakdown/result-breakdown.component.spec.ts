@@ -1,5 +1,7 @@
 import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { RubricWeightSliderComponent } from '../../../practical-challenges/ui/rubric-weight-slider/rubric-weight-slider.component';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import {
   BreakdownComponent,
@@ -133,6 +135,27 @@ describe('ResultBreakdownComponent', () => {
     expect(component.editing()?.feedback).toBe('Preview only');
     component.changePreview({ contribution: '51' });
     expect(component.previewNumbers(view)).toBeNull();
+  });
+
+  it('moves the achievement with the rubric bar and recalculates the contribution', () => {
+    fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
+    fixture.componentRef.setInput('teacherPreview', true);
+    fixture.detectChanges();
+    const view = component.views()[0];
+    // The editor lives in the open row.
+    component.toggle(view.id);
+    component.editCriterion(view);
+    fixture.detectChanges();
+
+    const slider = fixture.debugElement.query(By.directive(RubricWeightSliderComponent));
+    expect(slider).not.toBeNull();
+    // Contribution 25 of a weight of 50 is an achievement of 50.
+    expect((slider.componentInstance as RubricWeightSliderComponent).value()).toBe(50);
+
+    (slider.componentInstance as RubricWeightSliderComponent).valueChange.emit(83);
+    expect(component.editing()?.contribution).toBe('41.5');
+    expect(component.previewScore(view)).toBe(83);
+    expect(component.previewNumbers(view)?.score).toBe('83');
   });
 
   it('names grading-plan rows without a label through the criterion dictionary', () => {
