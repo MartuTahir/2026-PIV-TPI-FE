@@ -209,10 +209,12 @@ export function resolveNodeVariant(
   visitedIds: readonly string[],
 ): GraphVisualVariant {
   if (passedIds.includes(activity.id)) return 'success';
-  if (activity.available === false ||
+  if (
+    activity.available === false ||
     activity.challengePublished === false ||
     activity.challengeUnavailable
-  ) return 'muted';
+  )
+    return 'muted';
   if (visitedIds.includes(activity.id)) return 'accent';
   if (activity.type === 'boss') return 'danger';
   return 'default';
