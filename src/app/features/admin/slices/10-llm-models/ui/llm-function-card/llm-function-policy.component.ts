@@ -235,6 +235,9 @@ export class LlmFunctionPolicyComponent {
       ((this.fallbackEditable() && this.mode() === 'TEACHER_KEY_ONLY') ||
         (this.holdApplies() && this.mode() !== 'ORGANIZATION')),
   );
+  readonly fallbackReadOnly = computed(
+    () => this.scheduledMode() && this.effectiveChoice() !== 'now',
+  );
   readonly fallbackYes = computed(() => this.fallback() === 'yes');
   /** In teacher-key mode the fallback needs an organization model to fall back to. */
   readonly fallbackBlocked = computed(() => this.fallbackEditable() && !this.organizationServes());
@@ -390,6 +393,7 @@ export class LlmFunctionPolicyComponent {
     return {
       reason: this.reason().trim() ? '' : this.i18n.t('admin.llm.policy.reason.required'),
       cap:
+        !this.fallbackReadOnly() &&
         this.fallbackEditable() &&
         this.fallbackOn() &&
         amount &&
@@ -497,12 +501,25 @@ export class LlmFunctionPolicyComponent {
         effectiveAt = Number.isNaN(at.getTime()) ? undefined : at.toISOString();
       }
     }
+    const current = this.current();
     return {
       mode: this.mode(),
       ...(effectiveAt ? { effectiveAt } : {}),
-      fallbackToOrganization: this.fallbackBlocked() ? false : this.fallbackYes(),
-      fallbackCapUsd: capped ? Number(amount) : null,
-      fallbackCapPeriod: capped ? (this.capPeriod() as FallbackCapPeriod) : null,
+      fallbackToOrganization: this.fallbackReadOnly()
+        ? (current?.fallbackToOrganization ?? true)
+        : this.fallbackBlocked()
+          ? false
+          : this.fallbackYes(),
+      fallbackCapUsd: this.fallbackReadOnly()
+        ? (current?.fallbackCapUsd ?? null)
+        : capped
+          ? Number(amount)
+          : null,
+      fallbackCapPeriod: this.fallbackReadOnly()
+        ? (current?.fallbackCapPeriod ?? null)
+        : capped
+          ? (this.capPeriod() as FallbackCapPeriod)
+          : null,
       aiHoldHours: Number(this.holdHours()),
       ...(decision.acknowledgeDependents ? { acknowledgeDependents: true } : {}),
       reason: this.reason().trim(),

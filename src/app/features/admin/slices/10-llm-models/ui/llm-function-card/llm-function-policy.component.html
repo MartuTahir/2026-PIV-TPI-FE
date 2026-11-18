@@ -91,14 +91,17 @@
               <p class="policy-help">{{ 'admin.llm.policy.fallback.subtitle' | t }}</p>
             </div>
           </div>
+          @if (fallbackReadOnly()) {
+            <p class="policy-help">{{ 'admin.llm.policy.fallback.scheduledReadOnly' | t }}</p>
+          }
           <div class="switch-row">
             <generic-switch
               [label]="'admin.llm.policy.fallback.label' | t"
               [hint]="
                 fallbackBlocked() ? ('admin.llm.policy.fallback.noOrganizationModel' | t) : ''
               "
-              [disabled]="fallbackBlocked()"
-              [checked]="fallbackOn()"
+              [disabled]="fallbackBlocked() || fallbackReadOnly()"
+              [checked]="fallbackReadOnly() ? stored().fallback === 'yes' : fallbackOn()"
               (checkedChange)="onFallback($event)"
             />
             <generic-popover
@@ -117,7 +120,7 @@
               </div>
             </generic-popover>
           </div>
-          @if (fallbackOn()) {
+          @if (fallbackReadOnly() ? stored().fallback === 'yes' : fallbackOn()) {
             <div
               class="setting-row setting-row-stacked"
               role="group"
@@ -140,12 +143,16 @@
                   [ariaLabel]="'admin.llm.policy.cap.amount' | t"
                   [placeholder]="'admin.llm.policy.cap.none' | t"
                   [error]="submitted() ? errors().cap : ''"
-                  [(value)]="capAmount"
+                  [disabled]="fallbackReadOnly()"
+                  [value]="fallbackReadOnly() ? stored().cap : capAmount()"
+                  (valueChange)="capAmount.set($event)"
                 />
                 <generic-select
                   [ariaLabel]="'admin.llm.policy.cap.period' | t"
                   [options]="periodOptions()"
-                  [(value)]="capPeriod"
+                  [disabled]="fallbackReadOnly()"
+                  [value]="fallbackReadOnly() ? stored().capPeriod : capPeriod()"
+                  (valueChange)="capPeriod.set($event)"
                 />
               </div>
             </div>
@@ -291,12 +298,15 @@
     <section class="side-limits">
       <p class="policy-help">{{ 'admin.llm.policy.limits.' + mode() + '.description' | t }}</p>
       @if (fallbackEditable() && mode() === 'TEACHER_KEY_ONLY') {
+        @if (fallbackReadOnly()) {
+          <p class="policy-help">{{ 'admin.llm.policy.fallback.scheduledReadOnly' | t }}</p>
+        }
         <div class="side-row side-switch-row">
           <generic-switch
             [label]="'admin.llm.policy.fallback.useOrganization' | t"
             [hint]="fallbackBlocked() ? ('admin.llm.policy.fallback.noOrganizationModel' | t) : ''"
-            [disabled]="fallbackBlocked()"
-            [checked]="fallbackOn()"
+            [disabled]="fallbackBlocked() || fallbackReadOnly()"
+            [checked]="fallbackReadOnly() ? stored().fallback === 'yes' : fallbackOn()"
             (checkedChange)="onFallback($event)"
           />
           <generic-popover
@@ -315,7 +325,7 @@
             </div>
           </generic-popover>
         </div>
-        @if (fallbackOn()) {
+        @if (fallbackReadOnly() ? stored().fallback === 'yes' : fallbackOn()) {
           <div class="side-row" role="group" [attr.aria-labelledby]="'policy-cap-' + fn()">
             <span class="side-label" [id]="'policy-cap-' + fn()">
               {{ 'admin.llm.policy.cap.organizationTitle' | t }}
@@ -331,12 +341,16 @@
                 [ariaLabel]="'admin.llm.policy.cap.amount' | t"
                 [placeholder]="'admin.llm.policy.cap.none' | t"
                 [error]="submitted() ? errors().cap : ''"
-                [(value)]="capAmount"
+                [disabled]="fallbackReadOnly()"
+                [value]="fallbackReadOnly() ? stored().cap : capAmount()"
+                (valueChange)="capAmount.set($event)"
               />
               <generic-select
                 [ariaLabel]="'admin.llm.policy.cap.period' | t"
                 [options]="periodOptions()"
-                [(value)]="capPeriod"
+                [disabled]="fallbackReadOnly()"
+                [value]="fallbackReadOnly() ? stored().capPeriod : capPeriod()"
+                (valueChange)="capPeriod.set($event)"
               />
             </div>
           </div>

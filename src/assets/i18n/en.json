@@ -17473,6 +17473,7 @@
           "help": "Applies to the organization and teacher API keys. Without a backup, if the teacher API key fails the function stops.",
           "label": "Backup with the organization API key",
           "noOrganizationModel": "The organization has no saved model for this function. Assign one and save it to use the fallback.",
+          "scheduledReadOnly": "A scheduled change does not modify the fallback or its cap: the current settings remain in effect. To change them, apply the change ?Now?.",
           "subtitle": "What happens if the teacher API key fails.",
           "info": "If the teacher API key fails or runs out of balance, the function keeps working with the organization API key. The organization pays for that use, up to the spending limit if you set one.",
           "infoLabel": "How the backup works",
