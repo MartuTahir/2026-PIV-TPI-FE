@@ -1,5 +1,7 @@
+import { countHttpServices } from './component-add.models';
 import {
   COMPOSITION_PATH,
+  toHttpServicesLimit,
   toAddTechnologies,
   toCompositionRefs,
   toCompositionWarnings,
@@ -215,6 +217,53 @@ describe('component add wire', () => {
       { id: 'api', rootPath: 'api' },
       { id: 'web', rootPath: 'web' },
     ]);
+  });
+
+  it('marks the saved components that are HTTP services, by mode or by stack', () => {
+    const result = toExistingComponents(
+      {
+        status: 'PRESENT',
+        components: [
+          {
+            id: 'api',
+            technologyId: 'java',
+            function: 'BACKEND',
+            root: 'api',
+            mode: 'HTTP_SERVICE',
+          },
+          { id: 'cli', technologyId: 'java', function: 'BACKEND', root: 'cli', mode: 'CONSOLE' },
+          {
+            id: 'svc',
+            technologyId: 'csharp',
+            function: 'BACKEND',
+            root: 'svc',
+            stackId: 'csharp-aspnet-core',
+          },
+          { id: 'web', technologyId: 'angular', function: 'FRONTEND', root: 'web' },
+        ],
+      },
+      [{ id: 'extra', rootPath: 'extra', httpService: true }],
+    );
+    expect(result).toEqual([
+      { id: 'api', rootPath: 'api', httpService: true },
+      { id: 'cli', rootPath: 'cli' },
+      { id: 'svc', rootPath: 'svc', httpService: true },
+      { id: 'web', rootPath: 'web' },
+      { id: 'extra', rootPath: 'extra', httpService: true },
+    ]);
+    expect(countHttpServices(result)).toBe(3);
+  });
+
+  it('reads the published HTTP services limit, and nothing when it is absent or not a count', () => {
+    expect(toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: 2 })).toBe(2);
+    expect(toHttpServicesLimit({ maxComponents: 4, capabilities: [] })).toBeNull();
+    expect(
+      toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: null }),
+    ).toBeNull();
+    expect(
+      toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: 0 }),
+    ).toBeNull();
+    expect(toHttpServicesLimit(undefined)).toBeNull();
   });
 
   it('accepts a proposal that only adds files', () => {

@@ -19,6 +19,16 @@ export interface ExistingComponentRef {
   readonly rootPath: string;
   /** Readable name the composition already holds for it; absent when it has none. */
   readonly displayName?: string;
+  /**
+   * Whether the component runs as an HTTP service (a backend with a stack). Absent when it is not or
+   * when the backend did not say, so an older composition read counts none.
+   */
+  readonly httpService?: boolean;
+}
+
+/** HTTP services among the components: the count the composition limit is measured against. */
+export function countHttpServices(components: readonly ExistingComponentRef[]): number {
+  return components.filter(component => component.httpService === true).length;
 }
 
 /** What the author asked for. The owner of the draft decides what files and refs follow from it. */

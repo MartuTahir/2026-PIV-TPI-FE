@@ -38,6 +38,8 @@ export interface CompositionCapabilityWire {
 
 export interface CompositionCapabilitiesWire {
   readonly maxComponents: number;
+  /** Most HTTP services a composition may hold; absent on a backend that does not publish it. */
+  readonly maxHttpServices?: number | null;
   readonly capabilities: readonly CompositionCapabilityWire[];
   /** Stacks the platform offers for a backend; the backend omits the key when it has none. */
   readonly webStacks?: readonly WebStackWire[] | null;
@@ -73,6 +75,10 @@ export interface CompositionReadWire {
     readonly root: string;
     /** Readable name; an older backend does not return it. */
     readonly displayName?: string | null;
+    /** `HTTP_SERVICE` or `CONSOLE`; absent on an older backend. */
+    readonly mode?: string | null;
+    /** Web stack of the component; a component with a stack is an HTTP service. */
+    readonly stackId?: string | null;
   }[];
   /** What the professor should know before publishing; empty or absent when there is nothing. */
   readonly warnings?: readonly CompositionWarningWire[] | null;
@@ -213,6 +219,16 @@ export function toWebStacks(
 }
 
 /**
+ * The most HTTP services the composition may hold, as the capability model publishes it.
+ * @param wire the capability model, absent while it was not read
+ * @returns the limit, or null when it is not published (the backend then judges by itself)
+ */
+export function toHttpServicesLimit(wire: CompositionCapabilitiesWire | undefined): number | null {
+  const limit = wire?.maxHttpServices;
+  return typeof limit === 'number' && Number.isInteger(limit) && limit > 0 ? limit : null;
+}
+
+/**
  * Components the composition already holds, to keep a new id and root clear of them.
  * @param read the composition read of the challenge
  * @param added components added to the draft and not saved yet
@@ -226,6 +242,7 @@ export function toExistingComponents(
     id: component.id,
     rootPath: component.root,
     ...(component.displayName?.trim() ? { displayName: component.displayName.trim() } : {}),
+    ...(component.mode === 'HTTP_SERVICE' || component.stackId ? { httpService: true } : {}),
   }));
   return [...saved, ...added.filter(item => !saved.some(known => known.id === item.id))];
 }

@@ -1,5 +1,6 @@
 import {
   DISPLAY_NAME_MAX_LENGTH,
+  countHttpServices,
   displayNameError,
   normalizeDisplayName,
   isValidComponentName,
@@ -76,5 +77,17 @@ describe('component add models', () => {
         expect(displayNameError(value)).toBe('displayNameInvalid');
       }
     });
+  });
+
+  it('counts only the components flagged as HTTP services', () => {
+    expect(countHttpServices([])).toBe(0);
+    expect(
+      countHttpServices([
+        { id: 'a', rootPath: 'a', httpService: true },
+        { id: 'b', rootPath: 'b' },
+        { id: 'c', rootPath: 'c', httpService: false },
+        { id: 'd', rootPath: 'd', httpService: true },
+      ]),
+    ).toBe(2);
   });
 });
