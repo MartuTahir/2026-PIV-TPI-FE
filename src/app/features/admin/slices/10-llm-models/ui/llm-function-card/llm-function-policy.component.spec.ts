@@ -558,6 +558,38 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(body?.fallbackCapPeriod).toBe('WEEK');
   });
 
+  it('doesNotListAFallbackEditedUnderNowOnceTheChangeIsScheduled_becauseItIsNotSent', () => {
+    render('TUTOR', policy({ fallbackToOrganization: true, fallbackCapUsd: 0.01 }));
+    cmp.onMode('TEACHER_KEY_ONLY');
+    cmp.onEffective('now');
+    cmp.fallback.set('no');
+    cmp.capAmount.set('5');
+    expect(cmp.limitDirty()).toBe(true);
+
+    cmp.onEffective('default');
+
+    expect(cmp.limitDirty()).toBe(false);
+    expect(cmp.changes().map(line => line.label)).toEqual(['Credencial de API']);
+    expect(cmp.dirty()).toBe(true);
+  });
+
+  it('sendsTheFallbackOffForAScheduledChange_whenTheOrganizationHasNoModel', () => {
+    models.savePolicy.mockReturnValue(of(policy({ mode: 'TEACHER_KEY_ONLY' })));
+    render('TUTOR', null);
+    fixture.componentRef.setInput('organizationServes', false);
+    cmp.onMode('TEACHER_KEY_ONLY');
+    cmp.onEffective('default');
+    fixture.detectChanges();
+
+    const toggle = fixture.debugElement.query(By.css('generic-switch'))
+      .componentInstance as GenericSwitch;
+    expect(toggle.checked()).toBe(false);
+
+    cmp.reason.set('Motivo');
+    cmp.save();
+    expect(models.savePolicy.mock.calls[0]?.[1]?.fallbackToOrganization).toBe(false);
+  });
+
   it('shows the scheduled note and disables fallback controls only for scheduled changes', () => {
     const host = render('TUTOR', policy({ fallbackCapUsd: 0.01, fallbackCapPeriod: 'MONTH' }));
     cmp.onMode('TEACHER_KEY_ONLY');

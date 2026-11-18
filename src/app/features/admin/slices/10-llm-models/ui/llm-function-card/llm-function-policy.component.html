@@ -101,7 +101,7 @@
                 fallbackBlocked() ? ('admin.llm.policy.fallback.noOrganizationModel' | t) : ''
               "
               [disabled]="fallbackBlocked() || fallbackReadOnly()"
-              [checked]="fallbackReadOnly() ? stored().fallback === 'yes' : fallbackOn()"
+              [checked]="fallbackOn()"
               (checkedChange)="onFallback($event)"
             />
             <generic-popover
@@ -120,7 +120,7 @@
               </div>
             </generic-popover>
           </div>
-          @if (fallbackReadOnly() ? stored().fallback === 'yes' : fallbackOn()) {
+          @if (fallbackOn()) {
             <div
               class="setting-row setting-row-stacked"
               role="group"
@@ -306,7 +306,7 @@
             [label]="'admin.llm.policy.fallback.useOrganization' | t"
             [hint]="fallbackBlocked() ? ('admin.llm.policy.fallback.noOrganizationModel' | t) : ''"
             [disabled]="fallbackBlocked() || fallbackReadOnly()"
-            [checked]="fallbackReadOnly() ? stored().fallback === 'yes' : fallbackOn()"
+            [checked]="fallbackOn()"
             (checkedChange)="onFallback($event)"
           />
           <generic-popover
@@ -325,7 +325,7 @@
             </div>
           </generic-popover>
         </div>
-        @if (fallbackReadOnly() ? stored().fallback === 'yes' : fallbackOn()) {
+        @if (fallbackOn()) {
           <div class="side-row" role="group" [attr.aria-labelledby]="'policy-cap-' + fn()">
             <span class="side-label" [id]="'policy-cap-' + fn()">
               {{ 'admin.llm.policy.cap.organizationTitle' | t }}

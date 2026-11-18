@@ -238,7 +238,19 @@ export class LlmFunctionPolicyComponent {
   readonly fallbackReadOnly = computed(
     () => this.scheduledMode() && this.effectiveChoice() !== 'now',
   );
-  readonly fallbackYes = computed(() => this.fallback() === 'yes');
+  /** The fallback the form keeps: the stored one while it is read only, the edited one otherwise. */
+  readonly formFallback = computed(() =>
+    this.fallbackReadOnly() ? this.stored().fallback : this.fallback(),
+  );
+  /** The fallback cap the form keeps, with the same rule as `formFallback`. */
+  readonly formCap = computed(() =>
+    this.fallbackReadOnly() ? this.stored().cap : this.capAmount().trim(),
+  );
+  /** The fallback cap period the form keeps, with the same rule as `formFallback`. */
+  readonly formCapPeriod = computed(() =>
+    this.fallbackReadOnly() ? this.stored().capPeriod : this.capPeriod(),
+  );
+  readonly fallbackYes = computed(() => this.formFallback() === 'yes');
   /** In teacher-key mode the fallback needs an organization model to fall back to. */
   readonly fallbackBlocked = computed(() => this.fallbackEditable() && !this.organizationServes());
   /** The fallback as it is shown and sent: off whenever it is blocked. */
@@ -250,9 +262,7 @@ export class LlmFunctionPolicyComponent {
     const stored = this.stored();
     return (
       this.mode() !== stored.mode ||
-      this.fallback() !== stored.fallback ||
-      this.capAmount().trim() !== stored.cap ||
-      this.capPeriod() !== stored.capPeriod ||
+      this.limitDirty() ||
       this.holdHours().trim() !== stored.hold ||
       (!!this.courseId() && this.policy() === null) ||
       this.dialogMode()
@@ -263,9 +273,9 @@ export class LlmFunctionPolicyComponent {
   readonly limitDirty = computed(() => {
     const stored = this.stored();
     return (
-      this.fallback() !== stored.fallback ||
-      this.capAmount().trim() !== stored.cap ||
-      this.capPeriod() !== stored.capPeriod
+      this.formFallback() !== stored.fallback ||
+      this.formCap() !== stored.cap ||
+      this.formCapPeriod() !== stored.capPeriod
     );
   });
 
@@ -285,18 +295,18 @@ export class LlmFunctionPolicyComponent {
         after: this.modeName(this.mode()),
       });
     }
-    if (this.fallback() !== stored.fallback) {
+    if (this.formFallback() !== stored.fallback) {
       lines.push({
         label: t('changes.fallback'),
         before: yesNo(stored.fallback),
-        after: yesNo(this.fallback()),
+        after: yesNo(this.formFallback()),
       });
     }
-    if (this.capAmount().trim() !== stored.cap || this.capPeriod() !== stored.capPeriod) {
+    if (this.formCap() !== stored.cap || this.formCapPeriod() !== stored.capPeriod) {
       lines.push({
         label: t('changes.cap'),
         before: cap(stored.cap, stored.capPeriod),
-        after: cap(this.capAmount().trim(), this.capPeriod()),
+        after: cap(this.formCap(), this.formCapPeriod()),
       });
     }
     if (this.holdHours().trim() !== stored.hold) {
@@ -505,10 +515,11 @@ export class LlmFunctionPolicyComponent {
     return {
       mode: this.mode(),
       ...(effectiveAt ? { effectiveAt } : {}),
-      fallbackToOrganization: this.fallbackReadOnly()
-        ? (current?.fallbackToOrganization ?? true)
-        : this.fallbackBlocked()
-          ? false
+      // Without an organization model there is nothing to fall back to, even when it is read only.
+      fallbackToOrganization: this.fallbackBlocked()
+        ? false
+        : this.fallbackReadOnly()
+          ? (current?.fallbackToOrganization ?? true)
           : this.fallbackYes(),
       fallbackCapUsd: this.fallbackReadOnly()
         ? (current?.fallbackCapUsd ?? null)
