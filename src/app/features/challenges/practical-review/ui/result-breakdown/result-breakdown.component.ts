@@ -234,10 +234,15 @@ interface RowView {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ResultBreakdownComponent {
+  private static nextInstanceId = 0;
+
   private readonly i18n = inject(I18nPort);
   private readonly namers = rowNamers(this.i18n);
   private readonly regional = inject(RegionalFormatService);
   private readonly hostElement = inject(ElementRef) as ElementRef<HTMLElement>;
+
+  /** Stable DOM id for the table body referenced by the session-wide expand/collapse toggle. */
+  readonly tableBodyId = `result-breakdown-rows-${++ResultBreakdownComponent.nextInstanceId}`;
 
   readonly breakdown = input.required<ResultBreakdown>();
   readonly teacherPreview = input(false);
@@ -260,7 +265,17 @@ export class ResultBreakdownComponent {
     source: () => this.rectificationReset(),
     computation: () => new Map<string, EditingState>(),
   });
+  /** Row IDs expanded during the active editing session, independent of working copies. */
+  private readonly sessionOpenIds = linkedSignal<number, ReadonlySet<string>>({
+    source: () => this.rectificationReset(),
+    computation: () => new Set<string>(),
+  });
   readonly isEditingSession = computed(() => this.editingRows().size > 0);
+  readonly allRowsExpanded = computed(() => {
+    if (!this.isEditingSession()) return false;
+    const rows = this.sortedViews();
+    return rows.length > 0 && rows.every(item => this.sessionOpenIds().has(item.id));
+  });
 
   private lastStartEditingRequest = 0;
 
@@ -498,7 +513,12 @@ export class ResultBreakdownComponent {
       });
     }
     if (map.size === 0) return;
+    const initialOpen = new Set<string>(map.keys());
+    for (const row of this.visibleRows()) {
+      if (this.isOpen(row.id)) initialOpen.add(row.id);
+    }
     this.publishReasonOpen.set(false);
+    this.sessionOpenIds.set(initialOpen);
     this.editingRows.set(map);
     this.editingSessionStart.set(map);
   }
@@ -547,6 +567,45 @@ export class ResultBreakdownComponent {
   private closeEditingSession(): void {
     this.editingRows.set(new Map());
     this.editingSessionStart.set(new Map());
+    this.sessionOpenIds.set(new Set());
+    this.pendingInvalidFocus.set(null);
+  }
+
+  /** Expands or collapses every visible row during the active editing session without touching edits. */
+  toggleAllRows(): void {
+    if (!this.isEditingSession()) return;
+    if (this.allRowsExpanded()) {
+      this.sessionOpenIds.set(new Set());
+      return;
+    }
+    this.sessionOpenIds.set(new Set(this.sortedViews().map(item => item.id)));
+  }
+
+  private invalidFocusSeq = 0;
+  private readonly pendingInvalidFocus = signal<{
+    readonly kind: 'score' | 'contribution';
+    readonly id: string;
+    readonly seq: number;
+  } | null>(null);
+  private readonly focusInvalidAfterRender = afterRenderEffect(() => {
+    const target = this.pendingInvalidFocus();
+    if (!target) return;
+    const focused = untracked(() => this.focusInvalidControl(target.kind, target.id));
+    if (focused) {
+      untracked(() => this.pendingInvalidFocus.set(null));
+    }
+  });
+
+  private focusInvalidControl(kind: 'score' | 'contribution', id: string): boolean {
+    const attrSelector =
+      kind === 'score'
+        ? `[data-invalid-score-id="${id}"]`
+        : `[data-invalid-contribution-id="${id}"]`;
+    const host = this.hostElement.nativeElement.querySelector<HTMLElement>(attrSelector);
+    if (!host) return false;
+    const focusTarget = host.querySelector<HTMLElement>('input') ?? host;
+    focusTarget.focus?.();
+    return true;
   }
 
   /**
@@ -572,13 +631,15 @@ export class ResultBreakdownComponent {
     }
 
     if (firstInvalid) {
-      const attrSelector =
-        firstInvalid.kind === 'score'
-          ? `[data-invalid-score-id="${firstInvalid.id}"]`
-          : `[data-invalid-contribution-id="${firstInvalid.id}"]`;
-      const host = this.hostElement.nativeElement.querySelector<HTMLElement>(attrSelector);
-      const focusTarget = host?.querySelector<HTMLElement>('input') ?? host;
-      focusTarget?.focus?.();
+      if (!this.isOpen(firstInvalid.id)) {
+        this.sessionOpenIds.update(ids => new Set([...ids, firstInvalid.id]));
+        this.pendingInvalidFocus.set({
+          ...firstInvalid,
+          seq: ++this.invalidFocusSeq,
+        });
+        return;
+      }
+      this.focusInvalidControl(firstInvalid.kind, firstInvalid.id);
       return;
     }
 
@@ -855,16 +916,26 @@ export class ResultBreakdownComponent {
   }
 
   /**
+   * Numeric XP of the row scaled by the edited contribution; null when the row has no
+   * XP or no positive previous contribution to scale from.
+   */
+  private estimatedXpValue(row: BreakdownRow, contribution: number): number | null {
+    const original = this.originalRow(row);
+    const originalXp = this.experienceRow(original)?.xpAwarded;
+    const previousContribution = original.contribution;
+    if (originalXp === undefined || previousContribution === null || previousContribution <= 0) {
+      return null;
+    }
+    return (originalXp * contribution) / previousContribution;
+  }
+
+  /**
    * The XP of the row scaled by the edited contribution, written for the reader; null when the row has no
    * XP or no contribution to scale from. Only an estimate: Motor computes the real one.
    */
   private estimatedXp(row: BreakdownRow, contribution: number): string | null {
-    const original = this.originalRow(row);
-    const originalXp = this.experienceRow(original)?.xpAwarded;
-    const previousContribution = original.contribution;
-    return originalXp !== undefined && previousContribution !== null && previousContribution > 0
-      ? this.regional.number((originalXp * contribution) / previousContribution, '1.0-2')
-      : null;
+    const value = this.estimatedXpValue(row, contribution);
+    return value === null ? null : this.regional.number(value, '1.0-2');
   }
   readonly selectedRowId = input<string | null>(null);
   readonly activeRowId = input<string | null>(null);
@@ -1312,15 +1383,120 @@ export class ResultBreakdownComponent {
     return total === null ? null : this.regional.number(total, '1.0-1');
   });
 
-  readonly experienceTotalText = computed(() => {
-    if (!this.showXp()) return null;
-    let total = 0;
-    for (const view of this.views()) {
-      const entry = this.experienceRow(view.row);
-      if (!entry) return null;
-      total += entry.xpAwarded;
+  readonly isEstimatedTotal = computed(
+    () => this.variant() !== 'aiUse' && (this.hasSavedScoreEdits() || this.isEditingSession()),
+  );
+
+  private estimatedRowXpForTotal(
+    view: RowView,
+    original: BreakdownRow,
+    originalXp: number,
+    editingSession: boolean,
+    saved: ReadonlyMap<string, SavedRowEdit>,
+    correctnessCapped: boolean,
+  ): number | null {
+    const isDimensionOther =
+      this.breakdown().kind === 'dimensions' && original.id !== 'CORRECTNESS';
+
+    if (editingSession) {
+      const editing = this.editingRows().get(original.id);
+      if (editing && this.canEditScore(original)) {
+        const validated = this.validatedScore(view);
+        if (!validated.valid || this.contributionError(view) !== '') return null;
+        const weight = original.weight;
+        if (weight === null || weight <= 0) return originalXp;
+        const capped = isDimensionOther && correctnessCapped;
+        const contribution = capped ? 0 : roundTwo((validated.value * weight) / 100);
+        if (
+          validated.value === original.score &&
+          capped === Boolean(original.cappedByCorrectness)
+        ) {
+          return originalXp;
+        }
+        if (capped && original.contribution === 0 && originalXp === 0) return 0;
+        return this.estimatedXpValue(original, contribution);
+      }
     }
-    return this.t('xpTotal', { value: this.regional.number(total, '1.0-2') });
+
+    const savedEntry = saved.get(original.id);
+    if (savedEntry?.scoreChanged) {
+      const contribution = view.row.contribution;
+      if (contribution === null) return null;
+      if (
+        contribution === original.contribution &&
+        Boolean(view.row.cappedByCorrectness) === Boolean(original.cappedByCorrectness)
+      ) {
+        return originalXp;
+      }
+      if (view.row.cappedByCorrectness && original.contribution === 0 && originalXp === 0) {
+        return 0;
+      }
+      return this.estimatedXpValue(original, contribution);
+    }
+
+    if (
+      isDimensionOther &&
+      (saved.has('CORRECTNESS') || (editingSession && this.editingRows().has('CORRECTNESS')))
+    ) {
+      if (correctnessCapped) {
+        if (original.cappedByCorrectness || (original.contribution === 0 && originalXp === 0)) {
+          return originalXp;
+        }
+        return this.estimatedXpValue(original, 0);
+      }
+      if (original.cappedByCorrectness) return null;
+    }
+
+    return originalXp;
+  }
+
+  private readonly experienceTotalNumber = computed<number | null>(() => {
+    if (!this.showXp()) return null;
+    const editingSession = this.isEditingSession();
+    const isEstimated = this.isEstimatedTotal();
+    const correctnessCapped = isEstimated && this.effectiveCorrectnessState(editingSession).below;
+    const saved = this.savedPreviews();
+    let total = 0;
+
+    for (const view of this.views()) {
+      const original = this.originalRow(view.row);
+      const entry = this.experienceRow(original);
+      if (!entry) return null;
+
+      if (!isEstimated) {
+        total += entry.xpAwarded;
+        continue;
+      }
+
+      const rowXp = this.estimatedRowXpForTotal(
+        view,
+        original,
+        entry.xpAwarded,
+        editingSession,
+        saved,
+        correctnessCapped,
+      );
+      if (rowXp === null) return null;
+      total += rowXp;
+    }
+    return roundTwo(total);
+  });
+
+  readonly experienceTotalText = computed(() => {
+    const total = this.experienceTotalNumber();
+    if (total === null) return null;
+    const formatted = this.regional.number(total, '1.0-2');
+    return this.isEstimatedTotal()
+      ? this.t('editor.xpTotalEstimate', { value: formatted })
+      : this.t('xpTotal', { value: formatted });
+  });
+
+  readonly experienceTotalAriaText = computed(() => {
+    const total = this.experienceTotalNumber();
+    if (total === null || !this.isEstimatedTotal()) return '';
+    return this.t('editor.xpTotalEstimateAria', {
+      value: this.regional.number(total, '1.0-2'),
+    });
   });
 
   readonly totalLabelKey = computed(() => {
@@ -1376,7 +1552,9 @@ export class ResultBreakdownComponent {
   }
 
   isOpen(id: string): boolean {
-    if (this.editingRows().has(id)) return true;
+    if (this.isEditingSession()) {
+      return this.sessionOpenIds().has(id);
+    }
     return this.selectionControlled()
       ? this.selectedRowId() === id || this.hoveredBarRowId() === id
       : this.defaultOpenId() === id || this.hoveredBarRowId() === id;
@@ -1384,6 +1562,18 @@ export class ResultBreakdownComponent {
 
   /** Opens a row and closes the one that was open; a second click closes it. */
   toggle(id: string): void {
+    if (this.isEditingSession()) {
+      this.sessionOpenIds.update(ids => {
+        const next = new Set(ids);
+        if (next.has(id)) {
+          next.delete(id);
+        } else {
+          next.add(id);
+        }
+        return next;
+      });
+      return;
+    }
     const currentSelection = this.selectionControlled()
       ? this.selectedRowId()
       : this.defaultOpenId();

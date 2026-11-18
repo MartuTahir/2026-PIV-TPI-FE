@@ -2014,7 +2014,13 @@
         "publishTextConfirmBody": "The edited explanations for the selected criteria will be published.",
         "saveChanges": "Save changes",
         "sessionActionsLabel": "Editing session actions",
-        "cancelSessionBody": "The changes from this session will not be saved."
+        "cancelSessionBody": "The changes from this session will not be saved.",
+        "editingBannerTitle": "You are editing the grades.",
+        "editingBannerBody": "Changes update the student's grade and breakdown. Nothing is published until you choose Publish rectification, and the student does not see any changes before then.",
+        "expandAll": "Expand all",
+        "collapseAll": "Collapse all",
+        "xpTotalEstimate": "~{{ value }} XP",
+        "xpTotalEstimateAria": "Approximate estimated XP: {{ value }} XP. Final XP is computed by the Engine."
       },
       "sortBy": "Sort by {{ column }}",
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
@@ -2121,10 +2127,6 @@
         "original": "Original criteria total",
         "quality": "Technical quality",
         "criteria": "Correction result"
-      },
-      "rectified": {
-        "title": "The grade was corrected after this correction",
-        "body": "The current grade is shown in the header; when the breakdown includes previous values, you can see the change next to each row."
       },
       "xpBelowMinimum": "No XP for scoring below minimum",
       "originalScoreBefore": "Original score {{ original }}, rectified to {{ current }}",

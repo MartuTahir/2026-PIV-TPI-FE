@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { RubricWeightSliderComponent } from '../../../practical-challenges/ui/rubric-weight-slider/rubric-weight-slider.component';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { GenericConfirmModal, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericButton, GenericConfirmModal, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 import { RectificationPublicationRequest } from '../../data-access/code-review.models';
 import {
   BreakdownComponent,
@@ -1979,6 +1979,320 @@ describe('ResultBreakdownComponent', () => {
       expect(component.savedPreviews().get('c1')?.score).toBe(95);
       expect(component.savedPreviews().get('c1')?.scoreChanged).toBe(true);
       expect(component.rectificationReason()).toBe('Motivo compartido');
+    });
+
+    it('hides both the old rectified callout and the editing callout outside editing even when rectified=true, and shows the editing callout with link action during editing', () => {
+      fixture.componentRef.setInput('rectified', true);
+      fixture.detectChanges();
+
+      expect(host.querySelectorAll('generic-callout').length).toBe(0);
+      expect(host.textContent).not.toContain('La nota se corrigió después de esta corrección');
+      expect(host.textContent).not.toContain('Estás editando las notas.');
+
+      component.startEditingAll();
+      fixture.detectChanges();
+
+      const callout = host.querySelector('generic-callout');
+      expect(callout).not.toBeNull();
+      expect(callout?.textContent).toContain('Estás editando las notas.');
+      expect(callout?.textContent).toContain('Publicar rectificación');
+
+      const actionBtnDe = fixture.debugElement.query(By.css('generic-callout generic-button'));
+      expect(actionBtnDe).not.toBeNull();
+      const actionBtn = actionBtnDe.componentInstance as GenericButton;
+      const actionBtnEl = actionBtnDe.nativeElement as HTMLElement;
+      expect(actionBtn.variant()).toBe('link');
+      expect(actionBtnEl.textContent).toContain('Contraer todas');
+    });
+
+    it('toggles expand/collapse all via the callout link button with coherent ariaExpanded, real ariaControls, and preserved working-copy values', () => {
+      fixture.componentRef.setInput('editableFeedbackIds', ['c1', 'c2']);
+      fixture.detectChanges();
+
+      component.startEditingAll();
+      component.changeScoreText(component.views()[0], '91');
+      component.changePreview('c2', { feedback: 'Borrador c2' });
+      fixture.detectChanges();
+
+      const actionBtnDe = fixture.debugElement.query(By.css('generic-callout generic-button'));
+      const actionBtn = actionBtnDe.componentInstance as GenericButton;
+      const actionBtnEl = actionBtnDe.nativeElement as HTMLElement;
+      const nativeBtn = actionBtnEl.querySelector<HTMLButtonElement>('button')!;
+      expect(nativeBtn).not.toBeNull();
+
+      const controlsId = actionBtn.ariaControls();
+      expect(controlsId).toBeTruthy();
+      expect(host.querySelectorAll(`#${controlsId}`).length).toBe(1);
+
+      expect(actionBtn.ariaExpanded()).toBe(true);
+      expect(nativeBtn.getAttribute('aria-expanded')).toBe('true');
+      expect(nativeBtn.textContent).toContain('Contraer todas');
+      expect(host.querySelectorAll('.detail-row').length).toBe(2);
+
+      // Collapse all
+      nativeBtn.click();
+      fixture.detectChanges();
+
+      expect(actionBtn.ariaExpanded()).toBe(false);
+      expect(nativeBtn.getAttribute('aria-expanded')).toBe('false');
+      expect(nativeBtn.textContent).toContain('Desplegar todas');
+      expect(host.querySelectorAll('.detail-row').length).toBe(0);
+      expect(component.editingRow('c1')?.scoreText).toBe('91');
+      expect(component.editingRow('c2')?.feedback).toBe('Borrador c2');
+
+      // Expand all again
+      nativeBtn.click();
+      fixture.detectChanges();
+
+      expect(actionBtn.ariaExpanded()).toBe(true);
+      expect(nativeBtn.textContent).toContain('Contraer todas');
+      expect(host.querySelectorAll('.detail-row').length).toBe(2);
+      expect(component.editingRow('c1')?.scoreText).toBe('91');
+      expect(component.editingRow('c2')?.feedback).toBe('Borrador c2');
+    });
+
+    it('allows per-row toggle via native accessible row-toggle button during editing without losing edits and ignoring external selection/hover', () => {
+      fixture.componentRef.setInput('selectionControlled', true);
+      fixture.componentRef.setInput('selectedRowId', 'c1');
+      fixture.componentRef.setInput('editableFeedbackIds', ['c1']);
+      fixture.detectChanges();
+
+      component.startEditingAll();
+      component.changeScoreText(component.views()[0], '87');
+      component.changePreview('c1', { feedback: 'Feedback editado' });
+      fixture.detectChanges();
+
+      const c1Toggle = host.querySelector<HTMLButtonElement>('tr[data-row-id="c1"] .row-toggle')!;
+      const c2Toggle = host.querySelector<HTMLButtonElement>('tr[data-row-id="c2"] .row-toggle')!;
+      const actionBtnDe = fixture.debugElement.query(By.css('generic-callout generic-button'));
+      const actionBtn = actionBtnDe.componentInstance as GenericButton;
+
+      expect(c1Toggle.tagName).toBe('BUTTON');
+      expect(c1Toggle.type).toBe('button');
+      expect(c1Toggle.tabIndex).toBe(0);
+      expect(c1Toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(actionBtn.ariaExpanded()).toBe(true);
+
+      // Collapse c1 via its real button
+      c1Toggle.click();
+      fixture.detectChanges();
+
+      expect(c1Toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(component.isOpen('c1')).toBe(false);
+      expect(component.isOpen('c2')).toBe(true);
+      expect(actionBtn.ariaExpanded()).toBe(false);
+      expect((actionBtnDe.nativeElement as HTMLElement).textContent).toContain('Desplegar todas');
+      expect(component.editingRow('c1')?.scoreText).toBe('87');
+      expect(component.editingRow('c1')?.feedback).toBe('Feedback editado');
+
+      // External selection and hover must NOT reopen collapsed c1 or block Collapse all
+      fixture.componentRef.setInput('selectedRowId', 'c1');
+      fixture.componentRef.setInput('hoveredBarRowId', 'c1');
+      fixture.detectChanges();
+      expect(component.isOpen('c1')).toBe(false);
+
+      // Reopen c1 via click on its native button
+      c1Toggle.click();
+      fixture.detectChanges();
+      expect(c1Toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(component.isOpen('c1')).toBe(true);
+      expect(actionBtn.ariaExpanded()).toBe(true);
+
+      // Collapse both individually -> allRowsExpanded becomes false; then Collapse all still works when one is open
+      c2Toggle.click();
+      fixture.detectChanges();
+      expect(component.isOpen('c2')).toBe(false);
+      expect(actionBtn.ariaExpanded()).toBe(false);
+
+      // Save while c2 is collapsed -> edits from both rows are saved and normal disclosure restores
+      component.saveAllPreviews();
+      fixture.detectChanges();
+      expect(component.isEditingSession()).toBe(false);
+      expect(component.savedPreviews().get('c1')?.score).toBe(87);
+      expect(component.savedPreviews().get('c1')?.feedback).toBe('Feedback editado');
+      // Normal controlled selection applies again outside editing
+      expect(component.isOpen('c1')).toBe(true);
+    });
+
+    it('reopens a collapsed invalid row and focuses its first invalid field after render on global save', () => {
+      component.startEditingAll();
+      const [c1, c2] = component.views();
+      component.changeScoreText(c1, '91');
+      component.changeScoreText(c2, '105');
+      fixture.detectChanges();
+
+      // Collapse c2 while it holds an invalid score
+      const c2Toggle = host.querySelector<HTMLButtonElement>('tr[data-row-id="c2"] .row-toggle')!;
+      c2Toggle.click();
+      fixture.detectChanges();
+      expect(component.isOpen('c2')).toBe(false);
+      expect(host.querySelector('[data-invalid-score-id="c2"]')).toBeNull();
+
+      component.saveAllPreviews();
+      fixture.detectChanges();
+
+      expect(component.isEditingSession()).toBe(true);
+      expect(component.savedPreviews().size).toBe(0);
+      expect(component.isOpen('c2')).toBe(true);
+
+      const invalidInput = host.querySelector<HTMLInputElement>(
+        '[data-invalid-score-id="c2"] input',
+      )!;
+      expect(invalidInput).not.toBeNull();
+      expect(document.activeElement).toBe(invalidInput);
+    });
+
+    it('estimates total XP in span.total.xp-cell during score edits and saved previews, reverts on cancel, and shows unavailable when data is incomplete', () => {
+      fixture.componentRef.setInput('experienceRows', [
+        { rowId: 'criterion-c1', xpAwarded: 40 },
+        { rowId: 'criterion-c2', xpAwarded: 20 },
+      ]);
+      fixture.detectChanges();
+
+      // Real XP outside editing
+      const footerXpBefore = host.querySelector<HTMLElement>('tfoot span.total.xp-cell');
+      expect(footerXpBefore?.textContent?.trim()).toBe('60 XP');
+
+      // Start session without changes -> estimated style, same 60 XP value, approximate aria text
+      component.startEditingAll();
+      fixture.detectChanges();
+      let footerXp = host.querySelector<HTMLElement>('tfoot span.total.xp-cell');
+      expect(footerXp?.textContent).toContain('~60 XP');
+      expect(footerXp?.textContent).toContain('aproximada');
+
+      // Edit c1 from 80 (contrib 26.66) to 100 (contrib 33.33): 40 * (33.33 / 26.66) = 50.01 -> total 70.01 XP
+      component.changeScoreText(component.views()[0], '100');
+      fixture.detectChanges();
+      footerXp = host.querySelector<HTMLElement>('tfoot span.total.xp-cell');
+      expect(footerXp?.textContent).toContain('~70,01 XP');
+
+      // Invalid score input -> do NOT show incomplete partial subtotal; fall back to unavailable '?'
+      component.changeScoreText(component.views()[0], '105');
+      fixture.detectChanges();
+      expect(host.querySelector('tfoot span.total.xp-cell')).toBeNull();
+      expect(host.querySelector('tfoot .xp-missing')?.textContent?.trim()).toBe('?');
+
+      // Fix back to 100 and save -> saved preview keeps estimated total (~70,01 XP)
+      component.changeScoreText(component.views()[0], '100');
+      component.saveAllPreviews();
+      fixture.detectChanges();
+      footerXp = host.querySelector<HTMLElement>('tfoot span.total.xp-cell');
+      expect(footerXp?.textContent).toContain('~70,01 XP');
+      expect(footerXp?.textContent).toContain('aproximada');
+
+      // Reopen, edit c2 from 50 to 100 (20 * 2 = 40 -> 50.01 + 40 = 90.01), then cancel -> reverts to prior saved ~70,01 XP
+      component.startEditingAll();
+      component.changeScoreText(component.views()[1], '100');
+      fixture.detectChanges();
+      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~90,01 XP');
+
+      component.cancelEditingSession();
+      fixture.detectChanges();
+      const cancelModal = fixture.debugElement.queryAll(By.directive(GenericConfirmModal))[0]
+        .componentInstance as GenericConfirmModal;
+      cancelModal.confirmed.emit();
+      fixture.detectChanges();
+      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~70,01 XP');
+
+      // Feedback-only edit with no saved score edits must NOT show estimated XP
+      fixture.componentRef.setInput('rectificationReset', 1);
+      fixture.componentRef.setInput('editableFeedbackIds', ['c1']);
+      fixture.detectChanges();
+      component.startEditingAll();
+      component.changePreview('c1', { feedback: 'Solo texto' });
+      component.saveAllPreviews();
+      fixture.detectChanges();
+      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent?.trim()).toBe('60 XP');
+    });
+
+    it('estimates 0 XP for capped dimensions when Correctness drops below minimum and shows unavailable when an experience row is missing', () => {
+      const dimsBreakdown: ResultBreakdown = {
+        kind: 'dimensions',
+        total: 68,
+        passingThreshold: 60,
+        thresholdInclusive: true,
+        minimumsMet: true,
+        rows: [
+          row({
+            id: 'CORRECTNESS',
+            dimension: 'CORRECTNESS',
+            label: 'Correctitud',
+            score: 80,
+            weight: 60,
+            contribution: 48,
+            minimum: 60,
+            belowMinimum: false,
+          }),
+          row({
+            id: 'STYLE',
+            dimension: 'STYLE',
+            label: 'Estilo',
+            score: 50,
+            weight: 40,
+            contribution: 20,
+            minimum: null,
+            belowMinimum: false,
+          }),
+        ],
+      };
+      fixture.componentRef.setInput('breakdown', dimsBreakdown);
+      fixture.componentRef.setInput('experienceRows', [
+        { rowId: 'dimension-CORRECTNESS', xpAwarded: 40 },
+        { rowId: 'dimension-STYLE', xpAwarded: 20 },
+      ]);
+      fixture.detectChanges();
+
+      component.startEditingAll();
+      // Drop CORRECTNESS to 40 (below minimum 60): 40 * (24 / 48) = 20 XP; STYLE capped -> 0 XP -> total ~20 XP
+      component.changeScoreText(component.views()[0], '40');
+      fixture.detectChanges();
+      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~20 XP');
+
+      // Missing experience row for STYLE -> unavailable '?' instead of partial 20 XP
+      fixture.componentRef.setInput('experienceRows', [
+        { rowId: 'dimension-CORRECTNESS', xpAwarded: 40 },
+      ]);
+      fixture.detectChanges();
+      expect(host.querySelector('tfoot span.total.xp-cell')).toBeNull();
+      expect(host.querySelector('tfoot .xp-missing')?.textContent?.trim()).toBe('?');
+    });
+
+    it('reverts footer XP to exact real value without tilde or approximation and hides editing callout when canceling from a clean state', () => {
+      fixture.componentRef.setInput('experienceRows', [
+        { rowId: 'criterion-c1', xpAwarded: 40 },
+        { rowId: 'criterion-c2', xpAwarded: 20 },
+      ]);
+      fixture.detectChanges();
+
+      expect(component.savedPreviews().size).toBe(0);
+      expect(host.querySelector('generic-callout')).toBeNull();
+      expect(host.querySelector<HTMLElement>('tfoot span.total.xp-cell')?.textContent?.trim()).toBe(
+        '60 XP',
+      );
+
+      component.startEditingAll();
+      component.changeScoreText(component.views()[0], '100');
+      fixture.detectChanges();
+
+      expect(host.querySelector('generic-callout')).not.toBeNull();
+      const editingFooterXp = host.querySelector<HTMLElement>('tfoot span.total.xp-cell');
+      expect(editingFooterXp?.textContent).toContain('~70,01 XP');
+      expect(editingFooterXp?.textContent).toContain('aproximada');
+
+      component.cancelEditingSession();
+      fixture.detectChanges();
+      const cancelModal = fixture.debugElement.queryAll(By.directive(GenericConfirmModal))[0]
+        .componentInstance as GenericConfirmModal;
+      cancelModal.confirmed.emit();
+      fixture.detectChanges();
+
+      expect(component.isEditingSession()).toBe(false);
+      expect(component.savedPreviews().size).toBe(0);
+      expect(host.querySelector('generic-callout')).toBeNull();
+      const revertedFooterXp = host.querySelector<HTMLElement>('tfoot span.total.xp-cell');
+      expect(revertedFooterXp?.textContent?.trim()).toBe('60 XP');
+      expect(revertedFooterXp?.textContent).not.toContain('~');
+      expect(revertedFooterXp?.textContent).not.toContain('aproximada');
     });
   });
 });

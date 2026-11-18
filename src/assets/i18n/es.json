@@ -2014,7 +2014,13 @@
         "publishTextConfirmBody": "Se van a publicar las explicaciones editadas para los criterios seleccionados.",
         "saveChanges": "Guardar cambios",
         "sessionActionsLabel": "Acciones de la sesión de edición",
-        "cancelSessionBody": "Los cambios de esta sesión no se van a guardar."
+        "cancelSessionBody": "Los cambios de esta sesión no se van a guardar.",
+        "editingBannerTitle": "Estás editando las notas.",
+        "editingBannerBody": "Los cambios modifican la nota y el desglose del alumno. No se publica nada hasta que elijas Publicar rectificación y el alumno no ve ningún cambio antes.",
+        "expandAll": "Desplegar todas",
+        "collapseAll": "Contraer todas",
+        "xpTotalEstimate": "~{{ value }} XP",
+        "xpTotalEstimateAria": "XP estimada aproximada: {{ value }} XP. La XP definitiva la calcula el Motor."
       },
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
@@ -2121,10 +2127,6 @@
         "original": "Total original de criterios",
         "quality": "Calidad técnica",
         "criteria": "Resultado de la corrección"
-      },
-      "rectified": {
-        "title": "La nota se corrigió después de esta corrección",
-        "body": "La nota vigente es la del encabezado; cuando el desglose incluye valores previos, podés ver el cambio junto a cada fila."
       },
       "xpBelowMinimum": "Sin XP por quedar bajo el mínimo",
       "originalScoreBefore": "Logro original {{ original }}, rectificado a {{ current }}",

@@ -1,6 +1,24 @@
-@if (rectified()) {
-  <generic-callout tone="info" [title]="'practicalReview.resultBreakdown.rectified.title' | t">
-    {{ 'practicalReview.resultBreakdown.rectified.body' | t }}
+@if (isEditingSession()) {
+  <generic-callout
+    tone="info"
+    [title]="'practicalReview.resultBreakdown.editor.editingBannerTitle' | t"
+  >
+    {{ 'practicalReview.resultBreakdown.editor.editingBannerBody' | t }}
+    <generic-button
+      action
+      variant="link"
+      size="sm"
+      [ariaExpanded]="allRowsExpanded()"
+      [ariaControls]="tableBodyId"
+      (click)="toggleAllRows()"
+    >
+      {{
+        (allRowsExpanded()
+          ? 'practicalReview.resultBreakdown.editor.collapseAll'
+          : 'practicalReview.resultBreakdown.editor.expandAll'
+        ) | t
+      }}
+    </generic-button>
   </generic-callout>
 }
 
@@ -65,7 +83,7 @@
           }
         </tr>
       </thead>
-      <tbody>
+      <tbody [id]="tableBodyId">
         @for (item of sortedViews(); track item.id) {
           <tr
             #criterionRow
@@ -623,7 +641,14 @@
               } @else if (column.key === 'xp') {
                 <td class="foot foot-total">
                   @if (experienceTotalText(); as xpTotal) {
-                    <span class="total xp-cell num">{{ xpTotal }}</span>
+                    @if (isEstimatedTotal()) {
+                      <span class="total xp-cell num">
+                        <span aria-hidden="true">{{ xpTotal }}</span>
+                        <span class="visually-hidden">{{ experienceTotalAriaText() }}</span>
+                      </span>
+                    } @else {
+                      <span class="total xp-cell num">{{ xpTotal }}</span>
+                    }
                   } @else {
                     <span
                       class="xp-missing"
