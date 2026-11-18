@@ -26597,6 +26597,7 @@
     },
     "aiPolicy": {
       "reason": {
+        "courseAiDisabled": "AI is turned off for this course in Courses.",
         "off": "This function is disabled for this course.",
         "teacherKey": "A teacher’s key must be activated in this course.",
         "teacherKeyWithFallback": "A teacher’s key must be activated in this course. The organization’s fallback only covers failures of an active key."

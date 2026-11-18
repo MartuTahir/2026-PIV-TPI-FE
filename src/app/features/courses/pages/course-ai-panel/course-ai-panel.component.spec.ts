@@ -938,6 +938,50 @@ describe('CourseAiPanelComponent', () => {
       expect(toast.success).toHaveBeenCalledWith('Volvió a la IA de la organización', 'Tutor');
     });
 
+    it('prioritizes the course AI disabled reason over policy modes', () => {
+      const root = render([MY_KEY], [], undefined, [
+        {
+          ...base,
+          effectiveMode: 'OFF',
+          effectiveStatus: 'UNAVAILABLE',
+          unavailableReason: 'COURSE_AI_DISABLED',
+        },
+        {
+          ...base,
+          function: 'AGENT',
+          effectiveMode: 'TEACHER_KEY_ONLY',
+          effectiveStatus: 'UNAVAILABLE',
+          unavailableReason: 'COURSE_AI_DISABLED',
+        },
+      ]);
+
+      for (const name of ['TUTOR', 'AGENT']) {
+        expect(item(name, root).querySelector('[data-part="reason"]')?.textContent).toBe(
+          'La IA está apagada para este curso en Cursos.',
+        );
+      }
+    });
+
+    it('keeps policy reasons when the unavailable reason is null', () => {
+      const root = render([MY_KEY], [], undefined, [
+        { ...base, effectiveMode: 'OFF', effectiveStatus: 'UNAVAILABLE', unavailableReason: null },
+        {
+          ...base,
+          function: 'AGENT',
+          effectiveMode: 'TEACHER_KEY_ONLY',
+          effectiveStatus: 'UNAVAILABLE',
+          unavailableReason: null,
+        },
+      ]);
+
+      expect(item('TUTOR', root).querySelector('[data-part="reason"]')?.textContent).toBe(
+        'La función está desactivada para este curso.',
+      );
+      expect(item('AGENT', root).querySelector('[data-part="reason"]')?.textContent).toBe(
+        'Necesita la key de un docente activada en este curso.',
+      );
+    });
+
     it('explains when the function is off', () => {
       const root = render([MY_KEY], [], undefined, [
         { ...base, effectiveMode: 'OFF', effectiveStatus: 'UNAVAILABLE' },

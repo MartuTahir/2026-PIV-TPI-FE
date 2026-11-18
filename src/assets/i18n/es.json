@@ -26597,6 +26597,7 @@
     },
     "aiPolicy": {
       "reason": {
+        "courseAiDisabled": "La IA está apagada para este curso en Cursos.",
         "off": "La función está desactivada para este curso.",
         "teacherKey": "Necesita la key de un docente activada en este curso.",
         "teacherKeyWithFallback": "Necesita la key de un docente activada en este curso. El respaldo de la organización solo cubre cuando una key activa falla."

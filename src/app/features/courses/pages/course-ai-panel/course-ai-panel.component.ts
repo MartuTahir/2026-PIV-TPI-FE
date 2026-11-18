@@ -661,6 +661,9 @@ export class CourseAiPanelComponent {
    * a suspended key and an exhausted fallback already have their own line. */
   private unavailableReason(item: CourseAiFunction): string {
     if (item.effectiveStatus !== 'UNAVAILABLE') return '';
+    if (item.unavailableReason === 'COURSE_AI_DISABLED') {
+      return this.i18n.t('courses.aiPolicy.reason.courseAiDisabled');
+    }
     if (item.effectiveMode === 'OFF') return this.i18n.t('courses.aiPolicy.reason.off');
     if (item.effectiveMode === 'TEACHER_KEY_ONLY' && !item.activation?.enabled) {
       return this.i18n.t(
