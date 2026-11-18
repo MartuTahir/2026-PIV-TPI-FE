@@ -74,6 +74,7 @@ import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google
 import {
   ConnectionKeyRow,
   ConnectionsAiKeysCardComponent,
+  aiKeysState,
   keyBadge,
 } from '../../ui/connections-ai-keys-card/connections-ai-keys-card.component';
 import { LinkedProvidersPanelComponent } from '../linked-providers-panel/linked-providers-panel.component';
@@ -405,6 +406,7 @@ export class ProfilePageComponent {
       return {
         url: '/profile/assistant-key',
         keys,
+        state: aiKeysState(this.assistantKey.status()),
         description: this.i18n.t('profile.assistantKey.stored.empty'),
         action: this.i18n.t(
           keys.length ? 'profile.connections.aiKeys.manage' : 'profile.connections.aiKeys.add',
@@ -415,6 +417,7 @@ export class ProfilePageComponent {
       return {
         url: '/profile/ai-keys',
         keys: [] as ConnectionKeyRow[],
+        state: 'ready' as const,
         description: this.i18n.t('profile.connections.aiKeys.personal'),
         action: this.i18n.t('profile.connections.aiKeys.manage'),
       };

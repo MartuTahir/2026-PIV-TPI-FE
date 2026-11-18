@@ -274,7 +274,9 @@
                 [keys]="ai.keys"
                 [description]="ai.description"
                 [actionLabel]="ai.action"
+                [state]="ai.state"
                 (manage)="navigate(ai.url)"
+                (retry)="assistantKey.load()"
               />
             }
             <generic-card>

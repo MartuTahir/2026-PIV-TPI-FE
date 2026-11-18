@@ -1,5 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { GenericBadge, GenericButton, GenericCard } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -29,6 +35,12 @@ export function keyBadge(key: AssistantKeyItem): ConnectionKeyRow['badge'] {
   return byStatus[key.status];
 }
 
+/** View of the card for the facade's load status: only a finished load may say "no keys". */
+export function aiKeysState(status: string): 'ready' | 'loading' | 'error' {
+  if (status === 'ready') return 'ready';
+  return status === 'error' ? 'error' : 'loading';
+}
+
 /**
  * "Claves de IA" card of the profile's connections tab. Presentational: it lists the keys it is
  * given (or says there are none) and asks the page to open the screen where they are managed.
@@ -36,7 +48,7 @@ export function keyBadge(key: AssistantKeyItem): ConnectionKeyRow['badge'] {
 @Component({
   selector: 'app-connections-ai-keys-card',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericCard, TPipe],
+  imports: [GenericBadge, GenericButton, GenericCallout, GenericCard, GenericSpinner, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './connections-ai-keys-card.component.html',
   styleUrl: './connections-ai-keys-card.component.css',
@@ -52,7 +64,11 @@ export class ConnectionsAiKeysCardComponent {
   /** Label of the button that opens the management screen. */
   readonly actionLabel = input('');
 
+  /** Loading or failed keys must never read as "no keys yet", so each has its own view. */
+  readonly state = input<'ready' | 'loading' | 'error'>('ready');
+
   readonly manage = output<void>();
+  readonly retry = output<void>();
 
   protected readonly rows = computed(() =>
     this.keys().map(key => ({

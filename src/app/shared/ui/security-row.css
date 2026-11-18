@@ -61,21 +61,22 @@
   grid-column: 2 / -1;
 }
 
+/* A state that needs the width of the content column and the action column together. */
+.srow-full-body {
+  grid-column: 2 / -1;
+}
+
 @media (width <= 640px) {
   .srow {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .srow-full {
+  .srow-full,
+  .srow-full-body {
     grid-column: 1;
   }
 
   .srow-actions {
     justify-content: flex-start;
   }
-}
-
-/* A state that needs the width of the content column and the action column together. */
-.srow-full-body {
-  grid-column: 2 / -1;
 }

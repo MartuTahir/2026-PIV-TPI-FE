@@ -5,6 +5,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AssistantKeyItem } from '../../data-access/assistant-key.models';
 import {
   ConnectionKeyRow,
+  aiKeysState,
   ConnectionsAiKeysCardComponent,
   keyBadge,
 } from './connections-ai-keys-card.component';
@@ -30,6 +31,7 @@ describe('ConnectionsAiKeysCardComponent', () => {
     keys?: readonly ConnectionKeyRow[];
     description?: string;
     actionLabel?: string;
+    state?: 'ready' | 'loading' | 'error';
   }): void {
     TestBed.configureTestingModule({
       imports: [ConnectionsAiKeysCardComponent],
@@ -84,6 +86,43 @@ describe('ConnectionsAiKeysCardComponent', () => {
     );
     button?.click();
     expect(opened).toBe(1);
+  });
+
+  it('does not say there are no keys while they load, and offers no action yet', () => {
+    create({
+      keys: [],
+      description: 'Todavía no guardaste ninguna key.',
+      actionLabel: 'Agregar clave',
+      state: 'loading',
+    });
+    expect(host.textContent).not.toContain('Todavía no guardaste ninguna key.');
+    expect(host.textContent).not.toContain('Agregar clave');
+    expect(host.querySelector('generic-spinner')).not.toBeNull();
+  });
+
+  it('shows the failure with a retry instead of an empty list when the keys fail to load', () => {
+    create({
+      keys: [],
+      description: 'Todavía no guardaste ninguna key.',
+      actionLabel: 'Agregar clave',
+      state: 'error',
+    });
+    let retried = 0;
+    fixture.componentInstance.retry.subscribe(() => retried++);
+    expect(host.textContent).not.toContain('Todavía no guardaste ninguna key.');
+    expect(host.textContent).not.toContain('Agregar clave');
+    expect(host.querySelector('[role="alert"], generic-callout')).not.toBeNull();
+    const button = Array.from(host.querySelectorAll('button')).find(item =>
+      item.textContent?.includes('Reintentar'),
+    );
+    button?.click();
+    expect(retried).toBe(1);
+  });
+
+  it('only a finished load counts as ready', () => {
+    expect(aiKeysState('ready')).toBe('ready');
+    expect(aiKeysState('loading')).toBe('loading');
+    expect(aiKeysState('error')).toBe('error');
   });
 
   it('marks a working key that was never used as unused and a failing one as such', () => {
