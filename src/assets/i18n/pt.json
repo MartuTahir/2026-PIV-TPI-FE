@@ -6675,7 +6675,9 @@
     },
     "details": {
       "title": "Dados do perfil",
-      "subtitle": "Informações opcionais sobre você que pode completar e alterar.",
+      "subtitle": "Informações opcionais que você pode completar e alterar. São editadas em um painel lateral.",
+      "drawerTitle": "Editar dados",
+      "drawerSubtitle": "Tudo é opcional. O que você preencher aparece no seu perfil.",
       "edit": "Editar dados",
       "country": "País",
       "countryPlaceholder": "Escolha um país",

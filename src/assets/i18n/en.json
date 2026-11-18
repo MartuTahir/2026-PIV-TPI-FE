@@ -6675,7 +6675,9 @@
     },
     "details": {
       "title": "Profile details",
-      "subtitle": "Optional information about you that you can fill in and change.",
+      "subtitle": "Optional information you can fill in and change. It is edited in a side panel.",
+      "drawerTitle": "Edit details",
+      "drawerSubtitle": "Everything is optional. What you fill in shows on your profile.",
       "edit": "Edit details",
       "country": "Country",
       "countryPlaceholder": "Choose a country",

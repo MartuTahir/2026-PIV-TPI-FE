@@ -132,11 +132,21 @@ describe('ProfilePageComponent (extended profile)', () => {
   }
 
   function buttonByText(root: HTMLElement, text: string): HTMLElement {
-    const found = Array.from(root.querySelectorAll('generic-button')).find(button =>
-      button.textContent?.includes(text),
+    const found = Array.from(root.querySelectorAll('generic-button, button')).find(
+      button => button.textContent?.trim() === text,
     );
     if (!found) throw new Error(`No button with text "${text}"`);
     return found as HTMLElement;
+  }
+
+  function drawerDialog(root: HTMLElement): HTMLElement | null {
+    return root.querySelector<HTMLElement>(
+      'app-profile-details-card generic-drawer [role="dialog"]',
+    );
+  }
+
+  function readView(root: HTMLElement): HTMLElement | null {
+    return root.querySelector<HTMLElement>('app-profile-details-card app-profile-details-view');
   }
 
   it('shows the stored profile data and the access times', () => {
@@ -243,7 +253,9 @@ describe('ProfilePageComponent (extended profile)', () => {
     }
 
     function submit(root: HTMLElement): void {
-      root.querySelector('form')?.dispatchEvent(new Event('submit'));
+      const form = drawerDialog(root)?.querySelector('form#profile-details-form');
+      if (!form) throw new Error('No profile details form inside the open drawer');
+      form.dispatchEvent(new Event('submit'));
       fixture.detectChanges();
     }
 
@@ -257,16 +269,41 @@ describe('ProfilePageComponent (extended profile)', () => {
       ).form.controls.city;
     }
 
-    it('opens the form from the read view', () => {
+    it('opens the form inside the drawer while keeping the read view visible', () => {
       const root = setUp();
+
+      expect(drawerDialog(root)).toBeNull();
+      expect(root.querySelector('form#profile-details-form')).toBeNull();
 
       openEditor(root);
 
-      expect(root.querySelector('form')).toBeTruthy();
-      expect(root.textContent).toContain('Guardar cambios');
+      const dialog = drawerDialog(root);
+      expect(dialog).toBeTruthy();
+      expect(dialog?.querySelector('form#profile-details-form')).toBeTruthy();
+      expect(readView(root)).toBeTruthy();
+      expect(dialog?.textContent).toContain('Guardar cambios');
+      expect(dialog?.textContent).toContain('Cancelar');
     });
 
-    it('saves, shows the answer of the backend and goes back to the read view', () => {
+    it('keeps the stored data in the read view behind the drawer while editing', () => {
+      const root = setUp();
+
+      openEditor(root);
+      cityControl().setValue('Rosario');
+      fixture.detectChanges();
+
+      const dialog = drawerDialog(root);
+      const view = readView(root);
+      expect(dialog).toBeTruthy();
+      expect(view).toBeTruthy();
+      expect(dialog?.contains(view)).toBe(false);
+      expect(view?.textContent).toContain('Argentina');
+      expect(view?.textContent).toContain('Córdoba');
+      expect(view?.textContent).toContain('GMT-03:00 · Argentina');
+      expect(view?.textContent).not.toContain('Rosario');
+    });
+
+    it('saves, shows the answer of the backend in the read view and closes the drawer', () => {
       const root = setUp();
       openEditor(root);
       cityControl().setValue('Rosario');
@@ -274,22 +311,25 @@ describe('ProfilePageComponent (extended profile)', () => {
       submit(root);
 
       expect(service.updateCalls).toEqual([{ city: 'Rosario' }]);
-      expect(root.querySelector('form')).toBeFalsy();
-      expect(root.textContent).toContain('Rosario');
-      expect(root.textContent).not.toContain('Córdoba');
+      expect(drawerDialog(root)).toBeNull();
+      expect(root.querySelector('form#profile-details-form')).toBeNull();
+      expect(readView(root)?.textContent).toContain('Rosario');
+      expect(readView(root)?.textContent).not.toContain('Córdoba');
     });
 
-    it('does not call the backend when nothing changed', () => {
+    it('does not call the backend and closes the drawer when nothing changed', () => {
       const root = setUp();
       openEditor(root);
 
       submit(root);
 
       expect(service.updateCalls).toEqual([]);
-      expect(root.querySelector('form')).toBeFalsy();
+      expect(drawerDialog(root)).toBeNull();
+      expect(root.querySelector('form#profile-details-form')).toBeNull();
+      expect(readView(root)).toBeTruthy();
     });
 
-    it('keeps the form open and explains a validation rejection', () => {
+    it('keeps the drawer and form open and explains a validation rejection', () => {
       const root = setUp(stub => {
         stub.update$ = throwError(
           () =>
@@ -311,11 +351,14 @@ describe('ProfilePageComponent (extended profile)', () => {
 
       submit(root);
 
-      expect(root.querySelector('form')).toBeTruthy();
-      expect(root.textContent).toContain('Revisá los datos: algún campo no es válido.');
+      const dialog = drawerDialog(root);
+      expect(dialog).toBeTruthy();
+      expect(dialog?.querySelector('form#profile-details-form')).toBeTruthy();
+      expect(dialog?.textContent).toContain('Revisá los datos: algún campo no es válido.');
+      expect(readView(root)).toBeTruthy();
     });
 
-    it('keeps the form open and shows a generic message on any other failure', () => {
+    it('keeps the drawer and form open and shows a generic message on any other failure', () => {
       const root = setUp(stub => {
         stub.update$ = throwError(() => new Error('network down'));
       });
@@ -324,10 +367,13 @@ describe('ProfilePageComponent (extended profile)', () => {
 
       submit(root);
 
-      expect(root.querySelector('form')).toBeTruthy();
-      expect(root.textContent).toContain(
+      const dialog = drawerDialog(root);
+      expect(dialog).toBeTruthy();
+      expect(dialog?.querySelector('form#profile-details-form')).toBeTruthy();
+      expect(dialog?.textContent).toContain(
         'Puede ser un problema de conexión o del servicio. Revisá los campos y probá de nuevo en unos minutos.',
       );
+      expect(readView(root)).toBeTruthy();
     });
 
     it('locks every field, selects included, while the save is in flight', () => {
@@ -342,22 +388,29 @@ describe('ProfilePageComponent (extended profile)', () => {
 
       // Country and time zone (the kit's selects, which lock through their own trigger), city,
       // workplace, four links, and the switch.
-      const fields = Array.from(root.querySelectorAll('form input, form generic-select button'));
+      const dialog = drawerDialog(root);
+      const fields = Array.from(
+        dialog?.querySelectorAll(
+          'form#profile-details-form input, form#profile-details-form generic-select button',
+        ) ?? [],
+      );
       expect(fields.length).toBe(9);
       for (const field of fields) {
         expect(field.matches(':disabled')).toBe(true);
       }
-      expect(root.querySelector('form')).toBeTruthy();
+      expect(dialog?.querySelector('form#profile-details-form')).toBeTruthy();
+      expect(readView(root)).toBeTruthy();
 
       pending.next({ ...DETAILS, city: 'Rosario' });
       pending.complete();
       fixture.detectChanges();
 
-      expect(root.querySelector('form')).toBeFalsy();
-      expect(root.textContent).toContain('Rosario');
+      expect(drawerDialog(root)).toBeNull();
+      expect(root.querySelector('form#profile-details-form')).toBeNull();
+      expect(readView(root)?.textContent).toContain('Rosario');
     });
 
-    it('cancels without saving and shows the stored data again', () => {
+    it('cancels without saving, closes the drawer and keeps the stored data', () => {
       const root = setUp();
       openEditor(root);
       cityControl().setValue('Rosario');
@@ -366,8 +419,10 @@ describe('ProfilePageComponent (extended profile)', () => {
       fixture.detectChanges();
 
       expect(service.updateCalls).toEqual([]);
-      expect(root.querySelector('form')).toBeFalsy();
-      expect(root.textContent).toContain('Córdoba');
+      expect(drawerDialog(root)).toBeNull();
+      expect(root.querySelector('form#profile-details-form')).toBeNull();
+      expect(readView(root)?.textContent).toContain('Córdoba');
+      expect(readView(root)?.textContent).not.toContain('Rosario');
     });
   });
 });

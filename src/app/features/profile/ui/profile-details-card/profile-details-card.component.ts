@@ -17,13 +17,16 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericCombobox,
+  GenericDrawer,
   GenericSelect,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   CITY_MAX_LENGTH,
@@ -50,8 +53,8 @@ import { ProfileDetailsViewComponent } from '../profile-details-view/profile-det
 type KitSelectField = 'country' | 'city' | 'timeZone';
 
 /**
- * Presentational card for the caller's extended profile: a read view and an
- * edit form. The page owns the request and the `editing` flag; this component
+ * Presentational card for the caller's extended profile: a read view with an
+ * edit drawer. The page owns the request and the `editing` flag; this component
  * only builds the partial update and emits it.
  */
 @Component({
@@ -60,11 +63,14 @@ type KitSelectField = 'country' | 'city' | 'timeZone';
   imports: [
     ReactiveFormsModule,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericCombobox,
+    GenericDrawer,
     GenericSelect,
     GenericSwitch,
+    OverlayFocusDirective,
     TPipe,
     ProfileDetailsViewComponent,
   ],
@@ -259,6 +265,13 @@ export class ProfileDetailsCardComponent {
       return;
     }
     this.saved.emit(body);
+  }
+
+  /** Emits cancellation when the drawer closes itself, unless a save is in flight. */
+  protected onDrawerOpenChange(open: boolean): void {
+    if (!open && !this.saving()) {
+      this.cancelled.emit();
+    }
   }
 
   /** Mirrors the backend rules so the user finds out before the round trip. */
