@@ -29609,6 +29609,9 @@
         "node": "Node"
       },
       "noMatches": "No element matches the search or the filters.",
+      "emptySearch": "No section or node is called “{{ query }}”",
+      "emptyHint": "Try another name or clear the filters.",
+      "clearSearch": "Clear search",
       "clearFilters": "Clear filters",
       "summaryHeading": "The student has to complete",
       "summaryNone": "No prerequisites · 0 selected",

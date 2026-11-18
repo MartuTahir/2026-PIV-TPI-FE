@@ -29609,6 +29609,9 @@
         "node": "Nodo"
       },
       "noMatches": "Ningún elemento coincide con la búsqueda o los filtros.",
+      "emptySearch": "No hay secciones ni nodos que se llamen «{{ query }}»",
+      "emptyHint": "Probá con otro nombre o quitá los filtros.",
+      "clearSearch": "Limpiar búsqueda",
       "clearFilters": "Limpiar filtros",
       "summaryHeading": "El alumno tiene que completar",
       "summaryNone": "Sin prerrequisitos · 0 seleccionados",

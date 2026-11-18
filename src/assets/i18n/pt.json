@@ -29598,6 +29598,9 @@
         "node": "Nó"
       },
       "noMatches": "Nenhum elemento corresponde à busca ou aos filtros.",
+      "emptySearch": "Nenhuma seção ou nó se chama «{{ query }}»",
+      "emptyHint": "Tente outro nome ou limpe os filtros.",
+      "clearSearch": "Limpar busca",
       "clearFilters": "Limpar filtros",
       "summaryHeading": "O aluno precisa completar",
       "summaryNone": "Sem pré-requisitos · 0 selecionados",

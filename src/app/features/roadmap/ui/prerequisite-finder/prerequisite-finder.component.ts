@@ -10,6 +10,8 @@ import {
 
 import {
   GenericButton,
+  GenericEmptyState,
+  GenericIcon,
   GenericSearchField,
   GenericSelect,
   type GenericSelectOption,
@@ -33,9 +35,17 @@ import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite
  */
 @Component({
   selector: 'app-prerequisite-finder',
-  imports: [GenericButton, GenericSearchField, GenericSelect, PrerequisitePickerComponent, TPipe],
+  imports: [
+    GenericButton,
+    GenericEmptyState,
+    GenericIcon,
+    GenericSearchField,
+    GenericSelect,
+    PrerequisitePickerComponent,
+    TPipe,
+  ],
   template: `
-    <div class="finder">
+    <div class="finder" [class.cards]="cards()">
       <generic-search-field
         [label]="'entityEditor.prerequisites.search' | t"
         [placeholder]="'entityEditor.prerequisites.searchPlaceholder' | t"
@@ -47,12 +57,14 @@ import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite
       <div class="filters">
         <generic-select
           [label]="'entityEditor.prerequisites.unitFilter' | t"
+          [labelHidden]="cards()"
           [options]="unitOptions()"
           [value]="unit()"
           (valueChange)="unit.set($event || 'all')"
         />
         <generic-select
           [label]="'entityEditor.prerequisites.kindFilter' | t"
+          [labelHidden]="cards()"
           [options]="kindOptions()"
           [value]="kind()"
           (valueChange)="setKind($event)"
@@ -60,15 +72,34 @@ import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite
       </div>
 
       @if (visibleCount() === 0) {
-        <p class="empty">{{ 'entityEditor.prerequisites.noMatches' | t }}</p>
-        <generic-button variant="ghost" size="sm" (click)="clearFilters()">
-          {{ 'entityEditor.prerequisites.clearFilters' | t }}
-        </generic-button>
+        @if (cards()) {
+          <!-- Figma 2.7c: what was searched, and the way back to the whole list. -->
+          <generic-empty-state
+            class="empty-box"
+            [title]="
+              search().trim()
+                ? ('entityEditor.prerequisites.emptySearch' | t: { query: search().trim() })
+                : ('entityEditor.prerequisites.noMatches' | t)
+            "
+            [description]="'entityEditor.prerequisites.emptyHint' | t"
+          >
+            <generic-icon icon name="search" [size]="24" />
+            <generic-button action variant="secondary" size="sm" (click)="clearFilters()">
+              {{ 'entityEditor.prerequisites.clearSearch' | t }}
+            </generic-button>
+          </generic-empty-state>
+        } @else {
+          <p class="empty">{{ 'entityEditor.prerequisites.noMatches' | t }}</p>
+          <generic-button variant="ghost" size="sm" (click)="clearFilters()">
+            {{ 'entityEditor.prerequisites.clearFilters' | t }}
+          </generic-button>
+        }
       } @else {
         <!-- Sections and subsections are picked as elements of their own, besides the nodes. -->
         <div class="tree">
           <app-prerequisite-picker
             [label]="'entityEditor.rulesPicker.unitsLabel' | t"
+            [layout]="layout()"
             [sections]="filtered()"
             [selected]="selected()"
             [selecting]="true"
@@ -91,6 +122,9 @@ export class PrerequisiteFinderComponent {
   readonly selected = input<readonly string[]>([]);
   /** A click on an element of the tree: the host adds or drops it. */
   readonly toggled = output<string>();
+  /** `cards`: the new challenge wizard (Figma 2.7b–d); search and filters in one row. */
+  readonly layout = input<'tree' | 'cards'>('tree');
+  protected readonly cards = computed(() => this.layout() === 'cards');
 
   protected readonly search = signal('');
   protected readonly unit = signal('all');
