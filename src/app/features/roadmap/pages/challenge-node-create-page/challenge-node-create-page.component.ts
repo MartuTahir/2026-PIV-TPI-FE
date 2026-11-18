@@ -69,7 +69,10 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { SearchableSelectComponent } from '../../../../shared/ui/searchable-select/searchable-select.component';
-import { createChallengeDraftForm } from '../../../challenges/data-access/challenge-draft-form';
+import {
+  CREATE_SETTINGS,
+  createChallengeDraftForm,
+} from '../../../challenges/data-access/challenge-draft-form';
 import {
   challengeGitAuthoringErrorKey,
   challengeMutationErrorKey,
@@ -226,6 +229,7 @@ import {
   ChallengeBasicsCardComponent,
   type ChallengeBasicsType,
 } from '../../ui/challenge-basics-card/challenge-basics-card.component';
+import { ChallengeRulesStepComponent } from '../../ui/challenge-rules-step/challenge-rules-step.component';
 import { ChallengeIconDrawerComponent } from '../../ui/challenge-icon-drawer/challenge-icon-drawer.component';
 import { ExistingChallengeDrawerComponent } from '../../ui/existing-challenge-drawer/existing-challenge-drawer.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
@@ -445,6 +449,7 @@ const NOTHING_SAVED: Progress = {
     ChallengeDefinitionCardComponent,
     ChallengeIconDrawerComponent,
     ChallengeRulesCardComponent,
+    ChallengeRulesStepComponent,
     ComposeQuizPageComponent,
     ExistingChallengeDrawerComponent,
     GenericButton,
@@ -1184,6 +1189,47 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       FALLBACK_XP_BY_DIFFICULTY[toNodeDifficulty(this.form.difficulty())],
   );
 
+  /** XP of each difficulty in this course, for the difficulty buttons of the «Reglas» step. */
+  readonly xpByDifficulty = computed<Readonly<Record<ChallengeDifficulty, number | null>>>(() => {
+    const xpOf = (difficulty: ChallengeDifficulty): number | null =>
+      baseXpFor(this.courseXp(), difficulty) ??
+      FALLBACK_XP_BY_DIFFICULTY[toNodeDifficulty(difficulty)];
+    return { BASIC: xpOf('BASIC'), MEDIUM: xpOf('MEDIUM'), ADVANCED: xpOf('ADVANCED') };
+  });
+
+  /**
+   * Whether «Reglas» is the new challenge wizard's step (Figma 2.4a–c), which also holds the lives;
+   * an edit or a pool challenge keeps the rules layout, and the lives in «Curso».
+   */
+  readonly rulesInWizard = computed(
+    () => !this.nodeId() && this.ownsChallenge() && this.wizardSteps().includes('rules'),
+  );
+
+  /** Puts back the values a new challenge starts with, for the fields of the «Reglas» step only. */
+  resetRules(): void {
+    this.form.difficulty.set('MEDIUM');
+    this.form.approvalThreshold.set('60');
+    this.form.retries.set('0');
+    this.form.aiEvaluator.set(false);
+    this.livesMode.set('STANDARD');
+    this.lastItemEffects = [];
+    this.form.settings.update(settings => ({
+      ...settings,
+      scoreRounding: CREATE_SETTINGS.scoreRounding,
+      gradingMode: CREATE_SETTINGS.gradingMode,
+      itemsAllowed: CREATE_SETTINGS.itemsAllowed,
+      allowedItemEffects: [...CREATE_SETTINGS.allowedItemEffects],
+      maxItemsPerAttempt: CREATE_SETTINGS.maxItemsPerAttempt,
+      timeLimitMinutes: CREATE_SETTINGS.timeLimitMinutes,
+      onTimeLimit: CREATE_SETTINGS.onTimeLimit,
+      cooldownMinutes: CREATE_SETTINGS.cooldownMinutes,
+      retryPenaltyPercent: CREATE_SETTINGS.retryPenaltyPercent,
+      countedAttempt: CREATE_SETTINGS.countedAttempt,
+      llmAllowed: CREATE_SETTINGS.llmAllowed,
+      tutorMode: CREATE_SETTINGS.tutorMode,
+    }));
+  }
+
   /** Resolves the course base XP for a pool challenge difficulty, or null when unknown. */
   readonly xpFor = (difficulty: string): number | null => {
     const trimmed = difficulty.trim();
@@ -1421,6 +1467,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * made before is kept for when exam mode is switched off.
    */
   readonly livesShown = computed<LivesMode>(() => (this.examOn() ? 'NONE' : this.livesMode()));
+  /** The same lives choices, worded as the wizard's «Reglas» step (Figma 2.4b). */
+  readonly rulesLivesOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return (['NONE', 'STANDARD', 'RECOVERY'] as const).map(value => ({
+      value,
+      label: this.i18n.t(`challengeNodeCreate.rulesStep.lives.${value}`),
+    }));
+  });
+  /** The lives option shown, as words, for the attempts summary of the «Reglas» step. */
+  readonly livesLabel = computed(
+    () => this.rulesLivesOptions().find(option => option.value === this.livesShown())?.label ?? '',
+  );
   readonly prerequisiteIds = signal<readonly string[]>([]);
   readonly ruleDraft = signal<RequirementDraft>({ op: 'AND', minXpText: '', operands: [] });
   readonly ruleMarked = signal<string[]>([]);
@@ -3088,7 +3146,33 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const current = this.step();
     if (current === 'content' || current === 'review') return false;
     if (current === 'challenge' && !this.nodeId() && !this.recoveryIsGuided()) return false;
+    // The wizard's «Reglas» keeps «Siguiente» on and says what to fix beside it (Figma 2.4b).
+    if (current === 'rules' && this.rulesInWizard()) return false;
     return !this.stepValid(current);
+  });
+
+  /** The pass mark error of the wizard's «Reglas», worded as Figma 2.4b for an out-of-range mark. */
+  readonly rulesThresholdError = computed(() => {
+    this.i18n.lang();
+    const error = this.form.approvalThresholdError();
+    const raw = this.form.approvalThreshold().trim();
+    if (!error || raw === '') return error;
+    const value = Number(raw);
+    const max = this.form.settings().maxScore;
+    return Number.isInteger(value) && (value < 0 || value > max)
+      ? this.i18n.t('challengeNodeCreate.rulesStep.thresholdRange', { max })
+      : error;
+  });
+
+  /** What to fix on the wizard's «Reglas» before going on, beside «Siguiente» (Figma 2.4b). */
+  readonly rulesMissingHint = computed(() => {
+    this.i18n.lang();
+    if (this.step() !== 'rules' || !this.rulesInWizard() || this.rulesStepValid()) return '';
+    if (this.form.approvalThresholdError()) {
+      return this.i18n.t('challengeNodeCreate.rulesStep.missing.threshold');
+    }
+    if (this.itemsMissing()) return this.i18n.t('challengeNodeCreate.rulesStep.missing.items');
+    return this.i18n.t('challengeNodeCreate.rulesStep.missing.other');
   });
 
   /** Jumps to a step the stepper offers (reached and not locked). */

@@ -1732,7 +1732,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(page.step1MissingHint()).toBe('Falta el título y el tipo de desafío.');
     });
 
-    it('is blocked again when the rules hold an invalid approval threshold', () => {
+    it('keeps «Siguiente» on in the rules and says to check an invalid approval threshold', () => {
       page.form.title.set('Parcial');
       page.form.type.set('PRACTICAL');
       page.next();
@@ -1740,11 +1740,68 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
       for (const invalid of ['150', '-5', '60.5', '']) {
         page.form.approvalThreshold.set(invalid);
-        expect(page.nextBlocked()).toBe(true);
+        expect(page.nextBlocked()).toBe(false);
+        expect(page.rulesMissingHint()).toBe('Revisá la nota para aprobar.');
+        page.next();
+        expect(page.step()).toBe('rules');
       }
 
       page.form.approvalThreshold.set('60');
-      expect(page.nextBlocked()).toBe(false);
+      expect(page.rulesMissingHint()).toBe('');
+      page.next();
+      expect(page.step()).toBe('course');
+    });
+
+    it('lays out a new challenge rules as the wizard step, lives included', () => {
+      page.form.title.set('Parcial');
+      page.form.type.set('THEORETICAL');
+      page.next();
+      fixture.detectChanges();
+
+      expect(page.rulesInWizard()).toBe(true);
+      expect(page.livesLabel()).toBe('Consume una vida si desaprueba');
+      page.setLivesMode('NONE');
+      expect(page.livesLabel()).toBe('No consume vidas');
+      expect(page.livesPolicy()).toBe('LLM');
+    });
+
+    it('puts the rules of the step back to the values a new challenge starts with', () => {
+      page.form.difficulty.set('ADVANCED');
+      page.form.approvalThreshold.set('80');
+      page.form.retries.set('3');
+      page.setLivesMode('RECOVERY');
+      page.form.settings.update(settings => ({
+        ...settings,
+        scoreRounding: 'DOWN',
+        timeLimitMinutes: 30,
+        onTimeLimit: 'CLOSE',
+        itemsAllowed: false,
+        allowedItemEffects: [],
+      }));
+
+      page.resetRules();
+
+      expect(page.form.difficulty()).toBe('MEDIUM');
+      expect(page.form.approvalThreshold()).toBe('60');
+      expect(page.form.retries()).toBe('0');
+      expect(page.livesMode()).toBe('STANDARD');
+      const settings = page.form.settings();
+      expect(settings.scoreRounding).toBe('HALF_UP');
+      expect(settings.timeLimitMinutes).toBeNull();
+      expect(settings.onTimeLimit).toBeNull();
+      expect(settings.itemsAllowed).toBe(true);
+      expect(settings.allowedItemEffects.length).toBeGreaterThan(0);
+    });
+
+    it('words an out-of-range approval threshold as «La nota va de 0 a 100.»', () => {
+      page.form.title.set('Parcial');
+      page.form.type.set('THEORETICAL');
+      page.next();
+
+      page.form.approvalThreshold.set('120');
+      expect(page.rulesThresholdError()).toBe('La nota va de 0 a 100.');
+      page.form.approvalThreshold.set('60.5');
+      expect(page.rulesThresholdError()).toBe(page.form.approvalThresholdError());
     });
   });
 
@@ -4323,21 +4380,24 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
     expect(hint?.textContent?.trim()).toBe('Falta el título y el tipo de desafío.');
   });
 
-  it('disables Siguiente with a hint on invalid rules and enables it once valid', () => {
+  it('keeps Siguiente on with the rules hint on invalid rules and drops it once valid', () => {
     page.form.title.set('Parcial');
     page.form.type.set('PRACTICAL');
     page.next();
     page.form.approvalThreshold.set('150');
     fixture.detectChanges();
 
-    expect(page.nextBlocked()).toBe(true);
-    expect(host().querySelector('[data-testid="next-blocked-hint"]')).not.toBeNull();
+    expect(host().querySelector('app-challenge-rules-step')).not.toBeNull();
+    expect(page.nextBlocked()).toBe(false);
+    const hint = host().querySelector('[data-testid="rules-missing-hint"]');
+    expect(hint?.getAttribute('role')).toBe('status');
+    expect(hint?.textContent?.trim()).toBe('Revisá la nota para aprobar.');
+    expect(host().querySelector('[data-testid="next-blocked-hint"]')).toBeNull();
 
     page.form.approvalThreshold.set('60');
     fixture.detectChanges();
 
-    expect(page.nextBlocked()).toBe(false);
-    expect(host().querySelector('[data-testid="next-blocked-hint"]')).toBeNull();
+    expect(host().querySelector('[data-testid="rules-missing-hint"]')).toBeNull();
   });
 
   it('renders no separate “Generar desafío” action on Contenido', () => {
