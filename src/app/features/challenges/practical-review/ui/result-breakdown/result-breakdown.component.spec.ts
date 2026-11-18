@@ -149,13 +149,24 @@ describe('ResultBreakdownComponent', () => {
 
     const slider = fixture.debugElement.query(By.directive(RubricWeightSliderComponent));
     expect(slider).not.toBeNull();
-    // Contribution 25 of a weight of 50 is an achievement of 50.
-    expect((slider.componentInstance as RubricWeightSliderComponent).value()).toBe(50);
+    const bar = slider.componentInstance as RubricWeightSliderComponent;
+    // Contribution 25 of a weight of 50 is an achievement of 50, under the minimum of 60 marked on the bar.
+    expect(bar.value()).toBe(50);
+    expect(bar.marker()).toBe(60);
+    expect(component.previewBelowMinimum(view)).toBe(true);
+    expect(component.scoreDescription(view)).toContain('60');
 
-    (slider.componentInstance as RubricWeightSliderComponent).valueChange.emit(83);
+    bar.valueChange.emit(83);
     expect(component.editing()?.contribution).toBe('41.5');
     expect(component.previewScore(view)).toBe(83);
     expect(component.previewNumbers(view)?.score).toBe('83');
+    expect(component.previewBelowMinimum(view)).toBe(false);
+
+    // The exact box takes a typed value, with a comma as decimal separator too.
+    component.changeScoreText(view, '72,5');
+    expect(component.editing()?.contribution).toBe('36.25');
+    component.changeScoreText(view, '');
+    expect(component.editing()?.contribution).toBe('36.25');
   });
 
   it('names grading-plan rows without a label through the criterion dictionary', () => {

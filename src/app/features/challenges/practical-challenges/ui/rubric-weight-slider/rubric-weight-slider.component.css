@@ -109,6 +109,45 @@
   transform: translate(-50%, -50%) scale(1.1);
 }
 
+/* Reference point (a minimum): a line across the rail, with its short label under the bar. */
+.track.track-marked {
+  padding-bottom: 1.125rem;
+}
+
+.marker {
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 1rem;
+  border-radius: 2px;
+  background: var(--tpi-warning);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.marker-label {
+  position: absolute;
+  top: calc(100% + 0.125rem);
+  left: 50%;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* Near an end, the label stays inside the bar instead of overflowing it. */
+.marker-label.marker-label-start {
+  left: 0;
+  transform: none;
+}
+
+.marker-label.marker-label-end {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
 .track.track-dragging .fill,
 .track.track-dragging .handle {
   transition: none;

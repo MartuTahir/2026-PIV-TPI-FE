@@ -22,6 +22,7 @@ import {
   GenericDataValue,
   GenericIcon,
   GenericInput,
+  GenericStat,
   GenericTextarea,
   type GenericDataItem,
 } from '@2026-p4-fe/ui';
@@ -155,6 +156,7 @@ interface RowView {
     GenericDataValue,
     GenericIcon,
     GenericInput,
+    GenericStat,
     GenericTextarea,
     RubricWeightSliderComponent,
     TPipe,
@@ -219,6 +221,28 @@ export class ResultBreakdownComponent {
     const weight = item.row.weight;
     if (weight === null || weight <= 0) return;
     this.changePreview({ contribution: String(roundTwo((score * weight) / 100)) });
+  }
+
+  /** The exact achievement typed in the box; an empty or unreadable box changes nothing. */
+  changeScoreText(item: RowView, text: string): void {
+    const typed = Number(text.replace(',', '.'));
+    if (text.trim() === '' || !Number.isFinite(typed)) return;
+    this.changeScore(item, Math.min(100, Math.max(0, typed)));
+  }
+
+  /** Whether the edited achievement leaves the criterion under the minimum it needs to pass. */
+  previewBelowMinimum(item: RowView): boolean {
+    const minimum = item.row.minimum;
+    return minimum !== null && minimum > 0 && this.previewScore(item) < minimum;
+  }
+
+  /** How to use the bar, plus the minimum to pass when the criterion has one (also read by screen readers). */
+  scoreDescription(item: RowView): string {
+    const hint = this.t('editor.scoreHint');
+    const minimum = item.row.minimum;
+    return minimum !== null && minimum > 0
+      ? `${hint} ${this.t('editor.minimumHint', { minimum: this.regional.number(minimum, '1.0-2') })}`
+      : hint;
   }
 
   previewNumbers(item: RowView): { score: string; xp: string | null } | null {

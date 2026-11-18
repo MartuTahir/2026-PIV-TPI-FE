@@ -198,51 +198,110 @@
                         <generic-callout tone="info">
                           {{ 'practicalReview.resultBreakdown.editor.notice' | t }}
                         </generic-callout>
-                        <generic-textarea
-                          [label]="'practicalReview.resultBreakdown.editor.feedback' | t"
-                          [value]="editing()?.feedback ?? ''"
-                          [rows]="4"
-                          (valueChange)="changePreview({ feedback: $event })"
-                        />
-                        <app-rubric-weight-slider
-                          layout="field"
-                          [heading]="'practicalReview.resultBreakdown.editor.score' | t"
-                          [label]="'practicalReview.resultBreakdown.editor.score' | t"
-                          [description]="'practicalReview.resultBreakdown.editor.scoreHint' | t"
-                          [value]="previewScore(item)"
-                          (valueChange)="changeScore(item, $event)"
-                        />
-                        <generic-input
-                          type="number"
-                          [stepper]="false"
-                          [label]="'practicalReview.resultBreakdown.editor.contribution' | t"
-                          [value]="editing()?.contribution ?? ''"
-                          [min]="0"
-                          [max]="item.row.weight"
-                          (valueChange)="changePreview({ contribution: $event })"
-                        />
-                        @if (previewNumbers(item); as preview) {
-                          <p>
-                            {{
-                              'practicalReview.resultBreakdown.editor.scorePreview'
-                                | t: { score: preview.score }
-                            }}
-                          </p>
-                          @if (preview.xp; as xp) {
-                            <p>
-                              {{ 'practicalReview.resultBreakdown.editor.xpPreview' | t: { xp } }}
-                            </p>
+                        <!-- Every block has the same shape: a heading, then its control at full width. -->
+                        <div class="preview-field">
+                          <h4 class="preview-heading">
+                            {{ 'practicalReview.resultBreakdown.editor.feedback' | t }}
+                          </h4>
+                          <generic-textarea
+                            [label]="'practicalReview.resultBreakdown.editor.feedbackText' | t"
+                            [value]="editing()?.feedback ?? ''"
+                            [rows]="4"
+                            (valueChange)="changePreview({ feedback: $event })"
+                          />
+                        </div>
+                        <div class="preview-field">
+                          <h4 class="preview-heading">
+                            {{ 'practicalReview.resultBreakdown.editor.score' | t }}
+                          </h4>
+                          <div class="preview-score">
+                            <app-rubric-weight-slider
+                              class="preview-bar"
+                              layout="track"
+                              [label]="'practicalReview.resultBreakdown.editor.score' | t"
+                              [description]="scoreDescription(item)"
+                              [value]="previewScore(item)"
+                              [marker]="item.row.minimum"
+                              [markerLabel]="
+                                item.row.minimum
+                                  ? ('practicalReview.resultBreakdown.editor.minimumMark'
+                                    | t: { minimum: item.row.minimum })
+                                  : ''
+                              "
+                              [style.--weight-color]="
+                                previewBelowMinimum(item) ? 'var(--tpi-danger)' : null
+                              "
+                              (valueChange)="changeScore(item, $event)"
+                            />
+                            <generic-input
+                              class="preview-exact"
+                              type="number"
+                              inputmode="decimal"
+                              unit="/ 100"
+                              labelHidden
+                              [stepper]="false"
+                              [label]="'practicalReview.resultBreakdown.editor.scoreExact' | t"
+                              [value]="'' + previewScore(item)"
+                              [min]="0"
+                              [max]="100"
+                              (valueChange)="changeScoreText(item, $event)"
+                            />
+                          </div>
+                          <p class="preview-note">{{ scoreDescription(item) }}</p>
+                        </div>
+                        <div class="preview-field">
+                          <h4 class="preview-heading">
+                            {{ 'practicalReview.resultBreakdown.editor.contribution' | t }}
+                          </h4>
+                          <generic-input
+                            class="preview-contribution"
+                            type="number"
+                            inputmode="decimal"
+                            labelHidden
+                            [stepper]="false"
+                            [unit]="
+                              'practicalReview.resultBreakdown.editor.contributionOf'
+                                | t: { weight: item.weightText ?? '' }
+                            "
+                            [label]="'practicalReview.resultBreakdown.editor.contribution' | t"
+                            [value]="editing()?.contribution ?? ''"
+                            [min]="0"
+                            [max]="item.row.weight"
+                            (valueChange)="changePreview({ contribution: $event })"
+                          />
+                        </div>
+                        <div class="preview-stats" aria-live="polite">
+                          @if (previewNumbers(item); as preview) {
+                            <generic-stat
+                              [label]="'practicalReview.resultBreakdown.editor.scoreEstimate' | t"
+                              [value]="preview.score"
+                              of="/ 100"
+                              [tone]="previewBelowMinimum(item) ? 'danger' : 'primary'"
+                              [hint]="
+                                previewBelowMinimum(item)
+                                  ? ('practicalReview.resultBreakdown.editor.belowMinimum' | t)
+                                  : ''
+                              "
+                            />
+                            <generic-stat
+                              [label]="'practicalReview.resultBreakdown.editor.xpEstimate' | t"
+                              [value]="preview.xp ?? '—'"
+                              tone="gold"
+                              [hint]="
+                                preview.xp
+                                  ? ''
+                                  : ('practicalReview.resultBreakdown.editor.xpUnavailable' | t)
+                              "
+                            />
                           } @else {
-                            <p>{{ 'practicalReview.resultBreakdown.editor.xpUnavailable' | t }}</p>
+                            <generic-callout tone="warning" density="compact">
+                              {{
+                                'practicalReview.resultBreakdown.editor.range'
+                                  | t: { max: item.weightText ?? '' }
+                              }}
+                            </generic-callout>
                           }
-                        } @else {
-                          <p>
-                            {{
-                              'practicalReview.resultBreakdown.editor.range'
-                                | t: { max: item.weightText ?? '' }
-                            }}
-                          </p>
-                        }
+                        </div>
                         <div class="criterion-actions">
                           <generic-button variant="secondary" size="sm" (click)="editing.set(null)">
                             {{ 'practicalReview.resultBreakdown.editor.close' | t }}
