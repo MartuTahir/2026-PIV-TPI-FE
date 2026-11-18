@@ -16941,6 +16941,57 @@
         "unexpected": "Something went wrong. Try again."
       },
       "providers": {
+        "limits": {
+          "section": "Limits for calibration",
+          "load": "Load limits",
+          "loadFor": "Load limits of {{ model }}",
+          "clear": "Remove manually loaded limits",
+          "clearFor": "Remove manually loaded limits of {{ model }}",
+          "clearing": "Removing…",
+          "state": {
+            "provider": "Provider limits ✓",
+            "manual": "Loaded by hand by an admin",
+            "missing": "No certified limits: it cannot be used for calibration"
+          },
+          "title": "Load model limits",
+          "intro": "The provider does not publish these values and calibration needs them to build requests. Load them by hand from its documentation.",
+          "window": "Context window (tokens)",
+          "windowHint": "How much text the model accepts per request. Look it up in the provider's documentation; for example, deepseek-v4.1-flash: 1,000,000.",
+          "tokenizer": "Tokenizer",
+          "tokenizerHint": "Defines how tokens are counted. If unsure, pick the one of the model's family.",
+          "tokenizerPlaceholder": "Choose a tokenizer",
+          "reason": "Reason",
+          "reasonHint": "Why you load these values and where they come from (for example, a link to the documentation).",
+          "save": "Save limits",
+          "saving": "Saving…",
+          "clearTitle": "Remove the limits of {{ model }}",
+          "clearBody": "The model goes back to having no certified limits and cannot be used for calibration until they are loaded again.",
+          "tokenizers": {
+            "o200k": "o200k_base (recent OpenAI models)",
+            "cl100k": "cl100k_base (earlier OpenAI)",
+            "claude": "Claude (Anthropic)",
+            "deepseek": "DeepSeek",
+            "llama3": "Llama 3"
+          },
+          "errors": {
+            "windowRequired": "Enter the context window.",
+            "windowInteger": "It must be a whole number of tokens.",
+            "windowRange": "It must be between {{ min }} and {{ max }} tokens.",
+            "tokenizerRequired": "Choose a tokenizer.",
+            "reasonRequired": "Tell us the reason.",
+            "reasonShort": "The reason needs at least {{ reasonMin }} characters.",
+            "reasonLong": "The reason allows up to {{ reasonMax }} characters.",
+            "badRequest": "The data is not valid. Check it and try again.",
+            "forbidden": "You do not have permission to load limits.",
+            "notFound": "The model no longer exists. We refreshed the list.",
+            "providerPublishes": "The provider already publishes this value; there is no need to load it.",
+            "failed": "We could not save the change. Try again."
+          },
+          "toast": {
+            "saved": "Limits of {{ model }} loaded",
+            "cleared": "Limits of {{ model }} removed"
+          }
+        },
         "reorderHint": "The order is only visual and saved in this browser; it does not set usage priority.",
         "title": "LLM providers",
         "lede": "Connections to model providers. Each one has its API key; which model each function uses is chosen in LLM models.",
@@ -25388,6 +25439,8 @@
         "loadTitle": "Could not load",
         "load": "Check the connection and try again.",
         "generic": "The operation could not be completed. Try again.",
+        "providerLimitsUnavailable": "The chosen model has no limits loaded: ask an administrator to load them in AI → Providers.",
+        "providerLimitsLink": "Load the limits",
         "startFailed": "We could not start the calibration. Check the chosen rubric and Golden Set and try again.",
         "activationFailed": "We could not activate this calibration. Check the state of the run and try again.",
         "versionsNotPublished": "The chosen rubric or Golden Set are not published versions of the course. Choose others.",

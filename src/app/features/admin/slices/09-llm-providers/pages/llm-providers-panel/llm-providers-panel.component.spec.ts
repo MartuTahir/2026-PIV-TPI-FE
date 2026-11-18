@@ -782,6 +782,97 @@ describe('LlmProvidersPanelComponent', () => {
     });
   });
 
+  describe('manual limits of a model', () => {
+    const LIMITS = {
+      contextWindowTokens: 1_000_000,
+      tokenizerId: 'deepseek',
+      reason: 'Documentación oficial del modelo',
+    };
+    const model = GROQ_CARD.models[0];
+
+    function openLimits(clear = false): void {
+      render();
+      service['setCapabilityLimits'] = vi.fn(() => of({ source: 'MANUAL' }));
+      service['clearCapabilityLimits'] = vi.fn(() => of(undefined));
+      panel.onAction(GROQ_CARD, 'detail');
+      panel.openLimits(model, clear);
+      fixture.detectChanges();
+    }
+
+    it('aPlatformAdminManagesThem', () => {
+      render(GLOBAL_SCOPE);
+      expect(panel.canManageLimits()).toBe(true);
+    });
+
+    it('withoutTheCapabilityNobodyManagesThem', () => {
+      render(GLOBAL_SCOPE, undefined, 'es', []);
+      expect(panel.canManageLimits()).toBe(false);
+    });
+
+    it('aCourseScopeNeverManagesThem', () => {
+      render({ kind: 'course', courseId: 'c1' });
+      expect(panel.canManageLimits()).toBe(false);
+    });
+
+    it('savingSendsThemToTheDeploymentToastsRefreshesAndReturnsToTheDetail', () => {
+      openLimits();
+
+      panel.saveLimits(LIMITS);
+
+      expect(service['setCapabilityLimits']).toHaveBeenCalledWith('p1', 'd1', LIMITS);
+      expect(toast.success).toHaveBeenCalled();
+      expect(panel.overlay()?.kind).toBe('detail');
+      expect(panel.busy()).toBe(false);
+    });
+
+    it('aProviderThatAlreadyPublishesThemIsExplainedInsideTheModal', () => {
+      openLimits();
+      service['setCapabilityLimits'].mockReturnValue(
+        throwError(() => problem(409, { detail: 'x' })),
+      );
+
+      panel.saveLimits(LIMITS);
+
+      expect(panel.limitsError()).toBe(
+        'El proveedor ya publica este dato; no hace falta cargarlo.',
+      );
+      expect(panel.overlay()?.kind).toBe('limits');
+      expect(panel.busy()).toBe(false);
+    });
+
+    it('aServerFailureKeepsTheFormOpenWithAGenericError', () => {
+      openLimits();
+      service['setCapabilityLimits'].mockReturnValue(throwError(() => problem(500, {})));
+
+      panel.saveLimits(LIMITS);
+
+      expect(panel.limitsError()).toContain('No pudimos guardar');
+      expect(panel.overlay()?.kind).toBe('limits');
+    });
+
+    it('removingConfirmsThenClearsAndReturnsToTheDetail', () => {
+      openLimits(true);
+
+      panel.clearLimits();
+
+      expect(service['clearCapabilityLimits']).toHaveBeenCalledWith('p1', 'd1');
+      expect(toast.success).toHaveBeenCalled();
+      expect(panel.overlay()?.kind).toBe('detail');
+    });
+
+    it('aFailedRemovalShowsTheErrorAndCancelGoesBackToTheDetail', () => {
+      openLimits(true);
+      service['clearCapabilityLimits'].mockReturnValue(throwError(() => problem(404, {})));
+
+      panel.clearLimits();
+      expect(panel.limitsError()).toContain('ya no existe');
+
+      panel.closeLimits();
+      expect(panel.overlay()?.kind).toBe('detail');
+      expect(panel.limitsError()).toBeNull();
+    });
+  });
+
   describe('provider detail', () => {
     const drawer = (host: HTMLElement): HTMLElement | null =>
       host.querySelector('app-llm-provider-detail-drawer');

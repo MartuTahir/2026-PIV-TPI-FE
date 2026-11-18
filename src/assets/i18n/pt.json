@@ -16941,6 +16941,57 @@
         "unexpected": "Ocorreu um erro inesperado. Tente novamente."
       },
       "providers": {
+        "limits": {
+          "section": "Limites para calibrar",
+          "load": "Carregar limites",
+          "loadFor": "Carregar limites de {{ model }}",
+          "clear": "Remover limites carregados à mão",
+          "clearFor": "Remover limites carregados à mão de {{ model }}",
+          "clearing": "Removendo…",
+          "state": {
+            "provider": "Limites do provedor ✓",
+            "manual": "Carregados à mão por um admin",
+            "missing": "Sem limites certificados: não pode ser usado para calibrar"
+          },
+          "title": "Carregar limites do modelo",
+          "intro": "O provedor não publica esses dados e a calibração precisa deles para montar as requisições. Carregue-os à mão com a documentação do provedor.",
+          "window": "Janela de contexto (tokens)",
+          "windowHint": "Quanto texto o modelo aceita por requisição. Procure na documentação do provedor; por exemplo, deepseek-v4.1-flash: 1.000.000.",
+          "tokenizer": "Tokenizador",
+          "tokenizerHint": "Define como os tokens são contados. Na dúvida, escolha o da família do modelo.",
+          "tokenizerPlaceholder": "Escolha um tokenizador",
+          "reason": "Motivo",
+          "reasonHint": "Por que você carrega estes valores e de onde vêm (por exemplo, o link da documentação).",
+          "save": "Salvar limites",
+          "saving": "Salvando…",
+          "clearTitle": "Remover os limites de {{ model }}",
+          "clearBody": "O modelo volta a ficar sem limites certificados e não poderá ser usado para calibrar até que sejam carregados de novo.",
+          "tokenizers": {
+            "o200k": "o200k_base (modelos recentes da OpenAI)",
+            "cl100k": "cl100k_base (OpenAI anteriores)",
+            "claude": "Claude (Anthropic)",
+            "deepseek": "DeepSeek",
+            "llama3": "Llama 3"
+          },
+          "errors": {
+            "windowRequired": "Informe a janela de contexto.",
+            "windowInteger": "Deve ser um número inteiro de tokens.",
+            "windowRange": "Deve estar entre {{ min }} e {{ max }} tokens.",
+            "tokenizerRequired": "Escolha um tokenizador.",
+            "reasonRequired": "Conte o motivo.",
+            "reasonShort": "O motivo precisa de pelo menos {{ reasonMin }} caracteres.",
+            "reasonLong": "O motivo aceita até {{ reasonMax }} caracteres.",
+            "badRequest": "Os dados não são válidos. Revise e tente de novo.",
+            "forbidden": "Você não tem permissão para carregar limites.",
+            "notFound": "O modelo não existe mais. Atualizamos a lista.",
+            "providerPublishes": "O provedor já publica este dado; não é preciso carregá-lo.",
+            "failed": "Não foi possível salvar a alteração. Tente de novo."
+          },
+          "toast": {
+            "saved": "Limites de {{ model }} carregados",
+            "cleared": "Limites de {{ model }} removidos"
+          }
+        },
         "reorderHint": "A ordem ? apenas visual e fica salva neste navegador; ela n?o define a prioridade de uso.",
         "title": "Fornecedores LLM",
         "lede": "As conexões com provedores de modelos. Cada uma tem sua chave de API; qual modelo cada função usa é escolhido em Modelos LLM.",
@@ -25388,6 +25439,8 @@
         "loadTitle": "Não foi possível carregar",
         "load": "Verifique a conexão e tente novamente.",
         "generic": "A operação não pôde ser concluída. Tente novamente.",
+        "providerLimitsUnavailable": "O modelo escolhido não tem seus limites carregados: peça a um administrador que os carregue em IA → Provedores.",
+        "providerLimitsLink": "Carregar os limites",
         "startFailed": "Não foi possível iniciar a calibração. Revise a rubrica e o Golden Set escolhidos e tente de novo.",
         "activationFailed": "Não foi possível ativar esta calibração. Verifique o status da execução e tente novamente.",
         "versionsNotPublished": "A rubrica ou o Golden Set escolhidos não são versões publicadas do curso. Escolha outros.",

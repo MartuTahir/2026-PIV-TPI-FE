@@ -435,4 +435,40 @@ describe('LlmProvidersService', () => {
     expect(failure).toBeInstanceOf(ApiError);
     expect(toast.error).not.toHaveBeenCalled();
   });
+
+  it('setCapabilityLimits_putsTheBodyOnTheDeploymentRoute', () => {
+    let answer: unknown;
+    service
+      .setCapabilityLimits('p 1', 'd1', {
+        contextWindowTokens: 1_000_000,
+        tokenizerId: 'deepseek',
+        reason: 'Documentación oficial del modelo',
+      })
+      .subscribe(value => (answer = value));
+
+    const request = http.expectOne(
+      '/api/llm/admin/provider-credentials/p%201/deployments/d1/capability-limits',
+    );
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({
+      context_window_tokens: 1_000_000,
+      tokenizer_id: 'deepseek',
+      reason: 'Documentación oficial del modelo',
+    });
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ context_window_tokens: 1_000_000, tokenizer_id: 'deepseek', source: 'MANUAL' });
+
+    expect(answer).toMatchObject({ contextWindowTokens: 1_000_000, source: 'MANUAL' });
+  });
+
+  it('clearCapabilityLimits_deletesTheSameRoute', () => {
+    service.clearCapabilityLimits('p1', 'd1').subscribe();
+
+    const request = http.expectOne(
+      '/api/llm/admin/provider-credentials/p1/deployments/d1/capability-limits',
+    );
+    expect(request.request.method).toBe('DELETE');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(null);
+  });
 });

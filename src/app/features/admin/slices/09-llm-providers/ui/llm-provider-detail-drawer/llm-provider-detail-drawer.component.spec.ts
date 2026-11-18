@@ -198,6 +198,63 @@ describe('LlmProviderDetailDrawerComponent', () => {
     });
   });
 
+  describe('limits', () => {
+    const rows = (host: HTMLElement): HTMLElement[] =>
+      Array.from(host.querySelectorAll('[aria-labelledby="provider-detail-limits"] li'));
+    const withLimits = (limits: unknown): ProviderCard => ({
+      ...GROQ_CARD,
+      models: [
+        {
+          id: 'd1',
+          modelId: 'deepseek-v4.1-flash',
+          kind: 'chat',
+          capabilityLimits: limits as never,
+        },
+      ],
+    });
+
+    it('showsProviderLimitsWithTextAndNoButton', () => {
+      const host = render(withLimits({ certified: true, source: 'PROVIDER' }), {
+        canManageLimits: true,
+      });
+
+      expect(rows(host)[0].textContent).toContain('Límites del proveedor ✓');
+      expect(rows(host)[0].querySelector('generic-button')).toBeNull();
+    });
+
+    it('showsManualLimitsAndOffersToRemoveThem', () => {
+      const host = render(withLimits({ certified: true, source: 'MANUAL' }), {
+        canManageLimits: true,
+      });
+      const emitted: string[] = [];
+      fixture.componentInstance.clearLimits.subscribe(model => emitted.push(model.id));
+
+      expect(rows(host)[0].textContent).toContain('Cargados a mano por un admin');
+      rows(host)[0].querySelector<HTMLElement>('generic-button button')?.click();
+
+      expect(emitted).toEqual(['d1']);
+    });
+
+    it('withoutLimitsSaysItCannotCalibrateAndOffersToLoadThem', () => {
+      const host = render(withLimits(null), { canManageLimits: true });
+      const emitted: string[] = [];
+      fixture.componentInstance.loadLimits.subscribe(model => emitted.push(model.id));
+
+      expect(rows(host)[0].textContent).toContain('Sin límites certificados');
+      expect(rows(host)[0].querySelector('generic-icon')).not.toBeNull();
+      rows(host)[0].querySelector<HTMLElement>('generic-button button')?.click();
+
+      expect(emitted).toEqual(['d1']);
+    });
+
+    it('aNonAdminSeesTheStateButNoButtons', () => {
+      const host = render(withLimits(undefined));
+
+      expect(rows(host)[0].textContent).toContain('Sin límites certificados');
+      expect(rows(host)[0].querySelector('generic-button')).toBeNull();
+    });
+  });
+
   describe('models', () => {
     const models = (host: HTMLElement): (string | undefined)[][] =>
       Array.from(host.querySelectorAll('[aria-labelledby="provider-detail-models"] li')).map(

@@ -16941,6 +16941,57 @@
         "unexpected": "Ocurrió un error inesperado. Probá de nuevo."
       },
       "providers": {
+        "limits": {
+          "section": "Límites para calibrar",
+          "load": "Cargar límites",
+          "loadFor": "Cargar límites de {{ model }}",
+          "clear": "Quitar límites cargados a mano",
+          "clearFor": "Quitar límites cargados a mano de {{ model }}",
+          "clearing": "Quitando…",
+          "state": {
+            "provider": "Límites del proveedor ✓",
+            "manual": "Cargados a mano por un admin",
+            "missing": "Sin límites certificados: no se puede usar para calibrar"
+          },
+          "title": "Cargar límites del modelo",
+          "intro": "El proveedor no publica estos datos y la calibración los necesita para armar los pedidos. Cargalos a mano con la información de su documentación.",
+          "window": "Ventana de contexto (tokens)",
+          "windowHint": "Cuánto texto acepta el modelo por pedido. Buscalo en la documentación del proveedor; por ejemplo, deepseek-v4.1-flash: 1.000.000.",
+          "tokenizer": "Tokenizador",
+          "tokenizerHint": "Define cómo se cuentan los tokens. Si dudás, elegí el de la familia del modelo.",
+          "tokenizerPlaceholder": "Elegí un tokenizador",
+          "reason": "Motivo",
+          "reasonHint": "Por qué cargás estos valores y de dónde salen (por ejemplo, el enlace a la documentación).",
+          "save": "Guardar límites",
+          "saving": "Guardando…",
+          "clearTitle": "Quitar los límites de {{ model }}",
+          "clearBody": "El modelo vuelve a quedar sin límites certificados y no se podrá usar para calibrar hasta que se carguen de nuevo.",
+          "tokenizers": {
+            "o200k": "o200k_base (modelos recientes de OpenAI)",
+            "cl100k": "cl100k_base (OpenAI anteriores)",
+            "claude": "Claude (Anthropic)",
+            "deepseek": "DeepSeek",
+            "llama3": "Llama 3"
+          },
+          "errors": {
+            "windowRequired": "Ingresá la ventana de contexto.",
+            "windowInteger": "Tiene que ser un número entero de tokens.",
+            "windowRange": "Tiene que estar entre {{ min }} y {{ max }} tokens.",
+            "tokenizerRequired": "Elegí un tokenizador.",
+            "reasonRequired": "Contanos el motivo.",
+            "reasonShort": "El motivo necesita al menos {{ reasonMin }} caracteres.",
+            "reasonLong": "El motivo admite hasta {{ reasonMax }} caracteres.",
+            "badRequest": "Los datos no son válidos. Revisalos e intentá de nuevo.",
+            "forbidden": "No tenés permiso para cargar límites.",
+            "notFound": "El modelo ya no existe. Actualizamos la lista.",
+            "providerPublishes": "El proveedor ya publica este dato; no hace falta cargarlo.",
+            "failed": "No pudimos guardar el cambio. Intentá de nuevo."
+          },
+          "toast": {
+            "saved": "Límites de {{ model }} cargados",
+            "cleared": "Límites de {{ model }} quitados"
+          }
+        },
         "reorderHint": "El orden es solo visual y se guarda en este navegador; no define la prioridad de uso.",
         "title": "Proveedores LLM",
         "lede": "Las conexiones a proveedores de modelos. Cada una tiene su clave de API; qué modelo usa cada función se elige en Modelos LLM.",
@@ -25388,6 +25439,8 @@
         "loadTitle": "No se pudo cargar",
         "load": "Revisá la conexión e intentá de nuevo.",
         "generic": "No se pudo completar la operación. Intentá de nuevo.",
+        "providerLimitsUnavailable": "El modelo elegido no tiene sus límites cargados: pedile a un administrador que los cargue en IA → Proveedores.",
+        "providerLimitsLink": "Cargar los límites",
         "startFailed": "No pudimos iniciar la calibración. Revisá la rúbrica y el Golden Set elegidos e intentá de nuevo.",
         "activationFailed": "No pudimos activar esta calibración. Revisá el estado de la corrida e intentá de nuevo.",
         "versionsNotPublished": "La rúbrica o el Golden Set elegidos no son versiones publicadas del curso. Elegí otras.",
