@@ -848,6 +848,8 @@
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "Não foi possível criar o repositório porque falta o material ou a seção. Crie o repositório pelo curso.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "O desafio não foi posicionado no roadmap. Posicione-o pelo editor do roadmap do curso.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "Não foi possível gerar o repositório do prático. Escreva os testes e o starter no editor de modelos.",
+      "COURSE_IMPORT_PRACTICAL_NOT_READY": "O repositório do desafio prático ainda está sendo preparado. Toque em “Tentar novamente” em alguns minutos para publicá-lo e habilitar seu nó.",
+      "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "Não foi possível criar o repositório do desafio prático. Tente novamente; se continuar falhando, revise-o no editor do desafio.",
       "COURSE_IMPORT_COURSE_GIT_MISSING": "O desafio prático não pôde ser criado porque o curso não tem uma organização do GitHub vinculada. Vincule-a nas configurações do curso e tente a importação novamente.",
       "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "O desafio prático não pôde ser criado porque sua conta do GitHub não está vinculada ou falta o usuário ou o e-mail de autor. Vincule-a no seu perfil e tente a importação novamente.",
       "COURSE_IMPORT_GIT_LINK_COURSE": "Não foi possível criar um desafio prático porque falta vincular o GitHub. Vincule-o e retome a importação.",
@@ -1633,7 +1635,11 @@
         "generic": "O uso de IA desta tentativa não foi avaliado.",
         "withReason": "O uso de IA não foi avaliado: {{ reason }}.",
         "reasons": {
-          "NO_CHAT": "a tentativa não teve conversa com o tutor"
+          "NO_CHAT": "a tentativa não teve conversa com o tutor",
+          "NO_USABLE_TUTOR_RESPONSE": "o tutor não deu respostas que pudessem ser avaliadas",
+          "AI_NOT_ALLOWED": "o uso de IA não era permitido nesta tentativa",
+          "EVALUATION_FAILED": "a avaliação automática não pôde ser concluída",
+          "EVALUATION_TIMED_OUT": "a avaliação demorou demais e não foi concluída"
         }
       },
       "title": "Avaliação do uso de IA",
@@ -1978,6 +1984,12 @@
       "whatIsEvaluated": "O que é avaliado",
       "howToScoreMore": "Como somar mais pontuação",
       "noEvidence": "A correção não informou detalhes para esta avaliação.",
+      "reason": {
+        "WEIGHT_ZERO": "Esta avaliação não soma à pontuação: a rubrica deu peso 0 a ela.",
+        "PARSE_FAILURE": "Não conseguimos ler todo o código entregue para analisá-lo, por isso esta avaliação pode ser parcial ou não ter pontuação.",
+        "STATIC_ANALYSIS_UNAVAILABLE": "A análise automática não esteve disponível para esta entrega.",
+        "NO_STATIC_ANALYZER": "Esta linguagem não tem análise automática, por isso esta avaliação não se aplica."
+      },
       "xpExact": "XP de cada linha antes dos ajustes e do multiplicador do item.",
       "showMore": "Ver mais {{ count }}",
       "lines": {
@@ -1989,7 +2001,10 @@
         "suiteNotApproved": "não aprovada",
         "avgTime": "Tempo médio de execução: {{ value }} ms.",
         "avgRam": "Memória média: {{ value }}.",
-        "timeouts": "{{ count }} casos esgotaram o tempo."
+        "timeouts": "{{ count }} casos esgotaram o tempo.",
+        "complexityMetrics": "Complexidade ciclomática (média por função): {{ cyclomatic }} · Aninhamento máximo: {{ nesting }}.",
+        "complexityClean": "Sem achados de complexidade.",
+        "styleClean": "Sem problemas nas verificações de estilo."
       },
       "components": {
         "title": "Componentes",
@@ -5551,6 +5566,7 @@
       "SECTION_IN_ONE_DAY": "Ganha-se ao concluir uma seção inteira no mesmo dia.",
       "FIRST_ON_NODE": "Ganha-se ao ser o primeiro do curso a superar um nó.",
       "MAX_STREAK": "Ganha-se ao manter uma sequência de {{ value }} dias seguidos.",
+      "MAX_STREAKOne": "Ganha-se ao manter uma sequência de {{ value }} dia seguido.",
       "perNodeAuto": "Insígnia por nó — concedida ao concluir o nó escolhido.",
       "perNode": "Ganha-se ao concluir o nó «{{ node }}».",
       "perNodeInUnit": "Ganha-se ao concluir o nó «{{ node }}» da unidade «{{ unit }}».",
@@ -5646,6 +5662,7 @@
       "valueInvalid": "Digite um número inteiro entre 1 e {{ max }}.",
       "duplicateValue": "Já existe outra insígnia com este nome ou com o mesmo critério e valor.",
       "streakName": "Constância · {{ value }} dias",
+      "streakNameOne": "Constância · {{ value }} dia",
       "selected": "{{ count }} de {{ total }} escolhidas",
       "createSelected": "Criar {{ count }} insígnias",
       "exists": "Já existe",
@@ -12095,6 +12112,8 @@
       "loadingMaterial": "Carregando o material do curso…",
       "noMaterialTitle": "Este curso não tem material",
       "noMaterial": "Para gerar perguntas é preciso ter material no curso. Envie documentos e tente novamente.",
+      "noSectionMaterialTitle": "Esta seção não tem material que a IA possa ler",
+      "noSectionMaterial": "A recuperação usa apenas os conteúdos desta seção, sejam documentos, repositórios, vídeos ou links. Adicione material legível ou aguarde o processamento.",
       "progressLabel": "Progresso da criação do questionário",
       "steps": {
         "requesting": "Enviando o pedido",
@@ -12106,6 +12125,9 @@
       },
       "cancel": "Cancelar",
       "cancelHint": "Se você cancelar, o gerador continua com o pedido e você pode retomá-lo em «Seus pedidos».",
+      "autoPreparing": "Preparando uma proposta com os conteúdos da seção…",
+      "autoAdjusting": "O material não foi suficiente; ajustando a quantidade de perguntas…",
+      "autoRetry": "Tentar de novo",
       "failedTitle": "Não foi possível criar o questionário",
       "back": "Voltar ao pedido",
       "reviewDraft": "Revisar o rascunho",
@@ -19170,12 +19192,11 @@
       "options": "Opções da prévia",
       "visibility": "O que os alunos veem",
       "fieldsTitle": "Dados dos colegas",
-      "fieldsDescription": "Escolha quais informações aparecem nas linhas dos outros alunos. Cada vista tem suas opções, e a prévia mostra o resultado.",
+      "fieldsDescription": "Escolha quais informações aparecem nas linhas dos outros alunos. O nome e o avatar dos colegas nunca são exibidos: cada aluno só se identifica a si mesmo. Cada vista tem suas opções, e a prévia mostra o resultado.",
       "fieldVisible": "Visível",
       "fieldHidden": "Desfocado",
       "ownDataVisible": "Cada aluno sempre vê seus próprios dados.",
       "field": {
-        "name": "Nome e avatar",
         "level": "Nível",
         "xp": "Pontuação (XP ou nota)",
         "badges": "Insígnias",
@@ -20932,6 +20953,12 @@
         "goToCourse": "Ir para o curso",
         "leaveTitle": "Fechar a importação?",
         "leaveMessage": "A importação ainda não terminou. Se você fechar, ela fica incompleta: pode retomá-la depois pelo curso com Tentar de novo.",
+        "leavePracticalsMessage": "{{ count }} desafio(s) prático(s) ainda estão sendo preparados. Se você sair agora, eles ficam pendentes: não serão publicados nem vistos pelos alunos até você voltar e tocar em “Tentar de novo”.",
+        "practicalWait": {
+          "title": "Preparando os repositórios dos desafios práticos… Isso pode levar alguns minutos. Não feche esta tela.",
+          "progressLabel": "Andamento da importação",
+          "count": "{{ ready }} de {{ total }} desafios práticos prontos"
+        },
         "leaveConfirm": "Fechar mesmo assim",
         "leaveCancel": "Continuar aqui",
         "gitPause": {
@@ -29593,6 +29620,7 @@
       "confirmSelection": "Confirmar seleção",
       "selectionNotice": "A seleção não muda até você confirmá-la.",
       "change": "Trocar desafio",
+      "openDetail": "Ver e publicar",
       "editOriginal": "Editar desafio original",
       "confirmedShort": "Confirmado",
       "typeLabel": "Prático",
@@ -41909,7 +41937,85 @@
     "goToRecovery": "Ir ao nó de recuperação",
     "backToRoadmap": "Voltar ao roadmap"
   },
+  "recovery": {
+    "nodeTitle": "Recuperação de vida",
+    "drawerTitle": "Recuperação de vida",
+    "drawerSubtitle": "Os desafios desta seção rotacionam quando o aluno já concluiu o ativo ou depois de uma tentativa de recuperação.",
+    "pendingSection": "Recuperação pendente",
+    "rotationSection": "Desafios da seção",
+    "pendingReview": "Revisão pendente",
+    "empty": "Ainda não há desafios de recuperação nesta seção.",
+    "newChallenge": "Novo desafio",
+    "review": "Revisão",
+    "saveDraft": "Salvar como rascunho",
+    "publishAndCreate": "Publicar e criar recuperação",
+    "regenerate": "Regenerar",
+    "change": "Mudar",
+    "regenerateTitle": "Regenerar a proposta",
+    "regenerateBody": "Você pode salvar a proposta atual como rascunho antes de gerar outra.",
+    "saveDraftRegenerate": "Salvar como rascunho",
+    "confirmRegenerate": "Confirmar",
+    "changeTitle": "Mudar o tipo de recuperação",
+    "changeBody": "É gerada uma proposta da outra modalidade. Você pode salvar a atual como rascunho ou descartá-la.",
+    "saveAndChange": "Salvar como rascunho e mudar",
+    "discardAndChange": "Descartar e mudar",
+    "regenerateFailed": "Não foi possível regenerar a proposta. Tente de novo.",
+    "generationExhausted": "Não foi possível gerar a recuperação após várias tentativas. A seção mantém a revisão pendente.",
+    "retryExhausted": "Não foi possível gerar a recuperação após várias tentativas.",
+    "reviewPending": "Há uma recuperação pendente de revisão.",
+    "savedForReview": "Proposta salva. Fica pendente de revisão.",
+    "published": "Recuperação publicada.",
+    "saveFailed": "Não foi possível salvar a proposta de recuperação.",
+    "publishFailed": "Não foi possível publicar a recuperação. Tente de novo.",
+    "genericError": "Não foi possível concluir a recuperação.",
+    "activate": "Ativar",
+    "resume": "Retomar",
+    "defer": "Omitir por agora",
+    "retry": "Tentar de novo",
+    "active": "Ativo",
+    "rotation": "Em rotação",
+    "draft": "Rascunho",
+    "steps": {
+      "challenge": "Tipo",
+      "content": "Conteúdo",
+      "review": "Revisão"
+    },
+    "type": {
+      "title": "Tipo de recuperação",
+      "label": "Modalidade",
+      "hint": "A recuperação automática gera um questionário teórico com os conteúdos da seção. O prático automático estará disponível mais adiante.",
+      "rules": "A IA escolhe o material, a quantidade de perguntas (5 a 10), os tipos e as dificuldades. Você só revisa o resultado."
+    },
+    "actions": {
+      "review": "Revisar proposta",
+      "reviewBlocked": "Adicione as perguntas geradas para continuar."
+    },
+    "reviewStep": {
+      "next": "Ao publicar, o desafio é publicado e a recuperação da seção é criada ou ampliada.",
+      "rulesTitle": "Regras fixas da recuperação",
+      "rulesBody": "O nó é obrigatório, não consome vidas e não tem pré-requisitos. Ao publicar, a recuperação da seção é criada ou ampliada."
+    },
+    "modality": {
+      "theoretical": "Teórico",
+      "practical": "Prático"
+    },
+    "status": {
+      "queued": "Na fila",
+      "generating": "Gerando recuperação…",
+      "review": "Revisão pendente",
+      "draftSaved": "Rascunho salvo",
+      "deferred": "Omitido por agora",
+      "publishing": "Publicando recuperação…",
+      "failed": "Não foi possível gerar"
+    }
+  },
   "recoveryRequired": {
+    "short": "{{ count }} seções precisam de um nó de recuperação",
+    "shortAction": "Criar",
+    "generatedTitle": "Recuperação: {{ unit }}",
+    "generatedDescription": "Desafio de recuperação da seção “{{ unit }}”. Conteúdos: {{ topics }}.",
+    "practicalInstruction": "Crie o desafio prático de recuperação da seção “{{ unit }}” a partir destes conteúdos: {{ topics }}. Inclua o enunciado, o código inicial, os testes e a rubrica.",
+    "noTopics": "os conteúdos da seção",
     "createHeading": "Novo nó de recuperação",
     "manualHeading": "Novo nó de recuperação em “{{ unit }}”",
     "created": "{{ count }} nós de recuperação criados",
@@ -43176,6 +43282,7 @@
     },
     "review": {
       "name": "Nome",
+      "description": "Descrição",
       "type": "Tipo",
       "difficulty": "Dificuldade",
       "threshold": "Nota para aprovar",

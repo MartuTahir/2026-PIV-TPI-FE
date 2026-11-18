@@ -1,12 +1,29 @@
 import { Injectable, inject } from '@angular/core';
-import { catchError, map, of, switchMap, throwError, type Observable } from 'rxjs';
+import {
+  TimeoutError,
+  catchError,
+  defer,
+  map,
+  of,
+  retry,
+  switchMap,
+  throwError,
+  timeout,
+  timer,
+  type Observable,
+} from 'rxjs';
 
 import { HttpGenericService, errorStatus, skipErrorToast } from '../../../../core/http';
 import { pollUntil } from '../../../../core/http/polling';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { PublicationFreezeRejectedError } from '../../../challenges/data-access/publication-freeze-rejected.error';
 import type { Challenge, ChallengeType } from '../../../challenges/types/challenge-response';
-import { challengeListEndpoint } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
+import type { ChallengeProvisioningStatusResponse } from '../../../challenges/practical-challenges/data-access/challenge-authoring.models';
+import {
+  ChallengeAuthoringService,
+  challengeListEndpoint,
+} from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
+import { isChallengeProvisioningConflict } from '../../../challenges/practical-challenges/data-access/challenge-provisioning.poller';
 import { CONTENTS_PATH } from '../../../challenges/theoretical-challenges/data-access/content-catalog.service';
 import type {
   ComposedContent,
@@ -46,6 +63,27 @@ const SYNC_POLL_MS = 1000;
 const SYNC_MAX_POLLS = 300;
 const SYNC_TIMEOUT_MS = 300_000;
 
+/** Longest a practical publication waits for its repository and for the Motor to accept it. */
+export const COURSE_IMPORT_PRACTICAL_PUBLISH_TIMEOUT_MS = 15 * 60_000;
+
+/** Provisioning reads: first wait and longest wait. */
+export const COURSE_IMPORT_PROVISIONING_POLL_INITIAL_MS = 2000;
+export const COURSE_IMPORT_PROVISIONING_POLL_MAX_MS = 5000;
+
+/** Publish retries while the Motor has not yet confirmed the content: first wait and longest wait. */
+export const COURSE_IMPORT_PUBLISH_RETRY_INITIAL_MS = 3000;
+export const COURSE_IMPORT_PUBLISH_RETRY_MAX_MS = 10_000;
+
+const BACKOFF_FACTOR = 1.5;
+
+/** 404 answers right after the creation that are still waited out (the status row may lag). */
+const MAX_PROVISIONING_NOT_FOUND = 5;
+
+/** Wait of the nth retry: grows by a factor from `initialMs`, never past `maxMs`. */
+function backoff(initialMs: number, maxMs: number, attempt: number): number {
+  return Math.min(maxMs, Math.round(initialMs * BACKOFF_FACTOR ** attempt));
+}
+
 /** Envelope of the Roadmap responses: the payload sits under `data`. */
 export interface CourseImportRoadmapEnvelope {
   readonly data: BackendRoadmapResponse;
@@ -73,6 +111,17 @@ export class CoursePublishNotReadyError extends Error {
   }
 }
 
+/**
+ * The repository of a practical challenge could not be provisioned: the backend marked it FAILED and
+ * it cannot be retried, or it failed again after the one retry the import makes.
+ */
+export class CoursePracticalProvisioningFailedError extends Error {
+  constructor(readonly errorCode: string | null) {
+    super('The practical challenge repository could not be provisioned');
+    this.name = 'CoursePracticalProvisioningFailedError';
+  }
+}
+
 /** Statuses that are an answer about the identity or the pace, not about the content. */
 const NOT_A_CONTENT_REFUSAL: ReadonlySet<number> = new Set([401, 403, 429]);
 
@@ -87,6 +136,7 @@ const NOT_A_CONTENT_REFUSAL: ReadonlySet<number> = new Set([401, 403, 429]);
 export class CourseImportStepsClient {
   private readonly httpService = inject(HttpGenericService);
   private readonly challenges = inject(ChallengesService);
+  private readonly authoring = inject(ChallengeAuthoringService);
 
   /**
    * Step `github:{ref}`: publishes a GITHUB_REPO material in its section. Courses resolves the step
@@ -259,17 +309,102 @@ export class CourseImportStepsClient {
    * repeatable: the status change of a practical freezes its publication first (see
    * `ChallengesService.updateChallengeStatus`); when it is refused but the challenge is already
    * PUBLISHED (an earlier attempt got that far) the step is done.
+   *
+   * A practical first waits for its repository (polling the provisioning status, retrying a
+   * retryable failure once) and keeps asking the Motor while it does not yet confirm the content,
+   * all under one deadline (`COURSE_IMPORT_PRACTICAL_PUBLISH_TIMEOUT_MS`).
    * @param challengeId the Motor challenge
-   * @param type its type, which decides whether a publication freeze is asked
-   * @throws CoursePublishNotReadyError when a practical cannot be published yet
+   * @param type its type, which decides whether a publication freeze is asked and whether to wait
+   * @throws CoursePublishNotReadyError when a practical cannot be published before the deadline
+   * @throws CoursePracticalProvisioningFailedError when its repository cannot be provisioned
    */
   publishChallenge(challengeId: string, type: ChallengeType): Observable<void> {
+    return type === 'PRACTICAL'
+      ? this.publishPractical(challengeId, type)
+      : this.publishOnce(challengeId, type);
+  }
+
+  private publishOnce(challengeId: string, type: ChallengeType): Observable<void> {
     return this.challenges
       .updateChallengeStatus(challengeId, 'PUBLISHED', undefined, undefined, type)
       .pipe(
         map((): void => undefined),
         catchError((error: unknown) => this.publishedOrRefused(challengeId, type, error)),
       );
+  }
+
+  /** Waits for the repository, then publishes, retrying while the Motor does not confirm yet. */
+  private publishPractical(challengeId: string, type: ChallengeType): Observable<void> {
+    return this.awaitProvisioned(challengeId).pipe(
+      switchMap(() =>
+        defer(() => this.publishOnce(challengeId, type)).pipe(
+          retry({
+            delay: (error: unknown, count: number) =>
+              error instanceof CoursePublishNotReadyError
+                ? timer(
+                    backoff(
+                      COURSE_IMPORT_PUBLISH_RETRY_INITIAL_MS,
+                      COURSE_IMPORT_PUBLISH_RETRY_MAX_MS,
+                      count - 1,
+                    ),
+                  )
+                : throwError(() => error),
+          }),
+        ),
+      ),
+      timeout({ first: COURSE_IMPORT_PRACTICAL_PUBLISH_TIMEOUT_MS }),
+      catchError((error: unknown) =>
+        error instanceof TimeoutError
+          ? throwError(() => new CoursePublishNotReadyError(error))
+          : throwError(() => error),
+      ),
+    );
+  }
+
+  /**
+   * Polls the provisioning status until READY. A retryable FAILED is retried once per call; any other
+   * FAILED is an error. A 409 `challenge-provisioning` (and a few early 404) mean "still going".
+   */
+  private awaitProvisioned(challengeId: string): Observable<void> {
+    return defer(() => {
+      let retried = false;
+      let notFound = 0;
+      const poll = (attempt: number): Observable<void> => {
+        const next = (): Observable<void> =>
+          timer(
+            backoff(
+              COURSE_IMPORT_PROVISIONING_POLL_INITIAL_MS,
+              COURSE_IMPORT_PROVISIONING_POLL_MAX_MS,
+              attempt,
+            ),
+          ).pipe(switchMap(() => poll(attempt + 1)));
+        return this.authoring.provisioningStatus(challengeId).pipe(
+          catchError((error: unknown) => {
+            if (isChallengeProvisioningConflict(error)) return of(null);
+            if (errorStatus(error) === 404 && ++notFound <= MAX_PROVISIONING_NOT_FOUND) {
+              return of(null);
+            }
+            return throwError(() => error);
+          }),
+          switchMap((status: ChallengeProvisioningStatusResponse | null) => {
+            if (status === null || status.status === 'PROVISIONING') return next();
+            if (status.status === 'READY') return of(undefined);
+            if (!status.retryable || retried) {
+              return throwError(() => new CoursePracticalProvisioningFailedError(status.errorCode));
+            }
+            retried = true;
+            return this.authoring.retryProvisioning(challengeId).pipe(
+              // 409 challenge-not-failed: the repository already moved on, so read it again.
+              catchError((error: unknown) =>
+                errorStatus(error) === 409 ? of(undefined) : throwError(() => error),
+              ),
+              switchMap(() => next()),
+            );
+          }),
+        );
+      };
+      return poll(0);
+    });
   }
 
   /** A refused publication is fine when the challenge is already published; else it is the refusal. */

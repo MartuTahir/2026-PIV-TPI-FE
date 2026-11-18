@@ -150,6 +150,86 @@ describe('ResultBreakdownComponent', () => {
     ]);
   });
 
+  it('tells clean code from a dimension that was not measured and shows the analysis metrics', () => {
+    const staticRow = (patch: Partial<BreakdownRow>): BreakdownRow =>
+      row({
+        measuredBy: 'STATIC',
+        minimum: null,
+        belowMinimum: false,
+        testsPassed: null,
+        testsTotal: null,
+        failedCases: [],
+        ...patch,
+      });
+    fixture.componentRef.setInput('breakdown', {
+      ...breakdown,
+      rows: [
+        staticRow({
+          id: 'COMPLEXITY',
+          dimension: 'COMPLEXITY',
+          cyclomaticComplexity: 6,
+          maxNestingDepth: 2,
+          issueCount: 0,
+        }),
+        staticRow({ id: 'STYLE', dimension: 'STYLE', issueCount: 0 }),
+        staticRow({ id: 'PERFORMANCE', dimension: 'PERFORMANCE', issueCount: null }),
+      ],
+    });
+    fixture.detectChanges();
+    const [complexity, style, notMeasured] = component.views();
+    expect(complexity.lines.map(line => line.text)).toEqual([
+      'Complejidad ciclomática (promedio por función): 6 · Anidamiento máximo: 2.',
+      'Sin hallazgos de complejidad.',
+    ]);
+    expect(style.lines.map(line => line.text)).toEqual([
+      'Sin problemas en los controles de estilo.',
+    ]);
+    expect(notMeasured.lines).toEqual([]);
+  });
+
+  it('explains a visible row without a usable score with the reason of the back', () => {
+    // A not applicable row or one with weight 0 is not drawn at all, so the reason is for the rows that are:
+    // a dimension that is completed but could not be scored, as when the code could not be parsed.
+    fixture.componentRef.setInput('breakdown', {
+      ...breakdown,
+      rows: [
+        row({
+          id: 'COMPLEXITY',
+          dimension: 'COMPLEXITY',
+          state: 'graded',
+          score: null,
+          reason: 'PARSE_FAILURE',
+          testsPassed: null,
+          testsTotal: null,
+          failedCases: [],
+        }),
+        row({ id: 'STYLE', dimension: 'STYLE', reason: null }),
+      ],
+    });
+    fixture.detectChanges();
+    const [explained, plain] = component.views();
+    expect(explained.reasonText).toBe(
+      'No pudimos leer todo el código entregado para analizarlo, por eso esta evaluación puede ser parcial o no tener puntaje.',
+    );
+    expect(explained.lines).toEqual([]);
+    expect(plain.reasonText).toBeNull();
+  });
+
+  it('uses the description of the back for "what is evaluated" and the dictionary as the fallback', () => {
+    fixture.componentRef.setInput('breakdown', {
+      ...breakdown,
+      rows: [
+        row({ id: 'STYLE', dimension: 'STYLE', description: 'Se revisan nombres y literales.' }),
+        row({ id: 'COMPLEXITY', dimension: 'COMPLEXITY', description: null }),
+      ],
+    });
+    fixture.detectChanges();
+    const [fromBack, fallback] = component.views();
+    expect(fromBack.description).toBe('Se revisan nombres y literales.');
+    expect(fallback.description).not.toBeNull();
+    expect(fallback.description).not.toBe('Se revisan nombres y literales.');
+  });
+
   it('labels missing numbers as unavailable and never styles them as zero', () => {
     fixture.componentRef.setInput('breakdown', {
       ...breakdown,

@@ -300,7 +300,9 @@
                       </div>
                     }
                     @if (item.lines.length === 0 && item.components.length === 0) {
-                      <p class="muted">{{ textKey() + '.noEvidence' | t }}</p>
+                      <p class="muted">
+                        {{ item.reasonText ?? (textKey() + '.noEvidence' | t) }}
+                      </p>
                     } @else if (item.lines.length > 0) {
                       <ul class="lines">
                         @for (line of visibleLines(item); track line.key) {
