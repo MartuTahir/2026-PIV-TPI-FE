@@ -8,19 +8,19 @@
     "include_non_ai": false,
     "month": {
       "month": "2026-10",
-      "cost_usd": "5.8958",
-      "calls": 657,
-      "tokens_in": 321850,
-      "tokens_out": 102450,
+      "cost_usd": "5.9378",
+      "calls": 666,
+      "tokens_in": 329050,
+      "tokens_out": 104250,
       "ceiling_usd": "20.0000",
-      "ceiling_used_pct": "29.48",
-      "projected_close_usd": "18.2770",
+      "ceiling_used_pct": "29.69",
+      "projected_close_usd": "18.4072",
       "is_partial": true
     },
     "balance": {
       "funded_usd": "70.0000",
-      "consumed_usd": "26.6458",
-      "remaining_usd": "43.3542",
+      "consumed_usd": "26.6878",
+      "remaining_usd": "43.3122",
       "undeclared_providers": 1
     },
     "estimated": true
@@ -36,8 +36,8 @@
         "provider_key": "openai-compatible",
         "display_name": "OpenAI compatible",
         "funded_usd": "60.0000",
-        "consumed_usd": "23.4826",
-        "remaining_usd": "36.5174",
+        "consumed_usd": "23.5246",
+        "remaining_usd": "36.4754",
         "live_status": "DECLARED_ONLY",
         "live_credit": null,
         "last_funds_update": {
@@ -46,7 +46,7 @@
         },
         "keys": 2,
         "without_key_usd": "0.0000",
-        "period_spent_usd": "5.2326",
+        "period_spent_usd": "5.2746",
         "period_without_key_usd": "0.0000"
       },
       {
@@ -113,8 +113,8 @@
         "scope": "GLOBAL",
         "course_cohort_id": null,
         "funded_usd": "40.0000",
-        "consumed_usd": "14.3876",
-        "remaining_usd": "25.6124",
+        "consumed_usd": "14.4296",
+        "remaining_usd": "25.5704",
         "since": "2026-09-15T14:30:00Z",
         "last_movement": {
           "kind": "SET",
@@ -122,7 +122,7 @@
           "by": "00000000-0000-4000-8000-000000000001",
           "at": "2026-09-15T14:30:00Z"
         },
-        "period_spent_usd": "2.2376"
+        "period_spent_usd": "2.2796"
       },
       {
         "credential_id": "00000000-0000-4000-8000-000000000103",
@@ -284,6 +284,16 @@
         "error_rate_pct": "0.00"
       },
       {
+        "domain": "assistant",
+        "calls": 9,
+        "tokens_in": 7200,
+        "tokens_out": 1800,
+        "cost_usd": "0.0420",
+        "avg_cost_per_call_usd": "0.0047",
+        "errors": 1,
+        "error_rate_pct": "11.11"
+      },
+      {
         "domain": "platform",
         "calls": 33,
         "tokens_in": 3900,
@@ -386,10 +396,10 @@
       {
         "period_start": "2026-10-05",
         "period_end": "2026-10-05",
-        "cost_usd": "0.6722",
-        "calls": 72,
-        "tokens_in": 39350,
-        "tokens_out": 11340,
+        "cost_usd": "0.7142",
+        "calls": 81,
+        "tokens_in": 46550,
+        "tokens_out": 13140,
         "is_partial": false
       },
       {
@@ -462,10 +472,10 @@
       {
         "period_start": "2026-10-05",
         "period_end": "2026-10-11",
-        "cost_usd": "3.8981",
-        "calls": 424,
-        "tokens_in": 213680,
-        "tokens_out": 67270,
+        "cost_usd": "3.9401",
+        "calls": 433,
+        "tokens_in": 220880,
+        "tokens_out": 69070,
         "is_partial": true
       }
     ]
@@ -484,10 +494,10 @@
       {
         "period_start": "2026-10-01",
         "period_end": "2026-10-31",
-        "cost_usd": "5.8958",
-        "calls": 657,
-        "tokens_in": 321850,
-        "tokens_out": 102450,
+        "cost_usd": "5.9378",
+        "calls": 666,
+        "tokens_in": 329050,
+        "tokens_out": 104250,
         "is_partial": true
       }
     ]

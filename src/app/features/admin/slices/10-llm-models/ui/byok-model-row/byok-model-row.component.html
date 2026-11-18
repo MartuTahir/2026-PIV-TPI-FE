@@ -10,18 +10,22 @@
   </header>
 
   <div class="functions">
-    <generic-checkbox
-      [label]="'admin.llm.functions.byok.tutor' | t"
-      [disabled]="disabled()"
-      [checked]="model().tutorEnabled"
-      (checkedChange)="tutorChange.emit($event)"
-    />
-    <generic-checkbox
-      [label]="'admin.llm.functions.byok.codeAgent' | t"
-      [disabled]="disabled()"
-      [checked]="model().codeAgentEnabled"
-      (checkedChange)="codeAgentChange.emit($event)"
-    />
+    @if (marks().includes('tutorEnabled')) {
+      <generic-checkbox
+        [label]="'admin.llm.functions.byok.tutor' | t"
+        [disabled]="disabled()"
+        [checked]="model().tutorEnabled"
+        (checkedChange)="tutorChange.emit($event)"
+      />
+    }
+    @if (marks().includes('codeAgentEnabled')) {
+      <generic-checkbox
+        [label]="'admin.llm.functions.byok.codeAgent' | t"
+        [disabled]="disabled()"
+        [checked]="model().codeAgentEnabled"
+        (checkedChange)="codeAgentChange.emit($event)"
+      />
+    }
   </div>
 
   <div class="settings">

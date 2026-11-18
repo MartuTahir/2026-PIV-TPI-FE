@@ -52,6 +52,8 @@ export class CorrectionReanalysisComponent {
   readonly busy = input(false);
   /** The page stopped reading a running analysis: it is taking longer than expected. */
   readonly stalled = input(false);
+  /** Whether the action that opens the panel shows here; off when the page puts it elsewhere. */
+  readonly showRequest = input(true);
 
   readonly openChange = output<boolean>();
   readonly contextChange = output<string>();
