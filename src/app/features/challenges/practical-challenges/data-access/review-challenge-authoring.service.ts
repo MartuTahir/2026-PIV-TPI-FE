@@ -26,22 +26,30 @@ export class ReviewChallengeAuthoringService {
 
   /** Reads the current authoring aggregate, optionally for one content version. */
   getAuthoring(
-    challengeId: string,
+    challengeId: () => string,
     version?: number,
   ): HttpResourceRef<VpcrReviewChallengeAuthoringResponse | undefined> {
-    return this.http.resource<VpcrReviewChallengeAuthoringResponse>(() => ({
-      url: `${VPCR_API_PATH}/challenges/${challengeId}/review-content`,
-      context: inlineErrors(),
-      ...(version === undefined ? {} : { params: { version } }),
-    }));
+    return this.http.resource<VpcrReviewChallengeAuthoringResponse>(() => {
+      const id = challengeId();
+      if (!id) return undefined;
+      return {
+        url: `${VPCR_API_PATH}/challenges/${id}/review-content`,
+        context: inlineErrors(),
+        ...(version === undefined ? {} : { params: { version } }),
+      };
+    });
   }
 
   /** Reads whether the authoring content is READY and which version carries it. */
-  contentStatus(challengeId: string): HttpResourceRef<VpcrContentStatusResponse | undefined> {
-    return this.http.resource<VpcrContentStatusResponse>(() => ({
-      url: `${VPCR_API_PATH}/challenges/${challengeId}/review-content/status`,
-      context: inlineErrors(),
-    }));
+  contentStatus(challengeId: () => string): HttpResourceRef<VpcrContentStatusResponse | undefined> {
+    return this.http.resource<VpcrContentStatusResponse>(() => {
+      const id = challengeId();
+      if (!id) return undefined;
+      return {
+        url: `${VPCR_API_PATH}/challenges/${id}/review-content/status`,
+        context: inlineErrors(),
+      };
+    });
   }
 
   /** Saves the draft. An existing draft must carry the lock version it was read with. */

@@ -154,8 +154,29 @@ describe('ReviewChallengeAuthoringService', () => {
     req.flush({ status: 'READY', version_number: 1 });
   });
 
+  it('reads the authoring aggregate from the review-content URL', () => {
+    const resource = TestBed.runInInjectionContext(() => service.getAuthoring(() => 'challenge-1'));
+    resource.value();
+    TestBed.tick();
+    const req = http.expectOne('/api/practical-challenge/challenges/challenge-1/review-content');
+    req.flush({
+      title: 'Review',
+      content_language: 'en',
+      files: [],
+      content_version_id: 'v-1',
+      version_number: 1,
+      lock_version: 4,
+      status: 'DRAFT',
+      expected_findings: [],
+    });
+
+    expect(req.request.method).toBe('GET');
+  });
+
   it('reads content status from the status resource', () => {
-    const resource = TestBed.runInInjectionContext(() => service.contentStatus('challenge-1'));
+    const resource = TestBed.runInInjectionContext(() =>
+      service.contentStatus(() => 'challenge-1'),
+    );
     resource.value();
     TestBed.tick();
     const req = http.expectOne(

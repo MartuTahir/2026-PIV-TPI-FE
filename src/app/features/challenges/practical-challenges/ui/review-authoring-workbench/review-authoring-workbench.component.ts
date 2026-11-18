@@ -16,11 +16,10 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericConfirmModal,
   GenericInput,
   GenericPageLoading,
   GenericSelect,
-  GenericSelectOption,
+  type GenericSelectOption,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -337,11 +336,9 @@ public sealed class DiscountServiceTests
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericConfirmModal,
     GenericInput,
     GenericPageLoading,
     GenericSelect,
-    GenericSelectOption,
     GenericTextarea,
     TPipe,
     VpcrDiffViewerComponent,
@@ -870,8 +867,8 @@ export class ReviewAuthoringWorkbenchComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly authoring = this.authoringService.getAuthoring(this.challengeId());
-  readonly contentStatus = this.authoringService.contentStatus(this.challengeId());
+  readonly authoring = this.authoringService.getAuthoring(() => this.challengeId());
+  readonly contentStatus = this.authoringService.contentStatus(() => this.challengeId());
 
   readonly title = signal('');
   readonly statement = signal('');
@@ -922,6 +919,9 @@ export class ReviewAuthoringWorkbenchComponent {
   );
 
   readonly missingContent = computed(() => !this.authoring.hasValue());
+  readonly settledEmpty = computed(
+    () => !this.authoring.hasValue() && httpStatusOf(this.authoring.error()) === 404,
+  );
   readonly loadError = computed(() => {
     const error = this.authoring.error();
     if (!error || httpStatusOf(error) === 404) return null;
@@ -942,7 +942,7 @@ export class ReviewAuthoringWorkbenchComponent {
     const status = this.authoring.value()?.status;
     return status === 'READY' ? 'success' : status === 'DRAFT' ? 'primary' : 'neutral';
   });
-  readonly canWrite = computed(() => !this.loading() && !this.missingContent());
+  readonly canWrite = computed(() => !this.loading() && this.loadError() === null);
 
   readonly languageOptions: GenericSelectOption[] = VPCR_LANGUAGES.map(lang => ({
     value: lang,
@@ -965,7 +965,7 @@ export class ReviewAuthoringWorkbenchComponent {
     { value: 'NEW', label: this.i18n.t('vpcr.sideNew') },
   ];
   readonly fileOptions = computed<GenericSelectOption[]>(() =>
-    (this.authoring.value()?.files ?? []).map(file => ({ value: file.path, label: file.path })),
+    this.files().map(file => ({ value: file.path, label: file.path })),
   );
   readonly findingOptions = computed<GenericSelectOption[]>(() =>
     this.findings().map(finding => ({ value: finding.id, label: finding.title })),
@@ -981,7 +981,7 @@ export class ReviewAuthoringWorkbenchComponent {
     effect(() => {
       const key = this.authoringDraftKey();
       const response = this.authoring.value();
-      if (!response || response.status === 'READY') {
+      if ((!response && !this.settledEmpty()) || response?.status === 'READY') {
         if (this.loadedDraftKey && !clearVpcrAuthoringDraft(this.loadedDraftKey)) {
           this.localDraftMessage.set('vpcr.localDraft.storageError');
         }
@@ -995,7 +995,7 @@ export class ReviewAuthoringWorkbenchComponent {
 
       const result = readVpcrAuthoringDraft(key);
       if (result.kind === 'draft') {
-        if (result.value.contentVersionId !== (response.contentVersionId ?? null)) {
+        if (result.value.contentVersionId !== (response?.contentVersionId ?? null)) {
           this.localDraftMessage.set('vpcr.localDraft.invalid');
           return;
         }
@@ -1041,6 +1041,10 @@ export class ReviewAuthoringWorkbenchComponent {
       this.language.set(value);
       this.touch();
     }
+  }
+
+  protected canSelectLanguage(): boolean {
+    return this.canWrite() && this.unsupportedLanguage() === null;
   }
 
   protected setContentLanguage(value: string): void {
@@ -1227,6 +1231,33 @@ export class ReviewAuthoringWorkbenchComponent {
     this.markDirty();
   }
 
+  protected preview(): void {
+    if (!this.canWrite() || this.previewing()) return;
+    const problems = vpcrFileProblems(this.files(), this.language());
+    if (problems.length) {
+      this.showProblems(problems.map(problem => problem.message));
+      return;
+    }
+    this.previewing.set(true);
+    this.problemKeys.set([]);
+    this.authoringService
+      .preview(this.challengeId(), this.request())
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.previewing.set(false)),
+      )
+      .subscribe({
+        next: response => {
+          this.previewFiles.set(response.files);
+          this.previewWarnings.set(response.warnings);
+          this.previewStale.set(false);
+          this.hasCurrentPreview.set(true);
+          this.anchorSelection.set(null);
+        },
+        error: (error: unknown) => this.showError(error, 'vpcr.errors.preview'),
+      });
+  }
+
   protected pickLine(pick: VpcrDiffLinePick): void {
     const side = this.anchorSide();
     const number = side === 'OLD' ? pick.oldLine : pick.newLine;
@@ -1358,6 +1389,41 @@ export class ReviewAuthoringWorkbenchComponent {
       this.showProblems(problems);
       return;
     }
+    if (!this.authoring.hasValue()) {
+      this.saveDraftForReady();
+      return;
+    }
+    this.publishReady();
+  }
+
+  private saveDraftForReady(): void {
+    this.saving.set(true);
+    this.problemKeys.set([]);
+    this.authoringService
+      .saveDraft(this.challengeId(), this.request())
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.saving.set(false)),
+      )
+      .subscribe({
+        next: response => {
+          this.adopt(response, false);
+          this.dirty.set(false);
+          this.clearLocalDrafts(response.contentVersionId ?? null);
+          this.publishReady();
+        },
+        error: (error: unknown) => {
+          if (httpStatusOf(error) === 409) {
+            this.authoring.reload();
+            this.showMessage('vpcr.errors.conflict', 'danger');
+            return;
+          }
+          this.showError(error, 'vpcr.errors.save');
+        },
+      });
+  }
+
+  private publishReady(): void {
     this.markingReady.set(true);
     this.problemKeys.set([]);
     this.authoringService

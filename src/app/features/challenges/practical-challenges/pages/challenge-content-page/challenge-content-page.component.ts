@@ -1631,6 +1631,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * the content instead of a repository that nobody said is being created.
    */
   readonly repositoryPending = computed(() => {
+    if (this.isReview()) return false;
     const status = this.provisioning.status();
     return (
       this.alreadyPrepared() &&
@@ -2183,7 +2184,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     });
 
     // A repository challenge already prepared is authored in the template editor; only the
-    // inline and SQL challenges keep their answer key editor here.
+    // inline, SQL and VPCR challenges keep their authoring flow here.
     effect(() => {
       const id = this.challengeId();
       const detail = this.challengeDetail();
@@ -2191,6 +2192,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         !isWellFormedIdentifier(id) ||
         detail?.id !== id ||
         isKeyAuthoredType(detail.type) ||
+        this.isReview() ||
         this.courseChosen() ||
         this.redirectedToEditor === id
       ) {
@@ -2199,12 +2201,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.redirectedToEditor = id;
       untracked(() => {
         const context = this.authoringContext();
-        const commands =
-          detail.type === ChallengeType.VirtualPeerCodeReview
-            ? ['/challenges/practical/review-authoring', id]
-            : ['/challenges/practical/edit', id];
         void this.leave.runUnguarded(() =>
-          this.router.navigate(commands, {
+          this.router.navigate(['/challenges/practical/edit', id], {
             replaceUrl: true,
             ...(Object.keys(context).length ? { queryParams: { ...context } } : {}),
           }),
