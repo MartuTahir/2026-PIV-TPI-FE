@@ -529,7 +529,7 @@
                     } @else if (state.draft().textFormat === 'interactive') {
                       <iframe
                         class="interactive-preview"
-                        sandbox="allow-scripts"
+                        sandbox="allow-scripts allow-modals"
                         referrerpolicy="no-referrer"
                         [title]="
                           state.draft().title.trim() || ('resourceWizard.text.previewLabel' | t)

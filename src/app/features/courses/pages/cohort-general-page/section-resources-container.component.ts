@@ -1085,10 +1085,11 @@ export class SectionResourcesContainerComponent {
     const resource = this.resources().find(item => item.id === contentId);
     if (!resource?.richContentFormat) return;
     if (resource.richContentFormat === 'interactive') {
-      void this.router.navigate(
+      const tree = this.router.createUrlTree(
         ['/courses', this.courseCohortId(), 'general', 'interactive', contentId],
         { queryParams: { sectionId: resource.courseSectionId ?? undefined } },
       );
+      window.open(this.router.serializeUrl(tree), '_blank', 'noopener,noreferrer');
       return;
     }
     if (resource.richContentFormat === 'html') {
@@ -1146,7 +1147,15 @@ export class SectionResourcesContainerComponent {
   openFile(content: CourseContent): void {
     // A reading the server locks does not open from the list either.
     const rows = this.resourceEntries().filter(entry => entry.content.id === content.id);
-    if (rows.length && rows.every(entry => entry.info?.state === 'blocked')) return;
+    // Roadmap progress is only an access restriction for the student viewing the course. Editors
+    // and professors may open course materials even when the corresponding reading is locked.
+    if (
+      this.cohortFacade?.isStudent() === true &&
+      rows.length > 0 &&
+      rows.every(entry => entry.info?.state === 'blocked')
+    ) {
+      return;
+    }
     if (content.type === 'GITHUB_REPO') {
       void this.router.navigate(['/courses', this.courseCohortId(), 'repositories', content.id], {
         queryParams: {
@@ -1161,8 +1170,7 @@ export class SectionResourcesContainerComponent {
         ['/courses', this.courseCohortId(), 'general', 'interactive', content.id],
         { queryParams: { sectionId: content.courseSectionId ?? undefined } },
       );
-      const opened = window.open(this.router.serializeUrl(tree), '_blank', 'noopener,noreferrer');
-      if (!opened) void this.router.navigateByUrl(tree);
+      window.open(this.router.serializeUrl(tree), '_blank', 'noopener,noreferrer');
       return;
     }
     const previewKind = contentPreviewKindOf(content);

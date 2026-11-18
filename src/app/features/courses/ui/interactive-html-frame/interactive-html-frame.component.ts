@@ -8,7 +8,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
   template: `
     <iframe
       class="frame"
-      sandbox="allow-scripts"
+      sandbox="allow-scripts allow-modals"
       referrerpolicy="no-referrer"
       [title]="label()"
       [srcdoc]="trusted()"
