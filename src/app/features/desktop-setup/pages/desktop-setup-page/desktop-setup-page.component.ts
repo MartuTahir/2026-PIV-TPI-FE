@@ -80,7 +80,7 @@ export class DesktopSetupPageComponent {
   readonly courseId = input<string>();
   private readonly backTo = computed(() => {
     const id = this.courseId();
-    return id && /^[\w-]+$/.test(id) ? `/courses/${id}/general` : '/dashboard';
+    return id ? `/courses/${encodeURIComponent(id)}/general` : '/dashboard';
   });
 
   /** Both "Omitir" and "Ya terminé" continue: nothing records whether the setup was done. */

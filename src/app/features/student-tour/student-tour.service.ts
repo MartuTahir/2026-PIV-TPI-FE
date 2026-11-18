@@ -194,6 +194,12 @@ export class StudentTourService {
         this.addSkip(popover);
         this.focusNext(popover);
       },
+      // The X turns the tour down: no flag is left to start it again when the student opens the
+      // course. Leaving for a practice node destroys it without this hook and keeps the flag.
+      onCloseClick: () => {
+        this.state.clearResume();
+        this.tour?.destroy();
+      },
       onDestroyed: () => this.stop(),
     });
     // Leaving the pages of the tour (the profile or the logout of the account menu, say) ends it:

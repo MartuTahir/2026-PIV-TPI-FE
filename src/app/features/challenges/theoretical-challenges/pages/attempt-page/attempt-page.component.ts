@@ -2372,11 +2372,13 @@ export class AttemptPageComponent {
       return;
     if (this.delivery() !== 'idle' || !this.canAnswer()) return;
     const target = key.target;
+    // The page itself, or an option of the question: nothing else has Enter to itself here.
     const free =
       !(target instanceof HTMLElement) ||
       target === document.body ||
       (target instanceof HTMLInputElement &&
-        (target.type === 'radio' || target.type === 'checkbox'));
+        (target.type === 'radio' || target.type === 'checkbox') &&
+        target.closest('app-attempt-stepper') !== null);
     if (!free) return;
     key.preventDefault();
     const last = Math.max((this.view()?.questions.length ?? 1) - 1, 0);

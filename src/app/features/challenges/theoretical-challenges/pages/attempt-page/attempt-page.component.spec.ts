@@ -2626,6 +2626,17 @@ describe('AttemptPageComponent', () => {
         expect(page.delivery()).toBe('confirm');
       });
 
+      it('leaves Enter to an option outside the question', async () => {
+        const page = await openPractice('CLASSIC');
+        const radio = document.body.appendChild(document.createElement('input'));
+        radio.type = 'radio';
+
+        pressEnter(radio);
+        radio.remove();
+
+        expect(page.currentIndex()).toBe(0);
+      });
+
       it('leaves Enter to a button, which does what it says', async () => {
         const page = await openPractice('CLASSIC');
         const button = document.body.appendChild(document.createElement('button'));

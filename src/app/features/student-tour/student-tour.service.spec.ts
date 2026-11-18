@@ -419,6 +419,20 @@ describe('StudentTourService', () => {
       expect(state.running()).toBe(false);
     });
 
+    it('turns the tour down with the X: no flag is left to start it again in the course', () => {
+      const state = TestBed.inject(StudentTourState);
+      tour.start(true);
+      session.set('resume', 'practical:c1');
+      destroy.mockClear();
+
+      config?.onCloseClick?.(undefined, config.steps![0], hookOpts);
+
+      expect(session.has('resume')).toBe(false);
+      expect(destroy).toHaveBeenCalledTimes(1);
+      config?.onDestroyed?.(undefined, {}, hookOpts);
+      expect(state.practiceUnit()).toBe(false);
+    });
+
     it('keeps the practice unit when the tour ends on the way to a practice node', () => {
       const state = TestBed.inject(StudentTourState);
       tour.start(true);

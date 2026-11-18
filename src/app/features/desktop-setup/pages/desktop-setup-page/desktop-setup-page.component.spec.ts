@@ -124,9 +124,17 @@ describe('DesktopSetupPageComponent', () => {
     expect(navigateByUrl).toHaveBeenCalledWith('/courses/c1/general');
   });
 
-  it('ignores a course that is not an id and goes to the dashboard', () => {
+  it('encodes the course, so an odd id never changes the route', () => {
     render();
     fixture.componentRef.setInput('courseId', '../admin');
+
+    byTestId('desktop-setup-skip')?.querySelector('button')?.click();
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/courses/..%2Fadmin/general');
+  });
+
+  it('goes to the dashboard when no course came with it', () => {
+    render();
 
     byTestId('desktop-setup-skip')?.querySelector('button')?.click();
 

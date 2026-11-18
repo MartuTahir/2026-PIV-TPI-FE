@@ -142,6 +142,14 @@ describe('onboardingGuard', () => {
     expect(run('/o/tup/onboarding/equipo')).toBe(true);
   });
 
+  it('takes only the exact equipment path for the equipment step', () => {
+    setup({ onb: false }, false);
+
+    expect(run('/onboarding/equipo?x=1')).toBe(true);
+    // Any other path that merely starts with it is a completed account's way into the onboarding.
+    expect(String(run('/onboarding/equipoX'))).toBe('/dashboard');
+  });
+
   it('sends a pending onboarding to the wizard before the equipment step', () => {
     setup({ onb: true }, true);
 

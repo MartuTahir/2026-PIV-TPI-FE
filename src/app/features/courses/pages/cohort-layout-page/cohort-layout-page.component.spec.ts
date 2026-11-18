@@ -11,7 +11,6 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { StudentTourState } from '../../../student-tour/student-tour.state';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { AgentChat, AgentChatSources } from '../../data-access/agent-chat.models';
@@ -143,11 +142,7 @@ describe('CohortLayoutPageComponent', () => {
     ask: vi.fn(),
   };
 
-  const getSessionItem = vi.fn((): string | null => null);
-
   beforeEach(async () => {
-    getSessionItem.mockClear();
-    getSessionItem.mockReturnValue(null);
     balancesFailed = false;
     can.mockReset();
     can.mockReturnValue(true);
@@ -161,7 +156,6 @@ describe('CohortLayoutPageComponent', () => {
         { provide: AccountingService, useValue: accountingStub },
         { provide: PermissionsService, useValue: { can } },
         { provide: TokenStoreService, useValue: { roles: signal<Role[]>(['PROFESSOR']) } },
-        { provide: OrganizationScopedStorageService, useValue: { getSessionItem } },
         { provide: CoursesService, useClass: CoursesServiceStub },
         { provide: CohortParticipantsService, useClass: CohortParticipantsServiceStub },
         { provide: AgentChatService, useValue: agentChatStub },
@@ -242,74 +236,17 @@ describe('CohortLayoutPageComponent', () => {
     expect(can).not.toHaveBeenCalledWith('viewTeacherPanel');
   });
 
-  it('lets the student tour go on from the course when it left a flag for it', async () => {
-    const resume = vi
-      .spyOn(TestBed.inject(StudentTourState), 'resume')
+  it('tells the student tour which course opened, so it goes on only there', async () => {
+    const resumeIn = vi
+      .spyOn(TestBed.inject(StudentTourState), 'resumeIn')
       .mockImplementation(() => undefined);
-    getSessionItem.mockReturnValue('practical:cohort-1');
     fixture.componentRef.setInput('cohortId', 'cohort-1');
     facade.cohort.set(mockCohort);
     fixture.autoDetectChanges(true);
     await fixture.whenStable();
 
-    expect(resume).toHaveBeenCalledTimes(1);
-  });
-
-  it('takes the practice unit away when the student comes back without the tour', async () => {
-    const state = TestBed.inject(StudentTourState);
-    state.practiceUnit.set(true);
-    facade.cohort.set(mockCohort);
-    fixture.autoDetectChanges(true);
-    await fixture.whenStable();
-
-    expect(state.practiceUnit()).toBe(false);
-  });
-
-  it('keeps the practice unit while the tour is running, flag or not', async () => {
-    const state = TestBed.inject(StudentTourState);
-    state.practiceUnit.set(true);
-    state.running.set(true);
-    facade.cohort.set(mockCohort);
-    fixture.autoDetectChanges(true);
-    await fixture.whenStable();
-
-    expect(state.practiceUnit()).toBe(true);
-  });
-
-  it('keeps the practice unit while the tour has a flag to go on from', async () => {
-    getSessionItem.mockReturnValue('practical');
-    const state = TestBed.inject(StudentTourState);
-    vi.spyOn(state, 'resume').mockImplementation(() => undefined);
-    state.practiceUnit.set(true);
-    facade.cohort.set(mockCohort);
-    fixture.autoDetectChanges(true);
-    await fixture.whenStable();
-
-    expect(state.practiceUnit()).toBe(true);
-  });
-
-  it('ignores a flag the student left behind in another course', async () => {
-    const resume = vi
-      .spyOn(TestBed.inject(StudentTourState), 'resume')
-      .mockImplementation(() => undefined);
-    getSessionItem.mockReturnValue('practical:another-course');
-    fixture.componentRef.setInput('cohortId', 'cohort-1');
-    facade.cohort.set(mockCohort);
-    fixture.autoDetectChanges(true);
-    await fixture.whenStable();
-
-    expect(resume).not.toHaveBeenCalled();
-  });
-
-  it('does not load the student tour when it left no flag', async () => {
-    const resume = vi
-      .spyOn(TestBed.inject(StudentTourState), 'resume')
-      .mockImplementation(() => undefined);
-    facade.cohort.set(mockCohort);
-    fixture.autoDetectChanges(true);
-    await fixture.whenStable();
-
-    expect(resume).not.toHaveBeenCalled();
+    expect(resumeIn).toHaveBeenCalledTimes(1);
+    expect(resumeIn).toHaveBeenCalledWith('cohort-1');
   });
 
   it('renders the page loading state when loading and no cohort is present', () => {

@@ -26,6 +26,9 @@ import { TokenStoreService } from '../../core/services/token-store.service';
  * it is pending the wizard comes first) and a finished account may still see it. It keeps the
  * password and terms checks, which come before everything.
  */
+/** `/onboarding/equipo` itself, not a path that only starts with it. */
+const EQUIPMENT_PATH = /^\/onboarding\/equipo(?:[/?#]|$)/;
+
 export const onboardingGuard: CanActivateFn = (_route, state) => {
   const tokenStore = inject(TokenStoreService);
   const router = inject(Router);
@@ -38,7 +41,7 @@ export const onboardingGuard: CanActivateFn = (_route, state) => {
   if (tokenStore.claims() !== null && tokenStore.termsReacceptanceRequired()) {
     return router.parseUrl(authScopedPath({ url: state.url || router.url }, '/accept-terms'));
   }
-  if (unscopedUrl.startsWith('/onboarding/equipo')) {
+  if (EQUIPMENT_PATH.test(unscopedUrl)) {
     return tokenStore.claims() !== null && tokenStore.onboardingPending()
       ? router.parseUrl(authScopedPath({ url: state.url || router.url }, '/onboarding'))
       : true;
