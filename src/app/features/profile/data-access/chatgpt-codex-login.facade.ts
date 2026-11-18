@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, Signal, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, Subscription, finalize, takeUntil, timer } from 'rxjs';
+import { Subject, finalize, takeUntil, timer } from 'rxjs';
 
 import { onSessionReset } from '../../../core/auth/session-reset';
 import { errorBody, errorCode, errorStatus } from '../../../core/http';
@@ -22,6 +22,7 @@ const NETWORK_ERROR = 'profile.assistantKey.feedback.errors.network';
 const POLL_MAX_FAILURES = 3;
 const MAX_INTERVAL_MS = 60_000;
 const DEFAULT_EXPIRY_MS = 15 * 60 * 1000;
+const MIN_TRUSTED_EXPIRY_MS = 60 * 1000;
 const MINUTE_SECONDS = 60;
 
 /**
@@ -51,8 +52,6 @@ export class ChatGptCodexLoginFacade {
   private inFlight = false;
   /** Emits to end every timer and request of the attempt in flight. */
   private stop$ = new Subject<void>();
-  private pollSub: Subscription | null = null;
-  private expirySub: Subscription | null = null;
 
   readonly phase: Signal<ChatGptCodexLoginPhase> = this.phaseSignal.asReadonly();
   /** Only in `waiting`. */
@@ -79,7 +78,10 @@ export class ChatGptCodexLoginFacade {
     const phase = this.phaseSignal();
     if (phase === 'starting' || phase === 'waiting') return;
     const consentVersion = this.keys.overview()?.consentVersion;
-    if (!consentVersion) return;
+    if (!consentVersion) {
+      this.fail({ key: `${CODEX_ERRORS}.generic` });
+      return;
+    }
     this.halt();
     this.errorSignal.set(null);
     this.connectedKeySignal.set(null);
@@ -119,14 +121,15 @@ export class ChatGptCodexLoginFacade {
       this.fail({ key: `${CODEX_ERRORS}.generic` });
       return;
     }
+    // The server clock may differ from this one: a code that looks expired or about to expire the
+    // moment it arrives gets the default lifetime from now, and the 410 of the poll has the last word.
     const parsed = Date.parse(authorization.expiresAt);
-    if (Number.isNaN(parsed)) {
-      this.expiresAtMs = Date.now() + DEFAULT_EXPIRY_MS;
-      this.expiresAtSignal.set(new Date(this.expiresAtMs).toISOString());
-    } else {
-      this.expiresAtMs = parsed;
-      this.expiresAtSignal.set(authorization.expiresAt);
-    }
+    const remaining = parsed - Date.now();
+    this.expiresAtMs =
+      Number.isNaN(parsed) || remaining < MIN_TRUSTED_EXPIRY_MS
+        ? Date.now() + DEFAULT_EXPIRY_MS
+        : parsed;
+    this.expiresAtSignal.set(new Date(this.expiresAtMs).toISOString());
     this.handle = authorization.loginHandle;
     this.userCodeSignal.set(authorization.userCode);
     this.verificationUriSignal.set(authorization.verificationUri);
@@ -140,10 +143,6 @@ export class ChatGptCodexLoginFacade {
   /** One request at a time: a tick with a poll in flight does nothing, its answer reschedules. */
   private poll(): void {
     if (this.phaseSignal() !== 'waiting') return;
-    if (Date.now() >= this.expiresAtMs) {
-      this.expire();
-      return;
-    }
     if (this.inFlight || this.handle === null) return;
     this.inFlight = true;
     this.service
@@ -210,26 +209,20 @@ export class ChatGptCodexLoginFacade {
   }
 
   private schedulePoll(ms: number): void {
-    this.pollSub?.unsubscribe();
-    this.pollSub = timer(ms)
+    timer(ms)
       .pipe(takeUntil(this.stop$))
       // error-toast-exempt: poll() counts its own failures in onPollFailed (error/expired state).
       .subscribe(() => this.poll());
   }
 
   private scheduleExpiry(ms: number): void {
-    this.expirySub?.unsubscribe();
-    this.expirySub = timer(Math.max(0, ms))
+    timer(Math.max(0, ms))
       .pipe(takeUntil(this.stop$))
       .subscribe(() => this.expire());
   }
 
   /** Stops timers and request of the attempt and forgets the handle, code, page and expiry. */
   private halt(): void {
-    this.pollSub?.unsubscribe();
-    this.pollSub = null;
-    this.expirySub?.unsubscribe();
-    this.expirySub = null;
     this.stop$.next();
     this.stop$.complete();
     this.stop$ = new Subject<void>();
@@ -257,15 +250,19 @@ export class ChatGptCodexLoginFacade {
           };
     }
     if (status >= 500) return { key: `${CODEX_ERRORS}.startFailed` };
-    return errorFeedbackOf(error, 'save');
+    // Only a 422 carries a reason about the key (consent, format); any other 4xx is not about "saving".
+    if (status === 422) return errorFeedbackOf(error, 'save');
+    return { key: `${CODEX_ERRORS}.generic` };
   }
 }
 
 /** Seconds the server asks to wait, from the body or the `Retry-After` header. */
 function retryAfterOf(error: unknown): number | null {
   const body = errorBody(error);
-  const value = body?.['retryAfter'] ?? body?.['retry_after'];
   const header = error instanceof HttpErrorResponse ? error.headers?.get('Retry-After') : null;
-  const seconds = Number(value ?? header);
-  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : null;
+  for (const value of [body?.['retryAfter'], body?.['retry_after'], header]) {
+    const seconds = Number(value);
+    if (value != null && Number.isFinite(seconds) && seconds > 0) return Math.ceil(seconds);
+  }
+  return null;
 }

@@ -65,6 +65,7 @@ describe('ChatGptCodexConnectComponent', () => {
   let login: FakeFacade;
   let closed: Mock<() => void>;
   let removeRequested: Mock<() => void>;
+  let promoteRequested: Mock<() => void>;
 
   function create(inputs: { storedKey?: AssistantKeyItem } = {}): void {
     login = fakeFacade();
@@ -77,6 +78,8 @@ describe('ChatGptCodexConnectComponent', () => {
     host = fixture.nativeElement as HTMLElement;
     closed = vi.fn<() => void>();
     removeRequested = vi.fn<() => void>();
+    promoteRequested = vi.fn<() => void>();
+    fixture.componentInstance.promoteRequested.subscribe(() => promoteRequested());
     fixture.componentInstance.closed.subscribe(() => closed());
     fixture.componentInstance.removeRequested.subscribe(() => removeRequested());
     fixture.detectChanges();
@@ -164,6 +167,32 @@ describe('ChatGptCodexConnectComponent', () => {
     expect(host.textContent).toContain('Tu cuenta de ChatGPT está conectada (ChatGPT · plus).');
     button('Desconectar').click();
     expect(removeRequested).toHaveBeenCalledTimes(1);
+  });
+
+  it('a backup account offers Hacer principal', () => {
+    create({ storedKey: storedKey({ priority: 2 }) });
+
+    button('Hacer principal').click();
+
+    expect(promoteRequested).toHaveBeenCalledTimes(1);
+  });
+
+  it('the primary account does not offer Hacer principal', () => {
+    create({ storedKey: storedKey({ priority: 1 }) });
+
+    expect(host.textContent).not.toContain('Hacer principal');
+  });
+
+  it('shows the feedback of the last action inside the drawer', () => {
+    create();
+
+    fixture.componentRef.setInput('feedback', {
+      tone: 'danger',
+      key: 'profile.assistantKey.codex.errors.generic',
+    });
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-callout')).not.toBeNull();
   });
 
   it('starting shows the spinner', () => {

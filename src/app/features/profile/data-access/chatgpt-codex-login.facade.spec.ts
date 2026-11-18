@@ -84,6 +84,11 @@ const startFailures: readonly StartFailure[] = [
     expected: { key: 'profile.assistantKey.codex.errors.startFailed' },
   },
   {
+    name: 'another 4xx, which is not about saving a key',
+    status: 400,
+    expected: { key: 'profile.assistantKey.codex.errors.generic' },
+  },
+  {
     name: 'the consent 422',
     status: 422,
     body: { code: 'LLM_STUDENT_KEY', reason: 'STUDENT_KEY_CONSENT_REQUIRED' },
@@ -151,6 +156,30 @@ describe('ChatGptCodexLoginFacade', () => {
     expect(facade.userCode()).toBe('ABCD-1234');
     expect(facade.verificationUri()).toBe('https://auth.openai.com/codex/device');
     expect(facade.expiresAt()).toBe(authorization.expiresAt);
+  });
+
+  it('an expiry already past on this clock (clock skew) gets the default lifetime', () => {
+    service.startCodexLogin.mockReturnValue(
+      of(authResponse({ expiresAt: new Date(Date.now() - 5 * 60 * 1000).toISOString() })),
+    );
+    const facade = create();
+
+    facade.start();
+
+    expect(facade.phase()).toBe('waiting');
+    vi.advanceTimersByTime(14 * 60 * 1000);
+    expect(facade.phase()).toBe('waiting');
+  });
+
+  it('start without the consent version shows an error instead of doing nothing', () => {
+    const facade = create();
+    keys.overview.set(null);
+
+    facade.start();
+
+    expect(service.startCodexLogin).not.toHaveBeenCalled();
+    expect(facade.phase()).toBe('error');
+    expect(facade.error()?.key).toBe('profile.assistantKey.codex.errors.generic');
   });
 
   it('start does nothing while a login is starting or waiting', () => {
@@ -241,12 +270,17 @@ describe('ChatGptCodexLoginFacade', () => {
 
   it('the expiry time ends the login without another poll', () => {
     service.startCodexLogin.mockReturnValue(
-      of(authResponse({ expiresAt: new Date(Date.now() + 3000).toISOString() })),
+      of(
+        authResponse({
+          expiresAt: new Date(Date.now() + 120_000).toISOString(),
+          intervalSeconds: 600,
+        }),
+      ),
     );
     const facade = create();
     facade.start();
 
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(120_000);
 
     expect(facade.phase()).toBe('expired');
     expect(service.pollCodexLogin).not.toHaveBeenCalled();

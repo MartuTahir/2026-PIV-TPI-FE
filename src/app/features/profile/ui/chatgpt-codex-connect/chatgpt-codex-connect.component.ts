@@ -32,6 +32,7 @@ import {
   ChatGptCodexLoginFacade,
   ChatGptCodexLoginPhase,
 } from '../../data-access/chatgpt-codex-login.facade';
+import { AssistantKeyFeedback } from '../../data-access/assistant-key.facade';
 import { AssistantKeyItem } from '../../data-access/assistant-key.models';
 
 /**
@@ -66,10 +67,17 @@ export class ChatGptCodexConnectComponent {
   /** The saved ChatGPT key of the student, when there is one to reconnect. */
   readonly storedKey = input<AssistantKeyItem | undefined>(undefined);
 
+  /** Result of the last action on the keys (promote, delete), told inside the drawer. */
+  readonly feedback = input<AssistantKeyFeedback | null>(null);
+  /** A request on the keys is running. */
+  readonly busy = input(false);
+
   /** The drawer was dismissed: the login is already cancelled. */
   readonly closed = output<void>();
   /** The person asked to disconnect the saved account; the page confirms and removes it. */
   readonly removeRequested = output<void>();
+  /** The person asked to make the saved account the primary one. */
+  readonly promoteRequested = output<void>();
 
   protected readonly consentAccepted = signal(false);
   protected readonly canStart = computed(

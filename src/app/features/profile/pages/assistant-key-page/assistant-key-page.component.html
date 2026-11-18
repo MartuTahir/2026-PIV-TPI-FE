@@ -150,8 +150,11 @@
     @if (drawer() === codexProvider) {
       <app-chatgpt-codex-connect
         [storedKey]="codexKey()"
+        [feedback]="facade.feedback()"
+        [busy]="busy()"
         (closed)="closeDrawer()"
         (removeRequested)="askDelete(codexProvider)"
+        (promoteRequested)="promote(codexProvider)"
       />
     }
 

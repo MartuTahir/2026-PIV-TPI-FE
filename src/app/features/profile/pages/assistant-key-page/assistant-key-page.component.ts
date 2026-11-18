@@ -3,6 +3,7 @@ import {
   Component,
   OnDestroy,
   computed,
+  effect,
   inject,
   linkedSignal,
   signal,
@@ -212,7 +213,16 @@ export class AssistantKeyPageComponent implements OnDestroy {
   /** With one provider admitted there is nothing for a backup key to be of. */
   protected readonly singleProvider = computed(() => this.facade.offeredProviders().length === 1);
 
+  /** Provider whose drawer closes once its key is gone; a failed delete leaves the drawer open. */
+  private readonly closingAfterDelete = signal('');
+
   constructor() {
+    effect(() => {
+      const provider = this.closingAfterDelete();
+      if (provider === '' || this.facade.busy() !== null) return;
+      this.closingAfterDelete.set('');
+      if (this.facade.keyOf(provider) === undefined) this.closeDrawer();
+    });
     this.facade.load();
     this.facade.loadCourses();
   }
@@ -272,9 +282,10 @@ export class AssistantKeyPageComponent implements OnDestroy {
   }
 
   protected confirmDelete(): void {
-    this.facade.remove(this.deleteTarget());
+    const provider = this.deleteTarget();
+    this.facade.remove(provider);
     this.deleteTarget.set('');
-    this.closeDrawer();
+    this.closingAfterDelete.set(provider);
   }
 
   private selectProvider(provider: string): void {

@@ -770,6 +770,19 @@ describe('AssistantKeyPageComponent', () => {
       expect(host.textContent).toContain('No pudimos eliminar la key');
     });
 
+    it('keeps the drawer open when the delete fails, so it can be retried', () => {
+      service.remove.mockReturnValue(failure(422, {}));
+      renderOpen(of(overview([storedKey()])));
+
+      button('Eliminar').click();
+      fixture.detectChanges();
+      confirmDelete();
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(el => el.name === 'generic-drawer')).not.toBeNull();
+      expect(host.textContent).toContain('No pudimos eliminar la key');
+    });
+
     it('says when to try again after a 429, in seconds', () => {
       service.save.mockReturnValue(
         failure(429, { code: 'LLM_STUDENT_KEY_RATE_LIMITED', action: 'SAVE', retryAfter: 45 }),

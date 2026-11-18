@@ -9,12 +9,29 @@
   <div class="body">
     <generic-stepper [steps]="steps()" [currentIndex]="stepIndex()" readonly />
 
+    @if (feedback(); as message) {
+      <generic-callout [tone]="message.tone" density="compact" [live]="true">
+        <p>{{ message.key | t: message.params ?? {} }}</p>
+      </generic-callout>
+    }
+
     @switch (login.phase()) {
       @case ('idle') {
         <p class="lead">{{ 'profile.assistantKey.codex.lead' | t }}</p>
         @if (storedKey(); as key) {
           <generic-callout tone="success" density="compact">
             <p>{{ 'profile.assistantKey.codex.connectedAs' | t: { mask: key.maskedKey } }}</p>
+            @if (key.priority === 2) {
+              <generic-button
+                action
+                variant="ghost"
+                size="sm"
+                [disabled]="busy()"
+                (click)="promoteRequested.emit()"
+              >
+                {{ 'profile.assistantKey.actions.makePrimary' | t }}
+              </generic-button>
+            }
           </generic-callout>
         }
         <generic-checkbox
