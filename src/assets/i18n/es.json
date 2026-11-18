@@ -1300,6 +1300,68 @@
     "errorBody": "Ocurrió un problema temporal. Revisá tu conexión y volvé a intentar."
   },
   "practicalReview": {
+    "aiGradeReview": {
+      "title": "La IA dudó con esta nota",
+      "badge": "En revisión",
+      "lead": "Mirá cómo evaluó la IA y confirmá su nota o corregila. Mientras no respondas, el alumno no ve la nota.",
+      "dueAt": "Si nadie la revisa, se libera con la nota de la IA el {{ date }}.",
+      "aiScore": "Nota de la IA",
+      "disagreeing": "Dimensiones en desacuerdo",
+      "repetitions": "Repeticiones del evaluador",
+      "repetition": "Repetición {{ number }}",
+      "team": {
+        "title": "Qué dijo el equipo evaluador",
+        "a": "Evaluador A",
+        "b": "Evaluador B",
+        "arbiter": "Árbitro",
+        "level": "Nivel: {{ level }}",
+        "noQuote": "Sin cita del alumno",
+        "differ": "Difieren",
+        "rule": "Regla: {{ rule }}",
+        "reason": "Motivo: {{ reason }}",
+        "decisions": {
+          "A": "Se quedó con A",
+          "B": "Se quedó con B",
+          "DOUBT": "Declaró duda"
+        }
+      },
+      "confirmAction": "Confirmar la nota de la IA",
+      "correctAction": "Corregir la nota",
+      "sending": "Enviando…",
+      "confirmReason": "Confirmada por el docente sin cambios.",
+      "correct": {
+        "title": "Corregir la nota",
+        "aiGave": "La IA puso {{ score }}",
+        "delta": "Diferencia: {{ delta }}",
+        "confirmLarge": "Es un cambio de {{ points }} puntos: confirmo que quiero ese cambio",
+        "total": "Nota final",
+        "reasonLabel": "Motivo de la corrección",
+        "reasonHint": "Obligatorio. Queda registrado junto con tu corrección.",
+        "back": "Volver",
+        "send": "Enviar corrección"
+      },
+      "done": {
+        "UPHELD": "Confirmaste la nota de la IA. Se libera al alumno.",
+        "CORRECTED": "Corregiste la nota. Se libera al alumno con tu corrección.",
+        "released": "Esta nota ya se liberó: venció el plazo o alguien la respondió antes. No se registró ningún cambio."
+      },
+      "errors": {
+        "validation": "Revisá las notas y el motivo: alguno no es válido.",
+        "forbidden": "No tenés permiso para responder esta nota.",
+        "notFound": "No se encontró la evaluación de este intento.",
+        "released": "Esta nota ya se liberó: venció el plazo o alguien la respondió antes.",
+        "unavailable": "No se pudo enviar tu respuesta. Probá de nuevo: no se va a registrar dos veces.",
+        "reason": {
+          "required": "Escribí el motivo de la corrección.",
+          "tooLong": "El motivo es demasiado largo."
+        },
+        "score": {
+          "required": "Escribí la nota.",
+          "integer": "La nota tiene que ser un número entero.",
+          "range": "La nota va de 0 a 100."
+        }
+      }
+    },
     "reviewQueueLink": "Ver en la cola de revisión",
     "sql": {
       "loading": "Cargando la consulta entregada…",
@@ -1630,6 +1692,8 @@
       "noEvidence": "Esta corrección no incluye la comparación de refactoring."
     },
     "aiEvaluation": {
+      "underReview": "Tu nota de uso de IA está en revisión por tu docente.",
+      "underReviewStaff": "La nota de la IA está retenida: el alumno no la ve hasta que la confirmes o la corrijas.",
       "pending": "La evaluación del uso de IA todavía está en curso. Volvé a mirar en unos minutos.",
       "notEvaluated": {
         "generic": "No se evaluó el uso de IA en este intento.",
@@ -25874,6 +25938,10 @@
       }
     },
     "reviewQueue": {
+      "aiDoubt": {
+        "badge": "La IA dudó con esta nota",
+        "failed": "No se pudo leer qué notas dudó la IA. La lista sigue completa, pero sin esa marca."
+      },
       "allChallenges": "Todos los desafíos",
       "challengeEmpty": "Ningún desafío coincide con la búsqueda",
       "compare": "Comparar",
@@ -25881,6 +25949,8 @@
       "closestWith": "con {{ name }} · {{ percent }} %",
       "notCompared": "No comparado (entrega chica)",
       "stats": {
+        "aiDoubt": "La IA dudó",
+        "aiDoubtHint": "Notas que la IA retuvo para revisión docente",
         "critical": "Críticos",
         "grave": "Graves",
         "normal": "Normales",
@@ -25900,6 +25970,7 @@
       "level": {
         "label": "Mostrar",
         "options": {
+          "doubt": "La IA dudó",
           "normal": "Normal",
           "all": "Todos",
           "review": "Para revisar (grave y crítico)",
@@ -25940,6 +26011,7 @@
       "actions": "Acciones",
       "open": "Ver entrega",
       "columns": {
+        "aiDoubt": "Nota de IA",
         "challenge": "Desafío",
         "submittedAt": "Entregado",
         "quality": "Nota técnica",

@@ -1300,6 +1300,68 @@
     "errorBody": "Something went wrong for a moment. Check your connection and try again."
   },
   "practicalReview": {
+    "aiGradeReview": {
+      "title": "The AI doubted this grade",
+      "badge": "Under review",
+      "lead": "See how the AI evaluated and confirm its grade or correct it. Until you answer, the student does not see the grade.",
+      "dueAt": "If nobody reviews it, it is released with the AI's grade on {{ date }}.",
+      "aiScore": "AI grade",
+      "disagreeing": "Dimensions in disagreement",
+      "repetitions": "Evaluator repetitions",
+      "repetition": "Repetition {{ number }}",
+      "team": {
+        "title": "What the evaluator team said",
+        "a": "Evaluator A",
+        "b": "Evaluator B",
+        "arbiter": "Arbiter",
+        "level": "Level: {{ level }}",
+        "noQuote": "No quote from the student",
+        "differ": "They differ",
+        "rule": "Rule: {{ rule }}",
+        "reason": "Reason: {{ reason }}",
+        "decisions": {
+          "A": "Sided with A",
+          "B": "Sided with B",
+          "DOUBT": "Declared doubt"
+        }
+      },
+      "confirmAction": "Confirm the AI's grade",
+      "correctAction": "Correct the grade",
+      "sending": "Sending…",
+      "confirmReason": "Confirmed by the teacher without changes.",
+      "correct": {
+        "title": "Correct the grade",
+        "aiGave": "The AI gave {{ score }}",
+        "delta": "Difference: {{ delta }}",
+        "confirmLarge": "This is a change of {{ points }} points: I confirm I want it",
+        "total": "Final grade",
+        "reasonLabel": "Reason for the correction",
+        "reasonHint": "Required. It is recorded with your correction.",
+        "back": "Back",
+        "send": "Send correction"
+      },
+      "done": {
+        "UPHELD": "You confirmed the AI's grade. It is released to the student.",
+        "CORRECTED": "You corrected the grade. It is released to the student with your correction.",
+        "released": "This grade was already released: the deadline passed or someone answered it first. No change was recorded."
+      },
+      "errors": {
+        "validation": "Check the grades and the reason: one is not valid.",
+        "forbidden": "You are not allowed to answer this grade.",
+        "notFound": "The evaluation of this attempt was not found.",
+        "released": "This grade was already released: the deadline passed or someone answered it first.",
+        "unavailable": "Your answer could not be sent. Try again: it will not be recorded twice.",
+        "reason": {
+          "required": "Write the reason for the correction.",
+          "tooLong": "The reason is too long."
+        },
+        "score": {
+          "required": "Write the grade.",
+          "integer": "The grade must be a whole number.",
+          "range": "The grade goes from 0 to 100."
+        }
+      }
+    },
     "reviewQueueLink": "See in the review queue",
     "sql": {
       "loading": "Loading the submitted query…",
@@ -1630,6 +1692,8 @@
       "noEvidence": "This correction does not include the refactoring comparison."
     },
     "aiEvaluation": {
+      "underReview": "Your AI-use grade is under review by your teacher.",
+      "underReviewStaff": "The AI grade is held: the student does not see it until you confirm or correct it.",
       "pending": "The AI-use evaluation is still in progress. Check again in a few minutes.",
       "notEvaluated": {
         "generic": "The AI use of this attempt was not evaluated.",
@@ -25933,6 +25997,10 @@
       }
     },
     "reviewQueue": {
+      "aiDoubt": {
+        "badge": "The AI doubted this grade",
+        "failed": "Could not read which grades the AI doubted. The list is complete, but without that mark."
+      },
       "allChallenges": "All challenges",
       "challengeEmpty": "No challenge matches the search",
       "compare": "Compare",
@@ -25940,6 +26008,8 @@
       "closestWith": "with {{ name }} · {{ percent }} %",
       "notCompared": "Not compared (small submission)",
       "stats": {
+        "aiDoubt": "AI doubted",
+        "aiDoubtHint": "Grades the AI held for teacher review",
         "critical": "Critical",
         "grave": "Grave",
         "normal": "Normal",
@@ -25959,6 +26029,7 @@
       "level": {
         "label": "Show",
         "options": {
+          "doubt": "AI doubted",
           "normal": "Normal",
           "all": "All",
           "review": "To review (grave and critical)",
@@ -25999,6 +26070,7 @@
       "actions": "Actions",
       "open": "View submission",
       "columns": {
+        "aiDoubt": "AI grade",
         "challenge": "Challenge",
         "submittedAt": "Submitted",
         "quality": "Technical grade",

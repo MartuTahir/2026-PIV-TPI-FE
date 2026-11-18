@@ -54,6 +54,7 @@ import { TokenStoreService } from '../../../../../core/services/token-store.serv
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../core/utils/poll-every';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
+import { AiGradeReviewActionComponent } from '../../ui/ai-grade-review-action/ai-grade-review-action.component';
 import { aiUsageVerdictOf } from '../../data-access/ai-usage-feedback.rules';
 import { AccountingApiService } from '../../../../accounting/data-access/accounting-http/accounting-api.service';
 import { itemArt } from '../../../../accounting/data-access/item-art';
@@ -308,6 +309,7 @@ interface SummaryKpi {
     GenericSubtitle,
     HelpHintComponent,
     AiEvaluationComponent,
+    AiGradeReviewActionComponent,
     AiUsageFeedbackComponent,
     GradingFeedbackComponent,
     ResultOutcomeComponent,
@@ -1224,6 +1226,23 @@ export class PracticalReviewPageComponent {
       ? this.projectId()
       : undefined,
   );
+  /**
+   * Where the teacher answers a grade the AI doubted: the course and the attempt of an open review of
+   * a git delivery, under the same conditions as the AI evaluation it sits next to. The card shows
+   * nothing unless the grade is held.
+   */
+  readonly aiReviewTarget = computed(() => {
+    const courseId = this.current()?.courseId;
+    const attemptId = this.attemptId();
+    return this.isTeacher &&
+      this.aiEvaluationRequested() &&
+      !this.isSqlReview() &&
+      this.gitDelivery() &&
+      courseId &&
+      attemptId
+      ? { courseId, attemptId }
+      : null;
+  });
   readonly aiEvaluationData = computed(() => {
     const value = this.aiEvaluation.hasValue() ? this.aiEvaluation.value() : undefined;
     return value?.attemptId === this.attemptId() &&

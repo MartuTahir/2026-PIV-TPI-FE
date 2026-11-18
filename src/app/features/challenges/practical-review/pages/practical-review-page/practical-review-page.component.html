@@ -795,6 +795,13 @@
           </div>
         }
         <div outcomeAiBody class="ai-body">
+          @if (aiReviewTarget(); as target) {
+            <app-ai-grade-review-action
+              [courseId]="target.courseId"
+              [attemptId]="target.attemptId"
+              (resolved)="aiEvaluation.reload()"
+            />
+          }
           @if (aiEvaluation.isLoading()) {
             <p class="visually-hidden" role="status">
               {{ 'practicalReview.aiEvaluation.loading' | t }}
@@ -812,7 +819,7 @@
               </generic-button>
             </generic-callout>
           } @else if (aiEvaluationData(); as evaluation) {
-            <app-ai-evaluation [evaluation]="evaluation" />
+            <app-ai-evaluation [evaluation]="evaluation" [staffView]="isTeacher" />
           } @else {
             <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
           }
