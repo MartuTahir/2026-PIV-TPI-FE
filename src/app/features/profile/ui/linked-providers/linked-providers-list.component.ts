@@ -1,6 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { GenericButton, GenericCallout, GenericCard, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericIcon,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import {
@@ -32,7 +38,15 @@ export function providerLabel(provider: GitLinkProvider): string {
 @Component({
   selector: 'app-linked-providers-list',
   standalone: true,
-  imports: [NgTemplateOutlet, GenericCallout, GenericCard, GenericButton, GenericSpinner, TPipe],
+  imports: [
+    NgTemplateOutlet,
+    GenericCallout,
+    GenericCard,
+    GenericButton,
+    GenericIcon,
+    GenericSpinner,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './linked-providers-list.component.html',
   styleUrl: './linked-providers-list.component.css',

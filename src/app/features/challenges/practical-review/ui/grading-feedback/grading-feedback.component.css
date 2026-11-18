@@ -130,6 +130,11 @@ h4 {
   display: grid;
 }
 
+.criterion-points {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
 .criterion-section-title {
   color: var(--tpi-text-secondary);
   font-weight: 600;
