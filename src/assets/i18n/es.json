@@ -29699,7 +29699,8 @@
         "SHIELD": "Escudo",
         "BOOST_XP": "Potenciador de XP",
         "BOOST_COINS": "Potenciador de monedas"
-      }
+      },
+      "allowedCount": "{{ count }} de {{ total }} permitidos"
     },
     "itemLifeNotAllowed": "Consumible fuera del intento: no se habilita acá.",
     "itemEffects": {

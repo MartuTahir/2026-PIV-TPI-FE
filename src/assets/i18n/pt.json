@@ -29670,6 +29670,7 @@
     "allowedItemsHint": "Marque os itens da loja que o aluno pode usar neste desafio.",
     "allowedItemsSelectAll": "Selecionar todos",
     "itemList": {
+      "allowedCount": "{{ count }} de {{ total }} permitidos",
       "unavailable": "Indisponível",
       "noneAvailable": "O desafio deste nó não permite itens, então o nó também não pode habilitar nenhum.",
       "someUnavailable": "Alguns itens não estão disponíveis porque o desafio não os permite. O nó só pode restringir o que o desafio permite.",

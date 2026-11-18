@@ -199,3 +199,72 @@
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
+
+/*
+ * Cards: a grid of item cards (tick, icon, name over type) instead of the table. The column titles
+ * go, and «select all» carries the ticked count on its right.
+ */
+:host(.cards) .select-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.allowed-count {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+:host(.cards) .item-table {
+  display: block;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+}
+
+:host(.cards) .item-columns {
+  display: none;
+}
+
+:host(.cards) .item-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--space-2);
+}
+
+:host(.cards) .item-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+:host(.cards) .item-option:last-child {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+:host(.cards) .item-option.selected {
+  border-color: var(--accent-primary-fill);
+  box-shadow: none;
+}
+
+:host(.cards) .item-option:not(.selected) .item-icon {
+  opacity: 1;
+}
+
+.item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.item-type {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}

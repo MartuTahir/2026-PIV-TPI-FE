@@ -29699,7 +29699,8 @@
         "SHIELD": "Shield",
         "BOOST_XP": "XP boost",
         "BOOST_COINS": "Coin boost"
-      }
+      },
+      "allowedCount": "{{ count }} of {{ total }} allowed"
     },
     "itemLifeNotAllowed": "Consumable outside the attempt: not enabled here.",
     "itemEffects": {

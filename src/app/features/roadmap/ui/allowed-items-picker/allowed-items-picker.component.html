@@ -34,6 +34,9 @@
       [checked]="allSelected()"
       (checkedChange)="setAll($event)"
     />
+    @if (layout() === 'cards') {
+      <span class="allowed-count">{{ allowedCount() }}</span>
+    }
   </div>
   <!-- ui-kit#162: selectable list of the catalog, until the kit has a filterable listbox. -->
   <div class="item-table">
@@ -84,17 +87,29 @@
               [size]="28"
             />
           </span>
-          <strong class="item-name">{{ row.name }}</strong>
-          <span class="item-badge">
-            <generic-badge tone="neutral" appearance="soft" size="sm">
-              {{ 'entityEditor.itemList.types.' + row.type | t }}
-            </generic-badge>
-            @if (!isAvailable(row)) {
-              <generic-badge tone="gold" appearance="soft" size="sm">
-                {{ 'entityEditor.itemList.unavailable' | t }}
+          @if (layout() === 'cards') {
+            <span class="item-text">
+              <strong class="item-name">{{ row.name }}</strong>
+              <span class="item-type">
+                {{ 'entityEditor.itemList.types.' + row.type | t }}
+                @if (!isAvailable(row)) {
+                  · {{ 'entityEditor.itemList.unavailable' | t }}
+                }
+              </span>
+            </span>
+          } @else {
+            <strong class="item-name">{{ row.name }}</strong>
+            <span class="item-badge">
+              <generic-badge tone="neutral" appearance="soft" size="sm">
+                {{ 'entityEditor.itemList.types.' + row.type | t }}
               </generic-badge>
-            }
-          </span>
+              @if (!isAvailable(row)) {
+                <generic-badge tone="gold" appearance="soft" size="sm">
+                  {{ 'entityEditor.itemList.unavailable' | t }}
+                </generic-badge>
+              }
+            </span>
+          }
           @if (showEffect()) {
             <span class="item-effect">{{ row.effectLabel }}</span>
           }
