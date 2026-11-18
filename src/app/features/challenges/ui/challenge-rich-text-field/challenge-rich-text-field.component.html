@@ -24,12 +24,12 @@
 
 <div class="rt-top" [hidden]="mode() === 'manual'">
   <span class="lbl" id="tdLbl">
-    {{ descriptionLabel() || ('challengeCreate.richText.descriptionLabel' | t) }}
+    {{ descriptionLabel().trim() || ('challengeCreate.richText.descriptionLabel' | t) }}
     <span class="opt">{{ 'challengeCreate.richText.optional' | t }}</span>
   </span>
   <app-field-help placement="right" field="description" />
   <span class="sp"></span>
-  <span class="rt-count" aria-live="polite" [hidden]="readOnly()"></span>
+  <span class="rt-count" aria-live="polite" aria-atomic="true" [hidden]="readOnly()"></span>
   <div
     class="rt-bar"
     [hidden]="readOnly()"
@@ -118,7 +118,7 @@
         (mousedown)="$event.preventDefault()"
         (click)="runCommand('link')"
       >
-        <generic-icon name="link" [size]="14" />
+        <generic-icon name="link" [size]="14" rendering="line" />
       </generic-button>
     </generic-tooltip>
     <generic-tooltip
@@ -171,7 +171,7 @@
         (pointerdown)="placePreview()"
         (keydown)="placePreview()"
       >
-        <generic-icon popoverTrigger name="eye" [size]="14" />
+        <generic-icon popoverTrigger name="eye" [size]="14" rendering="line" />
         <div
           #previewPanel
           class="rt-preview-panel"
@@ -187,7 +187,7 @@
               [ariaLabel]="'challengeCreate.richText.hidePreview' | t"
               (click)="closePreview()"
             >
-              <generic-icon name="close" [size]="14" />
+              <generic-icon name="close" [size]="14" rendering="line" />
             </generic-button>
           </div>
           <iframe
@@ -225,7 +225,9 @@
 <div class="rt-doc" role="group" aria-labelledby="tdLbl" [hidden]="mode() === 'manual'">
   <generic-textarea
     class="rt rt-source"
-    [placeholder]="'challengeCreate.richText.sourcePlaceholder' | t"
+    [placeholder]="
+      descriptionPlaceholder().trim() || ('challengeCreate.richText.sourcePlaceholder' | t)
+    "
     [disabled]="disabled() || readOnly()"
     [error]="descriptionError()"
     [value]="description()"
@@ -241,7 +243,7 @@
   class="field nochg full rt-manual"
   [hidden]="mode() !== 'manual'"
   [label]="
-    (descriptionLabel() || ('challengeCreate.richText.descriptionLabel' | t)) +
+    (descriptionLabel().trim() || ('challengeCreate.richText.descriptionLabel' | t)) +
     ' ' +
     ('challengeCreate.richText.optional' | t)
   "

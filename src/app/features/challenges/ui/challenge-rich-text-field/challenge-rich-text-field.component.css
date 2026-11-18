@@ -103,6 +103,7 @@ app-challenge-rich-text-field .rt-bar generic-button button.tpi-btn {
   padding: 0;
   border: 0;
   border-radius: 5px;
+  font-family: var(--font-ui);
   font-size: var(--fs-small);
   line-height: 1;
 }

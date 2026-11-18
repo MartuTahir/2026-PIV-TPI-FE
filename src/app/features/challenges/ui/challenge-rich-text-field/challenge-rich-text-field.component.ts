@@ -94,6 +94,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   readonly titleError = input('');
   readonly titleFromNode = input(false);
   readonly descriptionLabel = input('');
+  readonly descriptionPlaceholder = input('');
   readonly descriptionError = input('');
   readonly previewOpen = signal(false);
   readonly previewWidth = PREVIEW_WIDTH;
@@ -486,14 +487,33 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   }
 
   private resolvedDescriptionLabel(): string {
-    return this.descriptionLabel() || this.i18n.t('challengeCreate.richText.descriptionLabel');
+    return (
+      this.descriptionLabel().trim() || this.i18n.t('challengeCreate.richText.descriptionLabel')
+    );
   }
 
   private showCount(): void {
     const count = this.element.nativeElement.querySelector<HTMLElement>('.rt-count');
     if (!count) return;
     const value = this.description().length;
-    count.textContent = `${this.resolvedDescriptionLabel()} ${value}/${DESCRIPTION_HTML_MAX_LENGTH}`;
+    const counter = `${value}/${DESCRIPTION_HTML_MAX_LENGTH}`;
+    const customLabel = this.descriptionLabel().trim();
+    const expectedText = `${customLabel || this.resolvedDescriptionLabel()} ${counter}`;
+    const hasSrOnly = count.querySelector('.tpi-sr-only') !== null;
+    if (count.textContent !== expectedText || hasSrOnly !== Boolean(customLabel)) {
+      if (customLabel) {
+        // Keep the field name inside the aria-live region without repeating it beside #tdLbl.
+        const srLabel = count.ownerDocument.createElement('span');
+        srLabel.className = 'tpi-sr-only';
+        srLabel.textContent = `${customLabel} `;
+        const visibleCount = count.ownerDocument.createElement('span');
+        visibleCount.className = 'rt-count-value';
+        visibleCount.textContent = counter;
+        count.replaceChildren(srLabel, visibleCount);
+      } else {
+        count.textContent = expectedText;
+      }
+    }
     count.title = this.i18n.t('challengeCreate.richText.countTitle');
     count.classList.toggle('over', value > DESCRIPTION_HTML_MAX_LENGTH);
   }

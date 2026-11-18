@@ -1,7 +1,9 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
+import { GenericIcon } from '@2026-p4-fe/ui';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChallengeRichTextFieldComponent } from './challenge-rich-text-field.component';
 
 describe('ChallengeRichTextFieldComponent', () => {
@@ -198,6 +200,31 @@ describe('ChallengeRichTextFieldComponent', () => {
           .disabled,
       ).toBe(true);
       expect(box.readOnly).toBe(true);
+    });
+
+    it('uses line rendering on the link, preview eye, and preview close icons', async () => {
+      const icons = fixture.debugElement.queryAll(By.directive(GenericIcon));
+      const linkIcon = icons.find(de => (de.componentInstance as GenericIcon).name() === 'link')
+        ?.componentInstance as GenericIcon | undefined;
+      const eyeIcon = icons.find(de => (de.componentInstance as GenericIcon).name() === 'eye')
+        ?.componentInstance as GenericIcon | undefined;
+
+      expect(linkIcon?.rendering()).toBe('line');
+      expect(eyeIcon?.rendering()).toBe('line');
+      expect(host.querySelector('[data-cmd=link] generic-icon .icon.line-set')).not.toBeNull();
+      expect(host.querySelector('[data-cmd=link] generic-icon svg.pixel')).toBeNull();
+      expect(host.querySelector('.rt-preview-toggle generic-icon .icon.line-set')).not.toBeNull();
+      expect(host.querySelector('.rt-preview-toggle generic-icon svg.pixel')).toBeNull();
+
+      component().togglePreview();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+      const closeIconEl = overlay.querySelector('.rt-preview-head generic-icon');
+      expect(closeIconEl).not.toBeNull();
+      expect(closeIconEl?.querySelector('.icon.line-set')).not.toBeNull();
+      expect(closeIconEl?.querySelector('svg.pixel')).toBeNull();
     });
   });
 
@@ -462,6 +489,13 @@ describe('ChallengeRichTextFieldComponent', () => {
   });
 
   describe('titleHidden and descriptionLabel', () => {
+    function visibleCounterText(container: HTMLElement): string {
+      const clone = container.querySelector('.rt-count')?.cloneNode(true) as HTMLElement | null;
+      if (!clone) return '';
+      clone.querySelectorAll('.tpi-sr-only').forEach(el => el.remove());
+      return clone.textContent?.trim() ?? '';
+    }
+
     it('omits the title row, keeps description editing working, and uses passed title in preview', async () => {
       const embedded = TestBed.createComponent(ChallengeRichTextFieldComponent);
       embedded.componentRef.setInput('titleHidden', true);
@@ -480,7 +514,15 @@ describe('ChallengeRichTextFieldComponent', () => {
       editor.dispatchEvent(new Event('input'));
       embedded.detectChanges();
       expect(embedded.componentInstance.description()).toBe('Escribí un **JOIN**');
-      expect(embeddedHost.querySelector('.rt-count')?.textContent).toContain('Consigna 19/20000');
+      expect(visibleCounterText(embeddedHost)).toBe('19/20000');
+      expect(embeddedHost.querySelector('.rt-count .tpi-sr-only')?.textContent?.trim()).toBe(
+        'Consigna',
+      );
+      expect(embeddedHost.querySelector('.rt-count')?.getAttribute('aria-live')).toBe('polite');
+      expect(embeddedHost.querySelector('.rt-count')?.getAttribute('aria-atomic')).toBe('true');
+      expect(embeddedHost.querySelector('.rt-count')?.textContent?.trim()).toBe(
+        'Consigna 19/20000',
+      );
 
       embedded.componentInstance.togglePreview();
       embedded.detectChanges();
@@ -498,20 +540,49 @@ describe('ChallengeRichTextFieldComponent', () => {
       expect(editor.readOnly).toBe(true);
     });
 
-    it('replaces the rt-top label text when descriptionLabel is set and falls back when empty', () => {
+    it('replaces the rt-top label text and keeps the field name sr-only in the counter when descriptionLabel is set', () => {
       const label = host.querySelector<HTMLElement>('#tdLbl')!;
       expect(label.textContent).toContain('Descripción');
+      expect(visibleCounterText(host)).toBe('Descripción 0/20000');
+      expect(host.querySelector('.rt-count .tpi-sr-only')).toBeNull();
 
       fixture.componentRef.setInput('descriptionLabel', 'Consigna');
       fixture.detectChanges();
       expect(label.textContent).toContain('Consigna');
       expect(label.textContent).not.toContain('Descripción');
-      expect(host.querySelector('.rt-count')?.textContent).toContain('Consigna 0/20000');
+      expect(visibleCounterText(host)).toBe('0/20000');
+      expect(host.querySelector('.rt-count .tpi-sr-only')?.textContent?.trim()).toBe('Consigna');
+      expect(host.querySelector('.rt-count')?.textContent?.trim()).toBe('Consigna 0/20000');
+
+      const stableCounterNode = host.querySelector('.rt-count-value');
+      typeTitle('Título sin cambios en descripción');
+      fixture.detectChanges();
+      expect(host.querySelector('.rt-count-value')).toBe(stableCounterNode);
 
       fixture.componentRef.setInput('descriptionLabel', '');
       fixture.detectChanges();
       expect(label.textContent).toContain('Descripción');
-      expect(host.querySelector('.rt-count')?.textContent).toContain('Descripción 0/20000');
+      expect(visibleCounterText(host)).toBe('Descripción 0/20000');
+      expect(host.querySelector('.rt-count .tpi-sr-only')).toBeNull();
+    });
+
+    it('uses descriptionPlaceholder when provided and falls back to the default placeholder', () => {
+      expect(box.placeholder).toContain('Descripción (opcional)');
+
+      fixture.componentRef.setInput(
+        'descriptionPlaceholder',
+        'Escribí qué tiene que hacer el alumno.',
+      );
+      fixture.detectChanges();
+      expect(box.placeholder).toBe('Escribí qué tiene que hacer el alumno.');
+
+      fixture.componentRef.setInput('descriptionPlaceholder', '   ');
+      fixture.detectChanges();
+      expect(box.placeholder).toContain('Descripción (opcional)');
+
+      fixture.componentRef.setInput('descriptionPlaceholder', '');
+      fixture.detectChanges();
+      expect(box.placeholder).toContain('Descripción (opcional)');
     });
   });
 });
