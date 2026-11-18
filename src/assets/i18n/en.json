@@ -1956,7 +1956,11 @@
         "studentHint": "Updates as you edit: the achievement, the points it adds and the \"What we found\" text.",
         "xpUnavailable": "XP will be calculated when the service is connected.",
         "range": "Enter points between 0 and {{ max }}.",
-        "close": "Close preview"
+        "cancel": "Cancel",
+        "cancelTitle": "Discard the changes?",
+        "cancelBody": "The changes to this criterion will not be saved.",
+        "cancelConfirm": "Discard changes",
+        "cancelKeep": "Keep editing"
       },
       "sortBy": "Sort by {{ column }}",
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",

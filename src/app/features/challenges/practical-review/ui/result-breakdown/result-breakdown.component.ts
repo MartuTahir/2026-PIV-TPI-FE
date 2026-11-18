@@ -18,6 +18,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
   GenericDataList,
   GenericDataValue,
   GenericIcon,
@@ -151,6 +152,7 @@ interface RowView {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericConfirmModal,
     GenericDataList,
     GenericDataValue,
     GenericIcon,
@@ -178,13 +180,49 @@ export class ResultBreakdownComponent {
 
   editCriterion(item: RowView): void {
     const saved = this.savedPreviews().get(item.id);
-    this.editing.set({
+    const start = {
       id: item.id,
       contribution:
         saved?.contribution ??
         (item.row.contribution === null ? '' : String(item.row.contribution)),
       feedback: saved?.feedback ?? item.row.feedback ?? '',
-    });
+    };
+    this.editing.set(start);
+    this.editingStart.set(start);
+  }
+
+  /** The values the editor opened with, to tell whether cancelling would lose anything. */
+  private readonly editingStart = signal<{
+    id: string;
+    contribution: string;
+    feedback: string;
+  } | null>(null);
+  /** The confirmation that the unsaved changes of the criterion will be lost. */
+  readonly cancelOpen = signal(false);
+
+  /** Cancels the edit: right away when nothing changed, after a confirmation otherwise. */
+  cancelEditing(): void {
+    const editing = this.editing();
+    const start = this.editingStart();
+    const changed =
+      !!editing &&
+      (editing.contribution !== start?.contribution || editing.feedback !== start?.feedback);
+    if (changed) {
+      this.cancelOpen.set(true);
+      return;
+    }
+    this.closeEditor();
+  }
+
+  /** The teacher confirmed: the changes are dropped and the row shows its saved values again. */
+  confirmCancel(): void {
+    this.cancelOpen.set(false);
+    this.closeEditor();
+  }
+
+  private closeEditor(): void {
+    this.editing.set(null);
+    this.editingStart.set(null);
   }
 
   savePreview(item: RowView): void {
@@ -196,7 +234,7 @@ export class ResultBreakdownComponent {
         feedback: editing.feedback,
       }),
     );
-    this.editing.set(null);
+    this.closeEditor();
   }
 
   changePreview(change: Partial<{ contribution: string; feedback: string }>): void {

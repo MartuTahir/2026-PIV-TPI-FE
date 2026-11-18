@@ -239,7 +239,6 @@
                               (valueChange)="changeScoreText(item, $event)"
                             />
                           </div>
-                          <p class="preview-note">{{ scoreDescription(item) }}</p>
                         </div>
                         <div class="preview-field">
                           <h4 class="preview-heading">
@@ -309,8 +308,8 @@
                           }
                         </div>
                         <div class="criterion-actions">
-                          <generic-button variant="secondary" size="sm" (click)="editing.set(null)">
-                            {{ 'practicalReview.resultBreakdown.editor.close' | t }}
+                          <generic-button variant="danger" size="sm" (click)="cancelEditing()">
+                            {{ 'practicalReview.resultBreakdown.editor.cancel' | t }}
                           </generic-button>
                           <generic-button
                             variant="primary"
@@ -321,6 +320,19 @@
                             {{ 'practicalReview.resultBreakdown.editor.save' | t }}
                           </generic-button>
                         </div>
+                        <!-- Cancelling with edits asks first: they are lost, nothing is saved. -->
+                        <generic-confirm-modal
+                          destructive
+                          [open]="cancelOpen()"
+                          [title]="'practicalReview.resultBreakdown.editor.cancelTitle' | t"
+                          [message]="'practicalReview.resultBreakdown.editor.cancelBody' | t"
+                          [confirmLabel]="
+                            'practicalReview.resultBreakdown.editor.cancelConfirm' | t
+                          "
+                          [cancelLabel]="'practicalReview.resultBreakdown.editor.cancelKeep' | t"
+                          (confirmed)="confirmCancel()"
+                          (cancelled)="cancelOpen.set(false)"
+                        />
                       </section>
                     }
                   }

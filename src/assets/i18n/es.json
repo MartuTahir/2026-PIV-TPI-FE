@@ -1956,7 +1956,11 @@
         "studentHint": "Se actualiza mientras editás: el logro, lo que aporta y el texto de \"Qué encontramos\".",
         "xpUnavailable": "La XP se calculará al conectar el servicio.",
         "range": "Ingresá un puntaje entre 0 y {{ max }}.",
-        "close": "Cerrar vista previa"
+        "cancel": "Cancelar",
+        "cancelTitle": "¿Descartar los cambios?",
+        "cancelBody": "Los cambios de este criterio no se van a guardar.",
+        "cancelConfirm": "Descartar cambios",
+        "cancelKeep": "Seguir editando"
       },
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",

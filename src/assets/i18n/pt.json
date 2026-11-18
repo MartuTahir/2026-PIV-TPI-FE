@@ -1956,7 +1956,11 @@
         "studentHint": "Atualiza enquanto você edita: o desempenho, a pontuação que soma e o texto de \"O que encontramos\".",
         "xpUnavailable": "O XP será calculado quando o serviço estiver conectado.",
         "range": "Insira uma pontuação entre 0 e {{ max }}.",
-        "close": "Fechar prévia"
+        "cancel": "Cancelar",
+        "cancelTitle": "Descartar as alterações?",
+        "cancelBody": "As alterações deste critério não serão salvas.",
+        "cancelConfirm": "Descartar alterações",
+        "cancelKeep": "Continuar editando"
       },
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abra uma avaliação para ver o que a correção encontrou e como ela soma ao seu resultado.",

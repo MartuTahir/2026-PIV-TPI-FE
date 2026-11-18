@@ -205,6 +205,29 @@ describe('ResultBreakdownComponent', () => {
     expect(component.passingMark(component.views()[0])).toBeNull();
   });
 
+  it('cancels right away without changes and asks before losing them', () => {
+    fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
+    fixture.componentRef.setInput('teacherPreview', true);
+    fixture.detectChanges();
+    const view = component.views()[0];
+
+    component.editCriterion(view);
+    component.cancelEditing();
+    expect(component.cancelOpen()).toBe(false);
+    expect(component.editing()).toBeNull();
+
+    component.editCriterion(view);
+    component.changePreview({ feedback: 'Cambio sin guardar' });
+    component.cancelEditing();
+    expect(component.cancelOpen()).toBe(true);
+    expect(component.editing()).not.toBeNull();
+
+    component.confirmCancel();
+    expect(component.cancelOpen()).toBe(false);
+    expect(component.editing()).toBeNull();
+    expect(component.savedPreviews().has(view.id)).toBe(false);
+  });
+
   it('moves the achievement with the rubric bar and recalculates the contribution', () => {
     fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
     fixture.componentRef.setInput('teacherPreview', true);

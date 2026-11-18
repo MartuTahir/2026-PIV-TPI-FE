@@ -383,11 +383,6 @@
   gap: var(--space-3);
 }
 
-.preview-note {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
 /* What the student reads. While the row is edited it is framed as a live preview of that reading. */
 .student-view {
   display: grid;
