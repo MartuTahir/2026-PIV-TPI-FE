@@ -10,6 +10,7 @@ const SLUG_KEYS: Record<string, string> = {
   'casino-room-state-conflict': 'stateConflict',
   'casino-room-not-found': 'roomNotFound',
   'casino-game-not-available': 'gameNotAvailable',
+  'casino-disabled-for-course': 'disabledForCourse',
 };
 
 /** Wire field of a `validation-error` (without `config.`) and the label the screens give it. */

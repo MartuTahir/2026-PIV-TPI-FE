@@ -45165,7 +45165,9 @@
       "genericDescription": "Check your connection and try again.",
       "retry": "Retry",
       "unavailableTitle": "The casino is not available in this course",
-      "unavailableDescription": "The course may not have the casino enabled yet. Try again later."
+      "unavailableDescription": "The course may not have the casino enabled yet. Try again later.",
+      "disabledTitle": "Game room not enabled",
+      "disabledDescription": "This course does not have the game room enabled."
     },
     "bank": {
       "title": "Course bank",
@@ -45307,6 +45309,7 @@
       "stateConflict": "The room does not allow that action in its current status. Reload the page to see where it stands.",
       "roomNotFound": "The room no longer exists. Go back to the rooms list.",
       "gameNotAvailable": "That game is not available yet.",
+      "disabledForCourse": "This course does not have the game room enabled.",
       "invalidField": "Check \"{{ field }}\": the value is not valid.",
       "invalid": "Some values are not valid. Check the form.",
       "forbidden": "You are not allowed to do this in this course.",

@@ -45166,7 +45166,9 @@
       "genericDescription": "Verifique a sua conexão e tente de novo.",
       "retry": "Tentar de novo",
       "unavailableTitle": "O cassino não está disponível neste curso",
-      "unavailableDescription": "Pode ser que o curso ainda não tenha o cassino habilitado. Tente de novo mais tarde."
+      "unavailableDescription": "Pode ser que o curso ainda não tenha o cassino habilitado. Tente de novo mais tarde.",
+      "disabledTitle": "Sala de jogos não habilitada",
+      "disabledDescription": "Este curso não tem a sala de jogos habilitada."
     },
     "bank": {
       "title": "Banca do curso",
@@ -45308,6 +45310,7 @@
       "stateConflict": "A sala não permite essa ação no estado atual. Recarregue a página para ver como ela está.",
       "roomNotFound": "A sala não existe mais. Volte para a lista de salas.",
       "gameNotAvailable": "Esse jogo ainda não está disponível.",
+      "disabledForCourse": "Este curso não tem a sala de jogos habilitada.",
       "invalidField": "Revise «{{ field }}»: o valor não é válido.",
       "invalid": "Há valores que não são válidos. Revise o formulário.",
       "forbidden": "Você não tem permissão para fazer isso neste curso.",
