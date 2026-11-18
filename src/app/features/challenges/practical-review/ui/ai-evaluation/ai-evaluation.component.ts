@@ -17,7 +17,13 @@ const KNOWN_DIMENSIONS: ReadonlySet<string> = new Set([
 ]);
 
 /** Reasons the dictionary names; any other is said without one. */
-const NOT_EVALUATED_REASONS: ReadonlySet<string> = new Set(['NO_CHAT']);
+const NOT_EVALUATED_REASONS: ReadonlySet<string> = new Set([
+  'NO_CHAT',
+  'NO_USABLE_TUTOR_RESPONSE',
+  'AI_NOT_ALLOWED',
+  'EVALUATION_FAILED',
+  'EVALUATION_TIMED_OUT',
+]);
 
 /** Displays published criterion explanations without reconstructing the evaluator's reasoning. */
 @Component({

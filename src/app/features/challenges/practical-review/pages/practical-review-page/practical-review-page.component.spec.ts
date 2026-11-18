@@ -415,6 +415,15 @@ describe('PracticalReviewPageComponent', () => {
             confirmed_at: '2026-10-09T12:00:00Z',
           }),
       );
+    http
+      .match(req => req.url === PRACTICAL('a1', 'submission/files'))
+      .forEach(req => req.cancelled || req.flush({ attempt_id: 'a1', files: [] }));
+    // The teacher's summary shows the student's lives, read from the student's course account.
+    http
+      .match(req =>
+        /^\/api\/accounting\/courses\/[^/]+\/accounts\/(?!me(\/|$))[^/]+$/.test(req.url),
+      )
+      .forEach(req => req.cancelled || req.flush({ currentLives: 3, maxLives: 5 }));
     try {
       http.verify({ ignoreCancelled: true });
     } finally {
@@ -814,6 +823,51 @@ describe('PracticalReviewPageComponent', () => {
           req.url.includes('/review-mark') ||
           (req.url.includes('/progress') && !req.url.includes('studentId=')),
       );
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+    });
+
+    it('shows consumed reserved item effects without reading the teacher inventory', async () => {
+      await openTeacher({
+        ...DELIVERED,
+        reserved_items: [
+          { item_instance_id: 'xp-1', item_effect: 'BOOST_XP' },
+          { item_instance_id: 'coin-1', item_effect: 'BOOST_COINS' },
+          { item_instance_id: 'shield-1', item_effect: 'ABSORB_FAILURE' },
+        ],
+        consumed_item_ids: ['xp-1', 'coin-1'],
+        experience_breakdown: {
+          total_awarded: 100,
+          rows: [],
+          modifiers: [
+            { type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 2, bonus_xp: 20 },
+            {
+              type: 'ITEM_COINS_BOOST',
+              effect: 'BOOST_COINS',
+              multiplier: 3,
+              bonus_xp: 0,
+              bonus_coins: 30,
+            },
+          ],
+        },
+      });
+      expect(fixture.componentInstance.consumedItems()?.map(item => item.id)).toEqual([
+        'xp-1',
+        'coin-1',
+      ]);
+      expect(fixture.componentInstance.consumedItems()?.map(item => item.art.kind)).toEqual([
+        'xp-boost',
+        'coins-boost',
+      ]);
+      const boosts = fixture.componentInstance
+        .summaryXpBar()
+        .boosts.filter(boost => boost.kind === 'item');
+      expect(fixture.componentInstance.summaryConsumedItems()?.map(item => item.name)).toEqual(
+        boosts.map(boost => boost.name),
+      );
+      // Only the student's lives are read; the teacher's own inventory and movements never are.
+      http.expectNone(req => req.url.includes('/accounting/') && req.url.includes('/accounts/me'));
       await answerDelivery();
       await answerSummary();
       await answerName();
@@ -1763,6 +1817,117 @@ describe('PracticalReviewPageComponent', () => {
       }
     });
   }
+
+  it('deduplicates findings across feedback_items and evidence.issues and hides CASE_FAILED items already in failed_cases', async () => {
+    await openReady(
+      [],
+      review(
+        {},
+        {
+          correction: {
+            ...correction(),
+            feedback_items: [
+              {
+                source: 'CASE',
+                category: 'CASE_FAILED',
+                severity: 'ERROR',
+                dimension: 'CORRECTNESS',
+                message: 'No pasó el caso «A».',
+                code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+                params: { case_name: 'A' },
+              },
+              {
+                source: 'CASE',
+                category: 'CASE_FAILED',
+                severity: 'ERROR',
+                dimension: 'CORRECTNESS',
+                message: 'No pasó el caso «B».',
+                code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+                params: { case_name: 'B' },
+              },
+              {
+                source: 'CASE',
+                category: 'BUG_FIX',
+                severity: 'ERROR',
+                dimension: 'CORRECTNESS',
+                message: 'Todavía no arreglaste el bug.',
+                code: 'PRACTICAL_FEEDBACK_BUG_NOT_FIXED',
+                params: { fixed: 0, required: 2 },
+              },
+            ],
+            dimensions: [
+              {
+                dimension: 'CORRECTNESS',
+                state: 'COMPLETED',
+                sub_score: 50,
+                weight: 100,
+                contribution: 50,
+                evidence: {
+                  tests_passed: 6,
+                  tests_total: 8,
+                  failed_cases: ['A', 'B'],
+                  issues: [
+                    {
+                      source: 'CASE',
+                      category: 'CASE_FAILED',
+                      severity: 'ERROR',
+                      dimension: 'CORRECTNESS',
+                      case_name: 'A',
+                      message_key: 'feedback.case_failed',
+                      message_args: ['A'],
+                      message: 'No pasó el caso «A».',
+                      code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+                      params: { case_name: 'A' },
+                    },
+                    {
+                      source: 'CASE',
+                      category: 'CASE_FAILED',
+                      severity: 'ERROR',
+                      dimension: 'CORRECTNESS',
+                      case_name: 'B',
+                      message_key: 'feedback.case_failed',
+                      message_args: ['B'],
+                      message: 'No pasó el caso «B».',
+                      code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+                      params: { case_name: 'B' },
+                    },
+                    {
+                      source: 'CASE',
+                      category: 'BUG_FIX',
+                      severity: 'ERROR',
+                      dimension: 'CORRECTNESS',
+                      message_key: 'feedback.bug_not_fixed',
+                      message_args: [0, 2],
+                      message: 'Todavía no arreglaste el bug.',
+                      code: 'PRACTICAL_FEEDBACK_BUG_NOT_FIXED',
+                      params: { required: 2, fixed: 0 },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ),
+    );
+    await answerDelivery();
+
+    const correctnessRow = fixture.componentInstance
+      .breakdown()
+      ?.rows.find(row => row.id === 'CORRECTNESS');
+    expect(correctnessRow?.findings.map(finding => finding.code)).toEqual([
+      'PRACTICAL_FEEDBACK_BUG_NOT_FIXED',
+    ]);
+    expect(fixture.componentInstance.remainingFindings()).toEqual([]);
+    expect(fixture.componentInstance.showTechnical()).toBe(false);
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-findings-list')).toBeNull();
+    const breakdownText = host.querySelector('app-result-breakdown')?.textContent ?? '';
+    expect(breakdownText).toContain('Todavía no arreglaste el bug.');
+    expect(breakdownText).not.toContain('No pasó el caso «A».');
+    expect(breakdownText).not.toContain('No pasó el caso «B».');
+  });
 
   it('shows the refactoring evidence read from Practical to the teacher', async () => {
     challengeBody = { id: 'c1', language: 'JAVA', type: 'REFACTORING' };
@@ -4818,7 +4983,7 @@ describe('PracticalReviewPageComponent', () => {
         'app-result-outcome tr[data-row-id="CORRECTNESS"] button.row-toggle',
       );
       expect(rowToggle).not.toBeNull();
-      expect(document.activeElement).toBe(rowToggle);
+      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
 
       flushReviewReads();
     });
@@ -4881,7 +5046,7 @@ describe('PracticalReviewPageComponent', () => {
         'app-result-outcome tr[data-row-id="CORRECTNESS"] button.row-toggle',
       );
       expect(rowToggle).not.toBeNull();
-      expect(document.activeElement).toBe(rowToggle);
+      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
 
       flushReviewReads();
     });

@@ -2,6 +2,7 @@ import { CourseAssignment, CourseDeployment, ModelChoice } from './function-mode
 import {
   admitsPersonalModel,
   FUNCTION_OF_USE,
+  modelKindOfUse,
   noPersonalModelsKey,
   PERSONAL_KEY_USES,
   tutorFallbackOf,
@@ -22,9 +23,17 @@ const choice = (patch: Partial<ModelChoice> = {}): ModelChoice => ({
 });
 
 describe('personal key uses', () => {
-  it('listsEveryUseOnce', () => {
+  it('listsEveryUseOnce_theEmbeddingOneIncluded', () => {
     expect(new Set<string>(PERSONAL_KEY_USES)).toEqual(new Set(Object.keys(FUNCTION_OF_USE)));
-    expect(PERSONAL_KEY_USES.length).toBe(8);
+    expect(PERSONAL_KEY_USES.length).toBe(10);
+    expect(PERSONAL_KEY_USES).toContain('embedding');
+  });
+
+  it('mapsTheEmbeddingUseToItsFunction_andTakesEmbeddingModels', () => {
+    expect(FUNCTION_OF_USE.embedding).toBe('EMBEDDING');
+    expect(modelKindOfUse('embedding')).toBe('embedding');
+    expect(modelKindOfUse('tutor')).toBe('chat');
+    expect(noPersonalModelsKey('embedding')).toBe('courses.aiSettings.personal.noEmbeddingModels');
   });
 
   it('admitsOnlyTheRecommendedModelsWhereThereIsARecommendation', () => {

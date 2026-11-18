@@ -129,6 +129,17 @@ describe('CourseAiModelsComponent', () => {
     ]);
   });
 
+  it('theCourseAgentWithoutAnyModelSaysItIsOff', () => {
+    render();
+    fixture.componentRef.setInput('assignments', [
+      ...ASSIGNMENTS,
+      { ...ASSIGNMENTS[0], function: 'AGENT', principalModelDeploymentId: null },
+    ]);
+    fixture.detectChanges();
+    const text = host().querySelector('[data-item="AGENT"]')?.textContent ?? '';
+    expect(text).toContain('el agente del curso está apagado');
+  });
+
   it('theCodeAgentWithoutAnyModel_saysItIsDisabledInsteadOfTheOrganizationModel', () => {
     render();
     fixture.componentRef.setInput('assignments', [
@@ -209,6 +220,40 @@ describe('CourseAiModelsComponent', () => {
     expect(summary('TUTOR')).toEqual(['GLOBAL', 'gpt-oss-120b', 'Groq A', false]);
     expect(summary('EVALUATOR')).toEqual(['COURSE', 'claude-haiku-5-5', 'anthropic', true]);
     expect(summary('MODERATOR')).toEqual(['GLOBAL', 'Modelo de la organización', null, false]);
+  });
+
+  it('does not show the organization model when the function is off or requires a key without fallback', () => {
+    const models = render();
+    for (const mode of ['OFF', 'TEACHER_KEY_ONLY']) {
+      fixture.componentRef.setInput('aiFunctions', [
+        {
+          function: 'TUTOR',
+          effectiveMode: mode,
+          effectiveStatus: 'UNAVAILABLE',
+          fallback: { enabled: false },
+        },
+      ]);
+      fixture.detectChanges();
+      const tutor = models.cards().find(card => card.spec.key === 'TUTOR')!.state;
+      expect(tutor.currentModel).not.toBe('gpt-oss-120b');
+      expect(tutor.currentProvider).toBeNull();
+    }
+  });
+
+  it('requires a key even with the fallback on when no teacher key is active', () => {
+    const models = render();
+    fixture.componentRef.setInput('aiFunctions', [
+      {
+        function: 'TUTOR',
+        effectiveMode: 'TEACHER_KEY_ONLY',
+        effectiveStatus: 'UNAVAILABLE',
+        fallback: { enabled: true },
+      },
+    ]);
+    fixture.detectChanges();
+    const tutor = models.cards().find(card => card.spec.key === 'TUTOR')!.state;
+    expect(tutor.currentModel).not.toBe('gpt-oss-120b');
+    expect(tutor.currentProvider).toBeNull();
   });
 
   it('aTutorWithATeachersPersonalKeySaysSo', () => {

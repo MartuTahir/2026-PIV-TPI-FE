@@ -1,47 +1,49 @@
 <section class="panel" [attr.aria-labelledby]="'functions-title-' + scope().kind">
-  <div class="intro">
-    <div class="title-row">
-      <generic-title [id]="'functions-title-' + scope().kind" [level]="headingLevel()">
-        {{ (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t }}
-      </generic-title>
-      <generic-popover
-        [triggerLabel]="
-          (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t
-        "
-        [panelLabel]="
-          (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t
-        "
-        placement="bottom"
-        [width]="360"
-        [(open)]="introHelpOpen"
-      >
-        <span popoverTrigger class="glyph">
-          <generic-status-icon tone="info" [size]="16" />
-        </span>
+  @if (!functionFilter()) {
+    <div class="intro">
+      <div class="title-row">
+        <generic-title [id]="'functions-title-' + scope().kind" [level]="headingLevel()">
+          {{ (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t }}
+        </generic-title>
+        <generic-popover
+          [triggerLabel]="
+            (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t
+          "
+          [panelLabel]="
+            (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t
+          "
+          placement="bottom"
+          [width]="360"
+          [(open)]="introHelpOpen"
+        >
+          <span popoverTrigger class="glyph">
+            <generic-status-icon tone="info" [size]="16" />
+          </span>
 
-        <div class="hint-popover-content">
-          <p class="hint-text">
-            {{ (isCourse() ? 'admin.llm.functions.courseLede' : 'admin.llm.functions.lede') | t }}
-            {{
-              (isCourse()
-                ? 'admin.llm.functions.courseScopeBody'
-                : 'admin.llm.functions.globalScopeBody'
-              ) | t
-            }}
-          </p>
-        </div>
-      </generic-popover>
+          <div class="hint-popover-content">
+            <p class="hint-text">
+              {{ (isCourse() ? 'admin.llm.functions.courseLede' : 'admin.llm.functions.lede') | t }}
+              {{
+                (isCourse()
+                  ? 'admin.llm.functions.courseScopeBody'
+                  : 'admin.llm.functions.globalScopeBody'
+                ) | t
+              }}
+            </p>
+          </div>
+        </generic-popover>
+      </div>
+      <generic-view-toggle
+        [mode]="view()"
+        (modeChange)="setView($event)"
+        [groupLabel]="'admin.llm.functions.view.label' | t"
+        [cardsLabel]="'admin.llm.functions.view.cards' | t"
+        [cardsTitle]="'admin.llm.functions.view.cards' | t"
+        [listLabel]="'admin.llm.functions.view.list' | t"
+        [listTitle]="'admin.llm.functions.view.list' | t"
+      />
     </div>
-    <generic-view-toggle
-      [mode]="view()"
-      (modeChange)="setView($event)"
-      [groupLabel]="'admin.llm.functions.view.label' | t"
-      [cardsLabel]="'admin.llm.functions.view.cards' | t"
-      [cardsTitle]="'admin.llm.functions.view.cards' | t"
-      [listLabel]="'admin.llm.functions.view.list' | t"
-      [listTitle]="'admin.llm.functions.view.list' | t"
-    />
-  </div>
+  }
 
   @if (loading()) {
     <div class="grid" aria-busy="true">
@@ -67,16 +69,11 @@
         </a>
       </generic-callout>
     }
-    @if (modesFailed()) {
-      <generic-callout
-        class="modes-error"
-        tone="danger"
-        [title]="'admin.llm.functions.mode.loadError' | t"
-      >
-        <p>{{ 'admin.llm.functions.mode.loadErrorBody' | t }}</p>
-        <generic-button action variant="secondary" size="sm" (click)="retryModes()">
-          {{ 'admin.llm.functions.mode.retry' | t }}
-        </generic-button>
+    @if (rejectedKeys().length > 0) {
+      <generic-callout class="rejected-keys" tone="warning" data-part="rejected-keys">
+        <p>
+          {{ 'admin.llm.functions.keyRejected' | t: { keys: rejectedKeys().join(', ') } }}
+        </p>
       </generic-callout>
     }
     <div
@@ -93,8 +90,10 @@
             cdkDragPreviewContainer="parent"
             [attr.data-item]="item.id"
             [layout]="view() === 'list' ? 'row' : 'card'"
-            [sortable]="true"
+            [sortable]="!functionFilter()"
             [spec]="fn"
+            [linkToFunctionPage]="!functionFilter()"
+            [inlineModelEditor]="inlineModelEditor() && editable(fn.key)"
             [scopeKind]="scope().kind"
             [choices]="choices()"
             [fullProviders]="fullProviders()"
@@ -115,15 +114,9 @@
             [slotRace]="fn.key === 'EVALUATOR' && slotRace()"
             [course]="courseState(fn.key)"
             [editable]="editable(fn.key)"
-            [inheritsFrom]="fn.key === 'AGENT' && !isCourse() ? agentInheritedFrom() : null"
-            [inheritedLabel]="fn.key === 'AGENT' ? agentInheritedLabel() : ''"
-            [canInherit]="fn.key === 'AGENT' && !isCourse() && agentHasOwnModel()"
+            [canRemoveAgentModel]="fn.key === 'AGENT' && !isCourse() && agentHasOwnModel()"
             [chat]="chatStates()[fn.key] ?? null"
-            [mode]="modeOf(fn.key)"
-            [modeLoading]="modeLoading(fn.key)"
-            [modeBusy]="modeBusy()[fn.key] ?? false"
-            [modeReadOnly]="!canWriteCatalog()"
-            (modeChange)="setMode(fn.key, $event)"
+            [policy]="policyOf(fn.key)"
             (moveRequested)="moveCard(index, $event)"
             (saveRequested)="save(fn.key, $event)"
             (testRequested)="test($event)"
@@ -131,8 +124,10 @@
             (chatSent)="sendChat($event)"
             (chatClosed)="closeChat(fn.key)"
             (resetRequested)="reset(fn.key)"
+            (modelSaved)="modelSaved.emit($event)"
             (dropCandidate)="dropCandidate($event)"
             (goToCalibration)="goToCalibration.emit()"
+            (policyChanged)="onPolicyChanged()"
           />
         } @else {
           <app-chat-moderation-card
@@ -140,7 +135,7 @@
             cdkDragPreviewContainer="parent"
             [attr.data-item]="item.id"
             [layout]="view() === 'list' ? 'row' : 'card'"
-            [sortable]="true"
+            [sortable]="!functionFilter()"
             [loading]="chatModerationChain.isLoading()"
             [failed]="chatModerationFailed()"
             [choices]="choices()"
@@ -157,7 +152,7 @@
       }
     </div>
 
-    @if (isGlobal()) {
+    @if (byokFields().length > 0) {
       <generic-card padding="md">
         <section class="byok" aria-labelledby="byok-title" [attr.aria-busy]="byokLoading()">
           <generic-title id="byok-title" [level]="2">
@@ -202,17 +197,33 @@
               </generic-callout>
             }
             <ul class="byok-list" [attr.aria-label]="'admin.llm.functions.byok.title' | t">
-              @for (model of byokDraft(); track model.deploymentId) {
+              @for (group of byokGroups(); track group.key) {
                 <li class="byok-row">
+                  <span class="byok-model">
+                    <span class="hint-text">
+                      {{
+                        (group.deploymentIds.length === 1
+                          ? 'admin.llm.functions.byok.keysOne'
+                          : 'admin.llm.functions.byok.keys'
+                        ) | t: { count: group.deploymentIds.length }
+                      }}
+                    </span>
+                    @if (group.mixed.length > 0) {
+                      <span class="hint-text byok-mixed">
+                        {{ 'admin.llm.functions.byok.mixed' | t }}
+                      </span>
+                    }
+                  </span>
                   <app-byok-model-row
-                    [model]="model"
+                    [model]="group.model"
+                    [marks]="byokFields()"
                     [disabled]="byokBusy() || !canWriteCatalog()"
-                    (tutorChange)="toggleByok(model.deploymentId, 'tutorEnabled', $event)"
-                    (codeAgentChange)="toggleByok(model.deploymentId, 'codeAgentEnabled', $event)"
-                    (retentionChange)="updateByok(model.deploymentId, { retentionClass: $event })"
-                    (probeModeChange)="updateByok(model.deploymentId, { probeMode: $event })"
+                    (tutorChange)="toggleByokGroup(group.key, 'tutorEnabled', $event)"
+                    (codeAgentChange)="toggleByokGroup(group.key, 'codeAgentEnabled', $event)"
+                    (retentionChange)="updateByokGroup(group.key, { retentionClass: $event })"
+                    (probeModeChange)="updateByokGroup(group.key, { probeMode: $event })"
                     (acceptedChange)="
-                      updateByok(model.deploymentId, { acceptedForAssistedLevels: $event })
+                      updateByokGroup(group.key, { acceptedForAssistedLevels: $event })
                     "
                   />
                 </li>
@@ -233,3 +244,13 @@
     }
   }
 </section>
+
+<generic-confirm-modal
+  destructive
+  [(open)]="confirmingAgentRemoval"
+  [title]="'admin.llm.functions.removeAgentTitle' | t"
+  [message]="'admin.llm.functions.removeAgentBody' | t"
+  [confirmLabel]="'admin.llm.functions.removeAgent' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  (confirmed)="removeAgentModel()"
+/>

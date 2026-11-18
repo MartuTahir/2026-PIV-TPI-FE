@@ -24,8 +24,9 @@ import {
   toArray,
 } from 'rxjs';
 
-import { errorStatus } from '../../../../core/http/user-error-message';
+import { errorStatus, userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { cleanRichHtml } from '../../../../core/ui/html-sanitize/html-sanitize';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -193,8 +194,7 @@ export class ResourceWizardHostComponent implements OnInit {
       // error-toast-exempt: removing a staged upload is best effort; failure only leaves unused content behind.
       this.contents.deleteContent(contentId, { quiet: true }).subscribe({ error: () => undefined });
     },
-    describe: error =>
-      this.store.failureMessage(error, this.i18n.t('resourceWizard.errors.unknownReason')),
+    describe: error => this.contentReasonOf(error),
   };
 
   /** Content published by a try whose node failed, by resource id: the retry reuses it. */
@@ -290,13 +290,33 @@ export class ResourceWizardHostComponent implements OnInit {
   private messageOf(error: unknown): string {
     const nodeFailed = error instanceof NodeStageError;
     const cause = nodeFailed ? error.original : error;
+    // A node failure comes from the roadmap; a content failure comes from Courses as an ApiError, whose
+    // status lives in its problem: only the core helper reads that, the roadmap one would say «sin detalle».
     const reason = withoutFinalStop(
-      this.store.failureMessage(cause, this.i18n.t('resourceWizard.errors.unknownReason')),
+      nodeFailed
+        ? this.store.failureMessage(cause, this.i18n.t('resourceWizard.errors.unknownReason'))
+        : this.contentReasonOf(cause),
     );
     return this.i18n.t(
       nodeFailed ? 'resourceWizard.errors.nodeFailed' : 'resourceWizard.errors.contentFailed',
       { reason },
     );
+  }
+
+  /**
+   * Why content did not get in. The PUT of the bytes to the file storage fails with a plain `Error`
+   * («Upload failed with status 403», «Network error during upload»), which the core helper rightly
+   * never shows as text: here it is told by its meaning instead of as «unexpected error».
+   */
+  private contentReasonOf(error: unknown): string {
+    if (error instanceof Error && !(error instanceof ApiError)) {
+      const refused = /^Upload failed with status (\d+)/.exec(error.message);
+      if (refused)
+        return this.i18n.t('resourceWizard.errors.storageRefused', { status: refused[1] });
+      if (error.message === 'Network error during upload')
+        return this.i18n.t('resourceWizard.errors.storageUnreachable');
+    }
+    return userErrorMessage(error, this.i18n);
   }
 
   /**

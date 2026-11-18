@@ -287,4 +287,14 @@ describe('ChatModerationCardComponent', () => {
       expect(text(host)).toContain('Sin clasificadores para elegir');
     });
   });
+
+  describe('modelsOfTheKeys', () => {
+    it('givenTheEditor_whenItOpens_thenThereIsNoStepToAskAKeyForItsModels', () => {
+      const host = render({ choices: CHOICES });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text(host)).not.toContain('Buscar más modelos en una credencial');
+    });
+  });
 });

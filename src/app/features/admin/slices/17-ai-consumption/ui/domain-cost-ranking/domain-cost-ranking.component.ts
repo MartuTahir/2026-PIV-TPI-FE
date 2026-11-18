@@ -5,7 +5,7 @@ import { GenericButtonStyle, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
-import { DomainConsumption } from '../../data-access/ai-consumption.models';
+import { ConsumptionPeriod, DomainConsumption } from '../../data-access/ai-consumption.models';
 import { domainLabel } from '../../data-access/ai-domain-labels';
 import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 
@@ -25,7 +25,8 @@ const SLICE_COLORS = [
  * shares and, beside it, a legend of at most four rows with the full name (it wraps, never cut) and
  * the share: the biggest three and the rest as "Others". Short on purpose, so the page fits without
  * scrolling. Domains that resolve to the same name (unknown ones read as unattributed) are added
- * together. Under the chart it says where the figures come from and links to the full table.
+ * together. Under the chart it says where the figures come from and links to the full table, on
+ * the same period when the page gives it.
  *
  * Every function, with its cost, is also listed for screen readers. The donut is drawn here and not with the kit's `GenericChart`: its legend is SVG text of a fixed
  * width, so a long name cuts the value and cannot wrap.
@@ -67,7 +68,13 @@ const SLICE_COLORS = [
         </ul>
         <p class="source">
           {{ 'admin.aiConsumption.domainsRanking.shareSource' | t }}
-          <a genericButton variant="link" size="sm" routerLink="/admin/ai-consumption/domains">
+          <a
+            genericButton
+            variant="link"
+            size="sm"
+            routerLink="/admin/ai-consumption/domains"
+            [queryParams]="detailQuery()"
+          >
             {{ 'admin.aiConsumption.domainsRanking.shareSourceLink' | t }}
           </a>
         </p>
@@ -84,7 +91,16 @@ const SLICE_COLORS = [
 export class DomainCostRankingComponent {
   readonly items = input.required<readonly DomainConsumption[]>();
 
+  /** Period the figures were measured on; the link to the full table opens on the same one. */
+  readonly period = input<ConsumptionPeriod>();
+
   private readonly i18n = inject(I18nPort);
+
+  /** `from` and `to` of the full table; without a period it keeps its own default. */
+  protected readonly detailQuery = computed(() => {
+    const period = this.period();
+    return period ? { from: period.from, to: period.to } : null;
+  });
 
   /** Cost per name, biggest first: domains that read the same are added together. */
   private readonly ranked = computed<(readonly [string, number])[]>(() => {

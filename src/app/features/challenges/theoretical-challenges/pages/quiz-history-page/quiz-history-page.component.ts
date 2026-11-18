@@ -17,7 +17,6 @@ import {
   GenericDisclosure,
   GenericEmptyState,
   GenericSkeleton,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
@@ -31,6 +30,7 @@ import { CohortParticipant } from '../../../../courses/data-access/cohort-partic
 import { CohortParticipantsService } from '../../../../courses/data-access/cohort-participants.service';
 import { ChallengeHistoryEntry } from '../../data-access/content-catalog.models';
 import { QUIZ_RETURNS, quizReturnUrl } from '../../data-access/quiz-links';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { entryDetail, entryTitle, restoredEntry } from './quiz-history-detail';
 import { formatCents, gradeScaleOf, toScaleCents } from '../../data-access/grade-scale';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
@@ -72,14 +72,16 @@ function personName(person: CohortParticipant): string {
     GenericDisclosure,
     GenericEmptyState,
     GenericSkeleton,
-    GenericTitle,
+    PageComponent,
     TPipe,
   ],
   template: `
     <section class="history-page" [attr.aria-busy]="history.isLoading() || restoring()">
-      <header>
-        <generic-title [level]="1">{{ 'quizHistory.title' | t }}</generic-title>
-      </header>
+      <app-page
+        [title]="'quizHistory.title' | t"
+        [backLink]="backTree()"
+        [backLabel]="backLabelKey | t"
+      />
       <p class="tpi-sr-only" role="status">
         @if (history.isLoading()) {
           {{ 'quizHistory.loading' | t }}
@@ -204,6 +206,20 @@ export class QuizHistoryPageComponent implements OnInit {
     challengeId: this.challengeId(),
     ...this.entryContext,
   }));
+  /** Opened from the challenge steps: the way back is «Contenido» there, not the quiz's own page. */
+  private readonly fromSteps =
+    this.entryContext.returnTo === 'content' && !!this.entryContext.returnUrl;
+  protected readonly backLabelKey = this.fromSteps
+    ? 'myQuiz.edit.backToChallenge'
+    : QUIZ_RETURNS.editor.labelKey;
+  /** Where the history goes back to: the link above the title and the crumb share it. */
+  protected readonly backUrl = computed(() =>
+    this.fromSteps && this.entryContext.returnUrl
+      ? this.entryContext.returnUrl
+      : quizReturnUrl(this.router, 'editor', this.challengeId(), this.entryContext),
+  );
+  /** The link needs a tree: as a string, routerLink would read its query as part of the path (404). */
+  protected readonly backTree = computed(() => this.router.parseUrl(this.backUrl()));
   readonly selected = signal<ChallengeHistoryEntry | null>(null);
   readonly restoring = signal(false);
   readonly error = signal<string | null>(null);
@@ -213,10 +229,7 @@ export class QuizHistoryPageComponent implements OnInit {
     // the theory area, which has no screen of its own.
     inject(BreadcrumbService).bindParentCrumb(() => {
       this.i18n.lang();
-      return {
-        label: this.i18n.t(QUIZ_RETURNS.editor.labelKey),
-        path: quizReturnUrl(this.router, 'editor', this.challengeId(), this.entryContext),
-      };
+      return { label: this.i18n.t(this.backLabelKey), path: this.backUrl() };
     });
   }
 

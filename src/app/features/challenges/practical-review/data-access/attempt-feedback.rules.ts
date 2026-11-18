@@ -13,6 +13,7 @@ import {
   CorrectionRubric,
   DIMENSION_TYPES,
   DimensionEvidence,
+  DimensionReason,
   DimensionResult,
   DimensionType,
   FEEDBACK_SEVERITIES,
@@ -133,7 +134,32 @@ function severityOf(item: FeedbackItem): FeedbackSeverity {
     : 'INFO';
 }
 
+function stableValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (value !== null && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(record).sort()) {
+      sorted[key] = stableValue(record[key]);
+    }
+    return sorted;
+  }
+  return value;
+}
+
 function identityOf(item: FeedbackItem): string {
+  const code = nonBlank(item.code);
+  if (code !== null) {
+    return JSON.stringify([
+      item.dimension ?? null,
+      code,
+      stableValue(item.params ?? null),
+      item.file ?? null,
+      item.method ?? null,
+      item.line ?? null,
+      item.column ?? null,
+    ]);
+  }
   return JSON.stringify([
     item.source,
     item.category,
@@ -147,6 +173,24 @@ function identityOf(item: FeedbackItem): string {
     item.messageArgs,
     item.messageKey ? null : item.message,
   ]);
+}
+
+function caseNameOf(item: FeedbackItem): string | null {
+  const fromItem = nonBlank(item.caseName);
+  if (fromItem !== null) return fromItem;
+  const fromParams = item.params?.['caseName'];
+  return typeof fromParams === 'string' ? nonBlank(fromParams) : null;
+}
+
+/**
+ * Whether a finding is already represented by the CORRECTNESS row's `failedCases` list,
+ * so neither the breakdown row nor the residual findings list repeats it.
+ */
+function isCoveredByFailedCases(item: FeedbackItem, failedCases: ReadonlySet<string>): boolean {
+  if (failedCases.size === 0) return false;
+  if (item.dimension !== 'CORRECTNESS' || item.category !== 'CASE_FAILED') return false;
+  const caseName = caseNameOf(item);
+  return caseName !== null && failedCases.has(caseName);
 }
 
 /** Findings of the correction plus the ones only present as dimension evidence, without repeats. */
@@ -180,9 +224,10 @@ export function groupFindings(
   displayedFindings: readonly FeedbackItem[] = [],
 ): FindingGroup[] {
   const displayed = new Set(displayedFindings);
+  const failedCases = new Set(evidenceOf(correction, 'CORRECTNESS')?.failedCases ?? []);
   const byDimension = new Map<string, FeedbackItem[]>();
   for (const item of allFindings(correction)) {
-    if (displayed.has(item)) continue;
+    if (displayed.has(item) || isCoveredByFailedCases(item, failedCases)) continue;
     const declared = item.dimension ?? '';
     const dimension = (DIMENSION_TYPES as readonly string[]).includes(declared)
       ? declared
@@ -712,6 +757,26 @@ export interface BreakdownRow {
   readonly findings: readonly FeedbackItem[];
   /** Active style criteria; only for the style dimension. */
   readonly styleChecks: readonly string[] | null;
+  /** Average cyclomatic complexity per function; only the static complexity dimension has it. */
+  readonly cyclomaticComplexity?: number | null;
+  /** Deepest nesting level; only the static complexity dimension has it. */
+  readonly maxNestingDepth?: number | null;
+  /** Findings of a static dimension; `0` means the code is clean, `null` that nothing was measured. */
+  readonly issueCount?: number | null;
+  /** Why a dimension has no usable score; only dimensions can have it. */
+  readonly reason?: DimensionReason | null;
+}
+
+const DIMENSION_REASONS: readonly DimensionReason[] = [
+  'WEIGHT_ZERO',
+  'PARSE_FAILURE',
+  'STATIC_ANALYSIS_UNAVAILABLE',
+  'NO_STATIC_ANALYZER',
+];
+
+/** Narrows the wire code of a reason; a code from a newer back is ignored instead of shown raw. */
+function reasonOf(value: string | null | undefined): DimensionReason | null {
+  return DIMENSION_REASONS.find(reason => reason === value) ?? null;
 }
 
 /** Where the rows of the breakdown come from. */
@@ -856,12 +921,18 @@ function dimensionBreakdown(
     const score = state === 'graded' ? toNumber(result.subScore) : null;
     const contribution = toNumber(result.contribution);
     const isCorrectness = dimension === 'CORRECTNESS';
+    const failedCases = evidence?.failedCases ?? [];
+    const failedCaseSet = isCorrectness ? new Set(failedCases) : null;
+    const rowFindings = (findings.get(dimension) ?? []).filter(
+      item => !failedCaseSet || !isCoveredByFailedCases(item, failedCaseSet),
+    );
     return [
       {
         id: dimension,
         dimension,
         label: null,
-        description: null,
+        // The back explains the dimension under the applied rubric; the dictionary is the fallback.
+        description: nonBlank(result.description),
         grader: 'automatic',
         measuredBy: result.source ?? null,
         state,
@@ -876,7 +947,7 @@ function dimensionBreakdown(
           !isCorrectness && correctnessBelow && contribution === 0 && (score ?? 0) > 0,
         testsPassed: toNumber(evidence?.testsPassed),
         testsTotal: toNumber(evidence?.testsTotal),
-        failedCases: evidence?.failedCases ?? [],
+        failedCases,
         suites: suitesOf(evidence),
         components: componentsOf(evidence),
         avgExecutionTimeMs: toNumber(evidence?.avgExecutionTimeMs),
@@ -886,8 +957,12 @@ function dimensionBreakdown(
         feedback: null,
         scoringGuidance: null,
         feedbackLanguage: null,
-        findings: findings.get(dimension) ?? [],
+        findings: rowFindings,
         styleChecks: dimension === 'STYLE' ? (rubric?.styleChecks ?? null) : null,
+        cyclomaticComplexity: toNumber(evidence?.cyclomaticComplexity),
+        maxNestingDepth: toNumber(evidence?.maxNestingDepth),
+        issueCount: toNumber(evidence?.issueCount),
+        reason: reasonOf(result.reason),
       },
     ];
   });

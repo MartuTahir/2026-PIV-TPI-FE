@@ -527,6 +527,17 @@ export function countableActivityCountOf(sections: readonly Section[]): number {
   return activitiesOf(sections).filter(isCountableActivity).length;
 }
 
+/**
+ * Nodes and units, zones included, whose rule asks for a minimum XP above zero (HU-58). A rule
+ * with only XP draws no arrow, so the prerequisites count adds these to the connections.
+ */
+export function minXpRuleCountOf(sections: readonly Section[]): number {
+  const asksXp = (owner: { rule?: RuleGroup }): boolean => (owner.rule?.minXp ?? 0) > 0;
+  return (
+    withSubsections(sections).filter(asksXp).length + activitiesOf(sections).filter(asksXp).length
+  );
+}
+
 /** Zones (direct subsections) of a section in their order among siblings (HU-58). */
 export function zonesOf(section: Section): Section[] {
   return [...(section.subsections ?? [])].sort((a, b) => a.order - b.order);
