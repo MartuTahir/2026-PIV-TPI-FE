@@ -287,8 +287,20 @@ describe('IngestionHistoryPanelComponent', () => {
 
     // THEN: the ⋮ menu of every row, named after its event, offers the detail
     expect(table.actionsMode()).toBe('menu');
-    expect(table.actionsLabelKey()).toBe('eventLabel');
+    expect(table.actionsHeader()).toBe('Acciones');
+    expect(table.actionsLabelKey()).toBe('actionsLabel');
     expect(table.actions()).toEqual([{ id: 'view-detail', label: 'Ver detalle' }]);
+    // Named after the event and its moment, so the menus of rows of one event stay apart
+    const label = String(fixture.componentInstance.rows()[0]['actionsLabel']);
+    expect(label).toContain(' · ');
+    expect(label.startsWith(String(fixture.componentInstance.rows()[0]['eventLabel']))).toBe(true);
+
+    // WHEN another action of the menu is picked, nothing opens
+    table.actionClick.emit({
+      row: fixture.componentInstance.rows()[0],
+      action: { id: 'other', label: 'Otra' },
+    });
+    expect(fakes.detailId[0]()).toBe('');
 
     // WHEN
     table.actionClick.emit({

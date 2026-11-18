@@ -72,6 +72,9 @@ import { debouncedText, resolveIngestionSearch } from '../../data-access/ingesti
  * investigates. No identifier is shown. Errors from before V57 have no row: the screen says how
  * many there are instead of inventing their detail.
  */
+/** Id of the "View detail" action of the row menu. */
+const VIEW_DETAIL_ACTION = 'view-detail';
+
 @Component({
   selector: 'app-ingestion-failures-panel',
   standalone: true,
@@ -295,8 +298,8 @@ export class IngestionFailuresPanelComponent {
     this.i18n.lang();
     return [
       {
-        id: 'view-detail',
-        label: this.i18n.t('admin.backoffice.ingestion.monitor.rowActions.viewDetail'),
+        id: VIEW_DETAIL_ACTION,
+        label: this.i18n.t(`${MONITOR_KEY}.rowActions.viewDetail`),
       },
     ];
   });
@@ -322,6 +325,11 @@ export class IngestionFailuresPanelComponent {
       id: failure.id,
       failedAt: failure.failedAt,
       failedAtLabel: this.format.dateTime(failure.failedAt),
+      // The ⋮ of each row is named after its event and its moment: many rows share an event, and
+      // a screen reader must tell their menus apart (WCAG 2.4.6, 4.1.2).
+      actionsLabel: [this.eventName(failure), this.format.dateTime(failure.failedAt)]
+        .filter(Boolean)
+        .join(' · '),
       sourceTeam: failure.sourceTeam,
       sourceLabel: sourceLabel(failure.sourceTeam, this.i18n),
       eventType: failure.eventType,
@@ -415,6 +423,13 @@ export class IngestionFailuresPanelComponent {
 
   protected setDateTo(value: string): void {
     this.dateTo.set(value);
+  }
+
+  /** An action of the ⋮ menu of a row: only "View detail" opens the drawer. */
+  protected onRowAction(event: { row: GenericTableRow; action: GenericTableAction }): void {
+    if (event.action.id === VIEW_DETAIL_ACTION) {
+      this.open(event.row);
+    }
   }
 
   protected open(row: GenericTableRow): void {

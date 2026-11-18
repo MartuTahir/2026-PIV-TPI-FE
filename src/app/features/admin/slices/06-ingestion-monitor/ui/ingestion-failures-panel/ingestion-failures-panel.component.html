@@ -137,11 +137,11 @@
     [caption]="'admin.backoffice.ingestion.monitor.failures.caption' | t"
     [actionsHeader]="'admin.backoffice.ingestion.monitor.rowActions.header' | t"
     actionsMode="menu"
-    actionsLabelKey="eventLabel"
+    actionsLabelKey="actionsLabel"
     [actions]="rowActions()"
     (sortChange)="setSort($event)"
     (rowClick)="open($event)"
-    (actionClick)="open($event.row)"
+    (actionClick)="onRowAction($event)"
   >
     <ng-template genericTableCell="failedAt" let-row>{{ row.failedAtLabel }}</ng-template>
     <ng-template genericTableCell="sourceTeam" let-row>{{ row.sourceLabel }}</ng-template>
