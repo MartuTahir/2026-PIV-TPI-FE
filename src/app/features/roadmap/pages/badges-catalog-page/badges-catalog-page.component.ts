@@ -93,6 +93,7 @@ import {
   badgeDescription,
   badgeName,
   nodeRule,
+  ruleKey,
 } from '../../data-access/badges/badge-text';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
@@ -718,7 +719,7 @@ export class BadgesCatalogPageComponent {
     if (criterion === 'SPECIFIC_MANDATORY_NODE' && node) {
       return nodeRule(this.i18n, criterion, node);
     }
-    return this.i18n.t(`badges.rule.${criterion}`, {
+    return this.i18n.t(ruleKey(criterion, this.valueCriterion()), {
       value: this.valueCriterion() ?? '…',
       node: node?.name ?? '…',
     });
@@ -1065,7 +1066,10 @@ export class BadgesCatalogPageComponent {
       const name =
         savedBadge?.name ??
         (s.criterion === 'MAX_STREAK' && value !== null
-          ? this.i18n.t('badges.suggested.streakName', { value })
+          ? this.i18n.t(
+              value === 1 ? 'badges.suggested.streakNameOne' : 'badges.suggested.streakName',
+              { value },
+            )
           : defaultName);
       return {
         key: s.key,
@@ -1076,7 +1080,7 @@ export class BadgesCatalogPageComponent {
         value,
         max,
         valueLabel: this.i18n.t(`badges.suggested.valueLabel.${s.criterion}`),
-        rule: this.i18n.t(`badges.rule.${s.criterion}`, { value: value ?? '…', node: '' }),
+        rule: this.i18n.t(ruleKey(s.criterion, value), { value: value ?? '…', node: '' }),
         exists: savedBadge !== undefined,
       };
     });

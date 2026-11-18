@@ -180,7 +180,8 @@ export class DomainDetailPageComponent {
     return normalizeConsumptionFilters({
       from: q.get('from') ?? undefined,
       to: q.get('to') ?? undefined,
-      includeNonAi: q.get('include_non_ai') === 'true',
+      // Same default as the ranking it opens from: courses without AI count unless the URL says not.
+      includeNonAi: q.get('include_non_ai') !== 'false',
     });
   });
 

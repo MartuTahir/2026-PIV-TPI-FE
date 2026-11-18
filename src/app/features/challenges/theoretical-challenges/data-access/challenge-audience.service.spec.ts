@@ -1,6 +1,7 @@
 import { HttpContext, HttpResourceRequest } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
@@ -68,12 +69,25 @@ describe('ChallengeAudienceService', () => {
   });
 
   it('reads eligibility quietly and only while there is a challenge id', () => {
-    const current = { id: undefined as string | undefined };
-    service().getEligibility(() => current.id);
-    const fn = resourceCallbacks[0];
-    expect(fn()).toBeUndefined();
-    current.id = CHALLENGE;
-    expect(fn()).toMatchObject({ url: ELIGIBILITY_PATH });
+    const current = signal<string | undefined>(undefined);
+    const resource = service().getEligibility(() => current());
+    TestBed.tick();
+    expect(httpStub.get).not.toHaveBeenCalled();
+    current.set(CHALLENGE);
+    TestBed.tick();
+    const [path, options] = httpStub.get.mock.calls[0] as [string, { context: HttpContext }];
+    expect(path).toBe(ELIGIBILITY_PATH);
+    expect(options.context.has(SKIP_ERROR_TOAST)).toBe(true);
+    resource.destroy();
+  });
+
+  it('treats a failed eligibility read as no restriction', () => {
+    httpStub.get.mockReturnValueOnce(throwError(() => ({ status: 404 })));
+    const resource = service().getEligibility(() => CHALLENGE);
+    TestBed.tick();
+    expect(resource.value()).toEqual({ eligible: true, reason: null });
+    expect(resource.error()).toBeUndefined();
+    resource.destroy();
   });
 
   it('reads the audience as a resource only while the drawer has a challenge id', () => {

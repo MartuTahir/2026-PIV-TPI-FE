@@ -72,6 +72,7 @@ import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { STUDENT_POLICY_MESSAGE_KEYS } from '../../../../courses/data-access/ai-policy-student-messages';
 
 /**
  * Delay before a local draft is persisted, so a burst of keystrokes collapses
@@ -1057,6 +1058,16 @@ export class AttemptWorkspacePageComponent {
         },
         error: (error: unknown) => {
           this.tutorSending.set(false);
+          // The policy codes go before the status rules: a 409 is not "session not ready" and a
+          // 429 is not "usage limit reached". The message is neutral, with no teacher or key data.
+          const policyKey =
+            error instanceof WorkspaceWriteError && error.code
+              ? STUDENT_POLICY_MESSAGE_KEYS[error.code]
+              : undefined;
+          if (policyKey) {
+            this.tutorError.set(this.i18n.t(policyKey));
+            return;
+          }
           if (error instanceof WorkspaceWriteError && error.status === 429) {
             // Practice answers 429 both for the tutor allowance and for AI credits the course
             // or the student no longer has (llm-service LLM_AI_BUDGET_EXHAUSTED): the banner says

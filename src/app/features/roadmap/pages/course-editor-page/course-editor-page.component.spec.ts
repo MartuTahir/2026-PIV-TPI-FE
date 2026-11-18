@@ -12,6 +12,7 @@ import { CourseChestConfigService } from '../../data-access/chest-game/course-ch
 import type { CourseChestConfig } from '../../domain/chest-game';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
+import type { Roadmap } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapSelection } from '../../data-access/roadmap/roadmap-selection';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { provideRoadmapEditorTesting } from '../../embeds/roadmap-editor.testing';
@@ -193,6 +194,47 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     harness.detectChanges();
     expect(router.url).toBe(`/teacher/course/${COURSE_SEED_ID}/map`);
     expect(page.textContent).toContain('map view');
+  });
+
+  // A rule with only a minimum XP draws no connection, and the header said «0 prerrequisitos».
+  it('counts an XP-only rule as a prerequisite and words each count of one in singular', async () => {
+    const roadmap: Roadmap = {
+      courseCohortId: COURSE_SEED_ID,
+      name: 'Programación IV',
+      connections: [],
+      sections: [
+        {
+          id: 'u1',
+          name: 'Unidad 1',
+          xpThreshold: 0,
+          order: 1,
+          activities: [
+            {
+              id: 'video',
+              name: 'Video',
+              type: 'theory',
+              isMandatory: true,
+              allowedRetries: 0,
+              positionX: 0,
+              positionY: 0,
+              rule: { op: 'AND', operands: [], minXp: 1 },
+            },
+          ],
+        },
+      ],
+    };
+    const port = TestBed.inject(RoadmapDataPort);
+    vi.spyOn(port, 'getRoadmap').mockReturnValue(of(roadmap));
+    vi.spyOn(port, 'syncSections').mockReturnValue(of(roadmap));
+    const page = await open(COURSE_SEED_ID);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const badges = page.querySelector('.editor-counts')?.textContent ?? '';
+
+    expect(badges).toContain('1 unidad');
+    expect(badges).toContain('1 nodo');
+    expect(badges).toContain('1 prerrequisito');
+    expect(badges).not.toMatch(/unidades|nodos|prerrequisitos/);
   });
 
   it('opens the primary roadmap on the map without ?roadmap=', async () => {

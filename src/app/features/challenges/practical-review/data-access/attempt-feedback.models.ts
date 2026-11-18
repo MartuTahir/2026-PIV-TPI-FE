@@ -84,7 +84,17 @@ export interface DimensionEvidence {
   suites?: SuiteOutcome[] | null;
   /** Components of the challenge, with their own status and points; absent on single-component runs. */
   components?: ComponentOutcome[] | null;
+  /** Average cyclomatic complexity per function; only the static complexity dimension sends it. */
+  cyclomaticComplexity?: number | null;
+  /** Deepest nesting level of the analyzed functions; only the static complexity dimension sends it. */
+  maxNestingDepth?: number | null;
+  /** How many findings a static dimension produced. `0` is a value (clean code), not an absence. */
+  issueCount?: number | null;
 }
+
+/** Closed codes that explain a dimension without a usable score. Older backends do not send them. */
+export type DimensionReason =
+  'WEIGHT_ZERO' | 'PARSE_FAILURE' | 'STATIC_ANALYSIS_UNAVAILABLE' | 'NO_STATIC_ANALYZER';
 
 export interface DimensionResult {
   dimension: string;
@@ -97,6 +107,10 @@ export interface DimensionResult {
   weight: number | string | null;
   contribution: number | string | null;
   evidence?: DimensionEvidence | null;
+  /** Why the dimension has no usable score; any code this client does not know is ignored. */
+  reason?: string | null;
+  /** What the dimension measures under the applied rubric, localized by the back. */
+  description?: string | null;
 }
 
 /**

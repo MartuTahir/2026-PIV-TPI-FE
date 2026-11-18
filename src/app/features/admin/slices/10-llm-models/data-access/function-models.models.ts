@@ -94,6 +94,17 @@ export function isCodeAgentUnassigned(error: unknown): boolean {
   return statusOf(error) === 404;
 }
 
+/**
+ * A course that never had an exception answers 404 `LLM_COURSE_COHORT_NOT_FOUND` on its policy
+ * history: it follows the organization, it is not a load error.
+ *
+ * @param error what the course history read failed with
+ * @returns whether the course simply has no exception of its own
+ */
+export function isCourseWithoutException(error: unknown): boolean {
+  return statusOf(error) === 404;
+}
+
 function statusOf(error: unknown): number | null {
   if (error instanceof ApiError) {
     return error.problem.status;
@@ -319,9 +330,9 @@ export const MAX_CHAT_MODERATION_BACKUPS = 1;
 
 /** `GET /llm/model-assignments/{function}`. */
 export interface SingleAssignment {
-  readonly modelDeploymentId: string;
-  /** Only the Agent: `TUTOR` while it has no model of its own and uses the Tutor's. */
-  readonly inheritedFrom?: 'TUTOR' | null;
+  readonly modelDeploymentId: string | null;
+  /** Retained by the service for compatibility. */
+  readonly inheritedFrom?: null;
 }
 
 /** An evaluator deployment (`/llm/admin/evaluator-models/**`). */
@@ -401,7 +412,9 @@ export type PersonalKeyUse =
   | 'practical_grader'
   | 'open_answer_grader'
   | 'agent'
-  | 'evaluator';
+  | 'code_agent'
+  | 'evaluator'
+  | 'embedding';
 
 /**
  * A personal key activated in a course (`GET /llm/courses/{id}/personal-keys`). The generator is
@@ -432,8 +445,68 @@ export interface PersonalKeyActivation {
   } | null;
   /** Last failed call with the key in the course in the last 24 h (ISO-8601), only for its owner. */
   readonly lastFailureAt?: string | null;
+  /** Per-student cap in USD, only for its owner; `null` or absent: the historical rule applies. */
+  readonly studentCapUsd?: number | null;
+  /** Period the student cap is counted over, only for its owner. */
+  readonly studentCapPeriod?: FallbackCapPeriod | null;
+  /** Version of the data terms the owner accepted; `null` on activations that predate them. */
+  readonly termsVersion?: string | null;
+  /** When the owner accepted them (ISO-8601). */
+  readonly termsAcceptedAt?: string | null;
   readonly updatedAt: string;
 }
+
+/** `GET /llm/personal-keys/terms`: the data terms in force, which a teacher accepts to activate a key. */
+export interface PersonalKeyTerms {
+  readonly version: string;
+  readonly text: string;
+  /** ISO-8601; the contract may not send it. */
+  readonly publishedAt?: string | null;
+}
+
+/**
+ * `GET .../personal-keys/embedding/reindex-estimate`: what turning the embedding key on (or off)
+ * re-embeds, always with the new key. No money amount: the contract sends none.
+ */
+export interface EmbeddingReindexEstimate {
+  /** Text chunks of the active documents of the course. */
+  readonly chunksToReindex: number;
+  /** `provider:model` the index is tied to now; null when the course has no index model. */
+  readonly currentModel?: string | null;
+}
+
+/** Contract code of a model that does not give the vectors the index needs (or is not that kind). */
+export const DEPLOYMENT_KIND_MISMATCH = 'LLM_DEPLOYMENT_KIND_MISMATCH';
+
+/** Uses that carry no student, so a per-student cap makes no sense there. */
+export const PERSONAL_KEY_USES_WITHOUT_STUDENT_CAP: readonly PersonalKeyUse[] = [
+  'generator',
+  'authoring',
+  'embedding',
+];
+
+/** What a teacher sends with the model to activate a key: the terms and, optionally, the cap. */
+export interface PersonalKeyActivationOptions {
+  /** The version of the terms in force (mandatory). */
+  readonly acceptTermsVersion: string;
+  readonly studentCapUsd?: number | null;
+  /** Required with `studentCapUsd`. */
+  readonly studentCapPeriod?: FallbackCapPeriod | null;
+  /** Confirms replacing the active activation of another teacher (one per course). */
+  readonly replace?: boolean;
+}
+
+/** `PATCH .../student-cap` body: `studentCapUsd: null` removes the cap. */
+export interface PersonalKeyStudentCap {
+  readonly studentCapUsd: number | null;
+  readonly studentCapPeriod: FallbackCapPeriod | null;
+}
+
+/** Codes of the personal-key activation flow that the screen answers itself. */
+export const PERSONAL_KEY_TERMS_REQUIRED = 'LLM_PERSONAL_KEY_TERMS_REQUIRED';
+export const PERSONAL_KEY_REPLACE_CONFIRMATION_REQUIRED =
+  'LLM_PERSONAL_KEY_REPLACE_CONFIRMATION_REQUIRED';
+export const PERSONAL_KEY_DEACTIVATION_FORBIDDEN = 'LLM_PERSONAL_KEY_DEACTIVATION_FORBIDDEN';
 
 /** A course that overrides a function (`GET /llm/admin/course-model-overrides`). */
 export interface CourseOverride {
@@ -508,9 +581,171 @@ export function courseChoicesOf(
   return [...own, ...platform];
 }
 
-/** Whether the course @agente answers in the course channel and the forums. */
+/** Whether students can chat with the course agent about course material. */
 export interface CourseAgentSetting {
   readonly enabled: boolean;
   readonly updatedAt?: string | null;
   readonly updatedBy?: string | null;
+}
+
+/** How an organization covers an AI function (llm-service `FunctionAvailabilityPolicy`, ADR-032). */
+export type FunctionMode = 'ORGANIZATION' | 'TEACHER_KEY_ONLY' | 'OFF';
+
+/** The modes an admin picks from, in the order the selector shows them. */
+export const FUNCTION_MODES: readonly FunctionMode[] = ['ORGANIZATION', 'TEACHER_KEY_ONLY', 'OFF'];
+
+/**
+ * Every function with a policy offers the three modes: the Code agent takes the teacher key like the
+ * Tutor (tpi-llm V278).
+ *
+ * @param _fn the function of the policy
+ * @returns the modes the administrator may pick for it
+ */
+export function modesOf(_fn: LlmFunction): readonly FunctionMode[] {
+  return FUNCTION_MODES;
+}
+
+/** The modes that take effect on a date and warn the teachers; `ORGANIZATION` is immediate. */
+export const SCHEDULED_MODES: readonly FunctionMode[] = ['TEACHER_KEY_ONLY', 'OFF'];
+
+/** Days until a change to `TEACHER_KEY_ONLY` or `OFF` takes effect when the admin picks no date. */
+export const DEFAULT_MODE_DELAY_DAYS = 7;
+
+/** Hours a job without a key nor backup waits before it goes to manual grading. */
+export const DEFAULT_AI_HOLD_HOURS = 72;
+
+/** Period a fallback cap is counted over. */
+export type FallbackCapPeriod = 'MONTH' | 'WEEK' | 'COURSE';
+
+export const FALLBACK_CAP_PERIODS: readonly FallbackCapPeriod[] = ['MONTH', 'WEEK', 'COURSE'];
+
+/**
+ * `GET /llm/function-policies` item.
+ * Social moderation has no policy: it is platform-wide and always `ORGANIZATION`.
+ */
+export interface FunctionPolicy {
+  readonly function: LlmFunction;
+  readonly mode: FunctionMode | null;
+  readonly fallbackToOrganization: boolean;
+  readonly fallbackCapUsd?: number | null;
+  readonly fallbackCapPeriod?: FallbackCapPeriod | null;
+  readonly aiHoldHours: number;
+  /** Mode scheduled to apply at `pendingEffectiveAt`, if any. */
+  readonly pendingMode?: FunctionMode | null;
+  /** ISO-8601. */
+  readonly pendingEffectiveAt?: string | null;
+  readonly pendingRequestedBy?: string | null;
+  /** ISO-8601. */
+  readonly pendingRequestedAt?: string | null;
+  /** 0 while the function has no row of its own. */
+  readonly version: number;
+  readonly updatedBy?: string | null;
+  /** ISO-8601; null while the function has no row of its own. */
+  readonly updatedAt: string | null;
+  /** The function has no row and the default applies (OpenAPI 4.68.0 `is_default`). */
+  readonly isDefault: boolean;
+  readonly courseExceptions?: number;
+}
+
+/** A complete per-course function policy returned by the course exception endpoints. */
+export interface CourseFunctionPolicy extends Omit<FunctionPolicy, 'function' | 'isDefault'> {
+  readonly function: LlmFunction;
+  readonly courseId: string;
+  readonly courseName?: string | null;
+  readonly pendingRemoval: boolean;
+}
+
+/** Request body for an atomic bulk update of course function exceptions. */
+export interface BulkCourseFunctionPolicyChange extends FunctionPolicyChange {
+  readonly courseIds: readonly string[];
+  readonly versions?: Readonly<Record<string, number>>;
+}
+
+/** Request body for an atomic bulk removal of course function exceptions. */
+export interface BulkCourseFunctionPolicyRemoval {
+  readonly courseIds: readonly string[];
+  readonly reason: string;
+  readonly effectiveAt?: string | null;
+  readonly versions?: Readonly<Record<string, number>>;
+  readonly acknowledgeDependents?: boolean;
+}
+
+/** Aggregated impact of a bulk course policy operation. */
+export interface BulkFunctionPolicyImpact extends FunctionPolicyImpact {
+  readonly perCourse?: readonly {
+    readonly courseId: string;
+    readonly impact: FunctionPolicyImpact;
+  }[];
+}
+
+/** Body of `PUT /llm/function-policies/{function}`. */
+export interface FunctionPolicyChange {
+  readonly mode: FunctionMode;
+  /** ISO-8601. Omitted: now for `ORGANIZATION`, +7 days for the others. */
+  readonly effectiveAt?: string | null;
+  readonly fallbackToOrganization: boolean;
+  readonly fallbackCapUsd?: number | null;
+  readonly fallbackCapPeriod?: FallbackCapPeriod | null;
+  readonly aiHoldHours?: number | null;
+  /** Confirms the functions that depend on this one (the Moderator dialog). */
+  readonly acknowledgeDependents?: boolean;
+  readonly reason: string;
+}
+
+/** A function that depends on the one being changed, with the courses it reaches. */
+export interface DependentFunction {
+  readonly function: LlmFunction;
+  readonly courses: number;
+}
+
+/** `GET /llm/function-policies/{function}/impact?mode=`: what changing the mode would do. */
+export interface FunctionPolicyImpact {
+  readonly function: LlmFunction;
+  readonly mode: FunctionMode;
+  readonly coursesAffected: number;
+  /** Courses left without tutor or agent because of the Moderator dependency. */
+  readonly coursesWithoutTutor?: number | null;
+  readonly dependentFunctions?: readonly DependentFunction[] | null;
+  readonly teacherKeysAffected?: number | null;
+}
+
+/** What a history entry records; `CANCELLED` is the one the plan fixes. */
+export type FunctionPolicyAction = 'CHANGED' | 'SCHEDULED' | 'APPLIED' | 'CANCELLED' | 'REMOVED';
+
+/** `GET /llm/function-policies/{function}/history` item (insert-only). */
+export interface FunctionPolicyHistoryEntry {
+  readonly action: FunctionPolicyAction;
+  /** On `CANCELLED`, the change that was cancelled. */
+  readonly mode?: FunctionMode | null;
+  /** ISO-8601. */
+  readonly effectiveAt?: string | null;
+  readonly fallbackToOrganization: boolean;
+  readonly fallbackCapUsd?: number | null;
+  readonly fallbackCapPeriod?: FallbackCapPeriod | null;
+  readonly aiHoldHours: number;
+  readonly reason: string;
+  /** Null when the system applied the change. */
+  readonly changedBy?: string | null;
+  /** ISO-8601. */
+  readonly changedAt: string;
+  readonly courseCohortId?: string | null;
+}
+
+/** `GET /llm/function-policies/fallback-usage` item: what the organization answered as a backup. */
+export interface FallbackUsageEntry {
+  readonly function: LlmFunction;
+  readonly courseId: string;
+  readonly period: string;
+  readonly callsFallback: number;
+  readonly spentUsd: number;
+  readonly capUsd?: number | null;
+}
+
+/** Query of the fallback usage report; every field is optional. */
+export interface FallbackUsageQuery {
+  readonly function?: LlmFunction;
+  /** ISO-8601 date. */
+  readonly from?: string;
+  /** ISO-8601 date. */
+  readonly to?: string;
 }

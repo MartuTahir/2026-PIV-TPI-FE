@@ -78,7 +78,7 @@ function wireDomainDetail(
  * Cross-testing of S3-21 (Bruno) from the wire to the screen: the "Systems" tab with the real
  * AiConsumptionService and caseConverterInterceptor, fed with snake_case responses from the
  * llm-service (T07). Component unit tests mock allDomainDetailsResource, leaving unverified
- * that the 12 domain requests in snake_case aggregate tokens by provider and latency percentiles.
+ * that the 13 domain requests in snake_case aggregate tokens by provider and latency percentiles.
  */
 describe('AiConsumptionSystemsPageComponent systems metrics from the wire (S3-21)', () => {
   let fixture: ComponentFixture<AiConsumptionSystemsPageComponent>;
@@ -237,7 +237,7 @@ describe('AiConsumptionSystemsPageComponent systems metrics from the wire (S3-21
   });
 
   it('render_allDomainsReturnZeroCalls_showsEmptyState', async () => {
-    // GIVEN: all 12 domains succeed but have 0 calls
+    // GIVEN: all 13 domains succeed but have 0 calls
     await renderWith({});
 
     // WHEN

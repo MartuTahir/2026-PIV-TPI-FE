@@ -143,4 +143,16 @@ describe('ByokModelRowComponent', () => {
     expect(controls.length).toBeGreaterThanOrEqual(5);
     expect(controls.every(control => control.disabled)).toBe(true);
   });
+
+  it('shows only the function marks the screen asks for', () => {
+    fixture = TestBed.createComponent(ByokModelRowComponent);
+    fixture.componentRef.setInput('model', GROQ);
+    fixture.componentRef.setInput('marks', ['tutorEnabled']);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    const text = host.querySelector('.functions')?.textContent ?? '';
+    expect(text).toContain('Tutor socrático');
+    expect(text).not.toContain('Ask/Agent');
+  });
 });

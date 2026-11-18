@@ -1,7 +1,14 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import {
+  Injectable,
+  Injector,
+  inject,
+  runInInjectionContext,
+  type ResourceRef,
+} from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable } from 'rxjs';
+import { Observable, catchError, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { skipErrorToast } from '../../../../core/http/http-context-tokens';
@@ -22,6 +29,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class ChallengeAudienceService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly injector = inject(Injector);
 
   /**
    * Replaces the audience of a challenge. An empty selection means every student.
@@ -69,12 +77,22 @@ export class ChallengeAudienceService {
    */
   getEligibility(
     challengeId: () => string | undefined,
-  ): HttpResourceRef<ChallengeEligibility | undefined> {
-    return this.httpService.resource<ChallengeEligibility>(() => {
-      const id = challengeId();
-      if (!id) return undefined;
-      return { url: eligibilityPath(id), context: skipErrorToast() };
-    });
+  ): ResourceRef<ChallengeEligibility | undefined> {
+    return runInInjectionContext(this.injector, () =>
+      rxResource({
+        params: () => challengeId(),
+        stream: ({ params: id }) =>
+          id
+            ? this.httpService
+                .get<ChallengeEligibility>(eligibilityPath(id), { context: skipErrorToast() })
+                .pipe(
+                  // A stale service without the route (or any failed read) does not restrict the
+                  // start: the Motor gate is still the authority and answers the attempt request.
+                  catchError(() => of({ eligible: true, reason: null })),
+                )
+            : of(undefined),
+      }),
+    );
   }
 }
 
