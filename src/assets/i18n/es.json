@@ -20266,7 +20266,8 @@
         "xp": {
           "APPROVED": "Desafío aprobado",
           "DISAPPROVED": "Desafío desaprobado",
-          "POST_PASS_REPEAT": "Repetición, sin XP"
+          "POST_PASS_REPEAT": "Repetición, sin XP",
+          "MARKET_CHEST": "Premio en XP de un cofre"
         },
         "otherXp": "Otro movimiento de XP"
       },

@@ -20266,7 +20266,8 @@
         "xp": {
           "APPROVED": "Challenge passed",
           "DISAPPROVED": "Challenge failed",
-          "POST_PASS_REPEAT": "Repeat, no XP"
+          "POST_PASS_REPEAT": "Repeat, no XP",
+          "MARKET_CHEST": "XP prize of a chest"
         },
         "otherXp": "Other XP movement"
       },
