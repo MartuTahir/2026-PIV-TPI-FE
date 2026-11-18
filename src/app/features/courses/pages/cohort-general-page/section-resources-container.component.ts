@@ -910,7 +910,7 @@ export class SectionResourcesContainerComponent {
   );
 
   /** Reads the section's files again after a change, from whichever read supplies them. */
-  private reloadContents(): void {
+  protected reloadContents(): void {
     if (this.usesSharedContents()) {
       this.contentsChanged.emit();
     } else {
