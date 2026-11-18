@@ -9,6 +9,7 @@
       [bannerAccept]="bannerAccept"
       [bannerBusy]="bannerBusy()"
       [bannerError]="bannerError()"
+      [lastAccessAt]="profileDetails()?.lastAccessAt ?? null"
       (photoSelected)="changePhoto($event)"
       (photoRemove)="photoRemoveConfirmOpen.set(true)"
       (bannerSelected)="changeBanner($event)"
@@ -123,51 +124,6 @@
             </generic-card>
           }
 
-          @if (
-            permissions.can('manageOwnAssistantKey') && assistantKey.status() !== 'unavailable'
-          ) {
-            <generic-card>
-              <section class="panel" aria-labelledby="profile-assistant-key-title">
-                <h2 id="profile-assistant-key-title">
-                  {{ 'profile.assistantKey.card.title' | t }}
-                </h2>
-                <p class="lead">{{ 'profile.assistantKey.card.lead' | t }}</p>
-                <div class="row end">
-                  <generic-button
-                    [block]="true"
-                    variant="primary"
-                    size="md"
-                    (click)="navigate('/profile/assistant-key')"
-                  >
-                    <generic-icon name="key" [size]="16" />
-                    {{ 'profile.assistantKey.card.action' | t }}
-                  </generic-button>
-                </div>
-              </section>
-            </generic-card>
-          }
-
-          @if (permissions.can('viewOwnAttempts')) {
-            <generic-card>
-              <section class="panel" aria-labelledby="profile-desktop-setup-title">
-                <h2 id="profile-desktop-setup-title">{{ 'desktopSetup.profile.title' | t }}</h2>
-                <p class="lead">{{ 'desktopSetup.profile.lead' | t }}</p>
-                <div class="row end">
-                  <generic-button
-                    [block]="true"
-                    variant="primary"
-                    size="md"
-                    (click)="navigate('/desktop-setup')"
-                    data-testid="profile-desktop-setup"
-                  >
-                    <generic-icon name="download" [size]="16" />
-                    {{ 'desktopSetup.profile.action' | t }}
-                  </generic-button>
-                </div>
-              </section>
-            </generic-card>
-          }
-
           <!-- Extended profile (editable); left out when it failed to load. -->
           @if (profileDetails(); as extended) {
             <app-profile-details-card
@@ -181,16 +137,61 @@
             />
           }
 
-          <div class="security-row activity-row">
-            @if (profileDetails(); as extended) {
-              <app-profile-activity-card
-                [details]="extended"
-                [historyEnabled]="accessHistoryVisible"
-                (historyRequested)="requestHistory()"
-              />
-            }
-            <app-linked-providers />
-          </div>
+          @if (
+            permissions.can('viewOwnAttempts') ||
+            (permissions.can('manageOwnAssistantKey') && assistantKey.status() !== 'unavailable')
+          ) {
+            <div class="security-row">
+              @if (permissions.can('viewOwnAttempts')) {
+                <generic-card>
+                  <section class="panel" aria-labelledby="profile-desktop-setup-title">
+                    <h2 id="profile-desktop-setup-title">{{ 'desktopSetup.profile.title' | t }}</h2>
+                    <p class="lead">{{ 'desktopSetup.profile.lead' | t }}</p>
+                    <div class="row end">
+                      <a
+                        genericButton
+                        [block]="true"
+                        variant="secondary"
+                        size="md"
+                        routerLink="/desktop-setup"
+                        data-testid="profile-desktop-setup"
+                      >
+                        <generic-icon name="download" [size]="16" />
+                        {{ 'desktopSetup.profile.action' | t }}
+                      </a>
+                    </div>
+                  </section>
+                </generic-card>
+              }
+
+              @if (
+                permissions.can('manageOwnAssistantKey') && assistantKey.status() !== 'unavailable'
+              ) {
+                <generic-card>
+                  <section class="panel" aria-labelledby="profile-assistant-key-title">
+                    <h2 id="profile-assistant-key-title">
+                      {{ 'profile.assistantKey.card.title' | t }}
+                    </h2>
+                    <p class="lead">{{ 'profile.assistantKey.card.lead' | t }}</p>
+                    <div class="row end">
+                      <a
+                        genericButton
+                        [block]="true"
+                        variant="secondary"
+                        size="md"
+                        routerLink="/profile/assistant-key"
+                      >
+                        <generic-icon name="key" [size]="16" />
+                        {{ 'profile.assistantKey.card.action' | t }}
+                      </a>
+                    </div>
+                  </section>
+                </generic-card>
+              }
+            </div>
+          }
+
+          <app-linked-providers />
 
           @if (permissions.can('requestWhitelist')) {
             <generic-card>

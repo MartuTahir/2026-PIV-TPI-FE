@@ -6641,7 +6641,6 @@
       "title": "Account activity",
       "last": "Last access",
       "memberSince": "Member since",
-      "viewHistory": "View access history →",
       "first": "First access"
     },
     "accessHistory": {

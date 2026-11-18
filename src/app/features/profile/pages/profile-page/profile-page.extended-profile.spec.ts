@@ -148,27 +148,18 @@ describe('ProfilePageComponent (extended profile)', () => {
     expect(text).toContain('Argentina');
     // The description is the bio of the identity card.
     expect(text).toContain('Estudiante de la TUP');
-    expect(text).toContain('Actividad de la cuenta');
-    expect(text).toContain('Último acceso');
-    expect(text).toContain('Miembro desde');
+    // The last access sits with the other facts of the identity card, not in a card of its own.
+    expect(root.querySelector('dl.facts')?.textContent).toContain('Último acceso');
+    expect(text).not.toContain('Actividad de la cuenta');
   });
 
-  it('omits the activity section when the user has not logged in yet', () => {
+  it('leaves the last access out when the user has not logged in yet', () => {
     const root = setUp(stub => {
       stub.resource.set({ ...DETAILS, firstAccessAt: null, lastAccessAt: null });
     });
 
     expect(root.textContent).toContain('Datos del perfil');
-    expect(root.textContent).not.toContain('Actividad de la cuenta');
-  });
-
-  it('shows only the last access when the first one is missing', () => {
-    const root = setUp(stub => {
-      stub.resource.set({ ...DETAILS, firstAccessAt: null });
-    });
-
-    expect(root.textContent).toContain('Último acceso');
-    expect(root.textContent).not.toContain('Miembro desde');
+    expect(root.textContent).not.toContain('Último acceso');
   });
 
   it('leaves the extended profile out, without breaking the page, when it fails to load', () => {
