@@ -1166,10 +1166,36 @@ describe('AdminDashboardHomeComponent', () => {
         span.textContent?.trim(),
       );
       expect(feed).toEqual([
-        'Actualización de parámetro PAR-01',
+        'Actualización de parámetro «PAR-01»',
         'Eliminación de parámetro',
         'Actualización de parámetro',
       ]);
+    });
+
+    it('names a parameter of a micro by the name its catalog declares, never by its key', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        [AUDIT]: {
+          items: [
+            {
+              event_id: 'p1',
+              event_type: 'PARAMETER_CHANGED',
+              occurred_at: '2026-11-09T03:07:00Z',
+              entity_key: 't08.coin_grants.max_amount',
+              summary_label: 'Tope de monedas por ajuste',
+            },
+          ],
+          total: 1,
+          next_offset: null,
+        },
+      });
+
+      const feed = Array.from(host().querySelectorAll('.feed li span'), span =>
+        span.textContent?.trim(),
+      );
+      expect(feed).toEqual(['Actualización de parámetro «Tope de monedas por ajuste»']);
+      expect(text()).not.toContain('t08.coin_grants.max_amount');
     });
 
     it('lists the latest changes of the audit by name, and an unnamed one as it came', async () => {

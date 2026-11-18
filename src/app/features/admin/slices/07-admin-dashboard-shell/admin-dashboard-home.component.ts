@@ -56,7 +56,11 @@ import {
 } from '../06-ingestion-monitor/data-access/ingestion-guidance';
 import { AdminAuditService } from '../11-admin-audit/data-access/admin-audit.service';
 import { AuditEntry } from '../11-admin-audit/data-access/admin-audit.models';
-import { MISSING_VALUE, isUuid, resourceOf } from '../11-admin-audit/data-access/audit-entry.view';
+import {
+  MISSING_VALUE,
+  isUuid,
+  resourceNameOf,
+} from '../11-admin-audit/data-access/audit-entry.view';
 import { eventLabelKey } from '../11-admin-audit/data-access/audit-event-types';
 import { AdminDashboardsService } from '../15-admin-dashboards/data-access/admin-dashboards.service';
 import type {
@@ -1076,14 +1080,15 @@ export class AdminDashboardHomeComponent {
 
   /**
    * Readable line for a change of the audit: the name of the event and, for a parameter, which one
-   * (e.g. "Cambio de parámetro PAR-01"). An event without a name is shown as its code.
+   * by the name its catalog declares (e.g. "Actualización de parámetro «Tope de monedas por
+   * ajuste»"), not its key. An event without a name is shown as its code.
    */
   private changeLabel(entry: AuditEntry, key: string | null): string {
-    const parameter = resourceOf(entry);
-    const parameterKey =
-      parameter !== MISSING_VALUE && !isUuid(parameter) ? { key: parameter } : null;
-    if (parameterKey && entry.eventType === 'PARAMETER_CHANGED') {
-      return this.i18n.t('admin.backoffice.home.changes.parameterChanged', parameterKey);
+    const parameter = resourceNameOf(entry);
+    const parameterName =
+      parameter !== MISSING_VALUE && !isUuid(parameter) ? { name: parameter } : null;
+    if (parameterName && entry.eventType === 'PARAMETER_CHANGED') {
+      return this.i18n.t('admin.backoffice.home.changes.parameterChanged', parameterName);
     }
     return key ? this.i18n.t(key) : entry.eventType;
   }
