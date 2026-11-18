@@ -13113,7 +13113,9 @@
         "editImmutableBody": "El indicador y el curso definen a qué aplica la métrica y no se pueden modificar en un umbral existente. Si necesitás cambiarlos, podés crear un nuevo umbral.",
         "durationLabel": "Duración (minutos)",
         "durationPlaceholder": "Opcional (ej. 60)",
-        "durationHint": "Opcional. Mínimo 15, en múltiplos de 15. Vacío: se activa en la primera medición fuera del rango."
+        "durationHint": "Opcional. Mínimo 15, en múltiplos de 15. Vacío: se activa en la primera medición fuera del rango.",
+        "durationDecrease": "Disminuir 15 minutos",
+        "durationIncrease": "Aumentar 15 minutos"
       },
       "notifyModal": {
         "title": "Notificar alumnos en riesgo",

@@ -13113,7 +13113,9 @@
         "editImmutableBody": "O indicador e o curso definem a que se aplica a métrica e não podem ser modificados em um limite existente. Se precisar alterá-los, você pode criar um novo limite.",
         "durationLabel": "Duração (minutos)",
         "durationPlaceholder": "Opcional (ex. 60)",
-        "durationHint": "Opcional. Mínimo de 15, em múltiplos de 15. Vazio: ativar na primeira medição fora do intervalo."
+        "durationHint": "Opcional. Mínimo de 15, em múltiplos de 15. Vazio: ativar na primeira medição fora do intervalo.",
+        "durationDecrease": "Diminuir 15 minutos",
+        "durationIncrease": "Aumentar 15 minutos"
       },
       "notifyModal": {
         "title": "Notificar alunos em risco",

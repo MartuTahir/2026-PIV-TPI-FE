@@ -13113,7 +13113,9 @@
         "editImmutableBody": "The indicator and course define what this metric applies to and cannot be modified on an existing threshold. If you need to change them, you can create a new threshold.",
         "durationLabel": "Duration (minutes)",
         "durationPlaceholder": "Optional (e.g. 60)",
-        "durationHint": "Optional. At least 15, in multiples of 15. Blank: activate on the first measurement outside the range."
+        "durationHint": "Optional. At least 15, in multiples of 15. Blank: activate on the first measurement outside the range.",
+        "durationDecrease": "Decrease by 15 minutes",
+        "durationIncrease": "Increase by 15 minutes"
       },
       "notifyModal": {
         "title": "Notify at-risk students",
