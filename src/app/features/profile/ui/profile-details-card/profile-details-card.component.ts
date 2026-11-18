@@ -22,6 +22,7 @@ import {
   GenericCard,
   GenericCombobox,
   GenericDrawer,
+  GenericIcon,
   GenericSelect,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
@@ -68,6 +69,7 @@ type KitSelectField = 'country' | 'city' | 'timeZone';
     GenericCard,
     GenericCombobox,
     GenericDrawer,
+    GenericIcon,
     GenericSelect,
     GenericSwitch,
     OverlayFocusDirective,

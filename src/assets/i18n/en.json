@@ -1156,8 +1156,8 @@
     },
     "profile": {
       "title": "Set up my computer",
-      "lead": "Download at home what you need for the practical challenges.",
-      "action": "Set up my computer"
+      "lead": "Before your first practical challenge, follow a step-by-step guide to what you need to install and set up on your computer.",
+      "action": "View the setup guide"
     }
   },
   "practicalEnvironment": {

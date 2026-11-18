@@ -5,6 +5,7 @@
       <p class="card-subtitle">{{ 'profile.details.subtitle' | t }}</p>
     </div>
     <generic-button [block]="true" variant="ghost" size="md" (click)="editRequested.emit()">
+      <generic-icon name="edit" [size]="16" />
       {{ 'profile.details.edit' | t }}
     </generic-button>
   </header>

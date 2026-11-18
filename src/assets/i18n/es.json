@@ -1156,8 +1156,8 @@
     },
     "profile": {
       "title": "Preparar mi equipo",
-      "lead": "Bajá en tu casa lo que necesitás para los desafíos prácticos.",
-      "action": "Preparar mi equipo"
+      "lead": "Antes del primer desafío práctico, seguí una guía paso a paso con lo que tenés que instalar y configurar en tu computadora.",
+      "action": "Ver la guía de instalación"
     }
   },
   "practicalEnvironment": {
