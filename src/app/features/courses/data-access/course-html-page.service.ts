@@ -159,6 +159,11 @@ export class CourseHtmlPageService {
     return this.read(courseContentId).pipe(map(text => htmlPageFragment(text)));
   }
 
+  /** Reads an interactive document without removing its inline scripts. */
+  sourceInteractive(courseContentId: string): Observable<string> {
+    return this.read(courseContentId);
+  }
+
   /**
    * The page ready to show in a sandboxed frame, sanitized again on the way in.
    */

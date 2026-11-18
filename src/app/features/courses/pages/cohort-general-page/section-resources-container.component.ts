@@ -928,11 +928,14 @@ export class SectionResourcesContainerComponent {
     this.i18n.lang();
     return this.contents().map(content => {
       const htmlPage = isHtmlPage(content);
-      const richContentFormat = htmlPage
-        ? 'html'
-        : contentPreviewKindOf(content) === 'markdown'
-          ? 'markdown'
-          : undefined;
+      const richContentFormat =
+        content.type === 'HTML_INTERACTIVE'
+          ? 'interactive'
+          : htmlPage
+            ? 'html'
+            : contentPreviewKindOf(content) === 'markdown'
+              ? 'markdown'
+              : undefined;
       return {
         id: content.id,
         courseSectionId: content.courseSectionId,
@@ -1081,6 +1084,13 @@ export class SectionResourcesContainerComponent {
     // resources already carry enough metadata to keep Markdown/HTML navigation responsive.
     const resource = this.resources().find(item => item.id === contentId);
     if (!resource?.richContentFormat) return;
+    if (resource.richContentFormat === 'interactive') {
+      void this.router.navigate(
+        ['/courses', this.courseCohortId(), 'general', 'interactive', contentId],
+        { queryParams: { sectionId: resource.courseSectionId ?? undefined } },
+      );
+      return;
+    }
     if (resource.richContentFormat === 'html') {
       void this.router.navigate(
         ['/courses', this.courseCohortId(), 'general', 'pages', contentId],

@@ -126,6 +126,7 @@
       "formatLabel": "Formato",
       "formatMarkdown": "Markdown",
       "formatHtml": "HTML",
+      "interactiveHint": "Escreva ou importe HTML com JavaScript. Ele funciona em um quadro isolado sem recursos externos. Máximo de 20 MB.",
       "convert": "Converter para HTML",
       "import": "Importar .md / .html",
       "replaceTitle": {
@@ -137,11 +138,13 @@
       "replaceConfirm": "Substituir",
       "sourceLabel": {
         "markdown": "Conteúdo em Markdown",
-        "html": "Conteúdo em HTML"
+        "html": "Conteúdo em HTML",
+        "interactive": "HTML interativo com JavaScript"
       },
       "placeholder": {
         "markdown": "# Título\n\nEscreva em Markdown…",
-        "html": "<h2>Título</h2>\n<p>Cole seu HTML…</p>"
+        "html": "<h2>Título</h2>\n<p>Cole seu HTML…</p>",
+        "interactive": "<h2>Título</h2>\n<button onclick=\"alert('Olá')\">Testar</button>"
       },
       "previewLabel": "Prévia",
       "otherFormatKept": "Você também tem texto no outro formato. Salvamos o formato escolhido.",
