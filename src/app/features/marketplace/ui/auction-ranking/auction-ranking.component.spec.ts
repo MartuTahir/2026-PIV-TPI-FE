@@ -88,6 +88,17 @@ describe('AuctionRankingComponent', () => {
     expect(host().querySelector('.is-me')?.textContent).toContain('700');
   });
 
+  it('tints the banner and the leading amount shown without the ranking when they change', () => {
+    show(visible, mine(700));
+
+    fixture.componentRef.setInput('flash', new Set(['standing', 'leader']));
+    fixture.detectChanges();
+
+    expect(host().querySelector('.banner')?.getAttribute('data-flash')).toBe('true');
+    expect(host().querySelector('.is-leader')?.getAttribute('data-flash')).toBe('true');
+    expect(host().querySelector('.is-me')?.getAttribute('data-flash')).toBeNull();
+  });
+
   it('shows one row, not a made-up second one, when the student leads', () => {
     show(visible, mine(1000));
 
@@ -149,6 +160,19 @@ describe('AuctionRankingComponent', () => {
       Array.from(host().querySelectorAll('ol > li')).map(
         li => li.textContent?.replace(/\s+/g, ' ').trim() ?? '',
       );
+
+    it('tints the standing banner and the top row when the page says they just changed', () => {
+      showRanking(ranking([entry(1, 150), entry(2, 120, true)]), mine(120));
+      const flashed = (): Element[] => Array.from(host().querySelectorAll('[data-flash="true"]'));
+      expect(flashed()).toEqual([]);
+
+      fixture.componentRef.setInput('flash', new Set(['standing', 'top']));
+      fixture.detectChanges();
+
+      expect(flashed().map(el => el.className)).toEqual(['banner', 'row']);
+      expect(host().querySelector('ol > li:first-child')?.getAttribute('data-flash')).toBe('true');
+      expect(host().querySelector('ol > li.is-me')?.getAttribute('data-flash')).toBeNull();
+    });
 
     it('lists the bidders in an ordered list with the own row highlighted', () => {
       showRanking(ranking([entry(1, 150), entry(2, 120, true)]), mine(120));

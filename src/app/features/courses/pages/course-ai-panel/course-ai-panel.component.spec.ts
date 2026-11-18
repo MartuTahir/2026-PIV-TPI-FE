@@ -12,6 +12,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   FakeResource,
+  fakeHttpResource,
   fakeResource,
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { GROQ_CARD } from '../../../admin/slices/09-llm-providers/data-access/llm-provider.fixture';
@@ -29,6 +30,11 @@ import {
   PersonalKeyTerms,
 } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
+import {
+  PracticalGraderModel,
+  PracticalGraderModelsAnswer,
+} from '../../../admin/slices/10-llm-models/data-access/practical-grader-models.models';
+import { PracticalGraderModelsService } from '../../../admin/slices/10-llm-models/data-access/practical-grader-models.service';
 import { LlmFunctionCardComponent } from '../../../admin/slices/10-llm-models/ui/llm-function-card/llm-function-card.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CourseAiFunction } from '../../data-access/personal-key-row.models';
@@ -59,6 +65,7 @@ describe('CourseAiPanelComponent', () => {
   let roles: string[];
   let providers: Record<string, ReturnType<typeof vi.fn>>;
   let models: Record<string, ReturnType<typeof vi.fn>>;
+  let graderModels: ReturnType<typeof fakeHttpResource<PracticalGraderModelsAnswer>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
@@ -70,7 +77,9 @@ describe('CourseAiPanelComponent', () => {
     current: readonly PersonalKeyActivation[] = [],
     test?: () => Observable<unknown>,
     functions: readonly CourseAiFunction[] = [],
+    admittedForGrading: readonly PracticalGraderModel[] = [],
   ): HTMLElement {
+    graderModels = fakeHttpResource<PracticalGraderModelsAnswer>(admittedForGrading);
     activations = fakeResource<readonly PersonalKeyActivation[]>(current);
     aiFunctions = fakeResource<readonly CourseAiFunction[]>(functions);
     cards = fakeResource<readonly ProviderCard[]>(keys);
@@ -120,6 +129,10 @@ describe('CourseAiPanelComponent', () => {
         provideRouter([]),
         { provide: LlmProvidersService, useValue: providers },
         { provide: FunctionModelsService, useValue: models },
+        {
+          provide: PracticalGraderModelsService,
+          useValue: { courseResource: vi.fn(() => graderModels) },
+        },
         // The function card reads the admin course catalog only for course exceptions.
         {
           provide: AdminCourseCatalogService,
@@ -334,6 +347,54 @@ describe('CourseAiPanelComponent', () => {
     panel.pick('tutor', 'k1|llama-3.3-70b-versatile');
     panel.activate('tutor', OPTIONS);
     expect(models['activatePersonalKey']).not.toHaveBeenCalled();
+  });
+
+  it('offersTheGraderOnlyTheModelsTheAdministrationAdmitsForGrading', () => {
+    render(
+      [MY_KEY],
+      [],
+      undefined,
+      [],
+      [{ providerKey: 'openai-compatible', modelId: 'llama-3.1-8b-instant' }],
+    );
+
+    const offered = panel.optionsByUse().practical_grader.map(option => option.value);
+    expect(offered).toEqual(['k1|llama-3.1-8b-instant']);
+    // Every other use keeps taking any chat model.
+    expect(panel.optionsByUse().agent.length).toBeGreaterThan(1);
+  });
+
+  it('offersAnyChatModelToTheGraderWhenTheAdmittedListCannotBeRead', () => {
+    render([MY_KEY], [], undefined, [], [{ providerKey: 'x', modelId: 'only-this' }]);
+    graderModels.error.set(new Error('forbidden'));
+
+    expect(panel.optionsByUse().practical_grader.length).toBeGreaterThan(1);
+  });
+
+  it('flagsAnActivationWhoseModelIsNoLongerAdmittedForGrading', () => {
+    render(
+      [MY_KEY],
+      [
+        {
+          function: 'practical_grader',
+          ownerUserId: 'me',
+          mine: true,
+          status: 'ACTIVE',
+          allowed: false,
+          model: {
+            modelDeploymentId: 'd1',
+            modelId: 'llama-3.3-70b-versatile',
+            credentialId: 'k1',
+            credentialName: 'Mi Groq',
+          },
+          updatedAt: '2026-10-21T10:00:00Z',
+        },
+      ],
+    );
+
+    expect(panel.rowFor('practical_grader').summary).toBe(
+      'Este modelo ya no está permitido para corregir; elegí otro',
+    );
   });
 
   it('waitsForTheConnectionTestBeforeSayingNoModelIsRecommended', () => {
@@ -880,8 +941,22 @@ describe('CourseAiPanelComponent', () => {
       effectiveMode: 'ORGANIZATION',
       fallback: { enabled: false },
     };
-    const item = (name: string, root: HTMLElement): HTMLElement =>
-      root.querySelector<HTMLElement>(`[data-function="${name}"]`)!;
+    // The status now lives in each model card; the Agent card only shows once the course runs it.
+    const item = (name: string, root: HTMLElement): HTMLElement => {
+      if (!assignments.value().some(row => row.function === 'AGENT')) {
+        assignments.value.set([
+          {
+            function: 'AGENT',
+            source: 'GLOBAL',
+            principalModelDeploymentId: null,
+            backups: [],
+            activationState: 'ACTIVE',
+          },
+        ]);
+        fixture.detectChanges();
+      }
+      return root.querySelector<HTMLElement>(`[data-item="${name}"]`)!;
+    };
 
     it('saysWhoCoversEachFunction_andItsStatus', () => {
       const root = render([MY_KEY], [], undefined, [
@@ -891,12 +966,81 @@ describe('CourseAiPanelComponent', () => {
         { ...base, function: 'EVALUATOR', effectiveStatus: 'DEGRADED' },
       ]);
 
-      expect(item('TUTOR', root).textContent).toContain('La org la cubre');
-      expect(item('TUTOR', root).textContent).toContain('Disponible');
+      // The card already says who answers ("Organización"): the mode badge is not repeated.
+      expect(item('TUTOR', root).textContent).not.toContain('La org la cubre');
+      expect(item('TUTOR', root).querySelector('[data-part="status"]')?.textContent).toContain(
+        'Disponible',
+      );
+      expect(root.querySelector('.ai-status-list')).toBeNull();
       expect(item('GENERATOR', root).textContent).toContain('Requiere tu key');
       expect(item('AGENT', root).textContent).toContain('Apagada');
       expect(item('AGENT', root).textContent).toContain('No disponible');
       expect(item('EVALUATOR', root).textContent).toContain('Funciona con limitaciones');
+    });
+
+    it('underTeacherKeyOnly_doesNotPromiseTheOrganization_whenThereIsNoKeyOrItIsTurnedOff', () => {
+      render([MY_KEY], [], undefined, [{ ...base, effectiveMode: 'TEACHER_KEY_ONLY' }]);
+
+      const tutor = panel.rows().find(row => row.use === 'tutor')!;
+      expect(tutor.summary).toContain('la función queda no disponible');
+      expect(tutor.summary).not.toContain('IA de la organización');
+
+      panel.deactivate('tutor');
+      expect(toast.success).toHaveBeenCalledWith('La key quedó desactivada', 'Tutor');
+    });
+
+    it('underOrganization_keepsSayingTheOrganizationTakesOver', () => {
+      render([MY_KEY], [], undefined, [base]);
+
+      expect(panel.rows().find(row => row.use === 'tutor')!.summary).toBe(
+        'Usa la IA de la organización.',
+      );
+      panel.deactivate('tutor');
+      expect(toast.success).toHaveBeenCalledWith('Volvió a la IA de la organización', 'Tutor');
+    });
+
+    it('prioritizes the course AI disabled reason over policy modes', () => {
+      const root = render([MY_KEY], [], undefined, [
+        {
+          ...base,
+          effectiveMode: 'OFF',
+          effectiveStatus: 'UNAVAILABLE',
+          unavailableReason: 'COURSE_AI_DISABLED',
+        },
+        {
+          ...base,
+          function: 'AGENT',
+          effectiveMode: 'TEACHER_KEY_ONLY',
+          effectiveStatus: 'UNAVAILABLE',
+          unavailableReason: 'COURSE_AI_DISABLED',
+        },
+      ]);
+
+      for (const name of ['TUTOR', 'AGENT']) {
+        expect(item(name, root).querySelector('[data-part="reason"]')?.textContent).toBe(
+          'La IA está apagada para este curso en Cursos.',
+        );
+      }
+    });
+
+    it('keeps policy reasons when the unavailable reason is null', () => {
+      const root = render([MY_KEY], [], undefined, [
+        { ...base, effectiveMode: 'OFF', effectiveStatus: 'UNAVAILABLE', unavailableReason: null },
+        {
+          ...base,
+          function: 'AGENT',
+          effectiveMode: 'TEACHER_KEY_ONLY',
+          effectiveStatus: 'UNAVAILABLE',
+          unavailableReason: null,
+        },
+      ]);
+
+      expect(item('TUTOR', root).querySelector('[data-part="reason"]')?.textContent).toBe(
+        'La función está desactivada para este curso.',
+      );
+      expect(item('AGENT', root).querySelector('[data-part="reason"]')?.textContent).toBe(
+        'Necesita la key de un docente activada en este curso.',
+      );
     });
 
     it('explains when the function is off', () => {
@@ -1004,7 +1148,7 @@ describe('CourseAiPanelComponent', () => {
       const text = root.textContent;
       expect(text).toContain('No se pudo cargar el estado de la IA del curso.');
       expect(text).not.toContain('SECRET');
-      expect(item('TUTOR', root)).toBeNull();
+      expect(item('TUTOR', root).querySelector('[data-part="status"]')).toBeNull();
     });
 
     it('offersAKitStyledRetryThatReloadsTheFunctionStatus', () => {

@@ -125,9 +125,15 @@
             }
             <td>
               @if (item.stateText) {
-                <span class="note" [class.pending]="item.row.state === 'pending'">
+                <span
+                  class="note"
+                  [class.pending]="item.row.state === 'pending' || item.row.state === 'aiPending'"
+                >
                   {{ item.stateText }}
                 </span>
+                @if (item.nextAttemptText) {
+                  <span class="note next-attempt">{{ item.nextAttemptText }}</span>
+                }
               } @else if (item.row.score !== null) {
                 <span class="score" [class.fail]="item.row.belowMinimum">
                   <span class="num">
@@ -502,6 +508,36 @@
                         }
                       }
                     </section>
+                    @if (shown.strengths.length > 0) {
+                      <section
+                        class="guidance"
+                        [attr.aria-labelledby]="'breakdown-strengths-' + shown.id"
+                      >
+                        <h3 class="evidence-title" [id]="'breakdown-strengths-' + shown.id">
+                          {{ 'practicalReview.criterion.strengths' | t }}
+                        </h3>
+                        <ul class="points">
+                          @for (point of shown.strengths; track $index) {
+                            <li class="guidance-text">{{ point }}</li>
+                          }
+                        </ul>
+                      </section>
+                    }
+                    @if (shown.improvements.length > 0) {
+                      <section
+                        class="guidance"
+                        [attr.aria-labelledby]="'breakdown-improvements-' + shown.id"
+                      >
+                        <h3 class="evidence-title" [id]="'breakdown-improvements-' + shown.id">
+                          {{ 'practicalReview.criterion.improvements' | t }}
+                        </h3>
+                        <ul class="points">
+                          @for (point of shown.improvements; track $index) {
+                            <li class="guidance-text">{{ point }}</li>
+                          }
+                        </ul>
+                      </section>
+                    }
                     @if (shown.scoringGuidance; as guidance) {
                       <section
                         class="guidance"

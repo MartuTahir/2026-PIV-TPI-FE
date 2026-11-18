@@ -314,6 +314,10 @@
   font-weight: 500;
 }
 
+.note.next-attempt {
+  display: block;
+}
+
 .contrib {
   font-size: var(--fs-h2);
   font-weight: 700;
@@ -634,6 +638,11 @@
   display: grid;
   align-content: start;
   min-width: 0;
+}
+
+.points {
+  margin: 0;
+  padding-inline-start: 1.25rem;
 }
 
 .guidance-text {

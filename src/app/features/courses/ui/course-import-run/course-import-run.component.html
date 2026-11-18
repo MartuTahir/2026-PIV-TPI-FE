@@ -27,6 +27,23 @@
       }
     }
 
+    @if (showPracticalWait()) {
+      <generic-callout tone="info">
+        <div class="practical-wait" role="status" aria-live="polite">
+          <generic-spinner size="sm" [label]="'courses.import.run.practicalWait.title' | t" />
+          <p>{{ 'courses.import.run.practicalWait.title' | t }}</p>
+        </div>
+        <generic-progress
+          [value]="progressPercent()"
+          [max]="100"
+          [ariaLabel]="'courses.import.run.practicalWait.progressLabel' | t"
+          [valueText]="progressPercent() + '%'"
+          [showPercent]="true"
+        />
+        <p class="practical-wait-count">{{ practicalWaitText() }}</p>
+      </generic-callout>
+    }
+
     @if (phase() === 'interrupted') {
       <generic-callout tone="danger">
         <p>{{ fatalMessage() }}</p>
@@ -234,7 +251,7 @@
 <generic-confirm-modal
   [(open)]="leaveConfirmOpen"
   [title]="'courses.import.run.leaveTitle' | t"
-  [message]="'courses.import.run.leaveMessage' | t"
+  [message]="leaveMessage()"
   [confirmLabel]="'courses.import.run.leaveConfirm' | t"
   [cancelLabel]="'courses.import.run.leaveCancel' | t"
   (confirmed)="confirmClose()"
