@@ -166,6 +166,20 @@
                 </app-result-outcome>
 
                 <div class="summary-facts">
+                  @if (summaryAttempt(); as attempt) {
+                    <span data-testid="summary-attempt">
+                      {{ 'attemptResult.attempt.kpi.attempt' | t }}:
+                      <strong>{{ attempt.number ?? '—' }}</strong>
+                      @if (attempt.total !== null) {
+                        <span>
+                          {{ 'attemptResult.attempt.kpi.ofTotal' | t: { total: attempt.total } }}
+                        </span>
+                      }
+                      @if (attempt.leftText; as left) {
+                        <span>· {{ left }}</span>
+                      }
+                    </span>
+                  }
                   <span>
                     {{
                       (attemptScore() !== null

@@ -2254,6 +2254,26 @@ export class PracticalReviewPageComponent {
   readonly attemptsUsed = computed(() =>
     this.progress.hasValue() ? (this.progress.value()?.attemptsUsed ?? null) : null,
   );
+  /**
+   * The attempt number, the total of the challenge, and how many attempts remain: the student
+   * needs them to know whether another attempt is still possible.
+   */
+  readonly summaryAttempt = computed(() => {
+    this.i18n.lang();
+    const number = this.attemptNumber();
+    const used = this.attemptsUsed();
+    const left = this.attemptsLeft();
+    return {
+      number,
+      total: used !== null && left !== null ? used + left : null,
+      leftText:
+        left === null
+          ? null
+          : left > 0
+            ? this.i18n.t('attemptResult.attempt.kpi.leftCount', { count: left })
+            : this.i18n.t('attemptResult.attempt.kpi.noneLeft'),
+    };
+  });
 
   // ---- delivery and code ----
   readonly deliveredAt = computed(() => this.formatDate(this.submissionData()?.submittedAt));

@@ -3881,6 +3881,18 @@ describe('PracticalReviewPageComponent', () => {
         );
       await tick();
       expect(fixture.componentInstance.attemptsLeft()).toBe(1);
+      expect(fixture.componentInstance.summaryAttempt()).toEqual({
+        number: 1,
+        total: 3,
+        leftText: 'attemptResult.attempt.kpi.leftCount',
+      });
+      const fact = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="summary-attempt"]',
+      );
+      expect(fact?.textContent).toContain('attemptResult.attempt.kpi.attempt');
+      expect(fact?.textContent).toContain('attemptResult.attempt.kpi.ofTotal');
+      expect(fact?.textContent).toContain('attemptResult.attempt.kpi.leftCount');
+      expect(fact?.textContent).toContain('1');
       await drain();
     });
 
