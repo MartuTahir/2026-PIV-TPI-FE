@@ -49,7 +49,7 @@ export const adminToAcademicSummaryGuard: CanMatchFn = (_route, segments) => {
   const router = inject(Router);
   const navigation = router.currentNavigation();
   const url = navigation ? router.serializeUrl(navigation.extractedUrl) : router.url;
-  // The segments of `reports/teacher/:courseId`, or of `:courseId` under the professor route.
+  // The segments of `reports/teacher/:courseId` (three) carry the course; `reports/teacher`, none.
   const courseId = segments.length === 3 ? segments[2].path : undefined;
   return router.createUrlTree(
     [scopeOrganizationPath(organizationPathPrefix(url), '/admin/reports/academic-summary')],
