@@ -1,0 +1,39 @@
+# Challenge editor · "Ejecución y límites" tab to Figma 7.1
+
+Objective: restyle the practical-challenge editor tab "Ejecución y límites" to match Figma frame 7.1 (`MihlHSEem2X17zWXlAuJBn`, node `2075:7224`) while keeping every existing feature.
+Branch: `feature/challenge-editor-execution-figma` (off `origin/develop` a689c7ec86). Delivery: single PR (`ask-on-risk`). Test runner: Vitest (`npm run test -- <path>`).
+
+## Specs
+
+- **S1 Scope.** Only the tab body changes: `auto-grading-page`, `test-cards-section`, `test-card`, `test-totals`, `test-list-filter` (and `visibility-selector` only if needed for the inline row). The shared editor shell (`template-authoring-v2-page`: breadcrumbs, title, Clonar/Guardar, tabs) is NOT touched. User decision: "Only tab body".
+- **S2 Keep every feature.** User decision: "Keep, restyle" — match Figma's layout and look, but keep every existing feature (Ver YAML y cambios, search / Solo con errores / Aplicar a todas, Agregar prueba dropdown, sandbox status, methods count, ≈% hint, help hints, validation errors, edit view, YAML drawer, save bar, undo, dialogs). No behavior change.
+- **S3 Execution heading.** The visible section heading reads "Ejecución" (16px semibold equivalent from the kit), replacing the visible "Ejecución y límites" title inside the tab body. The page landmark keeps its accessible name.
+- **S4 Execution card.** One surface card (`--tpi-surface`, `--tpi-border`, radius 12, padding 16/20, gap 16, items centered) with:
+  - Primary line (14 semibold): "Java 21 + Spring Boot · 60 segundos · 512 MB de memoria" → `<profile> · <N> segundos · <M> MB de memoria`. Missing values keep today's fallbacks (`autoGrading.notConfigured`, `autoGrading.summary.notSet`).
+  - Secondary line (13 regular, `--tpi-text-secondary`): "Se ejecuta en Jenkins. Con «Configurar» cambiás el perfil y los límites." → `Se ejecuta en <target>.` is omitted when there is no target summary.
+  - Help hints stay, inline: profile hint after the profile, limits hint after the memory, target hint after the target.
+  - Existing per-field validation errors (`executionErrors().profile|timeoutSec|memoryMb`) stay rendered inside the card, below the lines.
+- **S5 Execution actions.** Right side of the card: "Configurar" as `GenericButton variant="secondary"` (disabled while editing, as today) followed by a ⋮ icon-only `GenericDropdown` whose item "Ver YAML y cambios" opens the YAML drawer (replaces the standalone button).
+- **S6 Pruebas header.** Left: "Pruebas" heading (16 semibold, help hint kept) with a 13px secondary subtitle carrying today's totals info (tests count, methods count, total weight, sandbox status) in Figma's "1 prueba · vale 100 puntos" style. Right: "Repartir en partes iguales" (secondary, existing split behavior and disabled state) and "Agregar prueba" (primary, with a leading "+" kit icon when there is a single card type; the multi-type dropdown and the "more ways" dropdown stay).
+- **S7 Filter row.** Search, "Solo con errores" and "Aplicar a todas" stay, restyled with tokens to sit between the header and the cards; no behavior change.
+- **S8 Test card.** Card surface on the white/canvas token used by the kit, `--tpi-border`, radius 12, padding 16/20, gap 16.
+  - Header row: chevron toggle (16), number (13 semibold, secondary, no boxed badge), name (14 semibold), "StudentPrefixHiddenTest · api" (13 secondary: simple class name · component), spacer, ⋮ menu.
+  - Fields row (gap 24, proportions of Figma 420 / 560 / 140 / 300 at full width, wraps on narrow widths): Nombre *, Clase de test * (label "Clase de test" with required asterisk instead of "(obligatorio)"; helper below the select: "ar.edu.utn.hidden.StudentPrefixHiddenTest · componente api" → `<FQN> · componente <component>`), Peso * (≈% hint kept), Modo de puntaje * (helper below: description of the selected mode, e.g. "Suma según las pruebas que pasan."; reuse existing copy when it exists).
+  - "Qué ve el alumno" as an inline row: label then the three radios ("Todo el detalle", "Solo si pasó o falló", "Solo el puntaje"), gap 20.
+  - Collapsed summary line, error badge, methods block and server errors stay.
+- **S9 Rules.** AGENTS.md is binding: only `@2026-p4-fe/ui` components and `--tpi-*` tokens (no hex/rgb, no literal font-size/font-family), signals, no Tailwind. New copy goes through i18n in `es.json`, `en.json`, `pt.json`. Missing kit piece → report it, never hardcode.
+
+## Tasks
+
+| ID  | Specs | Route                                      | Status | Evidence                                                                           |
+| --- | ----- | ------------------------------------------ | ------ | ---------------------------------------------------------------------------------- |
+| T1  | S1–S9 | delegated (user asked: writer, Sonnet 5.5) | done   | auto-grading specs 841/841 green; RED→GREEN per writer report; commit: see git log |
+
+## Log
+
+- **L1 (2026-11-18, user):** "okay, hoy la pantalla de ejecucion y limites se ve tal que asi: [Image #3]. Tenemos que en base a lo que esta en el figma adaptarla y que quede tal cual como esta en el el figma. Quiero que lo implementes de una rama off origin/develop actualizado, con ODD y TDD, lanzando un writer con contexto acotado y con el modelo Sonnet 5.5, si tenes alguna duda decime ya"
+- **L2 (2026-11-18, user decision):** features missing from Figma → "Keep, restyle (Recommended)".
+- **L3 (2026-11-18, user decision):** header scope → "Only tab body (Recommended)".
+- **L4:** Figma frame located: `2075:7224` "7.1 Editor del práctico · Ejecución y límites / Alta fidelidad · Sobrio". Note: the mock's subtitle "Frontend: JavaScript" contradicts its "Java 21 + Spring Boot" execution (mock data only, header out of scope).
+- **L5 (2026-11-18):** Writer finished T1 (S1–S9). Parent review removed 3 `::ng-deep` overrides it added (GenericTitle 16px, GenericCard 16/20 padding) because `docs/design/SKILL.md` forbids overriding `Generic*` internals; kit title size (`--fs-h2`) and kit card padding (`md`, 20px) stay. These are ui-kit gaps (no `GenericTitle` size input, no 16/20 card padding), not filed yet.
+- **L6 (2026-11-18):** Verification: `ng test` auto-grading = 841 passed; `npm run lint:all` exit 0; differential run of the other failing specs (teacher-panel, dictionaries, topbar, users-list, draft-review, cohort-practical-summary, harbor, character-navigation-guide, world-3d) = 36 failures with and without the change, none new. `template-authoring-v2-page` 67 failures pre-exist on develop (writer stash check).

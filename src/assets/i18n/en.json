@@ -35487,6 +35487,8 @@
   "autoGrading": {
     "languageFileTests": "Edit test files in the public and private test directories for this language.",
     "title": "Execution and limits",
+    "executionTitle": "Execution",
+    "executionActionsMore": "More execution actions",
     "tab": "Execution and limits",
     "missingFileTitle": "Configuration not available",
     "missingFileDescription": "The file tests/grading.yml was not found in the draft. Add it from the Content tab to configure the execution.",
@@ -35508,6 +35510,10 @@
     "summary": {
       "seconds": "{{ value }} s",
       "megabytes": "{{ value }} MB",
+      "secondsLong": "{{ value }} seconds",
+      "megabytesLong": "{{ value }} MB of memory",
+      "runsOn": "Runs on {{ target }}.",
+      "configureHint": "Use “Configure” to change the profile and limits.",
       "notSet": "—"
     },
     "help": {
@@ -35620,7 +35626,7 @@
       "sandboxOverlaps": " · tests repeated across tests: {{ n }}"
     },
     "testTree": {
-      "classLabel": "Test class (required)",
+      "classLabel": "Test class",
       "componentHint": "Component: {{ id }}",
       "classPlaceholder": "Choose a class",
       "manualNotice": "The template has no private test classes (tests/src/test/java); type the names by hand.",
@@ -35728,7 +35734,10 @@
       "methodsSkippedMany": "Skipped {{ count }} methods already used by another test: a method can only belong to one test.",
       "actionDuplicateMax": "Duplicate (maximum of 100 reached)",
       "actionsMore": "More actions for {{ name }}",
-      "classFieldLabel": "Test class (required)"
+      "classFqnHint": "{{ name }} · component {{ component }}",
+      "scoringHintProportional": "Adds up according to the tests that pass.",
+      "scoringHintAllOrNothing": "Adds up only if all the methods pass.",
+      "classFieldLabel": "Test class"
     },
     "saveDisabled": {
       "yamlInvalid": "The YAML file is not valid.",

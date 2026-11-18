@@ -176,6 +176,16 @@ describe('AutoGradingPageComponent', () => {
         ExecutionTargetStore,
         provideFakeI18n({
           'autoGrading.title': 'Ejecución y límites',
+          'autoGrading.executionTitle': 'Ejecución',
+          'autoGrading.executionActionsMore': 'Más acciones de ejecución',
+          'autoGrading.summary.seconds': '{{ value }} s',
+          'autoGrading.summary.megabytes': '{{ value }} MB',
+          'autoGrading.summary.secondsLong': '{{ value }} segundos',
+          'autoGrading.summary.megabytesLong': '{{ value }} MB de memoria',
+          'autoGrading.summary.notSet': '—',
+          'autoGrading.notConfigured': 'Sin configurar',
+          'autoGrading.summary.runsOn': 'Se ejecuta en {{ target }}.',
+          'autoGrading.summary.configureHint': 'Con «Configurar» cambiás el perfil y los límites.',
           'autoGrading.configure': 'Configurar',
           'autoGrading.target.label': 'Destino de ejecución',
           'autoGrading.target.summaryDefault': 'Por defecto: {{ name }}',
@@ -226,7 +236,103 @@ describe('AutoGradingPageComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     const heading = host.querySelector('generic-title [role="heading"]');
     expect(heading).not.toBeNull();
-    expect(heading?.textContent?.trim()).toBe('Ejecución y límites');
+    expect(heading?.textContent?.trim()).toBe('Ejecución');
+  });
+
+  it('keeps "Ejecución y límites" as the accessible name of the page region', () => {
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.auto-grading-page')?.getAttribute('aria-label')).toBe(
+      'Ejecución y límites',
+    );
+  });
+
+  describe('execution card (Figma 7.1)', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const lineText = (testId: string): string =>
+      host().querySelector(`[data-testid="${testId}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ??
+      '';
+    const openMenu = (): void => {
+      host()
+        .querySelector<HTMLButtonElement>('.auto-grading-summary-actions generic-dropdown button')
+        ?.click();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(60);
+      memoryMbSignal.set(512);
+      timeoutOptionsSignal.set([30, 60, 120]);
+      memoryOptionsSignal.set([256, 512, 1024]);
+    });
+
+    it('says the profile, the time and the memory in one primary line', () => {
+      fixture.detectChanges();
+      expect(lineText('execution-primary')).toBe(
+        'Java 21 + JUnit 5 · 60 segundos · 512 MB de memoria',
+      );
+    });
+
+    it('keeps the fallbacks of the primary line when nothing is configured', () => {
+      selectedProfileIdSignal.set(null);
+      timeoutSecSignal.set(null);
+      memoryMbSignal.set(null);
+      fixture.detectChanges();
+      expect(lineText('execution-primary')).toBe('Sin configurar · — · —');
+    });
+
+    it('says where it runs and how to change it in the secondary line', () => {
+      fixture.componentRef.setInput('testsScope', { testsRepo: 'org/repo', testsPath: 'tests' });
+      fixture.detectChanges();
+      expect(lineText('execution-secondary')).toContain('Se ejecuta en Jenkins.');
+      expect(lineText('execution-secondary')).toContain(
+        'Con «Configurar» cambiás el perfil y los límites.',
+      );
+    });
+
+    it('omits "Se ejecuta en" while there is no target', () => {
+      fixture.detectChanges();
+      expect(lineText('execution-secondary')).not.toContain('Se ejecuta en');
+    });
+
+    it('offers "Configurar" as a secondary button, disabled while editing', () => {
+      fixture.detectChanges();
+      const configure = (): HTMLElement | null =>
+        host().querySelector<HTMLElement>('[data-testid="configure"]');
+      expect(configure()?.querySelector('button')?.classList.contains('tpi-btn-secondary')).toBe(
+        true,
+      );
+      expect(configure()?.querySelector('button')?.disabled).toBe(false);
+
+      component.openLimitsEditor();
+      fixture.detectChanges();
+      expect(configure()?.querySelector('button')?.disabled).toBe(true);
+    });
+
+    it('has no standalone "Ver YAML y cambios" button: it lives in the more-actions menu', () => {
+      fixture.detectChanges();
+      const standalone = Array.from(
+        host().querySelectorAll('.auto-grading-summary-actions > generic-button'),
+      );
+      expect(standalone.some(button => button.textContent?.includes('Ver YAML y cambios'))).toBe(
+        false,
+      );
+      openMenu();
+      const items = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+      expect(items.map(item => item.textContent?.trim())).toEqual(['Ver YAML y cambios']);
+    });
+
+    it('opens the YAML drawer from the menu item', () => {
+      fixture.detectChanges();
+      expect(component.yamlDrawerOpen()).toBe(false);
+      openMenu();
+      document.querySelector<HTMLElement>('[role="menuitem"]')?.click();
+      fixture.detectChanges();
+      expect(component.yamlDrawerOpen()).toBe(true);
+    });
   });
 
   it('uses a level 2 heading because the authoring page already owns the level 1', () => {
@@ -445,7 +551,7 @@ describe('AutoGradingPageComponent', () => {
     });
   });
 
-  it('explainsTheTimeAndMemoryLimitsWithAnInfoHintEach', () => {
+  it('explainsTheProfileAndTheLimitsWithAnInfoHintAfterTheProfileAndAfterTheMemory', () => {
     statusSignal.set('loaded');
     profilesSignal.set([SAMPLE_PROFILE]);
     selectedProfileIdSignal.set('java21-junit');
@@ -456,7 +562,7 @@ describe('AutoGradingPageComponent', () => {
     );
     expect(items.map(item => item.querySelector('app-help-hint') !== null)).toEqual([
       true,
-      true,
+      false,
       true,
     ]);
   });
@@ -782,11 +888,13 @@ describe('AutoGradingPageComponent', () => {
     it('shows each error under its value in the section 1 summary', () => {
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
-      const items = Array.from(host.querySelectorAll('.auto-grading-summary-item'));
+      const errors = Array.from(
+        host.querySelectorAll('.auto-grading-summary-errors app-validation-errors'),
+      );
 
-      expect(items[0].textContent).toContain('El perfil no está disponible en el Sandbox.');
-      expect(items[1].textContent).toContain('Supera el máximo de 60.');
-      expect(items[2].querySelector('app-validation-errors li')).toBeNull();
+      expect(errors[0].textContent).toContain('El perfil no está disponible en el Sandbox.');
+      expect(errors[1].textContent).toContain('Supera el máximo de 60.');
+      expect(errors[2].querySelector('li')).toBeNull();
     });
 
     it('passes each error to its control of the limits form', () => {
@@ -1413,7 +1521,7 @@ suites: []
       expect(shown).toContain('image: custom@sha256:1');
     });
 
-    it('shows the "Ver YAML y cambios" button once the profiles are loaded', () => {
+    it('offers "Ver YAML y cambios" in the more-actions menu once the profiles are loaded', () => {
       statusSignal.set('loaded');
       profilesSignal.set([SAMPLE_PROFILE]);
       fixture.detectChanges();
@@ -1421,7 +1529,11 @@ suites: []
       const host = fixture.nativeElement as HTMLElement;
       const actions = host.querySelector('.auto-grading-summary-actions');
       expect(actions).not.toBeNull();
-      expect(actions?.textContent).toContain('Ver YAML y cambios');
+      actions?.querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+      fixture.detectChanges();
+      expect(document.querySelector('[role="menuitem"]')?.textContent).toContain(
+        'Ver YAML y cambios',
+      );
     });
 
     it('keeps the YAML panel closed until the button is pressed', () => {
@@ -1440,10 +1552,11 @@ suites: []
       fixture.detectChanges();
 
       const host = fixture.nativeElement as HTMLElement;
-      const button = Array.from(host.querySelectorAll('button')).find(element =>
-        element.textContent?.includes('Ver YAML y cambios'),
-      );
-      button?.click();
+      host
+        .querySelector<HTMLButtonElement>('.auto-grading-summary-actions generic-dropdown button')
+        ?.click();
+      fixture.detectChanges();
+      document.querySelector<HTMLElement>('[role="menuitem"]')?.click();
       fixture.detectChanges();
 
       const panel = fixture.debugElement.query(

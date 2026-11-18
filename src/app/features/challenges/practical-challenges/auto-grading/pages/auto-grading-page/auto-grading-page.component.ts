@@ -18,8 +18,10 @@ import {
   GenericButton,
   GenericCallout,
   GenericDrawer,
+  GenericDropdown,
   GenericEditView,
   GenericEmptyState,
+  GenericMenuItem,
   GenericSegmentedOption,
   GenericSkeleton,
   GenericTitle,
@@ -70,9 +72,12 @@ import {
 import { SaveBarComponent } from '../../ui/save-bar/save-bar.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 
-/** Profile and limits of the form at the moment it was opened. */
+/** Unique id of each page's "Ejecución" heading, so the card can be labelled by it. */
+let nextPageId = 0;
+
 const TARGET_KINDS: readonly ExecutionTargetKind[] = ['JENKINS', 'GITHUB_ACTIONS'];
 
+/** Profile and limits of the form at the moment it was opened. */
 interface LimitsSnapshot {
   readonly target: string;
   readonly profileId: string | null;
@@ -94,6 +99,7 @@ interface LimitsSnapshot {
     GenericButton,
     GenericCallout,
     GenericDrawer,
+    GenericDropdown,
     GenericEditView,
     GenericEmptyState,
     GenericSkeleton,
@@ -116,6 +122,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly executionTarget = inject(ExecutionTargetStore);
   private readonly i18n = inject(I18nPort);
   protected readonly help = AUTO_GRADING_HELP_TOPICS;
+  protected readonly titleId = `auto-grading-page-${nextPageId++}-title`;
 
   readonly challengeId = input<string | null>(null);
   readonly languageCode = input('JAVA');
@@ -217,6 +224,22 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     );
   });
   readonly yamlDrawerOpen = signal(false);
+  /** Entries of the ⋮ menu of the execution card; "Ver YAML y cambios" opens the YAML drawer. */
+  readonly executionMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [{ id: 'yaml', label: this.i18n.t('autoGrading.yamlPanel.open') }];
+  });
+
+  /**
+   * Runs the action picked in the ⋮ menu of the execution card.
+   * @param item picked menu item
+   */
+  onExecutionMenuSelect(item: GenericMenuItem): void {
+    if (item.id === 'yaml') {
+      this.yamlDrawerOpen.set(true);
+    }
+  }
+
   readonly selectedProfile = computed(
     () => this.store.profiles().find(p => p.id === this.store.selectedProfileId()) ?? null,
   );

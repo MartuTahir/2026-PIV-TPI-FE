@@ -104,6 +104,48 @@ describe('TestTotalsComponent', () => {
     expect(element.querySelector('.test-totals-split [data-testid="split-evenly"]')).not.toBeNull();
   });
 
+  it('says the counts, the weights and the Sandbox status in one subtitle line', () => {
+    fixture.componentRef.setInput('validationStatus', 'valid');
+    render([card(1, 50, ['a', 'b']), card(2, 40)]);
+
+    const subtitle = host.querySelector('[data-testid="totals-subtitle"]');
+    expect(subtitle).not.toBeNull();
+    expect(subtitle?.querySelector('[data-testid="totals-counts"]')?.textContent?.trim()).toBe(
+      '2 pruebas · 3 métodos',
+    );
+    expect(subtitle?.querySelector('[data-testid="totals-summary"]')?.textContent?.trim()).toBe(
+      'Pesos: 90',
+    );
+    expect(subtitle?.querySelector('[data-testid="totals-overlaps"]')?.textContent?.trim()).toBe(
+      'Sandbox: sin errores',
+    );
+  });
+
+  it('projects the heading above the subtitle, on the left of the actions', () => {
+    @Component({
+      imports: [TestTotalsComponent],
+      template:
+        '<app-test-totals [cards]="[]"><h2 heading data-testid="heading">Pruebas</h2></app-test-totals>',
+    })
+    class HostComponent {}
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [provideFakeI18n(spanishSubset('autoGrading', 'grading'))],
+    });
+    const hostFixture = TestBed.createComponent(HostComponent);
+    hostFixture.detectChanges();
+
+    const element = hostFixture.nativeElement as HTMLElement;
+    const heading = element.querySelector('.test-totals-title [data-testid="heading"]');
+    const subtitle = element.querySelector('.test-totals-title [data-testid="totals-subtitle"]');
+    expect(heading).not.toBeNull();
+    expect(subtitle).not.toBeNull();
+    expect(
+      heading!.compareDocumentPosition(subtitle!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('renders split points as a secondary action', () => {
     render([card(1, 50), card(2, 50)]);
     const splitBtn = host.querySelector('[data-testid="split-evenly"]');

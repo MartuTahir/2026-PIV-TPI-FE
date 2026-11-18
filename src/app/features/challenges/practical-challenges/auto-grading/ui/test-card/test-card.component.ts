@@ -213,20 +213,32 @@ export class TestCardComponent {
     });
   });
 
+  /** Simple name of the chosen class ("FooTest"), or "Sin clase"; the full name is in the field. */
   readonly classNameText = computed(() => {
     this.i18n.lang();
-    return this.card().className || this.i18n.t('autoGrading.cardUi.noClass');
+    const className = this.card().className;
+    if (className === '') {
+      return this.i18n.t('autoGrading.cardUi.noClass');
+    }
+    const separator = this.selectorKind() === 'vitest' ? '/' : '.';
+    return className.slice(className.lastIndexOf(separator) + 1) || className;
   });
 
-  /** "Componente: web" when the chosen class belongs to a composition component; empty otherwise. */
-  readonly componentText = computed(() => {
+  /** Component that holds the chosen class ("api"), when it belongs to a composition component. */
+  readonly componentText = computed(
+    () =>
+      this.classes().find(testClass => testClass.name === this.card().className)?.component ?? '',
+  );
+
+  /** What the chosen scoring mode does, said under the select. */
+  readonly scoringHint = computed(() => {
     this.i18n.lang();
-    const component = this.classes().find(
-      testClass => testClass.name === this.card().className,
-    )?.component;
-    return component === undefined
-      ? ''
-      : this.i18n.t('autoGrading.testTree.componentHint', { id: component });
+    const scoring = this.card().scoring;
+    return scoring === 'all_or_nothing'
+      ? this.i18n.t('autoGrading.cardUi.scoringHintAllOrNothing')
+      : scoring === 'proportional'
+        ? this.i18n.t('autoGrading.cardUi.scoringHintProportional')
+        : '';
   });
 
   readonly typeText = computed(() => {

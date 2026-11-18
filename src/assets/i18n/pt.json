@@ -35625,6 +35625,8 @@
   "autoGrading": {
     "languageFileTests": "Os testes são editados como arquivos nas pastas públicas e privadas da linguagem.",
     "title": "Execução e limites",
+    "executionTitle": "Execução",
+    "executionActionsMore": "Mais ações de execução",
     "tab": "Execução e limites",
     "missingFileTitle": "Configuração não disponível",
     "missingFileDescription": "O arquivo tests/grading.yml não foi encontrado no rascunho. Adicione-o na aba Conteúdo para poder configurar a execução.",
@@ -35646,6 +35648,10 @@
     "summary": {
       "seconds": "{{ value }}s",
       "megabytes": "{{ value }}MB",
+      "secondsLong": "{{ value }} segundos",
+      "megabytesLong": "{{ value }} MB de memória",
+      "runsOn": "Executa em {{ target }}.",
+      "configureHint": "Com «Configurar» você altera o perfil e os limites.",
       "notSet": "—"
     },
     "help": {
@@ -35758,7 +35764,7 @@
       "sandboxOverlaps": "· testes repetidos entre testes: {{ n }}"
     },
     "testTree": {
-      "classLabel": "Classe de teste (obrigatório)",
+      "classLabel": "Classe de teste",
       "componentHint": "Componente: {{ id }}",
       "classPlaceholder": "Escolha uma classe",
       "manualNotice": "O template não tem classes de teste privadas (tests/src/test/java); escreva os nomes à mão.",
@@ -35866,7 +35872,10 @@
       "methodsSkippedMany": "Foram omitidos {{ count }} métodos que já estão em outro teste: um método só pode estar em um.",
       "actionDuplicateMax": "Duplicar (máximo de 100 atingido)",
       "actionsMore": "Mais ações de {{ name }}",
-      "classFieldLabel": "Classe de teste (obrigatório)"
+      "classFqnHint": "{{ name }} · componente {{ component }}",
+      "scoringHintProportional": "Soma conforme os testes que passam.",
+      "scoringHintAllOrNothing": "Soma apenas se todos os métodos passarem.",
+      "classFieldLabel": "Classe de teste"
     },
     "saveDisabled": {
       "yamlInvalid": "O arquivo YAML é inválido.",

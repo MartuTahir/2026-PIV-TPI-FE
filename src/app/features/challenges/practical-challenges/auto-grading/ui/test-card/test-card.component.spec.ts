@@ -151,10 +151,58 @@ describe('TestCardComponent', () => {
 
     const row = host.querySelector('.test-card-title-row');
     expect(row?.querySelector('.card-name')?.textContent?.trim()).toBe('Casos base');
-    expect(row?.querySelector('[data-testid="class-name"]')?.textContent?.trim()).toBe(
-      'ar.edu.utn.SumaTest',
-    );
+    expect(row?.querySelector('[data-testid="class-name"]')?.textContent?.trim()).toBe('SumaTest');
     expect(host.querySelector('.test-card-meta')).toBeNull();
+  });
+
+  it('shows the simple class name and the component after the card name, like "SumaTest · api"', () => {
+    render({ card: { className: 'ar.edu.utn.SumaTest' } });
+    fixture.componentRef.setInput('treeStatus', 'tree');
+    fixture.componentRef.setInput('classes', [
+      { name: 'ar.edu.utn.SumaTest', methods: ['testUno'], component: 'api' },
+    ]);
+    fixture.detectChanges();
+
+    const row = host.querySelector('.test-card-title-row');
+    expect(row?.querySelector('[data-testid="class-name"]')?.textContent?.trim()).toBe('SumaTest');
+    expect(row?.querySelector('[data-testid="component-name"]')?.textContent?.trim()).toBe('· api');
+  });
+
+  it('shows no component after the class name when the class has none', () => {
+    render({ card: { className: 'ar.edu.utn.SumaTest' } });
+
+    expect(host.querySelector('[data-testid="component-name"]')).toBeNull();
+  });
+
+  it('describes the chosen scoring mode under the select', () => {
+    render({ card: { scoring: 'proportional' } });
+    const select = (): string => host.querySelector('generic-select')?.textContent ?? '';
+    expect(select()).toContain('Suma según las pruebas que pasan.');
+
+    render({ card: { scoring: 'all_or_nothing' } });
+    expect(select()).toContain('Suma solo si pasan todos los métodos.');
+    expect(select()).not.toContain('Suma según las pruebas que pasan.');
+  });
+
+  it('shows "Qué ve el alumno" and its three options in one fieldset row', () => {
+    render();
+
+    const fieldset = host.querySelector('fieldset.field-visibility');
+    expect(fieldset?.querySelector('legend')?.textContent?.trim()).toBe('Qué ve el alumno');
+    const labels = Array.from(fieldset?.querySelectorAll('generic-radio-group label') ?? []).map(
+      label => label.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Todo el detalle', 'Solo si pasó o falló', 'Solo el puntaje']);
+  });
+
+  it('keeps the card menu and the toggle working', () => {
+    render();
+
+    button('toggle')?.click();
+    expect(toggles).toBe(1);
+    fixture.componentInstance.onMenuSelect({ id: 'duplicate', label: '' });
+    fixture.componentInstance.onMenuSelect({ id: 'remove', label: '' });
+    expect([duplicates, deletes]).toEqual([1, 1]);
   });
 
   it('shows the card number and name in header and error count in badge when collapsed', () => {

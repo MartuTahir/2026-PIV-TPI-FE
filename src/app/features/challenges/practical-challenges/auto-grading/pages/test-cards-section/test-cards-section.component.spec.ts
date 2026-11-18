@@ -112,6 +112,8 @@ describe('TestCardsSectionComponent', () => {
     const addBtn = host.querySelector<HTMLButtonElement>('[data-testid="add-card"] button');
     expect(addBtn).not.toBeNull();
     expect(addBtn?.disabled).toBe(false);
+    // Figma 7.1: the single "Agregar prueba" button leads with a "+" icon.
+    expect(addBtn?.querySelector('generic-icon')).not.toBeNull();
 
     addBtn?.click();
     fixture.detectChanges();
@@ -124,10 +126,22 @@ describe('TestCardsSectionComponent', () => {
     fixture.detectChanges();
 
     const trigger = host.querySelector<HTMLButtonElement>(
-      '.test-cards-section > .title-row app-help-hint button',
+      '.test-cards-section .title-row app-help-hint button',
     );
     expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Pruebas');
     expect(trigger?.closest('h1, h2, h3, h4, h5, h6, generic-title')).toBeNull();
+  });
+
+  it('puts the heading and its subtitle on the left of the add and split actions', () => {
+    fixture.detectChanges();
+
+    const head = host.querySelector('.test-totals-head');
+    expect(head?.querySelector('.test-totals-title .title-row generic-title')).not.toBeNull();
+    expect(
+      head?.querySelector('.test-totals-title [data-testid="totals-subtitle"]'),
+    ).not.toBeNull();
+    expect(head?.querySelector('.test-totals-split [data-testid="split-evenly"]')).not.toBeNull();
+    expect(head?.querySelector('.test-totals-split [data-testid="add-card"]')).not.toBeNull();
   });
 
   it('labels each section instance with its own title id', () => {
