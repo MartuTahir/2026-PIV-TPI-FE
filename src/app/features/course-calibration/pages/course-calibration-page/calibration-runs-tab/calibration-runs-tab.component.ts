@@ -39,6 +39,7 @@ import {
 import { RegionalFormatService } from '../../../../../core/format';
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
@@ -95,6 +96,7 @@ const START_ERRORS: Partial<Record<CalibrationErrorCode, string>> = {
   CALIBRATION_VERSIONS_NOT_PUBLISHED: 'courses.calibration.errors.versionsNotPublished',
   CALIBRATION_MODEL_NOT_SELECTED: 'courses.calibration.errors.modelNotSelected',
   CALIBRATION_GOLDEN_SET_INCOMPLETE: 'courses.calibration.errors.goldenSetIncomplete',
+  PROVIDER_LIMITS_UNAVAILABLE: 'courses.calibration.errors.providerLimitsUnavailable',
 };
 
 /** Codes of a rejected activation: the first two ask for a new preview. */
@@ -165,6 +167,7 @@ export class CalibrationRunsTabComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
 
@@ -235,6 +238,9 @@ export class CalibrationRunsTabComponent {
 
   readonly starting = signal(false);
   readonly startError = signal<string | null>(null);
+  /** The start failed because the model has no limits loaded: an administrator can fix it. */
+  readonly limitsMissing = signal(false);
+  readonly canLoadLimits = computed(() => this.permissions.can('manageAiProviders'));
 
   /**
    * The last groups that loaded: a failed check keeps them on screen, so a running group is still
@@ -346,6 +352,7 @@ export class CalibrationRunsTabComponent {
     }
     this.starting.set(true);
     this.startError.set(null);
+    this.limitsMissing.set(false);
     const courseId = this.courseId();
     const groupsBefore = new Set(this.sortedGroups().map(group => group.id));
     this.startKeys
@@ -365,6 +372,7 @@ export class CalibrationRunsTabComponent {
         },
         error: (failure: unknown) => {
           this.starting.set(false);
+          this.limitsMissing.set(calibrationErrorCode(failure) === 'PROVIDER_LIMITS_UNAVAILABLE');
           this.startError.set(
             this.rejectionText(failure, START_ERRORS, 'courses.calibration.errors.startFailed'),
           );

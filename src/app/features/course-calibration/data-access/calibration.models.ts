@@ -417,6 +417,8 @@ const CALIBRATION_ERROR_CODES = [
   'CALIBRATION_CHALLENGE_LOCKED',
   'CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED',
   'CALIBRATION_GOLDEN_SET_INCOMPLETE',
+  /** 409: the chosen model has no certified context window or tokenizer (admin loads them). */
+  'PROVIDER_LIMITS_UNAVAILABLE',
 ] as const;
 export type CalibrationErrorCode = (typeof CALIBRATION_ERROR_CODES)[number];
 
