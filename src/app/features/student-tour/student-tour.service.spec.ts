@@ -1,42 +1,48 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, Router } from '@angular/router';
-import type { Config, HookOpts, PopoverDOM } from 'driver.js';
+import type { Config, DriveStep, Driver, HookOpts, PopoverDOM } from 'driver.js';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../core/i18n/i18n-testing';
 import type { MascotKind } from '../../core/mascot/mascot.models';
 import { MascotVisibilityService } from '../../core/mascot/mascot-visibility.service';
+import { OrganizationContextService } from '../../core/organization/organization-context.service';
 import { OrganizationScopedStorageService } from '../../core/organization/organization-scoped-storage.service';
-import { StudentTourService } from './student-tour.service';
+import { StudentTourService, TOUR_DRIVER } from './student-tour.service';
+import { StudentTourState } from './student-tour.state';
 
 const drive = vi.fn();
 const destroy = vi.fn();
 const moveNext = vi.fn();
 const moveTo = vi.fn();
 const getActiveElement = vi.fn<() => Element | undefined>();
+const getActiveIndex = vi.fn(() => 0);
 let config: Config | undefined;
-vi.mock('driver.js', () => ({
-  driver: (options: Config) => {
-    config = options;
-    return {
-      drive,
-      destroy,
-      moveNext,
-      movePrevious: vi.fn(),
-      getActiveElement,
-      getActiveIndex: vi.fn(() => 0),
-      moveTo,
-      refresh: vi.fn(),
-    };
-  },
-}));
+/** The driver.js the tour is given: it keeps the options and answers with these spies. */
+const fakeDriver = (options: Config): Driver => {
+  config = options;
+  return {
+    drive,
+    destroy,
+    moveNext,
+    movePrevious: vi.fn(),
+    getActiveElement,
+    getActiveIndex,
+    moveTo,
+    refresh: vi.fn(),
+  } as unknown as Driver;
+};
 
 describe('StudentTourService', () => {
   const events = new Subject<unknown>();
   const router = { url: '/', events, navigateByUrl: vi.fn().mockResolvedValue(true) };
   const mascot = signal<MascotKind>('ROBOT');
+  const organization = signal<{ name: string; displayName?: string } | null>({
+    name: 'tup',
+    displayName: 'Tecnológica Universitaria Provincial',
+  });
   const home =
     '<app-student-home><section aria-labelledby="student-courses-title"><ul class="track"><li><a href="/o/tup/courses/c1">Progra IV</a></li></ul></section></app-student-home>';
   const saved = new Map<string, string>();
@@ -49,11 +55,14 @@ describe('StudentTourService', () => {
     config = undefined;
     drive.mockClear();
     moveNext.mockClear();
+    getActiveIndex.mockReturnValue(0);
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         { provide: Router, useValue: router },
         { provide: MascotVisibilityService, useValue: { appMascot: mascot } },
+        { provide: OrganizationContextService, useValue: { organization } },
+        { provide: TOUR_DRIVER, useValue: fakeDriver },
         {
           provide: OrganizationScopedStorageService,
           useValue: {
@@ -95,7 +104,7 @@ describe('StudentTourService', () => {
     tour.start(false);
     const steps = config?.steps ?? [];
 
-    expect(titles()[0]).toBe('¡Bienvenido a AulaQuest!');
+    expect(titles()[0]).toBe('¡Bienvenido a Tecnológica Universitaria Provincial!');
     expect(steps[0].element).toBeUndefined();
     expect(titles()).toContain('Tus cursos');
     expect(titles()).not.toContain('Tu resumen');
@@ -192,7 +201,12 @@ describe('StudentTourService', () => {
     const click = vi.fn();
     next.addEventListener('click', click);
     const wrapper = document.createElement('div');
-    const popover = { wrapper, nextButton: next, arrow: document.createElement('div') };
+    const popover = {
+      wrapper,
+      nextButton: next,
+      footerButtons: document.createElement('div'),
+      arrow: document.createElement('div'),
+    };
     config?.onPopoverRender?.(popover as unknown as PopoverDOM, hookOpts);
 
     const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
@@ -207,7 +221,12 @@ describe('StudentTourService', () => {
     const next = document.createElement('button');
     const close = document.createElement('button');
     document.body.append(next, close);
-    const popover = { wrapper: document.createElement('div'), nextButton: next, arrow: next };
+    const popover = {
+      wrapper: document.createElement('div'),
+      nextButton: next,
+      footerButtons: document.createElement('div'),
+      arrow: next,
+    };
 
     config?.onPopoverRender?.(popover as unknown as PopoverDOM, hookOpts);
     close.focus();
@@ -270,6 +289,7 @@ describe('StudentTourService', () => {
     const popover = {
       wrapper,
       nextButton: document.createElement('button'),
+      footerButtons: document.createElement('div'),
       arrow: document.createElement('div'),
     };
     config?.onPopoverRender?.(popover as unknown as PopoverDOM, hookOpts);
@@ -291,6 +311,7 @@ describe('StudentTourService', () => {
     const popover = {
       wrapper,
       nextButton: document.createElement('button'),
+      footerButtons: document.createElement('div'),
       arrow: document.createElement('div'),
     };
 
@@ -339,6 +360,180 @@ describe('StudentTourService', () => {
     expect(destroy).toHaveBeenCalledTimes(1);
   });
 
+  describe('the practice challenges', () => {
+    const stepTitled = (title: string): DriveStep =>
+      (config?.steps ?? []).find(step => step.popover?.title === title)!;
+
+    beforeEach(() => {
+      router.url = '/o/tup/courses/c1/general';
+      router.navigateByUrl.mockClear();
+    });
+    afterEach(() => {
+      router.url = '/';
+    });
+
+    it('puts the practice nodes after the course and before the shop, in that order', () => {
+      tour.start(true);
+      const all = titles();
+      expect(all.indexOf('Entrá al desafío teórico de prueba')).toBe(
+        all.indexOf('Más del curso') + 1,
+      );
+      expect(all.indexOf('Ahora, el desafío práctico de prueba')).toBe(
+        all.indexOf('Entrá al desafío teórico de prueba') + 1,
+      );
+      expect(all.indexOf('Vamos a la tienda')).toBe(
+        all.indexOf('Ahora, el desafío práctico de prueba') + 1,
+      );
+    });
+
+    it('asks to click the node, and leaves the tour where it is when the student does', () => {
+      document.body.innerHTML =
+        '<app-tour-practice-unit><ul><li data-tour-node="theory"><a href="/x">Desafío</a></li></ul></app-tour-practice-unit>';
+      tour.start(true);
+      const theory = stepTitled('Entrá al desafío teórico de prueba');
+      expect(theory.popover?.showButtons).toEqual(['previous', 'close']);
+      expect(theory.popover?.onNextClick).toBeUndefined();
+
+      const node = (theory.element as () => Element)();
+      expect(node.getAttribute('data-tour-node')).toBe('theory');
+      theory.onHighlighted?.(node, theory, hookOpts);
+      moveNext.mockClear();
+      const link = node.querySelector('a')!;
+      link.addEventListener('click', event => event.preventDefault());
+      link.click();
+
+      // The node navigates by itself: the tour does not jump to the next step meanwhile.
+      expect(moveNext).not.toHaveBeenCalled();
+    });
+
+    it('shows the practice unit while it runs, and takes it away with it', () => {
+      const state = TestBed.inject(StudentTourState);
+      expect(state.practiceUnit()).toBe(false);
+
+      tour.start(true);
+      expect(state.practiceUnit()).toBe(true);
+      expect(state.running()).toBe(true);
+
+      config?.onDestroyed?.(undefined, {}, hookOpts);
+      expect(state.practiceUnit()).toBe(false);
+      expect(state.running()).toBe(false);
+    });
+
+    it('keeps the practice unit when the tour ends on the way to a practice node', () => {
+      const state = TestBed.inject(StudentTourState);
+      tour.start(true);
+      session.set('resume', 'practical');
+
+      config?.onDestroyed?.(undefined, {}, hookOpts);
+
+      expect(state.practiceUnit()).toBe(true);
+    });
+
+    it('draws no unit for the card that announces the end of the quiz', () => {
+      const state = TestBed.inject(StudentTourState);
+
+      tour.announce('theoryDone', 'c1');
+
+      expect(state.practiceUnit()).toBe(false);
+    });
+
+    it('goes on from the step it left for when the student is back in the course', () => {
+      session.set('resume', 'practical:c1');
+      drive.mockClear();
+
+      expect(tour.resumeIfPending()).toBe(true);
+
+      const index = titles().indexOf('Ahora, el desafío práctico de prueba');
+      expect(index).toBeGreaterThan(0);
+      expect(drive).toHaveBeenCalledWith(index);
+      // Counted as in the whole tour, not from where it resumed.
+      expect(config?.steps?.[index].popover?.progressText).toBe(
+        `${index + 1} de ${titles().length}`,
+      );
+      expect(session.has('resume')).toBe(false);
+      expect(tour.resumeIfPending()).toBe(false);
+    });
+
+    it('says the practice quiz is done with one card that brings the student back to the course', () => {
+      router.url = '/o/tup/challenges/theoretical/attempts/practica';
+      tour.announce('theoryDone', 'c1');
+
+      const steps = config?.steps ?? [];
+      expect(steps).toHaveLength(1);
+      expect(steps[0].popover?.title).toBe('¡Terminaste el desafío de prueba!');
+      expect(steps[0].popover?.showButtons).toEqual(['next', 'close']);
+      expect(steps[0].popover?.doneBtnText).toBe('Volver al curso');
+      expect(config?.showProgress).toBe(false);
+
+      steps[0].popover?.onNextClick?.(undefined, steps[0], hookOpts);
+      expect(router.navigateByUrl).toHaveBeenLastCalledWith('/courses/c1/general');
+      expect(destroy).toHaveBeenCalled();
+    });
+
+    it('keeps that card out of the walk, and announces nothing that is not a standalone card', () => {
+      tour.start(true);
+      expect(titles()).not.toContain('¡Terminaste el desafío de prueba!');
+
+      config = undefined;
+      tour.announce('welcome', 'c1');
+      expect(config).toBeUndefined();
+    });
+
+    it('does not resume from a step it does not know', () => {
+      session.set('resume', 'nowhere');
+
+      expect(tour.resumeIfPending()).toBe(false);
+      expect(drive).not.toHaveBeenCalled();
+    });
+
+    it('offers to skip a challenge, and only a challenge', () => {
+      tour.start(true);
+      const render = (index: number): HTMLElement => {
+        getActiveIndex.mockReturnValue(index);
+        const footerButtons = document.createElement('div');
+        const nextButton = document.createElement('button');
+        footerButtons.append(nextButton);
+        const popover = {
+          wrapper: document.createElement('div'),
+          nextButton,
+          footerButtons,
+          arrow: document.createElement('div'),
+        };
+        config?.onPopoverRender?.(popover as unknown as PopoverDOM, hookOpts);
+        return footerButtons;
+      };
+
+      const withSkip = render(titles().indexOf('Entrá al desafío teórico de prueba'));
+      expect(withSkip.textContent).toContain('Saltar');
+      // Themed like the other footer buttons, not left as a native one.
+      expect(withSkip.querySelector('.student-tour-skip')?.classList).toContain(
+        'driver-popover-footer-btn',
+      );
+      expect(render(titles().indexOf('Más del curso')).textContent).not.toContain('Saltar');
+    });
+  });
+
+  it('welcomes in the name of the organization, or of the product when it has none', () => {
+    tour.start(true);
+    expect(titles()[0]).toBe('¡Bienvenido a Tecnológica Universitaria Provincial!');
+
+    organization.set({ name: 'tup' });
+    tour.start(true);
+    expect(titles()[0]).toBe('¡Bienvenido a tup!');
+
+    organization.set(null);
+    tour.start(true);
+    expect(titles()[0]).toBe('¡Bienvenido a AulaQuest!');
+  });
+
+  it('hides the kit tooltips while it runs, so they never cover its card', () => {
+    tour.start(true);
+    expect(document.body.classList.contains('student-tour-open')).toBe(true);
+
+    config?.onDestroyed?.(undefined, {}, hookOpts);
+    expect(document.body.classList.contains('student-tour-open')).toBe(false);
+  });
+
   it('shows no robot when the organization has no mascot', () => {
     mascot.set('NONE');
     getActiveElement.mockReturnValue(document.body);
@@ -346,6 +541,7 @@ describe('StudentTourService', () => {
     const popover = {
       wrapper: document.createElement('div'),
       nextButton: document.createElement('button'),
+      footerButtons: document.createElement('div'),
       arrow: document.createElement('div'),
     };
     config?.onPopoverRender?.(popover as unknown as PopoverDOM, hookOpts);

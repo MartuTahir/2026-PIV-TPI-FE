@@ -1,5 +1,7 @@
 import type { Alignment, Side } from 'driver.js';
 
+import type { PracticeNodeId } from './student-tour.state';
+
 /** Page a step lives on: the tour navigates there before it looks for the element. */
 export type TourPage = 'home' | 'course' | 'market' | 'backpack';
 
@@ -19,6 +21,17 @@ export interface StudentTourStep {
   opensMenu?: boolean;
   /** The student clicks the element itself to go on, instead of the next button. */
   clickToContinue?: boolean;
+  /**
+   * A node of the practice unit: the student enters it by its name, which takes them to a screen of
+   * its own (see `PRACTICE_NODES`). The tour stops there and the course picks it up again when
+   * they come back.
+   */
+  node?: PracticeNodeId;
+  /**
+   * Not part of the walk: a card the tour shows on its own (`announce`), once the student has done
+   * what a handoff asked. Its button brings them back to the course.
+   */
+  standalone?: boolean;
 }
 
 /**
@@ -104,6 +117,34 @@ export const STUDENT_TOUR_STEPS: readonly StudentTourStep[] = [
     side: 'bottom',
     align: 'start',
     courses: true,
+  },
+  {
+    // The practice quiz leads back to this course on its own (`courseId`).
+    id: 'theory',
+    page: 'course',
+    element: 'app-tour-practice-unit [data-tour-node="theory"]',
+    side: 'bottom',
+    align: 'start',
+    courses: true,
+    node: 'theory',
+  },
+  {
+    // Said over the practice quiz when it is finished: the way back to the course, where the tour
+    // goes on with the practical challenge.
+    id: 'theoryDone',
+    page: 'course',
+    courses: true,
+    standalone: true,
+  },
+  {
+    // The "prepare my computer" page leads back to this course on its own (`courseId`).
+    id: 'practical',
+    page: 'course',
+    element: 'app-tour-practice-unit [data-tour-node="practical"]',
+    side: 'bottom',
+    align: 'start',
+    courses: true,
+    node: 'practical',
   },
   {
     id: 'goShop',

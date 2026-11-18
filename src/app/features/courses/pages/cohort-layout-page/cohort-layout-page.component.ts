@@ -21,6 +21,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { withoutOrganizationPrefix } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -40,6 +41,12 @@ import {
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { courseSwitcherNames } from '../../../accounting/pages/accounting-page/course-switcher-names';
 import { agentChatVisibleAt } from '../../data-access/agent-chat.models';
+import {
+  TOUR_FEATURE,
+  TOUR_RESUME_KEY,
+  parseResumeFlag,
+} from '../../../student-tour/student-tour.resume';
+import { StudentTourState } from '../../../student-tour/student-tour.state';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   ACCESS_DENIED_PATH,
@@ -387,6 +394,8 @@ function staffMarketSection(url: string): string {
 })
 export class CohortLayoutPageComponent {
   private readonly router = inject(Router);
+  private readonly storage = inject(OrganizationScopedStorageService);
+  private readonly tourState = inject(StudentTourState);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
@@ -637,9 +646,31 @@ export class CohortLayoutPageComponent {
     };
   });
 
+  /**
+   * Back from a challenge of the student tour, the tour goes on from here. Only then is it loaded:
+   * the course page is for everyone, the tour (and driver.js) for a student in the middle of it.
+   */
+  private resumeStudentTour(): void {
+    const flag = this.storage.getSessionItem(TOUR_FEATURE, TOUR_RESUME_KEY);
+    // A flag of another course is one the student left behind: it starts nothing here.
+    const here = this.cohortId() ?? this.courseId();
+    const course = flag ? parseResumeFlag(flag).course : null;
+    if (!flag || (course !== null && here !== undefined && course !== here)) {
+      // The student left the tour on the way to a practice node and came back without it: while it
+      // runs (it is walking the course now) the unit stays.
+      if (!this.tourState.running()) this.tourState.practiceUnit.set(false);
+      return;
+    }
+    this.tourState.resume();
+  }
+
   constructor() {
     // The panel of this page shows the lives: returning from the world must not show the old ones.
-    afterNextRender(() => this.accounting.refresh());
+    afterNextRender(() => {
+      this.accounting.refresh();
+      // Back from a challenge of the student tour: it goes on from here.
+      this.resumeStudentTour();
+    });
     // A global section shown for one course leaves the course out of the trail: it starts at the
     // section (the routes, or the market header, name it), in place of Mis cursos.
     inject(BreadcrumbService).bindPageCrumbs(
