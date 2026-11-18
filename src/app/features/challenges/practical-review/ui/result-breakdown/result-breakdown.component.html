@@ -195,9 +195,6 @@
                         class="criterion-preview"
                         [attr.aria-label]="'practicalReview.resultBreakdown.editor.title' | t"
                       >
-                        <generic-callout tone="info">
-                          {{ 'practicalReview.resultBreakdown.editor.notice' | t }}
-                        </generic-callout>
                         <!-- Every block has the same shape: a heading, then its control at full width. -->
                         <div class="preview-field">
                           <h4 class="preview-heading">
@@ -221,13 +218,8 @@
                               [label]="'practicalReview.resultBreakdown.editor.score' | t"
                               [description]="scoreDescription(item)"
                               [value]="previewScore(item)"
-                              [marker]="item.row.minimum"
-                              [markerLabel]="
-                                item.row.minimum
-                                  ? ('practicalReview.resultBreakdown.editor.minimumMark'
-                                    | t: { minimum: item.row.minimum })
-                                  : ''
-                              "
+                              [marker]="passingMark(item)?.value ?? null"
+                              [markerLabel]="passingMark(item)?.label ?? ''"
                               [style.--weight-color]="
                                 previewBelowMinimum(item) ? 'var(--tpi-danger)' : null
                               "

@@ -169,6 +169,42 @@ describe('ResultBreakdownComponent', () => {
     expect(component.studentPreview()).toBeNull();
   });
 
+  it('marks the achievement a criterion without its own minimum needs for the attempt to pass', () => {
+    // Total 41.5, of which this row adds 25: the others add 16.5. Passing at 60 needs 43.5 more,
+    // that is 87 of this criterion's 50 points of weight.
+    fixture.componentRef.setInput('breakdown', {
+      ...breakdown,
+      kind: 'criteria',
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      rows: [row({ minimum: null, belowMinimum: false }), ...breakdown.rows.slice(1)],
+    });
+    fixture.componentRef.setInput('teacherPreview', true);
+    fixture.detectChanges();
+    const view = component.views()[0];
+    component.toggle(view.id);
+    component.editCriterion(view);
+    fixture.detectChanges();
+
+    expect(component.passingMark(view)?.value).toBe(87);
+    const bar = fixture.debugElement.query(By.directive(RubricWeightSliderComponent))
+      .componentInstance as RubricWeightSliderComponent;
+    expect(bar.marker()).toBe(87);
+    expect(bar.markerLabel()).toContain('87');
+    expect(component.previewBelowMinimum(view)).toBe(true);
+    component.changeScore(view, 90);
+    expect(component.previewBelowMinimum(view)).toBe(false);
+
+    // A threshold the others already reach marks nothing.
+    fixture.componentRef.setInput('breakdown', {
+      ...breakdown,
+      kind: 'criteria',
+      passingThreshold: 10,
+      rows: [row({ minimum: null, belowMinimum: false }), ...breakdown.rows.slice(1)],
+    });
+    expect(component.passingMark(component.views()[0])).toBeNull();
+  });
+
   it('moves the achievement with the rubric bar and recalculates the contribution', () => {
     fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
     fixture.componentRef.setInput('teacherPreview', true);

@@ -228,19 +228,56 @@ export class ResultBreakdownComponent {
     this.changeScore(item, Math.min(100, Math.max(0, typed)));
   }
 
-  /** Whether the edited achievement leaves the criterion under the minimum it needs to pass. */
-  previewBelowMinimum(item: RowView): boolean {
-    const minimum = item.row.minimum;
-    return minimum !== null && minimum > 0 && this.previewScore(item) < minimum;
+  /**
+   * The achievement this criterion needs for the attempt to pass, marked on the bar. A minimum of the
+   * criterion itself wins. Without one, it is the achievement that, with the other criteria as they are,
+   * brings the total to the passing grade: `(threshold - others) * 100 / weight`. Nothing is marked when
+   * the attempt passes even with 0 here, when not even 100 here would pass it, or when the total or the
+   * threshold is unknown.
+   */
+  passingMark(item: RowView): { value: number; label: string; hint: string } | null {
+    const row = item.row;
+    const at = (value: number): string => this.regional.number(value, '1.0-2');
+    if (row.minimum !== null && row.minimum > 0) {
+      return {
+        value: row.minimum,
+        label: this.t('editor.minimumMark', { minimum: at(row.minimum) }),
+        hint: this.t('editor.minimumHint', { minimum: at(row.minimum) }),
+      };
+    }
+    const { total, passingThreshold, thresholdInclusive } = this.breakdown();
+    if (
+      total === null ||
+      passingThreshold === null ||
+      row.weight === null ||
+      row.weight <= 0 ||
+      row.contribution === null
+    ) {
+      return null;
+    }
+    const others = total - row.contribution;
+    const needed = roundTwo(((passingThreshold - others) * 100) / row.weight);
+    if (needed <= 0 || needed > 100) return null;
+    return {
+      value: needed,
+      label: this.t('editor.passMark', { value: at(needed) }),
+      hint: this.t(thresholdInclusive ? 'editor.passHint' : 'editor.passHintAbove', {
+        value: at(needed),
+      }),
+    };
   }
 
-  /** How to use the bar, plus the minimum to pass when the criterion has one (also read by screen readers). */
+  /** Whether the edited achievement stays under the mark of the bar, so the attempt would not pass. */
+  previewBelowMinimum(item: RowView): boolean {
+    const mark = this.passingMark(item);
+    return mark !== null && this.previewScore(item) < mark.value;
+  }
+
+  /** How to use the bar, plus what the mark means when there is one (also read by screen readers). */
   scoreDescription(item: RowView): string {
     const hint = this.t('editor.scoreHint');
-    const minimum = item.row.minimum;
-    return minimum !== null && minimum > 0
-      ? `${hint} ${this.t('editor.minimumHint', { minimum: this.regional.number(minimum, '1.0-2') })}`
-      : hint;
+    const mark = this.passingMark(item);
+    return mark ? `${hint} ${mark.hint}` : hint;
   }
 
   previewNumbers(item: RowView): { score: string; xp: string | null } | null {
