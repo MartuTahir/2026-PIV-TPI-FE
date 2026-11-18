@@ -115,7 +115,9 @@ Campos nuevos, opcionales y solo para Prácticos:
 `AttemptRectificationSummaryResponse` (`rectification` en el resultado del intento) suma:
 
 - `criteria`: los criterios de la revisión vigente, con la misma forma que `AttemptCriterionResponse`. `result.criteria` sigue siendo el desglose original.
-- `status`: estado de la última revisión recibida (`PENDING | APPLIED | CONFLICT`), para que el front muestre si la rectificación ya está aplicada.
+- `status`: estado de la revisión recibida con mayor `source_revision` (`PENDING | APPLIED | CONFLICT`), para que el front muestre si la rectificación ya está aplicada. Una revisión vieja que llega tarde (`SUPERSEDED`) no lo pisa.
+- `required_minimums_met`: cumplimiento de mínimos que produjo el veredicto vigente, o `null` si sigue valiendo el original. `result.required_minimums_met` sigue siendo el original del intento.
+- Si llegaron revisiones pero ninguna está aplicada, `rectification` describe el resultado original (`result_revision = 1`, `source_revision = 1`, `source_quality` y `rectified_at` en `null`, `criteria` vacío) con el `status` de la recibida. Si no llegó ninguna, `rectification` sigue en `null`.
 
 ## Prácticos (tpi-practical-challenge): nivel alto
 
@@ -228,14 +230,16 @@ ALTER TABLE attempt_grade_revision ADD COLUMN source_minimums_met boolean;
   - Si su cálculo coincide con el de Prácticos, aplica normalmente.
   - Si no coincide, **aplica igual su propio cálculo** y la revisión queda `APPLIED`, no `CONFLICT`. Además: guarda `source_mismatch = true` y los dos valores en la revisión, deja un log `WARN` con el intento, la revisión y las diferencias, y suma la métrica `grade.rectification.source_mismatch`. Así el alumno y el docente ven el resultado correcto sin depender de soporte, y el equipo se entera para corregir la diferencia.
   - Al estar Motor en lo cierto, el historial de Prácticos (`GET .../grade-adjustments`) puede mostrar otra nota para esa revisión. El front muestra siempre la nota de Motor.
-- **Dispensa:** `minimums_waived` sigue funcionando igual. Si el docente dispensa, gana la dispensa aunque los mínimos no se cumplan.
+- **Mínimos siempre de Motor:** con criterios, Motor calcula los mínimos a partir de las filas aunque Prácticos no mande `required_minimums_met`. Ese dato del origen solo sirve para detectar `source_mismatch`. Un `required_minimums_met` sin `criteria` se ignora con un `WARN`.
+- **Revisión global después de una por criterio:** una revisión sin `criteria` hereda los mínimos y el reparto de XP de la última revisión aplicada que los tenía (o los originales, si no hubo ninguna). Así, si el docente ya hizo cumplir un mínimo y después ajusta la nota global, el alumno no vuelve a quedar desaprobado por el mínimo original.
+- **Dispensa:** `minimums_waived` sigue funcionando igual. Si el docente dispensa, gana la dispensa aunque los mínimos no se cumplan. Es por revisión: no se hereda.
 - **`AttemptOutcomeCalculator`:** pasarle el cumplimiento de mínimos de la revisión. Las monedas no cambian de regla (`AttemptRewardRules.coins`).
 - **Cadena de revisiones:** `applyChain`, `SUPERSEDED`, revisiones `PENDING` fuera de orden y `baselineAfter` tienen que llevar también los criterios y los mínimos de la revisión base.
 - **Calificación manual:** la regla de `manual-grade` (con origen `PRACTICAL` y `gradingMode != AUTOMATIC` es conflicto) no cambia. La rectificación por criterio es para intentos con corrección automática.
 
 ### 4. Lo que ve el front
 
-- **`AttemptRectificationSummaryResponse`:** sumar `criteria`, los criterios de la revisión vigente con la forma de `AttemptCriterionResponse`, y `status` de la última revisión recibida (`PENDING | APPLIED | CONFLICT`, leído de `attempt_grade_revision.application_status`).
+- **`AttemptRectificationSummaryResponse`:** sumar `criteria`, los criterios de la revisión vigente con la forma de `AttemptCriterionResponse`, `status` de la revisión recibida con mayor `source_revision` (`PENDING | APPLIED | CONFLICT`, leído de `attempt_grade_revision.application_status`) y el `required_minimums_met` vigente.
 - **`AttemptQueryService` / `AttemptFeedbackQuery`:** armar ese campo desde `attempt_grade_revision_criterion` y armar el `experience_breakdown` con los `shares` de la revisión. Que no mezclen la nota de una revisión con las filas de otra.
 - **`LocalizedDeterministicCriteria`:** que también se aplique a los criterios de la revisión.
 
@@ -289,6 +293,7 @@ Hay que hacer:
     - `CONFLICT`: `GenericCallout tone="danger"` con "No se pudo aplicar la rectificación; la nota sigue siendo la anterior". Solo pasa con un payload inválido, que es un bug y no un error del docente.
 - **`attempt-feedback.models.ts` / `.rules.ts`:**
   - Leer `rectification.criteria` y, si viene, usarlo para la tabla.
+  - Para el aviso de mínimos, usar `rectification.required_minimums_met` cuando no es `null`, en lugar de `result.required_minimums_met`.
   - Mostrar "original → rectificado" por criterio y mantener el aviso de "Ajuste de nota" que ya existe.
 - **Feature flag:** la edición solo se muestra si Prácticos tiene la capacidad prendida, ya sea con un campo en la vista del ajuste o con un error de capacidad no disponible.
 - **Tests:** specs del servicio (cuerpo y errores), de `result-breakdown` (validación de rangos y confirmación) y de la página (estado pendiente y refresco).
