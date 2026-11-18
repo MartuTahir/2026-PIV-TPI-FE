@@ -588,7 +588,7 @@ describe('CourseListPageComponent', () => {
             startDate: '2025-03-01',
             endDate: '2025-07-15',
           },
-        ] as CourseCohortItem[],
+        ] as unknown as CourseCohortItem[],
         page: 0,
         size: 12,
         totalElements: 2,
@@ -604,6 +604,37 @@ describe('CourseListPageComponent', () => {
       expect(studentEl.querySelectorAll('generic-course-card').length).toBe(1);
       expect(studentEl.textContent).toContain('Legislación');
       expect(studentEl.textContent).not.toContain('Fabio');
+    });
+
+    it('filters out private cohorts from the student view', () => {
+      coursesService.mockCohortsSignal.set({
+        content: [
+          {
+            id: 'cohort-visible',
+            courseBaseName: 'Curso Visible',
+            status: 'ACTIVE',
+            startDate: '2026-03-01',
+            endDate: '2026-07-15',
+            settings: { visibility: 'PUBLIC' },
+          },
+          {
+            id: 'cohort-hidden',
+            courseBaseName: 'Curso Oculto',
+            status: 'ACTIVE',
+            startDate: '2026-03-01',
+            endDate: '2026-07-15',
+            settings: { visibility: 'PRIVATE' },
+          },
+        ] as unknown as CourseCohortItem[],
+        page: 0,
+        size: 12,
+        totalElements: 2,
+        totalPages: 1,
+      });
+      studentFixture.detectChanges();
+
+      expect(studentEl.textContent).toContain('Curso Visible');
+      expect(studentEl.textContent).not.toContain('Curso Oculto');
     });
 
     it('asks the teaching staff of every student cohort', () => {
@@ -759,7 +790,7 @@ describe('CourseListPageComponent', () => {
     it('renders the toolbar with search field, sort dropdown, and view toggle', () => {
       expect(compiled.querySelector('.toolbar')).toBeTruthy();
       expect(compiled.querySelector('generic-search-field')).toBeTruthy();
-      expect(compiled.querySelector('.toolbar-left generic-segmented')).toBeTruthy();
+      expect(compiled.querySelector('.toolbar-left generic-select')).toBeTruthy();
       expect(compiled.querySelector('generic-view-toggle')).toBeTruthy();
     });
 
@@ -1037,7 +1068,7 @@ describe('CourseListPageComponent', () => {
       expect(component.isCreateCohortModalOpen()).toBe(true);
       expect(component.availableProfessors()).toEqual([]);
       expect(compiled.querySelector('app-course-cohort-form-modal')?.textContent).toContain(
-        'La lista de docentes no se pudo cargar, así que por ahora no podés elegirlos acá.',
+        'La lista de profesores no se pudo cargar, así que por ahora no podés elegirlos acá.',
       );
     });
 

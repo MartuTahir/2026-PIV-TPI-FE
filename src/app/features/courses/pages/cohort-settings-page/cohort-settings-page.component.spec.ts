@@ -1689,7 +1689,7 @@ describe('CohortSettingsPageComponent', () => {
 
   describe('clone form options', () => {
     const NOTICE =
-      'La lista de materias o de docentes no se pudo cargar. Para clonar el curso no hace falta.';
+      'La lista de materias o de profesores no se pudo cargar. Para clonar el curso no hace falta.';
 
     it('opens the clone form with the subjects and professors', () => {
       component.openCloneModal();

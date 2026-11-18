@@ -131,6 +131,8 @@ export interface StudentCourse {
   readonly professors?: readonly StudentProfessor[];
   /** Visible sections and modules of the course. */
   readonly sections?: readonly StudentSectionPreview[];
+  /** Visibility policy: PUBLIC (visible to students) or PRIVATE (teachers only). */
+  readonly visibility?: 'PUBLIC' | 'PRIVATE';
 }
 
 function formatDate(
@@ -236,6 +238,12 @@ export function toStudentCourse(
     period: `${formatDate(cohort.startDate, locale, regionalFormat)} – ${formatDate(cohort.endDate, locale, regionalFormat)}`,
     active: cohort.status === 'ACTIVE',
     status: cohort.status,
+    visibility:
+      cohort.settings?.['visibility'] === 'PRIVATE'
+        ? 'PRIVATE'
+        : cohort.settings?.['visibility'] === 'PUBLIC'
+          ? 'PUBLIC'
+          : undefined,
     color,
     modality,
     startTime,
@@ -261,6 +269,7 @@ export function filterStudentCourses(
   status: StudentCourseStatus = 'all',
 ): StudentCourse[] {
   const visible = courses.filter(course => {
+    if (course.visibility === 'PRIVATE') return false;
     if (tab === 'active' && !course.active) return false;
     if (tab === 'history' && course.active) return false;
     if (status === 'pending' && (!course.pendingCount || course.pendingCount <= 0)) return false;

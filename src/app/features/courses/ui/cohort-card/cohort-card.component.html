@@ -51,11 +51,12 @@
   </article>
 } @else if (view() === 'list') {
   <article
-    class="cohort-card cohort-card-row tile-card tpi-card tpi-studs"
+    class="cohort-card cohort-card-row tile-card tpi-card"
     [class.status-active]="cohort().status === 'ACTIVE'"
     [class.status-draft]="cohort().status === 'DRAFT'"
     [class.status-archived]="cohort().status === 'ARCHIVED'"
     [class.has-color]="!!color()"
+    [style.--accent-primary-fill]="(color() | visionColor) ?? 'var(--tpi-primary)'"
     [style.--cohort-color]="color() | visionColor"
     tabindex="0"
     role="article"
@@ -64,30 +65,40 @@
     (keydown.enter)="onCardEnter($event)"
   >
     <div class="row-head">
-      <div class="row-title-group">
-        <h2 class="course-name" [id]="'cohort-title-' + cohort().id">
-          @if (color()) {
-            <span
-              class="color-mark"
-              [style.background]="color() | visionColor"
-              aria-hidden="true"
-            ></span>
-          }
-          {{ displayName() }}
-        </h2>
-        <div class="status-badge-container">
-          <generic-badge
-            [tone]="statusInfo().tone"
-            appearance="soft"
-            size="sm"
-            [attr.aria-label]="'courses.card.statusAria' | t: { status: statusInfo().label | t }"
-          >
-            <span class="badge-content">
-              <generic-icon [name]="statusInfo().icon" [size]="14" />
-              <span class="badge-text">{{ statusInfo().label | t }}</span>
-            </span>
-          </generic-badge>
+      <div class="row-main">
+        <div class="row-title-line">
+          <h2 class="course-name" [id]="'cohort-title-' + cohort().id">
+            @if (color()) {
+              <span
+                class="color-mark"
+                [style.background]="color() | visionColor"
+                aria-hidden="true"
+              ></span>
+            }
+            {{ displayName() }}
+          </h2>
+          <div class="status-badge-container">
+            <generic-badge
+              [tone]="statusInfo().tone"
+              appearance="soft"
+              size="sm"
+              [attr.aria-label]="'courses.card.statusAria' | t: { status: statusInfo().label | t }"
+            >
+              <span class="badge-content">
+                <generic-icon [name]="statusInfo().icon" [size]="14" />
+                <span class="badge-text">{{ statusInfo().label | t }}</span>
+              </span>
+            </generic-badge>
+          </div>
         </div>
+
+        @if (period()) {
+          <p class="dates">{{ period() }}</p>
+        }
+
+        @if (shortDescription()) {
+          <p class="course-description cohort-short-desc">{{ shortDescription() }}</p>
+        }
       </div>
 
       <div class="row-head-side">
@@ -95,17 +106,14 @@
           @if (!canMutate()) {
             <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
           } @else if (canClone()) {
-            <generic-button variant="ghost" size="sm" type="button" (click)="onCloneCohort()">
+            <generic-button variant="ghost" size="sm" type="button" (click)="onCloneCohort($event)">
               {{ 'courses.card.clone' | t }}
             </generic-button>
           }
         </div>
+        <generic-icon name="chevron" [size]="16" class="row-chevron" />
       </div>
     </div>
-
-    @if (shortDescription()) {
-      <p class="course-description cohort-short-desc">{{ shortDescription() }}</p>
-    }
   </article>
 } @else {
   <article

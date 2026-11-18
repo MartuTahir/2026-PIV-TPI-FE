@@ -11,13 +11,18 @@ import {
 import {
   GenericCourseCard,
   GenericEmptyState,
+  GenericIcon,
   GenericSearchField,
   GenericSegmented,
-  GenericSegmentedOption,
+  type GenericSegmentedOption,
+  GenericSelect,
+  type GenericSelectOption,
   GenericTabItem,
   GenericTabs,
   GenericText,
   GenericTitle,
+  GenericViewToggle,
+  type ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -53,11 +58,14 @@ import {
   imports: [
     VisionColorPipe,
     GenericEmptyState,
+    GenericIcon,
     GenericSearchField,
     GenericTabs,
     GenericText,
     GenericTitle,
     GenericSegmented,
+    GenericSelect,
+    GenericViewToggle,
     HelpHintComponent,
     GenericCourseCard,
     TPipe,
@@ -93,14 +101,23 @@ import {
           [value]="status()"
           (valueChange)="onStatusChange($event)"
         />
-        <generic-segmented
-          size="sm"
-          [label]="'courses.list.sortAria' | t"
-          [options]="sortOptions()"
-          [value]="sort()"
-          (valueChange)="onSortChange($event)"
-        />
+        <div class="toolbar-sort">
+          <generic-select
+            [label]="'courses.list.sortAria' | t"
+            [options]="sortOptions()"
+            [value]="sort()"
+            (valueChange)="onSortChange($event)"
+          />
+        </div>
       </div>
+      <generic-view-toggle
+        [groupLabel]="'courses.list.view.group' | t"
+        [cardsLabel]="'courses.list.view.cards' | t"
+        [cardsTitle]="'courses.list.view.cardsTitle' | t"
+        [listLabel]="'courses.list.view.list' | t"
+        [listTitle]="'courses.list.view.listTitle' | t"
+        [(mode)]="view"
+      />
     </div>
 
     @if (visible().length === 0) {
@@ -108,6 +125,85 @@ import {
         [title]="'courses.student.emptyTitle' | t"
         [description]="'courses.student.emptyDescription' | t"
       />
+    } @else if (view() === 'list') {
+      <div class="courses-rows" aria-live="polite">
+        @for (card of cards(); track card.course.id) {
+          <article
+            class="student-course-row"
+            [style.--accent-primary-fill]="(card.course.color | visionColor) ?? card.fallbackColor"
+            tabindex="0"
+            role="article"
+            [attr.aria-label]="card.course.name"
+            (click)="openCard($event, card.course.id)"
+            (keydown.enter)="onRowEnter($event, card.course.id)"
+          >
+            @if (card.course.stats; as stats) {
+              @if (stats.level !== undefined && stats.level !== null) {
+                <div class="row-level" aria-hidden="true">
+                  <span class="row-level-label">{{ 'courses.student.card.level' | t }}</span>
+                  <span class="row-level-number">{{ stats.level }}</span>
+                </div>
+              }
+            }
+
+            <div class="row-main">
+              <h2 class="course-name">
+                <a
+                  class="course-link"
+                  [href]="'/courses/' + card.course.id"
+                  (click)="openCard($event, card.course.id)"
+                >
+                  {{ card.course.name }}
+                </a>
+              </h2>
+              <p class="dates">{{ periodOf(card.course.startDate, card.course.endDate) }}</p>
+            </div>
+
+            @if (card.progress !== null && card.progressLabel) {
+              <div class="row-progress">
+                <div
+                  class="bar"
+                  role="progressbar"
+                  [attr.aria-valuenow]="card.progress"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  [attr.aria-valuetext]="card.progressLabel"
+                  [attr.aria-label]="
+                    'courses.student.card.progressAria' | t: { course: card.course.name }
+                  "
+                >
+                  <span class="track" aria-hidden="true">
+                    <span class="fill" [style.width.%]="card.progress"></span>
+                  </span>
+                </div>
+                <p class="caption">{{ card.progressLabel }}</p>
+              </div>
+            }
+
+            @if (card.course.stats; as stats) {
+              @if (
+                stats.lives !== null &&
+                stats.lives !== undefined &&
+                stats.maxLives !== null &&
+                stats.maxLives !== undefined
+              ) {
+                <span
+                  class="row-lives"
+                  role="img"
+                  [attr.aria-label]="
+                    ('courses.courseCard.lives' | t) + ': ' + stats.lives + '/' + stats.maxLives
+                  "
+                >
+                  <generic-icon class="heart" name="heart" [size]="16" />
+                  <span aria-hidden="true">{{ stats.lives }}/{{ stats.maxLives }}</span>
+                </span>
+              }
+            }
+
+            <generic-icon name="chevron" [size]="16" class="row-chevron" />
+          </article>
+        }
+      </div>
     } @else {
       <div class="courses-grid" aria-live="polite">
         @for (card of cards(); track card.course.id) {
@@ -164,7 +260,7 @@ import {
     .toolbar {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-end;
       justify-content: space-between;
       gap: 0.75rem;
       padding: 0.75rem 1rem;
@@ -178,7 +274,7 @@ import {
       display: flex;
       flex: 1 1 auto;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-end;
       gap: 0.75rem;
       min-width: 0;
     }
@@ -186,6 +282,10 @@ import {
     .toolbar-search {
       flex: 1 1 15rem;
       max-width: 20rem;
+    }
+
+    .toolbar-sort {
+      flex: 0 1 14rem;
     }
 
     /* Kit grid for course cards; every row is as tall as its tallest card, so all match. */
@@ -207,6 +307,150 @@ import {
       min-width: 0;
       overflow-wrap: anywhere;
     }
+
+    .courses-rows {
+      display: grid;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .student-course-row {
+      box-sizing: border-box;
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      padding: 1rem 1.25rem;
+      border-radius: var(--radius-card);
+      background-color: color-mix(in srgb, var(--accent-primary-fill) 16%, var(--bg-surface));
+      border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 35%, var(--border-subtle));
+      box-shadow: var(--shadow-card);
+      font-family: var(--font-ui);
+      transition: box-shadow var(--duration-fast) ease;
+      cursor: pointer;
+    }
+
+    .student-course-row:hover,
+    .student-course-row:focus-within {
+      box-shadow:
+        var(--shadow-card),
+        0 0 0 3px var(--focus-glow);
+    }
+
+    .row-level {
+      flex: none;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 52px;
+      height: 52px;
+      border: 2px solid var(--accent-primary-fill);
+      border-radius: 0;
+      background: var(--bg-surface);
+      color: var(--accent-primary-fill);
+    }
+
+    :host-context([data-appearance='sober']) .row-level {
+      border-radius: var(--radius-card);
+    }
+
+    .row-level-label {
+      font-size: 8px;
+      font-weight: 500;
+      line-height: 1.2;
+      text-transform: uppercase;
+    }
+
+    .row-level-number {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.2;
+      text-align: center;
+    }
+
+    .row-main {
+      flex: 1 1 14rem;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .course-link {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .course-link:focus-visible {
+      outline: none;
+    }
+
+    .student-course-row .course-name {
+      margin: 0;
+      font-size: var(--fs-title-3);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .student-course-row .dates {
+      margin: 0;
+      font-size: var(--fs-small);
+      color: var(--text-secondary);
+    }
+
+    .row-progress {
+      flex: 1 1 12rem;
+      max-width: 16rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .row-progress .bar {
+      display: block;
+    }
+
+    .row-progress .track {
+      display: block;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--bg-surface);
+      overflow: hidden;
+    }
+
+    .row-progress .fill {
+      display: block;
+      height: 100%;
+      background: var(--accent-primary-fill);
+    }
+
+    .row-progress .caption {
+      margin: 0;
+      font-size: var(--fs-micro);
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .row-lives {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: var(--fs-small);
+      font-weight: 600;
+      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+
+    .row-lives .heart {
+      color: var(--urgent);
+    }
+
+    .row-chevron {
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -222,8 +466,9 @@ export class StudentCoursesComponent {
   readonly status = model<StudentCourseStatus>('all');
   readonly sort = model<StudentCourseSort>('recent');
   readonly search = model('');
+  readonly view = model<ViewMode>('cards');
 
-  readonly sortOptions = computed<GenericSegmentedOption[]>(() => {
+  readonly sortOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
       { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },
@@ -312,6 +557,12 @@ export class StudentCoursesComponent {
       event.shiftKey ||
       event.altKey
     );
+  }
+
+  protected onRowEnter(event: Event, courseId: string): void {
+    if (event.target === event.currentTarget) {
+      this.opened.emit(courseId);
+    }
   }
 
   onTabChange(value: string): void {

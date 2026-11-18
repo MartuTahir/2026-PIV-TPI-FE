@@ -145,10 +145,17 @@ describe('StudentCoursesComponent', () => {
     expect(fixture.componentInstance.search()).toBe('program');
   });
 
-  it('always shows the courses as cards, with no layout picker', () => {
+  it('toggles between cards and list view', () => {
     expect(element().querySelector('.courses-grid')).not.toBeNull();
-    // The only segmented control left in the toolbar is the sort.
-    expect(element().querySelectorAll('.toolbar generic-segmented')).toHaveLength(2);
+    expect(element().querySelector('.toolbar generic-view-toggle')).not.toBeNull();
+    expect(element().querySelector('.toolbar generic-select')).not.toBeNull();
+
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+
+    expect(element().querySelector('.courses-grid')).toBeNull();
+    expect(element().querySelector('.courses-rows')).not.toBeNull();
+    expect(element().querySelectorAll('.student-course-row')).toHaveLength(2);
   });
 
   afterEach(() => {

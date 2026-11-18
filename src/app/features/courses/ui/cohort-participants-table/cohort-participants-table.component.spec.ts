@@ -388,13 +388,10 @@ describe('CohortParticipantsTableComponent', () => {
     let emittedPageSize = -1;
     component.pageSizeChange.subscribe(s => (emittedPageSize = s));
 
-    const selectEl = element.querySelector<HTMLSelectElement>('.tpi-pager-size');
-    expect(selectEl).not.toBeNull();
-    if (selectEl) {
-      selectEl.value = '20';
-      selectEl.dispatchEvent(new Event('change'));
-      expect(emittedPageSize).toBe(20);
-    }
+    const tableCmp = fixture.debugElement.query(By.directive(GenericTable))
+      .componentInstance as GenericTable;
+    tableCmp.pageSize.set(20);
+    expect(emittedPageSize).toBe(20);
   });
 
   it('offers "Dar de baja" in the row menu and emits deactivate output', () => {

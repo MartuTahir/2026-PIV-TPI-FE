@@ -21851,7 +21851,7 @@
       "visibilityStudents": "Students",
       "tags": "Tags (comma separated, optional)",
       "tagsPlaceholder": "E.g. night-shift, react, utn",
-      "staffLabel": "Assigned Teaching Staff",
+      "staffLabel": "Assigned Professors",
       "addSelf": "+ Add me as professor",
       "assignedAria": "Assigned professors",
       "autoAssignHint": "Automatically assigned to the logged-in professor (or pick professors above).",
@@ -23505,7 +23505,7 @@
         "GESTOR_DESC": "Runs the course and its team, including assigning and removing other managers."
       },
       "candidateRoles": {
-        "teacher": "Teacher",
+        "teacher": "Professor",
         "manager": "Manager",
         "student": "Student"
       },

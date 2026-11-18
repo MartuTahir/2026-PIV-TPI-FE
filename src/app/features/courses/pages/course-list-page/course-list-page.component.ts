@@ -23,8 +23,8 @@ import {
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
-  GenericSegmented,
-  GenericSegmentedOption,
+  GenericSelect,
+  type GenericSelectOption,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
@@ -140,7 +140,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
-    GenericSegmented,
+    GenericSelect,
     GenericSpinner,
     GenericTabs,
     GenericViewToggle,
@@ -199,6 +199,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
             (tabChange)="onStudentTabChange($event)"
             [(search)]="search"
             [(sort)]="sort"
+            [(view)]="view"
             (opened)="openStudentCourse($event)"
           />
           @if (totalElements() > pageSizeOptions[0]) {
@@ -282,13 +283,14 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
               [clearLabel]="'courses.list.searchClear' | t"
               [(value)]="search"
             />
-            <generic-segmented
-              size="sm"
-              [label]="'courses.list.sortAria' | t"
-              [options]="sortOptions()"
-              [value]="sort()"
-              (valueChange)="onSortChange($event)"
-            />
+            <div class="toolbar-sort">
+              <generic-select
+                [label]="'courses.list.sortAria' | t"
+                [options]="sortOptions()"
+                [value]="sort()"
+                (valueChange)="onSortChange($event)"
+              />
+            </div>
           </div>
           <generic-view-toggle
             [groupLabel]="'courses.list.view.group' | t"
@@ -531,7 +533,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     .toolbar {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-end;
       justify-content: space-between;
       gap: 0.75rem;
       padding: 0.75rem 1rem;
@@ -545,7 +547,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       display: flex;
       flex: 1 1 auto;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-end;
       gap: 0.75rem;
       min-width: 0;
     }
@@ -553,6 +555,10 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     .toolbar-search {
       flex: 1 1 15rem;
       max-width: 20rem;
+    }
+
+    .toolbar-sort {
+      flex: 0 1 14rem;
     }
 
     .cohorts-rows {
@@ -700,12 +706,16 @@ export class CourseListPageComponent implements LeaveConfirmable {
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
 
-  /** Cohorts shown on the student cards: active and archived ones. */
+  /** Cohorts shown on the student cards: active and archived ones visible to students. */
   private readonly studentCohorts = computed(() =>
     this.isStudentView()
       ? this.facade
           .cohorts()
-          .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
+          .filter(
+            cohort =>
+              (cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED') &&
+              cohort.settings?.['visibility'] !== 'PRIVATE',
+          )
       : [],
   );
 
@@ -898,7 +908,7 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly sort = signal<'recent' | 'name'>('recent');
   readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY));
 
-  readonly sortOptions = computed<GenericSegmentedOption[]>(() => {
+  readonly sortOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
       { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },

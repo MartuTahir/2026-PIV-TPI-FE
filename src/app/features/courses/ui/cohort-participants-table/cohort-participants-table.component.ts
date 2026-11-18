@@ -4,7 +4,6 @@ import {
   computed,
   inject,
   input,
-  model,
   output,
   signal,
 } from '@angular/core';
@@ -12,17 +11,15 @@ import {
 import {
   GenericBadge,
   GenericEmptyState,
-  GenericPagination,
   GenericSelect,
   type GenericSelectOption,
   GenericTable,
   GenericTableCell,
   type GenericTableColumn,
+  type GenericTablePaginationLabels,
   type GenericTableRow,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
-
-import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
@@ -55,10 +52,8 @@ import { ParticipantRowActionsComponent } from '../participant-row-actions/parti
   selector: 'app-cohort-participants-table',
   standalone: true,
   imports: [
-    AnnouncePaginationDirective,
     GenericBadge,
     GenericEmptyState,
-    GenericPagination,
     GenericSelect,
     GenericTable,
     GenericTableCell,
@@ -103,18 +98,36 @@ export class CohortParticipantsTableComponent {
   readonly page = input<number>(0);
 
   /** Items per page. */
-  readonly pageSize = model<number>(PAGE_SIZE.dense);
+  readonly pageSize = input<number>(PAGE_SIZE.dense);
 
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
-
-  /** Available page size options for the pager. */
-  readonly pageSizeOptions = input<number[]>([10, 20, 50]);
 
   /** Total pages available. */
   readonly totalPages = input<number>(1);
 
   /** Total count of items matching the query. */
   readonly total = input<number>(0);
+
+  /** Emitted when page navigation occurs. */
+  readonly pageChange = output<number>();
+
+  /** Emitted when page size is changed. */
+  readonly pageSizeChange = output<number>();
+
+  /** The paginator texts in the current language for GenericTable's built-in pagination. */
+  readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    return {
+      noun: this.i18n.t('courses.participantsTable.paginationNoun'),
+      showingLabel: this.i18n.t('common.pagination.showing'),
+      ofLabel: this.i18n.t('common.pagination.of'),
+      pageSizeLabel: this.i18n.t('common.pagination.pageSize'),
+      navLabel: this.i18n.t('common.pagination.nav'),
+      previousLabel: this.i18n.t('common.pagination.previous'),
+      nextLabel: this.i18n.t('common.pagination.next'),
+      pageLabel: this.i18n.t('common.pagination.page'),
+    };
+  });
 
   /** i18n key of the empty state title when no participants match. */
   readonly emptyTitle = input<string>('courses.participants.emptyTitle');
@@ -146,12 +159,6 @@ export class CohortParticipantsTableComponent {
 
   /** Emitted when the user requests reactivating a participant (volver a activar). */
   readonly reactivate = output<CohortParticipant>();
-
-  /** Emitted when page navigation occurs. */
-  readonly pageChange = output<number>();
-
-  /** Emitted when page size is changed. */
-  readonly pageSizeChange = output<number>();
 
   /** ID of the participant whose row is currently in edit mode. */
   readonly activeEditId = signal<string | null>(null);
@@ -234,13 +241,6 @@ export class CohortParticipantsTableComponent {
   readonly rows = computed<GenericTableRow[]>(() =>
     this.participants().map(participant => ({ id: participant.id })),
   );
-
-  /**
-   * The page size handed to the table: the length of the page it gets, so its own pager never
-   * shows. The page paginates the whole roster with `GenericPagination`; the table must never get
-   * more rows than one page.
-   */
-  readonly tablePageSize = computed<number>(() => Math.max(1, this.participants().length));
 
   /** Participant of a table row. */
   participantOf(row: GenericTableRow): CohortParticipant | undefined {
@@ -381,15 +381,5 @@ export class CohortParticipantsTableComponent {
       return;
     }
     this.changeRole.emit({ participant, newRole: newRole as CohortParticipantRole });
-  }
-
-  /** A new page size always goes back to the first page. */
-  onPageSizeChange(size: number): void {
-    this.pageSize.set(size);
-    this.pageChange.emit(0);
-  }
-
-  onPageChange(nextPage: number): void {
-    this.pageChange.emit(nextPage);
   }
 }

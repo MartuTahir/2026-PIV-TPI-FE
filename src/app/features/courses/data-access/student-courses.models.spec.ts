@@ -92,6 +92,7 @@ describe('toStudentCourse', () => {
       stats: undefined,
       professors: undefined,
       sections: undefined,
+      visibility: undefined,
     });
   });
 
@@ -184,6 +185,28 @@ describe('toStudentCourse', () => {
 
     expect(mapped.period).toBe('sin fecha – 30/06/2026');
   });
+
+  it('maps visibility from cohort settings', () => {
+    const publicCohort = toStudentCourse({
+      id: 'c-pub',
+      courseBaseName: 'Matemática',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-06-30',
+      settings: { visibility: 'PUBLIC' },
+    });
+    expect(publicCohort.visibility).toBe('PUBLIC');
+
+    const privateCohort = toStudentCourse({
+      id: 'c-priv',
+      courseBaseName: 'Física',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-06-30',
+      settings: { visibility: 'PRIVATE' },
+    });
+    expect(privateCohort.visibility).toBe('PRIVATE');
+  });
 });
 
 describe('filterStudentCourses', () => {
@@ -212,6 +235,14 @@ describe('filterStudentCourses', () => {
       'nube',
       'oso',
     ]);
+  });
+
+  it('excludes private courses from student view', () => {
+    const mixed = [
+      course({ id: 'c-pub', visibility: 'PUBLIC' }),
+      course({ id: 'c-priv', visibility: 'PRIVATE' }),
+    ];
+    expect(ids(filterStudentCourses(mixed, 'all', 'recent'))).toEqual(['c-pub']);
   });
 
   it('keeps active courses on the En curso tab', () => {

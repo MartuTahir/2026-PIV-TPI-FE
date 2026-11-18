@@ -309,15 +309,15 @@ describe('CourseCohortFormModalComponent', () => {
   });
 
   it('adds a professor found by email from the staff picker and leaves it empty for the next one', () => {
-    typeIn(picker('Cuerpo Docente Asignado'), 'mgonzalez');
+    typeIn(picker('Profesores asignados'), 'mgonzalez');
 
     expect(optionTexts()).toEqual(['Prof. Martín González mgonzalez@utn.edu.ar']);
 
     pickOption('Prof. Martín González');
 
     expect(component.assignedProfessors().map(p => p.id)).toEqual(['prof-2']);
-    expect(picker('Cuerpo Docente Asignado')?.value).toBe('');
-    typeIn(picker('Cuerpo Docente Asignado'), 'prof');
+    expect(picker('Profesores asignados')?.value).toBe('');
+    typeIn(picker('Profesores asignados'), 'prof');
     expect(optionTexts()).toEqual(['Prof. Casamayor casamayor@utn.edu.ar']);
   });
 

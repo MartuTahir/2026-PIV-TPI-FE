@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
+import { GenericPagination } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -97,13 +99,10 @@ describe('CohortGroupMembersManagerComponent', () => {
       const picked: number[] = [];
       component.pageSizeChange.subscribe(size => picked.push(size));
 
-      const selectEl = compiled().querySelector<HTMLSelectElement>('.tpi-pager-size');
-      expect(selectEl).not.toBeNull();
-      if (selectEl) {
-        selectEl.value = '20';
-        selectEl.dispatchEvent(new Event('change'));
-        expect(picked).toEqual([20]);
-      }
+      const pagination = fixture.debugElement.query(By.directive(GenericPagination));
+      expect(pagination).not.toBeNull();
+      pagination.triggerEventHandler('pageSizeChange', 20);
+      expect(picked).toEqual([20]);
     });
 
     it('disables the pager while a membership change is in flight', () => {

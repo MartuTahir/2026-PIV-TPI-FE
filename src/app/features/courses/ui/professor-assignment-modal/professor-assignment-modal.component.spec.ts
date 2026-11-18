@@ -41,7 +41,7 @@ describe('ProfessorAssignmentModalComponent', () => {
       {
         id: 'prof-001',
         nombre: 'María González',
-        rol: 'Docente',
+        rol: 'Profesor',
         estado: 'Disponible',
       },
       {
@@ -76,7 +76,7 @@ describe('ProfessorAssignmentModalComponent', () => {
   it('filters the candidates by role from chips over the table, not from a column filter', () => {
     expect(component.candidateColumns().some(column => column.filterable)).toBe(false);
     expect(component.candidateRoleOptions()).toEqual([
-      { value: 'teacher', label: 'Docente' },
+      { value: 'teacher', label: 'Profesor' },
       { value: 'student', label: 'Estudiante' },
     ]);
 
