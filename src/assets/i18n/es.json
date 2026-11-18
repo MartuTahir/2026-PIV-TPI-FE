@@ -43478,6 +43478,10 @@
       "effectsRequired": "Elegí al menos un ítem, o desactivá el uso de ítems."
     },
     "content": {
+      "missing": {
+        "questions": "Falta agregar al menos una pregunta.",
+        "points": "Revisá los puntajes."
+      },
       "practicalHint": "Elegí la modalidad y las tecnologías. Al tocar «Siguiente» generás el desafío en su editor.",
       "publishRequiredTitle": "Contenido obligatorio",
       "publishRequiredBody": "El desafío se publica al agregarlo, así que necesitás el quiz configurado (o el práctico generado).",

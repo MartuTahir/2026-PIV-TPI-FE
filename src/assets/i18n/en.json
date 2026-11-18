@@ -43478,6 +43478,10 @@
       "effectsRequired": "Choose at least one item, or turn item use off."
     },
     "content": {
+      "missing": {
+        "questions": "Add at least one question.",
+        "points": "Check the points."
+      },
       "practicalHint": "Choose the modality and the technologies. Tapping «Next» generates the challenge in its editor.",
       "publishRequiredTitle": "Content required",
       "publishRequiredBody": "The challenge is published when you add it, so you need the quiz configured (or the practical challenge generated).",

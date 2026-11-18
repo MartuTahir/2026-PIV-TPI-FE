@@ -2034,6 +2034,20 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (this.recoveryIsGuided() && this.step() === 'content') return 'recovery.actions.review';
     return 'common.actions.next';
   });
+  /**
+   * What to fix on the wizard's theoretical «Contenido», beside «Siguiente», once the teacher tried
+   * (Figma 2.8d and 2.8f). Same rule as before: an empty quiz only stops a challenge to publish.
+   */
+  readonly quizMissingHint = computed(() => {
+    this.i18n.lang();
+    if (this.step() !== 'content' || this.triedStep() !== 'content') return '';
+    if (!this.rulesInWizard() || !this.composesQuiz() || this.contentStepValid()) return '';
+    return this.i18n.t(
+      this.contentState() === 'empty'
+        ? 'challengeNodeCreate.content.missing.questions'
+        : 'challengeNodeCreate.content.missing.points',
+    );
+  });
   /** Why «Contenido» cannot go on yet, once the teacher tried: a practical challenge still to generate or save. */
   readonly contentError = computed(() => {
     this.i18n.lang();
@@ -4400,7 +4414,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * of a fixed warning. A practical challenge already says it beside its own fields (contentError).
    */
   private warnContentMissing(): void {
-    if (!this.composesQuiz()) return;
+    // The wizard says it beside «Siguiente» and on the quiz itself (quizMissingHint).
+    if (!this.composesQuiz() || this.rulesInWizard()) return;
     const problem = this.composer()?.contentProblem();
     if (problem && this.contentState() === 'invalid') {
       this.toast.warning(problem.text);

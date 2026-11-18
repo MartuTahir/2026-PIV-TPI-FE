@@ -4311,7 +4311,7 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
       .forEach(request => request.flush({}));
   });
 
-  it('says in a passing notice, not a fixed one, that a challenge to publish needs its quiz', () => {
+  it('says beside «Siguiente» and on the empty quiz that a challenge to publish needs a question (Figma 2.8d)', () => {
     page.setPublishVisible(true);
     reachQuizContent();
 
@@ -4319,14 +4319,23 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     fixture.detectChanges();
 
     expect(page.step()).toBe('content');
-    expect(host().querySelector('generic-callout[tone="warning"]')).toBeNull();
-    expect(warning).toHaveBeenCalledWith(
-      'Contenido obligatorio',
-      expect.stringContaining('quiz configurado'),
-    );
+    expect(warning).not.toHaveBeenCalled();
+    const hint = host().querySelector('[data-testid="quiz-missing-hint"]');
+    expect(hint?.getAttribute('role')).toBe('status');
+    expect(hint?.textContent?.trim()).toBe('Falta agregar al menos una pregunta.');
   });
 
-  it('says in a passing notice why a quiz that does not add up cannot go on', () => {
+  it('lets an empty quiz that stays a draft go on, as before', () => {
+    page.publishVisible.set(false);
+    reachQuizContent();
+
+    page.next();
+
+    expect(page.step()).toBe('review');
+    expect(page.quizMissingHint()).toBe('');
+  });
+
+  it('says beside «Siguiente» that a quiz that does not add up has to be checked (Figma 2.8f)', () => {
     page.publishVisible.set(false);
     reachQuizContent();
     Object.defineProperty(page, 'composer', {
@@ -4341,7 +4350,8 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     page.next();
 
     expect(page.step()).toBe('content');
-    expect(warning).toHaveBeenCalledWith('Faltan 20 puntos');
+    expect(warning).not.toHaveBeenCalled();
+    expect(page.quizMissingHint()).toBe('Revisá los puntajes.');
   });
 
   it('places the steps below the header and Cancel first in the footer', () => {

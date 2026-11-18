@@ -1601,6 +1601,8 @@
             <div class="cn-quiz" [class.is-hidden]="step() !== 'content'">
               <app-compose-quiz-page
                 [embedded]="true"
+                [wizard]="rulesInWizard()"
+                [contentMissing]="!!quizMissingHint() && quizQuestionCount() === 0"
                 [challengeId]="nodeId() ? existingId() : (recoveryProposalId() ?? undefined)"
                 [edit]="nodeId() || recoveryProposalId() ? '1' : undefined"
                 [hostCourseCohortId]="cohortId()"
@@ -1637,6 +1639,14 @@
               class="cn-next-hint cn-next-hint-danger"
               role="status"
               data-testid="step1-missing-hint"
+            >
+              {{ missing }}
+            </p>
+          } @else if (quizMissingHint(); as missing) {
+            <p
+              class="cn-next-hint cn-next-hint-danger"
+              role="status"
+              data-testid="quiz-missing-hint"
             >
               {{ missing }}
             </p>
