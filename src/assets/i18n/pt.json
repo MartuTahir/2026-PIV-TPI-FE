@@ -19183,12 +19183,11 @@
       "options": "Opções da prévia",
       "visibility": "O que os alunos veem",
       "fieldsTitle": "Dados dos colegas",
-      "fieldsDescription": "Escolha quais informações aparecem nas linhas dos outros alunos. Cada vista tem suas opções, e a prévia mostra o resultado.",
+      "fieldsDescription": "Escolha quais informações aparecem nas linhas dos outros alunos. O nome e o avatar dos colegas nunca são exibidos: cada aluno só se identifica a si mesmo. Cada vista tem suas opções, e a prévia mostra o resultado.",
       "fieldVisible": "Visível",
       "fieldHidden": "Desfocado",
       "ownDataVisible": "Cada aluno sempre vê seus próprios dados.",
       "field": {
-        "name": "Nome e avatar",
         "level": "Nível",
         "xp": "Pontuação (XP ou nota)",
         "badges": "Insígnias",
