@@ -16193,7 +16193,12 @@
           "subtitle": "Quick access to indicator and reporting dashboards",
           "all": "View all",
           "view": "View dashboard",
-          "previewUnavailable": "Preview data is not available."
+          "previewUnavailable": "Preview data is not available.",
+          "economy": {
+            "coinsEarned": "Issued",
+            "coinsSpent": "Consumed",
+            "coinsReserved": "Reserved"
+          }
         },
         "updatedAt": "Updated {{ time }}"
       },

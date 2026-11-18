@@ -16193,7 +16193,12 @@
           "subtitle": "Acceso directo a dashboards de indicadores y reportes",
           "all": "Ver todos",
           "view": "Ver dashboard",
-          "previewUnavailable": "No hay datos de vista previa disponibles."
+          "previewUnavailable": "No hay datos de vista previa disponibles.",
+          "economy": {
+            "coinsEarned": "Emitidas",
+            "coinsSpent": "Consumidas",
+            "coinsReserved": "Reservadas"
+          }
         },
         "updatedAt": "Actualizado {{ time }}"
       },
