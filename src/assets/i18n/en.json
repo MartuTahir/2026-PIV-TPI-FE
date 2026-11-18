@@ -12753,6 +12753,15 @@
       "STACK_WITHOUT_DATABASE": "The chosen stack has no database. Pick a stack that includes one, or drop the database from the project."
     }
   },
+  "webStackChips": {
+    "fullName": "{{ framework }} · {{ persistence }}",
+    "withDescription": "{{ name }}: {{ description }}",
+    "default": "Default",
+    "badge": {
+      "jpaH2": "H2",
+      "efcoreSqlite": "SQLite"
+    }
+  },
   "webStackSelector": {
     "legend": "Backend stack",
     "hint": "Choose the stack the challenge backend runs on. Greyed-out options are not available now.",
