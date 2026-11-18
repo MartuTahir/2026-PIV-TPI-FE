@@ -86,7 +86,7 @@ const BLIND_QUICK_STEP = 10;
         }
 
         <dl class="tiles">
-          <div class="tile">
+          <div class="tile" [attr.data-flash]="flash().has('leader') ? 'true' : null">
             <dt>{{ 'marketplace.studentAuctions.bidPanel.leaderBid' | t }}</dt>
             @if (view() === 'VISIBLE') {
               <dd class="tpi-num">
@@ -250,6 +250,8 @@ export class AuctionBidPanelComponent {
   readonly isExcluded = input(false);
   /** The withdrawn bid's coins are still on their way back: no new bid until they are. */
   readonly isRefundPending = input(false);
+  /** Values that just changed in a background read: `leader` tints the leading bid. */
+  readonly flash = input<ReadonlySet<string>>(new Set());
 
   readonly bid = output<number>();
   readonly withdraw = output<void>();
@@ -282,9 +284,23 @@ export class AuctionBidPanelComponent {
     return max !== null && max < this.minimum();
   });
 
-  protected readonly amount = linkedSignal(() =>
-    this.isLocked() || this.notEnough() ? '' : String(this.minimum()),
-  );
+  /**
+   * The amount in the field: the minimum by default. When the minimum moves (someone else bid, read
+   * in the background), an amount the student typed or picked stays if it still clears the new
+   * minimum; only the default, or an amount now too low, follows the minimum.
+   */
+  protected readonly amount = linkedSignal<{ blocked: boolean; minimum: number }, string>({
+    source: () => ({ blocked: this.isLocked() || this.notEnough(), minimum: this.minimum() }),
+    computation: (source, previous) => {
+      if (source.blocked) return '';
+      const fallback = String(source.minimum);
+      if (!previous || previous.source.blocked) return fallback;
+      const typed = previous.value.trim();
+      const value = Number(typed);
+      const chosen = typed !== '' && typed !== String(previous.source.minimum);
+      return chosen && Number.isInteger(value) && value >= source.minimum ? typed : fallback;
+    },
+  });
   protected readonly amountValue = computed(() => {
     const raw = this.amount().trim();
     return raw === '' ? NaN : Number(raw);

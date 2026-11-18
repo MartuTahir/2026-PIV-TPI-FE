@@ -36,7 +36,6 @@ import type {
 } from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
 import { ITEMS_PATH } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
 import type {
-  BackendAvailabilityRequest,
   BackendNodeResponse,
   BackendRoadmapResponse,
   BackendSyncJobResponse,
@@ -305,36 +304,24 @@ export class CourseImportStepsClient {
   }
 
   /**
-   * Step `publish:{ref}`: publishes the challenge in the Motor and then enables its roadmap node, the
-   * same two things the manual editor does. Every call is repeatable: the status change of a
-   * practical freezes its publication first (see `ChallengesService.updateChallengeStatus`); when it
-   * is refused but the challenge is already PUBLISHED (an earlier attempt got that far) the step goes
-   * on to the node; and enabling an enabled node changes nothing.
+   * Step `publish:{ref}`: publishes the challenge in the Motor. The roadmap node is created on and
+   * opens by itself once the challenge is published, so nothing touches the node here. Every call is
+   * repeatable: the status change of a practical freezes its publication first (see
+   * `ChallengesService.updateChallengeStatus`); when it is refused but the challenge is already
+   * PUBLISHED (an earlier attempt got that far) the step is done.
    *
    * A practical first waits for its repository (polling the provisioning status, retrying a
    * retryable failure once) and keeps asking the Motor while it does not yet confirm the content,
    * all under one deadline (`COURSE_IMPORT_PRACTICAL_PUBLISH_TIMEOUT_MS`).
    * @param challengeId the Motor challenge
    * @param type its type, which decides whether a publication freeze is asked and whether to wait
-   * @param nodeId the roadmap node of the challenge
    * @throws CoursePublishNotReadyError when a practical cannot be published before the deadline
    * @throws CoursePracticalProvisioningFailedError when its repository cannot be provisioned
    */
-  publishChallenge(challengeId: string, type: ChallengeType, nodeId: string): Observable<void> {
-    const published =
-      type === 'PRACTICAL'
-        ? this.publishPractical(challengeId, type)
-        : this.publishOnce(challengeId, type);
-    return published.pipe(
-      switchMap(() =>
-        this.httpService.patch<CourseImportNodeEnvelope, BackendAvailabilityRequest>(
-          `${ROADMAP_PATH}/nodes/${encodeURIComponent(nodeId)}/availability`,
-          { available: true },
-          { context: skipErrorToast() },
-        ),
-      ),
-      map((): void => undefined),
-    );
+  publishChallenge(challengeId: string, type: ChallengeType): Observable<void> {
+    return type === 'PRACTICAL'
+      ? this.publishPractical(challengeId, type)
+      : this.publishOnce(challengeId, type);
   }
 
   private publishOnce(challengeId: string, type: ChallengeType): Observable<void> {

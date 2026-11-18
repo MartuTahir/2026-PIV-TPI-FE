@@ -693,7 +693,8 @@ export class ResultSummaryComponent {
   readonly segments = computed<SegmentView[]>(() => {
     this.i18n.lang();
     return (this.breakdown()?.rows ?? []).flatMap((row, index): SegmentView[] => {
-      const pending = row.state === 'pending' || row.state === 'pendingReview';
+      const pending =
+        row.state === 'pending' || row.state === 'pendingReview' || row.state === 'aiPending';
       const width = pending ? (row.weight ?? 0) : Math.max(0, row.contribution ?? 0);
       if (width <= 0) return [];
       const amount = pending

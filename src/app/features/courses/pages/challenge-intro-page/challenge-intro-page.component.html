@@ -290,7 +290,7 @@
               <div class="actions">
                 @if (notEnabled()) {
                   <p class="notice" role="status" data-testid="not-enabled">
-                    {{ 'challengeAudience.notEnabled' | t }}
+                    {{ 'challengeAudience.restrictedLocked' | t }}
                   </p>
                 } @else if (gateRefusal(); as refusal) {
                   <!-- The Motor refuses the entry: the page says why instead of letting the

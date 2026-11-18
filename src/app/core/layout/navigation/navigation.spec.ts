@@ -42,11 +42,12 @@ describe('shell navigation', () => {
     expect(primaryRole([])).toBe('STUDENT');
   });
 
-  it('gives students the courses, the store, the wallet and the backpack, in menu order', () => {
+  it('gives students the courses, the store, the game rooms, the wallet and the backpack, in menu order', () => {
     // Mis cursos is the student's home: the courses and the summary widgets.
     expect(primaryPaths('STUDENT')).toEqual([
       '/dashboard',
       '/courses/market',
+      '/game-rooms',
       '/accounting',
       '/accounting/inventory',
     ]);
@@ -56,8 +57,8 @@ describe('shell navigation', () => {
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
-  it('gives professors the home and the courses: the rest are tabs of each course', () => {
-    expect(primaryPaths('PROFESSOR')).toEqual(['/dashboard', '/courses']);
+  it('gives professors the home, the courses and the game rooms: the rest are tabs of each course', () => {
+    expect(primaryPaths('PROFESSOR')).toEqual(['/dashboard', '/courses', '/game-rooms']);
     expect(NAVIGATION_BY_ROLE.PROFESSOR.secondary).toEqual([]);
   });
 

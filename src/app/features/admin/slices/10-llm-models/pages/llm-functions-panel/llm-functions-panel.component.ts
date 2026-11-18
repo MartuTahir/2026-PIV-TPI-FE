@@ -35,7 +35,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCard,
   GenericConfirmModal,
   GenericChatMessage,
   GenericEmptyState,
@@ -49,7 +48,7 @@ import {
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../../../core/format';
-import { errorStatus, valueOr } from '../../../../../../core/http';
+import { valueOr } from '../../../../../../core/http';
 import { errorCode } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -100,16 +99,7 @@ import {
   NoFreeEvaluatorSlotError,
   SingleAssignment,
 } from '../../data-access/function-models.models';
-import {
-  ByokGroupPatch,
-  ByokMarkField,
-  groupByokModels,
-  setByokGroupFields,
-  setByokGroupMark,
-} from '../../data-access/byok-model-groups';
-import { ByokModel, byokListOf, toByokRequest } from '../../data-access/byok-models.models';
-import { ByokModelsService } from '../../data-access/byok-models.service';
-import { ByokModelRowComponent } from '../../ui/byok-model-row/byok-model-row.component';
+import { PracticalGraderModelsSectionComponent } from '../practical-grader-models-section/practical-grader-models-section.component';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { EvaluatorSlot, evaluatorSlotsOf, placesFull } from '../../data-access/evaluator-slots';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
@@ -191,14 +181,13 @@ interface OpenFunctionChat {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericCard,
     GenericEmptyState,
     GenericSkeleton,
     GenericPopover,
     GenericStatusIcon,
     GenericTitle,
     GenericViewToggle,
-    ByokModelRowComponent,
+    PracticalGraderModelsSectionComponent,
     LlmFunctionCardComponent,
     RouterLink,
     TPipe,
@@ -214,7 +203,6 @@ export class LlmFunctionsPanelComponent {
   private readonly providers = inject(LlmProvidersService);
   private readonly discovery = inject(ProviderModelDiscoveryService);
   private readonly models = inject(FunctionModelsService);
-  private readonly byokApi = inject(ByokModelsService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly logger = inject(LoggerService);
@@ -320,6 +308,8 @@ export class LlmFunctionsPanelComponent {
     };
   /** The overview only: a function screen shows neither the chat moderator nor the override counts. */
   private readonly isOverview = (): boolean => this.isGlobal() && !this.functionFilter();
+  /** The models admitted for practical grading are chosen on the general global page only. */
+  readonly showsPracticalGraderModels = computed(() => this.isOverview());
   private readonly keys = computed<LlmScope>(() => this.scope());
   readonly cards = this.providers.cardsResource(() => this.keys());
 
@@ -392,112 +382,6 @@ export class LlmFunctionsPanelComponent {
     const error = this.codeAgent.error();
     return !!error && !isCodeAgentUnassigned(error);
   });
-
-  // Models students may use with their own key (BYOK)
-  /**
-   * Which marks the section shows: both on the overview, and on a function screen only the one of
-   * a function students bring their own key to (Tutor, Code agent). Empty hides the section, and
-   * the list is then not read at all.
-   */
-  readonly byokFields = computed<readonly ByokMarkField[]>(() => {
-    if (!this.isGlobal()) {
-      return [];
-    }
-    // Only the general Modelos LLM page lists them, until they get a screen
-    // of their own: the page of each function no longer repeats them.
-    return this.functionFilter() === null ? ['tutorEnabled', 'codeAgentEnabled'] : [];
-  });
-  readonly byokResource = this.byokApi.resource(() => this.byokFields().length > 0);
-  /** The marks as the ADMIN leaves them; reset whenever the server answer changes. */
-  readonly byokDraft = linkedSignal<readonly ByokModel[]>(() =>
-    byokListOf(this.byokResource.value()),
-  );
-  /**
-   * One row per model: llm-service lists a model once per organization key (31 rows for 9 models
-   * in production on 2026-11-16) and those rows read the same on screen.
-   */
-  readonly byokGroups = computed(() => groupByokModels(this.byokDraft()));
-  readonly byokBusy = signal(false);
-  readonly byokFailed = computed(() => this.byokFields().length > 0 && !!this.byokResource.error());
-  /** The first read is in flight: the section says so instead of looking empty. */
-  readonly byokLoading = computed(
-    () =>
-      this.byokFields().length > 0 &&
-      !this.byokResource.error() &&
-      this.byokResource.isLoading() &&
-      this.byokResource.value() === undefined,
-  );
-  /** Whether the person may change BYOK marks (`llm.catalog.write`); else they only read. */
-  readonly canWriteCatalog = computed(() => this.permissions.can('manageAiModels'));
-  readonly byokDirty = computed(() => {
-    const saved = byokListOf(this.byokResource.value());
-    return this.byokDraft().some((item, index) => {
-      const before = saved[index];
-      return (
-        before?.tutorEnabled !== item.tutorEnabled ||
-        before.codeAgentEnabled !== item.codeAgentEnabled ||
-        before.retentionClass !== item.retentionClass ||
-        before.probeMode !== item.probeMode ||
-        before.acceptedForAssistedLevels !== item.acceptedForAssistedLevels
-      );
-    });
-  });
-
-  /**
-   * Sets a mark on every deployment of a model: the save sends the full list, so each key of the
-   * group gets the value the ADMIN left on its row.
-   *
-   * @param key the model, as its group names it
-   * @param field which mark
-   * @param checked its new value
-   */
-  toggleByokGroup(key: string, field: ByokMarkField, checked: boolean): void {
-    this.byokDraft.update(list => setByokGroupMark(list, key, field, checked));
-  }
-
-  /**
-   * Changes the retention, the probe mode or the acceptance of a model on every one of its
-   * deployments, as the marks do.
-   *
-   * @param key the model, as its group names it
-   * @param patch the new values
-   */
-  updateByokGroup(key: string, patch: ByokGroupPatch): void {
-    this.byokDraft.update(list => setByokGroupFields(list, key, patch));
-  }
-
-  /** Reads the BYOK models again after the section said they failed. */
-  retryByok(): void {
-    this.byokResource.reload();
-  }
-
-  saveByok(): void {
-    if (this.byokBusy() || !this.canWriteCatalog()) {
-      return;
-    }
-    this.byokBusy.set(true);
-    this.byokApi
-      .save(toByokRequest(this.byokDraft(), byokListOf(this.byokResource.value())))
-      .subscribe({
-        next: saved => {
-          this.byokBusy.set(false);
-          this.byokDraft.set(saved);
-          this.byokResource.reload();
-          this.toast.success(this.i18n.t('admin.llm.functions.byok.saved'));
-        },
-        error: (error: unknown) => {
-          this.byokBusy.set(false);
-          const invalid = errorStatus(error) === 422;
-          this.toast.error(
-            this.i18n.t(
-              invalid
-                ? 'admin.llm.functions.byok.saveInvalid'
-                : 'admin.llm.functions.byok.saveFailed',
-            ),
-          );
-        },
-      });
-  }
 
   // Course
   readonly courseAssignments = this.models.courseAssignmentsResource(() => this.courseId());
