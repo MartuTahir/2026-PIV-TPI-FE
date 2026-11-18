@@ -1,0 +1,52 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+/* Figma 2.4a: difficulty, pass mark, rounding and items in one row; a practical adds grading. */
+.row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+}
+
+@media (width >= 48rem) {
+  .row {
+    grid-template-columns: minmax(18rem, 1.6fr) repeat(3, minmax(0, 1fr));
+  }
+
+  .row.row-practical {
+    grid-template-columns: minmax(18rem, 1.6fr) repeat(4, minmax(0, 1fr));
+  }
+
+  .row.row-attempts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.field-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.field generic-select,
+.field generic-input {
+  display: block;
+  width: 100%;
+}

@@ -43201,6 +43201,56 @@
     }
   },
   "challengeNodeCreate": {
+    "rulesStep": {
+      "title": "Regras do desafio",
+      "description": "Já vêm com valores padrão. Mude só o que precisar.",
+      "resetDefaults": "Voltar aos valores padrão",
+      "difficultyLabel": "Dificuldade",
+      "difficulty": {
+        "BASIC": "Fácil",
+        "MEDIUM": "Médio",
+        "ADVANCED": "Difícil"
+      },
+      "difficultyXp": "{{ name }} {{ xp }} XP",
+      "thresholdOver": "Aprova com mais de {{ value }} de {{ max }}.",
+      "thresholdAtLeast": "Aprova com {{ value }} ou mais de {{ max }}.",
+      "thresholdRange": "A nota vai de 0 a {{ max }}.",
+      "gradingLabel": "Como é corrigido",
+      "itemsLabel": "Itens da loja",
+      "itemsAllow": "Permitir",
+      "itemsDeny": "Não permitir",
+      "itemsTitle": "Itens permitidos",
+      "attemptsTitle": "Tentativas e tempo",
+      "livesLabel": "Vidas",
+      "lives": {
+        "NONE": "Não consome vidas",
+        "STANDARD": "Consome uma vida se reprovar",
+        "RECOVERY": "Devolve vidas em vez de gastá-las"
+      },
+      "retriesLabel": "Tentativas sem perder vida",
+      "retriesNone": "Nenhuma",
+      "time": {
+        "none": "Sem limite",
+        "minutes": "{{ minutes }} minutos",
+        "hour": "1 hora",
+        "hours": "{{ hours }} horas",
+        "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+      },
+      "timeActionHint": "Só vale se você definir um tempo.",
+      "summary": {
+        "retries": "{{ count }} tentativas sem perder vida",
+        "noRetries": "nenhuma tentativa sem perder vida",
+        "time": "{{ time }} por tentativa",
+        "noTime": "sem limite de tempo"
+      },
+      "aiTitle": "Inteligência artificial",
+      "aiSummary": "Tutor e avaliador com IA",
+      "missing": {
+        "threshold": "Revise a nota para aprovar.",
+        "items": "Escolha pelo menos um item permitido.",
+        "other": "Revise as regras."
+      }
+    },
     "title": "Novo desafio",
     "editTitle": "Editar desafio",
     "backToCourse": "Conteúdo do curso",

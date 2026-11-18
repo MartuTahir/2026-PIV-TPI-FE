@@ -43549,6 +43549,56 @@
       "metaNoXp": "{{ type }} · {{ difficulty }}",
       "empty": "Todavía no tenés desafíos para reutilizar.",
       "confirm": "Usar este desafío"
+    },
+    "rulesStep": {
+      "title": "Reglas del desafío",
+      "description": "Ya vienen con valores por defecto. Cambiá solo lo que necesites.",
+      "resetDefaults": "Volver a los valores por defecto",
+      "difficultyLabel": "Dificultad",
+      "difficulty": {
+        "BASIC": "Fácil",
+        "MEDIUM": "Medio",
+        "ADVANCED": "Difícil"
+      },
+      "difficultyXp": "{{ name }} {{ xp }} XP",
+      "thresholdOver": "Aprueba con más de {{ value }} sobre {{ max }}.",
+      "thresholdAtLeast": "Aprueba con {{ value }} o más sobre {{ max }}.",
+      "thresholdRange": "La nota va de 0 a {{ max }}.",
+      "gradingLabel": "Cómo se corrige",
+      "itemsLabel": "Ítems de la tienda",
+      "itemsAllow": "Permitir",
+      "itemsDeny": "No permitir",
+      "itemsTitle": "Ítems permitidos",
+      "attemptsTitle": "Intentos y tiempo",
+      "livesLabel": "Vidas",
+      "lives": {
+        "NONE": "No consume vidas",
+        "STANDARD": "Consume una vida si desaprueba",
+        "RECOVERY": "Recupera vidas en vez de gastarlas"
+      },
+      "retriesLabel": "Intentos sin perder vida",
+      "retriesNone": "Ninguno",
+      "time": {
+        "none": "Sin límite",
+        "minutes": "{{ minutes }} minutos",
+        "hour": "1 hora",
+        "hours": "{{ hours }} horas",
+        "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+      },
+      "timeActionHint": "Solo cuenta si ponés un tiempo.",
+      "summary": {
+        "retries": "{{ count }} intentos sin perder vida",
+        "noRetries": "ningún intento sin perder vida",
+        "time": "{{ time }} por intento",
+        "noTime": "sin límite de tiempo"
+      },
+      "aiTitle": "Inteligencia artificial",
+      "aiSummary": "Tutor y evaluador con IA",
+      "missing": {
+        "threshold": "Revisá la nota para aprobar.",
+        "items": "Elegí al menos un ítem permitido.",
+        "other": "Revisá las reglas."
+      }
     }
   },
   "gitLocalClone": {

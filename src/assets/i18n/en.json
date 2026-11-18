@@ -43549,6 +43549,56 @@
       "metaNoXp": "{{ type }} · {{ difficulty }}",
       "empty": "You have no challenges to reuse yet.",
       "confirm": "Use this challenge"
+    },
+    "rulesStep": {
+      "title": "Challenge rules",
+      "description": "They come with default values. Change only what you need.",
+      "resetDefaults": "Reset to default values",
+      "difficultyLabel": "Difficulty",
+      "difficulty": {
+        "BASIC": "Easy",
+        "MEDIUM": "Medium",
+        "ADVANCED": "Hard"
+      },
+      "difficultyXp": "{{ name }} {{ xp }} XP",
+      "thresholdOver": "Passes with more than {{ value }} out of {{ max }}.",
+      "thresholdAtLeast": "Passes with {{ value }} or more out of {{ max }}.",
+      "thresholdRange": "The mark goes from 0 to {{ max }}.",
+      "gradingLabel": "How it is graded",
+      "itemsLabel": "Store items",
+      "itemsAllow": "Allow",
+      "itemsDeny": "Do not allow",
+      "itemsTitle": "Allowed items",
+      "attemptsTitle": "Attempts and time",
+      "livesLabel": "Lives",
+      "lives": {
+        "NONE": "Takes no lives",
+        "STANDARD": "Takes a life on a fail",
+        "RECOVERY": "Gives lives back instead of taking them"
+      },
+      "retriesLabel": "Attempts without losing a life",
+      "retriesNone": "None",
+      "time": {
+        "none": "No limit",
+        "minutes": "{{ minutes }} minutes",
+        "hour": "1 hour",
+        "hours": "{{ hours }} hours",
+        "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+      },
+      "timeActionHint": "Only applies if you set a time.",
+      "summary": {
+        "retries": "{{ count }} attempts without losing a life",
+        "noRetries": "no attempt without losing a life",
+        "time": "{{ time }} per attempt",
+        "noTime": "no time limit"
+      },
+      "aiTitle": "Artificial intelligence",
+      "aiSummary": "AI tutor and evaluator",
+      "missing": {
+        "threshold": "Check the pass mark.",
+        "items": "Choose at least one allowed item.",
+        "other": "Check the rules."
+      }
     }
   },
   "gitLocalClone": {
