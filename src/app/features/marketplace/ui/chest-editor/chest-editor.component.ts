@@ -39,6 +39,7 @@ import {
   emptyChestEditorForm,
   isChestDataStepValid,
   isChestEditorDirty,
+  isChestEditorItemPrize,
   removeChestEditorOffer,
   removeChestEditorPrize,
   resuggestChestRarities,
@@ -394,7 +395,7 @@ export class ChestEditorComponent {
     const prizeNames = this.prizeItems()
       .filter((_, index) => {
         const prize = form.prizes[index];
-        return prize.kind === 'COINS' || prize.sourceOfferId != null;
+        return !isChestEditorItemPrize(prize) || prize.sourceOfferId != null;
       })
       .map(item => item.name);
     this.submitted.emit({

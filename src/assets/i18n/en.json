@@ -10326,6 +10326,10 @@
         "nameMany": "{{ amount }} coins",
         "type": "Coins"
       },
+      "xpPrize": {
+        "name": "{{ amount }} XP",
+        "type": "XP"
+      },
       "manage": {
         "title": "Chests",
         "create": "New chest",
@@ -10517,7 +10521,8 @@
           "EMPTY_RARITY_WITH_WEIGHT": "Rarity {{ rarity }} has weight but no prizes: it will not participate in the draw.",
           "PRIZE_CANNOT_BE_DRAWN": "This prize is in rarity {{ rarity }}, which has weight 0: it will never be drawn.",
           "OFFER_SOLD_OUT": "The offer is sold out: the chest will still deliver it without deducting stock."
-        }
+        },
+        "noCoinValue": "No coin value"
       },
       "student": {
         "title": "Reward chests",

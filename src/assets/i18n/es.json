@@ -10326,6 +10326,10 @@
         "nameMany": "{{ amount }} monedas",
         "type": "Monedas"
       },
+      "xpPrize": {
+        "name": "{{ amount }} XP",
+        "type": "XP"
+      },
       "manage": {
         "title": "Cofres",
         "create": "Nuevo cofre",
@@ -10517,7 +10521,8 @@
           "EMPTY_RARITY_WITH_WEIGHT": "La rareza {{ rarity }} tiene peso pero no tiene premios: no participa del sorteo.",
           "PRIZE_CANNOT_BE_DRAWN": "Este premio está en la rareza {{ rarity }}, que tiene peso 0: nunca sale en el sorteo.",
           "OFFER_SOLD_OUT": "La oferta está agotada: el cofre la sigue entregando sin descontar stock."
-        }
+        },
+        "noCoinValue": "Sin valor en monedas"
       },
       "student": {
         "title": "Cofres de recompensa",

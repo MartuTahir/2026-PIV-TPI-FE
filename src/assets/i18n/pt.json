@@ -10326,6 +10326,10 @@
         "nameMany": "{{ amount }} moedas",
         "type": "Moedas"
       },
+      "xpPrize": {
+        "name": "{{ amount }} XP",
+        "type": "XP"
+      },
       "manage": {
         "title": "Baús",
         "create": "Novo baú",
@@ -10517,7 +10521,8 @@
           "EMPTY_RARITY_WITH_WEIGHT": "A raridade {{ rarity }} tem peso mas não tem prêmios: não participa do sorteio.",
           "PRIZE_CANNOT_BE_DRAWN": "Este prêmio está na raridade {{ rarity }}, que tem peso 0: nunca será sorteado.",
           "OFFER_SOLD_OUT": "A oferta está esgotada: o baú continuará entregando-a sem descontar estoque."
-        }
+        },
+        "noCoinValue": "Sem valor em moedas"
       },
       "student": {
         "title": "Baús de recompensa",

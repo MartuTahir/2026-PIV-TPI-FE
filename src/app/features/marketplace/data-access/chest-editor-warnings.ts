@@ -2,7 +2,7 @@ import {
   CHEST_WEIGHT_KEYS,
   ChestEditorFormValue,
   chestEditorWeights,
-  isChestEditorCoinsPrize,
+  isChestEditorItemPrize,
 } from './chest-editor-form';
 import { ChestEditorPrizeItem } from './chest-editor-prizes';
 import { ChestRaritySummaryPrize } from './chest-editor-rarities';
@@ -82,7 +82,7 @@ export function chestEditorWarnings(
   form.prizes.forEach((prize, position) => {
     const offerId = prize.sourceOfferId;
     if (
-      !isChestEditorCoinsPrize(prize) &&
+      isChestEditorItemPrize(prize) &&
       offerId != null &&
       context.soldOutOfferIds.has(offerId) &&
       !context.keptOfferIds.has(offerId)
