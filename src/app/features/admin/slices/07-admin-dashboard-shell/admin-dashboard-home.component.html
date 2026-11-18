@@ -126,20 +126,22 @@
                         {{ pendingRequestsMeta() }}
                       </span>
                     </div>
-                    <button
+                    <a
                       genericButton
-                      type="button"
                       class="attention-btn"
                       variant="secondary"
                       size="sm"
                       [routerLink]="scopePath('/admin/whitelist')"
                     >
                       {{ 'admin.backoffice.home.attention.actions.requests' | t }}
-                    </button>
+                    </a>
                   </li>
                   <li class="attention-row">
                     <div class="attention-copy">
                       <span class="attention-title">
+                        @if (activeAlertCount() === 0) {
+                          <generic-icon name="check" [size]="16" aria-hidden="true" />
+                        }
                         {{ activeAlertCount() }}
                         {{ 'admin.backoffice.home.attention.rows.alerts' | t }}
                       </span>
@@ -147,20 +149,22 @@
                         {{ alertsSummaryMeta() }}
                       </span>
                     </div>
-                    <button
+                    <a
                       genericButton
-                      type="button"
                       class="attention-btn"
                       variant="secondary"
                       size="sm"
                       [routerLink]="scopePath('/admin/alerts')"
                     >
                       {{ 'admin.backoffice.home.attention.actions.alerts' | t }}
-                    </button>
+                    </a>
                   </li>
                   <li class="attention-row">
                     <div class="attention-copy">
                       <span class="attention-title">
+                        @if (sourcesNeedingAttention() === 0) {
+                          <generic-icon name="check" [size]="16" aria-hidden="true" />
+                        }
                         {{ sourcesNeedingAttention() }}
                         {{ 'admin.backoffice.home.attention.rows.ingestion' | t }}
                       </span>
@@ -168,36 +172,37 @@
                         {{ 'admin.backoffice.home.attention.subtitles.ingestion' | t }}
                       </span>
                     </div>
-                    <button
+                    <a
                       genericButton
-                      type="button"
                       class="attention-btn"
                       variant="secondary"
                       size="sm"
                       [routerLink]="scopePath('/admin/ingestion')"
                     >
                       {{ 'admin.backoffice.home.attention.actions.ingestion' | t }}
-                    </button>
+                    </a>
                   </li>
                   <li class="attention-row">
                     <div class="attention-copy">
                       <span class="attention-title">
+                        @if (!aiCreditsMissing()) {
+                          <generic-icon name="check" [size]="16" aria-hidden="true" />
+                        }
                         {{ aiCreditsTitle() }}
                       </span>
                       <span class="attention-meta">
                         {{ 'admin.backoffice.home.attention.subtitles.aiCredits' | t }}
                       </span>
                     </div>
-                    <button
+                    <a
                       genericButton
-                      type="button"
                       class="attention-btn"
                       variant="secondary"
                       size="sm"
                       [routerLink]="scopePath('/admin/ai-consumption/credits')"
                     >
                       {{ 'admin.backoffice.home.attention.actions.aiCredits' | t }}
-                    </button>
+                    </a>
                   </li>
                 </ul>
               }
@@ -449,15 +454,14 @@
                   <h3 id="changes-title">{{ 'admin.backoffice.home.changes.title' | t }}</h3>
                   <app-help-hint [topic]="help.recentChanges" />
                 </div>
-                <button
+                <a
                   genericButton
-                  type="button"
                   variant="secondary"
                   size="sm"
                   [routerLink]="scopePath('/admin/audit')"
                 >
                   {{ 'admin.backoffice.home.changes.link' | t }}
-                </button>
+                </a>
               </div>
               @switch (changesState()) {
                 @case ('loading') {
