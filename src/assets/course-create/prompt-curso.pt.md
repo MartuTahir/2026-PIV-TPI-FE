@@ -60,9 +60,8 @@ Você vai criar um arquivo JSON que descreve um curso completo para a plataforma
 15. **Nomes de unidades, seções e títulos de desafios**: pelo menos 3 caracteres.
 16. **Perguntas de questionário** (`opcoes`): entre 2 e 10 opções, e ao menos uma com `"correta": true`. O mesmo vale para `MULTIPLA_ESCOLHA` dos desafios teóricos.
 17. **Quantidades máximas**: 30 unidades, 100 seções, 500 materiais, 100 desafios e 1000 perguntas no total. O arquivo não passa de 512 KB.
-18. **Recuperação de vida**: cada desafio aceita o campo opcional `politicaDasVidas`, com valores `STANDARD` (comum, consome uma vida por tentativa), `RECOVERY` (recuperação de vida) ou `LLM` (não consome vida). Gere sempre, em cada unidade que tenha desafios, pelo menos um desafio com `"politicaDasVidas": "RECOVERY"` (por exemplo, uma revisão teórica curta da unidade). Serve para que um aluno que ficou sem vidas recupere uma resolvendo-o.
-19. **Publicação**: ao importar, os desafios são publicados e ficam acessíveis aos alunos automaticamente (o docente pode desligar essa opção na tela de revisão). Um desafio prático só é publicado quando seu conteúdo está completo (modelo e testes); isso o docente completa no editor, então o desafio fica sem publicar até lá. Isso não é um erro do JSON.
-20. **Antes de responder com o JSON**, confira cada regra desta lista com o seu rascunho. Se algo não cumprir, corrija ou pergunte ao docente.
+18. **Publicação**: ao importar, os desafios são publicados e ficam acessíveis aos alunos automaticamente (o docente pode desligar essa opção na tela de revisão). Um desafio prático só é publicado quando seu conteúdo está completo (modelo e testes); isso o docente completa no editor, então o desafio fica sem publicar até lá. Isso não é um erro do JSON.
+19. **Antes de responder com o JSON**, confira cada regra desta lista com o seu rascunho. Se algo não cumprir, corrija ou pergunte ao docente.
 
 ## Descrição do curso
 

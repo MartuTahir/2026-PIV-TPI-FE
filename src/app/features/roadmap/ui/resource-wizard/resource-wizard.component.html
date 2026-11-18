@@ -5,6 +5,7 @@
       size="sm"
       type="button"
       class="back"
+      [disabled]="busy()"
       [ariaLabel]="'resourceWizard.actions.cancel' | t"
       (click)="cancel()"
     >
@@ -32,7 +33,7 @@
         [class.active]="state.step() === step.number"
         [class.done]="isDone"
         [class.err]="step.number === 1 && state.contentErrorsShown() && !state.contentValid()"
-        [disabled]="step.number > state.reached()"
+        [disabled]="busy() || step.number > state.reached()"
         [attr.aria-current]="state.step() === step.number ? 'step' : null"
         (click)="goTo(step.number)"
       >
@@ -43,7 +44,7 @@
   </nav>
 </header>
 
-<section class="content">
+<section class="content" [attr.inert]="busy() ? '' : null" [attr.aria-busy]="busy()">
   @switch (state.step()) {
     @case (1) {
       <div class="content-grid" [class.single]="editing()">
@@ -118,6 +119,7 @@
                     cdkDrag
                     [cdkDragDisabled]="batch.count() < 2"
                     [class.selected]="entry.id === batch.active().id"
+                    [attr.data-kind]="entry.state.draft().kind ?? 'unknown'"
                   >
                     <span
                       class="item-handle"
@@ -582,31 +584,62 @@
             <span>{{ scopeText() }}</span>
           </div>
 
+          <div class="bulk-toolbar" [attr.aria-label]="'resourceWizard.bulk.label' | t">
+            <span>{{ 'resourceWizard.bulk.applyTo' | t }}</span>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [class.selected]="bulkTargetMode() === 'all'"
+              (click)="setBulkTargetMode('all')"
+            >
+              {{ 'resourceWizard.bulk.all' | t }}
+            </generic-button>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [class.selected]="bulkTargetMode() === 'selected'"
+              (click)="setBulkTargetMode('selected')"
+            >
+              {{ 'resourceWizard.bulk.selected' | t }}
+            </generic-button>
+          </div>
           <div
-            class="radio-row"
-            role="radiogroup"
-            [attr.aria-label]="'resourceWizard.availability.label' | t"
+            class="resource-settings-list"
+            [attr.aria-label]="'resourceWizard.bulk.resources' | t"
           >
-            @for (choice of availabilityChoices(); track choice.value) {
-              <generic-button
-                variant="secondary"
-                type="button"
-                role="radio"
-                class="radio-card"
-                [attr.data-value]="choice.value"
-                [attr.aria-checked]="state.availability().kind === choice.value"
-                [attr.tabindex]="state.availability().kind === choice.value ? 0 : -1"
-                (click)="setAvailabilityKind(choice.value)"
-                (keydown)="onRadioKeydown($event, availabilityValues, state.availability().kind)"
-              >
-                <span class="radio-dot" aria-hidden="true"></span>
-                <span class="radio-text">
-                  <strong>{{ choice.title }}</strong>
-                  <span>{{ choice.description }}</span>
-                </span>
-              </generic-button>
+            @for (entry of batch.items(); track entry.id) {
+              <div class="resource-settings-row" [class.active]="entry.id === batch.active().id">
+                <generic-checkbox
+                  [label]="entryName(entry)"
+                  [checked]="bulkSelection().includes(entry.id)"
+                  (checkedChange)="toggleBulkSelection(entry.id, $event)"
+                />
+                <div class="inline-options" role="radiogroup">
+                  @for (choice of availabilityChoices(); track choice.value) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [class.selected]="entry.state.availability().kind === choice.value"
+                      (click)="selectResource(entry.id); setAvailabilityKind(choice.value)"
+                    >
+                      {{ choice.title }}
+                    </generic-button>
+                  }
+                </div>
+              </div>
             }
           </div>
+
+          <generic-button
+            variant="ghost"
+            size="sm"
+            type="button"
+            [disabled]="bulkTargets().size === 0"
+            (click)="applyAvailabilityToSelected()"
+          >
+            {{ 'resourceWizard.bulk.applySelected' | t }}
+          </generic-button>
 
           <!-- «Siempre» has no dates at all. «Desde una fecha» shows only Desde; «Durante un período» both. -->
           @if (state.availability().kind !== 'always') {
@@ -666,31 +699,62 @@
             <span>{{ scopeText() }}</span>
           </div>
 
+          <div class="bulk-toolbar" [attr.aria-label]="'resourceWizard.bulk.label' | t">
+            <span>{{ 'resourceWizard.bulk.applyTo' | t }}</span>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [class.selected]="bulkTargetMode() === 'all'"
+              (click)="setBulkTargetMode('all')"
+            >
+              {{ 'resourceWizard.bulk.all' | t }}
+            </generic-button>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [class.selected]="bulkTargetMode() === 'selected'"
+              (click)="setBulkTargetMode('selected')"
+            >
+              {{ 'resourceWizard.bulk.selected' | t }}
+            </generic-button>
+          </div>
           <div
-            class="radio-stack"
-            role="radiogroup"
-            [attr.aria-label]="'resourceWizard.requirements.label' | t"
+            class="resource-settings-list"
+            [attr.aria-label]="'resourceWizard.bulk.resources' | t"
           >
-            @for (choice of requirementChoices(); track choice.value) {
-              <generic-button
-                variant="secondary"
-                type="button"
-                role="radio"
-                class="radio-option"
-                [attr.data-value]="choice.value"
-                [attr.aria-checked]="state.requirement().kind === choice.value"
-                [attr.tabindex]="state.requirement().kind === choice.value ? 0 : -1"
-                (click)="setRequirementKind(choice.value)"
-                (keydown)="onRadioKeydown($event, requirementValues, state.requirement().kind)"
-              >
-                <span class="radio-dot" aria-hidden="true"></span>
-                <span class="radio-text">
-                  <strong>{{ choice.title }}</strong>
-                  <span>{{ choice.description }}</span>
-                </span>
-              </generic-button>
+            @for (entry of batch.items(); track entry.id) {
+              <div class="resource-settings-row" [class.active]="entry.id === batch.active().id">
+                <generic-checkbox
+                  [label]="entryName(entry)"
+                  [checked]="bulkSelection().includes(entry.id)"
+                  (checkedChange)="toggleBulkSelection(entry.id, $event)"
+                />
+                <div class="inline-options" role="radiogroup">
+                  @for (choice of requirementChoices(); track choice.value) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [class.selected]="entry.state.requirement().kind === choice.value"
+                      (click)="selectResource(entry.id); setRequirementKind(choice.value)"
+                    >
+                      {{ choice.title }}
+                    </generic-button>
+                  }
+                </div>
+              </div>
             }
           </div>
+
+          <generic-button
+            variant="ghost"
+            size="sm"
+            type="button"
+            [disabled]="bulkTargets().size === 0"
+            (click)="applyRequirementToSelected()"
+          >
+            {{ 'resourceWizard.bulk.applySelected' | t }}
+          </generic-button>
 
           @if (state.requirement().kind === 'pick') {
             <div class="picker" [class.bad]="!!requirementError()">
@@ -775,7 +839,7 @@
       {{ 'resourceWizard.actions.back' | t }}
     </generic-button>
     @if (state.step() < 3) {
-      <generic-button variant="primary" (click)="next()">
+      <generic-button variant="primary" [disabled]="busy()" (click)="next()">
         {{ 'resourceWizard.actions.next' | t }}
       </generic-button>
     } @else {
@@ -825,7 +889,7 @@
         {{ (editing() ? 'resourceWizard.edit.panelLegend' : 'resourceWizard.panel.legend') | t }}
       </p>
     </div>
-    <ul class="rows">
+    <ul class="rows" #resultRows>
       @for (row of editPanelRows(); track row.id) {
         <li class="row" [class.mine]="row.mine">
           <span class="row-icon" aria-hidden="true">

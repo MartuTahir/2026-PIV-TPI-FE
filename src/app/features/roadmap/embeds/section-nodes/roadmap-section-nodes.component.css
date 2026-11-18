@@ -86,6 +86,11 @@ li.dep-focus {
   outline-offset: 2px;
 }
 
+/* A recovery node gives lives back: its hover/focus mark is red, like the heart it shows. */
+li.dep-focus-recovery {
+  outline-color: var(--tpi-danger);
+}
+
 li.dep-prerequisite {
   border-color: var(--tpi-primary);
 }
@@ -252,4 +257,25 @@ li[data-jump='true'] {
 .remove-dependents {
   margin: var(--space-2) 0;
   padding-left: var(--space-4);
+}
+
+/* Recuperación de vida: borde rojo persistente y sin subtítulo de tipo. */
+li.recovery-node {
+  border-left: 3px solid var(--tpi-danger);
+}
+
+.recovery-pending-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--tpi-danger);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.recovery-pending-title {
+  font-weight: 600;
+  margin-right: auto;
 }

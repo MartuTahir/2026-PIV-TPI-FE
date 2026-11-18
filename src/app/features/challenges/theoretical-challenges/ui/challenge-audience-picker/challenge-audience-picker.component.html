@@ -93,5 +93,9 @@
         </ul>
       </div>
     }
+
+    @if (nobodyPicked()) {
+      <generic-callout tone="warning" [title]="'challengeAudience.nobodyPicked' | t" />
+    }
   }
 </section>

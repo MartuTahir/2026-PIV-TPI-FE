@@ -972,15 +972,15 @@ export class ChallengeListPageComponent {
     this.selectedDeleteChallenge.set(null);
   }
 
-  openStudentAttempts(challenge: Challenge): void {
-    void this.router.navigate(['/challenges', challenge.id, 'attempts']);
-  }
-
   /** Challenges returned by Motor that match the title query. */
   private readonly matchingChallenges = computed<Challenge[]>(() => {
     if (this.itemsResource.error()) return [];
     const response = this.itemsResource.value() ?? this.snapshot();
-    const challenges = response?.content ?? [];
+    // La recuperación de vida no vive en la biblioteca: el backend ya la filtra y esto es la
+    // defensa del cliente si el motor todavía no informa `origin`.
+    const challenges = (response?.content ?? []).filter(
+      challenge => challenge.origin !== 'RECOVERY',
+    );
     const search = foldText(this.appliedSearch());
     return search
       ? challenges.filter(challenge => foldText(challenge.title).includes(search))

@@ -216,6 +216,21 @@ describe('ResourceWizardHostComponent in edit mode', () => {
     expect(saveNodeEdit).not.toHaveBeenCalled();
   });
 
+  it('keeps the wizard open with the typed text when someone saved first (412)', () => {
+    updateContent.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 412, statusText: 'Precondition Failed' })),
+    );
+    const fixture = create(target());
+    const finished = vi.fn();
+    fixture.componentInstance.finished.subscribe(finished);
+
+    handle(fixture).onSubmitted([editedItem({ title: 'Otro título' })]);
+
+    expect(finished).not.toHaveBeenCalled();
+    expect(handle(fixture).errorMessage()).not.toBe('');
+    expect(saveNodeEdit).not.toHaveBeenCalled();
+  });
+
   it('asks the parent to delete the resource from the «Eliminar recurso» button', () => {
     const fixture = create(target());
     const deleted = vi.fn();

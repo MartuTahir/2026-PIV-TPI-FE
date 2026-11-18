@@ -142,6 +142,13 @@
       } @else if (detail.isLoading()) {
         <generic-skeleton variant="card" aria-hidden="true" />
       }
+      <!-- Only in MANAGED: the V2 breakdown by origin; it never replaces the figures above. -->
+      <app-student-credit-economy
+        [position]="position.hasValue() ? position.value() : undefined"
+        [error]="position.error()"
+        [description]="'aiCredits.economy.student.teacherDescription' | t"
+        (retry)="position.reload()"
+      />
       <app-course-credit-history
         [items]="historyCurrent() ? cursor.historyItems() : []"
         [loading]="!historyCurrent() || cursor.historyPage.isLoading()"

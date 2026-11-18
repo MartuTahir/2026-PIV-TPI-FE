@@ -26,7 +26,7 @@ describe('CourseCreditPhysicalComponent', () => {
       ),
     ).toHaveLength(1);
     expect(text).toContain('Evaluador Práctico');
-    expect(text).toContain('Clasificador del tutor');
+    expect(text).toContain('Moderador del chat');
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('generic-table')).toHaveLength(
       1,
     );
