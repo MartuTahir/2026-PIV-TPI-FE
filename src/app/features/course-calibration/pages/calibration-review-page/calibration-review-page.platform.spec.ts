@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { CalibrationModelsService } from '../../data-access/calibration-models';
 import { CALIBRATION_SCOPE, PlatformFlow } from '../../data-access/authoring-scope';
 import { GoldenSetDetail, RubricVersion } from '../../data-access/calibration.models';
 import { CourseCalibrationBundleService } from '../../data-access/calibration-bundle-api';
@@ -78,6 +79,10 @@ describe('CalibrationReviewPageComponent for the platform', () => {
       imports: [CalibrationReviewPageComponent],
       providers: [
         provideFakeI18n(),
+        {
+          provide: CalibrationModelsService,
+          useValue: { modelsResource: () => fakeResource(undefined) },
+        },
         provideRouter([]),
         {
           provide: CALIBRATION_SCOPE,

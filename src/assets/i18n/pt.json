@@ -29803,15 +29803,13 @@
       "allHint": "Também os que entrarem no curso depois.",
       "groupsLabel": "Apenas algumas comissões",
       "groupsHint": "Alunos de outras comissões não veem nem podem abri-lo.",
-      "hidden": "Nenhum aluno (oculto)",
       "groups": "Comissões",
       "loading": "Carregando comissões do curso…",
       "loadError": "Não conseguimos carregar as comissões do curso.",
       "noGroups": "O curso ainda não tem comissões. Crie-as em Disciplinas para atribuir o roteiro a uma.",
       "withDeleted": "{{ names }} (excluídos: {{ count }})",
       "onlyDeleted": "Comissões excluídas: {{ count }}",
-      "deletedNote": "Comissões atribuídas que já não existem no curso: {{ count }}. São removidas ao salvar.",
-      "hidden": "Nenhum aluno (oculto)"
+      "deletedNote": "Comissões atribuídas que já não existem no curso: {{ count }}. São removidas ao salvar."
     },
     "groupAssignment": {
       "title": "Escolha um roteiro para este grupo",
@@ -42736,9 +42734,10 @@
       "calibrating": "Calibrando…",
       "problem": {
         "forbidden": "Você não tem permissão para calibrar neste curso.",
-        "providerLimits": "O modelo escolhido ainda não tem a janela de contexto certificada, então não dá para calibrar com ele.",
-        "noEvaluator": "O curso ainda não tem um avaliador atribuído. Atribua um e calibre de novo.",
-        "failed": "Não conseguimos iniciar a calibração. Se tentar de novo, nada se duplica."
+        "providerLimits": "O modelo não tem os dados necessários para calibrar. Peça à administração para verificar seus limites.",
+        "noEvaluator": "Não há avaliador disponível. Peça à administração para configurá-lo para o curso.",
+        "failed": "Não conseguimos iniciar a calibração. Se tentar de novo, nada se duplica.",
+        "aiDisabled": "A IA do curso está desativada. Peça ao administrador do curso para ativá-la nas configurações."
       },
       "caseTitle": "Caso {{n}}",
       "unstable": "Caso instável",
@@ -42770,7 +42769,21 @@
         "forbidden": "Você não tem permissão para mudar as skills deste rascunho.",
         "failed": "Não conseguimos salvar as skills. Tente de novo."
       },
-      "doubtfulFirst": "Os casos duvidosos vêm primeiro ({{count}}): o modelo deu notas muito diferentes ou difere muito da sua nota."
+      "doubtfulFirst": "Os casos duvidosos vêm primeiro ({{count}}): o modelo deu notas muito diferentes ou difere muito da sua nota.",
+      "summaryCases": "Casos para revisar: {{count}}",
+      "guidelinesTitle": "Orientações para o avaliador",
+      "guidelinesHelp": "São instruções adicionais. Você pode continuar sem adicionar nenhuma.",
+      "guidelinesPending": "Há orientações não salvas. Salve antes de calibrar.",
+      "whatHappens": "As notas dos casos serão comparadas com as do avaliador. Se for aprovada, esta calibração substituirá a ativa; caso contrário, a atual continuará ativa. Você poderá acompanhar o resultado.",
+      "aiReady": "IA do curso ativada",
+      "aiOff": "IA desativada. Peça ao administrador do curso para ativá-la nas configurações.",
+      "aiUnknown": "Não foi possível verificar a IA do curso.",
+      "modelLoading": "Consultando o modelo de calibração…",
+      "modelUnknown": "Não foi possível verificar o modelo. Peça ajuda à administração.",
+      "modelPresent": "Há um modelo escolhido; sua disponibilidade será verificada ao calibrar.",
+      "modelMissing": "Não há modelo escolhido. Peça à administração para configurá-lo.",
+      "guidelinesSaved": "Orientações salvas",
+      "correctFile": "Se encontrar um erro, corrija o arquivo original e envie novamente para criar outro rascunho."
     },
     "run": {
       "back": "Voltar",

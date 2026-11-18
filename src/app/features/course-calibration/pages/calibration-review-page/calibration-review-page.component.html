@@ -22,6 +22,7 @@
     </generic-empty-state>
   } @else {
     <section class="block" aria-labelledby="review-dimensions-title">
+      <p>{{ 'calibrationFlow.review.summaryCases' | t: { count: cases().length } }}</p>
       <h3 id="review-dimensions-title">{{ 'calibrationFlow.review.dimensionsTitle' | t }}</h3>
       @if (dimensions().length === 0) {
         <generic-callout tone="warning" role="status">
@@ -61,7 +62,13 @@
 
     @if (!platform()) {
       <section class="block" aria-labelledby="review-skills-title">
-        <h3 id="review-skills-title">{{ 'calibrationFlow.review.skillsTitle' | t }}</h3>
+        <h3 id="review-skills-title">{{ 'calibrationFlow.review.guidelinesTitle' | t }}</h3>
+        <p>{{ 'calibrationFlow.review.guidelinesHelp' | t }}</p>
+        @if (skillsPending()) {
+          <generic-callout tone="warning" role="status">
+            {{ 'calibrationFlow.review.guidelinesPending' | t }}
+          </generic-callout>
+        }
         <p class="muted">
           {{ 'calibrationFlow.review.skillsCount' | t: { count: skillCount() } }}
         </p>
@@ -131,6 +138,7 @@
     }
 
     <section class="block" aria-labelledby="review-cases-title">
+      <p>{{ 'calibrationFlow.review.correctFile' | t }}</p>
       <h3 id="review-cases-title">
         {{ 'calibrationFlow.review.casesTitle' | t: { count: cases().length } }}
       </h3>
@@ -150,11 +158,51 @@
       }
     </section>
 
-    <footer class="block">
+    <footer class="block launch">
+      <p>{{ 'calibrationFlow.review.whatHappens' | t }}</p>
+      @if (!platform()) {
+        <ul class="checks">
+          <li>
+            {{
+              (aiEnabled() === true
+                ? 'calibrationFlow.review.aiReady'
+                : aiEnabled() === false
+                  ? 'calibrationFlow.review.aiOff'
+                  : 'calibrationFlow.review.aiUnknown'
+              ) | t
+            }}
+          </li>
+          <li>
+            {{
+              (models.isLoading()
+                ? 'calibrationFlow.review.modelLoading'
+                : models.error() || !models.value()
+                  ? 'calibrationFlow.review.modelUnknown'
+                  : models.value()?.default_deployment_id
+                    ? 'calibrationFlow.review.modelPresent'
+                    : 'calibrationFlow.review.modelMissing'
+              ) | t
+            }}
+          </li>
+          <li>
+            {{
+              (skillsPending()
+                ? 'calibrationFlow.review.guidelinesPending'
+                : 'calibrationFlow.review.guidelinesSaved'
+              ) | t
+            }}
+          </li>
+        </ul>
+      }
       @switch (runProblem()) {
         @case ('forbidden') {
           <generic-callout tone="danger" [live]="true">
             {{ 'calibrationFlow.review.problem.forbidden' | t }}
+          </generic-callout>
+        }
+        @case ('aiDisabled') {
+          <generic-callout tone="danger" [live]="true">
+            {{ 'calibrationFlow.review.problem.aiDisabled' | t }}
           </generic-callout>
         }
         @case ('providerLimits') {
