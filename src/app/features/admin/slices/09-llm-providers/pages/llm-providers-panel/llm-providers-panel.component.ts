@@ -161,7 +161,7 @@ const PANEL_COPY: Readonly<
 
 /**
  * @param before configuration the provider had
- * @param after configuration just saved
+ * @param after configuration stored after the save
  * @returns whether a field the connection depends on (URL, headers...) changed
  */
 function configurationChanged(
@@ -587,8 +587,6 @@ export class LlmProvidersPanelComponent {
     if (!card) {
       return;
     }
-    // The key cannot leave the Vault, so a new URL or header is tested with it right after saving.
-    const credentialChanged = configurationChanged(card.configuration, changes.configuration);
     this.startSaving();
     this.service
       .update(this.scope(), card.id, changes)
@@ -600,7 +598,10 @@ export class LlmProvidersPanelComponent {
             this.i18n.t('admin.llm.providers.toast.edited'),
             this.i18n.t('admin.llm.providers.toast.editedBody', { name: updated.displayName }),
           );
-          if (credentialChanged) {
+          // The key cannot leave the Vault, so a new URL or header is tested with it right after
+          // saving. What is stored before and after is compared, not what the drawer sent: the
+          // drawer only sends the protocol's non-empty fields.
+          if (configurationChanged(card.configuration, updated.configuration)) {
             this.testExisting(updated);
           }
           this.refresh();

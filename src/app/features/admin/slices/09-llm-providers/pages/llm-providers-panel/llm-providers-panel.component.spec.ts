@@ -1,7 +1,7 @@
 ﻿import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Event as RouterEvent, NavigationStart, Router } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, it, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
@@ -74,7 +74,11 @@ describe('LlmProvidersPanelComponent', () => {
       testNew: vi.fn(() => of<ConnectionTest>({ latencyMs: 120, models: [] })),
       create: vi.fn(() => of(GROQ_CARD)),
       testExisting: vi.fn(() => of<ConnectionTest>({ latencyMs: 90, models: [] })),
-      update: vi.fn(() => of(GROQ_CARD)),
+      // The backend stores what the edit sends and answers with the card as it stays.
+      update: vi.fn(
+        (_scope: unknown, _id: unknown, changes: Partial<ProviderCard>): Observable<ProviderCard> =>
+          of({ ...GROQ_CARD, ...changes }),
+      ),
       rotate: vi.fn(() => of(GROQ_CARD)),
       remove: vi.fn(() => of(undefined)),
     };
@@ -646,6 +650,21 @@ describe('LlmProvidersPanelComponent', () => {
     panel.edit({ displayName: 'Groq', configuration: { baseUrl: 'https://other.example/v1' } });
     expect(service['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
     expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'No responde' });
+  });
+
+  it('aRenameIsNotTested_whenTheStoredConfigurationHasKeysTheDrawerDoesNotSend', () => {
+    const extra: ProviderCard = {
+      ...GROQ_CARD,
+      configuration: { ...GROQ_CARD.configuration, region: 'us' },
+    };
+    render(GLOBAL_SCOPE, [extra]);
+    // The backend keeps the key the drawer does not show, so nothing the connection uses changed.
+    service['update'].mockReturnValueOnce(of({ ...extra, displayName: 'Groq 2' }));
+    panel.onAction(extra, 'edit');
+
+    panel.edit({ displayName: 'Groq 2', configuration: GROQ_CARD.configuration });
+
+    expect(service['testExisting']).not.toHaveBeenCalled();
   });
 
   it('aChangedHeaderIsTestedToo_soTheCardDoesNotKeepTheOldResult', () => {
