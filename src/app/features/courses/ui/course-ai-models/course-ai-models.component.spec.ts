@@ -327,17 +327,41 @@ describe('CourseAiModelsComponent', () => {
     expect(models.cards()[0].state.currentModel).toBe('gpt-oss-120b');
   });
 
-  it('aFailedLoadOffersRetry', () => {
+  it('aFailedLoadOffersRetry_andKeepsTheCardsSoEachOneStillSaysHowItStands', () => {
     const models = render();
     let retried = 0;
     models.retry.subscribe(() => retried++);
+    fixture.componentRef.setInput('assignments', []);
+    fixture.componentRef.setInput('statuses', [
+      { function: 'TUTOR', status: 'No disponible', statusTone: 'danger', change: '', notes: [] },
+    ]);
     fixture.componentRef.setInput('failed', true);
     fixture.detectChanges();
 
     expect(host().textContent).toContain('No se pudieron cargar las funciones del curso.');
-    expect(host().querySelector('app-llm-function-card')).toBeNull();
+    expect(models.cards().find(card => card.spec.key === 'TUTOR')?.state.status).toBe(
+      'No disponible',
+    );
+    expect(host().querySelector('app-llm-function-card')).not.toBeNull();
     host().querySelector<HTMLElement>('generic-button')!.click();
     expect(retried).toBe(1);
+  });
+
+  it('showsAnOptionalFunctionWithoutAssignment_whenAChangeIsScheduledForIt', () => {
+    const models = render();
+    fixture.componentRef.setInput('statuses', [
+      {
+        function: 'AUTHORING',
+        status: 'No disponible',
+        statusTone: 'neutral',
+        change: 'Cambia el 20/11/2026',
+        notes: [],
+      },
+    ]);
+    fixture.detectChanges();
+
+    const authoring = models.cards().find(card => card.spec.key === 'AUTHORING');
+    expect(authoring?.state.change).toBe('Cambia el 20/11/2026');
   });
 
   it('showsSkeletonsWhileLoading', () => {

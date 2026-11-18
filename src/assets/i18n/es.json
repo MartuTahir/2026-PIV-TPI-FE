@@ -17516,6 +17516,7 @@
           "help": "Rige con la API key de la organización y con la del docente. Sin respaldo, si la API key del docente falla la función se corta.",
           "label": "Respaldo con la API key de la organización",
           "noOrganizationModel": "La organización no tiene un modelo guardado para esta función. Asigná uno y guardalo para poder usar el respaldo.",
+          "scheduledReadOnly": "Un cambio programado no modifica el respaldo ni su tope: rigen los actuales. Para cambiarlos, aplicá el cambio «Ahora».",
           "subtitle": "Qué pasa si la API key del docente falla.",
           "info": "Si la API key del docente falla o se queda sin saldo, la función sigue andando con la API key de la organización. La organización paga ese uso, hasta el límite de gasto si lo ponés.",
           "infoLabel": "Cómo funciona el respaldo",
@@ -17600,24 +17601,6 @@
           "reason": "Motivo: {{ reason }}",
           "open": "Ver historial",
           "hide": "Ocultar historial"
-        },
-        "fallbackUsage": {
-          "title": "Uso del respaldo de la organización",
-          "lede": "Cuánto respondió la organización como respaldo cuando la key de un docente no pudo, por curso y función.",
-          "filterFunction": "Función",
-          "filterFrom": "Desde",
-          "filterTo": "Hasta",
-          "allFunctions": "Todas las funciones",
-          "columnFunction": "Función",
-          "columnCourse": "Curso",
-          "columnPeriod": "Período",
-          "columnCalls": "Llamadas de respaldo",
-          "columnSpent": "Gasto (USD)",
-          "columnCap": "Tope (USD)",
-          "noCap": "Sin tope",
-          "empty": "No hubo uso de respaldo en el rango elegido.",
-          "loadError": "No se pudo cargar el informe de uso del respaldo.",
-          "capReached": "Tope alcanzado"
         },
         "who": {
           "title": "Credencial de API",
@@ -24509,6 +24492,11 @@
         "using": "Activando…",
         "stop": "Dejar de usar mi key",
         "stopOther": "Volver a la IA de la organización",
+        "teacherOnlyTitle": "Sin key del docente",
+        "teacherOnlyNoKey": "En este modo solo responde la key de un docente: sin una key activa, la función queda no disponible.",
+        "stopTeacherOnly": "Desactivar mi key",
+        "stopTeacherOnlyOther": "Desactivar la key",
+        "stopTeacherOnlyHint": "La función queda no disponible en el curso hasta que un docente active su key.",
         "stopping": "Guardando…",
         "platform": "Usa la IA de la organización.",
         "mineActive": "Usa tu key: {{ key }} · {{ model }}",
@@ -26655,6 +26643,7 @@
     },
     "aiPolicy": {
       "reason": {
+        "courseAiDisabled": "La IA está apagada para este curso en Cursos.",
         "off": "La función está desactivada para este curso.",
         "teacherKey": "Necesita la key de un docente activada en este curso.",
         "teacherKeyWithFallback": "Necesita la key de un docente activada en este curso. El respaldo de la organización solo cubre cuando una key activa falla."

@@ -17516,6 +17516,7 @@
           "help": "Applies to the organization and teacher API keys. Without a backup, if the teacher API key fails the function stops.",
           "label": "Backup with the organization API key",
           "noOrganizationModel": "The organization has no saved model for this function. Assign one and save it to use the fallback.",
+          "scheduledReadOnly": "A scheduled change does not modify the fallback or its cap: the current settings remain in effect. To change them, apply the change “Now”.",
           "subtitle": "What happens if the teacher API key fails.",
           "info": "If the teacher API key fails or runs out of balance, the function keeps working with the organization API key. The organization pays for that use, up to the spending limit if you set one.",
           "infoLabel": "How the backup works",
@@ -17600,24 +17601,6 @@
           "reason": "Reason: {{ reason }}",
           "open": "View history",
           "hide": "Hide history"
-        },
-        "fallbackUsage": {
-          "title": "Organization backup usage",
-          "lede": "How much the organization answered as a backup when a teacher's key could not, per course and function.",
-          "filterFunction": "Function",
-          "filterFrom": "From",
-          "filterTo": "To",
-          "allFunctions": "All functions",
-          "columnFunction": "Function",
-          "columnCourse": "Course",
-          "columnPeriod": "Period",
-          "columnCalls": "Backup calls",
-          "columnSpent": "Spent (USD)",
-          "columnCap": "Cap (USD)",
-          "noCap": "No cap",
-          "empty": "There was no backup usage in the chosen range.",
-          "loadError": "The backup usage report could not be loaded.",
-          "capReached": "Cap reached"
         },
         "who": {
           "title": "API credential",
@@ -24509,6 +24492,11 @@
         "using": "Turning on…",
         "stop": "Stop using my key",
         "stopOther": "Go back to the organization AI",
+        "teacherOnlyTitle": "Without a teacher key",
+        "teacherOnlyNoKey": "In this mode only a teacher's key answers: without an active key, the function is unavailable.",
+        "stopTeacherOnly": "Turn off my key",
+        "stopTeacherOnlyOther": "Turn off the key",
+        "stopTeacherOnlyHint": "The function stays unavailable in the course until a teacher turns on their key.",
         "stopping": "Saving…",
         "platform": "Uses the organization AI.",
         "mineActive": "Uses your key: {{ key }} · {{ model }}",
@@ -26655,6 +26643,7 @@
     },
     "aiPolicy": {
       "reason": {
+        "courseAiDisabled": "AI is turned off for this course in Courses.",
         "off": "This function is disabled for this course.",
         "teacherKey": "A teacher’s key must be activated in this course.",
         "teacherKeyWithFallback": "A teacher’s key must be activated in this course. The organization’s fallback only covers failures of an active key."

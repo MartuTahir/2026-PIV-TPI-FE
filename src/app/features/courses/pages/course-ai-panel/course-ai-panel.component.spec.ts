@@ -941,8 +941,22 @@ describe('CourseAiPanelComponent', () => {
       effectiveMode: 'ORGANIZATION',
       fallback: { enabled: false },
     };
-    const item = (name: string, root: HTMLElement): HTMLElement =>
-      root.querySelector<HTMLElement>(`[data-function="${name}"]`)!;
+    // The status now lives in each model card; the Agent card only shows once the course runs it.
+    const item = (name: string, root: HTMLElement): HTMLElement => {
+      if (!assignments.value().some(row => row.function === 'AGENT')) {
+        assignments.value.set([
+          {
+            function: 'AGENT',
+            source: 'GLOBAL',
+            principalModelDeploymentId: null,
+            backups: [],
+            activationState: 'ACTIVE',
+          },
+        ]);
+        fixture.detectChanges();
+      }
+      return root.querySelector<HTMLElement>(`[data-item="${name}"]`)!;
+    };
 
     it('saysWhoCoversEachFunction_andItsStatus', () => {
       const root = render([MY_KEY], [], undefined, [
@@ -952,12 +966,81 @@ describe('CourseAiPanelComponent', () => {
         { ...base, function: 'EVALUATOR', effectiveStatus: 'DEGRADED' },
       ]);
 
-      expect(item('TUTOR', root).textContent).toContain('La org la cubre');
-      expect(item('TUTOR', root).textContent).toContain('Disponible');
+      // The card already says who answers ("Organización"): the mode badge is not repeated.
+      expect(item('TUTOR', root).textContent).not.toContain('La org la cubre');
+      expect(item('TUTOR', root).querySelector('[data-part="status"]')?.textContent).toContain(
+        'Disponible',
+      );
+      expect(root.querySelector('.ai-status-list')).toBeNull();
       expect(item('GENERATOR', root).textContent).toContain('Requiere tu key');
       expect(item('AGENT', root).textContent).toContain('Apagada');
       expect(item('AGENT', root).textContent).toContain('No disponible');
       expect(item('EVALUATOR', root).textContent).toContain('Funciona con limitaciones');
+    });
+
+    it('underTeacherKeyOnly_doesNotPromiseTheOrganization_whenThereIsNoKeyOrItIsTurnedOff', () => {
+      render([MY_KEY], [], undefined, [{ ...base, effectiveMode: 'TEACHER_KEY_ONLY' }]);
+
+      const tutor = panel.rows().find(row => row.use === 'tutor')!;
+      expect(tutor.summary).toContain('la función queda no disponible');
+      expect(tutor.summary).not.toContain('IA de la organización');
+
+      panel.deactivate('tutor');
+      expect(toast.success).toHaveBeenCalledWith('La key quedó desactivada', 'Tutor');
+    });
+
+    it('underOrganization_keepsSayingTheOrganizationTakesOver', () => {
+      render([MY_KEY], [], undefined, [base]);
+
+      expect(panel.rows().find(row => row.use === 'tutor')!.summary).toBe(
+        'Usa la IA de la organización.',
+      );
+      panel.deactivate('tutor');
+      expect(toast.success).toHaveBeenCalledWith('Volvió a la IA de la organización', 'Tutor');
+    });
+
+    it('prioritizes the course AI disabled reason over policy modes', () => {
+      const root = render([MY_KEY], [], undefined, [
+        {
+          ...base,
+          effectiveMode: 'OFF',
+          effectiveStatus: 'UNAVAILABLE',
+          unavailableReason: 'COURSE_AI_DISABLED',
+        },
+        {
+          ...base,
+          function: 'AGENT',
+          effectiveMode: 'TEACHER_KEY_ONLY',
+          effectiveStatus: 'UNAVAILABLE',
+          unavailableReason: 'COURSE_AI_DISABLED',
+        },
+      ]);
+
+      for (const name of ['TUTOR', 'AGENT']) {
+        expect(item(name, root).querySelector('[data-part="reason"]')?.textContent).toBe(
+          'La IA está apagada para este curso en Cursos.',
+        );
+      }
+    });
+
+    it('keeps policy reasons when the unavailable reason is null', () => {
+      const root = render([MY_KEY], [], undefined, [
+        { ...base, effectiveMode: 'OFF', effectiveStatus: 'UNAVAILABLE', unavailableReason: null },
+        {
+          ...base,
+          function: 'AGENT',
+          effectiveMode: 'TEACHER_KEY_ONLY',
+          effectiveStatus: 'UNAVAILABLE',
+          unavailableReason: null,
+        },
+      ]);
+
+      expect(item('TUTOR', root).querySelector('[data-part="reason"]')?.textContent).toBe(
+        'La función está desactivada para este curso.',
+      );
+      expect(item('AGENT', root).querySelector('[data-part="reason"]')?.textContent).toBe(
+        'Necesita la key de un docente activada en este curso.',
+      );
     });
 
     it('explains when the function is off', () => {
@@ -1065,7 +1148,7 @@ describe('CourseAiPanelComponent', () => {
       const text = root.textContent;
       expect(text).toContain('No se pudo cargar el estado de la IA del curso.');
       expect(text).not.toContain('SECRET');
-      expect(item('TUTOR', root)).toBeNull();
+      expect(item('TUTOR', root).querySelector('[data-part="status"]')).toBeNull();
     });
 
     it('offersAKitStyledRetryThatReloadsTheFunctionStatus', () => {

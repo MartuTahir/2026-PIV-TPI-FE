@@ -737,22 +737,3 @@ export interface FunctionPolicyHistoryEntry {
   readonly changedAt: string;
   readonly courseCohortId?: string | null;
 }
-
-/** `GET /llm/function-policies/fallback-usage` item: what the organization answered as a backup. */
-export interface FallbackUsageEntry {
-  readonly function: LlmFunction;
-  readonly courseId: string;
-  readonly period: string;
-  readonly callsFallback: number;
-  readonly spentUsd: number;
-  readonly capUsd?: number | null;
-}
-
-/** Query of the fallback usage report; every field is optional. */
-export interface FallbackUsageQuery {
-  readonly function?: LlmFunction;
-  /** ISO-8601 date. */
-  readonly from?: string;
-  /** ISO-8601 date. */
-  readonly to?: string;
-}

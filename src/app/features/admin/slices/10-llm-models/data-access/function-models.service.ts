@@ -24,8 +24,6 @@ import {
   CourseDeployment,
   CourseOverride,
   EvaluatorDeployment,
-  FallbackUsageEntry,
-  FallbackUsageQuery,
   FunctionMode,
   FunctionPolicy,
   FunctionPolicyChange,
@@ -795,37 +793,6 @@ export class FunctionModelsService {
       },
       { defaultValue: [], parse: itemsOf<FunctionPolicyHistoryEntry> },
     ) as HttpResourceRef<readonly FunctionPolicyHistoryEntry[]>;
-  }
-
-  /**
-   * What the organization answered as a backup when a teacher key could not (phase 5 report).
-   *
-   * @param query optional function and date range
-   * @param when whether to fetch
-   * @returns one entry per function, course and period
-   */
-  fallbackUsageResource(
-    query: () => FallbackUsageQuery,
-    when: () => boolean = () => true,
-  ): HttpResourceRef<readonly FallbackUsageEntry[]> {
-    return this.http.resource<readonly FallbackUsageEntry[]>(
-      () => {
-        if (!when()) {
-          return undefined;
-        }
-        const { function: fn, from, to } = query();
-        return {
-          url: `${FUNCTION_POLICIES_BASE}/fallback-usage`,
-          params: {
-            ...(fn && { function: fn }),
-            ...(from && { from }),
-            ...(to && { to }),
-          },
-          context: quiet(),
-        };
-      },
-      { defaultValue: [], parse: itemsOf<FallbackUsageEntry> },
-    ) as HttpResourceRef<readonly FallbackUsageEntry[]>;
   }
 
   /**

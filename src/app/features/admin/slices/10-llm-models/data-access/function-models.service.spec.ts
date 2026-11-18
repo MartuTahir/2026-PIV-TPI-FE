@@ -1142,45 +1142,6 @@ describe('FunctionModelsService', () => {
     expect(none.value()).toEqual([]);
   });
 
-  it('fallbackUsage_readsTheReportWithOnlyTheFiltersThatAreSet', async () => {
-    const usage = TestBed.runInInjectionContext(() =>
-      service.fallbackUsageResource(() => ({ function: 'TUTOR', from: '2026-11-01' })),
-    );
-    TestBed.tick();
-
-    const request = http.expectOne(
-      r =>
-        r.url === '/api/llm/function-policies/fallback-usage' &&
-        r.params.get('function') === 'TUTOR' &&
-        r.params.get('from') === '2026-11-01' &&
-        !r.params.has('to'),
-    );
-    expect(request.request.method).toBe('GET');
-    request.flush({
-      items: [
-        {
-          function: 'TUTOR',
-          course_id: 'c1',
-          period: '2026-11',
-          calls_fallback: 7,
-          spent_usd: 1.25,
-          cap_usd: 10,
-        },
-      ],
-    });
-    await TestBed.inject(ApplicationRef).whenStable();
-    expect(usage.value()).toEqual([
-      {
-        function: 'TUTOR',
-        courseId: 'c1',
-        period: '2026-11',
-        callsFallback: 7,
-        spentUsd: 1.25,
-        capUsd: 10,
-      },
-    ]);
-  });
-
   it('courseAiFunctions_readTheStatusOfTheCourseQuietly', async () => {
     const functions = TestBed.runInInjectionContext(() =>
       service.courseAiFunctionsResource(() => 'c 1'),

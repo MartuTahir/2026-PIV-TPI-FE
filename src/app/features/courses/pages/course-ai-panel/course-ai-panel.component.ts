@@ -16,12 +16,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, switchMap } from 'rxjs';
 
-import {
-  GenericBadge,
-  GenericButtonStyle,
-  GenericCallout,
-  type GenericSelectOption,
-} from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericCallout, type GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -75,7 +70,10 @@ import {
   CourseAiFunctionStatus,
   PersonalKeyRow,
 } from '../../data-access/personal-key-row.models';
-import { CourseAiModelsComponent } from '../../ui/course-ai-models/course-ai-models.component';
+import {
+  CourseAiModelsComponent,
+  CourseFunctionStatus,
+} from '../../ui/course-ai-models/course-ai-models.component';
 import { PersonalKeyUseComponent } from '../../ui/personal-key-use/personal-key-use.component';
 
 /** Every use has its key controls in the drawer of the card of its function. */
@@ -171,7 +169,6 @@ const LOCAL_EMBEDDINGS = 'onnx-local';
   selector: 'app-course-ai-panel',
   imports: [
     CourseAiModelsComponent,
-    GenericBadge,
     GenericButtonStyle,
     GenericCallout,
     NgTemplateOutlet,
@@ -223,6 +220,26 @@ export class CourseAiPanelComponent {
   readonly aiFunctionsFailed = computed(() => !!this.aiFunctions.error());
   readonly statusViews = computed<AiFunctionStatusView[]>(() =>
     this.aiFunctionsFailed() ? [] : this.aiFunctions.value().map(item => this.viewOf(item)),
+  );
+  /** The same status, as each model card shows it under its model. */
+  readonly cardStatuses = computed<CourseFunctionStatus[]>(() =>
+    this.statusViews().map(view => ({
+      function: view.function,
+      status: view.status,
+      statusTone: view.statusTone,
+      change: view.change,
+      notes: (
+        [
+          ['reason', view.reason],
+          ['pending', view.pendingNotice],
+          ['activation', view.activation],
+          ['fallback', view.fallback],
+          ['detail', view.detail],
+        ] as const
+      )
+        .filter(([, text]) => !!text)
+        .map(([part, text]) => ({ part, text })),
+    })),
   );
   /** My personal keys; their models are the only ones that can be turned on. */
   readonly cards = this.providers.cardsResource(() => MINE_SCOPE);
@@ -496,6 +513,11 @@ export class CourseAiPanelComponent {
   deactivate(use: PersonalKeyUse): void {
     this.setErrorCode(use, undefined);
     this.setBusy(use, true);
+    // Read before the reload: under "Solo key del docente" the function does not go back anywhere.
+    const done =
+      this.policyModeOf(use) === 'TEACHER_KEY_ONLY'
+        ? 'courses.aiSettings.personal.deactivate.done'
+        : 'courses.aiSettings.personal.stopped';
     this.models
       .deactivatePersonalKey(this.courseId(), use)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -504,7 +526,7 @@ export class CourseAiPanelComponent {
           this.setBusy(use, false);
           this.picked.update(current => ({ ...current, [use]: undefined }));
           this.toast.success(
-            this.i18n.t('courses.aiSettings.personal.stopped'),
+            this.i18n.t(done),
             this.i18n.t(`courses.aiSettings.personal.uses.${use}.title`),
           );
           this.activations.reload();
@@ -652,6 +674,9 @@ export class CourseAiPanelComponent {
    * a suspended key and an exhausted fallback already have their own line. */
   private unavailableReason(item: CourseAiFunction): string {
     if (item.effectiveStatus !== 'UNAVAILABLE') return '';
+    if (item.unavailableReason === 'COURSE_AI_DISABLED') {
+      return this.i18n.t('courses.aiPolicy.reason.courseAiDisabled');
+    }
     if (item.effectiveMode === 'OFF') return this.i18n.t('courses.aiPolicy.reason.off');
     if (item.effectiveMode === 'TEACHER_KEY_ONLY' && !item.activation?.enabled) {
       return this.i18n.t(
@@ -721,7 +746,12 @@ export class CourseAiPanelComponent {
         use,
         state: 'platform',
         activation,
-        summary: this.i18n.t('courses.aiSettings.personal.platform'),
+        // Under "Solo key del docente" the organization does not answer: without a key, nothing does.
+        summary: this.i18n.t(
+          this.policyModeOf(use) === 'TEACHER_KEY_ONLY'
+            ? 'courses.aiSettings.personal.teacherOnlyNoKey'
+            : 'courses.aiSettings.personal.platform',
+        ),
         failure: '',
       };
     }

@@ -44,7 +44,6 @@ describe('LlmModelsPageComponent', () => {
             coursePoliciesResource: resource,
             courseAssignmentsResource: resource,
             courseDeploymentsResource: resource,
-            fallbackUsageResource: resource,
           },
         },
         {

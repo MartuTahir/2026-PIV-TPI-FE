@@ -43,16 +43,11 @@ import {
 } from '../../data-access/chat-stream';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { LlmFunctionCardComponent } from '../../ui/llm-function-card/llm-function-card.component';
-import { byokGroupKey } from '../../data-access/byok-model-groups';
-import { ByokModel } from '../../data-access/byok-models.models';
 import { ByokModelsService } from '../../data-access/byok-models.service';
 import { PracticalGraderModelsService } from '../../data-access/practical-grader-models.service';
 import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
 
 const COURSE: LlmScope = { kind: 'course', courseId: 'c1' };
-/** The group of the only BYOK model of the fixture. */
-const BYOK_KEY = byokGroupKey({ provider: 'openai', modelId: 'gpt-x' });
-
 /** What the interceptor throws for a ProblemDetail with that status. */
 const problem = (status: number, code?: string): ApiError =>
   new ApiError(
@@ -2292,7 +2287,6 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(condition(models['overridesResource'])()).toBe(true);
       expect(condition(models['chatModerationChainResource'])()).toBe(true);
       expect(condition(models['policiesResource'])()).toBe(true);
-      expect(condition(byokApi['resource'])()).toBe(true);
     });
 
     it('givenTheEmbeddingScreen_whenItLoads_thenOnlyItsOwnModelIsRead', () => {
@@ -2319,8 +2313,6 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(condition(models['evaluatorPlacesResource'])()).toBe(false);
       expect(condition(models['overridesResource'])()).toBe(false);
       expect(condition(models['chatModerationChainResource'])()).toBe(false);
-      // Student keys do not apply to the search in the material.
-      expect(condition(byokApi['resource'])()).toBe(false);
     });
 
     it('givenTheEvaluatorScreen_whenItLoads_thenTheEvaluatorReadsAreTheOnlyOnes', () => {
@@ -2357,261 +2349,22 @@ describe('LlmFunctionsPanelComponent', () => {
   });
 
   describe('byokModels', () => {
-    const deployment = (deploymentId: string, tutorEnabled: boolean): ByokModel => ({
-      deploymentId,
-      provider: 'api-groq-com',
-      modelId: 'openai/gpt-oss-120b',
-      displayName: 'openai/gpt-oss-120b',
-      tutorEnabled,
-      codeAgentEnabled: false,
-    });
-    const GROQ_KEY = byokGroupKey({ provider: 'api-groq-com', modelId: 'openai/gpt-oss-120b' });
-
-    it('givenAModelServedByThreeKeys_whenListed_thenItIsOneRowThatSaysHowManyKeys', () => {
+    // Hidden until the marks get a screen of their own: no page lists them and none reads them.
+    it('givenTheOverview_whenItLoads_thenTheStudentKeyModelsAreNeitherShownNorRead', () => {
       const host = render();
-      resources['byok'].value.set([
-        deployment('g1', false),
-        deployment('g2', false),
-        deployment('g3', false),
-      ]);
+
+      expect(host.textContent).not.toContain('Modelos habilitados para keys de alumnos');
+      expect(host.querySelector('app-byok-model-row')).toBeNull();
+      expect(byokApi['resource']).not.toHaveBeenCalled();
+    });
+
+    it('givenTheTutorScreen_whenItLoads_thenTheStudentKeyModelsAreNotShown', () => {
+      const host = render();
+      fixture.componentRef.setInput('functionFilter', 'TUTOR');
       fixture.detectChanges();
 
-      const rows = host.querySelectorAll('.byok-row');
-      expect(rows.length).toBe(1);
-      expect(rows[0].textContent).toContain('openai/gpt-oss-120b');
-      expect(rows[0].textContent).toContain('api-groq-com');
-      expect(rows[0].textContent).toContain('3 keys de la organización');
-    });
-
-    it('givenAGroup_whenAMarkIsToggled_thenTheSaveSendsItForEveryDeploymentOfTheGroup', () => {
-      render();
-      resources['byok'].value.set([
-        deployment('g1', false),
-        deployment('g2', false),
-        { ...deployment('other', false), modelId: 'llama-3.3-70b' },
-      ]);
-
-      panel.toggleByokGroup(GROQ_KEY, 'tutorEnabled', true);
-      expect(panel.byokDirty()).toBe(true);
-      panel.saveByok();
-
-      expect(byokApi['save']).toHaveBeenCalledWith({
-        models: [
-          { deploymentId: 'g1', tutorEnabled: true, codeAgentEnabled: false },
-          { deploymentId: 'g2', tutorEnabled: true, codeAgentEnabled: false },
-          { deploymentId: 'other', tutorEnabled: false, codeAgentEnabled: false },
-        ],
-      });
-    });
-
-    it('givenKeysThatDisagree_whenListed_thenTheMarkIsMixedAndSaysSo', () => {
-      const host = render();
-      resources['byok'].value.set([deployment('g1', true), deployment('g2', false)]);
-      fixture.detectChanges();
-
-      expect(panel.byokGroups()[0].tutorEnabled).toBe('mixed');
-      expect(panel.byokGroups()[0].codeAgentEnabled).toBe(false);
-      expect(host.querySelector('.byok-row')?.textContent).toContain(
-        'Mixto: sus keys no tienen la misma configuración',
-      );
-      // Mixed is not a change: nothing is dirty until the ADMIN decides.
-      expect(panel.byokDirty()).toBe(false);
-
-      panel.toggleByokGroup(GROQ_KEY, 'tutorEnabled', true);
-      fixture.detectChanges();
-
-      expect(panel.byokGroups()[0].tutorEnabled).toBe(true);
-      expect(host.querySelector('.byok-row')?.textContent).not.toContain('Mixto');
-    });
-
-    it('givenTheGeneralPage_whenItLoads_thenBothStudentKeyMarksAreShown', () => {
-      const host = render();
-
-      expect(panel.byokFields()).toEqual(['tutorEnabled', 'codeAgentEnabled']);
-      const section = host.querySelector('.byok');
-      expect(section?.textContent).toContain('Tutor socrático');
-      expect(section?.textContent).toContain('Ask/Agent');
-    });
-
-    it('givenTheScreenOfAFunction_whenItLoads_thenTheStudentKeySectionIsNotShown', () => {
-      const host = render();
-      for (const fn of [
-        'TUTOR',
-        'CODE_AGENT',
-        'EMBEDDING',
-        'MODERATOR',
-        'EVALUATOR',
-        'GENERATOR',
-        'AGENT',
-      ]) {
-        fixture.componentRef.setInput('functionFilter', fn);
-        fixture.detectChanges();
-
-        expect(panel.byokFields()).toEqual([]);
-        expect(host.querySelector('.byok')).toBeNull();
-      }
-    });
-
-    it('theAdminMarksTheSocraticTutorAndAskAgentOfAModelAndSaves', () => {
-      const host = render();
-      expect(panel.byokDirty()).toBe(false);
-      panel.toggleByokGroup(BYOK_KEY, 'tutorEnabled', true);
-      panel.toggleByokGroup(BYOK_KEY, 'codeAgentEnabled', true);
-      fixture.detectChanges();
-      expect(panel.byokDirty()).toBe(true);
-      expect(host.textContent).toContain('Tutor socrático');
-      expect(host.textContent).toContain('Ask/Agent');
-
-      panel.saveByok();
-
-      expect(byokApi['save']).toHaveBeenCalledWith({
-        models: [{ deploymentId: 'b1', tutorEnabled: true, codeAgentEnabled: true }],
-      });
-      expect(toast.success).toHaveBeenCalled();
-      expect(panel.byokDraft()[0].tutorEnabled).toBe(true);
-    });
-
-    it('keepsTheMarksAndToastsWhenSavingFails', () => {
-      render();
-      byokApi['save'].mockReturnValue(throwError(() => new Error('x')));
-      panel.toggleByokGroup(BYOK_KEY, 'tutorEnabled', true);
-      panel.saveByok();
-      expect(toast.error).toHaveBeenCalled();
-      expect(panel.byokDraft()[0].tutorEnabled).toBe(true);
-      expect(panel.byokBusy()).toBe(false);
-    });
-
-    it('showsTheRetentionHostAndAcceptanceOfAModelOfAnyProvider', () => {
-      const host = render();
-      resources['byok'].value.set([
-        {
-          deploymentId: 'g1',
-          provider: 'api-groq-com',
-          providerLabel: 'Groq',
-          host: 'api.groq.com',
-          modelId: 'llama',
-          displayName: 'llama',
-          tutorEnabled: true,
-          codeAgentEnabled: false,
-          retentionClass: 'UNKNOWN',
-          acceptedForAssistedLevels: false,
-          acceptedBy: null,
-          acceptedAt: null,
-          probeMode: 'MODELS',
-        },
-      ]);
-      fixture.detectChanges();
-
-      const row = host.querySelector('app-byok-model-row')?.textContent ?? '';
-      expect(row).toContain('Groq');
-      expect(row).toContain('api.groq.com');
-      expect(row).toContain('El proveedor Groq no documenta');
-      expect(host.querySelector('.byok')?.textContent).toContain(
-        'La retención dice si el proveedor',
-      );
-    });
-
-    it('sendsOnlyTheChangedRetentionAcceptanceAndProbeMode', () => {
-      render();
-      resources['byok'].value.set([
-        {
-          deploymentId: 'g1',
-          provider: 'api-groq-com',
-          modelId: 'llama',
-          displayName: 'llama',
-          tutorEnabled: true,
-          codeAgentEnabled: false,
-          retentionClass: 'UNKNOWN',
-          acceptedForAssistedLevels: false,
-          probeMode: 'MODELS',
-        },
-      ]);
-      fixture.detectChanges();
-      expect(panel.byokDirty()).toBe(false);
-
-      panel.updateByokGroup(byokGroupKey({ provider: 'api-groq-com', modelId: 'llama' }), {
-        acceptedForAssistedLevels: true,
-      });
-      panel.updateByokGroup(byokGroupKey({ provider: 'api-groq-com', modelId: 'llama' }), {
-        probeMode: 'CHAT_1_TOKEN',
-      });
-      expect(panel.byokDirty()).toBe(true);
-      panel.saveByok();
-
-      expect(byokApi['save']).toHaveBeenCalledWith({
-        models: [
-          {
-            deploymentId: 'g1',
-            tutorEnabled: true,
-            codeAgentEnabled: false,
-            acceptedForAssistedLevels: true,
-            probeMode: 'CHAT_1_TOKEN',
-          },
-        ],
-      });
-    });
-
-    it('tellsAnInvalidValueWhenTheBackendAnswers422', () => {
-      render();
-      byokApi['save'].mockReturnValue(throwError(() => problem(422)));
-      panel.toggleByokGroup(BYOK_KEY, 'tutorEnabled', true);
-      panel.saveByok();
-
-      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Algún valor no es válido'));
-    });
-
-    it('explainsWhatToDoWhenNoModelCanBeOffered_insteadOfHidingTheSection', () => {
-      const host = render();
-      resources['byok'].value.set([]);
-      fixture.detectChanges();
-
-      expect(host.textContent).toContain('Modelos habilitados para keys de alumnos');
-      expect(host.querySelector('.byok-empty')?.textContent).toContain(
-        'Todavía no hay modelos para ofrecer a los alumnos',
-      );
-      expect(host.querySelector('.byok-empty a')?.getAttribute('href')).toBe(
-        '/admin/llm/providers',
-      );
-    });
-
-    it('showsAReadingStateWhileTheFirstReadIsInFlight', () => {
-      const host = render();
-      resources['byok'].value.set(undefined);
-      resources['byok'].isLoading.set(true);
-      fixture.detectChanges();
-
-      expect(host.querySelector('#byok-title')).not.toBeNull();
-      expect(host.querySelector('.byok-empty')).toBeNull();
-      expect(host.querySelector('.byok')?.getAttribute('aria-busy')).toBe('true');
-    });
-
-    it('aFailedByokReadSaysSo_andOffersToReadItAgain', () => {
-      const host = render();
-      resources['byok'].error.set(problem(503));
-      resources['byok'].value.set(undefined);
-      fixture.detectChanges();
-
-      const callout = host.querySelector('.byok-error');
-      expect(callout?.textContent).toContain('No pudimos cargar los modelos habilitados');
-      expect(host.querySelector('.byok-empty')).toBeNull();
-      const retry = Array.from(callout?.querySelectorAll('button') ?? []).find(button =>
-        button.textContent?.includes('Reintentar'),
-      );
-      retry?.click();
-      expect(resources['byok'].reload).toHaveBeenCalled();
-    });
-
-    it('withoutTheCatalogWriteCode_theMarksAndTheSaveAreDisabledAndTheScreenSaysWhy', () => {
-      canWriteCatalog = false;
-      const host = render();
-      canWriteCatalog = true;
-
-      expect(panel.canWriteCatalog()).toBe(false);
-      expect(host.querySelector('.read-only')?.textContent).toContain('llm.catalog.write');
-
-      panel.toggleByokGroup(BYOK_KEY, 'tutorEnabled', true);
-      panel.saveByok();
-      expect(byokApi['save']).not.toHaveBeenCalled();
+      expect(host.textContent).not.toContain('Modelos habilitados para keys de alumnos');
+      expect(byokApi['resource']).not.toHaveBeenCalled();
     });
 
     it('theByokSectionIsNotShownInACourse', () => {
