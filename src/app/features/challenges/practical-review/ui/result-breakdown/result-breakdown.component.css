@@ -388,24 +388,121 @@
   font-size: var(--fs-small);
 }
 
-.preview-contribution {
-  max-width: 14rem;
+/* What the student reads. While the row is edited it is framed as a live preview of that reading. */
+.student-view {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
-/* The two estimates read as the outcome of the edit, side by side and larger than the fields. */
+.student-view.is-preview {
+  padding: var(--space-3);
+  border: 1px dashed var(--tpi-primary);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.student-preview-head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.student-preview-title {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+/* The figures of the table row, so the preview reads like the row the student sees. */
+.student-preview-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
+.student-figure {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 8rem;
+}
+
+.student-figure-label {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+/* The box and the weight it is out of, written like the Peso column. */
+.preview-contribution {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.preview-contribution-input {
+  width: 9rem;
+}
+
+.preview-of {
+  color: var(--tpi-text-secondary);
+  white-space: nowrap;
+}
+
+/* The two estimates: the achievement takes the wider column, the XP keeps the size of the XP column. */
 .preview-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: var(--space-3);
 }
 
-@media (width <= 480px) {
-  .preview-score {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.preview-stats > generic-callout {
+  grid-column: 1 / -1;
+}
 
-  .preview-contribution {
-    max-width: none;
+.preview-result {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+}
+
+.preview-result-label {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.preview-result-value {
+  color: var(--tpi-text);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.preview-result-value .of {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-body);
+  font-weight: 400;
+}
+
+.preview-result-value.fail,
+.preview-result-hint.fail {
+  color: var(--tpi-danger);
+}
+
+.preview-result-hint {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+@media (width <= 480px) {
+  .preview-score,
+  .preview-stats {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

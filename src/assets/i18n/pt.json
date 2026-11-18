@@ -1946,10 +1946,12 @@
         "scoreExact": "Desempenho exato",
         "minimumMark": "Mín. {{ minimum }}",
         "minimumHint": "Para aprovar este critério é preciso um desempenho de pelo menos {{ minimum }}.",
-        "contributionOf": "de {{ weight }}",
+        "contributionOf": "de",
         "scoreEstimate": "Desempenho estimado",
         "xpEstimate": "XP estimado",
         "belowMinimum": "Abaixo do mínimo: a tentativa ficaria reprovada",
+        "studentTitle": "Como o aluno vai ver",
+        "studentHint": "Atualiza enquanto você edita: o desempenho, a pontuação que soma e o texto de \"O que encontramos\".",
         "xpUnavailable": "O XP será calculado quando o serviço estiver conectado.",
         "range": "Insira uma pontuação entre 0 e {{ max }}.",
         "close": "Fechar prévia"

@@ -137,6 +137,38 @@ describe('ResultBreakdownComponent', () => {
     expect(component.previewNumbers(view)).toBeNull();
   });
 
+  it('shows the edited row below as the student will read it, updated on every change', () => {
+    fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
+    fixture.componentRef.setInput('teacherPreview', true);
+    fixture.detectChanges();
+    const view = component.views()[0];
+    component.toggle(view.id);
+    component.editCriterion(view);
+    component.changePreview({ feedback: 'Explicación nueva para el alumno', contribution: '40' });
+    fixture.detectChanges();
+
+    const preview = component.studentPreview();
+    expect(preview?.row.score).toBe(80);
+    expect(preview?.row.belowMinimum).toBe(false);
+    expect(preview?.contributionText).toBe('40');
+    expect(preview?.lines.some(line => line.text === 'Explicación nueva para el alumno')).toBe(
+      true,
+    );
+    // The source row is never changed by the preview.
+    expect(component.breakdown().rows[0].contribution).toBe(25);
+
+    const host = fixture.nativeElement as HTMLElement;
+    const shown = host.querySelector('.student-view.is-preview');
+    expect(shown?.textContent).toContain('Explicación nueva para el alumno');
+    expect(shown?.textContent).toContain('80');
+
+    // An invalid contribution keeps the current figures and still shows the edited text.
+    component.changePreview({ contribution: '999' });
+    expect(component.studentPreview()?.row.contribution).toBe(25);
+    component.editing.set(null);
+    expect(component.studentPreview()).toBeNull();
+  });
+
   it('moves the achievement with the rubric bar and recalculates the contribution', () => {
     fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
     fixture.componentRef.setInput('teacherPreview', true);

@@ -22,7 +22,6 @@ import {
   GenericDataValue,
   GenericIcon,
   GenericInput,
-  GenericStat,
   GenericTextarea,
   type GenericDataItem,
 } from '@2026-p4-fe/ui';
@@ -156,7 +155,6 @@ interface RowView {
     GenericDataValue,
     GenericIcon,
     GenericInput,
-    GenericStat,
     GenericTextarea,
     RubricWeightSliderComponent,
     TPipe,
@@ -258,13 +256,22 @@ export class ResultBreakdownComponent {
       contribution > weight
     )
       return null;
-    const originalXp = this.experienceRow(item.row)?.xpAwarded;
-    const previousContribution = item.row.contribution;
-    const xp =
-      originalXp !== undefined && previousContribution !== null && previousContribution > 0
-        ? this.regional.number((originalXp * contribution) / previousContribution, '1.0-2')
-        : null;
-    return { score: this.regional.number((contribution / weight) * 100, '1.0-2'), xp };
+    return {
+      score: this.regional.number((contribution / weight) * 100, '1.0-2'),
+      xp: this.estimatedXp(item.row, contribution),
+    };
+  }
+
+  /**
+   * The XP of the row scaled by the edited contribution, written for the reader; null when the row has no
+   * XP or no contribution to scale from. Only an estimate: Motor computes the real one.
+   */
+  private estimatedXp(row: BreakdownRow, contribution: number): string | null {
+    const originalXp = this.experienceRow(row)?.xpAwarded;
+    const previousContribution = row.contribution;
+    return originalXp !== undefined && previousContribution !== null && previousContribution > 0
+      ? this.regional.number((originalXp * contribution) / previousContribution, '1.0-2')
+      : null;
   }
   readonly selectedRowId = input<string | null>(null);
   readonly activeRowId = input<string | null>(null);
@@ -327,6 +334,41 @@ export class ResultBreakdownComponent {
     return rows.flatMap((row, index) =>
       row.state === 'notApplicable' || row.weight === 0 ? [] : [this.viewOf(row, index)],
     );
+  });
+
+  /**
+   * The edited row as the student will read it: the same view as the table, built from the edited
+   * explanation and contribution, with the achievement and the minimum recalculated. It follows every
+   * keystroke and every move of the bar. While the contribution is not a valid number, the row keeps
+   * its current figures and shows only the edited explanation.
+   */
+  readonly studentPreview = computed<RowView | null>(() => {
+    this.i18n.lang();
+    const editing = this.editing();
+    if (!editing) return null;
+    const rows = this.breakdown().rows;
+    const index = rows.findIndex(row => row.id === editing.id);
+    if (index < 0) return null;
+    const base = rows[index];
+    const contribution = Number(editing.contribution);
+    const valid =
+      editing.contribution.trim() !== '' &&
+      Number.isFinite(contribution) &&
+      base.weight !== null &&
+      base.weight > 0 &&
+      contribution >= 0 &&
+      contribution <= base.weight;
+    const score = valid && base.weight ? roundTwo((contribution / base.weight) * 100) : base.score;
+    const row: BreakdownRow = {
+      ...base,
+      feedback: nonBlank(editing.feedback),
+      score,
+      contribution: valid ? contribution : base.contribution,
+      belowMinimum: base.minimum !== null && score !== null && score < base.minimum,
+    };
+    const view = this.viewOf(row, index);
+    const estimatedXp = valid ? this.estimatedXp(base, contribution) : null;
+    return estimatedXp === null ? view : { ...view, experienceText: estimatedXp };
   });
 
   /** Biggest weight first until the reader picks another column. */
