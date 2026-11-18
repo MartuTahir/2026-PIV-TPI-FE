@@ -109,10 +109,20 @@
         [regradeNeedsSuggestion]="regradeRound() === null"
         [regradeBusy]="regrades.isLoading()"
         [gradeAdjustments]="gradeInfo()"
-        [adjustAvailable]="lastPublished() !== null || (inlineDelivery() && !!inlineReview())"
+        [adjustAvailable]="
+          lastPublished() !== null || (inlineDelivery() && !!inlineReview()) || rubricEditable()
+        "
+        [rectificationDraft]="rectificationDraft()"
+        [rubricEditable]="rubricEditable() && !criteriaEditingDisabled()"
+        [rectificationPending]="
+          rectificationBusy() || rectificationFeedbackBusy() || rectificationStatus() === 'PENDING'
+        "
+        [totalGradeRequest]="totalGradeRequest()"
         (reviewPublish)="publishReview($event)"
         (gradeAdjust)="adjustGrade($event)"
         (regradeRequest)="requestRegrade()"
+        (editRubricRequested)="requestRubricEdit()"
+        (discardRectification)="discardRectification()"
       />
     }
     <generic-tabs

@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   Injector,
+  afterNextRender,
   afterRenderEffect,
   computed,
   effect,
@@ -490,7 +491,26 @@ export class PracticalReviewPageComponent {
     bar.focus?.({ preventScroll: true });
   }
 
-  /** Wired by the review bar task. */
+  /** Opens the review tab when needed and requests rubric editing once the panel is visible. */
+  requestRubricEdit(): void {
+    if (!this.panels().some(panel => panel.id === 'review')) return;
+    if (this.activeTab() !== 'review') {
+      this.selectTab('review');
+    }
+    afterNextRender(
+      () => {
+        this.rubricEditRequest.update(n => n + 1);
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Discards unpublished rubric edits (both open session and saved draft). */
+  discardRectification(): void {
+    this.rectificationReset.update(n => n + 1);
+  }
+
+  /** Relays the rubric editor's request to change only the total grade to the review bar. */
   onTotalGradeRequested(): void {
     this.totalGradeRequest.update(n => n + 1);
   }
@@ -1842,21 +1862,69 @@ export class PracticalReviewPageComponent {
     if (attemptId) this.runReview(this.reviews.deleteComment(attemptId, commentId));
   }
 
-  /** Publishes the draft and, when the teacher also set a grade, confirms it for that round. */
+  /** Publishes the draft and, when the teacher also set a grade or rubric rectification, sends it in order. */
   publishReview(request: PublishRequest): void {
     const attemptId = this.attemptId();
     if (!attemptId || !this.reviewReady()) return;
-    const { summary, adjustment } = request;
-    const published = this.reviews.publish(attemptId, summary);
-    this.runReview(
-      adjustment
-        ? published.pipe(
-            switchMap(review =>
-              this.reviews.adjustGrade(attemptId, { ...adjustment, codeReviewId: review.reviewId }),
-            ),
-          )
-        : published,
-    );
+
+    if (!request.rectification) {
+      const { summary, adjustment } = request;
+      const published = this.reviews.publish(attemptId, summary);
+      this.runReview<unknown>(
+        adjustment
+          ? published.pipe(
+              switchMap(review =>
+                this.reviews.adjustGrade(attemptId, {
+                  ...adjustment,
+                  codeReviewId: review.reviewId,
+                }),
+              ),
+            )
+          : published,
+      );
+      return;
+    }
+
+    const draft = this.rectificationDraft();
+    if (!draft) return;
+
+    let adjustment: GradeRectificationChange | null = null;
+    if (draft.scores !== null) {
+      if (
+        draft.expectedRevision === null ||
+        !Number.isInteger(draft.expectedRevision) ||
+        draft.expectedRevision < 1
+      ) {
+        this.rectificationError.set({ action: 'adjust', kind: 'validation', fields: [] });
+        return;
+      }
+      const base = {
+        reason: request.rectification.reason,
+        expectedRevision: draft.expectedRevision,
+        ...(request.rectification.minimumsWaived ? { minimumsWaived: true as const } : {}),
+      };
+      adjustment =
+        draft.scores.kind === 'criteria'
+          ? { ...base, criteria: draft.scores.criteria }
+          : { ...base, dimensions: draft.scores.dimensions };
+    }
+
+    const rectificationRequest: RectificationPublicationRequest = {
+      adjustment,
+      criterionFeedback: draft.criterionFeedback,
+    };
+
+    const hasCommentsOrSummary =
+      (this.reviewList()?.draft?.comments.length ?? 0) > 0 || request.summary !== null;
+
+    if (hasCommentsOrSummary) {
+      this.runReview(this.reviews.publish(attemptId, request.summary), review => {
+        this.publishRectification(rectificationRequest, review.reviewId);
+      });
+      return;
+    }
+
+    this.publishRectification(rectificationRequest, this.lastPublished()?.reviewId ?? null);
   }
 
   /**
@@ -1871,7 +1939,10 @@ export class PracticalReviewPageComponent {
   }
 
   /** Publishes a criterion/dimension grade adjustment and/or textual criterion explanations. */
-  publishRectification(request: RectificationPublicationRequest): void {
+  publishRectification(
+    request: RectificationPublicationRequest,
+    codeReviewId?: string | null,
+  ): void {
     const attemptId = this.attemptId();
     if (!this.isTeacher || !attemptId) return;
 
@@ -1906,6 +1977,7 @@ export class PracticalReviewPageComponent {
         hasFeedback
           ? (): void => this.submitTextChannel(attemptId, request.criterionFeedback)
           : undefined,
+        codeReviewId,
       );
       return;
     }
@@ -1927,6 +1999,7 @@ export class PracticalReviewPageComponent {
     attemptId: string,
     change: GradeRectificationChange,
     onSettled?: () => void,
+    codeReviewIdOverride?: string | null,
   ): void {
     const expectedRevision = this.expectedResultRevision();
     if (
@@ -1950,7 +2023,10 @@ export class PracticalReviewPageComponent {
     this.rectificationBusy.set(true);
     this.rectificationPollCount = 0;
 
-    const codeReviewId = this.lastPublished()?.reviewId ?? null;
+    const codeReviewId =
+      codeReviewIdOverride !== undefined
+        ? codeReviewIdOverride
+        : (this.lastPublished()?.reviewId ?? null);
     this.reviews.adjustGrade(attemptId, { ...change, codeReviewId }).subscribe({
       next: adjustment => {
         if (this.attemptId() !== attemptId) return;
@@ -2236,14 +2312,15 @@ export class PracticalReviewPageComponent {
   }
 
   /** Runs one review request; the list is read again after it, and a failure is kept for the viewer. */
-  private runReview(request: Observable<unknown>): void {
+  private runReview<T>(request: Observable<T>, onSuccess?: (result: T) => void): void {
     this.reviewError.set(null);
     this.reviewBusy.set(true);
     request.subscribe({
-      next: () => {
+      next: result => {
         this.reviewBusy.set(false);
         this.codeReviews.reload();
         this.gradeAdjustments.reload();
+        onSuccess?.(result);
       },
       error: (error: unknown) => {
         this.reviewBusy.set(false);
