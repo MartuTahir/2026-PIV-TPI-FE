@@ -77,6 +77,13 @@ export type ManageCatalogSort = 'recent' | 'sold' | 'price_asc' | 'price_desc' |
 /** Publication states the manage listing filters by; `ALL` (or none) keeps every offer. */
 export type ManageCatalogStatus = 'ALL' | 'ACTIVE' | 'INACTIVE' | 'EXPIRED';
 
+/**
+ * What the offers of a manage page are for (tpi-market#353). The server keeps only the offers
+ * that use would accept: `CHEST_PRIZE` the chest save (`ChestPrizeResolver`, with its flags),
+ * `GOAL_REWARD` the goal save (shields and `PER_EXAM` boosts, D28).
+ */
+export type CatalogPurpose = 'CHEST_PRIZE' | 'GOAL_REWARD';
+
 /** One page of the manage listing, as the server answers it. */
 export type ManageCatalogPage = SpringPagedModel<RawManageOffer>;
 
@@ -88,6 +95,8 @@ export interface ManageCatalogQuery {
   /** Free text over name, description and effect; accent- and case-insensitive on the server. */
   readonly q?: () => string;
   readonly sort?: () => ManageCatalogSort | undefined;
+  /** Only the offers a chest prize or a goal reward can be; `total_elements` counts only those. */
+  readonly purpose?: () => CatalogPurpose | undefined;
   /** Zero-based. */
   readonly page?: () => number;
   readonly size?: () => number;
@@ -217,11 +226,30 @@ export class CatalogManageService {
               status: query.status?.(),
               q: query.q?.().trim(),
               sort: query.sort?.(),
+              purpose: query.purpose?.(),
               page: query.page?.() ?? 0,
               size: query.size?.(),
             }),
             context: this.quiet(),
           }
+        : undefined;
+    });
+  }
+
+  /**
+   * One manage offer of a course, the same row the listing shows for it (paused, expired and
+   * legacy deleted included). Answers 404 for an unknown id or an offer of another course.
+   * Stays idle while either id is missing; re-fetches when one changes.
+   */
+  catalogOfferResource(
+    courseId: () => string | undefined,
+    offerId: () => number | undefined,
+  ): HttpResourceRef<RawManageOffer | undefined> {
+    return this.httpService.resource<RawManageOffer>(() => {
+      const course = courseId();
+      const offer = offerId();
+      return course && offer !== undefined
+        ? { url: `${this.catalogPath(course)}/${offer}`, context: this.quiet() }
         : undefined;
     });
   }
@@ -237,9 +265,10 @@ export class CatalogManageService {
   }
 
   /**
-   * Every manage offer of a course, all pages walked. For the screens that need the whole list
-   * (find an offer by id, selectors, sales); the catalog screen pages with
-   * {@link catalogPageResource}. Re-fetches when `courseId()` changes.
+   * Every manage offer of a course, all pages walked. For the screens outside the market that
+   * still need the whole list (sales, selectors of Accounting and Roadmap); the market screens
+   * page with {@link catalogPageResource} or read one offer with {@link catalogOfferResource}.
+   * Re-fetches when `courseId()` changes.
    */
   catalogResource(courseId: () => string | undefined): ResourceRef<RawManageOffer[] | undefined> {
     return rxResource({

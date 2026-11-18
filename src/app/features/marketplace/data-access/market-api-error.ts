@@ -178,6 +178,14 @@ export function isMarketForbidden(error: unknown): boolean {
   return marketProblemOf(error)?.status === 403;
 }
 
+/**
+ * True when tpi-market answered 404: the resource does not exist or belongs to another course.
+ * The screens show their "not found" state for it instead of a load failure.
+ */
+export function isMarketNotFound(error: unknown): boolean {
+  return marketProblemOf(error)?.status === 404;
+}
+
 /** Slug of the 403 tpi-market returns for any purchase, publication or edition in a closed course. */
 export const COURSE_CLOSED_SLUG = 'course-closed';
 

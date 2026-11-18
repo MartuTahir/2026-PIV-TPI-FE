@@ -8898,6 +8898,7 @@
       "countOne": "1 oferta",
       "countMany": "{{ count }} ofertas",
       "loadCatalogFallback": "Não foi possível carregar o catálogo de cursos.",
+      "loadOfferFallback": "Não foi possível ler a oferta do catálogo do curso.",
       "toggleFallback": "Não foi possível atualizar a oferta.",
       "backInStore": "\"{{ name }}\" está de volta à loja.",
       "removedFromStore": "\"{{ name }}\" foi removida da loja. Quem já a comprou a mantém.",

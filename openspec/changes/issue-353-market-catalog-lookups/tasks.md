@@ -1,0 +1,76 @@
+# Tasks: Market staff screens without reading the whole catalog (tpi-market#353, front)
+
+One commit per task (code + specs + i18n + this change's progress), in English, without AI
+attribution. Targeted specs per task; `npm run verify` runs only in the pre-push hook. UI work
+follows `docs/design/SKILL.md` and the skillhub conventions (consulted before coding). Only kit
+components; no English text on market screens.
+
+## 1. T01 — Data access and edit offer (F1)
+
+- [x] 1.1 `CatalogPurpose` type and `purpose` in `ManageCatalogQuery` / `catalogPageResource`
+- [x] 1.2 `catalogOfferResource(courseId, offerId)` on `.../catalog/manage/{offerId}` (quiet, idle
+      without ids) and a 404 predicate (`isMarketNotFound`)
+- [x] 1.3 `edit-offer-page`: `catalogResource` + `.find` → `catalogOfferResource`; invalid id → no
+      request; 404 → "offer not found"; 403 → forbidden; other errors → retry callout (new key
+      `marketplace.manage.loadOfferFallback`, es/en/pt); class comment rewritten
+- [x] 1.4 Specs: `catalog-manage.service.spec.ts` (URLs with `purpose`, GET by id),
+      `edit-offer-page.component.spec.ts` (found, paused, 404, invalid id, 403),
+      `market-api-error.spec.ts` (`isMarketNotFound`)
+
+Done when: edit offer issues one request by id and every state of the spec works.
+
+Result: the 3 specs above, 125 tests, 0 failures; ESLint and Prettier clean on the touched files.
+
+## 2. T02 — Offer picker helper (D2)
+
+- [ ] 2.1 `data-access/offer-picker.ts`: `offerPicker(courseId, purpose, size)` over
+      `catalogPageResource`, `debouncedTerm`, `lastLoaded`, `clampToLastPage`; page back to 0 on a new
+      term or type
+- [ ] 2.2 `offer-picker.spec.ts`: query string, debounce, page reset, clamp, previous page kept while
+      loading, reset on course change, error
+
+Done when: the helper is covered on its own and not yet used by any screen.
+
+## 3. T03 — Chest prize grid on the server (F2)
+
+- [ ] 3.1 Chest publish and edit pages: `offersResource` → `offerPicker(…, 'CHEST_PRIZE', 6)`;
+      forbidden on 403; conflict reload calls `picker.reload()`; editor no longer waits on the catalog
+- [ ] 3.2 `ChestEditorComponent`: `catalog` → `prizePicker`; `knownOffers` cache feeding
+      `offerInfos`, `prizeValues`, `soldOutOfferIds`, `prizeItems`
+- [ ] 3.3 `ChestStepPrizesComponent`: search, type and page bound to the picker; client
+      filter/slice removed; skeleton, error with retry, empty and filtered-empty states; fixed
+      `excludedHint` (es/en/pt); cards of equal size checked in the browser
+- [ ] 3.4 `chest-prize-offers.ts`: remove the browser prize rule and `blockedReason` of picker
+      options; keep `savedChestPrizeBlock` (TTL copies); remove unused keys (`INCOMPLETE`, callout)
+- [ ] 3.5 Specs: chest pages, `chest-editor` (prize from another page, sold-out warning, saved TTL
+      copy), `chest-step-prizes` (+ `.coins`), `chest-prize-offers`
+
+Done when: the chest pages request one page of 6 with `purpose=CHEST_PRIZE` and the spec scenarios
+of both chest requirements pass.
+
+## 4. T04 — Goal reward picker on the server (F3)
+
+- [ ] 4.1 Goal publish and edit pages: `catalog` → `offerPicker(…, 'GOAL_REWARD', 20)`; edit reads
+      the stored reward with `catalogOfferResource` (404 → `storedOfferMissing`); pages stop waiting on
+      the catalog
+- [ ] 4.2 `GoalFormComponent`: `courseOffers` → `rewardPicker`, `storedOffer`, `storedOfferMissing`;
+      `knownOffers`; `generic-search-field` + `generic-select` with the selected offer always listed;
+      "refine the search" help when `total > 20`; "no eligible offers" only with an empty term; missing
+      and paused/expired labels and notices kept (es/en/pt)
+- [ ] 4.3 Specs: goal pages and `goal-form` (search request, >20 help, selected outside results,
+      missing stored offer, paused stored offer, preview)
+
+Done when: neither goal page reads the whole catalog and the goal picker scenarios pass.
+
+## 5. T05 — Cleanup and close (F4)
+
+- [ ] 5.1 Remove `MarketplaceService.allOffers`, its spec cases, the fake in
+      `catalog-page.testing.ts` and the mock in `course-goals-student-page.component.spec.ts`
+- [ ] 5.2 `grep` confirms no market staff screen uses `catalogResource` (Accounting and Roadmap keep
+      it); this change's `state.yaml` and checkboxes updated
+- [ ] 5.3 Manual pass in the browser (chest grid, goal picker, edit offer) against a backend with
+      PR 413 (only if the user asks to start `market-local`)
+- [ ] 5.4 When the user asks: push (pre-push runs `npm run verify`) and open a **draft** PR to
+      `develop` that names tpi-market PR 413 as a dependency; mark it ready after the backend deploy
+
+Done when: the spec's last requirement holds and the PR is a draft waiting for the backend deploy.

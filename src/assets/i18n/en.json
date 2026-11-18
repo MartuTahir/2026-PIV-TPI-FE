@@ -8898,6 +8898,7 @@
       "countOne": "1 offer",
       "countMany": "{{ count }} offers",
       "loadCatalogFallback": "We could not load the course catalog.",
+      "loadOfferFallback": "We could not read the offer from the course catalog.",
       "toggleFallback": "We could not update the offer.",
       "backInStore": "\"{{ name }}\" is back in the shop.",
       "removedFromStore": "\"{{ name }}\" was taken off the shop. Those who already bought it keep it.",
