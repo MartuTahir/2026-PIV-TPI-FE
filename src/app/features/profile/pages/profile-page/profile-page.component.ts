@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { Observable, catchError, of, skip, switchMap } from 'rxjs';
 
@@ -25,6 +25,7 @@ import {
   AppearanceService,
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
@@ -81,7 +82,6 @@ import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component'
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PROFILE_HELP_TOPICS } from '../../help-topics';
-import { ProfileActivityCardComponent } from '../../ui/profile-activity-card/profile-activity-card.component';
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
@@ -147,6 +147,8 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GenericSwitch,
     GenericTabs,
     TPipe,
+    RouterLink,
+    GenericButtonStyle,
     LanguageSwitcherComponent,
     AccentPickerComponent,
     ConnectionsAiKeysCardComponent,
@@ -158,7 +160,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     ProfileBioComponent,
     AccessHistoryPanelComponent,
     ProfileDetailsCardComponent,
-    ProfileActivityCardComponent,
     HelpHintComponent,
     LegalTextComponent,
     ProfileIdentityComponent,
@@ -362,12 +363,9 @@ export class ProfilePageComponent {
   protected readonly activeTab = signal('account');
   /** The access history duplicates the active sessions list, so it is hidden for now. */
   protected readonly accessHistoryVisible = false;
-  /** Bound to the access history panel's own `open` model; "View history" expands it. */
+  /** Bound to the access history panel's own `open` model. */
   protected readonly historyPanelOpen = signal(false);
   private readonly tabsHost = viewChild<unknown, ElementRef<HTMLElement>>('tabsHost', {
-    read: ElementRef,
-  });
-  private readonly historyPanel = viewChild<unknown, ElementRef<HTMLElement>>('historyPanel', {
     read: ElementRef,
   });
   protected readonly theme = this.themeService.theme;
@@ -732,15 +730,6 @@ export class ProfilePageComponent {
           this.errorMessage(error, DETAILS_ERROR_KEYS, 'profile.details.errors.failed'),
         );
       },
-    });
-  }
-
-  /** "View history" on the details card: jump to the security tab with the panel expanded. */
-  protected requestHistory(): void {
-    this.activeTab.set('security');
-    this.historyPanelOpen.set(true);
-    afterNextRender(() => this.historyPanel()?.nativeElement.scrollIntoView({ block: 'start' }), {
-      injector: this.injector,
     });
   }
 

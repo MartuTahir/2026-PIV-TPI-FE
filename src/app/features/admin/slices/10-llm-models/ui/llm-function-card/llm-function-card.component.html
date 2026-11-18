@@ -64,6 +64,14 @@
               }}
             </generic-badge>
           }
+          @if (course()?.status; as status) {
+            <generic-badge size="sm" data-part="status" [tone]="course()?.statusTone ?? 'neutral'">
+              {{ status }}
+            </generic-badge>
+          }
+          @if (course()?.change; as change) {
+            <generic-badge size="sm" data-part="change" tone="gold">{{ change }}</generic-badge>
+          }
         </div>
       </div>
 
@@ -81,6 +89,9 @@
               <span class="muted-empty">{{ noCourseModelKey() | t }}</span>
             }
           </div>
+          @for (note of state.notes ?? []; track note.part) {
+            <span class="muted" [attr.data-part]="note.part">{{ note.text }}</span>
+          }
           @if (!(readOnly() && drawerExtra())) {
             <div class="meta-row">
               @if (state.source === 'COURSE') {

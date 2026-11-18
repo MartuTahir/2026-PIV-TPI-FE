@@ -183,6 +183,24 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
       ]);
     });
 
+    it('chart_peak_saysWhatItCountsAtTheTopOfTheAxisAndOnEveryPoint', () => {
+      // GIVEN / WHEN: the busiest week had 6 active students
+      show('ready', WEEKS);
+
+      // THEN: the scale ends at a whole number of students that the four ticks divide evenly
+      expect(chart()?.max()).toBe(8);
+      expect(
+        chart()
+          ?.ticks()
+          .map(tick => tick.text),
+      ).toEqual(['0 alumnos', '2 alumnos', '4 alumnos', '6 alumnos', '8 alumnos']);
+      // THEN: pointing at or focusing a point names it with what it counts
+      const titles = Array.from(
+        element().querySelectorAll('.weekly-chart circle.tpi-chart-dot title'),
+      ).map(title => title.textContent?.trim());
+      expect(titles).toEqual(['26/10: 6 alumnos', '02/11: 0 alumnos', '09/11: 4 alumnos']);
+    });
+
     it('chart_twelveWeeks_labelsEveryWeekWithItsDayAndMonth', () => {
       // GIVEN / WHEN: the usual period, whose long dates left most weeks without a label
       show('ready', TWELVE_WEEKS);

@@ -38,6 +38,7 @@
         [disabled]="busy()"
         (click)="openRegenerate()"
       >
+        <generic-icon name="key" [size]="16" />
         {{ 'profile.totp.regenerate' | t }}
       </generic-button>
       <generic-button
@@ -47,6 +48,7 @@
         [disabled]="busy()"
         (click)="openDisable()"
       >
+        <generic-icon name="lock" [size]="16" />
         {{ 'profile.totp.disable' | t }}
       </generic-button>
     </div>

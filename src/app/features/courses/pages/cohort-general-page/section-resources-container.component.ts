@@ -38,6 +38,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { errorStatus } from '../../data-access/http-error.utils';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
+import { ChallengeAudienceService } from '../../../challenges/theoretical-challenges/data-access/challenge-audience.service';
 import { SectionLoadTracker } from './section-load-tracker';
 import { studentSegmentsOf } from './student-node-segments';
 import { RepositoryFolderTreeComponent } from '../../ui/repository-folder-tree/repository-folder-tree.component';
@@ -295,6 +296,18 @@ export class SectionResourcesContainerComponent {
     this.viewerActivities().filter(isChallengeNode),
   );
 
+  /**
+   * The theoretical challenges of this unit that the student's audience leaves out, read once for
+   * the unit. A student only: a teacher or an author is not checked and sees no lock.
+   */
+  private readonly audienceRestricted = inject(ChallengeAudienceService).restrictedChallenges(() =>
+    this.cohortFacade?.isStudent() === true && !this.permissions.can('authorChallenges')
+      ? this.challengeNodes().flatMap(node =>
+          node.type === 'theoretical-challenge' && node.challengeId ? [node.challengeId] : [],
+        )
+      : [],
+  );
+
   /** Completed roadmap nodes do not open a new attempt until the student chooses to repeat them. */
   readonly completedNodeIds = computed(
     () => new Set([...(this.store?.completedNodeIds() ?? []), ...this.markedKeys()]),
@@ -306,6 +319,7 @@ export class SectionResourcesContainerComponent {
 
   studentNodeState(node: Activity): 'resolved' | 'available' | 'blocked' | 'loading' {
     if (this.completedNodeIds().has(node.id)) return 'resolved';
+    if (this.isAudienceRestricted(node)) return 'blocked';
     const progress = this.store?.progress();
     // Until the student's progress arrives every node reads as available: opening one would let
     // them into a challenge that is actually locked. The store knows whether that read is in
@@ -342,8 +356,17 @@ export class SectionResourcesContainerComponent {
     return node.livesPolicy === 'RECOVERY';
   }
 
+  /** Whether the student's audience leaves this challenge out: it is locked, not merely unread. */
+  isAudienceRestricted(node: Activity): boolean {
+    return node.challengeId !== undefined && this.audienceRestricted().has(node.challengeId);
+  }
+
   /** Why a blocked node is blocked, from the student's progress; empty when the server does not say. */
   blockedDetail(node: Activity): string {
+    if (this.isAudienceRestricted(node)) {
+      this.i18n.lang();
+      return this.i18n.t('challengeAudience.restrictedLocked');
+    }
     const progressNode = this.progressNodesById().get(node.id);
     const reason = progressNode?.blockReason ?? this.entryRefusalOf()(node);
     // A pure XP gate has no missing element to name: show the XP it still needs, as the world does.

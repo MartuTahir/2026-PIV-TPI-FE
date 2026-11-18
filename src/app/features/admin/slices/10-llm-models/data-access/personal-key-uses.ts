@@ -1,3 +1,8 @@
+import { map, Observable, of } from 'rxjs';
+
+import { MINE_SCOPE } from '../../09-llm-providers/data-access/llm-provider.models';
+import { LlmProvidersService } from '../../09-llm-providers/data-access/llm-providers.service';
+import { isAdmittedForGrading, PracticalGraderModel } from './practical-grader-models.models';
 import {
   CourseAssignment,
   CourseDeployment,
@@ -42,14 +47,19 @@ const RECOMMENDED_ONLY: readonly LlmFunction[] = ['TUTOR', 'GENERATOR', 'MODERAT
  * @param use the use of the personal key
  * @param choice a model of one of the teacher's keys
  * @param evaluatorModelId model the course evaluator runs, or null while it is unknown
+ * @param graderAdmitted models the administration admits for grading; empty admits any
  * @returns whether the selector may offer it
  */
 export function admitsPersonalModel(
   use: PersonalKeyUse,
   choice: ModelChoice,
   evaluatorModelId: string | null,
+  graderAdmitted: readonly PracticalGraderModel[] = [],
 ): boolean {
   const fn = FUNCTION_OF_USE[use];
+  if (use === 'practical_grader' && graderAdmitted.length > 0) {
+    return isAdmittedForGrading(graderAdmitted, choice);
+  }
   if (use === 'evaluator') {
     return evaluatorModelId !== null && choice.modelId === evaluatorModelId;
   }
@@ -100,4 +110,24 @@ export function tutorFallbackOf(
       ? [`${deployment.credentialName ?? deployment.provider} · ${deployment.modelId}`]
       : [];
   });
+}
+
+/**
+ * The registered row of a model of one of the teacher's keys, registering it first when the
+ * provider only offers it.
+ *
+ * @param providers the providers API
+ * @param choice the model picked
+ * @returns the deployment id to turn on
+ */
+export function registeredDeploymentId(
+  providers: Pick<LlmProvidersService, 'registerModel'>,
+  choice: ModelChoice,
+): Observable<string> {
+  if (choice.deploymentId) {
+    return of(choice.deploymentId);
+  }
+  return providers
+    .registerModel(MINE_SCOPE, choice.credentialId, choice.modelId, choice.kind ?? undefined)
+    .pipe(map(model => model.id));
 }

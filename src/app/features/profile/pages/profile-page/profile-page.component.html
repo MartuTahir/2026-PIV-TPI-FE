@@ -9,6 +9,7 @@
       [bannerAccept]="bannerAccept"
       [bannerBusy]="bannerBusy()"
       [bannerError]="bannerError()"
+      [lastAccessAt]="profileDetails()?.lastAccessAt ?? null"
       (photoSelected)="changePhoto($event)"
       (photoRemove)="photoRemoveConfirmOpen.set(true)"
       (bannerSelected)="changeBanner($event)"
@@ -75,6 +76,19 @@
     >
       @switch (activeTab()) {
         @case ('account') {
+          <!-- Extended profile (editable); left out when it failed to load. -->
+          @if (profileDetails(); as extended) {
+            <app-profile-details-card
+              [details]="extended"
+              [editing]="editingDetails()"
+              [saving]="savingDetails()"
+              [errorMessage]="detailsError()"
+              (editRequested)="startEditingDetails()"
+              (cancelled)="cancelEditingDetails()"
+              (saved)="saveDetails($event)"
+            />
+          }
+
           @if (permissions.can('manageWhitelist')) {
             <generic-card>
               <section class="panel" aria-labelledby="profile-access-title">
@@ -111,7 +125,7 @@
                   </span>
                   <generic-button
                     [block]="true"
-                    variant="primary"
+                    variant="secondary"
                     size="md"
                     (click)="navigate('/admin/whitelist')"
                   >
@@ -129,43 +143,21 @@
                 <h2 id="profile-desktop-setup-title">{{ 'desktopSetup.profile.title' | t }}</h2>
                 <p class="lead">{{ 'desktopSetup.profile.lead' | t }}</p>
                 <div class="row end">
-                  <generic-button
+                  <a
+                    genericButton
                     [block]="true"
-                    variant="primary"
+                    variant="secondary"
                     size="md"
-                    (click)="navigate('/desktop-setup')"
+                    routerLink="/desktop-setup"
                     data-testid="profile-desktop-setup"
                   >
-                    <generic-icon name="download" [size]="16" />
+                    <generic-icon name="book" [size]="16" />
                     {{ 'desktopSetup.profile.action' | t }}
-                  </generic-button>
+                  </a>
                 </div>
               </section>
             </generic-card>
           }
-
-          <!-- Extended profile (editable); left out when it failed to load. -->
-          @if (profileDetails(); as extended) {
-            <app-profile-details-card
-              [details]="extended"
-              [editing]="editingDetails()"
-              [saving]="savingDetails()"
-              [errorMessage]="detailsError()"
-              (editRequested)="startEditingDetails()"
-              (cancelled)="cancelEditingDetails()"
-              (saved)="saveDetails($event)"
-            />
-          }
-
-          <div class="security-row activity-row">
-            @if (profileDetails(); as extended) {
-              <app-profile-activity-card
-                [details]="extended"
-                [historyEnabled]="accessHistoryVisible"
-                (historyRequested)="requestHistory()"
-              />
-            }
-          </div>
 
           @if (permissions.can('requestWhitelist')) {
             <generic-card>
@@ -182,6 +174,7 @@
                     size="md"
                     (click)="openWhitelistRequest()"
                   >
+                    <generic-icon name="plus" [size]="16" />
                     {{ 'profile.professor.action' | t }}
                   </generic-button>
                 </div>

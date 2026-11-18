@@ -28,6 +28,7 @@
               [disabled]="busyProvider() !== null"
               (click)="unlinkRequested.emit(provider.id)"
             >
+              <generic-icon name="link" [size]="16" />
               {{ 'profile.linkedProviders.unlink' | t }}
             </generic-button>
           } @else {
@@ -38,6 +39,7 @@
               [disabled]="busyProvider() !== null"
               (click)="linkRequested.emit(provider.id)"
             >
+              <generic-icon name="link" [size]="16" />
               {{ 'profile.linkedProviders.link' | t }}
             </generic-button>
           }

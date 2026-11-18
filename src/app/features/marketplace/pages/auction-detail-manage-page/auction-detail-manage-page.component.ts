@@ -37,6 +37,7 @@ import { statusView } from '../../../../core/ui/status/status-tone';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
 import { AUCTION_DETAIL_POLL_MS, auctionIsSettled } from '../../data-access/auction-live-refresh';
+import { FlashValue, createMarketChangeFlash } from '../../data-access/market-change-flash';
 import {
   formatAuctionDateTime,
   formatAuctionDuration,
@@ -76,6 +77,9 @@ function minutesBefore(iso: string, minutes: number): string {
     moment.getHours(),
   )}:${pad(moment.getMinutes())}:00`;
 }
+
+/** How long a bid that just arrived keeps its row tone: under the 5 s of the next read. */
+const NEW_BID_MARK_MS = 4_500;
 
 /** Slug and code of the 409 tpi-market sends while some bid confirmations are still in flight. */
 const PENDING_BIDS_SLUG = 'auction-close-pending-bids';
@@ -210,7 +214,10 @@ function isPendingBidsConflict(error: unknown): boolean {
 
           <generic-card class="summary-card">
             <div class="summary">
-              <div class="badges">
+              <div
+                class="badges"
+                [attr.data-flash]="changeFlash.active().has('status') ? 'true' : null"
+              >
                 <generic-badge size="md" [tone]="status().tone" [appearance]="status().appearance">
                   {{ auction.statusLabel }}
                 </generic-badge>
@@ -272,7 +279,7 @@ function isPendingBidsConflict(error: unknown): boolean {
               </div>
 
               <dl class="stats">
-                <div>
+                <div [attr.data-flash]="changeFlash.active().has('bid') ? 'true' : null">
                   <dt class="tpi-k">
                     <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
                     {{ auction.bidLabel }}
@@ -334,14 +341,17 @@ function isPendingBidsConflict(error: unknown): boolean {
                   [title]="'marketplace.professor.auctions.bids.error' | t"
                   [live]="false"
                 >
-                  <generic-button variant="ghost" size="sm" (click)="bids.reload()">
+                  <generic-button variant="ghost" size="sm" (click)="reloadBids()">
                     {{ 'marketplace.professor.auctions.bids.retry' | t }}
                   </generic-button>
                 </generic-callout>
               } @else if (bids.isLoading() && !bids.hasValue()) {
                 <generic-skeleton variant="text" [lines]="3" />
               } @else {
-                <app-auction-bids-table [bids]="bids.value()?.content ?? []" />
+                <app-auction-bids-table
+                  [bids]="bids.value()?.content ?? []"
+                  [newBidIds]="newBids.active()"
+                />
               }
             </section>
           </generic-card>
@@ -580,6 +590,42 @@ export class AuctionDetailManagePageComponent {
    * them as before.
    */
   private readonly backgroundRead = signal(false);
+  /**
+   * The bids on screen came from a background read. Kept apart from `backgroundRead`, which ends as
+   * soon as the detail lands: the two reads run in parallel and the bids may land later. It is only
+   * cleared by a read the professor asked for (a command, the retry of the bids).
+   */
+  private readonly bidsBackgroundRead = signal(false);
+
+  /** What a background read may change in the summary: the best bid and the status. */
+  protected readonly changeFlash = createMarketChangeFlash<'bid' | 'status'>({
+    scope: () => `${this.courseId()}/${this.auctionId()}`,
+    fromBackground: () => this.backgroundRead(),
+    snapshot: () => {
+      const view = this.view();
+      if (!view) return null;
+      return new Map<'bid' | 'status', FlashValue>([
+        ['bid', view.bidAmount ?? view.bidText],
+        ['status', view.status],
+      ]);
+    },
+  });
+
+  /**
+   * Bids that arrived in a background read: the table marks them with the kit's row tone (fixed,
+   * the kit table cannot fade a row) for a few seconds.
+   */
+  protected readonly newBids = createMarketChangeFlash<string>({
+    scope: () => `${this.courseId()}/${this.auctionId()}`,
+    fromBackground: () => this.bidsBackgroundRead(),
+    includeAdded: true,
+    holdMs: NEW_BID_MARK_MS,
+    snapshot: () => {
+      if (!this.bids.hasValue()) return null;
+      const page = this.bids.value();
+      return new Map<string, FlashValue>(page.content.map(bid => [String(bid.bidId), true]));
+    },
+  });
 
   constructor() {
     // The background read landed (or failed): the next reload is someone else's and locks again.
@@ -593,6 +639,7 @@ export class AuctionDetailManagePageComponent {
     pollEvery(
       () => {
         this.backgroundRead.set(true);
+        this.bidsBackgroundRead.set(true);
         this.detail.reload();
         this.bids.reload();
       },
@@ -607,6 +654,12 @@ export class AuctionDetailManagePageComponent {
     );
   }
 
+  /** The retry of the bids table: a read the professor asked for, so nothing in it is marked. */
+  reloadBids(): void {
+    this.bidsBackgroundRead.set(false);
+    this.bids.reload();
+  }
+
   readonly closeOpen = signal(false);
 
   askClose(): void {
@@ -619,6 +672,7 @@ export class AuctionDetailManagePageComponent {
     if (auction?.status !== 'OPEN' || this.readOnly() || this.locked()) return;
     this.busy.set(true);
     this.backgroundRead.set(false);
+    this.bidsBackgroundRead.set(false);
     this.closing.set(true);
     const course = this.courseId();
     this.service
@@ -676,6 +730,7 @@ export class AuctionDetailManagePageComponent {
     const draft = auction.status === 'DRAFT';
     this.busy.set(true);
     this.backgroundRead.set(false);
+    this.bidsBackgroundRead.set(false);
     const course = this.courseId();
     // `/detail` may come without the version: it is read from `GET /{id}` first, never guessed.
     this.service

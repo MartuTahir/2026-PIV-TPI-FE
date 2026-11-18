@@ -26,15 +26,16 @@
       <generic-skeleton variant="card" />
       <generic-skeleton variant="card" />
     </div>
-  } @else if (failed()) {
-    <generic-callout tone="danger" [title]="'courses.aiSettings.functions.loadError' | t">
-      <p>{{ 'courses.aiSettings.functions.loadErrorBody' | t }}</p>
-      <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
-        {{ 'common.actions.retry' | t }}
-      </generic-button>
-    </generic-callout>
   } @else {
-    @if (deploymentsFailed()) {
+    <!-- Without the assignments the cards stay, so each one still says how its function stands. -->
+    @if (failed()) {
+      <generic-callout tone="danger" [title]="'courses.aiSettings.functions.loadError' | t">
+        <p>{{ 'courses.aiSettings.functions.loadErrorBody' | t }}</p>
+        <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (deploymentsFailed()) {
       <generic-callout tone="danger" density="compact">
         <p>{{ 'courses.aiSettings.functions.deploymentsError' | t }}</p>
         <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
