@@ -3,12 +3,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -48,6 +51,7 @@ import {
 } from '../../data-access/notebook.models';
 import { AgentChatMessage } from '../../data-access/agent-chat.models';
 import { notebookAddFailure, notebookFailure } from '../../ui/course-notebook/notebook.state';
+import { elementFitHeight } from '../../../challenges/theoretical-challenges/ui/window-fit';
 import {
   NotebookAddSourceModalComponent,
   NotebookNewFile,
@@ -134,8 +138,21 @@ export function addPayload(request: NotebookNewFile | NotebookNewLink): string {
   ],
   templateUrl: './course-notebook-page.component.html',
   styleUrl: './course-notebook-page.component.css',
+  // The notebook fits the window under the course header: the page itself never scrolls.
+  host: { 'data-fit-viewport': '' },
 })
 export class CourseNotebookPageComponent {
+  /**
+   * The notebook frame and the height that ends it at the window's edge (null until measured).
+   * Measured again whenever the page changes height: the course header loading, a callout above.
+   */
+  private readonly frame = viewChild<ElementRef<HTMLElement>>('frame');
+  private readonly pageResized = signal(0);
+  protected readonly frameHeight = elementFitHeight(() => {
+    this.pageResized();
+    return this.frame();
+  });
+
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(NotebookService);
@@ -268,6 +285,7 @@ export class CourseNotebookPageComponent {
   });
 
   constructor() {
+    this.watchPageHeight();
     this.watchNarrowScreens();
     this.resetOnCourseChange();
     this.keepSelectionPerConversation();
@@ -337,6 +355,16 @@ export class CourseNotebookPageComponent {
         }
         previous = id;
       });
+    });
+  }
+
+  /** A fit that changes nothing leaves the page as tall as it was, so this never loops. */
+  private watchPageHeight(): void {
+    afterNextRender(() => {
+      if (typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() => this.pageResized.update(n => n + 1));
+      observer.observe(this.document.body);
+      this.destroyRef.onDestroy(() => observer.disconnect());
     });
   }
 

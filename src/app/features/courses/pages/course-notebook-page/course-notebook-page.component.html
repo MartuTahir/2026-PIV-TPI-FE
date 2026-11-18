@@ -39,7 +39,7 @@
     />
   </ng-template>
 
-  <div class="notebook" [class.is-narrow]="narrow()">
+  <div #frame class="notebook" [class.is-narrow]="narrow()" [style.block-size.px]="frameHeight()">
     @if (narrow()) {
       <div class="narrow-bar">
         <generic-button variant="secondary" size="sm" icon="book" (click)="drawerOpen.set(true)">

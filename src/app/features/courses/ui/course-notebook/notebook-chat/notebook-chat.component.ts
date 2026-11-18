@@ -27,6 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { AutoGrowTextareaDirective } from '../../../../../core/ui/auto-grow-textarea/auto-grow-textarea.directive';
 import { AppTimePipe } from '../../../../../core/format';
 import { AgentSourcesComponent } from '../../../../../shared/ui/agent-sources/agent-sources.component';
 import { AGENT_CHAT_MAX_LENGTH, AgentChatMessage } from '../../../data-access/agent-chat.models';
@@ -45,6 +46,7 @@ export const DEFAULT_CONVERSATION = '';
   imports: [
     AgentSourcesComponent,
     AppTimePipe,
+    AutoGrowTextareaDirective,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -113,6 +115,8 @@ export class NotebookChatComponent {
   readonly openProfile = output<void>();
 
   protected readonly maxLength = AGENT_CHAT_MAX_LENGTH;
+  /** The counter only shows once the question nears the limit: until then it is noise. */
+  protected readonly nearLimit = computed(() => this.draft().length >= this.maxLength * 0.8);
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
 
   protected readonly heading = computed(
