@@ -95,7 +95,7 @@ async function seedSessionAtSummary(
   const patch: Record<string, unknown>[] = [
     challengeId === null
       ? { op: 'set_scope', kind: 'COURSE', own_rubric: false }
-      : { op: 'set_scope', kind: 'CHALLENGE' },
+      : { op: 'set_scope', kind: 'CHALLENGE', challenge_id: challengeId, own_rubric: true },
   ];
   for (const [key, name, weight] of dimensions) {
     patch.push({
@@ -410,33 +410,130 @@ test('a challenge starts with the course skills, "Cambiar" replaces them, and it
   }
 });
 
-test('a challenge cannot be handed over yet: the summary says so and keeps the work', async ({
-  page,
-}) => {
-  const challengeId = 'reto-entrega';
-  await loginAsTeacher(page);
+/** Deletes the open session of a challenge, if any, so the test starts from nothing. */
+async function closeChallengeSession(page: Page, challengeId: string): Promise<void> {
   const request = page.context().request;
   const active = await request.get(`${API}/sessions/active?challenge_id=${challengeId}`);
   if (active.ok()) {
     const old = (await active.json()) as { id: string };
     await request.delete(`${API}/sessions/${old.id}`);
   }
-  const sessionId = await seedSessionAtSummary(page, challengeId);
+}
+
+test('a challenge is handed over like a course: the summary says when it rules, and the review opens', async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  page.on('console', message => {
+    const text = message.text();
+    const unrelated =
+      text.includes('Failed to load resource') ||
+      text.includes('[HTTP]') ||
+      text.includes('/api/notifications/') ||
+      text.includes('Transition was skipped');
+    if (message.type() === 'error' && !unrelated) consoleErrors.push(text);
+  });
+  // A skipped view transition on a route change is the browser's, not a failure of the page.
+  page.on('pageerror', error => {
+    if (!String(error).includes('Transition was skipped')) consoleErrors.push(String(error));
+  });
+  const challengeId = 'reto-entrega';
+  await loginAsTeacher(page);
+  await closeChallengeSession(page, challengeId);
+  await seedSessionAtSummary(page, challengeId);
 
   await page.goto(`${PAGE}?challengeId=${challengeId}`);
   await expect(page.getByText('Aprobar resumen', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(
+    page.getByText('Si aprobás, esta calibración rige para este desafío desde el próximo intento.'),
+  ).toBeVisible();
+  // Nobody was graded yet: no frozen notice.
+  await expect(page.getByText('ya tiene alumnos corregidos')).toHaveCount(0);
+
   await page.getByRole('button', { name: 'Aprobar resumen', exact: true }).click();
   const handoff = page.getByRole('button', { name: 'Ir a la revisión final' });
   await expect(handoff).toBeEnabled();
   await handoff.click();
 
-  // The server answers 409: the page stays, tells it in its own words and nothing is lost.
-  await expect(
-    page.getByText('Todavía no se puede entregar la calibración de un desafío desde el asistente.'),
-  ).toBeVisible();
-  await expect(page).toHaveURL(/\/assistant/);
-  const kept = await request.get(`${API}/sessions/${sessionId}`);
-  expect(kept.ok()).toBe(true);
+  // The review by cards of the draft the handoff made, as for a course.
+  await expect(page).toHaveURL(
+    /\/ai-consumption\/calibration\/review\/30000000-0000-4000-8000-0000000000c1$/,
+  );
+  await expect(page.getByRole('heading', { name: 'Revisá el borrador' })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(page.getByText('Casos (3)')).toBeVisible();
 
-  await request.delete(`${API}/sessions/${sessionId}`);
+  expect(consoleErrors, consoleErrors.join('\n')).toEqual([]);
+  await closeChallengeSession(page, challengeId);
+});
+
+test('a challenge with graded students warns that the new calibration does not replace theirs', async ({
+  page,
+}) => {
+  const challengeId = 'reto-congelado';
+  await loginAsTeacher(page);
+  await closeChallengeSession(page, challengeId);
+  await seedSessionAtSummary(page, challengeId);
+
+  await page.goto(`${PAGE}?challengeId=${challengeId}`);
+  await expect(page.getByText('Aprobar resumen', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(
+    page.getByText('Si aprobás, esta calibración rige para este desafío desde el próximo intento.'),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      'Este desafío ya tiene alumnos corregidos: la calibración nueva queda registrada, pero no reemplaza a la que los corrigió.',
+    ),
+  ).toBeVisible();
+
+  await closeChallengeSession(page, challengeId);
+});
+
+test('the scope of a challenge picks its rubric, and inheriting is blocked when the course has none', async ({
+  page,
+}) => {
+  const challengeId = 'reto-alcance';
+  await loginAsTeacher(page);
+  await closeChallengeSession(page, challengeId);
+
+  // A course with an active calibration: both rubrics can be picked.
+  await page.goto(`${PAGE}?challengeId=${challengeId}`);
+  const inherit = page.getByRole('button', { name: 'Usar la rúbrica del curso' });
+  const own = page.getByRole('button', { name: 'Armar una rúbrica propia' });
+  await expect(inherit).toBeEnabled({ timeout: 60_000 });
+  await expect(own).toBeEnabled();
+  await own.click();
+  await expect(own).toHaveAttribute('aria-pressed', 'true');
+  await inherit.click();
+  await expect(inherit).toHaveAttribute('aria-pressed', 'true');
+
+  await closeChallengeSession(page, challengeId);
+
+  // A course with no active calibration: there is no rubric to inherit.
+  const bare = 'curso-sin-calibracion';
+  const bareApi = `${authMockBaseUrl}/api/llm/courses/${bare}/calibration-copilot`;
+  const stale = await page
+    .context()
+    .request.get(`${bareApi}/sessions/active?challenge_id=${challengeId}`);
+  if (stale.ok()) {
+    const old = (await stale.json()) as { id: string };
+    await page.context().request.delete(`${bareApi}/sessions/${old.id}`);
+  }
+  await page.goto(
+    `/courses/${bare}/ai-consumption/calibration/assistant?challengeId=${challengeId}`,
+  );
+  await expect(page.getByRole('button', { name: 'Armar una rúbrica propia' })).toBeEnabled({
+    timeout: 60_000,
+  });
+  await expect(page.getByRole('button', { name: 'Usar la rúbrica del curso' })).toBeDisabled();
+  await expect(page.getByText('El curso todavía no tiene una calibración activa')).toBeVisible();
+
+  const active = await page
+    .context()
+    .request.get(`${bareApi}/sessions/active?challenge_id=${challengeId}`);
+  if (active.ok()) {
+    const old = (await active.json()) as { id: string };
+    await page.context().request.delete(`${bareApi}/sessions/${old.id}`);
+  }
 });

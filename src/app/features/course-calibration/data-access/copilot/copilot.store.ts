@@ -76,6 +76,21 @@ export function copilotCodeOf(failure: unknown): CopilotErrorCode | null {
 }
 
 /**
+ * @param failure a failed handoff
+ * @returns the code of the first `errors[]` entry the screen has its own text for (a challenge that
+ *   cannot inherit the rubric), never the text of the backend; null when there is none
+ */
+export function handoffProblemOf(failure: unknown): CopilotErrorCode | null {
+  const errors = failureAnswer(failure)?.body?.['errors'];
+  if (!Array.isArray(errors)) return null;
+  for (const entry of errors as readonly unknown[]) {
+    const code = ((entry ?? {}) as Record<string, unknown>)['code'];
+    if (code === 'CHALLENGE_RUBRIC_NOT_INHERITABLE') return code;
+  }
+  return null;
+}
+
+/**
  * State of the calibration copilot screen: one session of one course (and challenge). The store is
  * the only source of truth of the screen; the screen is a set of presentational components. Provided
  * by the page, so leaving it drops the state; the progress itself lives on the server.
@@ -270,7 +285,7 @@ export class CopilotStore {
 
   /**
    * Hands the calibration over to the review by cards. Does not navigate: it sets
-   * `handedOffDraftId`, and an unavailable handoff (409) only leaves the notice.
+   * `handedOffDraftId`, and a rejected handoff (409, 422) only leaves the notice.
    */
   handoff(): void {
     const session = this.session();
@@ -472,6 +487,10 @@ export class CopilotStore {
    */
   private onFailure(failure: unknown): void {
     const code = copilotCodeOf(failure);
+    if (code === 'RUBRIC_BUNDLE_INVALID') {
+      this.notice.set(handoffProblemOf(failure) ?? code);
+      return;
+    }
     const problems = code === 'COPILOT_VALIDATION' ? skillProblemsOf(failure) : [];
     if (problems.length > 0) {
       this.skillProblems.set(problems);

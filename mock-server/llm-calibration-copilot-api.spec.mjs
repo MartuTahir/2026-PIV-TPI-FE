@@ -192,17 +192,121 @@ test('a message with #fallar ends FAILED with COPILOT_PROVIDER_UNAVAILABLE', asy
   }
 });
 
-test('handoff of a challenge session answers 409 COPILOT_HANDOFF_UNAVAILABLE', async () => {
+/** Approves the summary of a session straight away (the handoff only asks for that in the mock). */
+async function approved(call, session, course) {
+  const edited = await call('PATCH', `/sessions/${session.id}/draft`, {
+    course,
+    key: `k-approve-${session.id}`,
+    body: { revision: session.revision, patch: [{ op: 'approve_summary' }] },
+  });
+  assert.equal(edited.status, 200);
+  return edited.body;
+}
+
+test('handoff of a challenge session answers 200 with the draft, like a course', async () => {
   const { server, call } = await start();
   try {
     const { body: session } = await call('POST', '/sessions', {
       body: { challenge_id: 'challenge-1' },
     });
+    assert.equal(session.own_rubric, false, 'a challenge inherits the rubric until told otherwise');
+    assert.equal(session.course_calibration_active, true);
+    assert.equal('challenge_frozen' in session, false, 'only a frozen challenge carries the flag');
+
+    const ready = await approved(call, session);
     const handoff = await call('POST', `/sessions/${session.id}/handoff`, {
-      body: { revision: session.revision },
+      body: { revision: ready.revision },
     });
-    assert.equal(handoff.status, 409);
-    assert.equal(handoff.body.code, 'COPILOT_HANDOFF_UNAVAILABLE');
+    assert.equal(handoff.status, 200);
+    assert.equal(handoff.body.calibration_draft_id, COPILOT_HANDOFF_DRAFT_ID);
+  } finally {
+    server.close();
+  }
+});
+
+test('a frozen challenge session says so, and a course session has neither field', async () => {
+  const { server, call } = await start();
+  try {
+    const { body: frozen } = await call('POST', '/sessions', {
+      body: { challenge_id: 'reto-congelado' },
+    });
+    assert.equal(frozen.challenge_frozen, true);
+    const { body: course } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    assert.equal(course.own_rubric, null);
+    assert.equal('challenge_frozen' in course, false);
+  } finally {
+    server.close();
+  }
+});
+
+test('set_scope keeps whether the challenge has its own rubric', async () => {
+  const { server, call } = await start();
+  try {
+    const { body: session } = await call('POST', '/sessions', {
+      body: { challenge_id: 'challenge-1' },
+    });
+    const own = await call('PATCH', `/sessions/${session.id}/draft`, {
+      key: 'k-own',
+      body: {
+        revision: session.revision,
+        patch: [
+          { op: 'set_scope', kind: 'CHALLENGE', challenge_id: 'challenge-1', own_rubric: true },
+        ],
+      },
+    });
+    assert.equal(own.status, 200);
+    assert.equal(own.body.own_rubric, true);
+    assert.equal(own.body.bundle_draft.kind, 'CHALLENGE');
+
+    const inherit = await call('PATCH', `/sessions/${session.id}/draft`, {
+      key: 'k-inherit',
+      body: {
+        revision: own.body.revision,
+        patch: [
+          { op: 'set_scope', kind: 'CHALLENGE', challenge_id: 'challenge-1', own_rubric: false },
+        ],
+      },
+    });
+    assert.equal(inherit.body.own_rubric, false);
+  } finally {
+    server.close();
+  }
+});
+
+test('a course with no active calibration cannot be inherited, and the handoff says so', async () => {
+  const { server, call } = await start();
+  try {
+    const course = 'curso-sin-calibracion';
+    const { body: session } = await call('POST', '/sessions', {
+      course,
+      body: { challenge_id: 'challenge-1' },
+    });
+    assert.equal(session.course_calibration_active, false);
+
+    const refused = await call('PATCH', `/sessions/${session.id}/draft`, {
+      course,
+      key: 'k-refused',
+      body: {
+        revision: session.revision,
+        patch: [
+          { op: 'set_scope', kind: 'CHALLENGE', challenge_id: 'challenge-1', own_rubric: false },
+        ],
+      },
+    });
+    assert.equal(refused.status, 400);
+    assert.equal(refused.body.errors[0].code, 'CHALLENGE_RUBRIC_NOT_INHERITABLE');
+
+    // The session still inherits (nothing chose otherwise): B3 rejects the handoff by path.
+    const ready = await approved(call, session, course);
+    const handoff = await call('POST', `/sessions/${session.id}/handoff`, {
+      course,
+      body: { revision: ready.revision },
+    });
+    assert.equal(handoff.status, 422);
+    assert.equal(handoff.body.code, 'RUBRIC_BUNDLE_INVALID');
+    assert.deepEqual(handoff.body.errors, [
+      { path: '/dimensions', code: 'CHALLENGE_RUBRIC_NOT_INHERITABLE' },
+    ]);
   } finally {
     server.close();
   }

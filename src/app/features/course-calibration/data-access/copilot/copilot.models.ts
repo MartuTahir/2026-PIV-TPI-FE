@@ -101,12 +101,15 @@ export const COPILOT_ERROR_CODES = [
   'COPILOT_REVISION_CONFLICT',
   'COPILOT_TURN_IN_PROGRESS',
   'COPILOT_STAGE_INCOMPLETE',
-  'COPILOT_HANDOFF_UNAVAILABLE',
   'COPILOT_SESSION_EXPIRED',
   'COPILOT_TURN_LIMIT_REACHED',
   'COPILOT_QUOTA_EXCEEDED',
   'COPILOT_PROVIDER_UNAVAILABLE',
   'COPILOT_INVALID_RESPONSE',
+  // 422 of the handoff: B3 rejected the bundle. A challenge that inherits the rubric of a course
+  // with no active calibration is told apart by its entry in `errors[]` (see the store).
+  'RUBRIC_BUNDLE_INVALID',
+  'CHALLENGE_RUBRIC_NOT_INHERITABLE',
 ] as const;
 export type CopilotErrorCode = (typeof COPILOT_ERROR_CODES)[number];
 
@@ -233,6 +236,18 @@ export interface SessionView {
   case_status: readonly CaseStatus[];
   edits: readonly DraftEdit[];
   skills_decision: SkillsDecision;
+  /**
+   * Challenge session only: whether the challenge has a rubric of its own (`true`) or inherits the
+   * one of the active calibration of the course (`false`). Null in a course; absent in older servers.
+   */
+  own_rubric?: boolean | null;
+  /** Whether the course has an active calibration: without it a challenge cannot inherit the rubric. */
+  course_calibration_active?: boolean;
+  /**
+   * Challenge session only: the challenge already has graded students and the calibration being
+   * built will not replace the one that rules it. Absent when the challenge is not frozen.
+   */
+  challenge_frozen?: boolean;
   summary_approved: boolean;
   /** The last 20 turns, the oldest first. */
   turns: readonly TurnView[];
@@ -251,7 +266,8 @@ export interface TurnAnswer {
  * server rejects any other `op`, and `set_case_note` is accepted only through `PATCH .../draft`.
  */
 export type CopilotPatchOp =
-  | { op: 'set_scope'; kind: 'CHALLENGE' | 'COURSE' }
+  | { op: 'set_scope'; kind: 'COURSE' }
+  | { op: 'set_scope'; kind: 'CHALLENGE'; challenge_id: string; own_rubric: boolean }
   | {
       op: 'upsert_dimension';
       key: string;

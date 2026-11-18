@@ -613,12 +613,13 @@
       "COPILOT_REVISION_CONFLICT": "Esta conversa foi atualizada em outra aba. Nós a recarregamos e seu texto continua aqui.",
       "COPILOT_TURN_IN_PROGRESS": "Ainda estou respondendo à sua mensagem anterior. Espere um momento.",
       "COPILOT_STAGE_INCOMPLETE": "Esta etapa precisa ser concluída antes de continuar.",
-      "COPILOT_HANDOFF_UNAVAILABLE": "Ainda não é possível entregar a calibração de um desafio pelo assistente. O que foi montado fica salvo.",
       "COPILOT_SESSION_EXPIRED": "Esta conversa expirou. Comece uma nova ou use o método manual.",
       "COPILOT_TURN_LIMIT_REACHED": "Esta conversa atingiu o limite de mensagens. Você pode entregar o que já foi feito ou usar o método manual.",
       "COPILOT_QUOTA_EXCEEDED": "O saldo de IA deste curso acabou. Você pode continuar com o método manual.",
       "COPILOT_PROVIDER_UNAVAILABLE": "Não consegui responder agora. Seu trabalho está salvo.",
-      "COPILOT_INVALID_RESPONSE": "Não entendi a resposta. Pode dizer de outra forma?"
+      "COPILOT_INVALID_RESPONSE": "Não entendi a resposta. Pode dizer de outra forma?",
+      "CHALLENGE_RUBRIC_NOT_INHERITABLE": "Este desafio não pode herdar a rubrica do curso porque o curso não tem uma calibração ativa. Escolha uma rubrica própria ou calibre o curso primeiro.",
+      "RUBRIC_BUNDLE_INVALID": "A calibração não passou na validação. Revise o que foi montado e tente novamente."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -43048,6 +43049,8 @@
     "done": {
       "scopeCourse": "Curso completo",
       "scopeChallenge": "Um desafio",
+      "scopeChallengeOwn": "Um desafio · rubrica própria",
+      "scopeChallengeInherit": "Um desafio · rubrica do curso",
       "dimensions": "{{ count }} dimensões · pesos {{ weights }}",
       "criteria": "{{ count }} critérios redigidos",
       "cases": "{{ count }} conversas · {{ confirmed }} com notas confirmadas",
@@ -43174,10 +43177,21 @@
       "approve": "Aprovar resumo",
       "approved": "Resumo aprovado",
       "handoffHint": "Quando o resumo estiver aprovado, passe para a revisão final.",
-      "doubtful": "Estas conversas ficaram {{ gap }} pontos ou mais longe do objetivo no ensaio; revise-as antes da entrega: {{ names }}."
+      "doubtful": "Estas conversas ficaram {{ gap }} pontos ou mais longe do objetivo no ensaio; revise-as antes da entrega: {{ names }}.",
+      "challengeRules": "Se você aprovar, esta calibração passa a valer para este desafio a partir da próxima tentativa.",
+      "challengeFrozen": "Este desafio já tem alunos corrigidos: a nova calibração fica registrada, mas não substitui a que os corrigiu."
     },
     "live": {
       "reply": "Resposta do assistente"
+    },
+    "scope": {
+      "question": "Com qual rubrica este desafio é avaliado?",
+      "label": "Rubrica do desafio",
+      "inherit": "Usar a rubrica do curso",
+      "own": "Montar uma rubrica própria",
+      "inheritUnavailable": "O curso ainda não tem uma calibração ativa, então não há rubrica para herdar. Monte uma própria ou calibre o curso primeiro.",
+      "inheritHint": "O desafio é avaliado com as dimensões da calibração ativa do curso. Só montamos as conversas de teste dele.",
+      "ownHint": "Definimos os critérios deste desafio nos próximos passos."
     }
   }
 }

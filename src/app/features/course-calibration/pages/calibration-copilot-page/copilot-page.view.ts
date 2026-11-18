@@ -24,6 +24,7 @@ import {
   CopilotItemsView,
   CopilotLevelRow,
   CopilotLoadState,
+  CopilotScopeView,
   CopilotScoreRow,
   CopilotSkillOption,
   CopilotSkillRow,
@@ -248,7 +249,21 @@ export function chooseSkillOps(
     : [choose];
 }
 
-/** The sublist of the current stage; null when the stage has none (scope, summary). */
+/**
+ * The scope task of a challenge. Whether the course has an active calibration comes from the
+ * server, which applies the same rule when it validates; an old server that says nothing leaves
+ * the choice open and the handoff answers if it cannot be inherited.
+ */
+function scopeViewOf(session: SessionView, busy: boolean): CopilotScopeView {
+  return {
+    kind: 'scope',
+    ownRubric: session.own_rubric ?? null,
+    canInherit: session.course_calibration_active ?? true,
+    busy,
+  };
+}
+
+/** The sublist of the current stage; null when the stage has none (a course scope, summary). */
 export function itemsFor(
   session: SessionView | null,
   dimensions: readonly CopilotDimensionRow[],
@@ -258,6 +273,8 @@ export function itemsFor(
 ): CopilotItemsView | null {
   if (!session) return null;
   switch (session.stage) {
+    case 'SCOPE':
+      return session.challenge_id === null ? null : scopeViewOf(session, skills.busy);
     case 'FOCUS':
       return { kind: 'dimensions', rows: dimensions };
     case 'CRITERIA':
@@ -284,9 +301,7 @@ export function summariesOf(
   const confirmed = cases.filter(row => row.confirmed).length;
   const rehearsed = cases.filter(row => row.rehearsal === 'DONE').length;
   return {
-    SCOPE: session.challenge_id
-      ? translate('calibrationCopilot.done.scopeChallenge')
-      : translate('calibrationCopilot.done.scopeCourse'),
+    SCOPE: scopeSummary(session, translate),
     FOCUS: translate('calibrationCopilot.done.dimensions', {
       count: dimensions.length,
       weights: dimensions.map(row => row.weight).join(' / '),
@@ -302,6 +317,19 @@ export function summariesOf(
       total: cases.length,
     }),
   };
+}
+
+/** The one line of the scope task once done: the course, or a challenge and whose rubric rules it. */
+function scopeSummary(session: SessionView, translate: Translate): string {
+  if (session.challenge_id === null) return translate('calibrationCopilot.done.scopeCourse');
+  switch (session.own_rubric) {
+    case true:
+      return translate('calibrationCopilot.done.scopeChallengeOwn');
+    case false:
+      return translate('calibrationCopilot.done.scopeChallengeInherit');
+    default:
+      return translate('calibrationCopilot.done.scopeChallenge');
+  }
 }
 
 /** The one line of the skills task once done: how many were chosen, none, or the course's. */
@@ -433,14 +461,6 @@ export function failureOf(
     case 'COPILOT_TURN_IN_PROGRESS':
       return {
         tone: 'info',
-        text: translate(CODE_TEXT_KEY(notice)),
-        retry: false,
-        otherMethod: false,
-        reload: false,
-      };
-    case 'COPILOT_HANDOFF_UNAVAILABLE':
-      return {
-        tone: 'warning',
         text: translate(CODE_TEXT_KEY(notice)),
         retry: false,
         otherMethod: false,

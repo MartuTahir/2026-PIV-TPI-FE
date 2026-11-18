@@ -104,8 +104,23 @@ export interface CopilotSkillsView {
   readonly busy: boolean;
 }
 
+/**
+ * The scope task of a challenge: which rubric rules it. The server owns both facts (`own_rubric`
+ * and `course_calibration_active`), so the screen reads them and never infers them from the draft.
+ */
+export interface CopilotScopeView {
+  readonly kind: 'scope';
+  /** Whether the challenge has a rubric of its own; null while the server has not decided. */
+  readonly ownRubric: boolean | null;
+  /** Whether the course has an active calibration: without it the rubric cannot be inherited. */
+  readonly canInherit: boolean;
+  /** An edit is saving or the assistant is answering: the controls wait. */
+  readonly busy: boolean;
+}
+
 /** What the sublist of the current task shows. One closed shape per task. */
 export type CopilotItemsView =
+  | CopilotScopeView
   | { readonly kind: 'dimensions'; readonly rows: readonly CopilotDimensionRow[] }
   | { readonly kind: 'criteria'; readonly rows: readonly CopilotDimensionRow[] }
   | {
@@ -151,6 +166,7 @@ export type CopilotItemEvent =
   | { readonly type: 'skillSelect'; readonly key: string }
   | { readonly type: 'skillAttach'; readonly name: string; readonly markdown: string }
   | { readonly type: 'skillRemove'; readonly key: string | null; readonly name: string | null }
+  | { readonly type: 'scopeRubric'; readonly own: boolean }
   | { readonly type: 'skillsNone' }
   | { readonly type: 'skillsInherit' }
   | { readonly type: 'skillsReload' }

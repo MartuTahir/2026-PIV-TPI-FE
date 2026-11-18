@@ -613,12 +613,13 @@
       "COPILOT_REVISION_CONFLICT": "This conversation was updated in another tab. We reloaded it and your text is still here.",
       "COPILOT_TURN_IN_PROGRESS": "I am still answering your previous message. Wait a moment.",
       "COPILOT_STAGE_INCOMPLETE": "This step must be finished before you go on.",
-      "COPILOT_HANDOFF_UNAVAILABLE": "A challenge calibration cannot be handed over from the assistant yet. What you built is saved.",
       "COPILOT_SESSION_EXPIRED": "This conversation has expired. Start a new one or use the manual method.",
       "COPILOT_TURN_LIMIT_REACHED": "This conversation has reached its message limit. You can hand over what you have or use the manual method.",
       "COPILOT_QUOTA_EXCEEDED": "This course has run out of AI credit. You can keep working with the manual method.",
       "COPILOT_PROVIDER_UNAVAILABLE": "I could not answer right now. Your work is saved.",
-      "COPILOT_INVALID_RESPONSE": "I did not understand the answer. Could you say it another way?"
+      "COPILOT_INVALID_RESPONSE": "I did not understand the answer. Could you say it another way?",
+      "CHALLENGE_RUBRIC_NOT_INHERITABLE": "This challenge cannot inherit the course rubric because the course has no active calibration. Choose its own rubric or calibrate the course first.",
+      "RUBRIC_BUNDLE_INVALID": "The calibration did not pass validation. Review what you built and try again."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -43048,6 +43049,8 @@
     "done": {
       "scopeCourse": "Whole course",
       "scopeChallenge": "One challenge",
+      "scopeChallengeOwn": "A challenge · own rubric",
+      "scopeChallengeInherit": "A challenge · course rubric",
       "dimensions": "{{ count }} dimensions · weights {{ weights }}",
       "criteria": "{{ count }} criteria written",
       "cases": "{{ count }} conversations · {{ confirmed }} with confirmed notes",
@@ -43174,10 +43177,21 @@
       "approve": "Approve summary",
       "approved": "Summary approved",
       "handoffHint": "Once the summary is approved, go to the final review.",
-      "doubtful": "These conversations rehearsed {{ gap }} points or more away from the target; review them before the handoff: {{ names }}."
+      "doubtful": "These conversations rehearsed {{ gap }} points or more away from the target; review them before the handoff: {{ names }}.",
+      "challengeRules": "If you approve, this calibration rules this challenge from the next attempt.",
+      "challengeFrozen": "This challenge already has graded students: the new calibration is saved, but it does not replace the one that graded them."
     },
     "live": {
       "reply": "Assistant reply"
+    },
+    "scope": {
+      "question": "Which rubric grades this challenge?",
+      "label": "Challenge rubric",
+      "inherit": "Use the course rubric",
+      "own": "Build its own rubric",
+      "inheritUnavailable": "The course has no active calibration yet, so there is no rubric to inherit. Build its own or calibrate the course first.",
+      "inheritHint": "The challenge is graded with the dimensions of the active calibration of the course. We only build its trial conversations.",
+      "ownHint": "We define the criteria of this challenge in the next steps."
     }
   }
 }

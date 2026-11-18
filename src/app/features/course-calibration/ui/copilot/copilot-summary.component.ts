@@ -29,6 +29,10 @@ export class CopilotSummaryComponent {
   readonly caseCount = input(0);
   /** Conversations whose notes the teacher confirmed. */
   readonly notesReviewed = input(0);
+  /** The summary is of a challenge: approving it makes it rule that challenge, from the next attempt. */
+  readonly challenge = input(false);
+  /** The challenge already has graded students: the new calibration is saved but does not replace theirs. */
+  readonly frozen = input(false);
   readonly approved = input(false);
   /** Whether the summary can be approved now (the checklist of the stage says so). */
   readonly canApprove = input(false);

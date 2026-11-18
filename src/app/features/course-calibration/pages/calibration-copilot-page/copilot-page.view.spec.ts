@@ -103,9 +103,19 @@ describe('copilot page view builders', () => {
       expect(failureOf(null, translate)).toBeNull();
     });
 
+    it('tells a challenge that cannot inherit the rubric with its own text, and nothing to retry', () => {
+      expect(failureOf('CHALLENGE_RUBRIC_NOT_INHERITABLE', translate)).toMatchObject({
+        tone: 'warning',
+        text: 'errors.byCode.CHALLENGE_RUBRIC_NOT_INHERITABLE',
+        retry: false,
+        otherMethod: false,
+        reload: false,
+      });
+    });
+
     it('covers every code the contract lists', () => {
       const codes: CopilotErrorCode[] = [...COPILOT_ERROR_CODES];
-      expect(codes.length).toBe(13);
+      expect(codes.length).toBe(14);
     });
   });
 
@@ -263,6 +273,37 @@ describe('copilot page view builders', () => {
       });
       expect(itemsFor(sessionView({ stage: 'SCOPE' }), dimensions, [], true, SKILLS)).toBeNull();
       expect(itemsFor(sessionView({ stage: 'SUMMARY' }), dimensions, [], true, SKILLS)).toBeNull();
+    });
+
+    it('offers the rubric choice only in the scope of a challenge, from what the server says', () => {
+      const challenge = (overrides: Partial<SessionView>): SessionView =>
+        sessionView({ stage: 'SCOPE', challenge_id: 'ch-1', ...overrides });
+      expect(
+        itemsFor(challenge({ own_rubric: true, course_calibration_active: false }), [], [], true, {
+          ...SKILLS,
+          busy: true,
+        }),
+      ).toEqual({ kind: 'scope', ownRubric: true, canInherit: false, busy: true });
+      // An older server that says nothing leaves the choice open.
+      expect(itemsFor(challenge({}), [], [], true, SKILLS)).toEqual({
+        kind: 'scope',
+        ownRubric: null,
+        canInherit: true,
+        busy: SKILLS.busy,
+      });
+    });
+
+    it('says the scope line by what was chosen', () => {
+      const say = (overrides: Partial<SessionView>): string | undefined =>
+        summariesOf(sessionView(overrides), [], [], key => key).SCOPE;
+      expect(say({})).toBe('calibrationCopilot.done.scopeCourse');
+      expect(say({ challenge_id: 'ch-1', own_rubric: true })).toBe(
+        'calibrationCopilot.done.scopeChallengeOwn',
+      );
+      expect(say({ challenge_id: 'ch-1', own_rubric: false })).toBe(
+        'calibrationCopilot.done.scopeChallengeInherit',
+      );
+      expect(say({ challenge_id: 'ch-1' })).toBe('calibrationCopilot.done.scopeChallenge');
     });
 
     it('says the done summaries from the draft, not from the model', () => {

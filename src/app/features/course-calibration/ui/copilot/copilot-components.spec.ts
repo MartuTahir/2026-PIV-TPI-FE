@@ -477,6 +477,26 @@ describe('copilot presentational pieces', () => {
     });
   });
 
+  describe('summary, challenge notices', () => {
+    it('says nothing of the challenge in a course', () => {
+      const fixture = TestBed.createComponent(CopilotSummaryComponent);
+      fixture.detectChanges();
+      expect(root(fixture).querySelector('.why')?.textContent).not.toContain('challengeRules');
+      expect(root(fixture).textContent).not.toContain('calibrationCopilot.summary.challengeRules');
+    });
+
+    it('says it rules from the next attempt, and warns when the challenge is frozen', () => {
+      const fixture = TestBed.createComponent(CopilotSummaryComponent);
+      fixture.componentRef.setInput('challenge', true);
+      fixture.detectChanges();
+      expect(root(fixture).textContent).toContain('calibrationCopilot.summary.challengeRules');
+      expect(root(fixture).textContent).not.toContain('calibrationCopilot.summary.challengeFrozen');
+      fixture.componentRef.setInput('frozen', true);
+      fixture.detectChanges();
+      expect(root(fixture).textContent).toContain('calibrationCopilot.summary.challengeFrozen');
+    });
+  });
+
   describe('summary, doubtful rehearsals', () => {
     it('asks to review the conversations far from the target, and says nothing otherwise', () => {
       const fixture = TestBed.createComponent(CopilotSummaryComponent);

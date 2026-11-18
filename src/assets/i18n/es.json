@@ -613,12 +613,13 @@
       "COPILOT_REVISION_CONFLICT": "Esta conversación se actualizó en otra pestaña. La recargamos y tu texto sigue aquí.",
       "COPILOT_TURN_IN_PROGRESS": "Todavía estoy respondiendo a tu mensaje anterior. Esperá un momento.",
       "COPILOT_STAGE_INCOMPLETE": "Falta completar este paso antes de seguir.",
-      "COPILOT_HANDOFF_UNAVAILABLE": "Todavía no se puede entregar la calibración de un desafío desde el asistente. Lo armado queda guardado.",
       "COPILOT_SESSION_EXPIRED": "Esta conversación venció. Empezá una nueva o seguí con el método manual.",
       "COPILOT_TURN_LIMIT_REACHED": "Esta conversación llegó al máximo de mensajes. Podés entregar lo armado o seguir con el método manual.",
       "COPILOT_QUOTA_EXCEEDED": "Se agotó el saldo de IA de este curso. Podés seguir con el método manual.",
       "COPILOT_PROVIDER_UNAVAILABLE": "No pude responder ahora. Tu trabajo está guardado.",
-      "COPILOT_INVALID_RESPONSE": "No entendí la respuesta. ¿Podés decirlo de otra forma?"
+      "COPILOT_INVALID_RESPONSE": "No entendí la respuesta. ¿Podés decirlo de otra forma?",
+      "CHALLENGE_RUBRIC_NOT_INHERITABLE": "Este desafío no puede heredar la rúbrica del curso porque el curso no tiene una calibración activa. Elegí una rúbrica propia o calibrá primero el curso.",
+      "RUBRIC_BUNDLE_INVALID": "La calibración no pasó la validación. Revisá lo armado y probá de nuevo."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -43048,6 +43049,8 @@
     "done": {
       "scopeCourse": "Curso completo",
       "scopeChallenge": "Un desafío",
+      "scopeChallengeOwn": "Un desafío · rúbrica propia",
+      "scopeChallengeInherit": "Un desafío · rúbrica del curso",
       "dimensions": "{{ count }} dimensiones · pesos {{ weights }}",
       "criteria": "{{ count }} criterios redactados",
       "cases": "{{ count }} conversaciones · {{ confirmed }} con notas confirmadas",
@@ -43174,10 +43177,21 @@
       "approve": "Aprobar resumen",
       "approved": "Resumen aprobado",
       "handoffHint": "Cuando el resumen esté aprobado, pasá a la revisión final.",
-      "doubtful": "Estas conversaciones se alejan {{ gap }} puntos o más del objetivo en el ensayo; revisalas antes de la entrega: {{ names }}."
+      "doubtful": "Estas conversaciones se alejan {{ gap }} puntos o más del objetivo en el ensayo; revisalas antes de la entrega: {{ names }}.",
+      "challengeRules": "Si aprobás, esta calibración rige para este desafío desde el próximo intento.",
+      "challengeFrozen": "Este desafío ya tiene alumnos corregidos: la calibración nueva queda registrada, pero no reemplaza a la que los corrigió."
     },
     "live": {
       "reply": "Respuesta del asistente"
+    },
+    "scope": {
+      "question": "¿Con qué rúbrica se evalúa este desafío?",
+      "label": "Rúbrica del desafío",
+      "inherit": "Usar la rúbrica del curso",
+      "own": "Armar una rúbrica propia",
+      "inheritUnavailable": "El curso todavía no tiene una calibración activa, así que no hay rúbrica para heredar. Armá una propia o calibrá primero el curso.",
+      "inheritHint": "El desafío se evalúa con las dimensiones de la calibración activa del curso. Solo armamos sus conversaciones de prueba.",
+      "ownHint": "Definimos los criterios de este desafío en los pasos que siguen."
     }
   }
 }

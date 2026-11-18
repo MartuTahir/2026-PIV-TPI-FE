@@ -485,6 +485,50 @@
     </div>
   }
 
+  @case ('scope') {
+    @if (scopeView(); as scope) {
+      <p class="why">{{ 'calibrationCopilot.scope.question' | t }}</p>
+      <div
+        class="actions wrap"
+        role="group"
+        [attr.aria-label]="'calibrationCopilot.scope.label' | t"
+      >
+        <button
+          genericButton
+          [variant]="scope.ownRubric === false ? 'primary' : 'secondary'"
+          size="sm"
+          type="button"
+          [attr.aria-pressed]="scope.ownRubric === false"
+          [attr.aria-describedby]="scope.canInherit ? null : 'scope-inherit-why'"
+          [disabled]="scope.busy || !scope.canInherit"
+          (click)="emit({ type: 'scopeRubric', own: false })"
+        >
+          {{ 'calibrationCopilot.scope.inherit' | t }}
+        </button>
+        <button
+          genericButton
+          [variant]="scope.ownRubric === true ? 'primary' : 'secondary'"
+          size="sm"
+          type="button"
+          [attr.aria-pressed]="scope.ownRubric === true"
+          [disabled]="scope.busy"
+          (click)="emit({ type: 'scopeRubric', own: true })"
+        >
+          {{ 'calibrationCopilot.scope.own' | t }}
+        </button>
+      </div>
+      @if (!scope.canInherit) {
+        <p id="scope-inherit-why" class="why" role="status">
+          {{ 'calibrationCopilot.scope.inheritUnavailable' | t }}
+        </p>
+      } @else if (scope.ownRubric === false) {
+        <p class="why">{{ 'calibrationCopilot.scope.inheritHint' | t }}</p>
+      } @else if (scope.ownRubric === true) {
+        <p class="why">{{ 'calibrationCopilot.scope.ownHint' | t }}</p>
+      }
+    }
+  }
+
   @case ('skills') {
     @if (skillsView(); as skills) {
       <app-copilot-skills-task [view]="skills" (itemEvent)="itemEvent.emit($event)" />

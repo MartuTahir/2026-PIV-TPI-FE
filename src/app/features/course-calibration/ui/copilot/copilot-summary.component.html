@@ -17,6 +17,13 @@
     {{ 'calibrationCopilot.summary.sentence' | t: { cases: caseCount(), notes: notesReviewed() } }}
   </p>
 
+  @if (challenge()) {
+    <p class="why" role="status">{{ 'calibrationCopilot.summary.challengeRules' | t }}</p>
+    @if (frozen()) {
+      <p class="why warn" role="status">{{ 'calibrationCopilot.summary.challengeFrozen' | t }}</p>
+    }
+  }
+
   @if (doubtfulCases().length) {
     <p class="why warn" role="status">
       {{

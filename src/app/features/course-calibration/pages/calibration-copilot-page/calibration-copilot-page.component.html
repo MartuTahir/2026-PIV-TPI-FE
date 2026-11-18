@@ -54,6 +54,8 @@
           [caseCount]="cases().length"
           [notesReviewed]="reviewedNotes()"
           [doubtfulCases]="doubtfulCases()"
+          [challenge]="summaryChallenge()"
+          [frozen]="summaryFrozen()"
           [approved]="session()?.summary_approved ?? false"
           [canApprove]="!store.hasPendingTurn()"
           [canBack]="canBack()"

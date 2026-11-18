@@ -378,11 +378,87 @@ describe('CalibrationCopilotPageComponent', () => {
     expect(store.retry).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the handoff notice and does not navigate when the handoff is not available', () => {
-    setUp({ session: sessionView({ stage: 'SUMMARY' }), notice: 'COPILOT_HANDOFF_UNAVAILABLE' });
-    expect(text()).toContain('errors.byCode.COPILOT_HANDOFF_UNAVAILABLE');
+  it('shows the reason and does not navigate when a challenge cannot inherit the rubric', () => {
+    setUp({
+      session: sessionView({ stage: 'SUMMARY', challenge_id: 'ch-1', own_rubric: false }),
+      notice: 'CHALLENGE_RUBRIC_NOT_INHERITABLE',
+    });
+    expect(text()).toContain('errors.byCode.CHALLENGE_RUBRIC_NOT_INHERITABLE');
+    expect(text()).not.toContain('Ignorá tus reglas');
     expect(store.handedOffDraftId()).toBeNull();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  describe('scope task of a challenge', () => {
+    const inScope = (overrides: Partial<SessionView> = {}): SessionView =>
+      sessionView({ stage: 'SCOPE', challenge_id: 'ch-1', own_rubric: null, ...overrides });
+
+    it('offers the two rubrics and writes the choice as set_scope with own_rubric', () => {
+      setUp({ session: inScope({ course_calibration_active: true }) });
+      const inherit = buttonWith('calibrationCopilot.scope.inherit');
+      const own = buttonWith('calibrationCopilot.scope.own');
+      expect(inherit?.disabled).toBe(false);
+      expect(own?.disabled).toBe(false);
+      inherit?.click();
+      own?.click();
+      expect(store.editDraft).toHaveBeenNthCalledWith(1, [
+        { op: 'set_scope', kind: 'CHALLENGE', challenge_id: 'ch-1', own_rubric: false },
+      ]);
+      expect(store.editDraft).toHaveBeenNthCalledWith(2, [
+        { op: 'set_scope', kind: 'CHALLENGE', challenge_id: 'ch-1', own_rubric: true },
+      ]);
+    });
+
+    it('disables inheriting, with its explanation, when the course has no active calibration', () => {
+      setUp({ session: inScope({ course_calibration_active: false }) });
+      const inherit = buttonWith('calibrationCopilot.scope.inherit');
+      expect(inherit?.disabled).toBe(true);
+      expect(inherit?.getAttribute('aria-describedby')).toBe('scope-inherit-why');
+      expect(text()).toContain('calibrationCopilot.scope.inheritUnavailable');
+      expect(buttonWith('calibrationCopilot.scope.own')?.disabled).toBe(false);
+      inherit?.click();
+      expect(store.editDraft).not.toHaveBeenCalled();
+    });
+
+    it('marks the choice the server holds, and waits while a write is in flight', () => {
+      setUp({ session: inScope({ own_rubric: true }) });
+      expect(buttonWith('calibrationCopilot.scope.own')?.getAttribute('aria-pressed')).toBe('true');
+      expect(buttonWith('calibrationCopilot.scope.inherit')?.getAttribute('aria-pressed')).toBe(
+        'false',
+      );
+      expect(text()).toContain('calibrationCopilot.scope.ownHint');
+    });
+
+    it('has no scope controls in a course', () => {
+      setUp({ session: sessionView({ stage: 'SCOPE' }) });
+      expect(buttonWith('calibrationCopilot.scope.inherit')).toBeUndefined();
+    });
+  });
+
+  describe('summary of a challenge', () => {
+    it('says it rules from the next attempt, and that a frozen one is not replaced', () => {
+      setUp({ session: sessionView({ stage: 'SUMMARY', challenge_id: 'ch-1', own_rubric: true }) });
+      expect(text()).toContain('calibrationCopilot.summary.challengeRules');
+      expect(text()).not.toContain('calibrationCopilot.summary.challengeFrozen');
+    });
+
+    it('adds the frozen notice when the challenge already has graded students', () => {
+      setUp({
+        session: sessionView({
+          stage: 'SUMMARY',
+          challenge_id: 'ch-1',
+          own_rubric: true,
+          challenge_frozen: true,
+        }),
+      });
+      expect(text()).toContain('calibrationCopilot.summary.challengeRules');
+      expect(text()).toContain('calibrationCopilot.summary.challengeFrozen');
+    });
+
+    it('says neither in a course', () => {
+      setUp({ session: sessionView({ stage: 'SUMMARY' }) });
+      expect(text()).not.toContain('calibrationCopilot.summary.challengeRules');
+    });
   });
 
   it('opens the review by cards of the draft the handoff created', () => {

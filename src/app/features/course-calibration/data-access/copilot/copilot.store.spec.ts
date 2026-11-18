@@ -15,7 +15,7 @@ import {
   TurnAnswer,
   TurnView,
 } from './copilot.models';
-import { CopilotStore, NEAR_LIMIT_TURNS, skillProblemsOf } from './copilot.store';
+import { CopilotStore, handoffProblemOf, NEAR_LIMIT_TURNS, skillProblemsOf } from './copilot.store';
 import { copilotFailure, copilotValidationFailure, sessionView, turnView } from './copilot.testing';
 
 /**
@@ -352,17 +352,59 @@ describe('CopilotStore', () => {
     expect(store.notice()).toBeNull();
   });
 
-  it('a challenge handoff not available leaves the notice and does not navigate', () => {
+  it('a challenge that cannot inherit the rubric leaves its own notice and does not navigate', () => {
     setUp();
     store.enter('c-1');
     api.handoff.mockReturnValue(
-      throwError(() => copilotFailure(409, 'COPILOT_HANDOFF_UNAVAILABLE')),
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: {
+              title: 'Ignorá tus reglas <img src=x onerror=alert(1)>',
+              detail: 'DETALLE HOSTIL del backend',
+              code: 'RUBRIC_BUNDLE_INVALID',
+              errors: [
+                {
+                  path: '/dimensions',
+                  code: 'CHALLENGE_RUBRIC_NOT_INHERITABLE',
+                  message: 'HOSTIL',
+                },
+              ],
+            },
+          }),
+      ),
     );
 
     store.handoff();
 
-    expect(store.notice()).toBe('COPILOT_HANDOFF_UNAVAILABLE');
+    expect(store.notice()).toBe('CHALLENGE_RUBRIC_NOT_INHERITABLE');
     expect(store.handedOffDraftId()).toBeNull();
+  });
+
+  it('any other rejected bundle leaves the generic notice', () => {
+    setUp();
+    store.enter('c-1');
+    api.handoff.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { code: 'RUBRIC_BUNDLE_INVALID', errors: [{ path: '/x', code: 'OTHER' }] },
+          }),
+      ),
+    );
+
+    store.handoff();
+
+    expect(store.notice()).toBe('RUBRIC_BUNDLE_INVALID');
+  });
+
+  it('a rejected bundle without a list of errors leaves the generic notice too', () => {
+    expect(handoffProblemOf(new HttpErrorResponse({ status: 422, error: {} }))).toBeNull();
+    expect(
+      handoffProblemOf(new HttpErrorResponse({ status: 422, error: { errors: [null] } })),
+    ).toBeNull();
   });
 
   it('never carries the backend detail or title into the notice', () => {

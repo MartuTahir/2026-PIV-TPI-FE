@@ -17,6 +17,16 @@ import { randomUUID } from 'node:crypto';
 import { COPILOT_HANDOFF_DRAFT_ID } from './llm-calibration-api.mjs';
 import { CATALOG_SKILL_KEYS } from './llm-calibration-catalog-api.mjs';
 
+/**
+ * Challenges that already have graded students: their session carries `challenge_frozen: true`
+ * (the calibration being built is saved but does not replace the one that graded them).
+ */
+export const FROZEN_CHALLENGE_IDS = new Set(['reto-congelado']);
+/** Courses with no active calibration: a challenge of theirs cannot inherit the rubric. */
+export const COURSES_WITHOUT_CALIBRATION = new Set(['curso-sin-calibracion']);
+
+const courseHasCalibration = courseId => !COURSES_WITHOUT_CALIBRATION.has(courseId);
+
 const BASE = /^\/api\/llm\/courses\/([^/]+)\/calibration-copilot(\/.*)?$/;
 const TURN_LIMIT = 40;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -162,6 +172,12 @@ function sessionOut(session) {
     case_status: session.case_status,
     edits: session.edits,
     skills_decision: session.skills_decision,
+    own_rubric: session.challenge_id === null ? null : session.own_rubric,
+    course_calibration_active: courseHasCalibration(session.course_id),
+    // Optional and additive: only a frozen challenge carries it.
+    ...(session.challenge_id !== null && FROZEN_CHALLENGE_IDS.has(session.challenge_id)
+      ? { challenge_frozen: true }
+      : {}),
     summary_approved: session.summary_approved,
     turns: session.turns.slice(-20),
     pending_turn: session.pending ? session.pending.view : null,
@@ -192,7 +208,17 @@ function scriptFor(session, text) {
     const kind = session.challenge_id ? 'CHALLENGE' : 'COURSE';
     return {
       message: 'Vamos a calibrar. ¿Usás la rúbrica del curso o hacés una propia?',
-      patch: [{ op: 'set_scope', kind }],
+      patch: [
+        kind === 'CHALLENGE'
+          ? {
+              op: 'set_scope',
+              kind,
+              challenge_id: session.challenge_id,
+              // Inherits the rubric of the course unless the course has none to inherit.
+              own_rubric: !courseHasCalibration(session.course_id),
+            }
+          : { op: 'set_scope', kind },
+      ],
       quick_options: ['Usar la del curso', 'Hacer una propia'],
       stage_suggestion: 'FOCUS',
     };
@@ -389,10 +415,19 @@ function applyOps(session, ops, author, turnNo) {
     }
     const path = `patch[${index}]`;
     switch (op.op) {
-      case 'set_scope':
+      case 'set_scope': {
+        if (op.kind === 'CHALLENGE') {
+          // Same rule as the server: a course with no active calibration has no rubric to inherit.
+          const ownRubric = op.own_rubric === true;
+          if (!ownRubric && !courseHasCalibration(session.course_id)) {
+            return { path: `${path}.own_rubric`, code: 'CHALLENGE_RUBRIC_NOT_INHERITABLE' };
+          }
+          session.own_rubric = ownRubric;
+        }
         session.bundle_draft.kind = op.kind;
         session.bundle_draft.challenge_id = op.kind === 'CHALLENGE' ? session.challenge_id : null;
         break;
+      }
       case 'upsert_dimension': {
         const dimensions = session.bundle_draft.dimensions;
         const current = dimensions.find(item => item.key === op.key);
@@ -540,6 +575,8 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       edits: [],
       // A challenge starts inheriting the skills of the course; a course starts undecided.
       skills_decision: challengeId === null ? 'PENDING' : 'INHERIT',
+      // A challenge inherits the rubric of the course until the teacher says otherwise.
+      own_rubric: false,
       summary_approved: false,
       turns: [],
       works: new Map(),
@@ -871,16 +908,18 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       if (!session)
         return problem(res, 404, 'COPILOT_SESSION_NOT_FOUND', 'No encontramos la conversación.');
       if (!checkWrite(ctx, res, session, body)) return undefined;
-      // A challenge session waits for the KD wave: only the course hands over.
-      if (session.challenge_id)
-        return problem(
-          res,
-          409,
-          'COPILOT_HANDOFF_UNAVAILABLE',
-          'La entrega de desafíos todavía no está disponible.',
-        );
       if (!session.summary_approved)
         return problem(res, 409, 'COPILOT_STAGE_INCOMPLETE', 'Falta aprobar el resumen.');
+      // B3 rejects a challenge that inherits the rubric of a course with no active calibration.
+      if (
+        session.challenge_id !== null &&
+        !session.own_rubric &&
+        !courseHasCalibration(session.course_id)
+      ) {
+        return problem(res, 422, 'RUBRIC_BUNDLE_INVALID', 'El bundle no es válido.', {
+          errors: [{ path: '/dimensions', code: 'CHALLENGE_RUBRIC_NOT_INHERITABLE' }],
+        });
+      }
       // Contract v1, operation 10: 200 with the draft the review by cards opens. The id is fixed:
       // llm-calibration-api.mjs makes that draft the first time it is read.
       return res.status(200).json({ calibration_draft_id: COPILOT_HANDOFF_DRAFT_ID });

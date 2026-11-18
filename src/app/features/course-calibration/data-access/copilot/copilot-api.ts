@@ -185,8 +185,9 @@ export class CopilotApi {
 
   /**
    * Hands the calibration over to the review by cards. Contract v1, operation 10: 200 with the id
-   * of the calibration draft to review; 409 COPILOT_HANDOFF_UNAVAILABLE for a challenge session (its
-   * handoff waits for the KD wave).
+   * of the calibration draft to review, for a course and for a challenge alike; 422 RUBRIC_BUNDLE_INVALID
+   * when B3 rejects the bundle (a challenge that inherits the rubric of a course with no active
+   * calibration answers it with `CHALLENGE_RUBRIC_NOT_INHERITABLE` in `errors[]`).
    */
   handoff(courseId: string, sessionId: string, revision: number): Observable<HandoffView> {
     const body: RevisionBody = { revision };

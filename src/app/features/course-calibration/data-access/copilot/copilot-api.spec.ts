@@ -151,7 +151,7 @@ describe('calibration copilot API (wire contract)', () => {
     expect(handoff.request.method).toBe('POST');
     expect(handoff.request.body).toEqual({ revision: 7 });
     expectQuiet(handoff);
-    handoff.flush({ code: 'COPILOT_HANDOFF_UNAVAILABLE' }, { status: 409, statusText: 'Conflict' });
+    handoff.flush({ code: 'COPILOT_REVISION_CONFLICT' }, { status: 409, statusText: 'Conflict' });
   });
 
   it('answers the handoff with the id of the draft to review', () => {

@@ -223,6 +223,9 @@ export class CalibrationCopilotPageComponent {
   readonly pageTitle = computed(() => this.translate('calibrationCopilot.title'));
   readonly pageDescription = computed(() => this.translate('calibrationCopilot.description'));
 
+  /** Summary of a challenge: it rules from the next attempt, and whether it is already frozen. */
+  readonly summaryChallenge = computed(() => this.session()?.challenge_id != null);
+  readonly summaryFrozen = computed(() => this.session()?.challenge_frozen === true);
   readonly summaryDimensions = computed(() => summaryDimensions(this.dimensions()));
   /** Conversations whose rehearsal is far from the target: reviewed before the handoff. */
   readonly doubtfulCases = computed(() =>
@@ -342,6 +345,20 @@ export class CalibrationCopilotPageComponent {
           this.store.editDraft([{ op: 'remove_skill', name: event.name }]);
         }
         return;
+      case 'scopeRubric': {
+        const session = this.session();
+        if (session?.challenge_id) {
+          this.store.editDraft([
+            {
+              op: 'set_scope',
+              kind: 'CHALLENGE',
+              challenge_id: session.challenge_id,
+              own_rubric: event.own,
+            },
+          ]);
+        }
+        return;
+      }
       case 'skillsNone':
         this.store.editDraft([{ op: 'set_skills_decision', use_skills: false }]);
         return;

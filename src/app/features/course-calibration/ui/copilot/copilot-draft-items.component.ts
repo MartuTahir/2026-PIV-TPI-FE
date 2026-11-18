@@ -23,6 +23,7 @@ import {
   CopilotItemEvent,
   CopilotItemsView,
   CopilotLevelRow,
+  CopilotScopeView,
   CopilotScoreRow,
   CopilotSkillsView,
   LEVEL_TEXT_MAX,
@@ -134,6 +135,12 @@ export class CopilotDraftItemsComponent {
   /** The evaluator's score of one dimension in a rehearsal, or null when there is none. */
   scoreOf(scores: readonly CopilotScoreRow[] | null, key: string): number | null {
     return scores?.find(score => score.key === key)?.score ?? null;
+  }
+
+  /** The scope task of a challenge, when that is the current one. */
+  scopeView(): CopilotScopeView | null {
+    const view = this.view();
+    return view.kind === 'scope' ? view : null;
   }
 
   /** The skills task, when that is the current one. */
