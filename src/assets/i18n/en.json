@@ -11874,7 +11874,7 @@
       "practice": {
         "title": "Practice challenge",
         "backHome": "Back to home",
-        "banner": "Practice — it does not count toward your course. It gives no XP or coins and costs no lives.",
+        "backCourse": "Back to the course",
         "resultNote": "In a real challenge, passing earns you XP and coins. Nothing was credited here: it is only so you can get to know the screen.",
         "restart": "Try again"
       },
@@ -19089,6 +19089,7 @@
     "stepper": {
       "account": "Your account",
       "security": "Security",
+      "equipment": "Equipment",
       "repositories": "Repositories",
       "style": "Your style"
     },
@@ -19098,6 +19099,9 @@
       },
       "security": {
         "title": "Two-step verification"
+      },
+      "equipment": {
+        "title": "Get your computer ready"
       },
       "repositories": {
         "title": "Link a provider"
@@ -19176,6 +19180,10 @@
         "arcadeHint": "Pixels, color and a flying robot.",
         "sober": "Sober",
         "soberHint": "Simple and distraction-free."
+      },
+      "equipment": {
+        "body": "Download now, at home and on a good connection, what you need for the practical challenges. Open the app with this command.",
+        "continue": "Continue to the platform"
       },
       "repositories": {
         "body": "One is enough. Use the account with the same email as your invitation."
@@ -45360,9 +45368,23 @@
     "previous": "Back",
     "done": "Let's play!",
     "close": "Close tour",
+    "skip": "Skip",
+    "practiceUnit": {
+      "title": "Practice unit",
+      "badge": "Practice",
+      "status": "Practice",
+      "theory": {
+        "name": "Practice theory challenge",
+        "detail": "Theory · gives no XP or coins"
+      },
+      "practical": {
+        "name": "Practice hands-on challenge",
+        "detail": "Hands-on · gives no XP or coins"
+      }
+    },
     "steps": {
       "welcome": {
-        "title": "Welcome to AulaQuest!",
+        "title": "Welcome to {{ name }}!",
         "body": "Here you learn by playing. I'm your guide: let me show you the basics in a minute."
       },
       "homeCourses": {
@@ -45404,6 +45426,19 @@
       "courseNav": {
         "title": "More in the course",
         "body": "Your progress, the ranking and the community are here."
+      },
+      "theory": {
+        "title": "Enter the practice theory challenge",
+        "body": "This is how you enter a challenge: tap its name in the unit. It is only practice, it gives no XP or coins."
+      },
+      "theoryDone": {
+        "title": "You finished the practice challenge!",
+        "body": "That is how a theory challenge is solved. Go back to your course to continue with the practical one.",
+        "action": "Back to the course"
+      },
+      "practical": {
+        "title": "Now, the practice hands-on challenge",
+        "body": "You solve it in the desktop app, with the computer you already set up. Tap its name to see how to open it."
       },
       "goShop": {
         "title": "Let's go to the shop",
