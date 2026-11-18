@@ -60,7 +60,7 @@ message and sees the answer with its quick option, then sends `#fallar` and sees
 notice with «Reintentar». A second test seeds a session at the last task through the copilot API, checks
 the notice of the rehearsals far from the target, approves the summary and follows the handoff to the
 review by cards of the draft it made. Three more tests cover a challenge: it is handed over like a course (the summary says it rules from the next attempt), a frozen challenge (`reto-congelado` in the mock) warns that the new calibration does not replace the one that graded its students, and the scope task picks the rubric (inheriting is blocked in the course `curso-sin-calibracion`). `e2e/calibration-hub.spec.ts` checks the copilot card of the course
-hub and its absence on the platform hub (same mocks). It fails on any uncaught page error or any console error that does not come from
+hub and its absence on the platform hub (same mocks), the "Desafíos del curso" section of the course hub (the five cases of the mock: inherits, own, frozen, course rubric newer, unnamed) and the way from a challenge to its own assistant session and back ("Continuar con el asistente"). The challenge names come from `GET /api/roadmap/courses/:id/challenges`, which `proxy.conf.calibration-mock.cjs` also sends to the mock. It fails on any uncaught page error or any console error that does not come from
 an unrelated backend route. It logs in as the mock PROFESSOR (`profesor@utn.edu.ar`, 2FA bypass
 `000000`) and deletes any open copilot session before and after the run, so it starts from nothing.
 

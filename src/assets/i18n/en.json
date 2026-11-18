@@ -41091,6 +41091,30 @@
           "failed": "We could not apply the change. Nothing was created twice: try again."
         }
       }
+    },
+    "challenges": {
+      "title": "Course challenges",
+      "intro": "Each challenge is graded with the course calibration unless it has its own. Calibrate one challenge with the assistant without touching the others.",
+      "unnamed": "Unnamed challenge",
+      "loading": "Loading the course challenges…",
+      "governing": {
+        "INHERITS": "Uses the course calibration",
+        "OWN": "Has its own calibration",
+        "FROZEN": "Frozen since the first attempt (it does not change even if you recalibrate)"
+      },
+      "frozenNote": "A new calibration is saved, but it does not replace the one that already graded the students.",
+      "sessionActive": "Conversation in progress",
+      "newerTitle": "The course rubric is newer than this challenge's",
+      "newerBody": "Nothing changes by itself. If you want this challenge to use the new rubric, recalibrate it with the assistant.",
+      "action": "Calibrate with the assistant",
+      "continue": "Continue with the assistant",
+      "actionLabel": "Calibrate the challenge {name} with the assistant",
+      "continueLabel": "Continue with the assistant on the challenge {name}",
+      "emptyTitle": "This course has no challenges yet",
+      "emptyBody": "Once the course has published challenges, you can calibrate them one by one from here.",
+      "errorTitle": "We could not load the course challenges",
+      "errorBody": "Try again in a few seconds.",
+      "retry": "Retry"
     }
   },
   "contentNodeCreate": {

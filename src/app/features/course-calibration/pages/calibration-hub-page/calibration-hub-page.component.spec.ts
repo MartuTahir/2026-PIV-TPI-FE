@@ -18,6 +18,7 @@ import {
   CalibrationState,
 } from '../../data-access/authoring-scope';
 import { BundleLoaderComponent } from '../../ui/bundle-loader/bundle-loader.component';
+import { CourseChallengesSectionComponent } from '../../ui/course-challenges-section/course-challenges-section.component';
 import { AuthoringStartModalComponent } from '../../ui/authoring-start-modal/authoring-start-modal.component';
 import { CalibrationHubPageComponent } from './calibration-hub-page.component';
 
@@ -219,6 +220,31 @@ describe('CalibrationHubPageComponent', () => {
     expect(host().textContent).toContain('Necesitás permiso de escritura en el curso.');
     expect(host().querySelectorAll('.option .unavailable').length).toBe(0);
     expect(host().textContent).toContain('Solo lectura');
+  });
+
+  describe('course challenges', () => {
+    const section = (): CourseChallengesSectionComponent | undefined =>
+      fixture.debugElement.query(By.directive(CourseChallengesSectionComponent))
+        ?.componentInstance as CourseChallengesSectionComponent | undefined;
+
+    it('shows the section of the challenges of the course, in the scope of the hub', () => {
+      create();
+      expect(section()?.courseId()).toBe('c1');
+      expect(section()?.hubLink()).toEqual(['/courses', 'c1', 'ai-consumption', 'calibration']);
+      expect(section()?.canAuthor()).toBe(true);
+      expect(host().textContent).toContain('Desafíos del curso');
+    });
+
+    it('tells the section when the teacher cannot author', () => {
+      create({ canAuthor: false, readOnly: true });
+      expect(section()?.canAuthor()).toBe(false);
+    });
+
+    it('is not on the platform hub, which has no challenges', () => {
+      create({ platform: true });
+      expect(section()).toBeUndefined();
+      expect(host().textContent).not.toContain('Desafíos del curso');
+    });
   });
 
   it('remembers the list or cards view', () => {

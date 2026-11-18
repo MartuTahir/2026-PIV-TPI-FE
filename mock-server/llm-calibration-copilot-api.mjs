@@ -514,6 +514,8 @@ function applyOps(session, ops, author, turnNo) {
 /**
  * @param app the express app to register the routes on
  * @param options.requireSession answers the signed-in user, or sends 401 and returns null
+ * @returns `hasActiveSession(userId, courseId, challengeId)`: whether the teacher has an open session
+ *   for that challenge (the panel of challenges asks it)
  */
 export function registerCalibrationCopilotMock(app, { requireSession }) {
   /** Sessions of every course, in memory; a restart of the mock forgets them. */
@@ -939,4 +941,15 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
     if (answered !== undefined || res.headersSent) return answered;
     return problem(res, 404, 'COPILOT_SESSION_NOT_FOUND', 'No existe esa ruta de la conversación.');
   });
+
+  return {
+    hasActiveSession: (userId, courseId, challengeId) =>
+      [...sessions.values()].some(
+        item =>
+          item.owner === userId &&
+          item.course_id === courseId &&
+          item.challenge_id === challengeId &&
+          !CLOSED.includes(item.stage),
+      ),
+  };
 }

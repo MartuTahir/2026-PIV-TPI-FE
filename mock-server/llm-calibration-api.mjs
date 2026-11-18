@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { registerLlmCalibrationCatalogMock } from './llm-calibration-catalog-api.mjs';
 import { registerRubricAuthoringMock } from './llm-rubric-authoring-api.mjs';
 import { registerCalibrationCopilotMock } from './llm-calibration-copilot-api.mjs';
+import { registerCalibrationChallengesMock } from './llm-calibration-challenges-api.mjs';
 
 const DIMENSIONS = ['AUTONOMY', 'CLARITY', 'PROGRESSION', 'COMPLIANCE', 'EFFICIENCY'];
 const LABELS = {
@@ -2381,5 +2382,12 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   });
 
   // The calibration copilot answers its own routes (snake_case, own sessions per teacher).
-  registerCalibrationCopilotMock(app, { requireSession });
+  const copilot = registerCalibrationCopilotMock(app, { requireSession });
+
+  // The panel's "Desafíos del curso" (and the Roadmap list that names them).
+  registerCalibrationChallengesMock(app, {
+    requireSession,
+    problem,
+    hasActiveSession: copilot.hasActiveSession,
+  });
 }

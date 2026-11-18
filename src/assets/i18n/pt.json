@@ -41091,6 +41091,30 @@
           "failed": "Não conseguimos aplicar a mudança. Nada foi criado em duplicidade: tente de novo."
         }
       }
+    },
+    "challenges": {
+      "title": "Desafios do curso",
+      "intro": "Cada desafio é avaliado com a calibração do curso, a menos que tenha uma própria. Calibre um desafio com o assistente sem mexer nos outros.",
+      "unnamed": "Desafio sem nome",
+      "loading": "Carregando os desafios do curso…",
+      "governing": {
+        "INHERITS": "Usa a calibração do curso",
+        "OWN": "Tem calibração própria",
+        "FROZEN": "Congelada desde a primeira tentativa (não muda mesmo que você recalibre)"
+      },
+      "frozenNote": "Uma calibração nova fica registrada, mas não substitui a que já avaliou os alunos.",
+      "sessionActive": "Conversa em andamento",
+      "newerTitle": "A rubrica do curso é mais nova que a deste desafio",
+      "newerBody": "Nada muda sozinho. Se você quer que este desafio use a rubrica nova, recalibre-o com o assistente.",
+      "action": "Calibrar com o assistente",
+      "continue": "Continuar com o assistente",
+      "actionLabel": "Calibrar o desafio {name} com o assistente",
+      "continueLabel": "Continuar com o assistente no desafio {name}",
+      "emptyTitle": "Este curso ainda não tem desafios",
+      "emptyBody": "Quando o curso tiver desafios publicados, você poderá calibrá-los um a um daqui.",
+      "errorTitle": "Não conseguimos carregar os desafios do curso",
+      "errorBody": "Tente novamente em alguns segundos.",
+      "retry": "Tentar novamente"
     }
   },
   "contentNodeCreate": {

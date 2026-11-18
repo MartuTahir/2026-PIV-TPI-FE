@@ -28,6 +28,7 @@ import { CourseAiHeaderComponent } from '../../../courses/ui/course-ai-header/co
 import { CourseAiSectionNavComponent } from '../../../courses/ui/course-ai-section-nav/course-ai-section-nav.component';
 import { EvaluatorChangeNoticeHostComponent } from '../evaluator-change-notice-host/evaluator-change-notice-host.component';
 import { BundleLoaderComponent } from '../../ui/bundle-loader/bundle-loader.component';
+import { CourseChallengesSectionComponent } from '../../ui/course-challenges-section/course-challenges-section.component';
 import { AuthoringMode } from '../../data-access/authoring-flow.store';
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
@@ -61,6 +62,7 @@ interface HubOption {
     AuthoringStartModalComponent,
     BundleLoaderComponent,
     CourseAiSectionNavComponent,
+    CourseChallengesSectionComponent,
     EvaluatorChangeNoticeHostComponent,
     CourseAiHeaderComponent,
     GenericBadge,
