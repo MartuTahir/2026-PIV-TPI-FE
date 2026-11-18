@@ -1,4 +1,9 @@
-<section class="review-bar" [attr.aria-label]="'practicalReview.code.review.label' | t">
+<section
+  id="review-bar"
+  tabindex="-1"
+  class="review-bar"
+  [attr.aria-label]="'practicalReview.code.review.label' | t"
+>
   @if (draftCount() > 0) {
     <p class="review-state">{{ pendingLabel(draftCount()) }}</p>
   } @else if (reviewReady()) {

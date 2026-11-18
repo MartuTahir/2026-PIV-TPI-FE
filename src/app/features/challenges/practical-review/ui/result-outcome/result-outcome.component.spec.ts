@@ -9,6 +9,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { MotorExperienceBreakdown } from '../../data-access/attempt-feedback.models';
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
+import { RectificationDraft } from '../../data-access/code-review.models';
 import { ResultBreakdownComponent } from '../result-breakdown/result-breakdown.component';
 import { ResultOutcomeComponent } from './result-outcome.component';
 
@@ -958,19 +959,36 @@ describe('ResultOutcomeComponent', () => {
     expect(child.acknowledgedScores()).toEqual(scoreAck);
     expect(child.acknowledgedFeedback()).toEqual(feedbackAck);
 
-    const emitted: unknown[] = [];
-    const sub = component.publicationRequested.subscribe(req => emitted.push(req));
-    const payload = {
-      adjustment: {
-        reason: 'Ajuste por test',
-        expectedRevision: 3,
-        criteria: [{ criterionId: 'c1', score: 90 }],
-      },
+    const emittedDrafts: (RectificationDraft | null)[] = [];
+    const draftSub = component.rectificationDraftChange.subscribe(d => emittedDrafts.push(d));
+    const draftPayload: RectificationDraft = {
+      scores: { kind: 'criteria', criteria: [{ criterionId: 'c1', score: 90 }] },
+      expectedRevision: 3,
       criterionFeedback: { c1: 'Explicación' },
+      estimatedScore: 90,
+      belowMinimum: false,
+      editingOpen: false,
+      invalid: false,
     };
-    child.publicationRequested.emit(payload);
-    expect(emitted).toEqual([payload]);
-    sub.unsubscribe();
+    child.draftChange.emit(draftPayload);
+    expect(emittedDrafts).toEqual([draftPayload]);
+    draftSub.unsubscribe();
+
+    let barHits = 0;
+    const barSub = component.barRequested.subscribe(() => {
+      barHits++;
+    });
+    child.barRequested.emit();
+    expect(barHits).toBe(1);
+    barSub.unsubscribe();
+
+    let totalHits = 0;
+    const totalSub = component.totalGradeRequested.subscribe(() => {
+      totalHits++;
+    });
+    child.totalGradeRequested.emit();
+    expect(totalHits).toBe(1);
+    totalSub.unsubscribe();
   });
 
   it('shows global edit callout only when Criterios panel is open and not editing, preserves header button focus on toggle, and restores banner on cancel', () => {
@@ -1021,9 +1039,9 @@ describe('ResultOutcomeComponent', () => {
     expect(component.criteriaOpen()).toBe(true);
     expect(child.isEditingSession()).toBe(true);
     expect(host.querySelector('.criteria-edit-banner')).toBeNull();
-    const editingCallouts = host.querySelectorAll('app-result-breakdown generic-callout');
-    expect(editingCallouts).toHaveLength(1);
-    expect(editingCallouts[0]?.textContent).toContain('Estás editando las notas.');
+    const editingBanner = host.querySelector('app-result-breakdown .editing-banner');
+    expect(editingBanner).not.toBeNull();
+    expect(editingBanner?.textContent).toContain('Estás editando las notas.');
 
     // Canceling editing restores the entry banner because Criterios is still open
     child.cancelEditingSession();
@@ -1038,5 +1056,61 @@ describe('ResultOutcomeComponent', () => {
     expect(component.criteriaOpen()).toBe(false);
     expect(document.activeElement).toBe(headerToggle);
     expect(host.querySelector('.criteria-edit-banner')).toBeNull();
+  });
+
+  it('handles editRequest by opening criteria, entering edit mode, scrolling to criteria, and focusing the editing banner', () => {
+    const fixture = render({
+      teacherPreview: true,
+      editableFeedbackIds: ['c1'],
+    });
+    const component = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+    const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+      .componentInstance as ResultBreakdownComponent;
+
+    component.criteriaOpen.set(false);
+    fixture.detectChanges();
+
+    const criteriaSection = host.querySelector<HTMLElement>('section.outcome-section');
+    const scrollSpy = vi.fn();
+    if (criteriaSection) {
+      criteriaSection.scrollIntoView = scrollSpy;
+    }
+
+    fixture.componentRef.setInput('editRequest', 1);
+    fixture.detectChanges();
+
+    expect(component.criteriaOpen()).toBe(true);
+    expect(child.isEditingSession()).toBe(true);
+    expect(scrollSpy).toHaveBeenCalledTimes(1);
+    const editingBanner = host.querySelector<HTMLElement>('app-result-breakdown .editing-banner');
+    expect(editingBanner).not.toBeNull();
+    expect(document.activeElement).toBe(editingBanner);
+  });
+
+  it('ignores editRequest when canStartGlobalEdit is false and emits editableChange', () => {
+    const fixture = render({
+      teacherPreview: false,
+    });
+    const component = fixture.componentInstance;
+    const emitted: boolean[] = [];
+    const sub = component.editableChange.subscribe(v => emitted.push(v));
+
+    fixture.componentRef.setInput('teacherPreview', true);
+    fixture.detectChanges();
+    expect(emitted.at(-1)).toBe(true);
+
+    fixture.componentRef.setInput('teacherPreview', false);
+    fixture.detectChanges();
+    expect(emitted.at(-1)).toBe(false);
+
+    component.criteriaOpen.set(false);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('editRequest', 1);
+    fixture.detectChanges();
+
+    expect(component.criteriaOpen()).toBe(false);
+    expect(component.editingSessionOpen()).toBe(false);
+    sub.unsubscribe();
   });
 });

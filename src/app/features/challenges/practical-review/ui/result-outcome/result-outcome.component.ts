@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  afterEveryRender,
   afterRenderEffect,
   computed,
   effect,
@@ -10,6 +11,8 @@ import {
   linkedSignal,
   output,
   signal,
+  untracked,
+  viewChild,
   viewChildren,
 } from '@angular/core';
 
@@ -32,7 +35,7 @@ import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
 import {
   FeedbackAckSnapshot,
-  RectificationPublicationRequest,
+  RectificationDraft,
   ScoreAckSnapshot,
 } from '../../data-access/code-review.models';
 import {
@@ -91,6 +94,7 @@ interface AdjustmentView {
 export class ResultOutcomeComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
+  private readonly hostElement = inject(ElementRef) as ElementRef<HTMLElement>;
 
   /** Draws the section of the AI-use evaluation, whose texts the host projects into it. */
   readonly aiEvaluation = input(false);
@@ -115,7 +119,11 @@ export class ResultOutcomeComponent {
   readonly rectificationReset = input(0);
   readonly acknowledgedScores = input<ScoreAckSnapshot | null>(null);
   readonly acknowledgedFeedback = input<FeedbackAckSnapshot | null>(null);
-  readonly publicationRequested = output<RectificationPublicationRequest>();
+  readonly editRequest = input(0);
+  readonly rectificationDraftChange = output<RectificationDraft | null>();
+  readonly barRequested = output<void>();
+  readonly totalGradeRequested = output<void>();
+  readonly editableChange = output<boolean>();
   readonly originalCriteriaTotal = computed(() => {
     const result = this.breakdown();
     if (!this.rectified() || result?.kind !== 'criteria' || this.maxScore() !== 100) return null;
@@ -180,7 +188,49 @@ export class ResultOutcomeComponent {
   readonly focusRowRequest = signal<{ id: string; seq: number } | null>(null);
   private focusSeq = 0;
 
+  private readonly criteriaSection = viewChild<ElementRef<HTMLElement>>('criteriaSection');
   private readonly boostItems = viewChildren<ElementRef<HTMLLIElement>>('boostItem');
+  private lastEditRequest = 0;
+  private pendingEditFocus = false;
+
+  constructor() {
+    effect(() => {
+      this.editableChange.emit(this.canStartGlobalEdit());
+    });
+    effect(() => {
+      const request = this.editRequest();
+      if (request > 0 && request !== this.lastEditRequest) {
+        this.lastEditRequest = request;
+        untracked(() => {
+          if (this.rectificationBusy() || this.feedbackBusy() || !this.canStartGlobalEdit()) {
+            return;
+          }
+          this.pendingEditFocus = true;
+          this.onStartGlobalEdit();
+        });
+      }
+    });
+  }
+
+  private readonly focusEditedCriteriaEffect = afterEveryRender(() => {
+    if (!this.pendingEditFocus) return;
+    this.pendingEditFocus = false;
+    const section = this.criteriaSection()?.nativeElement;
+    if (section) {
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      section.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+    }
+    const host = this.hostElement.nativeElement;
+    const banner = host.querySelector<HTMLElement>('.editing-banner');
+    if (banner) {
+      banner.focus?.({ preventScroll: true });
+      return;
+    }
+    const firstToggle = host.querySelector<HTMLElement>('app-result-breakdown .row-toggle');
+    firstToggle?.focus?.({ preventScroll: true });
+  });
   private readonly scrollToBoostEffect = afterRenderEffect(() => {
     const request = this.activeBoostRequest();
     if (!request) return;

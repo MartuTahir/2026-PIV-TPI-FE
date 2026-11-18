@@ -1,5 +1,7 @@
 @if (isEditingSession()) {
   <generic-callout
+    class="editing-banner"
+    tabindex="-1"
     tone="info"
     [title]="'practicalReview.resultBreakdown.editor.editingBannerTitle' | t"
   >
@@ -18,6 +20,15 @@
           : 'practicalReview.resultBreakdown.editor.expandAll'
         ) | t
       }}
+    </generic-button>
+    <generic-button
+      action
+      variant="link"
+      size="sm"
+      [disabled]="anyEditorBusy()"
+      (click)="totalGradeRequested.emit()"
+    >
+      {{ 'practicalReview.resultBreakdown.editor.totalOnly' | t }}
     </generic-button>
   </generic-callout>
 }
@@ -686,10 +697,7 @@
       hasAnyPublishableEdits() ||
       (!criteriaEditingDisabled() && hasAnySavedScoreEdits()))
   ) {
-    <section
-      class="rectification-publish"
-      [attr.aria-label]="'practicalReview.resultBreakdown.editor.publishSectionLabel' | t"
-    >
+    <div class="rectification-footer">
       @if (isEditingSession()) {
         <div
           class="criterion-actions"
@@ -716,44 +724,30 @@
         <p class="hint" role="status">
           {{ 'practicalReview.resultBreakdown.editor.openEditorBlocksPublish' | t }}
         </p>
-      } @else {
-        @if (!criteriaEditingDisabled() && invalidSavedEdits().length > 0) {
-          <generic-callout tone="warning" density="compact">
-            {{
-              'practicalReview.resultBreakdown.editor.staleSavedEdits'
-                | t: { items: invalidSavedEditsNames() }
-            }}
-          </generic-callout>
-        }
-        @if (hasPublishableScoreEdits() && publishReasonOpen()) {
-          <generic-textarea
-            [label]="'practicalReview.resultBreakdown.editor.reasonLabel' | t"
-            [hint]="'practicalReview.resultBreakdown.editor.reasonHint' | t"
-            [error]="reasonError()"
-            [required]="true"
-            [rows]="2"
-            [disabled]="anyEditorBusy()"
-            [value]="rectificationReason()"
-            (valueChange)="changeReason($event)"
-            (touch)="reasonTouched.set(true)"
-          />
-        }
-      }
-      <div class="rectification-publish-actions">
-        <generic-button
-          variant="primary"
-          size="sm"
-          [disabled]="!canPublish()"
-          (click)="requestPublish()"
-        >
+      } @else if (!criteriaEditingDisabled() && invalidSavedEdits().length > 0) {
+        <generic-callout tone="warning" density="compact">
           {{
-            (anyEditorBusy()
-              ? 'practicalReview.resultBreakdown.editor.publishingAction'
-              : 'practicalReview.resultBreakdown.editor.publishAction'
-            ) | t
+            'practicalReview.resultBreakdown.editor.staleSavedEdits'
+              | t: { items: invalidSavedEditsNames() }
           }}
-        </generic-button>
-      </div>
+        </generic-callout>
+      }
+      @if (isEditingSession() || hasAnyPublishableEdits()) {
+        <div class="rectification-bar-notice" role="status">
+          <generic-callout tone="info" density="compact">
+            {{ 'practicalReview.resultBreakdown.editor.publishFromBar' | t }}
+            <generic-button
+              action
+              variant="link"
+              size="sm"
+              [disabled]="anyEditorBusy()"
+              (click)="barRequested.emit()"
+            >
+              {{ 'practicalReview.resultBreakdown.editor.goToBar' | t }}
+            </generic-button>
+          </generic-callout>
+        </div>
+      }
       <!-- Global session cancel confirmation: drops only unsaved session edits. -->
       <generic-confirm-modal
         destructive
@@ -765,30 +759,6 @@
         (confirmed)="confirmCancelSession()"
         (cancelled)="cancelOpen.set(false)"
       />
-      <generic-confirm-modal
-        [open]="publishConfirmOpen()"
-        [destructive]="hasPublishableScoreEdits() && anyCriterionBelowMinimum()"
-        [title]="
-          (hasPublishableScoreEdits()
-            ? 'practicalReview.resultBreakdown.editor.publishConfirmTitle'
-            : 'practicalReview.resultBreakdown.editor.publishTextConfirmTitle'
-          ) | t
-        "
-        [message]="
-          hasPublishableScoreEdits()
-            ? anyCriterionBelowMinimum()
-              ? ('practicalReview.resultBreakdown.editor.publishConfirmFailBody' | t)
-              : ('practicalReview.resultBreakdown.editor.publishConfirmBody'
-                | t: { count: publishableScoreEdits().length })
-            : ('practicalReview.resultBreakdown.editor.publishTextConfirmBody' | t)
-        "
-        [confirmLabel]="'practicalReview.resultBreakdown.editor.publishConfirmAction' | t"
-        [cancelLabel]="'practicalReview.resultBreakdown.editor.publishCancelAction' | t"
-        [confirmDisabled]="anyEditorBusy()"
-        [cancelDisabled]="anyEditorBusy()"
-        (confirmed)="confirmPublish()"
-        (cancelled)="cancelPublish()"
-      />
-    </section>
+    </div>
   }
 </div>

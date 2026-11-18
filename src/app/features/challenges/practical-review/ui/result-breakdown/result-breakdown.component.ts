@@ -43,8 +43,7 @@ import {
   FeedbackAckSnapshot,
   GradeCriterionScore,
   GradeDimensionScore,
-  GradeRectificationChange,
-  RectificationPublicationRequest,
+  RectificationDraft,
   ScoreAckSnapshot,
 } from '../../data-access/code-review.models';
 import { breakdownRowName, rowNamers } from '../../data-access/breakdown-row-name';
@@ -290,7 +289,9 @@ export class ResultBreakdownComponent {
   readonly startEditingRequest = input(0);
   readonly acknowledgedScores = input<ScoreAckSnapshot | null>(null);
   readonly acknowledgedFeedback = input<FeedbackAckSnapshot | null>(null);
-  readonly publicationRequested = output<RectificationPublicationRequest>();
+  readonly draftChange = output<RectificationDraft | null>();
+  readonly barRequested = output<void>();
+  readonly totalGradeRequested = output<void>();
   readonly editingSessionChange = output<boolean>();
 
   readonly anyEditorBusy = computed(() => this.rectificationBusy() || this.feedbackBusy());
@@ -318,6 +319,9 @@ export class ResultBreakdownComponent {
     effect(() => {
       const open = this.isEditingSession();
       this.editingSessionChange.emit(open);
+    });
+    effect(() => {
+      this.draftChange.emit(this.rectificationDraft());
     });
     effect(() => {
       const request = this.startEditingRequest();
@@ -385,67 +389,6 @@ export class ResultBreakdownComponent {
       }
 
       return next;
-    },
-  });
-  /** Mandatory audit reason for the grade rectification; cleared only when matching acked reason. */
-  readonly rectificationReason = linkedSignal<
-    { readonly full: number; readonly scoreAck: ScoreAckSnapshot | null },
-    string
-  >({
-    source: () => ({ full: this.rectificationReset(), scoreAck: this.acknowledgedScores() }),
-    computation: (source, previous) => {
-      if (source.full !== previous?.source.full) return '';
-      if (
-        source.scoreAck &&
-        source.scoreAck.seq !== previous?.source.scoreAck?.seq &&
-        previous.value.trim() === source.scoreAck.reason.trim()
-      ) {
-        const hasRemainingScoreEdits = untracked(() =>
-          [...this.savedPreviews().values()].some(entry => entry.scoreChanged),
-        );
-        if (!hasRemainingScoreEdits) return '';
-      }
-      return previous?.value ?? '';
-    },
-  });
-  readonly reasonTouched = linkedSignal<
-    { readonly full: number; readonly scoreAck: ScoreAckSnapshot | null },
-    boolean
-  >({
-    source: () => ({ full: this.rectificationReset(), scoreAck: this.acknowledgedScores() }),
-    computation: (source, previous) => {
-      if (source.full !== previous?.source.full) return false;
-      if (
-        source.scoreAck &&
-        source.scoreAck.seq !== previous?.source.scoreAck?.seq &&
-        this.rectificationReason().trim() === ''
-      ) {
-        return false;
-      }
-      return previous?.value ?? false;
-    },
-  });
-  /** Confirmation modal for publishing the saved rectifications. */
-  readonly publishConfirmOpen = linkedSignal(() => {
-    this.rectificationReset();
-    return false;
-  });
-  /** Whether the inline reason textarea is revealed for the current publish step. */
-  readonly publishReasonOpen = linkedSignal<
-    { readonly full: number; readonly scoreAck: ScoreAckSnapshot | null },
-    boolean
-  >({
-    source: () => ({ full: this.rectificationReset(), scoreAck: this.acknowledgedScores() }),
-    computation: (source, previous) => {
-      if (source.full !== previous?.source.full) return false;
-      if (
-        source.scoreAck &&
-        source.scoreAck.seq !== previous?.source.scoreAck?.seq &&
-        this.rectificationReason().trim() === ''
-      ) {
-        return false;
-      }
-      return previous?.value ?? false;
     },
   });
 
@@ -620,11 +563,16 @@ export class ResultBreakdownComponent {
       });
     }
     if (map.size === 0) return;
-    const initialOpen = new Set<string>(map.keys());
+    const initialOpen = new Set<string>();
     for (const row of this.visibleRows()) {
       if (this.isOpen(row.id)) initialOpen.add(row.id);
     }
-    this.publishReasonOpen.set(false);
+    const firstEditable =
+      this.sortedViews().find(item => this.canEditScore(item.row)) ??
+      this.sortedViews().find(item => map.has(item.id));
+    if (firstEditable) {
+      initialOpen.add(firstEditable.id);
+    }
     this.sessionOpenIds.set(initialOpen);
     this.editingRows.set(map);
     this.editingSessionStart.set(map);
@@ -1391,11 +1339,6 @@ export class ResultBreakdownComponent {
     return false;
   });
 
-  readonly reasonError = computed(() => {
-    if (!this.reasonTouched()) return '';
-    return this.rectificationReason().trim() === '' ? this.t('editor.reasonRequired') : '';
-  });
-
   readonly savedFeedbackEdits = computed<Readonly<Record<string, string>>>(() => {
     if (this.breakdown().kind !== 'criteria') return {};
     const rows = this.breakdown().rows;
@@ -1417,102 +1360,6 @@ export class ResultBreakdownComponent {
     () => this.hasPublishableScoreEdits() || this.hasSavedFeedbackEdits(),
   );
 
-  readonly canPublish = computed(() => {
-    if (
-      !this.teacherPreview() ||
-      this.anyEditorBusy() ||
-      this.variant() !== 'result' ||
-      this.isEditingSession() ||
-      !this.hasAnyPublishableEdits()
-    ) {
-      return false;
-    }
-    if (this.hasPublishableScoreEdits()) {
-      return this.validRevision() && this.invalidSavedEdits().length === 0;
-    }
-    return true;
-  });
-
-  changeReason(value: string): void {
-    if (this.anyEditorBusy()) return;
-    this.rectificationReason.set(value);
-  }
-
-  requestPublish(): void {
-    if (!this.canPublish()) return;
-    if (this.hasPublishableScoreEdits()) {
-      const reasonEmpty = this.rectificationReason().trim().length === 0;
-      if (!this.publishReasonOpen() && reasonEmpty) {
-        this.publishReasonOpen.set(true);
-        return;
-      }
-      this.publishReasonOpen.set(true);
-      this.reasonTouched.set(true);
-      if (reasonEmpty) return;
-    }
-    this.publishConfirmOpen.set(true);
-  }
-
-  confirmPublish(): void {
-    if (this.anyEditorBusy()) return;
-    const hasScores = this.hasPublishableScoreEdits();
-    const criterionFeedback = this.savedFeedbackEdits();
-    const hasFeedback = Object.keys(criterionFeedback).length > 0;
-    if ((!hasScores && !hasFeedback) || this.isEditingSession()) {
-      this.publishConfirmOpen.set(false);
-      return;
-    }
-
-    let adjustment: GradeRectificationChange | null = null;
-    if (hasScores) {
-      const revision = this.expectedRevision();
-      const reason = this.rectificationReason().trim();
-      const rows = this.breakdown().rows;
-      const edits = this.publishableScoreEdits();
-      const allValid =
-        edits.length > 0 &&
-        edits.every(entry =>
-          this.isSavedScoreValidForRow(
-            rows.find(item => item.id === entry.id),
-            entry.score,
-          ),
-        );
-      if (
-        revision === null ||
-        !Number.isInteger(revision) ||
-        revision < 1 ||
-        reason.length === 0 ||
-        this.invalidSavedEdits().length > 0 ||
-        !allValid ||
-        this.criteriaEditingDisabled()
-      ) {
-        this.publishConfirmOpen.set(false);
-        return;
-      }
-      if (this.breakdown().kind === 'dimensions') {
-        const dimensions: GradeDimensionScore[] = edits.map(entry => ({
-          dimension: entry.id,
-          score: entry.score,
-        }));
-        adjustment = { reason, expectedRevision: revision, dimensions };
-      } else {
-        const criteria: GradeCriterionScore[] = edits.map(entry => ({
-          criterionId: entry.id,
-          score: entry.score,
-        }));
-        adjustment = { reason, expectedRevision: revision, criteria };
-      }
-    }
-
-    this.publishConfirmOpen.set(false);
-    this.publicationRequested.emit({ adjustment, criterionFeedback });
-  }
-
-  cancelPublish(): void {
-    if (this.anyEditorBusy()) return;
-    this.publishConfirmOpen.set(false);
-  }
-
   private liveRowContribution(row: BreakdownRow): number | null {
     const editing = this.editingRows().get(row.id);
     if (!editing || !this.canEditScore(row)) return null;
@@ -1523,7 +1370,8 @@ export class ResultBreakdownComponent {
     return roundTwo((parsed.value * row.weight) / 100);
   }
 
-  readonly totalText = computed(() => {
+  /** Numeric total grade (or estimated total during/after edits); null when not computable. */
+  readonly estimatedTotalNumber = computed<number | null>(() => {
     const editingSession = this.isEditingSession();
     if (this.hasSavedScoreEdits() || editingSession) {
       let sum = 0;
@@ -1536,10 +1384,57 @@ export class ResultBreakdownComponent {
           hasAny = true;
         }
       }
-      return hasAny ? this.regional.number(roundTwo(sum), '1.0-2') : null;
+      return hasAny ? roundTwo(sum) : null;
     }
-    const total = this.originalTotal() ?? this.breakdown().total;
-    return total === null ? null : this.regional.number(total, '1.0-1');
+    return this.originalTotal() ?? this.breakdown().total;
+  });
+
+  readonly totalText = computed(() => {
+    const total = this.estimatedTotalNumber();
+    if (total === null) return null;
+    const digits = this.hasSavedScoreEdits() || this.isEditingSession() ? '1.0-2' : '1.0-1';
+    return this.regional.number(total, digits);
+  });
+
+  readonly rectificationDraft = computed<RectificationDraft | null>(() => {
+    if (!this.teacherPreview() || this.variant() !== 'result') return null;
+    const editingOpen = this.isEditingSession();
+    const hasPublishable = this.hasAnyPublishableEdits();
+    const hasAnySavedScore = !this.criteriaEditingDisabled() && this.hasAnySavedScoreEdits();
+    if (!editingOpen && !hasPublishable && !hasAnySavedScore) {
+      return null;
+    }
+
+    const edits = this.publishableScoreEdits();
+    let scores: RectificationDraft['scores'] = null;
+    if (edits.length > 0) {
+      if (this.breakdown().kind === 'dimensions') {
+        const dimensions: GradeDimensionScore[] = edits.map(entry => ({
+          dimension: entry.id,
+          score: entry.score,
+        }));
+        scores = { kind: 'dimensions', dimensions };
+      } else {
+        const criteria: GradeCriterionScore[] = edits.map(entry => ({
+          criterionId: entry.id,
+          score: entry.score,
+        }));
+        scores = { kind: 'criteria', criteria };
+      }
+    }
+
+    const hasInvalidSaved = !this.criteriaEditingDisabled() && this.invalidSavedEdits().length > 0;
+    const missingRevision = edits.length > 0 && !this.validRevision();
+
+    return {
+      scores,
+      expectedRevision: this.expectedRevision(),
+      criterionFeedback: this.savedFeedbackEdits(),
+      estimatedScore: this.estimatedTotalNumber(),
+      belowMinimum: this.anyCriterionBelowMinimum(),
+      editingOpen,
+      invalid: hasInvalidSaved || missingRevision,
+    };
   });
 
   readonly isEstimatedTotal = computed(

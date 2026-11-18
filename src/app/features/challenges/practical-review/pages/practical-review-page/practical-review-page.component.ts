@@ -134,6 +134,7 @@ import {
   GradeRectificationChange,
   GradingFeedbackCommentInput,
   PublishRequest,
+  RectificationDraft,
   RectificationPublicationRequest,
   RegradeList,
   ReviewError,
@@ -465,9 +466,34 @@ export class PracticalReviewPageComponent {
     source: this.attemptId,
     computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : null),
   });
+  readonly rectificationDraft = linkedSignal<string | null, RectificationDraft | null>({
+    source: this.attemptId,
+    computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : null),
+  });
+  readonly rubricEditable = linkedSignal<string | null, boolean>({
+    source: this.attemptId,
+    computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : false),
+  });
+  readonly rubricEditRequest = signal(0);
+  readonly totalGradeRequest = signal(0);
   readonly activeCriterionId = computed(
     () => this.hoveredBarCriterionId() ?? this.hoveredCriterionId() ?? this.selectedCriterionId(),
   );
+
+  focusReviewBar(): void {
+    const bar = document.getElementById('review-bar');
+    if (!bar) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    bar.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+    bar.focus?.({ preventScroll: true });
+  }
+
+  /** Wired by the review bar task. */
+  onTotalGradeRequested(): void {
+    this.totalGradeRequest.update(n => n + 1);
+  }
   readonly backLabelKey = computed(() =>
     this.isTeacher ? this.teacherBack().labelKey : 'practicalReview.back',
   );

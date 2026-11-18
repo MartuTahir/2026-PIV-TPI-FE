@@ -64,7 +64,7 @@
   }
 
   <div class="sections">
-    <section class="outcome-section">
+    <section #criteriaSection class="outcome-section">
       <div class="section-head">
         <div class="section-title-group">
           <h2 class="section-title">
@@ -137,7 +137,9 @@
               [focusRowRequest]="focusRowRequest()"
               (rowToggled)="onCriterionToggled($event)"
               (editingSessionChange)="editingSessionOpen.set($event)"
-              (publicationRequested)="publicationRequested.emit($event)"
+              (draftChange)="rectificationDraftChange.emit($event)"
+              (barRequested)="barRequested.emit()"
+              (totalGradeRequested)="totalGradeRequested.emit()"
             />
             @if (gradeAdjustment(); as adjustment) {
               <generic-callout tone="info">

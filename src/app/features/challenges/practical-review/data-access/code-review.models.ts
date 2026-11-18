@@ -252,6 +252,27 @@ export interface RectificationPublicationRequest {
   readonly criterionFeedback: Readonly<Record<string, string>>;
 }
 
+/** Unpublished rubric edits that the review bar publishes together with the review. */
+export interface RectificationDraft {
+  /** Saved score edits, in the shape the back expects (no reason yet); null when only explanations changed. */
+  readonly scores:
+    | { readonly kind: 'criteria'; readonly criteria: readonly GradeCriterionScore[] }
+    | { readonly kind: 'dimensions'; readonly dimensions: readonly GradeDimensionScore[] }
+    | null;
+  /** Revision the edits were made against (`expectedRevision` input of the breakdown); null if unknown. */
+  readonly expectedRevision: number | null;
+  /** Saved explanation edits by criterion id. */
+  readonly criterionFeedback: Readonly<Record<string, string>>;
+  /** Estimated total grade after the saved score edits; null when not computable. */
+  readonly estimatedScore: number | null;
+  /** Some required criterion minimum stays unmet with the saved edits (same rule as `anyCriterionBelowMinimum`). */
+  readonly belowMinimum: boolean;
+  /** An editing session is open (unsaved changes): publishing must wait for save or cancel. */
+  readonly editingOpen: boolean;
+  /** Saved score edits that cannot be sent (invalid values or missing revision). */
+  readonly invalid: boolean;
+}
+
 /** Snapshot of grade scores & reason acknowledged by Motor as APPLIED. */
 export interface ScoreAckSnapshot {
   readonly seq: number;

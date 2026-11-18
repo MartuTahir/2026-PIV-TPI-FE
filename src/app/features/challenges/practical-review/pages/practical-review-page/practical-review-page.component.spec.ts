@@ -5698,9 +5698,7 @@ describe('PracticalReviewPageComponent', () => {
           ],
         ]),
       );
-      breakdownBefore.rectificationReason.set('Motivo preservado');
-
-      breakdownBefore.publicationRequested.emit({
+      page.publishRectification({
         adjustment: {
           reason: 'Motivo preservado',
           expectedRevision: 1,
@@ -5753,7 +5751,6 @@ describe('PracticalReviewPageComponent', () => {
         .componentInstance as ResultBreakdownComponent;
       expect(breakdownAfter).toBe(breakdownBefore);
       expect(breakdownAfter.savedPreviews().get('CORRECTNESS')?.score).toBe(80);
-      expect(breakdownAfter.rectificationReason()).toBe('Motivo preservado');
       expect(breakdownAfter.expectedRevision()).toBe(2);
       expect(page.expectedResultRevision()).toBe(2);
       expect(page.rectificationReset()).toBe(0);
@@ -5851,8 +5848,8 @@ describe('PracticalReviewPageComponent', () => {
       const breakdown = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
         .componentInstance as ResultBreakdownComponent;
       expect(breakdown.rectificationBusy()).toBe(true);
-      breakdown.changeReason('No debe aceptarse');
-      expect(breakdown.rectificationReason()).toBe('');
+      breakdown.startEditingAll();
+      expect(breakdown.isEditingSession()).toBe(false);
 
       // Attempting to publish again while revision 2 is still pending must NOT send a second POST
       page.rectifyGrade({
@@ -5954,7 +5951,6 @@ describe('PracticalReviewPageComponent', () => {
       const page = fixture.componentInstance;
       const breakdownBefore = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
         .componentInstance as ResultBreakdownComponent;
-      breakdownBefore.rectificationReason.set('Motivo con error transitorio');
 
       page.rectifyGrade({
         reason: 'Motivo con error transitorio',
@@ -6481,8 +6477,14 @@ describe('PracticalReviewPageComponent', () => {
         breakdownChild.startEditingAll();
         breakdownChild.changeScoreText(dimRow, '82');
         breakdownChild.saveAllPreviews();
-        breakdownChild.changeReason('Solo dimensión');
-        breakdownChild.confirmPublish();
+        page.publishRectification({
+          adjustment: {
+            reason: 'Solo dimensión',
+            expectedRevision: 1,
+            dimensions: [{ dimension: 'CORRECTNESS', score: 82 }],
+          },
+          criterionFeedback: {},
+        });
 
         const gradePost = http.expectOne(
           req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'),
@@ -6799,6 +6801,47 @@ describe('PracticalReviewPageComponent', () => {
         expect(page.acknowledgedFeedback()?.feedback).toEqual({ 'crit-1': 'Texto A' });
         http.match(() => true).forEach(req => req.cancelled || req.flush({}));
       });
+    });
+
+    it('updates rectificationDraft from ResultOutcomeComponent, focuses #review-bar on barRequested, and resets draft on attempt change', async () => {
+      await openTeacherReview();
+      const page = fixture.componentInstance;
+      const host = fixture.nativeElement as HTMLElement;
+      const outcomeDe = fixture.debugElement.query(By.directive(ResultOutcomeComponent));
+      const outcome = outcomeDe.componentInstance as ResultOutcomeComponent;
+
+      expect(page.rectificationDraft()).toBeNull();
+      const draft = {
+        scores: {
+          kind: 'dimensions' as const,
+          dimensions: [{ dimension: 'CORRECTNESS', score: 90 }],
+        },
+        expectedRevision: 1,
+        criterionFeedback: {},
+        estimatedScore: 90,
+        belowMinimum: false,
+        editingOpen: false,
+        invalid: false,
+      };
+      outcome.rectificationDraftChange.emit(draft);
+      fixture.detectChanges();
+      expect(page.rectificationDraft()).toEqual(draft);
+
+      const reviewBar = host.querySelector<HTMLElement>('#review-bar');
+      expect(reviewBar).not.toBeNull();
+      const scrollSpy = vi.fn();
+      const focusSpy = vi.spyOn(reviewBar!, 'focus');
+      reviewBar!.scrollIntoView = scrollSpy;
+      outcome.barRequested.emit();
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+
+      // Changing attemptId resets rectificationDraft to null
+      attemptParam.next(convertToParamMap({ attemptId: 'a2' }));
+      fixture.detectChanges();
+      await tick();
+      expect(page.rectificationDraft()).toBeNull();
+      http.match(() => true).forEach(req => req.cancelled || req.flush({}));
     });
   });
 });
