@@ -562,6 +562,16 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowOf('t10.declared.limit')?.textContent).not.toContain('Aún sin conexión');
   });
 
+  it('shows the code of a PAR- parameter in its cell, with no technical-key button', async () => {
+    await createFixture();
+
+    // THEN: the code is the visible reference; the info button is only for a dynamic key
+    const row = rowOf('PAR-01');
+    expect(row?.querySelector('.param-key')?.textContent?.trim()).toBe('PAR-01');
+    expect(row?.querySelector('generic-label-info')).toBeNull();
+    expect(row?.querySelector('.param-name')?.hasAttribute('tabindex')).toBe(false);
+  });
+
   it('shows a parameter of a micro by its catalog name, keeping its technical key out of the text', async () => {
     await createFixture({
       value: [
