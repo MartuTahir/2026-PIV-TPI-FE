@@ -61,7 +61,7 @@ Así, un desafío configurado para redondear al entero hacia arriba redondea igu
 ```json
 {
   "reason": "Revisé la consigna 2: el caso borde estaba bien resuelto.",
-  "criteria": [{ "criterion_id": "correctness", "contribution": 22.5 }],
+  "criteria": [{ "criterion_id": "correctness", "score": 75 }],
   "code_review_id": null,
   "minimums_waived": false
 }
@@ -76,8 +76,8 @@ Así, un desafío configurado para redondear al entero hacia arriba redondea igu
 - Errores `problem+json` nuevos, con `errors[].field` y `params`, para sumar a `PracticalErrorCode`:
   - `GRADE_ADJUSTMENT_CRITERION_UNKNOWN`
   - `GRADE_ADJUSTMENT_CRITERION_NOT_EDITABLE` (peso 0 o no aplica; los determinísticos sí se pueden editar, ver la decisión 1)
-  - `GRADE_ADJUSTMENT_CONTRIBUTION_OUT_OF_RANGE` (`params.max` = peso efectivo)
-  - `GRADE_ADJUSTMENT_CONTRIBUTION_PRECISION`
+  - `GRADE_ADJUSTMENT_SCORE_OUT_OF_RANGE` (el logro tiene que estar entre 0 y 100)
+  - `GRADE_ADJUSTMENT_SCORE_PRECISION` (más de dos decimales)
   - `GRADE_ADJUSTMENT_CRITERIA_UNAVAILABLE` (el intento no tiene criterios congelados)
   - `GRADE_ADJUSTMENT_STALE_REVISION` (ya existe un conflicto equivalente: reutilizarlo si coincide)
 
@@ -148,15 +148,15 @@ ALTER TABLE attempt_grade_adjustments ADD COLUMN criteria_revision boolean NOT N
 
 ### 2. Dominio y servicio
 
-- **`CreateGradeAdjustmentRequest`:** agregar `List<CriterionEdit> criteria` (`criterion_id`, `contribution`) y `Integer expectedRevision` (`expected_revision`).
+- **`CreateGradeAdjustmentRequest`:** agregar `List<CriterionEdit> criteria` (`criterion_id`, `score`), `List<DimensionEdit> dimensions` (`dimension`, `score`) y `Integer expectedRevision` (`expected_revision`).
 - **`GradeAdjustmentController.adjust`:** si viene `criteria`, exige `expected_revision` y llama a `adjustIfCurrent(..., expectedRevision)`, que ya existe y ya detecta la revisión desactualizada. Sin `criteria`, sigue llamando a `adjust` como hoy.
 - **`AttemptGradeAdjustmentService`:** nuevo camino `adjustCriteria(attemptId, professorId, CriteriaCommand, expectedRevision)`, montado sobre `adjustIfCurrent`.
   1. **Base vigente:** los criterios de la última revisión con criterios o, si no hay, los originales que se anunciaron a Motor. Reutilizar lo que arma `MotorCorrectionPublisher.planCriteria` y `AnnouncedPlanWeights`; no recalcular pesos.
   2. **Validación de cada edición:**
      - El criterio existe, es aplicable y tiene `effective_weight > 0`.
-     - `0 <= contribución <= effective_weight`.
-     - La contribución tiene como máximo dos decimales y no hay criterios repetidos.
-  3. **Puntaje:** `score = contribución * 100 / effective_weight`, en `BigDecimal`, con la misma precisión que ya usa `CorrectedCriterion`. No se agrega ningún redondeo nuevo (ver "Redondeo").
+     - `0 <= score <= 100`.
+     - El logro tiene como máximo dos decimales y no hay criterios repetidos.
+  3. **Contribución:** el pedido trae el logro (`score`) y Prácticos calcula `contribution = score * effective_weight / 100`, en `BigDecimal`, con la misma precisión que ya usa `CorrectedCriterion`. No se agrega ningún redondeo nuevo (ver "Redondeo"). El front puede editar el logro o el aporte, pero siempre manda el logro (decisión 6).
   4. **Nota:** `quality = Σ score * effective_weight / 100`, redondeada una sola vez a dos decimales, mitad hacia arriba. Es exactamente la cuenta que Motor ya hace con `CHALLENGE_CORRECTED`. Ese cálculo vive en una clase testeada, por ejemplo `CriterionGradeMath`.
   5. **Mínimos:** `minimum_met` de cada criterio y `required_minimums_met` de la revisión, con la misma regla de `GradingPlanCalculator`: falla un criterio aplicable con mínimo y `score < minimum`. Bajar un criterio por debajo de su mínimo **está permitido** (el docente lo confirma en el front); Prácticos no lo rechaza.
   6. **Persistencia:** guarda la revisión y sus criterios en la misma transacción y llama al `events.publishGradeRectified` existente, con el payload extendido.
@@ -172,7 +172,7 @@ No cambia: sigue en el borrador (`PATCH .../grading-feedback/draft` con `criteri
 
 ### 4. Tests
 
-- **Cálculo:** de contribución a puntaje y nota, en los bordes (0, peso exacto, decimales en el límite), y que la nota coincida con la cuenta de Motor.
+- **Cálculo:** de logro a contribución y nota, en los bordes (0, peso exacto, decimales en el límite), y que la nota coincida con la cuenta de Motor.
 - **Validaciones:** cada código de error.
 - **Mínimos:** un criterio que pasa a cumplir y uno que deja de cumplir.
 - **Concurrencia:** revisión desactualizada (dos docentes).
@@ -274,12 +274,12 @@ Hay que hacer:
 ## Front (2026-PIV-TPI-FE): nivel medio
 
 - **`code-review.service.ts` / `code-review.models.ts`:**
-  - Sumar `criteria` y `expected_revision` al cuerpo del ajuste de nota. La revisión sale de `rectification.result_revision` (o `result_revision`) que la página ya lee de Motor, igual que hace hoy `attempt-settlement.service.ts` en Teóricos.
+  - Sumar `criteria` (o `dimensions`) con el **logro** de cada fila, y `expected_revision`, al cuerpo del ajuste de nota. La revisión sale de `rectification.result_revision` (o `result_revision`) que la página ya lee de Motor, igual que hace hoy `attempt-settlement.service.ts` en Teóricos.
   - Un `409` de revisión desactualizada muestra "Alguien rectificó este intento mientras lo editabas" y recarga la revisión.
   - Mapear los códigos de error nuevos a textos en `i18n` (es, en, pt).
 - **`ResultBreakdownComponent`:**
   - Convertir la vista previa (`teacherPreview`, `editing`, `previewNumbers`) en la edición real.
-  - El docente edita la contribución de uno o varios criterios, escribe el motivo y confirma con `GenericConfirmModal`.
+  - El docente edita el logro o el aporte de uno o varios criterios (el `computed` mantiene los dos sincronizados, y al back viaja el logro), escribe el motivo y confirma con `GenericConfirmModal`.
   - **Mínimos:** cada fila con mínimo muestra "Mínimo: N" mientras se edita (el modelo ya trae `minimum`). Si un criterio queda por debajo, la fila avisa "Queda por debajo del mínimo: el intento va a quedar desaprobado". Al confirmar, si algún criterio queda por debajo, el `GenericConfirmModal` va en modo `destructive`: "Esta rectificación desaprueba el intento. ¿Confirmás?", con el foco en cancelar. No se bloquea, porque bajar un criterio por debajo del mínimo puede ser justo la corrección que el docente quiere hacer.
   - El puntaje que muestra la vista previa sirve de estimación. La XP estimada de hoy (escalar la XP original) se quita o se marca como aproximada: la real la calcula Motor.
 - **`practical-review-page`:**
@@ -335,11 +335,7 @@ Motor no guarda las dimensiones. Las lee de la corrección de Prácticos cuando 
 
 Sin cambios. Las monedas siguen siendo fijas por aprobar, igual que con los criterios.
 
-### Pendiente de confirmar
-
-1. **¿El tope de Correctitud se aplica también a las notas rectificadas?** Recomendado: sí, con la misma regla que la corrección automática. Si el docente baja Correctitud por debajo del umbral, las demás dimensiones dejan de sumar; si la sube, vuelven a sumar.
-2. **¿Qué edita el docente: el logro o el puntaje que aporta?** El contrato de arriba recibe `contribution` para los criterios. En una dimensión, la contribución depende de la renormalización y del tope, así que no sirve como dato de entrada. Recomendado: que el pedido reciba el **logro** (`score`, de 0 a 100) para criterios y dimensiones, y que Prácticos calcule la contribución. Coincide con la barra del front, que ya edita el logro. Si se acepta, el campo `contribution` de `criteria` en el pedido pasa a ser `score`.
-3. **El bloque de criterios propios** (`CUSTOM_CRITERIA`), ¿se edita como una sola dimensión o por cada criterio de adentro? Recomendado: como una sola dimensión en esta versión. Editar sus criterios internos implica recalcular el `sub_score` del bloque a partir de ellos, que es otro cálculo.
+Las tres definiciones de este alcance están en "Decisiones tomadas" (5, 6 y 7).
 
 ## Orden de despliegue
 
@@ -391,3 +387,15 @@ Sin cambios. Las monedas siguen siendo fijas por aprobar, igual que con los crit
 ### 4. Teóricos
 
 **Fuera de este plan.** Motor procesa `criteria` solo cuando el origen es Prácticos, y los nombres del payload son neutros para que Teóricos lo pueda adoptar después. Su plan está aparte, en `criterion-rectification-theoretical-plan.md`, para que lo implementen si quieren.
+
+### 5. Tope de Correctitud en las notas rectificadas
+
+**Se aplica igual que en la corrección automática.** Si el logro de Correctitud queda por debajo de `correctness_threshold` (comparación estricta: en el umbral exacto no corta), las demás dimensiones aportan 0. Si el docente la sube al umbral o más, vuelven a sumar. No desaprueba por sí solo: desaprueba solo si la nota queda bajo la de aprobación. Ejemplo con Correctitud 80 %, Estilo 20 % y umbral 50: Correctitud 60 y Estilo 100 dan 68; Correctitud 49 y Estilo 100 dan 39,2, porque Estilo queda en 0. La parte del front se termina de definir más adelante.
+
+### 6. Qué viaja al back: el logro
+
+**El pedido recibe el logro (`score`, de 0 a 100) de cada criterio o dimensión, y Prácticos calcula el aporte.** En la pantalla, el docente edita el logro o el aporte, y el `computed` mantiene los dos sincronizados. Al back viaja siempre el logro, porque en una dimensión el aporte puede ser 0 por el tope con cualquier logro, y entonces no alcanza para saber qué logro quiso poner el docente.
+
+### 7. Bloque de criterios propios (`CUSTOM_CRITERIA`)
+
+**Se edita como una sola dimensión** en esta versión. Editar cada criterio de adentro implica recalcular el `sub_score` del bloque a partir de ellos, y queda para más adelante.
