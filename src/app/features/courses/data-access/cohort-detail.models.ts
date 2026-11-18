@@ -19,6 +19,8 @@ export interface CourseCohortDetail {
   settings?: Record<string, unknown>;
   aiEnabled?: boolean;
   authoringEnabled?: boolean;
+  /** Whether the game room (casino) is enabled for this cohort. */
+  casinoEnabled?: boolean;
   calibrationStatus?: CalibrationStatus;
   /** Moment the teacher asked for AI while there was no active calibration; AI stays off. */
   aiRequestedAt?: string | null;
