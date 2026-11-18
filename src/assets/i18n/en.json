@@ -10422,7 +10422,10 @@
           "limitMaxHint": "From 1 to 999.",
           "coinAmountLabel": "Coin amount",
           "coinAmountHint": "From 1 to 999,999 coins.",
-          "coinAmountError": "Enter a whole number from 1 to 999,999."
+          "coinAmountError": "Enter a whole number from 1 to 999,999.",
+          "xpAmountLabel": "XP amount",
+          "xpAmountHint": "From 1 to 999,999 XP.",
+          "xpAmountError": "Enter a whole number from 1 to 999,999."
         },
         "list": {
           "countOne": "1 chest",
@@ -10632,6 +10635,14 @@
             "title": "Coins",
             "description": "A prize that adds coins to the student's balance, with no catalog offer.",
             "add": "Add coins"
+          },
+          "xp": {
+            "title": "XP",
+            "description": "Adds experience to the student's progress, with no catalog offer. It does not unlock nodes nor count for the streak.",
+            "add": "Add XP",
+            "rarityLabel": "Rarity",
+            "rarityPlaceholder": "Pick a rarity",
+            "rarityRequired": "Pick the rarity: XP has no suggested one."
           }
         },
         "rarities": {

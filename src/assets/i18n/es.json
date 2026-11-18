@@ -10422,7 +10422,10 @@
           "limitMaxHint": "De 1 a 999.",
           "coinAmountLabel": "Cantidad de monedas",
           "coinAmountHint": "De 1 a 999.999 monedas.",
-          "coinAmountError": "Ingresá un número entero de 1 a 999.999."
+          "coinAmountError": "Ingresá un número entero de 1 a 999.999.",
+          "xpAmountLabel": "Cantidad de XP",
+          "xpAmountHint": "De 1 a 999.999 XP.",
+          "xpAmountError": "Ingresá un número entero de 1 a 999.999."
         },
         "list": {
           "countOne": "1 cofre",
@@ -10632,6 +10635,14 @@
             "title": "Monedas",
             "description": "Un premio que suma monedas al saldo del alumno, sin oferta del catálogo.",
             "add": "Agregar monedas"
+          },
+          "xp": {
+            "title": "XP",
+            "description": "Suma experiencia al progreso del alumno, sin oferta del catálogo. No desbloquea nodos ni cuenta para la racha.",
+            "add": "Agregar XP",
+            "rarityLabel": "Rareza",
+            "rarityPlaceholder": "Elegí una rareza",
+            "rarityRequired": "Elegí la rareza: el XP no tiene una sugerida."
           }
         },
         "rarities": {

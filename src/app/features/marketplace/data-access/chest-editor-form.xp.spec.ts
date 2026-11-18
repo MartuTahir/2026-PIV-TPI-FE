@@ -3,12 +3,15 @@ import { describe, expect, it } from 'vitest';
 import {
   ChestEditorFormValue,
   ChestEditorPrize,
+  MAX_CHEST_PRIZES,
+  addChestEditorXpPrize,
   chestEditorFormFromResponse,
   chestEditorFormToRequest,
   chestPrizeValues,
   emptyChestEditorForm,
   hasCustomChestRarities,
   moveChestEditorPrize,
+  parseChestXpAmount,
   resetAllChestPrizeRarities,
   resuggestChestRarities,
   validateChestPrizesStep,
@@ -106,6 +109,58 @@ describe('chest-editor-form: XP prizes', () => {
       expect([...chestPrizeValues([xpPrize, item], [{ id: 5, coinPrice: 40 }]).entries()]).toEqual([
         [5, 40],
         [7, 40],
+      ]);
+    });
+  });
+
+  describe('parseChestXpAmount', () => {
+    it('takes a whole number from 1 to 999 999', () => {
+      expect(parseChestXpAmount('1')).toBe(1);
+      expect(parseChestXpAmount(' 999999 ')).toBe(999_999);
+    });
+
+    for (const raw of ['', '0', '1000000', '1.5', '-3', 'abc']) {
+      it(`refuses "${raw}"`, () => {
+        expect(parseChestXpAmount(raw)).toBeNull();
+      });
+    }
+  });
+
+  describe('addChestEditorXpPrize', () => {
+    it('adds the amount at the end in the picked rarity, with no suggestion', () => {
+      const next = addChestEditorXpPrize(form({ prizes: [xp(3, 10, 'COMMON')] }), 1500, 'EPIC');
+
+      expect(next.prizes[1]).toEqual(xp(4, 1500, 'EPIC'));
+    });
+
+    it('lets the same amount be added twice', () => {
+      const once = addChestEditorXpPrize(form(), 50, 'RARE');
+
+      expect(addChestEditorXpPrize(once, 50, 'RARE').prizes.length).toBe(2);
+    });
+
+    it('does not depend on a valid price, since XP has no coin value', () => {
+      const next = addChestEditorXpPrize(form({ coinPrice: '' }), 500, 'LEGENDARY');
+
+      expect(next.prizes[0]).toMatchObject({ rarity: 'LEGENDARY', suggestedRarity: null });
+    });
+
+    it('leaves the form as it is for an amount out of range or a full chest', () => {
+      const empty = form();
+      expect(addChestEditorXpPrize(empty, 0, 'COMMON')).toBe(empty);
+      expect(addChestEditorXpPrize(empty, 1_000_000, 'COMMON')).toBe(empty);
+
+      const full = form({
+        prizes: Array.from({ length: MAX_CHEST_PRIZES }, (_, i) => xp(i + 1, 10, 'COMMON')),
+      });
+      expect(addChestEditorXpPrize(full, 50, 'COMMON')).toBe(full);
+    });
+
+    it('is sent with its amount and rarity and no offer', () => {
+      const value = addChestEditorXpPrize(form(), 300, 'RARE');
+
+      expect(chestEditorFormToRequest(value).prizes).toEqual([
+        { rewardKind: 'XP', xpAmount: 300, rarity: 'RARE' },
       ]);
     });
   });

@@ -30,6 +30,7 @@ import {
   ChestPrizeValues,
   addChestEditorCoinsPrize,
   addChestEditorPrize,
+  addChestEditorXpPrize,
   chestEditorActions,
   chestEditorChangedFields,
   chestEditorFieldStep,
@@ -70,6 +71,7 @@ import { ChestStepDataComponent } from './steps/chest-step-data/chest-step-data.
 import {
   ChestPickerOffer,
   ChestStepPrizesComponent,
+  ChestXpPrizeChoice,
 } from './steps/chest-step-prizes/chest-step-prizes.component';
 import { ChestStepRaritiesComponent } from './steps/chest-step-rarities/chest-step-rarities.component';
 import { ChestStepReviewComponent } from './steps/chest-step-review/chest-step-review.component';
@@ -435,6 +437,12 @@ export class ChestEditorComponent {
   addCoinsPrize(amount: number): void {
     if (this.frozen()) return;
     this.change(current => addChestEditorCoinsPrize(current, amount));
+  }
+
+  /** Adds an XP prize of the typed amount, in the rarity the professor picked (DEC-033). */
+  addXpPrize(choice: ChestXpPrizeChoice): void {
+    if (this.frozen()) return;
+    this.change(current => addChestEditorXpPrize(current, choice.amount, choice.rarity));
   }
 
   removePrize(prizeId: number): void {

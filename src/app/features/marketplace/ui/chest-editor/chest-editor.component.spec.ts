@@ -325,5 +325,31 @@ describe('ChestEditorComponent', () => {
       component.removePrize(component.value().prizes[0].id);
       expect(component.value().prizes).toEqual([]);
     });
+
+    it('adds an XP prize in the picked rarity that the preview names by its amount (DEC-033)', () => {
+      component.patch({ name: 'Cofre', coinPrice: '100' });
+      component.addXpPrize({ amount: 1500, rarity: 'RARE' });
+      fixture.detectChanges();
+
+      expect(component.value().prizes[0]).toMatchObject({
+        kind: 'XP',
+        xpAmount: 1500,
+        rarity: 'RARE',
+      });
+      const row = host().querySelector('app-chest-preview .prize-row')!;
+      expect(row.textContent).toContain('1.500 XP');
+      expect(row.textContent).toContain('Rara');
+    });
+
+    it('names the XP prizes among the sent ones for the server errors', () => {
+      component.patch({ name: 'Cofre', coinPrice: '100' });
+      component.addXpPrize({ amount: 300, rarity: 'EPIC' });
+      let names: readonly string[] = [];
+      component.submitted.subscribe(event => (names = event.prizeNames));
+
+      component.act('saveDraft');
+
+      expect(names).toEqual(['300 XP']);
+    });
   });
 });

@@ -10422,7 +10422,10 @@
           "limitMaxHint": "De 1 a 999.",
           "coinAmountLabel": "Quantidade de moedas",
           "coinAmountHint": "De 1 a 999.999 moedas.",
-          "coinAmountError": "Digite um número inteiro de 1 a 999.999."
+          "coinAmountError": "Digite um número inteiro de 1 a 999.999.",
+          "xpAmountLabel": "Quantidade de XP",
+          "xpAmountHint": "De 1 a 999.999 XP.",
+          "xpAmountError": "Digite um número inteiro de 1 a 999.999."
         },
         "list": {
           "countOne": "1 baú",
@@ -10632,6 +10635,14 @@
             "title": "Moedas",
             "description": "Um prêmio que soma moedas ao saldo do aluno, sem oferta do catálogo.",
             "add": "Adicionar moedas"
+          },
+          "xp": {
+            "title": "XP",
+            "description": "Soma experiência ao progresso do aluno, sem oferta do catálogo. Não desbloqueia nós nem conta para a sequência.",
+            "add": "Adicionar XP",
+            "rarityLabel": "Raridade",
+            "rarityPlaceholder": "Escolha uma raridade",
+            "rarityRequired": "Escolha a raridade: o XP não tem uma sugerida."
           }
         },
         "rarities": {

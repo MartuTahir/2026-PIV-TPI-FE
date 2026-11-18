@@ -21,6 +21,7 @@ import {
   MAX_CHEST_COIN_PRIZE,
   MAX_CHEST_PURCHASE_LIMIT,
   MAX_CHEST_RARITY_WEIGHT,
+  MAX_CHEST_XP_PRIZE,
 } from './market-input-limits';
 
 /**
@@ -390,6 +391,19 @@ export function parseChestCoinAmount(raw: string): number | null {
   return amount >= 1 && amount <= MAX_CHEST_COIN_PRIZE ? amount : null;
 }
 
+/**
+ * XP a typed amount stands for, when it is a whole number from 1 to `MAX_CHEST_XP_PRIZE`
+ * (tpi-market `ChestLimits.MAX_XP_PRIZE`), or `null` otherwise.
+ * @param raw what the professor typed
+ * @returns the amount, or `null` when it is not a valid one
+ */
+export function parseChestXpAmount(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!/^[0-9]+$/.test(trimmed)) return null;
+  const amount = Number(trimmed);
+  return amount >= 1 && amount <= MAX_CHEST_XP_PRIZE ? amount : null;
+}
+
 /** The chest price when it is a valid one, or `null` while the professor is typing it. */
 function validChestPrice(form: ChestEditorFormValue): number | null {
   const raw = form.coinPrice.trim();
@@ -463,6 +477,41 @@ export function addChestEditorCoinsPrize(
         rarity: suggested ?? 'COMMON',
         suggestedRarity: suggested,
         isCustomRarity: false,
+      },
+    ],
+  };
+}
+
+/**
+ * Adds an XP prize, at the end, in the rarity the professor picked (DEC-031, DEC-033). XP has no
+ * coin value, so there is no suggested rarity: the rarity is always the professor's, and a price
+ * change leaves it where it is. The same amount can be added more than once. An amount out of
+ * range, or a chest that already has {@link MAX_CHEST_PRIZES}, leaves the form as it is.
+ * @param form the editor state
+ * @param amount XP the prize gives, 1 to `MAX_CHEST_XP_PRIZE`
+ * @param rarity the rarity the professor picked
+ * @returns the new editor state
+ */
+export function addChestEditorXpPrize(
+  form: ChestEditorFormValue,
+  amount: number,
+  rarity: ChestRarity,
+): ChestEditorFormValue {
+  if (form.prizes.length >= MAX_CHEST_PRIZES) return form;
+  if (parseChestXpAmount(String(amount)) == null) return form;
+  const id = form.prizes.reduce((max, prize) => Math.max(max, prize.id), 0) + 1;
+  return {
+    ...form,
+    prizes: [
+      ...form.prizes,
+      {
+        id,
+        kind: 'XP',
+        sourceOfferId: null,
+        xpAmount: amount,
+        rarity,
+        suggestedRarity: null,
+        isCustomRarity: true,
       },
     ],
   };

@@ -27,6 +27,8 @@ import {
   GenericRadioGroup,
   GenericRadioOption,
   GenericSearchField,
+  GenericSelect,
+  GenericSelectOption,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -40,17 +42,19 @@ import {
 import { CodeFieldDirective } from '../../../../../../core/ui/code-field/code-field.directive';
 import { ItemType } from '../../../../data-access/catalog-manage.models';
 import { CHEST_COIN_PRIZES_ENABLED } from '../../../../data-access/chest-coin-prizes.flag';
+import { CHEST_XP_PRIZES_ENABLED } from '../../../../data-access/chest-xp-prizes.flag';
 import {
   ChestEditorFormValue,
   MAX_CHEST_PRIZES,
   parseChestCoinAmount,
+  parseChestXpAmount,
   validateChestPrizesStep,
 } from '../../../../data-access/chest-editor-form';
 import {
   CHEST_PRIZE_BLOCK_KEYS,
   ChestOfferOption,
 } from '../../../../data-access/chest-prize-offers';
-import { suggestRarity } from '../../../../data-access/chest.models';
+import { CHEST_RARITIES, ChestRarity, suggestRarity } from '../../../../data-access/chest.models';
 import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../../../data-access/market-input-limits';
 import { CatalogOfferView } from '../../../catalog-offer/catalog-offer-view';
 import { chestRarityLabelKey } from '../../../chest-rarity';
@@ -58,6 +62,12 @@ import { ItemArtComponent } from '../../../item-art/item-art.component';
 import { ManageMarketFrameComponent } from '../../../manage-market-frame/manage-market-frame.component';
 import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
 import { foldText } from '../../../../../../core/utils/fold-text';
+
+/** An XP prize the professor adds: its amount and the rarity picked for it (DEC-033). */
+export interface ChestXpPrizeChoice {
+  readonly amount: number;
+  readonly rarity: ChestRarity;
+}
 
 /** One course offer of the prize grid: the prize rule and the catalog card. */
 export interface ChestPickerOffer {
@@ -109,6 +119,7 @@ let nextKeysHintId = 0;
     GenericPagination,
     GenericRadioGroup,
     GenericSearchField,
+    GenericSelect,
     GenericViewToggle,
     HelpHintComponent,
     ManageMarketFrameComponent,
@@ -129,6 +140,9 @@ export class ChestStepPrizesComponent {
   /** Whether the professor can add coins prizes (DEC-035 H6). */
   protected readonly coinPrizesEnabled = inject(CHEST_COIN_PRIZES_ENABLED);
   protected readonly coinAmountLength = MARKET_FIELD_LENGTH.chestCoinPrize;
+  /** Whether the professor can add XP prizes (DEC-033). */
+  protected readonly xpPrizesEnabled = inject(CHEST_XP_PRIZES_ENABLED);
+  protected readonly xpAmountLength = MARKET_FIELD_LENGTH.chestXpPrize;
   protected readonly digitChar = DIGIT_CHAR;
   protected readonly help = CHEST_EDITOR_HELP_TOPICS;
   /** The line that tells a keyboard how to go through the grid, read with each button. */
@@ -152,6 +166,8 @@ export class ChestStepPrizesComponent {
   readonly offerToggled = output<number>();
   /** The professor adds a coins prize, of this amount. */
   readonly coinsPrizeAdded = output<number>();
+  /** The professor adds an XP prize, of this amount and in this rarity. */
+  readonly xpPrizeAdded = output<ChestXpPrizeChoice>();
 
   /** What the professor typed in the coins amount, kept until it is added. */
   readonly coinAmount = signal('');
@@ -176,6 +192,37 @@ export class ChestStepPrizesComponent {
         })
       : this.i18n.t('marketplace.chests.manage.form.coinAmountHint');
   });
+
+  /** What the professor typed in the XP amount, kept until it is added. */
+  readonly xpAmount = signal('');
+  /**
+   * Rarity picked for the XP prize, `''` until one is picked. XP has no coin value, so nothing can
+   * be suggested: the professor always picks it (DEC-031).
+   */
+  readonly xpRarity = signal<ChestRarity | ''>('');
+  /** Set when "Agregar XP" finds the amount or the rarity missing, so their errors show. */
+  private readonly xpTried = signal(false);
+
+  protected readonly parsedXpAmount = computed(() => parseChestXpAmount(this.xpAmount()));
+
+  protected readonly xpAmountError = computed(() =>
+    this.parsedXpAmount() == null && (this.xpTried() || this.xpAmount().trim() !== '')
+      ? this.i18n.t('marketplace.chests.manage.form.xpAmountError')
+      : '',
+  );
+
+  protected readonly xpRarityError = computed(() =>
+    this.xpTried() && this.xpRarity() === ''
+      ? this.i18n.t('marketplace.chests.editor.prizes.xp.rarityRequired')
+      : '',
+  );
+
+  protected readonly rarityOptions = computed<GenericSelectOption[]>(() =>
+    CHEST_RARITIES.map(rarity => ({
+      value: rarity,
+      label: this.i18n.t(chestRarityLabelKey(rarity)),
+    })),
+  );
 
   readonly search = signal('');
   /** Item type the grid shows, or `''` for every type. */
@@ -295,6 +342,33 @@ export class ChestStepPrizesComponent {
     this.coinsPrizeAdded.emit(amount);
     this.coinAmount.set('');
     this.coinAmountTried.set(false);
+  }
+
+  protected onXpAmountChange(value: string): void {
+    this.xpAmount.set(value);
+    this.xpTried.set(false);
+  }
+
+  protected onXpRarityChange(value: string): void {
+    this.xpRarity.set(CHEST_RARITIES.find(rarity => rarity === value) ?? '');
+  }
+
+  /**
+   * Adds the typed amount as an XP prize in the picked rarity and clears both fields; a missing
+   * amount or rarity shows its error instead.
+   */
+  protected addXp(): void {
+    if (this.isFrozen() || this.full()) return;
+    const amount = this.parsedXpAmount();
+    const rarity = this.xpRarity();
+    if (amount == null || rarity === '') {
+      this.xpTried.set(true);
+      return;
+    }
+    this.xpPrizeAdded.emit({ amount, rarity });
+    this.xpAmount.set('');
+    this.xpRarity.set('');
+    this.xpTried.set(false);
   }
 
   protected toggle(card: ChestPickerCard): void {

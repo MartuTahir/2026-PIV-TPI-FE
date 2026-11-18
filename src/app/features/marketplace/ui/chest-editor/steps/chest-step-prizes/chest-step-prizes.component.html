@@ -54,6 +54,49 @@
       </generic-card>
     }
 
+    @if (xpPrizesEnabled) {
+      <!-- XP needs no offer either (DEC-033); with no coin value, its rarity is always picked. -->
+      <generic-card padding="sm" class="xp-card">
+        <section class="coins-prize" aria-labelledby="chest-xp-prize-title">
+          <generic-item-icon kind="xp" [size]="40" aria-hidden="true" />
+          <div class="coins-text">
+            <h3 id="chest-xp-prize-title" class="coins-title">
+              {{ 'marketplace.chests.editor.prizes.xp.title' | t }}
+            </h3>
+            <p class="coins-desc">{{ 'marketplace.chests.editor.prizes.xp.description' | t }}</p>
+          </div>
+          <form class="coins-add" novalidate (submit)="$event.preventDefault(); addXp()">
+            <generic-input
+              class="coins-amount xp-amount tpi-num"
+              type="text"
+              inputmode="numeric"
+              [appCodeField]="digitChar"
+              [maxlength]="xpAmountLength"
+              [label]="'marketplace.chests.manage.form.xpAmountLabel' | t"
+              [placeholder]="'marketplace.chests.manage.form.pricePlaceholder' | t"
+              [hint]="'marketplace.chests.manage.form.xpAmountHint' | t"
+              [error]="xpAmountError()"
+              [value]="xpAmount()"
+              (valueChange)="onXpAmountChange($event)"
+            />
+            <generic-select
+              class="xp-rarity"
+              [label]="'marketplace.chests.editor.prizes.xp.rarityLabel' | t"
+              [placeholder]="'marketplace.chests.editor.prizes.xp.rarityPlaceholder' | t"
+              [required]="true"
+              [error]="xpRarityError()"
+              [options]="rarityOptions()"
+              [value]="xpRarity()"
+              (valueChange)="onXpRarityChange($event)"
+            />
+            <generic-button type="submit" size="sm" variant="primary" [disabled]="full()">
+              {{ 'marketplace.chests.editor.prizes.xp.add' | t }}
+            </generic-button>
+          </form>
+        </section>
+      </generic-card>
+    }
+
     @if (offers().length === 0) {
       <generic-empty-state
         [title]="'marketplace.chests.editor.prizes.emptyTitle' | t"
