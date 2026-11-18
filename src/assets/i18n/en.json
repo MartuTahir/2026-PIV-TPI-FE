@@ -16015,7 +16015,7 @@
           "alerts": {
             "label": "Open alerts",
             "none": "No active alerts",
-            "inCourses": "En {{ courses }} cursos"
+            "inCourses": "Across {{ courses }} courses"
           },
           "risk": {
             "label": "High-risk students",
@@ -16035,9 +16035,9 @@
             "attention": "{{ count }} need attention"
           },
           "aiCost": {
-            "label": "Costo de IA del mes",
-            "hint": "Sin límite configurado",
-            "percentOfLimit": "{{ pct }} % del límite"
+            "label": "Monthly AI cost",
+            "hint": "No limit configured",
+            "percentOfLimit": "{{ pct }}% of limit"
           }
         },
         "attention": {
@@ -16073,26 +16073,27 @@
             "action": "Check source"
           },
           "rows": {
-            "requests": "Solicitudes de acceso pendientes",
-            "alerts": "alertas de riesgo académico",
-            "ingestion": "fuentes de datos sin eventos a tiempo",
-            "aiCredits": "{{ course }} no tiene presupuesto de créditos de IA",
-            "aiCreditsMultiple": "{{ course }} y otros cursos no tienen presupuesto de créditos de IA",
-            "aiCreditsAllOk": "Todos los cursos tienen presupuesto de créditos de IA asignado"
+            "requests": "pending access requests",
+            "alerts": "academic risk alerts",
+            "ingestion": "data sources without timely events",
+            "aiCredits": "{{ course }} has no AI credits budget",
+            "aiCreditsAllOk": "All courses have an AI credits budget assigned",
+            "aiCreditsSelectCourse": "Select a course to view its AI credits budget",
+            "aiCreditsCourseOk": "{{ course }} has an AI credits budget assigned"
           },
           "subtitles": {
-            "requests": "Revisá y aprobá las solicitudes de ingreso al sistema",
-            "requestsSummary": "Última solicitud de {{ email }} · esperando aprobación",
-            "alerts": "Revisá los casos activos en el panel de alertas",
-            "alertsSummary": "En {{ courses }} cursos · la más vieja, hace {{ days }} días",
-            "ingestion": "Revisá el estado de las fuentes en el monitor de datos",
-            "aiCredits": "El equipo docente no puede repartir créditos sin presupuesto"
+            "requests": "Review and approve system access requests",
+            "requestsSummary": "Latest request from {{ email }} · awaiting approval",
+            "alerts": "Review active cases in the alerts panel",
+            "alertsSummary": "Across {{ courses }} courses · oldest {{ days }} days ago",
+            "ingestion": "Check source status in the data monitor",
+            "aiCredits": "Teaching staff cannot distribute credits without a budget"
           },
           "actions": {
-            "requests": "Ver solicitudes",
-            "alerts": "Ver alertas",
-            "ingestion": "Ver fuentes",
-            "aiCredits": "Ver presupuestos"
+            "requests": "View requests",
+            "alerts": "View alerts",
+            "ingestion": "View sources",
+            "aiCredits": "View budgets"
           }
         },
         "ago": {
@@ -16188,7 +16189,7 @@
           "all": "View all",
           "view": "View dashboard",
           "previewUnavailable": "Preview data is not available.",
-          "noData": "No hay datos"
+          "noData": "No data"
         },
         "updatedAt": "Updated {{ time }}"
       },

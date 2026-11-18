@@ -808,7 +808,6 @@ export class AdminDashboardHomeComponent {
     return { ...queue, total: queue.total + unread, hidden: queue.hidden + unread };
   });
 
-  protected readonly canManageWhitelist = computed(() => this.permissions.can('manageWhitelist'));
   protected readonly canViewAiConsumption = computed(
     () => this.permissions.can('viewAiConsumption') && Boolean(this.session()),
   );
@@ -819,11 +818,14 @@ export class AdminDashboardHomeComponent {
       this.adminUsers.listWhitelistRequestsPage({ status: 'PENDING', size: 1, quiet: true }),
   });
 
-  readonly pendingRequestsCount = computed(() => {
-    if (!this.canManageWhitelist() || !this.whitelistRequests.hasValue()) {
+  readonly pendingRequestsCount = computed<number | string>(() => {
+    if (!this.canManageWhitelist()) {
       return 0;
     }
-    return this.whitelistRequests.value().totalElements;
+    if (this.whitelistRequests.isLoading() || this.whitelistRequests.error()) {
+      return '—';
+    }
+    return this.whitelistRequests.hasValue() ? this.whitelistRequests.value().totalElements : '—';
   });
 
   private readonly selectedCourseBudget = this.aiCredits.budgetResource(() =>
@@ -863,6 +865,9 @@ export class AdminDashboardHomeComponent {
   });
 
   readonly aiCostHint = computed(() => {
+    if (this.aiSummary.error()) {
+      return this.i18n.t('homeSummary.loadError');
+    }
     if (!this.aiSummary.hasValue()) {
       return this.i18n.t('admin.backoffice.home.stats.aiCost.hint');
     }
@@ -907,14 +912,6 @@ export class AdminDashboardHomeComponent {
     });
   });
 
-  readonly aiCreditsMissing = computed(() => {
-    const selected = this.selectedCourse();
-    if (!selected || this.selectedCourseBudget.isLoading() || this.selectedCourseBudget.error()) {
-      return false;
-    }
-    return this.selectedCourseBudget.hasValue() && !this.selectedCourseBudget.value();
-  });
-
   readonly aiCreditsVerifiedOk = computed(() => {
     const selected = this.selectedCourse();
     if (!selected || this.selectedCourseBudget.isLoading() || this.selectedCourseBudget.error()) {
@@ -932,7 +929,7 @@ export class AdminDashboardHomeComponent {
       return this.i18n.t('common.loading');
     }
     if (this.selectedCourseBudget.error()) {
-      return this.i18n.t('admin.backoffice.home.attention.rows.aiCreditsSelectCourse');
+      return this.i18n.t('homeSummary.loadError');
     }
     if (this.aiCreditsVerifiedOk()) {
       return this.i18n.t('admin.backoffice.home.attention.rows.aiCreditsCourseOk', {

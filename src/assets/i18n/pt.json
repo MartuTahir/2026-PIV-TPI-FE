@@ -16015,7 +16015,7 @@
           "alerts": {
             "label": "Alertas abertos",
             "none": "Nenhum alerta ativo",
-            "inCourses": "En {{ courses }} cursos"
+            "inCourses": "Em {{ courses }} cursos"
           },
           "risk": {
             "label": "Alunos em alto risco",
@@ -16035,9 +16035,9 @@
             "attention": "{{ count }} precisam de atenção"
           },
           "aiCost": {
-            "label": "Costo de IA del mes",
-            "hint": "Sin límite configurado",
-            "percentOfLimit": "{{ pct }} % del límite"
+            "label": "Custo de IA do mês",
+            "hint": "Sem limite configurado",
+            "percentOfLimit": "{{ pct }}% do limite"
           }
         },
         "attention": {
@@ -16073,26 +16073,27 @@
             "action": "Verifique a fonte"
           },
           "rows": {
-            "requests": "Solicitudes de acceso pendientes",
-            "alerts": "alertas de riesgo académico",
-            "ingestion": "fuentes de datos sin eventos a tiempo",
-            "aiCredits": "{{ course }} no tiene presupuesto de créditos de IA",
-            "aiCreditsMultiple": "{{ course }} y otros cursos no tienen presupuesto de créditos de IA",
-            "aiCreditsAllOk": "Todos los cursos tienen presupuesto de créditos de IA asignado"
+            "requests": "solicitações de acesso pendentes",
+            "alerts": "alertas de risco acadêmico",
+            "ingestion": "fontes de dados sem eventos no prazo",
+            "aiCredits": "{{ course }} não tem orçamento de créditos de IA",
+            "aiCreditsAllOk": "Todos os cursos têm orçamento de créditos de IA atribuído",
+            "aiCreditsSelectCourse": "Selecione um curso para ver seu orçamento de créditos de IA",
+            "aiCreditsCourseOk": "{{ course }} tem orçamento de créditos de IA atribuído"
           },
           "subtitles": {
-            "requests": "Revisá y aprobá las solicitudes de ingreso al sistema",
-            "requestsSummary": "Última solicitud de {{ email }} · esperando aprobación",
-            "alerts": "Revisá los casos activos en el panel de alertas",
-            "alertsSummary": "En {{ courses }} cursos · la más vieja, hace {{ days }} días",
-            "ingestion": "Revisá el estado de las fuentes en el monitor de datos",
-            "aiCredits": "El equipo docente no puede repartir créditos sin presupuesto"
+            "requests": "Revise e aprove as solicitações de acesso ao sistema",
+            "requestsSummary": "Última solicitação de {{ email }} · aguardando aprovação",
+            "alerts": "Revise os casos ativos no painel de alertas",
+            "alertsSummary": "Em {{ courses }} cursos · mais antiga há {{ days }} dias",
+            "ingestion": "Verifique o status das fontes no monitor de dados",
+            "aiCredits": "A equipe docente não pode distribuir créditos sem orçamento"
           },
           "actions": {
-            "requests": "Ver solicitudes",
+            "requests": "Ver solicitações",
             "alerts": "Ver alertas",
-            "ingestion": "Ver fuentes",
-            "aiCredits": "Ver presupuestos"
+            "ingestion": "Ver fontes",
+            "aiCredits": "Ver orçamentos"
           }
         },
         "ago": {
@@ -16188,7 +16189,7 @@
           "all": "Ver todos",
           "view": "Ver painel",
           "previewUnavailable": "Não há dados de pré-visualização disponíveis.",
-          "noData": "No hay datos"
+          "noData": "Sem dados"
         },
         "updatedAt": "Atualizado {{ time }}"
       },

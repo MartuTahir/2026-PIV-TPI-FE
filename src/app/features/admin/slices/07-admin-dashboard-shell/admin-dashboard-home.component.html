@@ -118,26 +118,28 @@
               }
               @default {
                 <ul class="attention-list">
-                  <li class="attention-row">
-                    <div class="attention-copy">
-                      <span class="attention-title">
-                        {{ pendingRequestsCount() }}
-                        {{ 'admin.backoffice.home.attention.rows.requests' | t }}
-                      </span>
-                      <span class="attention-meta">
-                        {{ pendingRequestsMeta() }}
-                      </span>
-                    </div>
-                    <a
-                      genericButton
-                      class="attention-btn"
-                      variant="secondary"
-                      size="sm"
-                      [routerLink]="scopePath('/admin/whitelist')"
-                    >
-                      {{ 'admin.backoffice.home.attention.actions.requests' | t }}
-                    </a>
-                  </li>
+                  @if (canManageWhitelist()) {
+                    <li class="attention-row">
+                      <div class="attention-copy">
+                        <span class="attention-title">
+                          {{ pendingRequestsCount() }}
+                          {{ 'admin.backoffice.home.attention.rows.requests' | t }}
+                        </span>
+                        <span class="attention-meta">
+                          {{ pendingRequestsMeta() }}
+                        </span>
+                      </div>
+                      <a
+                        genericButton
+                        class="attention-btn"
+                        variant="secondary"
+                        size="sm"
+                        [routerLink]="scopePath('/admin/whitelist')"
+                      >
+                        {{ 'admin.backoffice.home.attention.actions.requests' | t }}
+                      </a>
+                    </li>
+                  }
                   <li class="attention-row">
                     <div class="attention-copy">
                       <span class="attention-title">
@@ -161,51 +163,55 @@
                       {{ 'admin.backoffice.home.attention.actions.alerts' | t }}
                     </a>
                   </li>
-                  <li class="attention-row">
-                    <div class="attention-copy">
-                      <span class="attention-title">
-                        @if (sourcesNeedingAttention() === 0) {
-                          <generic-icon name="check" [size]="16" aria-hidden="true" />
-                        }
-                        {{ sourcesNeedingAttention() }}
-                        {{ 'admin.backoffice.home.attention.rows.ingestion' | t }}
-                      </span>
-                      <span class="attention-meta">
-                        {{ 'admin.backoffice.home.attention.subtitles.ingestion' | t }}
-                      </span>
-                    </div>
-                    <a
-                      genericButton
-                      class="attention-btn"
-                      variant="secondary"
-                      size="sm"
-                      [routerLink]="scopePath('/admin/ingestion')"
-                    >
-                      {{ 'admin.backoffice.home.attention.actions.ingestion' | t }}
-                    </a>
-                  </li>
-                  <li class="attention-row">
-                    <div class="attention-copy">
-                      <span class="attention-title">
-                        @if (aiCreditsVerifiedOk()) {
-                          <generic-icon name="check" [size]="16" aria-hidden="true" />
-                        }
-                        {{ aiCreditsTitle() }}
-                      </span>
-                      <span class="attention-meta">
-                        {{ 'admin.backoffice.home.attention.subtitles.aiCredits' | t }}
-                      </span>
-                    </div>
-                    <a
-                      genericButton
-                      class="attention-btn"
-                      variant="secondary"
-                      size="sm"
-                      [routerLink]="scopePath('/admin/ai-consumption/credits')"
-                    >
-                      {{ 'admin.backoffice.home.attention.actions.aiCredits' | t }}
-                    </a>
-                  </li>
+                  @if (canReadSourcesFreshness()) {
+                    <li class="attention-row">
+                      <div class="attention-copy">
+                        <span class="attention-title">
+                          @if (sourcesState() === 'ready' && sourcesNeedingAttention() === 0) {
+                            <generic-icon name="check" [size]="16" aria-hidden="true" />
+                          }
+                          {{ sourcesState() === 'ready' ? sourcesNeedingAttention() : '—' }}
+                          {{ 'admin.backoffice.home.attention.rows.ingestion' | t }}
+                        </span>
+                        <span class="attention-meta">
+                          {{ 'admin.backoffice.home.attention.subtitles.ingestion' | t }}
+                        </span>
+                      </div>
+                      <a
+                        genericButton
+                        class="attention-btn"
+                        variant="secondary"
+                        size="sm"
+                        [routerLink]="scopePath('/admin/ingestion')"
+                      >
+                        {{ 'admin.backoffice.home.attention.actions.ingestion' | t }}
+                      </a>
+                    </li>
+                  }
+                  @if (canViewAiConsumption()) {
+                    <li class="attention-row">
+                      <div class="attention-copy">
+                        <span class="attention-title">
+                          @if (aiCreditsVerifiedOk()) {
+                            <generic-icon name="check" [size]="16" aria-hidden="true" />
+                          }
+                          {{ aiCreditsTitle() }}
+                        </span>
+                        <span class="attention-meta">
+                          {{ 'admin.backoffice.home.attention.subtitles.aiCredits' | t }}
+                        </span>
+                      </div>
+                      <a
+                        genericButton
+                        class="attention-btn"
+                        variant="secondary"
+                        size="sm"
+                        [routerLink]="scopePath('/admin/ai-consumption/credits')"
+                      >
+                        {{ 'admin.backoffice.home.attention.actions.aiCredits' | t }}
+                      </a>
+                    </li>
+                  }
                 </ul>
               }
             }
