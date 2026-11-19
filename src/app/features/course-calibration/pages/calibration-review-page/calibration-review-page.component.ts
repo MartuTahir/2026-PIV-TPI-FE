@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationExtras, Router } from '@angular/router';
+import { NavigationExtras, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
@@ -106,6 +106,7 @@ export interface NumberedCase {
     ReviewCaseCardComponent,
     ReviewCaseEditorComponent,
     ReviewCriteriaEditorComponent,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './calibration-review-page.component.html',
@@ -142,6 +143,24 @@ export class CalibrationReviewPageComponent implements LeaveConfirmable {
   readonly courseId = computed(() => (this.platform() ? undefined : this.facade.cohort()?.id));
   readonly models = this.modelsApi.modelsResource(() => this.courseId());
   readonly aiEnabled = computed(() => this.facade.cohort()?.aiEnabled);
+  /** The AI was asked for: it turns itself on when the calibration is approved. */
+  readonly aiRequested = computed(() => !!this.facade.cohort()?.aiRequestedAt);
+  /** Calibrating is allowed with the AI on or asked for; only a known "off" without request blocks. */
+  readonly aiUsable = computed(() => this.aiEnabled() === true || this.aiRequested());
+  readonly aiStatusKey = computed(() => {
+    if (this.aiEnabled() === true) return 'calibrationFlow.review.aiReady';
+    if (this.aiRequested()) return 'calibrationFlow.review.aiRequested';
+    if (this.aiEnabled() === false) {
+      return this.canWrite()
+        ? 'calibrationFlow.review.aiOffEditable'
+        : 'calibrationFlow.review.aiOff';
+    }
+    return 'calibrationFlow.review.aiUnknown';
+  });
+  readonly aiSettingsLink = computed(() => {
+    const id = this.facade.cohort()?.id;
+    return id ? ['/courses', id, 'ai-consumption', 'providers'] : null;
+  });
   readonly canWrite = computed(() =>
     this.platform() ? (this.calibration?.canWriteCases() ?? false) : this.facade.canWrite(),
   );
@@ -321,7 +340,8 @@ export class CalibrationReviewPageComponent implements LeaveConfirmable {
       !this.loading() &&
       !this.coverageBlocks() &&
       !this.hasUnsavedChanges() &&
-      (this.platform() || (!this.skillsPending() && this.aiEnabled() !== false)),
+      (this.platform() ||
+        (!this.skillsPending() && (this.aiUsable() || this.aiEnabled() !== false))),
   );
 
   constructor() {

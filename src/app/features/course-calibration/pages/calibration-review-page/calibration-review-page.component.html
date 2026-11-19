@@ -231,14 +231,12 @@
       @if (!platform()) {
         <ul class="checks">
           <li>
-            {{
-              (aiEnabled() === true
-                ? 'calibrationFlow.review.aiReady'
-                : aiEnabled() === false
-                  ? 'calibrationFlow.review.aiOff'
-                  : 'calibrationFlow.review.aiUnknown'
-              ) | t
-            }}
+            {{ aiStatusKey() | t }}
+            @if (aiStatusKey() === 'calibrationFlow.review.aiOffEditable' && aiSettingsLink()) {
+              <a [routerLink]="aiSettingsLink()">
+                {{ 'calibrationFlow.review.aiSettingsLink' | t }}
+              </a>
+            }
           </li>
           <li>
             {{
@@ -270,7 +268,19 @@
         }
         @case ('aiDisabled') {
           <generic-callout tone="danger" [live]="true">
-            {{ 'calibrationFlow.review.problem.aiDisabled' | t }}
+            {{
+              (aiRequested()
+                ? 'calibrationFlow.review.problem.aiRequested'
+                : canWrite()
+                  ? 'calibrationFlow.review.problem.aiDisabledEditable'
+                  : 'calibrationFlow.review.problem.aiDisabled'
+              ) | t
+            }}
+            @if (!aiRequested() && canWrite() && aiSettingsLink()) {
+              <a [routerLink]="aiSettingsLink()">
+                {{ 'calibrationFlow.review.aiSettingsLink' | t }}
+              </a>
+            }
           </generic-callout>
         }
         @case ('providerLimits') {

@@ -43404,7 +43404,9 @@
         "providerLimits": "The model lacks the information needed for calibration. Ask an administrator to check its limits.",
         "noEvaluator": "No evaluator is available. Ask an administrator to configure one for the course.",
         "failed": "We could not start the calibration. Retrying will not duplicate anything.",
-        "aiDisabled": "Course AI is disabled. Ask the course administrator to enable it in settings."
+        "aiDisabled": "Course AI is disabled. Ask the course administrator to enable it in settings.",
+        "aiRequested": "AI requested: it turns on by itself when you approve the calibration.",
+        "aiDisabledEditable": "Turn on “Use AI” in the course's artificial intelligence settings."
       },
       "caseTitle": "Case {{n}}",
       "unstable": "Unstable case",
@@ -43445,6 +43447,9 @@
       "aiReady": "Course AI enabled",
       "aiOff": "AI is disabled. Ask the course administrator to enable it in settings.",
       "aiUnknown": "Course AI status could not be checked.",
+      "aiRequested": "AI requested: it turns on by itself when you approve the calibration.",
+      "aiOffEditable": "Turn on “Use AI” in the course's artificial intelligence settings.",
+      "aiSettingsLink": "Go to the AI settings",
       "modelLoading": "Checking the calibration model…",
       "modelUnknown": "The model could not be checked. Ask an administrator for help.",
       "modelPresent": "A model is selected; its availability will be checked when calibration starts.",

@@ -43447,7 +43447,9 @@
         "providerLimits": "O modelo não tem os dados necessários para calibrar. Peça à administração para verificar seus limites.",
         "noEvaluator": "Não há avaliador disponível. Peça à administração para configurá-lo para o curso.",
         "failed": "Não conseguimos iniciar a calibração. Se tentar de novo, nada se duplica.",
-        "aiDisabled": "A IA do curso está desativada. Peça ao administrador do curso para ativá-la nas configurações."
+        "aiDisabled": "A IA do curso está desativada. Peça ao administrador do curso para ativá-la nas configurações.",
+        "aiRequested": "IA solicitada: ela é ativada sozinha quando você aprovar a calibração.",
+        "aiDisabledEditable": "Ative «Usar IA» nas configurações de inteligência artificial do curso."
       },
       "caseTitle": "Caso {{n}}",
       "unstable": "Caso instável",
@@ -43488,6 +43490,9 @@
       "aiReady": "IA do curso ativada",
       "aiOff": "IA desativada. Peça ao administrador do curso para ativá-la nas configurações.",
       "aiUnknown": "Não foi possível verificar a IA do curso.",
+      "aiRequested": "IA solicitada: ela é ativada sozinha quando você aprovar a calibração.",
+      "aiOffEditable": "Ative «Usar IA» nas configurações de inteligência artificial do curso.",
+      "aiSettingsLink": "Ir para as configurações de IA",
       "modelLoading": "Consultando o modelo de calibração…",
       "modelUnknown": "Não foi possível verificar o modelo. Peça ajuda à administração.",
       "modelPresent": "Há um modelo escolhido; sua disponibilidade será verificada ao calibrar.",
