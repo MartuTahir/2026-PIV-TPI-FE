@@ -101,7 +101,7 @@ export class HelpChatConversation {
     this.messages.update(messages => [
       ...messages,
       { id: this.id(), role: 'student', text },
-      { id: this.id(), role: 'help', text: answer.reply },
+      { id: this.id(), role: 'help', text: answer.reply, guide: answer.guide },
     ]);
     this.draft.set('');
     this.pending.set(null);

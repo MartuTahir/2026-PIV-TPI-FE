@@ -155,7 +155,7 @@ describe('AiConsumptionSystemsPageComponent', () => {
 
     // THEN
     expect(callout?.textContent).toContain('Faltan dominios');
-    expect(callout?.textContent).toContain('RAG');
+    expect(callout?.textContent).toContain('Búsqueda en el material');
     expect(reloads).toBe(1);
     expect(host.querySelector('app-domain-latency')).not.toBeNull();
   });

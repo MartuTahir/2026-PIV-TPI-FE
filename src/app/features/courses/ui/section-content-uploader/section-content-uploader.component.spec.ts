@@ -117,6 +117,18 @@ describe('SectionContentUploaderComponent (HU-69, #582)', () => {
     ]);
   });
 
+  it('uses the section title-length validation message for an oversized external title', () => {
+    component.onTypeChange('LINK');
+    component.title.set('a'.repeat(component.titleMaxLength + 1));
+    component.externalUrl.set('https://angular.dev');
+
+    component.submitExternal();
+
+    expect(component.titleError()).toBe(
+      `El título puede tener hasta ${component.titleMaxLength} caracteres.`,
+    );
+  });
+
   it('lets the container-owned error retry the last submitted draft', () => {
     const file = new File(['content'], 'apunte.pdf', { type: 'application/pdf' });
     const emitted: CourseContentDraft[] = [];

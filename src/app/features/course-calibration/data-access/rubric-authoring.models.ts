@@ -157,6 +157,22 @@ export interface DetailedPrompt {
   approved_at?: string | null;
 }
 
+/**
+ * `RubricTemplateDetailedPrompt` (`GET /admin/rubric-templates/{id}/detailed-prompt`, OpenAPI
+ * 4.59.0): the prompt of an institutional template. `APPROVED` is the one the admin approved at
+ * confirmation; `USER_PROMPT` is the text of a template saved before approval existed, with no
+ * origin nor date. It is not the course's `DetailedPrompt`: no `generator_version`, and
+ * `origin` and `approved_at` are optional.
+ */
+export interface RubricTemplateDetailedPrompt {
+  rubric_version_id: string;
+  detailed_prompt: string;
+  source: 'APPROVED' | 'USER_PROMPT';
+  origin?: 'GENERATED' | 'EDITED';
+  approved_by_user_id?: string;
+  approved_at?: string;
+}
+
 /** `RubricAuthoringLock`. */
 export interface RubricAuthoringLock {
   blocked: boolean;
@@ -244,5 +260,21 @@ export const AUTHORING_ERROR_CODES = [
   'LLM_RUBRIC_DUPLICATE_CONTENT',
   'LLM_RUBRIC_VERSION_UNCHANGED',
   'LLM_GOLDEN_SET_NAME_TAKEN',
+  // Per-function policy (ADR-032): the platform AI of the authoring is off or needs the teacher key.
+  'LLM_FUNCTION_OFF',
+  'LLM_FUNCTION_REQUIRES_TEACHER_KEY',
+  'LLM_TEACHER_KEY_UNAVAILABLE',
+  'LLM_FALLBACK_CAP_REACHED',
+  'LLM_FUNCTION_DEPENDENCY_UNAVAILABLE',
 ] as const;
 export type AuthoringErrorCode = (typeof AUTHORING_ERROR_CODES)[number];
+
+/** What to tell the teacher, and what to do, for each policy code of the authoring. */
+export const AUTHORING_POLICY_MESSAGE_KEYS: Readonly<Partial<Record<AuthoringErrorCode, string>>> =
+  {
+    LLM_FUNCTION_OFF: 'courses.aiPolicy.teacher.authoring.off',
+    LLM_FUNCTION_REQUIRES_TEACHER_KEY: 'courses.aiPolicy.teacher.authoring.requiresTeacherKey',
+    LLM_TEACHER_KEY_UNAVAILABLE: 'courses.aiPolicy.teacher.authoring.teacherKeyUnavailable',
+    LLM_FALLBACK_CAP_REACHED: 'courses.aiPolicy.teacher.authoring.fallbackCapReached',
+    LLM_FUNCTION_DEPENDENCY_UNAVAILABLE: 'courses.aiPolicy.teacher.authoring.dependencyUnavailable',
+  };

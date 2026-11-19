@@ -21,3 +21,25 @@ export function consumedItemsFromLedger(
   }
   return [...balances.values()].filter(item => item.count > 0).map(item => item.movement);
 }
+
+/**
+ * The recap of the items with the charges each one had right after this attempt spent it. The
+ * ledger records the balance of every movement, so an item spent here shows the balance of that
+ * moment, not the one the account has today (Motor's recap carries the current one). An item the
+ * ledger does not show as spent here keeps the recap's own value.
+ * @param recap the recap items, already marked as used or not
+ * @param spent the charges this attempt spent, from {@link consumedItemsFromLedger}
+ * @returns the recap with `remainingUses` taken from the ledger where it has the item
+ */
+export function recapWithAttemptBalances<T extends { id: string; remainingUses: number | null }>(
+  recap: readonly T[],
+  spent: readonly BackendItemMovement[],
+): T[] {
+  const balances = new Map(
+    spent.map(movement => [movement.itemInstanceId, movement.remainingUsesAfter]),
+  );
+  return recap.map(item => {
+    const after = balances.get(item.id);
+    return after === undefined ? item : { ...item, remainingUses: after };
+  });
+}

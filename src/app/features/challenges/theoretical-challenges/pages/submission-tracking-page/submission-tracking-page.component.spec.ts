@@ -1,8 +1,11 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
 
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { GenericTooltip } from '@2026-p4-fe/ui';
+import { NEVER, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -16,6 +19,13 @@ import { SubmissionTrackingService } from '../../../data-access/submission-track
 import { AppealsCountService } from '../../data-access/appeals-count.service';
 import { PendingCorrection, SuggestionStatus } from '../../data-access/manual-correction.models';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
+import { StudentException } from '../../../../roadmap/data-access/student-exceptions/student-exception.models';
+import { StudentExceptionsService } from '../../../../roadmap/data-access/student-exceptions/student-exceptions.service';
+import { CohortParticipant } from '../../../../courses/data-access/cohort-groups.models';
+import { CohortGroupsService } from '../../../../courses/data-access/cohort-groups.service';
+import { ChallengeAudience } from '../../data-access/challenge-audience.models';
+import { ChallengeAudienceService } from '../../data-access/challenge-audience.service';
+import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
 import { TheoreticalSubmissionTrackingPageComponent } from './submission-tracking-page.component';
 
 const data: TrackingSnapshot = {
@@ -89,6 +99,36 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   );
   let isProfessor = true;
   let canCorrectTheory = true;
+  let canAuthorAudience = true;
+  let canEditRoadmap = true;
+  /** The nodes the challenge sits on in the course, read by the exceptions service. */
+  const reopenNodes = vi.fn(() => of<string[]>(['node-1']));
+  const reopenList = vi.fn(() => of<StudentException[]>([]));
+  const exceptionsServiceMock = {
+    nodesOfChallenge: reopenNodes,
+    listStudentExceptions: reopenList,
+    putStudentException: vi.fn(),
+    deleteStudentException: vi.fn(),
+  };
+  /** The groups of the cohort and its students with their groups, read for the batch selector. */
+  const cohortGroupsValue = signal<
+    { id: string; courseCohortId: string; name: string }[] | undefined
+  >(undefined);
+  const cohortRosterValue = signal<{ content: CohortParticipant[] } | undefined>(undefined);
+  const rosterLoading = signal(false);
+  const cohortGroupsMock = {
+    listGroups: (): unknown => ({
+      value: cohortGroupsValue,
+      hasValue: (): boolean => cohortGroupsValue() !== undefined,
+      isLoading: (): boolean => false,
+      error: (): undefined => undefined,
+    }),
+    listAllStudents: (): unknown => ({
+      students: computed(() => cohortRosterValue()?.content ?? []),
+      loading: rosterLoading,
+      error: (): null => null,
+    }),
+  };
   const pendingGroups = signal<
     { contentId: string; challengeId?: string | null; pending: number }[] | undefined
   >(undefined);
@@ -141,6 +181,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     attempts: [{ ...data.attempts[0], status, submittedAt: '2026-10-03T10:30:00' }],
   });
   const annul = vi.fn();
+  const refreshAttempts = vi.fn((snapshot: TrackingSnapshot) => of(snapshot));
   const success = vi.fn();
   const resource = {
     value: response,
@@ -174,6 +215,20 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     resource: vi.fn((_idFn: () => string | undefined) => appealsResourceMock),
   };
 
+  /** The audience stored for the challenge: read when the drawer opens, written on save. */
+  const storedAudience = signal<ChallengeAudience | undefined>(undefined);
+  const audienceSave = vi.fn();
+  const audienceServiceMock = {
+    audienceResource: vi.fn(() => ({
+      value: storedAudience,
+      hasValue: (): boolean => storedAudience() !== undefined,
+      error: (): undefined => undefined,
+      isLoading: (): boolean => false,
+      reload: vi.fn(),
+    })),
+    saveAudience: audienceSave,
+  };
+
   const challengesServiceMock = {
     getChallengeResource: vi.fn(() => ({
       value: catalogValue,
@@ -203,6 +258,19 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     error.set(undefined);
     reload.mockReset();
     annul.mockReset();
+    refreshAttempts.mockClear();
+    canEditRoadmap = true;
+    reopenNodes.mockReset();
+    reopenNodes.mockImplementation(() => of<string[]>(['node-1']));
+    reopenList.mockReset();
+    reopenList.mockImplementation(() => of<StudentException[]>([]));
+    exceptionsServiceMock.putStudentException.mockReset();
+    exceptionsServiceMock.putStudentException.mockImplementation(
+      (_nodeId: string, studentId: string) =>
+        of({ studentId, availableUntil: null, allowedRetries: 1, note: null }),
+    );
+    cohortGroupsValue.set(undefined);
+    cohortRosterValue.set(undefined);
     success.mockReset();
 
     catalogValue.set({ id: 'challenge-1', type: 'THEORETICAL', currentVersion: 2 });
@@ -240,19 +308,24 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
         },
         {
           provide: SubmissionTrackingService,
-          useValue: { resource: (): typeof resource => resource, annul },
+          useValue: { resource: (): typeof resource => resource, annul, refreshAttempts },
         },
         { provide: ChallengesService, useValue: challengesServiceMock },
+        { provide: ChallengeAudienceService, useValue: audienceServiceMock },
         { provide: AppealsCountService, useValue: appealsServiceMock },
         { provide: ManualCorrectionService, useValue: manualCorrectionMock },
         { provide: ToastService, useValue: { success } },
+        { provide: StudentExceptionsService, useValue: exceptionsServiceMock },
+        { provide: CohortGroupsService, useValue: cohortGroupsMock },
         { provide: MiniProfileService, useValue: { names: namesOf } },
         {
           provide: PermissionsService,
           useValue: {
             can: (capability: string): boolean =>
               (capability === 'viewAttemptEvidence' && hasEvidenceCapability) ||
-              (capability === 'correctTheoreticalAnswers' && canCorrectTheory),
+              (capability === 'correctTheoreticalAnswers' && canCorrectTheory) ||
+              (capability === 'authorChallenges' && canAuthorAudience) ||
+              (capability === 'editRoadmap' && canEditRoadmap),
           },
         },
       ],
@@ -387,6 +460,537 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(button?.getAttribute('variant')).toBe('primary');
   });
 
+  it('ofrece Reabrir para este alumno en cada fila a quien puede editar el mapa y el desafío está en un nodo', () => {
+    const host = render().nativeElement as HTMLElement;
+    const actions = Array.from(host.querySelectorAll('generic-button')).filter(candidate =>
+      candidate.textContent?.includes('Reabrir para este alumno'),
+    );
+    expect(actions.length).toBe(1);
+    expect(reopenNodes).toHaveBeenCalledWith('cohort-1', 'challenge-1');
+  });
+
+  it('no ofrece ni lee reaperturas a quien no puede editar el mapa', () => {
+    canEditRoadmap = false;
+    const host = render().nativeElement as HTMLElement;
+    expect(host.textContent).not.toContain('Reabrir para este alumno');
+    expect(host.textContent).not.toContain('Reaperturas vigentes');
+    expect(reopenNodes).not.toHaveBeenCalled();
+  });
+
+  it('no ofrece reabrir cuando el desafío no está en el mapa del curso', () => {
+    reopenNodes.mockImplementation(() => of<string[]>([]));
+    const host = render().nativeElement as HTMLElement;
+    expect(host.textContent).not.toContain('Reabrir para este alumno');
+    expect(host.textContent).toContain('no está en el mapa de la cohorte');
+  });
+
+  /** The tracked cohort with three students, each one in the roster with a name. */
+  const threeStudents = (): TrackingSnapshot => ({
+    ...data,
+    enrollments: [
+      ...data.enrollments,
+      { ...data.enrollments[0], id: 'e2', studentId: 's2', studentNumber: '002' },
+      { ...data.enrollments[0], id: 'e3', studentId: 's3', studentNumber: '003' },
+    ],
+    roster: [
+      ...data.roster,
+      {
+        studentNumber: '002',
+        firstName: 'Lucia',
+        lastName: 'Gomez',
+        institutionalEmail: '',
+        status: 'ENROLLED',
+      },
+      {
+        studentNumber: '003',
+        firstName: 'Mateo',
+        lastName: 'Ruiz',
+        institutionalEmail: '',
+        status: 'ENROLLED',
+      },
+    ],
+  });
+  const batchRequest = {
+    availableUntil: '2030-01-10T23:59:00.000Z',
+    allowedRetries: 1,
+    note: 'Faltó a la clase',
+  };
+
+  it('ofrece la casilla de cada alumno y la barra de lote a quien puede editar el mapa', () => {
+    response.set(threeStudents());
+    const host = render().nativeElement as HTMLElement;
+    expect(host.querySelectorAll('tbody input[type="checkbox"]').length).toBe(3);
+    expect(host.querySelector('.batch-bar')).toBeNull();
+  });
+
+  it('no ofrece casillas ni lote a quien no puede editar el mapa', () => {
+    canEditRoadmap = false;
+    cohortGroupsValue.set([{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }]);
+    response.set(threeStudents());
+    const host = render().nativeElement as HTMLElement;
+    expect(host.querySelector('tbody input[type="checkbox"]')).toBeNull();
+    expect(host.querySelector('.batch-bar')).toBeNull();
+  });
+
+  it('reabre en lote a los alumnos marcados con la misma fecha, intentos y motivo', () => {
+    response.set(threeStudents());
+    const fixture = render();
+    const component = fixture.componentInstance;
+    component.toggleBatchStudent('s1', true);
+    component.toggleBatchStudent('s2', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.batch-count')?.textContent).toContain('2 alumnos seleccionados');
+
+    component.openBatch();
+    fixture.detectChanges();
+    expect(component.batchTargets()?.map(target => target.studentId)).toEqual(['s1', 's2']);
+
+    component.saveBatch(batchRequest);
+    expect(exceptionsServiceMock.putStudentException).toHaveBeenCalledTimes(2);
+    expect(exceptionsServiceMock.putStudentException).toHaveBeenCalledWith(
+      'node-1',
+      's1',
+      batchRequest,
+    );
+    expect(exceptionsServiceMock.putStudentException).toHaveBeenCalledWith(
+      'node-1',
+      's2',
+      batchRequest,
+    );
+    fixture.detectChanges();
+    expect(component.batchTargets()).toBeNull();
+    expect(component.batchSummary()).toEqual({ created: 2, failed: [] });
+    expect(component.batchCount()).toBe(0);
+    expect(host.querySelector('.batch-bar')).toBeNull();
+    expect(host.textContent).toContain('2 excepciones creadas');
+  });
+
+  it('elige un grupo de la cohorte y marca a sus alumnos que están en la lista', () => {
+    cohortGroupsValue.set([{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }]);
+    cohortRosterValue.set({
+      content: [
+        { userId: 's1', groups: [{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }] },
+        { userId: 's3', groups: [{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }] },
+        { userId: 's9', groups: [{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }] },
+        { userId: 's2', groups: [] },
+      ] as CohortParticipant[],
+    });
+    response.set(threeStudents());
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.batch-group')).not.toBeNull();
+
+    fixture.componentInstance.pickGroup('g1');
+    fixture.detectChanges();
+    expect([...fixture.componentInstance.batchPicked()].sort()).toEqual(['s1', 's3']);
+    expect(host.querySelector('.batch-count')?.textContent).toContain('2 alumnos seleccionados');
+  });
+
+  it('no marca a los alumnos de un grupo mientras la lista completa todavía se lee', () => {
+    cohortGroupsValue.set([{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }]);
+    cohortRosterValue.set({
+      content: [
+        { userId: 's1', groups: [{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }] },
+      ] as CohortParticipant[],
+    });
+    rosterLoading.set(true);
+    const fixture = render();
+    fixture.componentInstance.pickGroup('g1');
+    expect(fixture.componentInstance.batchCount()).toBe(0);
+    rosterLoading.set(false);
+    fixture.componentInstance.pickGroup('g1');
+    expect(fixture.componentInstance.batchCount()).toBe(1);
+  });
+
+  it('nombra al alumno en la casilla de cada fila, sin repetir el nombre en pantalla', () => {
+    response.set(threeStudents());
+    const host = render().nativeElement as HTMLElement;
+    const check = host.querySelector('tbody input[type="checkbox"]');
+    expect(check?.getAttribute('aria-label')).toContain('Elegir a Test Student');
+    expect(host.querySelector('tbody')?.textContent).not.toContain('Elegir a');
+  });
+
+  it('marca al alumno con la selección de la tabla y lo desmarca al destildarlo', () => {
+    response.set(threeStudents());
+    const fixture = render();
+    const component = fixture.componentInstance;
+    const firstKey = String(component.tableRows()[0]['id']);
+
+    component.selectTableRows([firstKey]);
+    expect(component.batchCount()).toBe(1);
+    expect(component.selectedRowKeys()).toEqual([firstKey]);
+
+    component.selectTableRows([]);
+    expect(component.batchCount()).toBe(0);
+  });
+
+  it('desmarca a un alumno con dos intentos al destildar cualquiera de sus filas', () => {
+    response.set({
+      ...threeStudents(),
+      attempts: [
+        ...data.attempts,
+        { ...data.attempts[0], attemptId: 'a2', attemptNumber: 2, status: 'SUBMITTED' },
+      ],
+    });
+    const fixture = render();
+    const component = fixture.componentInstance;
+
+    component.selectTableRows(['a1']);
+    expect(component.batchCount()).toBe(1);
+    expect(component.selectedRowKeys()).toEqual(['a1', 'a2']);
+
+    component.selectTableRows(['a2']);
+    expect(component.batchCount()).toBe(0);
+    expect(component.selectedRowKeys()).toEqual([]);
+  });
+
+  it('cuenta los alumnos del lote que ya tienen una reapertura, para avisar que se reemplaza', () => {
+    reopenList.mockImplementation(() =>
+      of<StudentException[]>([
+        {
+          studentId: 's1',
+          availableUntil: '2026-11-20T23:59:00Z',
+          allowedRetries: null,
+          note: null,
+          createdBy: null,
+          createdAt: null,
+          updatedBy: null,
+          updatedAt: null,
+        },
+      ]),
+    );
+    response.set(threeStudents());
+    const fixture = render();
+    const component = fixture.componentInstance;
+    component.toggleBatchStudent('s1', true);
+    component.toggleBatchStudent('s2', true);
+    component.openBatch();
+    fixture.detectChanges();
+    expect(component.batchOverwriteCount()).toBe(1);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-student-exception-drawer')
+        ?.textContent,
+    ).toContain('1 de los alumnos elegidos ya tienen una reapertura');
+  });
+
+  it('no abre el lote mientras la lista de reaperturas no está cargada', () => {
+    reopenList.mockImplementation(() => NEVER);
+    response.set(threeStudents());
+    const fixture = render();
+    const component = fixture.componentInstance;
+    component.toggleBatchStudent('s1', true);
+    component.openBatch();
+    expect(component.batchReady()).toBe(false);
+    expect(component.batchTargets()).toBeNull();
+  });
+
+  it('no cierra el lote mientras se guarda', () => {
+    response.set(threeStudents());
+    const fixture = render();
+    const component = fixture.componentInstance;
+    component.toggleBatchStudent('s1', true);
+    component.openBatch();
+    component.batchSaving.set(true);
+    component.closeBatch();
+    expect(component.batchTargets()).not.toBeNull();
+    component.batchSaving.set(false);
+    component.closeBatch();
+    expect(component.batchTargets()).toBeNull();
+  });
+
+  it('vuelve a abrir la confirmación de quitar una reapertura después de un fallo', () => {
+    exceptionsServiceMock.deleteStudentException.mockImplementation(() =>
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    const fixture = render();
+    const component = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+    component.askRemovalFromList('s1');
+    fixture.detectChanges();
+    expect(host.querySelector('generic-confirm-modal')).not.toBeNull();
+
+    component.confirmRemoval();
+    fixture.detectChanges();
+    expect(component.removalFailed()).toBe(true);
+    expect(host.querySelector('generic-confirm-modal')).toBeNull();
+
+    component.askRemovalFromList('s1');
+    fixture.detectChanges();
+    expect(host.querySelector('generic-confirm-modal')).not.toBeNull();
+  });
+
+  it('un fallo parcial no corta el lote: sigue con los demás y resume quién no se pudo reabrir y por qué', () => {
+    exceptionsServiceMock.putStudentException.mockImplementation(
+      (_nodeId: string, studentId: string) =>
+        studentId === 's2'
+          ? throwError(() => new HttpErrorResponse({ status: 422 }))
+          : of({ studentId, availableUntil: null, allowedRetries: 1, note: null }),
+    );
+    response.set(threeStudents());
+    const fixture = render();
+    const component = fixture.componentInstance;
+    component.toggleBatchStudent('s1', true);
+    component.toggleBatchStudent('s2', true);
+    component.toggleBatchStudent('s3', true);
+    component.openBatch();
+    component.saveBatch(batchRequest);
+    fixture.detectChanges();
+
+    expect(exceptionsServiceMock.putStudentException).toHaveBeenCalledTimes(3);
+    const summary = component.batchSummary();
+    expect(summary?.created).toBe(2);
+    expect(summary?.failed.map(item => [item.studentId, item.reason])).toEqual([
+      ['s2', 'notEnrolled'],
+    ]);
+    expect([...component.batchPicked()]).toEqual(['s2']);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('2 excepciones creadas; 1 no se pudieron crear');
+    expect(host.querySelector('.batch-failures')?.textContent).toContain('Lucia Gomez');
+    expect(host.querySelector('.batch-failures')?.textContent).toContain('no está inscripto');
+  });
+
+  it('lista las reaperturas vigentes con el nombre del alumno y su cierre', () => {
+    reopenList.mockImplementation(() =>
+      of<StudentException[]>([
+        {
+          studentId: 's1',
+          availableUntil: '2026-11-20T23:59:00Z',
+          allowedRetries: null,
+          note: 'Viaje',
+          createdBy: 'prof-1',
+          createdAt: '2026-11-13T10:00:00Z',
+          updatedBy: 'prof-1',
+          updatedAt: '2026-11-13T10:00:00Z',
+        },
+      ]),
+    );
+    const host = render().nativeElement as HTMLElement;
+    const item = host.querySelector('.reopening');
+    expect(item?.textContent).toContain('Test Student');
+    expect(item?.textContent).toContain('Motivo: Viaje');
+    expect(item?.textContent).toContain('Editar');
+    expect(item?.textContent).toContain('Quitar');
+  });
+
+  it('ofrece Audiencia en el resumen a quien puede escribir el desafío', () => {
+    canAuthorAudience = true;
+    const host = render().nativeElement as HTMLElement;
+    const action = Array.from(host.querySelectorAll('.summary-actions generic-button')).find(
+      candidate => candidate.textContent?.includes('Audiencia'),
+    );
+    expect(action).toBeDefined();
+  });
+
+  it('no ofrece Audiencia a quien no puede escribir el desafío', () => {
+    canAuthorAudience = false;
+    const host = render().nativeElement as HTMLElement;
+    const action = Array.from(host.querySelectorAll('.summary-actions generic-button')).find(
+      candidate => candidate.textContent?.includes('Audiencia'),
+    );
+    expect(action).toBeUndefined();
+  });
+
+  describe('Quiénes pueden hacerlo (drawer)', () => {
+    const GROUP_A = { id: 'g-1', courseCohortId: 'cohort-1', name: 'Comisión A' };
+    const STUDENT_JUAN: CohortParticipant = {
+      id: 'e-2',
+      userId: 'u-2',
+      firstName: 'Juan',
+      lastName: 'Pérez',
+      role: 'STUDENT',
+      groups: [],
+    };
+    const everyone = (): ChallengeAudience => ({
+      mode: 'ALL',
+      groups: [],
+      students: [],
+      updatedBy: null,
+      updatedAt: null,
+    });
+
+    /** Stored audience as the backend answers it after a save. */
+    const stored = (selection: { groups: string[]; students: string[] }): ChallengeAudience => ({
+      mode: selection.groups.length > 0 || selection.students.length > 0 ? 'RESTRICTED' : 'ALL',
+      groups: selection.groups.map(id => ({ id, name: 'Comisión A' })),
+      students: selection.students.map(id => ({ id })),
+      updatedBy: 'Prof',
+      updatedAt: '2026-11-16T10:00:00Z',
+    });
+
+    beforeEach(() => {
+      canAuthorAudience = true;
+      storedAudience.set(everyone());
+      audienceSave.mockReset();
+      audienceSave.mockImplementation(
+        (_id: string, selection: { groups: string[]; students: string[] }) => of(stored(selection)),
+      );
+      cohortGroupsValue.set([GROUP_A]);
+      cohortRosterValue.set({ content: [STUDENT_JUAN] });
+    });
+
+    /** Renders the page and opens the drawer through its Audiencia button. */
+    const openDrawer = (): ComponentFixture<TheoreticalSubmissionTrackingPageComponent> => {
+      const fixture = render();
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.summary-actions generic-button'),
+      ).find(candidate => candidate.textContent?.includes('Audiencia'));
+      (button as HTMLElement).click();
+      fixture.detectChanges();
+      return fixture;
+    };
+    const pickerOf = (
+      fixture: ComponentFixture<TheoreticalSubmissionTrackingPageComponent>,
+    ): ChallengeAudiencePickerComponent =>
+      fixture.debugElement.query(By.directive(ChallengeAudiencePickerComponent))
+        .componentInstance as ChallengeAudiencePickerComponent;
+    const saveButtonOf = (
+      fixture: ComponentFixture<TheoreticalSubmissionTrackingPageComponent>,
+    ): HTMLElement =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.audience-actions generic-button'),
+      ).find(candidate => candidate.textContent?.includes('Guardar audiencia')) as HTMLElement;
+    const isDisabled = (element: HTMLElement): boolean =>
+      element.querySelector('button')?.disabled ?? element.hasAttribute('disabled');
+    const save = (fixture: ComponentFixture<TheoreticalSubmissionTrackingPageComponent>): void => {
+      saveButtonOf(fixture).click();
+      fixture.detectChanges();
+    };
+
+    it('carga "Todos" cuando la audiencia guardada no tiene grupos ni alumnos', () => {
+      const fixture = openDrawer();
+      expect(pickerOf(fixture).mode()).toBe('ALL');
+      expect((fixture.nativeElement as HTMLElement).querySelector('.chosen')).toBeNull();
+    });
+
+    it('carga "Solo algunos" con los chips de los grupos y alumnos guardados', () => {
+      storedAudience.set({
+        mode: 'RESTRICTED',
+        groups: [{ id: 'g-1', name: 'Comisión A' }],
+        students: [{ id: 'u-2' }],
+        updatedBy: null,
+        updatedAt: null,
+      });
+      const fixture = openDrawer();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(pickerOf(fixture).mode()).toBe('RESTRICTED');
+      expect(host.querySelector('.chosen')?.textContent).toContain('Comisión A');
+      expect(host.querySelector('.chosen')?.textContent).toContain('Pérez, Juan');
+    });
+
+    it('guarda solo grupos con el body de grupos', () => {
+      const fixture = openDrawer();
+      pickerOf(fixture).setMode('RESTRICTED');
+      pickerOf(fixture).toggleGroup('g-1', true);
+      fixture.detectChanges();
+      save(fixture);
+      expect(audienceSave).toHaveBeenCalledWith(
+        'challenge-1',
+        { mode: 'RESTRICTED', groups: ['g-1'], students: [] },
+        true,
+      );
+    });
+
+    it('guarda solo alumnos con el body de alumnos', () => {
+      const fixture = openDrawer();
+      pickerOf(fixture).setMode('RESTRICTED');
+      pickerOf(fixture).toggleStudent('u-2', true);
+      fixture.detectChanges();
+      save(fixture);
+      expect(audienceSave).toHaveBeenCalledWith(
+        'challenge-1',
+        { mode: 'RESTRICTED', groups: [], students: ['u-2'] },
+        true,
+      );
+    });
+
+    it('guarda grupos y alumnos juntos con los dos en el body', () => {
+      const fixture = openDrawer();
+      pickerOf(fixture).setMode('RESTRICTED');
+      pickerOf(fixture).toggleGroup('g-1', true);
+      pickerOf(fixture).toggleStudent('u-2', true);
+      fixture.detectChanges();
+      save(fixture);
+      expect(audienceSave).toHaveBeenCalledWith(
+        'challenge-1',
+        { mode: 'RESTRICTED', groups: ['g-1'], students: ['u-2'] },
+        true,
+      );
+    });
+
+    it('guarda "Todos" como selección vacía aunque antes hubiera elegidos', () => {
+      storedAudience.set(stored({ groups: ['g-1'], students: [] }));
+      const fixture = openDrawer();
+      pickerOf(fixture).setMode('ALL');
+      fixture.detectChanges();
+      save(fixture);
+      expect(audienceSave).toHaveBeenCalledWith(
+        'challenge-1',
+        { mode: 'ALL', groups: [], students: [] },
+        true,
+      );
+    });
+
+    it('con "Solo algunos" sin nadie deshabilita Guardar, avisa y no envía nada', () => {
+      const fixture = openDrawer();
+      pickerOf(fixture).setMode('RESTRICTED');
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('Elegí al menos un grupo o alumno, o volvé a «Todos».');
+      expect(isDisabled(saveButtonOf(fixture))).toBe(true);
+      save(fixture);
+      expect(audienceSave).not.toHaveBeenCalled();
+    });
+
+    it('volver a "Todos" habilita Guardar y quita el aviso', () => {
+      const fixture = openDrawer();
+      pickerOf(fixture).setMode('RESTRICTED');
+      fixture.detectChanges();
+      pickerOf(fixture).setMode('ALL');
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).not.toContain('Elegí al menos un grupo o alumno');
+      expect(isDisabled(saveButtonOf(fixture))).toBe(false);
+    });
+
+    it('si el guardado falla muestra el aviso de error y no cierra el drawer', () => {
+      audienceSave.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+      const fixture = openDrawer();
+      pickerOf(fixture).setMode('RESTRICTED');
+      pickerOf(fixture).toggleGroup('g-1', true);
+      fixture.detectChanges();
+      save(fixture);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'No pudimos guardar quiénes pueden hacerlo',
+      );
+      expect(fixture.componentInstance.audienceOpen()).toBe(true);
+      expect(fixture.componentInstance.audienceSaving()).toBe(false);
+    });
+
+    it('si el guardado funciona cierra el drawer', () => {
+      const fixture = openDrawer();
+      pickerOf(fixture).setMode('RESTRICTED');
+      pickerOf(fixture).toggleGroup('g-1', true);
+      fixture.detectChanges();
+      save(fixture);
+      expect(fixture.componentInstance.audienceOpen()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        'Quiénes pueden hacerlo',
+      );
+    });
+
+    it('el botón Audiencia explica con un tooltip quién puede empezar el desafío', () => {
+      const fixture = render();
+      const tooltip = fixture.debugElement
+        .queryAll(By.directive(GenericTooltip))
+        .find(item => (item.nativeElement as HTMLElement).textContent?.includes('Audiencia'));
+      expect(tooltip).toBeDefined();
+      expect((tooltip!.componentInstance as GenericTooltip).text()).toBe(
+        'Elegí qué alumnos pueden empezar este desafío',
+      );
+    });
+  });
+
   it('abre la revisión de integridad del desafío en este curso, con las dos cosas en la URL', () => {
     const fixture = render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -416,6 +1020,39 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(statsText).toContain('Finalizados');
     expect(statsText).toContain('Sin empezar');
     expect(statsText).toContain('Preguntas con apelación');
+  });
+
+  it('oculta a quienes no empezaron cuando se activa el interruptor', () => {
+    const fixture = render();
+    const page = fixture.componentInstance;
+    const total = page.rows().length;
+    const started = page.rows().filter(row => row.attempt).length;
+    expect(page.tableRows().length).toBe(total);
+
+    page.hideNotStarted.set(true);
+    expect(page.tableRows().length).toBe(started);
+
+    page.hideNotStarted.set(false);
+    expect(page.tableRows().length).toBe(total);
+  });
+
+  it('al tocar el interruptor, la tabla deja de dibujar a quienes no empezaron', async () => {
+    response.set(threeStudents());
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const total = fixture.componentInstance.rows().length;
+    const started = fixture.componentInstance.rows().filter(row => row.attempt).length;
+    expect(host.querySelectorAll('.student-name').length).toBe(total);
+
+    const toggle = host.querySelector<HTMLInputElement>('.not-started-switch input[role="switch"]');
+    expect(toggle).not.toBeNull();
+    toggle!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.hideNotStarted()).toBe(true);
+    expect(host.querySelectorAll('.student-name').length).toBe(started);
   });
 
   it('muestra el número de preguntas apeladas y tono de atención si pending > 0', () => {
@@ -578,18 +1215,21 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
 
       expect(queueReload).toHaveBeenCalledTimes(1);
       expect(countReload).toHaveBeenCalledTimes(1);
-      expect(reload).not.toHaveBeenCalled();
+      expect(refreshAttempts).not.toHaveBeenCalled();
     });
 
-    it('no vuelve a leer nada cuando ninguna corrección está en proceso', () => {
+    it('no vuelve a leer la cola cuando ninguna corrección está en proceso, pero sí el tablero', () => {
       vi.useFakeTimers();
       response.set(delivered());
       queueValue.set([queued('SUGGESTED')]);
       render();
 
-      vi.advanceTimersByTime(15_000);
+      // Una entrega nueva no aparece de otra forma: el tablero se relee solo.
+      vi.advanceTimersByTime(10_000);
 
       expect(queueReload).not.toHaveBeenCalled();
+      // Only the attempts are read again, never the whole tracking.
+      expect(refreshAttempts).toHaveBeenCalledTimes(1);
       expect(reload).not.toHaveBeenCalled();
     });
 
@@ -602,9 +1242,9 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       vi.advanceTimersByTime(5_000);
 
       expect(queueReload).toHaveBeenCalledTimes(1);
-      expect(reload).toHaveBeenCalledTimes(1);
+      expect(refreshAttempts).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
       // The background read keeps the table on screen instead of the skeleton.
-      loading.set(true);
       fixture.detectChanges();
       expect((fixture.nativeElement as HTMLElement).querySelector('generic-skeleton')).toBeNull();
       expect(stateText(fixture)).toBe('Corrección en proceso');

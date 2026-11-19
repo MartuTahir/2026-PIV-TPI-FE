@@ -14,8 +14,23 @@ export const COURSE_IMPORT_FORMAT = 'tpi.course-create/v1';
 
 export type CohortModalityCanonical = 'PRESENTIAL' | 'VIRTUAL' | 'HYBRID';
 export type CohortVisibilityCanonical = 'PUBLIC' | 'PRIVATE';
+/** Biome identifiers of the backend (`Biome` enum of tpi-roadmap). */
+export const COURSE_IMPORT_BIOMES = [
+  'MEADOW',
+  'DESERT',
+  'SNOW',
+  'LAVA',
+  'SPACE',
+  'JAPAN',
+  'ZOMBIE',
+  'CYBERPUNK',
+  'CEMETERY',
+  'PIRATE_ISLAND',
+] as const;
+export type CohortBiomeCanonical = (typeof COURSE_IMPORT_BIOMES)[number];
 export type ImportMaterialType = 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO';
 export type ImportChallengeType = 'THEORETICAL' | 'PRACTICAL';
+export type ImportLivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
 export type ImportDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
 export type ImportQuestionType =
   'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'NUMERIC' | 'OPEN_ANSWER';
@@ -50,6 +65,8 @@ export interface ImportCohort {
   readonly visibility: CohortVisibilityCanonical;
   readonly gitOrganization?: string;
   readonly aiEnabled: boolean;
+  /** Biomes available to the course (`cohort.biomes`). Absent means all of them. */
+  readonly biomes?: readonly CohortBiomeCanonical[];
   readonly professors: readonly string[];
 }
 
@@ -106,6 +123,8 @@ interface ImportChallengeBase {
   readonly difficulty: ImportDifficulty;
   readonly retries: number;
   readonly approvalThreshold: number;
+  /** Lives policy of the roadmap node (`LivesPolicy` of tpi-roadmap). Absent: the backend default. */
+  readonly livesPolicy?: ImportLivesPolicy;
 }
 
 export interface ImportTheoreticalChallenge extends ImportChallengeBase {
@@ -149,13 +168,8 @@ export interface CourseImportDocument {
 }
 
 export const COURSE_IMPORT_LIMITS = {
-  maxBytes: 512 * 1024,
+  maxBytes: 1024 * 1024,
   maxDepth: 8,
-  maxUnits: 30,
-  maxSections: 100,
-  maxMaterials: 500,
-  maxChallenges: 100,
-  maxQuestions: 1000,
   /** Options of one question (the backend OPTIONS_MAX). */
   maxOptions: 10,
   /** Tags of one cohort (the backend's tag list limit). */
@@ -212,6 +226,7 @@ export type CourseImportIssueCode =
   | 'INVALID_CHARACTERS'
   | 'NAME_TAKEN'
   | 'DUPLICATE_OPTION'
+  | 'DUPLICATE_VALUE'
   | 'URL_WITH_CREDENTIALS'
   | 'INVALID_TYPE'
   | 'NOT_INTEGER'

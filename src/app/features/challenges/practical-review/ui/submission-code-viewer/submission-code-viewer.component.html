@@ -22,48 +22,58 @@
 
 @if (reviewable()) {
   <section class="review-bar" [attr.aria-label]="'practicalReview.code.review.label' | t">
-    @if (draftCount() > 0) {
-      <p class="review-state">{{ pendingLabel(draftCount()) }}</p>
-    } @else if (reviewReady()) {
-      <p class="review-state muted">{{ 'practicalReview.code.review.none' | t }}</p>
+    <div class="review-info">
+      @if (draftCount() > 0) {
+        <p class="review-state">{{ pendingLabel(draftCount()) }}</p>
+      } @else if (reviewReady()) {
+        <p class="review-state muted">{{ 'practicalReview.code.review.none' | t }}</p>
+      }
+      @if (gradeLine(); as line) {
+        <p class="grade-line">{{ line }}</p>
+      }
+    </div>
+    @if (integrityGrade()) {
+      <generic-callout tone="danger" density="compact">
+        <strong>{{ 'practicalReview.code.review.grade.integrity.title' | t }}</strong>
+        {{ 'practicalReview.code.review.grade.integrity.message' | t }}
+      </generic-callout>
     }
-    @if (gradeLine(); as line) {
-      <p class="grade-line">{{ line }}</p>
-    }
-    <div class="review-action">
-      @if (!regradeHidden()) {
+    <div class="review-foot">
+      <div class="regrade-status" role="status">
+        @if (regradeResult(); as result) {
+          <p class="regrade-result">{{ result }}</p>
+        } @else if (!regradeHidden() && !regradeAvailable() && regradeNeedsSuggestion()) {
+          <p class="status regrade-hint">{{ 'practicalReview.code.review.regrade.hint' | t }}</p>
+        }
+      </div>
+      <div class="review-action">
+        @if (!regradeHidden()) {
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!canRegrade()"
+            (click)="regradeRequest.emit()"
+          >
+            {{ 'practicalReview.code.review.regrade.action' | t }}
+          </generic-button>
+        }
         <generic-button
           variant="secondary"
           size="sm"
-          [disabled]="!canRegrade()"
-          (click)="regradeRequest.emit()"
+          [disabled]="!adjustAvailable() || reviewBusy()"
+          (click)="openAdjust()"
         >
-          {{ 'practicalReview.code.review.regrade.action' | t }}
+          {{ 'practicalReview.code.review.grade.adjustAction' | t }}
         </generic-button>
-      }
-      <generic-button
-        variant="secondary"
-        size="sm"
-        [disabled]="!adjustAvailable() || reviewBusy()"
-        (click)="openAdjust()"
-      >
-        {{ 'practicalReview.code.review.grade.adjustAction' | t }}
-      </generic-button>
-      <generic-button
-        variant="primary"
-        size="sm"
-        [disabled]="!canPublish()"
-        (click)="openPublish()"
-      >
-        {{ 'practicalReview.code.review.publish' | t }}
-      </generic-button>
-    </div>
-    <div class="regrade-status" role="status">
-      @if (regradeResult(); as result) {
-        <p class="regrade-result">{{ result }}</p>
-      } @else if (!regradeHidden() && !regradeAvailable() && regradeNeedsSuggestion()) {
-        <p class="status regrade-hint">{{ 'practicalReview.code.review.regrade.hint' | t }}</p>
-      }
+        <generic-button
+          variant="primary"
+          size="sm"
+          [disabled]="!canPublish()"
+          (click)="openPublish()"
+        >
+          {{ 'practicalReview.code.review.publish' | t }}
+        </generic-button>
+      </div>
     </div>
     @if (barNotice(); as key) {
       <generic-callout tone="danger" density="compact" class="review-notice">

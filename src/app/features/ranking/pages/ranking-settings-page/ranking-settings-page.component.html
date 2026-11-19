@@ -32,6 +32,29 @@
         }}
       </p>
     </section>
+    <section class="field-controls" [attr.aria-label]="'ranking.settings.fieldsTitle' | t">
+      <div class="field-heading">
+        <generic-title [level]="2">{{ 'ranking.settings.fieldsTitle' | t }}</generic-title>
+        <p>{{ 'ranking.settings.fieldsDescription' | t }}</p>
+      </div>
+      <div class="field-list">
+        @for (option of fieldOptions; track option.field) {
+          <div class="field-row">
+            <span>{{ option.label | t }}</span>
+            <generic-segmented
+              [label]="option.label | t"
+              [options]="[
+                { value: 'VISIBLE', label: ('ranking.settings.fieldVisible' | t) },
+                { value: 'HIDDEN', label: ('ranking.settings.fieldHidden' | t) },
+              ]"
+              [value]="fieldVisible(option.field) ? 'VISIBLE' : 'HIDDEN'"
+              (valueChange)="selectFieldVisibility(option.field, $event)"
+            />
+          </div>
+        }
+      </div>
+      <p class="option-description">{{ 'ranking.settings.ownDataVisible' | t }}</p>
+    </section>
     <section aria-labelledby="ranking-settings-preview">
       <generic-card padding="md">
         <div class="panel">
@@ -43,14 +66,8 @@
               <app-help-hint [topic]="previewHelp" />
             </div>
           </div>
-          @if (stored.error()) {
-            <p role="alert">{{ 'ranking.settings.loadFailed' | t }}</p>
-          } @else if (roster.error()) {
-            <p role="alert">{{ 'ranking.settings.studentsLoadFailed' | t }}</p>
-          } @else if (exampleLookup.error()) {
-            <p role="alert">{{ 'ranking.settings.studentsLoadFailed' | t }}</p>
-          } @else if (preview.error()) {
-            <p role="alert">{{ 'ranking.settings.previewFailed' | t }}</p>
+          @if (stored.error() || roster.error() || exampleLookup.error() || preview.error()) {
+            <p role="alert">{{ previewErrorMessage() }}</p>
           } @else if (
             stored.isLoading() ||
             roster.isLoading() ||
@@ -83,7 +100,7 @@
                 </span>
               </ng-template>
               <ng-template genericTableCell="name" let-row>
-                @if (row['hidden']) {
+                @if (row['hidden'] || previewFieldHidden(row, 'name')) {
                   <span class="who blurred" aria-hidden="true">
                     <generic-avatar size="sm" [name]="'ranking.page.hidden.student' | t" />
                     <span>{{ 'ranking.page.hidden.student' | t }}</span>
@@ -98,7 +115,7 @@
               </ng-template>
               @for (key of details; track key) {
                 <ng-template [genericTableCell]="key" let-row>
-                  @if (row['hidden']) {
+                  @if (row['hidden'] || previewFieldHidden(row, key)) {
                     <span class="blurred" aria-hidden="true">0000</span>
                   } @else if (key === 'standing') {
                     <generic-badge size="sm" tone="neutral">{{ row[key] }}</generic-badge>
@@ -115,8 +132,8 @@
       </generic-card>
     </section>
     <div class="settings-actions">
-      @if (saveFailed()) {
-        <span role="alert">{{ 'ranking.settings.saveFailed' | t }}</span>
+      @if (saveErrorMessage(); as message) {
+        <span role="alert">{{ message }}</span>
       }
       <generic-button
         variant="primary"

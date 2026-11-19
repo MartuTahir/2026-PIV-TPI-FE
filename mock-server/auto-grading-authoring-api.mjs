@@ -38,9 +38,11 @@ const PROFILES = [
     limits: {
       default_timeout_sec: 20,
       max_timeout_sec: 120,
+      min_timeout_sec: 5,
       timeout_options_sec: [10, 20, 30, 60],
       default_memory_mb: 512,
       max_memory_mb: 2048,
+      min_memory_mb: 256,
       memory_options_mb: [256, 512, 1024],
     },
   },

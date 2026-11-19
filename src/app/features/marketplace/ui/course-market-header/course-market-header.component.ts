@@ -102,9 +102,10 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
           </generic-tooltip>
           <app-help-hint [topic]="helpTopics.reservedCoins" />
         }
-        <!-- Only once the courses are known: an empty list while they load would show the
-             name as text and then jump to the dropdown. -->
-        @if (!coursesLoading()) {
+        <!-- Students pick the course in the pill of the topbar; staff (no inventory) keep this
+             picker. Only once the courses are known: an empty list while they load would show
+             the name as text and then jump to the dropdown. -->
+        @if (!showInventory() && !coursesLoading()) {
           <app-course-switcher
             [courses]="courses()"
             [courseId]="courseId()"

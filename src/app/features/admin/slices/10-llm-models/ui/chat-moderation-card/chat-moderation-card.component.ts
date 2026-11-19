@@ -90,6 +90,7 @@ export class ChatModerationCardComponent {
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
+  /** The keys the person can ask for the classifiers they offer but have not registered. */
   /** "Reintentar" after the assignment failed to load. */
   readonly retry = output<void>();
 
@@ -139,7 +140,8 @@ export class ChatModerationCardComponent {
       : { tone: 'success', text: this.i18n.t('admin.llm.functions.active') },
   );
   readonly canSave = computed(
-    () => !this.busy() && !this.saving() && !!this.principal() && !this.sameModel(),
+    () =>
+      !this.loading() && !this.busy() && !this.saving() && !!this.principal() && !this.sameModel(),
   );
 
   private readonly classifiers = computed(() =>

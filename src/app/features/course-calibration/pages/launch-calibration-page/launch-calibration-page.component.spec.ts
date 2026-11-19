@@ -26,6 +26,7 @@ import { CalibrationRunsService } from '../../../admin/slices/13-golden-set-runs
 import { RubricTemplatesService } from '../../../admin/slices/21-rubric-templates/data-access/rubric-templates.service';
 import { platformCalibrationScope } from '../../../admin/slices/22-institutional-calibration/data-access/platform-authoring-scope';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { courseCalibrationScope } from '../../data-access/authoring-scope';
 import {
   CalibrationModelsService,
@@ -123,6 +124,8 @@ describe('LaunchCalibrationPageComponent', () => {
   let retire: Mock;
   let historyResource: FakeResource<Page<StabilityGroup>>;
   let models: FakeResource<CourseCalibrationModels>;
+  let termsResource: FakeResource<{ version: string; text: string }>;
+  let termsWhen: Mock;
   let metrics: Mock;
   let publishCorrections: Mock;
   let setsResource: FakeResource<typeof sets>;
@@ -149,6 +152,8 @@ describe('LaunchCalibrationPageComponent', () => {
       of({ preview_token: 't', migrable_challenge_ids: [], locked_challenge_ids: [] }),
     );
     toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
+    termsResource = resource({ version: 'v3', text: 'Tus datos viajan al proveedor.' });
+    termsWhen = vi.fn();
     TestBed.configureTestingModule({
       imports: [LaunchCalibrationPageComponent],
       providers: [
@@ -160,30 +165,40 @@ describe('LaunchCalibrationPageComponent', () => {
           useValue: { queryParamMap: new BehaviorSubject<ParamMap>(convertToParamMap(query)) },
         },
         { provide: ToastService, useValue: toast },
-        { provide: PermissionsService, useValue: { can: () => permitted } },
+        { provide: PermissionsService, useValue: { can: (): boolean => permitted } },
         {
           provide: CohortContextFacade,
           useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(true) },
         },
-        { provide: CalibrationModelsService, useValue: { modelsResource: () => models } },
+        { provide: CalibrationModelsService, useValue: { modelsResource: (): unknown => models } },
+        {
+          provide: FunctionModelsService,
+          useValue: {
+            personalKeyTermsResource: (when: () => boolean): typeof termsResource => {
+              termsWhen.mockImplementation(when);
+              return termsResource;
+            },
+          },
+        },
         {
           provide: CourseRubricsService,
-          useValue: { templatesResource: () => resource({ items: [] }) },
+          useValue: { templatesResource: (): unknown => resource({ items: [] }) },
         },
         {
           provide: CourseRubricPacksService,
-          useValue: { packsResource: () => resource(packs), retire },
+          useValue: { packsResource: (): unknown => resource(packs), retire },
         },
         {
           provide: CourseGoldenSetsService,
-          useValue: { goldenSetsResource: () => setsResource },
+          useValue: { goldenSetsResource: (): unknown => setsResource },
         },
         { provide: GoldenSetCorrectionService, useValue: { publishCorrections } },
         {
           provide: CourseCalibrationRunsService,
           useValue: {
-            activeResource: () => resource(undefined, new HttpErrorResponse({ status: 404 })),
-            groupsResource: () => historyResource,
+            activeResource: (): unknown =>
+              resource(undefined, new HttpErrorResponse({ status: 404 })),
+            groupsResource: (): unknown => historyResource,
             metrics,
             preview,
             start,
@@ -192,7 +207,7 @@ describe('LaunchCalibrationPageComponent', () => {
         {
           provide: ChallengeCalibrationService,
           useValue: {
-            runResource: () => resource(undefined),
+            runResource: (): unknown => resource(undefined),
           },
         },
       ],
@@ -292,9 +307,9 @@ describe('LaunchCalibrationPageComponent', () => {
       expect(models.reload).toHaveBeenCalled();
     });
 
-    it('pages the history 5 at a time and refreshes it while a run is going', async () => {
-      historyResource.value.set(history(['r1', 'r2', 'r3', 'r4', 'r5', 'r6']));
-      expect(page.rows()).toHaveLength(5);
+    it('pages the history 10 at a time and refreshes it while a run is going', async () => {
+      historyResource.value.set(history(Array.from({ length: 11 }, (_, index) => `r${index + 1}`)));
+      expect(page.rows()).toHaveLength(10);
       page.page.set(1);
       expect(page.rows()).toHaveLength(1);
       page.page.set(0);
@@ -457,14 +472,14 @@ describe('LaunchCalibrationPageComponent', () => {
 
   it('goes back to the first page when the history page size changes', () => {
     create();
-    const ids = Array.from({ length: 12 }, (_, index) => `r${index + 1}`);
+    const ids = Array.from({ length: 25 }, (_, index) => `r${index + 1}`);
     historyResource.value.set(history(ids));
 
     page.page.set(2);
-    expect(page.rows()).toHaveLength(2);
-    page.pageSize.set(10);
+    expect(page.rows()).toHaveLength(5);
+    page.pageSize.set(20);
     expect(page.page()).toBe(0);
-    expect(page.rows()).toHaveLength(10);
+    expect(page.rows()).toHaveLength(20);
   });
 
   it('keeps the launch and the retire off and says why without permission', () => {
@@ -488,12 +503,14 @@ describe('LaunchCalibrationPageComponent', () => {
     create();
     const old = history(['old']).items[0];
     old.runs.push({ ...old.runs[0], id: 'old-2' }, { ...old.runs[0], id: 'old-3' });
-    historyResource.value.set({ items: [...history(['1', '2', '3', '4', '5']).items, old] });
+    historyResource.value.set({
+      items: [...history(Array.from({ length: 10 }, (_, index) => `${index + 1}`)).items, old],
+    });
     page.openRun('old-2');
     fixture.detectChanges();
     expect(page.detail()?.id).toBe('old');
     expect(page.detail()?.runs?.map(run => run.id)).toEqual(['old', 'old-2', 'old-3']);
-    expect(page.rows()).toHaveLength(5);
+    expect(page.rows()).toHaveLength(10);
   });
 
   it('speaks for a group with its passed run, in singular when it rounds to 1', () => {
@@ -787,6 +804,99 @@ describe('LaunchCalibrationPageComponent', () => {
       expect(page.metricsError()).toBe(false);
     });
   });
+
+  describe('Calibrar con mi key', () => {
+    const withPersonal: CourseCalibrationModels = {
+      default_deployment_id: 'd2',
+      items: [
+        ...twoModels.items,
+        { id: 'pk1', provider_key: 'groq', model_id: 'llama', source: 'PERSONAL_KEY' },
+      ],
+    };
+    const section = (): HTMLElement | null =>
+      host().querySelector('app-calibrate-with-key section');
+    const acceptTerms = (): void => {
+      host()
+        .querySelector<HTMLInputElement>('app-calibrate-with-key generic-checkbox input')
+        ?.click();
+      fixture.detectChanges();
+    };
+    const keyButton = (): HTMLButtonElement =>
+      host().querySelector<HTMLButtonElement>(
+        'app-calibrate-with-key .actions generic-button button',
+      )!;
+
+    it('doesNotShowTheOptionNorReadTheTermsWithoutPersonalKeys', () => {
+      create();
+
+      expect(section()).toBeNull();
+      expect(page.personalOptions()).toEqual([]);
+      expect(termsWhen()).toBe(false);
+    });
+
+    it('keepsThePersonalModelsOutOfThePlatformPicker', () => {
+      create({}, true, withPersonal);
+
+      expect(page.models.options().map(option => option.id)).toEqual(['d1', 'd2']);
+      expect(page.personalOptions().map(option => option.id)).toEqual(['pk1']);
+      expect(section()).not.toBeNull();
+      expect(termsWhen()).toBe(true);
+    });
+
+    it('startsTheRunWithFundingTeacherKey_theModelOfTheKeyAndTheAcceptedTerms', () => {
+      create({}, true, withPersonal);
+      expect(keyButton().disabled).toBe(true);
+
+      acceptTerms();
+      keyButton().click();
+
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(start).toHaveBeenCalledWith('c1', 'p1', 'g1', expect.any(String), 'pk1', {
+        personalDeploymentId: 'pk1',
+        acceptTermsVersion: 'v3',
+      });
+      expect(toast.success).toHaveBeenCalledWith('Calibración iniciada. Tarda unos minutos.');
+      expect(page.launchingWithKey()).toBe(false);
+    });
+
+    it('doesNotStartWithKeyWhenTheModelIsNotOneOfTheTeacherKeys', () => {
+      create({}, true, withPersonal);
+
+      page.launchWithKey({ personalDeploymentId: 'd1', acceptTermsVersion: 'v3' });
+
+      expect(start).not.toHaveBeenCalled();
+    });
+
+    it('asksForTheTermsAgainWhenTheServerRefusesThemAndReadsThemAgain', () => {
+      create({}, true, withPersonal);
+      start.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: { code: 'LLM_PERSONAL_KEY_TERMS_REQUIRED' },
+            }),
+        ),
+      );
+      acceptTerms();
+
+      keyButton().click();
+      fixture.detectChanges();
+
+      expect(page.termsRefused()).toBe(true);
+      expect(termsResource.reload).toHaveBeenCalled();
+      expect(host().textContent).toContain('Tenés que aceptar los términos');
+      expect(keyButton().disabled).toBe(true);
+    });
+
+    it('theNormalLaunchKeepsItsFiveArgumentsAndNoFunding', () => {
+      create({}, true, withPersonal);
+
+      page.launch();
+
+      expect(start).toHaveBeenCalledWith('c1', 'p1', 'g1', expect.any(String), 'd2');
+    });
+  });
 });
 
 // ---- The admin: the same screen over the platform scope ------------------------------------
@@ -809,7 +919,11 @@ const SETS = [
   { id: 'g1', name: 'Casos base', version: 1, state: 'PUBLISHED', cases: [{}, {}] },
   { id: 'g2', name: 'Casos nuevos', version: 2, state: 'PUBLISHED', cases: [{}] },
 ];
-const platformRun = (id: string, state: string, extra: Record<string, unknown> = {}) => ({
+const platformRun = (
+  id: string,
+  state: string,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> => ({
   id,
   state,
   rubric_version_id: 't1',
@@ -832,7 +946,7 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
   function render(history: unknown[] = [], allowed: readonly string[] = WRITER): HTMLElement {
     calls = [];
     runs = {
-      runsResource: () => fakeHttpResource<unknown>({ items: history }),
+      runsResource: (): unknown => fakeHttpResource<unknown>({ items: history }),
       run: vi.fn(() =>
         of({
           ...platformRun('r1', 'PASSED'),
@@ -840,15 +954,15 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
           evaluator_promotion: { state: 'PROMOTED' },
         }),
       ),
-      candidatesResource: () =>
+      candidatesResource: (): unknown =>
         fakeHttpResource<unknown>({
           items: [
             { id: 'd1', credential_name: 'Anthropic', model_id: 'claude-sonnet-5-5' },
             { id: 'd2', credential_name: 'Groq', model_id: 'llama' },
           ],
         }),
-      calibrationTargetResource: () => fakeHttpResource<unknown>({ id: 'd1' }),
-      activeEvaluatorResource: () => fakeHttpResource<unknown>(null),
+      calibrationTargetResource: (): unknown => fakeHttpResource<unknown>({ id: 'd1' }),
+      activeEvaluatorResource: (): unknown => fakeHttpResource<unknown>(null),
       metrics: vi.fn(() => of([])),
       startRun: vi.fn(() => {
         calls.push('start');
@@ -861,7 +975,7 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
     };
     profile = fakeHttpResource<unknown>({ rubric_version_id: 't1', golden_set_version_id: 'g1' });
     profileApi = {
-      profileResource: () => profile,
+      profileResource: (): unknown => profile,
       configure: vi.fn(() => {
         calls.push('profile');
         return of(undefined);
@@ -876,20 +990,20 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
         platformCalibrationScope(),
         {
           provide: PermissionsService,
-          useValue: { can: (name: string) => allowed.includes(name) },
+          useValue: { can: (name: string): boolean => allowed.includes(name) },
         },
         { provide: CalibrationRunsService, useValue: runs },
         { provide: CalibrationProfileService, useValue: profileApi },
         {
           provide: RubricTemplatesService,
           useValue: {
-            templatesResource: () => fakeResource({ items: TEMPLATES }),
+            templatesResource: (): unknown => fakeResource({ items: TEMPLATES }),
             retire: vi.fn(() => of(undefined)),
           },
         },
         {
           provide: InstitutionalGoldenSetsService,
-          useValue: { goldenSetsResource: () => fakeResource({ items: SETS }) },
+          useValue: { goldenSetsResource: (): unknown => fakeResource({ items: SETS }) },
         },
       ],
     });
@@ -1011,13 +1125,13 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
     expect(page.launchError()).toContain('ya no están publicados');
   });
 
-  it('pages the history by five and opens a run with its error per criterion', () => {
-    const history = Array.from({ length: 7 }, (_, index) =>
+  it('pages the history by ten and opens a run with its error per criterion', () => {
+    const history = Array.from({ length: 12 }, (_, index) =>
       platformRun(`r${index + 1}`, 'PASSED', { mae_final: 2.4 }),
     );
     render(history);
 
-    expect(page.rows()).toHaveLength(5);
+    expect(page.rows()).toHaveLength(10);
     expect(page.rows()[0]['rubric']).toBe('Institucional · v2');
     // 12:00 UTC is 09:00 in Córdoba, with the day and the year of SYS-03 and a 24-hour clock
     expect(page.rows()[0]['date']).toBe('30/10/2026 09:00');

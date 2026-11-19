@@ -44,6 +44,10 @@
       [caption]="'courses.calibration.goldenSet.caption' | t"
       [columns]="columns()"
       [rows]="rows()"
+      [(pageSize)]="pageSize"
+      [pageSizeOptions]="pageSizeOptions"
+      allowCustomPageSize
+      [paginationLabels]="paginationLabels()"
       rowKey="id"
     >
       <ng-template genericTableCell="state" let-row>

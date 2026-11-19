@@ -4,6 +4,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { batchDesertBuilding } from './desert-buildings';
 import { stripSnowBuildingScenery } from './snow-buildings';
+import { stripLavaBuildingScenery } from './lava-buildings';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
 
 // A page provides one cache alongside its World3dService; never share GPU ownership across worlds.
@@ -110,6 +111,7 @@ export class AssetCacheService {
     if (!model) {
       model = gltf.scene.clone(true);
       stripSnowBuildingScenery(model, normUrl);
+      stripLavaBuildingScenery(model, normUrl);
       batchDesertBuilding(model);
       this.buildingCache.set(normUrl, model);
     }

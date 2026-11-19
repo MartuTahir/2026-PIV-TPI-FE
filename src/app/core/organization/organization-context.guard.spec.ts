@@ -15,7 +15,7 @@ import { AuthService } from '../auth/auth.service';
 import { API } from '../config/api.config';
 import { provideSpanishI18n } from '../i18n/i18n-testing';
 import { ApiError } from '../models/problem-details.model';
-import { TokenStoreService } from '../services/token-store.service';
+import { SessionHint, TokenStoreService } from '../services/token-store.service';
 import { OrganizationContextService } from './organization-context.service';
 import { organizationContextGuard, organizationSessionGuard } from './organization-context.guard';
 import { routes } from '../../app.routes';
@@ -234,6 +234,9 @@ describe('organization bootstrap retry with the application router', () => {
           provide: TokenStoreService,
           useValue: {
             isAuthenticated: () => false,
+            // The server already said there is no organization session: the route is matched
+            // without restoring one first.
+            sessionHint: (): SessionHint => 'signed-out',
             organizationId: () => null,
             organizationSlug: () => null,
           },

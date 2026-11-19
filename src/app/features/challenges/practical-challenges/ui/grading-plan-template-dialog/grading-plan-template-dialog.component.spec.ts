@@ -101,4 +101,82 @@ describe('GradingPlanTemplateDialogComponent', () => {
     button('Cancelar').click();
     expect(closed).toBe(1);
   });
+
+  describe('managing the templates', () => {
+    const alpha = {
+      templateId: 't-1',
+      name: 'Alpha',
+      language: 'JAVA',
+      document: {
+        schemaVersion: 1,
+        language: 'JAVA',
+        passingThreshold: 60,
+        items: [],
+        instructionSections: [],
+      },
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    };
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('mode', 'manage');
+      fixture.componentRef.setInput('templates', [alpha]);
+      fixture.detectChanges();
+    });
+
+    it('asks to delete inside the same dialog, never in a second overlay', () => {
+      const asked: string[] = [];
+      fixture.componentInstance.askDelete.subscribe(template => asked.push(template.name));
+      root().querySelector<HTMLButtonElement>('.template-row button')?.click();
+      expect(asked).toEqual(['Alpha']);
+
+      fixture.componentRef.setInput('deleteTarget', alpha);
+      fixture.detectChanges();
+      expect(root().textContent).toContain('¿Eliminar la plantilla «Alpha»?');
+      expect(root().querySelectorAll('[role="dialog"]').length).toBe(1);
+      expect(root().querySelector('generic-confirm-modal')).toBeNull();
+    });
+
+    it('locks both answers while the delete runs', () => {
+      fixture.componentRef.setInput('deleteTarget', alpha);
+      fixture.componentRef.setInput('removingId', 't-1');
+      fixture.detectChanges();
+      expect(button('Eliminando').disabled).toBe(true);
+      expect(button('Cancelar').disabled).toBe(true);
+    });
+  });
+
+  describe('changing the starting point', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('mode', 'start');
+      fixture.componentRef.setInput('levels', [
+        { value: 'basic', title: 'Introductorio', description: 'Hábitos básicos' },
+      ]);
+      fixture.detectChanges();
+    });
+
+    it('offers the levels and uses the one picked', () => {
+      const chosen: string[] = [];
+      fixture.componentInstance.chooseStart.subscribe(key => chosen.push(key));
+      expect(root().textContent).toContain('Introductorio');
+      expect(button('Usar este nivel').disabled).toBe(true);
+
+      root().querySelector<HTMLInputElement>('input[type="radio"]')?.click();
+      fixture.detectChanges();
+      button('Usar este nivel').click();
+
+      expect(chosen).toEqual(['basic']);
+    });
+
+    it('confirms inline before replacing edited evaluations', () => {
+      const confirmed: number[] = [];
+      fixture.componentInstance.confirmStart.subscribe(() => confirmed.push(1));
+      fixture.componentRef.setInput('pendingStart', 'basic');
+      fixture.detectChanges();
+
+      expect(root().querySelectorAll('[role="dialog"]').length).toBe(1);
+      button('Reemplazar').click();
+      expect(confirmed).toEqual([1]);
+    });
+  });
 });

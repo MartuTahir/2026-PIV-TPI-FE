@@ -71,11 +71,8 @@ import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { RoadmapXpApiService } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import type { BackendXpMovement } from '../../data-access/roadmap-http/roadmap-xp-api.service';
-import {
-  lastAccessedCourseId,
-  recordCourseAccess,
-} from '../../../courses/data-access/course-access.util';
-import { courseSwitcherNames } from './course-switcher-names';
+import { lastAccessedCourseId } from '../../../courses/data-access/course-access.util';
+import { scrollContainerOf } from '../../../../core/utils/scroll-to-top';
 import { toItemLedgerEntries, withItemOrigins } from '../../data-access/item-ledger';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
 import {
@@ -85,6 +82,7 @@ import {
 } from '../../data-access/movement-item';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
+import { isBagRow, type BagRow } from '../../data-access/equip-layout';
 import { economyPath } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
 import { StudentWalletHeroComponent } from '../../ui/student-wallet-hero/student-wallet-hero.component';
@@ -97,10 +95,6 @@ import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
-import {
-  CourseSwitcherComponent,
-  SwitchableCourse,
-} from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
@@ -181,7 +175,6 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     GenericItemIcon,
     GenericSectionCard,
     AccountingLoadErrorComponent,
-    CourseSwitcherComponent,
     GenericPageLoading,
     GenericNavTabLink,
     GenericNavTabs,
@@ -209,6 +202,7 @@ export class AccountingPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly logger = inject(LoggerService);
   private readonly storage = inject(OrganizationScopedStorageService);
 
@@ -307,14 +301,27 @@ export class AccountingPageComponent {
       this.rememberedCourse.set(courseId);
       this.storage.setSessionItem(COURSE_STORAGE_FEATURE, COURSE_STORAGE_KEY, courseId);
     });
+    // The course pill of the topbar reads the course from the URL, so the address always names the
+    // course the page shows, also when it was resolved from the last one seen.
+    effect(() => {
+      const courseId = this.activeCourseId();
+      if (!courseId || courseId === this.courseParam()) return;
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { course: courseId },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
 
-    // One page draws the three views, so the window keeps the scroll of the view left behind
+    // One page draws the three views, so the shell keeps the scroll of the view left behind
     // (e.g. "Ver más" at the bottom of the wallet): each new view starts at its top.
     let shownView: AccountingView | null = null;
     effect(() => {
       const view = this.view();
-      if (shownView !== null && shownView !== view && typeof window.scrollTo === 'function') {
-        window.scrollTo({ top: 0 });
+      const scroller = scrollContainerOf(this.host.nativeElement);
+      if (shownView !== null && shownView !== view && typeof scroller.scrollTo === 'function') {
+        scroller.scrollTo({ top: 0 });
       }
       shownView = view;
     });
@@ -407,6 +414,25 @@ export class AccountingPageComponent {
     { initialValue: null },
   );
   /**
+   * Row of the challenge the backpack was opened from (`?row=`). The entry question sends it next
+   * to `returnTo`, but it stands on its own: an address with only the row still places by it.
+   */
+  private readonly rowParam = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('row'))),
+    { initialValue: null },
+  );
+  /**
+   * The row of the challenge the student left: an item equipped here goes first to a row that
+   * serves that challenge (`firstFreeSlot`). Only a row the backpack has, and only for the course
+   * it was opened for, like the way back.
+   */
+  protected readonly preferredRow = computed((): BagRow | null => {
+    const row = this.rowParam();
+    const asked = this.courseParam();
+    const sameCourse = !!asked && this.activeCourseId() === asked;
+    return sameCourse && isBagRow(row) ? row : null;
+  });
+  /**
    * The way back to the challenge the student left to equip items, in the inventory only. The
    * address travels in the URL, so only an internal path is followed (`safeReturnUrl`).
    */
@@ -419,12 +445,15 @@ export class AccountingPageComponent {
   });
 
   /**
-   * `returnTo` as it travels between the views of the page (wallet, movements, inventory), so a
-   * detour through the movements does not lose the way back; only an internal path goes on.
+   * The challenge the student came from, as it travels between the views of the page (wallet,
+   * movements, inventory), so a detour through the movements loses neither the way back nor the
+   * row its items go to. Each goes on by itself: only an internal path, and only a row the
+   * backpack has. Changing the course drops both (`onCourseChange`).
    */
-  private returnQuery(): { returnTo?: string } {
+  private returnQuery(): { returnTo?: string; row?: string } {
     const url = safeReturnUrl(this.returnParam());
-    return url ? { returnTo: url } : {};
+    const row = this.rowParam();
+    return { ...(url ? { returnTo: url } : {}), ...(isBagRow(row) ? { row } : {}) };
   }
 
   /**
@@ -490,18 +519,6 @@ export class AccountingPageComponent {
   >({
     source: () => ({ courseId: this.activeCourseId(), resource: this.resourceParam() }),
     computation: ({ resource }) => resource,
-  });
-
-  /** Courses of the picker, with the dates of the cohorts that share a subject name. */
-  protected readonly switchableCourses = computed((): SwitchableCourse[] => {
-    this.i18n.lang();
-    return courseSwitcherNames(this.i18n, this.format, this.data.courses());
-  });
-
-  /** Name of the picked course in the picker: the same one its menu entry shows. */
-  protected readonly switcherName = computed(() => {
-    const id = this.selected()?.courseId;
-    return this.switchableCourses().find(course => course.id === id)?.name ?? '';
   });
 
   /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */
@@ -792,20 +809,6 @@ export class AccountingPageComponent {
     if (courseId) {
       void this.router.navigate(['/courses', courseId, 'market']);
     }
-  }
-
-  protected onCourseChange(courseId: string): void {
-    if (courseId === this.activeCourseId()) {
-      return;
-    }
-    // The picked course is the one opened last: Billetera, Tienda and the rest open it next time.
-    recordCourseAccess(courseId);
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      // Another course is no longer the one of the challenge the student came from.
-      queryParams: { course: courseId, returnTo: null },
-      queryParamsHandling: 'merge',
-    });
   }
 
   protected reloadCourse(): void {

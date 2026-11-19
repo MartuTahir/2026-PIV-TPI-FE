@@ -79,6 +79,23 @@ describe('toUserAuditPage', () => {
     expect(JSON.stringify(page)).not.toContain('00-abc-01');
   });
 
+  it('wireAction_isParsedOnlyWhenItIsAKnownCode', () => {
+    for (const action of [
+      'CREATED',
+      'REMOVED',
+      'RESTORED',
+      'ROLE_CHANGED',
+      'STATUS_CHANGED',
+      'UNCHANGED',
+      'UPDATED',
+    ]) {
+      expect(toUserAuditPage({ items: [{ action }] }).items[0].action).toBe(action);
+    }
+    for (const action of [undefined, null, 7, 'UNKNOWN']) {
+      expect(toUserAuditPage({ items: [{ action }] }).items[0].action).toBeUndefined();
+    }
+  });
+
   it('currentState_hasNoVersionAndGetsItsOwnRowId', () => {
     // GIVEN
     const body = {

@@ -91,10 +91,16 @@ const MAX_PAGES = 40;
         [description]="'evidencePanel.integrity.work.empty.description' | t"
       />
     } @else {
-      <p class="work__summary" role="status">
-        {{ 'evidencePanel.integrity.work.summary' | t: summaryParams() }}
-      </p>
-      @if (points().length > 0) {
+      @if (hasSummary()) {
+        <p class="work__summary" role="status">
+          {{ 'evidencePanel.integrity.work.summary' | t: summaryParams() }}
+        </p>
+      } @else if (!hasChart()) {
+        <p class="work__summary" role="status">
+          {{ 'evidencePanel.integrity.work.noActivity' | t }}
+        </p>
+      }
+      @if (hasChart()) {
         <generic-time-chart
           caption=""
           [description]="'evidencePanel.integrity.work.chartDescription' | t"
@@ -217,6 +223,9 @@ export class EvidenceWorkProfileComponent {
       time: atMs => formatEvidenceTick(new Date(atMs).toISOString(), this.regionalFormat),
     });
   });
+  /** The chart only draws when some line was added; all-zero points would only show empty axes. */
+  readonly hasChart = computed(() => this.points().some(point => point.lines > 0));
+  readonly hasSummary = computed(() => this.absences().length > 0 || this.insertions().length > 0);
   readonly summaryParams = computed(() => ({
     away: this.durationText(totalAbsenceMs(this.absences())),
     absences: this.absences().length,

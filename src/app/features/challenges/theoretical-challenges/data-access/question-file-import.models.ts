@@ -62,11 +62,11 @@ export const QUESTION_IMPORT_MAX_BYTES = 1024 * 1024;
 export const QUESTION_IMPORT_MAX_QUESTIONS = 200;
 
 /**
- * Formats the backend serves the template in (`GET /items/imports/template?format=`, #8206): both
- * come from the same rows, with one example per supported type. XLSX goes first because Excel in
- * Spanish opens a comma-separated CSV in a single column.
+ * Formats the backend serves the template in (`GET /items/imports/template?format=`, #8206): every
+ * format the import reads, all from the same rows, with one example per type the format supports.
+ * XLSX goes first because Excel in Spanish opens a comma-separated CSV in a single column.
  */
-export const QUESTION_IMPORT_TEMPLATE_FORMATS = ['xlsx', 'csv'] as const;
+export const QUESTION_IMPORT_TEMPLATE_FORMATS = ['xlsx', 'csv', 'json', 'xml', 'gift'] as const;
 
 /** A format of the template. */
 export type QuestionImportTemplateFormat = (typeof QUESTION_IMPORT_TEMPLATE_FORMATS)[number];
@@ -217,6 +217,8 @@ export interface ImportFailure {
   key: string;
   /** Values the text interpolates. */
   params: Record<string, string>;
+  /** Key of the callout title; the import one (`theoryBankUi.import.failure.title`) when absent. */
+  title?: string;
 }
 
 /** Each rule of a whole-file rejection and the text that explains it. */
@@ -230,6 +232,8 @@ const FAILURE_KEY_OF_RULE: Readonly<Record<string, string>> = {
   'item_import.header.unknown': 'headerUnknown',
   'item_import.too_many_rows': 'tooManyRows',
   'item.course.not_teacher': 'notTeacher',
+  'item_import.rows.empty': 'rowsEmpty',
+  'item_import.rows.unknown': 'rowsUnknown',
 };
 
 const failure = (key: string, params: Record<string, string> = {}): ImportFailure => ({
@@ -288,7 +292,7 @@ function parseRuleMessage(
  * @param error what the upload failed with
  * @returns the text key and its parameters
  */
-export function importFailureOf(error: unknown): ImportFailure {
+function failureOf(error: unknown): ImportFailure {
   const status = httpStatusOf(error);
   if (status === 413) {
     return failure('tooLargeUnknown');
@@ -309,7 +313,9 @@ export function importFailureOf(error: unknown): ImportFailure {
   const errors = errorBody(error)?.['errors'];
   if (Array.isArray(errors) && errors.length) {
     const entry = (errors as readonly Partial<ProblemFieldError>[]).find(
-      value => value?.field === 'file' && typeof value?.params?.['rule'] === 'string',
+      value =>
+        (value?.field === 'file' || value?.field === 'rows') &&
+        typeof value?.params?.['rule'] === 'string',
     );
     const params: Record<string, unknown> = entry?.params ?? {};
     const rule = typeof params['rule'] === 'string' ? params['rule'] : '';
@@ -329,6 +335,7 @@ export function importFailureOf(error: unknown): ImportFailure {
       max: validMaxBytes ? maxSizeOf(String(maxBytes)) : textOf(params['max']),
       columns: textOf(params['columns']),
       allowed: textOf(params['allowed']),
+      row: textOf(params['row']),
     });
   }
   const body = errorBody(error);
@@ -349,7 +356,33 @@ export function importFailureOf(error: unknown): ImportFailure {
     max: details['max_bytes'] ? maxSizeOf(details['max_bytes']) : (details['max'] ?? ''),
     columns: details['columns'] ?? '',
     allowed: details['allowed'] ?? '',
+    row: details['row'] ?? '',
   });
+}
+
+/** The text of an unreadable file for each extension, so the hint speaks only of the chosen format. */
+const MALFORMED_KEY_OF_EXTENSION: Readonly<Record<string, string>> = {
+  csv: 'malformedSheet',
+  xlsx: 'malformedSheet',
+  json: 'malformedJson',
+  xml: 'malformedMoodle',
+  gift: 'malformedMoodle',
+  txt: 'malformedMoodle',
+};
+
+/**
+ * Explains why the backend rejected the whole file, in the words of the chosen file's format.
+ * @param error what the upload failed with
+ * @param fileName the name of the uploaded file; without it, an unreadable file gets the text of every format
+ * @returns the text key and its parameters
+ */
+export function importFailureOf(error: unknown, fileName = ''): ImportFailure {
+  const found = failureOf(error);
+  if (found.key !== failure('malformed').key) return found;
+  const extension = fileName.slice(fileName.lastIndexOf('.') + 1).toLowerCase();
+  if (extension === 'csv' && found.params['row']) return failure('malformedCsvRow', found.params);
+  const key = fileName.includes('.') ? MALFORMED_KEY_OF_EXTENSION[extension] : undefined;
+  return key ? failure(key, found.params) : found;
 }
 
 /** The reason of a row whose rule has no text. */
@@ -365,4 +398,91 @@ export const UNKNOWN_ROW_REASON = 'theoryBankUi.import.result.unknownReason';
 export function rowReasonKey(rule: string, has: (key: string) => boolean): string {
   const key = `theoryBank.errors.${rule}`;
   return rule && has(key) ? key : UNKNOWN_ROW_REASON;
+}
+
+/** Category placement after the response case converter. */
+export interface QuestionImportPreviewCategory {
+  category: string | null;
+  subcategory: string | null;
+  categoryStatus: 'EXISTING' | 'NEW' | null;
+  subcategoryStatus: 'EXISTING' | 'NEW' | null;
+}
+
+/** A question inspected without creating bank data. */
+export interface QuestionImportPreviewRow {
+  rowNumber: number;
+  questionName: string | null;
+  status: 'VALID' | 'DUPLICATE' | 'INVALID';
+  type: string | null;
+  statement: string | null;
+  payload: unknown;
+  criterion: unknown;
+  categories: QuestionImportPreviewCategory[];
+  errors: QuestionImportRowError[];
+  warnings: QuestionImportRowError[];
+}
+
+/** Preview counters and file positions, reused in the selected import. */
+export interface QuestionImportPreview {
+  processedCount: number;
+  validCount: number;
+  duplicateCount: number;
+  invalidCount: number;
+  rows: QuestionImportPreviewRow[];
+}
+
+/** Row errors arrive with the rule inside params, just as in the final result. */
+export interface RawQuestionImportPreview extends Omit<QuestionImportPreview, 'rows'> {
+  rows: (Omit<QuestionImportPreviewRow, 'errors' | 'warnings'> & {
+    errors: RawQuestionImportResult['errors'];
+    warnings: RawQuestionImportResult['errors'];
+  })[];
+}
+
+/** Types accepted by one reader; extensions have no leading dot on the wire. */
+export interface QuestionImportFormat {
+  format: string;
+  extensions: string[];
+  types: string[];
+}
+
+/** Normalizes preview errors using the same rules as the final import result. */
+export function normalizeImportPreview(raw: RawQuestionImportPreview): QuestionImportPreview {
+  return {
+    ...raw,
+    rows: raw.rows.map(row => ({
+      ...row,
+      errors: normalizeImportResult({ errors: row.errors }).errors,
+      warnings: normalizeImportResult({ errors: row.warnings }).errors,
+    })),
+  };
+}
+
+/** Widest range the professor can type, so `1-999999` never builds a huge list. */
+const MAX_RANGE_ROWS = 1000;
+
+/**
+ * Reads the rows the professor types to mark several at once: numbers and ranges separated by commas,
+ * such as `12-16` or `2, 5, 8-10`.
+ * @param text what the professor typed
+ * @returns the row numbers, or undefined when the text has another shape
+ */
+export function parseRowRanges(text: string): number[] | undefined {
+  const parts = text
+    .split(',')
+    .map(part => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return undefined;
+  const rows = new Set<number>();
+  for (const part of parts) {
+    const match = /^(\d+)\s*(?:-\s*(\d+))?$/.exec(part);
+    if (!match) return undefined;
+    const from = Number(match[1]);
+    const to = match[2] === undefined ? from : Number(match[2]);
+    // Past the safe integers `row++` stops moving, so the loop below would never end.
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 1) return undefined;
+    if (to < from || to - from >= MAX_RANGE_ROWS) return undefined;
+    for (let row = from; row <= to; row++) rows.add(row);
+  }
+  return [...rows];
 }

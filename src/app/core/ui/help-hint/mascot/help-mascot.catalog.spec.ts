@@ -1,9 +1,14 @@
 import { PET_GLB } from '../../../../features/harbor/data-access/pet-catalog';
+import { STUDENT_PET_IDS } from '../../../roadmap/student-pet.contract';
 import { drawablePets, petSpec } from './help-mascot.catalog';
 
 describe('help mascot catalog', () => {
   it('has the 20 closed-catalog pets (18 Harbor GLBs + chicken + procedural owl)', () => {
     expect(drawablePets().length).toBe(20);
+  });
+
+  it('can draw every pet in the shared Roadmap contract, and no extra pet', () => {
+    expect([...drawablePets()].sort()).toEqual(STUDENT_PET_IDS.map(id => id.toLowerCase()).sort());
   });
 
   it('points every GLB/glTF model to the Harbor assets folder and sets owl url to null', () => {

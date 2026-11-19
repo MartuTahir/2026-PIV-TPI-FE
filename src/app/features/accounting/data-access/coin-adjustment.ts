@@ -183,7 +183,10 @@ export function skipReasonKey(reason: string): string {
   return `accounting.coinAdjustment.skipped.reason.${SKIP_REASONS.has(reason) ? reason : 'unknown'}`;
 }
 
-/** Most accounts one read of `.../accounts/balances` takes, and most `student_id` it accepts. */
+/**
+ * Most accounts one read of `.../accounts/balances` takes, and most `student_id` it accepts. A
+ * read by student sends fewer, `MAX_STUDENT_IDS`, so its URL fits the gateway.
+ */
 export const COURSE_BALANCES_PAGE_SIZE = 100;
 
 /** One account of `GET .../accounts/balances` (read in camelCase). */

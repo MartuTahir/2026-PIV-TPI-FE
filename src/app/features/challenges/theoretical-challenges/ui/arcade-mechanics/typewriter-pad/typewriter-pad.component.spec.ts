@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
-import { MechanicSound } from '../mechanic-sound';
+import { MechanicSound } from '../../../../../../core/services/mechanic-sound';
 import { TypewriterPadComponent } from './typewriter-pad.component';
 
 describe('TypewriterPadComponent', () => {

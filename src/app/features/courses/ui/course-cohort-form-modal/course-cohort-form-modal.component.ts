@@ -1518,6 +1518,19 @@ function cohortYear(startDate: string): number {
                 }}
               </li>
             </ul>
+
+            @if (importHasChallenges()) {
+              <h4 class="import-title" id="import-publish-label">
+                {{ 'courses.import.ui.content.publishTitle' | t }}
+              </h4>
+              <generic-switch
+                [label]="'courses.import.ui.content.publishSwitch' | t"
+                aria-labelledby="import-publish-label"
+                [disabled]="submitting()"
+                [(checked)]="publishImportedChallenges"
+              />
+              <p class="import-sub">{{ 'courses.import.ui.content.publishHint' | t }}</p>
+            }
           </div>
         }
 
@@ -1540,16 +1553,28 @@ function cohortYear(startDate: string): number {
           </div>
         }
         <div class="modal-actions">
+          <!-- Standard footer: Cancel (red) on the left; Back then Next/Confirm on the right. -->
           <generic-button
+            class="cancel-action"
             type="button"
             variant="ghost"
+            [destructive]="true"
             [disabled]="submitting()"
-            (click)="onCancelOrBack()"
+            (click)="cancelled.emit()"
           >
-            {{
-              (currentStep() === 0 ? 'courses.common.cancel' : 'courses.cohortForm.previous') | t
-            }}
+            {{ 'courses.common.cancel' | t }}
           </generic-button>
+
+          @if (currentStep() > 0) {
+            <generic-button
+              type="button"
+              variant="secondary"
+              [disabled]="submitting()"
+              (click)="onCancelOrBack()"
+            >
+              {{ 'courses.cohortForm.previous' | t }}
+            </generic-button>
+          }
 
           @if (currentStep() < steps().length - 1) {
             <generic-button
@@ -1817,6 +1842,9 @@ function cohortYear(startDate: string): number {
       gap: 0.75rem;
       padding-top: 0.75rem;
       border-top: var(--line);
+    }
+    .modal-actions .cancel-action {
+      margin-inline-end: auto;
     }
     .clone-progress {
       margin-block: 0.75rem;
@@ -2277,6 +2305,11 @@ export class CourseCohortFormModalComponent {
   readonly importOpen = signal(false);
   /** The document the form was filled from; null when the course is typed by hand. */
   readonly importedDocument = signal<CourseImportDocument | null>(null);
+  /** Review switch of an import: publish the challenges and enable their nodes. On by default. */
+  readonly publishImportedChallenges = signal(true);
+  readonly importHasChallenges = computed(
+    () => this.importedDocument()?.units.some(unit => unit.challenges.length > 0) ?? false,
+  );
   /** Language the teacher wrote each object's keys in, to name the server's paths in their keys. */
   readonly importKeyLanguages = signal<Readonly<Record<string, CourseImportKeyLanguage>>>({});
   /** How the document matched the subjects and professors the form offers. */
@@ -3372,7 +3405,7 @@ export class CourseCohortFormModalComponent {
 
   /** The logged-in user is the platform Gestor, who joins the courses it creates as GESTOR. */
   private isGestor(): boolean {
-    return this.authService?.currentUser()?.role === 'gestor';
+    return this.authService?.currentUser()?.role?.toUpperCase() === 'GESTOR';
   }
   removeProfessor(profId: string): void {
     this.assignedProfessors.update(list => list.filter(p => p.id !== profId));
@@ -3682,6 +3715,7 @@ export class CourseCohortFormModalComponent {
         document: importDocument,
         subject: importSubject,
         cohort: this.buildCohortRequest(),
+        publishChallenges: this.publishImportedChallenges(),
       } satisfies CourseImportSubmission);
       return;
     }

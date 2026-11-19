@@ -100,6 +100,7 @@ const EXPECTED: Record<Role, Capability[]> = {
   STUDENT: [
     'readCourseContent',
     'viewOwnInventory',
+    'manageOwnAssistantKey',
     'viewOwnWallet',
     'respondSurveys',
     'markContentRead',
@@ -120,6 +121,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'configureCohortParameters',
     'requestWhitelist',
     'managePersonalAiKeys',
+    'manageStudentKeyPolicy',
     'authorChallenges',
     'readTheoreticalBank',
     'manageChallengeGitAuthorizations',
@@ -169,6 +171,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'createCourseRubric',
     'writeCourseGoldenSets',
     'startCourseCalibration',
+    'requestCourseCreditFunding',
   ],
   GESTOR: [
     'useHelpChat',
@@ -179,6 +182,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'configureCohortParameters',
     'readUsers',
     'managePersonalAiKeys',
+    'manageStudentKeyPolicy',
     'previewChallenges',
     'readTheoreticalChallenges',
     'writeTheoreticalQuizzes',
@@ -208,6 +212,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortPracticalSummary',
   ],
   ADMIN: [
+    'manageStudentKeyPolicy',
     'useHelpChat',
     'editRoadmap',
     'sendStudentNotices',
@@ -247,6 +252,12 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageAiModels',
     'manageAiFunds',
     'manageCourseAiBudget',
+    'manageCourseCreditEconomy',
+    'readCourseCreditFunding',
+    'approveCourseCreditFunding',
+    'backCourseCreditFunding',
+    'limitCourseCreditFunding',
+    'contributeCourseCreditFunding',
     'startInstitutionalCalibration',
     'manageBadges',
     'readGoalContributors',
@@ -258,7 +269,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewTeacherPanel',
     'followSourcesFreshness',
     'viewPlatformTeacherPanel',
-    'openTeacherPanel',
+    'exportOrganizationSummary',
     'readCohortCommunityStats',
     'readCohortRiskSummary',
     'readCohortSurveyKpis',
@@ -911,6 +922,26 @@ describe('PermissionsService · resource-level rules', () => {
     expect(permissionsFor('ADMIN', 'error', []).can('manageTerms')).toBe(false);
   });
 
+  it('gives the platform period report only to a platform account holding its code', () => {
+    expect(
+      permissionsFor('STUDENT', 'ready', ['backoffice.platform-org-reports.read'], null).can(
+        'exportPlatformOrganizationSummary',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['platform.organization.read'], null).can(
+        'exportPlatformOrganizationSummary',
+      ),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.platform-org-reports.read']).can(
+        'exportPlatformOrganizationSummary',
+      ),
+    ).toBe(false);
+  });
+
   it('does not expose platform capabilities from an organization context', () => {
     expect(
       permissionsFor('ADMIN', 'ready', ['platform.account.read'], 'org-tup').can(
@@ -929,6 +960,13 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['viewAiConsumption', 'llm.consumption.read'],
     // llm-service checks the course budget code alone for a person, not the ADMIN role.
     ['manageCourseAiBudget', 'llm.budget-admin.write'],
+    ['manageCourseCreditEconomy', 'llm.budget-admin.write'],
+    ['readCourseCreditFunding', 'llm.funding-origin.read'],
+    ['approveCourseCreditFunding', 'llm.funding.approve'],
+    ['backCourseCreditFunding', 'llm.funding-backing.write'],
+    ['limitCourseCreditFunding', 'llm.funding-limits.write'],
+    ['contributeCourseCreditFunding', 'llm.funding-admin.write'],
+    ['requestCourseCreditFunding', 'llm.funding.request'],
     ['viewAiCalibration', 'llm.calibrations.read'],
     ['viewCourseCalibration', 'llm.calibrations.read'],
     ['readCourseRubrics', 'llm.rubric.read'],
@@ -1079,6 +1117,38 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     expect(permissionsFor('GESTOR', 'ready', []).can('managePersonalAiKeys')).toBe(false);
   });
 
+  it('offers the own assistant key to a student and not the personal teacher keys', () => {
+    const student = permissionsFor('STUDENT', 'ready', ['llm.assistant-key.manage']);
+    expect(student.can('manageOwnAssistantKey')).toBe(true);
+    expect(student.can('managePersonalAiKeys')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['llm.assistant-key.manage']).can(
+        'manageOwnAssistantKey',
+      ),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('STUDENT', 'ready', []).can('manageOwnAssistantKey')).toBe(false);
+  });
+
+  it('offers the student key policy to the teacher roles that hold its code', () => {
+    for (const role of ['PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+      expect(
+        permissionsFor(role, 'ready', ['llm.student-key-policy.manage']).can(
+          'manageStudentKeyPolicy',
+        ),
+      ).toBe(true);
+      TestBed.resetTestingModule();
+    }
+    expect(permissionsFor('PROFESSOR', 'ready', []).can('manageStudentKeyPolicy')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('STUDENT', 'ready', ['llm.student-key-policy.manage']).can(
+        'manageStudentKeyPolicy',
+      ),
+    ).toBe(false);
+  });
+
   const ADMIN_BOUND: readonly [Capability, string][] = [
     ['manageAiProviders', 'llm.provider.write'],
     ['manageAiModels', 'llm.catalog.write'],
@@ -1090,6 +1160,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['editGlobalConfig', 'backoffice.org-reports.read'],
     // The panel of every course of the organization rides on the same organization-wide scope.
     ['viewPlatformTeacherPanel', 'backoffice.org-reports.read'],
+    // The period report of the organization is the same organization-wide scope.
+    ['exportOrganizationSummary', 'backoffice.org-reports.read'],
   ];
 
   it('keeps the panel of every course closed to a GESTOR that holds backoffice.org-reports.read', () => {
@@ -1319,11 +1391,11 @@ describe('PermissionsService · teacher panel tab of the course', () => {
     );
   });
 
-  it('keeps the tab away from an ADMIN with the code, who keeps the panel in the Backoffice', () => {
+  it('keeps the tab away from an ADMIN with the code, who has no teacher panel at all', () => {
     const admin = permissionsFor('ADMIN', 'ready', [COURSE_CODE]);
 
     expect(admin.can('viewCourseTeacherPanel')).toBe(false);
-    expect(admin.can('viewTeacherPanel')).toBe(true);
+    expect(admin.can('openTeacherPanel')).toBe(false);
   });
 
   it('keeps the tab closed to a ready snapshot without the code, as the Backoffice answers 403', () => {
@@ -1403,13 +1475,11 @@ describe('PermissionsService · teacher panel entry', () => {
   const COURSE_CODE = 'backoffice.reports.read';
   const AGGREGATE_CODE = 'backoffice.org-reports.read';
 
-  it('opens the panel to an ADMIN that only holds the organization-wide report code', () => {
+  it('keeps the panel closed to an ADMIN that only holds the organization-wide report code', () => {
     const admin = permissionsFor('ADMIN', 'ready', [AGGREGATE_CODE]);
 
-    expect(admin.can('openTeacherPanel')).toBe(true);
-    // The course panel stays closed: its endpoint asks the course code, not the aggregate one.
-    expect(admin.can('viewTeacherPanel')).toBe(false);
-    expect(admin.can('viewPlatformTeacherPanel')).toBe(true);
+    // The panel is a screen of the PROFESSOR and the GESTOR: the ADMIN reads the academic summary.
+    expect(admin.can('openTeacherPanel')).toBe(false);
   });
 
   it('opens the panel to an account that only holds the course report code', () => {
@@ -1420,12 +1490,10 @@ describe('PermissionsService · teacher panel entry', () => {
     expect(professor.can('viewPlatformTeacherPanel')).toBe(false);
   });
 
-  it('opens the panel to an ADMIN that holds both codes', () => {
+  it('keeps the panel closed to an ADMIN that holds both codes, whatever the snapshot says', () => {
     const admin = permissionsFor('ADMIN', 'ready', [COURSE_CODE, AGGREGATE_CODE]);
 
-    expect(admin.can('openTeacherPanel')).toBe(true);
-    expect(admin.can('viewTeacherPanel')).toBe(true);
-    expect(admin.can('viewPlatformTeacherPanel')).toBe(true);
+    expect(admin.can('openTeacherPanel')).toBe(false);
   });
 
   it('keeps the panel closed to a ready snapshot with neither report code', () => {
@@ -1447,7 +1515,7 @@ describe('PermissionsService · teacher panel entry', () => {
 
   it('falls back to the role table while the snapshot is loading or failed', () => {
     for (const state of ['loading', 'error'] as const) {
-      expect(permissionsFor('ADMIN', state).can('openTeacherPanel')).toBe(true);
+      expect(permissionsFor('ADMIN', state).can('openTeacherPanel')).toBe(false);
       TestBed.resetTestingModule();
       // The panel of their courses, never the one of every course
       const professor = permissionsFor('PROFESSOR', state);
@@ -1463,11 +1531,11 @@ describe('PermissionsService · teacher panel entry', () => {
   });
 
   it('follows the snapshot from loading to ready and when a grant is withdrawn', () => {
-    const { permissions, state, granted } = permissionsOverSnapshot('ADMIN');
+    const { permissions, state, granted } = permissionsOverSnapshot('PROFESSOR');
 
     expect(permissions.can('openTeacherPanel')).toBe(true);
 
-    granted.set(new Set([AGGREGATE_CODE]));
+    granted.set(new Set([COURSE_CODE]));
     state.set('ready');
     expect(permissions.can('openTeacherPanel')).toBe(true);
 
@@ -1475,8 +1543,10 @@ describe('PermissionsService · teacher panel entry', () => {
     expect(permissions.can('openTeacherPanel')).toBe(false);
   });
 
-  it('is derived from the two capabilities, so its role table is their union', () => {
-    for (const role of ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+  it('is derived from the two capabilities, so its role table is their union, but for the ADMIN', () => {
+    expect(permissionsFor('ADMIN').can('openTeacherPanel')).toBe(false);
+    TestBed.resetTestingModule();
+    for (const role of ['STUDENT', 'PROFESSOR', 'GESTOR'] as const) {
       const permissions = permissionsFor(role);
       expect(permissions.can('openTeacherPanel')).toBe(
         permissions.can('viewTeacherPanel') || permissions.can('viewPlatformTeacherPanel'),

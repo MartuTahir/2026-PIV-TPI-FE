@@ -63,6 +63,27 @@ describe('help guide availability', () => {
     ]);
   });
 
+  it('hides teacher guides (explore-course, invite-students) from accounts whose primary role is STUDENT', () => {
+    const grants = new Set(['listOwnCohorts', 'readCourseContent', 'configureCohortParameters']);
+    const guides = availableHelpGuides(capability => grants.has(capability), 'STUDENT');
+    expect(guides.map(guide => guide.id)).not.toContain('explore-course');
+    expect(guides.map(guide => guide.id)).not.toContain('invite-students');
+    // But student community guides are still offered to STUDENT
+    expect(guides.map(guide => guide.id)).toEqual([
+      'community-search-feed',
+      'community-ask-question',
+      'community-interact-thread',
+      'community-report-content',
+    ]);
+  });
+
+  it('offers teacher guides (explore-course, invite-students) to staff with configureCohortParameters', () => {
+    const grants = new Set(['listOwnCohorts', 'readCourseContent', 'configureCohortParameters']);
+    const guides = availableHelpGuides(capability => grants.has(capability), 'PROFESSOR');
+    expect(guides.map(guide => guide.id)).toContain('explore-course');
+    expect(guides.map(guide => guide.id)).toContain('invite-students');
+  });
+
   it('offers a Backoffice screen guide only with the entry and the permission of that screen', () => {
     const grants = new Set(['manageAlertThresholds']);
     expect(availableHelpGuides(capability => grants.has(capability))).toEqual([]);

@@ -163,12 +163,17 @@ class ChallengesServiceStub {
   createChallenge(
     payload: CreateChallengeRequest,
     options?: RequestOptions,
+    idempotencyKey?: string,
   ): Observable<Challenge> {
     this.callCount += 1;
     this.lastPayload = payload;
     this.lastOptions = options;
+    this.idempotencyKeys.push(idempotencyKey);
     return this.failure ? throwError(() => this.failure) : of(this.result);
   }
+
+  /** Keys sent, in order, so a retry after an ambiguous failure can be told apart. */
+  readonly idempotencyKeys: (string | undefined)[] = [];
 }
 
 interface ResourceStub<T> {
@@ -559,7 +564,12 @@ describe('ChallengeCreatePageComponent', () => {
         // The dates have no controls any more: the edit resends the loaded ones untouched.
         dueDate: '2099-12-31T23:59:45',
         opensAt: null,
-        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 },
+        // The AI is on: the tutor type travels explicitly, the one the engine applies by default.
+        settings: {
+          ...CHALLENGE_SETTINGS_DEFAULTS,
+          coins: 50,
+          tutorMode: 'SOCRATIC_TUTOR',
+        },
         baseVersion: 1,
       });
     });
@@ -716,6 +726,29 @@ describe('ChallengeCreatePageComponent', () => {
     });
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseId');
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseCohortId');
+  });
+
+  it('reuses the creation key while the same payload is retried, and changes it with the payload', () => {
+    serviceStub.failure = new Error('timeout');
+    fillRequired('Algoritmos');
+    component.onSubmit();
+    settle();
+    component.submitting.set(false);
+    component.onSubmit();
+    settle();
+
+    const firstKey = serviceStub.idempotencyKeys[0];
+    expect(firstKey).toBeTruthy();
+    expect(serviceStub.idempotencyKeys[1]).toBe(firstKey);
+
+    serviceStub.failure = undefined;
+    component.submitting.set(false);
+    fillRequired('Otro nombre');
+    component.onSubmit();
+    settle();
+
+    expect(serviceStub.idempotencyKeys[2]).toBeTruthy();
+    expect(serviceStub.idempotencyKeys[2]).not.toBe(firstKey);
   });
 
   it('sends the web stack the professor chose with the composition', () => {
@@ -1621,7 +1654,12 @@ describe('ChallengeCreatePageComponent', () => {
       retries: 2,
       approvalThreshold: 70,
       // Rewards are not authorable: the engine resolves XP (PAR-01) and coins (PAR-03).
-      settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: null, llmAllowed: false },
+      settings: {
+        ...CHALLENGE_SETTINGS_DEFAULTS,
+        coins: null,
+        llmAllowed: false,
+        tutorMode: null,
+      },
     });
     expect(navigate).toHaveBeenCalledWith(
       ['/challenges', 'practical', 'edit', mockCreatedChallenge.id],
@@ -1880,7 +1918,7 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(serviceStub.callCount).toBe(0);
       expect(component.errorMessage()).toBe('');
-      expect(blockedNote()).toContain('No pudimos verificar la comisión');
+      expect(blockedNote()).toContain('No pudimos verificar el contexto del curso');
       const root = fixture.nativeElement as HTMLElement;
       // No second, differently worded message on top of the notice.
       expect(root.textContent).not.toContain('No encontramos ninguna comisión disponible');
@@ -3424,6 +3462,28 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(component.aiPermission()).toBe('denied');
       expect(component.aiHidden()).toBe(true);
+    });
+
+    it('14) Theoretical challenge: hides the AI block even when the node and the course allow it', async () => {
+      const { httpMock } = await setupAiTest({
+        origin: 'course',
+        courseCohortId: COHORT_A,
+        usesAi: 'true',
+      });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+      const aiBlock = (): HTMLElement | null =>
+        (fixture.nativeElement as HTMLElement).querySelector('generic-filter-chips.ai-uses');
+
+      component.type.set('THEORETICAL');
+      await settleAi();
+      expect(component.aiHidden()).toBe(true);
+      expect(aiBlock()).toBeNull();
+
+      component.type.set('PRACTICAL');
+      await settleAi();
+      expect(component.aiHidden()).toBe(false);
+      expect(aiBlock()).not.toBeNull();
     });
 
     it('10) Evaluator intention: adds aiEvaluator=LLM to navigation only when aiEvaluator is true and aiPermission is allowed', async () => {

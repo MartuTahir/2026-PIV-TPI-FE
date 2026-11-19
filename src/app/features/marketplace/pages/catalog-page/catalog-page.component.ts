@@ -22,6 +22,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../../../../core/layout/market-viewport.constants';
 import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
+import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
+import { MechanicSound } from '../../../../core/services/mechanic-sound';
 
 import {
   GenericButton,
@@ -45,6 +47,12 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
+
+const VIEW_KEY = 'tpi.view.marketplace.catalog';
 
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { isLivesCapBlocked, livesCapOf } from '../../data-access/lives-cap';
@@ -58,7 +66,7 @@ import {
 } from '../../data-access/marketplace.models';
 import { MarketplaceService, StorefrontSort } from '../../data-access/marketplace.service';
 import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
-import { marketPageSizeOptions } from '../../data-access/market-page-size';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import {
   cancelOrderErrorMessage,
   purchaseErrorMessage,
@@ -119,10 +127,10 @@ export interface PurchaseView {
 
 const ALL_TYPES = 'ALL';
 /** Most offers the showcase shows (no pager); the full store has its own fixed layout. */
-const PAGE_SIZE = 6;
+const SHOWCASE_PAGE_SIZE = 6;
 /**
- * Fallback for the success step of the purchase confirmation: it normally closes when its check
- * animation ends (~2.5s), but without motion (reduced motion, hidden tab) it closes after this.
+ * Fallback for the success step of the purchase confirmation: it normally closes when its stamp
+ * animation ends (~2.4s), but without motion (reduced motion, hidden tab) it closes after this.
  */
 export const PURCHASE_SUCCESS_AUTO_CLOSE_MS = 3000;
 
@@ -148,7 +156,7 @@ const ROW_MIN_HEIGHT = 94;
 /** Space between showcase cards, in rem (0.75rem). */
 const GAP_REM = 0.75;
 /** Layout of the showcase before its area is measured, and on phones. */
-const FIRST_PAGE_LAYOUT = { cols: 3, rows: PAGE_SIZE / 3 };
+const FIRST_PAGE_LAYOUT = { cols: 3, rows: SHOWCASE_PAGE_SIZE / 3 };
 /**
  * Narrowest showcase card, in rem: above the 15rem under which a compact card drops its chip and
  * name under the icon (market-item-card.component.css), so the showcase always keeps them beside
@@ -250,7 +258,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
  * confirmation from its whole surface; a blocked one has no action. Buying opens the
  * purchase confirmation, which closes once the order is accepted: the tracking bar follows the
  * order and keeps any ending other than a success. A success reopens the confirmation on its
- * success step, which closes by itself when its check animation ends (with
+ * success step, which closes by itself when its stamp animation ends (with
  * `PURCHASE_SUCCESS_AUTO_CLOSE_MS` as fallback). As the `showcase`
  * widget it previews up to six compact cards; the course header's Tienda tab opens the full
  * catalog.
@@ -326,6 +334,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
           </div>
           @if (tracking.interrupted()) {
             <div
+              class="tracking-interrupted"
               role="status"
               aria-live="polite"
               [style.visibility]="isConfirmOpen() ? 'hidden' : null"
@@ -492,6 +501,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                     @if (usesShopCards()) {
                       <app-shop-card
                         role="listitem"
+                        [attr.data-offer-id]="shopOffer.offer.id"
                         [shop]="shopOffer"
                         [courseClosed]="courseClosed()"
                         [maxLivesReached]="isMaxLivesOffer(shopOffer.offer)"
@@ -504,6 +514,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                     } @else {
                       <app-shop-offer-card
                         role="listitem"
+                        [attr.data-offer-id]="shopOffer.offer.id"
                         [offer]="shopOffer.view"
                         [view]="showcase() ? 'cards' : view()"
                         [soldOut]="shopOffer.soldOut"
@@ -523,6 +534,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                 } @else if (total() > pageSizeOptions()[0]) {
                   <generic-pagination
                     appAnnouncePagination
+                    allowCustomPageSize
                     [noun]="'marketplace.catalog.noun' | t"
                     [total]="total()"
                     [pageSize]="pageSize()"
@@ -558,6 +570,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
       [(open)]="isConfirmOpen"
       (openChange)="onConfirmOpenChange($event)"
       (successAnimationDone)="closePurchaseSuccess()"
+      (stampImpact)="playPurchaseSound()"
     >
       @if (selectedPurchase(); as selected) {
         <div footer>
@@ -588,6 +601,9 @@ export class CatalogPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly header = inject(MarketHeaderDataService);
   private readonly walletFlight = inject(WalletFlightService);
+  private readonly soundEngine = inject(NotificationSoundEngineService);
+  private readonly sound = inject(MechanicSound);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /**
    * Keys kept for a safe retry, one per course and offer: buying another offer, or
@@ -689,20 +705,18 @@ export class CatalogPageComponent {
       ? fit
       : { cols: fit.cols, rows: Math.max(1, Math.ceil(limit / fit.cols)) };
   });
-  /** Offers per page the layout fits: the smallest choice of the pager, and the showcase's size. */
-  private readonly defaultPageSize = computed(
+  /** Offers of the showcase: its limit, or the ones its measured area fits. */
+  private readonly showcaseSize = computed(
     () => this.showcaseLimit() ?? this.layout().cols * this.layout().rows,
   );
-  readonly pageSizeOptions = computed(() => marketPageSizeOptions(this.defaultPageSize()));
-  /**
-   * Which choice of the pager the student picked in each view (the first one until then). The
-   * choice, not the size, is kept: the default follows the window, and so does what it multiplies.
-   */
-  private readonly pickedChoice = signal<Partial<Record<ViewMode, number>>>({});
+  /** The shared options of the active view of the full store. */
+  readonly pageSizeOptions = computed(() =>
+    this.view() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+  );
+  /** The size picked in the full store; it goes back to the view's default when the view changes. */
+  private readonly pickedSize = persistedViewPageSize(() => this.view());
   protected readonly pageSize = computed(() =>
-    this.showcase()
-      ? this.defaultPageSize()
-      : this.pageSizeOptions()[this.pickedChoice()[this.view()] ?? 0],
+    this.showcase() ? this.showcaseSize() : this.pickedSize(),
   );
 
   readonly affordableOnly = perCourseState(this.courseId, false);
@@ -738,7 +752,7 @@ export class CatalogPageComponent {
   /** `ALL` or an item type; a plain string because the radio group binds one. */
   readonly typeFilter = perCourseState<string>(this.courseId, ALL_TYPES);
   readonly searchQuery = perCourseState(this.courseId, '');
-  readonly view = signal<ViewMode>('cards');
+  readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
   /** Cards view and the showcase widget draw `app-shop-card`; only the list view keeps `app-shop-offer-card`. */
   protected readonly usesShopCards = computed(() => this.showcase() || this.view() === 'cards');
 
@@ -873,6 +887,9 @@ export class CatalogPageComponent {
   private wasTrackingInterrupted = false;
 
   constructor() {
+    effect(() => {
+      persistViewMode(VIEW_KEY, this.view());
+    });
     clampToLastPage(
       this.requestedPage,
       () => (this.catalog.hasValue() ? this.catalog.value().page.totalElements : undefined),
@@ -973,8 +990,7 @@ export class CatalogPageComponent {
   }
 
   setPageSize(size: number): void {
-    const choice = this.pageSizeOptions().indexOf(size);
-    if (choice >= 0) this.pickedChoice.update(picked => ({ ...picked, [this.view()]: choice }));
+    this.pickedSize.set(size);
   }
 
   clearFilters(): void {
@@ -1117,7 +1133,16 @@ export class CatalogPageComponent {
     }
   }
 
-  /** The success step closes by itself once its check animation ends (or its fallback fires). */
+  /** The stamp's thud and the coins it knocks out, unless the student turned sound off. */
+  playPurchaseSound(): void {
+    if (!this.soundEngine.userSoundEnabled()) {
+      return;
+    }
+    this.sound.stamp();
+    this.sound.coinSpill();
+  }
+
+  /** The success step closes by itself once its stamp animation ends (or its fallback fires). */
   closePurchaseSuccess(): void {
     if (!this.purchaseSuccess()) {
       return;
@@ -1127,7 +1152,7 @@ export class CatalogPageComponent {
   }
 
   /**
-   * Turns the confirmation into its success step for `offer`, which closes by itself when its check
+   * Turns the confirmation into its success step for `offer`, which closes by itself when its stamp
    * animation ends or, as a fallback, after `PURCHASE_SUCCESS_AUTO_CLOSE_MS`; the student can close
    * it earlier with the X or Esc.
    */
@@ -1144,15 +1169,18 @@ export class CatalogPageComponent {
 
   private endPurchaseSuccess(): void {
     this.clearSuccessTimer();
-    // Once the success step is gone, so the credited item leaves from where the modal was.
+    // Once the success step is gone, so the credited item leaves from the card it was bought on.
     const offer = this.selectedOffer();
     if (this.purchaseSuccess() && offer) {
       const view = toShopOffer(this.i18n, offer, null).view;
+      const card = this.host.nativeElement.querySelector(
+        `[data-offer-id="${CSS.escape(String(offer.id))}"]`,
+      );
       // The flight is drawn by the kit's icon, which knows only its own palettes.
-      this.walletFlight.fly({
-        ...view,
-        variant: isItemTint(view.variant) ? 'default' : view.variant,
-      });
+      this.walletFlight.fly(
+        { ...view, variant: isItemTint(view.variant) ? 'default' : view.variant },
+        card?.querySelector('app-item-art, app-item-icon-3d') ?? card,
+      );
     }
     this.purchaseSuccess.set(null);
   }

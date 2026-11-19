@@ -62,8 +62,12 @@ import {
   selectedCourseSectionIds,
   type CourseRoadmapClonePort,
 } from '../../data-access/course-roadmap-clone.orchestrator';
-import { courseCodeMessage, errorStatus } from '../../data-access/http-error.utils';
+import { courseCodeMessage, errorCode, errorStatus } from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
+import {
+  FINAL_STATUS_QUERY_PARAM,
+  FinalStatusSectionComponent,
+} from '../final-status-section/final-status-section.component';
 import {
   CohortGitIntegrationComponent,
   GitLinkResult,
@@ -159,6 +163,7 @@ function deleteCohortErrorKey(status: number): string {
   standalone: true,
   imports: [
     CohortArchiveCardComponent,
+    FinalStatusSectionComponent,
     CohortGitIntegrationComponent,
     CohortStreakSettingsPanelComponent,
     CourseCohortFormModalComponent,
@@ -238,6 +243,7 @@ function deleteCohortErrorKey(status: number): string {
           [initialEndDate]="current.endDate"
           [courseBaseName]="current.courseBaseName"
           [initialCourseBaseId]="current.courseBaseId"
+          [initialCasinoEnabled]="current.casinoEnabled === true"
           [courseBases]="subjects()"
           [courseBasesUnavailable]="!!subjectsResource.error()"
           [courseBasesLoading]="subjectsResource.isLoading()"
@@ -269,6 +275,9 @@ function deleteCohortErrorKey(status: number): string {
           />
 
           <div settingsDanger class="slot-stack">
+            <!-- The status is set in Calificaciones, next to the grades; here only how many lack it. -->
+            <app-final-status-section mode="link" />
+
             <app-cohort-archive-card
               [status]="current.status"
               [cohortName]="cohortName()"
@@ -277,8 +286,10 @@ function deleteCohortErrorKey(status: number): string {
               [canWrite]="facade.canWrite()"
               [archiving]="isArchiving()"
               [archiveError]="archiveError()"
+              [finalStatusMissing]="archiveMissingFinalStatus() && facade.canWrite()"
               [(confirmationOpen)]="isArchiveConfirmationOpen"
               (archive)="archiveCohort()"
+              (goToFinalStatus)="openFinalStatus()"
             />
 
             @if (current.status !== 'ARCHIVED' && facade.canWrite()) {
@@ -535,6 +546,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly isArchiveConfirmationOpen = signal(false);
   readonly isArchiving = signal(false);
   readonly archiveError = signal('');
+  /** Whether the last archive was refused for students without a final academic status. */
+  readonly archiveMissingFinalStatus = signal(false);
 
   // Clone modal state
   readonly isCloneModalOpen = signal(false);
@@ -814,6 +827,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
 
     this.isArchiving.set(true);
     this.archiveError.set('');
+    this.archiveMissingFinalStatus.set(false);
 
     this.service
       .archiveCourseCohort(currentCohort.id)
@@ -837,8 +851,22 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           this.isArchiveConfirmationOpen.set(true);
           const message = archiveErrorMessage(error, this.regionalFormat);
           this.archiveError.set(this.i18n.t(message.key, message.params));
+          this.archiveMissingFinalStatus.set(errorCode(error) === 'MISSING_FINAL_ACADEMIC_STATUS');
         },
       });
+  }
+
+  /**
+   * From the archive refusal: closes the confirmation and opens the final status panel of the
+   * grades page, where the professor sets it next to the grades.
+   */
+  openFinalStatus(): void {
+    const cohortId = this.cohort()?.id;
+    if (!cohortId) return;
+    this.isArchiveConfirmationOpen.set(false);
+    void this.router.navigate(['/courses', cohortId, 'grades'], {
+      queryParams: { [FINAL_STATUS_QUERY_PARAM]: 'open' },
+    });
   }
 
   openCloneModal(): void {

@@ -13,17 +13,12 @@ import {
   vi,
   type MockInstance,
 } from 'vitest';
-import {
-  RoadmapStore,
-  SECTION_TITLE_TOO_SHORT_CODE,
-  groupChoicesOf,
-  nodeAiModeOf,
-  shortTitlesOf,
-} from './roadmap.store';
+import { RoadmapStore, groupChoicesOf, nodeAiModeOf } from './roadmap.store';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
 import {
   Activity,
+  countableActivityCountOf,
   CONTENT_LINK_FAILED,
   isEditableActivity,
   NewActivity,
@@ -137,6 +132,30 @@ describe('RoadmapStore', () => {
       expect(order).toEqual(['node', 'availability', 'rules', 'effects', 'ai', 'done']);
     });
 
+    it('makes no AI request when the changes carry no AI field (a locked node)', () => {
+      const current: Activity = {
+        id: 'node',
+        name: 'Original',
+        positionX: 0,
+        positionY: 0,
+        type: 'practical-challenge',
+        isMandatory: true,
+        usesAi: true,
+        aiMode: 'AGENT',
+        agentLevel: 'AGENTIC',
+        aiLocked: true,
+      };
+      const dto: NewActivity = { name: 'Original', type: 'practical-challenge', isMandatory: true };
+      vi.spyOn(store, 'editActivity').mockImplementation((_unit, _id, _dto, ok) => ok?.());
+      const ai = vi.spyOn(store, 'updateAiUsage');
+      const done = vi.fn();
+
+      store.saveNodeEdit('unit', current, dto, {}, done, vi.fn());
+
+      expect(ai).not.toHaveBeenCalled();
+      expect(done).toHaveBeenCalledOnce();
+    });
+
     it('does not save rules for a recovery node', () => {
       const current: Activity = {
         id: 'node',
@@ -207,6 +226,18 @@ describe('RoadmapStore', () => {
     expect(store.courseCohortId()).toBe(COURSE_SEED_ID);
     expect(store.roadmap()?.courseCohortId).toBe(COURSE_SEED_ID);
     expect(store.sections().length).toBeGreaterThan(0);
+  });
+
+  it('opens an already loaded roadmap without issuing another read', () => {
+    store.open(COURSE_SEED_ID);
+    const roadmap = store.roadmap();
+    expect(roadmap).not.toBeNull();
+    const getRoadmap = vi.spyOn(port, 'getRoadmap');
+    store.openWithRoadmap(COURSE_SEED_ID, roadmap!);
+
+    expect(store.roadmap()).toBe(roadmap);
+    expect(store.roadmapStatus()).toBe('ready');
+    expect(getRoadmap).not.toHaveBeenCalled();
   });
 
   it('reads the roadmap quietly for a teacher too: each screen shows a missing or failed read', () => {
@@ -291,7 +322,7 @@ describe('RoadmapStore', () => {
     const seed = store.courses().find(c => c.courseCohortId === COURSE_SEED_ID);
     const other = store.courses().find(c => c.courseCohortId === OTHER_COURSE);
     expect(seed?.sections).toBe(store.sections().length);
-    expect(seed?.nodes).toBe(store.sections().reduce((n, s) => n + s.activities.length, 0));
+    expect(seed?.nodes).toBe(countableActivityCountOf(store.sections()));
     expect(other).toMatchObject({ sections: 1, nodes: 0 });
   });
 
@@ -548,6 +579,92 @@ describe('RoadmapStore', () => {
 
       expect(store.sectionById(section.id)?.activities.length).toBe(before + 1);
       expect(error).toHaveBeenCalled();
+      expect(closed).toBe(true);
+    });
+  });
+
+  describe('addActivityAt() awaitReload (several nodes in a row at the end)', () => {
+    const reading: NewActivity = {
+      name: 'Lectura nueva',
+      type: 'theory',
+      isMandatory: true,
+      allowedRetries: 1,
+    };
+
+    it('calls onOk only after the reload finishes, so the next add gets the next sort_order', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const realGetRoadmap = port.getRoadmap.bind(port);
+      const reloadAnswer = new Subject<Roadmap>();
+      const getRoadmap = vi.spyOn(port, 'getRoadmap').mockReturnValue(reloadAnswer);
+      const addActivity = vi.spyOn(port, 'addActivity');
+      const events: string[] = [];
+
+      const second = (): void =>
+        store.addActivityAt(
+          section.id,
+          { ...reading, name: 'Segunda' },
+          '__end',
+          () => events.push('second ok'),
+          () => events.push('second error'),
+          undefined,
+          { silent: true, awaitReload: true },
+        );
+      store.addActivityAt(
+        section.id,
+        { ...reading, name: 'Primera' },
+        '__end',
+        () => {
+          events.push('first ok');
+          second();
+        },
+        () => events.push('first error'),
+        undefined,
+        { silent: true, awaitReload: true },
+      );
+
+      // The reload of the first add has not answered: nobody was told, and the second did not start.
+      expect(getRoadmap).toHaveBeenCalledTimes(1);
+      expect(events).toEqual([]);
+      expect(addActivity).toHaveBeenCalledTimes(1);
+
+      getRoadmap.mockImplementation(realGetRoadmap);
+      realGetRoadmap(COURSE_SEED_ID).subscribe(roadmap => reloadAnswer.next(roadmap));
+
+      expect(events).toEqual(['first ok', 'second ok']);
+      const orders = addActivity.mock.calls.map(call => call[3]!);
+      expect(orders[1]).toBe(orders[0] + 1);
+      const names = (store.sectionById(section.id)?.activities ?? []).map(a => a.name);
+      expect(names.slice(-2)).toEqual(['Primera', 'Segunda']);
+    });
+
+    it('still reports the node when the reload fails', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(throwError(() => new Error('down')));
+      let closed = false;
+
+      store.addActivityAt(
+        section.id,
+        reading,
+        '__end',
+        () => (closed = true),
+        undefined,
+        undefined,
+        { awaitReload: true },
+      );
+
+      expect(closed).toBe(true);
+    });
+
+    it('without the option does not wait for the reload', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(new Subject<Roadmap>());
+      let closed = false;
+
+      store.addActivityAt(section.id, reading, '__end', () => (closed = true));
+
       expect(closed).toBe(true);
     });
   });
@@ -1056,80 +1173,6 @@ describe('RoadmapStore', () => {
       if (state.status !== 'error') throw new Error('expected an error state');
       expect(state.retryable).toBe(false);
       expect(state.message).toContain('inconsistente');
-    });
-
-    describe('a section title too short for a unit (400)', () => {
-      function failWithShortTitles(params: Record<string, unknown>): void {
-        vi.spyOn(port, 'syncSections').mockReturnValue(
-          throwError(() =>
-            Object.assign(new Error('sync failed'), {
-              status: 400,
-              code: SECTION_TITLE_TOO_SHORT_CODE,
-              params,
-            }),
-          ),
-        );
-      }
-
-      it('names the section, its position and the minimum, without sending to support', () => {
-        store.open(COURSE_SEED_ID);
-        failWithShortTitles({
-          min: '3',
-          count: 1,
-          sections: [{ sectionId: 's-1', title: 'a', position: 2 }],
-        });
-
-        store.syncSections();
-
-        const state = store.sectionSync();
-        if (state.status !== 'error') throw new Error('expected an error state');
-        expect(state.retryable).toBe(false);
-        expect(state.message).toContain('«a»');
-        expect(state.message).toContain('posición 2');
-        expect(state.message).toContain('menos de 3 caracteres');
-        expect(state.message).not.toContain('soporte');
-        expect(state.shortTitles).toEqual([{ courseSectionId: 's-1', title: 'a', position: 2 }]);
-      });
-
-      it('counts the sections when there is more than one', () => {
-        store.open(COURSE_SEED_ID);
-        failWithShortTitles({
-          min: '3',
-          count: 2,
-          sections: [
-            { sectionId: 's-1', title: 'a', position: 1 },
-            { sectionId: 's-2', title: 'bb', position: 4 },
-          ],
-        });
-
-        store.syncSections();
-
-        const state = store.sectionSync();
-        if (state.status !== 'error') throw new Error('expected an error state');
-        expect(state.message).toContain('2 secciones');
-        expect(state.shortTitles?.map(section => section.courseSectionId)).toEqual(['s-1', 's-2']);
-      });
-
-      it('still shows a quiet sync refused for a short title', () => {
-        store.open(COURSE_SEED_ID);
-        failWithShortTitles({ sections: [{ sectionId: 's-1', title: 'a', position: 1 }] });
-
-        store.syncSections({ quiet: true });
-
-        expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: false });
-      });
-
-      it('falls back to the generic message when the backend names no section', () => {
-        store.open(COURSE_SEED_ID);
-        failWithShortTitles({ min: '3' });
-
-        store.syncSections();
-
-        const state = store.sectionSync();
-        if (state.status !== 'error') throw new Error('expected an error state');
-        expect(state.message).toContain('No se pudo procesar la sincronización');
-        expect(state.shortTitles).toEqual([]);
-      });
     });
 
     it('does not blame the subject for a 400 that is not the invalid section order', () => {
@@ -1643,6 +1686,27 @@ describe('RoadmapStore', () => {
     expect(nodeAiModeOf({ usesAi: true })).toEqual({ aiMode: 'TUTOR', agentLevel: null });
   });
 
+  it('makes no AI request for a created node that carries no AI flag (a theoretical node)', () => {
+    store.open(COURSE_SEED_ID);
+    const section = store.sections()[0];
+    const spy = vi.spyOn(port, 'updateAiUsage');
+
+    // What the node page sends for a theoretical node, whose `uses_ai: true` it leaves out.
+    store.addActivityAfterPrevious(section.id, {
+      name: 'Teórico',
+      type: 'theoretical-challenge',
+      isMandatory: true,
+      aiRoles: ['CORRECTOR'],
+    });
+
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('would fall back to the tutor for uses_ai true without a mode, which a theoretical node must not get', () => {
+    // Why the page leaves the flag out instead of relying on this fallback.
+    expect(nodeAiModeOf({ usesAi: true })).toEqual({ aiMode: 'TUTOR', agentLevel: null });
+  });
+
   it('updateAiUsage still closes when the backend has no AI endpoint yet (404)', () => {
     store.open(COURSE_SEED_ID);
     const target = store.sections().flatMap(s => s.activities.map(a => a.id))[0];
@@ -1866,6 +1930,18 @@ describe('RoadmapStore', () => {
       expect(store.roadmap()).toBeNull();
     });
 
+    it('treats a plain 400 roadmap response as a malformed id, not a retryable failure', () => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => ({ status: 400, code: 'BAD_REQUEST' })),
+      );
+
+      store.open(OTHER_COURSE);
+
+      expect(store.roadmapStatus()).toBe('missing');
+      expect(store.roadmapMissing()).toBe(true);
+      expect(store.roadmap()).toBeNull();
+    });
+
     it('does not request progress without a group while the roadmap is still resolving', () => {
       const roadmapResponse = new Subject<Roadmap>();
       const getRoadmap = vi.spyOn(port, 'getRoadmap').mockReturnValue(roadmapResponse);
@@ -2027,6 +2103,79 @@ describe('RoadmapStore', () => {
       TestBed.tick();
 
       expect(getMyLevel.mock.calls.length).toBe(callsBefore);
+    });
+
+    describe('staff filter by commission', () => {
+      const roadmapFor = (courseCohortId: string, groupId?: string): Roadmap => ({
+        courseCohortId,
+        name: 'Curso',
+        sections: [{ id: groupId ? `unit-of-${groupId}` : 'every-unit', activities: [] } as never],
+        connections: [],
+      });
+
+      it('reads the roadmap with only the units of the commission, and the whole one when cleared', () => {
+        const getRoadmap = vi
+          .spyOn(port, 'getRoadmap')
+          .mockImplementation((courseCohortId: string, groupId?: string) =>
+            of(roadmapFor(courseCohortId, groupId)),
+          );
+        store.open(OTHER_COURSE);
+        expect(store.sections().map(s => s.id)).toEqual(['every-unit']);
+
+        store.filterByGroup('g-2');
+
+        expect(getRoadmap).toHaveBeenLastCalledWith(OTHER_COURSE, 'g-2', { quiet: true });
+        expect(store.sections().map(s => s.id)).toEqual(['unit-of-g-2']);
+        expect(store.roadmapStatus()).toBe('ready');
+
+        store.filterByGroup(null);
+
+        expect(getRoadmap).toHaveBeenLastCalledWith(OTHER_COURSE, undefined, { quiet: true });
+        expect(store.sections().map(s => s.id)).toEqual(['every-unit']);
+      });
+
+      it('does not read again when the commission is the same, nor when an empty one is cleared', () => {
+        const getRoadmap = vi
+          .spyOn(port, 'getRoadmap')
+          .mockImplementation((courseCohortId: string, groupId?: string) =>
+            of(roadmapFor(courseCohortId, groupId)),
+          );
+        store.open(OTHER_COURSE);
+        const callsAfterOpen = getRoadmap.mock.calls.length;
+
+        store.filterByGroup(null);
+        store.filterByGroup('');
+        expect(getRoadmap.mock.calls.length).toBe(callsAfterOpen);
+
+        store.filterByGroup('g-1');
+        store.filterByGroup('g-1');
+        expect(getRoadmap.mock.calls.length).toBe(callsAfterOpen + 1);
+      });
+
+      it('keeps the units on screen while the filtered roadmap loads', () => {
+        const filtered = new Subject<Roadmap>();
+        vi.spyOn(port, 'getRoadmap').mockImplementation(
+          (courseCohortId: string, groupId?: string) =>
+            groupId ? filtered : of(roadmapFor(courseCohortId)),
+        );
+        store.open(OTHER_COURSE);
+
+        store.filterByGroup('g-1');
+
+        expect(store.roadmapStatus()).toBe('ready');
+        expect(store.sections().map(s => s.id)).toEqual(['every-unit']);
+        filtered.next(roadmapFor(OTHER_COURSE, 'g-1'));
+        expect(store.sections().map(s => s.id)).toEqual(['unit-of-g-1']);
+      });
+
+      it('remembers the commission without reading while no course is open', () => {
+        const getRoadmap = vi.spyOn(port, 'getRoadmap');
+
+        store.filterByGroup('g-1');
+
+        expect(getRoadmap).not.toHaveBeenCalled();
+        expect(store.selectedGroupId()).toBe('g-1');
+      });
     });
   });
 
@@ -2771,6 +2920,90 @@ describe('RoadmapStore', () => {
       expect(store.needsRecoveryNode()).toBe(true);
     });
 
+    it('stays quiet until the roadmap has a challenge that can spend a life', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const theory = {
+        ...current.sections[0].activities[0],
+        type: 'theory' as const,
+        challengeId: undefined,
+        livesPolicy: undefined,
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: current.sections.map(section => ({ ...section, activities: [theory] })),
+        }),
+      );
+      store.syncSections();
+
+      expect(store.hasLifeSpendingChallenge()).toBe(false);
+      expect(store.needsRecoveryNode()).toBe(false);
+      expect(store.sectionsMissingRecovery().length).toBe(store.sections().length);
+    });
+
+    it('counts a life-spending challenge in a subsection', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const theory = {
+        ...current.sections[0].activities[0],
+        type: 'theory' as const,
+        challengeId: undefined,
+        livesPolicy: undefined,
+      };
+      const challenge = {
+        ...theory,
+        type: 'practical-challenge' as const,
+        challengeId: 'challenge-standard',
+        livesPolicy: 'STANDARD' as const,
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: current.sections.map((section, index) =>
+            index === 0
+              ? {
+                  ...section,
+                  activities: [theory],
+                  subsections: [{ ...section, id: 'zone-life', activities: [challenge] }],
+                }
+              : { ...section, activities: [theory] },
+          ),
+        }),
+      );
+      store.syncSections();
+
+      expect(store.hasLifeSpendingChallenge()).toBe(true);
+      expect(store.needsRecoveryNode()).toBe(true);
+    });
+
+    it('does not count an exam, a recovery or a no-life profile as spending a life', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const base = {
+        ...current.sections[0].activities[0],
+        challengeId: 'challenge-any',
+      };
+      const nodes = [
+        { ...base, type: 'boss' as const, livesPolicy: undefined },
+        { ...base, type: 'practical-challenge' as const, livesPolicy: 'RECOVERY' as const },
+        { ...base, type: 'theoretical-challenge' as const, livesPolicy: 'LLM' as const },
+      ];
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: current.sections.map(section => ({ ...section, activities: nodes })),
+        }),
+      );
+      store.syncSections();
+
+      expect(store.hasLifeSpendingChallenge()).toBe(false);
+      expect(store.needsRecoveryNode()).toBe(false);
+    });
+
     it('does not count a recovery node that lives in a subsection of the unit', () => {
       store.open(COURSE_SEED_ID);
       const current = store.roadmap();
@@ -2800,59 +3033,4 @@ describe('RoadmapStore', () => {
       );
     });
   });
-});
-
-describe('shortTitlesOf', () => {
-  it('reads every section of the params list', () => {
-    const err = {
-      params: {
-        sections: [
-          { sectionId: 's-1', title: 'a', position: 1 },
-          { sectionId: 's-2', title: 'bb', position: 3 },
-        ],
-      },
-    };
-
-    expect(shortTitlesOf(err)).toEqual([
-      { courseSectionId: 's-1', title: 'a', position: 1 },
-      { courseSectionId: 's-2', title: 'bb', position: 3 },
-    ]);
-  });
-
-  it('accepts a snake_case id and a position sent as text', () => {
-    const err = { params: { sections: [{ section_id: 's-1', title: 'a', position: '2' }] } };
-
-    expect(shortTitlesOf(err)).toEqual([{ courseSectionId: 's-1', title: 'a', position: 2 }]);
-  });
-
-  it('uses the top-level section when the backend sends no list', () => {
-    const err = { params: { sectionId: 's-9', title: 'x', position: 5, min: '3' } };
-
-    expect(shortTitlesOf(err)).toEqual([{ courseSectionId: 's-9', title: 'x', position: 5 }]);
-  });
-
-  it('skips entries without id, title or a valid position', () => {
-    const err = {
-      params: {
-        sections: [
-          null,
-          'texto',
-          { title: 'sin id', position: 1 },
-          { sectionId: 's-1', position: 1 },
-          { sectionId: 's-2', title: 'b', position: 0 },
-          { sectionId: 's-3', title: 'c', position: 1.5 },
-          { sectionId: 's-4', title: 'd', position: 2 },
-        ],
-      },
-    };
-
-    expect(shortTitlesOf(err)).toEqual([{ courseSectionId: 's-4', title: 'd', position: 2 }]);
-  });
-
-  it.each([undefined, null, 'error', { params: null }, { params: [] }, { params: 'x' }])(
-    'is empty for an error without usable params (%o)',
-    err => {
-      expect(shortTitlesOf(err)).toEqual([]);
-    },
-  );
 });

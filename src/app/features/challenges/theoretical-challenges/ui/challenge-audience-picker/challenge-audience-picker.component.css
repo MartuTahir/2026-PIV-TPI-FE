@@ -1,0 +1,70 @@
+:host {
+  display: block;
+}
+
+.audience {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.square {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--tpi-primary);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-h3);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.chosen {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chosen-title {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline-start: 10px;
+  border: 1px solid var(--tpi-border);
+  border-radius: 999px;
+}
+
+.muted {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}

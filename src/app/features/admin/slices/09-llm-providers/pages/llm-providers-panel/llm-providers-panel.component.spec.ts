@@ -1,7 +1,7 @@
-import { HttpErrorResponse } from '@angular/common/http';
+﻿import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Event as RouterEvent, NavigationStart, Router } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, it, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
@@ -74,7 +74,11 @@ describe('LlmProvidersPanelComponent', () => {
       testNew: vi.fn(() => of<ConnectionTest>({ latencyMs: 120, models: [] })),
       create: vi.fn(() => of(GROQ_CARD)),
       testExisting: vi.fn(() => of<ConnectionTest>({ latencyMs: 90, models: [] })),
-      update: vi.fn(() => of(GROQ_CARD)),
+      // The backend stores what the edit sends and answers with the card as it stays.
+      update: vi.fn(
+        (_scope: unknown, _id: unknown, changes: Partial<ProviderCard>): Observable<ProviderCard> =>
+          of({ ...GROQ_CARD, ...changes }),
+      ),
       rotate: vi.fn(() => of(GROQ_CARD)),
       remove: vi.fn(() => of(undefined)),
     };
@@ -87,7 +91,10 @@ describe('LlmProvidersPanelComponent', () => {
         { provide: Router, useValue: { events: navigation } },
         { provide: LlmProvidersService, useValue: service },
         { provide: ToastService, useValue: toast },
-        { provide: PermissionsService, useValue: { can: (code: string) => granted.has(code) } },
+        {
+          provide: PermissionsService,
+          useValue: { can: (code: string): boolean => granted.has(code) },
+        },
         { provide: AiConsumptionService, useValue: { changeKeyFunds: vi.fn() } },
       ],
     });
@@ -160,6 +167,13 @@ describe('LlmProvidersPanelComponent', () => {
   });
 
   describe('reordering the providers', () => {
+    it('explainsThatTheOrderIsLocalAndVisual', () => {
+      render();
+      expect(document.body.textContent).toContain(
+        'El orden es solo visual y se guarda en este navegador',
+      );
+    });
+
     beforeEach(() => localStorage.clear());
     afterEach(() => localStorage.clear());
 
@@ -215,7 +229,7 @@ describe('LlmProvidersPanelComponent', () => {
     expect(text).toContain('Proveedores: 3 · Claves: 2');
     // The platform note now lives in the help beside the title.
     expect(text).not.toContain('Configuración global.');
-    expect(host.querySelector('.note')).toBeNull();
+    expect(host.querySelector('.intro .note')).toBeNull();
     // The title keeps its "i"; how the keys are kept is a lock beside the status, with no text.
     expect(host.querySelectorAll('app-help-hint').length).toBe(1);
     expect(host.querySelector('.secure-trigger')?.textContent?.trim()).toBe('');
@@ -638,28 +652,80 @@ describe('LlmProvidersPanelComponent', () => {
     expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'No responde' });
   });
 
+  it('aRenameIsNotTested_whenTheStoredConfigurationHasKeysTheDrawerDoesNotSend', () => {
+    const extra: ProviderCard = {
+      ...GROQ_CARD,
+      configuration: { ...GROQ_CARD.configuration, region: 'us' },
+    };
+    render(GLOBAL_SCOPE, [extra]);
+    // The backend keeps the key the drawer does not show, so nothing the connection uses changed.
+    service['update'].mockReturnValueOnce(of({ ...extra, displayName: 'Groq 2' }));
+    panel.onAction(extra, 'edit');
+
+    panel.edit({ displayName: 'Groq 2', configuration: GROQ_CARD.configuration });
+
+    expect(service['testExisting']).not.toHaveBeenCalled();
+  });
+
+  it('aChangedHeaderIsTestedToo_soTheCardDoesNotKeepTheOldResult', () => {
+    render();
+    panel.onAction(GROQ_CARD, 'edit');
+    panel.edit({
+      displayName: 'Groq',
+      configuration: { ...GROQ_CARD.configuration, organization: 'org-2' },
+    });
+
+    expect(service['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+    expect(panel.tests()['p1']).toEqual({ status: 'ok', latencyMs: 90 });
+  });
+
+  it('aRotatedKeyReplacesTheStaleRejection_withTheResultOfANewQuietTest', () => {
+    render();
+    service['testExisting'].mockReturnValueOnce(throwError(() => problem(422, {})));
+    panel.onAction(GROQ_CARD, 'test');
+    expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'Rechazada por el proveedor' });
+
+    panel.onAction(GROQ_CARD, 'rotate');
+    panel.rotate({ apiKey: 'gsk_new' });
+
+    expect(service['testExisting']).toHaveBeenCalledTimes(2);
+    expect(service['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+    expect(panel.tests()['p1']).toEqual({ status: 'ok', latencyMs: 90 });
+  });
+
+  it('aRotatedKeyThatTheProviderStillRefuses_saysItOnTheCardWithoutAnErrorToast', () => {
+    render();
+    service['testExisting'].mockReturnValue(throwError(() => problem(422, {})));
+
+    panel.onAction(GROQ_CARD, 'rotate');
+    panel.rotate({ apiKey: 'gsk_still_bad' });
+
+    expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'Rechazada por el proveedor' });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('removingTheLastCardOfAPageGoesBackToThePreviousPage', () => {
-    const many = Array.from({ length: 7 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
+    const many = Array.from({ length: 13 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
     render(GLOBAL_SCOPE, many);
     panel.page.set(1);
     expect(panel.visible().length).toBe(1);
 
-    cards.value.set(many.slice(0, 6));
+    cards.value.set(many.slice(0, 12));
 
     expect(panel.page()).toBe(0);
-    expect(panel.visible().length).toBe(6);
+    expect(panel.visible().length).toBe(12);
   });
 
   it('switchingTheViewKeepsTheFirstVisibleProviderOnScreen', () => {
     const many = Array.from({ length: 20 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
     render(GLOBAL_SCOPE, many);
     panel.page.set(1);
-    expect(panel.visible()[0].id).toBe('g6');
+    expect(panel.visible()[0].id).toBe('g12');
 
     panel.setMode('list');
 
-    expect(panel.visible()[0].id).toBe('g0');
-    expect(panel.visible().map(card => card.id)).toContain('g6');
+    expect(panel.visible()[0].id).toBe('g10');
+    expect(panel.visible().map(card => card.id)).toContain('g12');
     panel.setMode('cards');
     expect(panel.visible()[0].id).toBe('g0');
   });
@@ -875,7 +941,7 @@ describe('LlmProvidersPanelComponent', () => {
     });
 
     it('laysThePagerOutAsAFullWidthBlockSoItsControlsStayHorizontal', () => {
-      const host = render(GLOBAL_SCOPE, providers(9));
+      const host = render(GLOBAL_SCOPE, providers(13));
       panel.setMode('cards');
       fixture.detectChanges();
       const wrapper = host.querySelector<HTMLElement>('.pagination');

@@ -70,8 +70,9 @@
         [columns]="columns()"
         [rows]="rows()"
         [searchable]="false"
-        [pageSize]="pageSize"
-        [pageSizeOptions]="[10, 12, 20]"
+        [(pageSize)]="pageSize"
+        [pageSizeOptions]="pageSizeOptions"
+        allowCustomPageSize
         [rowKey]="'id'"
         [emptyMessage]="'organization.platformAccounts.emptyTitle' | t"
         [caption]="'organization.platformAccounts.listLabel' | t"

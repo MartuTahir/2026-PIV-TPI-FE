@@ -7,11 +7,16 @@ import {
   input,
   model,
   output,
+  signal,
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
+  GenericCard,
+  GenericDropdown,
   GenericEmptyState,
+  GenericMenuItem,
   GenericPagination,
   GenericSkeleton,
   GenericTable,
@@ -19,17 +24,22 @@ import {
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
+
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { MANUAL_ALERT_SORT_FIELDS, ManualAlert, sortParam } from '../../data-access/alerts.models';
 
 /** i18n prefix of the list texts. */
 const KEYS = 'admin.alerts.manual.list';
-
-/** Rows per page, as the other admin lists. */
-export const MANUAL_ALERTS_PAGE_SIZE = 10;
 
 /**
  * Manual alerts already sent (#11865), newest first. A table only: the alerts are compared by
@@ -40,12 +50,16 @@ export const MANUAL_ALERTS_PAGE_SIZE = 10;
   selector: 'app-manual-alerts-list',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
+    GenericCard,
+    GenericDropdown,
     GenericEmptyState,
     GenericPagination,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    GenericViewToggle,
     TPipe,
   ],
   templateUrl: './manual-alerts-list.component.html',
@@ -83,11 +97,28 @@ export class ManualAlertsListComponent {
    */
   readonly sortChange = output<string>();
 
-  readonly pageSize = MANUAL_ALERTS_PAGE_SIZE;
+  /** Rows per page; the container owns it because it asks the backend for that many. */
+  readonly pageSize = model<number>(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** The container requests this zero-based window from the backend. */
   readonly page = model(0);
   readonly visible = computed(() => this.alerts());
+
+  readonly mode = signal<ViewMode>(readPersistedViewMode('tpi.view.admin.manualAlerts', 'list'));
+
+  readonly cardActions = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [{ id: 'delete', label: this.i18n.t('common.actions.delete'), danger: true }];
+  });
+
+  setMode(mode: ViewMode): void {
+    this.mode.set(mode);
+    persistViewMode('tpi.view.admin.manualAlerts', mode);
+    if (mode === 'cards') {
+      this.sortChange.emit('');
+    }
+  }
 
   /** Passes the sort of a header on, once it is one the backend can order by. */
   protected onSortChange(event: { key: string; direction: string }): void {
@@ -97,7 +128,13 @@ export class ManualAlertsListComponent {
     }
   }
 
-  /** Keep keyboard navigation at the start of the changed results. */
+  /** Applies the rows per page picked in the pager; the page starts over. */
+  protected changePageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+    this.focusResults();
+  }
+
   changePage(page: number): void {
     this.page.set(page);
     this.focusResults();

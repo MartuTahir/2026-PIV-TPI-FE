@@ -1,4 +1,7 @@
 import {
+  DISPLAY_NAME_MAX_LENGTH,
+  displayNameError,
+  normalizeDisplayName,
   isValidComponentName,
   isValidRootPath,
   normalizeRootPath,
@@ -49,5 +52,29 @@ describe('component add models', () => {
     expect(rootsOverlap('api', 'api/v2')).toBe(true);
     expect(rootsOverlap('api/v2', 'api')).toBe(true);
     expect(rootsOverlap('api', 'api-2')).toBe(false);
+  });
+
+  describe('display name', () => {
+    it('trims it and treats blank as no name', () => {
+      expect(normalizeDisplayName('  Servicio de notas \t')).toBe('Servicio de notas');
+      expect(normalizeDisplayName('   ')).toBe('');
+    });
+
+    it('accepts empty, accented and exactly-limit names (spaces around do not count)', () => {
+      expect(displayNameError('')).toBeNull();
+      expect(displayNameError('  API de alumnos  ')).toBeNull();
+      expect(displayNameError('x'.repeat(DISPLAY_NAME_MAX_LENGTH))).toBeNull();
+      expect(displayNameError(` ${'x'.repeat(DISPLAY_NAME_MAX_LENGTH)} `)).toBeNull();
+    });
+
+    it('rejects a name past the limit', () => {
+      expect(displayNameError('x'.repeat(DISPLAY_NAME_MAX_LENGTH + 1))).toBe('displayNameTooLong');
+    });
+
+    it('rejects control characters inside the name', () => {
+      for (const value of ['a\nb', 'a\tb', 'a\u0000b', 'a\u007fb', 'a\u009fb']) {
+        expect(displayNameError(value)).toBe('displayNameInvalid');
+      }
+    });
   });
 });

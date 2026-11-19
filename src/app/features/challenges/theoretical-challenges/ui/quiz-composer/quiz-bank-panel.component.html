@@ -173,6 +173,16 @@
   <generic-button class="back-button" variant="quiet" size="sm" (click)="back.emit()">
     {{ 'myQuiz.composer.closeBankBack' | t }}
   </generic-button>
+  @if (checkedCount() > 0) {
+    <generic-button
+      class="clear-checked-button"
+      variant="quiet"
+      size="sm"
+      (click)="clearChecked.emit()"
+    >
+      {{ 'myQuiz.composer.clearChecked' | t }}
+    </generic-button>
+  }
   <generic-button
     class="add-checked-button"
     variant="primary"
@@ -186,13 +196,15 @@
         : ('myQuiz.composer.addChecked' | t: { count: checkedCount() })
     }}
   </generic-button>
-  @if (total() > pageSize()) {
+  @if (showPager()) {
     <generic-pagination
       appAnnouncePagination
       [page]="page()"
       (pageChange)="pageChange.emit($event)"
       [pageSize]="pageSize()"
-      [pageSizeOptions]="[]"
+      [pageSizeOptions]="pageSizeOptions()"
+      allowCustomPageSize
+      (pageSizeChange)="pageSizeChange.emit($event)"
       [total]="total()"
       [noun]="'myQuiz.composer.questionsNoun' | t"
       [showingLabel]="'myQuiz.composer.pagination.showing' | t"

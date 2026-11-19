@@ -1145,6 +1145,8 @@ describe('ChallengeListPageComponent', () => {
         'PUBLISHED',
         undefined,
         expect.anything(),
+        // #2431: the service freezes only a practical challenge, so the catalog says which it is.
+        'PRACTICAL',
       );
       expect(value()?.content[0].status).toBe('PUBLISHED');
       // Success is a toast; the callout above the catalog keeps only the failures.
@@ -1216,6 +1218,7 @@ describe('ChallengeListPageComponent', () => {
         'PUBLISHED',
         undefined,
         expect.anything(),
+        'PRACTICAL',
       );
       expect(page.publishCandidate()).toBeNull();
       expect(page.isPublishConfirmOpen()).toBe(false);
@@ -1290,6 +1293,7 @@ describe('ChallengeListPageComponent', () => {
         'PUBLISHED',
         undefined,
         expect.anything(),
+        'PRACTICAL',
       );
       expect(root.querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
     });
@@ -1641,10 +1645,6 @@ describe('ChallengeListPageComponent', () => {
     expect(page.selectedChallengeId()).toBeNull();
   });
 
-  it('navigates directly to the challenge attempts page when openStudentAttempts is invoked', () => {
-    page.openStudentAttempts(createdChallenge);
-    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'attempts']);
-  });
   describe('catalog view', () => {
     it('defaults to the dense list and remembers the cards choice', () => {
       expect(page.viewMode()).toBe('list');

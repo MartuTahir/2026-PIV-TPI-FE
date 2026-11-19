@@ -1,6 +1,7 @@
 import { CourseAttemptItem, isDelivered } from '../../data-access/submission-tracking.models';
 import { I18nPort } from '../../../../core/i18n';
 import { describeCriterion, describeResponse } from './attempt-review';
+import { responseField } from '../ui/theory-question-answer/theory-question-answer.models';
 import { ReviewAnswerLine, ReviewOutcome } from './attempt-review.models';
 import { GradeScale } from './grade-scale';
 import { AttemptResultStatus } from './student-attempt.models';
@@ -113,6 +114,10 @@ export interface TeacherReviewQuestion {
   /** The question's maximum on 100. */
   readonly pointsPossible: number;
   readonly teacherFeedback: string | null;
+  /** True when the question was annulled by integrity. */
+  readonly annulled: boolean;
+  /** The reason typed when annulling the question, or null. */
+  readonly annulmentReason: string | null;
 }
 
 /** One entry of the history of grade changes of an attempt, as the review carries it. */
@@ -149,6 +154,8 @@ export interface TeacherAttemptReviewWire {
   readonly rectifications: readonly GradeRectificationWire[];
   readonly integrityFlags: readonly TeacherIntegrityFlag[];
   readonly questions: readonly TeacherReviewQuestionWire[];
+  /** True when the professor annulled the whole attempt (H-57 contract). */
+  readonly annulled: boolean;
   /** One manual correction per question the professor can change, by question version. */
   readonly corrections: readonly {
     readonly itemVersionId: number;
@@ -174,6 +181,10 @@ export interface TeacherReviewQuestionWire {
   readonly gradingResponse: unknown;
   readonly teacherFeedback: string | null;
   readonly aiAssisted: boolean;
+  /** True when the question was annulled by integrity (H-57 contract). */
+  readonly annulled: boolean;
+  /** The reason typed when annulling the question, or null. */
+  readonly annulmentReason: string | null;
 }
 
 /** One rectification as the back sends it, inside the review. */
@@ -202,6 +213,7 @@ export interface TeacherAttemptReview {
   readonly integrityFlags: readonly TeacherIntegrityFlag[];
   readonly questions: readonly TeacherReviewQuestion[];
   readonly rectifications: readonly GradeRectification[];
+  readonly annulled: boolean;
 }
 
 /** The body of `POST /attempts/{id}/teacher-total-grade`. The reason is left out when blank. */
@@ -241,6 +253,49 @@ const reasonOf = (reason: string | null): string | null =>
   reason === STANDARD_ADJUSTMENT_REASON ? null : textOrNull(reason);
 
 /**
+ * The payload the student's answer is read with, for the professor's view (H-29). The version used to
+ * correct carries the options of a calculated question only when its own payload has them; the key
+ * carries the draw of the attempt (`options`) and, in a CLOZE, the type of each blank. Where the
+ * payload has no more than that, the answer reads from the key, and nothing is invented.
+ * @param question the question as the back sends it
+ * @returns the payload to read the response with
+ */
+const answerPayloadOf = (question: TeacherReviewQuestionWire): unknown => {
+  const payload = question.gradingPayload;
+  const key = question.correctAnswer;
+  if (question.type === 'CALCULATED_MULTIPLE_CHOICE') {
+    return {
+      ...(payload as object | null),
+      options: responseField(payload, 'options') ?? responseField(key, 'options'),
+    };
+  }
+  if (question.type === 'CLOZE') {
+    const keyBlanks = responseField(key, 'blanks');
+    const viewBlanks = responseField(payload, 'blanks');
+    return {
+      ...(payload as object | null),
+      blanks: Array.isArray(keyBlanks)
+        ? keyBlanks.map((blank, index) => {
+            const view: unknown = Array.isArray(viewBlanks) ? viewBlanks[index] : undefined;
+            const declared = responseField(blank, 'type');
+            const type = typeof declared === 'string' ? declared : responseField(view, 'type');
+            const calculated = typeof type === 'string' && type.startsWith('CALCULATED');
+            return {
+              type,
+              payload:
+                responseField(view, 'payload') ??
+                (calculated
+                  ? { options: responseField(responseField(blank, 'criterion'), 'options') }
+                  : undefined),
+            };
+          })
+        : responseField(payload, 'blanks'),
+    };
+  }
+  return payload;
+};
+
+/**
  * Builds what the professor's screen shows from the review the back sends: the readable answer and
  * key of each question, the correction to change it by, and the history of grade changes.
  * @param wire the review as the back sends it (camelCase after the case converter)
@@ -261,6 +316,7 @@ export const buildTeacherReview = (
     effectiveGrade: wire.effectiveGrade,
     manuallyAdjusted: wire.manuallyAdjusted,
     integrityFlags: wire.integrityFlags,
+    annulled: wire.annulled === true,
     questions: wire.questions.map(question => ({
       correctionId: corrections.get(question.itemVersionId) ?? null,
       position: question.position,
@@ -270,7 +326,7 @@ export const buildTeacherReview = (
       lines: question.answered
         ? describeResponse(
             question.type,
-            question.gradingPayload,
+            answerPayloadOf(question),
             question.gradingResponse ?? question.studentResponse,
             t,
           )
@@ -282,6 +338,8 @@ export const buildTeacherReview = (
       pointsObtained: question.pointsObtained,
       pointsPossible: question.pointsPossible,
       teacherFeedback: textOrNull(question.teacherFeedback),
+      annulled: question.annulled === true,
+      annulmentReason: textOrNull(question.annulmentReason),
     })),
     rectifications: wire.rectifications.map(entry => ({
       auditId: entry.auditId,

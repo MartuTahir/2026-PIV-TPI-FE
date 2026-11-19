@@ -6,6 +6,7 @@ import { attemptedNavigationUrl } from '../auth/auth-navigation.util';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { Capability, PermissionsService } from '../services/permissions.service';
 import { TokenStoreService } from '../services/token-store.service';
+import { AccessDeniedNotifierService } from '../services/access-denied-notifier.service';
 
 /** Where a denial goes unless the route says otherwise (and where a hidden route goes if the snapshot failed). */
 const DEFAULT_REDIRECT = '/dashboard';
@@ -42,6 +43,7 @@ function guardWith(capability: Capability, redirectTo: string | null): CanMatchF
     const tokenStore = inject(TokenStoreService);
     const router = inject(Router);
     const capabilities = inject(UserCapabilitiesService);
+    const deniedNotifier = inject(AccessDeniedNotifierService);
 
     /**
      * An anonymous visitor is not missing a CAPABILITY, they are missing a
@@ -65,6 +67,11 @@ function guardWith(capability: Capability, redirectTo: string | null): CanMatchF
       // Hide the route, unless the snapshot failed: "unknown" must not read as "does not exist".
       if (redirectTo === null && capabilities.state() !== 'error') return false;
       const destination = redirectTo ?? DEFAULT_REDIRECT;
+      // A real denial sends the person to their start page: say why, instead of a silent redirect.
+      // A snapshot that failed is not a denial, and the access-denied page explains itself.
+      if (capabilities.state() !== 'error' && destination === DEFAULT_REDIRECT) {
+        deniedNotifier.notify();
+      }
       const attempted = attemptedNavigationUrl(router);
       const attemptedUrl = attempted ? router.serializeUrl(attempted) : '';
       const attemptedSegments =

@@ -2,12 +2,12 @@
   <header class="page-header">
     <div>
       <app-back-link [to]="backTree()" [label]="'profile.sessions.back' | t" />
-      <generic-title #heading tabindex="-1" [level]="1">
-        {{ 'profile.sessions.title' | t }}
-      </generic-title>
-      <p class="lead">
-        {{ 'profile.sessions.lead' | t }}
-      </p>
+      <div class="title-row">
+        <generic-title #heading tabindex="-1" [level]="1">
+          {{ 'profile.sessions.title' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help.sessions" />
+      </div>
     </div>
 
     @if (otherSessions().length > 0) {
@@ -44,33 +44,42 @@
     />
   } @else {
     @if (currentSession(); as current) {
-      <generic-card padding="md">
-        <div class="current-card">
-          <div class="current-head">
-            <h2>{{ sessionLabel(current) }}</h2>
-            <generic-badge tone="success">{{ 'profile.sessions.current' | t }}</generic-badge>
-          </div>
-          <dl class="current-facts">
-            <div>
-              <dt>{{ 'profile.sessions.location' | t }}</dt>
-              <dd>{{ locationLabel(current) }}</dd>
-            </div>
-            <div>
-              <dt>{{ 'profile.sessions.startedAt' | t }}</dt>
-              <dd>{{ formatDateTime(current.startedAt) }}</dd>
-            </div>
-          </dl>
-          <p class="current-hint">{{ 'profile.sessions.currentHint' | t }}</p>
+      <div class="current-card">
+        <div class="current-head">
+          <h2>{{ sessionLabel(current) }}</h2>
+          <generic-badge tone="success">{{ 'profile.sessions.current' | t }}</generic-badge>
+          <app-help-hint
+            [title]="'profile.sessions.current' | t"
+            [steps]="['profile.sessions.currentHint' | t]"
+          />
         </div>
-      </generic-card>
+        <dl class="current-facts">
+          <div class="fact fact-location">
+            <dt>{{ 'profile.sessions.location' | t }}</dt>
+            <dd>{{ locationLabel(current) }}</dd>
+          </div>
+          <div class="fact fact-started">
+            <dt>{{ 'profile.sessions.startedAt' | t }}</dt>
+            <dd>{{ formatDateTime(current.startedAt) }}</dd>
+          </div>
+        </dl>
+      </div>
     }
 
     <section class="others" aria-labelledby="other-sessions-title">
       <div class="others-head">
         <h2 id="other-sessions-title">{{ 'profile.sessions.othersTitle' | t }}</h2>
-        <generic-badge tone="secondary" size="sm">
-          <span class="tpi-num">{{ otherSessions().length }}</span>
-        </generic-badge>
+        <span class="others-count tpi-num">
+          {{ 'profile.sessions.othersCount' | t: { count: otherSessions().length } }}
+        </span>
+        @if (otherSessions().length > 0) {
+          <generic-search-field
+            class="others-search"
+            [value]="search()"
+            [placeholder]="'profile.sessions.searchPlaceholder' | t"
+            (valueChange)="onSearch($event)"
+          />
+        }
       </div>
 
       @if (otherSessions().length === 0) {
@@ -78,31 +87,24 @@
       } @else {
         <generic-table
           [caption]="'profile.sessions.listLabel' | t"
-          [searchPlaceholder]="'profile.sessions.searchPlaceholder' | t"
+          [searchable]="false"
           [columns]="columns()"
           [rows]="rows()"
-          [pageSize]="pageSize"
+          [actions]="rowActions()"
+          actionsMode="menu"
+          actionsLabelKey="device"
+          [actionsHeader]="actionsHeader()"
+          [paginationLabels]="paginationLabels()"
+          (actionClick)="onRowAction($event)"
+          [(pageSize)]="pageSize"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           rowKey="id"
         >
           <ng-template genericTableCell="lastUsed" let-row>
             <time [attr.datetime]="row.lastUsed" [title]="row.lastUsedExact">
               {{ row.lastUsedRelative }}
             </time>
-          </ng-template>
-          <ng-template genericTableCell="startedAt" let-row>
-            <time [attr.datetime]="row.startedAt">{{ row.startedAtExact }}</time>
-          </ng-template>
-          <ng-template genericTableCell="action" let-row>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [destructive]="true"
-              [disabled]="closing()"
-              (click)="requestCloseById(row.id)"
-            >
-              {{ 'profile.sessions.close' | t }}
-              <span class="visually-hidden">{{ row.device }}</span>
-            </generic-button>
           </ng-template>
         </generic-table>
       }

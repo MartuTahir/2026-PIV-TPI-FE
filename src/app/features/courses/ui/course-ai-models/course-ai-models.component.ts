@@ -33,9 +33,17 @@ import {
   PersonalKeyActivation,
   PersonalKeyUse,
 } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
+import { CourseAiFunction } from '../../data-access/personal-key-row.models';
+import { EvaluatorSlot } from '../../../admin/slices/10-llm-models/data-access/evaluator-slots';
 import { FUNCTION_OF_USE } from '../../../admin/slices/10-llm-models/data-access/personal-key-uses';
 import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
+import {
   CourseFunctionState,
+  CourseStatusNote,
+  CourseStatusTone,
   LlmFunctionCardComponent,
 } from '../../../admin/slices/10-llm-models/ui/llm-function-card/llm-function-card.component';
 
@@ -43,11 +51,7 @@ const VIEW_KEY = 'tpi.view.courses.aiModels';
 const ORDER_KEY = 'tpi.order.courses.aiModels';
 
 function savedView(): ViewMode {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
+  return readPersistedViewMode(VIEW_KEY);
 }
 
 function savedOrder(): readonly string[] {
@@ -70,12 +74,22 @@ const OPTIONAL_FUNCTIONS: readonly LlmFunction[] = [
   'AUTHORING',
   'OPEN_ANSWER_GRADER',
   'AGENT',
+  'CODE_AGENT',
 ];
 
 /** One function of the course with how it stands, ready for its read-only card. */
 export interface CourseModelCard {
   readonly spec: FunctionSpec;
   readonly state: CourseFunctionState;
+}
+
+/** How a function stands in the course today, already worded, for its card. */
+export interface CourseFunctionStatus {
+  readonly function: string;
+  readonly status: string;
+  readonly statusTone: CourseStatusTone;
+  readonly change: string;
+  readonly notes: readonly CourseStatusNote[];
 }
 
 /**
@@ -106,11 +120,16 @@ export class CourseAiModelsComponent {
   private readonly injector = inject(Injector);
 
   readonly assignments = input.required<readonly CourseAssignment[]>();
+  readonly aiFunctions = input<readonly CourseAiFunction[]>([]);
   readonly deployments = input<readonly CourseDeployment[]>([]);
   /** The personal keys turned on in the course (the teacher's own, or whoever runs the tutor). */
   readonly activations = input<readonly PersonalKeyActivation[]>([]);
   /** Extra drawer content per function: the personal key controls of the tutor and the generator. */
   readonly drawerExtras = input<Partial<Record<LlmFunction, TemplateRef<unknown>>>>({});
+  /** The three evaluator places, shown read only in the Evaluator drawer; null shows none. */
+  readonly evaluatorPlaces = input<readonly EvaluatorSlot[] | null>(null);
+  /** The status of each function in the course; each card shows its own under the model. */
+  readonly statuses = input<readonly CourseFunctionStatus[]>([]);
   readonly loading = input(false);
   readonly failed = input(false);
   /** The models behind the cards could not be loaded: the cards stay, without the model name. */
@@ -126,7 +145,7 @@ export class CourseAiModelsComponent {
     this.i18n.lang();
     // The same functions as the ADMIN screen; Embeddings is infrastructure, not a choice to show.
     const cards = FUNCTIONS.filter(spec => spec.key !== 'EMBEDDING' && this.shown(spec.key)).map(
-      spec => ({ spec, state: this.stateOf(spec.key) }),
+      spec => ({ spec, state: this.withStatus(spec.key, this.stateOf(spec.key)) }),
     );
     // What has no saved place yet keeps its default one, after the ones that have.
     const order = this.order();
@@ -140,11 +159,7 @@ export class CourseAiModelsComponent {
   /** @param mode cards or list */
   setView(mode: ViewMode): void {
     this.view.set(mode);
-    try {
-      localStorage.setItem(VIEW_KEY, mode);
-    } catch {
-      // The view is only a convenience: without storage it lasts until the page is reloaded.
-    }
+    persistViewMode(VIEW_KEY, mode);
   }
 
   /** @param event a card dropped in its new place */
@@ -189,16 +204,58 @@ export class CourseAiModelsComponent {
     }
   }
 
-  /** The optional functions only show when the course has an assignment for them, as for ADMIN. */
+  /**
+   * The optional functions only show when the course has an assignment for them, as for ADMIN,
+   * or when the administration scheduled a change for them: the card is the only place that says it.
+   */
   private shown(fn: LlmFunction): boolean {
-    if (!OPTIONAL_FUNCTIONS.includes(fn)) {
+    // The practical grader is always offered: a professor can bring a key with no assignment.
+    if (fn === 'PRACTICAL_GRADER' || !OPTIONAL_FUNCTIONS.includes(fn)) {
       return true;
     }
-    return this.assignments().some(item => item.function === fn);
+    return (
+      this.assignments().some(item => item.function === fn) ||
+      this.statuses().some(item => item.function === fn && !!item.change)
+    );
+  }
+
+  private withStatus(fn: LlmFunction, state: CourseFunctionState): CourseFunctionState {
+    const status = this.statuses().find(item => item.function === fn);
+    return status
+      ? {
+          ...state,
+          status: status.status,
+          statusTone: status.statusTone,
+          change: status.change,
+          notes: status.notes,
+        }
+      : state;
   }
 
   private stateOf(fn: LlmFunction): CourseFunctionState {
+    const policy = this.aiFunctions().find(item => item.function === fn);
     const personal = this.personalKeyOf(fn);
+    if (
+      policy?.effectiveMode === 'OFF' ||
+      (policy?.effectiveMode === 'TEACHER_KEY_ONLY' && !personal)
+    ) {
+      return {
+        source: 'GLOBAL',
+        pending: false,
+        currentLabel: '',
+        currentProvider: null,
+        currentModel: this.i18n.t(
+          policy.effectiveMode === 'OFF'
+            ? 'courses.aiPolicy.status.off'
+            : 'courses.aiPolicy.status.requiresKey',
+        ),
+        policyLabel: this.i18n.t(
+          policy.effectiveMode === 'OFF'
+            ? 'courses.aiPolicy.status.off'
+            : 'courses.aiPolicy.status.requiresKey',
+        ),
+      };
+    }
     const assignment = this.assignments().find(item => item.function === fn);
     const pending = assignment?.activationState === 'PENDING_CALIBRATION';
     if (personal) {
@@ -226,7 +283,12 @@ export class CourseAiModelsComponent {
     return {
       source: assignment?.source ?? 'GLOBAL',
       pending,
-      currentModel: deployment?.modelId ?? this.i18n.t('courses.aiSettings.functions.unknownModel'),
+      // The Code agent with no model at all is disabled: the card says so instead of "organization".
+      currentModel:
+        deployment?.modelId ??
+        ((fn === 'CODE_AGENT' || fn === 'AGENT') && !assignment?.principalModelDeploymentId
+          ? null
+          : this.i18n.t('courses.aiSettings.functions.unknownModel')),
       currentProvider: provider,
       currentLabel: deployment && provider ? `${provider} · ${deployment.modelId}` : '',
       // A read-only card shows only this line under the model, with no dangling separator.

@@ -34,6 +34,7 @@ import {
   StreakNumericField,
   StreakSettingsGroup,
   streakFieldMinimum,
+  streakFieldMaximum,
   streakSettingsDraft,
   streakSettingsErrors,
   streakSettingsPayload,
@@ -103,6 +104,7 @@ export class CohortStreakSettingsEditorComponent {
   }
 
   readonly minimum = streakFieldMinimum;
+  readonly maximum = streakFieldMaximum;
 
   updateTimezone(value: string): void {
     if (this.locked()) return;
@@ -111,7 +113,7 @@ export class CohortStreakSettingsEditorComponent {
   }
 
   updateRule(value: string): void {
-    if (this.locked()) return;
+    if (this.locked() || !this.draft().groups.dailyStreak.enabled) return;
     this.draft.update(draft => ({ ...draft, dayRule: value }));
     this.touch('dailyStreak.dayRule');
   }
@@ -126,7 +128,7 @@ export class CohortStreakSettingsEditorComponent {
   }
 
   updateNumber(group: StreakSettingsGroup, field: StreakNumericField, value: string): void {
-    if (this.locked()) return;
+    if (this.locked() || !this.draft().groups[group].enabled) return;
     this.draft.update(draft => ({
       ...draft,
       groups: {
@@ -137,7 +139,8 @@ export class CohortStreakSettingsEditorComponent {
         },
       },
     }));
-    this.touch(`${group}.${field}`);
+    const path = `${group}.${field}`;
+    this.touched.update(touched => new Set(touched).add(path));
   }
 
   fieldError(path: string): string {

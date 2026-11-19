@@ -1,5 +1,9 @@
 import { ViewMode } from '@2026-p4-fe/ui';
 
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../core/utils/persisted-view-mode.util';
 import type { RankingOrder } from './ranking.models';
 
 export const RANKING_PICKER_VIEW_STORAGE_KEY = 'tpi.view.ranking.picker';
@@ -8,21 +12,12 @@ export const DEFAULT_RANKING_PICKER_VIEW: ViewMode = 'cards';
 
 /** Reads the course picker view mode stored in previous sessions. */
 export function readRankingPickerView(): ViewMode {
-  try {
-    const value = localStorage.getItem(RANKING_PICKER_VIEW_STORAGE_KEY);
-    return value === 'cards' || value === 'list' ? value : DEFAULT_RANKING_PICKER_VIEW;
-  } catch {
-    return DEFAULT_RANKING_PICKER_VIEW;
-  }
+  return readPersistedViewMode(RANKING_PICKER_VIEW_STORAGE_KEY, DEFAULT_RANKING_PICKER_VIEW);
 }
 
 /** Stores the course picker view mode choice. Storage errors are caught and ignored. */
 export function storeRankingPickerView(mode: ViewMode): void {
-  try {
-    localStorage.setItem(RANKING_PICKER_VIEW_STORAGE_KEY, mode);
-  } catch {
-    // Local storage may be disabled or restricted in private browsing.
-  }
+  persistViewMode(RANKING_PICKER_VIEW_STORAGE_KEY, mode);
 }
 
 export const RANKING_SCENE_STORAGE_KEY = 'tpi.view.ranking.scene';

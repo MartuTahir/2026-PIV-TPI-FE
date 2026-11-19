@@ -8,6 +8,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import {
   GenericItemIcon,
@@ -25,20 +26,27 @@ import {
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { StudentAuctionItem } from '../../data-access/course-auctions-student.models';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
+import { AUCTION_LIST_POLL_MS } from '../../data-access/auction-live-refresh';
+import { FlashValue, createMarketChangeFlash } from '../../data-access/market-change-flash';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
-import { marketPageSizeOptions } from '../../data-access/market-page-size';
 import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { StudentAuctionCardComponent } from '../../ui/student-auction-card/student-auction-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
+import { pollEvery } from '../../../../core/utils/poll-every';
 
 type ScopeFilter = 'ALL' | 'MINE';
 type ModeFilter = 'ALL' | 'VISIBLE' | 'BLIND';
@@ -70,25 +78,14 @@ function lotNameOf(auction: StudentAuctionItem): string {
   return auction.lot?.name ?? auction.lot?.templateId ?? '';
 }
 
-/** Auctions per page, in both the cards and the list view. */
-const PAGE_SIZE = 3;
 const VIEW_PREF_KEY = 'tpi.view.marketplace.auctions-student';
 
 function readViewPref(): ViewMode {
-  try {
-    const val = localStorage.getItem(VIEW_PREF_KEY);
-    return val === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
+  return readPersistedViewMode(VIEW_PREF_KEY, 'cards');
 }
 
 function writeViewPref(view: ViewMode): void {
-  try {
-    localStorage.setItem(VIEW_PREF_KEY, view);
-  } catch {
-    // Ignore storage errors in restricted contexts
-  }
+  persistViewMode(VIEW_PREF_KEY, view);
 }
 
 /** The stages of an auction, in order, as the legend above the results names them. */
@@ -250,6 +247,7 @@ const STAGE_LEGEND = ['green', 'yellow', 'red', 'bordo', 'closed'] as const;
                     [courseId]="courseId()"
                     [now]="now()"
                     [myBid]="ownBids()[auction.id]"
+                    [flash]="changeFlash.active()"
                   />
                 } @empty {
                   <generic-empty-state
@@ -269,6 +267,7 @@ const STAGE_LEGEND = ['green', 'yellow', 'red', 'bordo', 'closed'] as const;
                     [courseId]="courseId()"
                     [now]="now()"
                     [myBid]="ownBids()[auction.id]"
+                    [flash]="changeFlash.active()"
                   />
                 } @empty {
                   <generic-empty-state
@@ -280,13 +279,14 @@ const STAGE_LEGEND = ['green', 'yellow', 'red', 'bordo', 'closed'] as const;
               </div>
             }
 
-            @if (shown().length > pageSizeOptions[0]) {
+            @if (shown().length > pageSizeOptions()[0]) {
               <div class="pagination-wrapper">
                 <generic-pagination
                   appAnnouncePagination
                   [page]="currentPage()"
                   [pageSize]="pageSize()"
-                  [pageSizeOptions]="pageSizeOptions"
+                  [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
                   [total]="shown().length"
                   [noun]="'marketplace.studentAuctions.noun' | t"
@@ -322,10 +322,12 @@ export class CourseAuctionsStudentPageComponent {
   readonly courseName = this.context.courseName(() => this.courseId());
   readonly showInventory = this.context.canSeeOwnInventory;
 
-  protected readonly pageSizeOptions = marketPageSizeOptions(PAGE_SIZE);
-  /** The size picked in each view; the default until one is picked. */
-  private readonly pickedPageSize = signal<Partial<Record<ViewMode, number>>>({});
-  protected readonly pageSize = computed(() => this.pickedPageSize()[this.viewMode()] ?? PAGE_SIZE);
+  /** The shared options of the active view. */
+  protected readonly pageSizeOptions = computed(() =>
+    this.viewMode() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+  );
+  /** The size picked in the active view; back to its default when the view changes. */
+  protected readonly pageSize = persistedViewPageSize(() => this.viewMode());
   protected readonly stageLegend = STAGE_LEGEND;
   protected readonly loadingPlaceholders = computed(() =>
     Array.from({ length: this.pageSize() }, (_, i) => i),
@@ -363,6 +365,39 @@ export class CourseAuctionsStudentPageComponent {
   protected readonly auctions = computed<StudentAuctionItem[]>(
     () => valueOr(this.auctionsResource, undefined) ?? [],
   );
+
+  /** The reads in flight come from the poll (not from a retry): what they change flashes. */
+  private backgroundRead = false;
+
+  /**
+   * What a background read may change in a card: its leading bid and its status (an auction the
+   * professor closed). Compared by auction, so a filter or a page change never flashes.
+   */
+  protected readonly changeFlash = createMarketChangeFlash<string>({
+    scope: () => this.courseId(),
+    fromBackground: () => this.backgroundRead,
+    snapshot: () => {
+      if (!this.auctionsResource.hasValue()) return null;
+      const values = new Map<string, FlashValue>();
+      for (const auction of this.auctions()) {
+        values.set(`${auction.id}:leader`, auction.bestBid ?? null);
+        values.set(`${auction.id}:status`, auction.status);
+      }
+      return values;
+    },
+  });
+
+  /**
+   * The ids of the listed auctions as one key: a background read that brings the same auctions
+   * keeps it equal, so the own bids are not asked for again on every poll.
+   */
+  private readonly auctionIdsKey = computed(() =>
+    this.auctions()
+      .map(a => a.id)
+      .join(','),
+  );
+  /** Bumped to read the own bids again although the listed auctions did not change. */
+  private readonly ownBidsVersion = signal(0);
 
   /** The single clock of the page: the cards' countdowns tick from it, once a second. */
   protected readonly now = signal(Date.now());
@@ -509,18 +544,33 @@ export class CourseAuctionsStudentPageComponent {
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
     this.destroyRef.onDestroy(() => clearInterval(timer));
 
-    // A reload (after each bid) keeps the bids on screen until their new answer arrives, so the
-    // "my bids" count does not drop to 0 in between; no auctions (another course loading) clears them.
+    // Auctions open, close and change their best bid while the student looks at the list: it is
+    // read again in the background, keeping the cards on screen while the read runs.
+    pollEvery(
+      () => {
+        this.backgroundRead = true;
+        this.auctionsResource.reload();
+      },
+      {
+        intervalMs: AUCTION_LIST_POLL_MS,
+        isBusy: () => this.auctionsResource.isLoading(),
+      },
+    );
+
+    // A reload keeps the bids on screen until their new answer arrives, so the "my bids" count
+    // does not drop to 0 in between; no auctions (another course loading) clears them. They are
+    // read again when the set of listed auctions changes or on retry, not on every poll.
     effect(onCleanup => {
-      const items = this.auctions();
+      const key = this.auctionIdsKey();
       const cid = this.courseId();
-      if (!cid || items.length === 0) {
+      this.ownBidsVersion();
+      if (!cid || key === '') {
         this.ownBids.set({});
         this.heldBids.set({});
         return;
       }
 
-      const ids = items.map(a => a.id);
+      const ids = untracked(() => this.auctions().map(a => a.id));
       const sub = this.auctionService.fetchOwnBids(cid, ids).subscribe({
         next: ({ bids, hasErrors }) => {
           const mapped: Record<string, number | undefined> = {};
@@ -570,13 +620,13 @@ export class CourseAuctionsStudentPageComponent {
   }
 
   protected setPageSize(size: number): void {
-    if (!this.pageSizeOptions.includes(size)) return;
-    this.pickedPageSize.update(picked => ({ ...picked, [this.viewMode()]: size }));
+    this.pageSize.set(size);
     this.page.set(0);
   }
 
   protected setViewMode(mode: ViewMode): void {
     this.viewMode.set(mode);
+    this.page.set(0);
     writeViewPref(mode);
   }
 
@@ -588,7 +638,9 @@ export class CourseAuctionsStudentPageComponent {
   }
 
   protected retry(): void {
+    this.backgroundRead = false;
     this.auctionsResource.reload();
+    this.ownBidsVersion.update(v => v + 1);
     this.headerData.reloadAccount();
   }
 }

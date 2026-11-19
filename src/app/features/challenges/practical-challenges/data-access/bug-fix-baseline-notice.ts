@@ -16,8 +16,22 @@ export const BUG_FIX_GRADING_PATH = 'tests/grading.yml';
 /** Source root of the private Java tests, inside the wrapper. */
 const PRIVATE_JAVA_ROOT = 'tests/src/test/java/';
 
+/**
+ * Private tests of one component of a composed draft (`tests/components/<id>/...`): the Java tests of a stack or
+ * console backend under `src/test/java/`, and the Vitest files of a graded frontend under `tests/hidden/`. The
+ * backend moves the classic hidden tests of a stack template here and accepts them in a draft preview.
+ */
+const PRIVATE_COMPONENT_TEST =
+  /^tests\/components\/[^/]+\/(?:src\/test\/java\/.+\.java|tests\/hidden\/.+\.(?:test|spec)\.[mc]?[jt]s)$/i;
+
 /** Source root of the private TypeScript tests, inside the wrapper. */
 const PRIVATE_TYPESCRIPT_ROOT = 'tests/hidden/';
+
+/** Source root of the private C# tests, inside the wrapper. */
+const PRIVATE_CSHARP_ROOT = 'tests/hidden/';
+
+/** Source root of the private JavaScript tests, inside the wrapper. */
+const PRIVATE_JAVASCRIPT_ROOT = 'tests/hidden/';
 
 /** Most files a draft preview may send, as the backend accepts them. */
 export const BUG_FIX_PREVIEW_MAX_FILES = 100;
@@ -120,6 +134,36 @@ export function bugFixAuthoringReadProblem(failure: unknown, fallback: string): 
   }
 }
 
+/**
+ * Component a refusal names, for the messages that interpolate it. The backend puts it in the problem body as
+ * `component` (or `details.component`).
+ * @param failure rejection of a preview or save request
+ * @returns the component id, or undefined when the problem does not carry one
+ */
+export function bugFixRequestProblemComponent(failure: unknown): string | undefined {
+  const details = failure instanceof WriteHttpError ? failure : writeHttpFailure(failure)?.details;
+  const component = details?.component?.trim();
+  return component === '' ? undefined : component;
+}
+
+/**
+ * Text parameters of a mapped problem key, for the pages to pass to the translator.
+ * @param failure rejection of a preview or save request
+ * @returns `{ component }` when the key names the component, otherwise undefined
+ */
+export function bugFixRequestProblemParams(failure: unknown): { component: string } | undefined {
+  if (requestCode(failure) !== HIDDEN_TESTS_UNSELECTED) return undefined;
+  const component = bugFixRequestProblemComponent(failure);
+  return component ? { component } : undefined;
+}
+
+/** Private tests of a component that the evaluation does not select (named or not, depending on the body). */
+const HIDDEN_TESTS_UNSELECTED = 'HIDDEN_TESTS_OF_UNSELECTED_COMPONENT';
+
+function hiddenTestsUnselectedKey(failure: unknown): string {
+  return `${KEY}.${bugFixRequestProblemComponent(failure) ? 'hiddenTestsUnselected' : 'hiddenTestsUnselectedUnnamed'}`;
+}
+
 /** Maps authoritative save refusals to localized recovery instructions. */
 export function bugFixSaveRequestProblem(failure: unknown): string | undefined {
   const code = requestCode(failure);
@@ -152,6 +196,8 @@ export function bugFixSaveRequestProblem(failure: unknown): string | undefined {
       return `${KEY}.saveGate.suiteInSupportComponent`;
     case 'GRADING_SUITE_MAP_UNWRITABLE':
       return `${KEY}.saveGate.suiteMapUnwritable`;
+    case HIDDEN_TESTS_UNSELECTED:
+      return hiddenTestsUnselectedKey(failure);
     default:
       return bugFixAuthoringRequestProblem(failure, 'practicalAuthoringV2.saveError');
   }
@@ -162,6 +208,16 @@ export function bugFixPreviewRequestProblem(failure: unknown): string {
   const code = requestCode(failure);
   if (code === 'TEST_SOURCE_MISPLACED' || code === 'MISPLACED_TEST_SOURCE') {
     return `${KEY}.previewMisplaced`;
+  }
+  switch (code) {
+    case 'GRADING_SUITE_SPANS_COMPONENTS':
+      return `${KEY}.previewSuiteSpansComponents`;
+    case 'GRADING_SUITE_WITHOUT_COMPONENT':
+      return `${KEY}.previewSuiteWithoutComponent`;
+    case 'GRADING_SUITE_IN_SUPPORT_COMPONENT':
+      return `${KEY}.previewSuiteInSupportComponent`;
+    case HIDDEN_TESTS_UNSELECTED:
+      return hiddenTestsUnselectedKey(failure);
   }
   return bugFixAuthoringRequestProblem(
     failure,
@@ -262,7 +318,8 @@ const JAVA_SHAPE: DraftShape = {
   isProduction: path =>
     normalizePath(path).endsWith('.java') && !isPrivatePath(path) && !isVisibleTestPath(path),
   isPrivateTest: path =>
-    normalizePath(path).startsWith(PRIVATE_JAVA_ROOT) && normalizePath(path).endsWith('.java'),
+    (normalizePath(path).startsWith(PRIVATE_JAVA_ROOT) && normalizePath(path).endsWith('.java')) ||
+    PRIVATE_COMPONENT_TEST.test(normalizePath(path)),
   sourceKey: 'java',
   privateTestsKey: 'privateTests',
 };
@@ -285,16 +342,72 @@ const TYPESCRIPT_SHAPE: DraftShape = {
   privateTestsKey: 'privateTestsTypescript',
 };
 
+const CSHARP_SOURCE = /\.cs$/i;
+
+/** A source named like a test of the language: it is a test input wherever it sits. */
+const CSHARP_TEST_NAME = /Tests?\.cs$/i;
+
+/** The layout of the C# base template: sources in `src/Exercise/`, `visible/` and the wrapper's `hidden/`. */
+const CSHARP_SHAPE: DraftShape = {
+  isProduction: path => {
+    const normalized = normalizePath(path).toLowerCase();
+    return (
+      CSHARP_SOURCE.test(normalized) &&
+      !isPrivatePath(path) &&
+      !normalized.startsWith('visible/') &&
+      !CSHARP_TEST_NAME.test(normalized)
+    );
+  },
+  isPrivateTest: path =>
+    normalizePath(path).startsWith(PRIVATE_CSHARP_ROOT) && CSHARP_SOURCE.test(path),
+  sourceKey: 'csharp',
+  privateTestsKey: 'privateTestsCsharp',
+};
+
+const JAVASCRIPT_SOURCE = /\.(?:js|mjs|cjs)$/i;
+
+/** A source named like a test of the language: it is a test input wherever it sits. */
+const JAVASCRIPT_TEST_NAME = /\.(?:test|spec)\.[mc]?js$/i;
+
+/**
+ * The layout of the JavaScript base template: sources in `src/`, `visible/` and the wrapper's `hidden/`. Like the
+ * backend, any script outside the visible tree, the wrapper and the test names counts as production code.
+ */
+const JAVASCRIPT_SHAPE: DraftShape = {
+  isProduction: path => {
+    const normalized = normalizePath(path).toLowerCase();
+    return (
+      JAVASCRIPT_SOURCE.test(normalized) &&
+      !isPrivatePath(path) &&
+      !normalized.startsWith('visible/') &&
+      !JAVASCRIPT_TEST_NAME.test(normalized)
+    );
+  },
+  isPrivateTest: path =>
+    normalizePath(path).startsWith(PRIVATE_JAVASCRIPT_ROOT) && JAVASCRIPT_SOURCE.test(path),
+  sourceKey: 'javascript',
+  privateTestsKey: 'privateTestsJavascript',
+};
+
 /** The draft shape of a language; Java, the language of every challenge before this one, is the default. */
 function draftShapeOf(language: string | null | undefined): DraftShape {
-  return language?.toUpperCase() === 'TYPESCRIPT' ? TYPESCRIPT_SHAPE : JAVA_SHAPE;
+  switch (language?.toUpperCase()) {
+    case 'TYPESCRIPT':
+      return TYPESCRIPT_SHAPE;
+    case 'CSHARP':
+      return CSHARP_SHAPE;
+    case 'JAVASCRIPT':
+      return JAVASCRIPT_SHAPE;
+    default:
+      return JAVA_SHAPE;
+  }
 }
 
 /**
  * Checks a draft preview against what the backend needs, so the professor is told what to change
  * instead of a generic failure: between 1 and 100 files, at most 512 KiB, at least one production
  * source of the language, one private test under its private tree (`tests/src/test/java/` for Java,
- * `tests/hidden/` for TypeScript) and a non-blank `tests/grading.yml`.
+ * `tests/hidden/` for TypeScript, JavaScript and C#) and a non-blank `tests/grading.yml`.
  * Production packages that merely contain a `tests` directory count as production code.
  * @param files the complete draft files the preview would send
  * @param language the language of the challenge; Java when it is not given

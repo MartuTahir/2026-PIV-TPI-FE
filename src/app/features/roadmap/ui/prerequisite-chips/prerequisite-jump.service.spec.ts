@@ -6,10 +6,21 @@ import { PrerequisiteJumpService } from './prerequisite-jump.service';
 describe('PrerequisiteJumpService', () => {
   let service: PrerequisiteJumpService;
   let host: HTMLElement;
+  // jsdom has no scrollIntoView, and other specs leave their own copy on HTMLElement.prototype,
+  // which shadows the one on Element.prototype: the spy goes on both and each is put back.
+  const prototypes = [Element.prototype, HTMLElement.prototype];
+  let saved: (PropertyDescriptor | undefined)[];
 
   beforeEach(() => {
     vi.useFakeTimers();
-    Element.prototype.scrollIntoView = vi.fn();
+    saved = prototypes.map(proto => Object.getOwnPropertyDescriptor(proto, 'scrollIntoView'));
+    for (const proto of prototypes) {
+      Object.defineProperty(proto, 'scrollIntoView', {
+        configurable: true,
+        writable: true,
+        value: vi.fn(),
+      });
+    }
     host = document.createElement('div');
     document.body.appendChild(host);
     service = TestBed.inject(PrerequisiteJumpService);
@@ -18,6 +29,11 @@ describe('PrerequisiteJumpService', () => {
   afterEach(() => {
     host.remove();
     vi.useRealTimers();
+    prototypes.forEach((proto, index) => {
+      const descriptor = saved[index];
+      if (descriptor) Object.defineProperty(proto, 'scrollIntoView', descriptor);
+      else delete (proto as { scrollIntoView?: unknown }).scrollIntoView;
+    });
   });
 
   function row(id: string, control = true): HTMLElement {

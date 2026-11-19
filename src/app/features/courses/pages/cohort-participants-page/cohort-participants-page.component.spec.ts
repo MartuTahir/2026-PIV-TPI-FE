@@ -955,7 +955,7 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   it('updates active page and paginates participants reactively on onPageChange (CA-2 / CA-3)', () => {
-    const items: CohortParticipant[] = Array.from({ length: 15 }, (_, i) => ({
+    const items: CohortParticipant[] = Array.from({ length: 25 }, (_, i) => ({
       id: `part-${i}`,
       userId: `u-${i}`,
       fullName: `Participante ${i}`,
@@ -971,17 +971,17 @@ describe('CohortParticipantsPageComponent', () => {
     participantsService.mockData.set({
       content: items,
       page: 0,
-      size: 15,
-      pageSize: 15,
-      total: 15,
-      totalElements: 15,
+      size: 25,
+      pageSize: 25,
+      total: 25,
+      totalElements: 25,
       totalPages: 2,
     });
     fixture.detectChanges();
 
     expect(component.totalPages()).toBe(2);
     expect(component.page()).toBe(0);
-    expect(component.paginatedParticipants().length).toBe(10);
+    expect(component.paginatedParticipants().length).toBe(20);
     expect(component.paginatedParticipants()[0].fullName).toBe('Participante 0');
 
     component.onPageChange(1);
@@ -989,7 +989,7 @@ describe('CohortParticipantsPageComponent', () => {
 
     expect(component.page()).toBe(1);
     expect(component.paginatedParticipants().length).toBe(5);
-    expect(component.paginatedParticipants()[0].fullName).toBe('Participante 10');
+    expect(component.paginatedParticipants()[0].fullName).toBe('Participante 20');
   });
 
   it('renders a cohort response with 5 participants (3 students, 1 professor, 1 observer) in the table (Handoff cohorte 7926fe83)', () => {

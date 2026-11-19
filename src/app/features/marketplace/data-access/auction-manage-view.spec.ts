@@ -128,6 +128,13 @@ describe('auction-manage-view', () => {
       ).toBe('Cargas: 2 · Solo teóricos · No se permite en exámenes');
     });
 
+    it('says how many AI credits the package gives and what they are for', () => {
+      expect(
+        auctionLotSummary(i18n, { itemType: 'AI_CREDITS', configuration: { creditsQuantity: 50 } }),
+      ).toBe('50 créditos de IA para consultar a los tutores');
+      expect(auctionLotSummary(i18n, { itemType: 'AI_CREDITS', configuration: {} })).toBe('');
+    });
+
     it('does not claim exam eligibility when the shield carries no flag', () => {
       expect(
         auctionLotSummary(i18n, {
@@ -155,6 +162,28 @@ describe('auction-manage-view', () => {
           },
         }),
       ).toBe('x2 · Por intento: 1 · Solo si aprueba');
+    });
+
+    it('says where a booster applies and whether it works in exams', () => {
+      expect(
+        auctionLotSummary(i18n, {
+          itemType: 'BOOST_XP',
+          configuration: {
+            multiplier: 1.5,
+            boostMode: 'TTL',
+            durationMinutes: 60,
+            applicableChallenges: 'PRACTICAL_ONLY',
+            usableInExams: false,
+          },
+        }),
+      ).toBe(
+        [
+          'x1,5',
+          'Por tiempo: 60 min',
+          i18n.t('marketplace.professor.auctions.lot.applies.PRACTICAL_ONLY'),
+          i18n.t('marketplace.effect.usableInExams.no'),
+        ].join(' · '),
+      );
     });
 
     it('says the lives granted for a life item', () => {
@@ -452,6 +481,25 @@ describe('auction-manage-view', () => {
       expect(blind.minIncrement).toBeNull();
       expect(blind.baseText).toBe('Sin base');
       expect(blind.incrementText).toBe('');
+    });
+
+    it('tells the re-bid after withdrawal rule of a blind auction only', () => {
+      const rebid = toAuctionCardView(
+        i18n,
+        format,
+        auction({ mode: 'BLIND', allowRebidAfterWithdrawal: true }),
+      );
+      expect(rebid.rebidText).toBe('Se puede volver a ofertar tras retirar');
+
+      const final = toAuctionCardView(i18n, format, auction({ mode: 'BLIND' }));
+      expect(final.rebidText).toBe('Retirar la oferta es definitivo');
+
+      const visible = toAuctionCardView(
+        i18n,
+        format,
+        auction({ mode: 'VISIBLE', allowRebidAfterWithdrawal: true }),
+      );
+      expect(visible.rebidText).toBe('');
     });
   });
 });

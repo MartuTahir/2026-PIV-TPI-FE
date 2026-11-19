@@ -130,7 +130,9 @@
       [page]="page()"
       (pageChange)="pageChange.emit($event)"
       [pageSize]="pageSize()"
-      [pageSizeOptions]="[]"
+      (pageSizeChange)="pageSizeChange.emit($event)"
+      [pageSizeOptions]="pageSizeOptions"
+      allowCustomPageSize
       [total]="total()"
       [noun]="'community.moderators.table.noun' | t"
       [showingLabel]="'common.pagination.showing' | t"

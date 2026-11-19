@@ -75,6 +75,7 @@ interface QuickChip {
             <generic-input
               class="amount tpi-num"
               type="number"
+              [stepper]="false"
               inputmode="numeric"
               align="center"
               [unit]="'marketplace.goals.student.contribute.unit' | t"

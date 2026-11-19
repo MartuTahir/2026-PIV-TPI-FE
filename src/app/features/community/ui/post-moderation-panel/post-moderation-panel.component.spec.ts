@@ -288,7 +288,7 @@ describe('PostModerationPanelComponent', () => {
     it('says when nothing matched', () => {
       search('zzz');
 
-      expect(host.textContent).toContain('Ninguna pregunta de la cohorte coincide');
+      expect(host.textContent).toContain('Ninguna pregunta del curso coincide');
     });
 
     it('flags a failed search', () => {

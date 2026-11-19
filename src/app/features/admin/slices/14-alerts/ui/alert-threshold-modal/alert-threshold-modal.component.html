@@ -1,6 +1,7 @@
 <!-- The form opens in a drawer over the page, for creating and for editing a threshold. Its footer
      buttons are outside the <form>, so the save button calls onSave() itself; Enter in a field
-     still submits the form. -->
+     still submits the form. The form validates itself (validationError), so novalidate keeps the
+     browser from blocking that Enter over the native min and step of the duration field. -->
 @if (isOpen()) {
   <generic-drawer
     [open]="true"
@@ -24,7 +25,7 @@
     "
     (closed)="modalClosed.emit()"
   >
-    <form class="threshold-form" (submit)="$event.preventDefault(); onSave()">
+    <form class="threshold-form" novalidate (submit)="$event.preventDefault(); onSave()">
       @if (saveError(); as failure) {
         <generic-callout tone="danger">
           {{ failure }}
@@ -64,6 +65,7 @@
       <div class="form-row">
         <generic-input
           type="number"
+          [stepper]="false"
           inputmode="decimal"
           [label]="'admin.alerts.thresholdModal.minLimit' | t: { unit: currentUnitText() }"
           [placeholder]="'admin.alerts.thresholdModal.noMin' | t"
@@ -79,6 +81,7 @@
 
         <generic-input
           type="number"
+          [stepper]="false"
           inputmode="decimal"
           [label]="'admin.alerts.thresholdModal.maxLimit' | t: { unit: currentUnitText() }"
           [placeholder]="'admin.alerts.thresholdModal.noMax' | t"
@@ -93,14 +96,20 @@
         />
       </div>
 
+      <!-- The kit's stepper steps with the native stepUp/stepDown, which follow min and step, so − and
+           + move between multiples of 15 and never below 15 (the − is disabled there). -->
       <generic-input
         type="number"
         inputmode="numeric"
+        [min]="durationStep"
+        [step]="durationStep"
         [label]="'admin.alerts.thresholdModal.durationLabel' | t"
         [placeholder]="'admin.alerts.thresholdModal.durationPlaceholder' | t"
         [hint]="'admin.alerts.thresholdModal.durationHint' | t"
         [error]="durationError()"
         [value]="durationText()"
+        [decreaseLabel]="'admin.alerts.thresholdModal.durationDecrease' | t"
+        [increaseLabel]="'admin.alerts.thresholdModal.durationIncrease' | t"
         (valueChange)="onDurationChange($event)"
       />
 

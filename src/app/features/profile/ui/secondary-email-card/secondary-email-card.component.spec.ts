@@ -197,7 +197,7 @@ describe('SecondaryEmailCardComponent', () => {
     create('ada@gmail.com', false);
     expect(host.textContent).toContain('ada@gmail.com');
     expect(host.textContent).toContain('Pendiente');
-    const labels = Array.from(host.querySelectorAll('.actions button')).map(b =>
+    const labels = Array.from(host.querySelectorAll('.srow-actions button')).map(b =>
       b.textContent?.trim(),
     );
     expect(labels).toEqual(['Reenviar', 'Quitar']);
@@ -208,7 +208,7 @@ describe('SecondaryEmailCardComponent', () => {
     expect(host.textContent).toContain('Verificado');
     // The sign-in and reset explanation lives in the (i) help, so the card keeps its size.
     expect(host.textContent).not.toContain('restablecimiento');
-    const labels = Array.from(host.querySelectorAll('.actions button')).map(b =>
+    const labels = Array.from(host.querySelectorAll('.srow-actions button')).map(b =>
       b.textContent?.trim(),
     );
     expect(labels).toEqual(['Reemplazar', 'Quitar']);

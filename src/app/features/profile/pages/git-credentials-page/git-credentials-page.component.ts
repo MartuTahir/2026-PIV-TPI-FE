@@ -13,36 +13,40 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
+import { forkJoin, map, Observable, switchMap } from 'rxjs';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCheckbox,
-  GenericCard,
+  GenericCombobox,
   GenericConfirmModal,
-  GenericDateTimeField,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
-  GenericSelect,
-  GenericSelectOption,
+  type GenericComboboxOption,
+  type GenericSelectOption,
   GenericSkeleton,
-  GenericTabItem,
+  type GenericTabItem,
   GenericTabs,
-  GenericTitle,
   GenericTable,
   GenericTableCell,
-  GenericTableColumn,
-  GenericTableRow,
+  type GenericTableColumn,
+  type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
-import { LocalDateTimePipe, endOfTodayDateTimeValue } from '../../../../core/format';
+import { LocalDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  MAX_PAGE_SIZE,
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  persistedPageSize,
+} from '../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import type { ApiResponse, PaginatedResponse } from '../../../../core/models';
@@ -63,23 +67,22 @@ import {
   gitCredentialActivityOutcomeKey,
 } from '../../data-access/git-credentials.models';
 import { GitCredentialsService } from '../../data-access/git-credentials.service';
-import { GitActivityListComponent } from '../../ui/git-credentials/git-activity-list.component';
+import { PROFILE_HELP_TOPICS } from '../../help-topics';
+import { GitActivityTableComponent } from '../../ui/git-credentials/git-activity-table.component';
 import { GitCredentialDetailDrawerComponent } from '../../ui/git-credentials/git-credential-detail-drawer.component';
+import { GitCredentialFiltersComponent } from '../../ui/git-credentials/git-credential-filters.component';
+import { GitGroupAssignComponent } from '../../ui/git-credentials/git-group-assign.component';
+import { GitHistoryFiltersComponent } from '../../ui/git-credentials/git-history-filters.component';
 import {
-  GitGroupFormDrawerComponent,
-  GroupFormMode,
-} from '../../ui/git-credentials/git-group-form-drawer.component';
+  historyPeriodRange,
+  type HistoryPeriod,
+} from '../../ui/git-credentials/git-history-period';
 import {
-  GitGroupPickerComponent,
   GROUP_PICKER_ALL,
   GROUP_PICKER_NONE,
 } from '../../ui/git-credentials/git-group-picker.component';
 
-const LIST_PAGE_SIZE = 8;
-const GROUPS_PAGE_SIZE = 8;
 const PICKER_PAGE_SIZE = 8;
-const HISTORY_PAGE_SIZE = 10;
-const DETAIL_HISTORY_PAGE_SIZE = 5;
 const MAX_SELECTION = 100;
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -99,9 +102,7 @@ type ConfirmState =
   | { readonly kind: 'reduce'; readonly credential: GitCredential }
   | { readonly kind: 'revoke'; readonly credential: GitCredential }
   | { readonly kind: 'revokeSelected' }
-  | { readonly kind: 'revokeAll' }
-  | { readonly kind: 'revokeGroup'; readonly group: GitCredentialGroup }
-  | { readonly kind: 'deleteGroup'; readonly group: GitCredentialGroup };
+  | { readonly kind: 'revokeAll' };
 
 /** Destroys a resource ref when the test double provides it; the real one always does. */
 interface Destroyable {
@@ -114,43 +115,33 @@ function destroyResource(ref: unknown): void {
   }
 }
 
-/** Local `yyyy-mm-ddTHH:mm` from the kit field to the RFC3339 instant the API expects. */
-function instantOf(value: string): string | undefined {
-  if (!value) {
-    return undefined;
-  }
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
-}
-
 /**
  * Profile → My Git credentials. It only manages credentials created from a challenge clone
  * drawer: there is no issuance here, no secret reveal and no expiration editor.
  */
 @Component({
   selector: 'app-git-credentials-page',
+  standalone: true,
   imports: [
     ErrorStateComponent,
-    GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCheckbox,
-    GenericCard,
+    GenericCombobox,
     GenericConfirmModal,
-    GenericDateTimeField,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
-    GenericSelect,
     GenericSkeleton,
     GenericTabs,
-    GenericTitle,
     GenericTable,
     GenericTableCell,
-    GitActivityListComponent,
+    GitActivityTableComponent,
     GitCredentialDetailDrawerComponent,
-    GitGroupFormDrawerComponent,
-    GitGroupPickerComponent,
+    GitCredentialFiltersComponent,
+    GitGroupAssignComponent,
+    GitHistoryFiltersComponent,
+    HelpHintComponent,
+    PageComponent,
     LocalDateTimePipe,
     RouterLink,
     TPipe,
@@ -167,13 +158,15 @@ export class GitCredentialsPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly helpTopics = PROFILE_HELP_TOPICS;
   readonly canRead = computed(() => this.permissions.can('viewPersonalGitCredentials'));
   readonly canWrite = computed(() => this.permissions.can('manageChallengeGitAuthorizations'));
   private readonly hasOrganization = computed(() => this.tokenStore.organizationId() != null);
 
-  readonly skeletons = Array.from({ length: LIST_PAGE_SIZE }, (_, index) => index);
+  readonly skeletons = Array.from({ length: PAGE_SIZE.list }, (_, index) => index);
   readonly tab = signal<string>('credentials');
-  readonly pageSize = signal(LIST_PAGE_SIZE);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list, 'profile.gitCredentials.tokens');
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   readonly searchDraft = signal('');
   private readonly search = signal('');
@@ -185,27 +178,23 @@ export class GitCredentialsPageComponent {
   readonly sort = signal<GitCredentialSort>('created_at_desc');
   readonly page = signal(0);
 
-  readonly groupsTabQuery = signal('');
-  readonly groupsTabPage = signal(0);
   readonly pickerQuery = signal('');
   readonly pickerPage = signal(0);
 
+  /** `authorizationId` the history is narrowed to, or '' for every credential. */
+  readonly historyCredential = signal('');
+  /** Label of `historyCredential` when it came from the detail, in case it is not among the options. */
+  private readonly historyCredentialLabel = signal('');
   readonly historyAction = signal<GitCredentialActivityAction | ''>('');
   readonly historyOutcome = signal<GitCredentialActivityOutcome | ''>('');
+  readonly historyPeriod = signal<HistoryPeriod>('all');
   readonly historyFrom = signal('');
-  /** The end "Hasta" opens on, the last minute of today, fixed for the life of the page. */
-  private readonly historyToDefault = endOfTodayDateTimeValue();
-  readonly historyTo = signal(this.historyToDefault);
+  readonly historyTo = signal('');
   readonly historyPage = signal(0);
+  readonly historyPageSize = persistedPageSize(PAGE_SIZE.list, 'profile.gitCredentials.history');
+  readonly historyPageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   readonly detailId = signal<string | null>(null);
-  readonly detailPage = signal(0);
-
-  readonly groupFormOpen = signal(false);
-  readonly groupFormMode = signal<GroupFormMode>('create');
-  readonly groupFormTarget = signal<GitCredentialGroup | null>(null);
-  readonly groupFormBusy = signal(false);
-  readonly groupFormError = signal<string | null>(null);
 
   readonly mutationBusy = signal(false);
   readonly mutationError = signal<string | null>(null);
@@ -245,19 +234,11 @@ export class GitCredentialsPageComponent {
 
   private readonly canLoad = computed(() => this.canRead() && this.hasOrganization());
 
-  /*
-   * Every resource belongs to one context generation. An account/org change destroys the old
-   * refs (which aborts their in-flight GET) and creates new ones, so a late response from the
-   * previous tenant can never land in the new screen.
-   */
   private readonly credentialsRef = signal<
     HttpResourceRef<PaginatedResponse<GitCredential> | undefined> | undefined
   >(undefined);
   private readonly summaryRef = signal<
     HttpResourceRef<ApiResponse<GitCredentialSummary> | undefined> | undefined
-  >(undefined);
-  private readonly groupsRef = signal<
-    HttpResourceRef<PaginatedResponse<GitCredentialGroup> | undefined> | undefined
   >(undefined);
   private readonly pickerGroupsRef = signal<
     HttpResourceRef<PaginatedResponse<GitCredentialGroup> | undefined> | undefined
@@ -268,11 +249,17 @@ export class GitCredentialsPageComponent {
   private readonly detailRef = signal<
     HttpResourceRef<ApiResponse<GitCredential> | undefined> | undefined
   >(undefined);
-  private readonly detailHistoryRef = signal<
-    HttpResourceRef<PaginatedResponse<GitCredentialActivity> | undefined> | undefined
+  private readonly historyCredentialsRef = signal<
+    HttpResourceRef<PaginatedResponse<GitCredential> | undefined> | undefined
   >(undefined);
 
-  private resourceView<T>(ref: () => HttpResourceRef<T | undefined> | undefined) {
+  private resourceView<T>(ref: () => HttpResourceRef<T | undefined> | undefined): {
+    isLoading: () => boolean;
+    error: () => unknown;
+    reload: () => void;
+    value: () => T | undefined;
+    hasValue: () => boolean;
+  } {
     return {
       isLoading: (): boolean => ref()?.isLoading() ?? true,
       error: (): unknown => ref()?.error(),
@@ -286,29 +273,77 @@ export class GitCredentialsPageComponent {
 
   readonly credentials = this.resourceView(() => this.credentialsRef());
   readonly summary = this.resourceView(() => this.summaryRef());
-  readonly groups = this.resourceView(() => this.groupsRef());
   readonly pickerGroups = this.resourceView(() => this.pickerGroupsRef());
   readonly history = this.resourceView(() => this.historyRef());
   readonly detailResource = this.resourceView(() => this.detailRef());
-  readonly detailHistory = this.resourceView(() => this.detailHistoryRef());
 
   readonly credentialsData = computed(() => this.safeValue(this.credentialsRef())?.data ?? []);
   readonly credentialRows = computed<GenericTableRow[]>(() =>
-    this.credentialsData().map(credential => ({ id: credential.authorizationId })),
+    this.credentialsData().map(credential => ({
+      id: credential.authorizationId,
+      deviceLabel: credential.deviceLabel,
+      statusCode: credential.status,
+      status: this.statusLabel(credential.status),
+    })),
   );
+
   readonly credentialColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
-      { key: 'selection', header: '', width: '4rem' },
-      ...(
-        ['name', 'status', 'prefix', 'challenge', 'group', 'createdAt', 'expiresAt'] as const
-      ).map(key => ({
-        key,
-        header: this.i18n.t(`profile.gitCredentials.detail.fields.${key}`),
-      })),
-      { key: 'details', header: this.i18n.t('kit.table.actions') },
+      {
+        key: 'name',
+        header: this.i18n.t('profile.gitCredentials.detail.fields.name'),
+      },
+      {
+        key: 'group',
+        header: this.i18n.t('profile.gitCredentials.detail.fields.group'),
+      },
+      {
+        key: 'status',
+        header: this.i18n.t('profile.gitCredentials.detail.fields.status'),
+        dot: (row: GenericTableRow): string | null => this.statusDot(row),
+      },
+      {
+        key: 'challenge',
+        header: this.i18n.t('profile.gitCredentials.detail.fields.challenge'),
+      },
+      {
+        key: 'expiresAt',
+        header: this.i18n.t('profile.gitCredentials.detail.fields.expiresAt'),
+      },
+      {
+        key: 'actions',
+        header: this.i18n.t('kit.table.actions'),
+      },
     ];
   });
+
+  statusDot(row: GenericTableRow): string | null {
+    const code = row['statusCode'];
+    if (code === 'ACTIVE') {
+      return 'var(--tpi-success)';
+    }
+    if (code === 'EXPIRED') {
+      return 'var(--tpi-warning)';
+    }
+    if (code === 'REVOKED') {
+      return 'var(--tpi-text-secondary)';
+    }
+    return null;
+  }
+
+  statusLabel(status: GitCredentialStatus): string {
+    switch (status) {
+      case 'ACTIVE':
+        return this.i18n.t('profile.gitCredentials.status.active');
+      case 'EXPIRED':
+        return this.i18n.t('profile.gitCredentials.status.expired');
+      case 'REVOKED':
+        return this.i18n.t('profile.gitCredentials.status.revoked');
+      default:
+        return this.i18n.t('profile.gitCredentials.status.unknown');
+    }
+  }
 
   credentialOf(row: GenericTableRow): GitCredential | undefined {
     return this.credentialsData().find(credential => credential.authorizationId === row['id']);
@@ -320,10 +355,6 @@ export class GitCredentialsPageComponent {
   readonly summaryData = computed<GitCredentialSummary | null>(
     () => this.safeValue(this.summaryRef())?.data ?? null,
   );
-  readonly groupsData = computed(() => this.safeValue(this.groupsRef())?.data ?? []);
-  readonly groupsTotal = computed(
-    () => this.safeValue(this.groupsRef())?.pagination.totalItems ?? 0,
-  );
   readonly pickerGroupsData = computed(() => this.safeValue(this.pickerGroupsRef())?.data ?? []);
   readonly pickerGroupsTotal = computed(
     () => this.safeValue(this.pickerGroupsRef())?.pagination.totalItems ?? 0,
@@ -332,10 +363,21 @@ export class GitCredentialsPageComponent {
   readonly activityTotal = computed(
     () => this.safeValue(this.historyRef())?.pagination.totalItems ?? 0,
   );
-  readonly detailActivities = computed(() => this.safeValue(this.detailHistoryRef())?.data ?? []);
-  readonly detailActivityTotal = computed(
-    () => this.safeValue(this.detailHistoryRef())?.pagination.totalItems ?? 0,
-  );
+  /** Credentials offered by the history "Credencial" filter (the most recent `MAX_PAGE_SIZE`). */
+  readonly historyCredentialOptions = computed<GenericComboboxOption[]>(() => {
+    this.i18n.lang();
+    const options: GenericComboboxOption[] = (
+      this.safeValue(this.historyCredentialsRef())?.data ?? []
+    ).map(item => ({ value: item.authorizationId, label: item.deviceLabel }));
+    const selected = this.historyCredential();
+    if (selected && !options.some(option => option.value === selected)) {
+      options.unshift({ value: selected, label: this.historyCredentialLabel() || selected });
+    }
+    return [
+      { value: '', label: this.i18n.t('profile.gitCredentials.history.filters.allCredentials') },
+      ...options,
+    ];
+  });
   readonly detailCredential = computed<GitCredential | null>(() => {
     const fresh = this.safeValue(this.detailRef())?.data;
     if (fresh) {
@@ -355,26 +397,14 @@ export class GitCredentialsPageComponent {
   private rebuildResources(): void {
     destroyResource(this.credentialsRef());
     destroyResource(this.summaryRef());
-    destroyResource(this.groupsRef());
     destroyResource(this.pickerGroupsRef());
     destroyResource(this.historyRef());
     destroyResource(this.detailRef());
-    destroyResource(this.detailHistoryRef());
+    destroyResource(this.historyCredentialsRef());
 
     runInInjectionContext(this.injector, () => {
       this.credentialsRef.set(this.service.credentialsResource(() => this.filters()));
       this.summaryRef.set(this.service.summaryResource(() => this.canLoad()));
-      this.groupsRef.set(
-        this.service.groupsResource(() =>
-          this.canLoad() && this.tab() === 'groups'
-            ? {
-                q: this.groupsTabQuery().trim() || undefined,
-                page: this.groupsTabPage(),
-                pageSize: GROUPS_PAGE_SIZE,
-              }
-            : undefined,
-        ),
-      );
       this.pickerGroupsRef.set(
         this.service.groupsResource(() =>
           this.canLoad() && (this.tab() === 'credentials' || this.detailId() !== null)
@@ -387,42 +417,49 @@ export class GitCredentialsPageComponent {
         ),
       );
       this.historyRef.set(
-        this.service.activityResource(() =>
-          this.canLoad() && this.tab() === 'history'
-            ? {
-                action: this.historyAction() || undefined,
-                outcome: this.historyOutcome() || undefined,
-                from: instantOf(this.historyFrom()),
-                // Left on its default, "Hasta" asks for no end: the whole history, as before.
-                to:
-                  this.historyTo() === this.historyToDefault
-                    ? undefined
-                    : instantOf(this.historyTo()),
-                page: this.historyPage(),
-                pageSize: HISTORY_PAGE_SIZE,
-              }
-            : undefined,
+        this.service.activityResource(() => {
+          if (!this.canLoad() || this.tab() !== 'history') {
+            return undefined;
+          }
+          const range = historyPeriodRange(
+            this.historyPeriod(),
+            this.historyFrom(),
+            this.historyTo(),
+          );
+          return {
+            authorizationId: this.historyCredential() || undefined,
+            action: this.historyAction() || undefined,
+            outcome: this.historyOutcome() || undefined,
+            from: range.from,
+            to: range.to,
+            page: this.historyPage(),
+            pageSize: this.historyPageSize(),
+          };
+        }),
+      );
+      this.detailRef.set(
+        this.service.credentialResource(() =>
+          this.canLoad() && this.detailId() ? this.detailId()! : undefined,
         ),
       );
-      this.detailRef.set(this.service.credentialResource(() => this.detailId() ?? undefined));
-      this.detailHistoryRef.set(
-        this.service.activityResource(() => {
-          const id = this.detailId();
-          return this.canLoad() && id
-            ? { authorizationId: id, page: this.detailPage(), pageSize: DETAIL_HISTORY_PAGE_SIZE }
-            : undefined;
-        }),
+      this.historyCredentialsRef.set(
+        this.service.credentialsResource(() =>
+          this.canLoad() && this.tab() === 'history'
+            ? { sort: 'created_at_desc', page: 0, pageSize: MAX_PAGE_SIZE }
+            : undefined,
+        ),
       );
     });
   }
 
-  /** Whether the history is narrowed; "Hasta" on the end it opens with is not a filter. */
   readonly hasHistoryFilters = computed(
     () =>
+      this.historyCredential() !== '' ||
       this.historyAction() !== '' ||
       this.historyOutcome() !== '' ||
+      this.historyPeriod() !== 'all' ||
       this.historyFrom() !== '' ||
-      this.historyTo() !== this.historyToDefault,
+      this.historyTo() !== '',
   );
 
   readonly hasFilters = computed(
@@ -433,6 +470,15 @@ export class GitCredentialsPageComponent {
       this.groupFilter() !== GROUP_PICKER_ALL ||
       this.challengeFilter() !== '',
   );
+
+  readonly hasPopoverFilters = computed(
+    () =>
+      this.statusFilter() !== '' ||
+      this.modeFilter() !== '' ||
+      this.groupFilter() !== GROUP_PICKER_ALL ||
+      this.challengeFilter() !== '',
+  );
+
   readonly selectedCount = computed(() => this.selectedIds().size);
   readonly selectedOnPage = computed(() =>
     this.credentialsData().filter(
@@ -457,7 +503,6 @@ export class GitCredentialsPageComponent {
     this.i18n.lang();
     return [
       { id: 'credentials', label: this.i18n.t('profile.gitCredentials.tabs.credentials') },
-      { id: 'groups', label: this.i18n.t('profile.gitCredentials.tabs.groups') },
       { id: 'history', label: this.i18n.t('profile.gitCredentials.tabs.history') },
     ];
   });
@@ -481,7 +526,7 @@ export class GitCredentialsPageComponent {
     ];
   });
 
-  readonly sortOptions = computed<GenericSelectOption[]>(() => {
+  readonly sortOptions = computed<GenericComboboxOption[]>(() => {
     this.i18n.lang();
     return [
       {
@@ -550,8 +595,6 @@ export class GitCredentialsPageComponent {
       'ACCESS_REDUCED',
       'REVOKED',
       'GROUP_CREATED',
-      'GROUP_RENAMED',
-      'GROUP_DELETED',
       'GIT_DISCOVERY',
       'GIT_READ',
       'GIT_WRITE',
@@ -580,6 +623,14 @@ export class GitCredentialsPageComponent {
   readonly confirm = signal<ConfirmState | null>(null);
   readonly confirmBusy = computed(() => this.mutationBusy());
 
+  readonly isSelectionDisabled = (row: GenericTableRow): boolean =>
+    row['statusCode'] === 'REVOKED' || this.mutationBusy();
+
+  readonly rowSelectionLabel = (row: GenericTableRow): string => {
+    const name = typeof row['deviceLabel'] === 'string' ? row['deviceLabel'] : '';
+    return this.i18n.t('profile.gitCredentials.credential.select', { name });
+  };
+
   constructor() {
     effect(onCleanup => {
       const draft = this.searchDraft();
@@ -605,7 +656,6 @@ export class GitCredentialsPageComponent {
       });
     });
 
-    // A page that no longer exists (last row removed by a filter or a mutation) goes back one.
     effect(() => {
       const total = this.credentialsTotal();
       const size = this.pageSize();
@@ -614,9 +664,18 @@ export class GitCredentialsPageComponent {
         this.page.set(lastPage);
       }
     });
+
+    effect(() => {
+      const total = this.activityTotal();
+      const size = this.historyPageSize();
+      const lastPage = Math.max(0, Math.ceil(total / size) - 1);
+      if (!this.history.isLoading() && this.historyPage() > lastPage) {
+        this.historyPage.set(lastPage);
+      }
+    });
   }
 
-  private isSelectable(credential: GitCredential): boolean {
+  isSelectable(credential: GitCredential): boolean {
     return credential.status !== 'REVOKED';
   }
 
@@ -630,22 +689,17 @@ export class GitCredentialsPageComponent {
     this.challengeFilterLabel.set('');
     this.sort.set('created_at_desc');
     this.page.set(0);
-    this.groupsTabQuery.set('');
-    this.groupsTabPage.set(0);
     this.pickerQuery.set('');
     this.pickerPage.set(0);
+    this.historyCredential.set('');
+    this.historyCredentialLabel.set('');
     this.historyAction.set('');
     this.historyOutcome.set('');
+    this.historyPeriod.set('all');
     this.historyFrom.set('');
-    this.historyTo.set(this.historyToDefault);
+    this.historyTo.set('');
     this.historyPage.set(0);
     this.detailId.set(null);
-    this.detailPage.set(0);
-    this.groupFormOpen.set(false);
-    this.groupFormMode.set('create');
-    this.groupFormTarget.set(null);
-    this.groupFormBusy.set(false);
-    this.groupFormError.set(null);
     this.selectedIds.set(new Set());
     this.mutationBusy.set(false);
     this.mutationError.set(null);
@@ -665,21 +719,13 @@ export class GitCredentialsPageComponent {
   private reloadAll(): void {
     this.credentials.reload();
     this.summary.reload();
-    this.groups.reload();
     this.pickerGroups.reload();
     if (this.tab() === 'history') {
       this.history.reload();
     }
     if (this.detailId()) {
       this.detailResource.reload();
-      this.detailHistory.reload();
     }
-  }
-
-  private reloadGroups(): void {
-    this.groups.reload();
-    this.pickerGroups.reload();
-    this.summary.reload();
   }
 
   setSearch(value: string): void {
@@ -721,13 +767,9 @@ export class GitCredentialsPageComponent {
     this.page.set(Math.max(0, page));
   }
 
-  setGroupsTabQuery(value: string): void {
-    this.groupsTabQuery.set(value);
-    this.groupsTabPage.set(0);
-  }
-
-  setGroupsTabPage(page: number): void {
-    this.groupsTabPage.set(Math.max(0, page));
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
   }
 
   setPickerQuery(value: string): void {
@@ -739,6 +781,12 @@ export class GitCredentialsPageComponent {
     this.pickerPage.set(Math.max(0, page));
   }
 
+  setHistoryCredential(value: string): void {
+    this.historyCredential.set(value);
+    this.historyCredentialLabel.set('');
+    this.historyPage.set(0);
+  }
+
   setHistoryAction(value: string): void {
     this.historyAction.set(value as GitCredentialActivityAction | '');
     this.historyPage.set(0);
@@ -746,6 +794,11 @@ export class GitCredentialsPageComponent {
 
   setHistoryOutcome(value: string): void {
     this.historyOutcome.set(value as GitCredentialActivityOutcome | '');
+    this.historyPage.set(0);
+  }
+
+  setHistoryPeriod(value: HistoryPeriod): void {
+    this.historyPeriod.set(value);
     this.historyPage.set(0);
   }
 
@@ -763,17 +816,33 @@ export class GitCredentialsPageComponent {
     this.historyPage.set(Math.max(0, page));
   }
 
+  setHistoryPageSize(size: number): void {
+    this.historyPageSize.set(size);
+    this.historyPage.set(0);
+  }
+
   clearHistoryFilters(): void {
+    this.historyCredential.set('');
+    this.historyCredentialLabel.set('');
     this.historyAction.set('');
     this.historyOutcome.set('');
+    this.historyPeriod.set('all');
     this.historyFrom.set('');
-    this.historyTo.set(this.historyToDefault);
+    this.historyTo.set('');
     this.historyPage.set(0);
   }
 
   clearFilters(): void {
     this.searchDraft.set('');
     this.search.set('');
+    this.statusFilter.set('');
+    this.modeFilter.set('');
+    this.groupFilter.set(GROUP_PICKER_ALL);
+    this.challengeFilter.set('');
+    this.resetListContext();
+  }
+
+  clearPopoverFilters(): void {
     this.statusFilter.set('');
     this.modeFilter.set('');
     this.groupFilter.set(GROUP_PICKER_ALL);
@@ -817,30 +886,43 @@ export class GitCredentialsPageComponent {
     this.selectionNotice.set(null);
   }
 
+  onSelectionChange(newKeys: string[]): void {
+    if (newKeys.length > MAX_SELECTION) {
+      this.selectedIds.set(new Set(newKeys.slice(0, MAX_SELECTION)));
+      this.selectionNotice.set(
+        this.i18n.t('profile.gitCredentials.credential.selectionLimit', {
+          max: MAX_SELECTION,
+        }),
+      );
+    } else {
+      this.selectedIds.set(new Set(newKeys));
+      this.selectionNotice.set(null);
+    }
+  }
+
   openDetail(credential: GitCredential): void {
     this.detailId.set(credential.authorizationId);
-    this.detailPage.set(0);
     this.saveError.set(null);
     this.saveNotice.set(null);
   }
 
   closeDetail(): void {
     this.detailId.set(null);
-    this.detailPage.set(0);
     this.saveError.set(null);
     this.saveNotice.set(null);
   }
 
-  setDetailPage(page: number): void {
-    this.detailPage.set(Math.max(0, page));
-  }
-
-  retryDetailHistory(): void {
-    this.detailHistory.reload();
-  }
-
-  retryGroups(): void {
-    this.groups.reload();
+  /** Opens the History tab narrowed to the credential of the detail, with no other filter. */
+  viewCredentialHistory(): void {
+    const credential = this.detailCredential();
+    if (!credential) {
+      return;
+    }
+    this.clearHistoryFilters();
+    this.historyCredential.set(credential.authorizationId);
+    this.historyCredentialLabel.set(credential.deviceLabel);
+    this.closeDetail();
+    this.tab.set('history');
   }
 
   retryPickerGroups(): void {
@@ -855,7 +937,6 @@ export class GitCredentialsPageComponent {
     return buildChallengeHref(credential, this.tokenStore.organizationSlug());
   }
 
-  /** Visible label of an accessible challenge; a missing title never hides the link. */
   challengeLabel(credential: GitCredential): string {
     const title = credential.challengeTitle?.trim();
     if (title) {
@@ -864,65 +945,56 @@ export class GitCredentialsPageComponent {
     return this.i18n.t('profile.gitCredentials.credential.openChallenge');
   }
 
-  openRenameGroup(group: GitCredentialGroup): void {
-    this.groupFormTarget.set(group);
-    this.groupFormMode.set('rename');
-    this.groupFormError.set(null);
-    this.groupFormOpen.set(true);
-  }
-
-  openCreateGroup(): void {
-    this.groupFormTarget.set(null);
-    this.groupFormMode.set('create');
-    this.groupFormError.set(null);
-    this.groupFormOpen.set(true);
-  }
-
-  closeGroupForm(): void {
-    if (this.groupFormBusy()) {
+  moveToGroup(targetGroupId: string | null): void {
+    const ids = this.selectedIdsList();
+    if (ids.length === 0) {
       return;
     }
-    this.groupFormOpen.set(false);
-    this.groupFormError.set(null);
-  }
-
-  submitGroupForm(name: string): void {
-    if (this.groupFormBusy()) {
-      return;
-    }
-    const group = this.groupFormTarget();
-    const mode = this.groupFormMode();
-    const request =
-      mode === 'rename' && group
-        ? this.service.renameGroup(group.groupId, name)
-        : this.service.createGroup(name);
-    this.groupFormBusy.set(true);
-    this.groupFormError.set(null);
-    const generation = this.generation();
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        if (generation !== this.generation()) {
-          return;
-        }
-        this.groupFormBusy.set(false);
-        this.groupFormOpen.set(false);
+    const calls = ids.map(id => this.service.updateCredential(id, { groupId: targetGroupId }));
+    this.runMutation(
+      forkJoin(calls),
+      () => {
         this.mutationNotice.set(
-          this.i18n.t(
-            mode === 'rename'
-              ? 'profile.gitCredentials.groups.renamed'
-              : 'profile.gitCredentials.groups.created',
-          ),
+          this.i18n.t('profile.gitCredentials.assign.success', { count: ids.length }),
         );
-        this.reloadGroups();
+        this.clearSelection();
+        this.reloadAll();
       },
-      error: (failure: unknown) => {
-        if (generation !== this.generation()) {
-          return;
-        }
-        this.groupFormBusy.set(false);
-        this.groupFormError.set(this.errorText(failure));
+      failure => this.mutationError.set(this.errorText(failure)),
+    );
+  }
+
+  createAndMoveToGroup(name: string): void {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      return;
+    }
+    const ids = this.selectedIdsList();
+    if (ids.length === 0) {
+      return;
+    }
+    this.runMutation(
+      this.service
+        .createGroup(trimmed)
+        .pipe(
+          switchMap((response: ApiResponse<GitCredentialGroup>) =>
+            forkJoin(
+              ids.map(id => this.service.updateCredential(id, { groupId: response.data.groupId })),
+            ).pipe(map(() => response.data)),
+          ),
+        ),
+      (group: GitCredentialGroup) => {
+        this.mutationNotice.set(
+          this.i18n.t('profile.gitCredentials.assign.createSuccess', {
+            name: group.name,
+            count: ids.length,
+          }),
+        );
+        this.clearSelection();
+        this.reloadAll();
       },
-    });
+      failure => this.mutationError.set(this.errorText(failure)),
+    );
   }
 
   saveMetadata(patch: GitCredentialMetadataPatch): void {
@@ -965,16 +1037,6 @@ export class GitCredentialsPageComponent {
     this.confirm.set({ kind: 'revokeAll' });
   }
 
-  askRevokeGroup(group: GitCredentialGroup): void {
-    this.mutationError.set(null);
-    this.confirm.set({ kind: 'revokeGroup', group });
-  }
-
-  askDeleteGroup(group: GitCredentialGroup): void {
-    this.mutationError.set(null);
-    this.confirm.set({ kind: 'deleteGroup', group });
-  }
-
   cancelConfirm(): void {
     if (this.mutationBusy()) {
       return;
@@ -994,12 +1056,6 @@ export class GitCredentialsPageComponent {
         return this.i18n.t('profile.gitCredentials.revokeSelected.title');
       case 'revokeAll':
         return this.i18n.t('profile.gitCredentials.revokeAll.title');
-      case 'revokeGroup':
-        return this.i18n.t('profile.gitCredentials.groups.revokeConfirm');
-      case 'deleteGroup':
-        return this.i18n.t('profile.gitCredentials.groups.deleteTitle', {
-          name: state.group.name,
-        });
       default:
         return '';
     }
@@ -1021,18 +1077,6 @@ export class GitCredentialsPageComponent {
         return this.i18n.t('profile.gitCredentials.revokeAll.message', {
           count: this.activeOrExpiredCount(),
         });
-      case 'revokeGroup':
-        return this.i18n.t('profile.gitCredentials.groups.revokeMessage', {
-          name: state.group.name,
-          count: state.group.activeCount + state.group.expiredCount,
-        });
-      case 'deleteGroup':
-        return `${this.i18n.t('profile.gitCredentials.groups.deleteMessage', {
-          count: state.group.activeCount + state.group.expiredCount,
-          cancelled: state.group.pendingBootstrapCount,
-        })} ${this.i18n.t('profile.gitCredentials.groups.deleteCancelled', {
-          count: state.group.pendingBootstrapCount,
-        })}`;
       default:
         return '';
     }
@@ -1050,10 +1094,6 @@ export class GitCredentialsPageComponent {
         return this.i18n.t('profile.gitCredentials.revoke.selectedAction');
       case 'revokeAll':
         return this.i18n.t('profile.gitCredentials.revoke.allAction');
-      case 'revokeGroup':
-        return this.i18n.t('profile.gitCredentials.groups.revokeConfirm');
-      case 'deleteGroup':
-        return this.i18n.t('profile.gitCredentials.groups.deleteConfirm');
       default:
         return this.i18n.t('common.actions.confirm');
     }
@@ -1100,35 +1140,6 @@ export class GitCredentialsPageComponent {
         this.runMutation(this.service.revokeCredentials({ scope: 'ALL' }), result => {
           this.applyRevocationNotice(result.data);
           this.clearSelection();
-          this.confirm.set(null);
-          this.reloadAll();
-        });
-        return;
-      }
-      case 'revokeGroup': {
-        this.runMutation(
-          this.service.revokeCredentials({ scope: 'GROUP', groupId: state.group.groupId }),
-          result => {
-            this.applyRevocationNotice(result.data);
-            this.confirm.set(null);
-            this.reloadAll();
-          },
-        );
-        return;
-      }
-      case 'deleteGroup': {
-        this.runMutation(this.service.deleteGroup(state.group.groupId), result => {
-          const lastValidPage = Math.max(
-            0,
-            Math.ceil((this.groupsTotal() - 1) / GROUPS_PAGE_SIZE) - 1,
-          );
-          this.groupsTabPage.set(Math.min(this.groupsTabPage(), lastValidPage));
-          this.mutationNotice.set(
-            this.i18n.t('profile.gitCredentials.groups.deleted', {
-              revoked: result.data.revokedCount,
-              cancelled: result.data.cancelledBootstrapCount,
-            }),
-          );
           this.confirm.set(null);
           this.reloadAll();
         });
