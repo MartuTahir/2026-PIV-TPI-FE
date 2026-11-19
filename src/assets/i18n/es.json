@@ -32272,7 +32272,8 @@
         "unconfirmed": "No se pudo confirmar."
       },
       "xp": {
-        "none": "No sumaste XP en este intento."
+        "none": "No sumaste XP en este intento.",
+        "alreadyApproved": "No sumaste XP ni monedas en este intento: ya habías aprobado este desafío y la recompensa se otorgó en ese intento."
       },
       "lives": {
         "lost": "Perdiste una vida.",

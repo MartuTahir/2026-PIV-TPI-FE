@@ -1060,6 +1060,17 @@ describe('PracticalReviewPageComponent', () => {
     expect(summary?.textContent).toContain('+20');
   });
 
+  it('explains that the reward was already granted when Motor suppressed the rewards', async () => {
+    await openReady([], review({ experience: 0, rewardsSuppressionReason: 'ALREADY_APPROVED' }));
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('app-result-outcome');
+    expect(card?.textContent).toContain('attemptResult.reward.xp.alreadyApproved');
+    expect(card?.textContent).not.toContain('attemptResult.reward.xp.none');
+  });
+
   it('reads the own attempt list, the progress without a student and the mark in student mode', async () => {
     await open();
     http.expectOne(REVIEW('a1')).flush(review());
