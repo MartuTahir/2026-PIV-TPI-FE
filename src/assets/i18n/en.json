@@ -35931,7 +35931,13 @@
   },
   "courseSwitcher": {
     "label": "Course",
-    "otherCourses": "Other courses"
+    "otherCourses": "Other courses",
+    "pill": {
+      "level": "Level",
+      "lives": "Lives: {{ count }}",
+      "coins": "Coins: {{ count }}",
+      "switchCourse": "Switch course"
+    }
   },
   "userMiniProfile": {
     "open": "Show mini profile of {{ name }}",
