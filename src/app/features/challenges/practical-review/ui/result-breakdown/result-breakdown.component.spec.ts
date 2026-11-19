@@ -6,7 +6,6 @@ import { RubricWeightSliderComponent } from '../../../practical-challenges/ui/ru
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { GenericButton, GenericConfirmModal, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 import {
-  GradeChange,
   RectificationDraft,
   RectificationPublicationRequest,
 } from '../../data-access/code-review.models';
@@ -124,19 +123,99 @@ describe('ResultBreakdownComponent', () => {
     expect(host.textContent).toContain('Bajo el mínimo');
   });
 
-  it('previews a criterion score and estimated XP without changing the source', () => {
+  it('has no XP column: the table only has the evaluation, the weight, the score and the contribution', () => {
+    fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
+    fixture.detectChanges();
+
+    const headers = Array.from(host.querySelectorAll('thead th')).map(th =>
+      th.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(headers.length).toBeLessThanOrEqual(4);
+    expect(host.querySelector('.xp-cell, .xp-value, .xp-missing, col.w-xp')).toBeNull();
+    expect(host.querySelector('tfoot')?.textContent).not.toContain('XP');
+    expect(host.querySelector('.detail-row')?.textContent ?? '').not.toContain('XP');
+  });
+
+  it('offers to comment the code from a finding only when the page says it can', () => {
+    const style = component.views().find(view => view.id === 'STYLE')!;
+    fixture.componentRef.setInput('teacherPreview', true);
+    fixture.detectChanges();
+    component.toggle(style.id);
+    fixture.detectChanges();
+    expect(host.querySelector('.comment-code')).toBeNull();
+
+    fixture.componentRef.setInput('codeCommentable', true);
+    fixture.detectChanges();
+    expect(host.querySelector('.comment-code')).toBeNull();
+    expect(host.textContent).not.toContain('Agregar comentario en el código');
+
+    component.startEditingAll();
+    fixture.detectChanges();
+    const requests: unknown[] = [];
+    component.codeCommentRequest.subscribe(request => requests.push(request));
+    const link = host.querySelector<HTMLButtonElement>('.comment-code');
+    expect(link?.textContent).toContain('Comentar en el código');
+    link?.click();
+    expect(requests).toEqual([{ path: 'Calc.java', line: 18 }]);
+    expect(host.textContent).toContain('Agregar comentario en el código');
+  });
+
+  it('appends the link of the picked inline comment to the feedback text of the row', () => {
     fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
     fixture.componentRef.setInput('teacherPreview', true);
-    fixture.componentRef.setInput('experienceRows', [
-      { rowId: 'dimension-CORRECTNESS', xpAwarded: 40 },
+    fixture.componentRef.setInput('editableFeedbackIds', [breakdown.rows[0].id]);
+    fixture.componentRef.setInput('codeComments', [
+      { path: 'src/Main.java', startLine: 12, endLine: 14, body: 'Falta validar.', draft: false },
     ]);
+    fixture.detectChanges();
+    const view = component.views()[0];
+    component.startEditingAll();
+    component.changePreview(view.id, { feedback: 'Explicación' });
+    expect(component.codeCommentItems()[0].label).toContain('Main.java · L12–14');
+
+    component.addCodeCommentLink(view.id, component.codeCommentItems()[0]);
+    expect(component.effectiveFeedback(view.id)).toBe(
+      'Explicación\n[Ver comentario · Main.java L12](code://src/Main.java#L12-L14)',
+    );
+  });
+
+  it('renders a link in a feedback text as a button that opens the comment, or as text', () => {
+    const withLink = {
+      ...breakdown,
+      rows: breakdown.rows.map((item, index) =>
+        index === 0
+          ? { ...item, feedback: 'Mirá [Ver comentario](code://src/Main.java#L12-L14) ahora' }
+          : item,
+      ),
+    };
+    fixture.componentRef.setInput('breakdown', withLink);
+    fixture.componentRef.setInput('codeViewable', true);
+    fixture.detectChanges();
+    component.toggle(component.views()[0].id);
+    fixture.detectChanges();
+    const opened: unknown[] = [];
+    component.codeCommentOpen.subscribe(request => opened.push(request));
+    const link = host.querySelector<HTMLButtonElement>('.code-link');
+    expect(link?.textContent).toContain('Ver comentario');
+    link?.click();
+    expect(opened).toEqual([{ path: 'src/Main.java', line: 12 }]);
+
+    fixture.componentRef.setInput('codeViewable', false);
+    fixture.detectChanges();
+    expect(host.querySelector('.code-link')).toBeNull();
+    expect(host.querySelector('.line-text')?.textContent).toContain('Ver comentario');
+  });
+
+  it('previews a criterion score without changing the source', () => {
+    fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
+    fixture.componentRef.setInput('teacherPreview', true);
     fixture.componentRef.setInput('editableFeedbackIds', [breakdown.rows[0].id]);
     fixture.detectChanges();
     const view = component.views()[0];
     component.startEditingAll();
     component.changeContributionText(view, '10');
     component.changePreview(view.id, { feedback: 'Preview only' });
-    expect(component.previewNumbers(view)).toEqual({ score: '20', xp: '16' });
+    expect(component.previewNumbers(view)).toEqual({ score: '20' });
     expect(component.breakdown().rows[0].contribution).toBe(25);
     component.saveAllPreviews();
     expect(component.isEditingSession()).toBe(false);
@@ -146,17 +225,27 @@ describe('ResultBreakdownComponent', () => {
     expect(saved.unpublished).toBe(true);
     expect(saved.row.contribution).toBe(10);
     expect(saved.row.score).toBe(20);
-    expect(saved.experienceText).toBe('16');
     expect(component.breakdown().rows[0].contribution).toBe(25);
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sin publicar');
 
-    // Editing it again starts from the saved values and still estimates XP from the original row.
+    // Editing it again starts from the saved values and still previews the score.
     component.startEditingAll();
     expect(component.editingRow(saved.id)?.feedback).toBe('Preview only');
-    expect(component.previewNumbers(saved)).toEqual({ score: '20', xp: '16' });
+    expect(component.previewNumbers(saved)).toEqual({ score: '20' });
     component.changeContributionText(saved, '51');
     expect(component.previewNumbers(view)).toBeNull();
+  });
+
+  it('opens the first editable row when the review session starts', () => {
+    fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
+    fixture.componentRef.setInput('teacherPreview', true);
+    fixture.componentRef.setInput('editableFeedbackIds', [breakdown.rows[0].id]);
+    fixture.detectChanges();
+    const view = component.views()[0];
+    expect(component.isOpen(view.id)).toBe(false);
+    component.startEditingAll();
+    expect(component.isOpen(view.id)).toBe(true);
   });
 
   it('shows the edited row below as the student will read it, updated on every change', () => {
@@ -181,6 +270,7 @@ describe('ResultBreakdownComponent', () => {
     expect(component.breakdown().rows[0].contribution).toBe(25);
 
     const host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
     const shown = host.querySelector('.student-view.is-preview');
     expect(shown?.textContent).toContain('Explicación nueva para el alumno');
     expect(shown?.textContent).toContain('80');
@@ -209,7 +299,7 @@ describe('ResultBreakdownComponent', () => {
     fixture.detectChanges();
 
     expect(component.passingMark(view)?.value).toBe(87);
-    const bar = fixture.debugElement.query(By.directive(RubricWeightSliderComponent))
+    const bar = fixture.debugElement.query(By.css('.preview-bar'))
       .componentInstance as RubricWeightSliderComponent;
     expect(bar.marker()).toBe(87);
     expect(bar.markerLabel()).toContain('87');
@@ -257,7 +347,7 @@ describe('ResultBreakdownComponent', () => {
     fixture.componentRef.setInput('editableFeedbackIds', [breakdown.rows[0].id]);
     fixture.detectChanges();
     const view = component.views()[0];
-    // The editor lives in the open row.
+    // The slider lives in the open row.
     component.startEditingAll();
     fixture.detectChanges();
 
@@ -426,19 +516,6 @@ describe('ResultBreakdownComponent', () => {
     expect(host.querySelectorAll('tbody tr.row').length).toBe(1);
     expect(host.querySelector('tbody tr[data-row-id="not-applicable"]')).toBeNull();
     expect(host.querySelector('tbody tr[data-row-id="zero-weight"]')).toBeNull();
-  });
-
-  it('shows XP for a criterion when the engine sends its raw ID', () => {
-    fixture.componentRef.setInput('experienceRows', [{ rowId: 'CORRECTNESS', xpAwarded: 12 }]);
-    fixture.detectChanges();
-
-    expect(component.views()[0].experienceText).toBe('12');
-
-    fixture.componentRef.setInput('experienceRows', [
-      { rowId: 'dimension-CORRECTNESS', xpAwarded: 18 },
-    ]);
-    fixture.detectChanges();
-    expect(component.views()[0].experienceText).toBe('18');
   });
 
   it('shows row evidence only for the row selected by the parent', () => {
@@ -621,7 +698,7 @@ describe('ResultBreakdownComponent', () => {
     expect(text).not.toContain('No compiló');
   });
 
-  it('draws a vertical minimum marker on the score bar and suppresses below-minimum XP as "—"', () => {
+  it('draws a vertical minimum marker on the score bar', () => {
     fixture.componentRef.setInput('breakdown', {
       kind: 'criteria',
       total: 55,
@@ -649,131 +726,11 @@ describe('ResultBreakdownComponent', () => {
         }),
       ],
     });
-    fixture.componentRef.setInput('experienceRows', [
-      { rowId: 'criterion-c1', xpAwarded: 0 },
-      { rowId: 'criterion-c2', xpAwarded: 35 },
-    ]);
     fixture.detectChanges();
 
     const markers = host.querySelectorAll<HTMLElement>('.mini-min');
     expect(markers.length).toBe(2);
     expect(markers[0].style.left).toBe('60%');
-
-    const xpCells = host.querySelectorAll<HTMLElement>('tbody .xp-cell');
-    expect(xpCells[0].textContent?.trim()).toBe('—');
-    expect(xpCells[1].textContent).toContain('+35 XP');
-
-    const detail = host.querySelector('.detail-row')?.textContent ?? '';
-    expect(detail).not.toContain('+0 XP');
-
-    const footerXp = host.querySelector('tfoot .xp-cell')?.textContent ?? '';
-    expect(footerXp).toContain('35 XP');
-  });
-
-  it('includes backend XP in the contribution fact when available', () => {
-    fixture.componentRef.setInput('breakdown', {
-      kind: 'criteria',
-      total: 80,
-      passingThreshold: 60,
-      thresholdInclusive: true,
-      minimumsMet: true,
-      rows: [
-        row({
-          id: 'c1',
-          dimension: null,
-          label: 'C1',
-          score: 80,
-          weight: 100,
-          contribution: 80,
-          minimum: 60,
-        }),
-      ],
-    });
-    fixture.componentRef.setInput('experienceRows', [{ rowId: 'criterion-c1', xpAwarded: 50 }]);
-    fixture.detectChanges();
-    component.toggle('c1');
-    fixture.detectChanges();
-
-    const detail = host.querySelector('.detail-row')?.textContent ?? '';
-    expect(detail).toContain('+50 XP');
-  });
-
-  it('formats backend XP with up to 2 decimal places in cells, contribution fact, and total', () => {
-    fixture.componentRef.setInput('breakdown', {
-      kind: 'criteria',
-      total: 80,
-      passingThreshold: 60,
-      thresholdInclusive: true,
-      minimumsMet: true,
-      rows: [
-        row({
-          id: 'c1',
-          dimension: null,
-          label: 'C1',
-          score: 80,
-          weight: 100,
-          contribution: 80,
-          minimum: 60,
-        }),
-      ],
-    });
-    fixture.componentRef.setInput('experienceRows', [{ rowId: 'criterion-c1', xpAwarded: 29.38 }]);
-    fixture.detectChanges();
-    component.toggle('c1');
-    fixture.detectChanges();
-
-    const xpCell = host.querySelector('tbody .xp-cell')?.textContent ?? '';
-    expect(xpCell).toContain('+29,38 XP');
-    expect(xpCell).not.toContain('29,4');
-
-    const detail = host.querySelector('.detail-row')?.textContent ?? '';
-    expect(detail).toContain('+29,38 XP');
-
-    const footerXp = host.querySelector('tfoot .xp-cell')?.textContent ?? '';
-    expect(footerXp).toContain('29,38 XP');
-  });
-
-  it('does not treat missing experience rows as zero or show a partial sum as the full XP total', () => {
-    fixture.componentRef.setInput('breakdown', {
-      kind: 'criteria',
-      total: 80,
-      passingThreshold: 60,
-      thresholdInclusive: true,
-      minimumsMet: true,
-      rows: [
-        row({
-          id: 'c1',
-          dimension: null,
-          label: 'C1',
-          score: 80,
-          weight: 50,
-          contribution: 40,
-          minimum: null,
-          belowMinimum: false,
-        }),
-        row({
-          id: 'c2',
-          dimension: null,
-          label: 'C2',
-          score: 80,
-          weight: 50,
-          contribution: 40,
-          minimum: null,
-          belowMinimum: false,
-        }),
-      ],
-    });
-    fixture.componentRef.setInput('experienceRows', [{ rowId: 'criterion-c1', xpAwarded: 25 }]);
-    fixture.detectChanges();
-
-    expect(component.experienceTotalText()).toBeNull();
-    expect(host.querySelector('tfoot .xp-cell')).toBeNull();
-    const footerCells = host.querySelectorAll('tfoot td');
-    const lastFooterCell = footerCells[footerCells.length - 1];
-    expect(lastFooterCell.textContent?.trim()).toBe('?');
-    expect(lastFooterCell.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe(
-      'XP no informado',
-    );
   });
 
   it('scrolls to and focuses the table for an explicit criterion navigation', () => {
@@ -1252,9 +1209,7 @@ describe('ResultBreakdownComponent', () => {
     });
 
     it('typing another final grade locks the criteria and publishes the global grade', () => {
-      const adjusted: GradeChange[] = [];
       const requests: RectificationPublicationRequest[] = [];
-      component.gradeAdjust.subscribe(change => adjusted.push(change));
       component.publicationRequested.subscribe(request => requests.push(request));
       const [c1] = component.views();
       component.startEditingAll();
@@ -1268,36 +1223,135 @@ describe('ResultBreakdownComponent', () => {
       expect(component.canEditScore(c1.row)).toBe(false);
       expect(Number(component.editingRows().get(c1.id)?.scoreText)).toBe(c1.row.score ?? 0);
       expect(component.estimatedTotalNumber()).toBe(88.5);
-      expect(host.textContent).toMatch(/Nota final cargada a mano|finalManual/);
+      expect(host.querySelector('tfoot .final-grade .hint')).toBeNull();
+      const finalInput = host.querySelector<HTMLInputElement>('tfoot .final-grade input');
+      const describedByIds = (finalInput?.getAttribute('aria-describedby') ?? '').split(/\s+/);
+      expect(describedByIds).toContain(component.finalGradeHelpId);
+      expect(host.querySelector(`#${component.finalGradeHelpId}`)?.textContent?.trim()).toContain(
+        'reemplaza el cálculo por criterios',
+      );
 
       component.requestPublish();
       expect(component.publishOpen()).toBe(true);
       expect(component.publishHasScores()).toBe(true);
       component.publishRectification({ reason: 'No estoy de acuerdo', minimumsWaived: true });
 
-      expect(adjusted).toEqual([
-        { quality: 88.5, reason: 'No estoy de acuerdo', minimumsWaived: true },
+      expect(requests).toEqual([
+        {
+          adjustment: null,
+          globalGrade: { quality: 88.5, reason: 'No estoy de acuerdo', minimumsWaived: true },
+          criterionFeedback: {},
+        },
       ]);
-      expect(requests.length).toBe(0);
+      // Preserved if publication fails; editing session & controls remain open for retry until rectificationReset.
+      expect(component.directMode()).toBe(true);
+      expect(component.directFinalText()).toBe('88,5');
+      expect(component.isEditingSession()).toBe(true);
+      fixture.detectChanges();
+      expect(host.querySelector<HTMLInputElement>('tfoot .final-grade input')?.value).toBe('88,5');
+      expect(host.querySelector('.rectification-footer .criterion-actions')).not.toBeNull();
+      fixture.componentRef.setInput('rectificationReset', 1);
+      fixture.detectChanges();
+      expect(component.directMode()).toBe(false);
+      expect(component.isEditingSession()).toBe(false);
+    });
+
+    it('starts the final grade in the direct mode with the grade in force when it is a global grade', () => {
+      const requests: RectificationPublicationRequest[] = [];
+      component.publicationRequested.subscribe(request => requests.push(request));
+      fixture.componentRef.setInput('globalGrade', 75);
+      fixture.detectChanges();
+
+      component.startEditingAll();
+      fixture.detectChanges();
+
+      expect(component.directMode()).toBe(true);
+      expect(component.finalInputText()).toBe('75');
+      expect(host.querySelector<HTMLInputElement>('tfoot .final-grade input')?.value).toBe('75');
+      expect(host.querySelector('tfoot .final-grade .hint')).toBeNull();
+      expect(host.textContent).not.toContain('Nota final cargada a mano');
+      expect(host.textContent).not.toContain('Volver a calcular por criterios');
+      expect(component.sessionChanged()).toBe(false);
+      expect(host.querySelectorAll('tbody tr.row input').length).toBe(0);
+      expect(host.querySelectorAll('tbody tr.row app-rubric-weight-slider').length).toBe(0);
+      const miniBars = host.querySelectorAll<HTMLElement>('.mini.is-editable[role="slider"]');
+      expect(miniBars.length).toBe(2);
+      // The criterion controls stay usable in direct mode; touching one returns to the criteria.
+      expect(
+        Array.from(miniBars).every(
+          el => el.getAttribute('aria-disabled') !== 'true' && el.hasAttribute('tabindex'),
+        ),
+      ).toBe(true);
+
+      // Typing the same grade publishes nothing; a different one does.
+      component.onFinalInput('80');
+      expect(component.sessionChanged()).toBe(true);
+      component.requestPublish();
+      component.publishRectification({ reason: 'Otra vez', minimumsWaived: false });
+      expect(requests[0]?.globalGrade).toEqual({ quality: 80, reason: 'Otra vez' });
+    });
+
+    it('shows the score controls in direct mode and leaves it when a criterion score changes', () => {
+      fixture.componentRef.setInput('globalGrade', 75);
+      fixture.detectChanges();
+      component.startEditingAll();
+      fixture.detectChanges();
+
+      expect(component.directMode()).toBe(true);
+      const detail = host.querySelector('.detail-row');
+      expect(detail?.querySelector('app-rubric-weight-slider')).not.toBeNull();
+      expect(detail?.querySelector('generic-input')).not.toBeNull();
+
+      component.changeScore(component.views()[0], 40);
+      fixture.detectChanges();
       expect(component.directMode()).toBe(false);
     });
 
-    it('goes back to the grade by criteria with "Volver a calcular por criterios"', () => {
+    it('implicitly returns from the grade in force to criteria calculation on clear or typing criteria total', () => {
+      fixture.componentRef.setInput('globalGrade', 75);
+      fixture.detectChanges();
+      component.startEditingAll();
+      fixture.detectChanges();
+
+      const criteriaTotal = component.criteriaTotalNumber();
+      expect(criteriaTotal).not.toBeNull();
+      expect(criteriaTotal).not.toBe(75);
+
+      component.onFinalInput(String(criteriaTotal));
+      fixture.detectChanges();
+
+      expect(component.directMode()).toBe(false);
+      expect(component.canEditScore(component.views()[0].row)).toBe(true);
+      expect(component.finalInputText()).not.toBe('75');
+      const miniBars = host.querySelectorAll<HTMLElement>('.mini.is-editable[role="slider"]');
+      expect(
+        Array.from(miniBars).every(
+          el => !el.hasAttribute('aria-disabled') && el.getAttribute('tabindex') === '0',
+        ),
+      ).toBe(true);
+    });
+
+    it('keeps the final grade by criteria when no global grade is in force', () => {
+      component.startEditingAll();
+      expect(component.directMode()).toBe(false);
+    });
+
+    it('implicitly returns to criteria calculation when clearing Nota final, also after editing criteria', () => {
       const [c1] = component.views();
       component.startEditingAll();
       component.changeScoreText(c1, '60');
-      const estimated = component.finalInputText();
+      const criteriaBeforeDirect = component.criteriaTotalNumber();
+      expect(criteriaBeforeDirect).not.toBeNull();
       component.onFinalInput('12');
       expect(component.directMode()).toBe(true);
 
-      component.recalculateByCriteria();
+      component.onFinalInput('');
       fixture.detectChanges();
 
       expect(component.directMode()).toBe(false);
       expect(component.canEditScore(c1.row)).toBe(true);
       expect(component.finalInputText()).not.toBe('12');
       expect(component.estimatedTotalNumber()).not.toBe(12);
-      expect(estimated).not.toBe('');
     });
 
     it('does not switch to the direct mode when the typed grade is the estimate itself', () => {
@@ -1909,14 +1963,17 @@ describe('ResultBreakdownComponent', () => {
       component.changeContributionText(c1, '30');
       expect(component.editingRow(c1.id)?.scoreText).toBe('80');
 
-      const scoreInput = fixture.debugElement.query(By.css('.preview-exact'))
-        .componentInstance as GenericInput;
-      expect(scoreInput.disabled()).toBe(true);
+      const miniBar = host.querySelector<HTMLElement>('.mini.is-editable[role="slider"]');
+      expect(miniBar?.getAttribute('aria-disabled')).toBe('true');
     });
 
-    it('opens only the first editable row on startEditingAll, creates working copies for all, and preserves pre-opened rows', () => {
+    it('keeps mini bars static outside editing, makes them draggable & keyboard-operable during editing without rubric-weight-slider/input in cell', () => {
       fixture.componentRef.setInput('editableFeedbackIds', ['c1']);
       fixture.detectChanges();
+
+      // Static outside editing: no role="slider", no tabindex
+      expect(host.querySelectorAll('tbody tr.row .mini[role="slider"]').length).toBe(0);
+      expect(host.querySelectorAll('tbody tr.row .mini[tabindex]').length).toBe(0);
 
       // Pre-open c2 in read mode before entering editing
       component.toggle('c2');
@@ -1927,36 +1984,102 @@ describe('ResultBreakdownComponent', () => {
       component.startEditingAll();
       fixture.detectChanges();
 
-      // Both pre-opened c2 and first editable c1 are open
+      // Pre-opened c2 stays open and the first editable row (c1) opens too; no input or rubric-weight-slider in table cells
       expect(component.isOpen('c1')).toBe(true);
       expect(component.isOpen('c2')).toBe(true);
+      expect(host.querySelectorAll('tbody tr.row .mini.is-editable[role="slider"]').length).toBe(2);
+      expect(host.querySelectorAll('tbody tr.row input').length).toBe(0);
+      expect(host.querySelectorAll('tbody tr.row app-rubric-weight-slider').length).toBe(0);
       component.cancelEditingSession();
       fixture.detectChanges();
 
-      // Now enter editing with nothing pre-opened: only first editable (c1) opens
-      component.toggle('c2'); // close c2 in read mode (if selectionControlled=false, defaultOpenId toggles)
+      // Outside editing again: static mini bars
+      expect(host.querySelectorAll('tbody tr.row .mini[role="slider"]').length).toBe(0);
+
+      // Now enter editing with nothing pre-opened: only the first editable row opens, both mini bars interactive
       if (component.isOpen('c2')) component.toggle('c2');
       fixture.detectChanges();
 
       component.startEditingAll();
       fixture.detectChanges();
 
-      // Only c1 is open, c2 is closed but has working copy, atomic validation focuses c2 after expanding
       expect(component.isEditingSession()).toBe(true);
       expect(component.isOpen('c1')).toBe(true);
       expect(component.isOpen('c2')).toBe(false);
       expect(component.editingRow('c2')).toBeDefined();
       expect(host.querySelectorAll('.criterion-preview').length).toBe(1);
+      expect(host.querySelectorAll('tbody tr.row .mini.is-editable[role="slider"]').length).toBe(2);
+      expect(host.querySelectorAll('tbody tr.row input').length).toBe(0);
 
-      // Expand all so c2 editor is in DOM for focus test
-      component.toggleAllRows();
-      fixture.detectChanges();
-      expect(host.querySelectorAll('.criterion-preview').length).toBe(2);
-
-      // Edit c1 validly and c2 invalidly -> atomic validation blocks saving c1 and focuses c2 input
       const [c1, c2] = component.views();
-      component.changeScoreText(c1, '91');
+      const c1Row = host.querySelector<HTMLTableRowElement>(`tr[data-row-id="${c1.id}"]`)!;
+      const c1Bar = c1Row.querySelector<HTMLElement>('.mini.is-editable[role="slider"]')!;
+      expect(c1Bar.getAttribute('aria-valuemin')).toBe('0');
+      expect(c1Bar.getAttribute('aria-valuemax')).toBe('100');
+      expect(c1Bar.getAttribute('aria-valuetext')).toContain('de 100');
+      expect(c1Bar.getAttribute('aria-label')).toBe(`Logro de ${c1.name}`);
+      expect(c1Row.textContent).toContain('/ 100');
+
+      // Clicking the mini bar does not toggle the row detail (the first row opened with the session)
+      c1Bar.click();
+      fixture.detectChanges();
+      expect(component.isOpen(c1.id)).toBe(true);
+
+      // Real keyboard interactions: ArrowRight (+1), ArrowLeft (-1), PageUp (+10), PageDown (-10), End (100), Home (0)
+      c1Bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      fixture.detectChanges();
+      expect(component.editingRow(c1.id)?.scoreText).toBe('81');
+
+      c1Bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      fixture.detectChanges();
+      expect(component.editingRow(c1.id)?.scoreText).toBe('80');
+
+      c1Bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }));
+      fixture.detectChanges();
+      expect(component.editingRow(c1.id)?.scoreText).toBe('90');
+
+      c1Bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }));
+      fixture.detectChanges();
+      expect(component.editingRow(c1.id)?.scoreText).toBe('80');
+
+      c1Bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+      fixture.detectChanges();
+      expect(component.editingRow(c1.id)?.scoreText).toBe('100');
+
+      c1Bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+      fixture.detectChanges();
+      expect(component.editingRow(c1.id)?.scoreText).toBe('0');
+
+      // Real pointer drag on the mini bar: 0..100px rect -> clientX 90 sets 90
+      vi.spyOn(c1Bar, 'getBoundingClientRect').mockReturnValue({
+        left: 0,
+        right: 100,
+        width: 100,
+        top: 0,
+        bottom: 4,
+        height: 4,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
+      c1Bar.dispatchEvent(
+        new PointerEvent('pointerdown', { button: 0, clientX: 50, pointerId: 1, bubbles: true }),
+      );
+      c1Bar.dispatchEvent(
+        new PointerEvent('pointermove', { button: 0, clientX: 90, pointerId: 1, bubbles: true }),
+      );
+      c1Bar.dispatchEvent(
+        new PointerEvent('pointerup', { button: 0, clientX: 90, pointerId: 1, bubbles: true }),
+      );
+      fixture.detectChanges();
+      expect(component.editingRow(c1.id)?.scoreText).toBe('90');
+      expect(c1Row.textContent).toContain('30');
+      expect(component.estimatedTotalNumber()).toBe(31.5);
+      expect(component.finalInputText()).toBe('31,5');
+
+      // Edit c2 invalidly and open detail to check atomic validation focus on .preview-exact
       component.changeScoreText(c2, '105');
+      component.toggle(c2.id);
       fixture.detectChanges();
 
       const invalidHost = host.querySelector<HTMLElement>('[data-invalid-score-id="c2"]');
@@ -1984,6 +2107,28 @@ describe('ResultBreakdownComponent', () => {
         b.textContent?.includes('Sin publicar'),
       );
       expect(unpublishedBadges.length).toBe(1);
+    });
+
+    it('synchronizes contribution DOM input inside detail with mini bar, exact score, total and below-minimum hint', () => {
+      component.startEditingAll();
+      fixture.detectChanges();
+
+      const contribInput = host.querySelector<HTMLInputElement>(
+        '.preview-contribution-input input',
+      )!;
+      expect(contribInput).not.toBeNull();
+      contribInput.value = '15';
+      contribInput.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+
+      // weight is 33.33 -> roundTwo(15 / 33.33 * 100) = 45
+      const miniBar = host.querySelector<HTMLElement>('.mini.is-editable[role="slider"]');
+      expect(miniBar?.getAttribute('aria-valuenow')).toBe('45');
+      expect(host.querySelector<HTMLInputElement>('.preview-exact input')?.value).toBe('45');
+      expect(component.estimatedTotalNumber()).toBe(16.5);
+      expect(host.querySelector('.preview-result-hint.fail')?.textContent).toContain(
+        'Con este logro el intento quedaría desaprobado',
+      );
     });
 
     it('global Cancel opens one destructive modal, keeps session on dismiss, and reverts session edits while preserving prior savedPreviews on confirm', () => {
@@ -2215,7 +2360,6 @@ describe('ResultBreakdownComponent', () => {
       component.changeScoreText(c2, '105');
       fixture.detectChanges();
 
-      // c2 starts collapsed while it holds an invalid score
       expect(component.isOpen('c2')).toBe(false);
       expect(host.querySelector('[data-invalid-score-id="c2"]')).toBeNull();
 
@@ -2231,162 +2375,6 @@ describe('ResultBreakdownComponent', () => {
       )!;
       expect(invalidInput).not.toBeNull();
       expect(document.activeElement).toBe(invalidInput);
-    });
-
-    it('estimates total XP in span.total.xp-cell during score edits and saved previews, reverts on cancel, and shows unavailable when data is incomplete', () => {
-      fixture.componentRef.setInput('experienceRows', [
-        { rowId: 'criterion-c1', xpAwarded: 40 },
-        { rowId: 'criterion-c2', xpAwarded: 20 },
-      ]);
-      fixture.detectChanges();
-
-      // Real XP outside editing
-      const footerXpBefore = host.querySelector<HTMLElement>('tfoot span.total.xp-cell');
-      expect(footerXpBefore?.textContent?.trim()).toBe('60 XP');
-
-      // Start session without changes -> estimated style, same 60 XP value, approximate aria text
-      component.startEditingAll();
-      fixture.detectChanges();
-      let footerXp = host.querySelector<HTMLElement>('tfoot span.total.xp-cell');
-      expect(footerXp?.textContent).toContain('~60 XP');
-      expect(footerXp?.textContent).toContain('aproximada');
-
-      // Edit c1 from 80 (contrib 26.66) to 100 (contrib 33.33):
-      // global rate = (40 + 20) / (26.66 + 1.5) = 60 / 28.16; c1 = 33.33 * (60 / 28.16) = 71.015625; total = 91.02 XP
-      component.changeScoreText(component.views()[0], '100');
-      fixture.detectChanges();
-      footerXp = host.querySelector<HTMLElement>('tfoot span.total.xp-cell');
-      expect(footerXp?.textContent).toContain('~91,02 XP');
-
-      // Invalid score input -> do NOT show incomplete partial subtotal; fall back to unavailable '?'
-      component.changeScoreText(component.views()[0], '105');
-      fixture.detectChanges();
-      expect(host.querySelector('tfoot span.total.xp-cell')).toBeNull();
-      expect(host.querySelector('tfoot .xp-missing')?.textContent?.trim()).toBe('?');
-
-      // Fix back to 100 and save -> saved preview keeps estimated total (~91,02 XP)
-      component.changeScoreText(component.views()[0], '100');
-      component.saveAllPreviews();
-      fixture.detectChanges();
-      footerXp = host.querySelector<HTMLElement>('tfoot span.total.xp-cell');
-      expect(footerXp?.textContent).toContain('~91,02 XP');
-      expect(footerXp?.textContent).toContain('aproximada');
-
-      // Reopen, edit c2 from 50 (contrib 1.5) to 100 (contrib 3):
-      // c2 = 3 * (60 / 28.16) = 6.3920... -> 71.015625 + 6.3920... = 77.41 XP; cancel reverts to ~91,02 XP
-      component.startEditingAll();
-      component.changeScoreText(component.views()[1], '100');
-      fixture.detectChanges();
-      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~77,41 XP');
-
-      component.cancelEditingSession();
-      fixture.detectChanges();
-      const cancelModal = fixture.debugElement.queryAll(By.directive(GenericConfirmModal))[0]
-        .componentInstance as GenericConfirmModal;
-      cancelModal.confirmed.emit();
-      fixture.detectChanges();
-      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~91,02 XP');
-
-      // Feedback-only edit with no saved score edits must NOT show estimated XP
-      fixture.componentRef.setInput('rectificationReset', 1);
-      fixture.componentRef.setInput('editableFeedbackIds', ['c1']);
-      fixture.detectChanges();
-      component.startEditingAll();
-      component.changePreview('c1', { feedback: 'Solo texto' });
-      component.saveAllPreviews();
-      fixture.detectChanges();
-      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent?.trim()).toBe('60 XP');
-    });
-
-    it('estimates 0 XP for capped dimensions when Correctness drops below minimum and shows unavailable when an experience row is missing', () => {
-      const dimsBreakdown: ResultBreakdown = {
-        kind: 'dimensions',
-        total: 68,
-        passingThreshold: 60,
-        thresholdInclusive: true,
-        minimumsMet: true,
-        rows: [
-          row({
-            id: 'CORRECTNESS',
-            dimension: 'CORRECTNESS',
-            label: 'Correctitud',
-            score: 80,
-            weight: 60,
-            contribution: 48,
-            minimum: 60,
-            belowMinimum: false,
-          }),
-          row({
-            id: 'STYLE',
-            dimension: 'STYLE',
-            label: 'Estilo',
-            score: 50,
-            weight: 40,
-            contribution: 20,
-            minimum: null,
-            belowMinimum: false,
-          }),
-        ],
-      };
-      fixture.componentRef.setInput('breakdown', dimsBreakdown);
-      fixture.componentRef.setInput('experienceRows', [
-        { rowId: 'dimension-CORRECTNESS', xpAwarded: 40 },
-        { rowId: 'dimension-STYLE', xpAwarded: 20 },
-      ]);
-      fixture.detectChanges();
-
-      component.startEditingAll();
-      // Drop CORRECTNESS to 40 (below minimum 60, contrib 24):
-      // global rate = (40 + 20) / (48 + 20) = 60 / 68; 24 * (60 / 68) = 21.1764...; STYLE capped -> 0 XP -> total ~21,18 XP
-      component.changeScoreText(component.views()[0], '40');
-      fixture.detectChanges();
-      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~21,18 XP');
-
-      // Missing experience row for STYLE -> unavailable '?' instead of partial 20 XP
-      fixture.componentRef.setInput('experienceRows', [
-        { rowId: 'dimension-CORRECTNESS', xpAwarded: 40 },
-      ]);
-      fixture.detectChanges();
-      expect(host.querySelector('tfoot span.total.xp-cell')).toBeNull();
-      expect(host.querySelector('tfoot .xp-missing')?.textContent?.trim()).toBe('?');
-    });
-
-    it('reverts footer XP to exact real value without tilde or approximation and hides editing callout when canceling from a clean state', () => {
-      fixture.componentRef.setInput('experienceRows', [
-        { rowId: 'criterion-c1', xpAwarded: 40 },
-        { rowId: 'criterion-c2', xpAwarded: 20 },
-      ]);
-      fixture.detectChanges();
-
-      expect(component.savedPreviews().size).toBe(0);
-      expect(host.querySelector('generic-callout')).toBeNull();
-      expect(host.querySelector<HTMLElement>('tfoot span.total.xp-cell')?.textContent?.trim()).toBe(
-        '60 XP',
-      );
-
-      component.startEditingAll();
-      component.changeScoreText(component.views()[0], '100');
-      fixture.detectChanges();
-
-      expect(host.querySelector('generic-callout')).not.toBeNull();
-      const editingFooterXp = host.querySelector<HTMLElement>('tfoot span.total.xp-cell');
-      expect(editingFooterXp?.textContent).toContain('~91,02 XP');
-      expect(editingFooterXp?.textContent).toContain('aproximada');
-
-      component.cancelEditingSession();
-      fixture.detectChanges();
-      const cancelModal = fixture.debugElement.queryAll(By.directive(GenericConfirmModal))[0]
-        .componentInstance as GenericConfirmModal;
-      cancelModal.confirmed.emit();
-      fixture.detectChanges();
-
-      expect(component.isEditingSession()).toBe(false);
-      expect(component.savedPreviews().size).toBe(0);
-      expect(host.querySelector('generic-callout')).toBeNull();
-      const revertedFooterXp = host.querySelector<HTMLElement>('tfoot span.total.xp-cell');
-      expect(revertedFooterXp?.textContent?.trim()).toBe('60 XP');
-      expect(revertedFooterXp?.textContent).not.toContain('~');
-      expect(revertedFooterXp?.textContent).not.toContain('aproximada');
     });
   });
 
@@ -2651,6 +2639,7 @@ describe('ResultBreakdownComponent', () => {
       );
 
       component.startEditingAll();
+      component.toggle('c1');
       component.changeScore(component.views()[0], 100);
       fixture.detectChanges();
 
@@ -2720,6 +2709,7 @@ describe('ResultBreakdownComponent', () => {
       const emitted: (RectificationDraft | null)[] = [];
       const sub = component.draftChange.subscribe(draft => emitted.push(draft));
       component.startEditingAll();
+      component.toggle('c1');
       component.changeScore(component.views()[0], 100);
       fixture.detectChanges();
       component.saveAllPreviews();
@@ -2740,177 +2730,6 @@ describe('ResultBreakdownComponent', () => {
         invalid: false,
       });
       sub.unsubscribe();
-    });
-  });
-
-  describe('attempt-wide XP estimation rate', () => {
-    const rateBreakdown: ResultBreakdown = {
-      kind: 'criteria',
-      total: 40,
-      passingThreshold: 60,
-      thresholdInclusive: true,
-      minimumsMet: true,
-      rows: [
-        row({
-          id: 'c1',
-          dimension: null,
-          label: 'Diseño',
-          grader: 'ai',
-          weight: 50,
-          score: 80,
-          contribution: 40,
-          minimum: null,
-          belowMinimum: false,
-        }),
-        row({
-          id: 'c2',
-          dimension: null,
-          label: 'Herencia y polimorfismo',
-          grader: 'ai',
-          weight: 50,
-          score: 0,
-          contribution: 0,
-          minimum: null,
-          belowMinimum: false,
-        }),
-      ],
-    };
-
-    it('estimates positive XP without span.xp-missing and updates total when raising a row from 0 contribution', () => {
-      // Row A: contribution 40 / XP 200; Row B: contribution 0 / XP 0 => rate = 200 / 40 = 5
-      fixture.componentRef.setInput('breakdown', rateBreakdown);
-      fixture.componentRef.setInput('teacherPreview', true);
-      fixture.componentRef.setInput('experienceRows', [
-        { rowId: 'criterion-c1', xpAwarded: 200 },
-        { rowId: 'criterion-c2', xpAwarded: 0 },
-      ]);
-      fixture.detectChanges();
-
-      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent?.trim()).toBe('200 XP');
-
-      // Raise Row B from score 0 (contrib 0) to score 20 (contrib 10): 10 * 5 = 50 XP, total = 250 XP
-      component.startEditingAll();
-      const rowB = component.views()[1];
-      component.changeScoreText(rowB, '20');
-      fixture.detectChanges();
-
-      expect(component.previewNumbers(rowB)).toEqual({ score: '20', xp: '50' });
-      expect(component.studentPreviewFor('c2')?.experienceText).toBe('50');
-      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~250 XP');
-      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('aproximada');
-
-      component.saveAllPreviews();
-      fixture.detectChanges();
-
-      const savedRowB = component.views()[1];
-      expect(savedRowB.experienceText).toBe('50');
-      const xpCells = host.querySelectorAll('tbody td.xp-cell');
-      expect(xpCells.length).toBe(2);
-      expect(xpCells[1].querySelector('span.xp-missing')).toBeNull();
-      expect(xpCells[1].querySelector('.xp-value')?.textContent).toContain('+50 XP');
-      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~250 XP');
-    });
-
-    it('computes expected XP using the attempt-wide rate when editing a row with positive contribution', () => {
-      // Row A: contrib 40 / XP 100; Row B: contrib 10 / XP 50 => global rate = 150 / 50 = 3
-      const multiBreakdown: ResultBreakdown = {
-        ...rateBreakdown,
-        total: 50,
-        rows: [rateBreakdown.rows[0], { ...rateBreakdown.rows[1], score: 20, contribution: 10 }],
-      };
-      fixture.componentRef.setInput('breakdown', multiBreakdown);
-      fixture.componentRef.setInput('teacherPreview', true);
-      fixture.componentRef.setInput('experienceRows', [
-        { rowId: 'criterion-c1', xpAwarded: 100 },
-        { rowId: 'criterion-c2', xpAwarded: 50 },
-      ]);
-      fixture.detectChanges();
-
-      // Edit Row B from score 20 (contrib 10) to score 60 (contrib 30):
-      // Row B estimated XP = 30 * 3 = 90; Row A stays at original 100 => total = 190 XP
-      component.startEditingAll();
-      const rowB = component.views()[1];
-      component.changeScoreText(rowB, '60');
-      fixture.detectChanges();
-
-      expect(component.previewNumbers(rowB)).toEqual({ score: '60', xp: '90' });
-      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent).toContain('~190 XP');
-    });
-
-    it('keeps estimation as null / ? when original total XP is 0 or no row has positive contribution', () => {
-      // Case 1: Original total XP is 0 (e.g. suppressed by unmet minimums)
-      fixture.componentRef.setInput('breakdown', rateBreakdown);
-      fixture.componentRef.setInput('teacherPreview', true);
-      fixture.componentRef.setInput('experienceRows', [
-        { rowId: 'criterion-c1', xpAwarded: 0 },
-        { rowId: 'criterion-c2', xpAwarded: 0 },
-      ]);
-      fixture.detectChanges();
-
-      component.startEditingAll();
-      component.changeScoreText(component.views()[1], '20');
-      fixture.detectChanges();
-
-      expect(component.previewNumbers(component.views()[1])).toEqual({ score: '20', xp: null });
-      expect(host.querySelector('tfoot span.total.xp-cell')).toBeNull();
-      expect(host.querySelector('tfoot .xp-missing')?.textContent?.trim()).toBe('?');
-
-      // Case 2: No row has positive original contribution
-      const zeroContribBreakdown: ResultBreakdown = {
-        ...rateBreakdown,
-        total: 0,
-        rows: [
-          { ...rateBreakdown.rows[0], score: 0, contribution: 0 },
-          { ...rateBreakdown.rows[1], score: 0, contribution: 0 },
-        ],
-      };
-      fixture.componentRef.setInput('rectificationReset', 1);
-      fixture.componentRef.setInput('breakdown', zeroContribBreakdown);
-      fixture.componentRef.setInput('experienceRows', [
-        { rowId: 'criterion-c1', xpAwarded: 10 },
-        { rowId: 'criterion-c2', xpAwarded: 0 },
-      ]);
-      fixture.detectChanges();
-
-      component.startEditingAll();
-      component.changeScoreText(component.views()[1], '20');
-      fixture.detectChanges();
-
-      expect(component.previewNumbers(component.views()[1])).toEqual({ score: '20', xp: null });
-      expect(host.querySelector('tfoot span.total.xp-cell')).toBeNull();
-      expect(host.querySelector('tfoot .xp-missing')?.textContent?.trim()).toBe('?');
-    });
-
-    it('keeps the exact original row XP when the achievement is unchanged', () => {
-      // Row A: contrib 40 / XP 100 (row rate 2.5); Row B: contrib 10 / XP 50 (row rate 5) => global rate 3
-      const multiBreakdown: ResultBreakdown = {
-        ...rateBreakdown,
-        total: 50,
-        rows: [rateBreakdown.rows[0], { ...rateBreakdown.rows[1], score: 20, contribution: 10 }],
-      };
-      fixture.componentRef.setInput('breakdown', multiBreakdown);
-      fixture.componentRef.setInput('teacherPreview', true);
-      fixture.componentRef.setInput('editableFeedbackIds', ['c1', 'c2']);
-      fixture.componentRef.setInput('experienceRows', [
-        { rowId: 'criterion-c1', xpAwarded: 100 },
-        { rowId: 'criterion-c2', xpAwarded: 50 },
-      ]);
-      fixture.detectChanges();
-
-      component.startEditingAll();
-      // Without changing score, previewNumbers and studentPreviewFor keep exact original XP (100 and 50), not 40*3=120 or 10*3=30
-      expect(component.previewNumbers(component.views()[0])).toEqual({ score: '80', xp: '100' });
-      expect(component.previewNumbers(component.views()[1])).toEqual({ score: '20', xp: '50' });
-      expect(component.studentPreviewFor('c1')?.experienceText).toBe('100');
-      expect(component.studentPreviewFor('c2')?.experienceText).toBe('50');
-
-      // Feedback-only edit saved: row still displays exact original XP
-      component.changePreview('c2', { feedback: 'Solo aclaración' });
-      component.saveAllPreviews();
-      fixture.detectChanges();
-
-      expect(component.views()[1].experienceText).toBe('50');
-      expect(host.querySelector('tfoot span.total.xp-cell')?.textContent?.trim()).toBe('150 XP');
     });
   });
 });

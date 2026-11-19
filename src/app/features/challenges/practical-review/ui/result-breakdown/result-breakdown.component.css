@@ -67,22 +67,6 @@
   width: 11rem;
 }
 
-.w-xp {
-  width: 6.5rem;
-}
-
-.xp-cell,
-.xp-value {
-  color: var(--tpi-warning);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.xp-missing {
-  color: var(--tpi-text-secondary);
-  font-weight: 600;
-}
-
 .table th {
   height: 2.25rem;
   padding: 0 var(--space-3);
@@ -382,9 +366,10 @@
 /* The bar takes the free width; the exact number keeps a narrow box at its right. */
 .preview-score {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 7.5rem;
+  grid-template-columns: minmax(0, 1fr) 6.5rem;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  max-width: 32rem;
 }
 
 /* What the student reads. While the row is edited it is framed as a live preview of that reading. */
@@ -598,8 +583,24 @@
   min-width: 0;
 }
 
+.feedback-field {
+  position: relative;
+}
+
+.feedback-links {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.comment-code {
+  justify-self: start;
+}
+
+/* Keeps the line breaks the teacher typed in the explanation. */
 .line-text {
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .location {
@@ -694,4 +695,54 @@
   display: grid;
   gap: var(--space-1);
   min-width: 8rem;
+}
+
+.mini.is-editable {
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+/* Expands pointer hit area vertically without changing the 4px bar height. */
+.mini.is-editable::before {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+
+.mini.is-editable:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+  outline-offset: 4px;
+}
+
+.mini-thumb {
+  position: absolute;
+  top: 50%;
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 2px solid var(--tpi-primary);
+  border-radius: 50%;
+  background: var(--tpi-surface);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.score.fail .mini-thumb {
+  border-color: var(--tpi-danger);
+}
+
+.mini.is-editable:hover .mini-thumb,
+.mini.is-editable:focus-visible .mini-thumb,
+.mini.is-editable.is-dragging .mini-thumb {
+  opacity: 1;
+}
+
+.mini.is-editable.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mini.is-editable.is-disabled .mini-thumb {
+  display: none;
 }

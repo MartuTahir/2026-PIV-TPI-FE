@@ -23,10 +23,12 @@ import {
   GenericConfirmModal,
   GenericDataList,
   GenericDataValue,
+  GenericDropdown,
   GenericIcon,
   GenericInput,
   GenericTextarea,
   type GenericDataItem,
+  type GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../core/format';
@@ -41,7 +43,6 @@ import {
 import { FeedbackSeverity } from '../../data-access/attempt-feedback.models';
 import {
   FeedbackAckSnapshot,
-  GradeChange,
   GradeCriterionScore,
   GradeDimensionScore,
   GradeRectificationChange,
@@ -155,10 +156,10 @@ interface SavedRowEdit {
 const KEY = 'practicalReview.resultBreakdown';
 
 /** Columns of the table, in order; the numeric ones are right-aligned. */
-const COLUMNS = ['name', 'weight', 'score', 'contribution', 'xp'] as const;
-const NUMERIC_COLUMNS: ReadonlySet<string> = new Set(['weight', 'contribution', 'xp']);
+const COLUMNS = ['name', 'weight', 'score', 'contribution'] as const;
+const NUMERIC_COLUMNS: ReadonlySet<string> = new Set(['weight', 'contribution']);
 /** The name is not sortable: only the figures are. */
-const SORTABLE_COLUMNS: ReadonlySet<string> = new Set(['weight', 'score', 'contribution', 'xp']);
+const SORTABLE_COLUMNS: ReadonlySet<string> = new Set(['weight', 'score', 'contribution']);
 
 const SEVERITY_TONES: Readonly<Record<string, 'danger' | 'gold' | 'primary'>> = {
   ERROR: 'danger',
@@ -176,10 +177,30 @@ const COMPONENT_TONES: Readonly<Record<string, 'danger' | 'gold' | 'neutral'>> =
 };
 
 /** One line of "what we found": a measurement, a published explanation or a finding. */
+import {
+  CodeCommentSegment,
+  formatCodeCommentLink,
+  splitCodeCommentLinks,
+} from './code-comment-link';
+
+/** An inline comment of the attempt that the teacher can link from a feedback text. */
+export interface CodeCommentRef {
+  readonly path: string;
+  readonly startLine: number;
+  readonly endLine: number;
+  readonly body: string;
+  readonly draft: boolean;
+}
+
 interface LineView {
   readonly key: string;
   readonly text: string;
   readonly location: string | null;
+  /** File and line of a finding, when it points at the code. */
+  readonly file: string | null;
+  readonly line: number | null;
+  /** The feedback text split around its code-comment links; null when it has none. */
+  readonly segments: readonly CodeCommentSegment[] | null;
   /** Severity of a finding; null for measurements. */
   readonly severity: FeedbackSeverity | null;
   readonly tone: 'danger' | 'gold' | 'primary' | null;
@@ -228,8 +249,6 @@ interface RowView {
   readonly weightText: string | null;
   readonly contributionText: string | null;
   readonly originalContributionText: string | null;
-  readonly experienceText: string | null;
-  readonly experienceSuppressed: boolean;
   readonly description: string | null;
   readonly scoringGuidance: string | null;
   readonly strengths: readonly string[];
@@ -265,6 +284,7 @@ interface RowView {
     GenericConfirmModal,
     GenericDataList,
     GenericDataValue,
+    GenericDropdown,
     GenericIcon,
     GenericInput,
     GenericTextarea,
@@ -286,9 +306,17 @@ export class ResultBreakdownComponent {
 
   /** Stable DOM id for the table body referenced by the session-wide expand/collapse toggle. */
   readonly tableBodyId = `result-breakdown-rows-${++ResultBreakdownComponent.nextInstanceId}`;
+  /** Stable DOM id for the screen-reader description of the final-grade input. */
+  readonly finalGradeHelpId = `${this.tableBodyId}-final-grade-help`;
 
   readonly breakdown = input.required<ResultBreakdown>();
   readonly teacherPreview = input(false);
+  /** The page can open the code to comment it (a teacher with a reviewable repository). */
+  readonly codeCommentable = input(false);
+  /** The code tab can be opened from a link in a feedback text (teacher or student). */
+  readonly codeViewable = input(false);
+  /** Every inline comment of the attempt, to link from a feedback text. */
+  readonly codeComments = input<readonly CodeCommentRef[]>([]);
   readonly expectedRevision = input<number | null>(null);
   readonly rectificationBusy = input(false);
   readonly feedbackBusy = input(false);
@@ -301,13 +329,20 @@ export class ResultBreakdownComponent {
   readonly draftChange = output<RectificationDraft | null>();
   /** The teacher published the saved rubric edits, with the reason when scores changed. */
   readonly publicationRequested = output<RectificationPublicationRequest>();
+  /** The teacher asks to comment the code: at a finding's file and line, or anywhere (`null`). */
+  /** A link in a feedback text asks to show its comment in the code. */
+  readonly codeCommentOpen = output<{ readonly path: string; readonly line: number }>();
+  readonly codeCommentRequest = output<{
+    readonly path: string;
+    readonly line: number | null;
+  } | null>();
   /** Whether the attempt met the required minimums of its plan; only `false` lets the teacher waive them. */
   readonly requiredMinimumsMet = input<boolean | null>(null);
   /** The grade in force waived the minimums, so a new rectification starts with the waiver checked. */
   readonly minimumsWaived = input(false);
   readonly publishOpen = signal(false);
-  /** The teacher published a final grade typed by hand: the global adjustment of the grade. */
-  readonly gradeAdjust = output<GradeChange>();
+  /** The grade in force when it comes from a global adjustment: the final grade starts there. */
+  readonly globalGrade = input<number | null>(null);
   /** The grade the automatic correction gave, for the dialog that publishes the rectification. */
   readonly aiGrade = input<number | null>(null);
   readonly editingSessionChange = output<boolean>();
@@ -411,13 +446,13 @@ export class ResultBreakdownComponent {
   });
 
   /**
-   * Whether the row's numeric score can be edited (applicable criteria/dimensions with positive
-   * weight and an available score, unless capability is disabled).
+   * Whether the row's numeric score has an editable control in the table (applicable
+   * criteria/dimensions with positive weight and an available score, unless capability is disabled).
+   * Remains true in direct mode so the table input stays visible and disabled.
    */
-  canEditScore(row: BreakdownRow): boolean {
+  hasScoreControl(row: BreakdownRow): boolean {
     return (
       this.teacherPreview() &&
-      !this.directMode() &&
       !this.criteriaEditingDisabled() &&
       this.variant() === 'result' &&
       row.state !== 'notApplicable' &&
@@ -425,6 +460,46 @@ export class ResultBreakdownComponent {
       row.weight > 0 &&
       row.score !== null
     );
+  }
+
+  private readonly codeCommentsOrdered = computed(() =>
+    [...this.codeComments()].sort((a, b) => Number(a.draft) - Number(b.draft)),
+  );
+  /** Entries of the "+ Comentario inline" menu: published comments first, then the draft ones. */
+  readonly codeCommentItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return this.codeCommentsOrdered().map((comment, index) => {
+      const file = comment.path.split('/').pop() ?? comment.path;
+      const lines =
+        comment.endLine > comment.startLine
+          ? `L${comment.startLine}–${comment.endLine}`
+          : `L${comment.startLine}`;
+      const body = comment.body.replace(/\s+/g, ' ').trim();
+      const excerpt = body.length > 50 ? `${body.slice(0, 50)}…` : body;
+      const draft = comment.draft ? this.t('codeLinks.draft') : '';
+      return { id: String(index), label: `${file} · ${lines} — "${excerpt}"${draft}` };
+    });
+  });
+
+  /** Appends the link of the picked comment to the feedback text of a row, on its own line. */
+  addCodeCommentLink(rowId: string, menuItem: GenericMenuItem): void {
+    const comment = this.codeCommentsOrdered()[Number(menuItem.id)];
+    if (!comment) return;
+    const file = comment.path.split('/').pop() ?? comment.path;
+    const token = formatCodeCommentLink(
+      `${this.t('codeLinks.linkLabel')} · ${file} L${comment.startLine}`,
+      comment.path,
+      comment.startLine,
+      comment.endLine,
+    );
+    const current = this.effectiveFeedback(rowId);
+    const separator = current === '' || current.endsWith('\n') ? '' : '\n';
+    this.changePreview(rowId, { feedback: `${current}${separator}${token}` });
+  }
+
+  /** Whether the row's numeric score can currently be edited (disabled in direct mode). */
+  canEditScore(row: BreakdownRow): boolean {
+    return !this.directMode() && this.hasScoreControl(row);
   }
 
   /**
@@ -439,7 +514,7 @@ export class ResultBreakdownComponent {
 
   /** Whether the row can open the inline editor for score, explanation, or both. */
   canEditRow(row: BreakdownRow): boolean {
-    return this.canEditScore(row) || this.canEditFeedback(row);
+    return this.hasScoreControl(row) || this.canEditFeedback(row);
   }
 
   /**
@@ -586,15 +661,16 @@ export class ResultBreakdownComponent {
     for (const row of this.visibleRows()) {
       if (this.isOpen(row.id)) initialOpen.add(row.id);
     }
-    const firstEditable =
-      this.sortedViews().find(item => this.canEditScore(item.row)) ??
-      this.sortedViews().find(item => map.has(item.id));
-    if (firstEditable) {
-      initialOpen.add(firstEditable.id);
-    }
+    // The first editable criterion opens ready to edit, in the order the table shows.
+    const firstEditable = this.sortedViews().find(item => map.has(item.id));
+    if (firstEditable) initialOpen.add(firstEditable.id);
     this.sessionOpenIds.set(initialOpen);
     this.editingRows.set(map);
     this.editingSessionStart.set(map);
+    const inForce = this.globalGrade();
+    if (inForce !== null && !this.directMode()) {
+      this.directFinalText.set(this.regional.number(inForce, '1.0-2'));
+    }
   }
 
   /** The values each row opened with in the current session, to detect unsaved session changes. */
@@ -619,6 +695,11 @@ export class ResultBreakdownComponent {
     const text = this.directFinalText();
     return text === null ? null : parseQuality(text);
   });
+  /** The typed final grade when it differs from the global grade already in force. */
+  readonly directGradeToPublish = computed<number | null>(() => {
+    const direct = this.directFinal();
+    return direct !== null && direct !== this.globalGrade() ? direct : null;
+  });
   readonly finalInputError = computed(() => {
     const text = this.directFinalText();
     if (text === null || this.directFinal() !== null) return '';
@@ -632,26 +713,42 @@ export class ResultBreakdownComponent {
     return estimate === null ? '' : this.regional.number(estimate, '1.0-2');
   });
 
-  /** Typing a different final grade switches to the direct mode; the criteria go back to how they were. */
+  /** Editing a criterion score drops the hand-typed final grade: the grade follows the criteria again. */
+  private leaveDirectMode(): void {
+    if (this.directMode()) this.directFinalText.set(null);
+  }
+
+  /**
+   * Typing a different final grade switches to direct mode; clearing the field or typing the
+   * criteria-estimated total implicitly returns to calculation by criteria.
+   */
   onFinalInput(text: string): void {
     if (this.anyEditorBusy()) return;
+    if (text.trim() === '') {
+      this.directFinalText.set(null);
+      return;
+    }
+    const criteriaTotal = this.criteriaTotalNumber();
+    const typed = parseQuality(text);
+    if (typed !== null && criteriaTotal !== null && typed === criteriaTotal) {
+      this.directFinalText.set(null);
+      return;
+    }
     if (!this.directMode()) {
-      const typed = parseQuality(text);
-      if (typed !== null && typed === this.estimatedTotalNumber()) return;
       this.editingRows.set(new Map(this.editingSessionStart()));
     }
     this.directFinalText.set(text);
   }
 
-  /** Goes back to the grade that follows the criteria. */
-  recalculateByCriteria(): void {
-    this.directFinalText.set(null);
-  }
-
   /** Whether the session holds anything to publish or to lose: a typed grade or a changed row. */
   readonly sessionChanged = computed(() => {
     if (!this.isEditingSession()) return false;
-    if (this.directMode()) return true;
+    if (
+      this.directMode() &&
+      (this.directFinal() === null || this.directGradeToPublish() !== null)
+    ) {
+      return true;
+    }
     const current = this.editingRows();
     const start = this.editingSessionStart();
     const effective = this.effectiveFeedbackMap();
@@ -845,6 +942,64 @@ export class ResultBreakdownComponent {
     return parsed.valid ? parsed.value : 0;
   }
 
+  formattedPreviewScore(item: RowView): string {
+    return this.regional.number(this.previewScore(item), '1.0-2');
+  }
+
+  readonly draggingMiniBarId = signal<string | null>(null);
+
+  /** Supports Arrow keys (+-1), PageUp/PageDown (+-10), and Home/End on the in-cell mini bar. */
+  onMiniBarKeydown(event: KeyboardEvent, item: RowView): void {
+    if (this.anyEditorBusy()) return;
+    const current = this.previewScore(item);
+    let next: number | null = null;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+      next = Math.min(100, current + 1);
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+      next = Math.max(0, current - 1);
+    } else if (event.key === 'PageUp') {
+      next = Math.min(100, current + 10);
+    } else if (event.key === 'PageDown') {
+      next = Math.max(0, current - 10);
+    } else if (event.key === 'Home') {
+      next = 0;
+    } else if (event.key === 'End') {
+      next = 100;
+    }
+    if (next === null) return;
+    event.preventDefault();
+    this.changeScore(item, next);
+  }
+
+  onMiniBarPointerDown(event: PointerEvent, item: RowView): void {
+    if (this.anyEditorBusy() || event.button !== 0) return;
+    const target = event.currentTarget as HTMLElement;
+    target.setPointerCapture?.(event.pointerId);
+    this.draggingMiniBarId.set(item.id);
+    this.updateScoreFromMiniBarPointer(target, event.clientX, item);
+  }
+
+  onMiniBarPointerMove(event: PointerEvent, item: RowView): void {
+    if (this.draggingMiniBarId() !== item.id) return;
+    if (this.anyEditorBusy()) return;
+    this.updateScoreFromMiniBarPointer(event.currentTarget as HTMLElement, event.clientX, item);
+  }
+
+  onMiniBarPointerEnd(event: PointerEvent): void {
+    const target = event.currentTarget as HTMLElement;
+    if (target.hasPointerCapture?.(event.pointerId)) {
+      target.releasePointerCapture(event.pointerId);
+    }
+    this.draggingMiniBarId.set(null);
+  }
+
+  private updateScoreFromMiniBarPointer(target: HTMLElement, clientX: number, item: RowView): void {
+    const rect = target.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const fraction = Math.min(Math.max((clientX - rect.left) / rect.width, 0), 1);
+    this.changeScore(item, Math.round(fraction * 100));
+  }
+
   private syncCappedDimensionContributions(
     next: Map<string, EditingState>,
     correctnessScore: number,
@@ -870,6 +1025,7 @@ export class ResultBreakdownComponent {
     if (this.anyEditorBusy()) return;
     const weight = item.row.weight;
     if (weight === null || weight <= 0) return;
+    this.leaveDirectMode();
     const bounded = roundTwo(Math.min(100, Math.max(0, score)));
     const capped = this.isRowCapped(item.row, true);
     const contribution = capped ? 0 : roundTwo((bounded * weight) / 100);
@@ -900,6 +1056,7 @@ export class ResultBreakdownComponent {
     if (this.anyEditorBusy()) return;
     const weight = item.row.weight;
     if (weight === null || weight <= 0) return;
+    this.leaveDirectMode();
     const validated = validateBoundedDecimal(text, 0, 100, 2);
     const capped = this.isRowCapped(item.row, true);
     this.editingRows.update(previous => {
@@ -932,6 +1089,7 @@ export class ResultBreakdownComponent {
     if (this.anyEditorBusy()) return;
     const weight = item.row.weight;
     if (weight === null || weight <= 0) return;
+    this.leaveDirectMode();
     const validated = validateBoundedDecimal(text, 0, weight, null);
     this.editingRows.update(previous => {
       const current = previous.get(item.id);
@@ -1046,67 +1204,14 @@ export class ResultBreakdownComponent {
     return mark ? `${hint} ${mark.hint}` : hint;
   }
 
-  previewNumbers(item: RowView): { score: string; xp: string | null } | null {
+  previewNumbers(item: RowView): { score: string } | null {
     const validated = this.validatedScore(item);
     if (!validated.valid || this.contributionError(item) !== '') return null;
     const weight = item.row.weight;
     if (weight === null || weight <= 0) return null;
-    const capped = this.isRowCapped(item.row);
-    const contribution = capped ? 0 : roundTwo((validated.value * weight) / 100);
-    const original = this.originalRow(item.row);
-    const unchanged =
-      validated.value === original.score && capped === Boolean(original.cappedByCorrectness);
-    const originalXp = this.experienceRow(original)?.xpAwarded;
-    const xp = unchanged
-      ? originalXp !== undefined && !(original.belowMinimum && originalXp <= 0)
-        ? this.regional.number(originalXp, '1.0-2')
-        : null
-      : this.estimatedXp(contribution);
-    return {
-      score: this.regional.number(validated.value, '1.0-2'),
-      xp,
-    };
+    return { score: this.regional.number(validated.value, '1.0-2') };
   }
 
-  /**
-   * Attempt-wide XP per contribution point across applicable rows with positive original
-   * contribution; null when no row has positive contribution, total XP is 0, or any such
-   * row lacks an XP entry.
-   */
-  private readonly xpPerContributionRate = computed<number | null>(() => {
-    if (!this.showXp()) return null;
-    let totalXp = 0;
-    let totalContribution = 0;
-    for (const row of this.breakdown().rows) {
-      if (row.state === 'notApplicable') continue;
-      if (row.contribution === null || row.contribution <= 0) continue;
-      const xp = this.experienceRow(row)?.xpAwarded;
-      if (xp === undefined) return null;
-      totalXp += xp;
-      totalContribution += row.contribution;
-    }
-    if (totalContribution <= 0 || totalXp <= 0) return null;
-    return totalXp / totalContribution;
-  });
-
-  /**
-   * Numeric XP of the row estimated from the edited contribution using the attempt-wide
-   * XP-per-contribution rate; null when the rate is unavailable.
-   */
-  private estimatedXpValue(contribution: number): number | null {
-    const rate = this.xpPerContributionRate();
-    if (rate === null) return null;
-    return contribution * rate;
-  }
-
-  /**
-   * The XP of the row estimated from the edited contribution, written for the reader; null when
-   * the attempt-wide rate is unavailable. Only an estimate: Motor computes the real one.
-   */
-  private estimatedXp(contribution: number): string | null {
-    const value = this.estimatedXpValue(contribution);
-    return value === null ? null : this.regional.number(value, '1.0-2');
-  }
   readonly selectedRowId = input<string | null>(null);
   readonly activeRowId = input<string | null>(null);
   readonly hoveredBarRowId = input<string | null>(null);
@@ -1117,13 +1222,19 @@ export class ResultBreakdownComponent {
   /** Whether the grade was rectified after this correction, so the rows no longer add up to it. */
   readonly rectified = input(false);
   readonly originalTotal = input<number | null>(null);
-  /** Total XP awarded by Motor; the row amounts are an estimated proportional split. */
-  readonly experienceRows = input<readonly { rowId: string; xpAwarded: number }[] | null>(null);
   /**
    * What the rows are: the correction of the code (`result`, the default) or the evaluation of the
    * student's use of the AI tutor (`aiUse`), which has its own texts and weighted point account.
    */
   readonly variant = input<'result' | 'aiUse'>('result');
+  /** Only while the editing session is open. */
+  readonly canCommentCode = computed(
+    () =>
+      this.codeCommentable() &&
+      this.teacherPreview() &&
+      this.variant() === 'result' &&
+      this.isEditingSession(),
+  );
 
   /** Prefix of the texts that change with the variant. */
   readonly textKey = computed(() => (this.variant() === 'aiUse' ? `${KEY}.aiUse` : `${KEY}`));
@@ -1135,25 +1246,14 @@ export class ResultBreakdownComponent {
 
   readonly showWeight = computed(() => this.visibleRows().some(row => row.weight !== null));
   readonly showContribution = computed(() =>
-    this.visibleRows().some(
-      row =>
-        row.contribution !== null || row.cappedByCorrectness || this.experienceRow(row) !== null,
-    ),
+    this.visibleRows().some(row => row.contribution !== null || row.cappedByCorrectness),
   );
-  /** The XP the backend split per criterion, only for the result (the AI use has no XP). */
-  readonly showXp = computed(
-    () =>
-      this.variant() === 'result' &&
-      (this.experienceRows() ?? []).some(entry => entry.xpAwarded !== undefined),
-  );
-
   readonly columns = computed<ColumnView[]>(() => {
     this.i18n.lang();
     return COLUMNS.filter(
       key =>
         (key !== 'weight' || this.showWeight()) &&
-        (key !== 'contribution' || this.showContribution()) &&
-        (key !== 'xp' || this.showXp()),
+        (key !== 'contribution' || this.showContribution()),
     ).map(key => ({
       key,
       header: this.t(`columns.${key}`),
@@ -1264,10 +1364,7 @@ export class ResultBreakdownComponent {
           : base.cappedByCorrectness,
     };
     const view = this.viewOf(row, index);
-    const unchanged = score === base.score && capped === Boolean(base.cappedByCorrectness);
-    const estimatedXp =
-      !unchanged && valid && contribution !== null ? this.estimatedXp(contribution) : null;
-    return estimatedXp === null ? view : { ...view, experienceText: estimatedXp };
+    return view;
   }
 
   /** The row as the back sent it, before any saved preview replaced its figures. */
@@ -1435,16 +1532,15 @@ export class ResultBreakdownComponent {
     return roundTwo((parsed.value * row.weight) / 100);
   }
 
-  /** Numeric total grade (or estimated total during/after edits); null when not computable. */
-  readonly estimatedTotalNumber = computed<number | null>(() => {
-    const direct = this.directFinal();
-    if (direct !== null) return direct;
+  /** Total grade calculated from the criteria/dimensions, independent of any direct override. */
+  readonly criteriaTotalNumber = computed<number | null>(() => {
     const editingSession = this.isEditingSession();
     if (this.hasSavedScoreEdits() || editingSession) {
       let sum = 0;
       let hasAny = false;
       for (const view of this.views()) {
-        const live = editingSession ? this.liveRowContribution(view.row) : null;
+        const live =
+          editingSession && !this.directMode() ? this.liveRowContribution(view.row) : null;
         const contribution = live ?? view.row.contribution;
         if (contribution !== null) {
           sum += contribution;
@@ -1455,6 +1551,28 @@ export class ResultBreakdownComponent {
     }
     return this.originalTotal() ?? this.breakdown().total;
   });
+
+  /** Numeric total grade (or estimated total during/after edits); null when not computable. */
+  readonly estimatedTotalNumber = computed<number | null>(() => {
+    const direct = this.directFinal();
+    if (direct !== null) return direct;
+    return this.criteriaTotalNumber();
+  });
+
+  rowContributionText(item: RowView): string | null {
+    if (this.isEditingSession() && !this.directMode() && this.hasScoreControl(item.row)) {
+      const live = this.liveRowContribution(item.row);
+      if (live !== null) return this.regional.number(live, '1.0-2');
+    }
+    return item.contributionText;
+  }
+
+  isRowCappedDisplay(item: RowView): boolean {
+    if (this.isEditingSession() && !this.directMode()) {
+      return this.isRowCapped(item.row, true) && this.previewScore(item) > 0;
+    }
+    return item.row.cappedByCorrectness;
+  }
 
   readonly totalText = computed(() => {
     const total = this.estimatedTotalNumber();
@@ -1514,11 +1632,12 @@ export class ResultBreakdownComponent {
 
   /** Whether the publication carries a grade that needs a reason: changed scores or a typed final grade. */
   readonly publishHasScores = computed(
-    () => this.directFinal() !== null || (this.rectificationDraft()?.scores ?? null) !== null,
+    () =>
+      this.directGradeToPublish() !== null || (this.rectificationDraft()?.scores ?? null) !== null,
   );
   /** The grade that would be published leaves the attempt below what it needs. */
   readonly publishBelowMinimum = computed(() => {
-    const direct = this.directFinal();
+    const direct = this.directGradeToPublish();
     if (direct !== null) {
       const threshold = this.breakdown().passingThreshold;
       return threshold !== null && direct < threshold;
@@ -1529,7 +1648,7 @@ export class ResultBreakdownComponent {
   readonly publishSummary = computed<readonly string[]>(() => {
     this.i18n.lang();
     const lines: string[] = [];
-    const direct = this.directFinal();
+    const direct = this.directGradeToPublish();
     const draft = this.rectificationDraft();
     if (direct !== null) {
       lines.push(
@@ -1600,16 +1719,32 @@ export class ResultBreakdownComponent {
    */
   publishRectification(decision: RectificationPublishDecision): void {
     const draft = this.rectificationDraft();
-    const direct = this.directFinal();
+    const direct = this.directGradeToPublish();
+    const wasDirect = this.directMode();
+    const snapshot = this.publishSnapshot;
     this.publishOpen.set(false);
     this.publishSnapshot = null;
     if (direct !== null) {
-      this.gradeAdjust.emit({
-        quality: direct,
-        reason: decision.reason,
-        ...(decision.minimumsWaived ? { minimumsWaived: true as const } : {}),
+      // Keep the editing session open alongside directFinalText so a failed publish preserves
+      // both the typed grade and the controls to edit or retry; APPLIED resets via rectificationReset.
+      if (snapshot) {
+        this.savedPreviews.set(snapshot.saved);
+        this.editingRows.set(new Map(snapshot.rows));
+        this.editingSessionStart.set(new Map(snapshot.start));
+        this.sessionOpenIds.set(new Set(snapshot.open));
+      }
+      this.publicationRequested.emit({
+        adjustment: null,
+        globalGrade: {
+          quality: direct,
+          reason: decision.reason,
+          ...(decision.minimumsWaived ? { minimumsWaived: true as const } : {}),
+        },
+        criterionFeedback: draft?.criterionFeedback ?? {},
       });
-      this.directFinalText.set(null);
+      return;
+    }
+    if (wasDirect) {
       if (draft && Object.keys(draft.criterionFeedback).length > 0) {
         this.publicationRequested.emit({
           adjustment: null,
@@ -1637,118 +1772,6 @@ export class ResultBreakdownComponent {
   readonly isEstimatedTotal = computed(
     () => this.variant() !== 'aiUse' && (this.hasSavedScoreEdits() || this.isEditingSession()),
   );
-
-  private estimatedRowXpForTotal(
-    view: RowView,
-    original: BreakdownRow,
-    originalXp: number,
-    editingSession: boolean,
-    saved: ReadonlyMap<string, SavedRowEdit>,
-    correctnessCapped: boolean,
-  ): number | null {
-    const isDimensionOther =
-      this.breakdown().kind === 'dimensions' && original.id !== 'CORRECTNESS';
-
-    if (editingSession) {
-      const editing = this.editingRows().get(original.id);
-      if (editing && this.canEditScore(original)) {
-        const validated = this.validatedScore(view);
-        if (!validated.valid || this.contributionError(view) !== '') return null;
-        const weight = original.weight;
-        if (weight === null || weight <= 0) return originalXp;
-        const capped = isDimensionOther && correctnessCapped;
-        const contribution = capped ? 0 : roundTwo((validated.value * weight) / 100);
-        if (
-          validated.value === original.score &&
-          capped === Boolean(original.cappedByCorrectness)
-        ) {
-          return originalXp;
-        }
-        if (capped && original.contribution === 0 && originalXp === 0) return 0;
-        return this.estimatedXpValue(contribution);
-      }
-    }
-
-    const savedEntry = saved.get(original.id);
-    if (savedEntry?.scoreChanged) {
-      const contribution = view.row.contribution;
-      if (contribution === null) return null;
-      if (
-        contribution === original.contribution &&
-        Boolean(view.row.cappedByCorrectness) === Boolean(original.cappedByCorrectness)
-      ) {
-        return originalXp;
-      }
-      if (view.row.cappedByCorrectness && original.contribution === 0 && originalXp === 0) {
-        return 0;
-      }
-      return this.estimatedXpValue(contribution);
-    }
-
-    if (
-      isDimensionOther &&
-      (saved.has('CORRECTNESS') || (editingSession && this.editingRows().has('CORRECTNESS')))
-    ) {
-      if (correctnessCapped) {
-        if (original.cappedByCorrectness || (original.contribution === 0 && originalXp === 0)) {
-          return originalXp;
-        }
-        return this.estimatedXpValue(0);
-      }
-      if (original.cappedByCorrectness) return null;
-    }
-
-    return originalXp;
-  }
-
-  private readonly experienceTotalNumber = computed<number | null>(() => {
-    if (!this.showXp()) return null;
-    const editingSession = this.isEditingSession();
-    const isEstimated = this.isEstimatedTotal();
-    const correctnessCapped = isEstimated && this.effectiveCorrectnessState(editingSession).below;
-    const saved = this.savedPreviews();
-    let total = 0;
-
-    for (const view of this.views()) {
-      const original = this.originalRow(view.row);
-      const entry = this.experienceRow(original);
-      if (!entry) return null;
-
-      if (!isEstimated) {
-        total += entry.xpAwarded;
-        continue;
-      }
-
-      const rowXp = this.estimatedRowXpForTotal(
-        view,
-        original,
-        entry.xpAwarded,
-        editingSession,
-        saved,
-        correctnessCapped,
-      );
-      if (rowXp === null) return null;
-      total += rowXp;
-    }
-    return roundTwo(total);
-  });
-
-  readonly experienceTotalText = computed(() => {
-    const total = this.experienceTotalNumber();
-    if (total === null) return null;
-    const formatted = this.regional.number(total, '1.0-2');
-    return this.isEstimatedTotal()
-      ? this.t('editor.xpTotalEstimate', { value: formatted })
-      : this.t('xpTotal', { value: formatted });
-  });
-
-  readonly experienceTotalAriaText = computed(() => {
-    const total = this.experienceTotalNumber();
-    if (total === null || !this.isEstimatedTotal()) return '';
-    return this.t('editor.xpTotalEstimateAria', {
-      value: this.regional.number(total, '1.0-2'),
-    });
-  });
 
   readonly totalLabelKey = computed(() => {
     if (this.variant() === 'aiUse') return `${KEY}.aiUse.total`;
@@ -1795,8 +1818,6 @@ export class ResultBreakdownComponent {
         return view.row.score;
       case 'contribution':
         return view.row.contribution;
-      case 'xp':
-        return this.experienceRow(view.row)?.xpAwarded ?? null;
       default:
         return null;
     }
@@ -1833,9 +1854,15 @@ export class ResultBreakdownComponent {
     this.rowToggled.emit(selected);
   }
 
-  /** The whole row can be clicked; its name button handles its own clicks and the keyboard. */
+  /** The whole row can be clicked; its name button and inline score bar handle their own events. */
   onRowClick(event: MouseEvent, id: string): void {
-    if ((event.target as HTMLElement | null)?.closest('button, a')) return;
+    if (
+      (event.target as HTMLElement | null)?.closest(
+        'button, a, input, label, generic-input, .mini.is-editable, [role="slider"]',
+      )
+    ) {
+      return;
+    }
     this.toggle(id);
   }
 
@@ -1857,9 +1884,6 @@ export class ResultBreakdownComponent {
     const number = (value: number | null): string | null =>
       value === null ? null : this.regional.number(value, '1.0-1');
     const graderText = row.grader ? this.t(`grader.${row.grader}`) : null;
-    const rowExperience = this.experienceRow(row)?.xpAwarded;
-    const experienceSuppressed =
-      row.belowMinimum && (rowExperience === undefined || rowExperience <= 0);
     const description =
       row.description ??
       (row.dimension ? this.i18n.t(`${KEY}.description.${row.dimension}`) : null);
@@ -1885,11 +1909,6 @@ export class ResultBreakdownComponent {
         row.originalContribution !== undefined && row.originalContribution !== null
           ? number(row.originalContribution)
           : null,
-      experienceText:
-        experienceSuppressed || rowExperience === undefined
-          ? null
-          : this.regional.number(rowExperience, '1.0-2'),
-      experienceSuppressed,
       description: nonBlank(description),
       scoringGuidance: nonBlank(row.scoringGuidance),
       strengths: row.strengths ?? [],
@@ -1920,23 +1939,28 @@ export class ResultBreakdownComponent {
     return this.t(`state.${state}`);
   }
 
-  /** Accept the documented criterion/dimension IDs and their raw equivalents. */
-  private experienceRow(row: BreakdownRow): { rowId: string; xpAwarded: number } | null {
-    const prefixedId =
-      row.dimension === null ? `criterion-${row.id}` : `dimension-${row.dimension}`;
-    return (
-      this.experienceRows()?.find(item => item.rowId === prefixedId || item.rowId === row.id) ??
-      null
-    );
-  }
-
   private linesOf(row: BreakdownRow): LineView[] {
     const lines: LineView[] = [];
     const add = (key: string, text: string): void => {
-      lines.push({ key, text, location: null, severity: null, tone: null });
+      lines.push({
+        key,
+        text,
+        location: null,
+        file: null,
+        line: null,
+        segments: null,
+        severity: null,
+        tone: null,
+      });
     };
     const whole = (value: number): string => this.regional.number(value, '1.0-0');
-    if (row.feedback) add('feedback', row.feedback);
+    if (row.feedback) {
+      add('feedback', row.feedback);
+      const segments = splitCodeCommentLinks(row.feedback);
+      if (segments.some(segment => segment.kind === 'code')) {
+        lines[lines.length - 1] = { ...lines[lines.length - 1], segments };
+      }
+    }
     if (row.testsPassed !== null && row.testsTotal !== null) {
       add(
         'tests',
@@ -1992,6 +2016,9 @@ export class ResultBreakdownComponent {
         key: `finding-${index}`,
         text: findingText(this.i18n, item),
         location: findingLocation(this.i18n, item),
+        file: item.file ?? null,
+        line: item.line ?? null,
+        segments: null,
         severity: SEVERITY_TONES[severity] ? severity : 'INFO',
         tone: SEVERITY_TONES[severity] ?? 'primary',
       });
@@ -2018,6 +2045,9 @@ export class ResultBreakdownComponent {
       key,
       text: this.t('lines.suite', { id: suite.id, detail: parts.join(' · ') }),
       location: null,
+      file: null,
+      line: null,
+      segments: null,
       severity: null,
       tone: null,
     };
@@ -2091,7 +2121,7 @@ export class ResultBreakdownComponent {
     return facts;
   }
 
-  /** "80 × 30 % = 24 points · +30 XP", or why the row does not add anything yet. */
+  /** "80 × 30 % = 24 points", or why the row does not add anything yet. */
   private accountOf(row: BreakdownRow): string {
     const weight = row.weight === null ? null : this.regional.number(row.weight, '1.0-1');
     if (row.cappedByCorrectness) return this.t('account.capped');
@@ -2105,12 +2135,7 @@ export class ResultBreakdownComponent {
       weight: weight ?? '',
       contribution: this.regional.number(row.contribution, '1.0-1'),
     });
-    if (this.variant() !== 'result') return base;
-    const rowXp = this.experienceRow(row)?.xpAwarded;
-    if (rowXp === undefined || (row.belowMinimum && rowXp <= 0)) return base;
-    return `${base} · ${this.i18n.t('practicalReview.resultSummary.xpRow', {
-      value: this.regional.number(rowXp, '1.0-2'),
-    })}`;
+    return base;
   }
 
   private styleCheckLabel(check: string): string {

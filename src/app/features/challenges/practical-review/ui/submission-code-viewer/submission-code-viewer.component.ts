@@ -232,6 +232,21 @@ export class SubmissionCodeViewerComponent {
   /** Failure of the last review request, if any; the page clears it when a request starts. */
   readonly reviewError = input<ReviewError | null>(null);
 
+  /**
+   * A request from outside to comment a line: opens the composer there once its file is the one
+   * shown in the files view. Each `seq` is handled once.
+   */
+  readonly commentRequest = input<{
+    readonly path: string;
+    readonly line: number;
+    readonly seq: number;
+    /** `compose` opens a composer on the line; `reveal` shows the comment that is already there. */
+    readonly mode: 'compose' | 'reveal';
+  } | null>(null);
+  /** The comment just revealed from a link; it is outlined for a moment. */
+  readonly revealedId = signal<string | null>(null);
+  private revealTimer: ReturnType<typeof setTimeout> | undefined;
+
   readonly selected = output<string>();
   readonly retryChanges = output<void>();
   readonly retryFiles = output<void>();
@@ -284,6 +299,74 @@ export class SubmissionCodeViewerComponent {
     );
     return [...draft, ...published];
   });
+
+  private handledCommentSeq = 0;
+  private readonly openRequestedComment = effect(() => {
+    const request = this.commentRequest();
+    if (!request || this.view() !== 'files') return;
+    const reveal = request.mode === 'reveal';
+    if (!reveal && !this.reviewable()) return;
+    if (reveal && this.review() === null) return;
+    const rows = this.fileRows().get(request.path);
+    if (!rows || rows.length === 0 || this.boxes()[0]?.path !== request.path) return;
+    if (request.seq <= this.handledCommentSeq) return;
+    untracked(() => {
+      this.handledCommentSeq = request.seq;
+      const line = Math.min(Math.max(request.line, 1), rows.length);
+      if (reveal) {
+        this.reveal(request.path, line);
+        return;
+      }
+      this.rangeAnchor.set({ path: request.path, line });
+      this.openNew(request.path, line, line);
+      afterNextRender(
+        () =>
+          Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('[data-new-line]'))
+            .find(
+              element =>
+                element.dataset['file'] === request.path &&
+                element.dataset['newLine'] === String(line),
+            )
+            ?.scrollIntoView?.({ block: 'center' }),
+        { injector: this.injector },
+      );
+    });
+  });
+
+  /**
+   * Shows the comment of a link: scrolls to the one whose range holds the line (the exact start
+   * line first), focuses it and outlines it for a moment. With no comment there, it scrolls to the
+   * line. It never opens the composer.
+   */
+  private reveal(path: string, line: number): void {
+    const inFile = this.reviewComments().filter(
+      comment => comment.path === path && comment.startLine <= line && line <= comment.endLine,
+    );
+    const found = inFile.find(comment => comment.startLine === line) ?? inFile[0];
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    afterNextRender(
+      () => {
+        const root = this.host.nativeElement;
+        const target = found
+          ? Array.from(root.querySelectorAll<HTMLElement>('[data-comment-id]')).find(
+              element => element.dataset['commentId'] === found.commentId,
+            )
+          : Array.from(root.querySelectorAll<HTMLElement>('[data-new-line]')).find(
+              element =>
+                element.dataset['file'] === path && element.dataset['newLine'] === String(line),
+            );
+        target?.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+        if (!found || !target) return;
+        target.focus?.({ preventScroll: true });
+        clearTimeout(this.revealTimer);
+        this.revealedId.set(found.commentId);
+        this.revealTimer = setTimeout(() => this.revealedId.set(null), 2000);
+      },
+      { injector: this.injector },
+    );
+  }
 
   /** Settles the save when its request ends: closes the composer, or keeps it on error. */
   private readonly settle = effect(() => {

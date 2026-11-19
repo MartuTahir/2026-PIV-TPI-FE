@@ -21,6 +21,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericIcon,
+  GenericInput,
   GenericItemIcon,
   GenericSkeleton,
   GenericSpinner,
@@ -35,7 +36,6 @@ import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
 import {
   FeedbackAckSnapshot,
-  GradeChange,
   GradeCorrection,
   RectificationPublicationRequest,
   ScoreAckSnapshot,
@@ -47,8 +47,19 @@ import {
   isStreakBoost,
 } from '../../data-access/attempt-feedback.models';
 import { buildOutcomeXpBar, formatSignedOutcomeXp } from '../../data-access/xp-bar.rules';
-import { ResultBreakdownComponent } from '../result-breakdown/result-breakdown.component';
+import { parseQuality } from '../../data-access/grade-adjustment.rules';
+import {
+  RectificationPublishDecision,
+  RectificationPublishModalComponent,
+} from '../rectification-publish-modal/rectification-publish-modal.component';
+import {
+  CodeCommentRef,
+  ResultBreakdownComponent,
+} from '../result-breakdown/result-breakdown.component';
 import { XpBarComponent, XpBarTarget } from '../xp-bar/xp-bar.component';
+
+/** Stands for the grade while the sentence of the row is split around it. */
+const PROMPT_MARK = '@@grade@@';
 
 /** Prefix of every text of the card. */
 const KEY = 'practicalReview.outcome';
@@ -81,11 +92,13 @@ interface AdjustmentView {
     GenericCallout,
     GenericCard,
     GenericIcon,
+    GenericInput,
     GenericItemIcon,
     GenericSkeleton,
     GenericSpinner,
     GenericStatusIcon,
     HelpHintComponent,
+    RectificationPublishModalComponent,
     ResultBreakdownComponent,
     TPipe,
     XpBarComponent,
@@ -102,6 +115,12 @@ export class ResultOutcomeComponent {
   /** Draws the section of the AI-use evaluation, whose texts the host projects into it. */
   readonly aiEvaluation = input(false);
   readonly teacherPreview = input(false);
+  /** The code can be commented from here (a teacher with a reviewable repository). */
+  readonly codeCommentable = input(false);
+  /** A feedback link can open the code tab (teacher or student). */
+  readonly codeViewable = input(false);
+  /** Every inline comment of the attempt, to link from a feedback text. */
+  readonly codeComments = input<readonly CodeCommentRef[]>([]);
   readonly aiOpen = signal(true);
   protected readonly help = PRACTICAL_REVIEW_HELP_TOPICS;
 
@@ -124,6 +143,13 @@ export class ResultOutcomeComponent {
   readonly acknowledgedFeedback = input<FeedbackAckSnapshot | null>(null);
   /** The teacher published the saved rubric edits. */
   readonly publicationRequested = output<RectificationPublicationRequest>();
+  /** The teacher asks to comment the code: at a finding's file and line, or anywhere (`null`). */
+  /** A link in a feedback text asks to show its comment in the code. */
+  readonly codeCommentOpen = output<{ readonly path: string; readonly line: number }>();
+  readonly codeCommentRequest = output<{
+    readonly path: string;
+    readonly line: number | null;
+  } | null>();
   /** Motor is processing a rectification: the criteria say so while it lasts. */
   readonly rectificationPending = input(false);
   readonly editableChange = output<boolean>();
@@ -137,7 +163,6 @@ export class ResultOutcomeComponent {
   readonly minimumsWaived = input(false);
   /** The grade in force is the automatic 0 of the integrity sanction. */
   readonly integritySanction = input(false);
-  readonly gradeAdjust = output<GradeChange>();
   readonly originalCriteriaTotal = computed(() => {
     const result = this.breakdown();
     if (!this.rectified() || result?.kind !== 'criteria' || this.maxScore() !== 100) return null;
@@ -195,6 +220,7 @@ export class ResultOutcomeComponent {
   private readonly boostItems = viewChildren<ElementRef<HTMLLIElement>>('boostItem');
   private pendingEditFocus = false;
   private pendingFinalFocus = false;
+  private pendingRowFocus = false;
 
   constructor() {
     effect(() => {
@@ -202,11 +228,38 @@ export class ResultOutcomeComponent {
     });
   }
 
+  /**
+   * Takes the focus to the first criterion when editing starts: its editable mini achievement bar
+   * in the table cell, or, when the bars are disabled, the first control of its opened editor, or
+   * its row toggle. The final grade never takes it.
+   */
+  private readonly focusFirstRowEffect = afterEveryRender(() => {
+    if (!this.pendingRowFocus) return;
+    const host = this.hostElement.nativeElement;
+    // The first criterion (opened ready to edit) gets the focus, never the final grade.
+    const firstDetail = host.querySelector<HTMLElement>(
+      'app-result-breakdown .detail-row .criterion-preview',
+    );
+    const target =
+      host.querySelector<HTMLElement>(
+        'app-result-breakdown .mini.is-editable[role="slider"][tabindex="0"]',
+      ) ??
+      firstDetail?.querySelector<HTMLElement>('textarea:not(:disabled)') ??
+      firstDetail?.querySelector<HTMLElement>('[role="slider"][tabindex="0"]') ??
+      host.querySelector<HTMLElement>('app-result-breakdown .row-toggle');
+    if (!target) return;
+    this.pendingRowFocus = false;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    target.focus?.({ preventScroll: true });
+  });
+
   private readonly focusFinalGradeEffect = afterEveryRender(() => {
     if (!this.pendingFinalFocus) return;
-    const input = this.hostElement.nativeElement.querySelector<HTMLInputElement>(
-      'app-result-breakdown .final-grade input',
-    );
+    const input =
+      this.hostElement.nativeElement.querySelector<HTMLInputElement>('.minimal-grade input');
     if (!input) return;
     this.pendingFinalFocus = false;
     const reduced =
@@ -305,16 +358,23 @@ export class ResultOutcomeComponent {
     this.startEditingRequest.update(n => n + 1);
   }
 
-  /** The row that invites the teacher to fix the grade of the automatic correction. */
+  /**
+   * The single row that invites the teacher to fix the grade, whether the automatic one is in force
+   * or the teacher already fixed it. It leaves its place to the editing of the rubric.
+   */
   readonly correctionPromptVisible = computed(
-    () =>
-      this.canCorrectGrade() &&
-      this.gradeCorrection() === null &&
-      !this.rectified() &&
-      this.canStartGlobalEdit() &&
-      this.score() !== null,
+    () => this.canCorrectGrade() && !this.editingSessionOpen() && this.score() !== null,
   );
-  /** The grade the automatic correction gave: the stored original, or the one in force. */
+  /** The sentence of the row around the grade, which is shown in bold. */
+  readonly promptParts = computed(() => {
+    this.i18n.lang();
+    const key =
+      this.gradeCorrection() !== null || this.rectified()
+        ? 'practicalReview.outcome.gradeCorrection.promptCorrected'
+        : 'practicalReview.outcome.gradeCorrection.prompt';
+    const [before = '', after = ''] = this.i18n.t(key, { score: PROMPT_MARK }).split(PROMPT_MARK);
+    return { before, after };
+  });
   readonly aiGrade = computed(() => this.gradeCorrection()?.original ?? this.score());
   readonly originalText = computed(() => {
     const original = this.gradeCorrection()?.original ?? null;
@@ -322,11 +382,80 @@ export class ResultOutcomeComponent {
   });
   readonly passingThreshold = computed(() => this.breakdown()?.passingThreshold ?? null);
 
-  /** Enters the editing of the rubric with the focus on the final grade, which can be typed there. */
+  /** The minimal editor of the final grade, for attempts whose criteria cannot be edited. */
+  readonly minimalBusy = computed(
+    () => this.rectificationBusy() || this.feedbackBusy() || this.rectificationPending(),
+  );
+  readonly minimalOpen = linkedSignal<number, boolean>({
+    source: () => this.rectificationReset(),
+    computation: () => false,
+  });
+  readonly minimalText = linkedSignal<number, string>({
+    source: () => this.rectificationReset(),
+    computation: () => '',
+  });
+  readonly minimalPublishOpen = signal(false);
+  readonly minimalGrade = computed(() => parseQuality(this.minimalText()));
+  readonly minimalError = computed(() =>
+    this.minimalText().trim() === '' || this.minimalGrade() !== null
+      ? ''
+      : this.i18n.t('practicalReview.code.review.grade.errors.quality.invalid'),
+  );
+  readonly minimalBelowMinimum = computed(() => {
+    const grade = this.minimalGrade();
+    const threshold = this.passingThreshold();
+    return grade !== null && threshold !== null && grade < threshold;
+  });
+  readonly minimalSummary = computed<readonly string[]>(() => {
+    const grade = this.minimalGrade();
+    return grade === null
+      ? []
+      : [
+          this.i18n.t('practicalReview.code.review.rectification.summaryDirect', {
+            score: this.regional.number(grade, '1.0-2'),
+          }),
+        ];
+  });
+
+  /**
+   * Fixes the grade: it enters the editing of the rubric with its first editable row focused, or, when
+   * the attempt has no criteria to edit, opens the minimal editor of the final grade in its place.
+   */
   onCorrectGrade(): void {
-    if (!this.canCorrectGrade() || !this.canStartGlobalEdit()) return;
-    this.pendingFinalFocus = true;
+    if (!this.canCorrectGrade() || this.minimalBusy()) return;
+    if (!this.canStartGlobalEdit()) {
+      this.pendingFinalFocus = true;
+      this.minimalOpen.set(true);
+      return;
+    }
+    this.pendingRowFocus = true;
     if (!this.editingSessionOpen()) this.onStartGlobalEdit();
+  }
+
+  cancelMinimal(): void {
+    if (this.minimalBusy()) return;
+    this.minimalOpen.set(false);
+    this.minimalText.set('');
+  }
+
+  requestMinimalPublish(): void {
+    if (this.minimalBusy() || this.minimalGrade() === null) return;
+    this.minimalPublishOpen.set(true);
+  }
+
+  publishMinimal(decision: RectificationPublishDecision): void {
+    const quality = this.minimalGrade();
+    this.minimalPublishOpen.set(false);
+    if (quality === null) return;
+    this.publicationRequested.emit({
+      adjustment: null,
+      globalGrade: {
+        quality,
+        reason: decision.reason,
+        ...(decision.minimumsWaived ? { minimumsWaived: true as const } : {}),
+      },
+      criterionFeedback: {},
+    });
   }
 
   readonly verdictLabel = computed(() => {

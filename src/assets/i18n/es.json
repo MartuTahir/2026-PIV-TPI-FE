@@ -1744,10 +1744,9 @@
       "loadingLines": "Cargando las líneas…",
       "review": {
         "label": "Revisión de la entrega",
-        "none": "Sin revisión pendiente.",
         "pending": "Pendiente",
-        "pendingOne": "Revisión pendiente · {{ count }} comentario",
-        "pendingMany": "Revisión pendiente · {{ count }} comentarios",
+        "publishCommentsOne": "Publicar 1 comentario",
+        "publishCommentsMany": "Publicar {{ count }} comentarios",
         "publish": "Publicar revisión",
         "publishTitle": "Publicar revisión",
         "publishConfirm": "Se publican {{ count }} comentarios. Después de publicarlos ya no se pueden editar.",
@@ -1784,12 +1783,6 @@
           "conflictPublish": "La revisión ya no se puede publicar. Recargá la página.",
           "serviceDown": "El servicio de membresías no responde. Probá de nuevo en unos instantes.",
           "failed": "Ocurrió un problema al procesar la revisión. Probá de nuevo.",
-          "regrade": {
-            "conflict": "No se pudo re-corregir esta revisión. Revisá la entrega y sus sugerencias antes de intentar de nuevo.",
-            "notFound": "La re-corrección no está disponible por ahora.",
-            "serviceDown": "El servicio de ejecución o la entrega guardada no están disponibles ahora. Probá de nuevo en unos minutos.",
-            "validation": "Elegí una revisión publicada para re-corregir."
-          },
           "adjust": {
             "validation": "Revisá la nota y el motivo.",
             "conflict": "No se puede ajustar la nota de este intento: todavía no tiene una corrección final o el curso está cerrado.",
@@ -1809,18 +1802,6 @@
         "readOnlyTeacher": "Código guardado con la entrega. Pasá el cursor por una línea y usá + para comentarla (Shift+clic en otra línea para un rango).",
         "deleteTitle": "Eliminar comentario",
         "deleteConfirm": "El comentario se borra de la revisión. No se puede deshacer.",
-        "regrade": {
-          "action": "Re-corregir con sugerencias",
-          "hint": "Publicá una revisión con al menos un cambio sugerido para re-corregir la entrega con él.",
-          "pending": "Re-corrigiendo la entrega con las sugerencias…",
-          "completed": "Nota con las sugerencias: {{ quality }} / 100",
-          "verdict": {
-            "passed": "Aprobado",
-            "notPassed": "No aprobado"
-          },
-          "noCompile": "La entrega no compila con las sugerencias aplicadas.",
-          "error": "La re-corrección no pudo terminar. Probá de nuevo."
-        },
         "grade": {
           "current": "Nota vigente",
           "minimums": {
@@ -1892,6 +1873,15 @@
       }
     },
     "resultBreakdown": {
+      "codeLinks": {
+        "add": "+ Comentario inline",
+        "menuLabel": "Elegí un comentario inline",
+        "empty": "Todavía no hay comentarios inline",
+        "draft": " (borrador)",
+        "linkLabel": "Ver comentario"
+      },
+      "commentCode": "Comentar en el código",
+      "addCodeComment": "Agregar comentario en el código",
       "selectedCriterion": "Seleccionado",
       "editor": {
         "save": "Guardar cambios",
@@ -1909,17 +1899,16 @@
         "passHintAbove": "Con los demás criterios como están, el intento aprueba con un logro de más de {{ value }} en este criterio.",
         "contributionOf": "de",
         "scoreEstimate": "Logro estimado",
-        "xpEstimate": "XP estimada",
         "belowMinimum": "Con este logro el intento quedaría desaprobado",
         "studentTitle": "Así lo va a ver el alumno",
         "studentHint": "Se actualiza mientras editás: el logro, lo que aporta y el texto de \"Qué encontramos\".",
-        "xpUnavailable": "La XP se calculará al conectar el servicio.",
         "range": "Ingresá un puntaje entre 0 y {{ max }}.",
         "cancel": "Cancelar",
         "cancelTitle": "¿Descartar los cambios?",
         "finalLabel": "Nota final",
-        "finalManual": "Nota final cargada a mano ·",
-        "finalRecalculate": "Volver a calcular por criterios",
+        "finalDirectHelp": "Escribir una nota distinta reemplaza el cálculo por criterios.",
+        "scoreOfCriterion": "Logro de {{ criterion }}",
+        "scoreValueText": "{{ score }} de 100",
         "cancelBody": "Los cambios de este criterio no se van a guardar.",
         "cancelConfirm": "Descartar cambios",
         "cancelKeep": "Seguir editando",
@@ -1935,7 +1924,6 @@
         "correctnessMinimumHint": "Por debajo de {{ minimum }}, las demás dimensiones no suman.",
         "correctnessBelowCapHint": "Por debajo del umbral: las demás dimensiones no suman.",
         "cappedDimensionHint": "No va a sumar hasta que Correctitud llegue al umbral.",
-        "xpApproximationHint": "Estimación aproximada: la XP definitiva la calcula el Motor.",
         "totalEstimateLabel": "Total estimado",
         "staleSavedEdits": "Los cambios guardados de {{ items }} ya no se pueden aplicar en la revisión vigente. Revisalos antes de publicar.",
         "feedbackUnavailable": "La explicación de esta fila no se puede editar desde acá.",
@@ -1945,8 +1933,6 @@
         "editingBannerBody": "Los cambios modifican la nota y el desglose del alumno. No se publica nada hasta que elijas Publicar rectificación y el alumno no ve ningún cambio antes.",
         "expandAll": "Desplegar todas",
         "collapseAll": "Contraer todas",
-        "xpTotalEstimate": "~{{ value }} XP",
-        "xpTotalEstimateAria": "XP estimada aproximada: {{ value }} XP. La XP definitiva la calcula el Motor.",
         "autoFeedback": {
           "none": "El criterio no se cumple ({{ score }} de 100).",
           "full": "El criterio se cumple plenamente ({{ score }} de 100).",
@@ -1967,14 +1953,11 @@
         "name": "Evaluación",
         "weight": "Peso",
         "score": "Logro",
-        "contribution": "Puntaje que aporta",
-        "xp": "XP"
+        "contribution": "Puntaje que aporta"
       },
       "percent": "{{ value }} %",
       "scoreOf": "{{ score }} / 100",
       "belowMinimum": "Bajo el mínimo",
-      "xpMissing": "XP no informado",
-      "xpTotal": "{{ value }} XP",
       "meetsMinimumMarker": "Cumple el mínimo:",
       "capped": "No suma",
       "state": {
@@ -2059,7 +2042,6 @@
         "quality": "Calidad técnica",
         "criteria": "Resultado de la corrección"
       },
-      "xpBelowMinimum": "Sin XP por quedar bajo el mínimo",
       "originalScoreBefore": "Logro original {{ original }}, rectificado a {{ current }}",
       "originalContributionBefore": "Aporte original {{ original }}, rectificado a {{ current }}"
     },
@@ -2132,7 +2114,6 @@
       "reward": "Recompensa",
       "experience": "Experiencia",
       "xpUnit": "XP",
-      "xpRow": "+{{ value }} XP",
       "aiAdjustment": "Ajuste por uso de IA ({{ score }}): {{ delta }} XP",
       "capAdjustment": "Ajuste por tope del desafío: {{ delta }} XP",
       "baseExperience": "XP base sin desglose por rúbrica: {{ value }}",
@@ -2210,7 +2191,8 @@
         "badge": "Corregida por el profesor",
         "was": "antes {{ grade }}",
         "prompt": "La nota {{ score }} la puso la corrección automática. Si no estás de acuerdo, podés cambiarla.",
-        "action": "Corregir nota",
+        "promptCorrected": "La nota {{ score }} ya fue corregida por el profesor. Podés volver a cambiarla.",
+        "action": "Revisar corrección",
         "criteriaSubtitle": "· así los evaluó la IA",
         "reasonHint": "Queda registrado con la corrección; el alumno no lo ve.",
         "modal": {
@@ -2239,10 +2221,7 @@
         "over": "{{ met }} de {{ total }} sobre el mínimo",
         "below": "{{ below }} de {{ total }} bajo el mínimo",
         "scoreTotal": "{{ score }} / {{ max }} pts",
-        "xpTotal": "{{ xp }} XP",
-        "editBannerTitle": "Podés editar puntajes y explicaciones antes de publicar.",
-        "editBannerBody": "El alumno no ve los cambios hasta que publiques la rectificación.",
-        "editAction": "Editar"
+        "xpTotal": "{{ xp }} XP"
       },
       "boosts": {
         "title": "Modificadores",

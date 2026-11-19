@@ -15,6 +15,7 @@ import {
   PendingCorrectionsService,
 } from '../../../../courses/data-access/pending-corrections.service';
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { MeResponse } from '../../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
@@ -585,9 +586,6 @@ describe('PracticalReviewPageComponent', () => {
         await tick();
         http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
         http.expectOne(TEACHER_REVIEWS).flush({ published: [], draft: null });
-        http
-          .expectOne('/api/practical-challenge/assessment/attempts/a1/regrades')
-          .flush({ regrades: [] });
         http
           .expectOne('/api/practical-challenge/assessment/attempts/a1/grade-adjustments')
           .flush({ adjustments: [] });
@@ -2170,7 +2168,6 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.diff.value()).toBeDefined();
     });
 
-    const REGRADES = '/api/practical-challenge/assessment/attempts/a1/regrades';
     const GRADES = '/api/practical-challenge/assessment/attempts/a1/grade-adjustments';
     const PUBLISH = `${REVIEWS}/draft/publish`;
     const gradesBody = (revision = 1, quality: number | null = null): Record<string, unknown> => ({
@@ -2205,31 +2202,8 @@ describe('PracticalReviewPageComponent', () => {
       ],
     });
 
-    const regradeBody = (
-      status: string,
-      patch: Record<string, unknown> = {},
-    ): Record<string, unknown> => ({
-      regrade_id: 'g1',
-      attempt_id: 'a1',
-      code_review_id: 'r1',
-      base_correction_id: 'k1',
-      submitted_sha: 'b'.repeat(40),
-      applied_comment_ids: ['c1'],
-      regrade_snapshot_sha: null,
-      status,
-      quality: null,
-      verdict: null,
-      error_reason: null,
-      requested_at: STAMP,
-      completed_at: null,
-      ...patch,
-    });
-
-    /** Opens the teacher's code and answers the review, the re-corrections and the diff. */
-    const openTeacherCode = async (
-      published: unknown[],
-      regrades: unknown[] = [],
-    ): Promise<void> => {
+    /** Opens the teacher's code and answers the review and the diff. */
+    const openTeacherCode = async (published: unknown[]): Promise<void> => {
       await openTeacher();
       await answerDelivery();
       await answerSummary();
@@ -2237,23 +2211,20 @@ describe('PracticalReviewPageComponent', () => {
       fixture.componentInstance.codeOpen.set(true);
       await tick();
       http.expectOne(REVIEWS).flush({ published, draft: null });
-      http.expectOne(REGRADES).flush({ regrades });
       http.expectOne(GRADES).flush(gradesBody());
       http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
       await tick();
     };
 
-    it('reads the code review and the re-corrections for the teacher once the code is open', async () => {
+    it('reads the code review for the teacher once the code is open', async () => {
       await openTeacher();
       await answerDelivery();
       await answerSummary();
       await answerName();
       http.expectNone(REVIEWS);
-      http.expectNone(REGRADES);
 
       fixture.componentInstance.codeOpen.set(true);
       await tick();
-      http.expectOne(REGRADES).flush({ regrades: [] });
       http.expectOne(GRADES).flush(gradesBody());
       http.expectOne(REVIEWS).flush({ published: [], draft: null });
       await tick();
@@ -2261,190 +2232,6 @@ describe('PracticalReviewPageComponent', () => {
       http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
       http.expectNone(STUDENT_REVIEWS);
       await tick();
-    });
-
-    it('offers the re-grade only when the last published round has a suggestion', async () => {
-      await openTeacherCode([round(null)]);
-
-      expect(fixture.componentInstance.regradeRound()).toBeNull();
-    });
-
-    it('re-grades the last published round and shows the pending result', async () => {
-      await openTeacherCode([round('return total;')]);
-      expect(fixture.componentInstance.regradeRound()?.reviewId).toBe('r1');
-
-      fixture.componentInstance.requestRegrade();
-      const post = http.expectOne(REGRADES);
-      expect(post.request.method).toBe('POST');
-      expect(post.request.body).toEqual({ code_review_id: 'r1' });
-      post.flush(regradeBody('PENDING'), { status: 202, statusText: 'Accepted' });
-      await tick();
-      http.expectOne(REGRADES).flush({ regrades: [regradeBody('PENDING')] });
-      await tick();
-
-      expect(fixture.componentInstance.latestRegrade()?.status).toBe('PENDING');
-      expect(fixture.componentInstance.reviewBusy()).toBe(false);
-    });
-
-    it('keeps re-grading the round with suggestions after a newer round without any', async () => {
-      const gradeOnly = { ...round(null), review_id: 'r2', comments: [] };
-      await openTeacherCode(
-        [gradeOnly, round('return total;')],
-        [regradeBody('COMPLETED', { quality: 80 })],
-      );
-
-      expect(fixture.componentInstance.regradeRound()?.reviewId).toBe('r1');
-      expect(fixture.componentInstance.regradeOffered()).toBe(true);
-      expect(fixture.componentInstance.latestRegrade()?.status).toBe('COMPLETED');
-
-      fixture.componentInstance.requestRegrade();
-      const post = http.expectOne(REGRADES);
-      expect(post.request.body).toEqual({ code_review_id: 'r1' });
-      post.flush(regradeBody('PENDING'), { status: 202, statusText: 'Accepted' });
-      await tick();
-      http.expectOne(REGRADES).flush({ regrades: [regradeBody('PENDING')] });
-      await tick();
-    });
-
-    it('shows only the re-correction of the last published round', async () => {
-      await openTeacherCode(
-        [round('return total;')],
-        [regradeBody('COMPLETED', { code_review_id: 'older-round', quality: 50 })],
-      );
-
-      expect(fixture.componentInstance.latestRegrade()).toBeNull();
-    });
-
-    it('asks again every few seconds while the re-correction is pending, and stops after it', async () => {
-      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-      await openTeacherCode([round('return total;')], [regradeBody('PENDING')]);
-
-      vi.advanceTimersByTime(5000);
-      await tick();
-      http.expectOne(REGRADES).flush({
-        regrades: [regradeBody('COMPLETED', { quality: '72.50', verdict: 'NOT_PASSED' })],
-      });
-      await tick();
-      expect(fixture.componentInstance.latestRegrade()?.status).toBe('COMPLETED');
-
-      vi.advanceTimersByTime(15000);
-      await tick();
-      http.expectNone(REGRADES);
-    });
-
-    it('keeps asking while the last known state is pending, even if one read fails', async () => {
-      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-      await openTeacherCode([round('return total;')], [regradeBody('PENDING')]);
-
-      vi.advanceTimersByTime(5000);
-      await tick();
-      http.expectOne(REGRADES).flush(null, { status: 502, statusText: 'Bad Gateway' });
-      await tick();
-      expect(fixture.componentInstance.latestRegrade()?.status).toBe('PENDING');
-
-      vi.advanceTimersByTime(5000);
-      await tick();
-      http.expectOne(REGRADES).flush({ regrades: [regradeBody('COMPLETED', { quality: 80 })] });
-      await tick();
-      expect(fixture.componentInstance.latestRegrade()?.status).toBe('COMPLETED');
-    });
-
-    it('does not run a timer while nothing is pending', async () => {
-      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-      await openTeacherCode([round('return total;')], [regradeBody('COMPLETED', { quality: 80 })]);
-
-      expect(vi.getTimerCount()).toBe(0);
-      vi.advanceTimersByTime(15000);
-      await tick();
-      http.expectNone(REGRADES);
-    });
-
-    it('offers no re-grade when the feature is off and the list answers 404', async () => {
-      await openTeacher();
-      await answerDelivery();
-      await answerSummary();
-      await answerName();
-      fixture.componentInstance.codeOpen.set(true);
-      await tick();
-      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
-      http.expectOne(REGRADES).flush(null, { status: 404, statusText: 'Not Found' });
-      http.expectOne(GRADES).flush(gradesBody());
-      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
-      await tick();
-
-      expect(fixture.componentInstance.regradeRound()).not.toBeNull();
-      expect(fixture.componentInstance.regradeOffered()).toBe(false);
-      expect(fixture.componentInstance.regradeHidden()).toBe(true);
-    });
-
-    it('also hides the re-grade when the 404 is a problem+json of the Gateway', async () => {
-      await openTeacher();
-      await answerDelivery();
-      await answerSummary();
-      await answerName();
-      fixture.componentInstance.codeOpen.set(true);
-      await tick();
-      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
-      http
-        .expectOne(REGRADES)
-        .flush(problemBody(404, 'route-not-found'), { status: 404, statusText: 'Not Found' });
-      http.expectOne(GRADES).flush(gradesBody());
-      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
-      await tick();
-
-      expect(fixture.componentInstance.regradeOffered()).toBe(false);
-      expect(fixture.componentInstance.regradeHidden()).toBe(true);
-    });
-
-    it('does not offer the re-grade until a read has answered, and hides it on 404', async () => {
-      await openTeacher();
-      await answerDelivery();
-      await answerSummary();
-      await answerName();
-      fixture.componentInstance.codeOpen.set(true);
-      await tick();
-      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
-      await tick();
-
-      expect(fixture.componentInstance.regradeRound()).not.toBeNull();
-      expect(fixture.componentInstance.regradeOffered()).toBe(false);
-      expect(fixture.componentInstance.regradeHidden()).toBe(false);
-
-      http.expectOne(REGRADES).flush({ regrades: [] });
-      http.expectOne(GRADES).flush(gradesBody());
-      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
-      await tick();
-      expect(fixture.componentInstance.regradeOffered()).toBe(true);
-    });
-
-    it('keeps the answer of the request when the read after it fails', async () => {
-      await openTeacherCode([round('return total;')]);
-
-      fixture.componentInstance.requestRegrade();
-      http
-        .expectOne(REGRADES)
-        .flush(regradeBody('COMPLETED', { quality: 80 }), { status: 202, statusText: 'Accepted' });
-      await tick();
-      http.expectOne(REGRADES).flush(null, { status: 502, statusText: 'Bad Gateway' });
-      await tick();
-
-      expect(fixture.componentInstance.latestRegrade()?.status).toBe('COMPLETED');
-      expect(fixture.componentInstance.regradeOffered()).toBe(true);
-    });
-
-    it('keeps the refusal of a re-grade for the viewer', async () => {
-      await openTeacherCode([round('return total;')]);
-
-      fixture.componentInstance.requestRegrade();
-      http.expectOne(REGRADES).flush(null, { status: 409, statusText: 'Conflict' });
-      await tick();
-
-      expect(fixture.componentInstance.reviewError()).toEqual({
-        action: 'regrade',
-        kind: 'conflict',
-        fields: [],
-      });
-      expect(fixture.componentInstance.reviewBusy()).toBe(false);
     });
 
     it('publishes only the comments and the summary, never a grade', async () => {
@@ -2486,7 +2273,6 @@ describe('PracticalReviewPageComponent', () => {
       fixture.componentInstance.codeOpen.set(true);
       await tick();
       const reviews = http.expectOne(REVIEWS);
-      http.expectOne(REGRADES).flush({ regrades: [] });
       http.expectOne(GRADES).flush(gradesBody());
       http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
       await tick();
@@ -2514,48 +2300,6 @@ describe('PracticalReviewPageComponent', () => {
       expect(bar().canPublish()).toBe(true);
     });
 
-    it('confirms a grade for the newest published round without publishing', async () => {
-      await openTeacherCode([round('return total;')]);
-
-      fixture.componentInstance.adjustGrade({ quality: 72.5, reason: 'Con las sugerencias.' });
-      const adjust = http.expectOne(GRADES);
-      expect(adjust.request.body).toEqual({
-        quality: 72.5,
-        reason: 'Con las sugerencias.',
-        code_review_id: 'r1',
-      });
-      adjust.flush(
-        { adjustment_id: 'j1', grade_revision: 2 },
-        { status: 201, statusText: 'Created' },
-      );
-      await tick();
-
-      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
-      http.expectOne(GRADES).flush(gradesBody(2, 72.5));
-      await tick();
-      http.expectNone(PUBLISH);
-    });
-
-    it('reads the revisions again, and never retries the grade, when the request fails', async () => {
-      await openTeacherCode([round('return total;')]);
-
-      fixture.componentInstance.adjustGrade({ quality: 72.5, reason: 'Con las sugerencias.' });
-      http.expectOne(GRADES).flush(null, { status: 503, statusText: 'Service Unavailable' });
-      await tick();
-
-      expect(fixture.componentInstance.reviewError()).toEqual({
-        action: 'adjust',
-        kind: 'serviceDown',
-        fields: [],
-      });
-      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
-      const reread = http.expectOne(GRADES);
-      expect(reread.request.method).toBe('GET');
-      reread.flush(gradesBody(2, 72.5));
-      await tick();
-      expect(fixture.componentInstance.gradeInfo()?.currentRevision).toBe(2);
-    });
-
     it('does not read the grade revisions in student mode', async () => {
       await openReady();
       http
@@ -2579,7 +2323,6 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
       http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
       http.expectOne(STUDENT_REVIEWS).flush({ published: [] });
-      http.expectNone(REGRADES);
     });
   });
 
@@ -3111,14 +2854,16 @@ describe('PracticalReviewPageComponent', () => {
       expect(card).not.toBeNull();
       const cardInstance = card.componentInstance as ResultOutcomeComponent;
       expect(cardInstance.canCorrectGrade()).toBe(true);
-      cardInstance.gradeAdjust.emit({
-        quality: 80,
-        reason: 'Marcó bien el bug principal.',
+      cardInstance.publicationRequested.emit({
+        adjustment: null,
+        globalGrade: { quality: 80, reason: 'Marcó bien el bug principal.' },
+        criterionFeedback: {},
       });
       await tick();
 
       const adjust = http.expectOne(grades);
       expect(adjust.request.method).toBe('POST');
+      expect(adjust.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(adjust.request.body).toEqual({
         quality: 80,
         reason: 'Marcó bien el bug principal.',
@@ -3129,17 +2874,60 @@ describe('PracticalReviewPageComponent', () => {
         { status: 201, statusText: 'Created' },
       );
       await tick();
-      http.expectOne(TEACHER_REVIEWS).flush({ published: [], draft: null });
+      // The grade now follows Motor: the result is read again until the revision is applied.
+      expect(fixture.componentInstance.rectificationEditorBusy()).toBe(true);
+      expect(fixture.componentInstance.rectificationPendingNotice()).toBe(true);
+
+      http.expectOne(REVIEW('a1')).flush(
+        review({
+          result_revision: 2,
+          score: 80,
+          verdict: 'PASSED',
+          rectification: {
+            result_revision: 2,
+            source: 'PRACTICAL',
+            source_revision: 2,
+            source_quality: 80,
+            rectified_at: '2026-10-20T10:00:00Z',
+            status: 'APPLIED',
+            criteria: [],
+          },
+        }),
+      );
       http.expectOne(grades).flush({
         attempt_id: 'a1',
         current_revision: 2,
         current_quality: 80,
         required_minimums_met: null,
-        adjustments: [],
+        adjustments: [
+          {
+            adjustment_id: 'j1',
+            attempt_id: 'a1',
+            grade_revision: 2,
+            previous_quality: 45,
+            quality: 80,
+            reason: 'Marcó bien el bug principal.',
+            performed_by_user_id: 'teacher-1',
+            confirmed_at: '2026-10-20T10:00:00Z',
+            correction_id: null,
+            code_review_id: null,
+            minimums_waived: false,
+            origin: 'MANUAL',
+          },
+        ],
       });
       await tick();
 
+      expect(fixture.componentInstance.rectificationEditorBusy()).toBe(false);
+      expect(fixture.componentInstance.rectificationReset()).toBe(1);
       expect(fixture.componentInstance.gradeInfo()?.currentRevision).toBe(2);
+      expect(fixture.componentInstance.gradeCorrection()).toEqual({
+        original: 45,
+        final: 80,
+        reason: 'Marcó bien el bug principal.',
+        confirmedAt: '2026-10-20T10:00:00Z',
+      });
+      http.match(() => true).forEach(req => req.cancelled || req.flush({}));
     });
 
     it('shows the answer of each blank of a code completion answer', async () => {
@@ -3282,7 +3070,6 @@ describe('PracticalReviewPageComponent', () => {
         .flush({}, { status: 409, statusText: 'Conflict' });
       await tick();
       http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
-      http.match(req => req.url.endsWith('/regrades')).forEach(req => req.flush({ regrades: [] }));
       await tick();
 
       expect(panel().querySelector('app-inline-bug-review')).toBeNull();
@@ -3349,6 +3136,25 @@ describe('PracticalReviewPageComponent', () => {
         expect(text()).toContain('class A {}');
       },
     );
+
+    it('opens the code on the files view and selects the file of a finding once the list is read', async () => {
+      await openCode();
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      await tick();
+
+      fixture.componentInstance.commentCodeFrom({ path: 'Main.java', line: 1 });
+      await tick();
+      expect(fixture.componentInstance.codeView()).toBe('files');
+      http.expectOne(PRACTICAL('a1', 'submission/files')).flush({
+        attempt_id: 'a1',
+        files: [
+          { path: 'src/Other.java', content: 'class O {}' },
+          { path: 'src/Main.java', content: 'class A {}' },
+        ],
+      });
+      await tick();
+      expect(fixture.componentInstance.selectedPath()).toBe('src/Main.java');
+    });
 
     it('waits for delayed SQL metadata before starting project reads', async () => {
       deferChallenge = true;
@@ -4714,10 +4520,6 @@ describe('PracticalReviewPageComponent', () => {
             });
             return;
           }
-          if (url.endsWith('/regrades')) {
-            req.flush({ regrades: [] });
-            return;
-          }
           if (url.includes('/progress?')) {
             req.flush({ content: [] });
             return;
@@ -4758,7 +4560,7 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
     };
 
-    it('sends criteria or dimensions payload with expectedRevision and codeReviewId without quality, and keeps global adjustGrade independent', async () => {
+    it('sends criteria or dimensions payload with expectedRevision and codeReviewId without quality, without sending a global grade', async () => {
       await openTeacherReview({ result_revision: 2 });
       const page = fixture.componentInstance;
       page.selectTab('technical');
@@ -4840,17 +4642,6 @@ describe('PracticalReviewPageComponent', () => {
       expect(dimBody['quality']).toBeUndefined();
       expect(dimBody['criteria']).toBeUndefined();
 
-      // Global adjustGrade still works without expectedRevision or criteria
-      page.adjustGrade({ quality: 99, reason: 'Global' });
-      const globalPost = http.expectOne(
-        req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'),
-      );
-      expect(globalPost.request.body).toEqual({
-        quality: 99,
-        reason: 'Global',
-        code_review_id: 'rev-pub-1',
-      });
-      globalPost.flush({ attempt_id: 'a1', grade_revision: 4, quality: 99 });
       dimPost.flush({ attempt_id: 'a1', grade_revision: 4, quality: 95 });
       http.match(() => true).forEach(req => req.cancelled || req.flush({}));
     });
@@ -5203,7 +4994,11 @@ describe('PracticalReviewPageComponent', () => {
       );
 
       // Global adjustment remains available
-      page.adjustGrade({ quality: 88, reason: 'Global' });
+      page.publishRectification({
+        adjustment: null,
+        globalGrade: { quality: 88, reason: 'Global' },
+        criterionFeedback: {},
+      });
       const globalPost = http.expectOne(
         req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'),
       );
@@ -6467,7 +6262,12 @@ describe('PracticalReviewPageComponent', () => {
         const breakdown = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
           .componentInstance as ResultBreakdownComponent;
         expect(breakdown.isEditingSession()).toBe(true);
-        expect(document.activeElement).toBe(host.querySelector('.final-grade input'));
+        const firstSliderTrack = host.querySelector<HTMLElement>(
+          'app-result-breakdown tbody tr.row .mini[role="slider"]',
+        );
+        expect(firstSliderTrack).not.toBeNull();
+        expect(document.activeElement).toBe(firstSliderTrack);
+        expect(host.querySelector('.final-grade input')).not.toBe(document.activeElement);
 
         breakdown.onFinalInput('80');
         breakdown.requestPublish();
@@ -6492,6 +6292,23 @@ describe('PracticalReviewPageComponent', () => {
         );
         await tick();
 
+        http.expectOne(REVIEW('a1')).flush(
+          review({
+            submitted_at: '2026-10-09T11:55:00Z',
+            result_revision: 2,
+            score: 80,
+            verdict: 'PASSED',
+            rectification: {
+              result_revision: 2,
+              source: 'PRACTICAL',
+              source_revision: 2,
+              source_quality: 80,
+              rectified_at: '2026-10-20T10:00:00Z',
+              status: 'APPLIED',
+              criteria: [],
+            },
+          }),
+        );
         http.match(ADJUSTMENTS('a1')).forEach(req =>
           req.flush({
             attempt_id: 'a1',
@@ -6524,7 +6341,7 @@ describe('PracticalReviewPageComponent', () => {
         expect(host.querySelector('.metric-was')?.getAttribute('aria-label')).toBe(
           'practicalReview.outcome.gradeCorrection.was',
         );
-        expect(text()).not.toContain('practicalReview.outcome.gradeCorrection.prompt');
+        expect(text()).toContain('practicalReview.outcome.gradeCorrection.promptCorrected');
         expect(text()).not.toContain('La prueba oculta era injusta.');
         http.match(() => true).forEach(req => req.cancelled || req.flush({}));
       });
@@ -6544,6 +6361,418 @@ describe('PracticalReviewPageComponent', () => {
         const line = host.querySelector('app-result-outcome .rectification-pending');
         expect(line?.getAttribute('aria-live')).toBe('polite');
         expect(host.querySelectorAll('app-review-bar')).toHaveLength(0);
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+    });
+
+    describe('global grade rectification tracking', () => {
+      it('sends global grade POST with codeReviewId without expectedRevision or criteria, polls PENDING -> APPLIED, updates score/XP/coins, and increments rectificationReset', async () => {
+        vi.useFakeTimers({
+          toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+        });
+        await openTeacherReview({ result_revision: 1, score: 70, experience: 80, coins: 20 });
+        const page = fixture.componentInstance;
+        const host = fixture.nativeElement as HTMLElement;
+
+        page.publishRectification({
+          adjustment: null,
+          globalGrade: { quality: 88, reason: 'Ajuste global', minimumsWaived: true },
+          criterionFeedback: {},
+        });
+
+        const post = http.expectOne(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'));
+        expect(post.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+        expect(post.request.body).toEqual({
+          quality: 88,
+          reason: 'Ajuste global',
+          minimums_waived: true,
+          code_review_id: 'rev-pub-1',
+        });
+        expect((post.request.body as Record<string, unknown>)['expected_revision']).toBeUndefined();
+        expect((post.request.body as Record<string, unknown>)['criteria']).toBeUndefined();
+        expect((post.request.body as Record<string, unknown>)['dimensions']).toBeUndefined();
+
+        post.flush(
+          { adjustment_id: 'j1', grade_revision: 2 },
+          { status: 201, statusText: 'Created' },
+        );
+        await tick();
+        fixture.detectChanges();
+
+        expect(page.rectificationEditorBusy()).toBe(true);
+        expect(page.rectificationPendingNotice()).toBe(true);
+        expect(page.gradePublishOutcome()).toBe('submitted');
+        expect(
+          host
+            .querySelector('app-result-outcome .rectification-pending')
+            ?.getAttribute('aria-live'),
+        ).toBe('polite');
+
+        http.expectOne(REVIEW('a1')).flush(
+          review({
+            submitted_at: '2026-10-09T11:55:00Z',
+            result_revision: 1,
+            score: 70,
+            experience: 80,
+            coins: 20,
+            rectification: {
+              result_revision: 1,
+              source: 'PRACTICAL',
+              source_revision: 1,
+              source_quality: null,
+              rectified_at: null,
+              status: 'PENDING',
+              criteria: [],
+            },
+          }),
+        );
+        await tick();
+
+        vi.advanceTimersByTime(3000);
+        await tick();
+        http.expectNone(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'));
+        http.expectOne(REVIEW('a1')).flush(
+          review({
+            submitted_at: '2026-10-09T11:55:00Z',
+            result_revision: 2,
+            score: 88,
+            verdict: 'PASSED',
+            experience: 140,
+            coins: 55,
+            rectification: {
+              result_revision: 2,
+              source: 'PRACTICAL',
+              source_revision: 2,
+              source_quality: 88,
+              rectified_at: '2026-10-20T10:00:00Z',
+              status: 'APPLIED',
+              criteria: [],
+            },
+          }),
+        );
+        http.match(ADJUSTMENTS('a1')).forEach(req =>
+          req.flush({
+            attempt_id: 'a1',
+            current_revision: 2,
+            current_quality: 88,
+            required_minimums_met: null,
+            adjustments: [
+              {
+                adjustment_id: 'j1',
+                attempt_id: 'a1',
+                grade_revision: 2,
+                previous_quality: 70,
+                quality: 88,
+                reason: 'Ajuste global',
+                performed_by_user_id: 'teacher-1',
+                confirmed_at: '2026-10-20T10:00:00Z',
+                correction_id: null,
+                code_review_id: 'rev-pub-1',
+                minimums_waived: true,
+                origin: 'MANUAL',
+              },
+            ],
+          }),
+        );
+        await tick();
+        fixture.detectChanges();
+
+        expect(page.rectificationEditorBusy()).toBe(false);
+        expect(page.rectificationPendingNotice()).toBe(false);
+        expect(page.gradePublishOutcome()).toBe('applied');
+        expect(page.rectificationReset()).toBe(1);
+        expect(page.current()?.score).toBe(88);
+        expect(page.current()?.experience).toBe(140);
+        expect(page.coins()).toBe(55);
+        expect(page.gradeCorrection()).toEqual({
+          original: 70,
+          final: 88,
+          reason: 'Ajuste global',
+          confirmedAt: '2026-10-20T10:00:00Z',
+        });
+
+        vi.advanceTimersByTime(6000);
+        await tick();
+        http.expectNone(REVIEW('a1'));
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+
+      it('preserves previous grade, shows conflict callout, stops polling, and does not reset editor on global CONFLICT', async () => {
+        vi.useFakeTimers({
+          toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+        });
+        await openTeacherReview({ result_revision: 1, score: 70 });
+        const page = fixture.componentInstance;
+        const host = fixture.nativeElement as HTMLElement;
+
+        page.publishRectification({
+          adjustment: null,
+          globalGrade: { quality: 85, reason: 'Conflicto global' },
+          criterionFeedback: {},
+        });
+        http
+          .expectOne(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'))
+          .flush(
+            { adjustment_id: 'j1', grade_revision: 2 },
+            { status: 201, statusText: 'Created' },
+          );
+        await tick();
+
+        http.expectOne(REVIEW('a1')).flush(
+          review({
+            submitted_at: '2026-10-09T11:55:00Z',
+            result_revision: 1,
+            score: 70,
+            rectification: {
+              result_revision: 1,
+              source: 'PRACTICAL',
+              source_revision: 1,
+              source_quality: null,
+              rectified_at: null,
+              status: 'CONFLICT',
+              criteria: [],
+            },
+          }),
+        );
+        await tick();
+        fixture.detectChanges();
+
+        expect(page.gradePublishOutcome()).toBe('conflict');
+        expect(page.rectificationConflict()).toBe(true);
+        expect(page.rectificationEditorBusy()).toBe(false);
+        expect(page.rectificationReset()).toBe(0);
+        expect(page.current()?.score).toBe(70);
+        expect(host.querySelector('[data-testid="rectification-conflict"]')).not.toBeNull();
+
+        vi.advanceTimersByTime(6000);
+        await tick();
+        http.expectNone(REVIEW('a1'));
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+
+      it('handles 503 error on global POST quietly without auto-retry, keeps editor open, and allows manual retry even without expectedRevision or when criteriaEditingDisabled is true', async () => {
+        await openTeacherReview({ result_revision: null, criteria: [], score: 70 });
+        const page = fixture.componentInstance;
+        const host = fixture.nativeElement as HTMLElement;
+        page.criteriaEditingDisabled.set(true);
+        expect(page.expectedResultRevision()).toBeNull();
+
+        page.publishRectification({
+          adjustment: null,
+          globalGrade: { quality: 82, reason: 'Reintento global' },
+          criterionFeedback: {},
+        });
+
+        const failedPost = http.expectOne(
+          req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'),
+        );
+        expect(failedPost.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+        failedPost.flush(null, { status: 503, statusText: 'Service Unavailable' });
+        await tick();
+        fixture.detectChanges();
+
+        expect(page.rectificationBusy()).toBe(false);
+        expect(page.rectificationError()?.kind).toBe('serviceDown');
+        expect(page.gradePublishOutcome()).toBe('failed');
+        expect(page.rectificationReset()).toBe(0);
+        expect(page.canRetryGradePublication()).toBe(true);
+        expect(host.querySelector('[data-testid="rectification-error"]')).not.toBeNull();
+        http.expectNone(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'));
+
+        page.retryGradePublication();
+        const retryPost = http.expectOne(
+          req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'),
+        );
+        expect(retryPost.request.body).toEqual({
+          quality: 82,
+          reason: 'Reintento global',
+          code_review_id: 'rev-pub-1',
+        });
+        retryPost.flush(
+          { adjustment_id: 'j2', grade_revision: 2 },
+          { status: 201, statusText: 'Created' },
+        );
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+
+      it('rejects requests combining adjustment and globalGrade, and separates globalGrade from criterionFeedback with independent retry', async () => {
+        const DRAFT = (id = 'a1'): string =>
+          `/api/practical-challenge/assessment/attempts/${id}/code-reviews/grading-feedback/draft`;
+        const PUBLISH_DRAFT = (id = 'a1'): string => `${DRAFT(id)}/publish`;
+        const feedbackContent = {
+          criteria: [{ criterion_id: 'crit-1', feedback: 'Previo' }],
+        };
+        await openTeacherReview();
+        const page = fixture.componentInstance;
+
+        page.publishRectification({
+          adjustment: {
+            reason: 'Mix',
+            expectedRevision: 1,
+            criteria: [{ criterionId: 'crit-1', score: 90 }],
+          },
+          globalGrade: { quality: 90, reason: 'Mix' },
+          criterionFeedback: {},
+        });
+        http.expectNone(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'));
+
+        page.publishRectification({
+          adjustment: null,
+          globalGrade: { quality: 84, reason: 'Global + texto' },
+          criterionFeedback: { 'crit-1': 'Explicación separada' },
+        });
+        const gradePost = http.expectOne(
+          req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'),
+        );
+        expect(gradePost.request.body).toEqual({
+          quality: 84,
+          reason: 'Global + texto',
+          code_review_id: 'rev-pub-1',
+        });
+        http.expectNone(req => req.url === DRAFT('a1'));
+
+        gradePost.flush(
+          { adjustment_id: 'j1', grade_revision: 2 },
+          { status: 201, statusText: 'Created' },
+        );
+        await tick();
+
+        http
+          .expectOne(req => req.method === 'POST' && req.url === DRAFT('a1'))
+          .flush({
+            feedback_id: 'fb-1',
+            base_revision: 1,
+            content: feedbackContent,
+          });
+        http
+          .expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'))
+          .flush(null, { status: 500, statusText: 'Server Error' });
+        await tick();
+
+        expect(page.gradePublishOutcome()).toBe('submitted');
+        expect(page.textPublishOutcome()).toBe('failed');
+
+        // Even after global APPLIED increments rectificationReset, pending/failed text retry is preserved.
+        http.expectOne(REVIEW('a1')).flush(
+          review({
+            submitted_at: '2026-10-09T11:55:00Z',
+            result_revision: 2,
+            score: 84,
+            verdict: 'PASSED',
+            rectification: {
+              result_revision: 2,
+              source: 'PRACTICAL',
+              source_revision: 2,
+              source_quality: 84,
+              rectified_at: '2026-10-20T10:00:00Z',
+              status: 'APPLIED',
+              criteria: [],
+            },
+          }),
+        );
+        await tick();
+        expect(page.gradePublishOutcome()).toBe('applied');
+        expect(page.rectificationReset()).toBe(1);
+        expect(page.rectificationOutcomeNotice()?.canRetryText).toBe(true);
+
+        page.retryTextPublication();
+        http.expectNone(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'));
+        const retryPatch = http.expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'));
+        expect(retryPatch.request.body).toEqual({
+          criterion_feedback: { 'crit-1': 'Explicación separada' },
+        });
+        retryPatch.flush({
+          feedback_id: 'fb-1',
+          base_revision: 1,
+          content: feedbackContent,
+        });
+        http
+          .expectOne(req => req.method === 'POST' && req.url === PUBLISH_DRAFT('a1'))
+          .flush({
+            feedback_id: 'fb-1',
+            revision: 2,
+            content: feedbackContent,
+          });
+        await tick();
+
+        expect(page.textPublishOutcome()).toBe('published');
+        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      });
+
+      it('cancels global polling on attempt change and destroy without duplicating POST', async () => {
+        vi.useFakeTimers({
+          toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+        });
+        await openTeacherReview({ result_revision: 1, score: 70 });
+        const page = fixture.componentInstance;
+
+        page.publishRectification({
+          adjustment: null,
+          globalGrade: { quality: 79, reason: 'Cancelación' },
+          criterionFeedback: {},
+        });
+        http
+          .expectOne(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'))
+          .flush(
+            { adjustment_id: 'j1', grade_revision: 2 },
+            { status: 201, statusText: 'Created' },
+          );
+        await tick();
+        http.expectOne(REVIEW('a1')).flush(
+          review({
+            submitted_at: '2026-10-09T11:55:00Z',
+            result_revision: 1,
+            score: 70,
+            rectification: {
+              result_revision: 1,
+              source_revision: 1,
+              status: 'PENDING',
+            },
+          }),
+        );
+        await tick();
+
+        attemptParam.next(convertToParamMap({ attemptId: 'a2' }));
+        await tick();
+        expect(page.rectificationPendingNotice()).toBe(false);
+        expect(page.rectificationEditorBusy()).toBe(false);
+        http
+          .expectOne(REVIEW('a2'))
+          .flush(review({ attempt_id: 'a2', result_revision: 1, score: 60 }));
+        await tick();
+
+        vi.advanceTimersByTime(3000);
+        await tick();
+        http.expectNone(REVIEW('a1'));
+        http.expectNone(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'));
+
+        // Destroy while polling a2 global rectification
+        page.publishRectification({
+          adjustment: null,
+          globalGrade: { quality: 75, reason: 'Destroy' },
+          criterionFeedback: {},
+        });
+        http
+          .expectOne(req => req.method === 'POST' && req.url === ADJUSTMENTS('a2'))
+          .flush(
+            { adjustment_id: 'j2', grade_revision: 2 },
+            { status: 201, statusText: 'Created' },
+          );
+        await tick();
+        http.expectOne(REVIEW('a2')).flush(
+          review({
+            attempt_id: 'a2',
+            result_revision: 1,
+            score: 60,
+            rectification: { result_revision: 1, source_revision: 1, status: 'PENDING' },
+          }),
+        );
+        await tick();
+
+        fixture.destroy();
+        vi.advanceTimersByTime(3000);
+        await tick();
+        http.expectNone(REVIEW('a2'));
         http.match(() => true).forEach(req => req.cancelled || req.flush({}));
       });
     });

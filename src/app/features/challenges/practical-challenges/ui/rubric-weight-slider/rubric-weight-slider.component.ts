@@ -51,6 +51,7 @@ let nextSliderId = 0;
         [attr.aria-disabled]="disabled()"
         [attr.aria-readonly]="disabled() ? 'true' : null"
         [class.track-dragging]="dragging()"
+        [class.track-sm]="size() === 'sm'"
         [class.track-marked]="!!marker() && !!markerLabel()"
         (pointerdown)="onPointerDown($event)"
         (pointermove)="onPointerMove($event)"
@@ -194,6 +195,8 @@ export class RubricWeightSliderComponent {
    * steps, for a host that shows the name and the number itself.
    */
   readonly layout = input<'bar' | 'stepper' | 'field' | 'track'>('bar');
+  /** `sm` draws a thinner rail and a smaller handle, for tight spots such as the review editor. */
+  readonly size = input<'md' | 'sm'>('md');
   /** Small uppercase label above the stepper ("Peso en el resultado"). */
   readonly heading = input('');
   /** Accessible names of the stepper buttons. */

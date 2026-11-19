@@ -959,78 +959,51 @@ describe('ResultOutcomeComponent', () => {
     child.publicationRequested.emit(request);
     expect(published).toEqual([request]);
     publishSub.unsubscribe();
-
-    const adjusted: unknown[] = [];
-    component.gradeAdjust.subscribe(change => adjusted.push(change));
-    child.gradeAdjust.emit({ quality: 80, reason: 'Motivo' });
-    expect(adjusted).toEqual([{ quality: 80, reason: 'Motivo' }]);
   });
 
-  it('shows global edit callout only when Criterios panel is open and not editing, preserves header button focus on toggle, and restores banner on cancel', () => {
+  it('has a single entry row to fix the grade, in place of the old "Podés editar" banner', () => {
     const fixture = render({
       teacherPreview: true,
+      canCorrectGrade: true,
       editableFeedbackIds: ['c1'],
     });
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.criteria-edit-banner')).toBeNull();
+    expect(host.textContent).not.toContain(
+      'Podés editar puntajes y explicaciones antes de publicar.',
+    );
+    expect(host.querySelectorAll('.grade-correction').length).toBe(1);
+    const row = host.querySelector('.grade-correction');
+    const sections = host.querySelector('.sections');
+    expect(row?.compareDocumentPosition(sections as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('enters the editing from the row, unfolds Criterios and takes the row away while editing', () => {
+    const fixture = render({ teacherPreview: true, canCorrectGrade: true });
     const component = fixture.componentInstance;
     const host = fixture.nativeElement as HTMLElement;
     const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
       .componentInstance as ResultBreakdownComponent;
-    const headerToggle = host.querySelector<HTMLButtonElement>(
-      'button.section-toggle[aria-controls="outcome-criteria-panel"]',
-    );
-    expect(headerToggle).not.toBeNull();
-
-    // Collapse Criterios first (even with a selected criterion): banner must be absent
     component.criteriaOpen.set(false);
-    component.selectedCriterionId.set('STYLE');
-    fixture.detectChanges();
-    expect(host.querySelector('.criteria-edit-banner')).toBeNull();
-
-    // Open Criterios via the real header button while focused: banner appears and focus stays on toggle
-    headerToggle?.focus();
-    headerToggle?.click();
     fixture.detectChanges();
 
-    expect(component.criteriaOpen()).toBe(true);
-    expect(document.activeElement).toBe(headerToggle);
-    const banner = host.querySelector('.criteria-edit-banner');
-    expect(banner).not.toBeNull();
-    expect(banner?.textContent).toContain(
-      'Podés editar puntajes y explicaciones antes de publicar.',
-    );
-
-    // Opening a single row keeps the banner visible while not in editing session
-    child.toggle('CORRECTNESS');
+    Array.from(host.querySelectorAll('.grade-correction button'))
+      .find(element => element.textContent?.trim() === 'Revisar corrección')
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     fixture.detectChanges();
-    expect(component.selectedCriterionId()).toBe('CORRECTNESS');
-    expect(host.querySelector('.criteria-edit-banner')).not.toBeNull();
-
-    // Clicking Editar opens all editable rows, hides the entry banner, and shows only the editing callout
-    const editBtn = banner?.querySelector('generic-button button') as HTMLButtonElement | null;
-    expect(editBtn).not.toBeNull();
-    editBtn?.click();
     fixture.detectChanges();
 
     expect(component.criteriaOpen()).toBe(true);
     expect(child.isEditingSession()).toBe(true);
-    expect(host.querySelector('.criteria-edit-banner')).toBeNull();
-    const editingBanner = host.querySelector('app-result-breakdown .editing-banner');
-    expect(editingBanner).not.toBeNull();
-    expect(editingBanner?.textContent).toContain('Estás editando las notas.');
+    expect(host.querySelector('.grade-correction')).toBeNull();
+    expect(host.querySelector('app-result-breakdown .editing-banner')?.textContent).toContain(
+      'Estás editando las notas.',
+    );
 
-    // Canceling editing restores the entry banner because Criterios is still open
     child.cancelEditingSession();
     fixture.detectChanges();
-    expect(child.isEditingSession()).toBe(false);
-    expect(host.querySelector('.criteria-edit-banner')).not.toBeNull();
-
-    // Closing Criterios via header button hides the banner again without moving focus
-    headerToggle?.focus();
-    headerToggle?.click();
-    fixture.detectChanges();
-    expect(component.criteriaOpen()).toBe(false);
-    expect(document.activeElement).toBe(headerToggle);
-    expect(host.querySelector('.criteria-edit-banner')).toBeNull();
+    expect(host.querySelector('.grade-correction')).not.toBeNull();
   });
 
   it('emits editableChange with whether the teacher can start editing', () => {
@@ -1072,43 +1045,104 @@ describe('ResultOutcomeComponent', () => {
       const fixture = render({ canCorrectGrade: true, teacherPreview: true });
 
       expect(text(fixture)).toContain('La nota 86,5 la puso la corrección automática.');
-      expect(button(fixture, 'Corregir nota')).toBeDefined();
+      expect(button(fixture, 'Revisar corrección')).toBeDefined();
     });
 
-    it('does not offer it to the student or over a rubric rectification', () => {
+    it('does not offer it to the student', () => {
       const student = render({ canCorrectGrade: false, teacherPreview: false });
-      expect(button(student, 'Corregir nota')).toBeUndefined();
+      expect(button(student, 'Revisar corrección')).toBeUndefined();
     });
 
-    it('does not offer it over a rubric rectification', () => {
+    it('says the grade was already fixed over a rubric rectification or a fixed grade', () => {
       const rectified = render({ canCorrectGrade: true, teacherPreview: true, rectified: true });
-      expect(button(rectified, 'Corregir nota')).toBeUndefined();
+      expect(text(rectified)).toContain(
+        'ya fue corregida por el profesor. Podés volver a cambiarla.',
+      );
+      expect(text(rectified)).not.toContain('la puso la corrección automática');
+      expect(button(rectified, 'Revisar corrección')).toBeDefined();
     });
 
-    it('does not offer it over a grade the professor already fixed', () => {
+    it('says the same over a global grade the professor fixed', () => {
       const fixed = render({
         canCorrectGrade: true,
         teacherPreview: true,
         gradeCorrection: correction,
       });
-      expect(button(fixed, 'Corregir nota')).toBeUndefined();
+      expect(text(fixed)).toContain('ya fue corregida por el profesor. Podés volver a cambiarla.');
+      expect(button(fixed, 'Revisar corrección')).toBeDefined();
     });
 
-    it('enters the editing of the rubric with the focus on the final grade', () => {
+    it('"Revisar corrección" opens Criterios and focuses the first editable in-cell Logro slider, opening only the first row detail', () => {
       const fixture = render({ canCorrectGrade: true, teacherPreview: true });
+      const host = fixture.nativeElement as HTMLElement;
       const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
         .componentInstance as ResultBreakdownComponent;
+      const scrolls: ScrollIntoViewOptions[] = [];
+      const original = HTMLElement.prototype.scrollIntoView;
+      HTMLElement.prototype.scrollIntoView = function (
+        options?: boolean | ScrollIntoViewOptions,
+      ): void {
+        scrolls.push(options as ScrollIntoViewOptions);
+      };
+      try {
+        fixture.componentInstance.criteriaOpen.set(false);
+        fixture.detectChanges();
 
-      button(fixture, 'Corregir nota')?.click();
-      fixture.detectChanges();
-      fixture.detectChanges();
+        button(fixture, 'Revisar corrección')?.click();
+        fixture.detectChanges();
+        fixture.detectChanges();
+      } finally {
+        HTMLElement.prototype.scrollIntoView = original;
+      }
 
       expect(child.isEditingSession()).toBe(true);
-      const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      expect(fixture.componentInstance.criteriaOpen()).toBe(true);
+      expect(host.querySelectorAll('app-result-breakdown .detail-row').length).toBe(1);
+      expect(host.querySelectorAll('app-result-breakdown tbody tr.row input').length).toBe(0);
+      expect(
+        host.querySelectorAll('app-result-breakdown tbody tr.row app-rubric-weight-slider').length,
+      ).toBe(0);
+      const firstBar = host.querySelector<HTMLElement>(
+        'app-result-breakdown .mini.is-editable[role="slider"]',
+      );
+      expect(firstBar).not.toBeNull();
+      expect(document.activeElement).toBe(firstBar);
+      expect(scrolls.some(options => options?.block === 'center')).toBe(true);
+      expect(host.querySelector('app-result-breakdown .final-grade input')).not.toBe(
+        document.activeElement,
+      );
+    });
+
+    it('focuses the first rubric, never Nota final, when a prior direct adjustment is in force', () => {
+      const fixture = render({
+        canCorrectGrade: true,
+        teacherPreview: true,
+        rectified: true,
+        score: 75,
+        gradeCorrection: correction,
+      });
+      const host = fixture.nativeElement as HTMLElement;
+
+      button(fixture, 'Revisar corrección')?.click();
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      const miniBars = host.querySelectorAll<HTMLElement>(
+        'app-result-breakdown .mini.is-editable[role="slider"]',
+      );
+      expect(miniBars.length).toBeGreaterThan(0);
+      expect(
+        Array.from(miniBars).every(
+          bar => bar.getAttribute('aria-disabled') !== 'true' && bar.hasAttribute('tabindex'),
+        ),
+      ).toBe(true);
+      const finalInput = host.querySelector<HTMLInputElement>(
         'app-result-breakdown .final-grade input',
       );
-      expect(input).not.toBeNull();
-      expect(document.activeElement).toBe(input);
+      expect(finalInput).not.toBeNull();
+      expect(document.activeElement).not.toBe(finalInput);
+      const active = document.activeElement as HTMLElement | null;
+      expect(active).toBe(miniBars[0]);
     });
 
     it('shows the badge, the original grade struck through and the subtitle, and no strip', () => {
@@ -1128,6 +1162,94 @@ describe('ResultOutcomeComponent', () => {
       expect(text(fixture)).not.toContain(correction.reason);
       expect(text(fixture)).not.toContain('Puntaje original de los criterios');
       expect(text(fixture)).not.toContain('la puso la corrección automática');
+    });
+
+    it('offers the minimal final grade editor when the attempt has no criteria to edit', () => {
+      const requests: unknown[] = [];
+      const fixture = render({ canCorrectGrade: true, teacherPreview: true, breakdown: null });
+      fixture.componentInstance.publicationRequested.subscribe(request => requests.push(request));
+      expect(button(fixture, 'Revisar corrección')).toBeDefined();
+
+      button(fixture, 'Revisar corrección')?.click();
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const input = host.querySelector<HTMLInputElement>('.minimal-grade input');
+      expect(input).not.toBeNull();
+      expect(document.activeElement).toBe(input);
+      expect(host.querySelector('app-result-breakdown')).toBeNull();
+      expect(
+        host.querySelector<HTMLButtonElement>('.minimal-actions generic-button:last-child button')
+          ?.disabled,
+      ).toBe(true);
+
+      fixture.componentInstance.minimalText.set('150');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.minimalError()).not.toBe('');
+
+      fixture.componentInstance.minimalText.set('82,5');
+      fixture.detectChanges();
+      fixture.componentInstance.requestMinimalPublish();
+      expect(fixture.componentInstance.minimalPublishOpen()).toBe(true);
+
+      fixture.componentInstance.publishMinimal({ reason: 'No lo vio', minimumsWaived: false });
+      fixture.detectChanges();
+      expect(requests).toEqual([
+        {
+          adjustment: null,
+          globalGrade: { quality: 82.5, reason: 'No lo vio' },
+          criterionFeedback: {},
+        },
+      ]);
+      // Preserved if publication fails; resets once rectificationReset increments on success.
+      expect(fixture.componentInstance.minimalOpen()).toBe(true);
+      expect(fixture.componentInstance.minimalText()).toBe('82,5');
+
+      fixture.componentRef.setInput('rectificationBusy', true);
+      fixture.detectChanges();
+      expect(
+        host.querySelector<HTMLButtonElement>('.minimal-actions generic-button:first-child button')
+          ?.disabled,
+      ).toBe(true);
+      expect(
+        host.querySelector<HTMLButtonElement>('.minimal-actions generic-button:last-child button')
+          ?.disabled,
+      ).toBe(true);
+
+      fixture.componentRef.setInput('rectificationBusy', false);
+      fixture.componentRef.setInput('rectificationReset', 1);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.minimalOpen()).toBe(false);
+      expect(fixture.componentInstance.minimalText()).toBe('');
+    });
+
+    it('opens the minimal editor when criteriaEditingDisabled is true', () => {
+      const fixture = render({
+        canCorrectGrade: true,
+        teacherPreview: true,
+        criteriaEditingDisabled: true,
+      });
+      button(fixture, 'Revisar corrección')?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.minimalOpen()).toBe(true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.minimal-grade input'),
+      ).not.toBeNull();
+    });
+
+    it('cancels the minimal editor without publishing', () => {
+      const fixture = render({ canCorrectGrade: true, teacherPreview: true, breakdown: null });
+      button(fixture, 'Revisar corrección')?.click();
+      fixture.detectChanges();
+
+      fixture.componentInstance.minimalText.set('90');
+      fixture.componentInstance.cancelMinimal();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.minimalOpen()).toBe(false);
+      expect(fixture.componentInstance.minimalText()).toBe('');
     });
 
     it('says in the criteria that Motor is processing a rectification', () => {

@@ -249,6 +249,8 @@ export type GradeAdjustmentChange = GradeChange | GradeRectificationChange;
 /** Combined rectification publication request emitted by the breakdown editor. */
 export interface RectificationPublicationRequest {
   readonly adjustment: GradeRectificationChange | null;
+  /** A final grade typed by hand: the global adjustment, which excludes `adjustment`. */
+  readonly globalGrade?: GradeChange | null;
   readonly criterionFeedback: Readonly<Record<string, string>>;
 }
 

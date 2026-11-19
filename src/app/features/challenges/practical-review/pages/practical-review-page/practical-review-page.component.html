@@ -701,13 +701,7 @@
             [reviewBusy]="reviewBusy()"
             [reviewReady]="reviewReady()"
             [reviewError]="reviewError()"
-            [regrade]="latestRegrade()"
-            [regradeAvailable]="regradeOffered()"
-            [regradeHidden]="regradeHidden()"
-            [regradeNeedsSuggestion]="regradeRound() === null"
-            [regradeBusy]="regrades.isLoading()"
             (reviewPublish)="publishReview($event)"
-            (regradeRequest)="requestRegrade()"
           />
         }
         <app-submission-code-viewer
@@ -725,6 +719,7 @@
           (retryChanges)="reloadDiff()"
           (retryFiles)="reloadFiles()"
           [reviewable]="isTeacher"
+          [commentRequest]="codeCommentTarget()"
           [review]="reviewList()"
           [reviewBusy]="reviewBusy()"
           [reviewError]="reviewError()"
@@ -830,17 +825,13 @@
         }
       }
       <!-- One card: the verdict, how the reward was computed, and the criteria/boosts breakdown. -->
-      @if (isTeacher && gradeErrorKey(); as key) {
-        <generic-callout
-          class="rectification-callout"
-          tone="danger"
-          data-testid="grade-adjust-error"
-        >
-          {{ key | t }}
-        </generic-callout>
-      }
       <app-result-outcome
         [teacherPreview]="isTeacher"
+        [codeCommentable]="codeCommentable()"
+        [codeViewable]="codeViewable()"
+        [codeComments]="codeComments()"
+        (codeCommentOpen)="openCodeComment($event)"
+        (codeCommentRequest)="commentCodeFrom($event)"
         [aiEvaluation]="true"
         [breakdown]="breakdown()"
         [rectified]="hasAppliedRectification()"
@@ -862,7 +853,6 @@
         [minimumsWaived]="gradeWaivedBefore()"
         (editableChange)="rubricEditable.set($event)"
         (publicationRequested)="publishRectification($event)"
-        (gradeAdjust)="adjustGrade($event)"
         [verdict]="current()?.verdict ?? null"
         [score]="current()?.score ?? null"
         [maxScore]="maxScore()"

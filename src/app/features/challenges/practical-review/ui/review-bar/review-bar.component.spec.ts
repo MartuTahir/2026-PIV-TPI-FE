@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { PublishRequest, Regrade } from '../../data-access/code-review.models';
+import { PublishRequest } from '../../data-access/code-review.models';
 import { ReviewBarComponent } from './review-bar.component';
 
 const render = (
@@ -13,7 +13,6 @@ const render = (
 ): {
   fixture: ComponentFixture<ReviewBarComponent>;
   published: PublishRequest[];
-  regrades: number;
 } => {
   TestBed.configureTestingModule({
     imports: [ReviewBarComponent],
@@ -22,9 +21,8 @@ const render = (
   const fixture = TestBed.createComponent(ReviewBarComponent);
   const inputs: Record<string, unknown> = { reviewReady: true, ...patch };
   for (const [key, value] of Object.entries(inputs)) fixture.componentRef.setInput(key, value);
-  const result = { fixture, published: [] as PublishRequest[], regrades: 0 };
+  const result = { fixture, published: [] as PublishRequest[] };
   fixture.componentInstance.reviewPublish.subscribe(request => result.published.push(request));
-  fixture.componentInstance.regradeRequest.subscribe(() => result.regrades++);
   fixture.detectChanges();
   return result;
 };
@@ -32,28 +30,23 @@ const render = (
 const text = (fixture: ComponentFixture<ReviewBarComponent>): string =>
   (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
 
-const button = (label: string): HTMLButtonElement | undefined =>
-  Array.from(document.querySelectorAll('button')).find(
-    element => element.textContent?.trim() === label,
-  );
-
-const regrade = (patch: Partial<Regrade>): Regrade =>
-  ({ status: 'COMPLETED', quality: 80, verdict: 'PASSED', ...patch }) as Regrade;
-
 describe('ReviewBarComponent', () => {
-  it('only handles the comments: no grade, no rubric, no adjust action', () => {
+  it('shows one small button that publishes the draft comments, and nothing else', () => {
     const { fixture } = render({ draftCount: 2 });
 
-    expect(text(fixture)).toContain('2 comentarios');
-    expect(text(fixture)).toContain('Publicar revisión');
+    expect(text(fixture)).toContain('Publicar 2 comentarios');
+    expect(text(fixture)).not.toContain('Re-corregir');
     expect(text(fixture)).not.toContain('Ajustar nota');
-    expect(text(fixture)).not.toContain('Nota vigente');
     expect(text(fixture)).not.toContain('Editar rúbrica');
+    TestBed.resetTestingModule();
+
+    const single = render({ draftCount: 1 });
+    expect(text(single.fixture)).toContain('Publicar 1 comentario');
   });
 
-  it('says there is nothing pending once the draft was read', () => {
+  it('renders nothing while the draft holds no comments and nothing failed', () => {
     const { fixture } = render({ draftCount: 0 });
-    expect(text(fixture)).toContain('Sin revisión pendiente');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.review-bar')).toBeNull();
   });
 
   it('publishes the summary of the comments and clears it when the request ends', () => {
@@ -103,32 +96,6 @@ describe('ReviewBarComponent', () => {
 
     const busy = render({ reviewBusy: true });
     expect(busy.fixture.componentInstance.canPublish()).toBe(false);
-  });
-
-  it('asks for the re-correction only when there is a suggestion, and shows its result', () => {
-    const idle = render({ regradeAvailable: true });
-    expect(idle.fixture.componentInstance.canRegrade()).toBe(true);
-    button('Re-corregir con sugerencias')?.click();
-    expect(idle.regrades).toBe(1);
-    TestBed.resetTestingModule();
-
-    const hinted = render({ regradeAvailable: false, regradeNeedsSuggestion: true });
-    expect(hinted.fixture.componentInstance.canRegrade()).toBe(false);
-    expect(text(hinted.fixture)).toContain('Publicá una revisión con al menos un cambio sugerido');
-    TestBed.resetTestingModule();
-
-    const done = render({ regradeAvailable: true, regrade: regrade({}) });
-    expect(done.fixture.componentInstance.regradeResult()).toContain('80');
-    TestBed.resetTestingModule();
-
-    const pending = render({ regradeAvailable: true, regrade: regrade({ status: 'PENDING' }) });
-    expect(pending.fixture.componentInstance.canRegrade()).toBe(false);
-  });
-
-  it('hides the re-correction when the feature is off', () => {
-    const { fixture } = render({ regradeHidden: true });
-    expect(text(fixture)).not.toContain('Re-corregir con sugerencias');
-    expect(text(fixture)).not.toContain('Publicá una revisión con al menos');
   });
 
   it('shows the failure of a deletion in the bar', () => {

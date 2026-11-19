@@ -262,6 +262,8 @@
                         <article
                           class="thread"
                           [class.thread-draft]="item.comment.draft"
+                          [class.is-revealed]="revealedId() === item.comment.commentId"
+                          tabindex="-1"
                           [attr.data-comment-id]="item.comment.commentId"
                         >
                           <header class="thread-head">

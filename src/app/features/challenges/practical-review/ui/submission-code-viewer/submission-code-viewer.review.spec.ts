@@ -267,6 +267,51 @@ describe('SubmissionCodeViewerComponent review', () => {
       expect(row(7)?.classList.contains('row-selected')).toBe(false);
     });
 
+    it('opens the composer on the line of a request from outside, once per request', () => {
+      setup(true, null, 'files');
+
+      fixture.componentRef.setInput('commentRequest', {
+        path: PATH,
+        line: 5,
+        seq: 1,
+        mode: 'compose',
+      });
+      flush();
+      expect(component().composer()).toMatchObject({ startLine: 5, endLine: 5, commentId: null });
+
+      component().closeComposer();
+      flush();
+      expect(component().composer()).toBeNull();
+    });
+
+    it('reveals the comment of a link: scrolls to it, focuses it and never opens the composer', () => {
+      const scrolled: Element[] = [];
+      const original = HTMLElement.prototype.scrollIntoView;
+      HTMLElement.prototype.scrollIntoView = function (this: HTMLElement): void {
+        scrolled.push(this);
+      };
+      try {
+        setup(true, withDraft, 'files');
+        fixture.componentRef.setInput('commentRequest', {
+          path: PATH,
+          line: 2,
+          seq: 1,
+          mode: 'reveal',
+        });
+        flush();
+        flush();
+      } finally {
+        HTMLElement.prototype.scrollIntoView = original;
+      }
+
+      const thread = $('[data-comment-id="c2"]');
+      expect(thread).not.toBeNull();
+      expect(scrolled).toContain(thread);
+      expect(document.activeElement).toBe(thread);
+      expect(thread?.classList.contains('is-revealed')).toBe(true);
+      expect(component().composer()).toBeNull();
+    });
+
     it('starts a new comment on shift+click once the previous composer is closed', () => {
       setup(true, null, 'files');
       trigger(3)?.click();

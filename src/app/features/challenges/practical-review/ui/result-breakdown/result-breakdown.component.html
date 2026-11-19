@@ -51,9 +51,6 @@
         @if (showContribution()) {
           <col class="w-contrib" />
         }
-        @if (showXp()) {
-          <col class="w-xp" />
-        }
       </colgroup>
       <thead>
         <tr>
@@ -144,7 +141,67 @@
               </td>
             }
             <td>
-              @if (item.stateText) {
+              @if (isEditingSession() && hasScoreControl(item.row)) {
+                @let liveScore = directMode() ? (item.row.score ?? 0) : previewScore(item);
+                @let liveFail = directMode() ? item.row.belowMinimum : previewBelowMinimum(item);
+                @let barDisabled = anyEditorBusy();
+                <span class="score" [class.fail]="liveFail">
+                  <span class="num">
+                    @if (item.originalScoreText && !item.unpublished) {
+                      <span class="rectified-origin">
+                        <span class="visually-hidden">
+                          {{
+                            'practicalReview.resultBreakdown.originalScoreBefore'
+                              | t: { original: item.originalScoreText, current: liveScore }
+                          }}
+                        </span>
+                        <span aria-hidden="true">{{ item.originalScoreText }} →</span>
+                      </span>
+                    }
+                    {{ directMode() ? item.row.score : formattedPreviewScore(item) }}
+                    <span class="of">/ 100</span>
+                  </span>
+                  <span
+                    class="mini is-editable"
+                    role="slider"
+                    [class.is-disabled]="barDisabled"
+                    [class.is-dragging]="draggingMiniBarId() === item.id"
+                    [attr.tabindex]="barDisabled ? null : 0"
+                    [attr.aria-label]="
+                      'practicalReview.resultBreakdown.editor.scoreOfCriterion'
+                        | t: { criterion: item.name }
+                    "
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    [attr.aria-valuenow]="liveScore"
+                    [attr.aria-valuetext]="
+                      'practicalReview.resultBreakdown.editor.scoreValueText'
+                        | t: { score: directMode() ? liveScore : formattedPreviewScore(item) }
+                    "
+                    [attr.aria-disabled]="barDisabled ? 'true' : null"
+                    [attr.aria-readonly]="barDisabled ? 'true' : null"
+                    (pointerdown)="onMiniBarPointerDown($event, item)"
+                    (pointermove)="onMiniBarPointerMove($event, item)"
+                    (pointerup)="onMiniBarPointerEnd($event)"
+                    (pointercancel)="onMiniBarPointerEnd($event)"
+                    (keydown)="onMiniBarKeydown($event, item)"
+                  >
+                    <i
+                      [style.width.%]="liveScore"
+                      [style.background-color]="liveFail ? null : item.color"
+                    ></i>
+                    @if (item.row.minimum !== null) {
+                      <span class="mini-min" [style.left.%]="item.row.minimum"></span>
+                    }
+                    <span
+                      class="mini-thumb"
+                      aria-hidden="true"
+                      [style.left.%]="liveScore"
+                      [style.border-color]="liveFail ? null : item.color"
+                    ></span>
+                  </span>
+                </span>
+              } @else if (item.stateText) {
                 <span
                   class="note"
                   [class.pending]="item.row.state === 'pending' || item.row.state === 'aiPending'"
@@ -193,48 +250,26 @@
                           | t
                             : {
                                 original: item.originalContributionText,
-                                current: item.row.cappedByCorrectness
+                                current: isRowCappedDisplay(item)
                                   ? ('practicalReview.resultBreakdown.capped' | t)
-                                  : (item.contributionText ?? ''),
+                                  : (rowContributionText(item) ?? ''),
                               }
                       }}
                     </span>
                     <span aria-hidden="true">{{ item.originalContributionText }} →</span>
                   </span>
                 }
-                @if (item.row.cappedByCorrectness) {
+                @if (isRowCappedDisplay(item)) {
                   <span class="contrib zero">
                     {{ 'practicalReview.resultBreakdown.capped' | t }}
                   </span>
                 } @else {
-                  <span class="contrib num" [class.zero]="item.row.contribution === 0">
+                  @let displayedContribution = rowContributionText(item);
+                  <span class="contrib num" [class.zero]="displayedContribution === '0'">
                     {{
-                      item.contributionText ??
+                      displayedContribution ??
                         ('practicalReview.resultBreakdown.state.unavailable' | t)
                     }}
-                  </span>
-                }
-              </td>
-            }
-            @if (showXp()) {
-              <td class="r xp-cell">
-                @if (item.experienceText; as xp) {
-                  <span class="xp-value num">
-                    {{ 'practicalReview.resultSummary.xpRow' | t: { value: xp } }}
-                  </span>
-                } @else if (item.experienceSuppressed) {
-                  <span
-                    class="xp-missing"
-                    [attr.aria-label]="'practicalReview.resultBreakdown.xpBelowMinimum' | t"
-                  >
-                    —
-                  </span>
-                } @else {
-                  <span
-                    class="xp-missing"
-                    [attr.aria-label]="'practicalReview.resultBreakdown.xpMissing' | t"
-                  >
-                    ?
                   </span>
                 }
               </td>
@@ -260,20 +295,45 @@
                             {{ 'practicalReview.resultBreakdown.editor.feedback' | t }}
                           </h4>
                           @if (canEditFeedback(item.row)) {
-                            <generic-textarea
-                              [label]="'practicalReview.resultBreakdown.editor.feedbackText' | t"
-                              [value]="effectiveFeedback(item.id)"
-                              [rows]="4"
-                              [disabled]="anyEditorBusy()"
-                              (valueChange)="changePreview(item.id, { feedback: $event })"
-                            />
+                            <div class="feedback-field">
+                              <generic-textarea
+                                [label]="'practicalReview.resultBreakdown.editor.feedbackText' | t"
+                                [value]="effectiveFeedback(item.id)"
+                                [rows]="4"
+                                [disabled]="anyEditorBusy()"
+                                (valueChange)="changePreview(item.id, { feedback: $event })"
+                              />
+                              <generic-dropdown
+                                class="feedback-links"
+                                variant="quiet"
+                                size="sm"
+                                align="right"
+                                [label]="'practicalReview.resultBreakdown.codeLinks.add' | t"
+                                [menuLabel]="
+                                  'practicalReview.resultBreakdown.codeLinks.menuLabel' | t
+                                "
+                                [items]="codeCommentItems()"
+                                [disabled]="anyEditorBusy() || codeCommentItems().length === 0"
+                                [ariaDescribedBy]="
+                                  codeCommentItems().length === 0
+                                    ? 'code-links-empty-' + item.id
+                                    : ''
+                                "
+                                (itemSelect)="addCodeCommentLink(item.id, $event)"
+                              />
+                              @if (codeCommentItems().length === 0) {
+                                <span class="tpi-sr-only" [id]="'code-links-empty-' + item.id">
+                                  {{ 'practicalReview.resultBreakdown.codeLinks.empty' | t }}
+                                </span>
+                              }
+                            </div>
                           } @else {
                             <p class="preview-note preview-note-muted">
                               {{ 'practicalReview.resultBreakdown.editor.feedbackUnavailable' | t }}
                             </p>
                           }
                         </div>
-                        @if (canEditScore(item.row)) {
+                        @if (hasScoreControl(item.row)) {
                           <div class="preview-field">
                             <h4 class="preview-heading">
                               {{ 'practicalReview.resultBreakdown.editor.score' | t }}
@@ -282,6 +342,7 @@
                               <app-rubric-weight-slider
                                 class="preview-bar"
                                 layout="track"
+                                size="sm"
                                 [label]="'practicalReview.resultBreakdown.editor.score' | t"
                                 [description]="scoreDescription(item)"
                                 [value]="previewScore(item)"
@@ -289,7 +350,7 @@
                                 [marker]="passingMark(item)?.value ?? null"
                                 [markerLabel]="passingMark(item)?.label ?? ''"
                                 [style.--weight-color]="
-                                  previewBelowMinimum(item) ? 'var(--tpi-danger)' : null
+                                  previewBelowMinimum(item) ? 'var(--tpi-danger)' : item.color
                                 "
                                 (valueChange)="changeScore(item, $event)"
                               />
@@ -347,7 +408,7 @@
                               </generic-callout>
                             }
                           </div>
-                          <!-- The estimates use the figures of the table: the Logro column and the XP column. -->
+                          <!-- The estimate uses the figures of the table: the Logro column. -->
                           <div class="preview-stats" aria-live="polite">
                             @if (previewNumbers(item); as preview) {
                               <div class="preview-result preview-result-score">
@@ -370,26 +431,6 @@
                                         : 'practicalReview.resultBreakdown.editor.belowMinimum'
                                       ) | t
                                     }}
-                                  </span>
-                                }
-                              </div>
-                              <div class="preview-result">
-                                <span class="preview-result-label">
-                                  {{ 'practicalReview.resultBreakdown.editor.xpEstimate' | t }}
-                                </span>
-                                @if (preview.xp; as xp) {
-                                  <span class="xp-value num">
-                                    {{ 'practicalReview.resultSummary.xpRow' | t: { value: xp } }}
-                                  </span>
-                                  <span class="preview-result-hint">
-                                    {{
-                                      'practicalReview.resultBreakdown.editor.xpApproximationHint'
-                                        | t
-                                    }}
-                                  </span>
-                                } @else {
-                                  <span class="preview-result-hint">
-                                    {{ 'practicalReview.resultBreakdown.editor.xpUnavailable' | t }}
                                   </span>
                                 }
                               </div>
@@ -460,16 +501,6 @@
                               </span>
                             </span>
                           </span>
-                          @if (shown.experienceText; as xp) {
-                            <span class="student-figure">
-                              <span class="student-figure-label">
-                                {{ 'practicalReview.resultBreakdown.columns.xp' | t }}
-                              </span>
-                              <span class="xp-value num">
-                                {{ 'practicalReview.resultSummary.xpRow' | t: { value: xp } }}
-                              </span>
-                            </span>
-                          }
                         </div>
                       </div>
                     }
@@ -538,7 +569,35 @@
                                 </generic-badge>
                               }
                               <span class="line-body">
-                                <span class="line-text">{{ line.text }}</span>
+                                <span class="line-text">
+                                  @if (line.segments; as segments) {
+                                    @for (segment of segments; track $index) {
+                                      @if (segment.kind === 'text') {
+                                        {{ segment.text }}
+                                      } @else if (codeViewable()) {
+                                        <button
+                                          type="button"
+                                          genericButton
+                                          variant="link"
+                                          size="sm"
+                                          class="code-link"
+                                          (click)="
+                                            codeCommentOpen.emit({
+                                              path: segment.path,
+                                              line: segment.startLine,
+                                            })
+                                          "
+                                        >
+                                          {{ segment.label }}
+                                        </button>
+                                      } @else {
+                                        {{ segment.label }}
+                                      }
+                                    }
+                                  } @else {
+                                    {{ line.text }}
+                                  }
+                                </span>
                                 @if (
                                   line.key === 'feedback' && shown.feedbackLanguageNote;
                                   as langNote
@@ -547,6 +606,20 @@
                                 }
                                 @if (line.location) {
                                   <span class="location">{{ line.location }}</span>
+                                }
+                                @if (canCommentCode() && line.file) {
+                                  <button
+                                    type="button"
+                                    genericButton
+                                    variant="link"
+                                    size="sm"
+                                    class="comment-code"
+                                    (click)="
+                                      codeCommentRequest.emit({ path: line.file, line: line.line })
+                                    "
+                                  >
+                                    {{ 'practicalReview.resultBreakdown.commentCode' | t }}
+                                  </button>
                                 }
                               </span>
                             </li>
@@ -560,6 +633,15 @@
                             }}
                           </generic-button>
                         }
+                      }
+                      @if (canCommentCode()) {
+                        <generic-button
+                          variant="link"
+                          size="sm"
+                          (click)="codeCommentRequest.emit(null)"
+                        >
+                          {{ 'practicalReview.resultBreakdown.addCodeComment' | t }}
+                        </generic-button>
                       }
                     </section>
                     @if (shown.strengths.length > 0) {
@@ -645,46 +727,18 @@
                         autocomplete="off"
                         unit="/ 100"
                         [label]="'practicalReview.resultBreakdown.editor.finalLabel' | t"
+                        [ariaDescribedBy]="finalGradeHelpId"
                         [value]="finalInputText()"
                         [error]="finalInputError()"
                         [disabled]="anyEditorBusy()"
                         (valueChange)="onFinalInput($event)"
                       />
-                      @if (directMode()) {
-                        <p class="hint">
-                          {{ 'practicalReview.resultBreakdown.editor.finalManual' | t }}
-                          <generic-button
-                            variant="link"
-                            size="sm"
-                            (click)="recalculateByCriteria()"
-                          >
-                            {{ 'practicalReview.resultBreakdown.editor.finalRecalculate' | t }}
-                          </generic-button>
-                        </p>
-                      }
+                      <span class="visually-hidden" [id]="finalGradeHelpId">
+                        {{ 'practicalReview.resultBreakdown.editor.finalDirectHelp' | t }}
+                      </span>
                     </div>
                   } @else {
                     <span class="total num">{{ total }}</span>
-                  }
-                </td>
-              } @else if (column.key === 'xp') {
-                <td class="foot foot-total">
-                  @if (experienceTotalText(); as xpTotal) {
-                    @if (isEstimatedTotal()) {
-                      <span class="total xp-cell num">
-                        <span aria-hidden="true">{{ xpTotal }}</span>
-                        <span class="visually-hidden">{{ experienceTotalAriaText() }}</span>
-                      </span>
-                    } @else {
-                      <span class="total xp-cell num">{{ xpTotal }}</span>
-                    }
-                  } @else {
-                    <span
-                      class="xp-missing"
-                      [attr.aria-label]="'practicalReview.resultBreakdown.xpMissing' | t"
-                    >
-                      ?
-                    </span>
                   }
                 </td>
               } @else if (last && !showContribution()) {

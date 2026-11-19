@@ -1,37 +1,22 @@
-<section class="review-bar" [attr.aria-label]="'practicalReview.code.review.label' | t">
-  @if (draftCount() > 0) {
-    <p class="review-state">{{ pendingLabel(draftCount()) }}</p>
-  } @else if (reviewReady()) {
-    <p class="review-state muted">{{ 'practicalReview.code.review.none' | t }}</p>
-  }
-  <div class="review-action">
-    @if (!regradeHidden()) {
+@if (draftCount() > 0 || barNotice()) {
+  <div class="review-bar" role="group" [attr.aria-label]="'practicalReview.code.review.label' | t">
+    @if (draftCount() > 0) {
       <generic-button
-        variant="secondary"
+        variant="primary"
         size="sm"
-        [disabled]="!canRegrade()"
-        (click)="regradeRequest.emit()"
+        [disabled]="!canPublish()"
+        (click)="openPublish()"
       >
-        {{ 'practicalReview.code.review.regrade.action' | t }}
+        {{ publishLabel(draftCount()) }}
       </generic-button>
     }
-    <generic-button variant="primary" size="sm" [disabled]="!canPublish()" (click)="openPublish()">
-      {{ 'practicalReview.code.review.publish' | t }}
-    </generic-button>
-  </div>
-  <div class="regrade-status" role="status">
-    @if (regradeResult(); as result) {
-      <p class="regrade-result">{{ result }}</p>
-    } @else if (!regradeHidden() && !regradeAvailable() && regradeNeedsSuggestion()) {
-      <p class="status regrade-hint">{{ 'practicalReview.code.review.regrade.hint' | t }}</p>
+    @if (barNotice(); as key) {
+      <generic-callout tone="danger" density="compact" class="review-notice">
+        {{ key | t }}
+      </generic-callout>
     }
   </div>
-  @if (barNotice(); as key) {
-    <generic-callout tone="danger" density="compact" class="review-notice">
-      {{ key | t }}
-    </generic-callout>
-  }
-</section>
+}
 
 <generic-modal
   [closeLabel]="'common.actions.close' | t"

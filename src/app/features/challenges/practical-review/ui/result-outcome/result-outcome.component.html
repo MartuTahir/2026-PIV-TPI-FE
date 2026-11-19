@@ -86,13 +86,77 @@
       {{ 'practicalReview.code.review.grade.integrity.message' | t }}
     </generic-callout>
   }
-  @if (correctionPromptVisible()) {
-    <generic-callout class="grade-correction" tone="info" density="compact">
-      {{ 'practicalReview.outcome.gradeCorrection.prompt' | t: { score: resultText() ?? '' } }}
-      <generic-button action variant="primary" size="sm" (click)="onCorrectGrade()">
+  @if (minimalOpen()) {
+    <div class="grade-correction minimal-grade">
+      <generic-input
+        inputmode="decimal"
+        autocomplete="off"
+        unit="/ 100"
+        [label]="'practicalReview.resultBreakdown.editor.finalLabel' | t"
+        [value]="minimalText()"
+        [error]="minimalError()"
+        [disabled]="minimalBusy()"
+        (valueChange)="minimalText.set($event)"
+      />
+      <div class="minimal-actions">
+        <generic-button
+          variant="danger"
+          size="sm"
+          [disabled]="minimalBusy()"
+          (click)="cancelMinimal()"
+        >
+          {{ 'practicalReview.resultBreakdown.editor.cancel' | t }}
+        </generic-button>
+        <generic-button
+          variant="primary"
+          size="sm"
+          [disabled]="minimalBusy() || minimalGrade() === null"
+          (click)="requestMinimalPublish()"
+        >
+          {{ 'practicalReview.code.review.rectification.publishAction' | t }}
+        </generic-button>
+      </div>
+    </div>
+    <app-rectification-publish-modal
+      [open]="minimalPublishOpen()"
+      [hasScoreEdits]="true"
+      [belowMinimum]="minimalBelowMinimum()"
+      [requiredMinimumsMet]="requiredMinimumsMet()"
+      [waivedBefore]="minimumsWaived()"
+      [summary]="minimalSummary()"
+      [aiGrade]="aiGrade()"
+      (published)="publishMinimal($event)"
+      (cancelled)="minimalPublishOpen.set(false)"
+    />
+  } @else if (correctionPromptVisible()) {
+    <div class="grade-correction grade-row">
+      <!-- ui-kit#560: GenericIcon has no 'sparkles' yet; the glyph is inline until it does. -->
+      <svg
+        class="grade-row-icon"
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"></path>
+      </svg>
+      <span class="grade-row-text">
+        {{ promptParts().before }}
+        <strong class="num">{{ resultText() }}</strong>
+        {{ promptParts().after }}
+      </span>
+      <generic-button
+        variant="primary"
+        size="sm"
+        [disabled]="minimalBusy()"
+        (click)="onCorrectGrade()"
+      >
         {{ 'practicalReview.outcome.gradeCorrection.action' | t }}
       </generic-button>
-    </generic-callout>
+    </div>
   }
 
   <div class="sections">
@@ -135,31 +199,14 @@
           {{ 'practicalReview.code.review.rectification.pending' | t }}
         </p>
       }
-      @if (criteriaOpen() && canStartGlobalEdit() && !editingSessionOpen()) {
-        <div class="criteria-edit-banner">
-          <generic-callout
-            tone="info"
-            density="compact"
-            [title]="'practicalReview.outcome.criteria.editBannerTitle' | t"
-          >
-            {{ 'practicalReview.outcome.criteria.editBannerBody' | t }}
-            <generic-button
-              action
-              variant="secondary"
-              size="sm"
-              [disabled]="rectificationBusy() || feedbackBusy()"
-              (click)="onStartGlobalEdit()"
-            >
-              {{ 'practicalReview.outcome.criteria.editAction' | t }}
-            </generic-button>
-          </generic-callout>
-        </div>
-      }
       <div id="outcome-criteria-panel" class="section-panel" [hidden]="!criteriaOpen()">
         <div class="section-body">
           @if (breakdown(); as result) {
             <app-result-breakdown
               [teacherPreview]="teacherPreview()"
+              [codeCommentable]="codeCommentable()"
+              [codeViewable]="codeViewable()"
+              [codeComments]="codeComments()"
               [breakdown]="result"
               [rectified]="rectified()"
               [originalTotal]="breakdownFooterTotal()"
@@ -171,19 +218,20 @@
               [rectificationReset]="rectificationReset()"
               [requiredMinimumsMet]="requiredMinimumsMet()"
               [aiGrade]="aiGrade()"
+              [globalGrade]="gradeCorrection()?.final ?? null"
               [minimumsWaived]="minimumsWaived()"
               [startEditingRequest]="startEditingRequest()"
               [acknowledgedScores]="acknowledgedScores()"
               [acknowledgedFeedback]="acknowledgedFeedback()"
-              [experienceRows]="experienceBreakdown()?.rows ?? null"
               [selectedRowId]="selectedCriterionId()"
               [activeRowId]="markedCriterionId()"
               [selectionControlled]="true"
               [focusRowRequest]="focusRowRequest()"
               (rowToggled)="onCriterionToggled($event)"
               (editingSessionChange)="editingSessionOpen.set($event)"
-              (gradeAdjust)="gradeAdjust.emit($event)"
               (publicationRequested)="publicationRequested.emit($event)"
+              (codeCommentRequest)="codeCommentRequest.emit($event)"
+              (codeCommentOpen)="codeCommentOpen.emit($event)"
             />
             @if (labelsLoading()) {
               <generic-spinner size="sm" [label]="'practicalReview.breakdown.loading' | t" />

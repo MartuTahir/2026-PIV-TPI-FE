@@ -456,3 +456,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* A comment reached from a link in the rubric stays outlined for a moment. */
+.thread.is-revealed {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}

@@ -1744,10 +1744,9 @@
       "loadingLines": "Loading lines…",
       "review": {
         "label": "Review of the submission",
-        "none": "No pending review.",
         "pending": "Pending",
-        "pendingOne": "Pending review · {{ count }} comment",
-        "pendingMany": "Pending review · {{ count }} comments",
+        "publishCommentsOne": "Publish 1 comment",
+        "publishCommentsMany": "Publish {{ count }} comments",
         "publish": "Publish review",
         "publishTitle": "Publish review",
         "publishConfirm": "{{ count }} comments will be published. Once published they can't be edited.",
@@ -1784,12 +1783,6 @@
           "conflictPublish": "The review can no longer be published. Reload the page.",
           "serviceDown": "The membership service is not responding. Try again in a moment.",
           "failed": "A problem occurred while processing the review. Try again.",
-          "regrade": {
-            "conflict": "Could not re-grade this review. Check the submission and its suggestions before trying again.",
-            "notFound": "Re-grading is not available right now.",
-            "serviceDown": "The runner or the saved submission is not available right now. Try again in a few minutes.",
-            "validation": "Choose a published review to re-grade."
-          },
           "adjust": {
             "validation": "Check the grade and the reason.",
             "conflict": "This attempt's grade cannot be adjusted: it has no final correction yet or the course is closed.",
@@ -1809,18 +1802,6 @@
         "readOnlyTeacher": "Code saved with the submission. Hover over a line and use + to comment on it (Shift+click another line for a range).",
         "deleteTitle": "Delete comment",
         "deleteConfirm": "The comment is removed from the review. This cannot be undone.",
-        "regrade": {
-          "action": "Re-grade with suggestions",
-          "hint": "Publish a review with at least one suggested change to re-grade the delivery with it.",
-          "pending": "Re-grading the delivery with the suggestions…",
-          "completed": "Grade with the suggestions: {{ quality }} / 100",
-          "verdict": {
-            "passed": "Passed",
-            "notPassed": "Not passed"
-          },
-          "noCompile": "The delivery does not compile with the suggestions applied.",
-          "error": "The re-grade could not finish. Try again."
-        },
         "grade": {
           "current": "Grade in force",
           "minimums": {
@@ -1892,6 +1873,15 @@
       }
     },
     "resultBreakdown": {
+      "codeLinks": {
+        "add": "+ Inline comment",
+        "menuLabel": "Pick an inline comment",
+        "empty": "No inline comments yet",
+        "draft": " (draft)",
+        "linkLabel": "See comment"
+      },
+      "commentCode": "Comment in the code",
+      "addCodeComment": "Add a code comment",
       "selectedCriterion": "Selected",
       "editor": {
         "save": "Save changes",
@@ -1909,17 +1899,16 @@
         "passHintAbove": "With the other criteria as they are, the attempt passes with an achievement above {{ value }} here.",
         "contributionOf": "of",
         "scoreEstimate": "Estimated achievement",
-        "xpEstimate": "Estimated XP",
         "belowMinimum": "With this achievement the attempt would fail",
         "studentTitle": "How the student will see it",
         "studentHint": "Updates as you edit: the achievement, the points it adds and the \"What we found\" text.",
-        "xpUnavailable": "XP will be calculated when the service is connected.",
         "range": "Enter points between 0 and {{ max }}.",
         "cancel": "Cancel",
         "cancelTitle": "Discard the changes?",
         "finalLabel": "Final grade",
-        "finalManual": "Final grade typed by hand ·",
-        "finalRecalculate": "Recalculate from the criteria",
+        "finalDirectHelp": "Entering a different grade replaces the calculation by criteria.",
+        "scoreOfCriterion": "Score for {{ criterion }}",
+        "scoreValueText": "{{ score }} out of 100",
         "cancelBody": "The changes to this criterion will not be saved.",
         "cancelConfirm": "Discard changes",
         "cancelKeep": "Keep editing",
@@ -1935,7 +1924,6 @@
         "correctnessMinimumHint": "Below {{ minimum }}, the other dimensions do not add points.",
         "correctnessBelowCapHint": "Below the threshold: the other dimensions do not add points.",
         "cappedDimensionHint": "It will not add points until Correctness reaches the threshold.",
-        "xpApproximationHint": "Approximate estimate: final XP is computed by the Engine.",
         "totalEstimateLabel": "Estimated total",
         "staleSavedEdits": "Saved changes for {{ items }} can no longer be applied on the current revision. Review them before publishing.",
         "feedbackUnavailable": "This row's explanation cannot be edited from here.",
@@ -1945,8 +1933,6 @@
         "editingBannerBody": "Changes update the student's grade and breakdown. Nothing is published until you choose Publish rectification, and the student does not see any changes before then.",
         "expandAll": "Expand all",
         "collapseAll": "Collapse all",
-        "xpTotalEstimate": "~{{ value }} XP",
-        "xpTotalEstimateAria": "Approximate estimated XP: {{ value }} XP. Final XP is computed by the Engine.",
         "autoFeedback": {
           "none": "The criterion is not met ({{ score }} out of 100).",
           "full": "The criterion is fully met ({{ score }} out of 100).",
@@ -1967,14 +1953,11 @@
         "name": "Evaluation",
         "weight": "Weight",
         "score": "Score",
-        "contribution": "Points it adds",
-        "xp": "XP"
+        "contribution": "Points it adds"
       },
       "percent": "{{ value }}%",
       "scoreOf": "{{ score }} / 100",
       "belowMinimum": "Below the minimum",
-      "xpMissing": "XP not reported",
-      "xpTotal": "{{ value }} XP",
       "meetsMinimumMarker": "Meets the minimum:",
       "capped": "Adds nothing",
       "state": {
@@ -2059,7 +2042,6 @@
         "quality": "Technical quality",
         "criteria": "Correction result"
       },
-      "xpBelowMinimum": "No XP for scoring below minimum",
       "originalScoreBefore": "Original score {{ original }}, rectified to {{ current }}",
       "originalContributionBefore": "Original contribution {{ original }}, rectified to {{ current }}"
     },
@@ -2132,7 +2114,6 @@
       "reward": "Reward",
       "experience": "Experience",
       "xpUnit": "XP",
-      "xpRow": "+{{ value }} XP",
       "aiAdjustment": "AI usage adjustment ({{ score }}): {{ delta }} XP",
       "capAdjustment": "Challenge cap adjustment: {{ delta }} XP",
       "baseExperience": "Base XP without a rubric split: {{ value }}",
@@ -2210,7 +2191,8 @@
         "badge": "Corrected by the professor",
         "was": "was {{ grade }}",
         "prompt": "The automatic correction gave {{ score }}. If you disagree, you can change it.",
-        "action": "Fix grade",
+        "promptCorrected": "The grade {{ score }} was already fixed by the professor. You can change it again.",
+        "action": "Review correction",
         "criteriaSubtitle": "· as the AI graded them",
         "reasonHint": "It is recorded with the correction; the student does not see it.",
         "modal": {
@@ -2239,10 +2221,7 @@
         "over": "{{ met }} of {{ total }} over the minimum",
         "below": "{{ below }} of {{ total }} below the minimum",
         "scoreTotal": "{{ score }} / {{ max }} pts",
-        "xpTotal": "{{ xp }} XP",
-        "editBannerTitle": "You can edit scores and explanations before publishing.",
-        "editBannerBody": "The student will not see changes until you publish the rectification.",
-        "editAction": "Edit"
+        "xpTotal": "{{ xp }} XP"
       },
       "boosts": {
         "title": "Modifiers",

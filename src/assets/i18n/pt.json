@@ -1744,10 +1744,9 @@
       "loadingLines": "Carregando as linhas…",
       "review": {
         "label": "Revisão da entrega",
-        "none": "Nenhuma revisão pendente.",
         "pending": "Pendente",
-        "pendingOne": "Revisão pendente · {{ count }} comentário",
-        "pendingMany": "Revisão pendente · {{ count }} comentários",
+        "publishCommentsOne": "Publicar 1 comentário",
+        "publishCommentsMany": "Publicar {{ count }} comentários",
         "publish": "Publicar revisão",
         "publishTitle": "Publicar revisão",
         "publishConfirm": "Serão publicados {{ count }} comentários. Depois de publicados, não poderão mais ser editados.",
@@ -1784,12 +1783,6 @@
           "conflictPublish": "A revisão não pode mais ser publicada. Recarregue a página.",
           "serviceDown": "O serviço de membros não está respondendo. Tente novamente em alguns instantes.",
           "failed": "Ocorreu um problema ao processar a revisão. Tente novamente.",
-          "regrade": {
-            "conflict": "Não foi possível corrigir de novo esta revisão. Revise a entrega e as sugestões antes de tentar de novo.",
-            "notFound": "A nova correção não está disponível por enquanto.",
-            "serviceDown": "O serviço de execução ou a entrega salva não estão disponíveis agora. Tente novamente em alguns minutos.",
-            "validation": "Escolha uma revisão publicada para corrigir de novo."
-          },
           "adjust": {
             "validation": "Revise a nota e o motivo.",
             "conflict": "Não é possível ajustar a nota desta tentativa: ainda não tem uma correção final ou o curso está encerrado.",
@@ -1809,18 +1802,6 @@
         "readOnlyTeacher": "Código salvo com a entrega. Passe o cursor sobre uma linha e use + para comentá-la (Shift+clique em outra linha para um intervalo).",
         "deleteTitle": "Excluir comentário",
         "deleteConfirm": "O comentário é excluído da revisão. Não pode ser desfeito.",
-        "regrade": {
-          "action": "Corrigir novamente com sugestões",
-          "hint": "Publique uma revisão com pelo menos uma alteração sugerida para corrigir de novo a entrega com ela.",
-          "pending": "Corrigindo a entrega de novo com as sugestões…",
-          "completed": "Nota com sugestões: {{ quality }}/100",
-          "verdict": {
-            "passed": "Aprovado",
-            "notPassed": "Não aprovado"
-          },
-          "noCompile": "A entrega não compila com as sugestões aplicadas.",
-          "error": "A nova correção não pôde terminar. Tente de novo."
-        },
         "grade": {
           "current": "Nota atual",
           "minimums": {
@@ -1892,6 +1873,15 @@
       }
     },
     "resultBreakdown": {
+      "codeLinks": {
+        "add": "+ Comentário inline",
+        "menuLabel": "Escolha um comentário inline",
+        "empty": "Ainda não há comentários inline",
+        "draft": " (rascunho)",
+        "linkLabel": "Ver comentário"
+      },
+      "commentCode": "Comentar no código",
+      "addCodeComment": "Adicionar comentário no código",
       "selectedCriterion": "Selecionado",
       "editor": {
         "save": "Salvar alterações",
@@ -1909,17 +1899,16 @@
         "passHintAbove": "Com os demais critérios como estão, a tentativa é aprovada com um desempenho acima de {{ value }} neste critério.",
         "contributionOf": "de",
         "scoreEstimate": "Desempenho estimado",
-        "xpEstimate": "XP estimado",
         "belowMinimum": "Com este desempenho a tentativa ficaria reprovada",
         "studentTitle": "Como o aluno vai ver",
         "studentHint": "Atualiza enquanto você edita: o desempenho, a pontuação que soma e o texto de \"O que encontramos\".",
-        "xpUnavailable": "O XP será calculado quando o serviço estiver conectado.",
         "range": "Insira uma pontuação entre 0 e {{ max }}.",
         "cancel": "Cancelar",
         "cancelTitle": "Descartar as alterações?",
         "finalLabel": "Nota final",
-        "finalManual": "Nota final digitada à mão ·",
-        "finalRecalculate": "Recalcular pelos critérios",
+        "finalDirectHelp": "Informar uma nota diferente substitui o cálculo por critérios.",
+        "scoreOfCriterion": "Desempenho de {{ criterion }}",
+        "scoreValueText": "{{ score }} de 100",
         "cancelBody": "As alterações deste critério não serão salvas.",
         "cancelConfirm": "Descartar alterações",
         "cancelKeep": "Continuar editando",
@@ -1935,7 +1924,6 @@
         "correctnessMinimumHint": "Abaixo de {{ minimum }}, as demais dimensões não somam.",
         "correctnessBelowCapHint": "Abaixo do limite: as demais dimensões não somam.",
         "cappedDimensionHint": "Não vai somar até que Corretude atinja o limite.",
-        "xpApproximationHint": "Estimativa aproximada: a XP definitiva é calculada pelo Motor.",
         "totalEstimateLabel": "Total estimado",
         "staleSavedEdits": "As alterações salvas de {{ items }} não podem mais ser aplicadas na revisão atual. Revise antes de publicar.",
         "feedbackUnavailable": "A explicação desta linha não pode ser editada por aqui.",
@@ -1945,8 +1933,6 @@
         "editingBannerBody": "As alterações modificam a nota e o detalhamento do aluno. Nada é publicado até você escolher Publicar retificação e o aluno não vê nenhuma alteração antes.",
         "expandAll": "Expandir todas",
         "collapseAll": "Recolher todas",
-        "xpTotalEstimate": "~{{ value }} XP",
-        "xpTotalEstimateAria": "XP estimada aproximada: {{ value }} XP. A XP definitiva é calculada pelo Motor.",
         "autoFeedback": {
           "none": "O critério não é atendido ({{ score }} de 100).",
           "full": "O critério é atendido plenamente ({{ score }} de 100).",
@@ -1967,14 +1953,11 @@
         "name": "Avaliação",
         "weight": "Peso",
         "score": "Desempenho",
-        "contribution": "Pontuação que soma",
-        "xp": "XP"
+        "contribution": "Pontuação que soma"
       },
       "percent": "{{ value }} %",
       "scoreOf": "{{ score }} / 100",
       "belowMinimum": "Abaixo do mínimo",
-      "xpMissing": "XP não informado",
-      "xpTotal": "{{ value }} XP",
       "meetsMinimumMarker": "Atinge o mínimo:",
       "capped": "Não soma",
       "state": {
@@ -2059,7 +2042,6 @@
         "quality": "Qualidade técnica",
         "criteria": "Resultado da correção"
       },
-      "xpBelowMinimum": "Sem XP por ficar abaixo do mínimo",
       "originalScoreBefore": "Aproveitamento original {{ original }}, retificado para {{ current }}",
       "originalContributionBefore": "Contribuição original {{ original }}, retificada para {{ current }}"
     },
@@ -2131,7 +2113,6 @@
       "pending": "Pendente",
       "experience": "Experiência",
       "xpUnit": "XP",
-      "xpRow": "+{{ value }} XP",
       "aiAdjustment": "Ajuste pelo uso de IA ({{ score }}): {{ delta }} XP",
       "capAdjustment": "Ajuste pelo limite do desafio: {{ delta }} XP",
       "baseExperience": "XP base sem divisão por rubrica: {{ value }}",
@@ -2210,7 +2191,8 @@
         "badge": "Corrigida pelo professor",
         "was": "antes {{ grade }}",
         "prompt": "A correção automática deu a nota {{ score }}. Se você não concorda, pode alterá-la.",
-        "action": "Corrigir nota",
+        "promptCorrected": "A nota {{ score }} já foi corrigida pelo professor. Você pode alterá-la de novo.",
+        "action": "Revisar correção",
         "criteriaSubtitle": "· como a IA os avaliou",
         "reasonHint": "Fica registrado com a correção; o aluno não o vê.",
         "modal": {
@@ -2239,10 +2221,7 @@
         "over": "{{ met }} de {{ total }} acima do mínimo",
         "below": "{{ below }} de {{ total }} abaixo do mínimo",
         "scoreTotal": "{{ score }} / {{ max }} pts",
-        "xpTotal": "{{ xp }} XP",
-        "editBannerTitle": "Você pode editar pontuações e explicações antes de publicar.",
-        "editBannerBody": "O aluno não vê as alterações até que você publique a retificação.",
-        "editAction": "Editar"
+        "xpTotal": "{{ xp }} XP"
       },
       "boosts": {
         "title": "Modificadores",
