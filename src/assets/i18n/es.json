@@ -1430,6 +1430,10 @@
         "title": "Este intento todavía no tiene revisión",
         "body": "La revisión aparece cuando el intento está corregido. Los intentos en curso o pendientes de corrección no se revisan."
       },
+      "awaitingAi": {
+        "title": "Tu intento ya está corregido",
+        "body": "Falta cerrar la evaluación del uso de IA. La nota, la devolución y el resultado de tus vidas aparecen juntos apenas termine; suele tardar unos segundos y, si el servicio de IA tiene problemas, puede demorar más."
+      },
       "hidden": {
         "title": "Disponible cuando cierre el desafío",
         "body": "Este desafío muestra las notas y el detalle de la corrección una vez que cierra. Volvé a mirar después del cierre."

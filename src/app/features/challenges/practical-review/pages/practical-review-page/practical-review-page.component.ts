@@ -176,6 +176,7 @@ export type ReviewView =
   | 'loading'
   | 'error'
   | 'notCorrected'
+  | 'awaitingAi'
   | 'hidden'
   | 'lifePending'
   | 'lifeUnconfirmed'
@@ -1010,6 +1011,8 @@ export class PracticalReviewPageComponent {
       }
       case 'hidden':
         return 'hidden';
+      case 'awaitingAi':
+        return 'awaitingAi';
       default:
         return 'notCorrected';
     }
@@ -1022,7 +1025,7 @@ export class PracticalReviewPageComponent {
    */
   private readonly resultPending = computed(() => {
     const view = this.view();
-    return view === 'notCorrected' || view === 'lifePending';
+    return view === 'notCorrected' || view === 'awaitingAi' || view === 'lifePending';
   });
 
   /**

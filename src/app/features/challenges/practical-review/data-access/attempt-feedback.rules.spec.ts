@@ -79,6 +79,11 @@ describe('resultGate', () => {
   it('keeps a score of zero visible', () => {
     expect(resultGate(result({ score: 0, verdict: 'FAILED' }))).toBe('visible');
   });
+
+  it('tells a corrected attempt that waits for its AI-use evaluation from one not corrected', () => {
+    expect(resultGate(result({ status: 'SUBMITTED', correctionId: 'c-1' }))).toBe('awaitingAi');
+    expect(resultGate(result({ status: 'SUBMITTED', correctionId: null }))).toBe('notCorrected');
+  });
 });
 
 describe('technical state and quality', () => {

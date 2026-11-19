@@ -49,10 +49,13 @@ export function toNumber(value: unknown): number | null {
  * Whether Motor lets the student see the academic result of the attempt.
  * - `visible`: corrected, with score and verdict.
  * - `notCorrected`: the attempt is not in a corrected state (in progress or waiting).
+ * - `awaitingAi`: Practical already corrected it (Motor holds the correction), but Motor keeps it
+ *   `SUBMITTED` until the AI-use evaluation arrives. The grade still waits: it is shown together with
+ *   the lives, which settle when the attempt closes.
  * - `hidden`: corrected but Motor returns no score or verdict, as happens while the visibility
  *   policy is `AFTER_CLOSE` and the challenge has not closed.
  */
-export type ResultGate = 'visible' | 'notCorrected' | 'hidden';
+export type ResultGate = 'visible' | 'notCorrected' | 'awaitingAi' | 'hidden';
 
 /**
  * Decides if the technical feedback of Practical may be requested.
@@ -60,6 +63,7 @@ export type ResultGate = 'visible' | 'notCorrected' | 'hidden';
  * access rules, and the screen only avoids showing technical detail while Motor hides the grade.
  */
 export function resultGate(result: MotorAttemptResult | undefined): ResultGate {
+  if (result?.status === 'SUBMITTED' && result.correctionId) return 'awaitingAi';
   if (result?.status !== 'COMPLETED') return 'notCorrected';
   return result.score === null || result.verdict === null ? 'hidden' : 'visible';
 }

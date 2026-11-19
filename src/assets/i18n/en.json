@@ -1430,6 +1430,10 @@
         "title": "This attempt has no review yet",
         "body": "The review appears once the attempt is corrected. Attempts in progress or waiting for correction are not reviewed."
       },
+      "awaitingAi": {
+        "title": "Your attempt is already graded",
+        "body": "The AI-use evaluation still has to close. Your grade, the feedback and the outcome of your lives appear together as soon as it finishes; it usually takes a few seconds and may take longer if the AI service has problems."
+      },
       "hidden": {
         "title": "Available when the challenge closes",
         "body": "This challenge shows grades and correction details once it closes. Check again after the closing date."
