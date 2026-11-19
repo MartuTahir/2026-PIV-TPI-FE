@@ -164,6 +164,16 @@
   font-size: var(--fs-small);
 }
 
+/* In the wizard the statement is bold and, with its type under it, a little smaller. */
+:host(.is-menu) .statement {
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+:host(.is-menu) .meta-line {
+  font-size: var(--fs-micro);
+}
+
 /* The open lock is dim: the points still split themselves. */
 .lock-toggle:not(.is-locked) {
   opacity: 0.55;
