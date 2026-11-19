@@ -2013,6 +2013,35 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     () =>
       this.step() === 'content' && !this.composesQuiz() && !this.form.selection.singleTechnology(),
   );
+  /**
+   * «Contenido» of a practical challenge in the wizard, before it is generated: the Figma card
+   * (2.10a–c). Once generated, and outside the wizard, the step stays as it was.
+   */
+  readonly practicalInWizard = computed(
+    () => this.rulesInWizard() && !this.composesQuiz() && this.practicalGeneration() === 'idle',
+  );
+  /** «Elegí al menos una tecnología.», once the teacher tried to build it with none picked. */
+  readonly technologyMissing = computed(
+    () => this.triedStep() === 'content' && this.form.selection.selection().length === 0,
+  );
+  /** The state beside the label, only when it says more than the cards (loading, failure, a question). */
+  readonly technologyStatusShown = computed(() => {
+    const selection = this.form.selection;
+    return selection.selection().length > 0 && !selection.resolved();
+  });
+  /** What each picked technology is for, under the cards (Figma: «Java: el alumno programa…»). */
+  readonly pickedTechnologyHints = computed(() =>
+    [...this.technologyRows(), ...this.queryRows()]
+      .filter(row => row.picked && row.description)
+      .map(row => `${row.label}: ${row.description}`),
+  );
+  /** The backend stack is offered once a technology that has one (Java, C#) is picked. */
+  readonly wizardStackShown = computed(
+    () =>
+      this.offersStacks() &&
+      this.form.selection.selection().length > 0 &&
+      this.form.selection.offeredStacks().length > 0,
+  );
   /** The modality and technologies resolved and a course to prepare the repository in. */
   readonly canGenerate = computed(
     () => this.form.practicalChoiceValid() && !!this.practicalDestination(),
@@ -2032,6 +2061,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly nextLabelKey = computed(() => {
     if (this.generating()) return 'challengeNodeCreate.content.practical.generating';
     if (this.recoveryIsGuided() && this.step() === 'content') return 'recovery.actions.review';
+    if (this.nextGenerates() && this.rulesInWizard()) {
+      return 'challengeNodeCreate.content.practicalWizard.buildInEditor';
+    }
     return 'common.actions.next';
   });
   /**
@@ -2727,6 +2759,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.next();
       return;
     }
+    // Marks the try, so the wizard says what is missing (Figma 2.10a) instead of a dead button.
+    if (this.practicalInWizard()) this.triedStep.set('content');
     if (!this.canGenerate()) return;
     this.errorMessage.set('');
     this.saving.set(true);

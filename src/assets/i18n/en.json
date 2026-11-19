@@ -43519,6 +43519,13 @@
         "points": "Check the points."
       },
       "practicalHint": "Choose the modality and the technologies. Tapping «Next» generates the challenge in its editor.",
+      "practicalWizard": {
+        "title": "How the practical challenge is built",
+        "description": "Choose the modality and the technologies. When you finish, the challenge is built in its editor.",
+        "technologyMissing": "Choose at least one technology.",
+        "draftNotice": "When you finish, the challenge is built in its editor. It stays as a draft, with its node hidden, until you publish it.",
+        "buildInEditor": "Build in the editor"
+      },
       "publishRequiredTitle": "Content required",
       "publishRequiredBody": "The challenge is published when you add it, so you need the quiz configured (or the practical challenge generated).",
       "practical": {

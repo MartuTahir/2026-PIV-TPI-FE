@@ -43590,6 +43590,13 @@
         "points": "Revise as pontuações."
       },
       "practicalHint": "Escolha a modalidade e as tecnologias. Ao tocar «Próximo» você gera o desafio no editor.",
+      "practicalWizard": {
+        "title": "Como o desafio prático é montado",
+        "description": "Escolha a modalidade e as tecnologias. Ao terminar, o desafio é montado no editor.",
+        "technologyMissing": "Escolha pelo menos uma tecnologia.",
+        "draftNotice": "Ao terminar, o desafio é montado no editor. Fica como rascunho, com o nó oculto, até você publicá-lo.",
+        "buildInEditor": "Montar no editor"
+      },
       "publishRequiredTitle": "Conteúdo obrigatório",
       "publishRequiredBody": "O desafio é publicado ao adicioná-lo, então você precisa do quiz configurado (ou do prático gerado).",
       "practical": {

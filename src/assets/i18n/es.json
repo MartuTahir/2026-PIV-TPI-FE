@@ -43519,6 +43519,13 @@
         "points": "Revisá los puntajes."
       },
       "practicalHint": "Elegí la modalidad y las tecnologías. Al tocar «Siguiente» generás el desafío en su editor.",
+      "practicalWizard": {
+        "title": "Cómo se arma el práctico",
+        "description": "Elegí la modalidad y las tecnologías. Al terminar, el desafío se arma en su editor.",
+        "technologyMissing": "Elegí al menos una tecnología.",
+        "draftNotice": "Al terminar se arma el desafío en su editor. Queda en borrador, con su nodo oculto, hasta que lo publiques.",
+        "buildInEditor": "Armar en el editor"
+      },
       "publishRequiredTitle": "Contenido obligatorio",
       "publishRequiredBody": "El desafío se publica al agregarlo, así que necesitás el quiz configurado (o el práctico generado).",
       "practical": {

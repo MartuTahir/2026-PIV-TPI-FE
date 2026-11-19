@@ -940,9 +940,112 @@
             }
 
             @case ('content') {
+              <!-- What the technology pick says about itself, shared by both layouts of the step. -->
+              <ng-template #technologyNotices>
+                <!-- The SQL row also stands for the project's H2 database: unticking Java
+                           takes it out, and the row says so instead of disappearing silently. -->
+                @if (form.selection.h2RemovedWithJava()) {
+                  <generic-callout tone="info" density="compact" [live]="true">
+                    <p>{{ 'technologySelector.h2RemovedWithJava' | t }}</p>
+                  </generic-callout>
+                }
+                @if (form.selection.typeMoved(); as moved) {
+                  <generic-callout tone="info" density="compact" [live]="true">
+                    <p>
+                      {{
+                        'technologySelector.typeMoved'
+                          | t
+                            : {
+                                from: 'contentPage.type.' + moved.from | t,
+                                to: 'contentPage.type.' + moved.to | t,
+                              }
+                      }}
+                    </p>
+                  </generic-callout>
+                }
+
+                <!-- What the backend still needs that a pick answers, on one line. -->
+                @if (technologyAnswers().length || form.selection.state() === 'error') {
+                  <div class="cn-tech-answers">
+                    @for (id of technologyAnswers(); track id) {
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        (click)="form.selection.answerWithTechnology(id)"
+                      >
+                        {{ 'technologySelector.question.add' | t: { name: technologyName(id) } }}
+                      </generic-button>
+                    }
+                    @if (form.selection.state() === 'error') {
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        (click)="form.selection.retry()"
+                      >
+                        {{ 'technologySelector.summary.retry' | t }}
+                      </generic-button>
+                    }
+                  </div>
+                }
+              </ng-template>
+              <ng-template #technologyCallouts>
+                @if (form.pendingType(); as replacement) {
+                  <generic-callout
+                    tone="warning"
+                    density="compact"
+                    [title]="'technologySelector.typeReplace.title' | t"
+                  >
+                    <p>
+                      {{
+                        'technologySelector.typeReplace.body'
+                          | t: { type: form.typeLabel(replacement) }
+                      }}
+                    </p>
+                    <generic-button
+                      action
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      (click)="form.confirmTypeReplacement()"
+                    >
+                      {{
+                        'technologySelector.typeReplace.confirm'
+                          | t: { type: form.typeLabel(replacement) }
+                      }}
+                    </generic-button>
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      (click)="form.cancelTypeReplacement()"
+                    >
+                      {{ 'technologySelector.typeReplace.cancel' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+                @if (form.selection.droppedNames()) {
+                  <generic-callout tone="info" density="compact" [live]="true">
+                    <p>
+                      {{
+                        'technologySelector.dropped' | t: { names: form.selection.droppedNames() }
+                      }}
+                    </p>
+                  </generic-callout>
+                }
+                <app-language-catalog-notice
+                  class="cn-catalog-notice"
+                  [state]="form.languageCatalog.state()"
+                  [availableCount]="availableTechnologyCount()"
+                  [unavailable]="[]"
+                  (retry)="form.languageCatalog.reload()"
+                />
+              </ng-template>
               <!-- A theoretical quiz is written right below (the composer after the steps); a practical
                    one in its editor once saved. -->
-              @if (!composesQuiz()) {
+              @if (!composesQuiz() && !practicalInWizard()) {
                 <div class="cn-content-head">
                   <p class="cn-content-hint">
                     {{ 'challengeNodeCreate.content.practicalHint' | t }}
@@ -957,6 +1060,160 @@
                 >
                   {{ 'challengeNodeCreate.content.practical.openEditor' | t }}
                 </generic-button>
+              } @else if (practicalInWizard()) {
+                <!-- The wizard, before generating (Figma 2.10a–c): one card with the technologies as
+                     cards, then the modality, the backend stack and how it runs on one row. -->
+                <generic-section-card
+                  [title]="'challengeNodeCreate.content.practicalWizard.title' | t"
+                  [description]="'challengeNodeCreate.content.practicalWizard.description' | t"
+                  [headingLevel]="3"
+                  stack
+                >
+                  <div class="create-page cn-cards cn-practical-setup">
+                    <div class="field cn-tech-field" role="group" aria-labelledby="cnTechLabel">
+                      <div class="lbl cn-tech-head">
+                        <span id="cnTechLabel">
+                          {{ 'technologySelector.legend' | t }}
+                          <span class="req">*</span>
+                        </span>
+                        <app-help-hint
+                          [title]="'technologySelector.legend' | t"
+                          [steps]="technologyHelp()"
+                        />
+                        <!-- Only what Figma does not say on its own: loading, a failure, a question. -->
+                        @if (technologyStatusShown()) {
+                          <span class="cn-tech-state" role="status">
+                            <generic-status-icon
+                              [tone]="technologyStatus().tone"
+                              aria-hidden="true"
+                            />
+                            {{ technologyStatus().text }}
+                          </span>
+                        }
+                      </div>
+                      <div class="cn-tech-cards">
+                        @for (row of technologyRows(); track row.value) {
+                          <ng-container
+                            [ngTemplateOutlet]="technologyCard"
+                            [ngTemplateOutletContext]="{ $implicit: row }"
+                          />
+                        }
+                        @for (row of queryRows(); track row.value) {
+                          <ng-container
+                            [ngTemplateOutlet]="technologyCard"
+                            [ngTemplateOutletContext]="{ $implicit: row }"
+                          />
+                        }
+                      </div>
+                      @if (technologyMissing()) {
+                        <p class="cn-field-error" role="alert" data-testid="technology-missing">
+                          {{ 'challengeNodeCreate.content.practicalWizard.technologyMissing' | t }}
+                        </p>
+                      } @else {
+                        @for (line of pickedTechnologyHints(); track line) {
+                          <p class="cn-field-hint">{{ line }}</p>
+                        }
+                      }
+                    </div>
+
+                    <ng-container [ngTemplateOutlet]="technologyNotices" />
+
+                    <div class="cn-practical-row">
+                      <div class="field">
+                        <generic-select
+                          id="cnModality"
+                          class="field-select"
+                          [label]="'challengeCreate.ui.definition.modality' | t"
+                          [hint]="modalityHint()"
+                          [value]="form.practicalType()"
+                          (valueChange)="form.chooseModality($event)"
+                          [options]="practicalTypeOptions()"
+                          [disabled]="saving()"
+                          [required]="true"
+                        />
+                      </div>
+                      @if (wizardStackShown()) {
+                        <app-web-stack-selector
+                          layout="select"
+                          [stacks]="form.selection.offeredStacks()"
+                          [value]="form.selection.chosenStackId()"
+                          [reasons]="form.selection.stackBlocks()"
+                          [disabled]="saving()"
+                          (chosen)="form.selection.chooseStack($event)"
+                        />
+                      }
+                      @if (technologySummaryState() === 'ready') {
+                        <div class="cn-runs" data-testid="practical-runs">
+                          <span class="cn-runs-label">
+                            {{ 'challengeNodeCreate.content.practical.runs' | t }}
+                          </span>
+                          @for (row of technologySummary(); track row.id) {
+                            <p class="cn-field-hint">{{ row.name }}: {{ row.role }}</p>
+                          }
+                        </div>
+                      }
+                    </div>
+                    @if (offersStacks()) {
+                      <app-web-stack-catalog-notice
+                        class="cn-catalog-notice"
+                        [state]="form.selection.stacksState()"
+                        [count]="form.selection.stackOptions().length"
+                        (retry)="form.selection.retryStacks()"
+                      />
+                    }
+
+                    <ng-container [ngTemplateOutlet]="technologyCallouts" />
+
+                    <generic-callout tone="info" density="compact" [live]="false">
+                      <p>{{ 'challengeNodeCreate.content.practicalWizard.draftNotice' | t }}</p>
+                    </generic-callout>
+                  </div>
+
+                  <!-- One technology as a card: its mark, the pick with what it runs as, and (for
+                       JavaScript, once picked) the choice of frontend or backend. -->
+                  <ng-template #technologyCard let-row>
+                    <div
+                      class="cn-tech-card"
+                      [class.is-picked]="row.picked"
+                      [class.is-invalid]="technologyMissing()"
+                    >
+                      <app-technology-icon [technologyId]="row.iconId" />
+                      <div class="cn-tech-card-body">
+                        @if (form.selection.singleTechnology()) {
+                          <generic-radio-group
+                            name="cnTechnologyCard"
+                            [options]="row.radio"
+                            [value]="form.selection.selection()[0]"
+                            (valueChange)="pickTechnology($event)"
+                          />
+                          <span class="cn-field-hint">{{ row.kindLabel }}</span>
+                        } @else {
+                          <generic-checkbox
+                            [label]="row.label"
+                            [description]="row.kindLabel"
+                            [checked]="row.picked"
+                            [disabled]="row.disabled || saving() || challengeLocked()"
+                            (checkedChange)="form.selection.toggle(row.toggleId, $event)"
+                          />
+                        }
+                        @if (
+                          row.kind === 'dual' && row.picked && offersFunctionChoice() && !row.inline
+                        ) {
+                          <generic-segmented
+                            size="sm"
+                            [label]="'technologySelector.function.label' | t"
+                            [options]="functionOptions()"
+                            [value]="shownFunction()"
+                            (valueChange)="chooseFunction($event)"
+                          />
+                        }
+                        @if (row.reason) {
+                          <p class="cn-tech-reason">{{ row.reason }}</p>
+                        }
+                      </div>
+                    </div>
+                  </ng-template>
+                </generic-section-card>
               } @else if (!composesQuiz()) {
                 <!-- A practical challenge: how it is built on the left, generating it on the right. -->
                 <div class="cn-grid cn-grid-practical">
@@ -1048,55 +1305,7 @@
                         </div>
                       }
 
-                      <!-- The SQL row also stands for the project's H2 database: unticking Java
-                           takes it out, and the row says so instead of disappearing silently. -->
-                      @if (form.selection.h2RemovedWithJava()) {
-                        <generic-callout tone="info" density="compact" [live]="true">
-                          <p>{{ 'technologySelector.h2RemovedWithJava' | t }}</p>
-                        </generic-callout>
-                      }
-                      @if (form.selection.typeMoved(); as moved) {
-                        <generic-callout tone="info" density="compact" [live]="true">
-                          <p>
-                            {{
-                              'technologySelector.typeMoved'
-                                | t
-                                  : {
-                                      from: 'contentPage.type.' + moved.from | t,
-                                      to: 'contentPage.type.' + moved.to | t,
-                                    }
-                            }}
-                          </p>
-                        </generic-callout>
-                      }
-
-                      <!-- What the backend still needs that a pick answers, on one line. -->
-                      @if (technologyAnswers().length || form.selection.state() === 'error') {
-                        <div class="cn-tech-answers">
-                          @for (id of technologyAnswers(); track id) {
-                            <generic-button
-                              variant="ghost"
-                              size="sm"
-                              type="button"
-                              (click)="form.selection.answerWithTechnology(id)"
-                            >
-                              {{
-                                'technologySelector.question.add' | t: { name: technologyName(id) }
-                              }}
-                            </generic-button>
-                          }
-                          @if (form.selection.state() === 'error') {
-                            <generic-button
-                              variant="ghost"
-                              size="sm"
-                              type="button"
-                              (click)="form.selection.retry()"
-                            >
-                              {{ 'technologySelector.summary.retry' | t }}
-                            </generic-button>
-                          }
-                        </div>
-                      }
+                      <ng-container [ngTemplateOutlet]="technologyNotices" />
 
                       <!-- The web stack of the backend, when the platform offers any: what runs it
                            and where it persists, or nothing specific. -->
@@ -1174,58 +1383,7 @@
                         </div>
                       </div>
                     </ng-template>
-                    @if (form.pendingType(); as replacement) {
-                      <generic-callout
-                        tone="warning"
-                        density="compact"
-                        [title]="'technologySelector.typeReplace.title' | t"
-                      >
-                        <p>
-                          {{
-                            'technologySelector.typeReplace.body'
-                              | t: { type: form.typeLabel(replacement) }
-                          }}
-                        </p>
-                        <generic-button
-                          action
-                          variant="secondary"
-                          size="sm"
-                          type="button"
-                          (click)="form.confirmTypeReplacement()"
-                        >
-                          {{
-                            'technologySelector.typeReplace.confirm'
-                              | t: { type: form.typeLabel(replacement) }
-                          }}
-                        </generic-button>
-                        <generic-button
-                          action
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          (click)="form.cancelTypeReplacement()"
-                        >
-                          {{ 'technologySelector.typeReplace.cancel' | t }}
-                        </generic-button>
-                      </generic-callout>
-                    }
-                    @if (form.selection.droppedNames()) {
-                      <generic-callout tone="info" density="compact" [live]="true">
-                        <p>
-                          {{
-                            'technologySelector.dropped'
-                              | t: { names: form.selection.droppedNames() }
-                          }}
-                        </p>
-                      </generic-callout>
-                    }
-                    <app-language-catalog-notice
-                      class="cn-catalog-notice"
-                      [state]="form.languageCatalog.state()"
-                      [availableCount]="availableTechnologyCount()"
-                      [unavailable]="[]"
-                      (retry)="form.languageCatalog.reload()"
-                    />
+                    <ng-container [ngTemplateOutlet]="technologyCallouts" />
                   </generic-section-card>
 
                   <!-- Generating: what it creates (live), its state, and the action at the end. -->
@@ -1710,7 +1868,9 @@
               [attr.aria-busy]="generating() ? 'true' : null"
               [disabled]="
                 saving() ||
-                (nextGenerates() ? !challengeLocked() && !canGenerate() : nextBlocked()) ||
+                (nextGenerates()
+                  ? !practicalInWizard() && !challengeLocked() && !canGenerate()
+                  : nextBlocked()) ||
                 (recoveryIsGuided() && step() === 'content' && !contentReady())
               "
               (click)="advance()"

@@ -541,6 +541,70 @@ app-challenge-node-create-page {
     gap: var(--space-2);
   }
 
+  /* The wizard (Figma 2.10a–c): the technologies as cards on one row, wrapping when narrow. */
+  .cn-tech-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: var(--space-2);
+  }
+
+  .cn-tech-card {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--tpi-border);
+    border-radius: var(--radius-control);
+    background: var(--tpi-surface);
+  }
+
+  .cn-tech-card.is-picked {
+    border-color: var(--accent-primary-fill);
+    background: color-mix(in srgb, var(--accent-primary-fill) 8%, var(--tpi-surface));
+  }
+
+  .cn-tech-card.is-invalid {
+    border-color: var(--tpi-danger);
+  }
+
+  .cn-tech-card-body {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .cn-field-error {
+    margin: 0;
+    font-size: var(--fs-small);
+    color: var(--tpi-danger);
+  }
+
+  /* Modality, backend stack and how it runs, side by side; one under the other when narrow. */
+  .cn-practical-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-4);
+    align-items: start;
+  }
+
+  @media (width <= 56rem) {
+    .cn-practical-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .cn-runs {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .cn-runs-label {
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--tpi-text);
+  }
+
   /* The catalog notice only takes room when it has something to say. */
   .cn-catalog-notice:not(:has(*)) {
     display: none;

@@ -3811,17 +3811,13 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
   const stackSelectors = (): DebugElement[] =>
     fixture.debugElement.queryAll(By.directive(WebStackSelectorComponent));
 
-  /** Clicks the card of a stack; the first card of the group clears the choice instead. */
+  /** Picks a stack in the wizard's select (Figma 2.10b), as the professor does. */
   function pickStack(id: string): void {
     const selector = stackSelectors()[0]?.nativeElement as HTMLElement | undefined;
-    const ids = [
-      null,
-      ...selection()
-        .stackOptions()
-        .map(stack => stack.id),
-    ];
-    const index = ids.indexOf(id);
-    selector?.querySelectorAll<HTMLInputElement>('input[type="radio"]')[index]?.click();
+    const control = selector?.querySelector<HTMLSelectElement>('select');
+    if (!control) throw new Error('no stack select');
+    control.value = id;
+    control.dispatchEvent(new Event('change'));
     fixture.detectChanges();
   }
 
@@ -3908,6 +3904,22 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
         stackId: SPRING.id,
       },
     );
+  });
+
+  it('offers the stack only once a technology that has one is picked (Figma 2.10a/2.10b)', () => {
+    reachPracticalContent();
+    selection().stackOptions.set([SPRING]);
+    selection().replace([]);
+    fixture.detectChanges();
+
+    expect(stackSelectors()).toHaveLength(0);
+
+    selection().replace(['java']);
+    fixture.detectChanges();
+
+    expect(stackSelectors()).toHaveLength(1);
+    const selector = stackSelectors()[0].componentInstance as WebStackSelectorComponent;
+    expect(selector.layout()).toBe('select');
   });
 
   it('brings the stack back when the editor hands «Contenido» back', async () => {
@@ -4015,8 +4027,8 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
       }),
     );
 
-    const picked = draw().querySelectorAll('.cn-tech-row.is-picked generic-segmented');
-    const others = draw().querySelectorAll('.cn-tech-row:not(.is-picked) generic-segmented');
+    const picked = draw().querySelectorAll('.cn-tech-card.is-picked generic-segmented');
+    const others = draw().querySelectorAll('.cn-tech-card:not(.is-picked) generic-segmented');
 
     expect(picked.length).toBe(1);
     expect(others.length).toBe(0);
@@ -4026,8 +4038,8 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     publishCatalog([JAVA, TYPESCRIPT]);
     selection().selection.set(['typescript']);
 
-    expect(draw().querySelectorAll('.cn-tech-row generic-segmented').length).toBe(0);
-    expect(draw().querySelectorAll('.cn-tech-row.is-picked generic-badge').length).toBe(1);
+    expect(draw().querySelectorAll('.cn-tech-card generic-segmented').length).toBe(0);
+    expect(draw().querySelectorAll('.cn-tech-card.is-picked generic-checkbox').length).toBe(1);
   });
 
   it('leaves the control out when the pick already fills both halves', () => {
@@ -4035,12 +4047,12 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     selection().selection.set(['javascript']);
     selection().functionBlocks.set(['BACKEND', 'FRONTEND']);
 
-    expect(draw().querySelectorAll('.cn-tech-row generic-segmented').length).toBe(0);
+    expect(draw().querySelectorAll('.cn-tech-card generic-segmented').length).toBe(0);
   });
 
   describe('function control of a lone JavaScript pick while the backend judges the answer', () => {
     const pickedControl = (): Element | null =>
-      draw().querySelector('.cn-tech-row.is-picked generic-segmented');
+      draw().querySelector('.cn-tech-card.is-picked generic-segmented');
 
     /** The backend asks the lone JavaScript pick which function it runs as, and the control is drawn. */
     function drawAskedControl(): Element {
@@ -4093,7 +4105,7 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
       selection().state.set('loading');
 
       expect(pickedControl()).toBeNull();
-      expect(draw().querySelectorAll('.cn-tech-row.is-picked generic-badge').length).toBe(1);
+      expect(draw().querySelectorAll('.cn-tech-card.is-picked generic-checkbox').length).toBe(1);
     });
   });
 
@@ -4111,12 +4123,12 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
 
   it('draws one brand icon per technology row, the database one for SQL', () => {
     const root = draw();
-    const rows = root.querySelectorAll('.cn-tech-row');
+    const rows = root.querySelectorAll('.cn-tech-card');
 
     expect(rows).toHaveLength(2);
-    expect(root.querySelectorAll('.cn-tech-row app-technology-icon .icon-frame')).toHaveLength(2);
+    expect(root.querySelectorAll('.cn-tech-card app-technology-icon .icon-frame')).toHaveLength(2);
     // SQL keeps the database symbol of the shared icon component in both modes.
-    expect(root.querySelector('.cn-tech-row app-technology-icon .database-icon')).not.toBeNull();
+    expect(root.querySelector('.cn-tech-card app-technology-icon .database-icon')).not.toBeNull();
   });
 
   it('draws the SQL row as the H2 database of the project once Java is picked', () => {
@@ -4134,8 +4146,14 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
       reason: '',
     });
     expect(sqlRow.description).toContain('schema.sql');
-    // The row is drawn as the project database, not as a silent switch.
-    expect(draw().textContent).toContain('Base H2 en memoria dentro de la app Java');
+    // The card is drawn as the project database, not as a silent switch. The kit checkbox is not
+    // mounted here (NO_ERRORS_SCHEMA): this reads the label and kind bound to it.
+    const labels = [
+      ...draw().querySelectorAll<HTMLElement & { label?: string; description?: string }>(
+        '.cn-tech-card generic-checkbox',
+      ),
+    ].map(box => `${box.label} · ${box.description}`);
+    expect(labels).toContain('Base H2 en la app · Persistencia');
   });
 
   it('describes every language as the file the student reads under an inline modality', () => {
@@ -4512,30 +4530,72 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
     expect(page.generating()).toBe(false);
     expect(page.errorMessage()).not.toBe('');
     expect(host().querySelector('[data-testid="next-step"]')?.textContent?.trim()).toBe(
-      'Siguiente',
+      'Armar en el editor',
     );
   });
 
-  it('binds Siguiente disabled and generates nothing when Contenido cannot generate yet', async () => {
+  it('keeps «Armar en el editor» on and generates nothing when Contenido cannot generate yet', async () => {
     reachPracticalContent();
     (page.form.selection as unknown as FakeTechnologySelectionStore).state.set('loading');
     fixture.detectChanges();
 
     expect(page.canGenerate()).toBe(false);
     // The kit button is not mounted here (NO_ERRORS_SCHEMA), so this reads the value bound to its
-    // `disabled` input, not the kit's own rendering of it.
+    // `disabled` input: in the wizard it stays on and says what is missing (Figma 2.10a).
     const next = host().querySelector<HTMLElement & { disabled?: boolean }>(
       '[data-testid="next-step"]',
     );
-    expect(next?.disabled).toBe(true);
+    expect(next?.textContent?.trim()).toBe('Armar en el editor');
+    expect(next?.disabled).toBe(false);
 
-    // Even if the click reached the page, the guard behind the action creates nothing.
+    // The guard behind the action still creates nothing.
     next?.dispatchEvent(new MouseEvent('click'));
     await settle();
 
     expect(page.generating()).toBe(false);
     expect(createChallenge).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('says «Elegí al menos una tecnología.» once it tried to build with none (Figma 2.10a)', async () => {
+    reachPracticalContent();
+    // An empty pick never resolves: the fake keeps no resolution either.
+    const selection = page.form.selection as unknown as FakeTechnologySelectionStore;
+    selection.replace([]);
+    selection.result.set(undefined);
+    selection.state.set('idle');
+    fixture.detectChanges();
+    expect(host().querySelector('[data-testid="technology-missing"]')).toBeNull();
+
+    host()
+      .querySelector<HTMLElement>('[data-testid="next-step"]')
+      ?.dispatchEvent(new MouseEvent('click'));
+    await settle();
+    fixture.detectChanges();
+
+    const error = host().querySelector('[data-testid="technology-missing"]');
+    expect(error?.textContent?.trim()).toBe('Elegí al menos una tecnología.');
+    expect(error?.getAttribute('role')).toBe('alert');
+    expect(host().querySelectorAll('.cn-tech-card.is-invalid').length).toBeGreaterThan(0);
+    expect(createChallenge).not.toHaveBeenCalled();
+  });
+
+  it('draws one card with the draft notice in the wizard, and the usual layout once generated', () => {
+    reachPracticalContent();
+    fixture.detectChanges();
+
+    expect(page.practicalInWizard()).toBe(true);
+    expect(host().querySelector('.cn-grid-practical')).toBeNull();
+    expect(host().querySelector('.cn-tech-cards')).not.toBeNull();
+    expect(host().textContent).toContain('Queda en borrador, con su nodo oculto');
+
+    // «ya armado» stays as it was: the two cards with the generation state.
+    page.practicalGeneration.set('ready');
+    fixture.detectChanges();
+
+    expect(page.practicalInWizard()).toBe(false);
+    expect(host().querySelector('.cn-grid-practical')).not.toBeNull();
+    expect(host().querySelector('.cn-tech-cards')).toBeNull();
   });
 
   it('reopens the editor without creating another challenge when the content was not saved', async () => {
@@ -4563,8 +4623,11 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
 
 describe('ChallengeNodeCreatePageComponent — technology summary', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  /** «Cómo se ejecuta» of the wizard (Figma 2.10b): one line per technology with its role. */
   const rows = (): readonly string[] =>
-    [...host().querySelectorAll('.cn-summary-tech li')].map(row => row.textContent?.trim() ?? '');
+    [...host().querySelectorAll('[data-testid="practical-runs"] p')].map(
+      row => row.textContent?.trim() ?? '',
+    );
 
   beforeEach(async () => {
     await createPage({ realTemplate: true });
@@ -4575,17 +4638,14 @@ describe('ChallengeNodeCreatePageComponent — technology summary', () => {
     fixture.detectChanges();
   });
 
-  it('says no technology is picked, instead of an empty box', () => {
+  it('leaves «Cómo se ejecuta» out while no technology is picked, instead of an empty box', () => {
     const selection = page.form.selection as unknown as FakeTechnologySelectionStore;
     selection.replace([]);
     selection.result.set(undefined);
     selection.state.set('idle');
     fixture.detectChanges();
 
-    expect(host().querySelector('.cn-summary-tech')).toBeNull();
-    expect(host().querySelector('.cn-summary-empty')?.textContent).toContain(
-      'Todavía no elegiste tecnologías',
-    );
+    expect(host().querySelector('[data-testid="practical-runs"]')).toBeNull();
   });
 
   it('lists one technology in its own row, with the role it runs as', () => {
