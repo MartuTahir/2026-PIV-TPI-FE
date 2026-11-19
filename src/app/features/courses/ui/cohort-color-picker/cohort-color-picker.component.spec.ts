@@ -43,6 +43,13 @@ describe('CohortColorPickerComponent', () => {
     expect(paletteButtons()).toHaveLength(ACCENT_PRESETS.length);
   });
 
+  it('hides the preview when showPreview is false', () => {
+    fixture.componentRef.setInput('showPreview', false);
+    render();
+
+    expect(host().querySelector('app-cohort-color-preview')).toBeNull();
+  });
+
   it('starts with no color and no palette pressed', () => {
     render();
 

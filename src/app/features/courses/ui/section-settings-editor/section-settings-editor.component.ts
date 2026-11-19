@@ -276,8 +276,8 @@ export interface TinyMceEditorConfig {
                 </generic-button>
               </div>
               <app-cohort-color-picker
+                [showPreview]="false"
                 [disabled]="saving()"
-                [courseName]="title()"
                 [(color)]="accentColor"
               />
             </div>
