@@ -135,13 +135,12 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
               data-testid="ai-budget-turns"
               [label]="'evidencePanel.aiUsage.stats.budgetTurns' | t"
               [value]="used.turnsUsed"
-              [of]="budgetMax(used.turnsMax)"
+              [of]="turnsAllowed(used.turnsMax)"
             />
             <generic-stat
               data-testid="ai-budget-steps"
               [label]="'evidencePanel.aiUsage.stats.budgetSteps' | t"
               [value]="used.stepsUsed"
-              [of]="budgetMax(used.stepsMax)"
             />
           }
         </section>
@@ -286,7 +285,7 @@ export class EvidenceAiUsageComponent {
   readonly visibleOrigin = computed(() => this.origin().filter(share => share.lines > 0));
   readonly hasOrigin = computed(() => this.visibleOrigin().length > 0);
 
-  /** Turns and steps used against the teacher's budget; nothing when the attempt has none. */
+  /** Turns used against the teacher's budget, and steps used as a metric; nothing when the attempt has none. */
   readonly budget = computed(() => this.data()?.aiBudget ?? undefined);
 
   readonly totalMessages = computed(() => {
@@ -378,12 +377,12 @@ export class EvidenceAiUsageComponent {
     return this.i18n.t(`evidencePanel.aiUsage.origin.keys.${key}`);
   }
 
-  /** The allowed part of a budget stat: the maximum, or the word for unlimited. */
-  budgetMax(max: number | null | undefined): string {
+  /** The allowed part of the turns stat: the maximum, or empty when the turns are unlimited. */
+  turnsAllowed(max: number | null | undefined): string {
     this.i18n.lang();
-    return this.i18n.t('evidencePanel.aiUsage.stats.budgetOf', {
-      max: max ?? this.i18n.t('evidencePanel.aiUsage.stats.budgetUnlimited'),
-    });
+    return max === null || max === undefined
+      ? ''
+      : this.i18n.t('evidencePanel.aiUsage.stats.budgetOf', { max });
   }
 
   /** The policy in words; a value this screen does not know is shown as the backend sent it. */

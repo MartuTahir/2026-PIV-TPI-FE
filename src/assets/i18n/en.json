@@ -4576,9 +4576,8 @@
         "tokens": "Tokens",
         "tokensHint": "In {{ prompt }} · Out {{ completion }}",
         "budgetTurns": "Turns used / allowed",
-        "budgetSteps": "Steps used / allowed",
-        "budgetOf": "/ {{ max }}",
-        "budgetUnlimited": "unlimited"
+        "budgetSteps": "Steps used",
+        "budgetOf": "/ {{ max }}"
       },
       "indicators": {
         "asksSolution": "Requests for the solution",
@@ -38094,26 +38093,21 @@
     "contextNote": "The cap applies to whichever key pays for the turn: the platform key or the student key, if the course allows student keys."
   },
   "assistantUsageBudget": {
-    "title": "Assistant turn and step budget",
-    "intro": "How many questions (turns) and how many steps the student can use with the AI assistant in each attempt of this challenge. Choose \"Unlimited\" or a custom value for each one.",
-    "scopeNote": "It is counted per whole attempt: Ask mode and Agent mode add to the same budget. A turn is a question from the student and a step is one round trip of the assistant with the model. It only applies to attempts opened after you save: attempts already open keep theirs.",
+    "title": "Assistant turn budget",
+    "intro": "How many questions (turns) the student can ask the AI assistant in each attempt of this challenge. Choose \"Unlimited\" or a custom value.",
+    "scopeNote": "It is counted per whole attempt: Ask mode and Agent mode add to the same budget. A turn is a question from the student. It does not apply to the Socratic tutor: only Ask and Agent modes count. Steps (round trips of the assistant with the model) are recorded as a metric and are not limited, because how many steps a turn needs depends on the model. It only applies to attempts opened after you save: attempts already open keep theirs.",
     "readOnly": "You can see this budget, but you do not have permission to change it.",
     "costNote": "\"Unlimited\" does not mean unlimited cost: the platform per-turn limits (tokens and time) still apply. If there is also no token cap per attempt, spending is only bounded by the AI provider quota.",
     "mode": {
       "unlimited": "Unlimited",
       "custom": "Custom"
     },
-    "unlimitedHint": "No limit of this kind in each attempt.",
+    "unlimitedHint": "No turn limit in each attempt.",
     "customLabel": "Custom value",
     "turns": {
       "label": "Turns per attempt",
       "hint": "Whole number between 1 and 200.",
       "unit": "turns"
-    },
-    "steps": {
-      "label": "Steps per attempt",
-      "hint": "Whole number between 1 and 5000.",
-      "unit": "steps"
     },
     "save": "Save budget",
     "saving": "Saving…",
@@ -38123,8 +38117,7 @@
       "required": "Enter a value or choose \"Unlimited\".",
       "notInteger": "Enter a whole number.",
       "tooSmall": "The minimum is 1.",
-      "tooLargeTurns": "The maximum is 200 turns.",
-      "tooLargeSteps": "The maximum is 5000 steps.",
+      "tooLarge": "The maximum is 200 turns.",
       "load": "We could not read the assistant budget",
       "loadBody": "Try again in a few seconds.",
       "save": "We could not save the assistant budget.",

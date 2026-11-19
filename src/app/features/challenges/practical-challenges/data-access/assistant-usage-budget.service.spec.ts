@@ -10,7 +10,6 @@ import { ApiError, ProblemDetails } from '../../../../core/models/problem-detail
 import {
   ASSISTANT_USAGE_BUDGET_MAX,
   AssistantUsageBudget,
-  budgetDraftOf,
   budgetFieldOf,
   budgetIssueOf,
   budgetRequestOf,
@@ -41,7 +40,6 @@ describe('AssistantUsageBudgetService', () => {
   const stored: AssistantUsageBudget = {
     challengeId: 'c-1',
     maxTurns: 5,
-    maxSteps: null,
     updatedAt: '2026-11-18T15:00:00Z',
   };
 
@@ -90,7 +88,7 @@ describe('AssistantUsageBudgetService', () => {
   });
 
   it('replaces the budget with null for unlimited and returns the stored one', async () => {
-    const request = { maxTurns: 5, maxSteps: null };
+    const request = { maxTurns: 5 };
     const result = await firstValueFrom(service().save('c-1', request));
     expect(result).toEqual(stored);
     expect(lastPut?.path).toBe('/practical-challenge/challenges/c-1/assistant-usage-budget');
@@ -100,58 +98,41 @@ describe('AssistantUsageBudgetService', () => {
 
   it('maps a rejection to an error that carries the status', async () => {
     putResult$ = new Observable(subscriber => subscriber.error(problem(404)));
-    const failure = await failureOf(service().save('c-1', { maxTurns: null, maxSteps: null }));
+    const failure = await failureOf(service().save('c-1', { maxTurns: null }));
     expect(failure).toBeInstanceOf(AssistantUsageBudgetWriteError);
     expect((failure as AssistantUsageBudgetWriteError).status).toBe(404);
   });
 
   it('refuses an empty body', async () => {
     putResult$ = of(null);
-    const failure = await failureOf(service().save('c-1', { maxTurns: null, maxSteps: null }));
+    const failure = await failureOf(service().save('c-1', { maxTurns: null }));
     expect(failure).toBeInstanceOf(WriteHttpResponseError);
   });
 });
 
 describe('assistant usage budget validation', () => {
   it('accepts unlimited without a value and whole numbers inside the range', () => {
-    expect(budgetIssueOf('maxTurns', { mode: 'unlimited', value: '' })).toBeNull();
-    expect(budgetIssueOf('maxTurns', { mode: 'custom', value: '1' })).toBeNull();
+    expect(budgetIssueOf({ mode: 'unlimited', value: '' })).toBeNull();
+    expect(budgetIssueOf({ mode: 'custom', value: '1' })).toBeNull();
     expect(
-      budgetIssueOf('maxTurns', {
-        mode: 'custom',
-        value: String(ASSISTANT_USAGE_BUDGET_MAX.maxTurns),
-      }),
-    ).toBeNull();
-    expect(
-      budgetIssueOf('maxSteps', {
-        mode: 'custom',
-        value: String(ASSISTANT_USAGE_BUDGET_MAX.maxSteps),
-      }),
+      budgetIssueOf({ mode: 'custom', value: String(ASSISTANT_USAGE_BUDGET_MAX) }),
     ).toBeNull();
   });
 
   it('rejects an empty custom value, zero, decimals, text and values over the ceiling', () => {
     const custom = (value: string) => ({ mode: 'custom' as const, value });
-    expect(budgetIssueOf('maxTurns', custom(' '))).toBe('required');
-    expect(budgetIssueOf('maxTurns', custom('0'))).toBe('too-small');
-    expect(budgetIssueOf('maxTurns', custom('2.5'))).toBe('not-integer');
-    expect(budgetIssueOf('maxTurns', custom('-1'))).toBe('not-integer');
-    expect(budgetIssueOf('maxTurns', custom('201'))).toBe('too-large');
-    expect(budgetIssueOf('maxSteps', custom('200'))).toBeNull();
-    expect(budgetIssueOf('maxSteps', custom('5001'))).toBe('too-large');
+    expect(budgetIssueOf(custom(' '))).toBe('required');
+    expect(budgetIssueOf(custom('0'))).toBe('too-small');
+    expect(budgetIssueOf(custom('2.5'))).toBe('not-integer');
+    expect(budgetIssueOf(custom('-1'))).toBe('not-integer');
+    expect(budgetIssueOf(custom('201'))).toBe('too-large');
   });
 
-  it('turns the stored budget into a draft and back into a request', () => {
-    const draft = budgetDraftOf({
-      ...{ challengeId: 'c-1', updatedAt: null },
-      maxTurns: 5,
-      maxSteps: null,
-    });
-    expect(draft).toEqual({
-      maxTurns: { mode: 'custom', value: '5' },
-      maxSteps: { mode: 'unlimited', value: '' },
-    });
-    expect(budgetRequestOf(draft)).toEqual({ maxTurns: 5, maxSteps: null });
+  it('turns the stored turns into a field and back into a request without steps', () => {
+    const field = budgetFieldOf(5);
+    expect(field).toEqual({ mode: 'custom', value: '5' });
+    expect(budgetRequestOf(field)).toEqual({ maxTurns: 5 });
+    expect(budgetRequestOf(budgetFieldOf(null))).toEqual({ maxTurns: null });
     expect(budgetFieldOf(undefined)).toEqual({ mode: 'unlimited', value: '' });
   });
 });

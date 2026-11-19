@@ -137,11 +137,11 @@ export class ChallengeRubricPageComponent implements LeaveConfirmable {
     return error ? errorStatus(error) : null;
   });
 
-  /** The viewer may read and may change the turn and step budget (rubric read and write). */
+  /** The viewer may read and may change the turn budget (rubric read and write). */
   readonly canReadBudget = computed(() => this.permissions.can('readAssistantUsageBudget'));
   readonly canEditBudget = computed(() => this.permissions.can('editAssistantUsageBudget'));
 
-  /** Turn and step budget of the challenge; read once the id is known and the viewer may read it. */
+  /** Turn budget of the challenge; read once the id is known and the viewer may read it. */
   protected readonly budget = this.budgetService.budget(() =>
     this.canReadBudget() ? this.challengeId() : undefined,
   );
@@ -211,7 +211,7 @@ export class ChallengeRubricPageComponent implements LeaveConfirmable {
       });
   }
 
-  /** Saves the turn and step budget; attempts already open keep the budget they froze. */
+  /** Saves the turn budget; attempts already open keep the budget they froze. */
   saveBudget(request: AssistantUsageBudgetRequest): void {
     if (this.budgetSaving()) return;
     this.budgetSaving.set(true);

@@ -173,30 +173,28 @@ describe('EvidenceAiUsageComponent', () => {
     expect(text).toContain('rechazó 1 pedidos');
   });
 
-  it('shows turns and steps used against the allowed budget', async () => {
+  it('shows turns used against the allowed ones and steps as plain data', async () => {
     const root = await answer({
       ...USAGE,
-      ai_budget: { turns_used: 3, turns_max: 5, steps_used: 120, steps_max: 500 },
+      ai_budget: { turns_used: 3, turns_max: 5, steps_used: 120 },
     });
 
     expect(root.querySelector('[data-testid="ai-budget-turns"]')?.textContent).toMatch(/3\s*\/ 5/);
-    expect(root.querySelector('[data-testid="ai-budget-steps"]')?.textContent).toMatch(
-      /120\s*\/ 500/,
-    );
+    const steps = root.querySelector('[data-testid="ai-budget-steps"]')?.textContent ?? '';
+    expect(steps).toContain('120');
+    expect(steps).not.toContain('/');
   });
 
-  it('reads a null maximum as unlimited', async () => {
+  it('shows only the turns used when they are unlimited', async () => {
     const root = await answer({
       ...USAGE,
-      ai_budget: { turns_used: 3, turns_max: null, steps_used: 120, steps_max: 500 },
+      ai_budget: { turns_used: 3, turns_max: null, steps_used: 120 },
     });
 
-    expect(root.querySelector('[data-testid="ai-budget-turns"]')?.textContent).toContain(
-      'sin límite',
-    );
-    expect(root.querySelector('[data-testid="ai-budget-steps"]')?.textContent).toMatch(
-      /120\s*\/ 500/,
-    );
+    const turns = root.querySelector('[data-testid="ai-budget-turns"]')?.textContent ?? '';
+    expect(turns).toContain('3');
+    expect(turns).not.toContain('/ ');
+    expect(turns).not.toContain('sin límite');
   });
 
   it('shows no budget stats without ai_budget', async () => {

@@ -18,42 +18,28 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
-  ASSISTANT_USAGE_BUDGET_KEYS,
   ASSISTANT_USAGE_BUDGET_MAX,
   ASSISTANT_USAGE_BUDGET_MIN,
   AssistantUsageBudget,
-  AssistantUsageBudgetDraft,
+  AssistantUsageBudgetField,
   AssistantUsageBudgetIssue,
-  AssistantUsageBudgetKey,
   AssistantUsageBudgetRequest,
-  budgetDraftOf,
+  budgetFieldOf,
   budgetFieldsEqual,
   budgetIssueOf,
   budgetRequestOf,
 } from '../../data-access/assistant-usage-budget.models';
 
-const ISSUE_KEYS: Record<AssistantUsageBudgetIssue, Record<AssistantUsageBudgetKey, string>> = {
-  required: {
-    maxTurns: 'assistantUsageBudget.errors.required',
-    maxSteps: 'assistantUsageBudget.errors.required',
-  },
-  'not-integer': {
-    maxTurns: 'assistantUsageBudget.errors.notInteger',
-    maxSteps: 'assistantUsageBudget.errors.notInteger',
-  },
-  'too-small': {
-    maxTurns: 'assistantUsageBudget.errors.tooSmall',
-    maxSteps: 'assistantUsageBudget.errors.tooSmall',
-  },
-  'too-large': {
-    maxTurns: 'assistantUsageBudget.errors.tooLargeTurns',
-    maxSteps: 'assistantUsageBudget.errors.tooLargeSteps',
-  },
+const ISSUE_KEYS: Record<AssistantUsageBudgetIssue, string> = {
+  required: 'assistantUsageBudget.errors.required',
+  'not-integer': 'assistantUsageBudget.errors.notInteger',
+  'too-small': 'assistantUsageBudget.errors.tooSmall',
+  'too-large': 'assistantUsageBudget.errors.tooLarge',
 };
 
 /**
- * Turn and step budget of the AI assistant per attempt, set by the teacher on the challenge. Each
- * dimension is unlimited or a custom whole number. Presentational: the page reads and saves.
+ * Turn budget of the AI assistant per attempt, set by the teacher on the challenge. The turns
+ * are unlimited or a custom whole number; steps are only a metric and are not limited. Presentational: the page reads and saves.
  */
 @Component({
   selector: 'app-assistant-usage-budget-section',
@@ -116,38 +102,36 @@ const ISSUE_KEYS: Record<AssistantUsageBudgetIssue, Record<AssistantUsageBudgetK
         }
 
         <form class="fields" novalidate (submit)="submit($event)">
-          @for (key of keys; track key) {
-            <div class="field" [attr.data-testid]="'usage-budget-' + key">
-              <p class="field-title">{{ labelKeys[key] | t }}</p>
-              <generic-segmented
-                [label]="labelKeys[key] | t"
-                [options]="modeOptions()"
-                [value]="draft()[key].mode"
-                [fullWidth]="true"
-                (valueChange)="changeMode(key, $event)"
+          <div class="field" data-testid="usage-budget-maxTurns">
+            <p class="field-title">{{ 'assistantUsageBudget.turns.label' | t }}</p>
+            <generic-segmented
+              [label]="'assistantUsageBudget.turns.label' | t"
+              [options]="modeOptions()"
+              [value]="draft().mode"
+              [fullWidth]="true"
+              (valueChange)="changeMode($event)"
+            />
+            @if (draft().mode === 'custom') {
+              <generic-input
+                type="number"
+                inputmode="numeric"
+                [label]="'assistantUsageBudget.customLabel' | t"
+                [hint]="'assistantUsageBudget.turns.hint' | t"
+                [unit]="'assistantUsageBudget.turns.unit' | t"
+                [value]="draft().value"
+                [min]="min"
+                [max]="max"
+                [step]="1"
+                [disabled]="saving() || readOnly()"
+                [error]="message()"
+                (valueChange)="changeValue($event)"
               />
-              @if (draft()[key].mode === 'custom') {
-                <generic-input
-                  type="number"
-                  inputmode="numeric"
-                  [label]="'assistantUsageBudget.customLabel' | t"
-                  [hint]="hintKeys[key] | t"
-                  [unit]="unitKeys[key] | t"
-                  [value]="draft()[key].value"
-                  [min]="min"
-                  [max]="maxOf[key]"
-                  [step]="1"
-                  [disabled]="saving() || readOnly()"
-                  [error]="messageFor(key)"
-                  (valueChange)="changeValue(key, $event)"
-                />
-              } @else {
-                <p class="unlimited-hint">{{ 'assistantUsageBudget.unlimitedHint' | t }}</p>
-              }
-            </div>
-          }
+            } @else {
+              <p class="unlimited-hint">{{ 'assistantUsageBudget.unlimitedHint' | t }}</p>
+            }
+          </div>
 
-          @if (draft().maxTurns.mode === 'unlimited') {
+          @if (draft().mode === 'unlimited') {
             <generic-callout
               class="cost-note"
               tone="warning"
@@ -181,27 +165,14 @@ export class AssistantUsageBudgetSectionComponent {
   /** The viewer may read the budget but not change it. */
   readonly readOnly = input(false);
 
-  /** The teacher asked to save these two values. */
+  /** The teacher asked to save this value. */
   readonly saveBudget = output<AssistantUsageBudgetRequest>();
   /** The teacher asked to read the budget again. */
   readonly retry = output<void>();
 
-  protected readonly keys = ASSISTANT_USAGE_BUDGET_KEYS;
   protected readonly min = ASSISTANT_USAGE_BUDGET_MIN;
-  protected readonly maxOf = ASSISTANT_USAGE_BUDGET_MAX;
+  protected readonly max = ASSISTANT_USAGE_BUDGET_MAX;
   private readonly i18n = inject(I18nPort);
-  protected readonly labelKeys: Record<AssistantUsageBudgetKey, string> = {
-    maxTurns: 'assistantUsageBudget.turns.label',
-    maxSteps: 'assistantUsageBudget.steps.label',
-  };
-  protected readonly hintKeys: Record<AssistantUsageBudgetKey, string> = {
-    maxTurns: 'assistantUsageBudget.turns.hint',
-    maxSteps: 'assistantUsageBudget.steps.hint',
-  };
-  protected readonly unitKeys: Record<AssistantUsageBudgetKey, string> = {
-    maxTurns: 'assistantUsageBudget.turns.unit',
-    maxSteps: 'assistantUsageBudget.steps.unit',
-  };
 
   protected readonly modeOptions = computed(() => {
     this.i18n.lang();
@@ -212,51 +183,37 @@ export class AssistantUsageBudgetSectionComponent {
     ];
   });
 
-  /** State of the fields; it restarts from the stored budget whenever that changes. */
-  protected readonly draft = linkedSignal<AssistantUsageBudgetDraft>(() =>
-    budgetDraftOf(this.budget()),
+  /** State of the field; it restarts from the stored budget whenever that changes. */
+  protected readonly draft = linkedSignal<AssistantUsageBudgetField>(() =>
+    budgetFieldOf(this.budget()?.maxTurns),
   );
 
-  private readonly issues = computed(() => {
-    const draft = this.draft();
-    return Object.fromEntries(
-      ASSISTANT_USAGE_BUDGET_KEYS.map(key => [key, budgetIssueOf(key, draft[key])]),
-    ) as Record<AssistantUsageBudgetKey, AssistantUsageBudgetIssue | null>;
-  });
+  private readonly issue = computed(() => budgetIssueOf(this.draft()));
 
-  private readonly changed = computed(() => {
-    const saved = budgetDraftOf(this.budget());
-    const draft = this.draft();
-    return ASSISTANT_USAGE_BUDGET_KEYS.some(key => !budgetFieldsEqual(saved[key], draft[key]));
-  });
+  private readonly changed = computed(
+    () => !budgetFieldsEqual(budgetFieldOf(this.budget()?.maxTurns), this.draft()),
+  );
 
   /** The teacher edited the budget and has not saved it yet. */
   readonly dirty = computed(() => !this.readOnly() && this.changed());
 
-  /** Saving needs write access, valid fields, a change and no save in flight. */
+  /** Saving needs write access, a valid field, a change and no save in flight. */
   readonly canSave = computed(
-    () =>
-      !this.readOnly() &&
-      !this.saving() &&
-      this.changed() &&
-      ASSISTANT_USAGE_BUDGET_KEYS.every(key => this.issues()[key] === null),
+    () => !this.readOnly() && !this.saving() && this.changed() && this.issue() === null,
   );
 
-  protected changeMode(key: AssistantUsageBudgetKey, mode: string): void {
+  protected changeMode(mode: string): void {
     if (this.readOnly() || (mode !== 'unlimited' && mode !== 'custom')) return;
-    this.draft.update(current => ({
-      ...current,
-      [key]: { ...current[key], mode },
-    }));
+    this.draft.update(current => ({ ...current, mode }));
   }
 
-  protected changeValue(key: AssistantUsageBudgetKey, value: string): void {
-    this.draft.update(current => ({ ...current, [key]: { ...current[key], value } }));
+  protected changeValue(value: string): void {
+    this.draft.update(current => ({ ...current, value }));
   }
 
-  protected messageFor(key: AssistantUsageBudgetKey): string {
-    const issue = this.issues()[key];
-    return issue ? this.i18n.t(ISSUE_KEYS[issue][key]) : '';
+  protected message(): string {
+    const issue = this.issue();
+    return issue ? this.i18n.t(ISSUE_KEYS[issue]) : '';
   }
 
   protected submit(event: Event): void {

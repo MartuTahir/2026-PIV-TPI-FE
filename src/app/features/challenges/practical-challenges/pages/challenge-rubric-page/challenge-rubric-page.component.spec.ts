@@ -232,13 +232,13 @@ describe('ChallengeRubricPageComponent', () => {
   });
 
   it('saves the usage budget of the challenge and shows the stored one', () => {
-    const stored = { challengeId: 'c-1', maxTurns: 5, maxSteps: null, updatedAt: null };
+    const stored = { challengeId: 'c-1', maxTurns: 5, updatedAt: null };
     budgetService.save.mockReturnValue(of(stored));
     const page = createWithId();
 
-    page.saveBudget({ maxTurns: 5, maxSteps: null });
+    page.saveBudget({ maxTurns: 5 });
 
-    expect(budgetService.save).toHaveBeenCalledWith('c-1', { maxTurns: 5, maxSteps: null });
+    expect(budgetService.save).toHaveBeenCalledWith('c-1', { maxTurns: 5 });
     expect(budget.set).toHaveBeenCalledWith(stored);
     expect(toast.success).toHaveBeenCalledWith('assistantUsageBudget.saved');
     expect(page.budgetSaving()).toBe(false);
@@ -254,7 +254,7 @@ describe('ChallengeRubricPageComponent', () => {
     );
     const page = createWithId();
 
-    page.saveBudget({ maxTurns: null, maxSteps: null });
+    page.saveBudget({ maxTurns: null });
 
     expect(toast.error).toHaveBeenCalledWith(key);
     expect(page.budgetSaving()).toBe(false);

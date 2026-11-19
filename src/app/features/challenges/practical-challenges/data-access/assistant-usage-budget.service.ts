@@ -10,7 +10,7 @@ import { AssistantUsageBudget, AssistantUsageBudgetRequest } from './assistant-u
 import { challengeEndpoint } from './practical-challenges.service';
 import { WriteHttpError, WriteHttpResponseError, toWriteHttpError } from './write-http-error';
 
-/** @returns the assistant turn and step budget of a challenge */
+/** @returns the assistant turn budget of a challenge */
 export const assistantUsageBudgetEndpoint = (challengeId: string): string =>
   `${challengeEndpoint(challengeId)}/assistant-usage-budget`;
 
@@ -18,7 +18,7 @@ export const assistantUsageBudgetEndpoint = (challengeId: string): string =>
 const silent = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
 /**
- * Turn and step budget of the assistant per challenge, counted per attempt. Frozen into each attempt
+ * Turn budget of the assistant per challenge, counted per attempt. Frozen into each attempt
  * when it opens, so saving never touches attempts already running.
  */
 @Injectable({ providedIn: 'root' })
@@ -36,7 +36,7 @@ export class AssistantUsageBudgetService {
   /**
    * Replaces the budget.
    * @param challengeId owning challenge
-   * @param request both values, `null` for unlimited
+   * @param request the turns, `null` for unlimited
    * @returns the stored budget
    */
   save(

@@ -12,16 +12,15 @@ import {
 import { AssistantUsageBudgetSectionComponent } from './assistant-usage-budget-section.component';
 
 interface SectionInternals {
-  changeMode(key: string, mode: string): void;
-  changeValue(key: string, value: string): void;
-  messageFor(key: string): string;
+  changeMode(mode: string): void;
+  changeValue(value: string): void;
+  message(): string;
   submit(event: Event): void;
 }
 
 const STORED: AssistantUsageBudget = {
   challengeId: 'c-1',
   maxTurns: 5,
-  maxSteps: null,
   updatedAt: null,
 };
 
@@ -55,38 +54,36 @@ describe('AssistantUsageBudgetSectionComponent', () => {
   it('reports an edit as dirty', () => {
     const { component, section } = create();
     expect(component.dirty()).toBe(false);
-    section.changeValue('maxTurns', '8');
+    section.changeValue('8');
     expect(component.dirty()).toBe(true);
   });
 
-  it('saves a custom number and null for unlimited', () => {
+  it('saves a custom number without any steps key', () => {
     const { component, emitted, section } = create();
-    section.changeValue('maxTurns', '8');
-    section.changeMode('maxSteps', 'custom');
-    section.changeValue('maxSteps', '500');
+    section.changeValue('8');
     expect(component.canSave()).toBe(true);
     section.submit(new Event('submit'));
-    expect(emitted).toEqual([{ maxTurns: 8, maxSteps: 500 }]);
+    expect(emitted).toEqual([{ maxTurns: 8 }]);
   });
 
   it('saves unlimited as null', () => {
     const { component, emitted, section } = create();
-    section.changeMode('maxTurns', 'unlimited');
+    section.changeMode('unlimited');
     expect(component.canSave()).toBe(true);
     section.submit(new Event('submit'));
-    expect(emitted).toEqual([{ maxTurns: null, maxSteps: null }]);
+    expect(emitted).toEqual([{ maxTurns: null }]);
   });
 
   it('blocks the save and names the problem of an invalid value', () => {
     const { component, emitted, section } = create();
-    section.changeValue('maxTurns', '0');
-    expect(section.messageFor('maxTurns')).toBe('assistantUsageBudget.errors.tooSmall');
-    section.changeValue('maxTurns', '201');
-    expect(section.messageFor('maxTurns')).toBe('assistantUsageBudget.errors.tooLargeTurns');
-    section.changeMode('maxSteps', 'custom');
-    expect(section.messageFor('maxSteps')).toBe('assistantUsageBudget.errors.required');
-    section.changeValue('maxSteps', '5001');
-    expect(section.messageFor('maxSteps')).toBe('assistantUsageBudget.errors.tooLargeSteps');
+    section.changeValue('0');
+    expect(section.message()).toBe('assistantUsageBudget.errors.tooSmall');
+    section.changeValue('201');
+    expect(section.message()).toBe('assistantUsageBudget.errors.tooLarge');
+    section.changeValue('');
+    expect(section.message()).toBe('assistantUsageBudget.errors.required');
+    section.changeValue('2.5');
+    expect(section.message()).toBe('assistantUsageBudget.errors.notInteger');
     expect(component.canSave()).toBe(false);
     section.submit(new Event('submit'));
     expect(emitted).toEqual([]);
@@ -94,8 +91,8 @@ describe('AssistantUsageBudgetSectionComponent', () => {
 
   it('does not save or edit without write permission', () => {
     const { component, emitted, section } = create({ readOnly: true });
-    section.changeMode('maxTurns', 'unlimited');
-    section.changeValue('maxTurns', '9');
+    section.changeMode('unlimited');
+    section.changeValue('9');
     expect(component.dirty()).toBe(false);
     expect(component.canSave()).toBe(false);
     section.submit(new Event('submit'));
@@ -114,14 +111,16 @@ describe('AssistantUsageBudgetSectionComponent states', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('renders both dimensions with the explanation and the stored custom value', () => {
+  it('renders only the turns control with the explanation and the stored custom value', () => {
     const host = render({ budget: STORED });
 
     expect(host.querySelector('[data-testid="usage-budget-maxTurns"]')).not.toBeNull();
-    expect(host.querySelector('[data-testid="usage-budget-maxSteps"]')).not.toBeNull();
-    expect(host.querySelectorAll('generic-segmented').length).toBe(2);
+    expect(host.querySelectorAll('[data-testid^="usage-budget-"]').length).toBe(1);
+    expect(host.querySelectorAll('generic-segmented').length).toBe(1);
     expect(host.querySelectorAll('generic-input').length).toBe(1);
     expect(host.querySelector('.scope-note')?.textContent).toContain('Ask');
+    expect(host.querySelector('.scope-note')?.textContent).toContain('no se limitan');
+    expect(host.querySelector('.scope-note')?.textContent).toContain('tutor socrático');
     expect(host.querySelector('button[type="submit"]')).not.toBeNull();
   });
 
