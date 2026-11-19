@@ -602,6 +602,11 @@ app-challenge-node-create-page {
     align-items: start;
   }
 
+  /* The selector brings a top margin of its own (for under the stack cards); in this row it is a column. */
+  .cn-practical-row app-web-stack-selector {
+    margin-top: 0;
+  }
+
   @media (width <= 56rem) {
     .cn-practical-row {
       grid-template-columns: minmax(0, 1fr);
