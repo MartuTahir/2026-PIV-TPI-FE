@@ -247,7 +247,7 @@ describe('CalibrationHistoryPageComponent', () => {
   it('reads a state it does not know as unspecified, never as the raw value', () => {
     render(PAGE);
 
-    expect(page.stateText({ state: 'SOMETHING_NEW' } as never)).toBe('common.unknownValue');
+    expect(page.stateText({ state: 'SOMETHING_NEW' })).toBe('common.unknownValue');
   });
 
   it('filters the history by state while it fits on one page, and ignores unknown filters', () => {
