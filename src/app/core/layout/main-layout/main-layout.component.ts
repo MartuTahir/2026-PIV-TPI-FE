@@ -398,8 +398,8 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
         padding: var(--shell-pad-top) var(--shell-pad-inline) var(--shell-pad-bottom);
       }
 
-      /* Student home uses the full panel width with standard shell padding. */
-      .content:has(app-student-home) {
+      /* Student home and course pages use the full panel width with standard shell padding. */
+      .content:has(app-student-home, app-cohort-layout-page) {
         max-width: none;
         margin-inline: 0;
       }
