@@ -74,7 +74,10 @@ for (const path of await collect(SRC_ROOT)) {
   const relPath = relative(SRC_ROOT, path).replaceAll('\\', '/');
   if (relPath.endsWith('.spec.ts')) continue;
 
-  if (KIT_BACK_LINK.test(source) && relPath !== 'core/layout/main-layout/main-layout.component.ts') {
+  if (
+    KIT_BACK_LINK.test(source) &&
+    relPath !== 'core/layout/main-layout/main-layout.component.ts'
+  ) {
     kitBackLinks.push(path);
   }
   if (source.includes(HAND_DRAWN_ARROW) && !ALLOWED_ARROW.some(name => path.endsWith(name))) {
