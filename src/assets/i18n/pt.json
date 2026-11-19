@@ -12769,6 +12769,8 @@
     "sqlDescription": "Sozinho, é um exercício de consultas: o aluno escreve SQL sobre as tabelas que você define e a correção compara os resultados. Com Java, é o banco de dados do projeto.",
     "sqlInlineDescription": "É a linguagem do arquivo que o aluno lê: SQL.",
     "h2Name": "Banco H2 no app",
+    "sqliteName": "Banco SQLite no app",
+    "pinnedByStack": "Vem com o stack {{ stack }}. Para removê-lo, escolha outro stack.",
     "h2Role": "Com Java",
     "h2Description": "Banco H2 em memória dentro do app Java, carregado com o seu schema.sql e data.sql.",
     "h2RemovedWithJava": "O banco H2 foi desmarcado porque requer Java.",
@@ -12777,6 +12779,17 @@
     "blocks": {
       "STANDS_ALONE": "Não se combina com a tecnologia escolhida.",
       "STACK_WITHOUT_DATABASE": "O stack escolhido não usa banco de dados. Escolha um stack que o inclua ou remova o banco do projeto."
+    }
+  },
+  "webStackChips": {
+    "fullName": "{{ framework }} · {{ persistence }}",
+    "chosenUnavailable": "“{{ name }}” não está mais disponível: {{ reason }} Escolha outro stack ou remova-o.",
+    "chosenBlocked": "“{{ name }}” não pode ser usado com o que você escolheu: {{ reason }} Escolha outro stack ou remova-o.",
+    "withDescription": "{{ name }}: {{ description }}",
+    "default": "Padrão",
+    "badge": {
+      "jpaH2": "H2",
+      "efcoreSqlite": "SQLite"
     }
   },
   "webStackSelector": {
@@ -33769,13 +33782,15 @@
         "BACKENDHint": "Serviço que roda no servidor.",
         "FRONTEND": "Frontend",
         "FRONTENDHint": "Interface que roda no navegador.",
-        "none": "Não há tecnologias disponíveis para esta função."
+        "none": "Não há tecnologias disponíveis para esta função.",
+        "noneNamed": "{{ name }}: não há tecnologias disponíveis."
       },
       "technology": {
         "label": "Tecnologia",
         "unavailable": "{{ name }} (indisponível)",
         "reason": "{{ name }}: {{ reason }}",
-        "noReason": "não está disponível no momento."
+        "noReason": "não está disponível no momento.",
+        "unavailableShort": "Indisponível"
       },
       "name": {
         "label": "Identificador",
@@ -33794,7 +33809,19 @@
         "hint": "Copia também os endpoints de exemplo que a plantilha traz. Afeta apenas este componente e nunca entra na composição."
       },
       "noTechnology": "No momento não é possível adicionar componentes: não há tecnologias disponíveis.",
+      "kind": {
+        "both": "Ambas"
+      },
+      "existing": {
+        "withMax": "Componentes na composição: {{ count }}/{{ max }}.",
+        "noMax": "Componentes na composição: {{ count }}."
+      },
+      "stack": {
+        "label": "Stack de {{ name }}",
+        "limit": "A composição já tem o máximo de serviços HTTP ({{ max }}), então este componente não leva stack."
+      },
       "add": "Adicionar",
+      "addBlocked": "Ainda não é possível adicionar. {{ field }}: {{ error }}",
       "adding": "Adicionando…",
       "errors": {
         "required": "Preencha este campo.",
@@ -33838,7 +33865,7 @@
         "legacy": "Este desafio usa o layout original e ainda não aceita componentes. Seu rascunho não foi alterado.",
         "notRepresentable": "O stack deste desafio (por exemplo SQL ou TypeScript independente) ainda não pode ser descrito como componentes. Seu rascunho não foi alterado.",
         "stackUnavailable": "O stack escolhido não está disponível no momento, então este componente não pode ser gerado. Não é possível corrigir isso neste diálogo: tente mais tarde ou escolha outro stack.",
-        "multiServiceUnavailable": "Esta composição já tem outro serviço HTTP, e o componente que você quer adicionar também seria um. Remova o segundo serviço ou mude a função dele e tente novamente.",
+        "multiServiceUnavailable": "Esta composição já tem o máximo de serviços HTTP, e o componente que você quer adicionar também seria um. Remova um desses serviços ou mude a função dele e tente novamente.",
         "initialPathExists": "A primeira composição substituiria arquivos que seu rascunho já tem com outro conteúdo. Nada foi alterado: renomeie ou remova esses arquivos e tente de novo.",
         "rootMoved": "O projeto original foi movido para a própria pasta para que o novo componente fique ao lado dele. Revise os arquivos movidos e salve para aplicar a mudança.",
         "rootMoveUnsaved": "Alguns arquivos do projeto original ainda não têm conteúdo salvo, então o projeto não pode ser movido. Salve seu rascunho primeiro e adicione o componente de novo.",
