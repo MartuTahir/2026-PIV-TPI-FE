@@ -1,0 +1,162 @@
+import { TestBed } from '@angular/core/testing';
+
+import { describe, expect, it } from 'vitest';
+
+import { I18nPort } from '../../../../../core/i18n';
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import {
+  AssistantUsageBudget,
+  AssistantUsageBudgetRequest,
+} from '../../data-access/assistant-usage-budget.models';
+
+import { AssistantUsageBudgetSectionComponent } from './assistant-usage-budget-section.component';
+
+interface SectionInternals {
+  changeMode(mode: string): void;
+  changeValue(value: string): void;
+  message(): string;
+  submit(event: Event): void;
+}
+
+const STORED: AssistantUsageBudget = {
+  challengeId: 'c-1',
+  maxTurns: 5,
+  updatedAt: null,
+};
+
+describe('AssistantUsageBudgetSectionComponent', () => {
+  function create(inputs: Record<string, unknown> = {}): {
+    component: AssistantUsageBudgetSectionComponent;
+    emitted: AssistantUsageBudgetRequest[];
+    section: SectionInternals;
+  } {
+    TestBed.configureTestingModule({
+      providers: [{ provide: I18nPort, useValue: { t: (key: string) => key, lang: () => 'es' } }],
+    });
+    const fixture = TestBed.createComponent(AssistantUsageBudgetSectionComponent);
+    fixture.componentRef.setInput('budget', STORED);
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    const emitted: AssistantUsageBudgetRequest[] = [];
+    fixture.componentInstance.saveBudget.subscribe(value => emitted.push(value));
+    return {
+      component: fixture.componentInstance,
+      emitted,
+      section: fixture.componentInstance as unknown as SectionInternals,
+    };
+  }
+
+  it('cannot save until something changes', () => {
+    expect(create().component.canSave()).toBe(false);
+  });
+
+  it('reports an edit as dirty', () => {
+    const { component, section } = create();
+    expect(component.dirty()).toBe(false);
+    section.changeValue('8');
+    expect(component.dirty()).toBe(true);
+  });
+
+  it('saves a custom number without any steps key', () => {
+    const { component, emitted, section } = create();
+    section.changeValue('8');
+    expect(component.canSave()).toBe(true);
+    section.submit(new Event('submit'));
+    expect(emitted).toEqual([{ maxTurns: 8 }]);
+  });
+
+  it('saves unlimited as null', () => {
+    const { component, emitted, section } = create();
+    section.changeMode('unlimited');
+    expect(component.canSave()).toBe(true);
+    section.submit(new Event('submit'));
+    expect(emitted).toEqual([{ maxTurns: null }]);
+  });
+
+  it('blocks the save and names the problem of an invalid value', () => {
+    const { component, emitted, section } = create();
+    section.changeValue('0');
+    expect(section.message()).toBe('assistantUsageBudget.errors.tooSmall');
+    section.changeValue('201');
+    expect(section.message()).toBe('assistantUsageBudget.errors.tooLarge');
+    section.changeValue('');
+    expect(section.message()).toBe('assistantUsageBudget.errors.required');
+    section.changeValue('2.5');
+    expect(section.message()).toBe('assistantUsageBudget.errors.notInteger');
+    expect(component.canSave()).toBe(false);
+    section.submit(new Event('submit'));
+    expect(emitted).toEqual([]);
+  });
+
+  it('does not save or edit without write permission', () => {
+    const { component, emitted, section } = create({ readOnly: true });
+    section.changeMode('unlimited');
+    section.changeValue('9');
+    expect(component.dirty()).toBe(false);
+    expect(component.canSave()).toBe(false);
+    section.submit(new Event('submit'));
+    expect(emitted).toEqual([]);
+  });
+});
+
+describe('AssistantUsageBudgetSectionComponent states', () => {
+  function render(inputs: Record<string, unknown>): HTMLElement {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    const fixture = TestBed.createComponent(AssistantUsageBudgetSectionComponent);
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('renders only the turns control with the explanation and the stored custom value', () => {
+    const host = render({ budget: STORED });
+
+    expect(host.querySelector('[data-testid="usage-budget-maxTurns"]')).not.toBeNull();
+    expect(host.querySelectorAll('.field').length).toBe(1);
+    expect(host.querySelectorAll('generic-segmented').length).toBe(1);
+    expect(host.querySelectorAll('generic-input').length).toBe(1);
+    expect(host.querySelector('.scope-note')?.textContent).toContain('Ask');
+    expect(host.querySelector('.scope-note')?.textContent).toContain('no se limitan');
+    expect(host.querySelector('.scope-note')?.textContent).toContain('tutor socrático');
+    expect(host.querySelector('button[type="submit"]')).not.toBeNull();
+  });
+
+  it('warns that unlimited turns is not unlimited cost', () => {
+    const host = render({ budget: { ...STORED, maxTurns: null } });
+
+    expect(host.querySelector('.cost-note')?.textContent).toContain('costo ilimitado');
+  });
+
+  it('hides the save button and says so when the viewer cannot write', () => {
+    const host = render({ budget: STORED, readOnly: true });
+
+    expect(host.querySelector('.read-only-note')).not.toBeNull();
+    expect(host.querySelector('button[type="submit"]')).toBeNull();
+  });
+
+  it('explains a 403 without offering a retry', () => {
+    const host = render({ loadFailed: true, loadStatus: 403 });
+
+    expect(host.querySelector('.load-forbidden')?.textContent).toContain(
+      'No tenés permiso para ver el presupuesto',
+    );
+    expect(host.querySelector('button')).toBeNull();
+    expect(host.querySelector('form')).toBeNull();
+  });
+
+  it('explains a 404 without offering a retry', () => {
+    const host = render({ loadFailed: true, loadStatus: 404 });
+
+    expect(host.querySelector('.load-not-found')).not.toBeNull();
+    expect(host.querySelector('button')).toBeNull();
+  });
+
+  it('offers a retry for any other failure', () => {
+    const host = render({ loadFailed: true, loadStatus: 503 });
+
+    expect(host.querySelector('.load-error button')?.textContent).toContain('Reintentar');
+  });
+});

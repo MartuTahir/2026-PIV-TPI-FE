@@ -193,6 +193,8 @@ export class EconomyInventoryComponent {
   readonly ledgerError = input(false);
   /** The drawer with the item movements is open; the page header opens it. */
   readonly ledgerOpen = model(false);
+  /** Internal path of the challenge the student came from, kept by "Ver más" of the ledger. */
+  readonly returnTo = input<string | null>(null);
 
   /** Emitted with every instance that must stay EQUIPPED, and its row, after a change of the backpack. */
   readonly selectionChange = output<BackendEquipSelectionItem[]>();
@@ -373,10 +375,14 @@ export class EconomyInventoryComponent {
   });
 
   /** The full list of item movements of this course, which the footer of the panel opens. */
-  protected readonly ledgerParams = computed(() => ({
-    course: this.course().courseId,
-    resource: 'items',
-  }));
+  protected readonly ledgerParams = computed(() => {
+    const returnTo = this.returnTo();
+    return {
+      course: this.course().courseId,
+      resource: 'items',
+      ...(returnTo ? { returnTo } : {}),
+    };
+  });
 
   protected readonly backpackLabel = computed(() => {
     this.i18n.lang();

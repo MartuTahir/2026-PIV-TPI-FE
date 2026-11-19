@@ -1,79 +1,141 @@
-<div class="with-hint">
-  <generic-disclosure [title]="'termsHistory.title' | t">
-    <div class="versions" role="list">
-      @if (page() === 0 && currentTerms.value(); as current) {
-        <generic-list-item
-          [title]="'termsHistory.currentEntryTitle' | t: { version: current.versionCode }"
-          [clickable]="true"
-          (itemClick)="openCurrent()"
-        />
-      }
-      @if (historyPage(); as retired) {
-        @for (entry of retired.content; track entry.versionCode) {
-          <generic-list-item
-            [title]="'termsHistory.entryTitle' | t: { version: entry.versionCode }"
-            [clickable]="true"
-            (itemClick)="openVersion(entry.versionCode)"
-          />
-        }
+@let showCurrent = page() === 0 && currentTerms.value();
+@let retired = historyPage();
+
+<!-- One row per version, the label on the first; the version opens its text, the actions sit at the end. -->
+@if (showCurrent; as current) {
+  <div class="srow">
+    <div class="srow-label">
+      <h3>{{ 'termsHistory.title' | t }}</h3>
+      <app-help-hint
+        [title]="'termsHistory.help.title' | t"
+        [steps]="['termsHistory.help.step1' | t]"
+      />
+    </div>
+    <div class="srow-body">
+      <button
+        type="button"
+        class="version-link"
+        genericButton
+        variant="link"
+        size="md"
+        (click)="openCurrent()"
+      >
+        {{ 'termsHistory.currentEntryTitle' | t: { version: current.versionCode } }}
+      </button>
+    </div>
+    <div class="srow-actions">
+      @if (revocable()) {
+        <generic-button
+          class="revoke"
+          [block]="true"
+          variant="secondary"
+          size="sm"
+          [destructive]="true"
+          (click)="revoke()"
+        >
+          {{ 'termsHistory.revoke' | t }}
+        </generic-button>
       }
     </div>
-    @if (historyResource.isLoading()) {
-      <generic-spinner size="sm" [label]="'termsHistory.loading' | t" />
-    } @else if (historyResource.error()) {
-      <generic-callout tone="danger">
-        {{ 'termsHistory.loadError' | t }}
-        <generic-button action variant="ghost" size="sm" (click)="historyResource.reload()">
-          {{ 'common.actions.retry' | t }}
-        </generic-button>
-      </generic-callout>
-    } @else if (historyPage(); as retired) {
-      @if (retired.content.length === 0 && !currentTerms.value()) {
-        <generic-empty-state [description]="'termsHistory.empty' | t" />
-      } @else if (retired.totalElements > pageSizeOptions[0]) {
-        <generic-pagination
-          [navLabel]="'kit.pagination.nav' | t"
-          [previousLabel]="'kit.pagination.previous' | t"
-          [nextLabel]="'kit.pagination.next' | t"
-          [pageLabel]="'kit.pagination.page' | t"
-          [pageSizeLabel]="'kit.pagination.pageSize' | t"
-          [showingLabel]="'kit.pagination.showing' | t"
-          appAnnouncePagination
-          [page]="page()"
-          (pageChange)="page.set($event)"
-          (pageSizeChange)="setPageSize($event)"
-          [total]="retired.totalElements"
-          [pageSize]="pageSize()"
-          [pageSizeOptions]="pageSizeOptions"
-          allowCustomPageSize
-          [noun]="'termsHistory.noun' | t"
-          [summaryText]="
-            'termsHistory.showingRange'
-              | t
-                : {
-                    from: rangeFrom(),
-                    to: rangeTo(retired.totalElements),
-                    total: retired.totalElements,
-                  }
-          "
+  </div>
+}
+
+@if (retired) {
+  @for (entry of retired.content; track entry.versionCode; let first = $first) {
+    <div class="srow">
+      <div class="srow-label">
+        @if (first && !showCurrent) {
+          <h3>{{ 'termsHistory.title' | t }}</h3>
+          <app-help-hint
+            [title]="'termsHistory.help.title' | t"
+            [steps]="['termsHistory.help.step1' | t]"
+          />
+        }
+      </div>
+      <div class="srow-body">
+        <button
+          type="button"
+          class="version-link"
+          genericButton
+          variant="link"
+          size="md"
+          (click)="openVersion(entry.versionCode)"
+        >
+          {{ 'termsHistory.entryTitle' | t: { version: entry.versionCode } }}
+        </button>
+      </div>
+      <div class="srow-actions"></div>
+    </div>
+  }
+}
+
+@if (
+  historyResource.isLoading() ||
+  historyResource.error() ||
+  (retired && retired.content.length === 0 && !showCurrent)
+) {
+  <div class="srow">
+    <div class="srow-label">
+      @if (!showCurrent) {
+        <h3>{{ 'termsHistory.title' | t }}</h3>
+        <app-help-hint
+          [title]="'termsHistory.help.title' | t"
+          [steps]="['termsHistory.help.step1' | t]"
         />
-      } @else {
-        <p class="count">
-          {{
-            (totalVersions() === 1 ? 'termsHistory.showingOne' : 'termsHistory.showingAll')
-              | t: { count: totalVersions() }
-          }}
-        </p>
       }
-    }
-  </generic-disclosure>
-  <app-help-hint
-    class="hint"
-    appHelpHintBesideTitle
-    [title]="'termsHistory.help.title' | t"
-    [steps]="['termsHistory.help.step1' | t]"
-  />
-</div>
+    </div>
+    <div class="srow-body srow-full-body">
+      @if (historyResource.isLoading()) {
+        <generic-spinner size="sm" [label]="'termsHistory.loading' | t" />
+      } @else if (historyResource.error()) {
+        <generic-callout tone="danger">
+          {{ 'termsHistory.loadError' | t }}
+          <generic-button action variant="ghost" size="sm" (click)="historyResource.reload()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        <p class="count">{{ 'termsHistory.empty' | t }}</p>
+      }
+    </div>
+    <div class="srow-actions"></div>
+  </div>
+}
+
+@if (retired && retired.totalElements > pageSizeOptions[0]) {
+  <div class="srow">
+    <div class="srow-label"></div>
+    <div class="srow-body">
+      <generic-pagination
+        [navLabel]="'kit.pagination.nav' | t"
+        [previousLabel]="'kit.pagination.previous' | t"
+        [nextLabel]="'kit.pagination.next' | t"
+        [pageLabel]="'kit.pagination.page' | t"
+        [pageSizeLabel]="'kit.pagination.pageSize' | t"
+        [showingLabel]="'kit.pagination.showing' | t"
+        appAnnouncePagination
+        [page]="page()"
+        (pageChange)="page.set($event)"
+        (pageSizeChange)="setPageSize($event)"
+        [total]="retired.totalElements"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="pageSizeOptions"
+        allowCustomPageSize
+        [noun]="'termsHistory.noun' | t"
+        [summaryText]="
+          'termsHistory.showingRange'
+            | t
+              : {
+                  from: rangeFrom(),
+                  to: rangeTo(retired.totalElements),
+                  total: retired.totalElements,
+                }
+        "
+      />
+    </div>
+    <div class="srow-actions"></div>
+  </div>
+}
 
 @if (currentOpen()) {
   @if (currentTerms.value(); as current) {

@@ -9,6 +9,7 @@
       [bannerAccept]="bannerAccept"
       [bannerBusy]="bannerBusy()"
       [bannerError]="bannerError()"
+      [lastAccessAt]="profileDetails()?.lastAccessAt ?? null"
       (photoSelected)="changePhoto($event)"
       (photoRemove)="photoRemoveConfirmOpen.set(true)"
       (bannerSelected)="changeBanner($event)"
@@ -75,6 +76,19 @@
     >
       @switch (activeTab()) {
         @case ('account') {
+          <!-- Extended profile (editable); left out when it failed to load. -->
+          @if (profileDetails(); as extended) {
+            <app-profile-details-card
+              [details]="extended"
+              [editing]="editingDetails()"
+              [saving]="savingDetails()"
+              [errorMessage]="detailsError()"
+              (editRequested)="startEditingDetails()"
+              (cancelled)="cancelEditingDetails()"
+              (saved)="saveDetails($event)"
+            />
+          }
+
           @if (permissions.can('manageWhitelist')) {
             <generic-card>
               <section class="panel" aria-labelledby="profile-access-title">
@@ -111,36 +125,12 @@
                   </span>
                   <generic-button
                     [block]="true"
-                    variant="primary"
+                    variant="secondary"
                     size="md"
                     (click)="navigate('/admin/whitelist')"
                   >
                     <generic-icon name="key" [size]="16" />
                     {{ 'profile.admin.access' | t }}
-                  </generic-button>
-                </div>
-              </section>
-            </generic-card>
-          }
-
-          @if (
-            permissions.can('manageOwnAssistantKey') && assistantKey.status() !== 'unavailable'
-          ) {
-            <generic-card>
-              <section class="panel" aria-labelledby="profile-assistant-key-title">
-                <h2 id="profile-assistant-key-title">
-                  {{ 'profile.assistantKey.card.title' | t }}
-                </h2>
-                <p class="lead">{{ 'profile.assistantKey.card.lead' | t }}</p>
-                <div class="row end">
-                  <generic-button
-                    [block]="true"
-                    variant="primary"
-                    size="md"
-                    (click)="navigate('/profile/assistant-key')"
-                  >
-                    <generic-icon name="key" [size]="16" />
-                    {{ 'profile.assistantKey.card.action' | t }}
                   </generic-button>
                 </div>
               </section>
@@ -153,44 +143,21 @@
                 <h2 id="profile-desktop-setup-title">{{ 'desktopSetup.profile.title' | t }}</h2>
                 <p class="lead">{{ 'desktopSetup.profile.lead' | t }}</p>
                 <div class="row end">
-                  <generic-button
+                  <a
+                    genericButton
                     [block]="true"
-                    variant="primary"
+                    variant="secondary"
                     size="md"
-                    (click)="navigate('/desktop-setup')"
+                    routerLink="/desktop-setup"
                     data-testid="profile-desktop-setup"
                   >
-                    <generic-icon name="download" [size]="16" />
+                    <generic-icon name="book" [size]="16" />
                     {{ 'desktopSetup.profile.action' | t }}
-                  </generic-button>
+                  </a>
                 </div>
               </section>
             </generic-card>
           }
-
-          <!-- Extended profile (editable); left out when it failed to load. -->
-          @if (profileDetails(); as extended) {
-            <app-profile-details-card
-              [details]="extended"
-              [editing]="editingDetails()"
-              [saving]="savingDetails()"
-              [errorMessage]="detailsError()"
-              (editRequested)="startEditingDetails()"
-              (cancelled)="cancelEditingDetails()"
-              (saved)="saveDetails($event)"
-            />
-          }
-
-          <div class="security-row activity-row">
-            @if (profileDetails(); as extended) {
-              <app-profile-activity-card
-                [details]="extended"
-                [historyEnabled]="accessHistoryVisible"
-                (historyRequested)="requestHistory()"
-              />
-            }
-            <app-linked-providers />
-          </div>
 
           @if (permissions.can('requestWhitelist')) {
             <generic-card>
@@ -207,6 +174,7 @@
                     size="md"
                     (click)="openWhitelistRequest()"
                   >
+                    <generic-icon name="plus" [size]="16" />
                     {{ 'profile.professor.action' | t }}
                   </generic-button>
                 </div>
@@ -223,7 +191,7 @@
 
         @case ('appearance') {
           <generic-card>
-            <section class="panel" aria-labelledby="profile-appearance-title">
+            <section class="panel appearance" aria-labelledby="profile-appearance-title">
               <h2 id="profile-appearance-title">{{ 'profile.appearance.title' | t }}</h2>
               <p class="lead">{{ 'profile.appearance.lead' | t }}</p>
 
@@ -253,25 +221,26 @@
                   <app-language-switcher />
                 </div>
                 <div class="mode">
-                  <div class="switch-row">
-                    <generic-switch
-                      data-testid="colorblind-switch"
-                      [label]="'profile.appearance.colorblind' | t"
-                      [checked]="colorblind()"
-                      (checkedChange)="setColorblind($event)"
-                    />
-                    <app-help-hint [topic]="help.colorblind" />
-                  </div>
-                </div>
-                <div class="mode">
-                  <div class="switch-row">
-                    <generic-switch
-                      data-testid="dyslexia-switch"
-                      [label]="'profile.appearance.dyslexia' | t"
-                      [checked]="dyslexia()"
-                      (checkedChange)="setDyslexia($event)"
-                    />
-                    <app-help-hint [topic]="help.dyslexia" />
+                  <span class="mode-label">{{ 'profile.appearance.accessibility' | t }}</span>
+                  <div class="switches">
+                    <div class="switch-row">
+                      <generic-switch
+                        data-testid="colorblind-switch"
+                        [label]="'profile.appearance.colorblind' | t"
+                        [checked]="colorblind()"
+                        (checkedChange)="setColorblind($event)"
+                      />
+                      <app-help-hint [topic]="help.colorblind" />
+                    </div>
+                    <div class="switch-row">
+                      <generic-switch
+                        data-testid="dyslexia-switch"
+                        [label]="'profile.appearance.dyslexia' | t"
+                        [checked]="dyslexia()"
+                        (checkedChange)="setDyslexia($event)"
+                      />
+                      <app-help-hint [topic]="help.dyslexia" />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -287,6 +256,7 @@
                 </generic-callout>
               }
               <app-accent-picker
+                class="accent"
                 [value]="accent()"
                 [theme]="theme()"
                 (previewColor)="previewAccent($event)"
@@ -297,6 +267,27 @@
           </generic-card>
         }
 
+        @case ('connections') {
+          <div class="connections">
+            @if (aiKeys(); as ai) {
+              <app-connections-ai-keys-card
+                [keys]="ai.keys"
+                [description]="ai.description"
+                [actionLabel]="ai.action"
+                [state]="ai.state"
+                (manage)="navigate(ai.url)"
+                (retry)="assistantKey.load()"
+              />
+            }
+            <generic-card>
+              <section class="panel providers" aria-labelledby="profile-providers-title">
+                <h2 id="profile-providers-title">{{ 'profile.linkedProviders.title' | t }}</h2>
+                <app-linked-providers [framed]="false" />
+              </section>
+            </generic-card>
+          </div>
+        }
+
         @case ('security') {
           @if (me.mustChangePassword) {
             <generic-callout tone="warning" [title]="'profile.security.mustChangeTitle' | t">
@@ -304,315 +295,314 @@
             </generic-callout>
           }
 
-          <!-- How you sign in, who signed in, then the housekeeping: terms and sign out. -->
-          <div class="security-row compact">
-            <generic-card>
-              <section class="panel" aria-labelledby="profile-password-title">
-                <div class="title-row">
-                  <h2 id="profile-password-title">{{ 'profile.security.title' | t }}</h2>
-                  <app-help-hint [topic]="help.password" />
-                </div>
-                <div class="row end">
-                  <generic-button
-                    [block]="true"
-                    variant="primary"
-                    size="md"
-                    (click)="passwordOpen.set(true)"
-                  >
-                    <generic-icon name="key" [size]="16" />
-                    {{ 'profile.security.changePassword' | t }}
-                  </generic-button>
-                </div>
-              </section>
-            </generic-card>
+          <!-- Rows, as in the design: how you sign in, then the session, then the terms. -->
+          <section class="sec-group" aria-labelledby="profile-access-title">
+            <h2 id="profile-access-title" class="sec-title">
+              {{ 'profile.security.accessTitle' | t }}
+            </h2>
+            <div class="srow">
+              <div class="srow-label">
+                <h3 id="profile-password-title">{{ 'profile.security.title' | t }}</h3>
+                <app-help-hint [topic]="help.password" />
+              </div>
+              <div class="srow-body"></div>
+              <div class="srow-actions">
+                <generic-button
+                  [block]="true"
+                  variant="primary"
+                  size="sm"
+                  (click)="passwordOpen.set(true)"
+                >
+                  {{ 'profile.security.changePassword' | t }}
+                </generic-button>
+              </div>
+            </div>
             <app-google-account-panel />
             <app-secondary-email-panel />
             <app-totp-panel />
             <app-trusted-devices-panel />
-          </div>
+          </section>
 
-          <div class="security-row">
-            <generic-card>
-              <section class="panel inline" aria-labelledby="profile-sessions-title">
-                <div class="title-row start">
-                  <h2 id="profile-sessions-title">{{ 'profile.security.sessionsTitle' | t }}</h2>
-                  <app-help-hint [topic]="help.sessions" />
-                </div>
+          <section class="sec-group" aria-labelledby="profile-session-title">
+            <h2 id="profile-session-title" class="sec-title">
+              {{ 'profile.security.sessionTitle' | t }}
+            </h2>
+            <div class="srow">
+              <div class="srow-label">
+                <h3 id="profile-sessions-title">{{ 'profile.security.sessionsTitle' | t }}</h3>
+                <app-help-hint [topic]="help.sessions" />
+              </div>
+              <div class="srow-body"></div>
+              <div class="srow-actions">
                 <generic-button
                   [block]="true"
                   variant="primary"
-                  size="md"
+                  size="sm"
                   (click)="navigate('/profile/sessions')"
                 >
-                  <generic-icon name="users" [size]="16" />
                   {{ 'profile.security.manageSessions' | t }}
                 </generic-button>
-              </section>
-            </generic-card>
-            <generic-card>
-              <section class="panel inline" aria-labelledby="profile-signout-title">
-                <div class="title-row start">
-                  <h2 id="profile-signout-title">{{ 'profile.signOut.title' | t }}</h2>
-                  <app-help-hint [topic]="help.signOut" />
-                </div>
+              </div>
+            </div>
+            <div class="srow">
+              <div class="srow-label">
+                <h3 id="profile-signout-title">{{ 'profile.signOut.title' | t }}</h3>
+                <app-help-hint [topic]="help.signOut" />
+              </div>
+              <div class="srow-body"></div>
+              <div class="srow-actions">
                 <generic-button
                   [block]="true"
-                  variant="ghost"
-                  size="md"
-                  [destructive]="true"
+                  variant="primary"
+                  size="sm"
                   (click)="requestLogout()"
                 >
-                  <generic-icon name="logout" [size]="16" />
                   {{ 'navbar.account.signOut' | t }}
                 </generic-button>
-              </section>
-            </generic-card>
-          </div>
+              </div>
+            </div>
+          </section>
 
-          <div class="security-row">
-            <generic-card>
-              <section class="panel" aria-labelledby="profile-terms-title">
-                <h2 id="profile-terms-title" class="title-with-dot">
-                  {{ 'profile.terms.title' | t }}
-                  @if (termsPending()) {
-                    <app-notice-dot [label]="'navbar.account.termsPending' | t" />
+          <section class="sec-group panel" aria-labelledby="profile-terms-title">
+            <h2 id="profile-terms-title" class="sec-title title-with-dot">
+              {{ 'profile.terms.title' | t }}
+              @if (termsPending()) {
+                <app-notice-dot [label]="'navbar.account.termsPending' | t" />
+              }
+            </h2>
+            <p class="lead">{{ 'profile.terms.lead' | t }}</p>
+            @if (!me.termsVersion) {
+              <div class="row">
+                <span class="who">{{ 'profile.terms.pending' | t }}</span>
+              </div>
+            }
+            @if (cancelledNotice(); as cancelled) {
+              <generic-callout tone="info" [title]="'profile.terms.cancelledNoticeTitle' | t">
+                <p>
+                  @if (cancelled.continuingVersion; as continuing) {
+                    {{
+                      'profile.terms.cancelledNoticeBody'
+                        | t: { cancelled: cancelled.cancelledVersion, continuing }
+                    }}
+                  } @else {
+                    {{
+                      'profile.terms.cancelledNoticeBodyNoContinuing'
+                        | t: { cancelled: cancelled.cancelledVersion }
+                    }}
                   }
-                </h2>
-                <p class="lead">{{ 'profile.terms.lead' | t }}</p>
-                @if (!me.termsVersion) {
-                  <div class="row">
-                    <span class="who">{{ 'profile.terms.pending' | t }}</span>
-                  </div>
+                </p>
+                @if (cancelledNoticeError()) {
+                  <generic-callout tone="danger">{{ cancelledNoticeError() }}</generic-callout>
                 }
-                @if (cancelledNotice(); as cancelled) {
-                  <generic-callout tone="info" [title]="'profile.terms.cancelledNoticeTitle' | t">
-                    <p>
-                      @if (cancelled.continuingVersion; as continuing) {
-                        {{
-                          'profile.terms.cancelledNoticeBody'
-                            | t: { cancelled: cancelled.cancelledVersion, continuing }
-                        }}
-                      } @else {
-                        {{
-                          'profile.terms.cancelledNoticeBodyNoContinuing'
-                            | t: { cancelled: cancelled.cancelledVersion }
-                        }}
-                      }
-                    </p>
-                    @if (cancelledNoticeError()) {
-                      <generic-callout tone="danger">{{ cancelledNoticeError() }}</generic-callout>
-                    }
-                    <div class="row start">
+                <div class="row start">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="cancelledNoticeDismissing()"
+                    (click)="dismissCancelledNotice()"
+                  >
+                    {{
+                      (cancelledNoticeDismissing()
+                        ? 'profile.busy.saving'
+                        : 'profile.terms.cancelledNoticeDismiss'
+                      ) | t
+                    }}
+                  </generic-button>
+                </div>
+              </generic-callout>
+            }
+            @if (currentTermsResource.error()) {
+              <!-- Without the version in force there is no grace, upcoming or accept to offer. -->
+              <generic-callout tone="danger">
+                {{ 'termsAcceptance.loadError' | t }}
+                <generic-button
+                  action
+                  variant="ghost"
+                  size="sm"
+                  (click)="currentTermsResource.reload()"
+                >
+                  {{ 'common.actions.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            }
+            @if (currentGracePending(); as current) {
+              <generic-callout tone="warning" [title]="'profile.terms.graceTitle' | t">
+                <p>
+                  {{
+                    'profile.terms.graceBody'
+                      | t
+                        : {
+                            date: (current.enforcementDate | localDay: 'UTC'),
+                            summary: current.changeSummary,
+                          }
+                  }}
+                </p>
+                @if (currentGraceError()) {
+                  <generic-callout tone="danger">{{ currentGraceError() }}</generic-callout>
+                }
+                <div class="row end">
+                  <generic-button
+                    variant="primary"
+                    size="sm"
+                    [disabled]="currentGraceAccepting()"
+                    (click)="acceptCurrentGrace()"
+                  >
+                    {{
+                      (currentGraceAccepting()
+                        ? 'profile.busy.accepting'
+                        : 'profile.terms.graceAccept'
+                      ) | t
+                    }}
+                  </generic-button>
+                </div>
+              </generic-callout>
+            }
+            @if (currentNoticeError()) {
+              <generic-callout tone="danger">{{ currentNoticeError() }}</generic-callout>
+            }
+            @if (upcomingTerms(); as upcoming) {
+              <!-- ui-review: @let declarations, not visible text; dates in UTC like the rest here -->
+              @let effective = upcoming.effectiveFrom | localDay: 'UTC';
+              @let deadline = upcoming.enforcementDate | localDay: 'UTC';
+              <generic-callout
+                tone="info"
+                [title]="
+                  (deadline && deadline !== effective
+                    ? 'profile.terms.upcomingTitleDeadline'
+                    : 'profile.terms.upcomingTitle'
+                  )
+                    | t
+                      : {
+                          version: upcoming.versionCode,
+                          date: effective ?? '',
+                          deadline: deadline ?? '',
+                        }
+                "
+              >
+                <!-- Said outright: a student should know whether this one has to be accepted. -->
+                <p>
+                  {{
+                    (upcomingOptional()
+                      ? 'profile.terms.upcomingOptionalNote'
+                      : 'profile.terms.upcomingRequiredNote'
+                    ) | t: { deadline: deadline ?? '' }
+                  }}
+                </p>
+                @if (upcomingAlreadyAccepted()) {
+                  <p class="muted">{{ 'profile.terms.upcomingAlreadyAccepted' | t }}</p>
+                } @else if (upcomingDismissed()) {
+                  <p class="muted">{{ 'profile.terms.upcomingDismissed' | t }}</p>
+                }
+                <div class="row start">
+                  <generic-button variant="ghost" size="sm" (click)="openUpcoming()">
+                    {{ 'profile.terms.upcomingRead' | t }}
+                  </generic-button>
+                  @if (!upcomingAlreadyAccepted() && !upcomingDismissed()) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="upcomingDismissing()"
+                      (click)="dismissUpcoming()"
+                    >
+                      {{
+                        (upcomingDismissing()
+                          ? 'profile.busy.saving'
+                          : 'profile.terms.upcomingDismiss'
+                        ) | t
+                      }}
+                    </generic-button>
+                  }
+                </div>
+              </generic-callout>
+
+              <!-- Reading, accepting and withdrawing live in one place, like the current terms. -->
+              @if (readingUpcoming()) {
+                <generic-drawer
+                  [open]="true"
+                  size="xl"
+                  [title]="
+                    'profile.terms.upcomingDrawerTitle' | t: { version: upcoming.versionCode }
+                  "
+                  [closeLabel]="'profile.terms.close' | t"
+                  (closed)="closeUpcoming()"
+                >
+                  <p class="muted">
+                    {{
+                      (upcomingOptional()
+                        ? 'profile.terms.upcomingOptionalNote'
+                        : 'profile.terms.upcomingRequiredNote'
+                      ) | t: { deadline: deadline ?? '' }
+                    }}
+                  </p>
+                  <p class="upcoming-summary">{{ upcoming.changeSummary }}</p>
+                  @if (upcomingDocResource.isLoading()) {
+                    <generic-spinner size="sm" [label]="'profile.terms.loading' | t" />
+                  } @else if (upcomingDocResource.error()) {
+                    <generic-callout tone="danger">
+                      {{ 'profile.terms.loadError' | t }}
+                    </generic-callout>
+                  } @else if (upcomingDocResource.value(); as doc) {
+                    <app-terms-section-change
+                      [role]="me.role"
+                      [from]="currentTermsResource.value()"
+                      [to]="doc"
+                    />
+                    <div class="upcoming-text">
+                      <app-legal-text [source]="doc.sections[me.role]" />
+                    </div>
+                  }
+                  @if (upcomingActionError()) {
+                    <generic-callout tone="danger">{{ upcomingActionError() }}</generic-callout>
+                  }
+                  <div footer class="confirm-actions">
+                    @if (upcomingAlreadyAccepted()) {
                       <generic-button
                         variant="ghost"
                         size="sm"
-                        [disabled]="cancelledNoticeDismissing()"
-                        (click)="dismissCancelledNotice()"
+                        [destructive]="true"
+                        [disabled]="upcomingWithdrawing()"
+                        (click)="requestWithdrawUpcoming()"
                       >
                         {{
-                          (cancelledNoticeDismissing()
-                            ? 'profile.busy.saving'
-                            : 'profile.terms.cancelledNoticeDismiss'
+                          (upcomingWithdrawing()
+                            ? 'profile.busy.withdrawing'
+                            : 'profile.terms.upcomingWithdraw'
                           ) | t
                         }}
                       </generic-button>
-                    </div>
-                  </generic-callout>
-                }
-                @if (currentTermsResource.error()) {
-                  <!-- Without the version in force there is no grace, upcoming or accept to offer. -->
-                  <generic-callout tone="danger">
-                    {{ 'termsAcceptance.loadError' | t }}
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      (click)="currentTermsResource.reload()"
-                    >
-                      {{ 'common.actions.retry' | t }}
-                    </generic-button>
-                  </generic-callout>
-                }
-                @if (currentGracePending(); as current) {
-                  <generic-callout tone="warning" [title]="'profile.terms.graceTitle' | t">
-                    <p>
-                      {{
-                        'profile.terms.graceBody'
-                          | t
-                            : {
-                                date: (current.enforcementDate | localDay: 'UTC'),
-                                summary: current.changeSummary,
-                              }
-                      }}
-                    </p>
-                    @if (currentGraceError()) {
-                      <generic-callout tone="danger">{{ currentGraceError() }}</generic-callout>
-                    }
-                    <div class="row end">
+                    } @else {
                       <generic-button
                         variant="primary"
                         size="sm"
-                        [disabled]="currentGraceAccepting()"
-                        (click)="acceptCurrentGrace()"
+                        [disabled]="upcomingAccepting()"
+                        (click)="acceptUpcoming()"
                       >
                         {{
-                          (currentGraceAccepting()
+                          (upcomingAccepting()
                             ? 'profile.busy.accepting'
-                            : 'profile.terms.graceAccept'
+                            : 'profile.terms.upcomingAccept'
                           ) | t
                         }}
                       </generic-button>
-                    </div>
-                  </generic-callout>
-                }
-                @if (currentNoticeError()) {
-                  <generic-callout tone="danger">{{ currentNoticeError() }}</generic-callout>
-                }
-                @if (upcomingTerms(); as upcoming) {
-                  <!-- ui-review: @let declarations, not visible text; dates in UTC like the rest here -->
-                  @let effective = upcoming.effectiveFrom | localDay: 'UTC';
-                  @let deadline = upcoming.enforcementDate | localDay: 'UTC';
-                  <generic-callout
-                    tone="info"
-                    [title]="
-                      (deadline && deadline !== effective
-                        ? 'profile.terms.upcomingTitleDeadline'
-                        : 'profile.terms.upcomingTitle'
-                      )
-                        | t
-                          : {
-                              version: upcoming.versionCode,
-                              date: effective ?? '',
-                              deadline: deadline ?? '',
-                            }
-                    "
-                  >
-                    <!-- Said outright: a student should know whether this one has to be accepted. -->
-                    <p>
-                      {{
-                        (upcomingOptional()
-                          ? 'profile.terms.upcomingOptionalNote'
-                          : 'profile.terms.upcomingRequiredNote'
-                        ) | t: { deadline: deadline ?? '' }
-                      }}
-                    </p>
-                    @if (upcomingAlreadyAccepted()) {
-                      <p class="muted">{{ 'profile.terms.upcomingAlreadyAccepted' | t }}</p>
-                    } @else if (upcomingDismissed()) {
-                      <p class="muted">{{ 'profile.terms.upcomingDismissed' | t }}</p>
                     }
-                    <div class="row start">
-                      <generic-button variant="ghost" size="sm" (click)="openUpcoming()">
-                        {{ 'profile.terms.upcomingRead' | t }}
-                      </generic-button>
-                      @if (!upcomingAlreadyAccepted() && !upcomingDismissed()) {
-                        <generic-button
-                          variant="ghost"
-                          size="sm"
-                          [disabled]="upcomingDismissing()"
-                          (click)="dismissUpcoming()"
-                        >
-                          {{
-                            (upcomingDismissing()
-                              ? 'profile.busy.saving'
-                              : 'profile.terms.upcomingDismiss'
-                            ) | t
-                          }}
-                        </generic-button>
-                      }
-                    </div>
-                  </generic-callout>
-
-                  <!-- Reading, accepting and withdrawing live in one place, like the current terms. -->
-                  @if (readingUpcoming()) {
-                    <generic-drawer
-                      [open]="true"
-                      size="xl"
-                      [title]="
-                        'profile.terms.upcomingDrawerTitle' | t: { version: upcoming.versionCode }
-                      "
-                      [closeLabel]="'profile.terms.close' | t"
-                      (closed)="closeUpcoming()"
-                    >
-                      <p class="muted">
-                        {{
-                          (upcomingOptional()
-                            ? 'profile.terms.upcomingOptionalNote'
-                            : 'profile.terms.upcomingRequiredNote'
-                          ) | t: { deadline: deadline ?? '' }
-                        }}
-                      </p>
-                      <p class="upcoming-summary">{{ upcoming.changeSummary }}</p>
-                      @if (upcomingDocResource.isLoading()) {
-                        <generic-spinner size="sm" [label]="'profile.terms.loading' | t" />
-                      } @else if (upcomingDocResource.error()) {
-                        <generic-callout tone="danger">
-                          {{ 'profile.terms.loadError' | t }}
-                        </generic-callout>
-                      } @else if (upcomingDocResource.value(); as doc) {
-                        <app-terms-section-change
-                          [role]="me.role"
-                          [from]="currentTermsResource.value()"
-                          [to]="doc"
-                        />
-                        <div class="upcoming-text">
-                          <app-legal-text [source]="doc.sections[me.role]" />
-                        </div>
-                      }
-                      @if (upcomingActionError()) {
-                        <generic-callout tone="danger">{{ upcomingActionError() }}</generic-callout>
-                      }
-                      <div footer class="confirm-actions">
-                        @if (upcomingAlreadyAccepted()) {
-                          <generic-button
-                            variant="ghost"
-                            size="sm"
-                            [destructive]="true"
-                            [disabled]="upcomingWithdrawing()"
-                            (click)="requestWithdrawUpcoming()"
-                          >
-                            {{
-                              (upcomingWithdrawing()
-                                ? 'profile.busy.withdrawing'
-                                : 'profile.terms.upcomingWithdraw'
-                              ) | t
-                            }}
-                          </generic-button>
-                        } @else {
-                          <generic-button
-                            variant="primary"
-                            size="sm"
-                            [disabled]="upcomingAccepting()"
-                            (click)="acceptUpcoming()"
-                          >
-                            {{
-                              (upcomingAccepting()
-                                ? 'profile.busy.accepting'
-                                : 'profile.terms.upcomingAccept'
-                              ) | t
-                            }}
-                          </generic-button>
-                        }
-                        <generic-button variant="ghost" size="sm" (click)="closeUpcoming()">
-                          {{ 'profile.terms.close' | t }}
-                        </generic-button>
-                      </div>
-                    </generic-drawer>
-                  }
-                }
-                <app-terms-history
-                  [role]="me.role"
-                  [revocable]="true"
-                  [acceptable]="currentAcceptable()"
-                  [accepting]="currentNoticeAccepting()"
-                  (revokeRequested)="requestRevoke()"
-                  (acceptRequested)="acceptCurrent()"
-                  (currentOpened)="markCurrentSeen()"
-                />
-                <app-my-terms-history />
-              </section>
-            </generic-card>
-          </div>
+                    <generic-button variant="ghost" size="sm" (click)="closeUpcoming()">
+                      {{ 'profile.terms.close' | t }}
+                    </generic-button>
+                  </div>
+                </generic-drawer>
+              }
+            }
+            <app-terms-history
+              [role]="me.role"
+              [revocable]="true"
+              [acceptable]="currentAcceptable()"
+              [accepting]="currentNoticeAccepting()"
+              (revokeRequested)="requestRevoke()"
+              (acceptRequested)="acceptCurrent()"
+              (currentOpened)="markCurrentSeen()"
+            />
+            <app-my-terms-history />
+          </section>
 
           @if (accessHistoryVisible) {
             <app-access-history-panel #historyPanel [(open)]="historyPanelOpen" />

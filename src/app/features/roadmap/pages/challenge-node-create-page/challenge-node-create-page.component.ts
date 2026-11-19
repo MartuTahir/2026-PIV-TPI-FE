@@ -39,6 +39,7 @@ import {
   GenericPageLoading,
   GenericSectionCard,
   GenericSegmented,
+  GenericTooltip,
   type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
@@ -87,7 +88,7 @@ import { ChallengeAuthoringService } from '../../../challenges/practical-challen
 import { isPracticalContentSaved } from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
 import { GRADING_PLAN_ENABLED } from '../../../challenges/practical-challenges/data-access/grading-plan.flag';
 import { GradingPlanService } from '../../../challenges/practical-challenges/data-access/grading-plan.service';
-import type { ChallengeType as PracticalChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
+import { ChallengeType as PracticalChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
 import {
   TechnologyPickRow,
   technologyPickRows,
@@ -115,14 +116,25 @@ import {
 } from '../../../challenges/types/challenge-settings';
 import {
   EXECUTION_FUNCTION_QUESTION,
+  disabledReasonOf,
   type ExecutionFunction,
   type TechnologyKind,
+  type WebStackOption,
 } from '../../../challenges/practical-challenges/data-access/technology-selection.models';
-import type { TechnologyBlockCode } from '../../../challenges/practical-challenges/data-access/selection-compatibility';
+import {
+  stackCarriedDatabase,
+  type StackDatabase,
+  type TechnologyBlockCode,
+} from '../../../challenges/practical-challenges/data-access/selection-compatibility';
 import { LanguageCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
 import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
-import { WebStackSelectorComponent } from '../../../challenges/practical-challenges/ui/web-stack-selector/web-stack-selector.component';
+import { WebStackChipsComponent } from '../../../challenges/practical-challenges/ui/web-stack-chips/web-stack-chips.component';
+import {
+  stackCompatibilityReasonOf,
+  stackFullNameOf,
+  stackUnavailableReasonOf,
+} from '../../../challenges/practical-challenges/ui/web-stack-shared/web-stack-shared';
 import { FieldHelpComponent } from '../../../challenges/ui/field-help/field-help.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { elementFitHeight } from '../../../challenges/theoretical-challenges/ui/window-fit';
@@ -322,7 +334,6 @@ interface TechnologyRow {
    * says so instead of what it would run as, and never offers the backend or frontend choice.
    */
   readonly inline: boolean;
-  readonly description: string;
   /** Why the row cannot be picked right now; empty when it can. */
   readonly reason: string;
   readonly picked: boolean;
@@ -442,6 +453,7 @@ const NOTHING_SAVED: Progress = {
     GenericSpinner,
     GenericStatusIcon,
     GenericSwitch,
+    GenericTooltip,
     GenericBadge,
     GenericButtonStyle,
     GenericDataValue,
@@ -460,7 +472,7 @@ const NOTHING_SAVED: Progress = {
     TPipe,
     TechnologyIconComponent,
     WebStackCatalogNoticeComponent,
-    WebStackSelectorComponent,
+    WebStackChipsComponent,
   ],
   // The shared form and «Contenido» read the technologies picked for a practical challenge.
   providers: [TechnologySelectionStore],
@@ -1602,6 +1614,83 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       .sort((a, b) => TECHNOLOGY_KIND_ORDER.indexOf(a.kind) - TECHNOLOGY_KIND_ORDER.indexOf(b.kind))
       .map(row => this.technologyRowView(row)),
   );
+  /**
+   * The web stacks a technology row offers as chips: the platform's own, minus what the pick rules block
+   * for the current selection and what the platform does not offer, so nothing invalid can be ticked.
+   * The chips only show while the row's technology is picked. The stack already chosen stays drawn even
+   * when the platform stops offering it or the pick rules block it, so the author sees what the pick
+   * carries and can change it ({@link chosenStackNotice} says why); the store already forgets a chosen
+   * stack the modality does not admit.
+   */
+  readonly stackChoices = computed<Readonly<Record<string, readonly WebStackOption[]>>>(() => {
+    const blocks = this.form.selection.stackBlocks();
+    const chosen = this.form.selection.chosenStackId();
+    const byTechnology: Record<string, WebStackOption[]> = {};
+    for (const stack of this.form.selection.offeredStacks()) {
+      if (stack.id !== chosen && (!stack.available || blocks[stack.id] != null)) continue;
+      (byTechnology[stack.technologyId] ??= []).push(stack);
+    }
+    return byTechnology;
+  });
+  /**
+   * The chosen stack while it no longer fits: the platform stopped offering it, or the pick rules block
+   * it. It names the row it belongs to and says, in words, which stack it is and why, so its chip is
+   * never the only sign that it must be changed. Null while the chosen stack still fits, or with none.
+   */
+  readonly chosenStackNotice = computed<{
+    readonly technologyId: string;
+    readonly text: string;
+  } | null>(() => {
+    this.i18n.lang();
+    const id = this.form.selection.chosenStackId();
+    const stack = this.form.selection.offeredStacks().find(option => option.id === id);
+    if (!stack) return null;
+    const name = stackFullNameOf(this.i18n, stack);
+    if (!stack.available) {
+      return {
+        technologyId: stack.technologyId,
+        text: this.i18n.t('webStackChips.chosenUnavailable', {
+          name,
+          reason: stackUnavailableReasonOf(this.i18n, stack),
+        }),
+      };
+    }
+    const block = this.form.selection.stackBlocks()[stack.id];
+    if (block == null) return null;
+    return {
+      technologyId: stack.technologyId,
+      text: this.i18n.t('webStackChips.chosenBlocked', {
+        name,
+        reason: stackCompatibilityReasonOf(this.i18n, stack, block),
+      }),
+    };
+  });
+  /**
+   * The database the chosen stack carries and the stack's name: the row that stands for that database is
+   * drawn ticked and cannot be unticked while the stack is chosen.
+   */
+  private readonly pinnedDatabase = computed<{
+    readonly kind: StackDatabase;
+    readonly stack: string;
+  } | null>(() => {
+    this.i18n.lang();
+    const id = this.form.selection.chosenStackId();
+    const stack =
+      id == null ? undefined : this.form.selection.stackOptions().find(s => s.id === id);
+    const kind = stackCarriedDatabase(stack);
+    return stack && kind ? { kind, stack: stackFullNameOf(this.i18n, stack) } : null;
+  });
+  /** Value of the row whose reason the live line reads out: the last one the user reached. */
+  private readonly reasonRow = signal<string | null>(null);
+  /** The reason of the last row the user reached, in a polite live region under the rows. */
+  readonly technologyFeedback = computed(() => {
+    const value = this.reasonRow();
+    if (value == null) return '';
+    const rows = [...this.technologyRows(), ...this.queryRows()];
+    return rows.find(row => row.value === value)?.reason ?? '';
+  });
+  /** SQL alone asked from a modality that does not take it: the question waits for an answer. */
+  readonly sqlConfirmOpen = signal(false);
   /** The database of the pick: SQL, which next to Java is the H2 persistence of the project. */
   readonly queryRows = computed<TechnologyRow[]>(() =>
     this.technologyPick()
@@ -1623,43 +1712,47 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const inline =
       this.form.selection.singleTechnology() &&
       !this.form.selection.notStandaloneIds().includes(row.id);
-    // Under an inline modality a language is the one file the student reads and never runs: its
-    // text says so instead of how it would run. SQL has its own text (it does not move the modality),
-    // every other language reads the default one.
-    const inlineTexts = 'challengeNodeCreate.content.practical.inlineTechnologies.';
-    const inlineKey = this.i18n.has(inlineTexts + row.id)
-      ? inlineTexts + row.id
-      : inlineTexts + 'default';
-    const descriptionKey = row.persistence
-      ? 'technologySelector.h2Description'
-      : inline
-        ? inlineKey
-        : 'challengeNodeCreate.content.practical.technologies.' + row.id;
     const blockedByModality =
       this.form.selection.notStandaloneIds().includes(row.id) && !row.checked;
     const blocked = this.form.selection.technologyBlocks()[row.toggleId] ?? null;
-    const disabled = blockedByModality || blocked != null || row.state !== 'available';
+    // The database the chosen stack carries stays ticked and cannot be unticked: the stack brings it.
+    // The H2 row is the persistence of the project; the SQLite one is the SQL row, which stays a
+    // presentation of what the stack already carries and never enters the selection.
+    const pinned = this.pinnedDatabase();
+    const pinnedHere =
+      pinned != null &&
+      !inline &&
+      ((pinned.kind === 'h2' && row.persistence) ||
+        (pinned.kind === 'sqlite' && row.kind === 'neutral'))
+        ? pinned
+        : null;
+    const pins = pinnedHere != null;
+    const disabled = pins || blockedByModality || blocked != null || row.state !== 'available';
+    const shownLabel =
+      pinnedHere?.kind === 'sqlite' ? this.i18n.t('technologySelector.sqliteName') : label;
+    const shownKind: TechnologyKind = pins ? 'persistence' : row.kind;
     return {
       value: row.id,
       toggleId: row.toggleId,
       iconId: row.iconId,
-      label,
-      kind: row.kind,
+      label: shownLabel,
+      kind: shownKind,
       kindLabel: this.i18n.t(
-        inline ? 'technologySelector.role.INLINE' : 'technologySelector.kind.' + row.kind,
+        inline ? 'technologySelector.role.INLINE' : 'technologySelector.kind.' + shownKind,
       ),
       inline,
-      description: this.i18n.has(descriptionKey) ? this.i18n.t(descriptionKey) : '',
-      reason: blockedByModality
-        ? ''
-        : row.state !== 'available'
-          ? this.technologyRowReason(row)
-          : blocked != null
-            ? this.blockReason(blocked)
-            : '',
-      picked: row.checked,
+      reason: pinnedHere
+        ? this.i18n.t('technologySelector.pinnedByStack', { stack: pinnedHere.stack })
+        : blockedByModality
+          ? ''
+          : row.state !== 'available'
+            ? this.technologyRowReason(row)
+            : blocked != null
+              ? this.blockReason(blocked)
+              : '',
+      picked: row.checked || pins,
       disabled,
-      radio: [{ value: row.id, label, disabled }],
+      radio: [{ value: row.id, label: shownLabel, disabled }],
     };
   }
   /** Why the current pick leaves no room for the row, in words; empty when it does not. */
@@ -2924,6 +3017,48 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (id) this.form.selection.toggle(id, true);
   }
 
+  /**
+   * Ticks or unticks a row. SQL alone, asked from a modality that does not take it (a project one), is a
+   * change of modality, so it asks first instead of ticking something the backend would then refuse.
+   */
+  toggleTechnologyRow(row: TechnologyRow, checked: boolean): void {
+    if (checked && this.movesToSqlQuery(row)) {
+      this.sqlConfirmOpen.set(true);
+      return;
+    }
+    this.form.selection.toggle(row.toggleId, checked);
+  }
+
+  /** Answer «Cambiar a solo SQL»: the modality becomes the SQL query, SQL is picked and the move is said. */
+  confirmSqlAlone(): void {
+    this.sqlConfirmOpen.set(false);
+    const sql = this.form.selection.options().find(option => option.kind === 'neutral');
+    if (!sql) return;
+    const from = this.form.practicalType();
+    const to = String(PracticalChallengeType.SqlQuery);
+    this.form.chooseModality(to);
+    this.form.selection.toggle(sql.id, true);
+    this.form.selection.typeMoved.set({ from, to });
+  }
+
+  /** Answer «Cancelar»: nothing changes. */
+  cancelSqlAlone(): void {
+    this.sqlConfirmOpen.set(false);
+  }
+
+  /** Remembers the row the user reached, so its reason is read out by the live line. */
+  noteReason(row: TechnologyRow): void {
+    if (row.reason) this.reasonRow.set(row.value);
+  }
+
+  /** Whether ticking this row means SQL alone under a modality that does not take SQL. */
+  private movesToSqlQuery(row: TechnologyRow): boolean {
+    if (row.kind !== 'neutral' || row.picked || this.form.selection.singleTechnology())
+      return false;
+    const sql = this.form.selection.options().find(option => option.id === row.toggleId);
+    return sql != null && disabledReasonOf(sql, this.form.practicalType()) !== null;
+  }
+
   /** Hands the function picked to the selection, which asks the backend again. */
   chooseFunction(value: string): void {
     if (isExecutionFunction(value)) this.form.selection.chooseFunction(value);
@@ -3475,7 +3610,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.saveContent();
       return;
     }
-    const dto = this.nodeDto();
+    let dto = this.nodeDto();
     // A retry after a reload, or a second click, may find the node a previous attempt created:
     // reusing it keeps the flow going instead of failing with a duplicate name.
     const existing = this.existingNodeOf(unitId, dto);
@@ -3494,7 +3629,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.writeDraft();
       this.saveContent();
     };
+    // Assigned below: a refusal of an enabled node for a draft challenge posts it once more, off.
+    let add: (body: NewActivity) => void = () => undefined;
     const failed = (error?: unknown): void => {
+      // A Roadmap without tpi-roadmap#491 still refuses an enabled node for a draft challenge
+      // (#2864). The node is then created off once: `finish` publishes the challenge and enables
+      // the node, as the teacher asked. A Roadmap that keeps the node waiting never gets here.
+      if (dto.available === true && this.isChallengeNotPublished(error)) {
+        dto = { ...dto, available: false };
+        add(dto);
+        return;
+      }
       if (!this.isDuplicateNodeName(error)) {
         this.fail(this.i18n.t('challengeNodeCreate.errors.nodeFailed'));
         return;
@@ -3518,29 +3663,42 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const ids = this.recoveryOnly() === '1' ? [] : this.prerequisiteIds();
     // The page says «added» itself when everything is saved: the store stays silent.
     const silent = { silent: true };
-    if (this.recoveryOnly() === '1') {
-      this.store.addActivityAt(unitId, dto, '__end', created, failed, undefined, silent);
-    } else if (ids.length === 0) {
-      this.store.addActivityAfterPrevious(unitId, dto, created, failed, silent);
-    } else {
-      this.store.addActivityAt(
-        unitId,
-        dto,
-        '__end',
-        created,
-        failed,
-        // A unit travels as a SECTION leaf: a flat rule would read every id as a node.
-        ruleGroup(
-          this.prerequisiteMode(),
-          ids.map(id =>
-            this.prerequisiteById().get(id)?.kind === 'section'
-              ? { elementId: id, elementType: 'SECTION' as const }
-              : ruleLeaf(id),
+    add = body => {
+      if (this.recoveryOnly() === '1') {
+        this.store.addActivityAt(unitId, body, '__end', created, failed, undefined, silent);
+      } else if (ids.length === 0) {
+        this.store.addActivityAfterPrevious(unitId, body, created, failed, silent);
+      } else {
+        this.store.addActivityAt(
+          unitId,
+          body,
+          '__end',
+          created,
+          failed,
+          // A unit travels as a SECTION leaf: a flat rule would read every id as a node.
+          ruleGroup(
+            this.prerequisiteMode(),
+            ids.map(id =>
+              this.prerequisiteById().get(id)?.kind === 'section'
+                ? { elementId: id, elementType: 'SECTION' as const }
+                : ruleLeaf(id),
+            ),
           ),
-        ),
-        silent,
-      );
-    }
+          silent,
+        );
+      }
+    };
+    add(dto);
+  }
+
+  /** A Roadmap without tpi-roadmap#491 refused an enabled node because its challenge is a draft. */
+  private isChallengeNotPublished(error: unknown): boolean {
+    if (typeof error !== 'object' || error === null) return false;
+    const failure = error as { backendCode?: unknown; code?: unknown };
+    return (
+      failure.backendCode === 'ROADMAP_NODE_CHALLENGE_NOT_PUBLISHED' ||
+      failure.code === 'ROADMAP_NODE_CHALLENGE_NOT_PUBLISHED'
+    );
   }
 
   /**
@@ -3645,9 +3803,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         : {}),
       challengeId: existing?.challengeId ?? challenge?.id,
       livesPolicy: this.livesPolicy(),
-      // A new challenge is a draft while it is being written: the node is born not startable, and
-      // the course enables it once the challenge is published and the teacher asked for it.
-      available: this.source() === 'existing' ? this.publishVisible() : false,
+      // The node is created with the teacher's intent: a new challenge is a draft, and the roadmap
+      // keeps the node waiting until the challenge is published.
+      available: this.publishVisible(),
       iconKey: this.iconKey(),
       ...(availableFrom ? { availableFrom } : {}),
       ...(availableUntil ? { availableUntil } : {}),

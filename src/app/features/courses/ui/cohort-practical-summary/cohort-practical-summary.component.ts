@@ -23,7 +23,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BlockState } from '../../../../core/utils/block-state';
 import { formatGeneratedAt } from '../../data-access/cohort-dashboard.view';
-import { CohortPracticalSummary } from '../../data-access/cohort-practical-summary.models';
+import {
+  CohortPracticalChallenge,
+  CohortPracticalSummary,
+} from '../../data-access/cohort-practical-summary.models';
 import { CohortSummarySectionComponent } from '../cohort-summary-section/cohort-summary-section.component';
 
 /** Prefix of the texts of this block in the dictionaries. */
@@ -125,6 +128,7 @@ export class CohortPracticalSummaryComponent {
       { key: 'submitted', header: this.i18n.t(`${KEYS}.challenges.submitted`), align: 'right' },
       { key: 'late', header: this.i18n.t(`${KEYS}.challenges.late`), align: 'right' },
       { key: 'score', header: this.i18n.t(`${KEYS}.challenges.score`), align: 'right' },
+      { key: 'ai', header: this.i18n.t(`${KEYS}.challenges.ai`) },
     ];
   });
 
@@ -145,8 +149,21 @@ export class CohortPracticalSummaryComponent {
       submitted: challenge.submitted === null ? noData : whole.format(challenge.submitted),
       late: challenge.late === null ? noData : whole.format(challenge.late),
       score: challenge.averageScore === null ? noData : oneDecimal.format(challenge.averageScore),
+      ai: this.aiCounters(challenge, whole) ?? noData,
     }));
   });
+
+  /** The AI counters of a challenge worth telling, as one line; null when there is nothing. */
+  private aiCounters(challenge: CohortPracticalChallenge, whole: Intl.NumberFormat): string | null {
+    const parts: string[] = [];
+    const add = (key: string, count: number | null | undefined): void => {
+      if (count) parts.push(this.i18n.t(`${KEYS}.ai.${key}`, { count: whole.format(count) }));
+    };
+    add('pending', challenge.aiPending);
+    add('reviewRequired', challenge.aiReviewRequired);
+    add('keyFallbacks', challenge.teacherKeyFallbacks);
+    return parts.length > 0 ? parts.join(' · ') : null;
+  }
 
   protected readonly generatedAt = computed<string>(() =>
     formatGeneratedAt(this.summary()?.generatedAt ?? undefined, this.regionalFormat),

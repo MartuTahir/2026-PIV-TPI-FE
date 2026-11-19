@@ -67,22 +67,6 @@
   width: 11rem;
 }
 
-.w-xp {
-  width: 6.5rem;
-}
-
-.xp-cell,
-.xp-value {
-  color: var(--tpi-warning);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.xp-missing {
-  color: var(--tpi-text-secondary);
-  font-weight: 600;
-}
-
 .table th {
   height: 2.25rem;
   padding: 0 var(--space-3);
@@ -314,6 +298,10 @@
   font-weight: 500;
 }
 
+.note.next-attempt {
+  display: block;
+}
+
 .contrib {
   font-size: var(--fs-h2);
   font-weight: 700;
@@ -358,6 +346,148 @@
 
 .criterion-preview p {
   margin: 0;
+}
+
+/* One block per value: heading on top, control at full width, so every block starts on the same edge. */
+.preview-field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.preview-heading {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* The bar takes the free width; the exact number keeps a narrow box at its right. */
+.preview-score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.5rem;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 32rem;
+}
+
+/* What the student reads. While the row is edited it is framed as a live preview of that reading. */
+.student-view {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.student-view.is-preview {
+  padding: var(--space-3);
+  border: 1px dashed var(--tpi-primary);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.student-preview-head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.student-preview-title {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+/* The figures of the table row, so the preview reads like the row the student sees. */
+.student-preview-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
+.student-figure {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 8rem;
+}
+
+.student-figure-label {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+/* The box and the weight it is out of, written like the Peso column. */
+.preview-contribution {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.preview-contribution-input {
+  width: 9rem;
+}
+
+.preview-of {
+  color: var(--tpi-text-secondary);
+  white-space: nowrap;
+}
+
+/* The two estimates: the achievement takes the wider column, the XP keeps the size of the XP column. */
+.preview-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.preview-stats > generic-callout {
+  grid-column: 1 / -1;
+}
+
+.preview-result {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+}
+
+.preview-result-label {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.preview-result-value {
+  color: var(--tpi-text);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.preview-result-value .of {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-body);
+  font-weight: 400;
+}
+
+.preview-result-value.fail,
+.preview-result-hint.fail {
+  color: var(--tpi-danger);
+}
+
+.preview-result-hint {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+@media (width <= 480px) {
+  .preview-score,
+  .preview-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .eval-detail.is-pass {
@@ -453,8 +583,22 @@
   min-width: 0;
 }
 
+.preview-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.comment-code {
+  justify-self: start;
+}
+
+/* Keeps the line breaks the teacher typed in the explanation. */
 .line-text {
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .location {
@@ -495,6 +639,11 @@
   min-width: 0;
 }
 
+.points {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
 .guidance-text {
   max-width: 78ch;
   margin: 0;
@@ -505,4 +654,93 @@
 
 .language-note {
   color: var(--tpi-text-secondary);
+}
+
+.rectified-origin {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  margin-inline-end: var(--space-1);
+}
+
+.rectification-notice {
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.rectification-footer {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--tpi-border);
+  background: var(--tpi-bg);
+}
+
+.preview-note-muted {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.rectification-publish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.final-grade {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 8rem;
+}
+
+.mini.is-editable {
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+/* Expands pointer hit area vertically without changing the 4px bar height. */
+.mini.is-editable::before {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+
+.mini.is-editable:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+  outline-offset: 4px;
+}
+
+.mini-thumb {
+  position: absolute;
+  top: 50%;
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 2px solid var(--tpi-primary);
+  border-radius: 50%;
+  background: var(--tpi-surface);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.score.fail .mini-thumb {
+  border-color: var(--tpi-danger);
+}
+
+.mini.is-editable:hover .mini-thumb,
+.mini.is-editable:focus-visible .mini-thumb,
+.mini.is-editable.is-dragging .mini-thumb {
+  opacity: 1;
+}
+
+.mini.is-editable.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mini.is-editable.is-disabled .mini-thumb {
+  display: none;
 }

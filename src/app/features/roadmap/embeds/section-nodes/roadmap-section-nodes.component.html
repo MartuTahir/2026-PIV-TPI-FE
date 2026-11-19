@@ -172,6 +172,15 @@
                 {{ 'roadmapNodes.notAvailable' | t }}
               </generic-badge>
             }
+            @if (
+              node?.available !== false &&
+              !node?.challengeUnavailable &&
+              node?.challengePublished === false
+            ) {
+              <generic-badge class="node-flag" tone="gold" size="sm">
+                {{ 'roadmapNodes.challengeNotPublished' | t }}
+              </generic-badge>
+            }
           </div>
           @if (canWrite()) {
             <!-- The same row for every material and node: «Editar», the two order arrows, then ✕. -->

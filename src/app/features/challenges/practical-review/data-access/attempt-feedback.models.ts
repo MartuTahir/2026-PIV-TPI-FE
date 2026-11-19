@@ -4,6 +4,8 @@
  * `docs/app_doc/student-feedback-contract.md` and its DTOs; Motor types from its attempt DTOs.
  */
 
+import { GradedWith } from './code-review.models';
+
 /** The engine's dimensions; `CUSTOM_CRITERIA` only exists for rubrics with a criteria block. */
 export const DIMENSION_TYPES = [
   'CORRECTNESS',
@@ -187,6 +189,10 @@ export interface GradingPlanItemResult {
   score?: number | string | null;
   exactContribution?: number | string | null;
   contribution?: number | string | null;
+  /** The AI has not graded this item yet and a background retry is scheduled. */
+  aiPending?: boolean | null;
+  /** When the next background AI attempt runs; null once the retries are exhausted. */
+  nextAttemptAt?: string | null;
 }
 
 /** Global breakdown of a correction graded with a grading plan. */
@@ -201,6 +207,8 @@ export interface GradingPlanResult {
   /** Whether a grade equal to the threshold passes. */
   thresholdInclusive?: boolean | null;
   failedMinimumItemIds?: string[] | null;
+  /** The grade is provisional: it was published without the AI criteria still pending. */
+  provisional?: boolean | null;
   items?: GradingPlanItemResult[] | null;
 }
 
@@ -246,6 +254,8 @@ export interface Correction {
   gradingPlan?: GradingPlanResult | null;
   /** Whether every minimum of the grading plan was met, as the back computed it. */
   requiredMinimumsMet?: boolean | null;
+  /** Which key graded the AI criteria; Practical sends it to teachers only, at the root. */
+  gradedWith?: GradedWith | null;
   profileVersion?: number | null;
   rubric?: CorrectionRubric | null;
   engineVersion?: string | null;
@@ -371,6 +381,12 @@ export interface MotorAttemptResult {
    * result is hidden from the student. Absent on Motor versions that do not send it.
    */
   accountingRejection?: MotorLiquidationRejection | null;
+  /**
+   * Why the attempt earns no coins or XP: `ALREADY_APPROVED` when the student already holds a
+   * definitive approval of the challenge. Null when rewards were not suppressed or while the result
+   * is hidden; absent on Motor versions that do not send it.
+   */
+  rewardsSuppressionReason?: 'ALREADY_APPROVED' | null;
 }
 
 /** Newest Accounting liquidation confirmation Motor keeps for an attempt (Motor #491). */
@@ -490,6 +506,10 @@ export interface MotorAttemptCriterion {
   scoringGuidance?: string | null;
   /** Language of the stored LLM feedback (`es` | `en` | `pt`); null for deterministic or legacy. */
   feedbackLanguage?: string | null;
+  /** Entry kind (`CRITERION` or `DIMENSION`); absent on original criteria and older backends. */
+  kind?: string | null;
+  /** Whether a dimension was zeroed by the correctness threshold cap; null/absent for criteria. */
+  capped?: boolean | null;
 }
 
 /** Revision of a rectified academic result. */
@@ -500,6 +520,12 @@ export interface MotorRectification {
   /** Grade of the authority, 0-100, before the late policy and rounding. */
   sourceQuality?: number | string | null;
   rectifiedAt?: string | null;
+  /** Criterion or dimension breakdown of the current applied revision; empty when none applies. */
+  criteria?: MotorAttemptCriterion[] | null;
+  /** Processing status of the highest received `source_revision` (`PENDING`, `APPLIED`, or `CONFLICT`). */
+  status?: string | null;
+  /** Effective required minimums compliance of the current applied revision, or null when original governs. */
+  requiredMinimumsMet?: boolean | null;
 }
 
 /**
@@ -528,6 +554,8 @@ export interface MotorReviewCorrection {
   feedbackItems?: FeedbackItem[] | null;
   dimensions?: DimensionResult[] | null;
   rubric?: CorrectionRubric | null;
+  /** Breakdown of the grading plan, with its provisional flag and pending AI items. */
+  gradingPlan?: GradingPlanResult | null;
   submittedSha?: string | null;
   evaluatedAt?: string | null;
 }

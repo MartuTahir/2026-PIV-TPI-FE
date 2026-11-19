@@ -406,11 +406,11 @@ describe('buildExpectedSteps', () => {
     expect(documentOfPayload(request.payload).units[0].challenges[0].livesPolicy).toBe('RECOVERY');
   });
 
-  it('creates the roadmap node unavailable: the publish step enables it', () => {
+  it('creates the roadmap node on: it waits for the publication of its challenge', () => {
     expect(mapRoadmapNode(DOC.units[0].challenges[0], 'ch-1', 1)).toMatchObject({
       challengeId: 'ch-1',
       mandatory: true,
-      available: false,
+      available: true,
     });
   });
 

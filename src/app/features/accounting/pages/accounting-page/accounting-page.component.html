@@ -1,5 +1,5 @@
 <section class="page">
-  @if (returnTo(); as back) {
+  @if (challengeLink(); as back) {
     <app-back-link [to]="back" [label]="'accounting.page.backToChallenge' | t" />
   }
   <header class="page-header">
@@ -31,30 +31,10 @@
           [label]="'accounting.page.backToWallet' | t"
         />
       </div>
-      <!-- The picker of the course and the switch between the two sections of
-           Economía, side by side: the switch sits next to the title it changes. -->
-      @if (!cohorts.isLoading() && !coursesError() && selected(); as current) {
+      <!-- The switch between the two sections of Economía sits next to the title it changes. The
+           course is picked in the pill of the topbar. -->
+      @if (!cohorts.isLoading() && !coursesError() && selected()) {
         <div class="title-tools">
-          @if (isInventory() && course(); as loaded) {
-            <!-- The backpack shows the course as the pill of the design: level, lives and coins. -->
-            <app-course-pill
-              [courses]="switchableCourses()"
-              [courseId]="current.courseId"
-              [currentName]="switcherName()"
-              [level]="loaded.xpUnavailable ? null : loaded.level"
-              [progress]="loaded.levelXp > 0 ? loaded.currentXp / loaded.levelXp : 0"
-              [lives]="loaded.lives"
-              [coins]="loaded.coins"
-              (courseChange)="onCourseChange($event)"
-            />
-          } @else {
-            <app-course-switcher
-              [courses]="switchableCourses()"
-              [courseId]="current.courseId"
-              [currentName]="switcherName()"
-              (courseChange)="onCourseChange($event)"
-            />
-          }
           @if (isInventory()) {
             <!-- The movements of the items open in a drawer beside the page. -->
             <generic-button variant="secondary" size="sm" (click)="ledgerOpen.set(true)">
@@ -110,12 +90,14 @@
           [ledgerLoading]="itemMovements.isLoading()"
           [ledgerError]="!!itemMovements.error()"
           [(ledgerOpen)]="ledgerOpen"
+          [returnTo]="returnUrl()"
           (selectionChange)="saveEquipment($event)"
           (ledgerRetry)="itemMovements.reload()"
         />
       } @else if (isMovements()) {
         <app-wallet-movements
           [movements]="listedMovements()"
+          [listId]="listId()"
           [loading]="listLoading()"
           [error]="movementsError()"
           [itemsError]="!!itemMovements.error()"
@@ -307,6 +289,11 @@
     } @else {
       <generic-page-loading [title]="'accounting.page.loadingEconomy' | t" [level]="2" />
     }
+  } @else if (allCoursesArchived()) {
+    <generic-empty-state
+      [title]="'accounting.page.allArchivedTitle' | t"
+      [description]="'accounting.page.allArchivedDescription' | t"
+    />
   } @else {
     <generic-empty-state
       [title]="'accounting.page.noCoursesTitle' | t"

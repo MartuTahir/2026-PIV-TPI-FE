@@ -116,6 +116,7 @@ describe('generic-graph.models', () => {
     it('returns muted for unavailable activities', () => {
       expect(resolveNodeVariant({ ...baseAct, available: false }, [], [])).toBe('muted');
       expect(resolveNodeVariant({ ...baseAct, challengeUnavailable: true }, [], [])).toBe('muted');
+      expect(resolveNodeVariant({ ...baseAct, challengePublished: false }, [], [])).toBe('muted');
     });
 
     it('returns accent for visited activities', () => {

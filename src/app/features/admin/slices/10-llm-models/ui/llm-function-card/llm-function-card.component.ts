@@ -108,6 +108,21 @@ export interface CourseFunctionState {
   readonly assignedLabel?: string;
   /** Whose personal key answers, when one does; absent when the platform does. */
   readonly keyOwner?: 'mine' | 'other';
+  /** How the function stands in the course today ("Disponible"), shown next to its name. */
+  readonly status?: string;
+  readonly statusTone?: CourseStatusTone;
+  /** "Cambia el dd/mm" when the administration scheduled a change. */
+  readonly change?: string;
+  /** Why it stands so, what is scheduled, the teacher's key and the backup, under the model. */
+  readonly notes?: readonly CourseStatusNote[];
+}
+
+export type CourseStatusTone = 'success' | 'gold' | 'danger' | 'neutral' | 'primary';
+
+/** One line under the model of a course card; `part` names it for tests and styles. */
+export interface CourseStatusNote {
+  readonly part: string;
+  readonly text: string;
 }
 
 /** The platform evaluator: the one in use and the candidate waiting for calibration. */

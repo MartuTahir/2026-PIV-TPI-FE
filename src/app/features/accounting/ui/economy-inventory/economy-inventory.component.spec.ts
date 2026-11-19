@@ -131,7 +131,7 @@ describe('EconomyInventoryComponent', () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: 'accounting/movements', children: [] }]),
         provideSpanishI18n(),
         { provide: MascotVisibilityService, useValue: { appMascot } },
       ],
@@ -349,6 +349,19 @@ describe('EconomyInventoryComponent', () => {
     expect(panel?.querySelector('app-item-ledger generic-card')).toBeNull();
   });
 
+  it('keeps the way back to the challenge in the footer of the panel', async () => {
+    fixture.componentRef.setInput('returnTo', '/o/tup/roadmap/play/c-1');
+    fixture.componentInstance.ledgerOpen.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const href = document
+      .querySelector<HTMLAnchorElement>('.ledger-drawer .tpi-drawer-foot a')
+      ?.getAttribute('href');
+    expect(href).toContain('resource=items');
+    expect(href).toContain('returnTo=%2Fo%2Ftup%2Froadmap%2Fplay%2Fc-1');
+  });
+
   it('closes the panel when the footer leads to the full list', async () => {
     fixture.componentInstance.ledgerOpen.set(true);
     fixture.detectChanges();
@@ -356,6 +369,8 @@ describe('EconomyInventoryComponent', () => {
 
     document.querySelector<HTMLAnchorElement>('.ledger-drawer .tpi-drawer-foot a')?.click();
     fixture.detectChanges();
+    // The link navigates: wait for it, or the router answers after the test has torn down.
+    await fixture.whenStable();
 
     expect(fixture.componentInstance.ledgerOpen()).toBe(false);
   });

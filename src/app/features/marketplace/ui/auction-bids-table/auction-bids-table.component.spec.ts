@@ -38,3 +38,42 @@ describe('AuctionBidsTableComponent pagination', () => {
     expect(root.textContent).toContain('Student 27');
   });
 });
+
+describe('AuctionBidsTableComponent new bids', () => {
+  it('marks the rows of the bids that just arrived with the kit tone and a hidden "new bid"', () => {
+    TestBed.configureTestingModule({
+      imports: [AuctionBidsTableComponent],
+      providers: [provideSpanishI18n()],
+    });
+    const fixture = TestBed.createComponent(AuctionBidsTableComponent);
+    fixture.componentRef.setInput('bids', [
+      {
+        bidId: 2,
+        studentId: 's-2',
+        displayName: 'Lucía P.',
+        amount: 135,
+        placedAt: '2026-11-16T14:40:00Z',
+        status: 'WINNING',
+      },
+      {
+        bidId: 1,
+        studentId: 's-1',
+        displayName: 'Juan M.',
+        amount: 120,
+        placedAt: '2026-11-16T14:31:00Z',
+        status: 'ACTIVE',
+      },
+    ]);
+    fixture.componentRef.setInput('newBidIds', new Set(['2']));
+    fixture.detectChanges();
+
+    const rows = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr'));
+    expect(rows[0].getAttribute('data-row-tone')).toBe('primary');
+    expect(rows[0].textContent).toContain('Puja nueva');
+    expect(rows[1].getAttribute('data-row-tone')).toBeNull();
+
+    fixture.componentRef.setInput('newBidIds', new Set());
+    fixture.detectChanges();
+    expect(rows[0].getAttribute('data-row-tone')).toBeNull();
+  });
+});

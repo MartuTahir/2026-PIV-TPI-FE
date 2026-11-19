@@ -1,4 +1,8 @@
 import {
+  DISPLAY_NAME_MAX_LENGTH,
+  countHttpServices,
+  displayNameError,
+  normalizeDisplayName,
   isValidComponentName,
   isValidRootPath,
   normalizeRootPath,
@@ -6,6 +10,7 @@ import {
   suggestComponentName,
   suggestRootPath,
   toComponentSlug,
+  toPendingComponent,
 } from './component-add.models';
 
 describe('component add models', () => {
@@ -49,5 +54,63 @@ describe('component add models', () => {
     expect(rootsOverlap('api', 'api/v2')).toBe(true);
     expect(rootsOverlap('api/v2', 'api')).toBe(true);
     expect(rootsOverlap('api', 'api-2')).toBe(false);
+  });
+
+  describe('display name', () => {
+    it('trims it and treats blank as no name', () => {
+      expect(normalizeDisplayName('  Servicio de notas \t')).toBe('Servicio de notas');
+      expect(normalizeDisplayName('   ')).toBe('');
+    });
+
+    it('accepts empty, accented and exactly-limit names (spaces around do not count)', () => {
+      expect(displayNameError('')).toBeNull();
+      expect(displayNameError('  API de alumnos  ')).toBeNull();
+      expect(displayNameError('x'.repeat(DISPLAY_NAME_MAX_LENGTH))).toBeNull();
+      expect(displayNameError(` ${'x'.repeat(DISPLAY_NAME_MAX_LENGTH)} `)).toBeNull();
+    });
+
+    it('rejects a name past the limit', () => {
+      expect(displayNameError('x'.repeat(DISPLAY_NAME_MAX_LENGTH + 1))).toBe('displayNameTooLong');
+    });
+
+    it('rejects control characters inside the name', () => {
+      for (const value of ['a\nb', 'a\tb', 'a\u0000b', 'a\u007fb', 'a\u009fb']) {
+        expect(displayNameError(value)).toBe('displayNameInvalid');
+      }
+    });
+  });
+
+  it('counts only the components flagged as HTTP services', () => {
+    expect(countHttpServices([])).toBe(0);
+    expect(
+      countHttpServices([
+        { id: 'a', rootPath: 'a', httpService: true },
+        { id: 'b', rootPath: 'b' },
+        { id: 'c', rootPath: 'c', httpService: false },
+        { id: 'd', rootPath: 'd', httpService: true },
+      ]),
+    ).toBe(2);
+  });
+
+  it('keeps the readable name and the HTTP service flag of a component added to the draft', () => {
+    const base = { technologyId: 'java', function: 'BACKEND' as const };
+    expect(
+      toPendingComponent({
+        ...base,
+        name: 'java-backend',
+        rootPath: 'api',
+        displayName: 'Servicio de notas',
+        stackId: 'spring-boot',
+      }),
+    ).toEqual({
+      id: 'java-backend',
+      rootPath: 'api',
+      displayName: 'Servicio de notas',
+      httpService: true,
+    });
+    expect(toPendingComponent({ ...base, name: 'java-backend', rootPath: 'api' })).toEqual({
+      id: 'java-backend',
+      rootPath: 'api',
+    });
   });
 });

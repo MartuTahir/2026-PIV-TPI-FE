@@ -520,12 +520,35 @@ export class AdminDashboardsPageComponent {
     return Math.round((confirmed / total) * 100);
   });
 
-  readonly accountingChartPoints = computed<GenericChartPoint[]>(() =>
-    this.accountingMetrics().courseBalances.map(item => ({
-      label: item.courseName ?? item.courseId,
-      value: item.coins,
-    })),
-  );
+  readonly accountingChartPoints = computed<GenericChartPoint[]>(() => {
+    const m = this.accountingMetrics();
+    if (m.courseBalances.length > 0) {
+      return m.courseBalances.map(item => ({
+        label: item.courseName ?? item.courseId,
+        value: item.coins,
+      }));
+    }
+    const pts: GenericChartPoint[] = [];
+    if ((m.coinsEarned ?? 0) > 0) {
+      pts.push({
+        label: this.i18n.t('admin.dashboards.accounting.coinsEarned'),
+        value: m.coinsEarned!,
+      });
+    }
+    if ((m.coinsSpent ?? 0) > 0) {
+      pts.push({
+        label: this.i18n.t('admin.dashboards.accounting.coinsSpent'),
+        value: m.coinsSpent!,
+      });
+    }
+    if ((m.coinsReserved ?? 0) > 0) {
+      pts.push({
+        label: this.i18n.t('admin.dashboards.accounting.coinsReserved'),
+        value: m.coinsReserved!,
+      });
+    }
+    return pts;
+  });
 
   constructor() {
     const destroyRef = inject(DestroyRef);

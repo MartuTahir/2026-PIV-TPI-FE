@@ -34,6 +34,12 @@ export const STANDALONE_LANGUAGE = 'CSHARP';
 /** Persistence a stack declares when it carries the in-process H2 the catalog offers. */
 const H2_STACK_PERSISTENCE = 'jpa_h2';
 
+/** Persistence a stack declares when it carries the in-process SQLite of ASP.NET Core. */
+const SQLITE_STACK_PERSISTENCE = 'efcore_sqlite';
+
+/** Database a stack ships inside itself, so the screen can pin the row that stands for it. */
+export type StackDatabase = 'h2' | 'sqlite';
+
 /** Challenge type whose authoring contract does not accept the in-memory Spring stack. */
 const REFACTORING_TYPE = 'REFACTORING';
 
@@ -103,6 +109,20 @@ export function persistenceOption(
  */
 function standaloneOption(options: readonly TechnologyOption[]): TechnologyOption | undefined {
   return options.find(option => option.language === STANDALONE_LANGUAGE);
+}
+
+/**
+ * The database a stack carries inside itself, as the platform publishes it. The row that stands for
+ * that database stays ticked while the stack is chosen: the stack is what brings it.
+ * @param stack the stack the author chose, or null when none was
+ * @returns `h2` or `sqlite`, null when the stack carries no database of its own
+ */
+export function stackCarriedDatabase(
+  stack: WebStackOption | null | undefined,
+): StackDatabase | null {
+  const code = persistenceCode(stack?.persistence);
+  if (code === H2_STACK_PERSISTENCE) return 'h2';
+  return code === SQLITE_STACK_PERSISTENCE ? 'sqlite' : null;
 }
 
 /**

@@ -404,7 +404,13 @@ describe('TeacherPanelPageComponent', () => {
     const student = columnIndex('student');
     return Array.from(
       element().querySelectorAll(`generic-table tbody tr td:nth-child(${student})`),
-    ).map(cell => (cell.textContent ?? '').split(' · ')[0].trim());
+    ).map(cell => studentNameOf(cell));
+  }
+
+  /** The name of a student cell: the email, when the course gives it, is shown below it. */
+  function studentNameOf(cell: Element): string {
+    const name = cell.querySelector('.student-identity > span:first-child') ?? cell;
+    return (name.textContent ?? '').split(' · ')[0].trim();
   }
 
   /** The filter select called `menu` ("Riesgo" or "Evolución"). */
@@ -1484,12 +1490,20 @@ describe('TeacherPanelPageComponent', () => {
       ]);
       const studentCells = Array.from(
         element().querySelectorAll('generic-table tbody tr td:nth-child(2)'),
-      ).map(cell => cell.textContent?.trim());
-      expect(studentCells).toEqual([
+      );
+      expect(studentCells.map(cell => studentNameOf(cell))).toEqual([
         'Zapata, Carla',
         'Mendez, Bruno',
         'Lopez, Alba',
         'Alonso, Dora',
+      ]);
+      expect(
+        studentCells.map(cell => cell.querySelector('.student-email')?.textContent?.trim()),
+      ).toEqual([
+        'a@alumnos.frc.utn.edu.ar',
+        'd@alumnos.frc.utn.edu.ar',
+        'c@alumnos.frc.utn.edu.ar',
+        'b@alumnos.frc.utn.edu.ar',
       ]);
     });
 

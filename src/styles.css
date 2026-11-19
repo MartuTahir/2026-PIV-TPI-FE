@@ -1,3 +1,4 @@
+@import '@angular/cdk/a11y-prebuilt.css';
 @import '@2026-p4-fe/ui/theme/tokens.css';
 @import '@2026-p4-fe/ui/theme.css';
 @import 'driver.js/dist/driver.css';
@@ -678,10 +679,37 @@ app-professor-home .stats a:hover .tpi-v {
   }
 }
 
+/* A value that changed in a background read of a live screen (createMarketChangeFlash): its box is
+   tinted with the accent, as the kit tints a row that needs attention, and the tint fades. The
+   value itself is the information; the tint only points at it. */
+[data-flash='true'] {
+  animation: market-change-flash 1600ms ease-out;
+}
+
+@keyframes market-change-flash {
+  from {
+    background-color: color-mix(in srgb, var(--accent-primary-fill) 16%, transparent);
+  }
+}
+
+/* With reduced motion, the inset tint stays over the component background for 3 s without fading. */
+@media (prefers-reduced-motion: reduce) {
+  [data-flash='true'] {
+    animation: none;
+    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--accent-primary-fill) 16%, transparent);
+  }
+}
+
 /* Onboarding step titles use the UI face in arcade, but the kit's arcade title rule still sets
    the pixel face's 400 weight. Component CSS can't reach the inner heading, so it lives here. */
 app-github-link-page .step-heading .tpi-t-title {
   font-weight: 700;
+}
+
+/* The kit's tooltips (the items of the backpack, say) would cover the card of the student tour. */
+body.student-tour-open [role='tooltip'] {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* Student tour (driver.js): its popover lives on <body>, so it is themed here with kit tokens. */

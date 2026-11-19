@@ -13,16 +13,6 @@ export const FINAL_ACADEMIC_STATUS_LABEL_KEYS: Readonly<Record<FinalAcademicStat
   DROPPED_OUT: 'courses.finalStatus.status.DROPPED_OUT',
 };
 
-/** Badge tone of each status, so a row shows at a glance how the student finished. */
-export const FINAL_ACADEMIC_STATUS_TONES: Readonly<
-  Record<FinalAcademicStatus, 'success' | 'primary' | 'gold' | 'danger'>
-> = {
-  PROMOTED: 'success',
-  REGULAR: 'primary',
-  NOT_REGULAR: 'gold',
-  DROPPED_OUT: 'danger',
-};
-
 /** Whether a value is one of the catalog codes the front offers. */
 export function isFinalAcademicStatus(value: unknown): value is FinalAcademicStatus {
   return (
