@@ -31,6 +31,17 @@ import {
         }
         <span>{{ 'vpcr.decision' | t }}: {{ decisionLabel(data().decision) | t }}</span>
       </div>
+      @if (data().grade; as grade) {
+        <generic-callout tone="info" [title]="'vpcr.autoGrade.title' | t">
+          <p class="grade-value">{{ 'vpcr.autoGrade.quality' | t }}: {{ grade.quality }}/100</p>
+          <p class="muted">
+            {{ gradeSourceLabel(grade.source) | t }}
+            @if (grade.gradedAt) {
+              Â· {{ 'vpcr.autoGrade.gradedAt' | t }}: {{ grade.gradedAt | date: 'medium' }}
+            }
+          </p>
+        </generic-callout>
+      }
       @if (data().summary) {
         <generic-callout tone="info" [title]="'vpcr.submissionSummary' | t">
           {{ data().summary }}
@@ -121,6 +132,10 @@ import {
       border-left: 2px solid var(--accent-primary);
       padding-left: 0.5rem;
     }
+    .grade-value {
+      font-size: var(--fs-lg);
+      font-weight: 600;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -136,6 +151,12 @@ export class ReviewSubmissionSummaryComponent {
     if (decision === 'REQUEST_CHANGES') return 'vpcr.decisionRequestChanges';
     if (decision === 'COMMENT_ONLY') return 'vpcr.decisionCommentOnly';
     return 'vpcr.decision';
+  }
+
+  gradeSourceLabel(source: string | null): string {
+    return source === 'AUTOMATIC'
+      ? 'vpcr.autoGrade.sourceAutomatic'
+      : (source ?? 'vpcr.autoGrade.sourceAutomatic');
   }
 
   severityLabel(severity: VpcrSeverity | null): string {

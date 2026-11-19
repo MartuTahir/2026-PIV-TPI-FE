@@ -7,7 +7,13 @@ import { ReviewSubmissionService } from '../../data-access/review-submission.ser
 import { VpcrReviewSubmissionResponse } from '../../data-access/review-challenge.models';
 import { VpcrTeacherSubmissionComponent } from './vpcr-teacher-submission.component';
 
-function resourceOf<T>(value: T | undefined) {
+function resourceOf<T>(value: T | undefined): {
+  hasValue: () => boolean;
+  value: () => T | undefined;
+  isLoading: () => boolean;
+  error: () => unknown;
+  reload: () => void;
+} {
   const current = signal<T | undefined>(value);
   return {
     hasValue: (): boolean => current() !== undefined,
@@ -26,6 +32,11 @@ const review: VpcrReviewSubmissionResponse = {
   decision: 'REQUEST_CHANGES',
   submittedAt: '2026-01-01T00:00:00Z',
   status: 'SUBMITTED',
+  grade: {
+    quality: 50,
+    source: 'AUTOMATIC',
+    gradedAt: '2026-01-02T00:00:00Z',
+  },
   comments: [
     {
       id: 'c1',
@@ -72,9 +83,7 @@ describe('VpcrTeacherSubmissionComponent', () => {
           useValue: { teacherSubmission: vi.fn(() => resourceOf(review)) },
         },
       ],
-    })
-      .overrideComponent(VpcrTeacherSubmissionComponent, { set: { template: '' } })
-      .compileComponents();
+    }).compileComponents();
 
     fixture = TestBed.createComponent(VpcrTeacherSubmissionComponent);
     component = fixture.componentInstance;
@@ -91,6 +100,12 @@ describe('VpcrTeacherSubmissionComponent', () => {
     const comments = component.submission()?.comments ?? [];
     expect(component.location(comments[0])).toBe('src/Main.java:2-4 [NEW]');
     expect(component.location(comments[1])).toContain('vpcr.prPartBranch');
+  });
+
+  it('renders the automatic grade', () => {
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('50/100');
   });
 
   it('labels decisions and severity tones', () => {

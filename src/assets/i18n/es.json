@@ -40278,6 +40278,12 @@
   "vpcr": {
     "files": "Archivos",
     "submittedAt": "Enviado",
+    "autoGrade": {
+      "title": "Calificación automática",
+      "quality": "Puntaje",
+      "sourceAutomatic": "Calculada automáticamente",
+      "gradedAt": "Calificada"
+    },
     "submittedReview": "Revisión enviada",
     "loadingContent": "Cargando contenido de revisión...",
     "loadingReview": "Cargando la revisión...",

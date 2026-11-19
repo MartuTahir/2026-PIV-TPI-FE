@@ -40278,6 +40278,12 @@
   "vpcr": {
     "files": "Files",
     "submittedAt": "Submitted at",
+    "autoGrade": {
+      "title": "Nota automática",
+      "quality": "Pontuação",
+      "sourceAutomatic": "Calculada automaticamente",
+      "gradedAt": "Corrigida"
+    },
     "submittedReview": "Submitted review",
     "loadingContent": "Loading review content...",
     "loadingReview": "Loading the review...",
@@ -40483,6 +40489,15 @@
       "previewReady": "Preview generated.",
       "anchorAdded": "Anchor added to the finding.",
       "exampleLoaded": "Initial example loaded. Review it and generate the preview.",
+      "exampleTitle": "Revisão de código: descontos",
+      "exampleStatement": "Revise a mudança no serviço de descontos. Identifique os problemas de negócio, deixe comentários ancorados no diff e escolha uma decisão.",
+      "exampleConventions": "Os descontos devem respeitar o valor mínimo definido.\nUm comentário deve explicar o impacto e propor uma correção.",
+      "examplePrTitle": "Aplicar descontos aos totais",
+      "examplePrDescription": "São adicionadas regras de desconto para clientes padrão e membros ao serviço de totais.",
+      "exampleFinding1Title": "O subtotal mínimo exato é excluído incorretamente",
+      "exampleFinding1Explanation": "O mínimo é inclusivo, mas esta comparação omite um subtotal de exatamente 100,00.",
+      "exampleFinding2Title": "Os testes não cobrem o limite inclusivo do mínimo",
+      "exampleFinding2Explanation": "Os testes cobrem valores abaixo e acima do mínimo, mas não o valor exato.",
       "fixProblems": "Fix the listed points and try again.",
       "unsavedTitle": "Unsaved changes",
       "unsavedMessage": "If you leave now, you will lose the changes you did not save.",

@@ -29,6 +29,11 @@ const submission: VpcrReviewSubmissionResponse = {
       suggestedFix: 'Rename the variable',
     },
   ],
+  grade: {
+    quality: 50,
+    source: 'AUTOMATIC',
+    gradedAt: '2026-01-02T00:00:00Z',
+  },
 };
 
 describe('ReviewSubmissionSummaryComponent', () => {
@@ -57,6 +62,14 @@ describe('ReviewSubmissionSummaryComponent', () => {
     expect(text).toContain('Looks good overall');
     expect(text).toContain('Review this line');
     expect(text).toContain('Rename the variable');
+  });
+
+  it('renders the automatic grade', () => {
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('Calificación automática');
+    expect(text).toContain('50/100');
+    expect(text).toContain('Calculada automáticamente');
   });
 
   it('renders the location of a FILE comment', () => {
