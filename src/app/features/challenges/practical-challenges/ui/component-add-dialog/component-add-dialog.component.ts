@@ -70,6 +70,7 @@ const FIELD_LABEL_KEYS: readonly (readonly [ComponentAddField, string])[] = [
   ['technology', `${KEY_PREFIX}technology.label`],
   ['name', `${KEY_PREFIX}name.label`],
   ['rootPath', `${KEY_PREFIX}rootPath.label`],
+  ['displayName', `${KEY_PREFIX}displayName.label`],
 ];
 
 interface NameSource {
@@ -110,6 +111,7 @@ interface TechnologyRow {
 interface Touched {
   readonly name: boolean;
   readonly rootPath: boolean;
+  readonly displayName: boolean;
 }
 
 /**
@@ -503,7 +505,7 @@ export class ComponentAddDialogComponent {
 
   private readonly touched = linkedSignal<boolean, Touched>({
     source: this.open,
-    computation: () => ({ name: false, rootPath: false }),
+    computation: () => ({ name: false, rootPath: false, displayName: false }),
   });
 
   protected readonly functionOptions = computed<GenericSegmentedOption[]>(() => {
@@ -639,7 +641,8 @@ export class ComponentAddDialogComponent {
     const shown =
       this.attempted() ||
       (field === 'name' && touched.name) ||
-      (field === 'rootPath' && touched.rootPath);
+      (field === 'rootPath' && touched.rootPath) ||
+      (field === 'displayName' && touched.displayName);
     const code = reported
       ? (DIAGNOSTIC_KEY[reported.code] ?? 'generic')
       : shown
@@ -683,6 +686,8 @@ export class ComponentAddDialogComponent {
 
   protected editDisplayName(value: string): void {
     this.displayName.set(value);
+    // «Agregar» stays disabled while the name is invalid, so its error shows while typing.
+    this.touched.update(state => ({ ...state, displayName: true }));
     this.edited.emit();
   }
 

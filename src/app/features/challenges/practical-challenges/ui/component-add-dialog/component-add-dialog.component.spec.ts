@@ -330,6 +330,18 @@ describe('ComponentAddDialogComponent', () => {
     expect(text()).not.toContain('Usá solo minúsculas');
   });
 
+  it('shows an invalid readable name while typing it and says it is what blocks «Agregar»', () => {
+    type(inputs()[2], 'a\tb');
+    expect(button('Agregar').disabled).toBe(true);
+    expect(text()).toContain('El nombre visible no puede contener saltos de línea');
+    expect(root().querySelector('[data-testid="component-add-blocked"]')?.textContent?.trim()).toBe(
+      'No se puede agregar todavía. Nombre visible (opcional): El nombre visible no puede contener saltos de línea, tabulaciones ni otros caracteres de control.',
+    );
+
+    type(inputs()[2], 'Servicio de notas');
+    expect(button('Agregar').disabled).toBe(false);
+  });
+
   it('says next to «Agregar» why it is disabled, and nothing while it can add', () => {
     const hint = (): string =>
       root().querySelector('[data-testid="component-add-blocked"]')?.textContent?.trim() ?? '';
