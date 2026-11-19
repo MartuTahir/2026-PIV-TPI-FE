@@ -22557,6 +22557,11 @@
           "one": "1 link set up",
           "many": "{{ count }} links and channels set up"
         },
+        "gameRoom": {
+          "title": "Game Room",
+          "summaryOn": "Enabled",
+          "summaryOff": "Disabled"
+        },
         "integrations": {
           "title": "Integrations",
           "none": "No connected services",
@@ -22579,6 +22584,13 @@
           "modified": "Modified",
           "invalid": "Has errors"
         }
+      },
+      "gameRoom": {
+        "switch": "Game Room",
+        "warningTitle": "Game Room for adults only",
+        "warningMessage": "The game room is only for people aged 18 or older.",
+        "confirm": "Enable",
+        "cancel": "Cancel"
       },
       "leave": {
         "title": "Unsaved changes",
