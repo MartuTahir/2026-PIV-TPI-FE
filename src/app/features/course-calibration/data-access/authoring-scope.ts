@@ -27,6 +27,7 @@ import {
   isNotFound,
   RubricAnchors,
   RunMetric,
+  RunTeam,
   ScoreCorrection,
   StabilityState,
   VersionState,
@@ -110,6 +111,8 @@ export interface RunNumbers {
   byCriterion: { key: string; points: number }[];
   /** What a passed platform run did to the evaluator (`PROMOTED`, `FAILED`...); null otherwise. */
   promotion: string | null;
+  /** The evaluation team of the run, when it used one. */
+  team?: RunTeam | null;
 }
 
 /** The history of the scope as starts, whatever the server calls them. */
@@ -354,11 +357,14 @@ function courseCalibration(): CalibrationScope {
       error: history.error,
       reload: () => void history.reload(),
       numbers: runId =>
-        runsApi
-          .metrics(courseId(), runId)
-          .pipe(
-            map(answer => ({ metrics: answer.metrics ?? [], byCriterion: [], promotion: null })),
-          ),
+        runsApi.metrics(courseId(), runId).pipe(
+          map(answer => ({
+            metrics: answer.metrics ?? [],
+            byCriterion: [],
+            promotion: null,
+            team: answer.team ?? null,
+          })),
+        ),
     },
     // The platform start keeps its five arguments: only a run paid by the teacher's key adds one.
     start: (rubricId, casesId, deploymentId, key, personalKey) =>
