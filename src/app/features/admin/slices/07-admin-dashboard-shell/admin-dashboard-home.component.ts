@@ -378,61 +378,6 @@ export class AdminDashboardHomeComponent {
     return catalogState === 'error' || previewState === 'error' ? 'error' : 'ready';
   });
 
-  private readonly dashboardAccountingPreview = this.previewOf<unknown>((service, courseId) =>
-    service.getAccountingMetrics(undefined, undefined, courseId),
-  );
-
-  readonly dashboardAccountingPreviewState = computed<BlockState>(() => {
-    const p = this.dashboardAccountingPreview();
-    if (p.status === 'loading') return 'loading';
-    if (p.status === 'error') return 'error';
-    return 'ready';
-  });
-
-  readonly dashboardAccountingPoints = computed<GenericChartPoint[]>(() => {
-    const p = this.dashboardAccountingPreview();
-    if (p.status !== 'ready') {
-      return [];
-    }
-    const m = p.value as
-      | {
-          courseBalances: { courseName?: string; courseId: string; coins: number }[];
-          coinsEarned?: number | null;
-          coinsSpent?: number | null;
-          coinsReserved?: number | null;
-        }
-      | undefined;
-    if (!m) {
-      return [];
-    }
-    if (m.courseBalances.length > 0) {
-      return m.courseBalances.map(item => ({
-        label: item.courseName ?? item.courseId,
-        value: item.coins,
-      }));
-    }
-    const pts: GenericChartPoint[] = [];
-    if ((m.coinsEarned ?? 0) > 0) {
-      pts.push({
-        label: this.i18n.t('admin.dashboards.accounting.coinsEarned'),
-        value: m.coinsEarned!,
-      });
-    }
-    if ((m.coinsSpent ?? 0) > 0) {
-      pts.push({
-        label: this.i18n.t('admin.dashboards.accounting.coinsSpent'),
-        value: m.coinsSpent!,
-      });
-    }
-    if ((m.coinsReserved ?? 0) > 0) {
-      pts.push({
-        label: this.i18n.t('admin.dashboards.accounting.coinsReserved'),
-        value: m.coinsReserved!,
-      });
-    }
-    return pts;
-  });
-
   readonly dashboardUserPoints = computed<GenericChartPoint[]>(() => {
     this.i18n.lang();
     const preview = this.dashboardUserPreview();
