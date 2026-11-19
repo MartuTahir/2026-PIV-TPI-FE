@@ -49,6 +49,13 @@
   transform: rotate(180deg);
 }
 
+/* The number of active filters appears between the label and the arrow and would make the button
+   grow. With none yet, its room (the 20px circle and the 8px gap) stays free before the arrow, so
+   the button is the same width with or without the number. */
+.filter ::ng-deep .trigger.has-label:not(:has(.count))::after {
+  margin-inline-start: calc(1.25rem + var(--space-2));
+}
+
 /* TODO(ui-kit): with filters on, the kit floats a red 16px badge on the corner of the button. The
    design puts the number inside it, in a 20px circle of the primary colour between the label and
    the arrow (Figma FilterButton, "activos"). */
