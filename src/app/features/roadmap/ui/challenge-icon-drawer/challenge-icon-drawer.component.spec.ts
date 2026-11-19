@@ -35,6 +35,7 @@ const OPTIONS: GenericIconPickerOption[] = [
       [options]="options()"
       [value]="value()"
       (chosen)="onChosen($event)"
+      (previewed)="value.set($event)"
     />
   `,
 })
@@ -137,6 +138,57 @@ describe('ChallengeIconDrawerComponent', () => {
     expect(picker().value()).toBe('generic_sword');
     expect(fixture.componentInstance.onChosen).not.toHaveBeenCalled();
     expect(fixture.componentInstance.open()).toBe(true);
+  });
+
+  it('shows each icon tried on the page at once, and «Cancelar» puts the first back', () => {
+    fixture.componentInstance.value.set('generic_book');
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+
+    radioFor('Espada').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.value()).toBe('generic_sword');
+    radioFor('Gema').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.value()).toBe('generic_gem');
+
+    fixture.debugElement
+      .queryAll(By.css('.icon-drawer-footer generic-button'))[0]
+      .triggerEventHandler('click', new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.open()).toBe(false);
+    expect(fixture.componentInstance.value()).toBe('generic_book');
+    expect(fixture.componentInstance.onChosen).not.toHaveBeenCalled();
+  });
+
+  it('keeps the icon tried when closing by clicking outside the panel', () => {
+    fixture.componentInstance.value.set('generic_book');
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    radioFor('Rayo').click();
+    fixture.detectChanges();
+
+    hostEl().querySelector<HTMLElement>('generic-drawer .backdrop')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.open()).toBe(false);
+    expect(fixture.componentInstance.value()).toBe('generic_lightning');
+  });
+
+  it('keeps the icon tried when confirming', () => {
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    radioFor('Llave').click();
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .queryAll(By.css('.icon-drawer-footer generic-button'))[1]
+      .triggerEventHandler('click', new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.value()).toBe('generic_key');
+    expect(fixture.componentInstance.onChosen).toHaveBeenCalledWith('generic_key');
   });
 
   it('emits the pending icon key and closes when confirming', () => {

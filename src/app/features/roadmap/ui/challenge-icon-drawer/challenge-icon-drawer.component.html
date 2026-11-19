@@ -30,7 +30,8 @@
         class="icon-drawer-picker"
         [label]="'challengeNodeCreate.iconDrawer.grid' | t"
         [options]="options()"
-        [(value)]="pending"
+        [value]="pending()"
+        (valueChange)="pick($event)"
       >
         <ng-template genericIconPickerPreview let-option>
           <app-icon-3d [iconKey]="iconKeyOf(option.value)" [size]="56" />
