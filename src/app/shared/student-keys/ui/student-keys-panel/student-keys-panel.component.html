@@ -9,6 +9,7 @@
       </p>
     </div>
     <generic-switch
+      class="label-hidden"
       [label]="'studentKeys.title' | t"
       [hint]="'studentKeys.main.' + view().main | t"
       [checked]="mainChecked()"
@@ -241,6 +242,7 @@
               @if (modelTooltip(model); as tip) {
                 <generic-tooltip [text]="tip">
                   <generic-switch
+                    class="label-hidden"
                     [label]="toggleLabel(model)"
                     [checked]="model.enabled"
                     [disabled]="modelDisabled(model)"
@@ -249,6 +251,7 @@
                 </generic-tooltip>
               } @else {
                 <generic-switch
+                  class="label-hidden"
                   [label]="toggleLabel(model)"
                   [checked]="model.enabled"
                   [disabled]="modelDisabled(model)"
@@ -302,72 +305,76 @@
         @for (model of pagedModels(); track model.deploymentId) {
           <li>
             <generic-card padding="md" [fill]="true">
-              <h3 class="card-title">{{ model.modelId }}</h3>
-              <div class="card-meta">
-                <generic-badge [tone]="retentionBadge(model).tone" appearance="soft" size="sm">
-                  {{ retentionBadge(model).key | t }}
-                </generic-badge>
-                @if (model.position !== null) {
-                  <generic-text size="sm">
-                    {{
-                      'studentKeys.drawer.orderValue'
-                        | t: { position: model.position, total: orderTotal() }
-                    }}
-                  </generic-text>
-                }
-              </div>
-              <div class="state-cell">
-                @if (modelTooltip(model); as tip) {
-                  <generic-tooltip [text]="tip">
+              <div class="card-body">
+                <h3 class="card-title">{{ model.modelId }}</h3>
+                <div class="card-meta">
+                  <generic-badge [tone]="retentionBadge(model).tone" appearance="soft" size="sm">
+                    {{ retentionBadge(model).key | t }}
+                  </generic-badge>
+                  @if (model.position !== null) {
+                    <generic-text size="sm">
+                      {{
+                        'studentKeys.drawer.orderValue'
+                          | t: { position: model.position, total: orderTotal() }
+                      }}
+                    </generic-text>
+                  }
+                </div>
+                <div class="state-cell">
+                  @if (modelTooltip(model); as tip) {
+                    <generic-tooltip [text]="tip">
+                      <generic-switch
+                        class="label-hidden"
+                        [label]="toggleLabel(model)"
+                        [checked]="model.enabled"
+                        [disabled]="modelDisabled(model)"
+                        (checkedChange)="toggleModel(model, $event)"
+                      />
+                    </generic-tooltip>
+                  } @else {
                     <generic-switch
+                      class="label-hidden"
                       [label]="toggleLabel(model)"
                       [checked]="model.enabled"
                       [disabled]="modelDisabled(model)"
                       (checkedChange)="toggleModel(model, $event)"
                     />
-                  </generic-tooltip>
-                } @else {
-                  <generic-switch
-                    [label]="toggleLabel(model)"
-                    [checked]="model.enabled"
-                    [disabled]="modelDisabled(model)"
-                    (checkedChange)="toggleModel(model, $event)"
+                  }
+                  <generic-status-label
+                    [label]="'studentKeys.models.state.' + (model.enabled ? 'on' : 'off') | t"
+                    [tone]="model.enabled ? 'success' : 'neutral'"
                   />
-                }
-                <generic-status-label
-                  [label]="'studentKeys.models.state.' + (model.enabled ? 'on' : 'off') | t"
-                  [tone]="model.enabled ? 'success' : 'neutral'"
-                />
-              </div>
-              <div class="row-actions">
-                @if (isTeacher() && model.enabled) {
+                </div>
+                <div class="row-actions">
+                  @if (isTeacher() && model.enabled) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
+                      [icon]="'arrow-up'"
+                      [ariaLabel]="moveLabel(model, -1)"
+                      [disabled]="!canMoveUp(model)"
+                      (click)="moveModel(model, -1)"
+                    />
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
+                      [icon]="'arrow-down'"
+                      [ariaLabel]="moveLabel(model, 1)"
+                      [disabled]="!canMoveDown(model)"
+                      (click)="moveModel(model, 1)"
+                    />
+                  }
                   <generic-button
                     variant="ghost"
                     size="sm"
-                    iconOnly
-                    [icon]="'arrow-up'"
-                    [ariaLabel]="moveLabel(model, -1)"
-                    [disabled]="!canMoveUp(model)"
-                    (click)="moveModel(model, -1)"
-                  />
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    iconOnly
-                    [icon]="'arrow-down'"
-                    [ariaLabel]="moveLabel(model, 1)"
-                    [disabled]="!canMoveDown(model)"
-                    (click)="moveModel(model, 1)"
-                  />
-                }
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="view().busy"
-                  (click)="openDetails(model)"
-                >
-                  {{ 'studentKeys.models.details' | t }}
-                </generic-button>
+                    [disabled]="view().busy"
+                    (click)="openDetails(model)"
+                  >
+                    {{ 'studentKeys.models.details' | t }}
+                  </generic-button>
+                </div>
               </div>
             </generic-card>
           </li>

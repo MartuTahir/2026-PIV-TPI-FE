@@ -92,13 +92,20 @@
 }
 
 .cards li {
+  display: flex;
   min-width: 0;
 }
 
 .cards generic-card {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.card-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-3, 0.75rem);
+  min-width: 0;
 }
 
 .card-title {
@@ -148,4 +155,18 @@
   .row-actions {
     justify-content: flex-start;
   }
+}
+
+/* The switch label stays for screen readers; only its hint is shown beside the control. */
+.label-hidden ::ng-deep .text > span:first-child:not(.tpi-hint) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.label-hidden ::ng-deep .tpi-switch-row {
+  align-items: center;
 }
