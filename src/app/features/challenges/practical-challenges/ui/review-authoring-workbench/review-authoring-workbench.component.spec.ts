@@ -275,6 +275,17 @@ describe('ReviewAuthoringWorkbenchComponent', () => {
     });
     call<void>('attachAnchor');
 
+    expect(service.anchorPreview).toHaveBeenCalledWith(
+      'challenge-1',
+      expect.objectContaining({
+        anchor: {
+          filePath: component.findings()[0].filePath,
+          side: 'OLD',
+          startLine: 1,
+          endLine: 1,
+        },
+      }),
+    );
     const anchors = component.findings()[0].anchors;
     expect(anchors).toHaveLength(1);
     expect(anchors[0]).toMatchObject({
