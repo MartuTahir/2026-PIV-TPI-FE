@@ -108,6 +108,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         match: '/admin/llm/golden-set',
         capability: 'viewAiCalibration',
       },
+      {
+        id: 'base-guide',
+        labelKey: `${NAV}.baseGuide`,
+        route: '/admin/llm/base-guide',
+        capability: 'viewAiCalibration',
+      },
     ],
   },
   {

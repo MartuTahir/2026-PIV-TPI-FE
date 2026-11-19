@@ -64,6 +64,7 @@ const REAL_ROUTE_PATHS = [
   'alerts',
   'llm/providers',
   'llm/models',
+  'llm/base-guide',
   'llm/golden-set',
   'llm/golden-set/launch',
   'ai-consumption/timeseries',
@@ -268,6 +269,7 @@ describe('ADMIN_ROUTES', () => {
       'parameters/:key/history',
       'llm/providers',
       'llm/models',
+      'llm/base-guide',
       'llm/golden-set',
       'llm/golden-set/launch',
       'reports/kpis',
@@ -659,6 +661,7 @@ const GUARDED_ROUTES: readonly { path: string; capability: Capability }[] = [
   { path: 'parameters', capability: 'readParameters' },
   { path: 'parameters/:key/history', capability: 'readParameters' },
   { path: 'llm/providers', capability: 'viewAiProviders' },
+  { path: 'llm/base-guide', capability: 'viewAiCalibration' },
 ];
 
 /** Only the slice of TokenStoreService the guards and PermissionsService read. */
