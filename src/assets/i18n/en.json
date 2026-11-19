@@ -1308,7 +1308,9 @@
       "failed": "We could not load the published review",
       "failedBody": "The grade and result are still available. Try again in a moment."
     },
-    "run": { "title": "Test run" },
+    "run": {
+      "title": "Test run"
+    },
     "sql": {
       "loading": "Loading the submitted query…",
       "failed": "Could not load the query",
@@ -15716,12 +15718,13 @@
       },
       "title": "Backoffice",
       "nav": {
-        "home": "Overview",
+        "home": "Home",
         "location": "Location in the Backoffice",
-        "sections": "Sections of the group"
+        "sections": "Sections of the group",
+        "courses": "Courses"
       },
       "groups": {
-        "accounts": "Accounts",
+        "accounts": "Users",
         "config": "Configuration",
         "ai": "AI",
         "aiUsage": "AI usage",
@@ -16148,11 +16151,11 @@
           }
         },
         "title": "Overview",
-        "greeting": "Welcome, {{ name }}!",
+        "greeting": "Hello, {{ name }}!",
         "lede": {
-          "none": "All good",
-          "one": "1 thing needs your attention",
-          "many": "{{ count }} things need your attention"
+          "none": "0 things need attention",
+          "one": "1 thing needs attention",
+          "many": "{{ count }} things need attention"
         },
         "stale": {
           "title": "Not refreshed",
@@ -16171,7 +16174,8 @@
           "label": "Platform status",
           "alerts": {
             "label": "Open alerts",
-            "none": "No active alerts"
+            "none": "No active alerts",
+            "inCourses": "Across {{ courses }} courses"
           },
           "risk": {
             "label": "High-risk students",
@@ -16189,10 +16193,16 @@
             "of": "of {{ total }} sources",
             "ok": "None needs attention",
             "attention": "{{ count }} need attention"
+          },
+          "aiCost": {
+            "label": "Monthly AI cost",
+            "hint": "No limit configured",
+            "percentOfLimit": "{{ pct }}% of limit"
           }
         },
         "attention": {
           "title": "Needs attention",
+          "loading": "Loading...",
           "sub": "Sorted by urgency",
           "allClear": "All good. Nothing needs attention.",
           "more": "View {{ count }} more",
@@ -16223,6 +16233,32 @@
             "lastEvent": "Last event {{ when }}",
             "never": "Never sent events",
             "action": "Check source"
+          },
+          "rows": {
+            "requests": "pending access requests",
+            "alerts": "academic risk alerts",
+            "ingestion": "data sources without timely events",
+            "requestsOk": "All good · no pending requests",
+            "alertsOk": "All good · no active alerts",
+            "ingestionOk": "All good · all sources up to date",
+            "aiCredits": "{{ course }} has no AI credits budget",
+            "aiCreditsAllOk": "All courses have an AI credits budget assigned",
+            "aiCreditsSelectCourse": "Select a course to view its AI credits budget",
+            "aiCreditsCourseOk": "AI credits budget available in {{ course }}"
+          },
+          "subtitles": {
+            "requests": "Review and approve system access requests",
+            "requestsSummary": "Latest request from {{ email }} · awaiting approval",
+            "alerts": "Review active cases in the alerts panel",
+            "alertsSummary": "Across {{ courses }} courses · oldest {{ days }} days ago",
+            "ingestion": "Check source status in the data monitor",
+            "aiCredits": "Teaching staff cannot distribute credits without a budget"
+          },
+          "actions": {
+            "requests": "View requests",
+            "alerts": "View alerts",
+            "ingestion": "View sources",
+            "aiCredits": "View budgets"
           }
         },
         "ago": {
@@ -16324,7 +16360,8 @@
             "coinsEarned": "Issued",
             "coinsSpent": "Consumed",
             "coinsReserved": "Reserved"
-          }
+          },
+          "noData": "No data"
         },
         "updatedAt": "Updated {{ time }}"
       },

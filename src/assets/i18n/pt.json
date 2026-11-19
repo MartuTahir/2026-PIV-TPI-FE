@@ -1308,7 +1308,9 @@
       "failed": "Não foi possível carregar a revisão publicada",
       "failedBody": "A nota e o resultado continuam disponíveis. Tente novamente em instantes."
     },
-    "run": { "title": "Execução de testes" },
+    "run": {
+      "title": "Execução de testes"
+    },
     "sql": {
       "loading": "Carregando a consulta enviada…",
       "failed": "Não foi possível carregar a consulta",
@@ -15716,12 +15718,13 @@
       },
       "title": "Backoffice",
       "nav": {
-        "home": "Resumo",
+        "home": "Início",
         "location": "Localização no Backoffice",
-        "sections": "Seções de grupo"
+        "sections": "Seções de grupo",
+        "courses": "Cursos"
       },
       "groups": {
-        "accounts": "Contas",
+        "accounts": "Usuários",
         "config": "Configurações",
         "ai": "IA",
         "aiUsage": "Consumo de IA",
@@ -16148,11 +16151,11 @@
           }
         },
         "title": "Resumo",
-        "greeting": "Bem-vindo, {{ name }}!",
+        "greeting": "Olá, {{ name }}!",
         "lede": {
-          "none": "Tudo em ordem",
-          "one": "1 coisa precisa de sua atenção",
-          "many": "{{ count }} coisas precisam da sua atenção"
+          "none": "Há 0 coisas para atender",
+          "one": "Há 1 coisa para atender",
+          "many": "Há {{ count }} coisas para atender"
         },
         "stale": {
           "title": "Não atualizado",
@@ -16171,7 +16174,8 @@
           "label": "Status da plataforma",
           "alerts": {
             "label": "Alertas abertos",
-            "none": "Nenhum alerta ativo"
+            "none": "Nenhum alerta ativo",
+            "inCourses": "Em {{ courses }} cursos"
           },
           "risk": {
             "label": "Alunos em alto risco",
@@ -16189,6 +16193,11 @@
             "of": "de {{ total }} fontes",
             "ok": "Nenhuma precisa de atenção",
             "attention": "{{ count }} precisam de atenção"
+          },
+          "aiCost": {
+            "label": "Custo de IA do mês",
+            "hint": "Sem limite configurado",
+            "percentOfLimit": "{{ pct }}% do limite"
           }
         },
         "attention": {
@@ -16223,6 +16232,33 @@
             "lastEvent": "Último evento {{ when }}",
             "never": "Nunca enviou eventos",
             "action": "Verifique a fonte"
+          },
+          "loading": "Carregando...",
+          "rows": {
+            "requests": "solicitações de acesso pendentes",
+            "alerts": "alertas de risco acadêmico",
+            "ingestion": "fontes de dados sem eventos no prazo",
+            "requestsOk": "Tudo certo · sem solicitações pendentes",
+            "alertsOk": "Tudo certo · sem alertas ativos",
+            "ingestionOk": "Tudo certo · todas as fontes em dia",
+            "aiCredits": "{{ course }} não tem orçamento de créditos de IA",
+            "aiCreditsAllOk": "Todos os cursos têm orçamento de créditos de IA atribuído",
+            "aiCreditsSelectCourse": "Selecione um curso para ver seu orçamento de créditos de IA",
+            "aiCreditsCourseOk": "Orçamento de créditos de IA disponível em {{ course }}"
+          },
+          "subtitles": {
+            "requests": "Revise e aprove as solicitações de acesso ao sistema",
+            "requestsSummary": "Última solicitação de {{ email }} · aguardando aprovação",
+            "alerts": "Revise os casos ativos no painel de alertas",
+            "alertsSummary": "Em {{ courses }} cursos · mais antiga há {{ days }} dias",
+            "ingestion": "Verifique o status das fontes no monitor de dados",
+            "aiCredits": "A equipe docente não pode distribuir créditos sem orçamento"
+          },
+          "actions": {
+            "requests": "Ver solicitações",
+            "alerts": "Ver alertas",
+            "ingestion": "Ver fontes",
+            "aiCredits": "Ver orçamentos"
           }
         },
         "ago": {
@@ -16324,7 +16360,8 @@
             "coinsEarned": "Emitidas",
             "coinsSpent": "Consumidas",
             "coinsReserved": "Reservadas"
-          }
+          },
+          "noData": "Sem dados"
         },
         "updatedAt": "Atualizado {{ time }}"
       },
