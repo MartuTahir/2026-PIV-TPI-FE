@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChestCatalogOffer } from '../../data-access/chest-editor-prizes';
 import { ChestResponse } from '../../data-access/chest.models';
+import { fakeOfferPicker } from '../../data-access/offer-picker.testing';
 import { ChestEditorComponent } from './chest-editor.component';
 
 /** A course offer as the manage catalog sends it. */
@@ -39,7 +40,10 @@ describe('ChestEditorComponent: rarities step (#14155)', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('courseId', 'c-prog4');
     // At 100 coins: 50 is Common, 120 Rare, 300 Legendary.
-    fixture.componentRef.setInput('catalog', [rawOffer(1, 50), rawOffer(2, 120), rawOffer(3, 300)]);
+    fixture.componentRef.setInput(
+      'prizePicker',
+      fakeOfferPicker([rawOffer(1, 50), rawOffer(2, 120), rawOffer(3, 300)]),
+    );
     fixture.detectChanges();
   });
 

@@ -37,8 +37,19 @@ export interface BackendXpMovement {
   score: number | null;
   maxScore: number | null;
   requiredMinimumsMet: boolean | null;
+  /**
+   * Where the XP came from (tpi-roadmap#484): `CHALLENGE` or `MARKET_CHEST`, the prize of a
+   * Mercado chest (DEC-033). Absent from a Roadmap deployed before it, where every row is a
+   * challenge's.
+   */
+  sourceType?: XpSourceType | null;
+  /** Id of the origin outside Roadmap: the Mercado `order_id` of a chest prize. */
+  referenceId?: string | null;
   recordedAt: string;
 }
+
+/** Origin of an XP movement (Roadmap `XpSourceType`). */
+export type XpSourceType = 'CHALLENGE' | 'MARKET_CHEST';
 
 /** Page of XP movements: Roadmap wraps a `Page` in the same envelope the platform uses. */
 export type BackendXpHistoryPage = PaginatedResponse<BackendXpMovement>;

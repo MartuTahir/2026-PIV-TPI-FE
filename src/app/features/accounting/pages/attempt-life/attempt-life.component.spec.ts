@@ -90,6 +90,67 @@ describe('AttemptLifeComponent', () => {
     expect(text()).toContain('No perdió vidas');
   });
 
+  it('shows the course balance and the life outcome in the inline summary', async () => {
+    fixture.componentRef.setInput('summary', true);
+    fixture.componentRef.setInput('inline', true);
+    fixture.componentRef.setInput('inlineBalance', true);
+    render(true);
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/me')
+      .flush({ currentLives: 3, maxLives: 5 });
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_LOSS',
+      life_delta: -1,
+      reason: 'ATTEMPT_FAILED',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+    expect(host().querySelector('.life-inline-value')?.textContent?.trim()).toBe('3 / 5');
+    expect(host().querySelector('.life-inline-hint')?.textContent).toContain('Perdiste 1 vida');
+  });
+
+  it('shows only the current lives when the balance goes without its maximum', async () => {
+    fixture.componentRef.setInput('summary', true);
+    fixture.componentRef.setInput('inline', true);
+    fixture.componentRef.setInput('inlineBalance', true);
+    fixture.componentRef.setInput('balanceWithoutMax', true);
+    render(true);
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/me')
+      .flush({ currentLives: 3, maxLives: 5 });
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_LOSS',
+      life_delta: -1,
+      reason: 'ATTEMPT_FAILED',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+
+    expect(host().querySelector('.life-inline-value')?.textContent?.trim()).toBe('3');
+  });
+
+  it('says the attempt recovered lives when the delta is positive', async () => {
+    fixture.componentRef.setInput('summary', true);
+    fixture.componentRef.setInput('inline', true);
+    fixture.componentRef.setInput('inlineBalance', true);
+    render(true);
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/me')
+      .flush({ currentLives: 4, maxLives: 5 });
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      life_delta: 1,
+      reason: 'RECOVERED',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+    expect(host().querySelector('.life-inline-value')?.textContent?.trim()).toBe('4 / 5');
+    expect(host().querySelector('.life-inline-hint')?.textContent).toContain('Ganaste vidas');
+  });
+
   it('does not fall back to the staff account when the student is unknown', async () => {
     fixture.componentRef.setInput('summary', true);
     fixture.componentRef.setInput('staffView', true);

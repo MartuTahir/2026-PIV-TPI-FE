@@ -213,11 +213,16 @@ function headerLabels(el: HTMLElement): string[] {
 /** Data rows of the table: neither a cutoff mark nor the rule of the places a list skips. */
 const DATA_ROWS = 'tbody tr:not(.tpi-table-separator-row)';
 
-/** Text of a cell without the hidden marker the kit table puts before a toned row ("Vos: "). */
+/**
+ * Text of a cell without the hidden marker the kit table puts before a toned row ("Vos: "). For
+ * the place column it is the bare number: the ordinal ("1.º") and the shared/tiebreak marks are
+ * covered by their own tests.
+ */
 function cellText(cell: Element | null | undefined): string {
   const copy = cell?.cloneNode(true) as Element | undefined;
-  copy?.querySelectorAll('.tpi-sr-only').forEach(marker => marker.remove());
-  return copy?.textContent?.trim() ?? '';
+  copy?.querySelectorAll('.tpi-sr-only, .place-slot').forEach(marker => marker.remove());
+  const text = copy?.textContent?.trim() ?? '';
+  return copy?.querySelector('.place-number') ? text.replace(/\.º$/, '') : text;
 }
 
 /** Whether a row of the student table is the student's own: it carries the "Vos" badge. */
@@ -509,8 +514,8 @@ describe('RankingPageComponent', () => {
 
     expect(headers).toEqual([
       '#',
-      'Alumno',
       'Legajo',
+      'Alumno',
       'Nivel',
       'XP',
       'Insignias',
@@ -566,24 +571,11 @@ describe('RankingPageComponent', () => {
     const headers = headerLabels(el);
 
     expect(headers).toEqual(['#', 'Estudiante', 'Nivel', 'XP', 'Insignias', 'Percentil', 'Estado']);
-    expect(el.textContent).toContain('El puesto 1 tiene 200 XP más');
-    // The promotion is explained in its own card, with a help hint that opens the three conditions.
-    // No promotion card for a student: its rules are in the help next to the title, and the
-    // mandatory progress sits in the own card with a short label.
+    // No promotion card for a student: its rules are in the help next to the title. There is no
+    // own-position card either: the own row of the list carries that information.
     expect(el.querySelector('.promo-overview-card')).toBeNull();
     expect(el.querySelector('.page-header .title-row app-help-hint')).not.toBeNull();
-    const mandatory = el.querySelector('generic-callout.me-callout .me-mandatory');
-    expect(mandatory?.textContent).toContain('Obligatorios aprobados');
-    expect(mandatory?.textContent).toContain('100 %');
-    // No stray status icon (the "?") beside the card: the tone already tells the zone.
-    const icon = el.querySelector('generic-callout.me-callout generic-status-icon');
-    expect(icon ? getComputedStyle(icon).display : 'none').toBe('none');
-    expect(el.querySelector('generic-callout.me-callout')?.textContent).not.toContain('Percentil');
-    // The own row opens its detail from the list: no "see my detail" button on the card, and the
-    // XP and the level use the kit tooltip, not the native title.
-    expect(el.querySelector('generic-callout.me-callout button')).toBeNull();
-    expect(el.querySelector('generic-callout.me-callout [title]')).toBeNull();
-    expect(el.querySelectorAll('generic-callout.me-callout generic-tooltip')).toHaveLength(2);
+    expect(el.querySelector('.me-callout')).toBeNull();
   });
 
   describe('student view: the others are anonymous (RF-RNK-03)', () => {
@@ -907,7 +899,6 @@ describe('RankingPageComponent', () => {
       expect(el.querySelector('.cut-p90')).toBeNull();
       expect(el.querySelector('.cut-p10')?.textContent).toContain('puesto 12 de 12');
       expect(el.querySelector('.cut-p10')?.textContent).not.toContain('XP');
-      expect(el.querySelector('.me-callout')?.textContent).not.toContain('Te faltan');
     });
 
     it('shows the last eligible P90 student without presenting their XP as a threshold', () => {
@@ -991,9 +982,9 @@ describe('RankingPageComponent', () => {
       expect(bytes).toEqual([0xef, 0xbb, 0xbf]);
       const lines = (await blob.text()).split('\r\n');
       expect(lines[0]).toBe(
-        '"Puesto";"Apellido";"Nombre";"Legajo";"Nivel";"XP";"Nota";"Insignias";"Obligatorios";"Vidas perdidas";"Estado"',
+        '"Puesto";"Legajo";"Apellido";"Nombre";"Nivel";"XP";"Nota";"Insignias";"Obligatorios";"Vidas perdidas";"Estado"',
       );
-      expect(lines[1]).toBe('"1";"Núñez";"Íñigo";"501";"2";"999";"66,7";"0";"100";"0";"Candidato"');
+      expect(lines[1]).toBe('"1";"501";"Núñez";"Íñigo";"2";"999";"66,7";"0";"100";"0";"Candidato"');
       expect(lines).toHaveLength(5);
     });
 
@@ -1011,7 +1002,7 @@ describe('RankingPageComponent', () => {
 
         const lines = (await save.mock.calls[0][0].text()).split('\r\n');
         // A saved local order preference no longer changes course positions.
-        expect(lines[1]).toMatch(/^"1";"Núñez";"Íñigo";/);
+        expect(lines[1]).toMatch(/^"1";"501";"Núñez";"Íñigo";/);
         expect(lines[1]).toMatch(/"Candidato"$/);
         expect(lines[2]).toMatch(/^"2";/);
       } finally {
@@ -1360,7 +1351,7 @@ describe('RankingPageComponent', () => {
     expect([...el.querySelectorAll('thead th')][1].querySelector('button')).not.toBeNull();
   });
 
-  it('shows under the name which criterion settled each XP tie (HU-25)', () => {
+  it('marks with an icon which criterion settled each XP tie (HU-25)', () => {
     const rows = [
       row(1, { xpTotal: 900, tiebreak: 'badges' }),
       row(2, { xpTotal: 900, tiebreak: 'badges' }),
@@ -1370,7 +1361,9 @@ describe('RankingPageComponent', () => {
       row(6, { xpTotal: 500, tiebreak: 'completedExercises' }),
     ];
     const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 6 });
-    const notes = [...el.querySelectorAll('tbody .tiebreak')].map(note => note.textContent?.trim());
+    const notes = [...el.querySelectorAll('tbody .place-mark')].map(note =>
+      note.textContent?.trim(),
+    );
 
     expect(notes).toEqual([
       'Desempate por insignias',
@@ -1382,19 +1375,42 @@ describe('RankingPageComponent', () => {
     ]);
   });
 
-  it('shows no tiebreak text on rows that are not tied on XP', () => {
+  it('shows no tiebreak mark on rows that are not tied on XP', () => {
     const rows = [row(1, { tiebreak: null }), row(2), row(3, { tiebreak: 'badges' })];
     const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 3 });
     const bodyRows = [...el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule))')];
 
-    expect(bodyRows[0].querySelector('.tiebreak')).toBeNull();
-    expect(bodyRows[1].querySelector('.tiebreak')).toBeNull();
-    expect(bodyRows[2].querySelector('.tiebreak')?.textContent).toContain(
+    expect(bodyRows[0].querySelector('.place-mark')).toBeNull();
+    expect(bodyRows[1].querySelector('.place-mark')).toBeNull();
+    expect(bodyRows[2].querySelector('.place-mark')?.textContent).toContain(
       'Desempate por insignias',
     );
   });
 
-  it('keeps a shared backend position and its shared note', () => {
+  it('writes every place as an ordinal with the mark slot always reserved', () => {
+    const rows = [
+      row(1, { xpTotal: 900, tiebreak: 'lostLives' }),
+      row(2, { xpTotal: 900, tiebreak: 'shared' }),
+      row(12),
+    ];
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 12 });
+    const places = [...el.querySelectorAll('tbody app-ranking-place')];
+
+    expect(places.map(p => p.querySelector('.place-number')?.textContent?.trim())).toEqual([
+      '1.º',
+      '2.º',
+      '12.º',
+    ]);
+    // The slot exists on every row, with or without a mark, so no number moves.
+    for (const place of places) expect(place.querySelectorAll('.place-slot')).toHaveLength(1);
+    expect(places[0].querySelector('.place-mark')?.textContent).toContain(
+      'Desempate por vidas perdidas',
+    );
+    expect(places[1].querySelector('.place-mark')?.textContent).toContain('Puesto compartido');
+    expect(places[2].querySelectorAll('.place-mark')).toHaveLength(0);
+  });
+
+  it('keeps a shared backend position and marks it with an icon beside the place', () => {
     const rows = [
       row(1, { studentId: 'a', lastName: 'Uno', xpTotal: 900, tiebreak: 'shared' }),
       row(1, { studentId: 'b', lastName: 'Dos', xpTotal: 900, tiebreak: 'shared' }),
@@ -1406,11 +1422,19 @@ describe('RankingPageComponent', () => {
     expect(bodyRows).toHaveLength(3);
     expect(bodyRows[0].textContent).toContain('Ana Uno');
     expect(bodyRows[1].textContent).toContain('Ana Dos');
-    expect(bodyRows.map(r => r.querySelector('td')?.textContent?.trim())).toEqual(['1', '1', '3']);
-    expect(el.querySelectorAll('tbody .tiebreak')).toHaveLength(2);
+    expect(bodyRows.map(r => r.querySelector('td')?.textContent?.match(/\d+/)?.[0])).toEqual([
+      '1',
+      '1',
+      '3',
+    ]);
+    // The shared place is marked beside the number, not as a text chip under the name.
+    expect(el.querySelector('tbody')?.textContent).not.toContain('Desempate');
+    expect(bodyRows[0].querySelector('td .place-mark')?.textContent).toContain('Puesto compartido');
+    expect(bodyRows[1].querySelector('td .place-mark')).not.toBeNull();
+    expect(bodyRows[2].querySelector('.place-mark')).toBeNull();
   });
 
-  it('shows the tiebreak text on the anonymous rows and on the own row of the student view', () => {
+  it('shows the tiebreak mark on the anonymous rows and on the own row of the student view', () => {
     const anon = (i: number, over: Partial<RankingRow> = {}): RankingAnonRow => {
       const { studentId, name, lastName, fileNumber, ...rest } = row(i, over);
       void [studentId, name, lastName, fileNumber];
@@ -1450,14 +1474,14 @@ describe('RankingPageComponent', () => {
     // The anonymous row carries a programming name instead of the backend's "Estudiante #01".
     expect(bodyRows[0].textContent).toContain(anonymousAlias('c-1', 1, 'es')!);
     expect(bodyRows[0].textContent).not.toContain('Estudiante #01');
-    expect(bodyRows[0].querySelector('.tiebreak')?.textContent).toContain(
+    expect(bodyRows[0].querySelector('.place-mark')?.textContent).toContain(
       'Desempate por ejercicios',
     );
     expect(isOwnRow(bodyRows[1])).toBe(true);
-    expect(bodyRows[1].querySelector('.tiebreak')?.textContent).toContain(
+    expect(bodyRows[1].querySelector('.place-mark')?.textContent).toContain(
       'Desempate por ejercicios',
     );
-    expect(bodyRows[2].querySelector('.tiebreak')).toBeNull();
+    expect(bodyRows[2].querySelector('.place-mark')).toBeNull();
   });
 
   it('explains promotion and the tiebreak order to staff too, in the help of the title', () => {
@@ -1679,7 +1703,7 @@ describe('RankingPageComponent', () => {
     const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 20 });
     // The first cell also carries the hidden name of the tone of the row.
     const places = [...el.querySelectorAll('tbody tr:not(:has(.cut-rule)) td:first-child')].map(
-      td => td.textContent?.trim().split(/\s+/).pop(),
+      td => cellText(td),
     );
 
     expect(places.slice(0, 3)).toEqual(['1', '2', '3']);
@@ -2287,7 +2311,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     // Only the three members, numbered among themselves, out of three.
     const places = [
       ...el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule)) td:first-child'),
-    ].map(td => td.textContent?.trim());
+    ].map(td => cellText(td));
     expect(places).toEqual(['1', '2', '3']);
   });
 

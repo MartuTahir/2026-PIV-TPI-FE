@@ -76,6 +76,7 @@ import {
 import { CreateOrderResponse } from '../../data-access/orders.models';
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
 import {
+  isAwaitingAiCredits,
   isCancellableOrderStatus,
   isFinalOrderStatus,
   OrderStatus,
@@ -566,6 +567,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
       [balance]="balance()"
       [failed]="!!selectedPurchase()?.view.errorMessage"
       [success]="purchaseSuccess()"
+      [creditsPending]="creditsPending()"
       [processing]="!!selectedPurchase()?.view.processing"
       [(open)]="isConfirmOpen"
       (openChange)="onConfirmOpenChange($event)"
@@ -597,6 +599,11 @@ export class CatalogPageComponent {
   private readonly marketplace = inject(MarketplaceService);
   private readonly orders = inject(OrdersService);
   readonly tracking = inject(OrderTrackingService);
+  /** The tracked order is a confirmed AI credits purchase whose credits LLM is still adding. */
+  readonly creditsPending = computed(() => {
+    const event = this.tracking.event();
+    return !!event && isAwaitingAiCredits(event);
+  });
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly header = inject(MarketHeaderDataService);

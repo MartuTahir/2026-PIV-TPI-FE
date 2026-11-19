@@ -222,7 +222,7 @@ describe('ArcadeFinishSignComponent', () => {
       expect(chips[0]?.textContent).toContain('XP');
     });
 
-    it('shows not-verifiable wording instead of 0 when coins or lives are UNKNOWN', () => {
+    it('shows unreadable coins and not-verifiable lives instead of 0 when they are UNKNOWN', () => {
       fixture.componentRef.setInput('reward', {
         kind: 'settled',
         coins: null,
@@ -236,8 +236,8 @@ describe('ArcadeFinishSignComponent', () => {
 
       const chips = Array.from(host().querySelectorAll('.reward-chip'));
       expect(chips.length).toBe(2);
-      expect(chips[0]?.textContent).toContain('No verificable.');
-      expect(chips[0]?.textContent).toContain('monedas');
+      expect(chips[0]?.textContent).toContain('No pudimos leer tus monedas de este intento.');
+      expect(chips[0]?.textContent).not.toContain('No verificable.');
       expect(chips[1]?.textContent).toContain('No verificable.');
       expect(chips[1]?.textContent).toContain('vidas');
     });

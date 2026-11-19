@@ -47,14 +47,14 @@ describe('AttemptReviewDesktopActionComponent', () => {
     return elementOf(fixture);
   }
 
-  it('offers the run action and says it opens the desktop app, not the browser', () => {
+  it('offers the review action and says it opens the desktop app, not the browser', () => {
     const prepare = vi.fn();
     const root = render({});
     fixture.componentInstance.prepare.subscribe(prepare);
 
     const button = root.querySelector<HTMLButtonElement>('generic-button button');
-    expect(button?.textContent).toContain('Ver ejecución');
-    expect(textOf(root)).toContain('La ejecución no se abre en el navegador.');
+    expect(button?.textContent).toContain('Ver en la app de escritorio');
+    expect(textOf(root)).toContain('La revisión no se abre en el navegador.');
 
     button?.click();
     expect(prepare).toHaveBeenCalledTimes(1);
@@ -65,9 +65,9 @@ describe('AttemptReviewDesktopActionComponent', () => {
 
     const button = root.querySelector<HTMLButtonElement>('generic-button button');
     expect(button?.disabled).toBe(true);
-    expect(button?.textContent).toContain('Preparando la ejecución...');
+    expect(button?.textContent).toContain('Preparando la revisión...');
     expect(root.querySelector('[role="status"]')?.textContent).toContain(
-      'Preparando la ejecución...',
+      'Preparando la revisión...',
     );
   });
 
@@ -95,7 +95,7 @@ describe('AttemptReviewDesktopActionComponent', () => {
     expect(download?.getAttribute('rel')).toContain('noopener');
 
     expect(root.querySelector('[role="status"]')?.textContent).toContain(
-      'Código de ejecución listo.',
+      'Código de revisión listo.',
     );
   });
 
@@ -106,21 +106,16 @@ describe('AttemptReviewDesktopActionComponent', () => {
     expect(textOf(root)).not.toContain('Descargar la entrega');
   });
 
-  it('shows the per-system launch command when the app did not take focus', () => {
-    const root = render({ state: 'ready', session: SESSION, launchHelpVisible: true });
+  it('shows the per-system launch command as soon as the code is ready', () => {
+    const root = render({ state: 'ready', session: SESSION });
     const text = textOf(root);
 
-    expect(text).toContain('¿No se abrió la app?');
+    expect(text).toContain('Comando para iniciar la app');
+    expect(text).toContain('Ejecutá el comando de tu sistema');
     expect(
       text.includes(SESSION.windowsLaunchCommand ?? '') ||
         text.includes(SESSION.unixLaunchCommand ?? ''),
     ).toBe(true);
-  });
-
-  it('does not show the launch help while the app may have opened', () => {
-    const root = render({ state: 'ready', session: SESSION });
-
-    expect(textOf(root)).not.toContain('¿No se abrió la app?');
   });
 
   it('explains the missing launcher when the backend advertises no command', () => {
@@ -154,9 +149,9 @@ describe('AttemptReviewDesktopActionComponent', () => {
     fixture.componentInstance.prepare.subscribe(prepare);
 
     expect(textOf(root)).toContain('El código venció');
-    expect(textOf(root)).toContain('Generá otro código para volver a abrir la ejecución.');
+    expect(textOf(root)).toContain('Generá otro código para volver a abrir la revisión.');
     expect(root.querySelector('[role="status"]')?.textContent).toContain(
-      'El código de ejecución venció.',
+      'El código de revisión venció.',
     );
     expect(root.querySelector('generic-callout [role="status"]')).not.toBeNull();
 
@@ -168,13 +163,13 @@ describe('AttemptReviewDesktopActionComponent', () => {
     const prepare = vi.fn();
     const root = render({
       state: 'error',
-      errorMessage: 'Abrir la ejecución: el servidor tuvo un problema.',
+      errorMessage: 'Abrir la revisión: el servidor tuvo un problema.',
     });
     fixture.componentInstance.prepare.subscribe(prepare);
 
     const callout = root.querySelector('generic-callout');
-    expect(callout?.textContent).toContain('No pudimos preparar la ejecución');
-    expect(callout?.textContent).toContain('Abrir la ejecución: el servidor tuvo un problema.');
+    expect(callout?.textContent).toContain('No pudimos preparar la revisión');
+    expect(callout?.textContent).toContain('Abrir la revisión: el servidor tuvo un problema.');
     expect(root.querySelector('[role="status"]')?.textContent?.trim()).toBe('');
 
     root.querySelector<HTMLButtonElement>('generic-callout button')?.click();

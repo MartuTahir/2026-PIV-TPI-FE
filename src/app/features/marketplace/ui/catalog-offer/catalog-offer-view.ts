@@ -43,6 +43,11 @@ export interface CatalogOfferView<Price extends number | null = number> {
   readonly sold: string;
   /** Publication expiry line ("Disponible hasta ..."): the shop card sets it, the management catalog leaves it null. */
   readonly publicationExpiry: string | null;
+  /**
+   * An AI credits offer that is paused because its LLM quota was never reserved: it needs
+   * "Terminar de publicar", not the plain activation (which the backend would refuse).
+   */
+  readonly awaitingPool?: boolean;
 }
 
 /**
@@ -59,6 +64,33 @@ export function lackWords(i18n: I18nPort, lack: number): { verb: string; unit: s
   };
 }
 
+/**
+ * The stock line of an AI credits offer, from the packages its LLM quota still holds.
+ * @param i18n translation port, read in the active language
+ * @param packages packages left; `undefined` or `null` when LLM could not be asked
+ * @returns "Quedan N paquetes", "Agotado" at zero, or "Disponible" when unknown
+ */
+export function aiCreditsStock(
+  i18n: I18nPort,
+  packages: number | null | undefined,
+): { text: string; urgent: boolean } {
+  if (packages === undefined || packages === null) {
+    return { text: i18n.t('marketplace.shop.available'), urgent: false };
+  }
+  if (packages <= 0) {
+    return { text: i18n.t('marketplace.shop.aiCreditsSoldOut'), urgent: true };
+  }
+  return {
+    text: i18n.t(
+      packages === 1
+        ? 'marketplace.shop.aiCreditsPackageLeftOne'
+        : 'marketplace.shop.aiCreditsPackagesLeft',
+      { n: packages },
+    ),
+    urgent: false,
+  };
+}
+
 function stockOf(
   i18n: I18nPort,
   offer: Pick<
@@ -66,17 +98,10 @@ function stockOf(
     'itemType' | 'totalStock' | 'availableStock' | 'unitsSold' | 'packagesAvailable'
   >,
 ): { text: string; urgent: boolean } {
-  // An AI credits offer can only sell what LLM still has in its pool: when the pool is the tighter
-  // limit, it is the one the card tells.
-  const pool = offer.itemType === 'AI_CREDITS' ? offer.packagesAvailable : undefined;
-  const ownStock =
-    offer.totalStock === undefined
-      ? Infinity
-      : (offer.availableStock ?? Math.max(0, offer.totalStock - offer.unitsSold));
-  if (pool !== undefined && pool < ownStock) {
-    return pool <= 0
-      ? { text: i18n.t('marketplace.shop.aiCreditsSoldOut'), urgent: true }
-      : { text: i18n.t('marketplace.shop.aiCreditsPackagesLeft', { n: pool }), urgent: false };
+  // An AI credits offer has unlimited stock in Mercado: what it can sell is what LLM still has in
+  // its quota, and the card tells that (unknown while LLM did not answer).
+  if (offer.itemType === 'AI_CREDITS') {
+    return aiCreditsStock(i18n, offer.packagesAvailable);
   }
   if (offer.totalStock === undefined) {
     return { text: i18n.t('marketplace.shop.stockUnlimited'), urgent: false };
@@ -106,6 +131,9 @@ export function toCatalogOfferView<Price extends number | null>(
   const sold = i18n.t(`marketplace.shop.${offer.unitsSold === 1 ? 'soldOne' : 'soldMany'}`, {
     n: offer.unitsSold,
   });
+  // `null` is "no quota linked yet"; an absent field is a backend that does not say, never this.
+  const awaitingPool =
+    offer.itemType === 'AI_CREDITS' && state === 'INACTIVE' && offer.capacityPoolId === null;
   return {
     id: offer.id,
     name: offer.customName,
@@ -117,10 +145,13 @@ export function toCatalogOfferView<Price extends number | null>(
     tier: offer.icon.shape,
     variant: offer.icon.variant,
     state,
-    statusLabel: i18n.t(`marketplace.shop.status.${state}`),
+    statusLabel: i18n.t(
+      awaitingPool ? 'marketplace.shop.status.AWAITING_POOL' : `marketplace.shop.status.${state}`,
+    ),
     paused: state !== 'ACTIVE',
     stock,
     sold,
     publicationExpiry: null,
+    awaitingPool,
   };
 }

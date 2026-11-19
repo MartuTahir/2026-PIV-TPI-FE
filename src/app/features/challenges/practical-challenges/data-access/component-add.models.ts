@@ -19,6 +19,16 @@ export interface ExistingComponentRef {
   readonly rootPath: string;
   /** Readable name the composition already holds for it; absent when it has none. */
   readonly displayName?: string;
+  /**
+   * Whether the component runs as an HTTP service (a backend with a stack). Absent when it is not or
+   * when the backend did not say, so an older composition read counts none.
+   */
+  readonly httpService?: boolean;
+}
+
+/** HTTP services among the components: the count the composition limit is measured against. */
+export function countHttpServices(components: readonly ExistingComponentRef[]): number {
+  return components.filter(component => component.httpService === true).length;
 }
 
 /** What the author asked for. The owner of the draft decides what files and refs follow from it. */
@@ -42,6 +52,22 @@ export interface ComponentAddIntent {
    * only: it never enters the composition document, so an unasked request leaves it out.
    */
   readonly includeExamples?: boolean;
+}
+
+/**
+ * The component an accepted intent adds to the draft, as the next intents must see it before the save:
+ * its id and root, the readable name when the author gave one, and, for a backend with a stack, that
+ * it is an HTTP service that counts against the composition limit.
+ * @param intent the intent the owner of the draft accepted
+ * @returns the pending component
+ */
+export function toPendingComponent(intent: ComponentAddIntent): ExistingComponentRef {
+  return {
+    id: intent.name,
+    rootPath: intent.rootPath,
+    ...(intent.displayName ? { displayName: intent.displayName } : {}),
+    ...(intent.stackId ? { httpService: true } : {}),
+  };
 }
 
 export type ComponentAddField = 'technology' | 'function' | 'name' | 'rootPath' | 'displayName';

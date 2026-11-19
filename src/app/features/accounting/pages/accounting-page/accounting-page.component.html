@@ -1,5 +1,5 @@
 <section class="page">
-  @if (returnTo(); as back) {
+  @if (challengeLink(); as back) {
     <app-back-link [to]="back" [label]="'accounting.page.backToChallenge' | t" />
   }
   <header class="page-header">
@@ -77,12 +77,14 @@
           [ledgerEntries]="itemLedger()"
           [ledgerLoading]="itemMovements.isLoading()"
           [ledgerError]="!!itemMovements.error()"
+          [returnTo]="returnUrl()"
           (selectionChange)="saveEquipment($event)"
           (ledgerRetry)="itemMovements.reload()"
         />
       } @else if (isMovements()) {
         <app-wallet-movements
           [movements]="listedMovements()"
+          [listId]="listId()"
           [loading]="listLoading()"
           [error]="movementsError()"
           [itemsError]="!!itemMovements.error()"
@@ -274,6 +276,11 @@
     } @else {
       <generic-page-loading [title]="'accounting.page.loadingEconomy' | t" [level]="2" />
     }
+  } @else if (allCoursesArchived()) {
+    <generic-empty-state
+      [title]="'accounting.page.allArchivedTitle' | t"
+      [description]="'accounting.page.allArchivedDescription' | t"
+    />
   } @else {
     <generic-empty-state
       [title]="'accounting.page.noCoursesTitle' | t"

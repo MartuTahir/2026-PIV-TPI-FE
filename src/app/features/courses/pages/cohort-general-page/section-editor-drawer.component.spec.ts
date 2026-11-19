@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { signal } from '@angular/core';
 import { defer, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,11 +15,18 @@ import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SectionResponse,
 } from '../../data-access/section.models';
+import { SectionSettingsEditorComponent } from '../../ui/section-settings-editor/section-settings-editor.component';
 import { SectionEditorDrawerComponent } from './section-editor-drawer.component';
 
 describe('SectionEditorDrawerComponent', () => {
   let fixture: ComponentFixture<SectionEditorDrawerComponent>;
   let component: SectionEditorDrawerComponent;
+
+  /** The settings form inside the drawer, to type into and read from. */
+  function editor(): SectionSettingsEditorComponent {
+    const found = fixture.debugElement.query(By.directive(SectionSettingsEditorComponent));
+    return found.componentInstance as SectionSettingsEditorComponent;
+  }
 
   const mockSection: SectionResponse = {
     id: 'section-1',
@@ -400,10 +408,62 @@ describe('SectionEditorDrawerComponent', () => {
     expect(patchSectionSettings).not.toHaveBeenCalled();
   });
 
-  it('updates tab selection', () => {
-    expect(component.activeTab()).toBe('identity');
-    component.activeTab.set('rules');
-    expect(component.activeTab()).toBe('rules');
+  it('opens on General, with Datos and Visibilidad y acceso, and keeps the rest in its own tabs', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const tabs = Array.from(host.querySelectorAll('[role="tab"]')).map(t => t.textContent?.trim());
+    expect(tabs).toEqual(['General', 'Prerrequisitos', 'Contenido y apariencia']);
+    expect(component.activeTab()).toBe('general');
+    expect(
+      Array.from(host.querySelectorAll('h3.group-title')).map(h => h.textContent?.trim()),
+    ).toEqual(['Datos', 'Visibilidad y acceso']);
+    expect(host.querySelector('.xp-field')).toBeNull();
+  });
+
+  it('goes to the tab of the problem when saving fails', () => {
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue({ id: 'unit-1', name: 'Unit' });
+    roadmapStoreStub.sections.mockReturnValue([{ id: 'unit-1', name: 'Unit', activities: [] }]);
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    try {
+      fixture.detectChanges();
+      component.setRuleMinXp('-5');
+      component.activeTab.set('content');
+      component.save();
+      expect(component.activeTab()).toBe('rules');
+    } finally {
+      roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
+    }
+  });
+
+  it('goes to General when the name is empty', () => {
+    editor().title.set('');
+    component.activeTab.set('content');
+    fixture.detectChanges();
+
+    component.save();
+
+    expect(component.activeTab()).toBe('general');
+  });
+
+  it('keeps what was typed while the person moves between tabs', () => {
+    editor().title.set('Unidad nueva');
+    for (const tab of ['rules', 'content', 'general'] as const) {
+      component.activeTab.set(tab);
+      fixture.detectChanges();
+    }
+
+    expect(editor().title()).toBe('Unidad nueva');
+    expect(editor().collect()?.title).toBe('Unidad nueva');
+  });
+
+  it('gives every tab a panel with the id its tab points to', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    for (const tab of component.tabs()) {
+      const panel = host.querySelector('#section-drawer-panel-' + tab.id);
+      expect(panel?.getAttribute('role')).toBe('tabpanel');
+      expect(panel?.getAttribute('aria-labelledby')).toBe('section-drawer-tab-' + tab.id);
+    }
   });
 
   it('shows group choices only when the selected roadmap has at least two groups', () => {
