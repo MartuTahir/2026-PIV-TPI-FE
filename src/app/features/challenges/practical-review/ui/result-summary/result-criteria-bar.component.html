@@ -1,0 +1,38 @@
+<div class="bar-track" role="group" [attr.aria-label]="label()">
+  @for (segment of segments(); track segment.id) {
+    @if (interactive()) {
+      <!-- ui-kit#269: GenericStackedBar does not yet expose interactive segments. -->
+      <button
+        type="button"
+        class="seg"
+        [class.pending]="segment.pending"
+        [class.gate-fail]="segment.failed"
+        [class.is-selected]="selectedCriterionId() === segment.id"
+        [attr.aria-label]="segment.ariaLabel"
+        [attr.aria-pressed]="selectedCriterionId() === segment.id"
+        [style.width.%]="segment.width"
+        [style.--segment-color]="segment.color"
+        (click)="criterionSelected.emit(segment.id)"
+      ></button>
+    } @else {
+      <span
+        class="seg"
+        aria-hidden="true"
+        [class.pending]="segment.pending"
+        [class.gate-fail]="segment.failed"
+        [style.width.%]="segment.width"
+        [style.--segment-color]="segment.color"
+      ></span>
+    }
+  }
+  @if (gateFlag(); as flag) {
+    <span class="gate-flag" aria-hidden="true" [style.left.%]="flag.left">
+      {{ flag.text }}
+    </span>
+  }
+  @if (thresholdLabel(); as marker) {
+    <span class="threshold" aria-hidden="true" [style.left.%]="thresholdPosition()">
+      <span class="threshold-label">{{ marker }}</span>
+    </span>
+  }
+</div>
