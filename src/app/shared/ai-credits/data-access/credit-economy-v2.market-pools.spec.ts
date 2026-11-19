@@ -194,7 +194,7 @@ describe('CreditEconomyV2Service Market pool commands (LF7)', () => {
       service.allMarketPoolsResource(() => ({ cohortId: FIXTURE_COHORT })),
     );
     await settle();
-    const pool = (index: number, state = 'OPEN') => ({
+    const pool = (index: number, state = 'OPEN'): Record<string, unknown> => ({
       ...WIRE_POOL,
       capacity_pool_id: `${index}`,
       state,

@@ -209,7 +209,7 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     flushHistory();
     await settle();
     const link = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find(
-      anchor => anchor.textContent?.trim() === 'Cargar créditos',
+      anchor => anchor.textContent?.trim() === 'Dar créditos',
     );
     expect(link?.getAttribute('href')).toBe(
       `/courses/${student.course_cohort_id}/ai-consumption/credits?student=${student.student_id}`,
@@ -221,7 +221,7 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     request(DETAIL).flush(student);
     flushHistory();
     await settle();
-    expect(text()).not.toContain('Cargar créditos');
+    expect(text()).not.toContain('Dar créditos');
   });
 
   it('uses one date range for tokens, movements and reservations and keeps the current balance independent', async () => {

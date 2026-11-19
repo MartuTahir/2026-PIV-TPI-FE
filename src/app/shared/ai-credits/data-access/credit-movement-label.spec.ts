@@ -4,17 +4,25 @@ import en from '../../../../assets/i18n/en.json';
 import es from '../../../../assets/i18n/es.json';
 import pt from '../../../../assets/i18n/pt.json';
 import type { CreditDirection, CreditMovementSource } from './ai-credit.models';
-import { creditMovementLabel, creditUsageLabel } from './credit-movement-label';
+import {
+  type CreditMovementLike,
+  creditMovementLabel,
+  creditUsageLabel,
+} from './credit-movement-label';
 
 const entry = (
   source: CreditMovementSource | null | undefined,
   direction: CreditDirection = 'CREDIT',
-) => ({
+): CreditMovementLike => ({
   source,
   direction,
   domain: null,
 });
-const use = (domain: string | null) => ({ source: null, direction: 'DEBIT' as const, domain });
+const use = (domain: string | null): CreditMovementLike => ({
+  source: null,
+  direction: 'DEBIT' as const,
+  domain,
+});
 
 /** Reads a dotted key from a dictionary. */
 function textOf(dictionary: unknown, key: string): unknown {
