@@ -15735,6 +15735,7 @@
         "providers": "LLM providers",
         "models": "LLM models",
         "calibration": "Calibration",
+        "baseGuide": "Evaluator base guide",
         "aiSummary": "Summary",
         "aiProviders": "Balance per provider",
         "aiDomains": "Features",
@@ -17989,6 +17990,100 @@
           "clear": "Clear selection"
         },
         "customizeOne": "Customize"
+      },
+      "baseGuide": {
+        "title": "Evaluator base guide",
+        "subtitle": "The text every evaluator of the organization starts from. Each change creates a new version, and you can go back to any earlier version.",
+        "loading": "Loading the base guide",
+        "retry": "Try again",
+        "loadErrorTitle": "We could not show the base guide",
+        "recalibrationNotice": "When you publish a new version, courses that already have a calibration will need to recalibrate to apply it.",
+        "editor": {
+          "title": "Version in use",
+          "savedBy": "Saved by {{ author }} on",
+          "textLabel": "Guide text",
+          "textHint": "This is what the evaluator reads before grading. Write it exactly as you want it applied.",
+          "tooLong": "The text cannot be longer than {{ max }} characters.",
+          "discard": "Discard my changes",
+          "reasonLabel": "Reason for the change",
+          "reasonHint": "It is recorded in the history together with your name.",
+          "save": "Save new version",
+          "saving": "Saving…"
+        },
+        "history": {
+          "title": "Version history",
+          "versionNumber": "Version {{ number }}",
+          "versionNumberCurrent": "Version {{ number }} (in use)",
+          "current": "In use",
+          "savedBy": "Saved by",
+          "platformAuthor": "The platform",
+          "authorLoading": "Loading author…",
+          "authorUnknown": "Unnamed user",
+          "noReason": "No reason recorded",
+          "floorChanged": "Changes the rules no teacher can modify",
+          "compare": "See differences",
+          "compareAria": "See the differences between version {{ number }} and the previous one",
+          "restore": "Go back to this version",
+          "restoreAria": "Go back to version {{ number }}",
+          "errorTitle": "We could not load the history",
+          "errorBody": "Check your connection and try again.",
+          "loading": "Loading the history",
+          "empty": "There are no saved versions yet.",
+          "source": {
+            "platform": "Platform version",
+            "organization": "Edited by the organization",
+            "revert": "Restored from an earlier version",
+            "revertFrom": "Restored from version {{ number }}"
+          }
+        },
+        "diff": {
+          "title": "Differences between versions",
+          "from": "Compare from",
+          "to": "To",
+          "pick": "Choose a version",
+          "same": "Unchanged line:",
+          "added": "Added line:",
+          "removed": "Removed line:",
+          "noPrevious": "This is the first version: there is no earlier one to compare it with.",
+          "loading": "Working out the differences",
+          "errorTitle": "We could not show the differences",
+          "identical": "Both versions have exactly the same text.",
+          "summary": "{{ added }} lines added and {{ removed }} lines removed.",
+          "floorChanged": "This comparison changes the rules no teacher can modify.",
+          "listLabel": "Lines that changed between the two versions"
+        },
+        "conflict": {
+          "title": "Someone else saved before you",
+          "reload": "Reload and keep my draft"
+        },
+        "revert": {
+          "title": "Go back to version {{ number }}",
+          "body": "A new version will be created with the same text as version {{ number }}. Earlier versions are not deleted.",
+          "draftLost": "Your unsaved draft will be replaced by that text.",
+          "cancel": "Cancel",
+          "confirm": "Go back to this version",
+          "sending": "Restoring…"
+        },
+        "floor": {
+          "title": "Confirm the change of rules",
+          "warningTitle": "You are changing rules no teacher can override",
+          "warning": "This change modifies the rules no teacher can override: they apply to every course of the organization and cannot be removed or changed from a course.",
+          "consequence": "If you continue, the new version is published with those rules changed.",
+          "understood": "I understand I am changing those rules for the whole organization",
+          "cancel": "Cancel",
+          "confirm": "Change the rules and save",
+          "sending": "Saving…"
+        },
+        "errors": {
+          "versionConflict": "Someone else saved a new version while you were editing. Reload to see the version in use: your draft is kept.",
+          "floorConfirmation": "This change modifies rules no teacher can override and has to be confirmed.",
+          "invalidText": "The guide text is not valid. Check it: it cannot be empty or longer than the character limit.",
+          "invalidReason": "The reason is not valid. Write a short reason for the change, up to 500 characters.",
+          "invalid": "Check the text and the reason for the change: one of them does not meet what is asked.",
+          "forbidden": "You do not have permission to view or change the evaluator base guide.",
+          "network": "There is no connection to the server. Check your connection and try again.",
+          "server": "Something failed on our side and nothing was saved. Try again in a few minutes."
+        }
       }
     },
     "calibration": {
