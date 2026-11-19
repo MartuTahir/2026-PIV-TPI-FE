@@ -46,7 +46,13 @@
               [value]="coinAmount()"
               (valueChange)="onCoinAmountChange($event)"
             />
-            <generic-button type="submit" size="sm" variant="primary" [disabled]="full()">
+            <generic-button
+              type="submit"
+              size="sm"
+              variant="primary"
+              [block]="true"
+              [disabled]="full()"
+            >
               {{ 'marketplace.chests.editor.prizes.coins.add' | t }}
             </generic-button>
           </form>
@@ -79,7 +85,13 @@
               [value]="xpAmount()"
               (valueChange)="onXpAmountChange($event)"
             />
-            <generic-button type="submit" size="sm" variant="primary" [disabled]="full()">
+            <generic-button
+              type="submit"
+              size="sm"
+              variant="primary"
+              [block]="true"
+              [disabled]="full()"
+            >
               {{ 'marketplace.chests.editor.prizes.xp.add' | t }}
             </generic-button>
           </form>
