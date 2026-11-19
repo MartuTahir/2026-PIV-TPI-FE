@@ -43703,6 +43703,8 @@
     "subtitle": "Será adicionado a «{{ section }}». Os campos com * são obrigatórios.",
     "basics": {
       "title": "Que desafio você vai criar?",
+      "heading": "Dados do desafio",
+      "requiredLegend": "Os campos com * são obrigatórios.",
       "useExisting": "Usar um existente",
       "required": "obrigatório",
       "optional": "opcional",
@@ -43750,7 +43752,17 @@
       "meta": "{{ type }} · {{ difficulty }} · {{ xp }} XP",
       "metaNoXp": "{{ type }} · {{ difficulty }}",
       "empty": "Você ainda não tem desafios para reutilizar.",
-      "confirm": "Usar este desafio"
+      "confirm": "Usar este desafio",
+      "pagination": {
+        "noun": "desafios",
+        "showing": "Mostrando",
+        "of": "de",
+        "pageSize": "Por página",
+        "nav": "Paginação de desafios existentes",
+        "previous": "Página anterior",
+        "next": "Próxima página",
+        "page": "Página"
+      }
     }
   },
   "gitLocalClone": {

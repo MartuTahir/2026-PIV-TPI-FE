@@ -1,7 +1,7 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { NO_ERRORS_SCHEMA, signal, type DebugElement } from '@angular/core';
+import { NO_ERRORS_SCHEMA, computed, signal, type DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { DefaultUrlSerializer, Router, type UrlTree } from '@angular/router';
@@ -24,6 +24,7 @@ import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { CREATE_SETTINGS } from '../../../challenges/data-access/challenge-draft-form';
 import { provideFakeAuthoringParameters } from '../../../challenges/data-access/authoring-parameters.testing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
@@ -171,6 +172,66 @@ class RoadmapStoreStub {
   }
 }
 
+const EXISTING_CHALLENGES: Readonly<
+  Record<string, { catalog: Challenge; version: ChallengeVersion }>
+> = {
+  'existing-1': {
+    catalog: {
+      ...CREATED,
+      id: 'existing-1',
+      type: 'THEORETICAL',
+      title: 'Listas enlazadas',
+      description: 'Implementá una lista simplemente enlazada.',
+      difficulty: 'BASIC',
+      retries: 1,
+      approvalThreshold: 70,
+    },
+    version: {
+      id: 'version-existing-1',
+      versionNumber: 1,
+      title: 'Listas enlazadas',
+      description: 'Implementá una lista simplemente enlazada.',
+      difficulty: 'BASIC',
+      mandatory: true,
+      retries: 1,
+      approvalThreshold: 70,
+      settings: { ...CREATE_SETTINGS, timeLimitMinutes: 45, coins: 25 },
+      changedFields: [],
+      createdBy: 'author-1',
+      createdAt: CREATED.createdAt,
+    },
+  },
+  'existing-2': {
+    catalog: {
+      ...CREATED,
+      id: 'existing-2',
+      type: 'PRACTICAL',
+      title: 'Árboles binarios',
+      description: 'Recorrido en orden.',
+      difficulty: 'ADVANCED',
+      retries: 3,
+      approvalThreshold: 80,
+    },
+    version: {
+      id: 'version-existing-2',
+      versionNumber: 1,
+      title: 'Árboles binarios',
+      description: 'Recorrido en orden.',
+      difficulty: 'ADVANCED',
+      mandatory: true,
+      retries: 3,
+      approvalThreshold: 80,
+      settings: { ...CREATE_SETTINGS, timeLimitMinutes: 90 },
+      changedFields: [],
+      createdBy: 'author-1',
+      createdAt: CREATED.createdAt,
+    },
+  },
+};
+
+const editChallengeLoadingStub = signal(false);
+const editChallengeErrorStub = signal<unknown>(undefined);
+
 const EMPTY_POOL: ChallengePoolCatalog = {
   PRACTICAL: { status: 'ready', challenges: [] },
   THEORETICAL: {
@@ -254,6 +315,8 @@ async function createPage(
   getChallenge.mockReset().mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
   success.mockReset();
   warning.mockReset();
+  editChallengeLoadingStub.set(false);
+  editChallengeErrorStub.set(undefined);
   sessionStorage.clear();
 
   // The shipped markup, with everything it mounts treated as unknown: only the stack selector
@@ -348,27 +411,34 @@ async function createPage(
           updateChallengeStatus: publishChallenge,
           getChallenge,
           getChallengeVersions,
-          getChallengeResource: (): unknown => ({
-            value: signal(CREATED),
-            isLoading: signal(false),
-            error: signal(undefined),
+          getChallengeResource: (id?: () => string | undefined): unknown => ({
+            value: computed(() => {
+              const target = id?.();
+              return (target ? EXISTING_CHALLENGES[target]?.catalog : undefined) ?? CREATED;
+            }),
+            isLoading: editChallengeLoadingStub,
+            error: editChallengeErrorStub,
           }),
-          getChallengeVersionsResource: (): unknown => ({
-            value: signal([
-              {
-                id: 'version-1',
-                versionNumber: 1,
-                title: CREATED.title,
-                description: '',
-                difficulty: 'MEDIUM',
-                mandatory: true,
-                retries: 2,
-                approvalThreshold: 60,
-                changedFields: [],
-                createdBy: 'author-1',
-                createdAt: CREATED.createdAt,
-              },
-            ]),
+          getChallengeVersionsResource: (id?: () => string | undefined): unknown => ({
+            value: computed(() => {
+              const target = id?.();
+              const version = target ? EXISTING_CHALLENGES[target]?.version : undefined;
+              return [
+                version ?? {
+                  id: 'version-1',
+                  versionNumber: 1,
+                  title: CREATED.title,
+                  description: '',
+                  difficulty: 'MEDIUM',
+                  mandatory: true,
+                  retries: 2,
+                  approvalThreshold: 60,
+                  changedFields: [],
+                  createdBy: 'author-1',
+                  createdAt: CREATED.createdAt,
+                },
+              ];
+            }),
             isLoading: signal(false),
             error: signal(undefined),
           }),
@@ -4822,11 +4892,9 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
       .forEach(request => request.flush({}));
   });
 
-  it('shows the section in the page subtitle when creating and hides it in edit mode', async () => {
+  it('does not render a page subtitle when creating or editing', async () => {
     await createPage({ mountStep1: true });
-    expect(host().querySelector('app-page header.head generic-subtitle')?.textContent?.trim()).toBe(
-      'Se agrega a «Unidad 1». Los campos con * son obligatorios.',
-    );
+    expect(host().querySelector('app-page header.head generic-subtitle')).toBeNull();
 
     const node: Activity = {
       id: 'node-edit',
@@ -4892,7 +4960,7 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
 
       expect(hint?.textContent?.trim()).toBe('Falta el tipo de desafío.');
       expect(document.activeElement).toBe(
-        host().querySelector('app-challenge-basics-card generic-option-cards input[type="radio"]'),
+        host().querySelector('app-challenge-basics-card generic-list-item [role="radio"]'),
       );
 
       // Selecting a type without title shows missing.title.
@@ -4907,7 +4975,7 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     }
   });
 
-  it('opens existing drawer via «Usar uno existente», fills existingId on choose, and returns via «Crear uno nuevo»', async () => {
+  it('opens existing drawer via «Usar uno existente», shows read-only basics card, and resets empty form on «Crear uno nuevo»', async () => {
     await createPage({ mountStep1: true });
 
     buttonByText('Usar uno existente').click();
@@ -4915,7 +4983,7 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
 
     expect(page.existingDrawerOpen()).toBe(true);
     const existingRadio = host().querySelector<HTMLInputElement>(
-      'app-existing-challenge-drawer generic-option-cards input[value="existing-1"]',
+      'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
     );
     expect(existingRadio).not.toBeNull();
     existingRadio?.click();
@@ -4927,17 +4995,216 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     expect(page.existingDrawerOpen()).toBe(false);
     expect(page.source()).toBe('existing');
     expect(page.existingId()).toBe('existing-1');
-    expect(host().querySelector('app-challenge-basics-card')).toBeNull();
-    const chosenText = host().querySelector('.cn-step')?.textContent ?? '';
-    expect(chosenText).toContain('Desafío elegido');
-    expect(chosenText).toContain('Listas enlazadas');
-    expect(chosenText).toContain('El curso usa sus reglas tal como están.');
+
+    const basicsCardDe = fixture.debugElement.query(By.directive(ChallengeBasicsCardComponent));
+    expect(basicsCardDe).not.toBeNull();
+    const basicsCard = basicsCardDe.componentInstance as ChallengeBasicsCardComponent;
+    expect(basicsCard.readOnly()).toBe(true);
+    expect(basicsCard.canCreateNew()).toBe(true);
+
+    const cardEl = basicsCardDe.nativeElement as HTMLElement;
+    expect(cardEl.querySelector('.title-read')?.textContent?.trim()).toBe('Listas enlazadas');
+    expect(
+      cardEl.querySelector<HTMLTextAreaElement>('app-challenge-rich-text-field #rtEditor')?.value,
+    ).toBe('Implementá una lista simplemente enlazada.');
+    const radios = Array.from(
+      cardEl.querySelectorAll<HTMLButtonElement>('[role="radiogroup"] [role="radio"]'),
+    );
+    expect(radios[0].getAttribute('aria-checked')).toBe('true');
+    expect(radios[1].getAttribute('aria-checked')).toBe('false');
+    expect(cardEl.textContent).toContain('El curso usa sus reglas tal como están.');
+    expect(cardEl.textContent).toContain('Cambiar');
 
     buttonByText('Crear uno nuevo').click();
     fixture.detectChanges();
 
     expect(page.source()).toBe('new');
-    expect(host().querySelector('app-challenge-basics-card')).not.toBeNull();
+    expect(page.existingId()).toBe('');
+    const editableCardDe = fixture.debugElement.query(By.directive(ChallengeBasicsCardComponent));
+    expect(editableCardDe).not.toBeNull();
+    expect((editableCardDe.componentInstance as ChallengeBasicsCardComponent).readOnly()).toBe(
+      false,
+    );
+    expect(host().querySelector('app-challenge-basics-card .title-read')).toBeNull();
+    expect(host().querySelector('app-challenge-basics-card generic-input input')).not.toBeNull();
+    expect(page.form.title()).toBe('');
+    expect(page.form.description()).toBe('');
+    expect(page.basicsType()).toBe('');
+    expect(page.form.difficulty()).toBe('MEDIUM');
+    expect(page.form.retries()).toBe('0');
+    expect(page.form.approvalThreshold()).toBe('60');
+    expect(page.form.settings()).toEqual(CREATE_SETTINGS);
+  });
+
+  it('restores the previous new-draft snapshot on «Crear uno nuevo» without letting another existing choice overwrite it', async () => {
+    await createPage({ mountStep1: true });
+    const pool = TestBed.inject(ChallengePoolStore) as unknown as {
+      catalog: ReturnType<typeof signal<ChallengePoolCatalog>>;
+    };
+    pool.catalog.set({
+      ...EMPTY_POOL,
+      PRACTICAL: {
+        status: 'ready',
+        challenges: [
+          {
+            challengeId: 'existing-2',
+            type: 'PRACTICAL',
+            title: 'Árboles binarios',
+            difficulty: 'ADVANCED',
+            authorId: 'author-1',
+          },
+        ],
+      },
+    });
+
+    page.form.title.set('Mi desafío');
+    page.form.description.set('Escribí una función pura.');
+    page.setBasicsType('PRACTICAL');
+    page.form.difficulty.set('ADVANCED');
+    page.form.retries.set('2');
+    page.form.approvalThreshold.set('85');
+    page.form.settings.update(current => ({
+      ...current,
+      timeLimitMinutes: 35,
+      llmAllowed: true,
+    }));
+    fixture.detectChanges();
+
+    buttonByText('Usar uno existente').click();
+    fixture.detectChanges();
+    host()
+      .querySelector<HTMLInputElement>(
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+    buttonByText('Usar este desafío').click();
+    fixture.detectChanges();
+
+    expect(page.form.title()).toBe('Listas enlazadas');
+    expect(page.basicsType()).toBe('THEORETICAL');
+
+    // Picking a second existing challenge while already in existing mode keeps the saved new draft.
+    buttonByText('Cambiar').click();
+    fixture.detectChanges();
+    host()
+      .querySelector<HTMLInputElement>(
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-2"] [role="radio"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+    buttonByText('Usar este desafío').click();
+    fixture.detectChanges();
+
+    expect(page.form.title()).toBe('Árboles binarios');
+    expect(page.basicsType()).toBe('PRACTICAL');
+
+    buttonByText('Crear uno nuevo').click();
+    fixture.detectChanges();
+
+    expect(page.source()).toBe('new');
+    expect(page.existingId()).toBe('');
+    expect(page.form.title()).toBe('Mi desafío');
+    expect(page.form.description()).toBe('Escribí una función pura.');
+    expect(page.basicsType()).toBe('PRACTICAL');
+    expect(page.form.difficulty()).toBe('ADVANCED');
+    expect(page.form.retries()).toBe('2');
+    expect(page.form.approvalThreshold()).toBe('85');
+    expect(page.form.settings().timeLimitMinutes).toBe(35);
+    expect(page.form.settings().llmAllowed).toBe(true);
+  });
+
+  it('re-hydrates the same existing challenge when chosen again after «Crear uno nuevo»', async () => {
+    await createPage({ mountStep1: true });
+
+    buttonByText('Usar uno existente').click();
+    fixture.detectChanges();
+    host()
+      .querySelector<HTMLInputElement>(
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+    buttonByText('Usar este desafío').click();
+    fixture.detectChanges();
+    expect(page.form.title()).toBe('Listas enlazadas');
+
+    buttonByText('Crear uno nuevo').click();
+    fixture.detectChanges();
+    expect(page.form.title()).toBe('');
+
+    buttonByText('Usar uno existente').click();
+    fixture.detectChanges();
+    host()
+      .querySelector<HTMLInputElement>(
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+    buttonByText('Usar este desafío').click();
+    fixture.detectChanges();
+
+    expect(page.source()).toBe('existing');
+    expect(page.form.title()).toBe('Listas enlazadas');
+    expect(page.form.description()).toBe('Implementá una lista simplemente enlazada.');
+    expect(page.basicsType()).toBe('THEORETICAL');
+  });
+
+  it('shows the read-only basics card without «Crear uno nuevo» for non-authors after choosing a challenge', async () => {
+    await createPage({ mountStep1: true, canAuthor: false });
+
+    buttonByText('Usar uno existente').click();
+    fixture.detectChanges();
+    host()
+      .querySelector<HTMLInputElement>(
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+    buttonByText('Usar este desafío').click();
+    fixture.detectChanges();
+
+    const basicsCardDe = fixture.debugElement.query(By.directive(ChallengeBasicsCardComponent));
+    expect(basicsCardDe).not.toBeNull();
+    const basicsCard = basicsCardDe.componentInstance as ChallengeBasicsCardComponent;
+    expect(basicsCard.readOnly()).toBe(true);
+    expect(basicsCard.canCreateNew()).toBe(false);
+    expect(host().textContent).toContain('Listas enlazadas');
+    expect(host().textContent).toContain('Cambiar');
+    expect(host().textContent).not.toContain('Crear uno nuevo');
+  });
+
+  it('shows loading spinner in the read-only card and a danger callout if loading the existing challenge fails', async () => {
+    await createPage({ mountStep1: true });
+    editChallengeLoadingStub.set(true);
+
+    buttonByText('Usar uno existente').click();
+    fixture.detectChanges();
+    host()
+      .querySelector<HTMLInputElement>(
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+    buttonByText('Usar este desafío').click();
+    fixture.detectChanges();
+
+    const basicsCardDe = fixture.debugElement.query(By.directive(ChallengeBasicsCardComponent));
+    expect((basicsCardDe.componentInstance as ChallengeBasicsCardComponent).loading()).toBe(true);
+    expect(host().querySelector('app-challenge-basics-card generic-spinner')).not.toBeNull();
+
+    editChallengeLoadingStub.set(false);
+    editChallengeErrorStub.set(new Error('network error'));
+    fixture.detectChanges();
+
+    const callouts = fixture.debugElement.queryAll(By.directive(GenericCallout));
+    const failureCallout = callouts.find(
+      de => (de.componentInstance as GenericCallout).tone() === 'danger',
+    );
+    expect(failureCallout).not.toBeUndefined();
+    expect((failureCallout!.nativeElement as HTMLElement).textContent).toContain(
+      'El desafío y su nodo se guardaron, pero las preguntas no',
+    );
   });
 
   it('opens the icon drawer via «Cambiar ícono» and updates iconKey on chosen', async () => {

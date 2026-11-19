@@ -43632,6 +43632,8 @@
     "subtitle": "Se agrega a «{{ section }}». Los campos con * son obligatorios.",
     "basics": {
       "title": "¿Qué desafío vas a crear?",
+      "heading": "Datos del desafío",
+      "requiredLegend": "Los campos con * son obligatorios.",
       "useExisting": "Usar uno existente",
       "required": "obligatorio",
       "optional": "opcional",
@@ -43679,7 +43681,17 @@
       "meta": "{{ type }} · {{ difficulty }} · {{ xp }} XP",
       "metaNoXp": "{{ type }} · {{ difficulty }}",
       "empty": "Todavía no tenés desafíos para reutilizar.",
-      "confirm": "Usar este desafío"
+      "confirm": "Usar este desafío",
+      "pagination": {
+        "noun": "desafíos",
+        "showing": "Mostrando",
+        "of": "de",
+        "pageSize": "Por página",
+        "nav": "Paginación de desafíos existentes",
+        "previous": "Página anterior",
+        "next": "Página siguiente",
+        "page": "Página"
+      }
     },
     "courseStep": {
       "title": "Cuándo se habilita",

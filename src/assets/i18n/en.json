@@ -43632,6 +43632,8 @@
     "subtitle": "Added to “{{ section }}”. Fields marked * are required.",
     "basics": {
       "title": "What challenge will you create?",
+      "heading": "Challenge details",
+      "requiredLegend": "Fields marked * are required.",
       "useExisting": "Use an existing one",
       "required": "required",
       "optional": "optional",
@@ -43679,7 +43681,17 @@
       "meta": "{{ type }} · {{ difficulty }} · {{ xp }} XP",
       "metaNoXp": "{{ type }} · {{ difficulty }}",
       "empty": "You have no challenges to reuse yet.",
-      "confirm": "Use this challenge"
+      "confirm": "Use this challenge",
+      "pagination": {
+        "noun": "challenges",
+        "showing": "Showing",
+        "of": "of",
+        "pageSize": "Per page",
+        "nav": "Existing challenges pagination",
+        "previous": "Previous page",
+        "next": "Next page",
+        "page": "Page"
+      }
     },
     "courseStep": {
       "title": "When it opens",

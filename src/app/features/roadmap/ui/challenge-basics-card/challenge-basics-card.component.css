@@ -3,11 +3,41 @@
   min-width: 0;
 }
 
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chosen-callout {
+  margin-top: var(--space-3);
+}
+
+.loading-state {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6) 0;
+}
+
+.required-legend {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 .fields {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   margin-top: var(--space-4);
+}
+
+.top-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-6);
+  align-items: start;
 }
 
 .field {
@@ -31,10 +61,15 @@
   color: var(--tpi-danger);
 }
 
-.field-optional {
-  font-size: var(--fs-small);
-  font-weight: 400;
-  color: var(--tpi-text-secondary);
+.title-read {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height, 2.5rem);
+  color: var(--tpi-text);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .field-error {
@@ -44,19 +79,38 @@
   color: var(--tpi-danger);
 }
 
+.type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+/* --control-disabled-opacity is scoped to .tpi-control in kit.css, so 0.45 matches the kit fallback. */
+.type-grid[inert] {
+  opacity: var(--control-disabled-opacity, 0.45);
+}
+
+/* Emulated styles reach the generic-list-item host element directly, overriding its :not(:first-child) top border. */
+.type-grid generic-list-item {
+  min-width: 0;
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.type-grid generic-list-item.is-selected {
+  border-color: var(--tpi-primary);
+  box-shadow: inset 0 0 0 var(--border-width) var(--tpi-primary);
+}
+
+.type-grid generic-list-item:has(:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
 .icon-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.icon-preview {
-  display: flex;
-  align-items: center;
-  flex: 1 1 auto;
   gap: var(--space-3);
   min-width: 0;
 }
@@ -65,11 +119,19 @@
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 4.5rem;
+  height: 4.5rem;
   border: var(--border-width) solid var(--tpi-border);
   border-radius: var(--radius-control);
   background: var(--tpi-bg);
+}
+
+.icon-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .icon-name {
@@ -77,4 +139,23 @@
   font-size: var(--fs-ui);
   color: var(--tpi-text);
   overflow-wrap: anywhere;
+}
+
+.rt-field-wrapper {
+  min-width: 0;
+}
+
+.rt-field-wrapper app-challenge-rich-text-field {
+  --tpi-text-muted: var(--tpi-text-secondary);
+}
+
+@media (width < 640px) {
+  .top-row,
+  .type-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .top-row {
+    gap: var(--space-4);
+  }
 }

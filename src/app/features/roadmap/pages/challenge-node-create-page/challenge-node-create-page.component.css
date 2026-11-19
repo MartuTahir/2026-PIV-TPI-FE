@@ -221,14 +221,7 @@ app-challenge-node-create-page {
     background: var(--tpi-primary);
   }
 
-  /* Creating step 1 with an existing challenge: chosen summary, actions, error, and node icon row. */
-  .cn-chosen-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
+  /* Creating step 1 before choosing an existing challenge: hint, error, and node icon row. */
   .cn-chosen-body {
     display: flex;
     flex-direction: column;
@@ -260,12 +253,6 @@ app-challenge-node-create-page {
     font-weight: 600;
   }
 
-  .cn-chosen-field-optional {
-    color: var(--tpi-text-secondary);
-    font-size: var(--fs-small);
-    font-weight: 400;
-  }
-
   .cn-icon-row {
     display: flex;
     align-items: center;
@@ -287,8 +274,8 @@ app-challenge-node-create-page {
     display: grid;
     place-items: center;
     flex: none;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 4.5rem;
+    height: 4.5rem;
     border: var(--border-width, 1px) solid var(--tpi-border);
     border-radius: var(--radius-control);
     background: var(--tpi-bg);
@@ -1214,7 +1201,10 @@ app-challenge-node-create-page {
     gap: var(--space-2);
     padding-block: var(--space-3);
     border-top: 1px solid var(--tpi-border);
-    background: var(--tpi-bg);
+
+    /* Same background as the page and its sticky header: the top border alone separates the bar
+       from the content scrolling under it. */
+    background: var(--bg-surface);
   }
 
   .cn-actions .cn-next-hint {

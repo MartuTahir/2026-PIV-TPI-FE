@@ -14,7 +14,8 @@
       [labelHidden]="true"
       [placeholder]="'challengeNodeCreate.existingDrawer.searchPlaceholder' | t"
       [disabled]="status() !== 'ready'"
-      [(value)]="query"
+      [value]="query()"
+      (valueChange)="setQuery($event)"
     />
 
     <generic-segmented
@@ -50,14 +51,51 @@
             <generic-empty-state [description]="'challengeNodeCreate.existing.noResults' | t" />
           </div>
         } @else {
-          <generic-option-cards
-            [name]="radioGroupName"
-            density="compact"
-            [label]="'challengeNodeCreate.existingDrawer.listLabel' | t"
-            [options]="challengeOptions()"
-            [value]="pending() ?? undefined"
-            (valueChange)="selectChallenge($event)"
-          />
+          <span class="tpi-sr-only" [id]="listLabelId">
+            {{ 'challengeNodeCreate.existingDrawer.listLabel' | t }}
+          </span>
+          <div genericRadioList class="challenge-list" [attr.aria-labelledby]="listLabelId">
+            @for (row of rows(); track row.challengeId) {
+              <generic-list-item
+                clickable
+                [attr.data-challenge-id]="row.challengeId"
+                [class.is-selected]="pending() === row.challengeId"
+                [selected]="pending() === row.challengeId"
+                [icon]="row.icon"
+                [title]="row.title"
+                [meta]="row.meta"
+                (itemClick)="selectChallenge(row.challengeId)"
+              >
+                <!-- Trailing content is outside GenericListItem's radio button; the full summary is
+                     exposed on the radio via aria-label, so hide trailing to avoid duplicate readout. -->
+                <div trailing class="row-trailing" aria-hidden="true">
+                  <span class="row-difficulty">{{ row.difficultyLabel }}</span>
+                  <span class="row-xp">{{ row.xpText }}</span>
+                </div>
+              </generic-list-item>
+            }
+          </div>
+          @if (showPager()) {
+            <div class="pager-row">
+              <generic-pagination
+                appAnnouncePagination
+                [page]="currentPage()"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="pageSizeOptions"
+                [total]="filteredItems().length"
+                [noun]="'challengeNodeCreate.existingDrawer.pagination.noun' | t"
+                [showingLabel]="'challengeNodeCreate.existingDrawer.pagination.showing' | t"
+                [ofLabel]="'challengeNodeCreate.existingDrawer.pagination.of' | t"
+                [pageSizeLabel]="'challengeNodeCreate.existingDrawer.pagination.pageSize' | t"
+                [navLabel]="'challengeNodeCreate.existingDrawer.pagination.nav' | t"
+                [previousLabel]="'challengeNodeCreate.existingDrawer.pagination.previous' | t"
+                [nextLabel]="'challengeNodeCreate.existingDrawer.pagination.next' | t"
+                [pageLabel]="'challengeNodeCreate.existingDrawer.pagination.page' | t"
+                (pageChange)="setPage($event)"
+                (pageSizeChange)="setPageSize($event)"
+              />
+            </div>
+          }
         }
       }
     }
