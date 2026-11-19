@@ -483,3 +483,9 @@
 .suitcase-body:not(.horizontal) .drop.chosen ::ng-deep button.tpi-slot::before {
   display: none;
 }
+
+/* TODO(ui-kit): the free slot is a button that picks it as the target, but the kit leaves it with
+   the arrow cursor; it shows the hand like any other control. */
+.suitcase-body .drop ::ng-deep button.tpi-slot:not(:disabled) {
+  cursor: pointer;
+}
