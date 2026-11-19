@@ -1,7 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { BaseTemplate } from '../../data-access/catalog-manage.models';
+import { AiCreditsPoolView } from '../../data-access/ai-credits-reserve';
+import {
+  AiCreditsPublishSubmit,
+  BaseTemplate,
+  CourseCatalogManageOffer,
+} from '../../data-access/catalog-manage.models';
 import { OfferFormComponent } from './offer-form.component';
 
 /** `tpl-ai-credits` as tpi-market lists it while `market.ai-credits.enabled` is on. */
@@ -44,7 +49,23 @@ describe('OfferFormComponent with AI credits', () => {
     component.onTemplateChange('tpl-ai-credits');
     component.customName.set('Créditos x50');
     component.coinPrice.set('250');
+    component.packages.set('40');
   });
+
+  /** Gives the form what the course pool allows, as the publish page does. */
+  function withPool(pool: AiCreditsPoolView | null): void {
+    fixture.componentRef.setInput('aiCreditsPool', pool);
+    fixture.detectChanges();
+  }
+
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  /** The submit button of the wizard, whose label is "Publicar oferta" on the last step. */
+  function nextButton(): HTMLElement {
+    return (fixture.nativeElement as HTMLElement).querySelector('generic-button.next button')!;
+  }
 
   it('starts from the package of the template', () => {
     expect(component.itemType()).toBe('AI_CREDITS');
@@ -66,21 +87,212 @@ describe('OfferFormComponent with AI credits', () => {
     function poolNotice(): string {
       component.goToStep('mechanics');
       fixture.detectChanges();
-      return (fixture.nativeElement as HTMLElement).textContent ?? '';
+      return text();
     }
 
-    it('tells the offer is saved paused while the pool is not open', () => {
-      expect(poolNotice()).toContain('se guarda pausada');
-      expect(poolNotice()).not.toContain('guardar no crea la oferta');
+    it('tells where the quota comes from, with what the course has once it is known', () => {
+      expect(poolNotice()).toContain('Al publicar, se reserva de los créditos del curso');
+
+      withPool({ distributable: 500000, salesEnabled: true });
+
+      expect(poolNotice()).toContain('El curso tiene 500.000 créditos disponibles.');
     });
 
     it('tells that saving creates nothing when the template is a simulation', () => {
       fixture.componentRef.setInput('aiCreditsSimulated', true);
 
-      const text = poolNotice();
+      const notice = poolNotice();
 
-      expect(text).toContain('Esta plantilla es una simulación: guardar no crea la oferta.');
-      expect(text).not.toContain('se guarda pausada');
+      expect(notice).toContain('Esta plantilla es una simulación: guardar no crea la oferta.');
+      expect(notice).not.toContain('Al publicar, se reserva');
+    });
+  });
+
+  describe('packages', () => {
+    it('asks for a required whole number of packages, from 1 to 100.000', () => {
+      for (const value of ['', '0', '1.5', '100001', 'abc']) {
+        component.packages.set(value);
+        expect(component.packagesRawError()).not.toBe('');
+        expect(component.isValid()).toBe(false);
+      }
+      for (const value of ['1', '40', '100000']) {
+        component.packages.set(value);
+        expect(component.packagesRawError()).toBe('');
+        expect(component.isValid()).toBe(true);
+      }
+    });
+
+    it('takes the place of the stock on the price step and hides the active switch', () => {
+      component.goToStep('pricing');
+      fixture.detectChanges();
+
+      expect(text()).toContain('Cantidad de paquetes');
+      expect(text()).not.toContain('Unidades a la venta');
+      expect(text()).not.toContain('Publicarla activa');
+    });
+
+    it('shows the packages on the preview card as the stock', () => {
+      expect(component.previewView()?.stock.text).toBe('Quedan 40 paquetes');
+    });
+
+    it('is not sent to Mercado as stock: the offer is unlimited there', () => {
+      expect(component.buildPublishRequest().totalStock).toBeNull();
+    });
+  });
+
+  describe('reserve against the course pool', () => {
+    it('is the package size times the packages', () => {
+      expect(component.aiCreditsReserve()).toBe(2000);
+
+      component.creditsQuantity.set('15');
+      expect(component.aiCreditsReserve()).toBeNull();
+    });
+
+    it('blocks Publicar and says by how much, as soon as the reserve exceeds the pool', () => {
+      component.creditsQuantity.set('10000');
+      component.packages.set('60');
+      withPool({ distributable: 500000, salesEnabled: true });
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+
+      expect(component.aiCreditsBlock()).toBe('exceeds');
+      expect(text()).toContain(
+        'Vas a reservar 600.000 créditos y el curso tiene 500.000 disponibles. Bajá la cantidad o el tamaño del paquete.',
+      );
+      expect(nextButton().hasAttribute('disabled')).toBe(true);
+
+      component.packages.set('50');
+      fixture.detectChanges();
+
+      expect(component.aiCreditsBlock()).toBeNull();
+      expect(text()).toContain('Se van a reservar 500.000 créditos del curso.');
+      expect(nextButton().hasAttribute('disabled')).toBe(false);
+    });
+
+    it('lets a reserve equal to what the course has go through', () => {
+      component.packages.set('10');
+      component.creditsQuantity.set('50');
+      withPool({ distributable: 500, salesEnabled: true });
+
+      expect(component.aiCreditsBlock()).toBeNull();
+    });
+
+    it('does not submit with Enter while it is blocked', () => {
+      const published: AiCreditsPublishSubmit[] = [];
+      component.aiCreditsPublish.subscribe(value => published.push(value));
+      withPool({ distributable: 100, salesEnabled: true });
+      component.goToStep('mechanics');
+
+      component.onNext(new Event('submit'));
+
+      expect(published).toEqual([]);
+    });
+
+    it('blocks nothing while the pool is unknown', () => {
+      component.packages.set('100000');
+      withPool({ distributable: null, salesEnabled: undefined });
+
+      expect(component.aiCreditsBlock()).toBeNull();
+      withPool(null);
+      expect(component.aiCreditsBlock()).toBeNull();
+    });
+  });
+
+  describe('a course that cannot sell credits', () => {
+    it('disables the type with the reason, and blocks Publicar', () => {
+      withPool({ distributable: 500000, salesEnabled: false });
+
+      const card = component.cards().find(candidate => candidate.id === 'tpl-ai-credits');
+      expect(card?.unavailableReason).toBe(
+        'Este curso todavía no tiene habilitada la venta de créditos de IA. Pedíselo a un administrador.',
+      );
+      expect(component.aiCreditsBlock()).toBe('salesDisabled');
+    });
+
+    it('keeps the type enabled while the flag is unknown', () => {
+      withPool({ distributable: 500000, salesEnabled: undefined });
+
+      expect(component.cards()[0].unavailableReason).toBeUndefined();
+      expect(component.aiCreditsBlock()).toBeNull();
+    });
+  });
+
+  describe('publishing', () => {
+    it('hands over the offer and the packages, never the packages as stock', () => {
+      const published: AiCreditsPublishSubmit[] = [];
+      component.aiCreditsPublish.subscribe(value => published.push(value));
+      const sent: unknown[] = [];
+      component.formSubmit.subscribe(value => sent.push(value));
+      withPool({ distributable: 500000, salesEnabled: true });
+      component.goToStep('mechanics');
+
+      component.onNext(new Event('submit'));
+
+      expect(sent).toEqual([]);
+      expect(published.length).toBe(1);
+      expect(published[0].packages).toBe(40);
+      expect(published[0].request.totalStock).toBeNull();
+      expect(published[0].request.configuration).toEqual({
+        itemType: 'AI_CREDITS',
+        creditsQuantity: 50,
+      });
+    });
+
+    it('keeps the simulated template on the usual submit, which saves nothing', () => {
+      fixture.componentRef.setInput('aiCreditsSimulated', true);
+      const published: AiCreditsPublishSubmit[] = [];
+      component.aiCreditsPublish.subscribe(value => published.push(value));
+      const sent: unknown[] = [];
+      component.formSubmit.subscribe(value => sent.push(value));
+      component.goToStep('mechanics');
+
+      component.onNext(new Event('submit'));
+
+      expect(published).toEqual([]);
+      expect(sent.length).toBe(1);
+    });
+  });
+
+  describe('editing a published package', () => {
+    const PUBLISHED: CourseCatalogManageOffer = {
+      id: 201,
+      courseId: 'C1',
+      templateId: 'tpl-ai-credits',
+      itemType: 'AI_CREDITS',
+      customName: 'Créditos x50',
+      coinPrice: 250,
+      unitsSold: 3,
+      active: true,
+      configuration: { itemType: 'AI_CREDITS', creditsQuantity: 50 },
+      icon: { shape: 1, variant: 'default' },
+      packagesAvailable: 12,
+      capacityPoolId: 'pool-1',
+    };
+
+    function edit(): ComponentFixture<OfferFormComponent> {
+      const editing = TestBed.createComponent(OfferFormComponent);
+      editing.componentRef.setInput('cohortEndDate', '2099-11-30');
+      editing.componentRef.setInput('mode', 'edit');
+      editing.componentRef.setInput('initialValue', PUBLISHED);
+      editing.detectChanges();
+      editing.componentInstance.goToStep('pricing');
+      editing.detectChanges();
+      return editing;
+    }
+
+    it('hides the stock: the professor widens the quota from the Créditos tab', () => {
+      const editing = edit();
+      const shown = (editing.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(shown).not.toContain('Unidades a la venta');
+      expect(shown).not.toContain('Cantidad de paquetes');
+    });
+
+    it('sends no stock change, so the quota and the stock never diverge', () => {
+      const request = edit().componentInstance.buildUpdateRequest();
+
+      expect('totalStock' in request).toBe(false);
+      expect('unlimitedStock' in request).toBe(false);
     });
   });
 

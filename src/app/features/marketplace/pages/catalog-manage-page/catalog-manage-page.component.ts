@@ -19,6 +19,7 @@ import {
   GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
+  GenericInput,
   GenericItemIcon,
   GenericPagination,
   GenericSearchField,
@@ -50,6 +51,13 @@ import {
 import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
 import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { togglePayload } from '../../data-access/catalog-manage-update';
+import { MAX_AI_CREDITS_PACKAGES, aiCreditsPackagesOf } from '../../data-access/ai-credits-reserve';
+import {
+  AiCreditsPackagesNeeded,
+  AiCreditsPublishError,
+  AiCreditsPublishService,
+  aiCreditsReserveMessage,
+} from '../../data-access/ai-credits-publish.service';
 import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
 import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.component';
 import { toCatalogOfferView } from '../../ui/catalog-offer/catalog-offer-view';
@@ -124,6 +132,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
+    GenericInput,
     GenericItemIcon,
     GenericPagination,
     GenericSearchField,
@@ -256,6 +265,35 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
               }
             </ng-container>
 
+            @if (finishPrompt(); as prompt) {
+              <generic-callout
+                class="finish-prompt"
+                tone="info"
+                [title]="'marketplace.manage.aiCreditsPublish.finishTitle' | t"
+              >
+                <p>
+                  {{ 'marketplace.manage.aiCreditsPublish.finishHint' | t: { name: prompt.name } }}
+                </p>
+                <generic-input
+                  [label]="'marketplace.offerForm.packagesLabel' | t"
+                  type="text"
+                  inputmode="numeric"
+                  [required]="true"
+                  [value]="finishPackages()"
+                  (valueChange)="finishPackages.set($event)"
+                  [error]="finishPackagesError()"
+                />
+                <div class="finish-actions">
+                  <generic-button variant="primary" size="sm" (click)="confirmFinishPackages()">
+                    {{ 'marketplace.manage.aiCreditsPublish.finishConfirm' | t }}
+                  </generic-button>
+                  <generic-button variant="ghost" size="sm" (click)="finishPrompt.set(null)">
+                    {{ 'marketplace.manage.cancel' | t }}
+                  </generic-button>
+                </div>
+              </generic-callout>
+            }
+
             @if (offers().length === 0) {
               <generic-empty-state
                 [title]="'marketplace.manage.noMatch' | t"
@@ -275,6 +313,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
                     [readOnly]="readOnly()"
                     [busy]="toggling().has(offer.id)"
                     (toggleActive)="toggleOffer($event)"
+                    (finishPublish)="finishPublish($event)"
                     (edit)="editOffer($event)"
                   />
                 }
@@ -326,6 +365,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
 export class CatalogManagePageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
+  private readonly aiPublish = inject(AiCreditsPublishService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
@@ -644,6 +684,88 @@ export class CatalogManagePageComponent {
         );
       },
     });
+  }
+
+  /** The paused AI credits offer whose packages must be typed again: this browser lost them. */
+  readonly finishPrompt = signal<{
+    readonly offer: CourseCatalogManageOffer;
+    readonly name: string;
+  } | null>(null);
+  readonly finishPackages = signal('');
+  private readonly finishPackagesChecked = signal(false);
+
+  readonly finishPackagesError = computed(() => {
+    this.i18n.lang();
+    return this.finishPackagesChecked() && aiCreditsPackagesOf(this.finishPackages()) === null
+      ? this.i18n.t('marketplace.offerForm.error.packagesInvalid', { max: MAX_AI_CREDITS_PACKAGES })
+      : '';
+  });
+
+  /**
+   * "Terminar de publicar": asks LLM for the quotas of the course first, so a quota that exists is
+   * never reserved twice, and then activates the offer. The packages come from this browser; when
+   * they are lost and a quota must be reserved, the professor types them.
+   */
+  finishPublish(offerId: number): void {
+    const offer = this.offers().find(candidate => candidate.id === offerId);
+    if (!offer || this.readOnly() || this.toggling().has(offerId)) {
+      return;
+    }
+    this.runFinish(offer, this.aiPublish.rememberedPackages(this.courseId(), offerId));
+  }
+
+  confirmFinishPackages(): void {
+    const prompt = this.finishPrompt();
+    const packages = aiCreditsPackagesOf(this.finishPackages());
+    if (!prompt) return;
+    this.finishPackagesChecked.set(true);
+    if (packages === null) return;
+    this.finishPrompt.set(null);
+    this.runFinish(prompt.offer, packages);
+  }
+
+  private runFinish(offer: CourseCatalogManageOffer, packages: number | undefined): void {
+    if (offer.configuration.itemType !== 'AI_CREDITS') return;
+    this.setToggling(offer.id, true);
+    this.aiPublish
+      .resume(this.courseId(), {
+        offerId: offer.id,
+        packageCredits: offer.configuration.creditsQuantity,
+        packages,
+      })
+      .subscribe({
+        next: () => {
+          this.awaitingReload.update(current => new Set(current).add(offer.id));
+          this.setToggling(offer.id, false);
+          this.catalog.reload();
+          this.statusTotals.forEach(total => total.reload());
+          this.toast.success(
+            this.i18n.t('marketplace.manage.backInStore', { name: offer.customName }),
+          );
+        },
+        error: (error: unknown) => {
+          this.setToggling(offer.id, false);
+          if (
+            error instanceof AiCreditsPublishError &&
+            error.cause instanceof AiCreditsPackagesNeeded
+          ) {
+            this.finishPackages.set('');
+            this.finishPackagesChecked.set(false);
+            this.finishPrompt.set({ offer, name: offer.customName });
+            return;
+          }
+          const cause = error instanceof AiCreditsPublishError ? error.cause : error;
+          const reserved = error instanceof AiCreditsPublishError && error.stage === 'reserve';
+          this.toast.error(
+            (reserved ? aiCreditsReserveMessage(this.i18n, cause) : '') ||
+              marketErrorMessage(
+                this.i18n,
+                cause,
+                this.i18n.t('marketplace.manage.publishFallback'),
+              ),
+          );
+        },
+      });
   }
 
   clearFilters(): void {
