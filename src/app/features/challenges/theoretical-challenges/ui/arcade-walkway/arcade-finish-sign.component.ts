@@ -15,6 +15,9 @@ import { EconomicBlockStatus } from '../../../data-access/attempt-economic-break
 import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
 import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
 import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
+import { ArcadeSignButtonComponent } from './arcade-sign-button.component';
+import { isPlaqueScene } from './arcade-sign-scene';
+import { ArcadeSignTitleComponent } from './arcade-sign-title.component';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import {
   AttemptItemsView,
@@ -40,14 +43,22 @@ const COUNT_TICK_MS = 50;
     ArcadePirateFrameComponent,
     ArcadeMeadowFrameComponent,
     ArcadeSpaceFrameComponent,
+    ArcadeSignButtonComponent,
+    ArcadeSignTitleComponent,
   ],
   templateUrl: './arcade-finish-sign.component.html',
   styleUrl: './arcade-finish-sign.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[attr.data-scene]': 'scene()',
+    '[class.plaque]': 'plaque()',
+  },
 })
 export class ArcadeFinishSignComponent {
   /** Art-backed panels share institutional button sizes and their scene's palette. */
   readonly themedActions = input(false);
+  /** The key of the scene, which the skins of the board, its title and its buttons follow. */
+  readonly scene = input<string | null>(null);
   readonly pirate = input(false);
   readonly meadow = input(false);
   readonly space = input(false);
@@ -82,6 +93,8 @@ export class ArcadeFinishSignComponent {
   readonly back = output<void>();
 
   /** The coins shown now: they climb from 0 to the prize while the rain falls. */
+  /** The desert, the city, the cemetery and the snow hang a plaque instead of a board. */
+  protected readonly plaque = computed(() => isPlaqueScene(this.scene()));
   protected readonly shownCoins = signal(0);
 
   /** Whether the prize is still being calculated (correction or movements pending). */

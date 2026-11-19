@@ -25,6 +25,7 @@ describe('casino errors', () => {
     expect(text('casino-room-state-conflict')).toBe('casino.errors.stateConflict');
     expect(text('casino-room-not-found', 404)).toBe('casino.errors.roomNotFound');
     expect(text('casino-game-not-available', 422)).toBe('casino.errors.gameNotAvailable');
+    expect(text('casino-disabled-for-course', 403)).toBe('casino.errors.disabledForCourse');
   });
 
   it('names the rejected field with the label of the screen, never the backend detail', () => {

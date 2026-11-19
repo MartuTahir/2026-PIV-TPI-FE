@@ -12,6 +12,7 @@ import {
 
 import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { PublishRequest, ReviewError } from '../../data-access/code-review.models';
@@ -23,7 +24,14 @@ import { PublishRequest, ReviewError } from '../../data-access/code-review.model
  */
 @Component({
   selector: 'app-review-bar',
-  imports: [GenericButton, GenericCallout, GenericModal, GenericTextarea, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericModal,
+    GenericTextarea,
+    OverlayFocusDirective,
+    TPipe,
+  ],
   templateUrl: './review-bar.component.html',
   styleUrl: './review-bar.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

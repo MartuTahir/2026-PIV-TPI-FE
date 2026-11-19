@@ -20,12 +20,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
+  GenericButton,
+  GenericCard,
   GenericStat,
   GenericStatusIcon,
-  GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCard,
+  GenericDisclosure,
   GenericItemIcon,
   GenericIcon,
   GenericCodeBlock,
@@ -56,6 +57,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { HelpHintBesideTitleDirective } from '../../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { pollEvery } from '../../../../../core/utils/poll-every';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
 import { aiUsageVerdictOf } from '../../data-access/ai-usage-feedback.rules';
@@ -309,16 +311,18 @@ function isGlobalGrade(change: GradeChannelChange): change is GradeChange {
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericDisclosure,
     GenericItemIcon,
     GenericIcon,
-    GenericStat,
-    GenericStatusIcon,
     GenericCodeBlock,
     GenericEmptyState,
     GenericSkeleton,
+    GenericStat,
+    GenericStatusIcon,
     GenericTitle,
     GenericSubtitle,
     HelpHintComponent,
+    HelpHintBesideTitleDirective,
     AiEvaluationComponent,
     AiUsageFeedbackComponent,
     ResultOutcomeComponent,
@@ -449,6 +453,14 @@ export class PracticalReviewPageComponent {
       return !panels || panels.some(panel => panel.id === selected) ? selected : 'summary';
     },
   });
+  /**
+   * Panels already opened for this attempt. A panel mounts on its first visit and stays mounted:
+   * an unvisited tab pays for no request or heavy subtree, and switching never waits for data.
+   */
+  readonly visitedTabs = linkedSignal<ReviewOpening, ReadonlySet<string>>({
+    source: this.opening,
+    computation: opening => new Set([opening.tab, 'review']),
+  });
   readonly selectedCriterionId = linkedSignal<string | null, string | null>({
     source: this.attemptId,
     computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : null),
@@ -503,6 +515,12 @@ export class PracticalReviewPageComponent {
 
   selectTab(id: string): void {
     if (!this.panels().some(panel => panel.id === id)) return;
+    this.visitedTabs.update(visited => {
+      if (visited.has(id)) return visited;
+      const next = new Set(visited);
+      next.add(id);
+      return next;
+    });
     this.activeTab.set(id);
     if (id === 'review') this.detailsOpen.set(true);
     if (id === 'technical') this.codeOpen.set(true);
@@ -677,6 +695,33 @@ export class PracticalReviewPageComponent {
       ? (this.studentResource.value() ?? null)
       : null,
   );
+  /**
+   * The state of the attempt's sessions, shown in the page header so it stays visible on every
+   * tab. A revoked session is the one worth noticing; otherwise the first session names the state.
+   */
+  readonly sessionBadge = computed<{
+    label: string;
+    tone: 'danger' | 'success' | 'primary' | 'gold' | 'neutral';
+  } | null>(() => {
+    this.i18n.lang();
+    const sessions = this.evidenceSummary()?.sessions ?? [];
+    const state = (sessions.find(session => session.state === 'REVOKED') ?? sessions[0])?.state;
+    if (!state) return null;
+    const tone: 'danger' | 'success' | 'primary' | 'gold' | 'neutral' =
+      state === 'REVOKED'
+        ? 'danger'
+        : state === 'ACTIVE'
+          ? 'primary'
+          : state === 'ENDED'
+            ? 'success'
+            : state === 'EXPIRED'
+              ? 'gold'
+              : 'neutral';
+    return {
+      label: this.i18n.t(`evidencePanel.catalog.values.session.${state.toLowerCase()}`),
+      tone,
+    };
+  });
   /**
    * True while the summary or the participant lookup that names the student is in flight, so the
    * header shows nothing instead of "not available" before the lookup ends.
@@ -1314,6 +1359,14 @@ export class PracticalReviewPageComponent {
     if (!evaluatedAt) return null;
     const date = new Date(evaluatedAt);
     return Number.isNaN(date.getTime()) ? null : this.regional.dateTime(date);
+  });
+  /** Closed-disclosure line of the AI evaluation: the original score, when there is one. */
+  readonly aiEvaluationSummary = computed(() => {
+    this.i18n.lang();
+    const score = this.aiEvaluationScoreText();
+    return score === null
+      ? ''
+      : `${this.i18n.t('practicalReview.aiEvaluation.originalScore')}: ${score} / 100`;
   });
   // How the student used the AI: formative, never part of the grade. Practical answers 404 while the
   // attempt is open, so the section only appears once it can be read.
@@ -2547,13 +2600,21 @@ export class PracticalReviewPageComponent {
       this.codeReviews.isLoading(),
   );
   readonly breakdownFailed = computed(
-    () => !!this.llmCriteria.error() || !!this.studentReviews.error() || !!this.codeReviews.error(),
+    () => !!this.llmCriteria.error() || !!this.correctionFailure(),
   );
+  /** Code-review read failure, kept out of the academic breakdown: the grade stays visible. */
+  readonly reviewsFailure = computed(() => {
+    const error = this.isTeacher ? this.codeReviews.error() : this.studentReviews.error();
+    return error ? readFailure(error) : null;
+  });
+
+  reloadReviews(): void {
+    if (this.isTeacher) this.codeReviews.reload();
+    else this.studentReviews.reload();
+  }
 
   reloadBreakdown(): void {
     this.llmCriteria.reload();
-    if (this.isTeacher) this.codeReviews.reload();
-    else this.studentReviews.reload();
     this.reloadCorrection();
   }
   private readonly accountingApi = inject(AccountingApiService);
@@ -2732,7 +2793,7 @@ export class PracticalReviewPageComponent {
     this.i18n.lang();
     const t = (key: string, params?: Record<string, string | number>): string =>
       this.i18n.t(`attemptResult.attempt.kpi.${key}`, params);
-    const blank = ' ';
+    const blank = '\u00A0';
     const result = this.current();
     const verdict = result?.verdict ?? null;
     const decided = verdict === 'PASSED' || verdict === 'FAILED';
@@ -2943,6 +3004,13 @@ export class PracticalReviewPageComponent {
   });
 
   constructor() {
+    // A tab opened programmatically (a link, a test, a future shortcut) is visited too.
+    effect(() => {
+      const id = this.activeTab();
+      untracked(() => {
+        this.visitedTabs.update(visited => (visited.has(id) ? visited : new Set([...visited, id])));
+      });
+    });
     // On opening and on moving to another attempt, focus goes to the heading.
     afterRenderEffect(() => {
       this.attemptId();

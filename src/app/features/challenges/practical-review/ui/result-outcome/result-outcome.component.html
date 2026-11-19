@@ -49,7 +49,14 @@
           } @else if (experienceUnknown()) {
             <span class="metric-pending">{{ 'practicalReview.resultSummary.pending' | t }}</span>
           } @else {
-            <span class="metric-muted">{{ 'practicalReview.resultSummary.noExperience' | t }}</span>
+            <span class="metric-muted">
+              {{
+                (experience() === 0 && rewardsSuppressionReason() === 'ALREADY_APPROVED'
+                  ? 'attemptResult.reward.xp.alreadyApproved'
+                  : 'practicalReview.resultSummary.noExperience'
+                ) | t
+              }}
+            </span>
           }
         </dd>
       </div>
@@ -62,6 +69,10 @@
           </dd>
         </div>
       }
+      <div class="metric metric-lives">
+        <dt>{{ 'attemptRewards.lives' | t }}</dt>
+        <dd><ng-content select="[outcomeLives]" /></dd>
+      </div>
     </dl>
   </header>
 

@@ -82,3 +82,7 @@ Identity and tenant context are derived entirely from the authentication token o
 - Adapter & component tests: real `caseConverterInterceptor` wire conversion, preview cards visible before Start, hidden deal, pick revelation, defeat (`LOST`), `begin`/`pick` error states, reward states (`CONFIRMED`, `PENDING` polling and delayed notice, `FAILED`), and accessibility labels.
 - Modal uses `@2026-p4-fe/ui` (`GenericModal`) and `OverlayFocusDirective`; controls blocked during game and opener refocused on close.
 - Full localization in Spanish (`es`), English (`en`), and Portuguese (`pt`).
+
+## Teacher configuration
+
+See [Course chest settings](chest-settings.md) for minute precision, countdown visibility, API compatibility, responsive evidence and regression checks.

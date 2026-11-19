@@ -126,6 +126,7 @@
       "formatLabel": "Formato",
       "formatMarkdown": "Markdown",
       "formatHtml": "HTML",
+      "interactiveHint": "Escreva ou importe HTML com JavaScript. Ele funciona em um quadro isolado sem recursos externos. Máximo de 20 MB.",
       "convert": "Converter para HTML",
       "import": "Importar .md / .html",
       "replaceTitle": {
@@ -137,11 +138,13 @@
       "replaceConfirm": "Substituir",
       "sourceLabel": {
         "markdown": "Conteúdo em Markdown",
-        "html": "Conteúdo em HTML"
+        "html": "Conteúdo em HTML",
+        "interactive": "HTML interativo com JavaScript"
       },
       "placeholder": {
         "markdown": "# Título\n\nEscreva em Markdown…",
-        "html": "<h2>Título</h2>\n<p>Cole seu HTML…</p>"
+        "html": "<h2>Título</h2>\n<p>Cole seu HTML…</p>",
+        "interactive": "<h2>Título</h2>\n<button onclick=\"alert('Olá')\">Testar</button>"
       },
       "previewLabel": "Prévia",
       "otherFormatKept": "Você também tem texto no outro formato. Salvamos o formato escolhido.",
@@ -1309,6 +1312,13 @@
   },
   "practicalReview": {
     "reviewQueueLink": "Ver na fila de revisão",
+    "reviews": {
+      "failed": "Não foi possível carregar a revisão publicada",
+      "failedBody": "A nota e o resultado continuam disponíveis. Tente novamente em instantes."
+    },
+    "run": {
+      "title": "Execução de testes"
+    },
     "sql": {
       "loading": "Carregando a consulta enviada…",
       "failed": "Não foi possível carregar a consulta",
@@ -1851,7 +1861,7 @@
           "description": "Veja a nota e o resultado desta tentativa. A devolutiva, as marcas docentes e o código entregue estão nas abas seguintes."
         },
         "review": {
-          "title": "Revisão da entrega",
+          "title": "Devolutiva",
           "description": "A correção técnica, a avaliação do uso de IA e as marcas docentes são apresentadas separadamente: não significam a mesma coisa."
         },
         "delivery": {
@@ -15746,17 +15756,22 @@
             "sources": "Fontes",
             "failures": "Erros",
             "history": "Eventos recebidos"
+          },
+          "rowActions": {
+            "header": "Ações",
+            "viewDetail": "Ver detalhes"
           }
         }
       },
       "title": "Backoffice",
       "nav": {
-        "home": "Resumo",
+        "home": "Início",
         "location": "Localização no Backoffice",
-        "sections": "Seções de grupo"
+        "sections": "Seções de grupo",
+        "courses": "Cursos"
       },
       "groups": {
-        "accounts": "Contas",
+        "accounts": "Usuários",
         "config": "Configurações",
         "ai": "IA",
         "aiUsage": "Consumo de IA",
@@ -15856,10 +15871,10 @@
           "nameRequired": "O nome não pode estar vazio.",
           "nameTooLong": "O nome não pode exceder 100 caracteres.",
           "descriptionPlaceholder": "Explica para que serve o parâmetro",
-          "successToast": "O parâmetro {{ key }} foi atualizado com sucesso."
+          "successToast": "O parâmetro «{{ name }}» foi atualizado com sucesso."
         },
         "history": {
-          "title": "Histórico de {{ key }}",
+          "title": "Histórico de «{{ name }}»",
           "close": "Fechar histórico",
           "versionsOne": "1 versão",
           "versionsOther": "{{ count }} versões",
@@ -15867,7 +15882,7 @@
           "errorTitle": "Não foi possível carregar o histórico",
           "retry": "Tentar novamente",
           "emptyTitle": "Sem histórico",
-          "emptyBody": "Não são registradas mudanças históricas adicionais para {{ key }}.",
+          "emptyBody": "Não são registradas mudanças históricas adicionais para «{{ name }}».",
           "loadError": "Não foi possível carregar o histórico de parâmetros. Toque em Tentar novamente; Se isso continuar acontecendo, recarregue a página.",
           "pageTitle": "Histórico",
           "subtitle": "Cada versão do parâmetro: o valor, quem o alterou, quando e por quê.",
@@ -15894,13 +15909,14 @@
             "placeholder": "Pesquise por chave, nome ou descrição"
           },
           "noMatch": "Nenhum parâmetro corresponde à pesquisa.",
+          "technicalKey": "Chave técnica de",
           "readOnlyHint": "Somente ADMIN pode editar parâmetros",
           "notInRegistry": "Sem valor no registro",
           "loading": "Carregando catálogo de parâmetros...",
           "errorTitle": "Erro ao carregar parâmetros",
           "caption": "Catálogo de parâmetros globais",
           "retry": "Tentar novamente",
-          "rowActionsAria": "Ações de {{ key }}",
+          "rowActionsAria": "Ações de «{{ name }}»",
           "title": "Parâmetros globais",
           "dynamicBadge": "Dinâmico",
           "noMicroBadge": "Ainda sem conexão",
@@ -15929,7 +15945,7 @@
           "forbidden": "Não foi possível criar o parâmetro neste contexto. Verifique suas permissões e a organização ativa.",
           "conflict": "Já existe uma definição com esta chave. Para alterar o valor, edite o parâmetro no catálogo.",
           "alreadyCreatedTag": "Já criado",
-          "successToast": "O parâmetro {{ key }} foi criado com sucesso.",
+          "successToast": "O parâmetro «{{ name }}» foi criado com sucesso.",
           "keyLabel": "Código único",
           "keyHint": "Digite um código que ainda não esteja em uso. Por exemplo, t10.unit.characters_limit.",
           "keyOrganizationHint": "Digite o que vem depois do prefixo fixo org. Somente sua organização verá este parâmetro.",
@@ -16109,7 +16125,7 @@
         },
         "restore": {
           "actionLabel": "Restaurar valor compartilhado",
-          "modalTitle": "Restaurar o valor compartilhado de {{ key }}",
+          "modalTitle": "Restaurar o valor compartilhado de «{{ name }}»",
           "modalMessage": "O valor próprio da sua organização é removido e o valor compartilhado volta a ser aplicado. O parâmetro não é excluído.",
           "affectedWarningTitle": "Impacto nos serviços consumidores",
           "affectedWarningBody": "Os seguintes serviços da plataforma dependem diretamente deste parâmetro:",
@@ -16117,14 +16133,14 @@
           "noConsumersNotice": "Nenhum microsserviço consumidor dependente registrado para este parâmetro.",
           "confirmButton": "Restaurar valor compartilhado",
           "cancelButton": "Cancelar",
-          "successToast": "O valor compartilhado de {{ key }} foi restaurado.",
+          "successToast": "O valor compartilhado de «{{ name }}» foi restaurado.",
           "requestErrorTitle": "Não foi possível restaurar o valor compartilhado",
           "forbidden": "Você não tem permissão para restaurar o valor compartilhado dos parâmetros.",
           "noOverride": "Este parâmetro já usa o valor compartilhado: não há um valor próprio da organização para restaurar."
         },
         "delete": {
           "actionLabel": "Excluir",
-          "modalTitle": "Excluir parâmetro {{ key }}",
+          "modalTitle": "Excluir parâmetro «{{ name }}»",
           "modalMessage": "Tem certeza de que deseja excluir (descontinuar) este parâmetro?",
           "affectedWarningTitle": "Impacto nos serviços consumidores",
           "affectedWarningBody": "Os seguintes serviços da plataforma dependem diretamente deste parâmetro:",
@@ -16132,7 +16148,7 @@
           "noConsumersNotice": "Nenhum microsserviço consumidor dependente registrado para este parâmetro.",
           "confirmButton": "Excluir parâmetro",
           "cancelButton": "Cancelar",
-          "successToast": "O parâmetro {{ key }} foi excluído com sucesso.",
+          "successToast": "O parâmetro «{{ name }}» foi excluído com sucesso.",
           "requestErrorTitle": "Não foi possível excluir o parâmetro",
           "forbidden": "Você não tem permissão para excluir parâmetros."
         },
@@ -16182,11 +16198,11 @@
           }
         },
         "title": "Resumo",
-        "greeting": "Bem-vindo, {{ name }}!",
+        "greeting": "Olá, {{ name }}!",
         "lede": {
-          "none": "Tudo em ordem",
-          "one": "1 coisa precisa de sua atenção",
-          "many": "{{ count }} coisas precisam da sua atenção"
+          "none": "Há 0 coisas para atender",
+          "one": "Há 1 coisa para atender",
+          "many": "Há {{ count }} coisas para atender"
         },
         "stale": {
           "title": "Não atualizado",
@@ -16205,7 +16221,8 @@
           "label": "Status da plataforma",
           "alerts": {
             "label": "Alertas abertos",
-            "none": "Nenhum alerta ativo"
+            "none": "Nenhum alerta ativo",
+            "inCourses": "Em {{ courses }} cursos"
           },
           "risk": {
             "label": "Alunos em alto risco",
@@ -16223,6 +16240,11 @@
             "of": "de {{ total }} fontes",
             "ok": "Nenhuma precisa de atenção",
             "attention": "{{ count }} precisam de atenção"
+          },
+          "aiCost": {
+            "label": "Custo de IA do mês",
+            "hint": "Sem limite configurado",
+            "percentOfLimit": "{{ pct }}% do limite"
           }
         },
         "attention": {
@@ -16245,6 +16267,7 @@
             "titleMany": "{{ count }} alunos em alto risco",
             "detail": "Curso {{ course }}",
             "action": "Ver alunos",
+            "actionSummary": "Ver resumo acadêmico",
             "titlePlatformOne": "1 matrícula em alto risco",
             "titlePlatformMany": "{{ count }} matrículas em alto risco",
             "detailPlatform": "Toda a plataforma"
@@ -16256,6 +16279,33 @@
             "lastEvent": "Último evento {{ when }}",
             "never": "Nunca enviou eventos",
             "action": "Verifique a fonte"
+          },
+          "loading": "Carregando...",
+          "rows": {
+            "requests": "solicitações de acesso pendentes",
+            "alerts": "alertas de risco acadêmico",
+            "ingestion": "fontes de dados sem eventos no prazo",
+            "requestsOk": "Tudo certo · sem solicitações pendentes",
+            "alertsOk": "Tudo certo · sem alertas ativos",
+            "ingestionOk": "Tudo certo · todas as fontes em dia",
+            "aiCredits": "{{ course }} não tem orçamento de créditos de IA",
+            "aiCreditsAllOk": "Todos os cursos têm orçamento de créditos de IA atribuído",
+            "aiCreditsSelectCourse": "Selecione um curso para ver seu orçamento de créditos de IA",
+            "aiCreditsCourseOk": "Orçamento de créditos de IA disponível em {{ course }}"
+          },
+          "subtitles": {
+            "requests": "Revise e aprove as solicitações de acesso ao sistema",
+            "requestsSummary": "Última solicitação de {{ email }} · aguardando aprovação",
+            "alerts": "Revise os casos ativos no painel de alertas",
+            "alertsSummary": "Em {{ courses }} cursos · mais antiga há {{ days }} dias",
+            "ingestion": "Verifique o status das fontes no monitor de dados",
+            "aiCredits": "A equipe docente não pode distribuir créditos sem orçamento"
+          },
+          "actions": {
+            "requests": "Ver solicitações",
+            "alerts": "Ver alertas",
+            "ingestion": "Ver fontes",
+            "aiCredits": "Ver orçamentos"
           }
         },
         "ago": {
@@ -16275,7 +16325,7 @@
           "title": "Últimas alterações",
           "link": "Ver auditoria",
           "empty": "Ainda não há alterações registradas.",
-          "parameterChanged": "Atualização do parâmetro {{ key }}"
+          "parameterChanged": "Atualização do parâmetro «{{ name }}»"
         },
         "riskChart": {
           "title": "Risco acadêmico dos alunos",
@@ -16283,6 +16333,7 @@
           "medium": "Risco médio",
           "low": "Risco baixo",
           "link": "Ver painel docente",
+          "linkSummary": "Ver resumo acadêmico",
           "view": {
             "label": "Visão do risco",
             "chart": "Gráfico",
@@ -16290,6 +16341,7 @@
           },
           "chartCaption": "Alunos com risco calculado",
           "levelLink": "{{ level }}: ver {{ count }} no painel docente",
+          "levelLinkSummary": "{{ level }}: {{ count }} alunos, ver o resumo acadêmico",
           "share": "{{ share }} % de alunos com risco calculado",
           "noStudentsTitle": "Sem alunos com risco calculado",
           "noStudentsDescription": "O risco aparece quando os alunos do curso começam a resolver desafios.",
@@ -16355,7 +16407,8 @@
             "coinsEarned": "Emitidas",
             "coinsSpent": "Consumidas",
             "coinsReserved": "Reservadas"
-          }
+          },
+          "noData": "Sem dados"
         },
         "updatedAt": "Atualizado {{ time }}"
       },
@@ -18177,6 +18230,7 @@
     },
     "courseParameters": {
       "title": "Parâmetros do curso",
+      "technicalKey": "Chave técnica de",
       "lead": "Valores que o curso aplica. Os que não são personalizados herdam o valor do sistema.",
       "listLabel": "Parâmetros do curso",
       "loading": "Carregando parâmetros do curso...",
@@ -21316,6 +21370,7 @@
     "parameters": {
       "title": "Parâmetros",
       "subtitle": "Consulte e modifique os parâmetros do curso.",
+      "technicalKey": "Chave técnica de",
       "revision": "Revisão {{ revision }}",
       "loading": "Carregando parâmetros...",
       "errorTitle": "Não foi possível carregar os parâmetros",
@@ -22589,6 +22644,11 @@
           "one": "1 link configurado",
           "many": "{{ count }} links e canais configurados"
         },
+        "gameRoom": {
+          "title": "Sala de Jogos",
+          "summaryOn": "Habilitada",
+          "summaryOff": "Desabilitada"
+        },
         "integrations": {
           "title": "Integrações",
           "none": "Nenhum serviço conectado",
@@ -22611,6 +22671,13 @@
           "modified": "Modificado",
           "invalid": "Com erros"
         }
+      },
+      "gameRoom": {
+        "switch": "Sala de Jogos",
+        "warningTitle": "Sala de Jogos só para maiores",
+        "warningMessage": "A sala de jogos é apenas para pessoas com 18 anos ou mais.",
+        "confirm": "Habilitar",
+        "cancel": "Cancelar"
       },
       "leave": {
         "title": "Alterações não salvas",
@@ -22979,6 +23046,7 @@
       "aria": "Recursos da seção",
       "title": "Recursos",
       "openFileAria": "Ver o arquivo {{ title }}",
+      "openInteractiveHtmlAria": "Abrir a atividade interativa {{ title }} em uma nova aba",
       "newTab": "em uma nova aba",
       "externalLink": "Link externo",
       "externalVideo": "Vídeo externo",
@@ -22995,6 +23063,7 @@
     "content": {
       "types": {
         "FILE": "Arquivo",
+        "HTML_INTERACTIVE": "HTML interativo",
         "LINK": "Link",
         "VIDEO_EXTERNAL": "Vídeo",
         "GITHUB_REPO": "Repositório do GitHub"
@@ -23110,6 +23179,13 @@
       "saveErrorTitle": "Não foi possível salvar a seção",
       "identification": "Identificação",
       "identificationHint": "Principais informações exibidas no conteúdo do curso.",
+      "dataGroup": "Dados",
+      "nameLabel": "Nome",
+      "descriptionLabel": "Descrição (opcional)",
+      "accessGroup": "Visibilidade e acesso",
+      "visibilityLabel": "Visibilidade",
+      "visibilityVisible": "Visível",
+      "visibilityHidden": "Oculta",
       "summary": "Resumo",
       "summaryHelp": "Texto curto exibido no cabeçalho da seção.",
       "descriptionSection": "Descripción",
@@ -23195,6 +23271,8 @@
       "open": "Abrir",
       "htmlType": "Código HTML",
       "htmlHint": "Escreva ou cole uma página da web antes de publicá-la. Os alunos veem a página, nunca o código.",
+      "interactiveHtmlHint": "Envie um arquivo HTML autocontido. Os scripts são executados em um quadro isolado; recursos externos são bloqueados. Máximo de 20 MB.",
+      "interactiveHtmlFileType": "Escolha um arquivo com extensão .html ou .htm.",
       "repositoryHint": "Escolha quais arquivos e pastas de um repositório do GitHub seus alunos veem antes de publicá-lo. Serve também para repositórios privados.",
       "chooseRepository": "Escolher o conteúdo do repositório",
       "writeHtml": "Escrever código HTML"
@@ -23258,6 +23336,10 @@
         "sectionUuid": "A seção anterior escolhida não é válida. Escolha outra da lista.",
         "sectionInactive": "A seção anterior deve estar ativa e pertencer a este curso."
       }
+    },
+    "interactiveHtml": {
+      "viewTitle": "Atividade HTML interativa",
+      "kind": "HTML interativo"
     },
     "relativeTime": {
       "justNow": "Agora há pouco",
@@ -29291,7 +29373,7 @@
       "FILE": "Arquivo",
       "other": "Material suplementar",
       "LINK": "Link",
-      "VIDEO_EXTERNAL": "Vídeo",
+      "video": "Vídeo",
       "GITHUB_REPO": "Repositório GitHub",
       "QUIZ": "Questionário"
     }
@@ -31284,11 +31366,13 @@
   "attemptRewards": {
     "staffLifeLost": "O intento descontou vidas",
     "staffLifeKept": "Não perdeu vidas",
+    "staffLifeGained": "A tentativa recuperou vidas",
     "staffLifeUnknown": "Não foi possível confirmar o resultado de vidas",
     "lives": "Vidas",
     "lifeLost": "Você perdeu 1 vida",
     "lifeLostUnknownAmount": "Você perdeu vidas",
     "lifeKept": "Você não perdeu vidas",
+    "lifeGained": "Você ganhou vidas",
     "lifeLoading": "Verificando se a tentativa custou uma vida",
     "lifeUnknown": "Não conseguimos verificar se a tentativa custou uma vida",
     "accountError": "Não conseguimos carregar suas vidas atuais."
@@ -32281,7 +32365,8 @@
         "unconfirmed": "Não foi possível confirmar."
       },
       "xp": {
-        "none": "Você não ganhou XP nesta tentativa."
+        "none": "Você não ganhou XP nesta tentativa.",
+        "alreadyApproved": "Você não ganhou XP nem moedas nesta tentativa: você já tinha sido aprovado neste desafio e a recompensa foi concedida naquela tentativa."
       },
       "lives": {
         "lost": "Você perdeu uma vida.",
@@ -36207,7 +36292,13 @@
   },
   "courseSwitcher": {
     "label": "Curso",
-    "otherCourses": "Outros cursos"
+    "otherCourses": "Outros cursos",
+    "pill": {
+      "level": "Nível",
+      "lives": "Vidas: {{ count }}",
+      "coins": "Moedas: {{ count }}",
+      "switchCourse": "Trocar de curso"
+    }
   },
   "userMiniProfile": {
     "open": "Ver mini perfil de {{ name }}",
@@ -40308,13 +40399,13 @@
     }
   },
   "sectionDrawer": {
-    "title": "Editar {{ name }}",
-    "subtitle": "Ajustá la identidad, el mapa y las reglas de la unidad.",
+    "title": "Editar seção",
     "save": "Guardar cambios",
     "saving": "Guardando…",
     "tabs": {
-      "identity": "Identidad",
-      "rules": "Reglas"
+      "general": "Geral",
+      "rules": "Pré-requisitos",
+      "content": "Conteúdo e aparência"
     },
     "map": {
       "title": "Mapa",
@@ -40322,14 +40413,12 @@
       "biomeHint": "Aspecto visual de la unidad en el mapa 2D y el mundo 3D."
     },
     "visibility": {
-      "title": "Visibilidad",
-      "summary": "Filtrar por grupo o comisión y por fecha.",
       "hint": "Se você não marcar nenhum, todos os grupos do roadmap poderão vê-la. As datas se aplicam aos grupos marcados.",
       "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas.",
       "groupsLegend": "Grupos que veem a seção"
     },
     "rules": {
-      "title": "Reglas de la unidad",
+      "title": "Pré-requisitos (opcional)",
       "intro": "Elegí qué unidades tienen que completarse antes de entrar a esta.",
       "noUnit": "Esta sección todavía no está sincronizada con el mapa. Sincronizala para editar sus reglas.",
       "empty": "Ainda não há outras unidades para escolher.",
@@ -43931,27 +44020,33 @@
     "rewardPendingDelayed": "Sua recompensa foi registrada e será creditada em breve.",
     "rewardFailed": "Não foi possível creditar as moedas neste momento.",
     "cooldownActive": "Baú recarregando. Próxima tentativa em {{ time }}.",
-    "disabled": "Baú inativo neste curso."
+    "disabled": "Baú inativo neste curso.",
+    "cooldownHidden": "O baú está recarregando. Volte mais tarde."
   },
   "chestSettings": {
     "title": "Configuração do baú do tesouro",
-    "intro": "Configure as recompensas e o tempo de recarga do desafio do baú para este curso.",
+    "intro": "Escolha a recompensa, o tempo entre tentativas e o que os alunos veem.",
     "enabled": "Baú habilitado",
-    "enabledHint": "Permite que os alunos encontrem e joguem o minijogo do baú nas ilhas do curso.",
-    "rewardCoins": "Moedas de recompensa ao vencer",
-    "rewardCoinsHint": "Quantidade de moedas que o aluno ganha se encontrar o par correto (mínimo 1).",
-    "cooldownHours": "Tempo base de recarga (horas)",
-    "cooldownHoursHint": "Intervalo base entre tentativas (mínimo 1 hora). Cada aluno terá uma variação automática de ±25% para não coincidir.",
-    "limitedDuration": "Duração limitada do baú",
-    "limitedDurationHint": "Se ativo, o baú expirará se o aluno não abri-lo dentro do prazo definido.",
-    "expirationHours": "Janela de disponibilidade (horas)",
+    "enabledHint": "Ativa o minijogo nas ilhas do curso.",
+    "rewardCoins": "Moedas por vitória",
+    "rewardCoinsHint": "Ao encontrar o par correto. Entre 1 e 100.",
+    "cooldownHours": "Horas",
+    "cooldownHoursHint": "Do fim da tentativa até aparecer outro baú. Mínimo de 1 minuto; pode variar por aluno.",
+    "limitedDuration": "O baú expira se não for aberto",
+    "limitedDurationHint": "Ao aparecer, o aluno terá este prazo para abrir; depois volta a esperar.",
+    "expirationHours": "Horas",
     "expirationHoursHint": "Horas que o baú permanece disponível para ser aberto antes de expirar.",
-    "infoCalloutTitle": "Aparição e dessincronização automática",
-    "infoCalloutBody": "O baú estará disponível na loja de todas as ilhas do curso. Abri-lo em qualquer ilha consome a tentativa do estudante. Para evitar que os alunos compartilhem o mesmo horário de desbloqueio, o sistema aplica um atraso determinístico contínuo (±25%) por aluno.",
+    "infoCalloutTitle": "Uma tentativa por curso",
+    "infoCalloutBody": "O aluno pode abrir o baú em qualquer ilha. Ao abrir, deve esperar antes de jogar novamente em qualquer ilha do curso. O tempo varia entre alunos para que os baús não apareçam todos ao mesmo tempo.",
     "savedToast": "Configuração do baú salva com sucesso.",
     "saveError": "Não foi possível salvar a configuração do baú. Verifique sua conexão e tente novamente.",
     "loadErrorTitle": "Erro ao carregar configuração",
-    "loadErrorBody": "Não foi possível obter a configuração atual do baú."
+    "loadErrorBody": "Não foi possível obter a configuração atual do baú.",
+    "cooldownTitle": "Espera após jogar",
+    "minutes": "Minutos",
+    "showCountdown": "Mostrar o tempo restante ao aluno",
+    "showCountdownHint": "Permite ver quanto falta para o próximo baú.",
+    "minimumDuration": "Escolha pelo menos 1 minuto para cada duração ativa."
   },
   "helpCenter": {
     "title": "Central de ajuda",
@@ -44501,7 +44596,7 @@
         "areas": {
           "0": {
             "title": "Curso",
-            "body": "O curso cujos alunos você vê ou, se a sua conta permitir, toda a plataforma."
+            "body": "O curso cujos alunos você vê."
           },
           "1": {
             "title": "Resumo de risco",
@@ -45257,6 +45352,8 @@
       "region": "Os seus cursos",
       "emptyTitle": "Você não tem cursos ativos",
       "emptyDescription": "Quando tiver um curso ativo, as salas de jogo dele vão aparecer aqui.",
+      "noneEnabledTitle": "Nenhum curso tem a sala de jogos habilitada",
+      "noneEnabledDescription": "A equipe docente pode habilitá-la nas configurações do curso.",
       "toCourses": "Ir para os meus cursos",
       "enter": "Ver salas",
       "enterAria": "Ver as salas de {{ name }}"
@@ -45302,7 +45399,9 @@
       "genericDescription": "Verifique a sua conexão e tente de novo.",
       "retry": "Tentar de novo",
       "unavailableTitle": "O cassino não está disponível neste curso",
-      "unavailableDescription": "Pode ser que o curso ainda não tenha o cassino habilitado. Tente de novo mais tarde."
+      "unavailableDescription": "Pode ser que o curso ainda não tenha o cassino habilitado. Tente de novo mais tarde.",
+      "disabledTitle": "Sala de jogos não habilitada",
+      "disabledDescription": "Este curso não tem a sala de jogos habilitada."
     },
     "bank": {
       "title": "Banca do curso",
@@ -45444,6 +45543,7 @@
       "stateConflict": "A sala não permite essa ação no estado atual. Recarregue a página para ver como ela está.",
       "roomNotFound": "A sala não existe mais. Volte para a lista de salas.",
       "gameNotAvailable": "Esse jogo ainda não está disponível.",
+      "disabledForCourse": "Este curso não tem a sala de jogos habilitada.",
       "invalidField": "Revise «{{ field }}»: o valor não é válido.",
       "invalid": "Há valores que não são válidos. Revise o formulário.",
       "forbidden": "Você não tem permissão para fazer isso neste curso.",
