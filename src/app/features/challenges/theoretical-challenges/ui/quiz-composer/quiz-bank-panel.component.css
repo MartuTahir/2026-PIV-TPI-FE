@@ -233,6 +233,11 @@
   font-size: var(--fs-small);
 }
 
+/* Air between "Seleccionar todas" and the first card. */
+.bank-list.is-picker {
+  margin-top: var(--space-3);
+}
+
 .bank-list.is-picker .row-head {
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto auto;
