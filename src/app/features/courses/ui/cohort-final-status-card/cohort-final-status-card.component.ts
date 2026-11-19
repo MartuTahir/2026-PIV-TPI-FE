@@ -83,9 +83,6 @@ export class CohortFinalStatusCardComponent {
   readonly save = output<FinalAcademicStatusItem[]>();
   /** Asks the page to read the enrollments again. */
   readonly retry = output<void>();
-  /** Asks the page to close the panel (it confirms first when something is unsaved). */
-  readonly closeRequested = output<void>();
-
   /** Statuses chosen and not saved yet; a new list from the server clears them. */
   readonly draft = linkedSignal<readonly EnrollmentResponse[], FinalStatusDraft>({
     source: this.enrollments,

@@ -62,7 +62,7 @@
             [label]="row.label"
             labelHidden
             [options]="statusOptions()"
-            [placeholder]="'courses.finalStatus.notSet' | t"
+            [placeholder]="row.value ? '' : ('courses.finalStatus.notSet' | t)"
             [value]="row.value"
             [disabled]="saving()"
             (valueChange)="choose(row.id, $event)"
@@ -76,24 +76,5 @@
         <p>{{ saveError() }}</p>
       </generic-callout>
     }
-
-    <div class="card-footer-action">
-      @if (changes().length > 0) {
-        <span class="action-hint">
-          {{ 'courses.finalStatus.pendingChanges' | t: { count: changes().length } }}
-        </span>
-      }
-      <generic-button
-        variant="secondary"
-        size="sm"
-        [disabled]="saving()"
-        (click)="closeRequested.emit()"
-      >
-        {{ 'courses.common.cancel' | t }}
-      </generic-button>
-      <generic-button variant="primary" size="sm" [disabled]="saveDisabled()" (click)="submit()">
-        {{ (saving() ? 'courses.finalStatus.saving' : 'courses.finalStatus.save') | t }}
-      </generic-button>
-    </div>
   }
 </div>

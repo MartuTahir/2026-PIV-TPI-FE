@@ -1,7 +1,6 @@
 import { EnrollmentResponse, FINAL_ACADEMIC_STATUSES } from './enrollment.models';
 import {
   FINAL_ACADEMIC_STATUS_LABEL_KEYS,
-  FINAL_ACADEMIC_STATUS_TONES,
   changedFinalStatusItems,
   doneCountKey,
   effectiveFinalStatus,
@@ -28,12 +27,6 @@ function enrollment(id: string, finalAcademicStatus?: string): EnrollmentRespons
 describe('final academic status models', () => {
   it('has a label for every catalog code', () => {
     expect(Object.keys(FINAL_ACADEMIC_STATUS_LABEL_KEYS).sort()).toEqual(
-      [...FINAL_ACADEMIC_STATUSES].sort(),
-    );
-  });
-
-  it('has a tone for every catalog code', () => {
-    expect(Object.keys(FINAL_ACADEMIC_STATUS_TONES).sort()).toEqual(
       [...FINAL_ACADEMIC_STATUSES].sort(),
     );
   });

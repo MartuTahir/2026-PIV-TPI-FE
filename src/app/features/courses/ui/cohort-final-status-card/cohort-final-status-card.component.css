@@ -79,25 +79,6 @@
   flex: 0 0 11rem;
 }
 
-/* Always in reach: the list scrolls, the save does not. */
-.card-footer-action {
-  position: sticky;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  padding-block: var(--space-3);
-  background: var(--tpi-surface);
-  border-top: 1px solid var(--tpi-border);
-}
-
-.action-hint {
-  margin-inline-end: auto;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
 .loading-state {
   display: flex;
   align-items: center;

@@ -27,9 +27,35 @@
         [saving]="saving()"
         [saveError]="saveError()"
         (save)="save($event)"
-        (closeRequested)="requestClose()"
         (retry)="enrollments.reload()"
       />
+      @if (!enrollments.isLoading() && !loadError() && total() > 0) {
+        <div footer class="final-status-actions">
+          @if (card()?.changes().length) {
+            <span class="action-hint">
+              {{
+                'courses.finalStatus.pendingChanges' | t: { count: card()?.changes().length ?? 0 }
+              }}
+            </span>
+          }
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="saving()"
+            (click)="requestClose()"
+          >
+            {{ 'courses.common.cancel' | t }}
+          </generic-button>
+          <generic-button
+            variant="primary"
+            size="sm"
+            [disabled]="card()?.saveDisabled() ?? true"
+            (click)="card()?.submit()"
+          >
+            {{ (saving() ? 'courses.finalStatus.saving' : 'courses.finalStatus.save') | t }}
+          </generic-button>
+        </div>
+      }
     </generic-drawer>
   }
 

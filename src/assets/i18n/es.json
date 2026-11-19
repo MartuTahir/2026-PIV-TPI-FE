@@ -21810,7 +21810,6 @@
       "summaryMissingOnly": "Situación final: falta la del único alumno. Hace falta para archivar el curso.",
       "summaryDoneOnly": "Situación final cargada para el único alumno.",
       "bulkPlaceholder": "Elegí una situación",
-      "statusUnsaved": "{{ status }} · sin guardar",
       "discardTitle": "¿Descartar los cambios?",
       "discardMessage": "Elegiste situaciones finales que todavía no guardaste. Si salís ahora, se pierden.",
       "discardConfirm": "Descartar cambios",

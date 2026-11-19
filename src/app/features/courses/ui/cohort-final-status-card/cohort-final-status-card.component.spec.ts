@@ -60,18 +60,6 @@ describe('CohortFinalStatusCardComponent', () => {
     return component.rows()[index].value;
   }
 
-  function footerButtons(): HTMLButtonElement[] {
-    return [...host().querySelectorAll<HTMLButtonElement>('.card-footer-action button')];
-  }
-
-  function cancelButton(): HTMLButtonElement {
-    return footerButtons()[0];
-  }
-
-  function saveButton(): HTMLButtonElement {
-    return footerButtons()[1];
-  }
-
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       providers: [provideSpanishI18n()],
@@ -148,6 +136,24 @@ describe('CohortFinalStatusCardComponent', () => {
     expect(statusOf(0)).toBe('PROMOTED');
   });
 
+  it('only offers the empty option until a student has a selected status', () => {
+    render({ enrollments: [enrollment('a', { finalAcademicStatus: 'REGULAR' }), enrollment('b')] });
+
+    const select = (index: number): HTMLSelectElement =>
+      students()[index].querySelector<HTMLSelectElement>('generic-select.status select')!;
+
+    expect(select(0).value).toBe('REGULAR');
+    expect([...select(0).options].some(option => option.value === '')).toBe(false);
+    expect([...select(1).options].some(option => option.value === '')).toBe(true);
+
+    select(1).value = 'PROMOTED';
+    select(1).dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(select(1).value).toBe('PROMOTED');
+    expect([...select(1).options].some(option => option.value === '')).toBe(false);
+  });
+
   it('picking a status keeps it as an unsaved change of that student only', () => {
     render({ enrollments: [enrollment('a'), enrollment('b')] });
 
@@ -158,7 +164,6 @@ describe('CohortFinalStatusCardComponent', () => {
     expect(component.changes()).toEqual([
       { enrollmentId: 'a', finalAcademicStatus: 'NOT_REGULAR' },
     ]);
-    expect(text()).toContain('Cambios sin guardar: 1.');
   });
 
   it('saves only the rows that changed', () => {
@@ -168,14 +173,14 @@ describe('CohortFinalStatusCardComponent', () => {
       enrollments: [enrollment('a', { finalAcademicStatus: 'REGULAR' }), enrollment('b')],
     });
 
-    expect(saveButton().disabled).toBe(true);
+    expect(component.saveDisabled()).toBe(true);
 
     component.choose('b', 'PROMOTED');
     fixture.detectChanges();
     expect(text()).toContain('Todos los alumnos tienen la situación final cargada.');
-    expect(saveButton().disabled).toBe(false);
+    expect(component.saveDisabled()).toBe(false);
 
-    saveButton().click();
+    component.submit();
     expect(saved).toEqual([[{ enrollmentId: 'b', finalAcademicStatus: 'PROMOTED' }]]);
   });
 
@@ -205,16 +210,6 @@ describe('CohortFinalStatusCardComponent', () => {
     expect(host().querySelector('.bulk')).toBeNull();
   });
 
-  it('asks the page to close when the professor cancels', () => {
-    const cancelled: unknown[] = [];
-    component.closeRequested.subscribe(() => cancelled.push(true));
-    render({ enrollments: [enrollment('a')] });
-
-    cancelButton().click();
-
-    expect(cancelled.length).toBe(1);
-  });
-
   it('starts the bulk fill without a status, so one click cannot load the same one to the whole course', () => {
     render({ enrollments: [enrollment('a'), enrollment('b')] });
 
@@ -234,7 +229,7 @@ describe('CohortFinalStatusCardComponent', () => {
 
     expect(component.draft()).toEqual({});
     expect(statusOf(0)).toBe('');
-    expect(saveButton().disabled).toBe(true);
+    expect(component.saveDisabled()).toBe(true);
   });
 
   it('fills only the students still without a status', () => {
@@ -275,9 +270,7 @@ describe('CohortFinalStatusCardComponent', () => {
       saveError: 'Esto solo se puede hacer mientras el curso está activo.',
     });
 
-    expect(cancelButton().disabled).toBe(true);
-    expect(saveButton().disabled).toBe(true);
-    expect(text()).toContain('Guardando...');
+    expect(component.saveDisabled()).toBe(true);
     expect(text()).toContain('No se guardó la situación final');
     expect(text()).toContain('Esto solo se puede hacer mientras el curso está activo.');
   });
