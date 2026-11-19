@@ -8,18 +8,7 @@
       />
     </span>
     <div class="head-copy">
-      <div class="eyebrow-row">
-        <p class="eyebrow">{{ 'practicalReview.outcome.eyebrow' | t }}</p>
-        @if (provisional()) {
-          <generic-badge
-            tone="gold"
-            size="sm"
-            [explanation]="'practicalReview.provisional.body' | t"
-          >
-            {{ 'practicalReview.provisional.badge' | t }}
-          </generic-badge>
-        }
-      </div>
+      <p class="eyebrow">{{ 'practicalReview.outcome.eyebrow' | t }}</p>
       <h2 class="verdict">{{ verdictLabel() }}</h2>
     </div>
     <dl class="metrics">
@@ -43,7 +32,14 @@
           } @else if (experienceUnknown()) {
             <span class="metric-pending">{{ 'practicalReview.resultSummary.pending' | t }}</span>
           } @else {
-            <span class="metric-muted">{{ 'practicalReview.resultSummary.noExperience' | t }}</span>
+            <span class="metric-muted">
+              {{
+                (experience() === 0 && rewardsSuppressionReason() === 'ALREADY_APPROVED'
+                  ? 'attemptResult.reward.xp.alreadyApproved'
+                  : 'practicalReview.resultSummary.noExperience'
+                ) | t
+              }}
+            </span>
           }
         </dd>
       </div>
@@ -147,6 +143,10 @@
                 {{ 'practicalReview.retry' | t }}
               </generic-button>
             </generic-callout>
+          } @else if (ruleGraded()) {
+            <p role="status" data-testid="rule-graded-breakdown">
+              {{ 'practicalReview.breakdown.ruleGraded' | t }}
+            </p>
           } @else {
             <p role="status">{{ 'practicalReview.breakdown.unavailable' | t }}</p>
           }

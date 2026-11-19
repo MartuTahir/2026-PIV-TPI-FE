@@ -40,10 +40,12 @@ import {
 import { CodeFieldDirective } from '../../../../../../core/ui/code-field/code-field.directive';
 import { ItemType } from '../../../../data-access/catalog-manage.models';
 import { CHEST_COIN_PRIZES_ENABLED } from '../../../../data-access/chest-coin-prizes.flag';
+import { CHEST_XP_PRIZES_ENABLED } from '../../../../data-access/chest-xp-prizes.flag';
 import {
   ChestEditorFormValue,
   MAX_CHEST_PRIZES,
   parseChestCoinAmount,
+  parseChestXpAmount,
   validateChestPrizesStep,
 } from '../../../../data-access/chest-editor-form';
 import {
@@ -129,6 +131,9 @@ export class ChestStepPrizesComponent {
   /** Whether the professor can add coins prizes (DEC-035 H6). */
   protected readonly coinPrizesEnabled = inject(CHEST_COIN_PRIZES_ENABLED);
   protected readonly coinAmountLength = MARKET_FIELD_LENGTH.chestCoinPrize;
+  /** Whether the professor can add XP prizes (DEC-033). */
+  protected readonly xpPrizesEnabled = inject(CHEST_XP_PRIZES_ENABLED);
+  protected readonly xpAmountLength = MARKET_FIELD_LENGTH.chestXpPrize;
   protected readonly digitChar = DIGIT_CHAR;
   protected readonly help = CHEST_EDITOR_HELP_TOPICS;
   /** The line that tells a keyboard how to go through the grid, read with each button. */
@@ -152,6 +157,8 @@ export class ChestStepPrizesComponent {
   readonly offerToggled = output<number>();
   /** The professor adds a coins prize, of this amount. */
   readonly coinsPrizeAdded = output<number>();
+  /** The professor adds an XP prize, of this amount. */
+  readonly xpPrizeAdded = output<number>();
 
   /** What the professor typed in the coins amount, kept until it is added. */
   readonly coinAmount = signal('');
@@ -167,15 +174,27 @@ export class ChestStepPrizesComponent {
   );
 
   /** "Rareza sugerida" of the typed amount at the current price, as an offer card shows it. */
-  protected readonly coinAmountHint = computed(() => {
-    const amount = this.parsedCoinAmount();
-    const price = Number(this.form().coinPrice);
-    return amount != null && Number.isInteger(price) && price > 0
-      ? this.i18n.t('marketplace.chests.editor.prizes.suggested', {
-          rarity: this.i18n.t(chestRarityLabelKey(suggestRarity(amount, price))),
-        })
-      : this.i18n.t('marketplace.chests.manage.form.coinAmountHint');
-  });
+  protected readonly coinAmountHint = computed(() =>
+    this.suggestedHint(this.parsedCoinAmount(), 'marketplace.chests.manage.form.coinAmountHint'),
+  );
+
+  /** What the professor typed in the XP amount, kept until it is added. */
+  readonly xpAmount = signal('');
+  /** Set when "Agregar XP" finds the amount invalid, so its error shows. */
+  private readonly xpTried = signal(false);
+
+  protected readonly parsedXpAmount = computed(() => parseChestXpAmount(this.xpAmount()));
+
+  protected readonly xpAmountError = computed(() =>
+    this.parsedXpAmount() == null && (this.xpTried() || this.xpAmount().trim() !== '')
+      ? this.i18n.t('marketplace.chests.manage.form.xpAmountError')
+      : '',
+  );
+
+  /** "Rareza sugerida" of the typed XP at the current price, one XP judged as one coin. */
+  protected readonly xpAmountHint = computed(() =>
+    this.suggestedHint(this.parsedXpAmount(), 'marketplace.chests.manage.form.xpAmountHint'),
+  );
 
   readonly search = signal('');
   /** Item type the grid shows, or `''` for every type. */
@@ -295,6 +314,34 @@ export class ChestStepPrizesComponent {
     this.coinsPrizeAdded.emit(amount);
     this.coinAmount.set('');
     this.coinAmountTried.set(false);
+  }
+
+  protected onXpAmountChange(value: string): void {
+    this.xpAmount.set(value);
+    this.xpTried.set(false);
+  }
+
+  /** Adds the typed amount as an XP prize and clears the field; an invalid one shows its error. */
+  protected addXp(): void {
+    if (this.isFrozen() || this.full()) return;
+    const amount = this.parsedXpAmount();
+    if (amount == null) {
+      this.xpTried.set(true);
+      return;
+    }
+    this.xpPrizeAdded.emit(amount);
+    this.xpAmount.set('');
+    this.xpTried.set(false);
+  }
+
+  /** The suggested rarity of a valid amount at a valid price, else the field's own hint. */
+  private suggestedHint(amount: number | null, fallbackKey: string): string {
+    const price = Number(this.form().coinPrice);
+    return amount != null && Number.isInteger(price) && price > 0
+      ? this.i18n.t('marketplace.chests.editor.prizes.suggested', {
+          rarity: this.i18n.t(chestRarityLabelKey(suggestRarity(amount, price))),
+        })
+      : this.i18n.t(fallbackKey);
   }
 
   protected toggle(card: ChestPickerCard): void {

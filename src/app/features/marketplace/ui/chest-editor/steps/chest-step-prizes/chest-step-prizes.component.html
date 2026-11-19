@@ -46,8 +46,54 @@
               [value]="coinAmount()"
               (valueChange)="onCoinAmountChange($event)"
             />
-            <generic-button type="submit" size="sm" variant="primary" [disabled]="full()">
+            <generic-button
+              type="submit"
+              size="sm"
+              variant="primary"
+              [block]="true"
+              [disabled]="full()"
+            >
               {{ 'marketplace.chests.editor.prizes.coins.add' | t }}
+            </generic-button>
+          </form>
+        </section>
+      </generic-card>
+    }
+
+    @if (xpPrizesEnabled) {
+      <!-- XP needs no offer either (DEC-033); its rarity is suggested from the amount, as for coins. -->
+      <generic-card padding="sm" class="xp-card">
+        <section class="coins-prize" aria-labelledby="chest-xp-prize-title">
+          <generic-item-icon kind="xp" [size]="40" aria-hidden="true" />
+          <div class="coins-text">
+            <h3 id="chest-xp-prize-title" class="coins-title">
+              {{ 'marketplace.chests.editor.prizes.xp.title' | t }}
+            </h3>
+            <p class="coins-desc">{{ 'marketplace.chests.editor.prizes.xp.description' | t }}</p>
+          </div>
+          <form class="coins-add" novalidate (submit)="$event.preventDefault(); addXp()">
+            <generic-input
+              class="coins-amount xp-amount tpi-num"
+              type="text"
+              inputmode="numeric"
+              [appCodeField]="digitChar"
+              [maxlength]="xpAmountLength"
+              [label]="'marketplace.chests.manage.form.xpAmountLabel' | t"
+              [placeholder]="'marketplace.chests.manage.form.pricePlaceholder' | t"
+              [hint]="xpAmountHint()"
+              [error]="xpAmountError()"
+              [value]="xpAmount()"
+              (valueChange)="onXpAmountChange($event)"
+            />
+            <!-- ui-review: "Agregar monedas" and "Agregar XP" are sibling actions, each in its own card. -->
+            <generic-button
+              type="submit"
+              size="sm"
+              variant="primary"
+              [block]="true"
+              [disabled]="full()"
+            >
+              {{ 'marketplace.chests.editor.prizes.xp.add' | t }}
             </generic-button>
           </form>
         </section>

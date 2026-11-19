@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   computed,
   effect,
   inject,
@@ -43,7 +44,11 @@ import {
   StudentAuctionDetail,
 } from '../../data-access/course-auctions-student.models';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
-import { AUCTION_DETAIL_POLL_MS, auctionIsSettled } from '../../data-access/auction-live-refresh';
+import {
+  auctionDetailPollInterval,
+  auctionIsSettled,
+} from '../../data-access/auction-live-refresh';
+import { AuctionStatus } from '../../data-access/auction-manage.models';
 import { FlashValue, createMarketChangeFlash } from '../../data-access/market-change-flash';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
@@ -243,6 +248,7 @@ export class AuctionDetailStudentPageComponent {
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly marketLink = injectStudentMarketLink();
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   readonly courseId = input.required<string>();
   readonly auctionId = input.required<string>();
@@ -453,6 +459,11 @@ export class AuctionDetailStudentPageComponent {
     () => new Set([...this.detailFlash.active(), ...this.rankFlash.active()]),
   );
 
+  private readonly pollIntervalMs = computed(() => {
+    const a = this.auction();
+    return auctionDetailPollInterval(a?.status, a?.endsAt, this.now());
+  });
+
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
     this.destroyRef.onDestroy(() => {
@@ -464,17 +475,51 @@ export class AuctionDetailStudentPageComponent {
 
     // Other students bid and the professor may close or cancel the auction while it is on screen:
     // the auction, its ranking and the own bid (outbid or not) are read again in the background.
+    // While in a closing/settlement status it polls faster (1500 ms), otherwise 5000 ms.
     // A tick is skipped while a read runs or while the student's own bid or withdrawal is in flight,
     // which reads everything again on its own when it settles, and once the auction is in a state
     // that no longer changes.
-    pollEvery(() => this.refreshInBackground(), {
-      intervalMs: AUCTION_DETAIL_POLL_MS,
-      isBusy: () =>
-        auctionIsSettled(this.auction()?.status) ||
-        this.auctionResource.isLoading() ||
-        this.rankingResource.isLoading() ||
-        this.submitting() ||
-        this.pollTimer !== null,
+    effect(onCleanup => {
+      const intervalMs = this.pollIntervalMs();
+      const stop = pollEvery(() => this.refreshInBackground(), {
+        intervalMs,
+        injector: this.injector,
+        isBusy: () =>
+          auctionIsSettled(this.auction()?.status) ||
+          this.auctionResource.isLoading() ||
+          this.rankingResource.isLoading() ||
+          this.submitting() ||
+          this.pollTimer !== null,
+      });
+      onCleanup(stop);
+    });
+
+    // When an auction the user is viewing reaches a terminal state, trigger an immediate balance refresh
+    // instead of waiting up to 15 s for the silent header poll (audit 2026-11-18).
+    let previousStatus: AuctionStatus | undefined;
+    let lastSettledAuctionId: string | null = null;
+    let lastTrackedId: string | null = null;
+    effect(() => {
+      const current = this.auction();
+      const currentId = this.auctionId();
+      const currentStatus = current?.status;
+      if (lastTrackedId !== currentId) {
+        lastTrackedId = currentId;
+        previousStatus = currentStatus;
+        return;
+      }
+      if (
+        current &&
+        currentStatus &&
+        auctionIsSettled(currentStatus) &&
+        previousStatus &&
+        !auctionIsSettled(previousStatus) &&
+        lastSettledAuctionId !== currentId
+      ) {
+        lastSettledAuctionId = currentId;
+        untracked(() => this.headerData.reloadAccount());
+      }
+      previousStatus = currentStatus;
     });
 
     // The own bid of the auction on screen; another auction or course starts clean.

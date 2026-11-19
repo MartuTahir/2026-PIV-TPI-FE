@@ -21,6 +21,7 @@ import {
   TechnologyBlockCode,
   blockedFunctions,
   stackBlockCode,
+  stackCarriedDatabase,
   stackImpliedIds,
   stackPersistenceId,
   stackUnsupportedForType,
@@ -85,7 +86,9 @@ export class TechnologySelectionStore {
    * - what is ticked, so it can always be unticked;
    * - an entry the platform cannot offer at all, drawn disabled with its reason;
    * - the SQL entry when the modality publishes it (the query and the inline modalities), or, for a project
-   *   modality, once Java is ticked, where that entry stands for its H2 database;
+   *   modality, while nothing is ticked (SQL alone is a choice the author can make from any modality), once Java
+   *   is ticked, where that entry stands for its H2 database, or while the chosen stack carries a database of its
+   *   own (SQLite), where that entry stands for it;
    * - the H2 entry only while Java is ticked;
    * - a frontend framework (it publishes no pairs of its own) only when some language publishes a pair of this
    *   modality with that frontend, so Angular never shows under a modality no backend serves it for.
@@ -123,7 +126,14 @@ export class TechnologySelectionStore {
     return options.filter(option => {
       if (ticked.has(option.id)) return true;
       if (option.kind === 'persistence') return javaTicked;
-      if (option.kind === 'neutral') return takesType(option) || (javaTicked && hasH2);
+      if (option.kind === 'neutral') {
+        return (
+          takesType(option) ||
+          (ticked.size === 0 && this.disabledReason(option) === null) ||
+          (javaTicked && hasH2) ||
+          stackCarriedDatabase(this.chosenStack()) !== null
+        );
+      }
       return !option.available || (takesType(option) && hostedFor(option));
     });
   });

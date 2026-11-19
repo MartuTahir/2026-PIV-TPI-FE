@@ -332,14 +332,16 @@ describe('PracticalReviewPageComponent', () => {
     await tick();
     http
       .match(req => req.url.includes('/attempts/me'))
-      .forEach(req =>
-        req.flush({
-          content: rows,
-          page: 0,
-          size: 48,
-          total_elements: rows.length,
-          total_pages: 1,
-        }),
+      .forEach(
+        req =>
+          req.cancelled ||
+          req.flush({
+            content: rows,
+            page: 0,
+            size: 48,
+            total_elements: rows.length,
+            total_pages: 1,
+          }),
       );
     await tick();
     http
@@ -350,11 +352,11 @@ describe('PracticalReviewPageComponent', () => {
           !req.url.endsWith('/accounts/me/items') &&
           !req.url.endsWith('/accounts/me/items-movements'),
       )
-      .forEach(req => req.flush({ content: [], page: 0, total_pages: 1 }));
+      .forEach(req => req.cancelled || req.flush({ content: [], page: 0, total_pages: 1 }));
     // The review-mark warning reads the attempt's mark; most attempts have none.
     http
       .match(req => req.url.includes('/review-mark'))
-      .forEach(req => req.flush(null, { status: 204, statusText: 'No Content' }));
+      .forEach(req => req.cancelled || req.flush(null, { status: 204, statusText: 'No Content' }));
   };
 
   /** Opens the page with a visible grade and answers the Motor reads. */
@@ -974,17 +976,18 @@ describe('PracticalReviewPageComponent', () => {
       .flush({ attempt_id: 'a1', files_available: true });
     await tick();
     const root = fixture.nativeElement as HTMLElement;
-    const card = root.querySelector('app-result-outcome');
-    expect(card?.querySelector('.outcome-head .verdict')).not.toBeNull();
-    expect(card?.querySelector('.outcome-head .status')).not.toBeNull();
-    expect(card?.querySelector('.outcome-head .verdict')).not.toBeNull();
-    expect(card?.querySelector('.tab-actions')).toBeNull();
+    const card = root.querySelector('.summary-card');
+    expect(card?.querySelector('.summary-heading h3')).not.toBeNull();
+    expect(card?.querySelector('.summary-heading .summary-status')).not.toBeNull();
+    expect(card?.querySelector('.summary-heading .summary-verdict')).not.toBeNull();
+    expect(card?.querySelector('.summary-review-action')).toBeNull();
+    expect(card?.querySelector('.summary-action-hint')).toBeNull();
   });
 
   it('shows negative net coins with U+2212, zero as noCoins, and null as notConfirmed', async () => {
     const coinsText = (): string | undefined =>
       (fixture.nativeElement as HTMLElement)
-        .querySelector('.metric-coins, .summary-coins')
+        .querySelector('.earned-coins')
         ?.textContent?.replace(/\s+/g, ' ')
         .trim();
 
@@ -995,12 +998,13 @@ describe('PracticalReviewPageComponent', () => {
     await tick();
     expect(fixture.componentInstance.earnedCoins()).toBe('−5');
     expect(coinsText()).toContain('−5');
+    expect(coinsText()).toContain('attemptResult.attempt.earned.coinsUnit');
   });
 
   it('shows zero coins as noCoins and null coins as notConfirmed', async () => {
     const coinsText = (): string | undefined =>
       (fixture.nativeElement as HTMLElement)
-        .querySelector('.metric-coins, .summary-coins')
+        .querySelector('.earned-coins')
         ?.textContent?.replace(/\s+/g, ' ')
         .trim();
 
@@ -1016,7 +1020,7 @@ describe('PracticalReviewPageComponent', () => {
   it('shows null coins as notConfirmed', async () => {
     const coinsText = (): string | undefined =>
       (fixture.nativeElement as HTMLElement)
-        .querySelector('.metric-coins, .summary-coins')
+        .querySelector('.earned-coins')
         ?.textContent?.replace(/\s+/g, ' ')
         .trim();
 
@@ -1029,15 +1033,22 @@ describe('PracticalReviewPageComponent', () => {
     expect(coinsText()).toContain('attemptResult.reward.notConfirmed');
   });
 
-  it('keeps the tabs as the only navigation between result, feedback and delivery', async () => {
+  it('routes the summary review and delivery buttons to their matching tabs', async () => {
     await openReady();
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
     await tick();
-    const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('.tab-actions')).toBeNull();
-    expect(root.querySelectorAll('[role="tab"]').length).toBeGreaterThan(1);
+    const select = vi.spyOn(fixture.componentInstance, 'selectTab').mockReturnValue(undefined);
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.tab-actions button',
+      ),
+    );
+    expect(buttons).toHaveLength(2);
+    buttons[0].click();
+    buttons[1].click();
+    expect(select.mock.calls.map(([id]) => id)).toEqual(['review', 'technical']);
   });
 
   it('shows the theoretical no-XP message when no XP was awarded', async () => {
@@ -1046,8 +1057,9 @@ describe('PracticalReviewPageComponent', () => {
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
     await tick();
-    const card = (fixture.nativeElement as HTMLElement).querySelector('app-result-outcome');
-    expect(card?.textContent).toContain('practicalReview.resultSummary.noExperience');
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.summary-card');
+    expect(card?.textContent).toContain('attemptResult.attempt.earned.noXp');
+    expect(card?.querySelector('app-result-summary')).toBeNull();
   });
 
   it('shows confirmed XP in the summary when a failed attempt has no XP bar', async () => {
@@ -1056,8 +1068,19 @@ describe('PracticalReviewPageComponent', () => {
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
     await tick();
-    const summary = (fixture.nativeElement as HTMLElement).querySelector('app-result-outcome');
-    expect(summary?.textContent).toContain('+20');
+    const summary = (fixture.nativeElement as HTMLElement).querySelector('.summary-earned');
+    expect(summary?.textContent).toContain('+20 XP');
+  });
+
+  it('explains that the reward was already granted when Motor suppressed the rewards', async () => {
+    await openReady([], review({ experience: 0, rewardsSuppressionReason: 'ALREADY_APPROVED' }));
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('app-result-outcome');
+    expect(card?.textContent).toContain('attemptResult.reward.xp.alreadyApproved');
+    expect(card?.textContent).not.toContain('attemptResult.reward.xp.none');
   });
 
   it('reads the own attempt list, the progress without a student and the mark in student mode', async () => {
@@ -3118,6 +3141,45 @@ describe('PracticalReviewPageComponent', () => {
       expectNoGitReads();
     });
 
+    it('does not call the missing engine correction of an inline answer a failed breakdown', async () => {
+      await openInlineDelivery('CODE_COMPLETION');
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(completionReview);
+      await tick();
+      fixture.componentInstance.selectTab('review');
+      await tick();
+
+      expect(fixture.componentInstance.ruleGraded()).toBe(true);
+      expect(text()).not.toContain('practicalReview.breakdown.failed');
+      expect(text()).toContain('practicalReview.breakdown.ruleGraded');
+    });
+
+    it('reads the result of an SQL attempt for the teacher instead of a failed breakdown', async () => {
+      challengeBody = { id: 'c1', language: 'SQL', type: 'SQL_QUERY' };
+      await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+      http
+        .expectOne(REVIEW('a1'))
+        .flush(review(DELIVERED, { feedback_state: 'NO_HISTORICAL_REFERENCE', correction: null }));
+      await answerTeacherReads();
+      await tick();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      http.expectOne(PRACTICAL('a1', 'inline/result')).flush({
+        attempt_id: 'a1',
+        status: 'GRADED',
+        quality: 100,
+        items: [{ item_id: 'dataset-1', correct: true, feedback: 'Same rows as the key.' }],
+      });
+      http
+        .match(req => req.url === TEACHER_REVIEWS || req.url.endsWith('/grade-adjustments'))
+        .forEach(req => req.flush({ published: [], draft: null, adjustments: [] }));
+      await tick();
+
+      expect(fixture.componentInstance.ruleGraded()).toBe(true);
+      expect(fixture.componentInstance.inlineResult()?.quality).toBe(100);
+      expect(text()).not.toContain('practicalReview.breakdown.failed');
+    });
+
     it('lets the teacher adjust the grade of an inline answer, with no code review round', async () => {
       const grades = '/api/practical-challenge/assessment/attempts/a1/grade-adjustments';
       await openInlineDelivery('BUG_HUNTING');
@@ -3881,18 +3943,20 @@ describe('PracticalReviewPageComponent', () => {
         );
       await tick();
       expect(fixture.componentInstance.attemptsLeft()).toBe(1);
-      expect(fixture.componentInstance.summaryAttempt()).toEqual({
-        number: 1,
-        total: 3,
-        leftText: 'attemptResult.attempt.kpi.leftCount',
+      const attemptKpi = fixture.componentInstance.summaryKpis().find(kpi => kpi.key === 'attempt');
+      expect(attemptKpi).toMatchObject({
+        label: 'attemptResult.attempt.kpi.attempt',
+        value: '1',
+        of: 'attemptResult.attempt.kpi.ofTotal',
+        hint: 'attemptResult.attempt.kpi.leftCount',
       });
-      const fact = (fixture.nativeElement as HTMLElement).querySelector(
-        '[data-testid="summary-attempt"]',
+      const kpi = (fixture.nativeElement as HTMLElement).querySelector(
+        '.summary-kpi[data-kpi="attempt"]',
       );
-      expect(fact?.textContent).toContain('attemptResult.attempt.kpi.attempt');
-      expect(fact?.textContent).toContain('attemptResult.attempt.kpi.ofTotal');
-      expect(fact?.textContent).toContain('attemptResult.attempt.kpi.leftCount');
-      expect(fact?.textContent).toContain('1');
+      expect(kpi?.textContent).toContain('attemptResult.attempt.kpi.attempt');
+      expect(kpi?.textContent).toContain('attemptResult.attempt.kpi.ofTotal');
+      expect(kpi?.textContent).toContain('attemptResult.attempt.kpi.leftCount');
+      expect(kpi?.textContent).toContain('1');
       await drain();
     });
 
@@ -4932,6 +4996,134 @@ describe('PracticalReviewPageComponent', () => {
     });
   });
 
+  describe('summary XP bar navigation and availability', () => {
+    const detailedPatch: Record<string, unknown> = {
+      experience: 190,
+      max_experience: 250,
+      experience_breakdown: {
+        total_awarded: 190,
+        rows: [{ row_id: 'dimension-CORRECTNESS', xp_awarded: 140 }],
+        modifiers: [{ type: 'ITEM_XP_BOOST', effect: 'XP_BOOST', multiplier: 1.5, bonus_xp: 50 }],
+      },
+      technical_detail: {
+        kind: 'EVALUATED',
+        dimension_results: [
+          {
+            dimension: 'CORRECTNESS',
+            weight: 100,
+            score: 100,
+            minimum: 60,
+            below_minimum: false,
+            contribution: 100,
+          },
+        ],
+      },
+    };
+    const detailedReview = (): Record<string, unknown> => review(detailedPatch);
+
+    const flushReviewReads = (): void => {
+      http
+        .match(PRACTICAL('a1', 'submission'))
+        .forEach(request => request.flush({ attempt_id: 'a1', files_available: true }));
+      http
+        .match(req => req.url.endsWith('/ai-evaluation'))
+        .forEach(req => req.flush({}, { status: 404, statusText: 'Not Found' }));
+      http
+        .match(req => req.url.endsWith('/code-reviews/published'))
+        .forEach(req => req.flush({}, { status: 404, statusText: 'Not Found' }));
+    };
+
+    it('navigates from Summary active criterion label to Review tab and focuses the criterion row', async () => {
+      await openReady([], detailedReview());
+      const host = fixture.nativeElement as HTMLElement;
+      const fill = host.querySelector<HTMLElement>('app-xp-bar.summary-xp-bar .bar-fill');
+      expect(fill?.style.width).toBe('76%');
+
+      const criterionSegment = host.querySelector<HTMLButtonElement>(
+        'app-xp-bar.summary-xp-bar .segment:not(.is-boost)',
+      );
+      criterionSegment?.dispatchEvent(new FocusEvent('focus'));
+      fixture.detectChanges();
+
+      host
+        .querySelector<HTMLButtonElement>('app-xp-bar.summary-xp-bar .bar-active-trigger')
+        ?.click();
+      await tick();
+
+      expect(fixture.componentInstance.activeTab()).toBe('review');
+      const rowToggle = host.querySelector<HTMLButtonElement>(
+        'app-result-outcome tr[data-row-id="CORRECTNESS"] button.row-toggle',
+      );
+      expect(rowToggle).not.toBeNull();
+      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
+
+      flushReviewReads();
+    });
+
+    it('navigates from Summary active boost label to Review tab and focuses the boost entry', async () => {
+      await openReady([], detailedReview());
+      const host = fixture.nativeElement as HTMLElement;
+
+      const boostSegment = host.querySelector<HTMLButtonElement>(
+        'app-xp-bar.summary-xp-bar .segment.is-boost',
+      );
+      boostSegment?.dispatchEvent(new FocusEvent('focus'));
+      fixture.detectChanges();
+
+      host
+        .querySelector<HTMLButtonElement>('app-xp-bar.summary-xp-bar .bar-active-trigger')
+        ?.click();
+      await tick();
+
+      expect(fixture.componentInstance.activeTab()).toBe('review');
+      const boostEl = host.querySelector<HTMLElement>(
+        'app-result-outcome .boost[data-boost-id="item-xp-boost"]',
+      );
+      expect(boostEl).not.toBeNull();
+      expect(document.activeElement).toBe(boostEl);
+
+      flushReviewReads();
+    });
+
+    it('offers no inert link and explains unavailability when Review destination does not exist', async () => {
+      await openTeacher({ ...detailedPatch, submitted_at: null });
+      await answerSummary();
+      await answerName();
+      http
+        .match(PRACTICAL('a1', 'submission'))
+        .forEach(req => req.flush({ attempt_id: 'a1', files_available: false }));
+      const host = fixture.nativeElement as HTMLElement;
+
+      const segment = host.querySelector<HTMLButtonElement>('app-xp-bar.summary-xp-bar .segment');
+      segment?.dispatchEvent(new FocusEvent('focus'));
+      fixture.detectChanges();
+
+      expect(host.querySelector('app-xp-bar.summary-xp-bar .bar-active-trigger')).toBeNull();
+      expect(
+        host.querySelector('app-xp-bar.summary-xp-bar .bar-active-static')?.textContent,
+      ).toContain('practicalReview.outcome.bar.detailUnavailable');
+    });
+
+    it('navigates directly from Summary segment click to Review tab and focuses the criterion row', async () => {
+      await openReady([], detailedReview());
+      const host = fixture.nativeElement as HTMLElement;
+
+      host
+        .querySelector<HTMLButtonElement>('app-xp-bar.summary-xp-bar .segment:not(.is-boost)')
+        ?.click();
+      await tick();
+
+      expect(fixture.componentInstance.activeTab()).toBe('review');
+      const rowToggle = host.querySelector<HTMLButtonElement>(
+        'app-result-outcome tr[data-row-id="CORRECTNESS"] button.row-toggle',
+      );
+      expect(rowToggle).not.toBeNull();
+      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
+
+      flushReviewReads();
+    });
+  });
+
   describe('economic-breakdown integration', () => {
     const accountingBreakdown = (
       overrides: Record<string, unknown> = {},
@@ -4995,7 +5187,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.consumedItems()?.map(item => item.name)).toEqual([
         'Golden boost',
       ]);
-      expect(text()).toContain('+1');
+      expect(text()).toContain('4 / 5');
       expect(text()).toContain('attemptRewards.lifeKept');
     });
 
@@ -5011,11 +5203,13 @@ describe('PracticalReviewPageComponent', () => {
 
       const coinsText = (): string =>
         (fixture.nativeElement as HTMLElement)
-          .querySelector('.metric-coins, .summary-coins')
+          .querySelector('.earned-coins')
           ?.textContent?.replace(/\s+/g, ' ')
           .trim() ?? '';
 
       expect(fixture.componentInstance.coins()).toBeNull();
+      expect(fixture.componentInstance.view()).toBe('ready');
+      expect((fixture.nativeElement as HTMLElement).querySelector('.summary-card')).not.toBeNull();
       expect(coinsText()).toContain('attemptResult.reward.notVerifiable');
       expect(coinsText()).not.toContain('0');
 
@@ -5121,7 +5315,7 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(page.view()).toBe('ready');
       expect(page.coins()).toBe(15);
-      expect(page.earnedCoins()).toBe('+15');
+      expect(fixture.componentInstance.earnedCoins()).toBe('+15');
       http
         .match(PRACTICAL('a1', 'submission'))
         .forEach(req => req.flush({ attempt_id: 'a1', files_available: true }));

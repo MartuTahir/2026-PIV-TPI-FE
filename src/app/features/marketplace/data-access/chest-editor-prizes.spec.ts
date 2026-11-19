@@ -126,4 +126,29 @@ describe('chestEditorPrizeItems (US-14145, #14154)', () => {
       blockedReason: null,
     });
   });
+
+  it('shows an XP prize as the xp sprite named by its amount, never blocked (DEC-033)', () => {
+    const xp: ChestEditorPrize = {
+      id: 6,
+      kind: 'XP',
+      sourceOfferId: null,
+      xpAmount: 1500,
+      rarity: 'RARE',
+    };
+    const [item] = chestEditorPrizeItems(
+      [xp],
+      [saved({ sourceOfferId: 5 }), { ...saved({ sourceOfferId: 0 }), rewardKind: 'XP' }],
+      [offer({ id: 5 })],
+      i18n,
+    );
+
+    expect(item).toMatchObject({
+      id: 6,
+      sourceOfferId: null,
+      name: '1.500 XP',
+      kind: 'xp',
+      rarity: 'RARE',
+      blockedReason: null,
+    });
+  });
 });

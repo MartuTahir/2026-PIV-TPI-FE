@@ -173,6 +173,36 @@ describe('EvidenceAiUsageComponent', () => {
     expect(text).toContain('rechazó 1 pedidos');
   });
 
+  it('shows turns used against the allowed ones and steps as plain data', async () => {
+    const root = await answer({
+      ...USAGE,
+      ai_budget: { turns_used: 3, turns_max: 5, steps_used: 120 },
+    });
+
+    expect(root.querySelector('[data-testid="ai-budget-turns"]')?.textContent).toMatch(/3\s*\/ 5/);
+    const steps = root.querySelector('[data-testid="ai-budget-steps"]')?.textContent ?? '';
+    expect(steps).toContain('120');
+    expect(root.querySelector('[data-testid="ai-budget-steps"] .tpi-of')).toBeNull();
+  });
+
+  it('shows only the turns used when they are unlimited', async () => {
+    const root = await answer({
+      ...USAGE,
+      ai_budget: { turns_used: 3, turns_max: null, steps_used: 120 },
+    });
+
+    const turns = root.querySelector('[data-testid="ai-budget-turns"]');
+    expect(turns?.textContent).toContain('3');
+    expect(turns?.querySelector('.tpi-of')).toBeNull();
+  });
+
+  it('shows no budget stats without ai_budget', async () => {
+    const root = await answer(USAGE);
+
+    expect(root.querySelector('[data-testid="ai-budget-turns"]')).toBeNull();
+    expect(root.querySelector('[data-testid="ai-budget-steps"]')).toBeNull();
+  });
+
   it('draws the code origin as a stacked bar with the lines of each origin', async () => {
     const root = await answer(USAGE);
 
