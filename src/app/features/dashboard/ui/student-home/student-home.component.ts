@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { catchError, forkJoin, map, of } from 'rxjs';
 
@@ -122,6 +122,7 @@ const WIDGET_LINKS: Partial<Record<HomeWidgetKind, string>> = {
 })
 export class StudentHomeComponent {
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly storage = inject(OrganizationScopedStorageService);
@@ -163,11 +164,14 @@ export class StudentHomeComponent {
     afterNextRender(() => {
       const hasCourses = this.cohorts().length > 0;
       if (this.tour.startIfPending(hasCourses)) return;
-      // `?tour=1` opens it on demand (manual testing, links from help), then leaves the URL.
-      const url = this.router.parseUrl(this.router.url);
-      if (url.queryParams['tour'] !== '1') return;
-      delete url.queryParams['tour'];
-      void this.router.navigateByUrl(url, { replaceUrl: true });
+      // `?tour=1` opens it on demand (manual testing, links from help), then leaves the URL. It is
+      // read from the route: on a hard load `router.url` is not set yet when the page first renders.
+      if (this.route.snapshot.queryParamMap.get('tour') !== '1') return;
+      void this.router.navigate([], {
+        queryParams: { tour: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
       this.tour.start(hasCourses);
     });
     // The arrows only show when the row overflows, and each one dims at its end.

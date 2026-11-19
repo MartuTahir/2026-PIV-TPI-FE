@@ -114,25 +114,16 @@ export class AttemptReviewPackageComponent {
   /** The read failed: the section offers a retry instead of an empty package. */
   protected readonly failed = computed(() => this.reviewResource.status() === 'error');
 
-  /** Short hash of the frozen submission, as the page shows it in the delivery block. */
-  protected readonly shortSha = computed(
-    () => this.reviewPackage()?.submittedSha?.slice(0, 7) ?? null,
-  );
-
   /** Whether the review mode can run the frozen submission in the desktop app. */
   protected readonly showsDesktop = computed(() => {
     const mode = this.reviewPackage()?.reviewMode;
     return mode != null && PREVIEW_REVIEW_MODES.includes(mode);
   });
 
-  /** One line for the closed disclosure: the commit and how the tests went. */
+  /** One line for the closed disclosure: how the tests went. */
   protected readonly summary = computed(() => {
     this.i18n.lang();
     const parts: string[] = [];
-    const sha = this.shortSha();
-    if (sha) {
-      parts.push(this.i18n.t('practicalReview.package.commitSummary', { sha }));
-    }
     const tests = this.reviewPackage()?.tests;
     if (tests?.total != null) {
       parts.push(
@@ -150,17 +141,13 @@ export class AttemptReviewPackageComponent {
       : this.i18n.t('practicalReview.package.summaryFallback');
   });
 
-  /** Commit and test summary of the frozen package, as label/value pairs. */
+  /** Test summary of the frozen package, as label/value pairs. */
   protected readonly items = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
     const tests = this.reviewPackage()?.tests;
     const passed = tests?.passed;
     const total = tests?.total;
     return [
-      {
-        label: this.i18n.t('practicalReview.package.commit'),
-        value: this.shortSha() ?? '',
-      },
       {
         label: this.i18n.t('practicalReview.package.tests'),
         value: passed != null && total != null ? `${passed} / ${total}` : '',

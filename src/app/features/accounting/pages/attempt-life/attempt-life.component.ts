@@ -38,10 +38,13 @@ interface OutcomeQuery {
   template: `
     @if (summary() && life(); as outcome) {
       @if (inline()) {
-        <!-- One line for the result card: heart, lives now, and what this attempt did to them. -->
+        <!-- One line for the result card: the life this attempt cost or kept, big like the figures. -->
         <span class="life-inline">
           <generic-item-icon kind="heart" [size]="22" aria-hidden="true" />
-          <strong class="life-inline-value">{{ currentLives() }}</strong>
+          <strong class="life-inline-value">
+            {{ outcome === 'lost' ? summaryLostValue() : outcome === 'kept' ? '+1' : '—' }}
+          </strong>
+          <!-- The sentence stays for screen readers: visually the "Vidas" label and the figure say it. -->
           <span class="life-inline-hint">{{ summaryHintKey() | t }}</span>
           @if (accountError()) {
             <generic-button variant="quiet" size="sm" (click)="retryAccount()">

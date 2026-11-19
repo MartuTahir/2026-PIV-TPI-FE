@@ -80,37 +80,3 @@
     transition: none;
   }
 }
-
-/* BYOK models: one row per model, name first and the two switches after it. */
-.byok {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.byok-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The row component lays out the model; this only separates one model from the next. */
-.byok-row {
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--tpi-border);
-}
-
-.byok-row:last-child {
-  border-bottom: 0;
-}
-
-/* Key count and the "mixed" notice for the group, above the shared row component. */
-.byok-model {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin-bottom: var(--space-2);
-}

@@ -452,6 +452,9 @@
                     [value]="state.draft().textFormat"
                     (valueChange)="setFormat($event)"
                   />
+                  @if (state.draft().textFormat === 'interactive') {
+                    <p class="interactive-hint">{{ 'resourceWizard.text.interactiveHint' | t }}</p>
+                  }
                   <generic-segmented
                     [label]="'resourceWizard.text.viewLabel' | t"
                     [options]="textViewOptions()"
@@ -524,6 +527,16 @@
                           "
                         />
                       </div>
+                    } @else if (state.draft().textFormat === 'interactive') {
+                      <iframe
+                        class="interactive-preview"
+                        sandbox="allow-scripts allow-modals"
+                        referrerpolicy="no-referrer"
+                        [title]="
+                          state.draft().title.trim() || ('resourceWizard.text.previewLabel' | t)
+                        "
+                        [srcdoc]="interactivePreviewDocument()"
+                      ></iframe>
                     } @else {
                       <div class="preview" [innerHTML]="textPreview()"></div>
                     }

@@ -410,4 +410,78 @@ describe('component add wire', () => {
       repairable: false,
     });
   });
+
+  describe('display name', () => {
+    const intent = {
+      technologyId: 'java',
+      function: 'BACKEND' as const,
+      name: 'api',
+      rootPath: 'api',
+    };
+    const refs = [{ ref: 'refs/heads/main', sha: MAIN }];
+    const files = [{ path: COMPOSITION_PATH, content: '{}' }];
+
+    it('sends the trimmed display name inside the intent when it was written', () => {
+      const body = toScaffoldPreviewRequest(
+        { ...intent, displayName: '  API de alumnos ' },
+        refs,
+        files,
+      );
+      expect(body.intent).toEqual({ ...intent, displayName: 'API de alumnos' });
+    });
+
+    it('leaves the key out when it is absent, empty or blank, so the body is the one of today', () => {
+      const without = toScaffoldPreviewRequest(intent, refs, files);
+      for (const displayName of ['', '   ']) {
+        const body = toScaffoldPreviewRequest({ ...intent, displayName }, refs, files);
+        expect('displayName' in body.intent).toBe(false);
+        expect(JSON.stringify(body)).toBe(JSON.stringify(without));
+      }
+      expect(JSON.stringify(without)).not.toContain('displayName');
+    });
+
+    it('reads the display name of a saved component and tolerates a backend without it', () => {
+      const result = toExistingComponents(
+        {
+          status: 'PRESENT',
+          components: [
+            {
+              id: 'api',
+              technologyId: 'java',
+              function: 'BACKEND',
+              root: 'api',
+              displayName: ' API ',
+            },
+            {
+              id: 'web',
+              technologyId: 'angular',
+              function: 'FRONTEND',
+              root: 'web',
+              displayName: null,
+            },
+            { id: 'old', technologyId: 'java', function: 'BACKEND', root: 'old' },
+          ],
+        },
+        [],
+      );
+      expect(result).toEqual([
+        { id: 'api', rootPath: 'api', displayName: 'API' },
+        { id: 'web', rootPath: 'web' },
+        { id: 'old', rootPath: 'old' },
+      ]);
+    });
+
+    it('maps a display_name rejection to the display name field', () => {
+      const outcome = toScaffoldOutcome({
+        status: 'REJECTED',
+        diagnostics: [{ code: 'DISPLAY_NAME_INVALID', field: 'display_name', repairable: true }],
+      });
+      expect(outcome).toEqual({
+        kind: 'rejected',
+        diagnostics: [{ code: 'DISPLAY_NAME_INVALID', field: 'displayName' }],
+        codes: [],
+        repairable: true,
+      });
+    });
+  });
 });

@@ -14,6 +14,7 @@ const classifier = (
   ref,
   credentialId: ref.split('|')[0],
   providerName: 'Groq',
+  providerKey: 'openai-compatible',
   modelId,
   kind: 'moderation',
   deploymentId,

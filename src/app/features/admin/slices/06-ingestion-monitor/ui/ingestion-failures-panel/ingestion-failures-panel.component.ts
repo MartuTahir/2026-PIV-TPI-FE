@@ -24,6 +24,7 @@ import {
   GenericSkeleton,
   GenericStatusLabel,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
@@ -72,6 +73,9 @@ import { debouncedText, resolveIngestionSearch } from '../../data-access/ingesti
  * investigates. No identifier is shown. Errors from before V57 have no row: the screen says how
  * many there are instead of inventing their detail.
  */
+/** Id of the "View detail" action of the row menu. */
+const VIEW_DETAIL_ACTION = 'view-detail';
+
 /**
  * The status the list opens with for a source: the unresolved errors, or every error when that
  * source has none unresolved, which would open an empty list although it may have solved ones.
@@ -318,6 +322,20 @@ export class IngestionFailuresPanelComponent {
     ];
   });
 
+  /**
+   * The ⋮ menu of every row: "View detail" opens the same drawer as a click on the row, so the
+   * detail is offered as an action and not only hidden behind the click.
+   */
+  readonly rowActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: VIEW_DETAIL_ACTION,
+        label: this.i18n.t(`${MONITOR_KEY}.rowActions.viewDetail`),
+      },
+    ];
+  });
+
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`${MONITOR_KEY}.failures.${key}`);
@@ -339,6 +357,11 @@ export class IngestionFailuresPanelComponent {
       id: failure.id,
       failedAt: failure.failedAt,
       failedAtLabel: this.format.dateTime(failure.failedAt),
+      // The ⋮ of each row is named after its event and its moment: many rows share an event, and
+      // a screen reader must tell their menus apart (WCAG 2.4.6, 4.1.2).
+      actionsLabel: [this.eventName(failure), this.format.dateTime(failure.failedAt)]
+        .filter(Boolean)
+        .join(' · '),
       sourceTeam: failure.sourceTeam,
       sourceLabel: sourceLabel(failure.sourceTeam, this.i18n),
       eventType: failure.eventType,
@@ -432,6 +455,13 @@ export class IngestionFailuresPanelComponent {
 
   protected setDateTo(value: string): void {
     this.dateTo.set(value);
+  }
+
+  /** An action of the ⋮ menu of a row: only "View detail" opens the drawer. */
+  protected onRowAction(event: { row: GenericTableRow; action: GenericTableAction }): void {
+    if (event.action.id === VIEW_DETAIL_ACTION) {
+      this.open(event.row);
+    }
   }
 
   protected open(row: GenericTableRow): void {
