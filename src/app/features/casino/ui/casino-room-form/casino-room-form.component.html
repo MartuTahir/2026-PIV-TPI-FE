@@ -1,171 +1,438 @@
-<form class="form" novalidate (submit)="save($event)">
-  <generic-section-card [title]="'casino.groups.general' | t" [headingLevel]="2">
-    <div class="fields">
-      <generic-input
-        class="wide"
-        [label]="'casino.form.name' | t"
-        [maxlength]="nameMaxLength"
-        [error]="errorOf(roomForm.name())"
-        [formField]="roomForm.name"
-      />
-      <generic-time-field
-        [label]="'casino.form.opensAt' | t"
-        [hourLabel]="'casino.form.hour' | t"
-        [minuteLabel]="'casino.form.minute' | t"
-        [hint]="'casino.form.scheduleHint' | t"
-        [(value)]="roomForm.opensAt().value"
-      />
-      <generic-time-field
-        [label]="'casino.form.closesAt' | t"
-        [hourLabel]="'casino.form.hour' | t"
-        [minuteLabel]="'casino.form.minute' | t"
-        [error]="errorOf(roomForm.closesAt())"
-        [(value)]="roomForm.closesAt().value"
-      />
-      <generic-input
-        type="text"
-        inputmode="numeric"
-        [label]="'casino.config.sessionsPerDay' | t"
-        [error]="errorOf(roomForm.sessionsPerDay())"
-        [formField]="roomForm.sessionsPerDay"
-      />
-      <generic-input
-        type="text"
-        inputmode="numeric"
-        [label]="'casino.config.turnTimeout' | t"
-        [unit]="'casino.form.unit.seconds' | t"
-        [error]="errorOf(roomForm.turnTimeoutSeconds())"
-        [formField]="roomForm.turnTimeoutSeconds"
-      />
-      <generic-input
-        type="text"
-        inputmode="numeric"
-        [label]="'casino.config.idleTimeout' | t"
-        [unit]="'casino.form.unit.seconds' | t"
-        [error]="errorOf(roomForm.idleTimeoutSeconds())"
-        [formField]="roomForm.idleTimeoutSeconds"
-      />
-    </div>
-    @if (hasSchedule()) {
-      <generic-button type="button" variant="ghost" size="sm" (click)="clearSchedule()">
-        {{ 'casino.form.clearSchedule' | t }}
-      </generic-button>
+<div class="room-editor">
+  <form class="room-form tpi-card tpi-studs" novalidate (submit)="next($event)">
+    <generic-stepper
+      [steps]="steps()"
+      [currentIndex]="stepIndex()"
+      (stepClick)="onStepClick($event)"
+    />
+
+    <fieldset class="pane" [attr.aria-labelledby]="'casino-room-pane-' + step()">
+      <legend class="pane-title">
+        <span class="pane-title-row">
+          <span [id]="'casino-room-pane-' + step()" tabindex="-1">
+            @switch (step()) {
+              @case ('game') {
+                {{ 'casino.form.gameTitle' | t }}
+              }
+              @case ('room') {
+                {{ 'casino.form.roomTitle' | t }}
+              }
+              @case ('coins') {
+                {{
+                  (game() === 'TRUCO' ? 'casino.form.coinsTrucoTitle' : 'casino.form.coinsTitle')
+                    | t
+                }}
+              }
+              @case ('rules') {
+                {{ 'casino.form.rulesTitle.' + key(game()) | t }}
+              }
+              @case ('review') {
+                {{ 'casino.form.reviewTitle' | t }}
+              }
+            }
+          </span>
+          <app-help-hint [topic]="stepHelp()" />
+        </span>
+      </legend>
+
+      @switch (step()) {
+        @case ('game') {
+          @if (editing()) {
+            <generic-callout
+              class="block-callout"
+              tone="info"
+              [title]="'casino.form.fixedTitle' | t"
+            >
+              {{ 'casino.form.fixed' | t }}
+            </generic-callout>
+          }
+          <div class="block">
+            <h3 class="block-title">{{ 'casino.form.game' | t }}</h3>
+            <generic-option-cards
+              name="casino-room-game"
+              [label]="'casino.form.game' | t"
+              [options]="gameOptions()"
+              [value]="gameValue()"
+              [disabled]="editing()"
+              (valueChange)="pickGame($event)"
+            />
+          </div>
+          <div class="block">
+            <h3 class="block-title">
+              <span>{{ 'casino.form.template' | t }}</span>
+              <generic-label-info
+                [label]="'casino.form.template' | t"
+                [text]="'casino.form.tips.template' | t"
+              />
+            </h3>
+            <generic-option-cards
+              class="tiers"
+              name="casino-room-template"
+              density="compact"
+              [label]="'casino.form.template' | t"
+              [infoLabel]="'casino.form.infoLabel' | t"
+              [options]="templateOptions()"
+              [value]="templateValue()"
+              [disabled]="editing()"
+              (valueChange)="pickTemplate($event)"
+            />
+          </div>
+        }
+
+        @case ('room') {
+          <div class="block">
+            <div class="name-row">
+              <generic-input
+                [label]="'casino.form.name' | t"
+                [labelInfo]="'casino.form.tips.name' | t"
+                [maxlength]="nameMaxLength"
+                [hint]="nameCount()"
+                [error]="errorOf('name')"
+                [formField]="roomForm.name"
+              />
+              <generic-input
+                inputmode="numeric"
+                [appWholeNumber]="limits.sessionsPerDay[1]"
+                [label]="'casino.form.sessionsPerDay' | t"
+                [labelInfo]="'casino.form.tips.sessionsPerDay' | t"
+                [error]="errorOf('sessionsPerDay')"
+                [formField]="roomForm.sessionsPerDay"
+              />
+            </div>
+          </div>
+          <div class="block">
+            <h3 class="block-title">
+              <span>{{ 'casino.form.scheduleBlock' | t }}</span>
+              <generic-label-info
+                [label]="'casino.form.scheduleBlock' | t"
+                [text]="'casino.form.tips.schedule' | t"
+              />
+            </h3>
+            <div class="schedule">
+              <generic-switch
+                [label]="'casino.form.allDay' | t"
+                [hint]="(model().allDay ? 'casino.form.allDayOn' : 'casino.form.allDayOff') | t"
+                [(checked)]="roomForm.allDay().value"
+              />
+              @if (!model().allDay) {
+                <div class="schedule-times">
+                  <generic-time-field
+                    [label]="'casino.form.opensAt' | t"
+                    [hourLabel]="'casino.form.hour' | t"
+                    [minuteLabel]="'casino.form.minute' | t"
+                    [required]="true"
+                    [error]="errorOf('opensAt')"
+                    [(value)]="roomForm.opensAt().value"
+                    (touch)="roomForm.opensAt().markAsTouched()"
+                  />
+                  <generic-time-field
+                    [label]="'casino.form.closesAt' | t"
+                    [hourLabel]="'casino.form.hour' | t"
+                    [minuteLabel]="'casino.form.minute' | t"
+                    [required]="true"
+                    [error]="errorOf('closesAt')"
+                    [(value)]="roomForm.closesAt().value"
+                    (touch)="roomForm.closesAt().markAsTouched()"
+                  />
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        @case ('coins') {
+          @if (game() === 'TRUCO') {
+            <div class="block">
+              <div class="fields-2">
+                @for (item of trucoFields; track item.key) {
+                  <ng-container *ngTemplateOutlet="numberInput; context: { $implicit: item }" />
+                }
+              </div>
+            </div>
+          } @else {
+            <div class="block">
+              <h3 class="block-title">
+                <span>{{ 'casino.form.buyInBlock' | t }}</span>
+                <generic-label-info
+                  [label]="'casino.form.buyInBlock' | t"
+                  [text]="'casino.form.tips.buyIn' | t"
+                />
+              </h3>
+              <div class="fields-3">
+                @for (item of coinFields(); track item.key) {
+                  <ng-container *ngTemplateOutlet="numberInput; context: { $implicit: item }" />
+                }
+              </div>
+            </div>
+            <div class="block">
+              <h3 class="block-title">
+                <span>{{ 'casino.form.betsBlock' | t }}</span>
+                <generic-label-info
+                  [label]="'casino.form.betsBlock' | t"
+                  [text]="'casino.form.tips.bets' | t"
+                />
+              </h3>
+              <div class="fields-3">
+                @for (item of betFields(); track item.key) {
+                  <ng-container *ngTemplateOutlet="numberInput; context: { $implicit: item }" />
+                }
+              </div>
+              @if (bankNote(); as note) {
+                <generic-callout density="compact" [tone]="note.tone" [live]="true">
+                  {{ note.text }}
+                </generic-callout>
+              }
+            </div>
+          }
+        }
+
+        @case ('rules') {
+          <div class="block">
+            <h3 class="block-title">
+              <span>{{ 'casino.form.timesBlock' | t }}</span>
+              <generic-label-info
+                [label]="'casino.form.timesBlock' | t"
+                [text]="'casino.form.tips.times' | t"
+              />
+            </h3>
+            <div
+              [class.quad]="timeFields().length === 4"
+              [class.fields-3]="timeFields().length !== 4"
+              [class.narrow]="timeFields().length === 1"
+            >
+              @for (item of timeFields(); track item.key) {
+                <ng-container *ngTemplateOutlet="numberInput; context: { $implicit: item }" />
+              }
+            </div>
+          </div>
+
+          @switch (game()) {
+            @case ('ROULETTE') {
+              <div class="block">
+                <h3 class="block-title">{{ 'casino.form.betTypesBlock' | t }}</h3>
+                @if (betTypesError(); as message) {
+                  <generic-callout tone="danger" density="compact" [live]="true">
+                    {{ message }}
+                  </generic-callout>
+                }
+                <div
+                  class="bet-table"
+                  role="group"
+                  [attr.aria-label]="'casino.form.betTable.label' | t"
+                >
+                  <div class="bet-row bet-head">
+                    <span class="bet-head-cell">
+                      {{ 'casino.form.betTable.type' | t }}
+                      <generic-label-info
+                        [label]="'casino.form.betTable.type' | t"
+                        [text]="'casino.form.tips.betType' | t"
+                      />
+                    </span>
+                    <span class="bet-head-cell">
+                      {{ 'casino.form.betTable.payout' | t }}
+                      <generic-label-info
+                        [label]="'casino.form.betTable.payout' | t"
+                        [text]="'casino.form.tips.payout' | t"
+                      />
+                    </span>
+                    <span class="bet-head-cell">
+                      {{ 'casino.form.betTable.cap' | t }}
+                      <generic-label-info
+                        [label]="'casino.form.betTable.cap' | t"
+                        [text]="'casino.form.tips.cap' | t"
+                      />
+                    </span>
+                  </div>
+                  @for (type of betTypes; track type) {
+                    @let bet = roomForm.betTypes[type];
+                    @let typeName = 'casino.betType.' + key(type) | t;
+                    <div class="bet-row" [class.off]="!bet.on().value()">
+                      <generic-switch
+                        [label]="typeName"
+                        [checked]="bet.on().value()"
+                        (checkedChange)="toggleBetType(type, $event)"
+                      />
+                      <generic-input
+                        class="bet-num"
+                        inputmode="numeric"
+                        [appWholeNumber]="limits.payout[1]"
+                        [label]="'casino.form.betTable.payoutOf' | t: { type: typeName }"
+                        [labelHidden]="true"
+                        [unit]="'casino.form.betTable.payoutUnit' | t"
+                        [error]="betErrorOf(type, 'payout')"
+                        [formField]="bet.payout"
+                      />
+                      <generic-input
+                        class="bet-num"
+                        inputmode="numeric"
+                        [appWholeNumber]="limits.betCap[1]"
+                        [label]="'casino.form.betTable.capOf' | t: { type: typeName }"
+                        [labelHidden]="true"
+                        [unit]="'casino.form.unit.chips' | t"
+                        [error]="betErrorOf(type, 'maxBet')"
+                        [formField]="bet.maxBet"
+                      />
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+            @case ('BLACKJACK') {
+              <div class="block">
+                <h3 class="block-title">{{ 'casino.form.tableBlock' | t }}</h3>
+                <div class="fields-3">
+                  @for (item of tableFields; track item.key) {
+                    <ng-container *ngTemplateOutlet="numberInput; context: { $implicit: item }" />
+                  }
+                  <div class="seg-field">
+                    <span class="seg-label">
+                      {{ 'casino.config.blackjackPayout' | t }}
+                      <generic-label-info
+                        [label]="'casino.config.blackjackPayout' | t"
+                        [text]="'casino.form.tips.blackjackPayout' | t"
+                      />
+                    </span>
+                    <generic-segmented
+                      [label]="'casino.config.blackjackPayout' | t"
+                      [options]="blackjackPayoutOptions()"
+                      [formField]="roomForm.blackjackPayout"
+                    />
+                  </div>
+                </div>
+              </div>
+              <div class="block">
+                <h3 class="block-title">{{ 'casino.form.playsBlock' | t }}</h3>
+                <div class="switches quad">
+                  @for (play of plays; track play) {
+                    <div class="switch-field">
+                      <generic-switch
+                        [label]="'casino.config.' + play | t"
+                        [(checked)]="roomForm[play]().value"
+                      />
+                      <generic-label-info
+                        [label]="'casino.config.' + play | t"
+                        [text]="'casino.form.tips.' + play | t"
+                      />
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+            @case ('TRUCO') {
+              <div class="block">
+                <h3 class="block-title">{{ 'casino.form.matchBlock' | t }}</h3>
+                <div class="fields-3">
+                  <div class="seg-field">
+                    <span class="seg-label">
+                      {{ 'casino.config.mode' | t }}
+                      <generic-label-info
+                        [label]="'casino.config.mode' | t"
+                        [text]="'casino.form.tips.mode' | t"
+                      />
+                    </span>
+                    <generic-segmented
+                      [label]="'casino.config.mode' | t"
+                      [options]="modeOptions()"
+                      [formField]="roomForm.mode"
+                    />
+                  </div>
+                  <div class="seg-field">
+                    <span class="seg-label">
+                      {{ 'casino.config.points' | t }}
+                      <generic-label-info
+                        [label]="'casino.config.points' | t"
+                        [text]="'casino.form.tips.points' | t"
+                      />
+                    </span>
+                    <generic-segmented
+                      [label]="'casino.config.points' | t"
+                      [options]="pointsOptions()"
+                      [formField]="roomForm.points"
+                    />
+                  </div>
+                  <div class="seg-field">
+                    <span class="seg-label">
+                      {{ 'casino.form.flor.label' | t }}
+                      <generic-label-info
+                        [label]="'casino.form.flor.label' | t"
+                        [text]="'casino.form.tips.withFlor' | t"
+                      />
+                    </span>
+                    <generic-segmented
+                      [label]="'casino.form.flor.label' | t"
+                      [options]="florOptions()"
+                      [formField]="roomForm.withFlor"
+                    />
+                  </div>
+                </div>
+              </div>
+            }
+          }
+        }
+
+        @case ('review') {
+          <div class="block">
+            <div class="review-list quad">
+              @for (group of reviewGroups(); track group.title) {
+                <section>
+                  <h3 class="review-title">{{ group.title }}</h3>
+                  <generic-data-list [items]="group.items" [columns]="1" dense />
+                </section>
+              }
+            </div>
+          </div>
+        }
+      }
+    </fieldset>
+
+    @if (error(); as message) {
+      <generic-callout class="save-error" tone="danger" [live]="true">
+        {{ message }}
+        @if (conflict()) {
+          <generic-button action type="button" variant="ghost" size="sm" (click)="reload.emit()">
+            {{ 'casino.form.reload' | t }}
+          </generic-button>
+        }
+      </generic-callout>
     }
-  </generic-section-card>
 
-  @for (group of groups(); track group.title) {
-    <generic-section-card [title]="'casino.groups.' + group.title | t" [headingLevel]="2">
-      <div class="fields">
-        @if (group.title === 'match') {
-          <generic-segmented
-            [label]="'casino.config.mode' | t"
-            [options]="modeOptions()"
-            [formField]="roomForm.mode"
-          />
-          <generic-segmented
-            [label]="'casino.config.points' | t"
-            [options]="pointsOptions()"
-            [formField]="roomForm.points"
-          />
-          <generic-segmented
-            [label]="'casino.form.flor.label' | t"
-            [options]="florOptions()"
-            [formField]="roomForm.withFlor"
-          />
-        }
-        @if (group.title === 'rules') {
-          <generic-select
-            [label]="'casino.config.blackjackPayout' | t"
-            [options]="payoutOptions()"
-            [formField]="roomForm.blackjackPayout"
-          />
-          <generic-switch
-            [label]="'casino.config.allowDouble' | t"
-            [(checked)]="roomForm.allowDouble().value"
-          />
-          <generic-switch
-            [label]="'casino.config.allowSplit' | t"
-            [(checked)]="roomForm.allowSplit().value"
-          />
-          <generic-switch
-            [label]="'casino.config.allowInsurance' | t"
-            [(checked)]="roomForm.allowInsurance().value"
-          />
-          <generic-switch
-            [label]="'casino.config.dealerHitsSoft17' | t"
-            [(checked)]="roomForm.dealerHitsSoft17().value"
-          />
-        }
-        @for (field of group.fields; track field.key) {
-          <generic-input
-            type="text"
-            inputmode="numeric"
-            [label]="'casino.' + field.label | t"
-            [unit]="field.unit ? ('casino.form.unit.' + field.unit | t) : ''"
-            [hint]="field.hint ? ('casino.form.hint.' + field.hint | t) : ''"
-            [error]="errorOf(roomForm[field.key]())"
-            [formField]="roomForm[field.key]"
-          />
-        }
-      </div>
-    </generic-section-card>
-  }
-
-  @if (game() === 'ROULETTE') {
-    <generic-section-card
-      [title]="'casino.groups.betTypes' | t"
-      [description]="'casino.form.betTypes.hint' | t"
-      [headingLevel]="2"
-    >
-      @if (errorOf(roomForm.betTypes()); as message) {
-        <generic-callout tone="danger" [live]="true">{{ message }}</generic-callout>
+    <div class="actions">
+      <generic-button type="button" variant="ghost" [disabled]="saving()" (click)="back()">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m12 19-7-7 7-7" />
+          <path d="M19 12H5" />
+        </svg>
+        {{ backLabel() }}
+      </generic-button>
+      @if (stepMessage(); as message) {
+        <span class="footer-err" role="alert">{{ message }}</span>
       }
-      <div class="fields">
-        @for (type of betTypes; track type) {
-          <generic-input
-            type="text"
-            inputmode="numeric"
-            [label]="
-              'casino.form.betTypes.payoutOf' | t: { type: 'casino.betType.' + key(type) | t }
-            "
-            [error]="errorOf(roomForm.betTypes[type].payout())"
-            [formField]="roomForm.betTypes[type].payout"
-          />
-          <generic-input
-            type="text"
-            inputmode="numeric"
-            [label]="
-              'casino.form.betTypes.maxBetOf' | t: { type: 'casino.betType.' + key(type) | t }
-            "
-            [unit]="'casino.form.unit.chips' | t"
-            [error]="errorOf(roomForm.betTypes[type].maxBet())"
-            [formField]="roomForm.betTypes[type].maxBet"
-          />
+      <generic-button class="next" type="submit" variant="primary" [disabled]="saving()">
+        {{ nextLabel() }}
+        @if (!isLast()) {
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14" />
+            <path d="m12 5 7 7-7 7" />
+          </svg>
         }
-      </div>
-    </generic-section-card>
-  }
+      </generic-button>
+    </div>
+  </form>
 
-  @if (error(); as message) {
-    <generic-callout tone="danger" [live]="true">
-      {{ message }}
-      @if (conflict()) {
-        <generic-button action type="button" variant="ghost" size="sm" (click)="reload.emit()">
-          {{ 'casino.form.reload' | t }}
-        </generic-button>
-      }
-    </generic-callout>
-  }
+  <app-casino-room-preview [room]="preview()" [reading]="reading()" [editing]="editing()" />
+</div>
 
-  <div class="actions">
-    <generic-button type="button" variant="ghost" [disabled]="saving()" (click)="cancelled.emit()">
-      {{ 'casino.form.cancel' | t }}
-    </generic-button>
-    <generic-button type="submit" variant="primary" [disabled]="saving()">
-      {{
-        (saving() ? 'casino.form.saving' : editing() ? 'casino.form.save' : 'casino.form.create')
-          | t
-      }}
-    </generic-button>
-  </div>
-</form>
+<!-- A whole-number field: it refuses what passes its maximum while it is typed. -->
+<ng-template #numberInput let-item>
+  <generic-input
+    inputmode="numeric"
+    [appWholeNumber]="maxOf(item)"
+    [label]="item.label | t"
+    [labelInfo]="item.tip | t"
+    [coin]="item.unit === 'coins'"
+    [unit]="item.unit && item.unit !== 'coins' ? ('casino.form.unit.' + item.unit | t) : ''"
+    [hint]="hintOf(item)"
+    [error]="errorOf(item.key)"
+    [formField]="numberField(item.key)"
+  />
+</ng-template>

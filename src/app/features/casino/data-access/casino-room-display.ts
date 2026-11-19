@@ -15,7 +15,7 @@ export interface RoomFactGroup {
   readonly facts: RoomFact[];
 }
 
-type Unit = 'coin' | 'chip' | 'second' | 'minute';
+export type Unit = 'coin' | 'chip' | 'second' | 'minute';
 
 /** `THREE_TO_TWO` to `threeToTwo`: the dictionary key of a wire enum value. */
 export function enumKey(value: string): string {
@@ -76,6 +76,21 @@ function wording(i18n: I18nPort): Wording {
 /** A coin amount with its unit, "1.000 monedas" or "1 moneda", in the active language. */
 export function coinAmount(i18n: I18nPort, value: number): string {
   return wording(i18n).count('coin', value);
+}
+
+/** An amount with its unit, "1.000 fichas" or "1 segundo", in the active language. */
+export function unitAmount(i18n: I18nPort, unit: Unit, value: number): string {
+  return wording(i18n).count(unit, value);
+}
+
+/** A time in minutes when it is a whole number of them, "10 minutos", else in seconds. */
+export function durationText(i18n: I18nPort, seconds: number): string {
+  return wording(i18n).duration(seconds);
+}
+
+/** A number in the format of the active language, "1.000". */
+export function plainNumber(i18n: I18nPort, value: number): string {
+  return wording(i18n).num(value);
 }
 
 /**

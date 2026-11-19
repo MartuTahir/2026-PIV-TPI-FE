@@ -45707,47 +45707,172 @@
     "form": {
       "createTitle": "Nova sala",
       "editTitle": "Editar sala",
-      "createSubtitle": "Escolha o jogo e um modelo e ajuste o que quiser. A sala fica como rascunho até você publicar.",
-      "editSubtitle": "As alterações não afetam as sessões que já estão abertas.",
+      "createSubtitle": "Escolha o jogo, parta de um modelo e ajuste o que quiser. A sala fica como rascunho até você publicá-la.",
+      "editSubtitle": "As mudanças não afetam as sessões que já estão abertas.",
       "loading": "Carregando o formulário",
+      "steps": {
+        "game": "Jogo",
+        "room": "Sala",
+        "coins": "Moedas",
+        "rules": "Regras",
+        "review": "Revisar"
+      },
+      "backTo": "Voltar para {{ step }}",
+      "nextTo": "Próximo: {{ step }}",
+      "stepInvalid": "Revise os campos marcados antes de continuar.",
+      "gameTitle": "Que sala você quer abrir?",
       "game": "Jogo",
       "template": "Modelo",
-      "templateHint": "Mudar o jogo ou o modelo substitui os valores do formulário.",
+      "fixedTitle": "Não pode ser alterado",
+      "fixed": "O jogo e o modelo ficam fixos depois de criada a sala. Altere os valores nos passos seguintes.",
+      "gameCard": {
+        "roulette": "Cada aluno aposta fichas em números, cores ou grupos, contra a banca do curso.",
+        "blackjack": "Cada aluno joga sua mão contra a banca: ganha quem chegar mais perto de 21 sem passar.",
+        "truco": "Partidas entre alunos. A banca não joga: pode ficar com uma comissão."
+      },
+      "gameTag": {
+        "banked": "Contra a banca",
+        "players": "Entre alunos"
+      },
       "difficulty": {
         "easy": "Fácil",
         "medium": "Média",
         "hard": "Difícil"
       },
+      "difficultyWhy": {
+        "easy": "Apostas baixas e regras a favor do aluno.",
+        "medium": "Apostas médias.",
+        "hard": "Apostas altas e regras a favor da banca."
+      },
+      "tierFacts": "Entrada de {{ min }} a {{ max }} moedas, aposta até {{ bet }} fichas.",
+      "tierFactsTruco": "{{ mode }}, {{ stake }} moedas por jogador, comissão de {{ commission }} %.",
+      "infoLabel": "Mais informações",
+      "roomTitle": "Dados da sala",
       "name": "Nome da sala",
+      "nameCount": "{{ n }} de {{ max }} caracteres",
+      "sessionsPerDay": "Sessões por dia",
+      "scheduleBlock": "Quando se joga",
+      "allDay": "Aberta o dia todo",
+      "allDayOn": "Os alunos podem entrar a qualquer hora.",
+      "allDayOff": "As sessões só abrem dentro do horário.",
       "opensAt": "Abre às",
       "closesAt": "Fecha às",
-      "scheduleHint": "Deixe os dois horários vazios para ficar aberta o dia todo.",
       "hour": "Hora",
       "minute": "Minutos",
+      "coinsTitle": "Quanto entra e quanto sai",
+      "coinsTrucoTitle": "Quanto se joga",
+      "buyInBlock": "Entrada e retirada",
+      "betsBlock": "Apostas",
+      "bank": {
+        "covered": "Uma rodada pode pagar até {{ need }} moedas; o orçamento da banca ({{ budget }}) cobre.",
+        "short": "Uma rodada pode pagar até {{ need }} moedas e o orçamento da banca é de {{ budget }}: assim você não vai poder publicá-la.",
+        "notConfigured": "O curso ainda não tem banca: configure-a antes de publicar a sala.",
+        "unknown": "Não conseguimos ler a banca do curso: se não for suficiente, você verá ao publicar."
+      },
+      "rulesTitle": {
+        "roulette": "Regras da roleta",
+        "blackjack": "Regras do blackjack",
+        "truco": "Regras do truco"
+      },
+      "timesBlock": "Tempos",
+      "tableBlock": "Mesa",
+      "playsBlock": "Jogadas permitidas",
+      "matchBlock": "Partida",
+      "betTypesBlock": "Tipos de aposta e pagamentos",
+      "betTable": {
+        "label": "Tipos de aposta",
+        "type": "Tipo",
+        "payout": "Paga",
+        "cap": "Limite por giro",
+        "payoutOf": "Pagamento de {{ type }}",
+        "capOf": "Limite de {{ type }}",
+        "payoutUnit": "para 1"
+      },
+      "reviewTitle": "Revise a sala",
+      "review": {
+        "template": "Modelo",
+        "name": "Nome",
+        "buyIn": "Entrada",
+        "bet": "Aposta",
+        "offered": "Apostas oferecidas",
+        "offeredValue": "{{ n }} de {{ total }}",
+        "table": "Mesa",
+        "tableValue": "{{ seats }} assentos · {{ decks }} baralhos",
+        "plays": "Dobrar / dividir / seguro",
+        "soft17": "Pede com 17 suave",
+        "waitSeconds": "Espera da mesa",
+        "none": "Não"
+      },
+      "preview": {
+        "title": "Assim seus alunos a veem",
+        "sub": "Atualiza enquanto você preenche o formulário.",
+        "unnamed": "Sala sem nome",
+        "draft": "Enquanto for rascunho, só a equipe docente a vê.",
+        "edit": "As mudanças aparecem na próxima sessão que abrir."
+      },
+      "reading": {
+        "banked": "Um aluno entra com {{ buyIn }} e aposta {{ bet }} por {{ per }}.",
+        "perSpin": "giro",
+        "perRound": "rodada",
+        "buyInRange": "{{ min }} a {{ max }} moedas",
+        "betRange": "{{ min }} a {{ max }} fichas",
+        "cashOut": "Se juntar {{ chips }} já não pode apostar e sai com todas.",
+        "truco": "Cada jogador coloca {{ stake }}. Se sua equipe ganha, recupera o seu e soma {{ each }}; se perde, fica sem nada.",
+        "trucoBank": "A banca fica com {{ coins }} por partida.",
+        "trucoNoBank": "Sem comissão: a banca não ganha nem perde."
+      },
       "unit": {
         "coins": "moedas",
         "chips": "fichas",
         "seconds": "segundos",
         "percent": "%"
       },
-      "hint": {
-        "seats": "De 1 a 5.",
-        "decks": "De 1 a 8.",
-        "bettingWindow": "De 5 a 120 segundos.",
-        "commission": "De 0 a 50%.",
-        "waitSeconds": "De 30 a 3600 segundos.",
-        "disconnectTolerance": "De 30 a 600 segundos.",
-        "stake": "É também a entrada de cada jogador."
-      },
       "flor": {
         "label": "Flor",
         "yes": "Com flor",
         "no": "Sem flor"
       },
-      "betTypes": {
-        "hint": "Deixe o pagamento vazio para não oferecer esse tipo de aposta. O máximo é opcional.",
-        "payoutOf": "{{ type }}: paga (para 1)",
-        "maxBetOf": "{{ type }}: máximo por giro"
+      "tips": {
+        "template": "Preenche todos os valores da sala. Fácil: apostas baixas e regras a favor do aluno. Difícil: apostas altas e regras a favor da banca. Depois você ajusta o que quiser.",
+        "name": "É o que os alunos veem na lista de salas. Até 150 caracteres.",
+        "schedule": "Fora deste horário não é possível abrir uma sessão, apostar nem sentar a uma mesa. Horário da Argentina.",
+        "sessionsPerDay": "Quantas vezes por dia cada aluno pode abrir uma sessão nesta sala. O dia é contado no horário da Argentina.",
+        "buyIn": "Em moedas da carteira do aluno. Ao abrir uma sessão escolhe quantas vira fichas; ao sair, todas as fichas que sobrarem voltam para a carteira.",
+        "minBuyIn": "O mínimo que o aluno precisa transformar em fichas para abrir uma sessão.",
+        "maxBuyIn": "O máximo que pode transformar em fichas ao abrir uma sessão.",
+        "maxCashOut": "Quando as fichas da sessão chegam a este valor, o aluno já não pode apostar e tem que sair. Leva todas as suas fichas. Não pode ser menor que a entrada máxima.",
+        "bets": "Em fichas: uma ficha vale uma moeda.",
+        "minBet": "A menor aposta aceita.",
+        "maxBet": "A maior aposta aceita por rodada. Cada aposta reserva na banca o que poderia pagar.",
+        "maxBetPerSpin": "A soma de todas as apostas de um mesmo giro. Cada giro reserva na banca o que poderia pagar.",
+        "betType": "Desligue os tipos de aposta que não quiser oferecer.",
+        "payout": "Quanto paga por cada ficha apostada, além de devolvê-la: «35 para 1» devolve a ficha e soma 35.",
+        "cap": "Limite do que se pode apostar nesse tipo em um mesmo giro. Vazio: só a aposta máxima por giro limita.",
+        "times": "Quanto se espera cada jogador antes de seguir sem ele.",
+        "turnBlackjack": "Se o aluno não joga seu turno a tempo, para sozinho.",
+        "turnTruco": "Se o jogador não joga a tempo, o sistema joga por ele: recusa o canto pendente ou joga sua carta mais baixa.",
+        "idleTimeoutSeconds": "Se o aluno não faz nada durante este tempo, a sessão fecha e suas fichas voltam para a carteira.",
+        "idleTruco": "Se o aluno não faz nada durante este tempo, a sessão fecha e suas fichas voltam para a carteira. Não se aplica durante uma partida em jogo: ali conta a tolerância de desconexão.",
+        "bettingWindowSeconds": "Começa com a primeira aposta da rodada. Ao vencer, as cartas são dadas a quem apostou; se todos os sentados apostaram, são dadas antes.",
+        "seats": "Quantos alunos jogam ao mesmo tempo em uma mesa.",
+        "decks": "Com mais baralhos é mais difícil contar as cartas que já saíram.",
+        "blackjackPayout": "O que o aluno recebe ao fazer blackjack com as duas primeiras cartas. 3 para 2 o favorece; 6 para 5 favorece a banca.",
+        "allowDouble": "Com as duas primeiras cartas, dobrar a aposta em troca de receber só mais uma carta.",
+        "allowSplit": "Separar duas cartas do mesmo valor em duas mãos, uma vez por rodada.",
+        "allowInsurance": "Quando a banca mostra um ás, apostar à parte metade da aposta em que ela tem blackjack.",
+        "dealerHitsSoft17": "Com 17 contando um ás como 11, a banca pede outra carta em vez de parar. Favorece a banca.",
+        "mode": "Quantos jogadores tem cada equipe. A partida começa quando a mesa fica completa.",
+        "points": "A quantos pontos se joga a partida.",
+        "withFlor": "Três cartas do mesmo naipe valem 3 pontos. Joga-se sem contraflor.",
+        "stake": "O que cada jogador coloca ao sentar; é também sua entrada. Se sua equipe perde, perde; se ganha, leva sua parte do que a outra equipe perdeu.",
+        "commissionPercent": "A parte do que a equipe derrotada perde que fica com a banca.",
+        "waitSeconds": "Se a mesa não completar neste tempo, ela fecha e cada jogador recupera sua entrada.",
+        "disconnectToleranceSeconds": "Se um jogador deixa passar seus turnos durante este tempo, sua equipe perde a partida."
+      },
+      "hint": {
+        "stake": "É também a entrada de cada jogador.",
+        "range": "De {{ min }} a {{ max }}.",
+        "rangeUnit": "De {{ min }} a {{ max }} {{ unit }}."
       },
       "save": "Salvar alterações",
       "create": "Criar sala",
@@ -45759,15 +45884,45 @@
         "blank": "Preencha este campo.",
         "maxLength": "Use até 150 caracteres.",
         "integer": "Digite um número inteiro, sem decimais.",
-        "min": "Tem que ser 1 ou mais.",
-        "range": "Está fora do intervalo permitido.",
+        "range": "Tem que estar entre {{ min }} e {{ max }}.",
         "belowMin": "Não pode ser menor que o mínimo.",
         "belowBuyIn": "Não pode ser menor que a entrada máxima.",
-        "pair": "Preencha a abertura e o fechamento, ou deixe os dois vazios.",
-        "noTypes": "Habilite pelo menos um tipo de aposta: informe o pagamento.",
-        "typeCap": "Tem que estar entre a aposta mínima e a máxima por giro."
+        "aboveBuyIn": "Não pode ser maior que a entrada máxima.",
+        "sameTime": "A abertura e o fechamento não podem ser no mesmo horário.",
+        "noTypes": "Habilite pelo menos um tipo de aposta.",
+        "typeCap": "Tem que estar entre a aposta mínima e a máxima por giro.",
+        "server": "O servidor não aceitou este valor: revise-o."
+      }
+    },
+    "help": {
+      "roomEditor": {
+        "title": "Nova sala",
+        "step1": "Escolha o jogo, parta de um modelo e ajuste o que quiser."
       },
-      "clearSchedule": "Remover horário"
+      "roomGame": {
+        "title": "Que sala abrir",
+        "step1": "O jogo fica fixo depois de criada a sala. O modelo só preenche os valores: você os altera nos passos seguintes."
+      },
+      "roomData": {
+        "title": "A sala",
+        "step1": "Como aparece na lista de salas, quando se pode jogar e quantas vezes por dia cada aluno entra."
+      },
+      "roomCoins": {
+        "title": "Moedas",
+        "step1": "Quanto o aluno entra e quanto pode apostar. Cada aposta reserva na banca do curso o que poderia pagar: para publicar a sala, a banca tem que cobrir o pagamento da maior aposta."
+      },
+      "roomCoinsTruco": {
+        "title": "Moedas do truco",
+        "step1": "No truco a banca não joga: o que uma equipe perde vai para a outra, menos a comissão."
+      },
+      "roomRules": {
+        "title": "Regras",
+        "step1": "Quanto se espera os jogadores e as regras próprias do jogo."
+      },
+      "roomReview": {
+        "title": "Revisar",
+        "step1": "A sala é salva como rascunho: os alunos não a veem até você publicá-la pelo seu detalhe."
+      }
     }
   },
   "studentTour": {
