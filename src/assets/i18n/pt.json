@@ -10446,6 +10446,10 @@
         "nameMany": "{{ amount }} moedas",
         "type": "Moedas"
       },
+      "xpPrize": {
+        "name": "{{ amount }} XP",
+        "type": "XP"
+      },
       "manage": {
         "title": "Baús",
         "create": "Novo baú",
@@ -10538,7 +10542,10 @@
           "limitMaxHint": "De 1 a 999.",
           "coinAmountLabel": "Quantidade de moedas",
           "coinAmountHint": "De 1 a 999.999 moedas.",
-          "coinAmountError": "Digite um número inteiro de 1 a 999.999."
+          "coinAmountError": "Digite um número inteiro de 1 a 999.999.",
+          "xpAmountLabel": "Quantidade de XP",
+          "xpAmountHint": "De 1 a 999.999 XP.",
+          "xpAmountError": "Digite um número inteiro de 1 a 999.999."
         },
         "list": {
           "countOne": "1 baú",
@@ -10637,7 +10644,8 @@
           "EMPTY_RARITY_WITH_WEIGHT": "A raridade {{ rarity }} tem peso mas não tem prêmios: não participa do sorteio.",
           "PRIZE_CANNOT_BE_DRAWN": "Este prêmio está na raridade {{ rarity }}, que tem peso 0: nunca será sorteado.",
           "OFFER_SOLD_OUT": "A oferta está esgotada: o baú continuará entregando-a sem descontar estoque."
-        }
+        },
+        "noCoinValue": "Sem valor em moedas"
       },
       "student": {
         "title": "Baús de recompensa",
@@ -10673,6 +10681,7 @@
         "retryLoadPrize": "Tentar carregar prêmio novamente",
         "coinsCreditedSoon": "As moedas são creditadas no seu saldo em alguns segundos.",
         "coinsCreditLate": "As moedas ainda não foram creditadas. Confira seu saldo em alguns minutos.",
+        "xpCreditedSoon": "O XP é somado ao seu progresso em alguns segundos.",
         "openHint": "Ao abri-lo, você recebe uma recompensa.",
         "balanceLine": "Saldo: {{ balance }} moedas",
         "prizesHint": "Chance de cada prêmio por abertura.",
@@ -10747,6 +10756,11 @@
             "title": "Moedas",
             "description": "Um prêmio que soma moedas ao saldo do aluno, sem oferta do catálogo.",
             "add": "Adicionar moedas"
+          },
+          "xp": {
+            "title": "XP",
+            "description": "Soma experiência ao progresso do aluno, sem oferta do catálogo. Não desbloqueia nós nem conta para a sequência.",
+            "add": "Adicionar XP"
           }
         },
         "rarities": {
@@ -20429,7 +20443,8 @@
         "xp": {
           "APPROVED": "Desafio aprovado",
           "DISAPPROVED": "Desafio reprovado",
-          "POST_PASS_REPEAT": "Repetição, sem XP"
+          "POST_PASS_REPEAT": "Repetição, sem XP",
+          "MARKET_CHEST": "Prêmio em XP de um baú"
         },
         "otherXp": "Outro movimento de XP"
       },

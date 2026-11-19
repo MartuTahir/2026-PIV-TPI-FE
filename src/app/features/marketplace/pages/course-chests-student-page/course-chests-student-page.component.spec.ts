@@ -204,6 +204,9 @@ describe('CourseChestsStudentPageComponent', () => {
           'marketplace.chests.student.coinsCreditedSoon':
             'Las monedas se acreditan en tu saldo en unos segundos.',
           'marketplace.chests.coinsPrize.nameMany': '{{ amount }} monedas',
+          'marketplace.chests.student.xpCreditedSoon':
+            'El XP se suma a tu progreso en unos segundos.',
+          'marketplace.chests.xpPrize.name': '{{ amount }} XP',
           'marketplace.chests.rarity.COMMON': 'Común',
           'marketplace.chests.rarity.RARE': 'Raro',
           'marketplace.chests.rarity.EPIC': 'Épico',
@@ -813,6 +816,58 @@ describe('CourseChestsStudentPageComponent', () => {
 
       expect(component.coinsCreditLate()).toBe(false);
       expect(component.announcement()).not.toContain('todavía no se acreditaron');
+    });
+  });
+
+  describe('an XP prize (DEC-033)', () => {
+    const xp: OrderChestReward = {
+      rewardId: 503,
+      chestId: 10,
+      chestName: 'Cofre Novato',
+      rewardName: '1.500 XP',
+      rarity: 'RARE',
+      rewardKind: 'XP',
+      xpAmount: 1500,
+    };
+
+    /** Opens the first chest and stops the roulette on the XP. */
+    function winXp(): void {
+      component.selectChest(mockChests[0]);
+      component.openChest(mockChests[0]);
+      component.onRouletteStopped(xp);
+      fixture.detectChanges();
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('names the XP by its amount and says it reaches the progress in a few seconds', () => {
+      winXp();
+
+      const banner = (fixture.nativeElement as HTMLElement).querySelector('.won-banner')!;
+      expect(banner.textContent).toContain('1.500 XP');
+      expect(banner.querySelector('.won-note')?.textContent).toContain(
+        'El XP se suma a tu progreso en unos segundos.',
+      );
+      expect(component.announcement()).toContain('se suma a tu progreso');
+      expect(component.announcement()).not.toContain('se acreditan');
+    });
+
+    it('does not fly to the wallet, which shows no XP', () => {
+      winXp();
+
+      expect(flySpy).not.toHaveBeenCalled();
+    });
+
+    it('reads the account once for the chest price and does not wait for the XP', () => {
+      vi.useFakeTimers();
+      winXp();
+      const reload = vi.mocked(reloadAccountSpy);
+      const calls = reload.mock.calls.length;
+
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_LATE_MS);
+
+      expect(reload.mock.calls.length).toBe(calls);
+      expect(component.coinsCreditLate()).toBe(false);
     });
   });
 });

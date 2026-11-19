@@ -10446,6 +10446,10 @@
         "nameMany": "{{ amount }} monedas",
         "type": "Monedas"
       },
+      "xpPrize": {
+        "name": "{{ amount }} XP",
+        "type": "XP"
+      },
       "manage": {
         "title": "Cofres",
         "create": "Nuevo cofre",
@@ -10538,7 +10542,10 @@
           "limitMaxHint": "De 1 a 999.",
           "coinAmountLabel": "Cantidad de monedas",
           "coinAmountHint": "De 1 a 999.999 monedas.",
-          "coinAmountError": "Ingresá un número entero de 1 a 999.999."
+          "coinAmountError": "Ingresá un número entero de 1 a 999.999.",
+          "xpAmountLabel": "Cantidad de XP",
+          "xpAmountHint": "De 1 a 999.999 XP.",
+          "xpAmountError": "Ingresá un número entero de 1 a 999.999."
         },
         "list": {
           "countOne": "1 cofre",
@@ -10637,7 +10644,8 @@
           "EMPTY_RARITY_WITH_WEIGHT": "La rareza {{ rarity }} tiene peso pero no tiene premios: no participa del sorteo.",
           "PRIZE_CANNOT_BE_DRAWN": "Este premio está en la rareza {{ rarity }}, que tiene peso 0: nunca sale en el sorteo.",
           "OFFER_SOLD_OUT": "La oferta está agotada: el cofre la sigue entregando sin descontar stock."
-        }
+        },
+        "noCoinValue": "Sin valor en monedas"
       },
       "student": {
         "title": "Cofres de recompensa",
@@ -10673,6 +10681,7 @@
         "retryLoadPrize": "Reintentar cargar premio",
         "coinsCreditedSoon": "Las monedas se acreditan en tu saldo en unos segundos.",
         "coinsCreditLate": "Las monedas todavía no se acreditaron. Revisá tu saldo en unos minutos.",
+        "xpCreditedSoon": "El XP se suma a tu progreso en unos segundos.",
         "openHint": "Al abrirlo recibís una recompensa.",
         "balanceLine": "Saldo: {{ balance }} monedas",
         "prizesHint": "Probabilidad de cada premio por apertura.",
@@ -10747,6 +10756,11 @@
             "title": "Monedas",
             "description": "Un premio que suma monedas al saldo del alumno, sin oferta del catálogo.",
             "add": "Agregar monedas"
+          },
+          "xp": {
+            "title": "XP",
+            "description": "Suma experiencia al progreso del alumno, sin oferta del catálogo. No desbloquea nodos ni cuenta para la racha.",
+            "add": "Agregar XP"
           }
         },
         "rarities": {
@@ -20429,7 +20443,8 @@
         "xp": {
           "APPROVED": "Desafío aprobado",
           "DISAPPROVED": "Desafío desaprobado",
-          "POST_PASS_REPEAT": "Repetición, sin XP"
+          "POST_PASS_REPEAT": "Repetición, sin XP",
+          "MARKET_CHEST": "Premio en XP de un cofre"
         },
         "otherXp": "Otro movimiento de XP"
       },

@@ -10446,6 +10446,10 @@
         "nameMany": "{{ amount }} coins",
         "type": "Coins"
       },
+      "xpPrize": {
+        "name": "{{ amount }} XP",
+        "type": "XP"
+      },
       "manage": {
         "title": "Chests",
         "create": "New chest",
@@ -10538,7 +10542,10 @@
           "limitMaxHint": "From 1 to 999.",
           "coinAmountLabel": "Coin amount",
           "coinAmountHint": "From 1 to 999,999 coins.",
-          "coinAmountError": "Enter a whole number from 1 to 999,999."
+          "coinAmountError": "Enter a whole number from 1 to 999,999.",
+          "xpAmountLabel": "XP amount",
+          "xpAmountHint": "From 1 to 999,999 XP.",
+          "xpAmountError": "Enter a whole number from 1 to 999,999."
         },
         "list": {
           "countOne": "1 chest",
@@ -10637,7 +10644,8 @@
           "EMPTY_RARITY_WITH_WEIGHT": "Rarity {{ rarity }} has weight but no prizes: it will not participate in the draw.",
           "PRIZE_CANNOT_BE_DRAWN": "This prize is in rarity {{ rarity }}, which has weight 0: it will never be drawn.",
           "OFFER_SOLD_OUT": "The offer is sold out: the chest will still deliver it without deducting stock."
-        }
+        },
+        "noCoinValue": "No coin value"
       },
       "student": {
         "title": "Reward chests",
@@ -10673,6 +10681,7 @@
         "retryLoadPrize": "Retry loading prize",
         "coinsCreditedSoon": "The coins reach your balance in a few seconds.",
         "coinsCreditLate": "The coins have not reached your balance yet. Check it again in a few minutes.",
+        "xpCreditedSoon": "The XP is added to your progress in a few seconds.",
         "openHint": "Opening it gives you a reward.",
         "balanceLine": "Balance: {{ balance }} coins",
         "prizesHint": "Chance of each prize per opening.",
@@ -10747,6 +10756,11 @@
             "title": "Coins",
             "description": "A prize that adds coins to the student's balance, with no catalog offer.",
             "add": "Add coins"
+          },
+          "xp": {
+            "title": "XP",
+            "description": "Adds experience to the student's progress, with no catalog offer. It does not unlock nodes nor count for the streak.",
+            "add": "Add XP"
           }
         },
         "rarities": {
@@ -20429,7 +20443,8 @@
         "xp": {
           "APPROVED": "Challenge passed",
           "DISAPPROVED": "Challenge failed",
-          "POST_PASS_REPEAT": "Repeat, no XP"
+          "POST_PASS_REPEAT": "Repeat, no XP",
+          "MARKET_CHEST": "XP prize of a chest"
         },
         "otherXp": "Other XP movement"
       },

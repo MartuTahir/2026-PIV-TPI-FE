@@ -763,6 +763,29 @@ describe('XP movements', () => {
     );
   });
 
+  it('reads the prize of a Mercado chest from its source alone (DEC-033)', () => {
+    const chest = xpMovement(300, at, {
+      sourceType: 'MARKET_CHEST',
+      referenceId: 'o-1',
+      idAttempt: null,
+      challengeId: null,
+      nodeId: null,
+      status: null,
+      resultRevision: null,
+    });
+
+    expect(xpMovementKind(chest)).toBe('MARKET_CHEST');
+    expect(xpMovementKind(xpMovement(50, at, { sourceType: 'CHALLENGE' }))).toBe('APPROVED');
+    const [row] = toWalletMovements([], [], translateEs, new Map(), [chest]);
+    expect(row).toMatchObject({
+      resource: 'xp',
+      amount: 300,
+      title: 'Premio en XP de un cofre',
+      transactionRef: 'order:o-1',
+    });
+    expect(hasChallengeMovements([], [], [chest])).toBe(false);
+  });
+
   it('asks Motor for the attempts when only the XP carries one', () => {
     expect(hasChallengeMovements([], [], [xpMovement(50, at)])).toBe(true);
     expect(hasChallengeMovements([], [], [xpMovement(50, at, { idAttempt: null })])).toBe(false);
@@ -984,6 +1007,43 @@ describe('one row per transaction', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: 'coins-c1', amount: -50, title: 'Cofre de la tienda' });
     expect(rows[0].legs?.map(leg => leg.amount)).toEqual([30]);
+  });
+
+  it('keeps the XP a chest gave under its debit, and calls it a chest without Mercado (DEC-033)', () => {
+    const prize: BackendXpMovement = {
+      idAttempt: null,
+      challengeId: null,
+      nodeId: null,
+      sectionId: null,
+      roadmapId: null,
+      xp: 300,
+      countedInCourse: true,
+      resultRevision: null,
+      previousResultRevision: null,
+      postPassRepeat: false,
+      status: null,
+      attemptNumber: null,
+      score: null,
+      maxScore: null,
+      requiredMinimumsMet: null,
+      sourceType: 'MARKET_CHEST',
+      // Roadmap keeps the order id as Mercado sent it; Accounting may write it in another case.
+      referenceId: 'O-1',
+      recordedAt: '2026-10-10T10:00:07Z',
+    };
+    const rows = joinWalletTransactions(
+      toWalletMovements(
+        [purchaseDebit('c1', 'o-1', '2026-10-10T10:00:00Z')],
+        [],
+        translateEs,
+        new Map(),
+        [prize],
+      ),
+      translateEs,
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: 'coins-c1', amount: -50, title: 'Cofre de la tienda' });
+    expect(rows[0].legs?.map(leg => [leg.resource, leg.amount])).toEqual([['xp', 300]]);
   });
 
   describe('coins balance of a row', () => {

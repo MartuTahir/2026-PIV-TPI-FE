@@ -55,7 +55,8 @@
 }
 
 /* Coins prize: the coin, what it is, and the amount with its button, in one row that wraps. */
-.coins-card {
+.coins-card,
+.xp-card {
   flex: none;
 }
 
@@ -98,13 +99,16 @@
 
 /* The button lines up with the field, under its label; the hint and the error grow below. The
    offset is one line of the label (the kit's .tpi-field: --fs-small, the inherited line height)
-   plus the kit's 5px field gap, so it follows a larger text size. The button sets its own size. */
+   plus the kit's 5px field gap, so it follows a larger text size. Every card's button has the same
+   width, in em so it follows the text size, wide enough for the longest label ("Adicionar moedas"):
+   the forms match, so the coins and XP fields line up one under the other. */
 .coins-add generic-button {
+  min-width: 12em;
   font-size: var(--fs-small);
   margin-top: calc(1lh + 5px);
 }
 
-/* The frame of the shop takes the height the head and the coins leave; the grid fills the rest. */
+/* The frame of the shop takes the height the head, the coins and the XP leave; the grid fills the rest. */
 app-manage-market-frame {
   flex: 1;
   min-height: 0;

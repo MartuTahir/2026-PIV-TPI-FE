@@ -6,6 +6,7 @@ import {
 } from './accounting-http/backend-accounting.dto';
 import type { ItemLedgerEntry } from './item-ledger';
 import {
+  MARKET_CHEST_XP_KIND,
   isOrderRef,
   joinTransactions,
   mergeParts,
@@ -268,11 +269,12 @@ export const UNKNOWN_KIND_KEYS: Readonly<Record<Exclude<MovementResource, 'items
 };
 
 /**
- * What an XP movement was. Roadmap sends no movement type: it is read from the attempt the XP
- * came from. A correction of a grade is a revision of that attempt, never a new award.
+ * What an XP movement was. Roadmap sends no movement type: it is read from its source and from
+ * the attempt the XP came from. A correction of a grade is a revision of that attempt, never a
+ * new award; the prize of a Mercado chest has no attempt (DEC-033).
  */
 export type XpMovementKind =
-  'RECTIFICATION' | 'POST_PASS_REPEAT' | 'APPROVED' | 'DISAPPROVED' | 'OTHER';
+  'RECTIFICATION' | 'POST_PASS_REPEAT' | 'APPROVED' | 'DISAPPROVED' | 'MARKET_CHEST' | 'OTHER';
 
 /** i18n key of the name of each XP movement kind. */
 export const XP_KIND_KEYS: Readonly<Record<XpMovementKind, string>> = {
@@ -280,15 +282,20 @@ export const XP_KIND_KEYS: Readonly<Record<XpMovementKind, string>> = {
   POST_PASS_REPEAT: 'accounting.movements.kinds.xp.POST_PASS_REPEAT',
   APPROVED: 'accounting.movements.kinds.xp.APPROVED',
   DISAPPROVED: 'accounting.movements.kinds.xp.DISAPPROVED',
+  MARKET_CHEST: 'accounting.movements.kinds.xp.MARKET_CHEST',
   OTHER: UNKNOWN_KIND_KEYS.xp,
 };
 
 /**
  * Kind of an XP movement. A revision above the first is a correction of the grade, whatever its
  * sign: Roadmap guarantees that a negative row is always one. `DISAPPROVE` is the status Motor
- * closes a failed attempt with; `DISAPPROVED` is accepted too, in case it ever sends that.
+ * closes a failed attempt with; `DISAPPROVED` is accepted too, in case it ever sends that. The
+ * prize of a chest is told by its source alone.
  */
 export function xpMovementKind(entry: BackendXpMovement): XpMovementKind {
+  if (entry.sourceType === 'MARKET_CHEST') {
+    return 'MARKET_CHEST';
+  }
   if ((entry.resultRevision ?? 1) > 1) {
     return 'RECTIFICATION';
   }
@@ -497,6 +504,9 @@ export function toWalletMovements(
       .filter(entry => entry.countedInCourse)
       .map((entry, index) => {
         const kind = xpMovementKind(entry);
+        if (kind === 'MARKET_CHEST') {
+          return chestXpMovement(entry, name(XP_KIND_KEYS[kind]), index);
+        }
         const title = challengeTitles.get(entry.idAttempt?.toLowerCase() ?? '');
         const challengeKey =
           kind === 'RECTIFICATION'
@@ -531,6 +541,29 @@ export function toWalletMovements(
       }),
   ];
   return rows.sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
+}
+
+/**
+ * The XP a Mercado chest gave (DEC-033). It joins the chest debit of the same order, whose
+ * `sourceReferenceId` is the `order_id` Roadmap keeps as `referenceId`, so the purchase reads as
+ * one row: the coins it cost and the XP it gave.
+ */
+function chestXpMovement(entry: BackendXpMovement, title: string, index: number): WalletMovement {
+  return {
+    id: `xp-chest-${entry.referenceId ?? 'unknown'}-${index}`,
+    resource: 'xp',
+    amount: entry.xp,
+    title,
+    auction: false,
+    reversal: false,
+    correction: false,
+    reversed: false,
+    orderId: null,
+    transactionRef: transactionRef('order', entry.referenceId),
+    kind: MARKET_CHEST_XP_KIND,
+    balanceAfter: null,
+    occurredAt: new Date(entry.recordedAt),
+  };
 }
 
 /** Rows of the item ledger as movements of the full list: their title also names the item. */

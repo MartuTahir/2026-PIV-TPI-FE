@@ -6,6 +6,7 @@ import { chestPrizeKind, chestPrizeLabel } from './chest-prize-display';
 const i18n = new FakeI18nPort({
   'marketplace.chests.coinsPrize.nameOne': '{{ amount }} moneda',
   'marketplace.chests.coinsPrize.nameMany': '{{ amount }} monedas',
+  'marketplace.chests.xpPrize.name': '{{ amount }} XP',
 });
 
 describe('chest prize display (DEC-031, DEC-035 H6)', () => {
@@ -50,6 +51,23 @@ describe('chest prize display (DEC-031, DEC-035 H6)', () => {
 
     it('falls back to the backend label when a coins prize has no amount', () => {
       expect(chestPrizeLabel({ rewardKind: 'COINS' }, '150 monedas', i18n)).toBe('150 monedas');
+    });
+
+    it('names an XP prize by its amount, grouped by thousands, ignoring the backend label', () => {
+      expect(chestPrizeLabel({ rewardKind: 'XP', xpAmount: 1500 }, 'backend label', i18n)).toBe(
+        '1.500 XP',
+      );
+      expect(chestPrizeLabel({ rewardKind: 'XP', xpAmount: 1 }, 'ignored', i18n)).toBe('1 XP');
+    });
+
+    it('falls back to the backend label when an XP prize has no amount', () => {
+      expect(chestPrizeLabel({ rewardKind: 'XP', xpAmount: null }, '300 XP', i18n)).toBe('300 XP');
+    });
+  });
+
+  describe('XP prizes (DEC-033)', () => {
+    it('draws an XP prize with the xp sprite, whatever its item fields', () => {
+      expect(chestPrizeKind({ rewardKind: 'XP', itemType: null, xpAmount: 300 })).toBe('xp');
     });
   });
 });

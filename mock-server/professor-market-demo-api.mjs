@@ -567,6 +567,17 @@ function buildMarket(course, courseIndex) {
         coinAmount: 250,
         name: '250 monedas',
       },
+      // An XP prize (DEC-033): no offer, no coin value and no suggested rarity.
+      {
+        ...prize(10, 3, 'EPIC', offers[4], 12),
+        rewardKind: 'XP',
+        xpAmount: 500,
+        sourceOfferId: null,
+        itemValue: null,
+        suggestedRarity: null,
+        itemType: null,
+        name: '500 XP',
+      },
     ]),
     chest(
       base + 3,
