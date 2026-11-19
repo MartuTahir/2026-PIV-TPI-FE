@@ -30,7 +30,10 @@ import {
   CohortParticipantsQuery,
   UpdateCohortProfessorStatusRequest,
 } from '../../data-access/cohort-participant.models';
-import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
+import {
+  CohortParticipantsService,
+  IncompleteParticipantsReadError,
+} from '../../data-access/cohort-participants.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { CsvImportResult } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
@@ -316,6 +319,7 @@ class MockCohortParticipantsService {
   /** Rows Courses answers to the export; the page rows when unset. */
   exportRows?: CohortParticipant[];
   failExport = false;
+  incompleteExport = false;
   lastExportQuery?: CohortParticipantsQuery;
 
   sentQuery(): CohortParticipantsQuery | undefined {
@@ -347,6 +351,9 @@ class MockCohortParticipantsService {
 
   readCohortParticipants(query: CohortParticipantsQuery): Observable<CohortParticipant[]> {
     this.lastExportQuery = query;
+    if (this.incompleteExport) {
+      return throwError(() => new IncompleteParticipantsReadError(1, 2));
+    }
     if (this.failExport) {
       return throwError(() => new HttpErrorResponse({ status: 503 }));
     }
@@ -693,6 +700,16 @@ describe('CohortParticipantsPageComponent', () => {
 
       expect(savedBlobs).toEqual([]);
       expect(toastService.lastMessage).toBeTruthy();
+      expect(component.isExporting()).toBe(false);
+    });
+
+    it('tells an export cut by a list that changed meanwhile, and saves nothing', () => {
+      participantsService.incompleteExport = true;
+
+      component.exportParticipants(['fullName']);
+
+      expect(savedBlobs).toEqual([]);
+      expect(toastService.lastMessage).toContain('La lista cambió mientras se exportaba');
       expect(component.isExporting()).toBe(false);
     });
 

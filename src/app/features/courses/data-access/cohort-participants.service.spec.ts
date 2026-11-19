@@ -6,7 +6,10 @@ import { of } from 'rxjs';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { CohortParticipantsQuery } from './cohort-participant.models';
-import { CohortParticipantsService } from './cohort-participants.service';
+import {
+  CohortParticipantsService,
+  IncompleteParticipantsReadError,
+} from './cohort-participants.service';
 
 class HttpGenericServiceStub {
   patchEndpoint = '';
@@ -182,6 +185,16 @@ describe('CohortParticipantsService', () => {
   });
 
   describe('readCohortParticipants', () => {
+    const exportQuery: CohortParticipantsQuery = {
+      cohortId: 'cohort-9',
+      search: '',
+      role: '',
+      statuses: [],
+      groupId: null,
+      withoutGroup: false,
+      sort: 'NAME',
+    };
+
     it('reads every page of the filtered list in its order, for the export', () => {
       const rows = (from: number, count: number): { id: string }[] =>
         Array.from({ length: count }, (_, index) => ({ id: `p-${from + index}` }));
@@ -211,6 +224,43 @@ describe('CohortParticipantsService', () => {
       expect(second.get('sort')).toBe('OLDEST_CONNECTION');
       expect(second.get('status')).toBe('WITHDRAWN');
       expect(second.get('role')).toBe('STUDENT');
+    });
+
+    it('reads past the usual cap of 10 pages, so a list over 1000 rows is exported whole', () => {
+      const pageCount = 11;
+      httpStub.pages = Array.from({ length: pageCount }, (_, page) => ({
+        content: Array.from({ length: 100 }, (_, index) => ({ id: `p-${page * 100 + index}` })),
+        page,
+        totalPages: pageCount,
+        totalElements: pageCount * 100,
+      }));
+      let read: { id: string }[] = [];
+
+      service.readCohortParticipants(exportQuery).subscribe(participants => (read = participants));
+
+      expect(read.length).toBe(1100);
+      expect(read[1099].id).toBe('p-1099');
+      expect(httpStub.getEndpoints.length).toBe(pageCount);
+    });
+
+    it('fails instead of handing over fewer rows than Courses counted', () => {
+      httpStub.pages = [
+        { content: [{ id: 'p-0' }, { id: 'p-1' }], page: 0, totalPages: 2, totalElements: 4 },
+        // A row shifted between the reads: page 1 repeats the last row of page 0.
+        { content: [{ id: 'p-1' }, { id: 'p-2' }], page: 1, totalPages: 2, totalElements: 4 },
+      ];
+      let read: unknown;
+      let failure: unknown;
+
+      service.readCohortParticipants(exportQuery).subscribe({
+        next: participants => (read = participants),
+        error: (error: unknown) => (failure = error),
+      });
+
+      expect(read).toBeUndefined();
+      expect(failure).toBeInstanceOf(IncompleteParticipantsReadError);
+      expect((failure as IncompleteParticipantsReadError).read).toBe(3);
+      expect((failure as IncompleteParticipantsReadError).expected).toBe(4);
     });
   });
 

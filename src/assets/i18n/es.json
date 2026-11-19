@@ -23540,6 +23540,7 @@
         "withdrawn": "Participante dado de baja correctamente.",
         "roleUpdated": "Rol actualizado correctamente",
         "exported": "Participantes exportados correctamente.",
+        "exportIncomplete": "La lista cambió mientras se exportaba y el archivo quedaría incompleto. Volvé a exportar.",
         "reactivated": "Participante vuelto a activar correctamente.",
         "groupAdded": "Se agregó al grupo {{ group }}.",
         "groupRemoved": "Se quitó del grupo {{ group }}."

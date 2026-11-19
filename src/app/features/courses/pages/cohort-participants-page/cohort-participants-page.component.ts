@@ -68,7 +68,10 @@ import {
 } from '../../data-access/participants-csv';
 import { studentProgressLink } from '../../data-access/student-progress-link';
 import { ParticipantsExportModalComponent } from '../../ui/participants-export-modal/participants-export-modal.component';
-import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
+import {
+  CohortParticipantsService,
+  IncompleteParticipantsReadError,
+} from '../../data-access/cohort-participants.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { actionErrorMessage, userErrorMessage } from '../../data-access/http-error.utils';
@@ -1222,8 +1225,13 @@ export class CohortParticipantsPageComponent {
         },
         error: (error: unknown) => {
           this.isExporting.set(false);
-          // A one-off action: one toast of the page; the read skips the global toast.
-          this.toast.error(actionErrorMessage(error, this.i18n));
+          // A one-off action: one toast of the page; the read skips the global toast. A list that
+          // changed while it was read is not saved cut: the professor exports again.
+          this.toast.error(
+            error instanceof IncompleteParticipantsReadError
+              ? this.i18n.t('courses.participants.toasts.exportIncomplete')
+              : actionErrorMessage(error, this.i18n),
+          );
         },
       });
   }
