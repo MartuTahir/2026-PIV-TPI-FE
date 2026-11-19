@@ -16230,6 +16230,7 @@
             "never": "Nunca enviou eventos",
             "action": "Verifique a fonte"
           },
+          "loading": "Carregando...",
           "rows": {
             "requests": "solicitações de acesso pendentes",
             "alerts": "alertas de risco acadêmico",

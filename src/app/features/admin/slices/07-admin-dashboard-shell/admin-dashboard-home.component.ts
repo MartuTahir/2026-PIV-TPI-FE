@@ -962,7 +962,7 @@ export class AdminDashboardHomeComponent {
       return this.i18n.t('admin.backoffice.home.attention.rows.aiCreditsSelectCourse');
     }
     if (this.selectedCourseBudget.isLoading()) {
-      return this.i18n.t('common.loading');
+      return this.i18n.t('admin.backoffice.home.attention.loading');
     }
     if (this.selectedCourseBudget.error()) {
       return this.i18n.t('homeSummary.loadError');

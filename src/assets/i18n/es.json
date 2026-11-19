@@ -16199,6 +16199,7 @@
         },
         "attention": {
           "title": "Para atender",
+          "loading": "Cargando...",
           "sub": "Ordenado por urgencia",
           "allClear": "Todo en orden. No hay nada que atender.",
           "more": "Ver {{ count }} más",

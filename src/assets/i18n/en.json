@@ -16199,6 +16199,7 @@
         },
         "attention": {
           "title": "Needs attention",
+          "loading": "Loading...",
           "sub": "Sorted by urgency",
           "allClear": "All good. Nothing needs attention.",
           "more": "View {{ count }} more",
