@@ -110,7 +110,12 @@ export interface TinyMceEditorConfig {
   ],
   providers: [{ provide: TINYMCE_SCRIPT_SRC, useValue: '/tinymce/tinymce.min.js' }],
   template: `
-    <section class="settings-editor" [attr.aria-label]="'courses.sectionEditor.aria' | t">
+    <section
+      class="settings-editor"
+      [class.embedded]="embedded()"
+      [class.is-empty]="parts() === 'none'"
+      [attr.aria-label]="'courses.sectionEditor.aria' | t"
+    >
       @if (!embedded()) {
         <div class="editor-navigation" [attr.aria-label]="'courses.sectionEditor.aria' | t">
           <generic-dropdown
@@ -224,6 +229,8 @@ export interface TinyMceEditorConfig {
 
         <div class="part" [hidden]="!shows('content')">
           <generic-disclosure
+            [flush]="embedded()"
+            [density]="embedded() ? 'compact' : 'comfortable'"
             [title]="'courses.sectionEditor.contentSection' | t"
             [summary]="'courses.sectionEditor.contentSectionHint' | t"
           >
@@ -298,6 +305,8 @@ export interface TinyMceEditorConfig {
           </generic-disclosure>
 
           <generic-disclosure
+            [flush]="embedded()"
+            [density]="embedded() ? 'compact' : 'comfortable'"
             [title]="'courses.sectionEditor.presentation' | t"
             [summary]="'courses.sectionEditor.presentationHint' | t"
           >
@@ -412,6 +421,16 @@ export interface TinyMceEditorConfig {
       border: 1px solid var(--tpi-border);
       border-radius: 12px;
       background: var(--tpi-surface);
+    }
+    /* In a drawer the drawer is the container: no card of its own. */
+    .settings-editor.embedded {
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+    }
+    .settings-editor.is-empty {
+      display: none;
     }
     .editor-navigation {
       display: flex;

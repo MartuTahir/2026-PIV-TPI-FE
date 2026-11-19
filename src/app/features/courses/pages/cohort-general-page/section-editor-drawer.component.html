@@ -63,8 +63,8 @@
         }
       </div>
 
-      <fieldset sectionExtra class="editor-section">
-        <legend>{{ 'sectionDrawer.map.title' | t }}</legend>
+      <section sectionExtra class="block">
+        <h3 class="block-title">{{ 'sectionDrawer.map.title' | t }}</h3>
         <generic-select
           [label]="'sectionDrawer.map.biome' | t"
           [hint]="'sectionDrawer.map.biomeHint' | t"
@@ -73,12 +73,12 @@
           [disabled]="!unit() || saving()"
           (valueChange)="setBiome($event)"
         />
-      </fieldset>
+      </section>
     </app-section-settings-editor>
 
     @if (activeTab() === 'rules') {
-      <fieldset class="editor-section">
-        <legend>{{ 'sectionDrawer.rules.title' | t }}</legend>
+      <section class="block">
+        <h3 class="block-title">{{ 'sectionDrawer.rules.title' | t }}</h3>
         @if (!unit()) {
           <generic-callout tone="info">{{ 'sectionDrawer.rules.noUnit' | t }}</generic-callout>
         } @else {
@@ -143,7 +143,7 @@
             (modeChange)="setRuleMode($event)"
           />
         }
-      </fieldset>
+      </section>
     }
   </div>
 
