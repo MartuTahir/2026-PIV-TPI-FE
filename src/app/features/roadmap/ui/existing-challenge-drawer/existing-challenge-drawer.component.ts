@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -9,6 +10,7 @@ import {
   output,
   signal,
   untracked,
+  viewChildren,
 } from '@angular/core';
 
 import {
@@ -16,13 +18,14 @@ import {
   GenericCallout,
   GenericDrawer,
   GenericEmptyState,
+  type GenericIconName,
   GenericInput,
-  GenericOptionCards,
+  GenericListItem,
   GenericPagination,
+  GenericRadioList,
   GenericSegmented,
-  GenericSpinner,
-  type GenericOptionCard,
   type GenericSegmentedOption,
+  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -52,7 +55,24 @@ const DIFFICULTY_KEY_BY_ALIAS: Readonly<Record<string, string>> = {
   ADVANCED: 'ADVANCED',
 };
 
-let nextRadioGroupId = 0;
+/** Leading icon mapped from challenge modality, matching step 1 of the wizard. */
+const TYPE_ICON: Readonly<Record<ChallengePoolType, GenericIconName>> = {
+  THEORETICAL: 'quiz',
+  PRACTICAL: 'edit',
+};
+
+/** Pre-resolved presentation model for one row in the drawer's radio list. */
+interface DrawerRow {
+  readonly challengeId: string;
+  readonly title: string;
+  readonly icon: GenericIconName;
+  readonly meta: string;
+  readonly difficultyLabel: string;
+  readonly xpText: string | null;
+  readonly ariaLabel: string;
+}
+
+let nextListLabelId = 0;
 
 /** Normalizes text for case- and accent-insensitive title search. */
 function normalizeSearchText(value: string): string {
@@ -72,8 +92,9 @@ function normalizeSearchText(value: string): string {
     GenericDrawer,
     GenericEmptyState,
     GenericInput,
-    GenericOptionCards,
+    GenericListItem,
     GenericPagination,
+    GenericRadioList,
     GenericSegmented,
     GenericSpinner,
     OverlayFocusDirective,
@@ -88,6 +109,7 @@ function normalizeSearchText(value: string): string {
 })
 export class ExistingChallengeDrawerComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly listItems = viewChildren(GenericListItem);
 
   /** Whether the drawer is open; two-way bound by the host. */
   readonly open = model(false);
@@ -105,7 +127,22 @@ export class ExistingChallengeDrawerComponent {
   /** Emits when the user triggers retry from the error state. */
   readonly retry = output<void>();
 
-  protected readonly radioGroupName = `existing-challenge-${++nextRadioGroupId}`;
+  protected readonly listLabelId = `existing-challenge-list-${++nextListLabelId}`;
+
+  constructor() {
+    // GenericListItem exposes only title + meta on its internal radio button (passive trailing
+    // content sits outside it), so mirror the full row summary onto each radio's aria-label.
+    afterRenderEffect({
+      write: (): void => {
+        const rows = this.rows();
+        this.listItems().forEach((listItem, index) => {
+          const label = rows[index]?.ariaLabel;
+          const radio = listItem.element.nativeElement.querySelector<HTMLElement>('[role="radio"]');
+          if (radio && label) radio.setAttribute('aria-label', label);
+        });
+      },
+    });
+  }
 
   /** Challenge id currently highlighted inside the drawer; resets to `value()` on open. */
   protected readonly pending = linkedSignal<boolean, string | null>({
@@ -187,13 +224,28 @@ export class ExistingChallengeDrawerComponent {
       this.filteredItems().length > Math.min(this.pageSize(), PAGE_SIZE_OPTIONS[0]),
   );
 
-  protected readonly challengeOptions = computed<GenericOptionCard[]>(() => {
+  protected readonly rows = computed<readonly DrawerRow[]>(() => {
     this.i18n.lang();
-    return this.pagedItems().map(item => ({
-      value: item.challengeId,
-      title: item.title,
-      description: this.formatMeta(item),
-    }));
+    const resolveXp = this.xpFor();
+    return this.pagedItems().map(item => {
+      const typeLabel = this.i18n.t(`teacherCatalog.types.${item.type}`);
+      const difficultyLabel = this.difficultyLabel(item.difficulty);
+      const xp = resolveXp(item.difficulty);
+      const xpText =
+        xp !== null && xp !== undefined ? this.i18n.t('entityEditor.xp', { xp }) : null;
+      const ariaLabel = [item.title, typeLabel, difficultyLabel, xpText]
+        .filter((part): part is string => !!part)
+        .join(', ');
+      return {
+        challengeId: item.challengeId,
+        title: item.title,
+        icon: TYPE_ICON[item.type],
+        meta: typeLabel,
+        difficultyLabel,
+        xpText,
+        ariaLabel,
+      };
+    });
   });
 
   protected readonly canConfirm = computed(() => this.status() === 'ready' && !!this.pending());
@@ -245,25 +297,21 @@ export class ExistingChallengeDrawerComponent {
     return Math.floor(index / this.pageSize());
   }
 
-  private formatMeta(item: ChallengePoolItem): string {
-    const type = this.i18n.t(`teacherCatalog.types.${item.type}`);
-    const difficulty = this.difficultyLabel(item.difficulty);
-    const xp = this.xpFor()(item.difficulty);
-    if (xp !== null && xp !== undefined) {
-      return this.i18n.t('challengeNodeCreate.existingDrawer.meta', { type, difficulty, xp });
-    }
-    return this.i18n.t('challengeNodeCreate.existingDrawer.metaNoXp', { type, difficulty });
+  private canonicalDifficultyKey(difficulty: string): string | undefined {
+    const trimmed = difficulty.trim();
+    return (
+      DIFFICULTY_KEY_BY_ALIAS[trimmed] ??
+      DIFFICULTY_KEY_BY_ALIAS[trimmed.toLowerCase()] ??
+      DIFFICULTY_KEY_BY_ALIAS[trimmed.toUpperCase()]
+    );
   }
 
   private difficultyLabel(difficulty: string): string {
-    const trimmed = difficulty.trim();
-    const mappedKey =
-      DIFFICULTY_KEY_BY_ALIAS[trimmed] ??
-      DIFFICULTY_KEY_BY_ALIAS[trimmed.toLowerCase()] ??
-      DIFFICULTY_KEY_BY_ALIAS[trimmed.toUpperCase()];
+    const mappedKey = this.canonicalDifficultyKey(difficulty);
     if (mappedKey) {
       return this.i18n.t(`teacherCatalog.difficulties.${mappedKey}`);
     }
+    const trimmed = difficulty.trim();
     const key = `teacherCatalog.difficulties.${trimmed}`;
     if (this.i18n.has(key)) {
       return this.i18n.t(key);

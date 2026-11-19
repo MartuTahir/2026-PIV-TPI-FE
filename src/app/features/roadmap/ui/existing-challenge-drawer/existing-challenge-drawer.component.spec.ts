@@ -10,7 +10,7 @@ import {
   GenericDrawer,
   GenericEmptyState,
   GenericInput,
-  GenericOptionCards,
+  GenericListItem,
   GenericPagination,
   GenericSegmented,
   GenericSpinner,
@@ -117,12 +117,27 @@ describe('ExistingChallengeDrawerComponent', () => {
     );
   }
 
-  function radioInputs(fixture: ComponentFixture<DrawerHostComponent>): HTMLInputElement[] {
+  function listItems(fixture: ComponentFixture<DrawerHostComponent>): HTMLElement[] {
     return Array.from(
-      rootOf(fixture).querySelectorAll<HTMLInputElement>(
-        'generic-option-cards input[type="radio"]',
-      ),
+      rootOf(fixture).querySelectorAll<HTMLElement>('[role="radiogroup"] generic-list-item'),
     );
+  }
+
+  function listItemIds(fixture: ComponentFixture<DrawerHostComponent>): string[] {
+    return listItems(fixture).map(item => item.dataset['challengeId'] ?? '');
+  }
+
+  function radios(fixture: ComponentFixture<DrawerHostComponent>): HTMLButtonElement[] {
+    return Array.from(
+      rootOf(fixture).querySelectorAll<HTMLButtonElement>('[role="radiogroup"] [role="radio"]'),
+    );
+  }
+
+  function selectedChallengeId(fixture: ComponentFixture<DrawerHostComponent>): string | null {
+    const selectedItem = listItems(fixture).find(
+      item => item.querySelector('[role="radio"]')?.getAttribute('aria-checked') === 'true',
+    );
+    return selectedItem?.dataset['challengeId'] ?? null;
   }
 
   function footerButtons(fixture: ComponentFixture<DrawerHostComponent>): GenericButton[] {
@@ -139,7 +154,7 @@ describe('ExistingChallengeDrawerComponent', () => {
     );
   }
 
-  it('renders drawer title, subtitle, search, type filter, and list without usage-count text', async () => {
+  it('renders drawer title, subtitle, search, type filter, and radio list without usage-count text', async () => {
     const fixture = await createHost();
     const drawer = fixture.debugElement.query(By.directive(GenericDrawer))
       .componentInstance as GenericDrawer;
@@ -164,20 +179,29 @@ describe('ExistingChallengeDrawerComponent', () => {
     expect(text).toContain('Buscar desafío');
     expect(text).toContain('Desafíos existentes');
     expect(text).not.toMatch(/Usado en \d+ cursos?/i);
-    expect(radioInputs(fixture)).toHaveLength(3);
+
+    const radioGroup = rootOf(fixture).querySelector<HTMLElement>('[role="radiogroup"]');
+    expect(radioGroup).not.toBeNull();
+    const labelId = radioGroup?.getAttribute('aria-labelledby');
+    expect(labelId).toBeTruthy();
+    expect(rootOf(fixture).querySelector(`#${labelId}`)?.textContent?.trim()).toBe(
+      'Desafíos existentes',
+    );
+    expect(listItems(fixture)).toHaveLength(3);
+    expect(radios(fixture)).toHaveLength(3);
   });
 
   it('filters by title case- and accent-insensitively', async () => {
     const fixture = await createHost();
 
     typeSearch(fixture, 'arboles');
-    expect(radioInputs(fixture).map(input => input.value)).toEqual(['ch-1']);
+    expect(listItemIds(fixture)).toEqual(['ch-1']);
 
     typeSearch(fixture, 'JOIN');
-    expect(radioInputs(fixture).map(input => input.value)).toEqual(['ch-2']);
+    expect(listItemIds(fixture)).toEqual(['ch-2']);
 
     typeSearch(fixture, 'MEMORIZACION');
-    expect(radioInputs(fixture).map(input => input.value)).toEqual(['ch-3']);
+    expect(listItemIds(fixture)).toEqual(['ch-3']);
   });
 
   it('narrows the list by type filter and combines with search', async () => {
@@ -190,25 +214,25 @@ describe('ExistingChallengeDrawerComponent', () => {
 
     practicalBtn.click();
     fixture.detectChanges();
-    expect(radioInputs(fixture).map(input => input.value)).toEqual(['ch-2', 'ch-3']);
+    expect(listItemIds(fixture)).toEqual(['ch-2', 'ch-3']);
 
     typeSearch(fixture, 'join');
-    expect(radioInputs(fixture).map(input => input.value)).toEqual(['ch-2']);
+    expect(listItemIds(fixture)).toEqual(['ch-2']);
 
     theoreticalBtn.click();
     fixture.detectChanges();
-    expect(radioInputs(fixture)).toHaveLength(0);
+    expect(radios(fixture)).toHaveLength(0);
     expect(rootOf(fixture).textContent).toContain('No hay desafíos con ese nombre.');
 
     typeSearch(fixture, '');
-    expect(radioInputs(fixture).map(input => input.value)).toEqual(['ch-1']);
+    expect(listItemIds(fixture)).toEqual(['ch-1']);
 
     allBtn.click();
     fixture.detectChanges();
-    expect(radioInputs(fixture)).toHaveLength(3);
+    expect(listItems(fixture)).toHaveLength(3);
   });
 
-  it('renders meta line with XP when xpFor returns a number and without XP when it returns null', async () => {
+  it('renders type icon, type meta, plain difficulty and XP columns, and accessible radio names', async () => {
     const xpMap: Record<string, number | null> = {
       BASIC: 100,
       MEDIUM: 0,
@@ -216,25 +240,53 @@ describe('ExistingChallengeDrawerComponent', () => {
     };
     const fixture = await createHost({ xpFor: difficulty => xpMap[difficulty] ?? null });
 
-    const cards = fixture.debugElement.query(By.directive(GenericOptionCards))
-      .componentInstance as GenericOptionCards;
-    expect(cards.options()).toEqual([
+    const listItemInstances = fixture.debugElement
+      .queryAll(By.directive(GenericListItem))
+      .map(de => de.componentInstance as GenericListItem);
+    expect(listItemInstances.map(item => item.icon())).toEqual(['quiz', 'edit', 'edit']);
+    expect(listItemInstances.map(item => item.title())).toEqual([
+      'Árboles binarios de búsqueda',
+      'Consultas con JOIN',
+      'Recursión y memorización',
+    ]);
+    expect(listItemInstances.map(item => item.meta())).toEqual(['Teórico', 'Práctico', 'Práctico']);
+
+    const difficultyCells = listItems(fixture).map(item => item.querySelector('.row-difficulty')!);
+    expect(difficultyCells.map(cell => cell.textContent?.trim())).toEqual([
+      'Fácil',
+      'Medio',
+      'Difícil',
+    ]);
+    const xpCells = listItems(fixture).map(item => item.querySelector('.row-xp')!);
+    expect(xpCells.map(cell => cell.textContent?.trim())).toEqual(['100 XP', '0 XP', '']);
+    // No glyphs in the trailing columns: difficulty and XP are plain text.
+    expect(rootOf(fixture).querySelector('.row-trailing generic-icon')).toBeNull();
+    expect(rootOf(fixture).querySelector('.row-trailing generic-status-label')).toBeNull();
+    expect(
+      listItems(fixture).every(
+        item => item.querySelector('.row-trailing')?.getAttribute('aria-hidden') === 'true',
+      ),
+    ).toBe(true);
+
+    expect(radios(fixture).map(radio => radio.getAttribute('aria-label'))).toEqual([
+      'Árboles binarios de búsqueda, Teórico, Fácil, 100 XP',
+      'Consultas con JOIN, Práctico, Medio, 0 XP',
+      'Recursión y memorización, Práctico, Difícil',
+    ]);
+    expect(rootOf(fixture).textContent).not.toContain('Tuyo');
+
+    // An unknown difficulty still shows a readable label.
+    fixture.componentInstance.items.set([
       {
-        value: 'ch-1',
-        title: 'Árboles binarios de búsqueda',
-        description: 'Teórico · Fácil · 100 XP',
-      },
-      {
-        value: 'ch-2',
-        title: 'Consultas con JOIN',
-        description: 'Práctico · Medio · 0 XP',
-      },
-      {
-        value: 'ch-3',
-        title: 'Recursión y memorización',
-        description: 'Práctico · Difícil',
+        challengeId: 'ch-custom',
+        type: 'THEORETICAL',
+        title: 'Desafío especial',
+        difficulty: 'CUSTOM',
+        authorId: 'author-2',
       },
     ]);
+    fixture.detectChanges();
+    expect(rootOf(fixture).querySelector('.row-difficulty')?.textContent?.trim()).toBe('CUSTOM');
   });
 
   it('keeps confirm disabled until a row is picked, updates pending without emitting, then emits and closes on confirm', async () => {
@@ -244,12 +296,12 @@ describe('ExistingChallengeDrawerComponent', () => {
     const [, confirmBtn] = footerButtons(fixture);
     expect(confirmBtn.disabled()).toBe(true);
 
-    const radios = radioInputs(fixture);
-    radios[1].click();
-    radios[1].dispatchEvent(new Event('change'));
+    radios(fixture)[1].click();
     fixture.detectChanges();
 
     expect(host.onChosen).not.toHaveBeenCalled();
+    expect(selectedChallengeId(fixture)).toBe('ch-2');
+    expect(listItems(fixture)[1].classList.contains('is-selected')).toBe(true);
     expect(confirmBtn.disabled()).toBe(false);
     expect(host.open()).toBe(true);
 
@@ -264,9 +316,7 @@ describe('ExistingChallengeDrawerComponent', () => {
     const fixture = await createHost({ value: 'ch-1' });
     const host = fixture.componentInstance;
 
-    const radios = radioInputs(fixture);
-    radios[2].click();
-    radios[2].dispatchEvent(new Event('change'));
+    radios(fixture)[2].click();
     fixture.detectChanges();
 
     footerNativeButtons(fixture)[0].click();
@@ -299,17 +349,15 @@ describe('ExistingChallengeDrawerComponent', () => {
 
     host.open.set(true);
     fixture.detectChanges();
-    expect(radioInputs(fixture).find(input => input.checked)?.value).toBe('ch-1');
+    expect(selectedChallengeId(fixture)).toBe('ch-1');
     expect(searchInput(fixture).value).toBe('');
 
     typeSearch(fixture, 'join');
     filterButtons(fixture)[2].click();
     fixture.detectChanges();
-    const joinedRadio = radioInputs(fixture)[0];
-    joinedRadio.click();
-    joinedRadio.dispatchEvent(new Event('change'));
+    radios(fixture)[0].click();
     fixture.detectChanges();
-    expect(joinedRadio.checked).toBe(true);
+    expect(selectedChallengeId(fixture)).toBe('ch-2');
 
     // Cancel discards pending, query, and filter.
     footerNativeButtons(fixture)[0].click();
@@ -321,8 +369,8 @@ describe('ExistingChallengeDrawerComponent', () => {
 
     expect(searchInput(fixture).value).toBe('');
     expect(filterButtons(fixture)[0].getAttribute('aria-pressed')).toBe('true');
-    expect(radioInputs(fixture).map(input => input.value)).toEqual(['ch-1', 'ch-2', 'ch-3']);
-    expect(radioInputs(fixture).find(input => input.checked)?.value).toBe('ch-3');
+    expect(listItemIds(fixture)).toEqual(['ch-1', 'ch-2', 'ch-3']);
+    expect(selectedChallengeId(fixture)).toBe('ch-3');
   });
 
   it('renders loading, error (+retry), empty, and no-results states', async () => {
@@ -372,7 +420,7 @@ describe('ExistingChallengeDrawerComponent', () => {
     host.status.set('ready');
     fixture.detectChanges();
     typeSearch(fixture, 'inexistente');
-    expect(fixture.debugElement.query(By.directive(GenericOptionCards))).toBeNull();
+    expect(rootOf(fixture).querySelector('[role="radiogroup"]')).toBeNull();
     expect(rootOf(fixture).textContent).toContain('No hay desafíos con ese nombre.');
   });
 
@@ -411,8 +459,8 @@ describe('ExistingChallengeDrawerComponent', () => {
 
     const pagerRow = rootOf(fixture).querySelector('.drawer-body .pager-row');
     expect(pagerRow).not.toBeNull();
-    const cardsEl = rootOf(fixture).querySelector('.drawer-body generic-option-cards');
-    expect(cardsEl?.nextElementSibling).toBe(pagerRow);
+    const listEl = rootOf(fixture).querySelector('.drawer-body [role="radiogroup"]');
+    expect(listEl?.nextElementSibling).toBe(pagerRow);
 
     const pager = pagerOf(fixture)!;
     expect(pager).not.toBeNull();
@@ -432,7 +480,7 @@ describe('ExistingChallengeDrawerComponent', () => {
       rootOf(fixture).querySelector('generic-pagination nav')?.getAttribute('aria-label'),
     ).toBe('Paginación de desafíos existentes desafíos');
 
-    expect(radioInputs(fixture).map(input => input.value)).toEqual([
+    expect(listItemIds(fixture)).toEqual([
       'ch-1',
       'ch-2',
       'ch-3',
@@ -445,7 +493,7 @@ describe('ExistingChallengeDrawerComponent', () => {
 
     clickPageButton(fixture, 2);
     expect(pager.current()).toBe(1);
-    expect(radioInputs(fixture).map(input => input.value)).toEqual([
+    expect(listItemIds(fixture)).toEqual([
       'ch-9',
       'ch-10',
       'ch-11',
@@ -458,12 +506,7 @@ describe('ExistingChallengeDrawerComponent', () => {
 
     clickPageButton(fixture, 3);
     expect(pager.current()).toBe(2);
-    expect(radioInputs(fixture).map(input => input.value)).toEqual([
-      'ch-17',
-      'ch-18',
-      'ch-19',
-      'ch-20',
-    ]);
+    expect(listItemIds(fixture)).toEqual(['ch-17', 'ch-18', 'ch-19', 'ch-20']);
   });
 
   it('supports changing page size and resets to page 1', async () => {
@@ -478,20 +521,15 @@ describe('ExistingChallengeDrawerComponent', () => {
     expect(pagerOf(fixture)!.pageSize()).toBe(16);
     expect(pagerOf(fixture)!.current()).toBe(0);
     expect(pagerOf(fixture)!.pages()).toBe(2);
-    expect(radioInputs(fixture)).toHaveLength(16);
+    expect(listItems(fixture)).toHaveLength(16);
 
     clickPageButton(fixture, 2);
-    expect(radioInputs(fixture).map(input => input.value)).toEqual([
-      'ch-17',
-      'ch-18',
-      'ch-19',
-      'ch-20',
-    ]);
+    expect(listItemIds(fixture)).toEqual(['ch-17', 'ch-18', 'ch-19', 'ch-20']);
 
     pagerOf(fixture)!.pickPageSize('32');
     fixture.detectChanges();
     expect(pagerOf(fixture)).not.toBeNull();
-    expect(radioInputs(fixture)).toHaveLength(20);
+    expect(listItems(fixture)).toHaveLength(20);
   });
 
   it('resets to page 1 when the search query or type filter changes', async () => {
@@ -503,7 +541,7 @@ describe('ExistingChallengeDrawerComponent', () => {
     typeSearch(fixture, 'Desafío 1');
     expect(pagerOf(fixture)!.current()).toBe(0);
     expect(pagerOf(fixture)!.total()).toBe(10);
-    expect(radioInputs(fixture).map(input => input.value)).toEqual([
+    expect(listItemIds(fixture)).toEqual([
       'ch-10',
       'ch-11',
       'ch-12',
@@ -515,11 +553,11 @@ describe('ExistingChallengeDrawerComponent', () => {
     ]);
 
     clickPageButton(fixture, 2);
-    expect(radioInputs(fixture).map(input => input.value)).toEqual(['ch-18', 'ch-19']);
+    expect(listItemIds(fixture)).toEqual(['ch-18', 'ch-19']);
 
     typeSearch(fixture, '');
     expect(pagerOf(fixture)!.current()).toBe(0);
-    expect(radioInputs(fixture).map(input => input.value)).toEqual([
+    expect(listItemIds(fixture)).toEqual([
       'ch-1',
       'ch-2',
       'ch-3',
@@ -538,7 +576,7 @@ describe('ExistingChallengeDrawerComponent', () => {
     fixture.detectChanges();
     expect(pagerOf(fixture)!.current()).toBe(0);
     expect(pagerOf(fixture)!.total()).toBe(10);
-    expect(radioInputs(fixture).map(input => input.value)).toEqual([
+    expect(listItemIds(fixture)).toEqual([
       'ch-1',
       'ch-2',
       'ch-3',
@@ -550,12 +588,12 @@ describe('ExistingChallengeDrawerComponent', () => {
     ]);
 
     clickPageButton(fixture, 2);
-    expect(radioInputs(fixture).map(input => input.value)).toEqual(['ch-9', 'ch-10']);
+    expect(listItemIds(fixture)).toEqual(['ch-9', 'ch-10']);
 
     practicalBtn.click();
     fixture.detectChanges();
     expect(pagerOf(fixture)!.current()).toBe(0);
-    expect(radioInputs(fixture).map(input => input.value)).toEqual([
+    expect(listItemIds(fixture)).toEqual([
       'ch-11',
       'ch-12',
       'ch-13',
@@ -579,18 +617,16 @@ describe('ExistingChallengeDrawerComponent', () => {
     const [, confirmBtn] = footerButtons(fixture);
     expect(confirmBtn.disabled()).toBe(true);
 
-    const thirdRadio = radioInputs(fixture)[2];
-    thirdRadio.click();
-    thirdRadio.dispatchEvent(new Event('change'));
+    radios(fixture)[2].click();
     fixture.detectChanges();
     expect(confirmBtn.disabled()).toBe(false);
 
     clickPageButton(fixture, 2);
-    expect(radioInputs(fixture).some(input => input.checked)).toBe(false);
+    expect(selectedChallengeId(fixture)).toBeNull();
     expect(confirmBtn.disabled()).toBe(false);
 
     clickPageButton(fixture, 1);
-    expect(radioInputs(fixture).find(input => input.checked)?.value).toBe('ch-3');
+    expect(selectedChallengeId(fixture)).toBe('ch-3');
 
     clickPageButton(fixture, 3);
     expect(confirmBtn.disabled()).toBe(false);
@@ -609,13 +645,8 @@ describe('ExistingChallengeDrawerComponent', () => {
     fixture.detectChanges();
 
     expect(pagerOf(fixture)!.current()).toBe(2);
-    expect(radioInputs(fixture).map(input => input.value)).toEqual([
-      'ch-17',
-      'ch-18',
-      'ch-19',
-      'ch-20',
-    ]);
-    expect(radioInputs(fixture).find(input => input.checked)?.value).toBe('ch-18');
+    expect(listItemIds(fixture)).toEqual(['ch-17', 'ch-18', 'ch-19', 'ch-20']);
+    expect(selectedChallengeId(fixture)).toBe('ch-18');
 
     // Searching while opened on a deep page still resets to page 1.
     typeSearch(fixture, 'Desafío 1');
@@ -628,7 +659,7 @@ describe('ExistingChallengeDrawerComponent', () => {
     host.open.set(true);
     fixture.detectChanges();
     expect(pagerOf(fixture)!.current()).toBe(1);
-    expect(radioInputs(fixture).find(input => input.checked)?.value).toBe('ch-10');
+    expect(selectedChallengeId(fixture)).toBe('ch-10');
 
     footerNativeButtons(fixture)[0].click();
     fixture.detectChanges();
@@ -637,29 +668,38 @@ describe('ExistingChallengeDrawerComponent', () => {
     host.open.set(true);
     fixture.detectChanges();
     expect(pagerOf(fixture)!.current()).toBe(0);
-    expect(radioInputs(fixture).some(input => input.checked)).toBe(false);
+    expect(selectedChallengeId(fixture)).toBeNull();
   });
 
   it('keeps arrow-key radio navigation scoped to the visible page', async () => {
     const fixture = await createHost({ items: buildPool(20) });
+    const hostEl = rootOf(fixture);
+    document.body.appendChild(hostEl);
+    try {
+      const page1Radios = radios(fixture);
+      expect(page1Radios).toHaveLength(8);
 
-    const page1Radios = radioInputs(fixture);
-    expect(page1Radios).toHaveLength(8);
+      page1Radios[7].focus();
+      page1Radios[7].dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+      );
+      fixture.detectChanges();
 
-    page1Radios[7].focus();
-    page1Radios[7].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    fixture.detectChanges();
+      expect(selectedChallengeId(fixture)).toBe('ch-1');
+      expect(document.activeElement).toBe(radios(fixture)[0]);
+      expect(pagerOf(fixture)!.current()).toBe(0);
 
-    expect(radioInputs(fixture).find(input => input.checked)?.value).toBe('ch-1');
-    expect(pagerOf(fixture)!.current()).toBe(0);
+      radios(fixture)[0].dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }),
+      );
+      fixture.detectChanges();
 
-    radioInputs(fixture)[0].dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }),
-    );
-    fixture.detectChanges();
-
-    expect(radioInputs(fixture).find(input => input.checked)?.value).toBe('ch-8');
-    expect(pagerOf(fixture)!.current()).toBe(0);
+      expect(selectedChallengeId(fixture)).toBe('ch-8');
+      expect(document.activeElement).toBe(radios(fixture)[7]);
+      expect(pagerOf(fixture)!.current()).toBe(0);
+    } finally {
+      hostEl.remove();
+    }
   });
 
   it('hides the pager in loading, error, empty, single-page, and no-results states', async () => {

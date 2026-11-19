@@ -4759,7 +4759,7 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
 
     expect(page.existingDrawerOpen()).toBe(true);
     const existingRadio = host().querySelector<HTMLInputElement>(
-      'app-existing-challenge-drawer generic-option-cards input[value="existing-1"]',
+      'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
     );
     expect(existingRadio).not.toBeNull();
     existingRadio?.click();
@@ -4850,7 +4850,7 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     fixture.detectChanges();
     host()
       .querySelector<HTMLInputElement>(
-        'app-existing-challenge-drawer generic-option-cards input[value="existing-1"]',
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
       )
       ?.click();
     fixture.detectChanges();
@@ -4865,7 +4865,7 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     fixture.detectChanges();
     host()
       .querySelector<HTMLInputElement>(
-        'app-existing-challenge-drawer generic-option-cards input[value="existing-2"]',
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-2"] [role="radio"]',
       )
       ?.click();
     fixture.detectChanges();
@@ -4897,7 +4897,7 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     fixture.detectChanges();
     host()
       .querySelector<HTMLInputElement>(
-        'app-existing-challenge-drawer generic-option-cards input[value="existing-1"]',
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
       )
       ?.click();
     fixture.detectChanges();
@@ -4913,7 +4913,7 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     fixture.detectChanges();
     host()
       .querySelector<HTMLInputElement>(
-        'app-existing-challenge-drawer generic-option-cards input[value="existing-1"]',
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
       )
       ?.click();
     fixture.detectChanges();
@@ -4933,7 +4933,7 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     fixture.detectChanges();
     host()
       .querySelector<HTMLInputElement>(
-        'app-existing-challenge-drawer generic-option-cards input[value="existing-1"]',
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
       )
       ?.click();
     fixture.detectChanges();
@@ -4958,7 +4958,7 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     fixture.detectChanges();
     host()
       .querySelector<HTMLInputElement>(
-        'app-existing-challenge-drawer generic-option-cards input[value="existing-1"]',
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
       )
       ?.click();
     fixture.detectChanges();
