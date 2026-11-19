@@ -436,6 +436,11 @@ app-challenge-node-create-page {
     }
   }
 
+  /* Air above the technologies, so they do not sit against the card title. */
+  .field.cn-tech-field {
+    margin-top: var(--space-4);
+  }
+
   /* The state of the pick at the end of the technologies label. */
   .lbl.cn-tech-head {
     align-self: stretch;
