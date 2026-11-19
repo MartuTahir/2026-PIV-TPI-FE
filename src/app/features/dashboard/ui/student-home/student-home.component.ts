@@ -45,6 +45,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -120,6 +121,7 @@ const WIDGET_LINKS: Partial<Record<HomeWidgetKind, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentHomeComponent {
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
@@ -134,6 +136,13 @@ export class StudentHomeComponent {
   private readonly tour = inject(StudentTourService);
 
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
+
+  protected readonly greeting = computed(() => {
+    this.i18n.lang();
+    const firstName = this.auth.currentUser()?.firstName?.trim();
+    if (!firstName) return this.i18n.t('dashboard.greeting');
+    return this.i18n.t('dashboard.greetingNamed', { name: firstName });
+  });
 
   // ── Courses ──────────────────────────────────────────────
 
@@ -197,6 +206,20 @@ export class StudentHomeComponent {
     const gap = Number.parseFloat(getComputedStyle(el).columnGap) || 0;
     const step = firstCard ? firstCard.getBoundingClientRect().width + gap : el.clientWidth;
     el.scrollBy({ left: direction * step, behavior: reduce ? 'auto' : 'smooth' });
+  }
+
+  /**
+   * Translates vertical mouse-wheel ticks inside the carousel into horizontal scrolling while
+   * there is room in that direction, releasing vertical page scroll at either end.
+   */
+  protected onTrackWheel(event: WheelEvent): void {
+    const el = this.track()?.nativeElement;
+    if (!el || el.scrollWidth <= el.clientWidth + 1) return;
+    if (Math.abs(event.deltaX) >= Math.abs(event.deltaY) || event.deltaY === 0) return;
+    const canScroll = event.deltaY > 0 ? !this.atEnd() : !this.atStart();
+    if (!canScroll) return;
+    event.preventDefault();
+    el.scrollBy({ left: event.deltaY, behavior: 'auto' });
   }
 
   /** Kit category of a course, fixed by its id so it matches "Mis cursos". */

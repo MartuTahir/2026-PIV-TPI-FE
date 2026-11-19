@@ -117,7 +117,7 @@ h6 {
      shell breakpoint of `main-layout` (820px, defined there too: change both). The variables sit on
      :root, so pages outside the shell (auth) see them too; only shell pages read them. */
   --shell-pad-top: 12px;
-  --shell-pad-inline: 32px;
+  --shell-pad-inline: 48px;
   --shell-pad-bottom: 32px;
 
   /* Height of the bottom navigation of narrow screens; floating controls sit above it. */
@@ -846,6 +846,10 @@ app-github-link-page .step-heading .tpi-t-title {
 }
 
 /* Align the collapse button with the brand row when expanded, and separate secondary help items. */
+generic-app-shell .shell-rail {
+  transition: box-shadow 0.15s ease;
+}
+
 generic-app-shell .shell-rail.is-expanded .shell-fold {
   top: 50px;
   right: 16px;
@@ -855,4 +859,9 @@ generic-app-shell .shell-rail.is-expanded .shell-fold {
 generic-app-shell .shell-rail .shell-secondary {
   padding-top: var(--space-3);
   border-top: var(--border-width) solid var(--border-subtle);
+}
+
+/* Center student course header tabs (General, Mi progreso, Ranking, Comunidad) while keeping overflow reachable. */
+generic-course-header .header.student .tabs .tpi-tabs {
+  justify-content: safe center;
 }

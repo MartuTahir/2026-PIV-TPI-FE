@@ -5,8 +5,9 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
 import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
@@ -70,6 +71,7 @@ describe('StudentHomeComponent', () => {
   let attemptQueries: (MyAttemptsQuery | undefined)[];
   let pendingSurveys: PendingSurvey[];
   const scope = signal('org-a');
+  const currentUser = signal<{ firstName: string } | null>({ firstName: 'Gabriel' });
   const statsLoading = signal(false);
   const pendingCourseIds = signal<ReadonlySet<string> | undefined>(new Set());
   const getMyHistory = vi.fn(
@@ -87,6 +89,10 @@ describe('StudentHomeComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        {
+          provide: AuthService,
+          useValue: { currentUser },
+        },
         {
           provide: OrganizationScopedStorageService,
           useValue: {
@@ -399,5 +405,17 @@ describe('StudentHomeComponent', () => {
       .triggerEventHandler('resizeRequested');
 
     expect(saved.get('widgets')).toBe('[{"id":"surveys","size":"mini"}]');
+  });
+
+  it('shows a welcome greeting as h1 and both section titles as h2', () => {
+    render([cohort('cohort-1', 'Programación 5')]);
+
+    const h1 = element().querySelector('[role="heading"][aria-level="1"]');
+    const h2s = Array.from(element().querySelectorAll('[role="heading"][aria-level="2"]')).map(el =>
+      el.textContent?.trim(),
+    );
+
+    expect(h1?.textContent?.trim()).toBe('¡Bienvenido, Gabriel!');
+    expect(h2s).toEqual(['Mis cursos', 'Mi resumen']);
   });
 });

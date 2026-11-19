@@ -391,8 +391,6 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
         flex: 1;
         width: 100%;
         min-width: 0;
-        max-width: 1600px;
-        margin: 0 auto;
         padding: var(--shell-pad-top) var(--shell-pad-inline) var(--shell-pad-bottom);
       }
 

@@ -1,8 +1,12 @@
+<generic-title id="student-home-greeting" [level]="1">
+  {{ greeting() }}
+</generic-title>
+
 <app-pending-survey-notice [survey]="surveyNotice()" />
 
 <section class="block" aria-labelledby="student-courses-title">
   <header class="head">
-    <generic-title id="student-courses-title" [level]="1">
+    <generic-title id="student-courses-title" [level]="2">
       {{ 'homeSummary.student.coursesTitle' | t }}
     </generic-title>
   </header>
@@ -37,6 +41,7 @@
         [class.fade-end]="!atEnd()"
         [attr.aria-label]="'homeSummary.student.courses.region' | t"
         (scroll)="updateEdges()"
+        (wheel)="onTrackWheel($event)"
       >
         @for (course of courses(); track course.id) {
           <!-- The course colour, or a kit category fixed by the course id (same as "Mis cursos").
