@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 
 import { GenericBadge, GenericCard, GenericDisclosure } from '@2026-p4-fe/ui';
@@ -11,8 +12,15 @@ import { GenericBadge, GenericCard, GenericDisclosure } from '@2026-p4-fe/ui';
  */
 @Component({
   selector: 'app-generator-section',
-  imports: [GenericBadge, GenericCard, GenericDisclosure],
+  imports: [GenericBadge, GenericCard, GenericDisclosure, NgTemplateOutlet],
   template: `
+    <!-- One projection point for both layouts: a second <ng-content> would take the content away. -->
+    <ng-template #content>
+      @if (hint()) {
+        <p [id]="hintId()" class="hint">{{ hint() }}</p>
+      }
+      <ng-content />
+    </ng-template>
     @if (collapsible()) {
       <!-- Folded, the body stays in the page: what was typed in it is kept. -->
       <generic-disclosure
@@ -25,10 +33,7 @@ import { GenericBadge, GenericCard, GenericDisclosure } from '@2026-p4-fe/ui';
           {{ badge() }}
         </generic-badge>
         <div class="body">
-          @if (hint()) {
-            <p [id]="hintId()" class="hint">{{ hint() }}</p>
-          }
-          <ng-content />
+          <ng-container [ngTemplateOutlet]="content" />
         </div>
       </generic-disclosure>
     } @else {
@@ -41,10 +46,7 @@ import { GenericBadge, GenericCard, GenericDisclosure } from '@2026-p4-fe/ui';
               {{ badge() }}
             </generic-badge>
           </header>
-          @if (hint()) {
-            <p [id]="hintId()" class="hint">{{ hint() }}</p>
-          }
-          <ng-content />
+          <ng-container [ngTemplateOutlet]="content" />
         </div>
       </generic-card>
     }
