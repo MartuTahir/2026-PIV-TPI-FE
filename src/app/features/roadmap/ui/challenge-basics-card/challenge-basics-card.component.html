@@ -115,6 +115,7 @@
         <div
           genericRadioList
           class="type-grid"
+          [class.is-invalid]="!readOnly() && !!typeError()"
           [attr.aria-labelledby]="typeLabelId"
           [attr.aria-describedby]="!readOnly() && typeError() ? typeErrorId : null"
           [attr.inert]="typeLocked() || disabled() || readOnly() ? '' : null"
