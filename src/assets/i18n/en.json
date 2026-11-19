@@ -1308,7 +1308,9 @@
       "failed": "We could not load the published review",
       "failedBody": "The grade and result are still available. Try again in a moment."
     },
-    "run": { "title": "Test run" },
+    "run": {
+      "title": "Test run"
+    },
     "sql": {
       "loading": "Loading the submitted query…",
       "failed": "Could not load the query",
@@ -1329,7 +1331,7 @@
         "description": "Check the grade and result for this attempt. Submission review explains the feedback; Your submission shows the saved code and execution."
       },
       "review": {
-        "title": "Feedback",
+        "title": "Submission review",
         "description": "Understand what was assessed and what you can improve. Technical correction, AI-use assessment and teacher marks are shown separately: they are not the same thing."
       },
       "technical": {
@@ -1340,7 +1342,7 @@
       "openTechnical": "View review",
       "openSubmission": "View your submission",
       "markNotice": "A teacher mark is available",
-      "markNoticeBody": "Read its rationale and status in Feedback. The mark does not change your grade.",
+      "markNoticeBody": "Read its rationale and status in Submission review. The mark does not change your grade.",
       "runScope": "These data describe available tests and execution resources; they do not measure time spent working or establish authorship.",
       "noRun": "No execution data are published for this attempt. This does not mean that tests failed."
     },
@@ -15717,12 +15719,13 @@
       },
       "title": "Backoffice",
       "nav": {
-        "home": "Overview",
+        "home": "Home",
         "location": "Location in the Backoffice",
-        "sections": "Sections of the group"
+        "sections": "Sections of the group",
+        "courses": "Courses"
       },
       "groups": {
-        "accounts": "Accounts",
+        "accounts": "Users",
         "config": "Configuration",
         "ai": "AI",
         "aiUsage": "AI usage",
@@ -16149,11 +16152,11 @@
           }
         },
         "title": "Overview",
-        "greeting": "Welcome, {{ name }}!",
+        "greeting": "Hello, {{ name }}!",
         "lede": {
-          "none": "All good",
-          "one": "1 thing needs your attention",
-          "many": "{{ count }} things need your attention"
+          "none": "0 things need attention",
+          "one": "1 thing needs attention",
+          "many": "{{ count }} things need attention"
         },
         "stale": {
           "title": "Not refreshed",
@@ -16172,7 +16175,8 @@
           "label": "Platform status",
           "alerts": {
             "label": "Open alerts",
-            "none": "No active alerts"
+            "none": "No active alerts",
+            "inCourses": "Across {{ courses }} courses"
           },
           "risk": {
             "label": "High-risk students",
@@ -16190,10 +16194,16 @@
             "of": "of {{ total }} sources",
             "ok": "None needs attention",
             "attention": "{{ count }} need attention"
+          },
+          "aiCost": {
+            "label": "Monthly AI cost",
+            "hint": "No limit configured",
+            "percentOfLimit": "{{ pct }}% of limit"
           }
         },
         "attention": {
           "title": "Needs attention",
+          "loading": "Loading...",
           "sub": "Sorted by urgency",
           "allClear": "All good. Nothing needs attention.",
           "more": "View {{ count }} more",
@@ -16224,6 +16234,32 @@
             "lastEvent": "Last event {{ when }}",
             "never": "Never sent events",
             "action": "Check source"
+          },
+          "rows": {
+            "requests": "pending access requests",
+            "alerts": "academic risk alerts",
+            "ingestion": "data sources without timely events",
+            "requestsOk": "All good · no pending requests",
+            "alertsOk": "All good · no active alerts",
+            "ingestionOk": "All good · all sources up to date",
+            "aiCredits": "{{ course }} has no AI credits budget",
+            "aiCreditsAllOk": "All courses have an AI credits budget assigned",
+            "aiCreditsSelectCourse": "Select a course to view its AI credits budget",
+            "aiCreditsCourseOk": "AI credits budget available in {{ course }}"
+          },
+          "subtitles": {
+            "requests": "Review and approve system access requests",
+            "requestsSummary": "Latest request from {{ email }} · awaiting approval",
+            "alerts": "Review active cases in the alerts panel",
+            "alertsSummary": "Across {{ courses }} courses · oldest {{ days }} days ago",
+            "ingestion": "Check source status in the data monitor",
+            "aiCredits": "Teaching staff cannot distribute credits without a budget"
+          },
+          "actions": {
+            "requests": "View requests",
+            "alerts": "View alerts",
+            "ingestion": "View sources",
+            "aiCredits": "View budgets"
           }
         },
         "ago": {
@@ -16325,7 +16361,8 @@
             "coinsEarned": "Issued",
             "coinsSpent": "Consumed",
             "coinsReserved": "Reserved"
-          }
+          },
+          "noData": "No data"
         },
         "updatedAt": "Updated {{ time }}"
       },
@@ -23096,6 +23133,13 @@
       "saveErrorTitle": "Couldn't save the section",
       "identification": "Identification",
       "identificationHint": "Main information shown in the course content.",
+      "dataGroup": "Details",
+      "nameLabel": "Name",
+      "descriptionLabel": "Description (optional)",
+      "accessGroup": "Visibility and access",
+      "visibilityLabel": "Visibility",
+      "visibilityVisible": "Visible",
+      "visibilityHidden": "Hidden",
       "summary": "Summary",
       "summaryHelp": "Short text shown in the section header.",
       "descriptionSection": "Description",
@@ -31276,11 +31320,13 @@
   "attemptRewards": {
     "staffLifeLost": "Lives were deducted for this attempt",
     "staffLifeKept": "No lives lost",
+    "staffLifeGained": "The attempt recovered lives",
     "staffLifeUnknown": "The life outcome could not be confirmed",
     "lives": "Lives",
     "lifeLost": "You lost 1 life",
     "lifeLostUnknownAmount": "You lost lives",
     "lifeKept": "You lost no lives",
+    "lifeGained": "You gained lives",
     "lifeLoading": "Checking whether the attempt cost you a life",
     "lifeUnknown": "We could not check whether the attempt cost you a life",
     "accountError": "We could not load your current lives."
@@ -41286,13 +41332,13 @@
     }
   },
   "sectionDrawer": {
-    "title": "Edit {{ name }}",
-    "subtitle": "Adjust the identity, the map and the unit rules.",
+    "title": "Edit section",
     "save": "Save changes",
     "saving": "Saving…",
     "tabs": {
-      "identity": "Identity",
-      "rules": "Rules"
+      "general": "General",
+      "rules": "Prerequisites",
+      "content": "Content and appearance"
     },
     "map": {
       "title": "Map",
@@ -41300,14 +41346,12 @@
       "biomeHint": "Visual look of the unit on the 2D map and in the 3D world."
     },
     "visibility": {
-      "title": "Visibility",
-      "summary": "Filter by group or commission and by date.",
       "hint": "If you do not select any, all groups in the roadmap can see it. Dates apply to the selected groups.",
       "loadError": "The current restrictions could not be read. The other changes are saved without touching them.",
       "groupsLegend": "Groups that see the section"
     },
     "rules": {
-      "title": "Unit rules",
+      "title": "Prerequisites (optional)",
       "intro": "Choose which units must be completed before entering this one.",
       "noUnit": "This section is not synced with the map yet. Sync it to edit its rules.",
       "empty": "There are no other units to choose from yet.",

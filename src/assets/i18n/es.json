@@ -1308,7 +1308,9 @@
       "failed": "No pudimos cargar la revisión publicada",
       "failedBody": "La nota y el resultado siguen disponibles. Reintentá en unos instantes."
     },
-    "run": { "title": "Ejecución de pruebas" },
+    "run": {
+      "title": "Ejecución de pruebas"
+    },
     "sql": {
       "loading": "Cargando la consulta entregada…",
       "failed": "No se pudo cargar la consulta",
@@ -1326,10 +1328,10 @@
     "tabs": {
       "summary": {
         "title": "Resumen",
-        "description": "Consultá la nota y el resultado de este intento. En Devolución encontrás la devolución; en Tu entrega, el código enviado y su ejecución."
+        "description": "Consultá la nota y el resultado de este intento. En Revisión de la entrega encontrás la devolución; en Tu entrega, el código enviado y su ejecución."
       },
       "review": {
-        "title": "Devolución",
+        "title": "Revisión de la entrega",
         "description": "Entendé qué se corrigió y qué podés mejorar. La corrección técnica, la evaluación del uso de IA y las marcas docentes se presentan por separado: no significan lo mismo."
       },
       "technical": {
@@ -1340,7 +1342,7 @@
       "openTechnical": "Ver revisión",
       "openSubmission": "Ver tu entrega",
       "markNotice": "Hay una marca docente para consultar",
-      "markNoticeBody": "Encontrá el fundamento y el estado en Devolución. La marca no modifica tu nota.",
+      "markNoticeBody": "Encontrá el fundamento y el estado en Revisión de la entrega. La marca no modifica tu nota.",
       "runScope": "Estos datos describen las pruebas y los recursos de ejecución disponibles; no miden cuánto trabajaste ni demuestran autoría.",
       "noRun": "No hay datos de ejecución publicados para este intento. Eso no significa que las pruebas hayan fallado."
     },
@@ -15717,12 +15719,13 @@
       },
       "title": "Backoffice",
       "nav": {
-        "home": "Resumen",
+        "home": "Inicio",
         "location": "Ubicación en el Backoffice",
-        "sections": "Secciones del grupo"
+        "sections": "Secciones del grupo",
+        "courses": "Cursos"
       },
       "groups": {
-        "accounts": "Cuentas",
+        "accounts": "Usuarios",
         "config": "Configuración",
         "ai": "IA",
         "aiUsage": "Consumo de IA",
@@ -16149,11 +16152,11 @@
           }
         },
         "title": "Resumen",
-        "greeting": "¡Bienvenido, {{ name }}!",
+        "greeting": "¡Hola, {{ name }}!",
         "lede": {
           "none": "Todo en orden",
-          "one": "1 cosa necesita tu atención",
-          "many": "{{ count }} cosas necesitan tu atención"
+          "one": "Hay 1 cosa para atender",
+          "many": "Hay {{ count }} cosas para atender"
         },
         "stale": {
           "title": "Sin actualizar",
@@ -16172,7 +16175,8 @@
           "label": "Estado de la plataforma",
           "alerts": {
             "label": "Alertas abiertas",
-            "none": "Ninguna alerta activa"
+            "none": "Ninguna alerta activa",
+            "inCourses": "En {{ courses }} cursos"
           },
           "risk": {
             "label": "Alumnos en riesgo alto",
@@ -16190,10 +16194,16 @@
             "of": "de {{ total }} fuentes",
             "ok": "Ninguna necesita atención",
             "attention": "{{ count }} necesitan atención"
+          },
+          "aiCost": {
+            "label": "Costo de IA del mes",
+            "hint": "Sin límite configurado",
+            "percentOfLimit": "{{ pct }} % del límite"
           }
         },
         "attention": {
           "title": "Para atender",
+          "loading": "Cargando...",
           "sub": "Ordenado por urgencia",
           "allClear": "Todo en orden. No hay nada que atender.",
           "more": "Ver {{ count }} más",
@@ -16224,6 +16234,32 @@
             "lastEvent": "Último evento {{ when }}",
             "never": "Nunca envió eventos",
             "action": "Revisar fuente"
+          },
+          "rows": {
+            "requests": "solicitudes de acceso pendientes",
+            "alerts": "alertas de riesgo académico",
+            "ingestion": "fuentes de datos sin eventos a tiempo",
+            "requestsOk": "Todo en orden · sin solicitudes pendientes",
+            "alertsOk": "Todo en orden · sin alertas activas",
+            "ingestionOk": "Todo en orden · todas las fuentes al día",
+            "aiCredits": "{{ course }} no tiene presupuesto de créditos de IA",
+            "aiCreditsAllOk": "Todos los cursos tienen presupuesto de créditos de IA asignado",
+            "aiCreditsSelectCourse": "Elegí un curso para ver su presupuesto de créditos de IA",
+            "aiCreditsCourseOk": "Presupuesto de créditos de IA disponible en {{ course }}"
+          },
+          "subtitles": {
+            "requests": "Revisá y aprobá las solicitudes de ingreso al sistema",
+            "requestsSummary": "Última solicitud de {{ email }} · esperando aprobación",
+            "alerts": "Revisá los casos activos en el panel de alertas",
+            "alertsSummary": "En {{ courses }} cursos · la más vieja, hace {{ days }} días",
+            "ingestion": "Revisá el estado de las fuentes en el monitor de datos",
+            "aiCredits": "El equipo docente no puede repartir créditos sin presupuesto"
+          },
+          "actions": {
+            "requests": "Ver solicitudes",
+            "alerts": "Ver alertas",
+            "ingestion": "Ver fuentes",
+            "aiCredits": "Ver presupuestos"
           }
         },
         "ago": {
@@ -16325,7 +16361,8 @@
             "coinsEarned": "Emitidas",
             "coinsSpent": "Consumidas",
             "coinsReserved": "Reservadas"
-          }
+          },
+          "noData": "No hay datos"
         },
         "updatedAt": "Actualizado {{ time }}"
       },
@@ -23096,6 +23133,13 @@
       "saveErrorTitle": "No se pudo guardar la sección",
       "identification": "Identificación",
       "identificationHint": "Información principal que se muestra en el contenido del curso.",
+      "dataGroup": "Datos",
+      "nameLabel": "Nombre",
+      "descriptionLabel": "Descripción (opcional)",
+      "accessGroup": "Visibilidad y acceso",
+      "visibilityLabel": "Visibilidad",
+      "visibilityVisible": "Visible",
+      "visibilityHidden": "Oculta",
       "summary": "Resumen",
       "summaryHelp": "Texto breve que se muestra en el encabezado de la sección.",
       "descriptionSection": "Descripción",
@@ -31276,11 +31320,13 @@
   "attemptRewards": {
     "staffLifeLost": "El intento descontó vidas",
     "staffLifeKept": "No perdió vidas",
+    "staffLifeGained": "El intento recuperó vidas",
     "staffLifeUnknown": "No se pudo confirmar el resultado de vidas",
     "lives": "Vidas",
     "lifeLost": "Perdiste 1 vida",
     "lifeLostUnknownAmount": "Perdiste vidas",
     "lifeKept": "No perdiste vidas",
+    "lifeGained": "Ganaste vidas",
     "lifeLoading": "Revisando si el intento te costó una vida",
     "lifeUnknown": "No pudimos revisar si el intento te costó una vida",
     "accountError": "No pudimos cargar tus vidas actuales."
@@ -41286,13 +41332,13 @@
     }
   },
   "sectionDrawer": {
-    "title": "Editar {{ name }}",
-    "subtitle": "Ajustá la identidad, el mapa y las reglas de la unidad.",
+    "title": "Editar sección",
     "save": "Guardar cambios",
     "saving": "Guardando…",
     "tabs": {
-      "identity": "Identidad",
-      "rules": "Reglas"
+      "general": "General",
+      "rules": "Prerrequisitos",
+      "content": "Contenido y apariencia"
     },
     "map": {
       "title": "Mapa",
@@ -41300,14 +41346,12 @@
       "biomeHint": "Aspecto visual de la unidad en el mapa 2D y el mundo 3D."
     },
     "visibility": {
-      "title": "Visibilidad",
-      "summary": "Filtrar por grupo o comisión y por fecha.",
       "hint": "Si no marcás ninguno, la ven todos los grupos del roadmap. Las fechas aplican a los grupos marcados.",
       "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas.",
       "groupsLegend": "Grupos que ven la sección"
     },
     "rules": {
-      "title": "Reglas de la unidad",
+      "title": "Prerrequisitos (opcional)",
       "intro": "Elegí qué unidades tienen que completarse antes de entrar a esta.",
       "noUnit": "Esta sección todavía no está sincronizada con el mapa. Sincronizala para editar sus reglas.",
       "empty": "No hay otras unidades para elegir todavía.",
