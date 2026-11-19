@@ -4,6 +4,7 @@ Objective: redesign the technology/stack choice of the challenge creation steppe
 Branches: FE `feature/stack-selection-redesign` (2026-PIV-TPI-FE); BE `feature/composition-max-http-services` (tpi-practical-challenge, worktree `../tpi-practical-challenge-worktrees/composition-max-http-services`). Delivery: ask-on-risk. Runners: FE `npm run test` (Vitest) + `npm run verify`; BE `./mvnw -B verify`.
 
 Visual references (approved interactive prototypes, private to the author; not code to copy):
+
 - Stepper: https://claude.ai/artifact/BuPgBayQEpSVYiX2QB3zJR
 - Modal: https://claude.ai/artifact/9YYTakvFov1ZyTRE13b9Gd
 
@@ -20,18 +21,18 @@ Visual references (approved interactive prototypes, private to the author; not c
 
 ## Tasks
 
-| ID | Specs | Repo / surface | Route | Status | Commit |
-| --- | --- | --- | --- | --- | --- |
-| T1 | S8 | BE composition capabilities response | delegated (parallel with T2); worker stalled, parent verified and committed | committed, full verify pending | BE f6c4190c6 |
-| T2 | S1, S3, S4 | FE new `ui/web-stack-chips` presentational component | delegated (parallel with T1); worker stalled, parent verified and committed | done | FE e9555891d2 |
-| T3 | S1-S5 | FE stepper `features/roadmap/pages/challenge-node-create-page` (+ store only if S5 needs it) | delegated, worktree `../2026-PIV-TPI-FE-worktrees/stack-stepper` branch `feature/stack-selection-stepper` | in progress | |
-| T4 | S3, S6, S7, S8 | FE `ui/component-add-dialog`, `data-access/component-add.*` | delegated, worktree `../2026-PIV-TPI-FE-worktrees/stack-add-dialog` branch `feature/stack-selection-add-dialog` | in progress | |
+| ID  | Specs          | Repo / surface                                                                               | Route                                                                                                           | Status                         | Commit        |
+| --- | -------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------ | ------------- |
+| T1  | S8             | BE composition capabilities response                                                         | delegated (parallel with T2); worker stalled, parent verified and committed                                     | committed, full verify pending | BE f6c4190c6  |
+| T2  | S1, S3, S4     | FE new `ui/web-stack-chips` presentational component                                         | delegated (parallel with T1); worker stalled, parent verified and committed                                     | done                           | FE e9555891d2 |
+| T3  | S1-S5          | FE stepper `features/roadmap/pages/challenge-node-create-page` (+ store only if S5 needs it) | delegated, worktree `../2026-PIV-TPI-FE-worktrees/stack-stepper` branch `feature/stack-selection-stepper`       | in progress                    |               |
+| T4  | S3, S6, S7, S8 | FE `ui/component-add-dialog`, `data-access/component-add.*`                                  | delegated, worktree `../2026-PIV-TPI-FE-worktrees/stack-add-dialog` branch `feature/stack-selection-add-dialog` | in progress                    |               |
 
 Route evidence: T1/T2 and T3/T4 are independent units launched together (writer trigger: parallelism); T3 and T4 share the i18n JSON files, so each runs in its own worktree and the parent merges.
 
 ## Log
 
-- L1 (2026-11-17, user, original request): "quiero hacer un cambio de aspecto y organizacion de la pantalla de desafios practicos donde selecciono el stack inicial, voy a usar las anotaciones de orca para que veas de que componente especifico hablo y que entiendas el cambio a la perfeccion, mientras necesito que hagas un explore para entender cuales son las combinaciones de lenguajes posibles para un ejercicio y como esta construida esta parte de la aplicacion, si bien el cambio es pura y exclusivamente visual es crucial que  entiendas el funciomaniento, hace el explore primero y despues espera mi siguente mensaje"
+- L1 (2026-11-17, user, original request): "quiero hacer un cambio de aspecto y organizacion de la pantalla de desafios practicos donde selecciono el stack inicial, voy a usar las anotaciones de orca para que veas de que componente especifico hablo y que entiendas el cambio a la perfeccion, mientras necesito que hagas un explore para entender cuales son las combinaciones de lenguajes posibles para un ejercicio y como esta construida esta parte de la aplicacion, si bien el cambio es pura y exclusivamente visual es crucial que entiendas el funciomaniento, hace el explore primero y despues espera mi siguente mensaje"
 - L2 (user): "estas equivocado, eso es parte del steper de creacion de desafio" — route `general/sections/:sectionId/challenge/new` → `ChallengeNodeCreatePageComponent` (lives under `features/roadmap/`).
 - L3 (user): "tene en cuenta esta desicion" — S4/S5.
 - L4 (user): "porque es un mock? no deberia ser un mock" — verified: the app reads the real backend; `mock-server` is opt-in local fixtures only.
