@@ -243,6 +243,11 @@
   grid-column: 2;
 }
 
+/* In the panel the statement is a smaller line, the same size as its type under it. */
+.bank-list.is-picker .statement {
+  font-size: var(--fs-small);
+}
+
 .bank-list.is-picker .bank-row.is-checked {
   border-color: var(--tpi-primary);
 }
