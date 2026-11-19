@@ -126,6 +126,7 @@
       "formatLabel": "Formato",
       "formatMarkdown": "Markdown",
       "formatHtml": "HTML",
+      "interactiveHint": "Escreva ou importe HTML com JavaScript. Ele funciona em um quadro isolado sem recursos externos. Máximo de 20 MB.",
       "convert": "Converter para HTML",
       "import": "Importar .md / .html",
       "replaceTitle": {
@@ -137,11 +138,13 @@
       "replaceConfirm": "Substituir",
       "sourceLabel": {
         "markdown": "Conteúdo em Markdown",
-        "html": "Conteúdo em HTML"
+        "html": "Conteúdo em HTML",
+        "interactive": "HTML interativo com JavaScript"
       },
       "placeholder": {
         "markdown": "# Título\n\nEscreva em Markdown…",
-        "html": "<h2>Título</h2>\n<p>Cole seu HTML…</p>"
+        "html": "<h2>Título</h2>\n<p>Cole seu HTML…</p>",
+        "interactive": "<h2>Título</h2>\n<button onclick=\"alert('Olá')\">Testar</button>"
       },
       "previewLabel": "Prévia",
       "otherFormatKept": "Você também tem texto no outro formato. Salvamos o formato escolhido.",
@@ -5806,6 +5809,7 @@
       "wallet": "Inventário",
       "resources": "Carteira",
       "backpack": "Mochila",
+      "gameRooms": "Sala de Jogos",
       "progress": "Meu progresso",
       "community": "Comunidade",
       "grades": "Notas",
@@ -6365,7 +6369,8 @@
     "tabs": {
       "account": "Minha conta",
       "appearance": "Aparência e cor",
-      "security": "Segurança e sessão"
+      "security": "Segurança e sessão",
+      "connections": "Conexões"
     },
     "professor": {
       "title": "Acessos para a sua equipe",
@@ -6442,11 +6447,22 @@
       "unlinkText": "Tem certeza de que deseja desvincular {{ provider }}?",
       "unlink": "Desvincular"
     },
+    "connections": {
+      "unused": "Sem uso",
+      "keyMeta": "{{ mask }} · adicionada em {{ date }}",
+      "aiKeys": {
+        "title": "Chaves de IA",
+        "add": "Adicionar chave",
+        "manage": "Gerenciar chaves",
+        "personal": "Suas chaves de IA pessoais são usadas apenas nos cursos em que você as ativa."
+      }
+    },
     "appearance": {
       "title": "Personalização e aparência",
-      "lead": "Escolha os modos visuais da plataforma. Eles são salvos neste navegador.",
-      "style": "Estilo de experiência",
-      "theme": "Tema visual",
+      "lead": "Escolha como a plataforma aparece. Fica salvo neste navegador e é aplicado na hora.",
+      "style": "Estilo",
+      "theme": "Tema",
+      "accessibility": "Acessibilidade",
       "vision": "Acessibilidade visual",
       "colorblind": "Modo daltonismo",
       "dyslexia": "Modo dislexia",
@@ -6454,11 +6470,13 @@
       "accentColorblindNote": "Com o modo daltonismo ativo, usa-se o destaque padrão. Sua cor fica salva e volta ao desativá-lo.",
       "accentSoberNote": "O estilo Sóbrio usa sua própria paleta. Sua cor fica salva e aparece no estilo Arcade.",
       "palettes": "Paletas recomendadas",
-      "preview": "Prévia das zonas-chave:",
+      "preview": "Prévia",
       "zoneButton": "Botão",
       "zoneSidebar": "Barra lateral",
       "zoneFocus": "Foco",
-      "freePicker": "Seletor livre · Espectro 2D",
+      "zoneSidebarItem": "Início",
+      "zoneFocusField": "Escreva…",
+      "freePicker": "Ou uma cor própria (código)",
       "spectrum": "Espectro de cores",
       "hue": "Tom do espectro",
       "hex": "Código hexadecimal de cor",
@@ -6480,7 +6498,9 @@
       "manageSessions": "Gerenciar sessões",
       "mustChangeTitle": "Atualize sua senha",
       "mustChange": "Pedimos que você atualize sua senha para proteger sua conta antes do próximo acesso.",
-      "lead": "Gerencie a senha da sua conta institucional."
+      "lead": "Gerencie a senha da sua conta institucional.",
+      "accessTitle": "Acesso à conta",
+      "sessionTitle": "Sessão"
     },
     "notificationPreferences": {
       "title": "Notificações de solicitação de acesso",
@@ -6534,7 +6554,9 @@
       "device": "Dispositivo",
       "actions": "Ações",
       "othersTitle": "Outras sessões",
-      "othersEmpty": "Você não tem outras sessões abertas."
+      "othersEmpty": "Você não tem outras sessões abertas.",
+      "noun": "sessões",
+      "othersCount": "{{ count }} sessões"
     },
     "terms": {
       "title": "Termos e condições",
@@ -7336,7 +7358,7 @@
     },
     "assistantKey": {
       "title": "Minha key de IA",
-      "intro": "Você pode usar sua própria key de IA, de um provedor que sua organização ofereça, no assistente do IDE quando o curso habilitar nas práticas. A key só é escrita: nunca é exibida de novo.",
+      "intro": "Conecte o provedor que você quer usar no assistente da IDE. Seus dados de acesso são armazenados criptografados e nunca são exibidos novamente.",
       "loading": "Carregando sua key de IA",
       "retry": "Tentar de novo",
       "loadError": "Não conseguimos carregar sua key de IA.",
@@ -7385,7 +7407,8 @@
         "save": "Salvar key",
         "rotate": "Substituir key",
         "delete": "Excluir",
-        "makePrimary": "Tornar principal"
+        "makePrimary": "Tornar principal",
+        "cancel": "Cancelar"
       },
       "deleteConfirm": {
         "title": "Excluir a key",
@@ -7507,6 +7530,97 @@
         "NOT_VISIBLE_TO_OWNER": "{{ provider }} pode armazenar o que recebe, mas isso não fica visível para o dono da key.",
         "OWNER_VISIBLE_POSSIBLE": "{{ provider }} pode armazenar o que recebe e mostrar a quem administra a conta. Use uma key sua, não de outra pessoa.",
         "UNKNOWN": "Não sabemos como {{ provider }} retém o que recebe. Use apenas uma key sua e não envie dados que não queira compartilhar."
+      },
+      "codex": {
+        "title": "Conectar sua conta do ChatGPT",
+        "lead": "Se você tem ChatGPT Plus ou Pro, pode usar os modelos do Codex no assistente sem criar uma key de API. Você vai autorizar o acesso na página do ChatGPT com um código.",
+        "connectedAs": "Sua conta do ChatGPT está conectada ({{ mask }}).",
+        "consent": {
+          "extra": "Os tokens de acesso da sua conta são guardados criptografados, apenas para o assistente das suas práticas. Você pode desconectá-la quando quiser excluindo-a das suas keys salvas."
+        },
+        "actions": {
+          "connect": "Conectar com o ChatGPT",
+          "reconnect": "Reconectar o ChatGPT",
+          "cancel": "Cancelar",
+          "newCode": "Gerar outro código",
+          "retry": "Tentar novamente",
+          "dismiss": "Entendi",
+          "disconnect": "Desconectar"
+        },
+        "steps": {
+          "title": "Siga estes passos",
+          "open": "Abra a página do ChatGPT",
+          "openLink": "Abrir a página do ChatGPT",
+          "newTab": "(abre em uma nova aba)",
+          "signIn": "Entre com sua conta do ChatGPT Plus ou Pro. É sua conta pessoal: não é preciso criar uma key de API.",
+          "code": "Digite este código",
+          "codeLabel": "Código de verificação",
+          "copy": "Copiar código",
+          "copied": "Código copiado",
+          "copyError": "Não foi possível copiar: selecione o código e copie manualmente.",
+          "confirm": "Confirme o acesso e volte para esta aba. A conexão termina sozinha."
+        },
+        "status": {
+          "starting": "Pedindo um código ao ChatGPT…",
+          "waiting": "Aguardando você autorizar o acesso…",
+          "timeLeft": "O código expira em",
+          "timeExpired": "Expirado",
+          "connected": "Pronto! Sua conta do ChatGPT foi conectada."
+        },
+        "errors": {
+          "expired": "O código expirou ou não é mais válido. Gere um novo.",
+          "startFailed": "Não conseguimos pedir o código ao ChatGPT. Tente novamente em alguns minutos.",
+          "pollFailed": "Perdemos a conexão enquanto aguardávamos sua autorização. Tente novamente.",
+          "inProgress": {
+            "seconds": "Já há uma conexão com o ChatGPT em andamento. Tente novamente em {{ count }} s.",
+            "minutes": "Já há uma conexão com o ChatGPT em andamento. Tente novamente em {{ count }} min.",
+            "unknown": "Já há uma conexão com o ChatGPT em andamento. Aguarde alguns minutos e tente novamente."
+          },
+          "generic": "Não conseguimos conectar sua conta do ChatGPT. Tente novamente."
+        },
+        "stepper": {
+          "consent": "Aceitar",
+          "authorize": "Autorizar",
+          "done": "Concluído"
+        }
+      },
+      "providers": {
+        "title": "Provedores de IA"
+      },
+      "filter": {
+        "label": "Filtrar por estado",
+        "all": "Todos",
+        "connected": "Conectados",
+        "idle": "Não conectados"
+      },
+      "count": "{{ connected }} de {{ total }} conectados",
+      "view": {
+        "label": "Visualização",
+        "cards": "Cartões",
+        "list": "Lista"
+      },
+      "provider": {
+        "method": {
+          "account": "Iniciar sessão",
+          "key": "Chave de API"
+        },
+        "status": {
+          "connected": "Conectado",
+          "idle": "Não conectado"
+        },
+        "connect": "Conectar",
+        "manage": "Gerenciar",
+        "connectAria": "Conectar {{ provider }}",
+        "manageAria": "Gerenciar {{ provider }}"
+      },
+      "empty": {
+        "title": "Nenhum provedor neste filtro",
+        "text": "Tente outro filtro para ver seus provedores.",
+        "clear": "Limpar filtros"
+      },
+      "drawer": {
+        "close": "Fechar",
+        "stored": "Chave salva: {{ mask }}"
       }
     }
   },
@@ -9213,7 +9327,12 @@
         "leader": "Lance líder",
         "yourBid": "Seu lance",
         "noBid": "Você ainda não deu lance neste leilão.",
-        "place": "Posição {{ n }}"
+        "place": "Posição {{ n }}",
+        "announce": {
+          "outbid": "Você foi superado. O lance líder agora é de {{ n }} moedas.",
+          "leading": "Você voltou ao primeiro lugar.",
+          "position": "Agora você está na posição {{ position }} de {{ total }}."
+        }
       },
       "bidPanel": {
         "title": "Dar lance",
@@ -10244,6 +10363,7 @@
           "amount": "Valor",
           "placedAt": "Data e hora",
           "statusHeader": "Estado",
+          "newBid": "Lance novo",
           "status": {
             "WINNING": "Vencedor",
             "ACTIVE": "Vigente",
@@ -11872,7 +11992,7 @@
       "practice": {
         "title": "Desafio de prática",
         "backHome": "Voltar ao início",
-        "banner": "Prática — não conta para a sua disciplina. Não dá XP nem moedas e não gasta vidas.",
+        "backCourse": "Voltar ao curso",
         "resultNote": "Em um desafio real, passar te dá XP e moedas. Aqui não se creditou nada: é só para você conhecer a tela.",
         "restart": "Tentar de novo"
       },
@@ -13111,7 +13231,9 @@
         "editImmutableBody": "O indicador e o curso definem a que se aplica a métrica e não podem ser modificados em um limite existente. Se precisar alterá-los, você pode criar um novo limite.",
         "durationLabel": "Duração (minutos)",
         "durationPlaceholder": "Opcional (ex. 60)",
-        "durationHint": "Opcional. Mínimo de 15, em múltiplos de 15. Vazio: ativar na primeira medição fora do intervalo."
+        "durationHint": "Opcional. Mínimo de 15, em múltiplos de 15. Vazio: ativar na primeira medição fora do intervalo.",
+        "durationDecrease": "Diminuir 15 minutos",
+        "durationIncrease": "Aumentar 15 minutos"
       },
       "notifyModal": {
         "title": "Notificar alunos em risco",
@@ -15585,6 +15707,10 @@
             "sources": "Fontes",
             "failures": "Erros",
             "history": "Eventos recebidos"
+          },
+          "rowActions": {
+            "header": "Ações",
+            "viewDetail": "Ver detalhes"
           }
         }
       },
@@ -15695,10 +15821,10 @@
           "nameRequired": "O nome não pode estar vazio.",
           "nameTooLong": "O nome não pode exceder 100 caracteres.",
           "descriptionPlaceholder": "Explica para que serve o parâmetro",
-          "successToast": "O parâmetro {{ key }} foi atualizado com sucesso."
+          "successToast": "O parâmetro «{{ name }}» foi atualizado com sucesso."
         },
         "history": {
-          "title": "Histórico de {{ key }}",
+          "title": "Histórico de «{{ name }}»",
           "close": "Fechar histórico",
           "versionsOne": "1 versão",
           "versionsOther": "{{ count }} versões",
@@ -15706,7 +15832,7 @@
           "errorTitle": "Não foi possível carregar o histórico",
           "retry": "Tentar novamente",
           "emptyTitle": "Sem histórico",
-          "emptyBody": "Não são registradas mudanças históricas adicionais para {{ key }}.",
+          "emptyBody": "Não são registradas mudanças históricas adicionais para «{{ name }}».",
           "loadError": "Não foi possível carregar o histórico de parâmetros. Toque em Tentar novamente; Se isso continuar acontecendo, recarregue a página.",
           "pageTitle": "Histórico",
           "subtitle": "Cada versão do parâmetro: o valor, quem o alterou, quando e por quê.",
@@ -15733,13 +15859,14 @@
             "placeholder": "Pesquise por chave, nome ou descrição"
           },
           "noMatch": "Nenhum parâmetro corresponde à pesquisa.",
+          "technicalKey": "Chave técnica de",
           "readOnlyHint": "Somente ADMIN pode editar parâmetros",
           "notInRegistry": "Sem valor no registro",
           "loading": "Carregando catálogo de parâmetros...",
           "errorTitle": "Erro ao carregar parâmetros",
           "caption": "Catálogo de parâmetros globais",
           "retry": "Tentar novamente",
-          "rowActionsAria": "Ações de {{ key }}",
+          "rowActionsAria": "Ações de «{{ name }}»",
           "title": "Parâmetros globais",
           "dynamicBadge": "Dinâmico",
           "noMicroBadge": "Ainda sem conexão",
@@ -15768,7 +15895,7 @@
           "forbidden": "Não foi possível criar o parâmetro neste contexto. Verifique suas permissões e a organização ativa.",
           "conflict": "Já existe uma definição com esta chave. Para alterar o valor, edite o parâmetro no catálogo.",
           "alreadyCreatedTag": "Já criado",
-          "successToast": "O parâmetro {{ key }} foi criado com sucesso.",
+          "successToast": "O parâmetro «{{ name }}» foi criado com sucesso.",
           "keyLabel": "Código único",
           "keyHint": "Digite um código que ainda não esteja em uso. Por exemplo, t10.unit.characters_limit.",
           "keyOrganizationHint": "Digite o que vem depois do prefixo fixo org. Somente sua organização verá este parâmetro.",
@@ -15948,7 +16075,7 @@
         },
         "restore": {
           "actionLabel": "Restaurar valor compartilhado",
-          "modalTitle": "Restaurar o valor compartilhado de {{ key }}",
+          "modalTitle": "Restaurar o valor compartilhado de «{{ name }}»",
           "modalMessage": "O valor próprio da sua organização é removido e o valor compartilhado volta a ser aplicado. O parâmetro não é excluído.",
           "affectedWarningTitle": "Impacto nos serviços consumidores",
           "affectedWarningBody": "Os seguintes serviços da plataforma dependem diretamente deste parâmetro:",
@@ -15956,14 +16083,14 @@
           "noConsumersNotice": "Nenhum microsserviço consumidor dependente registrado para este parâmetro.",
           "confirmButton": "Restaurar valor compartilhado",
           "cancelButton": "Cancelar",
-          "successToast": "O valor compartilhado de {{ key }} foi restaurado.",
+          "successToast": "O valor compartilhado de «{{ name }}» foi restaurado.",
           "requestErrorTitle": "Não foi possível restaurar o valor compartilhado",
           "forbidden": "Você não tem permissão para restaurar o valor compartilhado dos parâmetros.",
           "noOverride": "Este parâmetro já usa o valor compartilhado: não há um valor próprio da organização para restaurar."
         },
         "delete": {
           "actionLabel": "Excluir",
-          "modalTitle": "Excluir parâmetro {{ key }}",
+          "modalTitle": "Excluir parâmetro «{{ name }}»",
           "modalMessage": "Tem certeza de que deseja excluir (descontinuar) este parâmetro?",
           "affectedWarningTitle": "Impacto nos serviços consumidores",
           "affectedWarningBody": "Os seguintes serviços da plataforma dependem diretamente deste parâmetro:",
@@ -15971,7 +16098,7 @@
           "noConsumersNotice": "Nenhum microsserviço consumidor dependente registrado para este parâmetro.",
           "confirmButton": "Excluir parâmetro",
           "cancelButton": "Cancelar",
-          "successToast": "O parâmetro {{ key }} foi excluído com sucesso.",
+          "successToast": "O parâmetro «{{ name }}» foi excluído com sucesso.",
           "requestErrorTitle": "Não foi possível excluir o parâmetro",
           "forbidden": "Você não tem permissão para excluir parâmetros."
         },
@@ -16084,6 +16211,7 @@
             "titleMany": "{{ count }} alunos em alto risco",
             "detail": "Curso {{ course }}",
             "action": "Ver alunos",
+            "actionSummary": "Ver resumo acadêmico",
             "titlePlatformOne": "1 matrícula em alto risco",
             "titlePlatformMany": "{{ count }} matrículas em alto risco",
             "detailPlatform": "Toda a plataforma"
@@ -16114,7 +16242,7 @@
           "title": "Últimas alterações",
           "link": "Ver auditoria",
           "empty": "Ainda não há alterações registradas.",
-          "parameterChanged": "Atualização do parâmetro {{ key }}"
+          "parameterChanged": "Atualização do parâmetro «{{ name }}»"
         },
         "riskChart": {
           "title": "Risco acadêmico dos alunos",
@@ -16122,6 +16250,7 @@
           "medium": "Risco médio",
           "low": "Risco baixo",
           "link": "Ver painel docente",
+          "linkSummary": "Ver resumo acadêmico",
           "view": {
             "label": "Visão do risco",
             "chart": "Gráfico",
@@ -16129,6 +16258,7 @@
           },
           "chartCaption": "Alunos com risco calculado",
           "levelLink": "{{ level }}: ver {{ count }} no painel docente",
+          "levelLinkSummary": "{{ level }}: {{ count }} alunos, ver o resumo acadêmico",
           "share": "{{ share }} % de alunos com risco calculado",
           "noStudentsTitle": "Sem alunos com risco calculado",
           "noStudentsDescription": "O risco aparece quando os alunos do curso começam a resolver desafios.",
@@ -16189,7 +16319,12 @@
           "subtitle": "Acesso rápido aos painéis de indicadores e relatórios",
           "all": "Ver todos",
           "view": "Ver painel",
-          "previewUnavailable": "Não há dados de pré-visualização disponíveis."
+          "previewUnavailable": "Não há dados de pré-visualização disponíveis.",
+          "economy": {
+            "coinsEarned": "Emitidas",
+            "coinsSpent": "Consumidas",
+            "coinsReserved": "Reservadas"
+          }
         },
         "updatedAt": "Atualizado {{ time }}"
       },
@@ -18011,6 +18146,7 @@
     },
     "courseParameters": {
       "title": "Parâmetros do curso",
+      "technicalKey": "Chave técnica de",
       "lead": "Valores que o curso aplica. Os que não são personalizados herdam o valor do sistema.",
       "listLabel": "Parâmetros do curso",
       "loading": "Carregando parâmetros do curso...",
@@ -19087,6 +19223,7 @@
     "stepper": {
       "account": "Sua conta",
       "security": "Segurança",
+      "equipment": "Equipamento",
       "repositories": "Repositórios",
       "style": "Seu estilo"
     },
@@ -19096,6 +19233,9 @@
       },
       "security": {
         "title": "Verificação em duas etapas"
+      },
+      "equipment": {
+        "title": "Prepare o seu equipamento"
       },
       "repositories": {
         "title": "Vincular um fornecedor"
@@ -19174,6 +19314,10 @@
         "arcadeHint": "Pixel, cor e um robô que voa.",
         "sober": "Sóbrio",
         "soberHint": "Simples e sem distrações."
+      },
+      "equipment": {
+        "body": "Baixe agora, em casa e com boa conexão, o que precisa para os desafios práticos. Abra o app com este comando.",
+        "continue": "Continuar para a plataforma"
       },
       "repositories": {
         "body": "Um basta. Use a conta com o mesmo e-mail do seu convite."
@@ -21142,6 +21286,7 @@
     "parameters": {
       "title": "Parâmetros",
       "subtitle": "Consulte e modifique os parâmetros do curso.",
+      "technicalKey": "Chave técnica de",
       "revision": "Revisão {{ revision }}",
       "loading": "Carregando parâmetros...",
       "errorTitle": "Não foi possível carregar os parâmetros",
@@ -22415,6 +22560,11 @@
           "one": "1 link configurado",
           "many": "{{ count }} links e canais configurados"
         },
+        "gameRoom": {
+          "title": "Sala de Jogos",
+          "summaryOn": "Habilitada",
+          "summaryOff": "Desabilitada"
+        },
         "integrations": {
           "title": "Integrações",
           "none": "Nenhum serviço conectado",
@@ -22437,6 +22587,13 @@
           "modified": "Modificado",
           "invalid": "Com erros"
         }
+      },
+      "gameRoom": {
+        "switch": "Sala de Jogos",
+        "warningTitle": "Sala de Jogos só para maiores",
+        "warningMessage": "A sala de jogos é apenas para pessoas com 18 anos ou mais.",
+        "confirm": "Habilitar",
+        "cancel": "Cancelar"
       },
       "leave": {
         "title": "Alterações não salvas",
@@ -22805,6 +22962,7 @@
       "aria": "Recursos da seção",
       "title": "Recursos",
       "openFileAria": "Ver o arquivo {{ title }}",
+      "openInteractiveHtmlAria": "Abrir a atividade interativa {{ title }} em uma nova aba",
       "newTab": "em uma nova aba",
       "externalLink": "Link externo",
       "externalVideo": "Vídeo externo",
@@ -22821,6 +22979,7 @@
     "content": {
       "types": {
         "FILE": "Arquivo",
+        "HTML_INTERACTIVE": "HTML interativo",
         "LINK": "Link",
         "VIDEO_EXTERNAL": "Vídeo",
         "GITHUB_REPO": "Repositório do GitHub"
@@ -23021,6 +23180,8 @@
       "open": "Abrir",
       "htmlType": "Código HTML",
       "htmlHint": "Escreva ou cole uma página da web antes de publicá-la. Os alunos veem a página, nunca o código.",
+      "interactiveHtmlHint": "Envie um arquivo HTML autocontido. Os scripts são executados em um quadro isolado; recursos externos são bloqueados. Máximo de 20 MB.",
+      "interactiveHtmlFileType": "Escolha um arquivo com extensão .html ou .htm.",
       "repositoryHint": "Escolha quais arquivos e pastas de um repositório do GitHub seus alunos veem antes de publicá-lo. Serve também para repositórios privados.",
       "chooseRepository": "Escolher o conteúdo do repositório",
       "writeHtml": "Escrever código HTML"
@@ -23084,6 +23245,10 @@
         "sectionUuid": "A seção anterior escolhida não é válida. Escolha outra da lista.",
         "sectionInactive": "A seção anterior deve estar ativa e pertencer a este curso."
       }
+    },
+    "interactiveHtml": {
+      "viewTitle": "Atividade HTML interativa",
+      "kind": "HTML interativo"
     },
     "relativeTime": {
       "justNow": "Agora há pouco",
@@ -29117,7 +29282,7 @@
       "FILE": "Arquivo",
       "other": "Material suplementar",
       "LINK": "Link",
-      "VIDEO_EXTERNAL": "Vídeo",
+      "video": "Vídeo",
       "GITHUB_REPO": "Repositório GitHub",
       "QUIZ": "Questionário"
     }
@@ -30251,7 +30416,6 @@
       "allHint": "Também os que entrarem no curso depois.",
       "groupsLabel": "Apenas algumas comissões",
       "groupsHint": "Alunos de outras comissões não veem nem podem abri-lo.",
-      "hidden": "Nenhum aluno (oculto)",
       "groups": "Comissões",
       "loading": "Carregando comissões do curso…",
       "loadError": "Não conseguimos carregar as comissões do curso.",
@@ -32110,7 +32274,8 @@
         "unconfirmed": "Não foi possível confirmar."
       },
       "xp": {
-        "none": "Você não ganhou XP nesta tentativa."
+        "none": "Você não ganhou XP nesta tentativa.",
+        "alreadyApproved": "Você não ganhou XP nem moedas nesta tentativa: você já tinha sido aprovado neste desafio e a recompensa foi concedida naquela tentativa."
       },
       "lives": {
         "lost": "Você perdeu uma vida.",
@@ -33549,6 +33714,10 @@
         "label": "Identificador",
         "hint": "Letras minúsculas, números e hifens. Não pode repetir o identificador de outro componente."
       },
+      "displayName": {
+        "label": "Nome visível (opcional)",
+        "hint": "Nome legível que o aluno verá, por exemplo “API de alunos”. Até 60 caracteres. Se deixar vazio, usa-se o identificador."
+      },
       "rootPath": {
         "label": "Pasta raiz",
         "hint": "Pasta relativa, sem “..”. Não pode coincidir com a de outro componente nem ficar dentro dela."
@@ -33563,6 +33732,8 @@
       "errors": {
         "required": "Preencha este campo.",
         "invalidName": "Use apenas letras minúsculas, números e hifens, por exemplo “java-backend”.",
+        "displayNameTooLong": "O nome visível pode ter no máximo 60 caracteres.",
+        "displayNameInvalid": "O nome visível não pode conter quebras de linha, tabulações nem outros caracteres de controle.",
         "invalidRoot": "Use uma pasta relativa com letras, números, pontos, hifens e barras, sem “..”.",
         "nameTaken": "Já existe um componente com este identificador. Escolha outro.",
         "rootTaken": "Outro componente já usa esta pasta ou uma dentro dela. Escolha outra.",
@@ -36030,7 +36201,13 @@
   },
   "courseSwitcher": {
     "label": "Curso",
-    "otherCourses": "Outros cursos"
+    "otherCourses": "Outros cursos",
+    "pill": {
+      "level": "Nível",
+      "lives": "Vidas: {{ count }}",
+      "coins": "Moedas: {{ count }}",
+      "switchCourse": "Trocar de curso"
+    }
   },
   "userMiniProfile": {
     "open": "Ver mini perfil de {{ name }}",
@@ -43754,27 +43931,33 @@
     "rewardPendingDelayed": "Sua recompensa foi registrada e será creditada em breve.",
     "rewardFailed": "Não foi possível creditar as moedas neste momento.",
     "cooldownActive": "Baú recarregando. Próxima tentativa em {{ time }}.",
-    "disabled": "Baú inativo neste curso."
+    "disabled": "Baú inativo neste curso.",
+    "cooldownHidden": "O baú está recarregando. Volte mais tarde."
   },
   "chestSettings": {
     "title": "Configuração do baú do tesouro",
-    "intro": "Configure as recompensas e o tempo de recarga do desafio do baú para este curso.",
+    "intro": "Escolha a recompensa, o tempo entre tentativas e o que os alunos veem.",
     "enabled": "Baú habilitado",
-    "enabledHint": "Permite que os alunos encontrem e joguem o minijogo do baú nas ilhas do curso.",
-    "rewardCoins": "Moedas de recompensa ao vencer",
-    "rewardCoinsHint": "Quantidade de moedas que o aluno ganha se encontrar o par correto (mínimo 1).",
-    "cooldownHours": "Tempo base de recarga (horas)",
-    "cooldownHoursHint": "Intervalo base entre tentativas (mínimo 1 hora). Cada aluno terá uma variação automática de ±25% para não coincidir.",
-    "limitedDuration": "Duração limitada do baú",
-    "limitedDurationHint": "Se ativo, o baú expirará se o aluno não abri-lo dentro do prazo definido.",
-    "expirationHours": "Janela de disponibilidade (horas)",
+    "enabledHint": "Ativa o minijogo nas ilhas do curso.",
+    "rewardCoins": "Moedas por vitória",
+    "rewardCoinsHint": "Ao encontrar o par correto. Entre 1 e 100.",
+    "cooldownHours": "Horas",
+    "cooldownHoursHint": "Do fim da tentativa até aparecer outro baú. Mínimo de 1 minuto; pode variar por aluno.",
+    "limitedDuration": "O baú expira se não for aberto",
+    "limitedDurationHint": "Ao aparecer, o aluno terá este prazo para abrir; depois volta a esperar.",
+    "expirationHours": "Horas",
     "expirationHoursHint": "Horas que o baú permanece disponível para ser aberto antes de expirar.",
-    "infoCalloutTitle": "Aparição e dessincronização automática",
-    "infoCalloutBody": "O baú estará disponível na loja de todas as ilhas do curso. Abri-lo em qualquer ilha consome a tentativa do estudante. Para evitar que os alunos compartilhem o mesmo horário de desbloqueio, o sistema aplica um atraso determinístico contínuo (±25%) por aluno.",
+    "infoCalloutTitle": "Uma tentativa por curso",
+    "infoCalloutBody": "O aluno pode abrir o baú em qualquer ilha. Ao abrir, deve esperar antes de jogar novamente em qualquer ilha do curso. O tempo varia entre alunos para que os baús não apareçam todos ao mesmo tempo.",
     "savedToast": "Configuração do baú salva com sucesso.",
     "saveError": "Não foi possível salvar a configuração do baú. Verifique sua conexão e tente novamente.",
     "loadErrorTitle": "Erro ao carregar configuração",
-    "loadErrorBody": "Não foi possível obter a configuração atual do baú."
+    "loadErrorBody": "Não foi possível obter a configuração atual do baú.",
+    "cooldownTitle": "Espera após jogar",
+    "minutes": "Minutos",
+    "showCountdown": "Mostrar o tempo restante ao aluno",
+    "showCountdownHint": "Permite ver quanto falta para o próximo baú.",
+    "minimumDuration": "Escolha pelo menos 1 minuto para cada duração ativa."
   },
   "helpCenter": {
     "title": "Central de ajuda",
@@ -44324,7 +44507,7 @@
         "areas": {
           "0": {
             "title": "Curso",
-            "body": "O curso cujos alunos você vê ou, se a sua conta permitir, toda a plataforma."
+            "body": "O curso cujos alunos você vê."
           },
           "1": {
             "title": "Resumo de risco",
@@ -45072,15 +45255,317 @@
       "failed": "Não foi possível enviar sua mensagem. Tente novamente."
     }
   },
+  "casino": {
+    "title": "Sala de Jogos",
+    "picker": {
+      "subtitle": "Escolha um curso para ver as suas salas de jogo.",
+      "loading": "Carregando os seus cursos",
+      "region": "Os seus cursos",
+      "emptyTitle": "Você não tem cursos ativos",
+      "emptyDescription": "Quando tiver um curso ativo, as salas de jogo dele vão aparecer aqui.",
+      "noneEnabledTitle": "Nenhum curso tem a sala de jogos habilitada",
+      "noneEnabledDescription": "A equipe docente pode habilitá-la nas configurações do curso.",
+      "toCourses": "Ir para os meus cursos",
+      "enter": "Ver salas",
+      "enterAria": "Ver as salas de {{ name }}"
+    },
+    "rooms": {
+      "subtitleStaff": "As salas que você criou neste curso, a banca e o resumo do cassino.",
+      "subtitleStudent": "As salas publicadas deste curso e o que você precisa para entrar.",
+      "back": "Escolher outro curso",
+      "listTitle": "Salas",
+      "region": "Salas do curso",
+      "loading": "Carregando as salas",
+      "emptyStaffTitle": "Este curso ainda não tem salas",
+      "emptyStaffDescription": "Quando você criar uma sala de roleta, blackjack ou truco, ela vai aparecer aqui.",
+      "emptyStudentTitle": "Não há salas publicadas",
+      "emptyStudentDescription": "Quando o seu professor publicar uma sala, ela vai aparecer aqui.",
+      "detail": "Ver detalhes",
+      "detailAria": "Ver os detalhes de {{ name }}",
+      "openNow": "Aberta agora",
+      "closedNow": "Fechada agora",
+      "noun": "salas",
+      "pageInfo": "Página {{ page }} de {{ pages }} ({{ total }} salas)"
+    },
+    "detail": {
+      "back": "Salas do curso",
+      "loading": "Carregando a sala"
+    },
+    "status": {
+      "draft": "Rascunho",
+      "published": "Publicada",
+      "paused": "Pausada"
+    },
+    "game": {
+      "roulette": "Roleta",
+      "blackjack": "Blackjack",
+      "truco": "Truco"
+    },
+    "error": {
+      "forbiddenTitle": "Você não tem acesso às salas deste curso",
+      "forbiddenDescription": "As salas de jogo só são vistas pela equipe docente e pelos alunos inscritos no curso.",
+      "notFoundTitle": "Não encontramos esta sala",
+      "notFoundDescription": "Ela pode ter sido pausada ou removida. Volte para a lista de salas.",
+      "genericTitle": "Não foi possível carregar a Sala de Jogos",
+      "genericDescription": "Verifique a sua conexão e tente de novo.",
+      "retry": "Tentar de novo",
+      "unavailableTitle": "O cassino não está disponível neste curso",
+      "unavailableDescription": "Pode ser que o curso ainda não tenha o cassino habilitado. Tente de novo mais tarde.",
+      "disabledTitle": "Sala de jogos não habilitada",
+      "disabledDescription": "Este curso não tem a sala de jogos habilitada."
+    },
+    "bank": {
+      "title": "Banca do curso",
+      "loading": "Carregando a banca",
+      "budget": "Orçamento",
+      "balance": "Saldo",
+      "reserved": "Reservado para apostas em jogo",
+      "available": "Disponível para novas apostas",
+      "refill": "Recarga automática",
+      "refillWeek": "Toda segunda-feira, até o orçamento",
+      "refillCohort": "Sem recarga automática",
+      "maxNetWinDay": "Ganho máximo por aluno por dia",
+      "maxNetWinWeek": "Ganho máximo por aluno por semana",
+      "missingTitle": "Este curso ainda não tem banca",
+      "missingDescription": "Sem uma banca configurada não dá para publicar salas nem aceitar apostas.",
+      "loadFailed": "Não foi possível carregar a banca. Tente de novo.",
+      "configure": "Configurar banca",
+      "topUp": "Recarregar",
+      "configTitle": "Configurar a banca",
+      "configSubtitle": "Orçamento, recarga automática e limites de ganho por aluno.",
+      "topUpTitle": "Recarregar a banca",
+      "topUpSubtitle": "Soma moedas ao saldo, mesmo acima do orçamento.",
+      "budgetHint": "Ao criar a banca, o saldo começa neste valor.",
+      "capHint": "Vazio: sem limite.",
+      "topUpAmount": "Moedas a somar",
+      "save": "Salvar banca",
+      "topUpConfirm": "Recarregar banca",
+      "saving": "Salvando…",
+      "cancel": "Cancelar",
+      "close": "Fechar",
+      "saved": "Banca configurada",
+      "toppedUp": "Banca recarregada",
+      "errors": {
+        "required": "Preencha este campo.",
+        "integer": "Digite um número inteiro, sem decimais.",
+        "min": "Tem que ser 1 ou mais."
+      }
+    },
+    "summary": {
+      "title": "Resumo do cassino",
+      "hint": "Totais desde que o curso abriu o seu cassino.",
+      "loading": "Carregando o resumo",
+      "buyIns": "Moedas que entraram",
+      "payouts": "Moedas que foram retiradas",
+      "netIssuance": "Emissão líquida (retiradas menos entradas)",
+      "sessions": "Sessões de jogo",
+      "rounds": "Rodadas jogadas",
+      "loadFailed": "Não foi possível carregar o resumo. Tente de novo."
+    },
+    "groups": {
+      "general": "Dados gerais",
+      "buyIn": "Entrada e retirada",
+      "bets": "Apostas",
+      "betTypes": "Tipos de aposta e pagamentos",
+      "table": "Mesa",
+      "payouts": "Pagamentos",
+      "rules": "Regras",
+      "times": "Tempos",
+      "match": "Partida",
+      "stake": "Aposta",
+      "waits": "Esperas"
+    },
+    "config": {
+      "game": "Jogo",
+      "schedule": "Horário",
+      "sessionsPerDay": "Sessões por dia por aluno",
+      "idleTimeout": "Fechamento por inatividade",
+      "buyIn": "Entrada",
+      "minBuyIn": "Entrada mínima",
+      "maxBuyIn": "Entrada máxima",
+      "maxCashOut": "Retirada máxima por sessão",
+      "bet": "Aposta por rodada",
+      "betPerSpin": "Aposta por giro",
+      "minBet": "Aposta mínima",
+      "maxBet": "Aposta máxima",
+      "maxBetPerSpin": "Aposta máxima por giro",
+      "seats": "Assentos por mesa",
+      "decks": "Baralhos",
+      "blackjackPayout": "Pagamento do blackjack",
+      "allowDouble": "Pode dobrar",
+      "allowSplit": "Pode dividir",
+      "allowInsurance": "Pode fazer seguro",
+      "dealerHitsSoft17": "A banca pede com 17 suave",
+      "bettingWindow": "Tempo para apostar",
+      "turnTimeout": "Tempo por turno",
+      "mode": "Modalidade",
+      "points": "Pontos da partida",
+      "withFlor": "Joga-se com flor",
+      "stake": "Aposta por jogador",
+      "commission": "Comissão da mesa",
+      "waitSeconds": "Espera para completar a mesa",
+      "disconnectTolerance": "Tolerância de desconexão"
+    },
+    "betType": {
+      "straight": "Pleno",
+      "red": "Vermelho",
+      "black": "Preto",
+      "even": "Par",
+      "odd": "Ímpar",
+      "low": "Menor (1 a 18)",
+      "high": "Maior (19 a 36)",
+      "dozen": "Dúzia",
+      "column": "Coluna"
+    },
+    "payout": {
+      "threeToTwo": "3 para 2",
+      "sixToFive": "6 para 5"
+    },
+    "mode": {
+      "oneVsOne": "1 contra 1",
+      "twoVsTwo": "2 contra 2",
+      "threeVsThree": "3 contra 3"
+    },
+    "value": {
+      "coinOne": "{{ n }} moeda",
+      "coinOther": "{{ n }} moedas",
+      "coinRange": "De {{ min }} a {{ max }} moedas",
+      "chipOne": "{{ n }} ficha",
+      "chipOther": "{{ n }} fichas",
+      "chipRange": "De {{ min }} a {{ max }} fichas",
+      "secondOne": "{{ n }} segundo",
+      "secondOther": "{{ n }} segundos",
+      "minuteOne": "{{ n }} minuto",
+      "minuteOther": "{{ n }} minutos",
+      "yes": "Sim",
+      "no": "Não",
+      "noLimit": "Sem limite",
+      "schedule": "Das {{ from }} às {{ to }}",
+      "allDay": "O dia todo",
+      "points": "A {{ n }} pontos",
+      "percent": "{{ n }}%",
+      "payout": "Paga {{ n }} para 1",
+      "payoutWithCap": "Paga {{ n }} para 1, até {{ max }} por giro"
+    },
+    "errors": {
+      "versionConflict": "Outra pessoa alterou a sala enquanto você editava. O que você escreveu continua aqui: recarregue a sala para pegar a última versão e salve de novo.",
+      "bankInsufficient": "A banca do curso não cobre o pagamento máximo desta sala. Recarregue a banca ou reduza a aposta máxima.",
+      "bankNotConfigured": "O curso ainda não tem banca. Configure-a na lista de salas antes de publicar.",
+      "stateConflict": "A sala não permite essa ação no estado atual. Recarregue a página para ver como ela está.",
+      "roomNotFound": "A sala não existe mais. Volte para a lista de salas.",
+      "gameNotAvailable": "Esse jogo ainda não está disponível.",
+      "disabledForCourse": "Este curso não tem a sala de jogos habilitada.",
+      "invalidField": "Revise «{{ field }}»: o valor não é válido.",
+      "invalid": "Há valores que não são válidos. Revise o formulário.",
+      "forbidden": "Você não tem permissão para fazer isso neste curso.",
+      "generic": "Não foi possível concluir a ação. Tente de novo."
+    },
+    "actions": {
+      "create": "Criar sala",
+      "edit": "Editar",
+      "publish": "Publicar",
+      "pause": "Pausar",
+      "delete": "Excluir",
+      "working": "Um momento…",
+      "deleteTitle": "Excluir a sala «{{ name }}»?",
+      "deleteMessage": "A sala deixa de estar disponível e não pode ser recuperada.",
+      "deleteConfirm": "Excluir sala",
+      "cancel": "Cancelar",
+      "published": "Sala publicada",
+      "paused": "Sala pausada",
+      "deleted": "Sala excluída",
+      "created": "Sala criada como rascunho",
+      "saved": "Alterações salvas"
+    },
+    "form": {
+      "createTitle": "Nova sala",
+      "editTitle": "Editar sala",
+      "createSubtitle": "Escolha o jogo e um modelo e ajuste o que quiser. A sala fica como rascunho até você publicar.",
+      "editSubtitle": "As alterações não afetam as sessões que já estão abertas.",
+      "loading": "Carregando o formulário",
+      "game": "Jogo",
+      "template": "Modelo",
+      "templateHint": "Mudar o jogo ou o modelo substitui os valores do formulário.",
+      "difficulty": {
+        "easy": "Fácil",
+        "medium": "Média",
+        "hard": "Difícil"
+      },
+      "name": "Nome da sala",
+      "opensAt": "Abre às",
+      "closesAt": "Fecha às",
+      "scheduleHint": "Deixe os dois horários vazios para ficar aberta o dia todo.",
+      "hour": "Hora",
+      "minute": "Minutos",
+      "unit": {
+        "coins": "moedas",
+        "chips": "fichas",
+        "seconds": "segundos",
+        "percent": "%"
+      },
+      "hint": {
+        "seats": "De 1 a 5.",
+        "decks": "De 1 a 8.",
+        "bettingWindow": "De 5 a 120 segundos.",
+        "commission": "De 0 a 50%.",
+        "waitSeconds": "De 30 a 3600 segundos.",
+        "disconnectTolerance": "De 30 a 600 segundos.",
+        "stake": "É também a entrada de cada jogador."
+      },
+      "flor": {
+        "label": "Flor",
+        "yes": "Com flor",
+        "no": "Sem flor"
+      },
+      "betTypes": {
+        "hint": "Deixe o pagamento vazio para não oferecer esse tipo de aposta. O máximo é opcional.",
+        "payoutOf": "{{ type }}: paga (para 1)",
+        "maxBetOf": "{{ type }}: máximo por giro"
+      },
+      "save": "Salvar alterações",
+      "create": "Criar sala",
+      "saving": "Salvando…",
+      "cancel": "Cancelar",
+      "reload": "Recarregar a sala",
+      "errors": {
+        "required": "Preencha este campo.",
+        "blank": "Preencha este campo.",
+        "maxLength": "Use até 150 caracteres.",
+        "integer": "Digite um número inteiro, sem decimais.",
+        "min": "Tem que ser 1 ou mais.",
+        "range": "Está fora do intervalo permitido.",
+        "belowMin": "Não pode ser menor que o mínimo.",
+        "belowBuyIn": "Não pode ser menor que a entrada máxima.",
+        "pair": "Preencha a abertura e o fechamento, ou deixe os dois vazios.",
+        "noTypes": "Habilite pelo menos um tipo de aposta: informe o pagamento.",
+        "typeCap": "Tem que estar entre a aposta mínima e a máxima por giro."
+      },
+      "clearSchedule": "Remover horário"
+    }
+  },
   "studentTour": {
     "progress": "{{ current }} de {{ total }}",
     "next": "Próximo",
     "previous": "Anterior",
     "done": "Vamos jogar!",
     "close": "Fechar tour",
+    "skip": "Pular",
+    "practiceUnit": {
+      "title": "Unidade de prática",
+      "badge": "Prática",
+      "status": "Prática",
+      "theory": {
+        "name": "Desafio teórico de prática",
+        "detail": "Teórico · não dá XP nem moedas"
+      },
+      "practical": {
+        "name": "Desafio prático de prática",
+        "detail": "Prático · não dá XP nem moedas"
+      }
+    },
     "steps": {
       "welcome": {
-        "title": "Boas-vindas ao AulaQuest!",
+        "title": "Boas-vindas a {{ name }}!",
         "body": "Aqui você aprende jogando. Eu sou seu guia: vou te mostrar o básico em um minuto."
       },
       "homeCourses": {
@@ -45122,6 +45607,19 @@
       "courseNav": {
         "title": "Mais do curso",
         "body": "Aqui estão seu progresso, o ranking e a comunidade."
+      },
+      "theory": {
+        "title": "Entre no desafio teórico de prática",
+        "body": "É assim que se entra em um desafio: toque no nome dele na unidade. É só prática, não dá XP nem moedas."
+      },
+      "theoryDone": {
+        "title": "Você terminou o desafio de prática!",
+        "body": "É assim que se resolve um desafio teórico. Volte ao seu curso para seguir com o prático.",
+        "action": "Voltar ao curso"
+      },
+      "practical": {
+        "title": "Agora, o desafio prático de prática",
+        "body": "Resolve-se no app de desktop, com o equipamento que você já preparou. Toque no nome dele para ver como abri-lo."
       },
       "goShop": {
         "title": "Vamos à loja",

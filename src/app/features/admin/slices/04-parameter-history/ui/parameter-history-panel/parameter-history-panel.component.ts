@@ -11,6 +11,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { parameterDisplayName } from '../../../01-parameters-catalog/data-access/global-parameter.model';
 import { HistoryVersionView } from '../../data-access/parameter-history.model';
 import { ParameterHistoryListComponent } from '../parameter-history-list/parameter-history-list.component';
 
@@ -39,7 +40,7 @@ import { ParameterHistoryListComponent } from '../parameter-history-list/paramet
       [open]="true"
       side="right"
       size="md"
-      [title]="'admin.backoffice.parameters.history.title' | t: { key: parameterKey() }"
+      [title]="'admin.backoffice.parameters.history.title' | t: { name: displayName() }"
       [subtitle]="summary()"
       [closeLabel]="'admin.backoffice.parameters.history.close' | t"
       (closed)="closed.emit()"
@@ -64,7 +65,7 @@ import { ParameterHistoryListComponent } from '../parameter-history-list/paramet
           appearance="plain"
           [title]="'admin.backoffice.parameters.history.emptyTitle' | t"
           [description]="
-            'admin.backoffice.parameters.history.emptyBody' | t: { key: parameterKey() }
+            'admin.backoffice.parameters.history.emptyBody' | t: { name: displayName() }
           "
         />
       } @else {
@@ -87,6 +88,12 @@ import { ParameterHistoryListComponent } from '../parameter-history-list/paramet
 export class ParameterHistoryPanelComponent {
   /** Key of the parameter, e.g. "PAR-01". */
   readonly parameterKey = input.required<string>();
+  /** Name its catalog declares; the title falls back to the key when it is empty. */
+  readonly parameterName = input('');
+  /** What the title and the empty state call the parameter: its name, never a technical key. */
+  protected readonly displayName = computed(() =>
+    parameterDisplayName({ key: this.parameterKey(), name: this.parameterName() }),
+  );
   /** Versions sorted newest first. */
   readonly versions = input.required<readonly HistoryVersionView[]>();
   /** True while the history is loading. */

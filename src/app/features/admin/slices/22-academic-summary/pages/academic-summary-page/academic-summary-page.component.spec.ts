@@ -137,6 +137,21 @@ describe('AcademicSummaryPageComponent', () => {
     expect(component.filteredCourses()[0].courseId).toBe('c-102');
   });
 
+  it('opens on the course a link asks for, and lets the admin pick another', () => {
+    // GIVEN: a risk link of the home, `?courseId=c-102`
+    fixture.componentRef.setInput('courseId', 'c-102');
+    fixture.detectChanges();
+
+    // THEN: that course is picked
+    expect(component.selectedCourseId()).toBe('c-102');
+
+    // WHEN: the admin picks another one
+    component.selectedCourseId.set('c-101');
+
+    // THEN: the pick wins
+    expect(component.selectedCourseId()).toBe('c-101');
+  });
+
   it('opens detail drawer when openDetail is called', () => {
     const internal = component as unknown as { openDetail: (c: AcademicCourseRow) => void };
     internal.openDetail(mockCourses[0]);

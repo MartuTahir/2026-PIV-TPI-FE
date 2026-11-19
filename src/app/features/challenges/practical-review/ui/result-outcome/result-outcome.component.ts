@@ -98,6 +98,7 @@ export class ResultOutcomeComponent {
   readonly score = input<number | null>(null);
   readonly maxScore = input<number | null>(null);
   readonly experience = input<number | null>(null);
+  readonly rewardsSuppressionReason = input<string | null>(null);
   readonly maxExperience = input<number | null>(null);
   readonly coins = input<number | null>(null);
   readonly experienceBreakdown = input<MotorExperienceBreakdown | null>(null);

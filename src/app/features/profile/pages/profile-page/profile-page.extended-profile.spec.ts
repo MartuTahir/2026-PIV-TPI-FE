@@ -181,7 +181,9 @@ describe('ProfilePageComponent (extended profile)', () => {
     expect(root.textContent).not.toContain('Actividad de la cuenta');
     expect(root.textContent).toContain('Ana Perez');
     expect(root.textContent).toContain('Mi cuenta');
-    expect(root.textContent).toContain('Proveedores vinculados');
+    // The linked providers moved to the connections tab, which is one click away.
+    expect(root.textContent).toContain('Conexiones');
+    expect(root.textContent).not.toContain('Proveedores vinculados');
   });
 
   it('shows no second factor section in the account tab, which lives in the security tab', () => {
@@ -233,7 +235,7 @@ describe('ProfilePageComponent (extended profile)', () => {
 
       expect(root.textContent).toContain('Cambiar contraseña');
       expect(root.textContent).not.toContain('Gestioná la contraseña de tu cuenta institucional.');
-      expect(root.querySelector('.security-row.compact app-help-hint')).not.toBeNull();
+      expect(root.querySelector('.sec-group app-help-hint')).not.toBeNull();
       expect(root.textContent).toContain('Cerrar sesión');
       expect(root.textContent).not.toContain('Datos del perfil');
     });

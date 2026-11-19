@@ -8,6 +8,8 @@ import { By } from '@angular/platform-browser';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
+import { GenericLabelInfo } from '@2026-p4-fe/ui';
+
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
@@ -560,6 +562,51 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowOf('t10.declared.limit')?.textContent).not.toContain('Aún sin conexión');
   });
 
+  it('shows the code of a PAR- parameter in its cell, with no technical-key button', async () => {
+    await createFixture();
+
+    // THEN: the code is the visible reference; the info button is only for a dynamic key
+    const row = rowOf('PAR-01');
+    expect(row?.querySelector('.param-key')?.textContent?.trim()).toBe('PAR-01');
+    expect(row?.querySelector('generic-label-info')).toBeNull();
+    expect(row?.querySelector('.param-name')?.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('shows a parameter of a micro by its catalog name, keeping its technical key out of the text', async () => {
+    await createFixture({
+      value: [
+        {
+          key: 't08.coin_grants.max_amount',
+          name: 'Tope de monedas por ajuste',
+          value: 500,
+          version: 2,
+          status: 'CONFIRMED',
+          valueType: 'INTEGER',
+          dynamic: true,
+          origin: 'DECLARED',
+        },
+      ],
+    });
+
+    const row = rowOf('t08.coin_grants.max_amount');
+    expect(row?.textContent).toContain('Tope de monedas por ajuste');
+    expect(row?.textContent).not.toContain('t08.coin_grants.max_amount');
+    expect(row?.querySelector('.param-key')?.textContent?.trim()).toBe('—');
+    // The key is behind an info button named for the parameter, not on focusable static text.
+    const info = fixture.debugElement.query(By.directive(GenericLabelInfo))?.componentInstance as
+      GenericLabelInfo | undefined;
+    expect(info?.text()).toBe('t08.coin_grants.max_amount');
+    expect(row?.querySelector('generic-label-info button')?.getAttribute('aria-label')).toBe(
+      'Clave técnica de Tope de monedas por ajuste',
+    );
+    expect(row?.querySelector('.param-name')?.hasAttribute('tabindex')).toBe(false);
+    expect(
+      actionsMenuOf('t08.coin_grants.max_amount')
+        ?.querySelector('button')
+        ?.getAttribute('aria-label'),
+    ).toBe('Acciones de «Tope de monedas por ajuste»');
+  });
+
   it('should not flag a PAR parameter as not connected: those are never declared by a microservice', async () => {
     await createFixture({
       value: [{ ...apiParameters[0], origin: 'MANUAL' }],
@@ -813,11 +860,11 @@ describe('ParameterCatalogPageComponent', () => {
     expect(element().querySelector('.is-editing')).toBeNull();
   });
 
-  it('should give the three-dots menu an accessible name with the key', async () => {
+  it('should give the three-dots menu an accessible name with the parameter name', async () => {
     await createFixture();
 
     expect(actionsMenuOf('PAR-01')?.querySelector('button')?.getAttribute('aria-label')).toBe(
-      'Acciones de PAR-01',
+      'Acciones de «Intentos diarios»',
     );
   });
 
@@ -1255,9 +1302,48 @@ describe('ParameterCatalogPageComponent', () => {
 
       expect(document.activeElement).toBe(kebabOf('PAR-01'));
       expect(toast.success).toHaveBeenCalledWith(
-        'El parámetro PAR-01 fue actualizado exitosamente.',
+        'El parámetro «Intentos diarios» fue actualizado exitosamente.',
       );
     });
+  });
+
+  it('confirms a rename with the new name the server answers, not the old one', async () => {
+    // GIVEN: the server saves PAR-01 with a new name
+    updateResult = of({ key: 'PAR-01', value: 12, version: 2, name: 'Intentos por día' });
+    await createFixture();
+    pickAction('PAR-01', 'Editar');
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentInstance.saveParameter({
+      value: 12,
+      reason: 'renombre',
+      name: 'Intentos por día',
+    });
+    fixture.detectChanges();
+
+    // THEN
+    expect(toast.success).toHaveBeenCalledWith(
+      'El parámetro «Intentos por día» fue actualizado exitosamente.',
+    );
+  });
+
+  it('confirms a rename with the name sent when the server answers none', async () => {
+    updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
+    await createFixture();
+    pickAction('PAR-01', 'Editar');
+    fixture.detectChanges();
+
+    fixture.componentInstance.saveParameter({
+      value: 12,
+      reason: 'renombre',
+      name: 'Intentos por día',
+    });
+    fixture.detectChanges();
+
+    expect(toast.success).toHaveBeenCalledWith(
+      'El parámetro «Intentos por día» fue actualizado exitosamente.',
+    );
   });
 
   describe('history in the drawer', () => {
@@ -1274,7 +1360,7 @@ describe('ParameterCatalogPageComponent', () => {
       expect(historyPanel()).not.toBeNull();
       expect(historyKeyAsked()).toBe('PAR-01');
       expect(historyPanel()?.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
-        'Historial de PAR-01',
+        'Historial de «Intentos diarios»',
       );
     });
 
@@ -2129,7 +2215,9 @@ describe('ParameterCatalogPageComponent', () => {
 
       // THEN
       expect(fixture.componentInstance.paramToDelete()?.key).toBe('PAR-06');
-      expect(fixture.componentInstance.deleteModalTitle()).toContain('PAR-06');
+      expect(fixture.componentInstance.deleteModalTitle()).toBe(
+        'Eliminar parámetro «Precio de una vida»',
+      );
       expect(fixture.componentInstance.affectedMicroservicesForDelete()).toEqual([
         'Cursos y Materias (T02)',
       ]);
@@ -2323,7 +2411,7 @@ describe('ParameterCatalogPageComponent', () => {
 
       // THEN
       expect(comp.activeTab()).toBe('course');
-      expect(comp.columns().map(c => c.key)).toEqual(['key', 'name', 'value', 'actions']);
+      expect(comp.columns().map(c => c.key)).toEqual(['code', 'name', 'value', 'actions']);
       expect(comp.columns().every(c => c.key === 'actions' || c.sortable)).toBe(true);
       // All filtered parameters in course tab are not system parameters
       expect(

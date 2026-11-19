@@ -18,6 +18,7 @@ import {
   personIdsOf,
   personLabel,
   resourceKeyOf,
+  resourceNameOf,
   resourceOf,
   toAuditExportRow,
 } from './audit-entry.view';
@@ -216,6 +217,28 @@ describe('resourceOf', () => {
   });
 });
 
+describe('resourceNameOf', () => {
+  it('resourceNameOf_dynamicParameter_usesItsCatalogNameNotItsKey', () => {
+    expect(
+      resourceNameOf({
+        ...entry,
+        entityKey: 't08.coin_grants.max_amount',
+        summaryLabel: 'Tope de monedas por ajuste',
+      }),
+    ).toBe('Tope de monedas por ajuste');
+  });
+
+  it('resourceNameOf_noLabel_fallsBackToTheKey', () => {
+    expect(resourceNameOf({ ...entry, entityKey: 'PAR-01', summaryLabel: '  ' })).toBe('PAR-01');
+  });
+
+  it('resourceNameOf_uuidLabel_isSkipped', () => {
+    expect(resourceNameOf({ ...entry, entityKey: 'PAR-01', summaryLabel: ACTOR_UUID })).toBe(
+      'PAR-01',
+    );
+  });
+});
+
 describe('toAuditExportRow with names', () => {
   it('toAuditExportRow_historicalActorAndReason_prefersStoredNameAndEscapesText', () => {
     const row = toAuditExportRow(
@@ -339,6 +362,20 @@ describe('review of Damián (#878)', () => {
     expect(csvSafe('+5')).toBe('+5');
     expect(csvSafe(5)).toBe(5);
     expect(csvSafe(null)).toBeNull();
+  });
+
+  it('resourceKeyOf_uuidSummaryLabel_isNotATitleSoTheKeyIsNotRepeated', () => {
+    // GIVEN: the backend sent an id where the name belongs
+    const byId: AuditEntry = {
+      ...entry,
+      entityKey: 'PAR-01',
+      summaryLabel: '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b',
+    };
+
+    // THEN: the entry is titled by its key, once, never by the id
+    expect(resourceNameOf(byId)).toBe('PAR-01');
+    expect(resourceKeyOf(byId)).toBe('');
+    expect(meaningfulSummaryLabel(byId)).toBe('');
   });
 
   it('resourceKeyOf_entryTitledByItsName_answersItsKey', () => {

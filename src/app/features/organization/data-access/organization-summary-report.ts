@@ -94,6 +94,35 @@ export function summaryPeriodProblem(period: SummaryPeriod, today: Date): Summar
   return days + 1 > ORGANIZATION_SUMMARY_MAX_DAYS ? 'tooLong' : null;
 }
 
+/** The days each calendar of the period offers, as YYYY-MM-DD; `undefined` leaves a side open. */
+export interface SummaryPeriodLimits {
+  fromMax: string;
+  toMin: string | undefined;
+  toMax: string;
+}
+
+/**
+ * The days the calendars of the period offer: "Desde" up to "Hasta" and today, "Hasta" from "Desde"
+ * up to today. The calendars only offer days: a typed date still reaches
+ * {@link summaryPeriodProblem}, which refuses it.
+ *
+ * The longest period ({@link ORGANIZATION_SUMMARY_MAX_DAYS} days) does not narrow the calendars:
+ * tying each one to the other by a year would keep the ADMIN from moving to a distant period in
+ * one step. A period too long is refused, with its message, by {@link summaryPeriodProblem}.
+ *
+ * @param period the period as it stands; a missing day leaves the other side open
+ * @param today the current day
+ * @returns the limits of each calendar
+ */
+export function summaryPeriodLimits(period: SummaryPeriod, today: Date): SummaryPeriodLimits {
+  const last = isoDay(today);
+  return {
+    fromMax: period.to && period.to < last ? period.to : last,
+    toMin: period.from || undefined,
+    toMax: last,
+  };
+}
+
 /**
  * The courses the summary prints: those that start or end inside the period, the same rule the
  * Backoffice applies. Only these are sent, so an organization with many courses stays under the
