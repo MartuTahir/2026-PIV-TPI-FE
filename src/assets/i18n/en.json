@@ -31110,11 +31110,13 @@
   "attemptRewards": {
     "staffLifeLost": "Lives were deducted for this attempt",
     "staffLifeKept": "No lives lost",
+    "staffLifeGained": "The attempt recovered lives",
     "staffLifeUnknown": "The life outcome could not be confirmed",
     "lives": "Lives",
     "lifeLost": "You lost 1 life",
     "lifeLostUnknownAmount": "You lost lives",
     "lifeKept": "You lost no lives",
+    "lifeGained": "You gained lives",
     "lifeLoading": "Checking whether the attempt cost you a life",
     "lifeUnknown": "We could not check whether the attempt cost you a life",
     "accountError": "We could not load your current lives."

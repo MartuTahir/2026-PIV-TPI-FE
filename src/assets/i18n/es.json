@@ -31110,11 +31110,13 @@
   "attemptRewards": {
     "staffLifeLost": "El intento descontó vidas",
     "staffLifeKept": "No perdió vidas",
+    "staffLifeGained": "El intento recuperó vidas",
     "staffLifeUnknown": "No se pudo confirmar el resultado de vidas",
     "lives": "Vidas",
     "lifeLost": "Perdiste 1 vida",
     "lifeLostUnknownAmount": "Perdiste vidas",
     "lifeKept": "No perdiste vidas",
+    "lifeGained": "Ganaste vidas",
     "lifeLoading": "Revisando si el intento te costó una vida",
     "lifeUnknown": "No pudimos revisar si el intento te costó una vida",
     "accountError": "No pudimos cargar tus vidas actuales."

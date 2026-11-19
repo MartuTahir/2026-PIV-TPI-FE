@@ -48,8 +48,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Read by screen readers only: the figure and the "Vidas" label already say it visually. */
 .life-inline-hint {
+  color: var(--tpi-text-secondary);
+}
+
+/* The result card keeps the sentence for screen readers only. */
+.life-inline-hint.is-sr {
   position: absolute;
   width: 1px;
   height: 1px;
