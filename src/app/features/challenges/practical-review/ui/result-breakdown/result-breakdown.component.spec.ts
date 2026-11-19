@@ -6,6 +6,7 @@ import { RubricWeightSliderComponent } from '../../../practical-challenges/ui/ru
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { GenericButton, GenericConfirmModal, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 import {
+  GradeChange,
   RectificationDraft,
   RectificationPublicationRequest,
 } from '../../data-access/code-review.models';
@@ -1142,42 +1143,43 @@ describe('ResultBreakdownComponent', () => {
       });
     });
 
-    it('keeps the publish button disabled while a row is being edited and enables it once saved', () => {
-      expect(component.rectificationDraft()).toBeNull();
+    it('turns the primary button of the session into "Publicar rectificación", enabled once something changed', () => {
       const view = component.views()[0];
       component.startEditingAll();
+      fixture.detectChanges();
+
+      const primary = (): GenericButton =>
+        fixture.debugElement.queryAll(By.css('.criterion-actions generic-button'))[1]
+          .componentInstance as GenericButton;
+      expect(host.querySelector('.rectification-publish')).toBeNull();
+      expect(host.textContent).not.toContain(
+        'Guardá o cancelá la edición abierta antes de publicar.',
+      );
+      expect(host.textContent).not.toContain('Cambiar solo la nota total');
+      expect(host.querySelector('.criterion-actions')?.textContent).toMatch(
+        /Publicar rectificación|rectification\.publishAction/,
+      );
+      expect(primary().disabled()).toBe(true);
+
       component.changeScoreText(view, '90');
       fixture.detectChanges();
-
-      const publishButton = (): GenericButton =>
-        fixture.debugElement.query(By.css('.rectification-publish generic-button'))
-          .componentInstance as GenericButton;
-      expect(emitted.at(-1)?.editingOpen).toBe(true);
-      expect(host.textContent).not.toContain('Motivo de la rectificación');
-      expect(host.textContent).toContain('Guardá o cancelá la edición abierta antes de publicar.');
-      expect(publishButton().disabled()).toBe(true);
-
-      component.saveAllPreviews();
-      fixture.detectChanges();
-      expect(emitted.at(-1)?.editingOpen).toBe(false);
-      expect(publishButton().disabled()).toBe(false);
-      expect(host.querySelector('.rectification-publish')?.textContent).toMatch(
-        /Publicar rectificación|rectification.publishAction/,
-      );
+      expect(primary().disabled()).toBe(false);
     });
 
-    it('publishes the saved score edits with the reason, grade first and explanations after', () => {
+    it('opens the confirmation with everything edited in the session and publishes the criteria', () => {
       const requests: RectificationPublicationRequest[] = [];
       component.publicationRequested.subscribe(request => requests.push(request));
       const [c1] = component.views();
       component.startEditingAll();
       component.changeScoreText(c1, '92');
-      component.saveAllPreviews();
       fixture.detectChanges();
 
-      host.querySelector<HTMLButtonElement>('.rectification-publish button')!.click();
+      component.requestPublish();
       fixture.detectChanges();
       expect(component.publishOpen()).toBe(true);
+      expect(component.isEditingSession()).toBe(false);
+      expect(component.publishHasScores()).toBe(true);
+      expect(component.publishSummary().length).toBeGreaterThan(0);
 
       component.publishRectification({ reason: 'Faltaba un caso', minimumsWaived: false });
       expect(component.publishOpen()).toBe(false);
@@ -1199,6 +1201,122 @@ describe('ResultBreakdownComponent', () => {
         minimumsWaived: true,
         criteria: [{ criterionId: 'c1', score: 92 }],
       });
+    });
+
+    it('gives the session back with its edits when the confirmation is cancelled', () => {
+      const requests: RectificationPublicationRequest[] = [];
+      component.publicationRequested.subscribe(request => requests.push(request));
+      const [c1] = component.views();
+      component.startEditingAll();
+      component.changeScoreText(c1, '92');
+
+      component.requestPublish();
+      component.cancelPublish();
+
+      expect(component.publishOpen()).toBe(false);
+      expect(component.isEditingSession()).toBe(true);
+      expect(component.savedPreviews().size).toBe(0);
+      expect(component.editingRows().get(c1.id)?.scoreText).toBe('92');
+      expect(requests.length).toBe(0);
+    });
+
+    it('does not open the confirmation while a score is invalid', () => {
+      const [c1] = component.views();
+      component.startEditingAll();
+      component.changeScoreText(c1, 'abc');
+
+      component.requestPublish();
+
+      expect(component.publishOpen()).toBe(false);
+      expect(component.isEditingSession()).toBe(true);
+    });
+
+    it('turns the total row into the final grade input, which follows the criteria live', () => {
+      const [c1] = component.views();
+      component.startEditingAll();
+      fixture.detectChanges();
+
+      const input = (): HTMLInputElement | null =>
+        host.querySelector<HTMLInputElement>('tfoot .final-grade input');
+      expect(input()).not.toBeNull();
+      expect(host.querySelector('tfoot .final-grade')?.textContent).toMatch(
+        /Nota final|finalLabel/,
+      );
+      expect(component.directMode()).toBe(false);
+      const before = component.finalInputText();
+
+      component.changeScoreText(c1, '10');
+      fixture.detectChanges();
+      expect(component.finalInputText()).not.toBe(before);
+      expect(input()?.value).toBe(component.finalInputText());
+    });
+
+    it('typing another final grade locks the criteria and publishes the global grade', () => {
+      const adjusted: GradeChange[] = [];
+      const requests: RectificationPublicationRequest[] = [];
+      component.gradeAdjust.subscribe(change => adjusted.push(change));
+      component.publicationRequested.subscribe(request => requests.push(request));
+      const [c1] = component.views();
+      component.startEditingAll();
+      component.changeScoreText(c1, '10');
+
+      component.onFinalInput('88,5');
+      fixture.detectChanges();
+
+      expect(component.directMode()).toBe(true);
+      expect(component.directFinal()).toBe(88.5);
+      expect(component.canEditScore(c1.row)).toBe(false);
+      expect(Number(component.editingRows().get(c1.id)?.scoreText)).toBe(c1.row.score ?? 0);
+      expect(component.estimatedTotalNumber()).toBe(88.5);
+      expect(host.textContent).toMatch(/Nota final cargada a mano|finalManual/);
+
+      component.requestPublish();
+      expect(component.publishOpen()).toBe(true);
+      expect(component.publishHasScores()).toBe(true);
+      component.publishRectification({ reason: 'No estoy de acuerdo', minimumsWaived: true });
+
+      expect(adjusted).toEqual([
+        { quality: 88.5, reason: 'No estoy de acuerdo', minimumsWaived: true },
+      ]);
+      expect(requests.length).toBe(0);
+      expect(component.directMode()).toBe(false);
+    });
+
+    it('goes back to the grade by criteria with "Volver a calcular por criterios"', () => {
+      const [c1] = component.views();
+      component.startEditingAll();
+      component.changeScoreText(c1, '60');
+      const estimated = component.finalInputText();
+      component.onFinalInput('12');
+      expect(component.directMode()).toBe(true);
+
+      component.recalculateByCriteria();
+      fixture.detectChanges();
+
+      expect(component.directMode()).toBe(false);
+      expect(component.canEditScore(c1.row)).toBe(true);
+      expect(component.finalInputText()).not.toBe('12');
+      expect(component.estimatedTotalNumber()).not.toBe(12);
+      expect(estimated).not.toBe('');
+    });
+
+    it('does not switch to the direct mode when the typed grade is the estimate itself', () => {
+      component.startEditingAll();
+      const estimate = String(component.estimatedTotalNumber());
+
+      component.onFinalInput(estimate);
+
+      expect(component.directMode()).toBe(false);
+    });
+
+    it('does not open the confirmation with an invalid typed grade', () => {
+      component.startEditingAll();
+      component.onFinalInput('150');
+      fixture.detectChanges();
+
+      expect(component.finalInputError()).not.toBe('');
+      component.requestPublish();
+      expect(component.publishOpen()).toBe(false);
     });
 
     it('reports belowMinimum=true in draft when any applicable criterion (even unedited) is below minimum, and false otherwise', () => {
@@ -1383,17 +1501,9 @@ describe('ResultBreakdownComponent', () => {
       expect(component.rectificationDraft()).toBeNull();
     });
 
-    it('disables publish and total-grade actions when rectificationBusy is true', () => {
-      const [c1] = component.views();
-      component.startEditingAll();
-      component.changeScoreText(c1, '92');
-      component.saveAllPreviews();
+    it('does not start a new session while rectificationBusy is true', () => {
       fixture.componentRef.setInput('rectificationBusy', true);
       fixture.detectChanges();
-
-      const publish = fixture.debugElement.query(By.css('.rectification-publish generic-button'))
-        ?.componentInstance as GenericButton;
-      expect(publish.disabled()).toBe(true);
 
       component.startEditingAll();
       fixture.detectChanges();
@@ -1471,7 +1581,7 @@ describe('ResultBreakdownComponent', () => {
       expect(component.views()[1].row.contribution).toBe(0);
       expect(component.views()[1].row.cappedByCorrectness).toBe(true);
       expect(component.totalText()).toBe('39,2');
-      expect(host.querySelector('tfoot')?.textContent).toContain('39,2');
+      expect(host.querySelector<HTMLInputElement>('tfoot .final-grade input')?.value).toBe('39,2');
       expect(host.querySelector('tbody')?.textContent).toContain('No suma');
 
       // Move CORRECTNESS to exact threshold 50 WITHOUT saving: STYLE restores to 20 and total to 60.
@@ -1481,7 +1591,7 @@ describe('ResultBreakdownComponent', () => {
       expect(component.views()[1].row.contribution).toBe(20);
       expect(component.views()[1].row.cappedByCorrectness).toBe(false);
       expect(component.totalText()).toBe('60');
-      expect(host.querySelector('tfoot')?.textContent).toContain('60');
+      expect(host.querySelector<HTMLInputElement>('tfoot .final-grade input')?.value).toBe('60');
 
       // Cancel without saving reverts to original 68 and STYLE 20.
       component.cancelEditingSession();
@@ -1954,14 +2064,13 @@ describe('ResultBreakdownComponent', () => {
       component.cancelEditingSession();
     });
 
-    it('hides both the old rectified callout and the editing callout outside editing even when rectified=true, and shows totalOnly link during editing', () => {
+    it('hides both the old rectified callout and the editing callout outside editing even when rectified=true, and keeps only the expand link during editing', () => {
       fixture.componentRef.setInput('rectified', true);
       fixture.detectChanges();
 
       expect(host.querySelectorAll('generic-callout').length).toBe(0);
       expect(host.textContent).not.toContain('La nota se corrigió después de esta corrección');
       expect(host.textContent).not.toContain('Estás editando las notas.');
-      expect(host.textContent).not.toContain('Cambiar solo la nota total');
 
       component.startEditingAll();
       fixture.detectChanges();
@@ -1969,34 +2078,13 @@ describe('ResultBreakdownComponent', () => {
       const callout = host.querySelector('.editing-banner');
       expect(callout).not.toBeNull();
       expect(callout?.textContent).toContain('Estás editando las notas.');
-      expect(host.querySelector('.rectification-publish button')?.hasAttribute('disabled')).toBe(
-        true,
-      );
+      expect(host.textContent).not.toContain('Cambiar solo la nota total');
       expect(host.textContent).not.toContain('Motivo de la rectificación');
 
       const buttons = fixture.debugElement.queryAll(By.css('.editing-banner generic-button'));
-      expect(buttons.length).toBe(2);
-      const expandBtn = buttons[0].componentInstance as GenericButton;
-      expect(expandBtn.variant()).toBe('link');
+      expect(buttons.length).toBe(1);
+      expect((buttons[0].componentInstance as GenericButton).variant()).toBe('link');
       expect((buttons[0].nativeElement as HTMLElement).textContent).toContain('Desplegar todas');
-
-      const totalOnlyBtn = buttons[1].componentInstance as GenericButton;
-      expect(totalOnlyBtn.variant()).toBe('link');
-      expect((buttons[1].nativeElement as HTMLElement).textContent).toContain(
-        'Cambiar solo la nota total',
-      );
-
-      let totalHits = 0;
-      const totalSub = component.totalGradeRequested.subscribe(() => {
-        totalHits++;
-      });
-      (buttons[1].nativeElement as HTMLElement).querySelector('button')?.click();
-      expect(totalHits).toBe(1);
-      totalSub.unsubscribe();
-
-      fixture.componentRef.setInput('rectificationBusy', true);
-      fixture.detectChanges();
-      expect(totalOnlyBtn.disabled()).toBe(true);
     });
 
     it('toggles expand/collapse all via the callout link button with coherent ariaExpanded, real ariaControls, and preserved working-copy values', () => {

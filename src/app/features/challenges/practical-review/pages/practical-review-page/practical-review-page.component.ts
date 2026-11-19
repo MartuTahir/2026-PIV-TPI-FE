@@ -133,7 +133,6 @@ import {
   GradeChange,
   GradeCorrection,
   GradeRectificationChange,
-  GradingFeedbackCommentInput,
   PublishRequest,
   RectificationPublicationRequest,
   RegradeList,
@@ -142,16 +141,8 @@ import {
 } from '../../data-access/code-review.models';
 import { integritySanction } from '../../data-access/grade-adjustment.rules';
 import { CodeReviewService } from '../../data-access/code-review.service';
-import {
-  editHasChanges,
-  gradingFeedbackOf,
-  isFixedPlanSummary,
-} from '../../data-access/grading-feedback.rules';
+import { gradingFeedbackOf, isFixedPlanSummary } from '../../data-access/grading-feedback.rules';
 import { LlmGradingRubricService } from '../../../practical-challenges/data-access/llm-grading-rubric.service';
-import {
-  GradingFeedbackComponent,
-  GradingFeedbackSave,
-} from '../../ui/grading-feedback/grading-feedback.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiUsageFeedbackComponent } from '../../ui/ai-usage-feedback/ai-usage-feedback.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
@@ -326,7 +317,6 @@ interface SummaryKpi {
     HelpHintComponent,
     AiEvaluationComponent,
     AiUsageFeedbackComponent,
-    GradingFeedbackComponent,
     ResultOutcomeComponent,
     XpBarComponent,
     FindingsListComponent,
@@ -1489,8 +1479,6 @@ export class PracticalReviewPageComponent {
   /** Whether the "retry the AI now" request is in flight. */
   readonly aiRetryBusy = signal(false);
   readonly aiRetryState = signal<AiRetryState>('idle');
-  readonly feedbackBusy = signal(false);
-  readonly feedbackError = signal<ReviewError | null>(null);
   // ---- teacher only: "what if" re-grades of the newest published round with suggestions ----
   /** Not toasted: with the feature off the routes answer 404 and there is simply no result. */
   readonly regrades = this.reviews.regrades(() =>
@@ -2310,73 +2298,6 @@ export class PracticalReviewPageComponent {
     });
   }
 
-  // ---- automatic grading feedback: private draft, publication and discard ----
-
-  /** Opens the teacher's private copy of the published automatic feedback. */
-  openFeedbackDraft(): void {
-    const attemptId = this.attemptId();
-    if (attemptId) this.runFeedback(this.reviews.openGradingFeedbackDraft(attemptId));
-  }
-
-  /**
-   * Saves the textual edits and, when asked, publishes right after. Publishing without changes
-   * goes straight to the publication: the backend answers 409 when the draft has no observations.
-   */
-  saveFeedback({ edit, publish }: GradingFeedbackSave): void {
-    const attemptId = this.attemptId();
-    if (!attemptId) return;
-    this.feedbackError.set(null);
-    this.feedbackBusy.set(true);
-    const saved: Observable<unknown> = editHasChanges(edit)
-      ? this.reviews.saveGradingFeedbackDraft(attemptId, edit)
-      : of(null);
-    saved
-      .pipe(
-        switchMap((): Observable<unknown> =>
-          publish ? this.reviews.publishGradingFeedbackDraft(attemptId) : of(null),
-        ),
-      )
-      .subscribe({
-        next: () => {
-          this.feedbackBusy.set(false);
-          this.codeReviews.reload();
-        },
-        error: (error: unknown) => {
-          this.feedbackBusy.set(false);
-          this.feedbackError.set(error as ReviewError);
-          // The draft may have been opened or saved partially: re-read what the backend kept.
-          this.codeReviews.reload();
-        },
-      });
-  }
-
-  /** Adds one observation to the teacher's draft, opening it first when needed. */
-  addFeedbackComment(input: GradingFeedbackCommentInput): void {
-    const attemptId = this.attemptId();
-    if (attemptId) this.runFeedback(this.reviews.addGradingFeedbackComment(attemptId, input));
-  }
-
-  /** Discards only the caller's private changes; the publication is kept. */
-  discardFeedbackDraft(): void {
-    const attemptId = this.attemptId();
-    if (attemptId) this.runFeedback(this.reviews.discardGradingFeedbackDraft(attemptId));
-  }
-
-  private runFeedback(request: Observable<unknown>): void {
-    this.feedbackError.set(null);
-    this.feedbackBusy.set(true);
-    request.subscribe({
-      next: () => {
-        this.feedbackBusy.set(false);
-        this.codeReviews.reload();
-      },
-      error: (error: unknown) => {
-        this.feedbackBusy.set(false);
-        this.feedbackError.set(error as ReviewError);
-      },
-    });
-  }
-
   // The teacher's Motor history has no challenge title, so the teacher route always reads the
   // challenge, which also names the page.
   readonly codeChallenge = this.service.challenge(() => this.challengeId() ?? undefined);
@@ -3041,10 +2962,6 @@ export class PracticalReviewPageComponent {
     return null;
   });
   /** The composer waits for the files it offers, and a read failure lets the teacher retry. */
-  readonly feedbackFilesLoading = computed(
-    () => this.feedbackNeedsFiles() && this.files.isLoading(),
-  );
-  readonly feedbackFilesFailed = computed(() => this.feedbackNeedsFiles() && !!this.files.error());
   readonly codeState = computed<CodeState>(() =>
     stateOf(this.codeFailure(), this.files.hasValue()),
   );

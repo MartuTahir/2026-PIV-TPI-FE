@@ -1833,11 +1833,7 @@
           },
           "errors": {
             "quality": {
-              "required": "Ingresá la nota de la solución, o borrá también el motivo para publicar sin cambiar la nota.",
               "invalid": "Ingresá una nota de 0 a 100 con hasta dos decimales."
-            },
-            "reason": {
-              "tooLong": "El motivo es demasiado largo (2000 caracteres como máximo)."
             }
           },
           "integrity": {
@@ -1854,11 +1850,13 @@
           "belowMinimumTitle": "Confirmar rectificación",
           "belowMinimumMessage": "Esta rectificación desaprueba el intento. ¿Confirmás?",
           "belowMinimumConfirm": "Publicar rectificación",
-          "invalid": "Hay ediciones de la rúbrica con valores inválidos.",
           "pending": "Rectificación en proceso",
           "publishTitle": "Publicar rectificación",
           "publishBody": "Se publican los cambios guardados de la rúbrica. Primero se envía la nota y después las explicaciones.",
-          "publishAction": "Publicar rectificación"
+          "publishAction": "Publicar rectificación",
+          "summaryDirect": "Nota final: {{ score }}",
+          "summaryScores": "Logros cambiados: {{ count }} · nota estimada {{ score }}",
+          "summaryFeedback": "Explicaciones editadas: {{ count }}"
         }
       }
     },
@@ -1884,69 +1882,6 @@
           "description": "Actividad registrada durante el intento, con el mismo panel de evidencia que usa el seguimiento."
         }
       }
-    },
-    "gradingFeedback": {
-      "fileLineCount": "El archivo tiene {{ count }} líneas.",
-      "fileEmpty": "El archivo está vacío; elegí otro para agregar una observación.",
-      "selectFile": "Seleccioná un archivo",
-      "filesLoading": "Cargando archivos…",
-      "filesFailed": "No se pudieron cargar los archivos de la entrega.",
-      "retryFiles": "Reintentar",
-      "filesEmpty": "La entrega no tiene archivos disponibles.",
-      "publishNeedsComment": "Para publicar, agregá al menos una observación: seleccioná un archivo, indicá las líneas y escribí el comentario.",
-      "publishNeedsText": "Completá los textos obligatorios antes de publicar.",
-      "title": "Devolución automática",
-      "scope": "La escribe el evaluador configurado para el desafío. La nota del evaluador y la corrección técnica se muestran por separado.",
-      "grade": "Nota del evaluador: {{ grade }}",
-      "teacherModified": "Revisada por la cátedra",
-      "publishedAt": "Publicada el {{ date }}",
-      "draftBadge": "Borrador sin publicar",
-      "draftNotice": "El alumno sigue viendo la última publicación. Los cambios aparecen cuando publiques el borrador.",
-      "openDraft": "Abrir borrador",
-      "openDraftHint": "Podés ajustar los textos y los comentarios de la devolución automática. El alumno no ve el borrador.",
-      "emptyTitle": "Todavía no hay una devolución automática publicada",
-      "emptyBody": "Cuando el evaluador termine, la devolución aparece acá con su nota, sus criterios y sus comentarios.",
-      "summaryTitle": "Resumen",
-      "criteriaTitle": "Por criterio",
-      "commentsTitle": "Comentarios sobre el código",
-      "editorTitle": "Editar la devolución",
-      "summaryLabel": "Resumen general",
-      "summaryHint": "Un mensaje que enmarca toda la devolución.",
-      "commentBodyLabel": "Comentario",
-      "removeComment": "Quitar comentario",
-      "willRemove": "Se quita al publicar.",
-      "undoRemove": "Mantenerlo",
-      "addCommentTitle": "Agregar un comentario",
-      "addCommentHint": "El archivo y las líneas se validan contra la entrega guardada.",
-      "noCriterion": "Observación general",
-      "criterionField": "Criterio",
-      "pathField": "Archivo",
-      "pathPlaceholder": "src/Calculator.java",
-      "startLine": "Línea inicial",
-      "endLine": "Línea final",
-      "addComment": "Agregar comentario",
-      "save": "Guardar cambios",
-      "publish": "Publicar",
-      "discard": "Descartar borrador",
-      "cancel": "Cancelar",
-      "discardTitle": "Descartar el borrador",
-      "discardBody": "Se descartan tus cambios privados. La devolución publicada no cambia y el alumno sigue viendo la misma.",
-      "errors": {
-        "lineLimit": "Elegí una línea entre 1 y {{ count }}, la última del archivo.",
-        "conflictComment": "No se pudo agregar el comentario porque el archivo, las líneas o el criterio no coinciden con la entrega y la rúbrica guardadas para este intento. Revisá el rango y elegí el criterio correspondiente; si persiste, contactá al equipo de soporte.",
-        "validation": "Revisá el archivo, las líneas y el comentario.",
-        "forbidden": "No tenés permiso para revisar esta entrega.",
-        "notFound": "No encontramos la entrega o la devolución. Recargá la página.",
-        "conflictSave": "No se pudo guardar el borrador porque cambió mientras lo editabas. Recargá la página.",
-        "conflictPublish": "No se pudo publicar: el borrador necesita al menos un comentario o cambió mientras lo editabas.",
-        "serviceDown": "El servicio de evaluación no responde. Probá de nuevo en unos instantes.",
-        "failed": "No se pudo completar la acción. Probá de nuevo.",
-        "pathRequired": "Indicá el archivo del comentario.",
-        "bodyRequired": "Escribí el comentario antes de agregarlo.",
-        "startLine": "La línea inicial debe ser un número mayor o igual a 1.",
-        "endLine": "La línea final debe ser mayor o igual a la inicial."
-      },
-      "requiredText": "Este texto no puede quedar vacío."
     },
     "feedbackLanguage": {
       "note": "Explicación en {{ language }}",
@@ -1982,6 +1917,9 @@
         "range": "Ingresá un puntaje entre 0 y {{ max }}.",
         "cancel": "Cancelar",
         "cancelTitle": "¿Descartar los cambios?",
+        "finalLabel": "Nota final",
+        "finalManual": "Nota final cargada a mano ·",
+        "finalRecalculate": "Volver a calcular por criterios",
         "cancelBody": "Los cambios de este criterio no se van a guardar.",
         "cancelConfirm": "Descartar cambios",
         "cancelKeep": "Seguir editando",
@@ -1999,11 +1937,8 @@
         "cappedDimensionHint": "No va a sumar hasta que Correctitud llegue al umbral.",
         "xpApproximationHint": "Estimación aproximada: la XP definitiva la calcula el Motor.",
         "totalEstimateLabel": "Total estimado",
-        "totalOnly": "Cambiar solo la nota total",
-        "openEditorBlocksPublish": "Guardá o cancelá la edición abierta antes de publicar.",
         "staleSavedEdits": "Los cambios guardados de {{ items }} ya no se pueden aplicar en la revisión vigente. Revisalos antes de publicar.",
         "feedbackUnavailable": "La explicación de esta fila no se puede editar desde acá.",
-        "saveChanges": "Guardar cambios",
         "sessionActionsLabel": "Acciones de la sesión de edición",
         "cancelSessionBody": "Los cambios de esta sesión no se van a guardar.",
         "editingBannerTitle": "Estás editando las notas.",
@@ -2274,33 +2209,12 @@
       "gradeCorrection": {
         "badge": "Corregida por el profesor",
         "was": "antes {{ grade }}",
-        "aiLabel": "Nota de la IA",
         "prompt": "La nota {{ score }} la puso la corrección automática. Si no estás de acuerdo, podés cambiarla.",
         "action": "Corregir nota",
         "criteriaSubtitle": "· así los evaluó la IA",
-        "newLabel": "Nota nueva",
-        "outOf": "/ 100",
-        "reasonLabel": "¿Por qué la cambiás?",
         "reasonHint": "Queda registrado con la corrección; el alumno no lo ve.",
-        "reasonRequired": "Escribí el motivo del cambio.",
         "modal": {
-          "title": "Corregir la nota",
-          "intro": "La corrección automática le puso {{ grade }}. Escribí la nota que querés que tenga.",
-          "scope": "Solo cambia la nota final. Los criterios y los comentarios quedan como están.",
-          "criteriaLink": "¿Querés corregir un criterio puntual? Hacelo en la tabla de Criterios",
-          "save": "Guardar nota"
-        },
-        "belowThreshold": {
-          "title": "¿Dejar el intento desaprobado?",
-          "message": "Con esta nota el intento queda desaprobado. ¿Confirmás?",
-          "confirm": "Guardar igualmente"
-        },
-        "strip": {
-          "label": "Nota corregida por el profesor",
-          "teacherLabel": "Nota del profesor",
-          "change": "Cambiar",
-          "reason": "Motivo:",
-          "when": "Corregida el {{ date }}"
+          "intro": "La corrección automática le puso {{ grade }}. Escribí la nota que querés que tenga."
         }
       },
       "eyebrow": "Resultado de la corrección",

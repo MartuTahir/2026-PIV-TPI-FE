@@ -960,9 +960,10 @@ describe('ResultOutcomeComponent', () => {
     expect(published).toEqual([request]);
     publishSub.unsubscribe();
 
-    fixture.componentRef.setInput('canCorrectGrade', true);
-    child.totalGradeRequested.emit();
-    expect(component.correctionOpen()).toBe(true);
+    const adjusted: unknown[] = [];
+    component.gradeAdjust.subscribe(change => adjusted.push(change));
+    child.gradeAdjust.emit({ quality: 80, reason: 'Motivo' });
+    expect(adjusted).toEqual([{ quality: 80, reason: 'Motivo' }]);
   });
 
   it('shows global edit callout only when Criterios panel is open and not editing, preserves header button focus on toggle, and restores banner on cancel', () => {
@@ -1068,43 +1069,52 @@ describe('ResultOutcomeComponent', () => {
       );
 
     it('offers to fix the grade to the teacher while the automatic grade is in force', () => {
-      const fixture = render({ canCorrectGrade: true });
+      const fixture = render({ canCorrectGrade: true, teacherPreview: true });
 
       expect(text(fixture)).toContain('La nota 86,5 la puso la corrección automática.');
       expect(button(fixture, 'Corregir nota')).toBeDefined();
-      expect(fixture.componentInstance.correctionOpen()).toBe(false);
     });
 
-    it.each([
-      ['the student', { canCorrectGrade: false }],
-      ['a rubric rectification', { canCorrectGrade: true, rectified: true }],
-    ])('does not offer it to %s', (_name, patch) => {
-      const fixture = render(patch);
-      expect(button(fixture, 'Corregir nota')).toBeUndefined();
+    it('does not offer it to the student or over a rubric rectification', () => {
+      const student = render({ canCorrectGrade: false, teacherPreview: false });
+      expect(button(student, 'Corregir nota')).toBeUndefined();
+    });
+
+    it('does not offer it over a rubric rectification', () => {
+      const rectified = render({ canCorrectGrade: true, teacherPreview: true, rectified: true });
+      expect(button(rectified, 'Corregir nota')).toBeUndefined();
     });
 
     it('does not offer it over a grade the professor already fixed', () => {
-      const fixture = render({ canCorrectGrade: true, gradeCorrection: correction });
-      expect(text(fixture)).not.toContain('la puso la corrección automática');
-      expect(button(fixture, 'Corregir nota')).toBeUndefined();
+      const fixed = render({
+        canCorrectGrade: true,
+        teacherPreview: true,
+        gradeCorrection: correction,
+      });
+      expect(button(fixed, 'Corregir nota')).toBeUndefined();
     });
 
-    it('opens the dialog with the grade of the automatic correction', () => {
-      const fixture = render({ canCorrectGrade: true });
+    it('enters the editing of the rubric with the focus on the final grade', () => {
+      const fixture = render({ canCorrectGrade: true, teacherPreview: true });
+      const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+        .componentInstance as ResultBreakdownComponent;
 
       button(fixture, 'Corregir nota')?.click();
       fixture.detectChanges();
+      fixture.detectChanges();
 
-      expect(fixture.componentInstance.correctionOpen()).toBe(true);
-      const dialog = document.body.textContent?.replace(/\s+/g, ' ') ?? '';
-      expect(dialog).toContain('Corregir la nota');
-      expect(dialog).toContain('La corrección automática le puso 86,5.');
-      expect(dialog).toContain('Nota de la IA');
+      expect(child.isEditingSession()).toBe(true);
+      const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'app-result-breakdown .final-grade input',
+      );
+      expect(input).not.toBeNull();
+      expect(document.activeElement).toBe(input);
     });
 
-    it('shows the grade of the professor in the header and the strip, and no old callout', () => {
+    it('shows the badge, the original grade struck through and the subtitle, and no strip', () => {
       const fixture = render({
         canCorrectGrade: true,
+        teacherPreview: true,
         rectified: true,
         score: 75,
         gradeCorrection: correction,
@@ -1113,76 +1123,11 @@ describe('ResultOutcomeComponent', () => {
 
       expect(host.querySelector('.metric-was')?.getAttribute('aria-label')).toBe('antes 70');
       expect(text(fixture)).toContain('Corregida por el profesor');
-      expect(host.querySelector('app-grade-correction-strip')).not.toBeNull();
-      expect(text(fixture)).toContain('Nota de la IA');
-      expect(text(fixture)).toContain('Nota del profesor');
-      expect(text(fixture)).toContain(correction.reason);
       expect(text(fixture)).toContain('así los evaluó la IA');
+      expect(host.querySelector('app-grade-correction-strip')).toBeNull();
+      expect(text(fixture)).not.toContain(correction.reason);
       expect(text(fixture)).not.toContain('Puntaje original de los criterios');
       expect(text(fixture)).not.toContain('la puso la corrección automática');
-    });
-
-    it('lets the teacher change a fixed grade', () => {
-      const teacher = render({ canCorrectGrade: true, score: 75, gradeCorrection: correction });
-      button(teacher, 'Cambiar')?.click();
-      teacher.detectChanges();
-      expect(teacher.componentInstance.correctionOpen()).toBe(true);
-      expect(teacher.componentInstance.aiGrade()).toBe(70);
-    });
-
-    it('shows the fixed grade to the student without the way to change it', () => {
-      const student = render({ canCorrectGrade: false, score: 75, gradeCorrection: correction });
-      expect(button(student, 'Cambiar')).toBeUndefined();
-      expect(text(student)).toContain('Corregida por el profesor');
-    });
-
-    it('asks before discarding unpublished rubric edits and then opens the dialog', () => {
-      const fixture = render({ canCorrectGrade: true });
-      const component = fixture.componentInstance;
-      let discards = 0;
-      component.discardRequested.subscribe(() => discards++);
-      component.onDraftChange({
-        scores: { kind: 'criteria', criteria: [{ criterionId: 'CORRECTNESS', score: 95 }] },
-        expectedRevision: 1,
-        criterionFeedback: {},
-        estimatedScore: 90,
-        belowMinimum: false,
-        editingOpen: false,
-        invalid: false,
-      });
-
-      component.onCorrectGrade();
-      expect(component.discardConfirmOpen()).toBe(true);
-      expect(component.correctionOpen()).toBe(false);
-      expect(discards).toBe(0);
-
-      component.confirmDiscard();
-      expect(discards).toBe(1);
-      expect(component.discardConfirmOpen()).toBe(false);
-      expect(component.correctionOpen()).toBe(true);
-    });
-
-    it('closes the dialog when the request ends without error and keeps it open on failure', () => {
-      const fixture = render({ canCorrectGrade: true });
-      const component = fixture.componentInstance;
-      component.correctionOpen.set(true);
-
-      fixture.componentRef.setInput('gradeBusy', true);
-      fixture.detectChanges();
-      fixture.componentRef.setInput('gradeBusy', false);
-      fixture.componentRef.setInput(
-        'gradeErrorKey',
-        'practicalReview.code.review.errors.adjust.failed',
-      );
-      fixture.detectChanges();
-      expect(component.correctionOpen()).toBe(true);
-
-      fixture.componentRef.setInput('gradeBusy', true);
-      fixture.componentRef.setInput('gradeErrorKey', null);
-      fixture.detectChanges();
-      fixture.componentRef.setInput('gradeBusy', false);
-      fixture.detectChanges();
-      expect(component.correctionOpen()).toBe(false);
     });
 
     it('says in the criteria that Motor is processing a rectification', () => {
@@ -1190,19 +1135,6 @@ describe('ResultOutcomeComponent', () => {
       const line = (fixture.nativeElement as HTMLElement).querySelector('.rectification-pending');
       expect(line?.getAttribute('aria-live')).toBe('polite');
       expect(line?.textContent).toContain('Rectificación en proceso');
-    });
-
-    it('takes the teacher to the criteria table from the dialog', () => {
-      const fixture = render({ canCorrectGrade: true });
-      const component = fixture.componentInstance;
-      component.criteriaOpen.set(false);
-      component.correctionOpen.set(true);
-
-      component.onCriteriaRequested();
-      fixture.detectChanges();
-
-      expect(component.correctionOpen()).toBe(false);
-      expect(component.criteriaOpen()).toBe(true);
     });
   });
 });

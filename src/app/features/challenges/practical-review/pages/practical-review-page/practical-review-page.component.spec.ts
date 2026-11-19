@@ -25,9 +25,7 @@ import {
 } from '../../../practical-challenges/data-access/problem-json.testing';
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
-import { GradeCorrectionModalComponent } from '../../ui/grade-correction-modal/grade-correction-modal.component';
 import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.component';
-import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
 import { GradeRectificationChange, RectificationDraft } from '../../data-access/code-review.models';
 import { ReviewBarComponent } from '../../ui/review-bar/review-bar.component';
 import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
@@ -3900,567 +3898,6 @@ describe('PracticalReviewPageComponent', () => {
     });
   });
 
-  describe('automatic grading feedback', () => {
-    const CRITERIA = '/api/practical-challenge/attempts/a1/llm-grading-rubric/criteria';
-    const WIRE_FEEDBACK = {
-      feedback_id: 'f1',
-      grade: 85.5,
-      origin: 'AUTOMATIC',
-      teacher_modified: false,
-      revision: 1,
-      published_at: '2026-10-20T12:00:00Z',
-      content: {
-        summary: 'Buen trabajo en general.',
-        criteria: [{ criterion_id: 'code_quality', feedback: 'Mejorar los nombres.' }],
-        comments: [
-          {
-            comment_id: 'g1',
-            criterion_id: 'code_quality',
-            path: 'src/Calculator.java',
-            start_line: 10,
-            end_line: 12,
-            body: 'Extraé la constante repetida.',
-          },
-        ],
-      },
-    };
-    const WIRE_CRITERIA = {
-      rubric_version_id: 'version-1',
-      challenge_id: 'c1',
-      rubric_version: 1,
-      criteria: [
-        {
-          criterion_id: 'code_quality',
-          label: 'Calidad de código',
-          description: 'Nombres y estructura.',
-          weight: 100,
-        },
-      ],
-    };
-    const WIRE_DRAFT = {
-      feedback_id: 'f1',
-      base_revision: 1,
-      content: {
-        ...WIRE_FEEDBACK.content,
-        summary: 'Borrador: buen trabajo.',
-      },
-    };
-
-    /** Opens the review tab and answers the reads it triggers. */
-    const openReviewTab = async (body: Record<string, unknown>): Promise<void> => {
-      fixture.componentInstance.selectTab('review');
-      await tick();
-      http
-        .expectOne(fixture.componentInstance.isTeacher ? TEACHER_REVIEWS : STUDENT_REVIEWS)
-        .flush(body);
-      await tick();
-      http
-        .match(PRACTICAL('a1', 'ai-evaluation'))
-        .forEach(request => request.flush({}, { status: 404, statusText: 'Not found' }));
-      http.match(CRITERIA).forEach(request => request.flush(WIRE_CRITERIA));
-      await tick();
-    };
-
-    /** Answers the Practical reads of the student route before the review tab opens. */
-    const answerStudentDelivery = async (): Promise<void> => {
-      http
-        .expectOne(PRACTICAL('a1', 'submission'))
-        .flush({ attempt_id: 'a1', files_available: true });
-      await tick();
-    };
-
-    /** Answers the code-review re-read that every successful feedback write triggers. */
-    const answerReload = async (): Promise<void> => {
-      await tick();
-      http
-        .match(TEACHER_REVIEWS)
-        .forEach(request => request.flush({ published: [], draft: null, grading_feedback: null }));
-      await tick();
-    };
-
-    it('shows the published summary and observations to the student, read only', async () => {
-      await openReady();
-      await answerStudentDelivery();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: { published: WIRE_FEEDBACK, draft: null },
-      });
-
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).not.toBeNull();
-      expect(text()).toContain('Buen trabajo en general.');
-      expect(text()).toContain('Extraé la constante repetida.');
-      expect(fixture.componentInstance.gradingFeedback().published?.content.summary).toBe(
-        'Buen trabajo en general.',
-      );
-      expect(fixture.componentInstance.gradingFeedback().draft).toBeNull();
-      // The rows are engine dimensions, which do not carry the explanation of each criterion.
-      expect(
-        fixture.componentInstance.gradingFeedback().published?.content.criteria[0].feedback,
-      ).toBe('Mejorar los nombres.');
-      expect(text()).not.toContain('Abrir borrador');
-      expect(text()).not.toContain('Editar la devolución');
-    });
-
-    it('does not repeat in the technical block the legacy line the publication already shows as its summary', async () => {
-      await openReady(
-        [],
-        review(
-          {},
-          { correction: { ...correction(), feedback: ['Resumen publicado.'], feedback_items: [] } },
-        ),
-      );
-      await answerStudentDelivery();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: {
-          published: {
-            ...WIRE_FEEDBACK,
-            content: { summary: 'Resumen publicado.', criteria: [], comments: [] },
-          },
-          draft: null,
-        },
-      });
-
-      expect(fixture.componentInstance.showTechnical()).toBe(false);
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).not.toBeNull();
-    });
-
-    it('does not show the fixed summary of a plan publication, nor its copy in the technical block', async () => {
-      const fixed =
-        'Automatic evaluation completed. Consult the original criterion breakdown and required minima.';
-      await openReady(
-        [],
-        review({}, { correction: { ...correction(), feedback: [fixed], feedback_items: [] } }),
-      );
-      await answerStudentDelivery();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: {
-          published: {
-            ...WIRE_FEEDBACK,
-            content: { summary: fixed, criteria: [], comments: [] },
-          },
-          draft: null,
-        },
-      });
-
-      expect(fixture.componentInstance.showGradingFeedback()).toBe(false);
-      expect(fixture.componentInstance.showTechnical()).toBe(false);
-      expect(text()).not.toContain('Automatic evaluation completed');
-    });
-
-    it('shows the published summary to the student in the automatic feedback block', async () => {
-      await openReady();
-      await answerStudentDelivery();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: {
-          published: {
-            ...WIRE_FEEDBACK,
-            content: { summary: 'Resumen del evaluador.', criteria: [], comments: [] },
-          },
-          draft: null,
-        },
-      });
-
-      expect(fixture.componentInstance.showGradingFeedback()).toBe(true);
-      expect(fixture.componentInstance.gradingFeedback().published?.content.summary).toBe(
-        'Resumen del evaluador.',
-      );
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).not.toBeNull();
-      expect(text()).toContain('Resumen del evaluador.');
-    });
-
-    it('hides the automatic feedback block from the student when the publication has nothing else to say', async () => {
-      await openReady();
-      await answerStudentDelivery();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: {
-          published: {
-            ...WIRE_FEEDBACK,
-            content: { summary: '  ', criteria: [], comments: [] },
-          },
-          draft: null,
-        },
-      });
-
-      expect(fixture.componentInstance.showGradingFeedback()).toBe(false);
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).toBeNull();
-    });
-
-    it('shows AI criteria before the publication without technical metrics or private drafts', async () => {
-      await openReady(
-        [],
-        review({}, { correction_id: null, correction: null, feedback_state: 'NOT_CORRECTED' }),
-      );
-      await answerStudentDelivery();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: { published: WIRE_FEEDBACK, draft: WIRE_DRAFT },
-      });
-      const host = fixture.nativeElement as HTMLElement;
-      const table = host.querySelector('app-result-breakdown');
-      expect(table).not.toBeNull();
-      expect(host.querySelector('app-grading-feedback')).not.toBeNull();
-      expect(fixture.componentInstance.breakdown()?.rows[0]).toMatchObject({
-        label: WIRE_CRITERIA.criteria[0].label,
-        weight: 100,
-        score: null,
-        contribution: null,
-        state: 'unavailable',
-      });
-      expect(host.querySelector('[data-metric="quality"]')).toBeNull();
-      expect(fixture.componentInstance.gradingFeedback().published?.content.summary).toBe(
-        WIRE_FEEDBACK.content.summary,
-      );
-      // The rows are the criteria of the grade and carry their explanation, so the list is not repeated.
-      expect(fixture.componentInstance.criteriaInTable()).toBe(true);
-      expect(host.querySelector('#grading-criteria-title')).toBeNull();
-      expect(text()).not.toContain(WIRE_DRAFT.content.summary);
-      expect(fixture.componentInstance.gradingFeedback().draft).toBeNull();
-    });
-
-    it('keeps the table, and not the repeated technical block, alongside a publication', async () => {
-      await openReady();
-      await answerStudentDelivery();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: { published: WIRE_FEEDBACK, draft: null },
-      });
-      expect(fixture.componentInstance.breakdown()?.kind).toBe('dimensions');
-      expect(text()).not.toContain('practicalReview.technical.evaluatedAt');
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).not.toBeNull();
-      expect(fixture.componentInstance.gradingFeedback().published?.content.summary).toBe(
-        WIRE_FEEDBACK.content.summary,
-      );
-    });
-
-    it('keeps mixed criteria and resolves missing labels from the pinned rubric', async () => {
-      await openReady(
-        [],
-        review({
-          criteria: [
-            {
-              criterion_id: 'tests',
-              label: 'Tests',
-              source: 'DETERMINISTIC',
-              score: 0,
-              contribution: 0,
-              weight: 50,
-            },
-            {
-              criterion_id: 'code_quality',
-              label: null,
-              source: 'NON_DETERMINISTIC',
-              score: 80,
-              contribution: 40,
-              weight: 50,
-            },
-          ],
-        }),
-      );
-      await answerStudentDelivery();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: { published: WIRE_FEEDBACK, draft: null },
-      });
-      const rows = fixture.componentInstance.breakdown()?.rows;
-      expect(rows).toHaveLength(2);
-      expect(rows?.[0]).toMatchObject({ label: 'Tests', score: 0, contribution: 0 });
-      expect(rows?.[1]).toMatchObject({
-        label: WIRE_CRITERIA.criteria[0].label,
-        weight: 50,
-        score: 80,
-        contribution: 40,
-      });
-      expect(fixture.componentInstance.gradingFeedback().published?.content.comments[0].body).toBe(
-        WIRE_FEEDBACK.content.comments[0].body,
-      );
-    });
-
-    it('shows the explanation the teacher edited, not the original Motor kept', async () => {
-      await openReady(
-        [],
-        review({
-          criteria: [
-            {
-              criterion_id: 'code_quality',
-              label: 'Calidad de código',
-              source: 'NON_DETERMINISTIC',
-              score: 80,
-              contribution: 80,
-              weight: 100,
-              feedback: 'Texto original de Motor.',
-            },
-          ],
-        }),
-      );
-      await answerStudentDelivery();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: {
-          published: {
-            ...WIRE_FEEDBACK,
-            teacher_modified: true,
-            content: {
-              ...WIRE_FEEDBACK.content,
-              criteria: [
-                { criterion_id: 'code_quality', feedback: 'Texto editado por el docente.' },
-              ],
-            },
-          },
-          draft: null,
-        },
-      });
-
-      expect(fixture.componentInstance.breakdown()?.rows[0].feedback).toBe(
-        'Texto editado por el docente.',
-      );
-      expect(fixture.componentInstance.criteriaInTable()).toBe(true);
-      expect(text()).toContain('Texto editado por el docente.');
-      expect(text()).not.toContain('Texto original de Motor.');
-    });
-
-    it('shows the criterion explanations in the student view when the table carries another text', async () => {
-      await openReady();
-      await answerStudentDelivery();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: { published: WIRE_FEEDBACK, draft: null },
-      });
-
-      expect(fixture.componentInstance.criteriaInTable()).toBe(false);
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).not.toBeNull();
-    });
-
-    it('shows loading, failure and retry for pinned names without hiding result rows', async () => {
-      await openReady([], review({ criteria: [{ criterion_id: 'code_quality', score: 80 }] }));
-      await answerStudentDelivery();
-      fixture.componentInstance.selectTab('review');
-      await tick();
-      http.expectOne(STUDENT_REVIEWS).flush({ published: [], draft: null });
-      http
-        .match(PRACTICAL('a1', 'ai-evaluation'))
-        .forEach(request => request.flush({}, { status: 404, statusText: 'Not found' }));
-      const spinner = (fixture.nativeElement as HTMLElement).querySelector(
-        'generic-spinner [role="status"]',
-      );
-      expect(spinner?.getAttribute('aria-label')).toBe('practicalReview.breakdown.loading');
-      http.expectOne(CRITERIA).flush({}, { status: 503, statusText: 'Unavailable' });
-      await tick();
-      expect(text()).toContain('practicalReview.breakdown.labelsFailed');
-      expect(fixture.componentInstance.breakdown()?.rows[0].label).toBe('code_quality');
-      fixture.componentInstance.llmCriteria.reload();
-      await tick();
-      http.expectOne(CRITERIA).flush(WIRE_CRITERIA);
-      await tick();
-      expect(fixture.componentInstance.breakdown()?.rows[0].label).toBe(
-        WIRE_CRITERIA.criteria[0].label,
-      );
-    });
-
-    it('shows explicit absence when neither published criteria nor dimension results exist', async () => {
-      await openReady(
-        [],
-        review({}, { correction_id: null, correction: null, feedback_state: 'NOT_CORRECTED' }),
-      );
-      await answerStudentDelivery();
-      await openReviewTab({ published: [], draft: null, grading_feedback: null });
-      expect(text()).toContain('practicalReview.breakdown.unavailable');
-      expect(fixture.debugElement.query(By.directive(ResultBreakdownComponent))).toBeNull();
-    });
-
-    it('never builds student rows or narrative from an unpublished draft', async () => {
-      await openReady(
-        [],
-        review({}, { correction_id: null, correction: null, feedback_state: 'NOT_CORRECTED' }),
-      );
-      await answerStudentDelivery();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: { published: null, draft: WIRE_DRAFT },
-      });
-      expect(fixture.componentInstance.breakdown()).toBeNull();
-      expect(text()).not.toContain(WIRE_DRAFT.content.summary);
-      expect(fixture.debugElement.query(By.directive(GradingFeedbackComponent))).toBeNull();
-    });
-
-    it('keeps the student honest when there is no publication yet', async () => {
-      await openReady();
-      await answerStudentDelivery();
-      await openReviewTab({ published: [], draft: null, grading_feedback: null });
-
-      expect(text()).not.toContain('Devolución automática');
-      expect(text()).not.toContain('Borrador sin publicar');
-    });
-
-    it('offers the teacher no draft on an attempt without automatic feedback', async () => {
-      await openTeacher();
-      await answerDelivery();
-      await answerSummary();
-      await answerName();
-      await openReviewTab({ published: [], draft: null, grading_feedback: null });
-
-      expect(text()).not.toContain('Devolución automática');
-      expect(fixture.debugElement.query(By.directive(GradingFeedbackComponent))).toBeNull();
-    });
-
-    it('shows the teacher the publication and the private draft, with its actions', async () => {
-      await openTeacher();
-      await answerDelivery();
-      await answerSummary();
-      await answerName();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: {
-          published: { ...WIRE_FEEDBACK, teacher_modified: true },
-          draft: WIRE_DRAFT,
-        },
-      });
-
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).not.toBeNull();
-      expect(fixture.componentInstance.gradingFeedback().published?.teacherModified).toBe(true);
-      expect(fixture.componentInstance.gradingFeedback().draft?.content.summary).toBe(
-        WIRE_DRAFT.content.summary,
-      );
-    });
-
-    it('opens the teacher draft when asked', async () => {
-      await openTeacher();
-      await answerDelivery();
-      await answerSummary();
-      await answerName();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: { published: WIRE_FEEDBACK, draft: null },
-      });
-
-      fixture.componentInstance.openFeedbackDraft();
-
-      const request = http.expectOne(`${TEACHER_REVIEWS}/grading-feedback/draft`);
-      expect(request.request.method).toBe('POST');
-      request.flush(WIRE_DRAFT);
-      await answerReload();
-    });
-
-    it('saves the private edits and publishes them in order', async () => {
-      await openTeacher();
-      await answerDelivery();
-      await answerSummary();
-      await answerName();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: { published: WIRE_FEEDBACK, draft: WIRE_DRAFT },
-      });
-
-      fixture.componentInstance.saveFeedback({
-        edit: { summary: 'Otro resumen' },
-        publish: true,
-      });
-
-      const save = http.expectOne(`${TEACHER_REVIEWS}/grading-feedback/draft`);
-      expect(save.request.method).toBe('PATCH');
-      expect(save.request.body).toEqual({ summary: 'Otro resumen' });
-      save.flush(WIRE_DRAFT);
-
-      const publish = http.expectOne(`${TEACHER_REVIEWS}/grading-feedback/draft/publish`);
-      expect(publish.request.method).toBe('POST');
-      publish.flush(WIRE_FEEDBACK);
-      await answerReload();
-    });
-
-    it('publishes without a patch when the draft carries no text changes', async () => {
-      await openTeacher();
-      await answerDelivery();
-      await answerSummary();
-      await answerName();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: { published: WIRE_FEEDBACK, draft: WIRE_DRAFT },
-      });
-
-      fixture.componentInstance.saveFeedback({ edit: {}, publish: true });
-
-      http.expectNone(`${TEACHER_REVIEWS}/grading-feedback/draft`);
-      http.expectOne(`${TEACHER_REVIEWS}/grading-feedback/draft/publish`).flush(WIRE_FEEDBACK);
-      await answerReload();
-    });
-
-    it('discards the private draft without changing the publication', async () => {
-      await openTeacher();
-      await answerDelivery();
-      await answerSummary();
-      await answerName();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: { published: WIRE_FEEDBACK, draft: WIRE_DRAFT },
-      });
-
-      fixture.componentInstance.discardFeedbackDraft();
-
-      const request = http.expectOne(`${TEACHER_REVIEWS}/grading-feedback/draft`);
-      expect(request.request.method).toBe('DELETE');
-      request.flush(null, { status: 204, statusText: 'No Content' });
-      await answerReload();
-    });
-
-    it('keeps the failure of a feedback write for the panel', async () => {
-      await openTeacher();
-      await answerDelivery();
-      await answerSummary();
-      await answerName();
-      await openReviewTab({
-        published: [],
-        draft: null,
-        grading_feedback: { published: WIRE_FEEDBACK, draft: WIRE_DRAFT },
-      });
-
-      fixture.componentInstance.saveFeedback({ edit: { summary: 'x' }, publish: true });
-      http
-        .expectOne(`${TEACHER_REVIEWS}/grading-feedback/draft`)
-        .flush({}, { status: 403, statusText: 'Forbidden' });
-
-      expect(fixture.componentInstance.feedbackError()).toEqual({
-        action: 'feedbackSave',
-        kind: 'forbidden',
-        fields: [],
-      });
-      expect(fixture.componentInstance.feedbackBusy()).toBe(false);
-      await answerReload();
-    });
-  });
-
   describe('breadcrumb hierarchy', () => {
     let boundParentFactory: (() => ParentCrumb) | undefined;
 
@@ -6695,25 +6132,6 @@ describe('PracticalReviewPageComponent', () => {
         http.match(() => true).forEach(req => req.cancelled || req.flush({}));
       });
 
-      it('hides open-draft prompt in GradingFeedback and starts global editing session from Criterios banner without HTTP', async () => {
-        await openCriteriaWithFeedback(false);
-        const host = fixture.nativeElement as HTMLElement;
-        const gradingEl = host.querySelector('app-grading-feedback');
-        expect(gradingEl?.textContent).not.toContain('Abrir borrador');
-
-        const banner = host.querySelector('.criteria-edit-banner');
-        expect(banner).not.toBeNull();
-        const editBtn = banner?.querySelector('generic-button') as HTMLElement | null;
-        editBtn?.click();
-        fixture.detectChanges();
-
-        http.expectNone(req => req.url.includes('/grading-feedback/draft'));
-        const breakdownChild = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
-          .componentInstance as ResultBreakdownComponent;
-        expect(breakdownChild.isEditingSession()).toBe(true);
-        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
-      });
-
       it('never blind-publishes draftB at same baseRevision without PATCHing criterionFeedback first', async () => {
         await openCriteriaWithFeedback(true);
         const page = fixture.componentInstance;
@@ -7035,31 +6453,32 @@ describe('PracticalReviewPageComponent', () => {
         http.match(() => true).forEach(req => req.cancelled || req.flush({}));
       });
 
-      it('fixes the global grade from the result card, publishes it at once and shows the strip', async () => {
+      it('types the final grade in the rubric, publishes the global grade and shows the badge', async () => {
         await openCriteriaTeacherReview();
         const host = fixture.nativeElement as HTMLElement;
-        const text = (): string => host.textContent?.replace(/\s+/g, ' ') ?? '';
+        const text = (): string => host.textContent?.replace(/s+/g, ' ') ?? '';
         expect(text()).toContain('practicalReview.outcome.gradeCorrection.prompt');
 
         Array.from(host.querySelectorAll('button'))
-          .find(
-            element =>
-              element.textContent?.trim() === 'practicalReview.outcome.gradeCorrection.action',
-          )
+          .find(element => element.textContent?.includes('gradeCorrection.action'))
           ?.click();
         fixture.detectChanges();
-        const modal = fixture.debugElement.query(By.directive(GradeCorrectionModalComponent))
-          .componentInstance as GradeCorrectionModalComponent;
-        expect(modal.open()).toBe(true);
-        expect(modal.aiGrade()).toBe(70);
+        fixture.detectChanges();
+        const breakdown = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+          .componentInstance as ResultBreakdownComponent;
+        expect(breakdown.isEditingSession()).toBe(true);
+        expect(document.activeElement).toBe(host.querySelector('.final-grade input'));
 
-        modal.quality.set('80');
-        modal.confirmSave();
+        breakdown.onFinalInput('80');
+        breakdown.requestPublish();
+        fixture.detectChanges();
+        expect(breakdown.publishOpen()).toBe(true);
         http.expectNone(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'));
-        expect(modal.canSave()).toBe(false);
 
-        modal.reason.set('La prueba oculta era injusta.');
-        modal.confirmSave();
+        breakdown.publishRectification({
+          reason: 'La prueba oculta era injusta.',
+          minimumsWaived: false,
+        });
         fixture.detectChanges();
         const post = http.expectOne(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'));
         expect(post.request.body).toEqual({
@@ -7090,7 +6509,7 @@ describe('PracticalReviewPageComponent', () => {
                 performed_by_user_id: 'teacher-1',
                 confirmed_at: '2026-10-20T10:00:00Z',
                 correction_id: null,
-                code_review_id: 'rev-pub-1',
+                code_review_id: null,
                 minimums_waived: false,
                 origin: 'MANUAL',
               },
@@ -7100,15 +6519,13 @@ describe('PracticalReviewPageComponent', () => {
         await tick();
         fixture.detectChanges();
 
-        expect(modal.open()).toBe(false);
-        expect(host.querySelector('app-grade-correction-strip')).not.toBeNull();
-        expect(text()).toContain('practicalReview.outcome.gradeCorrection.strip.teacherLabel 80');
-        expect(text()).toContain('La prueba oculta era injusta.');
+        expect(host.querySelector('app-grade-correction-strip')).toBeNull();
         expect(text()).toContain('practicalReview.outcome.gradeCorrection.badge');
         expect(host.querySelector('.metric-was')?.getAttribute('aria-label')).toBe(
           'practicalReview.outcome.gradeCorrection.was',
         );
         expect(text()).not.toContain('practicalReview.outcome.gradeCorrection.prompt');
+        expect(text()).not.toContain('La prueba oculta era injusta.');
         http.match(() => true).forEach(req => req.cancelled || req.flush({}));
       });
 

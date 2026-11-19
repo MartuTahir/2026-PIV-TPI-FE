@@ -21,15 +21,6 @@
         ) | t
       }}
     </generic-button>
-    <generic-button
-      action
-      variant="link"
-      size="sm"
-      [disabled]="anyEditorBusy()"
-      (click)="totalGradeRequested.emit()"
-    >
-      {{ 'practicalReview.resultBreakdown.editor.totalOnly' | t }}
-    </generic-button>
   </generic-callout>
 }
 
@@ -647,7 +638,34 @@
             @for (column of columns().slice(1); track column.key; let last = $last) {
               @if (column.key === 'contribution') {
                 <td class="foot foot-total">
-                  <span class="total num">{{ total }}</span>
+                  @if (isEditingSession() && teacherPreview()) {
+                    <div class="final-grade">
+                      <generic-input
+                        inputmode="decimal"
+                        autocomplete="off"
+                        unit="/ 100"
+                        [label]="'practicalReview.resultBreakdown.editor.finalLabel' | t"
+                        [value]="finalInputText()"
+                        [error]="finalInputError()"
+                        [disabled]="anyEditorBusy()"
+                        (valueChange)="onFinalInput($event)"
+                      />
+                      @if (directMode()) {
+                        <p class="hint">
+                          {{ 'practicalReview.resultBreakdown.editor.finalManual' | t }}
+                          <generic-button
+                            variant="link"
+                            size="sm"
+                            (click)="recalculateByCriteria()"
+                          >
+                            {{ 'practicalReview.resultBreakdown.editor.finalRecalculate' | t }}
+                          </generic-button>
+                        </p>
+                      }
+                    </div>
+                  } @else {
+                    <span class="total num">{{ total }}</span>
+                  }
                 </td>
               } @else if (column.key === 'xp') {
                 <td class="foot foot-total">
@@ -715,15 +733,12 @@
           <generic-button
             variant="primary"
             size="sm"
-            [disabled]="anyEditorBusy()"
-            (click)="saveAllPreviews()"
+            [disabled]="anyEditorBusy() || !sessionChanged()"
+            (click)="requestPublish()"
           >
-            {{ 'practicalReview.resultBreakdown.editor.saveChanges' | t }}
+            {{ 'practicalReview.code.review.rectification.publishAction' | t }}
           </generic-button>
         </div>
-        <p class="hint" role="status">
-          {{ 'practicalReview.resultBreakdown.editor.openEditorBlocksPublish' | t }}
-        </p>
       } @else if (!criteriaEditingDisabled() && invalidSavedEdits().length > 0) {
         <generic-callout tone="warning" density="compact">
           {{
@@ -731,23 +746,6 @@
               | t: { items: invalidSavedEditsNames() }
           }}
         </generic-callout>
-      }
-      @if (isEditingSession() || hasAnyPublishableEdits()) {
-        <div class="rectification-publish">
-          <generic-button
-            variant="primary"
-            size="sm"
-            [disabled]="!canPublishRectification()"
-            (click)="publishOpen.set(true)"
-          >
-            {{ 'practicalReview.code.review.rectification.publishAction' | t }}
-          </generic-button>
-          @if (rectificationDraft()?.invalid) {
-            <p class="hint" role="status">
-              {{ 'practicalReview.code.review.rectification.invalid' | t }}
-            </p>
-          }
-        </div>
       }
       <!-- Global session cancel confirmation: drops only unsaved session edits. -->
       <generic-confirm-modal
@@ -760,15 +758,17 @@
         (confirmed)="confirmCancelSession()"
         (cancelled)="cancelOpen.set(false)"
       />
-      @if (isEditingSession() || hasAnyPublishableEdits()) {
+      @if (isEditingSession() || hasAnyPublishableEdits() || publishOpen()) {
         <app-rectification-publish-modal
           [open]="publishOpen()"
-          [hasScoreEdits]="(rectificationDraft()?.scores ?? null) !== null"
-          [belowMinimum]="rectificationDraft()?.belowMinimum ?? false"
+          [hasScoreEdits]="publishHasScores()"
+          [belowMinimum]="publishBelowMinimum()"
+          [summary]="publishSummary()"
+          [aiGrade]="directFinal() === null ? null : aiGrade()"
           [requiredMinimumsMet]="requiredMinimumsMet()"
           [waivedBefore]="minimumsWaived()"
           (published)="publishRectification($event)"
-          (cancelled)="publishOpen.set(false)"
+          (cancelled)="cancelPublish()"
         />
       }
     </div>

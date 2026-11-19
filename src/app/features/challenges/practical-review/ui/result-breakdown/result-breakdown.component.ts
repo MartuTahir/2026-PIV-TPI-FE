@@ -41,6 +41,7 @@ import {
 import { FeedbackSeverity } from '../../data-access/attempt-feedback.models';
 import {
   FeedbackAckSnapshot,
+  GradeChange,
   GradeCriterionScore,
   GradeDimensionScore,
   GradeRectificationChange,
@@ -55,6 +56,7 @@ import {
   RectificationPublishDecision,
   RectificationPublishModalComponent,
 } from '../rectification-publish-modal/rectification-publish-modal.component';
+import { parseQuality } from '../../data-access/grade-adjustment.rules';
 import { RubricWeightSliderComponent } from '../../../practical-challenges/ui/rubric-weight-slider/rubric-weight-slider.component';
 import { breakdownColor } from './breakdown-colors';
 
@@ -304,7 +306,10 @@ export class ResultBreakdownComponent {
   /** The grade in force waived the minimums, so a new rectification starts with the waiver checked. */
   readonly minimumsWaived = input(false);
   readonly publishOpen = signal(false);
-  readonly totalGradeRequested = output<void>();
+  /** The teacher published a final grade typed by hand: the global adjustment of the grade. */
+  readonly gradeAdjust = output<GradeChange>();
+  /** The grade the automatic correction gave, for the dialog that publishes the rectification. */
+  readonly aiGrade = input<number | null>(null);
   readonly editingSessionChange = output<boolean>();
 
   readonly anyEditorBusy = computed(() => this.rectificationBusy() || this.feedbackBusy());
@@ -412,6 +417,7 @@ export class ResultBreakdownComponent {
   canEditScore(row: BreakdownRow): boolean {
     return (
       this.teacherPreview() &&
+      !this.directMode() &&
       !this.criteriaEditingDisabled() &&
       this.variant() === 'result' &&
       row.state !== 'notApplicable' &&
@@ -602,13 +608,53 @@ export class ResultBreakdownComponent {
     return false;
   });
 
-  /** Cancels the global editing session: immediately if unchanged, after confirmation otherwise. */
-  cancelEditingSession(): void {
-    if (this.anyEditorBusy() || !this.isEditingSession()) return;
+  /** The final grade typed by hand; null while the grade follows the criteria. */
+  readonly directFinalText = linkedSignal<number, string | null>({
+    source: () => this.rectificationReset(),
+    computation: () => null,
+  });
+  /** The final grade was typed by hand: the criteria become read-only and the global grade is sent. */
+  readonly directMode = computed(() => this.directFinalText() !== null);
+  readonly directFinal = computed<number | null>(() => {
+    const text = this.directFinalText();
+    return text === null ? null : parseQuality(text);
+  });
+  readonly finalInputError = computed(() => {
+    const text = this.directFinalText();
+    if (text === null || this.directFinal() !== null) return '';
+    return this.i18n.t('practicalReview.code.review.grade.errors.quality.invalid');
+  });
+  /** What the final grade input shows: the typed text, or the estimate from the criteria. */
+  readonly finalInputText = computed(() => {
+    const typed = this.directFinalText();
+    if (typed !== null) return typed;
+    const estimate = this.estimatedTotalNumber();
+    return estimate === null ? '' : this.regional.number(estimate, '1.0-2');
+  });
+
+  /** Typing a different final grade switches to the direct mode; the criteria go back to how they were. */
+  onFinalInput(text: string): void {
+    if (this.anyEditorBusy()) return;
+    if (!this.directMode()) {
+      const typed = parseQuality(text);
+      if (typed !== null && typed === this.estimatedTotalNumber()) return;
+      this.editingRows.set(new Map(this.editingSessionStart()));
+    }
+    this.directFinalText.set(text);
+  }
+
+  /** Goes back to the grade that follows the criteria. */
+  recalculateByCriteria(): void {
+    this.directFinalText.set(null);
+  }
+
+  /** Whether the session holds anything to publish or to lose: a typed grade or a changed row. */
+  readonly sessionChanged = computed(() => {
+    if (!this.isEditingSession()) return false;
+    if (this.directMode()) return true;
     const current = this.editingRows();
     const start = this.editingSessionStart();
     const effective = this.effectiveFeedbackMap();
-    let changed = false;
     for (const [id, entry] of current.entries()) {
       const initial = start.get(id);
       const currentFeedback = effective.get(id) ?? entry.feedback;
@@ -617,11 +663,16 @@ export class ResultBreakdownComponent {
         entry.contributionText !== initial.contributionText ||
         currentFeedback !== initial.feedback
       ) {
-        changed = true;
-        break;
+        return true;
       }
     }
-    if (changed) {
+    return false;
+  });
+
+  /** Cancels the global editing session: immediately if unchanged, after confirmation otherwise. */
+  cancelEditingSession(): void {
+    if (this.anyEditorBusy() || !this.isEditingSession()) return;
+    if (this.sessionChanged()) {
       this.cancelOpen.set(true);
       return;
     }
@@ -631,6 +682,7 @@ export class ResultBreakdownComponent {
   /** The teacher confirmed: session working copies are dropped and saved previews remain intact. */
   confirmCancelSession(): void {
     this.cancelOpen.set(false);
+    this.directFinalText.set(null);
     this.closeEditingSession();
   }
 
@@ -1385,6 +1437,8 @@ export class ResultBreakdownComponent {
 
   /** Numeric total grade (or estimated total during/after edits); null when not computable. */
   readonly estimatedTotalNumber = computed<number | null>(() => {
+    const direct = this.directFinal();
+    if (direct !== null) return direct;
     const editingSession = this.isEditingSession();
     if (this.hasSavedScoreEdits() || editingSession) {
       let sum = 0;
@@ -1450,22 +1504,120 @@ export class ResultBreakdownComponent {
     };
   });
 
-  /** Saved edits can be published: nothing is being typed, nothing is invalid, nothing in flight. */
-  readonly canPublishRectification = computed(() => {
+  /** What the session held before it was committed to publish, to give it back if the teacher cancels. */
+  private publishSnapshot: {
+    readonly saved: ReturnType<ResultBreakdownComponent['savedPreviews']>;
+    readonly rows: ReadonlyMap<string, EditingState>;
+    readonly start: ReadonlyMap<string, EditingState>;
+    readonly open: ReadonlySet<string>;
+  } | null = null;
+
+  /** Whether the publication carries a grade that needs a reason: changed scores or a typed final grade. */
+  readonly publishHasScores = computed(
+    () => this.directFinal() !== null || (this.rectificationDraft()?.scores ?? null) !== null,
+  );
+  /** The grade that would be published leaves the attempt below what it needs. */
+  readonly publishBelowMinimum = computed(() => {
+    const direct = this.directFinal();
+    if (direct !== null) {
+      const threshold = this.breakdown().passingThreshold;
+      return threshold !== null && direct < threshold;
+    }
+    return this.rectificationDraft()?.belowMinimum ?? false;
+  });
+  /** Lines that sum up what the teacher is about to publish. */
+  readonly publishSummary = computed<readonly string[]>(() => {
+    this.i18n.lang();
+    const lines: string[] = [];
+    const direct = this.directFinal();
     const draft = this.rectificationDraft();
-    return (
-      draft !== null &&
-      (draft.scores !== null || Object.keys(draft.criterionFeedback).length > 0) &&
-      !draft.editingOpen &&
-      !draft.invalid &&
-      !this.anyEditorBusy()
-    );
+    if (direct !== null) {
+      lines.push(
+        this.i18n.t('practicalReview.code.review.rectification.summaryDirect', {
+          score: this.regional.number(direct, '1.0-2'),
+        }),
+      );
+    } else if (draft?.scores) {
+      const count =
+        draft.scores.kind === 'criteria'
+          ? draft.scores.criteria.length
+          : draft.scores.dimensions.length;
+      lines.push(
+        this.i18n.t('practicalReview.code.review.rectification.summaryScores', {
+          count,
+          score: this.regional.number(draft.estimatedScore ?? 0, '1.0-2'),
+        }),
+      );
+    }
+    const feedback = Object.keys(draft?.criterionFeedback ?? {}).length;
+    if (feedback > 0) {
+      lines.push(
+        this.i18n.t('practicalReview.code.review.rectification.summaryFeedback', {
+          count: feedback,
+        }),
+      );
+    }
+    return lines;
   });
 
-  /** Builds the request the page sends, grade first and explanations after, from the saved edits. */
+  /**
+   * "Publish rectification" of the editing session: takes everything edited in it, validates it and
+   * opens the confirmation. Cancelling the confirmation gives the session back as it was.
+   */
+  requestPublish(): void {
+    if (this.anyEditorBusy() || !this.isEditingSession() || !this.sessionChanged()) return;
+    if (this.directMode() && this.directFinal() === null) {
+      this.hostElement.nativeElement.querySelector<HTMLElement>('.final-grade input')?.focus();
+      return;
+    }
+    const snapshot = {
+      saved: this.savedPreviews(),
+      rows: this.editingRows(),
+      start: this.editingSessionStart(),
+      open: this.sessionOpenIds(),
+    };
+    this.saveAllPreviews();
+    if (this.isEditingSession()) return;
+    this.publishSnapshot = snapshot;
+    this.publishOpen.set(true);
+  }
+
+  /** The confirmation was cancelled: the session comes back with its edits, nothing is published. */
+  cancelPublish(): void {
+    this.publishOpen.set(false);
+    const snapshot = this.publishSnapshot;
+    this.publishSnapshot = null;
+    if (!snapshot) return;
+    this.savedPreviews.set(snapshot.saved);
+    this.editingRows.set(new Map(snapshot.rows));
+    this.editingSessionStart.set(new Map(snapshot.start));
+    this.sessionOpenIds.set(new Set(snapshot.open));
+  }
+
+  /**
+   * Builds what the page sends: the grade first (a global grade when it was typed by hand, a
+   * rectification by criterion otherwise) and the explanations after.
+   */
   publishRectification(decision: RectificationPublishDecision): void {
     const draft = this.rectificationDraft();
+    const direct = this.directFinal();
     this.publishOpen.set(false);
+    this.publishSnapshot = null;
+    if (direct !== null) {
+      this.gradeAdjust.emit({
+        quality: direct,
+        reason: decision.reason,
+        ...(decision.minimumsWaived ? { minimumsWaived: true as const } : {}),
+      });
+      this.directFinalText.set(null);
+      if (draft && Object.keys(draft.criterionFeedback).length > 0) {
+        this.publicationRequested.emit({
+          adjustment: null,
+          criterionFeedback: draft.criterionFeedback,
+        });
+      }
+      return;
+    }
     if (!draft) return;
     let adjustment: GradeRectificationChange | null = null;
     if (draft.scores !== null && draft.expectedRevision !== null) {

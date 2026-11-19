@@ -98,4 +98,12 @@ describe('RectificationPublishModalComponent', () => {
     expect(fixture.componentInstance.confirming()).toBeNull();
     expect(decisions).toHaveLength(1);
   });
+
+  it('sums up what is published and says what the automatic correction gave', () => {
+    render({ summary: ['Nota final: 80'], aiGrade: 70 });
+
+    expect(document.body.textContent).toContain('Nota final: 80');
+    expect(document.body.textContent).toContain('La corrección automática le puso 70');
+    expect(document.body.textContent).toContain('el alumno no lo ve');
+  });
 });

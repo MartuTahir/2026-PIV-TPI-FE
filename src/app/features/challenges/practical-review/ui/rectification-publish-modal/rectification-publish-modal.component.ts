@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   input,
+  inject,
   linkedSignal,
   output,
   signal,
@@ -17,7 +18,8 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /** What the teacher decided when publishing the rubric rectification. */
 export interface RectificationPublishDecision {
@@ -48,6 +50,9 @@ export interface RectificationPublishDecision {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RectificationPublishModalComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
+
   readonly open = input(false);
   /** The saved edits change scores, so the reason is mandatory. */
   readonly hasScoreEdits = input(false);
@@ -57,6 +62,11 @@ export class RectificationPublishModalComponent {
   readonly requiredMinimumsMet = input<boolean | null>(null);
   /** The grade in force waived the minimums, so the waiver starts checked. */
   readonly waivedBefore = input(false);
+
+  /** Lines that sum up what is about to be published. */
+  readonly summary = input<readonly string[]>([]);
+  /** The grade the automatic correction gave, when the final grade was typed by hand. */
+  readonly aiGrade = input<number | null>(null);
 
   readonly published = output<RectificationPublishDecision>();
   readonly cancelled = output<void>();
@@ -73,6 +83,14 @@ export class RectificationPublishModalComponent {
   });
   readonly confirming = signal<'waiver' | 'belowMinimum' | null>(null);
 
+  readonly aiIntro = computed(() => {
+    const grade = this.aiGrade();
+    return grade === null
+      ? null
+      : this.i18n.t('practicalReview.outcome.gradeCorrection.modal.intro', {
+          grade: this.regional.number(grade, '1.0-2'),
+        });
+  });
   readonly minimumsFailed = computed(() => this.requiredMinimumsMet() === false);
   readonly waived = computed(
     () => this.hasScoreEdits() && this.minimumsFailed() && this.waiverChecked(),

@@ -20,7 +20,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
-  GenericConfirmModal,
   GenericIcon,
   GenericItemIcon,
   GenericSkeleton,
@@ -38,7 +37,6 @@ import {
   FeedbackAckSnapshot,
   GradeChange,
   GradeCorrection,
-  RectificationDraft,
   RectificationPublicationRequest,
   ScoreAckSnapshot,
 } from '../../data-access/code-review.models';
@@ -49,8 +47,6 @@ import {
   isStreakBoost,
 } from '../../data-access/attempt-feedback.models';
 import { buildOutcomeXpBar, formatSignedOutcomeXp } from '../../data-access/xp-bar.rules';
-import { GradeCorrectionModalComponent } from '../grade-correction-modal/grade-correction-modal.component';
-import { GradeCorrectionStripComponent } from '../grade-correction-strip/grade-correction-strip.component';
 import { ResultBreakdownComponent } from '../result-breakdown/result-breakdown.component';
 import { XpBarComponent, XpBarTarget } from '../xp-bar/xp-bar.component';
 
@@ -84,10 +80,7 @@ interface AdjustmentView {
     GenericButton,
     GenericCallout,
     GenericCard,
-    GenericConfirmModal,
     GenericIcon,
-    GradeCorrectionModalComponent,
-    GradeCorrectionStripComponent,
     GenericItemIcon,
     GenericSkeleton,
     GenericSpinner,
@@ -138,10 +131,6 @@ export class ResultOutcomeComponent {
   readonly gradeCorrection = input<GradeCorrection | null>(null);
   /** The teacher may fix the grade: the same condition that enables the global adjustment. */
   readonly canCorrectGrade = input(false);
-  /** The global grade request is in flight. */
-  readonly gradeBusy = input(false);
-  /** Translation key of the failure of the global grade request; null when there is none. */
-  readonly gradeErrorKey = input<string | null>(null);
   /** Whether the attempt met the required minimums of its plan; null when it has no such fact. */
   readonly requiredMinimumsMet = input<boolean | null>(null);
   /** The grade in force waived the minimums. */
@@ -149,8 +138,6 @@ export class ResultOutcomeComponent {
   /** The grade in force is the automatic 0 of the integrity sanction. */
   readonly integritySanction = input(false);
   readonly gradeAdjust = output<GradeChange>();
-  /** The teacher chose to fix the grade over unpublished rubric edits, which are discarded. */
-  readonly discardRequested = output<void>();
   readonly originalCriteriaTotal = computed(() => {
     const result = this.breakdown();
     if (!this.rectified() || result?.kind !== 'criteria' || this.maxScore() !== 100) return null;
@@ -207,12 +194,27 @@ export class ResultOutcomeComponent {
   private readonly criteriaSection = viewChild<ElementRef<HTMLElement>>('criteriaSection');
   private readonly boostItems = viewChildren<ElementRef<HTMLLIElement>>('boostItem');
   private pendingEditFocus = false;
+  private pendingFinalFocus = false;
 
   constructor() {
     effect(() => {
       this.editableChange.emit(this.canStartGlobalEdit());
     });
   }
+
+  private readonly focusFinalGradeEffect = afterEveryRender(() => {
+    if (!this.pendingFinalFocus) return;
+    const input = this.hostElement.nativeElement.querySelector<HTMLInputElement>(
+      'app-result-breakdown .final-grade input',
+    );
+    if (!input) return;
+    this.pendingFinalFocus = false;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    input.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    input.focus?.({ preventScroll: true });
+  });
 
   private readonly focusEditedCriteriaEffect = afterEveryRender(() => {
     if (!this.pendingEditFocus) return;
@@ -303,29 +305,13 @@ export class ResultOutcomeComponent {
     this.startEditingRequest.update(n => n + 1);
   }
 
-  /** The unpublished rubric edits, to know whether fixing the grade discards something. */
-  private readonly rubricDraft = signal<RectificationDraft | null>(null);
-  readonly discardConfirmOpen = signal(false);
-  /** The fix-the-grade dialog is open; it closes by itself when its request ends without error. */
-  readonly correctionOpen = linkedSignal<{ busy: boolean; error: string | null }, boolean>({
-    source: () => ({ busy: this.gradeBusy(), error: this.gradeErrorKey() }),
-    computation: (source, previous) =>
-      previous !== undefined && previous.source.busy && !source.busy && source.error === null
-        ? false
-        : (previous?.value ?? false),
-  });
-  /** The dialog only shows the failure of a save made while it is open. */
-  readonly saveAttempted = linkedSignal<boolean, boolean>({
-    source: this.correctionOpen,
-    computation: () => false,
-  });
-
   /** The row that invites the teacher to fix the grade of the automatic correction. */
   readonly correctionPromptVisible = computed(
     () =>
       this.canCorrectGrade() &&
       this.gradeCorrection() === null &&
       !this.rectified() &&
+      this.canStartGlobalEdit() &&
       this.score() !== null,
   );
   /** The grade the automatic correction gave: the stored original, or the one in force. */
@@ -336,42 +322,11 @@ export class ResultOutcomeComponent {
   });
   readonly passingThreshold = computed(() => this.breakdown()?.passingThreshold ?? null);
 
-  onDraftChange(draft: RectificationDraft | null): void {
-    this.rubricDraft.set(draft);
-  }
-
-  /** Opens the dialog; unpublished rubric edits cannot live with a global grade, so they ask first. */
+  /** Enters the editing of the rubric with the focus on the final grade, which can be typed there. */
   onCorrectGrade(): void {
-    if (!this.canCorrectGrade()) return;
-    const draft = this.rubricDraft();
-    const hasEdits =
-      draft !== null &&
-      (draft.scores !== null ||
-        draft.editingOpen ||
-        Object.keys(draft.criterionFeedback).length > 0);
-    if (hasEdits) {
-      this.discardConfirmOpen.set(true);
-      return;
-    }
-    this.correctionOpen.set(true);
-  }
-
-  confirmDiscard(): void {
-    this.discardConfirmOpen.set(false);
-    this.discardRequested.emit();
-    this.correctionOpen.set(true);
-  }
-
-  onSaveGrade(change: GradeChange): void {
-    this.saveAttempted.set(true);
-    this.gradeAdjust.emit(change);
-  }
-
-  /** Closes the dialog and takes the teacher to the table of criteria. */
-  onCriteriaRequested(): void {
-    this.correctionOpen.set(false);
-    this.criteriaOpen.set(true);
-    this.pendingEditFocus = true;
+    if (!this.canCorrectGrade() || !this.canStartGlobalEdit()) return;
+    this.pendingFinalFocus = true;
+    if (!this.editingSessionOpen()) this.onStartGlobalEdit();
   }
 
   readonly verdictLabel = computed(() => {

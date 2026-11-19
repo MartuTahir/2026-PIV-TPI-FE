@@ -1833,11 +1833,7 @@
           },
           "errors": {
             "quality": {
-              "required": "Insira a nota da solução ou apague também o motivo para publicar sem alterar a nota.",
               "invalid": "Insira uma nota de 0 a 100 com até duas casas decimais."
-            },
-            "reason": {
-              "tooLong": "O motivo é muito longo (máximo de 2.000 caracteres)."
             }
           },
           "integrity": {
@@ -1854,11 +1850,13 @@
           "belowMinimumTitle": "Confirmar retificação",
           "belowMinimumMessage": "Esta retificação reprova a tentativa. Você confirma?",
           "belowMinimumConfirm": "Publicar retificação",
-          "invalid": "Há edições da rubrica com valores inválidos.",
           "pending": "Retificação em andamento",
           "publishTitle": "Publicar retificação",
           "publishBody": "As alterações salvas da rubrica são publicadas. Primeiro se envia a nota e depois as explicações.",
-          "publishAction": "Publicar retificação"
+          "publishAction": "Publicar retificação",
+          "summaryDirect": "Nota final: {{ score }}",
+          "summaryScores": "Notas alteradas: {{ count }} · nota estimada {{ score }}",
+          "summaryFeedback": "Explicações editadas: {{ count }}"
         }
       }
     },
@@ -1884,69 +1882,6 @@
           "description": "Atividade registrada durante a tentativa, com o mesmo painel de evidências utilizado pelo rastreamento."
         }
       }
-    },
-    "gradingFeedback": {
-      "selectFile": "Selecione um arquivo",
-      "filesLoading": "Carregando arquivos…",
-      "filesFailed": "Não foi possível carregar os arquivos da entrega.",
-      "retryFiles": "Tentar novamente",
-      "filesEmpty": "A entrega não possui arquivos disponíveis.",
-      "publishNeedsComment": "Para publicar, adicione uma observação: selecione um arquivo, informe as linhas e escreva o comentário.",
-      "publishNeedsText": "Preencha os textos obrigatórios antes de publicar.",
-      "fileLineCount": "O arquivo tem {{ count }} linhas.",
-      "fileEmpty": "O arquivo está vazio; escolha outro para adicionar uma observação.",
-      "title": "Retorno automático",
-      "scope": "É escrita pelo avaliador configurado para o desafio. A nota do avaliador e a correção técnica são mostradas separadamente.",
-      "grade": "Nota do avaliador: {{ grade }}",
-      "teacherModified": "Revisada pela equipe docente",
-      "publishedAt": "Publicada em {{ date }}",
-      "draftBadge": "Rascunho não publicado",
-      "draftNotice": "O aluno continua vendo a última publicação. As alterações aparecem quando você publicar o rascunho.",
-      "openDraft": "Abrir rascunho",
-      "openDraftHint": "Você pode ajustar os textos e os comentários da devolutiva automática. O aluno não vê o rascunho.",
-      "emptyTitle": "Ainda não há uma devolutiva automática publicada",
-      "emptyBody": "Quando o avaliador terminar, a devolutiva aparece aqui com a nota, os critérios e os comentários.",
-      "summaryTitle": "Resumo",
-      "criteriaTitle": "Por critério",
-      "commentsTitle": "Comentários sobre o código",
-      "editorTitle": "Editar a devolutiva",
-      "summaryLabel": "Resumo geral",
-      "summaryHint": "Uma mensagem que enquadra todo o retorno.",
-      "commentBodyLabel": "Comentário",
-      "removeComment": "Remover comentário",
-      "willRemove": "Ele é removido durante a publicação.",
-      "undoRemove": "Mantê-lo",
-      "addCommentTitle": "Adicionar um comentário",
-      "addCommentHint": "O arquivo e as linhas são validados em relação à entrega salva.",
-      "noCriterion": "Observação geral",
-      "criterionField": "Critério",
-      "pathField": "Arquivo",
-      "pathPlaceholder": "src/Calculator.java",
-      "startLine": "Linha inicial",
-      "endLine": "Linha final",
-      "addComment": "Adicionar comentário",
-      "save": "Salvar alterações",
-      "publish": "Publicar",
-      "discard": "Descartar rascunho",
-      "cancel": "Cancelar",
-      "discardTitle": "Descartar o rascunho",
-      "discardBody": "Suas alterações privadas são descartadas. A devolutiva publicada não muda e o aluno continua vendo a mesma.",
-      "errors": {
-        "lineLimit": "Escolha uma linha entre 1 e {{ count }}, a última do arquivo.",
-        "conflictComment": "Não foi possível adicionar o comentário porque o arquivo, as linhas ou o critério não correspondem à entrega e à rubrica salvas para esta tentativa. Confira o intervalo e selecione o critério correspondente; se persistir, contate o suporte.",
-        "validation": "Revise o arquivo, as linhas e o comentário.",
-        "forbidden": "Você não tem permissão para revisar esta entrega.",
-        "notFound": "Não conseguimos encontrar entrega ou devolução. Recarregue a página.",
-        "conflictSave": "O rascunho não pôde ser salvo porque foi alterado durante a edição. Recarregue a página.",
-        "conflictPublish": "Não foi possível publicar: o rascunho precisa de pelo menos um comentário ou foi alterado durante a edição.",
-        "serviceDown": "O serviço de avaliação não responde. Tente novamente em alguns instantes.",
-        "failed": "A ação não pôde ser concluída. Tente novamente.",
-        "pathRequired": "Indique o arquivo do comentário.",
-        "bodyRequired": "Escreva o comentário antes de adicioná-lo.",
-        "startLine": "A linha de partida deve ser um número maior ou igual a 1.",
-        "endLine": "A linha final deve ser maior ou igual à inicial."
-      },
-      "requiredText": "Este texto não pode ficar vazio."
     },
     "feedbackLanguage": {
       "note": "Explicação em {{ language }}",
@@ -1982,6 +1917,9 @@
         "range": "Insira uma pontuação entre 0 e {{ max }}.",
         "cancel": "Cancelar",
         "cancelTitle": "Descartar as alterações?",
+        "finalLabel": "Nota final",
+        "finalManual": "Nota final digitada à mão ·",
+        "finalRecalculate": "Recalcular pelos critérios",
         "cancelBody": "As alterações deste critério não serão salvas.",
         "cancelConfirm": "Descartar alterações",
         "cancelKeep": "Continuar editando",
@@ -1999,11 +1937,8 @@
         "cappedDimensionHint": "Não vai somar até que Corretude atinja o limite.",
         "xpApproximationHint": "Estimativa aproximada: a XP definitiva é calculada pelo Motor.",
         "totalEstimateLabel": "Total estimado",
-        "totalOnly": "Alterar apenas a nota total",
-        "openEditorBlocksPublish": "Salve ou cancele a edição aberta antes de publicar.",
         "staleSavedEdits": "As alterações salvas de {{ items }} não podem mais ser aplicadas na revisão atual. Revise antes de publicar.",
         "feedbackUnavailable": "A explicação desta linha não pode ser editada por aqui.",
-        "saveChanges": "Salvar alterações",
         "sessionActionsLabel": "Ações da sessão de edição",
         "cancelSessionBody": "As alterações desta sessão não serão salvas.",
         "editingBannerTitle": "Você está editando as notas.",
@@ -2274,33 +2209,12 @@
       "gradeCorrection": {
         "badge": "Corrigida pelo professor",
         "was": "antes {{ grade }}",
-        "aiLabel": "Nota da IA",
         "prompt": "A correção automática deu a nota {{ score }}. Se você não concorda, pode alterá-la.",
         "action": "Corrigir nota",
         "criteriaSubtitle": "· como a IA os avaliou",
-        "newLabel": "Nota nova",
-        "outOf": "/ 100",
-        "reasonLabel": "Por que você a altera?",
         "reasonHint": "Fica registrado com a correção; o aluno não o vê.",
-        "reasonRequired": "Escreva o motivo da alteração.",
         "modal": {
-          "title": "Corrigir a nota",
-          "intro": "A correção automática deu {{ grade }}. Escreva a nota que você quer que ela tenha.",
-          "scope": "Só muda a nota final. Os critérios e os comentários ficam como estão.",
-          "criteriaLink": "Quer corrigir um critério específico? Faça isso na tabela de Critérios",
-          "save": "Salvar nota"
-        },
-        "belowThreshold": {
-          "title": "Deixar a tentativa reprovada?",
-          "message": "Com esta nota a tentativa fica reprovada. Você confirma?",
-          "confirm": "Salvar mesmo assim"
-        },
-        "strip": {
-          "label": "Nota corrigida pelo professor",
-          "teacherLabel": "Nota do professor",
-          "change": "Alterar",
-          "reason": "Motivo:",
-          "when": "Corrigida em {{ date }}"
+          "intro": "A correção automática deu {{ grade }}. Escreva a nota que você quer que ela tenha."
         }
       },
       "eyebrow": "Resultado da correção",

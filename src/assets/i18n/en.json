@@ -1833,11 +1833,7 @@
           },
           "errors": {
             "quality": {
-              "required": "Enter the solution grade, or also clear the reason to publish without changing the grade.",
               "invalid": "Enter a grade from 0 to 100 with up to two decimals."
-            },
-            "reason": {
-              "tooLong": "The reason is too long (2000 characters at most)."
             }
           },
           "integrity": {
@@ -1854,11 +1850,13 @@
           "belowMinimumTitle": "Confirm rectification",
           "belowMinimumMessage": "This rectification fails the attempt. Do you confirm?",
           "belowMinimumConfirm": "Publish rectification",
-          "invalid": "Some rubric edits have invalid values.",
           "pending": "Rectification in progress",
           "publishTitle": "Publish rectification",
           "publishBody": "The saved rubric changes are published. The grade is sent first and the explanations after.",
-          "publishAction": "Publish rectification"
+          "publishAction": "Publish rectification",
+          "summaryDirect": "Final grade: {{ score }}",
+          "summaryScores": "Changed scores: {{ count }} · estimated grade {{ score }}",
+          "summaryFeedback": "Edited explanations: {{ count }}"
         }
       }
     },
@@ -1884,69 +1882,6 @@
           "description": "Activity recorded during the attempt, shown with the same evidence panel used in the tracking."
         }
       }
-    },
-    "gradingFeedback": {
-      "fileLineCount": "The file has {{ count }} lines.",
-      "fileEmpty": "The file is empty; select another file to add an observation.",
-      "selectFile": "Select a file",
-      "filesLoading": "Loading files…",
-      "filesFailed": "The submission files could not be loaded.",
-      "retryFiles": "Retry",
-      "filesEmpty": "No submission files are available.",
-      "publishNeedsComment": "To publish, add at least one observation: select a file, enter the lines and write a comment.",
-      "publishNeedsText": "Complete the required text before publishing.",
-      "title": "Automatic feedback",
-      "scope": "Written by the evaluator configured for the challenge. The evaluator grade and the technical correction are shown separately.",
-      "grade": "Evaluator grade: {{ grade }}",
-      "teacherModified": "Reviewed by the course staff",
-      "publishedAt": "Published on {{ date }}",
-      "draftBadge": "Unpublished draft",
-      "draftNotice": "The student still sees the last publication. The changes appear when you publish the draft.",
-      "openDraft": "Open draft",
-      "openDraftHint": "You can adjust the texts and comments of the automatic feedback. The student never sees the draft.",
-      "emptyTitle": "No automatic feedback has been published yet",
-      "emptyBody": "When the evaluator finishes, the feedback appears here with its grade, criteria and comments.",
-      "summaryTitle": "Summary",
-      "criteriaTitle": "By criterion",
-      "commentsTitle": "Code comments",
-      "editorTitle": "Edit the feedback",
-      "summaryLabel": "General summary",
-      "summaryHint": "A message that frames the whole feedback.",
-      "commentBodyLabel": "Comment",
-      "removeComment": "Remove comment",
-      "willRemove": "It is removed when published.",
-      "undoRemove": "Keep it",
-      "addCommentTitle": "Add a comment",
-      "addCommentHint": "The file and lines are validated against the saved submission.",
-      "noCriterion": "General observation",
-      "criterionField": "Criterion",
-      "pathField": "File",
-      "pathPlaceholder": "src/Calculator.java",
-      "startLine": "Start line",
-      "endLine": "End line",
-      "addComment": "Add comment",
-      "save": "Save changes",
-      "publish": "Publish",
-      "discard": "Discard draft",
-      "cancel": "Cancel",
-      "discardTitle": "Discard the draft",
-      "discardBody": "Your private changes are discarded. The published feedback does not change and the student keeps seeing the same one.",
-      "errors": {
-        "lineLimit": "Choose a line between 1 and {{ count }}, the last line in the file.",
-        "conflictComment": "The comment could not be added because the file, line range or criterion does not match the submission and rubric saved for this attempt. Check the range and select the relevant criterion; if it persists, contact support.",
-        "validation": "Check the file, the lines and the comment.",
-        "forbidden": "You do not have permission to review this submission.",
-        "notFound": "We could not find the submission or the feedback. Reload the page.",
-        "conflictSave": "The draft could not be saved because it changed while you were editing it. Reload the page.",
-        "conflictPublish": "It could not be published: the draft needs at least one comment or changed while you were editing it.",
-        "serviceDown": "The evaluation service is not responding. Try again in a moment.",
-        "failed": "The action could not be completed. Try again.",
-        "pathRequired": "Name the file of the comment.",
-        "bodyRequired": "Write the comment before adding it.",
-        "startLine": "The start line must be a number greater than or equal to 1.",
-        "endLine": "The end line must be greater than or equal to the start line."
-      },
-      "requiredText": "This text cannot be left empty."
     },
     "feedbackLanguage": {
       "note": "Explanation in {{ language }}",
@@ -1982,6 +1917,9 @@
         "range": "Enter points between 0 and {{ max }}.",
         "cancel": "Cancel",
         "cancelTitle": "Discard the changes?",
+        "finalLabel": "Final grade",
+        "finalManual": "Final grade typed by hand ·",
+        "finalRecalculate": "Recalculate from the criteria",
         "cancelBody": "The changes to this criterion will not be saved.",
         "cancelConfirm": "Discard changes",
         "cancelKeep": "Keep editing",
@@ -1999,11 +1937,8 @@
         "cappedDimensionHint": "It will not add points until Correctness reaches the threshold.",
         "xpApproximationHint": "Approximate estimate: final XP is computed by the Engine.",
         "totalEstimateLabel": "Estimated total",
-        "totalOnly": "Change total grade only",
-        "openEditorBlocksPublish": "Save or cancel the open edit before publishing.",
         "staleSavedEdits": "Saved changes for {{ items }} can no longer be applied on the current revision. Review them before publishing.",
         "feedbackUnavailable": "This row's explanation cannot be edited from here.",
-        "saveChanges": "Save changes",
         "sessionActionsLabel": "Editing session actions",
         "cancelSessionBody": "The changes from this session will not be saved.",
         "editingBannerTitle": "You are editing the grades.",
@@ -2274,33 +2209,12 @@
       "gradeCorrection": {
         "badge": "Corrected by the professor",
         "was": "was {{ grade }}",
-        "aiLabel": "AI grade",
         "prompt": "The automatic correction gave {{ score }}. If you disagree, you can change it.",
         "action": "Fix grade",
         "criteriaSubtitle": "· as the AI graded them",
-        "newLabel": "New grade",
-        "outOf": "/ 100",
-        "reasonLabel": "Why are you changing it?",
         "reasonHint": "It is recorded with the correction; the student does not see it.",
-        "reasonRequired": "Write the reason for the change.",
         "modal": {
-          "title": "Fix the grade",
-          "intro": "The automatic correction gave it {{ grade }}. Type the grade you want it to have.",
-          "scope": "Only the final grade changes. The criteria and the comments stay as they are.",
-          "criteriaLink": "Want to fix one specific criterion? Do it in the Criteria table",
-          "save": "Save grade"
-        },
-        "belowThreshold": {
-          "title": "Leave the attempt failed?",
-          "message": "With this grade the attempt is failed. Do you confirm?",
-          "confirm": "Save anyway"
-        },
-        "strip": {
-          "label": "Grade corrected by the professor",
-          "teacherLabel": "Professor grade",
-          "change": "Change",
-          "reason": "Reason:",
-          "when": "Corrected on {{ date }}"
+          "intro": "The automatic correction gave it {{ grade }}. Type the grade you want it to have."
         }
       },
       "eyebrow": "Result of the correction",

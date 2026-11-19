@@ -86,14 +86,7 @@
       {{ 'practicalReview.code.review.grade.integrity.message' | t }}
     </generic-callout>
   }
-  @if (gradeCorrection(); as correction) {
-    <app-grade-correction-strip
-      class="grade-correction"
-      [correction]="correction"
-      [canChange]="canCorrectGrade()"
-      (changeRequested)="onCorrectGrade()"
-    />
-  } @else if (correctionPromptVisible()) {
+  @if (correctionPromptVisible()) {
     <generic-callout class="grade-correction" tone="info" density="compact">
       {{ 'practicalReview.outcome.gradeCorrection.prompt' | t: { score: resultText() ?? '' } }}
       <generic-button action variant="primary" size="sm" (click)="onCorrectGrade()">
@@ -177,6 +170,7 @@
               [editableFeedbackIds]="editableFeedbackIds()"
               [rectificationReset]="rectificationReset()"
               [requiredMinimumsMet]="requiredMinimumsMet()"
+              [aiGrade]="aiGrade()"
               [minimumsWaived]="minimumsWaived()"
               [startEditingRequest]="startEditingRequest()"
               [acknowledgedScores]="acknowledgedScores()"
@@ -188,8 +182,7 @@
               [focusRowRequest]="focusRowRequest()"
               (rowToggled)="onCriterionToggled($event)"
               (editingSessionChange)="editingSessionOpen.set($event)"
-              (draftChange)="onDraftChange($event)"
-              (totalGradeRequested)="onCorrectGrade()"
+              (gradeAdjust)="gradeAdjust.emit($event)"
               (publicationRequested)="publicationRequested.emit($event)"
             />
             @if (labelsLoading()) {
@@ -386,27 +379,3 @@
     }
   </div>
 </generic-card>
-
-<app-grade-correction-modal
-  [open]="correctionOpen()"
-  [aiGrade]="aiGrade()"
-  [requiredMinimumsMet]="requiredMinimumsMet()"
-  [passingThreshold]="passingThreshold()"
-  [waivedBefore]="minimumsWaived()"
-  [busy]="gradeBusy()"
-  [errorKey]="saveAttempted() ? gradeErrorKey() : null"
-  (save)="onSaveGrade($event)"
-  (cancelled)="correctionOpen.set(false)"
-  (criteriaRequested)="onCriteriaRequested()"
-/>
-
-<generic-confirm-modal
-  destructive
-  [open]="discardConfirmOpen()"
-  [title]="'practicalReview.code.review.rectification.discardTitle' | t"
-  [message]="'practicalReview.code.review.rectification.discardMessage' | t"
-  [confirmLabel]="'practicalReview.code.review.rectification.discardConfirm' | t"
-  [cancelLabel]="'practicalReview.code.review.cancel' | t"
-  (confirmed)="confirmDiscard()"
-  (cancelled)="discardConfirmOpen.set(false)"
-/>

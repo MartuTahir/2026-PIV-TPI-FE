@@ -7,10 +7,21 @@
 >
   <div class="body">
     <p class="intro">{{ 'practicalReview.code.review.rectification.publishBody' | t }}</p>
+    @if (aiIntro(); as intro) {
+      <p class="intro">{{ intro }}</p>
+    }
+    @if (summary().length > 0) {
+      <ul class="summary">
+        @for (line of summary(); track line) {
+          <li>{{ line }}</li>
+        }
+      </ul>
+    }
 
     @if (hasScoreEdits()) {
       <generic-textarea
         [label]="'practicalReview.code.review.rectification.reasonLabel' | t"
+        [hint]="'practicalReview.outcome.gradeCorrection.reasonHint' | t"
         [rows]="3"
         [required]="true"
         [value]="reason()"

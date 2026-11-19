@@ -158,29 +158,6 @@
                 <ng-container [ngTemplateOutlet]="reviewMarkContent" />
               }
               <ng-container [ngTemplateOutlet]="evaluationContent" />
-              <!-- The student sees the published summary and code observations here, without repeating
-                   criterion explanations already in the table; the teacher also uses it to edit and publish. -->
-              @if (showGradingFeedback()) {
-                <app-grading-feedback
-                  class="subsection"
-                  [view]="gradingFeedback()"
-                  [criteria]="gradingCriteria()"
-                  [showCriteria]="!criteriaInTable()"
-                  [showOpenDraftPrompt]="false"
-                  [editable]="isTeacher"
-                  [showAiNotes]="isTeacher"
-                  [busy]="feedbackBusy()"
-                  [error]="feedbackError()"
-                  [files]="filesList()"
-                  [filesLoading]="feedbackFilesLoading()"
-                  [filesFailed]="feedbackFilesFailed()"
-                  (retryFiles)="reloadFiles()"
-                  (openDraft)="openFeedbackDraft()"
-                  (saveDraft)="saveFeedback($event)"
-                  (addComment)="addFeedbackComment($event)"
-                  (discardDraft)="discardFeedbackDraft()"
-                />
-              }
               @if (
                 !isSqlReview() &&
                 (correctionData() ||
@@ -853,6 +830,15 @@
         }
       }
       <!-- One card: the verdict, how the reward was computed, and the criteria/boosts breakdown. -->
+      @if (isTeacher && gradeErrorKey(); as key) {
+        <generic-callout
+          class="rectification-callout"
+          tone="danger"
+          data-testid="grade-adjust-error"
+        >
+          {{ key | t }}
+        </generic-callout>
+      }
       <app-result-outcome
         [teacherPreview]="isTeacher"
         [aiEvaluation]="true"
@@ -872,14 +858,11 @@
         [gradeCorrection]="gradeCorrection()"
         [integritySanction]="integrityGrade()"
         [canCorrectGrade]="isTeacher && gradeAdjustable()"
-        [gradeBusy]="reviewBusy()"
-        [gradeErrorKey]="gradeErrorKey()"
         [requiredMinimumsMet]="gradeInfo()?.requiredMinimumsMet ?? null"
         [minimumsWaived]="gradeWaivedBefore()"
         (editableChange)="rubricEditable.set($event)"
         (publicationRequested)="publishRectification($event)"
         (gradeAdjust)="adjustGrade($event)"
-        (discardRequested)="discardRectification()"
         [verdict]="current()?.verdict ?? null"
         [score]="current()?.score ?? null"
         [maxScore]="maxScore()"
