@@ -762,7 +762,7 @@ describe('GoalDetailStudentPageComponent', () => {
     });
   });
 
-  describe('settlement live refresh (Task C)', () => {
+  describe('settlement live refresh', () => {
     beforeEach(() => {
       vi.useFakeTimers();
     });
@@ -842,6 +842,17 @@ describe('GoalDetailStudentPageComponent', () => {
 
       show({ status: 'FUNDED' });
       expect(reloadAccount).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not refresh the balance for a goal that is already terminal when it loads', () => {
+      fixture.destroy();
+      value.set({ ...baseGoal, status: 'FUNDED' });
+      fixture = TestBed.createComponent(GoalDetailStudentPageComponent);
+      fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+      fixture.componentRef.setInput('goalId', '11');
+      fixture.detectChanges();
+
+      expect(reloadAccount).not.toHaveBeenCalled();
     });
   });
 });

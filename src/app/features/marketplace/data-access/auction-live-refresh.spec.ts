@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AUCTION_DETAIL_POLL_MS,
+  AUCTION_OVERDUE_FAST_POLL_WINDOW_MS,
   AUCTION_SETTLING_POLL_MS,
   auctionDetailPollInterval,
   auctionIsSettled,
@@ -82,6 +83,15 @@ describe('auction-live-refresh', () => {
 
       expect(auctionDetailPollInterval('OPEN', endsAt, pastEnd)).toBe(AUCTION_SETTLING_POLL_MS);
       expect(auctionDetailPollInterval('OPEN', endsAt, exactEnd)).toBe(AUCTION_SETTLING_POLL_MS);
+    });
+
+    it('falls back to 5000 ms once an OPEN auction has been overdue for the grace window', () => {
+      const endsAt = '2026-11-18T10:00:00Z';
+      const justInside = Date.parse(endsAt) + AUCTION_OVERDUE_FAST_POLL_WINDOW_MS - 1;
+      const outside = Date.parse(endsAt) + AUCTION_OVERDUE_FAST_POLL_WINDOW_MS;
+
+      expect(auctionDetailPollInterval('OPEN', endsAt, justInside)).toBe(AUCTION_SETTLING_POLL_MS);
+      expect(auctionDetailPollInterval('OPEN', endsAt, outside)).toBe(AUCTION_DETAIL_POLL_MS);
     });
 
     it('keeps 5000 ms for an OPEN auction whose end time is in the future', () => {

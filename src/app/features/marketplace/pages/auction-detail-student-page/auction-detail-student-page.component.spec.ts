@@ -1387,6 +1387,18 @@ describe('AuctionDetailStudentPageComponent', () => {
 
       expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
     });
+
+    it('does not refresh the balance for an auction that is already settled when it loads', () => {
+      vi.useFakeTimers();
+      auctionResource.value.set({ ...auctions[0], status: 'CLOSED' });
+      fixture = TestBed.createComponent(AuctionDetailStudentPageComponent);
+      fixture.componentRef.setInput('courseId', 'course-prog4');
+      fixture.componentRef.setInput('auctionId', 'auc-1');
+      mockHeaderData.reloadAccount.mockClear();
+      fixture.detectChanges();
+
+      expect(mockHeaderData.reloadAccount).not.toHaveBeenCalled();
+    });
   });
 
   describe('a bid that stays pending', () => {

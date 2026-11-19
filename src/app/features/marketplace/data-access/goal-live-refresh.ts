@@ -1,4 +1,5 @@
 import { DEFAULT_POLL_MS } from '../../../core/utils/poll-every';
+import { GoalStatus } from './course-goals-manage.models';
 
 /**
  * How often a goal detail reads data again while the goal is open.
@@ -12,10 +13,14 @@ export const GOAL_DETAIL_POLL_MS = DEFAULT_POLL_MS;
 export const GOAL_SETTLING_POLL_MS = 2_000;
 
 /** Statuses during which the backend is settling the goal outcome. */
-const SETTLING_GOAL_STATUSES: ReadonlySet<string> = new Set(['SETTLING', 'FORFEITING']);
+const SETTLING_GOAL_STATUSES: ReadonlySet<string> = new Set<GoalStatus>(['SETTLING', 'FORFEITING']);
 
 /** Terminal statuses where the goal has concluded and will not change on its own. */
-const TERMINAL_GOAL_STATUSES: ReadonlySet<string> = new Set(['FUNDED', 'FAILED', 'CANCELLED']);
+const TERMINAL_GOAL_STATUSES: ReadonlySet<string> = new Set<GoalStatus>([
+  'FUNDED',
+  'FAILED',
+  'CANCELLED',
+]);
 
 /** Whether the goal is currently in an in-progress settlement status. */
 export function goalIsSettling(status: string | null | undefined): boolean {
