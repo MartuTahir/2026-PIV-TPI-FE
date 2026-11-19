@@ -291,20 +291,12 @@
                       >
                         <!-- Every block has the same shape: a heading, then its control at full width. -->
                         <div class="preview-field">
-                          <h4 class="preview-heading">
-                            {{ 'practicalReview.resultBreakdown.editor.feedback' | t }}
-                          </h4>
-                          @if (canEditFeedback(item.row)) {
-                            <div class="feedback-field">
-                              <generic-textarea
-                                [label]="'practicalReview.resultBreakdown.editor.feedbackText' | t"
-                                [value]="effectiveFeedback(item.id)"
-                                [rows]="4"
-                                [disabled]="anyEditorBusy()"
-                                (valueChange)="changePreview(item.id, { feedback: $event })"
-                              />
+                          <div class="preview-heading-row">
+                            <h4 class="preview-heading">
+                              {{ 'practicalReview.resultBreakdown.editor.feedback' | t }}
+                            </h4>
+                            @if (canEditFeedback(item.row)) {
                               <generic-dropdown
-                                class="feedback-links"
                                 variant="quiet"
                                 size="sm"
                                 align="right"
@@ -326,7 +318,16 @@
                                   {{ 'practicalReview.resultBreakdown.codeLinks.empty' | t }}
                                 </span>
                               }
-                            </div>
+                            }
+                          </div>
+                          @if (canEditFeedback(item.row)) {
+                            <generic-textarea
+                              [label]="'practicalReview.resultBreakdown.editor.feedbackText' | t"
+                              [value]="effectiveFeedback(item.id)"
+                              [rows]="4"
+                              [disabled]="anyEditorBusy()"
+                              (valueChange)="changePreview(item.id, { feedback: $event })"
+                            />
                           } @else {
                             <p class="preview-note preview-note-muted">
                               {{ 'practicalReview.resultBreakdown.editor.feedbackUnavailable' | t }}
@@ -816,8 +817,8 @@
         <app-rectification-publish-modal
           [open]="publishOpen()"
           [hasScoreEdits]="publishHasScores()"
-          [belowMinimum]="publishBelowMinimum()"
           [linksDraftComments]="publishLinksDraftComments()"
+          [belowMinimum]="publishBelowMinimum()"
           [summary]="publishSummary()"
           [aiGrade]="directFinal() === null ? null : aiGrade()"
           [requiredMinimumsMet]="requiredMinimumsMet()"

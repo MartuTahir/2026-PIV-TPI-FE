@@ -714,15 +714,6 @@
           [description]="'practicalReview.sql.absentBody' | t"
         />
       } @else if (codeOpen()) {
-        @if (isTeacher) {
-          <app-review-bar
-            [draftCount]="reviewList()?.draft?.comments?.length ?? 0"
-            [reviewBusy]="reviewBusy()"
-            [reviewReady]="reviewReady()"
-            [reviewError]="reviewError()"
-            (reviewPublish)="publishReview($event)"
-          />
-        }
         <app-submission-code-viewer
           [(view)]="codeView"
           [languageCode]="codeLanguage()"
@@ -744,7 +735,18 @@
           [reviewError]="reviewError()"
           (commentSave)="saveComment($event)"
           (commentDelete)="deleteComment($event)"
-        />
+        >
+          @if (isTeacher) {
+            <app-review-bar
+              codeToolbarEnd
+              [draftCount]="reviewList()?.draft?.comments?.length ?? 0"
+              [reviewBusy]="reviewBusy()"
+              [reviewReady]="reviewReady()"
+              [reviewError]="reviewError()"
+              (reviewPublish)="publishReview($event)"
+            />
+          }
+        </app-submission-code-viewer>
       }
     </section>
   </ng-template>
