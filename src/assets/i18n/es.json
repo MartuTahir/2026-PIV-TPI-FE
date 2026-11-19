@@ -4574,7 +4574,11 @@
         "messagesHint": "Tutor {{ tutor }} · Consulta {{ ask }} · Agente {{ agent }}",
         "steps": "Pasos",
         "tokens": "Tokens",
-        "tokensHint": "Entrada {{ prompt }} · Salida {{ completion }}"
+        "tokensHint": "Entrada {{ prompt }} · Salida {{ completion }}",
+        "budgetTurns": "Turnos usados / permitidos",
+        "budgetSteps": "Pasos usados / permitidos",
+        "budgetOf": "/ {{ max }}",
+        "budgetUnlimited": "sin límite"
       },
       "indicators": {
         "asksSolution": "Pedidos de la solución",
@@ -38088,6 +38092,49 @@
       "loadNotFoundBody": "El desafío no existe o ya no está disponible. Volvé a la lista de desafíos y abrilo de nuevo."
     },
     "contextNote": "El tope se aplica a cualquier key que pague el turno: la de la plataforma o la del alumno, si el curso admite keys de alumnos."
+  },
+  "assistantUsageBudget": {
+    "title": "Presupuesto de turnos y pasos del asistente",
+    "intro": "Cuántas preguntas (turnos) y cuántos pasos puede usar el alumno con el asistente de IA en cada intento de este desafío. Elegí «Sin límite» o un valor propio para cada uno.",
+    "scopeNote": "Se cuenta por intento completo: el modo Consulta (Ask) y el modo Agente suman al mismo presupuesto. Un turno es una pregunta del alumno y un paso es una ida y vuelta del asistente con el modelo. Solo vale para los intentos que se abran después de guardar: los que ya están abiertos conservan el suyo.",
+    "readOnly": "Podés ver este presupuesto, pero no tenés permiso para cambiarlo.",
+    "costNote": "«Sin límite» no significa costo ilimitado: siguen vigentes los topes de la plataforma por turno (tokens y tiempo). Si además no hay un tope de tokens por intento, el gasto solo lo acota la cuota del proveedor de IA.",
+    "mode": {
+      "unlimited": "Sin límite",
+      "custom": "Personalizado"
+    },
+    "unlimitedHint": "Sin límite de este tipo en cada intento.",
+    "customLabel": "Valor personalizado",
+    "turns": {
+      "label": "Turnos por intento",
+      "hint": "Número entero entre 1 y 200.",
+      "unit": "turnos"
+    },
+    "steps": {
+      "label": "Pasos por intento",
+      "hint": "Número entero entre 1 y 5000.",
+      "unit": "pasos"
+    },
+    "save": "Guardar presupuesto",
+    "saving": "Guardando…",
+    "retry": "Reintentar",
+    "saved": "Presupuesto del asistente guardado. Aplica a los intentos nuevos.",
+    "errors": {
+      "required": "Ingresá un valor o elegí «Sin límite».",
+      "notInteger": "Ingresá un número entero.",
+      "tooSmall": "El mínimo es 1.",
+      "tooLargeTurns": "El máximo es 200 turnos.",
+      "tooLargeSteps": "El máximo es 5000 pasos.",
+      "load": "No pudimos leer el presupuesto del asistente",
+      "loadBody": "Reintentá en unos segundos.",
+      "save": "No pudimos guardar el presupuesto del asistente.",
+      "forbidden": "No tenés permiso para cambiar el presupuesto de este desafío.",
+      "notFound": "No encontramos este desafío.",
+      "loadForbidden": "No tenés permiso para ver el presupuesto de este desafío",
+      "loadForbiddenBody": "Leer el presupuesto requiere el permiso de la rúbrica del desafío. Pedile a un administrador que te lo asigne.",
+      "loadNotFound": "No encontramos el presupuesto de este desafío",
+      "loadNotFoundBody": "El desafío no existe o ya no está disponible. Volvé a la lista de desafíos y abrilo de nuevo."
+    }
   },
   "challengeRubricPage": {
     "title": "Rúbrica del corrector",

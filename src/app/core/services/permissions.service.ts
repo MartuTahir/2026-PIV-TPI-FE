@@ -70,6 +70,12 @@ const RULES = {
    * backend's edit rule then decides per challenge row, as for the variants.
    */
   recalculateGrades: ['PROFESSOR'],
+  /**
+   * The turn and step budget of the assistant per challenge (`GET|PUT /challenges/{id}/assistant-usage-budget`,
+   * `practical-challenge.rubric.read` and `.write`, legacy PROFESSOR), the same codes as the token caps beside it.
+   */
+  readAssistantUsageBudget: ['PROFESSOR'],
+  editAssistantUsageBudget: ['PROFESSOR'],
   readBugFixBaseline: ['PROFESSOR'],
   runBugFixBaseline: ['PROFESSOR'],
   readRefactoringBaseline: ['PROFESSOR'],
@@ -620,6 +626,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageChallengeVariants: ['practical-challenge.challenge.write'],
   readChallengeVariants: ['practical-challenge.challenge.read'],
   recalculateGrades: ['practical-challenge.rubric.write'],
+  readAssistantUsageBudget: ['practical-challenge.rubric.read'],
+  editAssistantUsageBudget: ['practical-challenge.rubric.write'],
   readBugFixBaseline: ['practical-challenge.bugfix-baseline.read'],
   runBugFixBaseline: ['practical-challenge.bugfix-baseline.write'],
   readRefactoringBaseline: ['practical-challenge.refactoring-baseline.read'],
