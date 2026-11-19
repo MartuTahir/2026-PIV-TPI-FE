@@ -171,9 +171,12 @@ test('the summary asks to review the far rehearsals, and the handoff opens the r
   await seedSessionAtSummary(page, null, own.api);
 
   await page.goto(own.page);
-  // The second conversation was rehearsed far from its target: the summary says so by its name.
+  // The team rehearsal disagreed on the odd conversations of the mock (1, 3 and 5): the summary
+  // asks to review those by name (decision 15: only the ones with differences).
   await expect(page.getByText('Aprobar resumen', { exact: true })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText(/revisalas antes de la entrega: Caso 2/)).toBeVisible();
+  await expect(
+    page.getByText('Revisá estas conversaciones antes de la entrega: Caso 1, Caso 3, Caso 5.'),
+  ).toBeVisible();
 
   const handoff = page.getByRole('button', { name: 'Ir a la revisión final' });
   await expect(handoff).toBeDisabled();
@@ -271,8 +274,8 @@ test('a challenge starts with the course skills, "Cambiar" replaces them, and it
   await expect(page.getByRole('heading', { name: 'Skills elegidas' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Heredadas del curso' })).toHaveCount(0);
   const chosen = page.getByRole('list', { name: 'Skills elegidas' });
-  await expect(chosen.getByText('claridad-tecnica')).toBeVisible();
-  await expect(chosen.getByText('rigor-pedagogico')).toHaveCount(0);
+  await expect(chosen.getByText('Claridad técnica')).toBeVisible();
+  await expect(chosen.getByText('Rigor pedagógico')).toHaveCount(0);
 
   // Back to the skills of the course: the own ones are gone.
   await page.getByRole('button', { name: 'Heredar las del curso' }).click();

@@ -506,12 +506,34 @@ test('the criteria stage proposes three grades per dimension, LEVELS_ALL waits f
         assert.notEqual(op[level].example.trim(), '');
       }
     }
-    assert.equal(levelsItem(finished.session).done, true);
-    assert.equal(levelsItem(finished.session).code, 'LEVELS_ALL');
-    const claridad = finished.session.bundle_draft.dimensions.find(item => item.key === 'claridad');
+    // Decision 14: what the model proposes for CRITERIA waits as a pending proposal and does not
+    // reach the draft until the teacher accepts it, so LEVELS_ALL stays open until then.
+    const proposal = finished.session.pending_proposals.find(item => item.stage === 'CRITERIA');
+    assert.ok(proposal, 'the criteria proposal is pending');
+    assert.deepEqual(
+      proposal.ops.filter(op => op.op === 'set_levels').map(op => op.key),
+      ['claridad', 'autonomia'],
+    );
+    assert.equal(levelsItem(finished.session).done, false, 'the proposal is not applied yet');
+    const beforeAccept = finished.session.bundle_draft.dimensions.find(
+      item => item.key === 'claridad',
+    );
+    assert.equal(beforeAccept.levels, undefined, 'the draft has no grades before accepting');
+
+    const accepted = await call('PATCH', `${sessionPath}/draft`, {
+      key: 'k-levels-accept',
+      body: {
+        revision: finished.session.revision,
+        patch: [{ op: 'accept_proposal', proposal_id: proposal.id }],
+      },
+    });
+    assert.equal(accepted.status, 200);
+    assert.equal(levelsItem(accepted.body).done, true);
+    assert.equal(levelsItem(accepted.body).code, 'LEVELS_ALL');
+    const claridad = accepted.body.bundle_draft.dimensions.find(item => item.key === 'claridad');
     assert.equal(claridad.levels.low.reference_score, 25, 'the server fixes the reference score');
 
-    const revision = finished.session.revision;
+    const revision = accepted.body.revision;
     const edited = await call('PATCH', `${sessionPath}/draft`, {
       key: 'k-levels-3',
       body: {

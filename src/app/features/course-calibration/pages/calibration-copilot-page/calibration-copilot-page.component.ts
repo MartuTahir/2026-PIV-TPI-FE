@@ -97,10 +97,10 @@ interface FocusRequest {
  * the only one that talks to the store; the guide and the chat are presentational. The progress lives
  * on the server, so leaving the page loses nothing. `?challengeId=` picks a challenge.
  */
-/** The intro is skipped for the rest of the conversation in this tab (storage may be blocked). */
+/** Once closed, the intro stays closed for that copilot session (storage may be blocked). */
 function introSeen(id: string): boolean {
   try {
-    return sessionStorage.getItem(`copilot-intro:${id}`) === 'seen';
+    return localStorage.getItem(`copilot-intro:${id}`) === 'seen';
   } catch {
     return false;
   }
@@ -108,7 +108,7 @@ function introSeen(id: string): boolean {
 
 function markIntroSeen(id: string): void {
   try {
-    sessionStorage.setItem(`copilot-intro:${id}`, 'seen');
+    localStorage.setItem(`copilot-intro:${id}`, 'seen');
   } catch {
     // Without storage the intro shows again only after a reload; the page keeps working.
   }
@@ -175,8 +175,12 @@ export class CalibrationCopilotPageComponent {
   );
   readonly proposalLevels: readonly CopilotLevelName[] = ['low', 'medium', 'high'];
   readonly showIntro = computed(() => {
-    const id = this.session()?.id;
-    return !!id && !this.introDismissed() && !introSeen(id);
+    const session = this.session();
+    // Only a new session gets the intro: first stage and nothing said by the teacher yet (the
+    // copilot opens the conversation with its own question).
+    if (session?.stage !== 'SCOPE') return false;
+    if (session.turns.some(turn => turn.author !== 'COPILOT')) return false;
+    return !this.introDismissed() && !introSeen(session.id);
   });
   readonly tasks = computed<readonly CopilotTaskView[]>(() => buildTasks(this.session()));
   readonly currentPhase = computed<CopilotPhaseKey | null>(() => currentPhaseOf(this.tasks()));
