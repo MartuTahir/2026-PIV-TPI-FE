@@ -439,6 +439,7 @@ const RULES = {
    * none of these codes (CRS-AUTHZ3), so those tabs would only show 403s.
    */
   readCourseContent: ['PROFESSOR', 'GESTOR', 'STUDENT'],
+  publishInteractiveHtml: ['PROFESSOR', 'GESTOR'],
   readCourseAttendance: ['PROFESSOR', 'GESTOR'],
   configureCohortParameters: ['PROFESSOR', 'GESTOR'],
   /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
@@ -595,7 +596,10 @@ const ADMIN_WHEN_LEGACY_ROLES: readonly Capability[] = [
 const NOT_FOR_ADMIN_ROLE: readonly Capability[] = ['viewCourseTeacherPanel', 'openTeacherPanel'];
 
 /** Write capabilities with no role fallback: they need the permission snapshot to be ready. */
-const WRITE_NEEDS_SNAPSHOT: readonly Capability[] = ['manageInstitutionalGoldenSet'];
+const WRITE_NEEDS_SNAPSHOT: readonly Capability[] = [
+  'manageInstitutionalGoldenSet',
+  'publishInteractiveHtml',
+];
 
 /** Permission codes delivered by the capability snapshot; unmigrated capabilities keep role fallback. */
 const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
@@ -703,6 +707,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   viewAttemptEvidence: ['practical-challenge.assessment-evidence.read'],
   configureAutoGrading: ['sandbox.grading-profile.read'],
   readCourseContent: ['course.content.read'],
+  publishInteractiveHtml: ['course.interactive-html.write'],
   readCourseAttendance: ['course.attendances.read'],
   configureCohortParameters: ['course.cohort.configure'],
   listOwnCohorts: ['course.cohort.read'],
