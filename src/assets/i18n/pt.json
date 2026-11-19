@@ -902,7 +902,15 @@
       "PASS_NOT_FOUND": "Este passe não é desta aula.",
       "PAIRING_CODE_INVALID": "O código expirou ou já foi usado. Peça um novo ao professor.",
       "SCANNER_NOT_ENABLED": "Este celular não está habilitado para escanear passes.",
-      "SCANNER_NOT_FOUND": "Esse celular não está mais habilitado."
+      "SCANNER_NOT_FOUND": "Esse celular não está mais habilitado.",
+      "capacity_pool_not_found": "Não encontramos essa cota do Mercado neste curso. Atualize a página para ver as cotas atuais.",
+      "capacity_pool_closed": "Essa cota do Mercado já está fechada e não pode ser ampliada. Para vender mais créditos, crie um pacote novo no Mercado.",
+      "capacity_pool_version_conflict": "A cota mudou enquanto você a editava. Confira os dados atualizados e tente novamente.",
+      "offer_mismatch": "A cota pertence a outro pacote do Mercado. Atualize a página e tente novamente.",
+      "package_not_configured": "Essa cota não tem um tamanho de pacote definido, então não pode ser ampliada. Crie um pacote novo no Mercado.",
+      "package_mismatch": "O tamanho do pacote não coincide com o da cota. Atualize a página e tente novamente.",
+      "insufficient_cohort_capacity": "O curso não tem créditos disponíveis suficientes. Reduza a quantidade ou peça mais créditos a um administrador.",
+      "cohort_capacity_restricted": "Os créditos disponíveis do curso ainda não podem ser usados no Mercado. Tente mais tarde ou peça ajuda a um administrador."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",

@@ -902,7 +902,15 @@
       "PASS_NOT_FOUND": "This pass does not belong to this class.",
       "PAIRING_CODE_INVALID": "The code expired or was already used. Ask the professor for a new one.",
       "SCANNER_NOT_ENABLED": "This phone is not enabled to scan passes.",
-      "SCANNER_NOT_FOUND": "That phone is no longer enabled."
+      "SCANNER_NOT_FOUND": "That phone is no longer enabled.",
+      "capacity_pool_not_found": "We could not find that Market quota in this course. Refresh the page to see the current quotas.",
+      "capacity_pool_closed": "That Market quota is already closed and cannot be extended. To sell more credits, create a new package in Market.",
+      "capacity_pool_version_conflict": "The quota changed while you were editing it. Review the updated data and try again.",
+      "offer_mismatch": "The quota belongs to another Market package. Refresh the page and try again.",
+      "package_not_configured": "That quota has no package size, so it cannot be extended. Create a new package in Market.",
+      "package_mismatch": "The package size does not match the quota. Refresh the page and try again.",
+      "insufficient_cohort_capacity": "The course does not have enough available credits. Lower the amount or ask an administrator for more credits.",
+      "cohort_capacity_restricted": "The course's available credits cannot be used in Market yet. Try again later or ask an administrator for help."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",

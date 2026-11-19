@@ -902,7 +902,15 @@
       "PASS_NOT_FOUND": "Este pase no es de esta clase.",
       "PAIRING_CODE_INVALID": "El código venció o ya se usó. Pedile al profe uno nuevo.",
       "SCANNER_NOT_ENABLED": "Este celular no está habilitado para escanear pases.",
-      "SCANNER_NOT_FOUND": "Ese celular ya no está habilitado."
+      "SCANNER_NOT_FOUND": "Ese celular ya no está habilitado.",
+      "capacity_pool_not_found": "No encontramos ese cupo de Mercado en este curso. Actualizá la pantalla para ver los cupos actuales.",
+      "capacity_pool_closed": "Ese cupo de Mercado ya está cerrado y no se puede ampliar. Para vender más créditos, armá un paquete nuevo en Mercado.",
+      "capacity_pool_version_conflict": "El cupo cambió mientras lo editabas. Revisá los datos actualizados y volvé a intentar.",
+      "offer_mismatch": "El cupo pertenece a otro paquete de Mercado. Actualizá la pantalla y volvé a intentar.",
+      "package_not_configured": "Ese cupo no tiene un tamaño de paquete definido, así que no se puede ampliar. Armá un paquete nuevo en Mercado.",
+      "package_mismatch": "El tamaño del paquete no coincide con el del cupo. Actualizá la pantalla y volvé a intentar.",
+      "insufficient_cohort_capacity": "El curso no tiene créditos disponibles suficientes. Bajá la cantidad o pedile más créditos a un administrador.",
+      "cohort_capacity_restricted": "Los créditos disponibles del curso todavía no se pueden usar en Mercado. Probá más tarde o pedile ayuda a un administrador."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",

@@ -37,6 +37,8 @@ const POOL: CreditMarketPoolRow = {
   reserved: '5000',
   restricted: '0',
   delivered: '15000',
+  allocated: '25000',
+  version: 3,
   replenishable: true,
 };
 
