@@ -540,14 +540,16 @@ app-challenge-node-create-page {
     gap: var(--space-2);
   }
 
-  /* The wizard (Figma 2.10a–c): the technologies as cards on one row, wrapping when narrow. */
+  /* The wizard (Figma 2.10a–c): the technologies as cards that fill the row, wrapping when narrow. */
   .cn-tech-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--space-2);
   }
 
+  /* Each card grows to share the row, so the cards always fill the width of the container. */
   .cn-tech-card {
+    flex: 1 1 11rem;
     display: flex;
     align-items: flex-start;
     gap: var(--space-2);
