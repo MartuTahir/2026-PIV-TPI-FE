@@ -147,6 +147,32 @@
           {{ 'calibrationFlow.review.doubtfulFirst' | t: { count: doubtfulCount() } }}
         </p>
       }
+      @if (coverage(); as cover) {
+        @if (cover.status === 'MISSING') {
+          <generic-callout tone="danger" [live]="true">
+            <strong>{{ 'calibrationFlow.review.coverage.missingTitle' | t }}</strong>
+            <ul class="coverage-rows">
+              @for (row of cover.rows; track row.criterion) {
+                @for (line of row.lines; track $index) {
+                  <li>{{ line.key | t: line.params }}</li>
+                }
+              }
+            </ul>
+            <span>{{ 'calibrationCopilot.coverage.fix' | t }}</span>
+          </generic-callout>
+        } @else {
+          <generic-callout tone="warning" role="status">
+            <strong>{{ 'calibrationFlow.review.coverage.incompleteTitle' | t }}</strong>
+            <ul class="coverage-rows">
+              @for (row of cover.rows; track row.criterion) {
+                @for (line of row.lines; track $index) {
+                  <li>{{ line.key | t: line.params }}</li>
+                }
+              }
+            </ul>
+          </generic-callout>
+        }
+      }
       @for (entry of numberedCases(); track entry.item.id) {
         <app-review-case-card
           [item]="entry.item"
@@ -220,6 +246,9 @@
             {{ 'calibrationFlow.review.problem.failed' | t }}
           </generic-callout>
         }
+      }
+      @if (coverageBlocks()) {
+        <p class="muted" role="status">{{ 'calibrationFlow.review.coverage.blocked' | t }}</p>
       }
       <div class="actions">
         <generic-button variant="primary" [disabled]="!canCalibrate()" (click)="calibrate()">

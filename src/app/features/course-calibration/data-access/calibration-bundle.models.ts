@@ -10,6 +10,12 @@ export interface BundleIssue {
   /** For example `/dimensions/0/weight`: paste it to the agent to fix the file. */
   path: string;
   message: string;
+  /** Coverage issues carry their code and the gap per criterion, to say it in words. */
+  code?: string;
+  params?: {
+    criterion?: string;
+    missing?: Partial<Record<'LOW' | 'MEDIUM' | 'HIGH', number>>;
+  };
 }
 
 /** `POST /calibration-bundles:validate`: 200 also when the bundle is invalid. */

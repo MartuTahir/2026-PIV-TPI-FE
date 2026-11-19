@@ -904,6 +904,7 @@
       "COPILOT_AI_DISABLED": "A IA está desativada neste curso, então o assistente não pode ajudar. Você pode continuar com o método manual.",
       "COPILOT_SESSION_NOT_FOUND": "Não encontramos esta conversa. Comece uma nova.",
       "COPILOT_TURN_NOT_FOUND": "Não encontramos essa resposta. Atualize a página.",
+      "COPILOT_PROPOSAL_NOT_PENDING": "Esta proposta não está mais pendente. Atualize a conversa.",
       "COPILOT_REVISION_CONFLICT": "Esta conversa foi atualizada em outra aba. Nós a recarregamos e seu texto continua aqui.",
       "COPILOT_TURN_IN_PROGRESS": "Ainda estou respondendo à sua mensagem anterior. Espere um momento.",
       "COPILOT_STAGE_INCOMPLETE": "Esta etapa precisa ser concluída antes de continuar.",
@@ -42261,7 +42262,9 @@
         "ARBITER_B": "A e B divergiram; o árbitro deu razão ao avaliador B.",
         "DOUBT": "A e B divergiram e o árbitro não conseguiu resolver: fica em dúvida."
       },
-      "arbiterChose": "Deu razão a {{ side }}, pela regra:",
+      "arbiterChose": "Deu razão a {{ side }}.",
+      "arbiterChoseByRule": "Deu razão a {{ side }}, pela regra «{{ rule }}».",
+      "byRule": "pela regra «{{ rule }}»",
       "arbiterDoubt": "Não conseguiu resolver."
     },
     "teacherRules": {
@@ -43055,9 +43058,11 @@
       }
     },
     "notice": {
+      "offeredLabel": "Novo avaliador",
+      "keptLabel": "Avaliador atual",
       "title": "O modelo avaliador mudou",
-      "changedTo": "O administrador mudou o modelo avaliador para",
-      "keptWith": "Seu curso continua com",
+      "changedTo": "O administrador mudou o modelo avaliador. Oferecido:",
+      "keptWith": "Seu curso continua com:",
       "switchHint": "Se você mudar para {{ offered }}, o curso continua corrigindo com {{ kept }} até você ativar a nova calibração.",
       "readOnly": "Só um professor que pode editar o curso escolhe se muda de modelo.",
       "keep": "Manter {{ model }}",
@@ -43238,6 +43243,16 @@
       }
     },
     "review": {
+      "team": {
+        "PRIMARY": "escolheu a nota do Avaliador principal",
+        "SECONDARY": "escolheu a nota do Segundo avaliador",
+        "label": "Resultado da equipe",
+        "requested": "A nota que você pediu",
+        "requestedScore": "Você pediu: {{ score }}",
+        "AGREED": "Concordaram",
+        "ARBITER_RESOLVED": "O árbitro resolveu",
+        "DOUBT": "Ficou em dúvida"
+      },
       "back": "Voltar à calibração",
       "title": "Revise o rascunho",
       "intro": "Veja as dimensões, as skills e os casos. Quando estiver tudo certo, calibre.",
@@ -43310,7 +43325,12 @@
       "modelPresent": "Há um modelo escolhido; sua disponibilidade será verificada ao calibrar.",
       "modelMissing": "Não há modelo escolhido. Peça à administração para configurá-lo.",
       "guidelinesSaved": "Orientações salvas",
-      "correctFile": "Se encontrar um erro, corrija o arquivo original e envie novamente para criar outro rascunho."
+      "correctFile": "Se encontrar um erro, corrija o arquivo original e envie novamente para criar outro rascunho.",
+      "coverage": {
+        "incompleteTitle": "Cobertura incompleta: com menos de 6 casos o avaliador não é testado em todos os níveis.",
+        "missingTitle": "Faltam casos para testar todos os níveis: ainda não é possível calibrar.",
+        "blocked": "Calibrar fica desativado até que cada critério tenha pelo menos 2 casos de cada nível."
+      }
     },
     "run": {
       "back": "Voltar",
@@ -45579,6 +45599,40 @@
     }
   },
   "calibrationCopilot": {
+    "coverage": {
+      "LOW": "Faltam {{ count }} casos baixos em {{ criterion }}",
+      "MEDIUM": "Faltam {{ count }} casos médios em {{ criterion }}",
+      "HIGH": "Faltam {{ count }} casos altos em {{ criterion }}",
+      "fix": "Adicione casos com essa nota neste critério, ou mude as notas dos casos que você já tem."
+    },
+    "intro": {
+      "title": "Antes de começar",
+      "team": "A equipe reúne o Avaliador principal, o Segundo avaliador e o Árbitro.",
+      "confirm": "Você confirma tudo o que o copiloto propõe.",
+      "frozen": "As regras de um desafio com tentativas avaliadas ficam congeladas.",
+      "doubt": "Uma nota fica em dúvida quando a equipe não consegue resolver uma diferença.",
+      "continue": "Começar",
+      "skip": "Pular"
+    },
+    "proposal": {
+      "personalKey": "chave própria",
+      "caseCount": "Quantidade de conversas (1 a 12)",
+      "evaluatorOption": "Avaliador {{ n }}",
+      "criterion": "Critério",
+      "behavior": "Comportamento",
+      "example": "Exemplo",
+      "guidance": "Orientações",
+      "catalogSkill": "Orientação do catálogo",
+      "useSkill": "Adicionar {{ name }}",
+      "removeSkill": "Remover {{ name }}",
+      "removeCriterion": "Remover {{ name }}",
+      "inherit": "Herdar as orientações do curso",
+      "useSkills": "Usar orientações",
+      "noSkills": "Continuar sem orientações",
+      "title": "Proposta do assistente",
+      "accept": "Aceitar",
+      "pendingHint": "Revise e aceite ou edite a proposta antes de continuar."
+    },
     "title": "Assistente de calibração",
     "saving": "Salvando…",
     "saved": "Salvo",
@@ -45609,6 +45663,9 @@
       "review": "Revisão final"
     },
     "checklist": {
+      "LEVELS_MISSING": "Cobertura das conversas",
+      "LEVELS_INCOMPLETE": "Cobertura das conversas",
+      "PROPOSAL_PENDING": "Revise a proposta pendente",
       "SCOPE_SET": "Você escolheu o que calibrar",
       "DIMENSIONS_COUNT": "Você definiu os critérios a avaliar",
       "WEIGHTS_SUM_100": "Os pesos somam 100",
@@ -45668,7 +45725,7 @@
       "focus": "Escolhemos de 3 a 5 aspectos e quanto pesa cada um.",
       "criteria": "Para cada dimensão, uma frase que diga como é um bom resultado.",
       "skills": "Diretrizes próprias que o avaliador seguirá neste curso.",
-      "cases": "De 3 a 5 conversas de teste, com notas que você confirma.",
+      "cases": "De 6 a 12 conversas de teste, com notas que você confirma.",
       "rehearsal": "Comparamos sua nota com a do avaliador real.",
       "summary": "Última revisão antes de calibrar."
     },
@@ -45812,7 +45869,7 @@
       "approve": "Aprovar resumo",
       "approved": "Resumo aprovado",
       "handoffHint": "Quando o resumo estiver aprovado, passe para a revisão final.",
-      "doubtful": "Estas conversas ficaram {{ gap }} pontos ou mais longe do objetivo no ensaio; revise-as antes da entrega: {{ names }}.",
+      "doubtful": "Revise estas conversas antes da entrega: {{ names }}.",
       "challengeRules": "Se você aprovar, esta calibração passa a valer para este desafio a partir da próxima tentativa.",
       "challengeFrozen": "Este desafio já tem alunos corrigidos: a nova calibração fica registrada, mas não substitui a que os corrigiu."
     },

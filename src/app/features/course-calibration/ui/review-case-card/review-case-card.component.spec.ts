@@ -74,6 +74,28 @@ describe('ReviewCaseCardComponent', () => {
     expect(element.querySelector('.card.doubtful')).not.toBeNull();
   });
 
+  it('says the rule the arbiter cited inside a sentence, never loose', () => {
+    const element = render({
+      ...CASE,
+      rehearsal_team: {
+        has_differences: true,
+        dimensions: [
+          {
+            key: 'claridad',
+            outcome: 'ARBITER_RESOLVED',
+            primary: 60,
+            secondary: 75,
+            chosen: 'SECONDARY',
+            rule: 'R3',
+            final: 75,
+          },
+        ],
+      },
+    } as unknown as ReviewCase);
+    expect(element.textContent).toContain('calibrationFlow.team.byRule');
+    expect(element.textContent).not.toMatch(/·\s*R3/);
+  });
+
   it('flags an unstable case', () => {
     const element = render({ ...CASE, unstable: true });
     expect(element.textContent).toContain('calibrationFlow.review.unstable');

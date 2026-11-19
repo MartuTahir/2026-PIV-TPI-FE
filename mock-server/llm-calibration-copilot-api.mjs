@@ -65,6 +65,8 @@ const CRITERION_TEXT = {
 
 /** The three grades of a criterion, low, medium and high, with the score the server calibrates to. */
 const LEVEL_NAMES = ['low', 'medium', 'high'];
+/** The reference score of each level: a case that lands on one band of its criterion. */
+const LEVEL_SCORES = [25, 60, 90];
 const REFERENCE_SCORE = { low: 25, medium: 60, high: 90 };
 /** Behavior and example of each grade, per proposed dimension (the mock's script, not a model). */
 const LEVEL_TEXT = {
@@ -137,7 +139,7 @@ function checklistOf(session) {
       session.skills_decision === 'SKIP' ||
       session.skills_decision === 'INHERIT' ||
       (session.skills_decision === 'USE' && draft.skills.length > 0),
-    CASES_COUNT: session.case_status.length > 0,
+    CASES_COUNT: session.case_status.length >= 6,
     CASE_NOTES_CONFIRMED:
       session.case_status.length > 0 &&
       session.case_status.every(item => item.status === 'CONFIRMED'),
@@ -146,13 +148,50 @@ function checklistOf(session) {
       session.case_status.every(item => item.rehearsal === 'DONE' || item.rehearsal === 'SKIPPED'),
     SUMMARY_APPROVED: session.summary_approved,
   };
+  const pending = new Set(session.pending_proposals.map(item => item.stage));
+  const coverage = coverageOf(session);
   return STAGE_ORDER.map(stage => {
     const items = CHECKLIST_OF[stage].map(code => ({
       code,
       done: done[code],
       detail: code === 'WEIGHTS_SUM_100' ? { sum: sumWeights(draft.dimensions) } : null,
     }));
+    if (stage === 'CASES' && coverage.length > 0) {
+      // From six cases the gap blocks the stage; a set of three to five only gets the warning.
+      const blocks = session.case_status.length >= 6;
+      items.push({
+        code: blocks ? 'LEVELS_MISSING' : 'LEVELS_INCOMPLETE',
+        done: !blocks,
+        detail: null,
+        details: coverage,
+      });
+    }
+    if (pending.has(stage)) items.push({ code: 'PROPOSAL_PENDING', done: false, detail: null });
     return { stage, items, complete: items.every(item => item.done) };
+  });
+}
+
+/** The level of a case on one criterion: its reference score against three bands. */
+function levelOf(score) {
+  if (score <= 40) return 'LOW';
+  if (score <= 75) return 'MEDIUM';
+  return 'HIGH';
+}
+
+/** Per criterion, the cases still missing to reach two of each level (only the criteria with a gap). */
+function coverageOf(session) {
+  const cases = session.bundle_draft.golden_cases;
+  if (cases.length < 3) return [];
+  return session.bundle_draft.dimensions.flatMap(dimension => {
+    const counts = { LOW: 0, MEDIUM: 0, HIGH: 0 };
+    for (const item of cases) {
+      const score = item.reference_scores?.[dimension.key];
+      if (typeof score === 'number') counts[levelOf(score)] += 1;
+    }
+    const missing = Object.fromEntries(
+      Object.entries(counts).map(([level, count]) => [level, Math.max(0, 2 - count)]),
+    );
+    return Object.values(missing).some(n => n > 0) ? [{ criterion: dimension.key, missing }] : [];
   });
 }
 
@@ -170,6 +209,7 @@ function sessionOut(session) {
     bundle_draft: session.bundle_draft,
     checklist: checklistOf(session),
     case_status: session.case_status,
+    pending_proposals: session.pending_proposals,
     edits: session.edits,
     skills_decision: session.skills_decision,
     own_rubric: session.challenge_id === null ? null : session.own_rubric,
@@ -574,6 +614,7 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
         golden_cases: [],
       },
       case_status: [],
+      pending_proposals: [],
       edits: [],
       // A challenge starts inheriting the skills of the course; a course starts undecided.
       skills_decision: challengeId === null ? 'PENDING' : 'INHERIT',
@@ -630,7 +671,23 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
         return;
       }
       const script = scriptFor(session, turn.teacherText);
-      const problemFound = applyOps(session, script.patch, 'COPILOT', view.turn_no);
+      const proposed =
+        ['FOCUS', 'CRITERIA', 'SKILLS'].includes(session.stage) && script.patch.length > 0;
+      const problemFound = proposed
+        ? null
+        : applyOps(session, script.patch, 'COPILOT', view.turn_no);
+      if (proposed) {
+        session.pending_proposals = session.pending_proposals.filter(
+          item => item.stage !== session.stage,
+        );
+        session.pending_proposals.push({
+          id: randomUUID(),
+          stage: session.stage,
+          turn_id: view.id,
+          ops: script.patch,
+          created_at: new Date().toISOString(),
+        });
+      }
       view.status = 'SUCCEEDED';
       view.phase = null;
       view.text = script.message;
@@ -650,15 +707,16 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       if (turn.reads < total) return;
       session.pending = null;
       for (let i = 0; i < total; i += 1) {
-        // The target of the case. The second one is far from what the rehearsal scores (see below),
-        // so the guide can show the doubt.
+        // Each criterion cycles through the three levels, so six cases cover every level twice.
+        const number = session.case_status.length;
         session.bundle_draft.golden_cases.push({
-          name: `Caso ${session.case_status.length + 1}`,
-          reference_scores: {
-            claridad:
-              70 - session.case_status.length * 5 + (session.case_status.length === 1 ? 30 : 0),
-            autonomia: 40 + session.case_status.length * 5,
-          },
+          name: `Caso ${number + 1}`,
+          reference_scores: Object.fromEntries(
+            session.bundle_draft.dimensions.map((dimension, at) => [
+              dimension.key,
+              LEVEL_SCORES[(number + at) % LEVEL_SCORES.length],
+            ]),
+          ),
         });
         session.case_status.push({
           index: session.case_status.length,
@@ -684,6 +742,21 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
         const item = session.case_status[index];
         item.rehearsal = 'DONE';
         item.rehearsal_scores = { claridad: 70 - index * 5, autonomia: 40 + index * 5 };
+        item.team_rehearsal = {
+          has_differences: index % 2 === 0,
+          dimensions: session.bundle_draft.dimensions.map((dimension, i) =>
+            index % 2 === 0 && i === 0
+              ? {
+                  key: dimension.key,
+                  outcome: 'ARBITER_RESOLVED',
+                  primary: 60,
+                  secondary: 75,
+                  chosen: 'SECONDARY',
+                  final: 75,
+                }
+              : { key: dimension.key, outcome: 'AGREED', primary: 70, secondary: 70, final: 70 },
+          ),
+        };
       }
       view.status = 'SUCCEEDED';
       view.phase = null;
@@ -824,6 +897,18 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       if (!key) return validation(res, [{ path: 'Idempotency-Key', code: 'required' }]);
       if (!Array.isArray(body.patch)) return validation(res, [{ path: 'patch', code: 'type' }]);
       if (!checkWrite(ctx, res, session, body)) return undefined;
+      const proposalOp = body.patch.find(
+        op => op.op === 'accept_proposal' || op.op === 'reject_proposal',
+      );
+      const proposal =
+        proposalOp && session.pending_proposals.find(item => item.id === proposalOp.proposal_id);
+      if (proposalOp && !proposal)
+        return problem(
+          res,
+          409,
+          'COPILOT_PROPOSAL_NOT_PENDING',
+          'La propuesta ya no está pendiente.',
+        );
       // All or nothing, like the service: a rejected patch leaves the draft as it was.
       const before = structuredClone({
         draft: session.bundle_draft,
@@ -832,7 +917,12 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
         cases: session.case_status,
         approved: session.summary_approved,
       });
-      const problemFound = applyOps(session, body.patch, 'TEACHER', session.turn_no ?? 0);
+      const ops = proposalOp
+        ? proposalOp.op === 'reject_proposal'
+          ? []
+          : (proposalOp.ops ?? proposal.ops)
+        : body.patch;
+      const problemFound = applyOps(session, ops, 'TEACHER', session.turn_no ?? 0);
       if (problemFound) {
         session.bundle_draft = before.draft;
         session.skills_decision = before.decision;
@@ -841,6 +931,10 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
         session.summary_approved = before.approved;
         return validation(res, [problemFound]);
       }
+      if (proposal)
+        session.pending_proposals = session.pending_proposals.filter(
+          item => item.id !== proposal.id,
+        );
       session.revision += 1;
       return res.json(sessionOut(session));
     }
@@ -858,7 +952,7 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       if (next > current) {
         if (next > current + 1) return validation(res, [{ path: 'stage', code: 'not_next' }]);
         const complete = checklistOf(session).find(item => item.stage === session.stage)?.complete;
-        if (!complete)
+        if (!complete || session.pending_proposals.some(item => item.stage === session.stage))
           return problem(res, 409, 'COPILOT_STAGE_INCOMPLETE', 'Falta completar el paso.');
       }
       session.stage = target;
@@ -870,7 +964,12 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       const session = ownSession(ctx, match[1]);
       if (!session)
         return problem(res, 404, 'COPILOT_SESSION_NOT_FOUND', 'No encontramos la conversación.');
-      if (!Array.isArray(body.cases) || body.cases.length < 1 || body.cases.length > 6) {
+      if (
+        !Array.isArray(body.cases) ||
+        body.cases.length < 1 ||
+        body.cases.length > 12 ||
+        session.case_status.length + body.cases.length > 12
+      ) {
         return validation(res, [{ path: 'cases', code: 'length' }]);
       }
       if (!checkWrite(ctx, res, session, body)) return undefined;

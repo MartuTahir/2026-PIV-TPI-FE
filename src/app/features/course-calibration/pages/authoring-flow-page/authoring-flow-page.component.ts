@@ -50,7 +50,7 @@ import {
 import { AUTHORING_SCOPE } from '../../data-access/authoring-scope';
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
 import { bundleFromDraft, DraftProblem, I18nText } from '../../data-access/bundle-draft';
-import { describeBundleError } from '../../data-access/bundle-errors';
+import { describeBundleErrors } from '../../data-access/bundle-errors';
 import { isModelChosen, modelFailureKey } from '../../data-access/calibration-models';
 import { failureAnswer } from '../../data-access/calibration.models';
 import { clearPendingJob, pendingJobStorage } from '../../data-access/pending-job';
@@ -802,8 +802,8 @@ export class AuthoringFlowPageComponent {
           }
           this.pasteCheck.set({
             valid: false,
-            problems: result.errors.map(error =>
-              this.problemText(describeBundleError(error, criteria)),
+            problems: result.errors.flatMap(error =>
+              describeBundleErrors(error, criteria).map(problem => this.problemText(problem)),
             ),
           });
         },
@@ -970,7 +970,7 @@ export class AuthoringFlowPageComponent {
     const errors = bundleErrorsOf(failure);
     if (errors.length) {
       const criteria = this.store.criteria();
-      this.store.serverProblems.set(errors.map(error => describeBundleError(error, criteria)));
+      this.store.serverProblems.set(errors.flatMap(error => describeBundleErrors(error, criteria)));
       this.confirmError.set(this.i18n.t('calibrationFlow.confirm.invalid'));
       return;
     }

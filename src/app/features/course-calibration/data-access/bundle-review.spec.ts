@@ -19,6 +19,25 @@ describe('scoreSourceKey', () => {
 });
 
 describe('what is doubtful in a case', () => {
+  it('uses team differences instead of the legacy score gap when available', () => {
+    const agreed = {
+      ...CASE,
+      rehearsal_scores: { claridad: 1 },
+      rehearsal_team: {
+        has_differences: false,
+        dimensions: [{ key: 'claridad', outcome: 'AGREED' as const, final: 1 }],
+      },
+    };
+    expect(isDoubtful(agreed, keys)).toBe(false);
+    const disputed = {
+      ...agreed,
+      rehearsal_team: {
+        has_differences: true,
+        dimensions: [{ key: 'claridad', outcome: 'DOUBT' as const }],
+      },
+    };
+    expect(doubtfulDimensions(disputed, keys)).toEqual(['claridad']);
+  });
   const keys = ['claridad', 'autonomia'];
 
   it('flags a dimension whose rehearsal is 15 points or more from the reference', () => {

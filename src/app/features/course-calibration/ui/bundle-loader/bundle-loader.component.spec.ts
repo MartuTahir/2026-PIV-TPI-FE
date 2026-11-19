@@ -243,6 +243,26 @@ describe('BundleLoaderComponent', () => {
     expect(page.valid()).toBe(true);
   });
 
+  it('says a level gap of a criterion in the teacher words, with how to fix it', async () => {
+    api.validate.mockReturnValue(
+      of({
+        valid: true,
+        errors: [],
+        warnings: [
+          {
+            path: '/golden_cases',
+            code: 'LEVELS_INCOMPLETE',
+            message: 'falta un nivel',
+            params: { criterion: 'claridad', missing: { LOW: 2 } },
+          },
+        ],
+      }),
+    );
+    await load();
+    expect(element.textContent).toContain('calibrationCopilot.coverage.LOW');
+    expect(element.textContent).toContain('calibrationCopilot.coverage.fix');
+  });
+
   it('tells a file that is not JSON without calling the server', async () => {
     await load('{no es json');
     expect(api.validate).not.toHaveBeenCalled();

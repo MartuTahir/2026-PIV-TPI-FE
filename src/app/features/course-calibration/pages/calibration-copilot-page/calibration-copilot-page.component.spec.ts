@@ -34,6 +34,8 @@ function root(fixture: ComponentFixture<unknown>): HTMLElement {
 }
 
 interface FakeStoreOptions {
+  /** The first step shows only when the test asks for it; by default it was already seen. */
+  readonly showIntro?: boolean;
   readonly session?: SessionView | null;
   readonly notice?: CopilotNotice | null;
   readonly pendingTurn?: TurnView | null;
@@ -133,6 +135,7 @@ describe('CalibrationCopilotPageComponent', () => {
 
   function setUp(options: FakeStoreOptions = {}, challengeId?: string): void {
     store = fakeStore(options);
+    if (!options.showIntro) sessionStorage.setItem('copilot-intro:session-1', 'seen');
     catalog = fakeSkillsResource(CATALOG);
     courseSkills = fakeSkillsResource(CATALOG);
     TestBed.configureTestingModule({
@@ -172,6 +175,130 @@ describe('CalibrationCopilotPageComponent', () => {
 
   beforeEach(() => {
     TestBed.resetTestingModule();
+    sessionStorage.clear();
+  });
+
+  /** A proposal of the focus stage: one criterion with its weight, not yet in the draft. */
+  const PENDING_FOCUS = {
+    id: 'p-1',
+    stage: 'FOCUS' as const,
+    turn_id: 'turn-1',
+    ops: [
+      {
+        op: 'upsert_dimension' as const,
+        key: 'claridad',
+        name: 'Claridad',
+        weight: 60,
+        description: 'Explica su error.',
+      },
+    ],
+    created_at: '2026-11-19T10:00:00Z',
+  };
+
+  it('shows the first step once, names the team, and can be skipped for the rest of the session', () => {
+    setUp({ showIntro: true, session: sessionView({ stage: 'FOCUS' }) });
+    expect(text()).toContain('calibrationCopilot.intro.title');
+    expect(text()).toContain('calibrationCopilot.intro.team');
+    expect(buttonWith('calibrationCopilot.intro.skip')).toBeDefined();
+    buttonWith('calibrationCopilot.intro.skip')?.click();
+    fixture.detectChanges();
+    expect(text()).not.toContain('calibrationCopilot.intro.title');
+    expect(sessionStorage.getItem('copilot-intro:session-1')).toBe('seen');
+  });
+
+  it('keeps "Continuar" disabled while a proposal of the stage is pending, with its explanation', () => {
+    setUp({
+      session: sessionView({
+        stage: 'FOCUS',
+        checklist: [{ stage: 'FOCUS', items: [], complete: true }],
+        pending_proposals: [PENDING_FOCUS],
+      }),
+    });
+    expect(buttonWith('calibrationCopilot.proposal.accept')).toBeDefined();
+    expect(buttonWith('calibrationCopilot.actions.continue')?.disabled).toBe(true);
+    expect(text()).toContain('calibrationCopilot.proposal.pendingHint');
+  });
+
+  it('accepts the pending proposal by its id, without ops, when the teacher took it as it is', () => {
+    setUp({
+      session: sessionView({
+        stage: 'FOCUS',
+        pending_proposals: [PENDING_FOCUS],
+      }),
+    });
+    buttonWith('calibrationCopilot.proposal.accept')?.click();
+    expect(store.editDraft).toHaveBeenCalledWith([{ op: 'accept_proposal', proposal_id: 'p-1' }]);
+  });
+
+  it('sends the edited ops of the proposal with the same proposal id', () => {
+    setUp({ session: sessionView({ stage: 'FOCUS', pending_proposals: [PENDING_FOCUS] }) });
+    fixture.componentInstance.editProposal();
+    fixture.componentInstance.editProposalField(0, 'weight', '35');
+    fixture.componentInstance.acceptProposal();
+    expect(store.editDraft).toHaveBeenCalledWith([
+      {
+        op: 'accept_proposal',
+        proposal_id: 'p-1',
+        ops: [expect.objectContaining({ op: 'upsert_dimension', key: 'claridad', weight: 35 })],
+      },
+    ]);
+  });
+
+  it('drops the edits of a proposal that a newer one replaces', () => {
+    setUp({ session: sessionView({ stage: 'FOCUS', pending_proposals: [PENDING_FOCUS] }) });
+    fixture.componentInstance.editProposal();
+    fixture.componentInstance.editProposalField(0, 'weight', '35');
+    store.session.set(
+      sessionView({
+        stage: 'FOCUS',
+        pending_proposals: [{ ...PENDING_FOCUS, id: 'p-2' }],
+      }),
+    );
+    fixture.detectChanges();
+    expect(fixture.componentInstance.editing()).toBeNull();
+    fixture.componentInstance.acceptProposal();
+    expect(store.editDraft).toHaveBeenCalledWith([{ op: 'accept_proposal', proposal_id: 'p-2' }]);
+  });
+
+  it('asks for a change on the proposal: the turn carries the focus proposal:<id>', () => {
+    setUp({
+      composer: 'Que el peso sea menor',
+      session: sessionView({ stage: 'FOCUS', pending_proposals: [PENDING_FOCUS] }),
+    });
+    fixture.componentInstance.askProposal();
+    fixture.componentInstance.send();
+    expect(store.send).toHaveBeenCalledWith('Que el peso sea menor', 'proposal:p-1');
+  });
+
+  it('says in teacher words how many cases of each level a criterion lacks', () => {
+    setUp({
+      session: sessionView({
+        stage: 'CASES',
+        bundle_draft: {
+          schema_version: 2,
+          kind: 'COURSE',
+          dimensions: [
+            { key: 'claridad', name: 'Claridad', weight: 60, description: 'Explica su error.' },
+          ],
+        },
+        checklist: [
+          {
+            stage: 'CASES',
+            items: [
+              {
+                code: 'LEVELS_MISSING',
+                done: false,
+                details: [{ criterion: 'claridad', missing: { LOW: 2, MEDIUM: 0, HIGH: 1 } }],
+              },
+            ],
+            complete: false,
+          },
+        ],
+      }),
+    });
+    expect(text()).toContain('calibrationCopilot.coverage.LOW');
+    expect(text()).toContain('calibrationCopilot.coverage.HIGH');
+    expect(text()).not.toContain('calibrationCopilot.coverage.MEDIUM');
   });
 
   it('opens the course session, and the challenge the URL names', () => {
@@ -348,7 +475,7 @@ describe('CalibrationCopilotPageComponent', () => {
     setUp({ session: WITH_DIMENSION });
     fixture.componentInstance.onItem({ type: 'generate' });
     expect(store.generateCases).toHaveBeenCalledWith(expect.any(Array));
-    expect(store.generateCases.mock.calls[0]?.[0]).toHaveLength(4);
+    expect(store.generateCases.mock.calls[0]?.[0]).toHaveLength(6);
   });
 
   it('rehearses one conversation or all of them', () => {

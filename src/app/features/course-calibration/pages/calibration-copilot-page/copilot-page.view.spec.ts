@@ -192,11 +192,14 @@ describe('copilot page view builders', () => {
       expect(upsertDimension(draft, 'inexistente', { weight: 1 })).toBeNull();
     });
 
-    it('makes four conversations with mixed levels across the dimensions', () => {
+    it('makes six conversations with two targets per level and criterion', () => {
       const targets = caseTargets(DIMENSIONS);
-      expect(targets).toHaveLength(4);
-      expect(targets[2]).toEqual({ claridad: 80, autonomia: 30 });
-      expect(targets[3]).toEqual({ claridad: 30, autonomia: 80 });
+      expect(targets).toHaveLength(6);
+      for (const dimension of DIMENSIONS) {
+        expect(targets.map(target => target[dimension.key]).sort()).toEqual([
+          25, 25, 60, 60, 90, 90,
+        ]);
+      }
       expect(caseTargets([])).toEqual([]);
     });
 

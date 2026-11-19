@@ -14,7 +14,6 @@ import {
   CalibrationModelsService,
   isDefaultMissing,
   isPlatformModel,
-  modelOptionLabel,
   modelOptionsOf,
   onlyCandidates,
   startingModelId,
@@ -263,12 +262,12 @@ function courseScope(): AuthoringScope {
       COURSE_ASSIGNED: i18n.t('calibrationFlow.model.source.courseAssigned'),
       PLATFORM_ACTIVE: i18n.t('calibrationFlow.model.source.platformActive'),
       CANDIDATE: i18n.t('calibrationFlow.model.source.candidate'),
+      PERSONAL_KEY: i18n.t('calibrationCopilot.proposal.personalKey'),
     } as const;
     return modelOptionsOf(
-      items.map(item => ({
+      items.map((item, index) => ({
         id: item.id,
-        label: modelOptionLabel(item, sourceLabels),
-        credential: item.credential_name,
+        label: `${i18n.t('calibrationCopilot.proposal.evaluatorOption', { n: index + 1 })}${item.source ? ` — ${sourceLabels[item.source]}` : ''}`,
       })),
     );
   };

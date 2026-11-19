@@ -70,20 +70,18 @@
                 <li>
                   <span class="who">{{ 'calibrationFlow.team.member.arbiter' | t }}</span>
                   @if (arbiter.decision === 'CHOSEN') {
+                    @let side =
+                      'calibrationFlow.team.member.' + (arbiter.side ?? 'a').toLowerCase() | t;
                     <span>
-                      {{
-                        'calibrationFlow.team.arbiterChose'
-                          | t
-                            : {
-                                side:
-                                  'calibrationFlow.team.member.' +
-                                    (arbiter.side ?? 'a').toLowerCase() | t,
-                              }
-                      }}
+                      @if (arbiter.rule) {
+                        {{
+                          'calibrationFlow.team.arbiterChoseByRule'
+                            | t: { side: side, rule: arbiter.rule }
+                        }}
+                      } @else {
+                        {{ 'calibrationFlow.team.arbiterChose' | t: { side: side } }}
+                      }
                     </span>
-                    @if (arbiter.rule) {
-                      <span class="quote">{{ arbiter.rule }}</span>
-                    }
                   } @else {
                     <span>{{ arbiter.reason || ('calibrationFlow.team.arbiterDoubt' | t) }}</span>
                   }

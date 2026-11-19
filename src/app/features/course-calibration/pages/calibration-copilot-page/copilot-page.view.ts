@@ -135,7 +135,14 @@ export function caseRows(
       rehearsal: status.rehearsal,
       notes: scoreRows(dimensions, reference),
       evaluator: status.rehearsal_scores ? scoreRows(dimensions, evaluated) : null,
-      doubtful: status.rehearsal === 'DONE' ? doubtfulNames(dimensions, reference, evaluated) : [],
+      doubtful: status.team_rehearsal
+        ? status.team_rehearsal.dimensions
+            .filter(item => item.outcome !== 'AGREED')
+            .map(item => dimensions.find(dimension => dimension.key === item.key)?.name ?? item.key)
+        : status.rehearsal === 'DONE'
+          ? doubtfulNames(dimensions, reference, evaluated)
+          : [],
+      team: status.team_rehearsal,
     };
   });
 }
@@ -284,7 +291,11 @@ export function itemsFor(
     case 'CASES':
       return { kind: 'cases', rows: cases, canGenerate: canSend };
     case 'REHEARSAL':
-      return { kind: 'rehearsal', rows: cases, canRehearse: canSend };
+      return {
+        kind: 'rehearsal',
+        rows: cases.filter(row => !row.team || row.team.has_differences),
+        canRehearse: canSend,
+      };
     default:
       return null;
   }
@@ -353,6 +364,9 @@ export function missingKeyOf(
   dimensions: readonly CopilotDimensionRow[],
 ): string | null {
   if (!session || !stage || stageComplete(session, stage)) return null;
+  if (session.pending_proposals?.some(proposal => proposal.stage === stage)) {
+    return 'calibrationCopilot.proposal.pendingHint';
+  }
   if (stage === 'FOCUS' && weightSum(dimensions) !== WEIGHTS_TOTAL) {
     return 'calibrationCopilot.weights.hint';
   }
@@ -490,20 +504,18 @@ export function failureOf(
   }
 }
 
-/** Trial conversations of "Generar conversaciones": four with mixed levels across the dimensions. */
+/** Six trial conversations, two per level and criterion. */
 export function caseTargets(
   dimensions: readonly CopilotDimension[],
+  count = 6,
 ): readonly Record<string, number>[] {
   if (dimensions.length === 0) return [];
-  const half = Math.ceil(dimensions.length / 2);
-  const vector = (level: (index: number) => number): Record<string, number> =>
-    Object.fromEntries(dimensions.map((dimension, index) => [dimension.key, level(index)]));
-  return [
-    vector(() => 80),
-    vector(() => 30),
-    vector(index => (index < half ? 80 : 30)),
-    vector(index => (index < half ? 30 : 80)),
-  ];
+  const levels = [25, 60, 90];
+  return Array.from({ length: Math.min(12, Math.max(1, count)) }, (_, caseIndex) =>
+    Object.fromEntries(
+      dimensions.map((dimension, index) => [dimension.key, levels[(caseIndex + index) % 3]]),
+    ),
+  );
 }
 
 /** Patch of a weight and name of one dimension (keeps its criterion). */

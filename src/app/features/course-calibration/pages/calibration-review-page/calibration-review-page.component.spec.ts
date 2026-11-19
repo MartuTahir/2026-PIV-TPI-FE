@@ -349,6 +349,62 @@ describe('CalibrationReviewPageComponent', () => {
     expect(page.doubtfulCount()).toBe(2);
   });
 
+  describe('levels of the cases', () => {
+    const withLevels = (
+      status: 'COMPLETE' | 'INCOMPLETE' | 'MISSING' | 'UNKNOWN',
+      criteria: {
+        criterion: string;
+        missing: Partial<Record<'LOW' | 'MEDIUM' | 'HIGH', number>>;
+      }[],
+    ): GoldenSetDetail => ({ ...GOLDEN, level_coverage: { status, criteria } });
+
+    it('warns below six cases and names the levels each criterion lacks, without blocking', () => {
+      render(true, withLevels('INCOMPLETE', [{ criterion: 'claridad', missing: { LOW: 2 } }]));
+      expect(page.coverage()).toEqual({
+        status: 'INCOMPLETE',
+        rows: [
+          {
+            criterion: 'Claridad',
+            lines: [
+              {
+                key: 'calibrationCopilot.coverage.LOW',
+                params: { count: 2, criterion: 'Claridad' },
+              },
+            ],
+          },
+        ],
+      });
+      expect(element.textContent).toContain('calibrationFlow.review.coverage.incompleteTitle');
+      expect(element.textContent).toContain('calibrationCopilot.coverage.LOW');
+      expect(element.textContent).not.toContain('calibrationFlow.review.coverage.blocked');
+      expect(page.canCalibrate()).toBe(true);
+    });
+
+    it('shows the missing levels as an error and disables calibration with the reason', () => {
+      render(true, withLevels('MISSING', [{ criterion: 'claridad', missing: { HIGH: 1 } }]));
+      expect(element.textContent).toContain('calibrationFlow.review.coverage.missingTitle');
+      expect(element.textContent).toContain('calibrationCopilot.coverage.HIGH');
+      expect(element.textContent).toContain('calibrationFlow.review.coverage.blocked');
+      expect(page.canCalibrate()).toBe(false);
+      page.calibrate();
+      expect(api.startRun).not.toHaveBeenCalled();
+    });
+
+    it('shows nothing about levels when complete, without rubric yet, or saved before them', () => {
+      for (const status of ['COMPLETE', 'UNKNOWN'] as const) {
+        TestBed.resetTestingModule();
+        render(true, withLevels(status, []));
+        expect(page.coverage()).toBeNull();
+        expect(element.textContent).not.toContain('calibrationFlow.review.coverage');
+        expect(page.canCalibrate()).toBe(true);
+      }
+      TestBed.resetTestingModule();
+      render(true, GOLDEN);
+      expect(page.coverage()).toBeNull();
+      expect(page.canCalibrate()).toBe(true);
+    });
+  });
+
   it('offers to retry when the draft cannot be read', () => {
     render();
     resources.error.set(new HttpErrorResponse({ status: 500 }));

@@ -397,12 +397,19 @@
       }
     </div>
     <div class="actions wrap">
+      <generic-input
+        type="number"
+        [label]="'calibrationCopilot.proposal.caseCount' | t"
+        [value]="caseCount()"
+        (valueChange)="caseCount.set($event)"
+      />
       <button
         genericButton
         variant="secondary"
         size="sm"
         type="button"
-        (click)="emit({ type: 'generate' })"
+        [disabled]="!validCaseCount()"
+        (click)="emit({ type: 'generate', count: +caseCount() })"
       >
         {{ 'calibrationCopilot.edit.generate' | t }}
       </button>
@@ -424,7 +431,7 @@
               >
                 {{ rehearsalKey[row.rehearsal] | t }}
               </span>
-              @if (row.doubtful.length) {
+              @if (!row.team && row.doubtful.length) {
                 <span class="pill warn">
                   {{
                     'calibrationCopilot.rehearsal.doubtful'
@@ -437,9 +444,29 @@
               @for (note of row.notes; track note.key) {
                 <span class="why">
                   {{ note.name }} ·
-                  {{ 'calibrationCopilot.edit.teacherScore' | t: { score: note.score } }}
+                  {{
+                    (row.team
+                      ? 'calibrationFlow.review.team.requestedScore'
+                      : 'calibrationCopilot.edit.teacherScore'
+                    ) | t: { score: note.score }
+                  }}
                   @let evaluated = scoreOf(row.evaluator, note.key);
-                  @if (evaluated !== null) {
+                  @if (row.team) {
+                    @for (result of row.team.dimensions; track result.key) {
+                      @if (result.key === note.key) {
+                        · {{ 'calibrationFlow.review.team.' + result.outcome | t }}
+                        @if (result.chosen) {
+                          · {{ 'calibrationFlow.review.team.' + result.chosen | t }}
+                        }
+                        @if (result.final !== undefined && result.final !== null) {
+                          ({{ result.final }})
+                        }
+                        @if (result.rule) {
+                          · {{ result.rule }}
+                        }
+                      }
+                    }
+                  } @else if (evaluated !== null) {
                     · {{ 'calibrationCopilot.edit.evaluatorScore' | t: { score: evaluated } }}
                   }
                 </span>
