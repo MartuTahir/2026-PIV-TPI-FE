@@ -268,7 +268,9 @@ export class CohortXpTimelineComponent {
 
   protected readonly displayPoints = computed<GenericChartPoint[]>(() => {
     const limit = Math.max(1, Number(this.selectedTarget()) || 12);
-    return this.chartData().slice(-limit);
+    return this.chartData()
+      .filter(pt => pt.value > 0)
+      .slice(-limit);
   });
 
   protected readonly figmaBarChart = computed(() => {
