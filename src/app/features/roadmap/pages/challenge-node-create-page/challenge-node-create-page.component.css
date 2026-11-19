@@ -580,6 +580,14 @@ app-challenge-node-create-page {
     min-width: 0;
   }
 
+  /* Why a technology cannot be picked: a small inline error, as under an input. */
+  .cn-tech-reason {
+    margin: 0;
+    font-size: var(--fs-micro);
+    line-height: 1.3;
+    color: var(--tpi-danger);
+  }
+
   .cn-field-error {
     margin: 0;
     font-size: var(--fs-small);
