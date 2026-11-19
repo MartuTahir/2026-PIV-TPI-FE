@@ -58,7 +58,10 @@ describe('TeacherRulesPanelComponent', () => {
 
   const setup = async (
     served: () => Observable<TeacherRuleList> = () => of(list([rule()])),
-    inputs: Record<string, unknown> = { canWrite: true },
+    inputs: Record<string, unknown> = {
+      canWrite: true,
+      dimensions: [{ key: 'Razonamiento', label: 'Razonamiento' }],
+    },
     decision: () => Observable<TeacherRuleDecisionResponse> = () => of(retired()),
   ): Promise<void> => {
     TestBed.resetTestingModule();
@@ -165,18 +168,19 @@ describe('TeacherRulesPanelComponent', () => {
     expect(decide).not.toHaveBeenCalled();
   });
 
-  it('tells to recalibrate after retiring a rule, when the server says so', async () => {
+  it('notifies the hub to refresh the persistent calibration status', async () => {
     await setup();
-    expect(textOf(fixture)).not.toContain('Recalibrá el curso');
+    const changed = vi.fn();
+    component.changed.subscribe(changed);
     component.askRetire(rule());
     component.confirmRetire();
-    await settle();
-    expect(textOf(fixture)).toContain('Recalibrá el curso');
+    expect(changed).toHaveBeenCalledOnce();
   });
 
-  it('tells to recalibrate when the page says a rule was approved', async () => {
-    await setup(undefined, { canWrite: true, needsRecalibration: true });
-    expect(textOf(fixture)).toContain('Recalibrá el curso');
+  it('allows deciding a pending proposal', async () => {
+    await setup(() => of(list([rule({ state: 'PROPOSED' })])));
+    component.decideProposed(rule({ state: 'PROPOSED' }), 'APPROVE');
+    expect(decide).toHaveBeenCalledWith('c1', 'r1', { action: 'APPROVE' });
   });
 
   it('explains a refused retirement and keeps the list', async () => {

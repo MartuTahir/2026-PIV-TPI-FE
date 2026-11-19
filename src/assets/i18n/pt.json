@@ -1392,6 +1392,7 @@
         "forbidden": "Você não tem permissão para responder esta nota.",
         "notFound": "A avaliação desta tentativa não foi encontrada.",
         "released": "Esta nota já foi liberada: o prazo venceu ou alguém respondeu antes.",
+        "underReview": "A nota continua em revisão. Abra o caso novamente para responder.",
         "unavailable": "Não foi possível enviar sua resposta. Tente de novo: ela não será registrada duas vezes.",
         "reason": {
           "required": "Escreva o motivo da correção.",
@@ -25075,7 +25076,7 @@
         "badge": "Ativo",
         "since": "Ativa desde {{ date }}.",
         "skillsOutdatedTitle": "É preciso recalibrar",
-        "skillsOutdated": "As skills do curso mudaram depois desta calibração. A IA continua avaliando com as skills com que foi calibrada. Calibre de novo (abaixo) para que as atuais passem a valer.",
+        "skillsOutdated": "As orientações ou as regras do docente mudaram: recalibre para aplicá-las.",
         "none": "O curso ainda não possui calibração ativa. Enquanto isso, a IA não corrige com o avaliador do curso."
       },
       "readiness": {
@@ -28714,7 +28715,7 @@
       "FILE": "Arquivo",
       "other": "Material suplementar",
       "LINK": "Link",
-      "VIDEO_EXTERNAL": "Vídeo",
+      "video": "Vídeo",
       "GITHUB_REPO": "Repositório GitHub",
       "QUIZ": "Questionário"
     }
@@ -41954,6 +41955,11 @@
     }
   },
   "calibrationFlow": {
+    "teacherRuleCodes": {
+      "conflict": "Esta regra contradiz uma regra vigente. Escolha qual manter.",
+      "limit": "O curso atingiu o limite de regras vigentes. Retire uma antes de aprovar outra.",
+      "copilotUnavailable": "Não foi possível preparar a regra porque o copiloto está indisponível. Tente novamente."
+    },
     "team": {
       "title": "O que cada avaliador escolheu",
       "incomplete": "Equipe incompleta: a calibração rodou só com o avaliador A. Você pode ativá-la mesmo assim; para incluir o segundo avaliador e o árbitro, atribua-os nos modelos do curso e recalibre.",

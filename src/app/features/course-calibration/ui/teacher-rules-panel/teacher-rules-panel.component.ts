@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
 } from '@angular/core';
 
@@ -46,8 +47,8 @@ export class TeacherRulesPanelComponent {
   readonly courseId = input.required<string>();
   /** Whether the person may take rules out; otherwise the list only informs. */
   readonly canWrite = input(false);
-  /** Whether a rule was approved and the calibration in force does not have it yet. */
-  readonly needsRecalibration = input(false);
+  readonly changed = output<void>();
+  readonly dimensions = input<readonly { key: string; label: string | null }[]>([]);
   /** Changes when a rule was decided elsewhere on the page, to read the list again. */
   readonly refreshKey = input<unknown>(null);
 
@@ -58,9 +59,6 @@ export class TeacherRulesPanelComponent {
   readonly retiring = signal<TeacherRule | null>(null);
   readonly busy = signal(false);
   readonly retireFailure = signal<TeacherRuleProblem | null>(null);
-  /** Whether retiring a rule left the calibration out of date. */
-  private readonly retiredRecalibrate = signal(false);
-  readonly recalibrate = computed(() => this.needsRecalibration() || this.retiredRecalibrate());
 
   readonly rules = computed(() => this.list()?.items ?? []);
   readonly confirmOpen = computed(() => this.retiring() !== null);
@@ -93,7 +91,7 @@ export class TeacherRulesPanelComponent {
       next: answer => {
         this.busy.set(false);
         this.retiring.set(null);
-        if (answer.recalibration_required) this.retiredRecalibrate.set(true);
+        if (answer.recalibration_required) this.changed.emit();
         this.load(this.courseId());
       },
       error: (failure: unknown) => {
@@ -102,6 +100,35 @@ export class TeacherRulesPanelComponent {
         this.retireFailure.set(teacherRuleProblem(failure));
       },
     });
+  }
+
+  decideProposed(rule: TeacherRule, action: 'APPROVE' | 'REJECT'): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.retireFailure.set(null);
+    this.service
+      .decide(this.courseId(), rule.id, {
+        action,
+        ...(action === 'APPROVE' && rule.conflicts?.length
+          ? { retire_rule_ids: rule.conflicts.map(conflict => conflict.id) }
+          : {}),
+      })
+      .subscribe({
+        next: answer => {
+          this.busy.set(false);
+          if (answer.recalibration_required) this.changed.emit();
+          this.load(this.courseId());
+        },
+        error: (failure: unknown) => {
+          this.busy.set(false);
+          this.retireFailure.set(teacherRuleProblem(failure));
+        },
+      });
+  }
+
+  dimensionName(rule: TeacherRule): string | null {
+    if (!rule.dimension) return null;
+    return this.dimensions().find(dimension => dimension.key === rule.dimension)?.label ?? null;
   }
 
   /** @param rule a rule @returns the first eight characters of the case it came from */

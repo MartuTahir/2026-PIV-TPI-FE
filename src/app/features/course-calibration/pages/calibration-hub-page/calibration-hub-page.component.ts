@@ -108,6 +108,15 @@ export class CalibrationHubPageComponent {
     const id = this.scope.id();
     return !this.scope.platform && id ? { courseId: id, page: 0, size: 1 } : undefined;
   }, QUIET_WIRE);
+  readonly activeCalibration = this.runsApi.activeResource(
+    () => (this.scope.platform ? undefined : this.scope.id()),
+    QUIET_WIRE,
+  );
+  readonly activeDimensions = computed(
+    () =>
+      this.scope.rubrics.value()?.items.find(item => item.id === this.scope.activeRubricId())
+        ?.dimensions ?? [],
+  );
   readonly latest = computed(() => this.lastRun.value()?.items[0] ?? null);
   /** The newest test did not pass: it never replaces the calibration in use. */
   private readonly lastNotApproved = computed(() => this.latest()?.state === 'FAILED');

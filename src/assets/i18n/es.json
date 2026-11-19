@@ -1392,6 +1392,7 @@
         "forbidden": "No tenés permiso para responder esta nota.",
         "notFound": "No se encontró la evaluación de este intento.",
         "released": "Esta nota ya se liberó: venció el plazo o alguien la respondió antes.",
+        "underReview": "La nota sigue en revisión. Volvé a abrir el caso para responderla.",
         "unavailable": "No se pudo enviar tu respuesta. Probá de nuevo: no se va a registrar dos veces.",
         "reason": {
           "required": "Escribí el motivo de la corrección.",
@@ -25075,7 +25076,7 @@
         "badge": "Activa",
         "since": "Activa desde el {{ date }}.",
         "skillsOutdatedTitle": "Hay que recalibrar",
-        "skillsOutdated": "Las skills del curso cambiaron después de esta calibración. La IA sigue evaluando con las skills con las que se calibró. Calibrá de nuevo (más abajo) para que rijan las actuales.",
+        "skillsOutdated": "Cambiaron las pautas o las reglas del docente: recalibrá para aplicarlas.",
         "none": "El curso todavía no tiene una calibración activa. Mientras tanto, la IA no corrige con el evaluador del curso."
       },
       "readiness": {
@@ -41954,6 +41955,11 @@
     }
   },
   "calibrationFlow": {
+    "teacherRuleCodes": {
+      "conflict": "La regla contradice una regla vigente. Revisá cuál querés conservar.",
+      "limit": "El curso alcanzó el límite de reglas vigentes. Retirá una antes de aprobar otra.",
+      "copilotUnavailable": "No se pudo preparar la regla porque el copiloto no está disponible. Probá de nuevo."
+    },
     "teacherRules": {
       "title": "Reglas del docente",
       "intro": "Criterios que aprobaste para que la IA corrija como vos. Cada regla viene de un caso que resolviste.",

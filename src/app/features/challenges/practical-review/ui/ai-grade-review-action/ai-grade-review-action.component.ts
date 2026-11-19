@@ -42,7 +42,7 @@ export type AiGradeReviewResult = AiCorrectionOutcome | 'released';
 
 /** Why an answer failed, each with its own sentence. */
 export type AiGradeReviewFailure =
-  'validation' | 'forbidden' | 'notFound' | 'released' | 'unavailable';
+  'validation' | 'forbidden' | 'notFound' | 'released' | 'underReview' | 'unavailable';
 
 /** One dimension of one repetition of the evaluator, in words the teacher reads. */
 interface RepetitionLine {
@@ -326,7 +326,8 @@ export class AiGradeReviewActionComponent {
  * @returns the kind of failure it has a sentence for
  */
 function failureKind(failure: unknown): AiGradeReviewFailure {
-  switch (failureAnswer(failure)?.status) {
+  const answer = failureAnswer(failure);
+  switch (answer?.status) {
     case 400:
     case 422:
       return 'validation';
@@ -336,7 +337,8 @@ function failureKind(failure: unknown): AiGradeReviewFailure {
     case 404:
       return 'notFound';
     case 409:
-      return 'released';
+      if (answer.body?.['code'] === 'LLM_DOUBT_ALREADY_RELEASED') return 'released';
+      return answer.body?.['code'] === 'LLM_GRADE_UNDER_REVIEW' ? 'underReview' : 'unavailable';
     default:
       return 'unavailable';
   }

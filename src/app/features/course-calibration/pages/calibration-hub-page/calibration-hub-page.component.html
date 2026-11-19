@@ -18,6 +18,16 @@
       <p class="intro">{{ 'calibrationFlow.hub.intro' | t }}</p>
     </header>
 
+    @if (activeCalibration.value()?.skills_outdated) {
+      <generic-callout
+        tone="warning"
+        density="compact"
+        role="status"
+        [title]="'courses.calibration.active.skillsOutdatedTitle' | t"
+      >
+        {{ 'courses.calibration.active.skillsOutdated' | t }}
+      </generic-callout>
+    }
     <generic-card padding="sm">
       <section
         class="status"
@@ -240,7 +250,12 @@
     </generic-disclosure>
 
     @if (!scope.platform) {
-      <app-teacher-rules-panel [courseId]="id" [canWrite]="canAuthor()" />
+      <app-teacher-rules-panel
+        [courseId]="id"
+        [canWrite]="canAuthor()"
+        [dimensions]="activeDimensions()"
+        (changed)="activeCalibration.reload()"
+      />
       <app-verification-candidates-panel [courseId]="id" />
     }
 

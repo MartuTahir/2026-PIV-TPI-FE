@@ -1,5 +1,5 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
-import { Component, input, signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -32,6 +32,8 @@ class HeaderStub {}
 class RulesStub {
   readonly courseId = input('');
   readonly canWrite = input(false);
+  readonly dimensions = input([]);
+  readonly changed = output<void>();
 }
 
 @Component({ selector: 'app-verification-candidates-panel', template: '' })
@@ -138,6 +140,7 @@ describe('CalibrationHubPageComponent', () => {
               {
                 provide: CourseCalibrationRunsService,
                 useValue: {
+                  activeResource: () => resource(undefined),
                   historyResource: () =>
                     fakeResource({ items: [{ id: 'r9', state: options.lastRunState }], total: 1 }),
                 },

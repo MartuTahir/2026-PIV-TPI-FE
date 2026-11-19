@@ -1392,6 +1392,7 @@
         "forbidden": "You are not allowed to answer this grade.",
         "notFound": "The evaluation of this attempt was not found.",
         "released": "This grade was already released: the deadline passed or someone answered it first.",
+        "underReview": "The grade is still under review. Reopen the case to respond.",
         "unavailable": "Your answer could not be sent. Try again: it will not be recorded twice.",
         "reason": {
           "required": "Write the reason for the correction.",
@@ -25075,7 +25076,7 @@
         "badge": "Active",
         "since": "Active since {{ date }}.",
         "skillsOutdatedTitle": "Recalibration needed",
-        "skillsOutdated": "The course skills changed after this calibration. The AI keeps grading with the skills it was calibrated with. Calibrate again (below) so the current skills take effect.",
+        "skillsOutdated": "The guidelines or teacher rules changed: recalibrate to apply them.",
         "none": "The course has no active calibration yet. Until then, AI does not grade with the course evaluator."
       },
       "readiness": {
@@ -41954,6 +41955,11 @@
     }
   },
   "calibrationFlow": {
+    "teacherRuleCodes": {
+      "conflict": "This rule conflicts with an active rule. Choose which one to keep.",
+      "limit": "The course has reached its active rule limit. Retire one before approving another.",
+      "copilotUnavailable": "The rule could not be prepared because the copilot is unavailable. Try again."
+    },
     "teacherRules": {
       "title": "Teacher rules",
       "intro": "Criteria you approved so the AI grades like you. Each rule comes from a case you resolved.",

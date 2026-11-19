@@ -12,21 +12,15 @@
   </header>
   <p class="muted">{{ 'calibrationFlow.teacherRules.intro' | t }}</p>
 
-  @if (recalibrate()) {
-    <generic-callout
-      tone="warning"
-      density="compact"
-      role="status"
-      [title]="'calibrationFlow.teacherRules.recalibrateTitle' | t"
-    >
-      {{ 'calibrationFlow.teacherRules.recalibrateBody' | t }}
-    </generic-callout>
-  }
-
   @if (retireFailure(); as problem) {
     <div role="alert">
       <generic-callout tone="danger" density="compact">
-        {{ 'calibrationFlow.teacherRules.errors.retire.' + problem.kind | t }}
+        {{
+          (problem.codeKey
+            ? 'calibrationFlow.teacherRuleCodes.' + problem.codeKey
+            : 'calibrationFlow.teacherRules.errors.retire.' + problem.kind
+          ) | t
+        }}
         @if (problem.detail) {
           <span class="detail">{{ problem.detail }}</span>
         }
@@ -42,7 +36,12 @@
   } @else if (failure(); as problem) {
     <div role="alert">
       <generic-callout tone="danger" density="compact">
-        {{ 'calibrationFlow.teacherRules.errors.load.' + problem.kind | t }}
+        {{
+          (problem.codeKey
+            ? 'calibrationFlow.teacherRuleCodes.' + problem.codeKey
+            : 'calibrationFlow.teacherRules.errors.load.' + problem.kind
+          ) | t
+        }}
         @if (problem.detail) {
           <span class="detail">{{ problem.detail }}</span>
         }
@@ -73,19 +72,57 @@
             </generic-badge>
             <span>
               {{ 'calibrationFlow.teacherRules.criterionOf' | t }}:
-              {{ rule.dimension || ('calibrationFlow.teacherRules.general' | t) }}
+              {{ dimensionName(rule) || ('calibrationFlow.teacherRules.general' | t) }}
             </span>
             <span>
               {{ 'calibrationFlow.teacherRules.origin' | t: { case: origin(rule) } }}
             </span>
             <span>
               @if ((rule.entered_version ?? 0) > 0) {
-                {{ 'calibrationFlow.teacherRules.version' | t: { version: rule.entered_version } }}
+                {{
+                  'calibrationFlow.teacherRules.version' | t: { version: rule.entered_version ?? 0 }
+                }}
               } @else {
                 {{ 'calibrationFlow.teacherRules.noVersion' | t }}
               }
             </span>
           </p>
+          @if (canWrite() && rule.state === 'PROPOSED') {
+            @if (rule.conflicts.length) {
+              <generic-callout
+                tone="warning"
+                [title]="'practicalReview.aiGradeReview.rule.conflictTitle' | t"
+              >
+                {{ 'practicalReview.aiGradeReview.rule.conflictBody' | t }}
+                <ul>
+                  @for (conflict of rule.conflicts; track conflict.id) {
+                    <li>{{ conflict.criterion }}</li>
+                  }
+                </ul>
+              </generic-callout>
+            }
+            <generic-button size="sm" [disabled]="busy()" (click)="decideProposed(rule, 'APPROVE')">
+              {{
+                (rule.conflicts.length
+                  ? 'practicalReview.aiGradeReview.rule.approveReplace'
+                  : 'practicalReview.aiGradeReview.rule.approve'
+                ) | t
+              }}
+            </generic-button>
+            <generic-button
+              variant="secondary"
+              size="sm"
+              [disabled]="busy()"
+              (click)="decideProposed(rule, 'REJECT')"
+            >
+              {{
+                (rule.conflicts.length
+                  ? 'practicalReview.aiGradeReview.rule.keepCurrent'
+                  : 'practicalReview.aiGradeReview.rule.reject'
+                ) | t
+              }}
+            </generic-button>
+          }
           @if (canWrite() && rule.state === 'APPROVED') {
             <generic-button
               variant="ghost"

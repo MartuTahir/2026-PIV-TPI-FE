@@ -8,6 +8,7 @@ export type TeacherRuleFailure =
 export interface TeacherRuleProblem {
   readonly kind: TeacherRuleFailure;
   readonly detail: string | null;
+  readonly codeKey?: string;
 }
 
 /**
@@ -17,9 +18,17 @@ export interface TeacherRuleProblem {
 export function teacherRuleProblem(failure: unknown): TeacherRuleProblem {
   const answer = failureAnswer(failure);
   const detail = answer?.body?.['detail'];
+  const codes: Record<string, string> = {
+    LLM_TEACHER_RULE_CONFLICT: 'conflict',
+    LLM_TEACHER_RULE_LIMIT: 'limit',
+    LLM_TEACHER_RULE_COPILOT_UNAVAILABLE: 'copilotUnavailable',
+  };
+  const code = answer?.body?.['code'];
+  const codeKey = typeof code === 'string' ? codes[code] : undefined;
   return {
+    codeKey,
     kind: kindOf(answer?.status ?? 0),
-    detail: typeof detail === 'string' && detail.trim() !== '' ? detail.trim() : null,
+    detail: !codeKey && typeof detail === 'string' && detail.trim() !== '' ? detail.trim() : null,
   };
 }
 

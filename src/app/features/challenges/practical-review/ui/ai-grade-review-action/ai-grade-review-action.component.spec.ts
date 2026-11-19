@@ -299,9 +299,12 @@ describe('AiGradeReviewActionComponent', () => {
   });
 
   const failWith =
-    (status: number): (() => Observable<AiCorrectionResult>) =>
+    (
+      status: number,
+      code = status === 409 ? 'LLM_DOUBT_ALREADY_RELEASED' : undefined,
+    ): (() => Observable<AiCorrectionResult>) =>
     () =>
-      throwError(() => new HttpErrorResponse({ status }));
+      throwError(() => new HttpErrorResponse({ status, error: { code } }));
 
   it.each([
     [400, 'validation', 'Revisá las notas y el motivo'],
@@ -330,6 +333,15 @@ describe('AiGradeReviewActionComponent', () => {
 
     const keys = correct.mock.calls.map((call: unknown[]) => String(call[3]));
     expect(keys[0]).toBe(keys[1]);
+  });
+
+  it('keeps the review open when the server reports the grade is still under review', async () => {
+    await setup(undefined, failWith(409, 'LLM_GRADE_UNDER_REVIEW'));
+    component.confirm();
+    await settle();
+    expect(component.failure()).toBe('underReview');
+    expect(component.result()).toBeNull();
+    expect(resolved).toEqual([]);
   });
 
   it('says the grade was already released on a conflict, and tells the page to read it again', async () => {
