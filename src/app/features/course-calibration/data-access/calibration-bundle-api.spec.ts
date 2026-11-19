@@ -67,6 +67,22 @@ describe('calibration bundle (wire contract)', () => {
     request.flush(new Blob(['zip']));
   });
 
+  it('sends the real names of the course and the challenge with the package', () => {
+    service
+      .downloadPackage('c1', 'ch-2', { courseName: 'Programación I', challengeTitle: 'Recursión' })
+      .subscribe();
+    const request = http.expectOne(req => req.url === '/api/llm/courses/c1/calibration-package');
+    expect(request.request.params.get('course_name')).toBe('Programación I');
+    expect(request.request.params.get('challenge_title')).toBe('Recursión');
+    request.flush(new Blob(['zip']));
+
+    service.downloadPackage('c1', undefined, { courseName: 'Programación I', challengeTitle: 'x' }).subscribe();
+    const course = http.expectOne(req => req.url === '/api/llm/courses/c1/calibration-package');
+    expect(course.request.params.get('course_name')).toBe('Programación I');
+    expect(course.request.params.has('challenge_title')).toBe(false);
+    course.flush(new Blob(['zip']));
+  });
+
   it('sends the chosen challenge when validating and when creating', () => {
     service.validate('c1', { schema_version: 2 }, { challengeId: 'ch-2' }).subscribe();
     const check = http.expectOne(req => req.url === '/api/llm/courses/c1/calibration-bundles:validate');

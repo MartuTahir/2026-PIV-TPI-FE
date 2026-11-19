@@ -98,7 +98,10 @@ describe('BundleLoaderComponent', () => {
 
   it('downloads the package for the agent and says so when it fails', () => {
     page.download();
-    expect(api.downloadPackage).toHaveBeenCalledWith('c1', undefined);
+    expect(api.downloadPackage).toHaveBeenCalledWith('c1', undefined, {
+      courseName: '',
+      challengeTitle: undefined,
+    });
     expect(exporter.saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'calibration-package.zip');
 
     api.downloadPackage.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
@@ -422,10 +425,14 @@ describe('BundleLoaderComponent', () => {
     });
 
     it('downloads, checks and loads against the chosen challenge', async () => {
+      fixture.componentRef.setInput('courseName', 'Programación I');
       page.pickTarget('ch-1');
 
       page.download();
-      expect(api.downloadPackage).toHaveBeenCalledWith('c1', 'ch-1');
+      expect(api.downloadPackage).toHaveBeenCalledWith('c1', 'ch-1', {
+        courseName: 'Programación I',
+        challengeTitle: 'Búsqueda binaria',
+      });
       await load();
       expect(api.validate).toHaveBeenCalledWith('c1', JSON.parse(FILE_TEXT), { challengeId: 'ch-1' });
       page.create();

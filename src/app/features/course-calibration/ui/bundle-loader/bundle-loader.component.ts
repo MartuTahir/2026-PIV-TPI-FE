@@ -122,6 +122,8 @@ export class BundleLoaderComponent {
   readonly courseId = input<string>('');
   /** Whoever cannot write cannot create drafts: the loader is then only informative. */
   readonly canWrite = input(true);
+  /** The name of the course, which goes into the package so the agent does not ask for it. */
+  readonly courseName = input<string>('');
   /** The challenge the teacher came from, already chosen; without it the whole course is. */
   readonly challengeId = input<string | undefined>(undefined);
 
@@ -342,13 +344,22 @@ export class BundleLoaderComponent {
   private download$(): Observable<Blob> {
     return this.flow && this.scope() === 'platform'
       ? this.flow.downloadPackage()
-      : this.api.downloadPackage(this.courseId(), this.chosenChallengeId());
+      : this.api.downloadPackage(this.courseId(), this.chosenChallengeId(), {
+          courseName: this.courseName(),
+          challengeTitle: this.chosenChallengeTitle(),
+        });
   }
 
   /** @returns the challenge the teacher chose, or undefined for the whole course */
   private chosenChallengeId(): string | undefined {
     const chosen = this.choice();
     return chosen === WHOLE_COURSE ? undefined : chosen;
+  }
+
+  /** @returns the real title of the chosen challenge, or undefined when it has none */
+  private chosenChallengeTitle(): string | undefined {
+    const chosen = this.choice();
+    return chosen === WHOLE_COURSE ? undefined : this.challengeNames().get(chosen) || undefined;
   }
 
   /** @returns the name of a challenge of the course, or the words for one nobody named */

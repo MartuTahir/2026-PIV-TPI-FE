@@ -35,11 +35,22 @@ function targetParams(target: BundleTarget | undefined): Record<string, string> 
 export class CourseCalibrationBundleService {
   private readonly http = inject(HttpGenericService);
 
-  /** The zip the agent reads to build a bundle (`GET /calibration-package`). */
-  downloadPackage(courseId: string, challengeId?: string): Observable<Blob> {
+  /**
+   * The zip the agent reads to build a bundle (`GET /calibration-package`). The names go along so
+   * the package already says which course and challenge it is for.
+   */
+  downloadPackage(
+    courseId: string,
+    challengeId?: string,
+    names?: { courseName?: string; challengeTitle?: string },
+  ): Observable<Blob> {
+    const params: Record<string, string> = {};
+    if (challengeId) params['challenge_id'] = challengeId;
+    if (names?.courseName) params['course_name'] = names.courseName;
+    if (challengeId && names?.challengeTitle) params['challenge_title'] = names.challengeTitle;
     return this.http.getBlob(`${coursePath(courseId)}/calibration-package`, {
       ...QUIET_WIRE,
-      params: challengeId ? { challenge_id: challengeId } : undefined,
+      params: Object.keys(params).length > 0 ? params : undefined,
     });
   }
 
