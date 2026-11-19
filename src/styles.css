@@ -835,11 +835,24 @@ app-github-link-page .step-heading .tpi-t-title {
   pointer-events: none;
 }
 
-/* Keep the active rail item text/icon aligned with a custom sober accent while staying readable. */
+/* TODO(ui-kit#562): move active sober accent tint, expanded fold alignment and secondary divider
+   into GenericAppShell; keeps the active rail item text/icon aligned with a custom sober accent. */
 :root[data-appearance='sober'] generic-app-shell .shell-rail .shell-item[aria-current='page'],
 :root[data-appearance='sober']
   generic-app-shell
   .shell-rail.is-expanded
   .shell-item[aria-current='page'] {
   color: color-mix(in srgb, var(--accent-primary-fill) 70%, var(--text-primary));
+}
+
+/* Align the collapse button with the brand row when expanded, and separate secondary help items. */
+generic-app-shell .shell-rail.is-expanded .shell-fold {
+  top: 50px;
+  right: 16px;
+  left: auto;
+}
+
+generic-app-shell .shell-rail .shell-secondary {
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border-subtle);
 }

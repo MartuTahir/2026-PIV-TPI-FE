@@ -128,6 +128,7 @@ const courses: NavItem = { path: '/courses', labelKey: 'navbar.items.courses', i
 const studentCourses: NavItem = {
   ...courses,
   labelKey: 'navbar.items.dashboard',
+  icon: 'home',
   // Inicio is the student's home (the courses and the summary widgets): it leads to the
   // dashboard and stays lit on the course list and inside every course.
   path: '/dashboard',
