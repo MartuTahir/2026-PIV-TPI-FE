@@ -19584,6 +19584,7 @@
         "staleNoTime": "We couldn't update the ranking. Showing saved data."
       },
       "goToMyPosition": "Go to my position",
+      "placeOrdinal": "{{ n }}",
       "meTitle": {
         "promo": "You are among the promotion candidates",
         "regular": "Your position in the course",

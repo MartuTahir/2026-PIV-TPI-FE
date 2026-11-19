@@ -163,19 +163,6 @@ th[aria-sort='descending'] .th-sort-btn {
   min-width: 0;
 }
 
-.tiebreak {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--fs-small);
-  font-weight: 500;
-  border-radius: var(--radius-control);
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  color: var(--tpi-text);
-  white-space: nowrap;
-}
-
 .muted {
   color: var(--tpi-text-secondary);
 }
