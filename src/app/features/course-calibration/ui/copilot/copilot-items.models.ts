@@ -3,6 +3,7 @@ import {
   CopilotLevelName,
   SkillErrorCode,
   SkillsDecision,
+  TeamRehearsal,
 } from '../../data-access/copilot/copilot.models';
 
 /** One grade of a criterion as the guide shows it. The number of the grade is never shown. */
@@ -52,6 +53,7 @@ export interface CopilotCaseRow {
    * target of the case: the teacher should review that conversation before the handoff.
    */
   readonly doubtful: readonly string[];
+  readonly team?: TeamRehearsal | null;
 }
 
 /** One skill the teacher chose, as the skills task lists it. */
@@ -160,7 +162,7 @@ export type CopilotItemEvent =
       readonly scores: Readonly<Record<string, number>>;
     }
   | { readonly type: 'confirmNotes'; readonly index: number }
-  | { readonly type: 'generate' }
+  | { readonly type: 'generate'; readonly count?: number }
   | { readonly type: 'rehearse'; readonly index: number | null }
   | { readonly type: 'skipRehearsal'; readonly index: number }
   | { readonly type: 'skillSelect'; readonly key: string }

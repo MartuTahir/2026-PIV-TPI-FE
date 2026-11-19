@@ -904,6 +904,7 @@
       "COPILOT_AI_DISABLED": "La IA está desactivada en este curso, así que el asistente no puede ayudarte. Podés seguir con el método manual.",
       "COPILOT_SESSION_NOT_FOUND": "No encontramos esta conversación. Empezá una nueva.",
       "COPILOT_TURN_NOT_FOUND": "No encontramos esa respuesta. Actualizá la página.",
+      "COPILOT_PROPOSAL_NOT_PENDING": "Esta propuesta ya no está pendiente. Actualizá la conversación.",
       "COPILOT_REVISION_CONFLICT": "Esta conversación se actualizó en otra pestaña. La recargamos y tu texto sigue aquí.",
       "COPILOT_TURN_IN_PROGRESS": "Todavía estoy respondiendo a tu mensaje anterior. Esperá un momento.",
       "COPILOT_STAGE_INCOMPLETE": "Falta completar este paso antes de seguir.",
@@ -43014,9 +43015,11 @@
       }
     },
     "notice": {
+      "offeredLabel": "Evaluador nuevo",
+      "keptLabel": "Evaluador actual",
       "title": "Cambió el modelo evaluador",
-      "changedTo": "El administrador cambió el modelo evaluador a",
-      "keptWith": "Tu curso sigue con",
+      "changedTo": "El administrador cambió el modelo evaluador. Se ofrece:",
+      "keptWith": "Tu curso sigue con:",
       "switchHint": "Si pasás a {{ offered }}, el curso sigue corrigiendo con {{ kept }} hasta que actives la calibración nueva.",
       "readOnly": "Solo un profesor que puede editar el curso elige si cambia de modelo.",
       "keep": "Mantener {{ model }}",
@@ -43197,6 +43200,16 @@
       }
     },
     "review": {
+      "team": {
+        "PRIMARY": "eligió la nota del Evaluador principal",
+        "SECONDARY": "eligió la nota del Segundo evaluador",
+        "label": "Resultado del equipo",
+        "requested": "La nota que pediste",
+        "requestedScore": "La que pediste: {{ score }}",
+        "AGREED": "Coincidieron",
+        "ARBITER_RESOLVED": "Resolvió el árbitro",
+        "DOUBT": "Quedó en duda"
+      },
       "back": "Volver a calibración",
       "title": "Revisá el borrador",
       "intro": "Mirá las dimensiones, las skills y los casos. Cuando esté todo bien, calibrá.",
@@ -45579,6 +45592,40 @@
     }
   },
   "calibrationCopilot": {
+    "coverage": {
+      "LOW": "Faltan {{ count }} casos bajos en {{ criterion }}",
+      "MEDIUM": "Faltan {{ count }} casos medios en {{ criterion }}",
+      "HIGH": "Faltan {{ count }} casos altos en {{ criterion }}",
+      "fix": "Agregá casos con esa nota en el criterio, o cambiá las notas de los casos que ya tenés."
+    },
+    "intro": {
+      "title": "Antes de empezar",
+      "team": "El equipo reúne al Evaluador principal, al Segundo evaluador y al Árbitro.",
+      "confirm": "Vos confirmás todo lo que propone el copiloto.",
+      "frozen": "Las reglas de un desafío con intentos ya evaluados quedan congeladas.",
+      "doubt": "Una nota queda en duda cuando el equipo no puede resolver una diferencia.",
+      "continue": "Empezar",
+      "skip": "Saltear"
+    },
+    "proposal": {
+      "personalKey": "clave propia",
+      "caseCount": "Cantidad de conversaciones (1 a 12)",
+      "evaluatorOption": "Evaluador {{ n }}",
+      "criterion": "Criterio",
+      "behavior": "Conducta",
+      "example": "Ejemplo",
+      "guidance": "Pautas",
+      "catalogSkill": "Pauta del catálogo",
+      "useSkill": "Agregar {{ name }}",
+      "removeSkill": "Quitar {{ name }}",
+      "removeCriterion": "Quitar {{ name }}",
+      "inherit": "Heredar las pautas del curso",
+      "useSkills": "Usar pautas",
+      "noSkills": "Continuar sin pautas",
+      "title": "Propuesta del asistente",
+      "accept": "Aceptar",
+      "pendingHint": "Revisá y aceptá o editá la propuesta antes de continuar."
+    },
     "title": "Asistente de calibración",
     "saving": "Guardando…",
     "saved": "Guardado",
@@ -45609,6 +45656,9 @@
       "review": "Revisión final"
     },
     "checklist": {
+      "LEVELS_MISSING": "Cobertura de las conversaciones",
+      "LEVELS_INCOMPLETE": "Cobertura de las conversaciones",
+      "PROPOSAL_PENDING": "Revisá la propuesta pendiente",
       "SCOPE_SET": "Elegiste qué calibrar",
       "DIMENSIONS_COUNT": "Definiste los criterios a evaluar",
       "WEIGHTS_SUM_100": "Los pesos suman 100",
@@ -45668,7 +45718,7 @@
       "focus": "Elegimos de 3 a 5 aspectos y cuánto pesa cada uno.",
       "criteria": "Para cada dimensión, una frase que diga cómo se ve bien.",
       "skills": "Pautas propias que el evaluador seguirá en este curso.",
-      "cases": "De 3 a 5 conversaciones de prueba, con notas que vos confirmás.",
+      "cases": "De 6 a 12 conversaciones de prueba, con notas que vos confirmás.",
       "rehearsal": "Comparamos tu nota con la del evaluador real.",
       "summary": "Último repaso antes de calibrar."
     },
@@ -45812,7 +45862,7 @@
       "approve": "Aprobar resumen",
       "approved": "Resumen aprobado",
       "handoffHint": "Cuando el resumen esté aprobado, pasá a la revisión final.",
-      "doubtful": "Estas conversaciones se alejan {{ gap }} puntos o más del objetivo en el ensayo; revisalas antes de la entrega: {{ names }}.",
+      "doubtful": "Revisá estas conversaciones antes de la entrega: {{ names }}.",
       "challengeRules": "Si aprobás, esta calibración rige para este desafío desde el próximo intento.",
       "challengeFrozen": "Este desafío ya tiene alumnos corregidos: la calibración nueva queda registrada, pero no reemplaza a la que los corrigió."
     },

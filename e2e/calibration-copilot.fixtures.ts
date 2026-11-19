@@ -132,18 +132,14 @@ export async function seedSessionAtSummary(
     method: 'POST',
     data: {
       revision: session.revision,
-      cases: [
-        { targets: { claridad: 70 } },
-        { targets: { claridad: 60 } },
-        { targets: { claridad: 50 } },
-      ],
+      cases: [25, 60, 90, 25, 60, 90].map(score => ({ targets: { claridad: score } })),
     },
   });
   expect(generated.status()).toBe(202);
   await settle((await generated.json()) as { id: string });
   session = await write(
     '/draft',
-    { patch: [0, 1, 2].map(index => ({ op: 'confirm_case_notes', case: index })) },
+    { patch: [0, 1, 2, 3, 4, 5].map(index => ({ op: 'confirm_case_notes', case: index })) },
     'e2e-seed-confirm',
   );
   session = await write('/stage', { stage: 'REHEARSAL' });

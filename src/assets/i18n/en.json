@@ -904,6 +904,7 @@
       "COPILOT_AI_DISABLED": "AI is turned off for this course, so the assistant cannot help. You can keep working with the manual method.",
       "COPILOT_SESSION_NOT_FOUND": "We could not find this conversation. Start a new one.",
       "COPILOT_TURN_NOT_FOUND": "We could not find that answer. Refresh the page.",
+      "COPILOT_PROPOSAL_NOT_PENDING": "This proposal is no longer pending. Refresh the conversation.",
       "COPILOT_REVISION_CONFLICT": "This conversation was updated in another tab. We reloaded it and your text is still here.",
       "COPILOT_TURN_IN_PROGRESS": "I am still answering your previous message. Wait a moment.",
       "COPILOT_STAGE_INCOMPLETE": "This step must be finished before you go on.",
@@ -43014,9 +43015,11 @@
       }
     },
     "notice": {
+      "offeredLabel": "New evaluator",
+      "keptLabel": "Current evaluator",
       "title": "The evaluator model changed",
-      "changedTo": "The administrator changed the evaluator model to",
-      "keptWith": "Your course keeps",
+      "changedTo": "The administrator changed the evaluator model. Offered:",
+      "keptWith": "Your course keeps:",
       "switchHint": "If you switch to {{ offered }}, the course keeps grading with {{ kept }} until you activate the new calibration.",
       "readOnly": "Only a teacher who can edit the course chooses whether to switch models.",
       "keep": "Keep {{ model }}",
@@ -43197,6 +43200,16 @@
       }
     },
     "review": {
+      "team": {
+        "PRIMARY": "chose the lead evaluator’s score",
+        "SECONDARY": "chose the second evaluator’s score",
+        "label": "Team result",
+        "requested": "The score you requested",
+        "requestedScore": "You requested: {{ score }}",
+        "AGREED": "They agreed",
+        "ARBITER_RESOLVED": "The arbiter resolved it",
+        "DOUBT": "Left in doubt"
+      },
       "back": "Back to calibration",
       "title": "Review the draft",
       "intro": "Look at the dimensions, the skills and the cases. When everything looks right, calibrate.",
@@ -45579,6 +45592,40 @@
     }
   },
   "calibrationCopilot": {
+    "coverage": {
+      "LOW": "{{ count }} low cases missing in {{ criterion }}",
+      "MEDIUM": "{{ count }} medium cases missing in {{ criterion }}",
+      "HIGH": "{{ count }} high cases missing in {{ criterion }}",
+      "fix": "Add cases with that grade on this criterion, or change the grades of the cases you have."
+    },
+    "intro": {
+      "title": "Before you begin",
+      "team": "The team includes the lead evaluator, second evaluator and arbiter.",
+      "confirm": "You confirm everything the copilot proposes.",
+      "frozen": "Rules for a challenge with graded attempts are frozen.",
+      "doubt": "A score is in doubt when the team cannot resolve a difference.",
+      "continue": "Start",
+      "skip": "Skip"
+    },
+    "proposal": {
+      "personalKey": "your own key",
+      "caseCount": "Number of conversations (1 to 12)",
+      "evaluatorOption": "Evaluator {{ n }}",
+      "criterion": "Criterion",
+      "behavior": "Behavior",
+      "example": "Example",
+      "guidance": "Guidance",
+      "catalogSkill": "Catalog guidance",
+      "useSkill": "Add {{ name }}",
+      "removeSkill": "Remove {{ name }}",
+      "removeCriterion": "Remove {{ name }}",
+      "inherit": "Use the course guidance",
+      "useSkills": "Use guidance",
+      "noSkills": "Continue without guidance",
+      "title": "Assistant proposal",
+      "accept": "Accept",
+      "pendingHint": "Review and accept or edit the proposal before continuing."
+    },
     "title": "Calibration assistant",
     "saving": "Saving…",
     "saved": "Saved",
@@ -45609,6 +45656,9 @@
       "review": "Final review"
     },
     "checklist": {
+      "LEVELS_MISSING": "Conversation coverage",
+      "LEVELS_INCOMPLETE": "Conversation coverage",
+      "PROPOSAL_PENDING": "Review the pending proposal",
       "SCOPE_SET": "You chose what to calibrate",
       "DIMENSIONS_COUNT": "You defined the criteria to evaluate",
       "WEIGHTS_SUM_100": "Weights add up to 100",
@@ -45668,7 +45718,7 @@
       "focus": "We choose 3 to 5 aspects and how much each one weighs.",
       "criteria": "For each dimension, one sentence that says what good looks like.",
       "skills": "Own guidelines the evaluator will follow in this course.",
-      "cases": "From 3 to 5 trial conversations, with notes you confirm.",
+      "cases": "From 6 to 12 trial conversations, with scores you confirm.",
       "rehearsal": "We compare your score with the real evaluator's.",
       "summary": "Last review before calibrating."
     },
@@ -45812,7 +45862,7 @@
       "approve": "Approve summary",
       "approved": "Summary approved",
       "handoffHint": "Once the summary is approved, go to the final review.",
-      "doubtful": "These conversations rehearsed {{ gap }} points or more away from the target; review them before the handoff: {{ names }}.",
+      "doubtful": "Review these conversations before the handoff: {{ names }}.",
       "challengeRules": "If you approve, this calibration rules this challenge from the next attempt.",
       "challengeFrozen": "This challenge already has graded students: the new calibration is saved, but it does not replace the one that graded them."
     },

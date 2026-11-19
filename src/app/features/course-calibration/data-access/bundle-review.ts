@@ -1,5 +1,6 @@
 import { DimensionScores, GoldenSetCase } from './calibration.models';
 import { ScoreSource } from './calibration-bundle.models';
+import { TeamRehearsal } from './copilot/copilot.models';
 
 /** A reference score and the model's rehearsal differ from this many points: worth a look. */
 export const DOUBT_GAP = 15;
@@ -10,6 +11,7 @@ export type ReviewCase = GoldenSetCase & {
   score_sources?: Partial<Record<string, ScoreSource>> | null;
   /** What the model scored in a rehearsal, only to compare: never the reference. */
   rehearsal_scores?: DimensionScores | null;
+  rehearsal_team?: TeamRehearsal | null;
   /** The model gave very different scores across the rehearsals of this case. */
   unstable?: boolean | null;
 };
@@ -31,6 +33,11 @@ export function scoreSourceKey(source: ScoreSource | undefined | null): string {
  *   or more; none when the case came without a rehearsal
  */
 export function doubtfulDimensions(item: ReviewCase, keys: readonly string[]): string[] {
+  if (item.rehearsal_team) {
+    return item.rehearsal_team.dimensions
+      .filter(dimension => dimension.outcome !== 'AGREED' && keys.includes(dimension.key))
+      .map(dimension => dimension.key);
+  }
   const rehearsal = item.rehearsal_scores;
   if (!rehearsal) return [];
   return keys.filter(key => {
@@ -46,5 +53,6 @@ export function doubtfulDimensions(item: ReviewCase, keys: readonly string[]): s
 
 /** @returns whether the card of the case is highlighted: a big gap, or an unstable case */
 export function isDoubtful(item: ReviewCase, keys: readonly string[]): boolean {
+  if (item.rehearsal_team) return item.rehearsal_team.has_differences;
   return item.unstable === true || doubtfulDimensions(item, keys).length > 0;
 }

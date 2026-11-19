@@ -96,6 +96,7 @@ export function buildTasks(session: SessionView | null): readonly CopilotTaskVie
 
 /** Whether the checklist of a stage says complete. */
 export function stageComplete(session: SessionView | null, stage: CopilotStage): boolean {
+  if (session?.pending_proposals?.some(proposal => proposal.stage === stage)) return false;
   return session?.checklist.find(item => item.stage === stage)?.complete ?? false;
 }
 

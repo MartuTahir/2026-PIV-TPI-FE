@@ -146,6 +146,20 @@ export interface GoldenSetDetail {
   prepared_for_rubric_version_id?: string | null;
   /** The pack's dimension keys when it was derived: its cases are scored on these. */
   prepared_dimension_keys?: string[] | null;
+  /** Levels per criterion (decision 13); absent on sets saved before it. */
+  level_coverage?: LevelCoverage | null;
+}
+
+/** Cases still missing for one criterion, per level. */
+export interface LevelCoverageGap {
+  criterion: string;
+  missing: Partial<Record<'LOW' | 'MEDIUM' | 'HIGH', number>>;
+}
+
+/** `UNKNOWN` means the set has no rubric yet, so the levels cannot be read. */
+export interface LevelCoverage {
+  status: 'COMPLETE' | 'INCOMPLETE' | 'MISSING' | 'UNKNOWN';
+  criteria: LevelCoverageGap[];
 }
 
 /**

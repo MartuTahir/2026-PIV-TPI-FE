@@ -24,7 +24,6 @@
             <li class="item">
               <span class="row-text">
                 <b>{{ skill.name }}</b>
-                <span class="meta">{{ skill.key }}</span>
               </span>
             </li>
           } @empty {
@@ -69,9 +68,7 @@
             <div class="row">
               <span class="row-text">
                 <b>{{ row.name }}</b>
-                @if (row.kind === 'catalog') {
-                  <span class="meta">{{ row.key }}</span>
-                } @else {
+                @if (row.kind === 'inline') {
                   <span class="pill info">{{ 'calibrationCopilot.edit.skillsInline' | t }}</span>
                   <span class="meta">
                     {{

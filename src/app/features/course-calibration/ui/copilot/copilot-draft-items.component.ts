@@ -77,6 +77,18 @@ export class CopilotDraftItemsComponent {
   readonly editing = signal<string | null>(null);
   /** The values of the open edit. */
   readonly editName = signal('');
+  readonly caseCount = signal('6');
+  readonly validCaseCount = computed(() => {
+    const count = Number(this.caseCount());
+    const view = this.view();
+    return (
+      view.kind === 'cases' &&
+      view.canGenerate &&
+      Number.isInteger(count) &&
+      count >= 1 &&
+      count <= 12 - view.rows.length
+    );
+  });
   readonly editWeight = signal('');
   readonly editText = signal('');
   readonly editBehavior = signal('');

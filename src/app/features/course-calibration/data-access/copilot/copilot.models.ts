@@ -53,6 +53,9 @@ export const CHECKLIST_CODES = [
   'CASE_NOTES_CONFIRMED',
   'REHEARSAL_DONE',
   'SUMMARY_APPROVED',
+  'PROPOSAL_PENDING',
+  'LEVELS_MISSING',
+  'LEVELS_INCOMPLETE',
 ] as const;
 export type ChecklistCode = (typeof CHECKLIST_CODES)[number];
 
@@ -61,6 +64,10 @@ export interface ChecklistItem {
   done: boolean;
   /** Numbers behind the item (e.g. `{ sum: 100 }`); the screen never shows it raw. */
   detail?: Readonly<Record<string, unknown>> | null;
+  details?: readonly {
+    criterion: string;
+    missing: Partial<Record<'LOW' | 'MEDIUM' | 'HIGH', number>>;
+  }[];
 }
 
 export interface ChecklistStage {
@@ -72,11 +79,25 @@ export interface ChecklistStage {
 export type CaseReviewStatus = 'TO_REVIEW' | 'CONFIRMED';
 export type CaseRehearsal = 'NONE' | 'DONE' | 'STALE' | 'SKIPPED';
 
+export interface TeamRehearsal {
+  has_differences: boolean;
+  dimensions: readonly {
+    key: string;
+    outcome: 'AGREED' | 'ARBITER_RESOLVED' | 'DOUBT';
+    primary?: number;
+    secondary?: number;
+    chosen?: 'PRIMARY' | 'SECONDARY';
+    rule?: string;
+    final?: number;
+  }[];
+}
+
 export interface CaseStatus {
   index: number;
   status: CaseReviewStatus;
   rehearsal: CaseRehearsal;
   rehearsal_scores: Readonly<Record<string, number>> | null;
+  team_rehearsal?: TeamRehearsal | null;
 }
 
 /** Last edit of one element of the draft, for "Editado por vos" / "Cambiado por el asistente". */
@@ -99,6 +120,7 @@ export const COPILOT_ERROR_CODES = [
   'COPILOT_SESSION_NOT_FOUND',
   'COPILOT_TURN_NOT_FOUND',
   'COPILOT_REVISION_CONFLICT',
+  'COPILOT_PROPOSAL_NOT_PENDING',
   'COPILOT_TURN_IN_PROGRESS',
   'COPILOT_STAGE_INCOMPLETE',
   'COPILOT_SESSION_EXPIRED',
@@ -234,6 +256,13 @@ export interface SessionView {
   bundle_draft: CopilotBundleDraft;
   checklist: readonly ChecklistStage[];
   case_status: readonly CaseStatus[];
+  pending_proposals?: readonly {
+    id: string;
+    stage: CopilotStage;
+    turn_id: string;
+    ops: readonly CopilotPatchOp[];
+    created_at: string;
+  }[];
   edits: readonly DraftEdit[];
   skills_decision: SkillsDecision;
   /**
@@ -266,6 +295,8 @@ export interface TurnAnswer {
  * server rejects any other `op`, and `set_case_note` is accepted only through `PATCH .../draft`.
  */
 export type CopilotPatchOp =
+  | { op: 'accept_proposal'; proposal_id: string; ops?: readonly CopilotPatchOp[] }
+  | { op: 'reject_proposal'; proposal_id: string }
   | { op: 'set_scope'; kind: 'COURSE' }
   | { op: 'set_scope'; kind: 'CHALLENGE'; challenge_id: string; own_rubric: boolean }
   | {

@@ -67,6 +67,22 @@ describe('copilot journey', () => {
       expect(buildTasks(session)[1]?.complete).toBe(true);
     });
 
+    it('blocks a stage while its proposal is pending even if the checklist is complete', () => {
+      const session = {
+        ...at('FOCUS', checklistWith(['FOCUS'])),
+        pending_proposals: [
+          {
+            id: 'p1',
+            stage: 'FOCUS' as const,
+            turn_id: 't1',
+            ops: [],
+            created_at: '',
+          },
+        ],
+      };
+      expect(stageComplete(session, 'FOCUS')).toBe(false);
+    });
+
     it('counts a closed session as past the last task', () => {
       expect(taskIndexOf('DONE')).toBe(7);
       expect(buildTasks(at('DONE')).every(task => task.state === 'done')).toBe(true);

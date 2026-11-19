@@ -36,7 +36,14 @@
           <strong class="dimension">{{ row.name }}</strong>
           <dl class="values">
             <div>
-              <dt>{{ 'calibrationFlow.review.reference' | t }}</dt>
+              <dt>
+                {{
+                  (item().rehearsal_team
+                    ? 'calibrationFlow.review.team.requested'
+                    : 'calibrationFlow.review.reference'
+                  ) | t
+                }}
+              </dt>
               <dd>
                 {{ row.reference ?? '—' }}
                 @if (row.level) {
@@ -47,7 +54,23 @@
                 <span class="origin">{{ row.sourceKey | t }}</span>
               </dd>
             </div>
-            @if (hasRehearsal()) {
+            @if (item().rehearsal_team?.has_differences && row.teamOutcome) {
+              <div>
+                <dt>{{ 'calibrationFlow.review.team.label' | t }}</dt>
+                <dd>
+                  {{ 'calibrationFlow.review.team.' + row.teamOutcome | t }}
+                  @if (row.teamChosen) {
+                    · {{ 'calibrationFlow.review.team.' + row.teamChosen | t }}
+                  }
+                  @if (row.teamFinal !== null) {
+                    ({{ row.teamFinal }})
+                  }
+                  @if (row.teamRule) {
+                    · {{ row.teamRule }}
+                  }
+                </dd>
+              </div>
+            } @else if (!item().rehearsal_team && hasRehearsal()) {
               <div>
                 <dt>{{ 'calibrationFlow.review.rehearsal' | t }}</dt>
                 <dd>
@@ -64,7 +87,7 @@
         </li>
       }
     </ul>
-    @if (hasRehearsal()) {
+    @if (!item().rehearsal_team && hasRehearsal()) {
       <p class="hint">{{ 'calibrationFlow.review.rehearsalHint' | t }}</p>
     }
     <!-- The actions that fix a score (edit, accept the model's, retry) arrive with the corrections. -->

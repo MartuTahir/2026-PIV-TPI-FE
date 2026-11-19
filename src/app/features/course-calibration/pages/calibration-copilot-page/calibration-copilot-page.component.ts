@@ -16,6 +16,8 @@ import { Router } from '@angular/router';
 import {
   GenericButtonStyle,
   GenericEmptyState,
+  GenericInput,
+  GenericTextarea,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
@@ -26,6 +28,7 @@ import { CohortContextFacade } from '../../../courses/data-access/cohort-context
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import {
   CopilotPatchOp,
+  CopilotLevelName,
   CopilotStage,
   setLevelOp,
   SkillsDecision,
@@ -94,6 +97,23 @@ interface FocusRequest {
  * the only one that talks to the store; the guide and the chat are presentational. The progress lives
  * on the server, so leaving the page loses nothing. `?challengeId=` picks a challenge.
  */
+/** The intro is skipped for the rest of the conversation in this tab (storage may be blocked). */
+function introSeen(id: string): boolean {
+  try {
+    return sessionStorage.getItem(`copilot-intro:${id}`) === 'seen';
+  } catch {
+    return false;
+  }
+}
+
+function markIntroSeen(id: string): void {
+  try {
+    sessionStorage.setItem(`copilot-intro:${id}`, 'seen');
+  } catch {
+    // Without storage the intro shows again only after a reload; the page keeps working.
+  }
+}
+
 @Component({
   selector: 'app-calibration-copilot-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -106,6 +126,8 @@ interface FocusRequest {
     CopilotTaskListComponent,
     GenericButtonStyle,
     GenericEmptyState,
+    GenericInput,
+    GenericTextarea,
     GenericSegmented,
     GenericSkeleton,
     TPipe,
@@ -132,6 +154,7 @@ export class CalibrationCopilotPageComponent {
   /** The change request in progress; the next message carries its path. */
   readonly focus = signal<FocusRequest | null>(null);
   readonly journeyOpen = signal(false);
+  readonly introDismissed = signal(false);
   /** Narrow screens: which of the two columns is shown. */
   readonly tab = signal<'guide' | 'assistant'>('guide');
 
@@ -139,6 +162,22 @@ export class CalibrationCopilotPageComponent {
   readonly session = this.store.session;
   readonly loading = this.store.loading;
   readonly stage = computed<CopilotStage | null>(() => this.session()?.stage ?? null);
+  readonly pendingProposal = computed(
+    () =>
+      this.session()?.pending_proposals?.find(proposal => proposal.stage === this.stage()) ?? null,
+  );
+  /** The ops the teacher is editing, and the proposal they belong to. */
+  readonly proposalEdits = signal<readonly CopilotPatchOp[] | null>(null);
+  readonly proposalEditId = signal<string | null>(null);
+  /** Edits of a replaced proposal are dropped: a newer one starts from its own ops. */
+  readonly editing = computed(() =>
+    this.proposalEditId() === this.pendingProposal()?.id ? this.proposalEdits() : null,
+  );
+  readonly proposalLevels: readonly CopilotLevelName[] = ['low', 'medium', 'high'];
+  readonly showIntro = computed(() => {
+    const id = this.session()?.id;
+    return !!id && !this.introDismissed() && !introSeen(id);
+  });
   readonly tasks = computed<readonly CopilotTaskView[]>(() => buildTasks(this.session()));
   readonly currentPhase = computed<CopilotPhaseKey | null>(() => currentPhaseOf(this.tasks()));
   readonly phases = computed(() => buildPhases(this.tasks(), this.currentPhase()));
@@ -166,6 +205,30 @@ export class CalibrationCopilotPageComponent {
     problems: this.store.skillProblems(),
     busy: this.store.saving() || this.store.hasPendingTurn(),
   }));
+  skillName(key: string): string {
+    return (
+      this.skillsSource().catalog.find(skill => skill.skill_key === key)?.name ??
+      this.translate('calibrationCopilot.proposal.catalogSkill')
+    );
+  }
+
+  dimensionName(key: string): string {
+    return (
+      this.dimensions().find(dimension => dimension.key === key)?.name ??
+      this.translate('calibrationCopilot.proposal.criterion')
+    );
+  }
+
+  removedSkillName(op: Extract<CopilotPatchOp, { op: 'remove_skill' }>): string {
+    return 'key' in op ? this.skillName(op.key) : op.name;
+  }
+
+  skillsDecisionKey(op: Extract<CopilotPatchOp, { op: 'set_skills_decision' }>): string {
+    if ('inherit' in op) return 'calibrationCopilot.proposal.inherit';
+    return op.use_skills
+      ? 'calibrationCopilot.proposal.useSkills'
+      : 'calibrationCopilot.proposal.noSkills';
+  }
   readonly items = computed(() =>
     itemsFor(this.session(), this.dimensions(), this.cases(), this.canSend(), this.skillsSource()),
   );
@@ -173,6 +236,26 @@ export class CalibrationCopilotPageComponent {
     summariesOf(this.session(), this.dimensions(), this.cases(), this.translate),
   );
   readonly checklist = computed(() => checklistOf(this.session(), this.stage() ?? 'SCOPE'));
+  readonly coverageMessages = computed(() => {
+    const stage = this.session()?.checklist.find(item => item.stage === this.stage());
+    return (stage?.items ?? [])
+      .filter(item => item.code === 'LEVELS_MISSING' || item.code === 'LEVELS_INCOMPLETE')
+      .flatMap(item =>
+        (item.details ?? []).flatMap(detail =>
+          (['LOW', 'MEDIUM', 'HIGH'] as const).flatMap(level => {
+            const count = detail.missing[level] ?? 0;
+            return count > 0
+              ? [
+                  this.translate(`calibrationCopilot.coverage.${level}`, {
+                    count,
+                    criterion: this.dimensionName(detail.criterion),
+                  }),
+                ]
+              : [];
+          }),
+        ),
+      );
+  });
   readonly complete = computed(() => {
     const stage = this.stage();
     return stage !== null && stageComplete(this.session(), stage);
@@ -280,6 +363,83 @@ export class CalibrationCopilotPageComponent {
     if (next) this.store.goToStage(next);
   }
 
+  dismissIntro(): void {
+    const id = this.session()?.id;
+    if (id) markIntroSeen(id);
+    this.introDismissed.set(true);
+  }
+
+  acceptProposal(): void {
+    const proposal = this.pendingProposal();
+    const edits = this.editing();
+    if (proposal) {
+      this.store.editDraft([
+        { op: 'accept_proposal', proposal_id: proposal.id, ...(edits ? { ops: edits } : {}) },
+      ]);
+      this.proposalEdits.set(null);
+      this.proposalEditId.set(null);
+    }
+  }
+
+  editProposal(): void {
+    const proposal = this.pendingProposal();
+    if (proposal) {
+      this.proposalEditId.set(proposal.id);
+      this.proposalEdits.set(structuredClone(proposal.ops));
+    }
+  }
+
+  editProposalField(
+    index: number,
+    field: 'name' | 'weight' | 'description' | 'markdown',
+    value: string,
+  ): void {
+    this.proposalEdits.update(
+      ops =>
+        ops?.map((op, at) => {
+          if (at !== index) return op;
+          if (op.op === 'upsert_dimension' && field !== 'markdown') {
+            return { ...op, [field]: field === 'weight' ? Number(value) : value };
+          }
+          if (op.op === 'attach_skill_markdown' && (field === 'name' || field === 'markdown')) {
+            return { ...op, [field]: value };
+          }
+          return op;
+        }) ?? null,
+    );
+  }
+
+  proposalLevel(
+    op: CopilotPatchOp,
+    level: CopilotLevelName,
+  ): { behavior: string; example: string } | undefined {
+    return op.op === 'set_levels' ? op[level] : undefined;
+  }
+
+  editProposalLevel(
+    index: number,
+    level: CopilotLevelName,
+    field: 'behavior' | 'example',
+    value: string,
+  ): void {
+    this.proposalEdits.update(
+      ops =>
+        ops?.map((op, at) => {
+          if (at !== index || op.op !== 'set_levels' || !op[level]) return op;
+          return { ...op, [level]: { ...op[level], [field]: value } };
+        }) ?? null,
+    );
+  }
+
+  askProposal(): void {
+    const proposal = this.pendingProposal();
+    if (proposal)
+      this.askChange(
+        `proposal:${proposal.id}`,
+        this.translate('calibrationCopilot.proposal.title'),
+      );
+  }
+
   /** The sublist's events, turned into store calls (`editDraft`, `generateCases`, `rehearse`...). */
   onItem(event: CopilotItemEvent): void {
     const draft = this.session()?.bundle_draft;
@@ -317,7 +477,7 @@ export class CalibrationCopilotPageComponent {
         this.store.editDraft([{ op: 'confirm_case_notes', case: event.index }]);
         return;
       case 'generate':
-        this.store.generateCases(caseTargets(draft?.dimensions ?? []));
+        this.store.generateCases(caseTargets(draft?.dimensions ?? [], event.count ?? 6));
         return;
       case 'rehearse':
         this.store.rehearse(event.index ?? undefined);

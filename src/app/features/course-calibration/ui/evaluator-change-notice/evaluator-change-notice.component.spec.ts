@@ -46,10 +46,10 @@ describe('EvaluatorChangeNoticeComponent', () => {
     beforeEach(() => render({ canDecide: true }));
 
     it('says which model the admin set and which one the course keeps, in bold', () => {
-      expect(text()).toContain('El administrador cambió el modelo evaluador a gpt-4.1.');
-      expect(text()).toContain('Tu curso sigue con claude-sonnet-5-5.');
+      expect(text()).toContain('El administrador cambió el modelo evaluador. Se ofrece:');
+      expect(text()).toContain('Tu curso sigue con:');
       const bold = Array.from(host().querySelectorAll('strong')).map(item => item.textContent);
-      expect(bold).toEqual(['gpt-4.1.', 'claude-sonnet-5-5.']);
+      expect(bold).toEqual(['Evaluador nuevo.', 'Evaluador actual.']);
     });
 
     it('is an informative callout, not an alert', () => {
@@ -60,9 +60,9 @@ describe('EvaluatorChangeNoticeComponent', () => {
 
     it('offers to keep the current model or to switch and calibrate', () => {
       const labels = buttonHosts().map(button => button.textContent?.trim());
-      expect(labels).toEqual(['Mantener claude-sonnet-5-5', 'Pasar a gpt-4.1 y calibrar']);
+      expect(labels).toEqual(['Mantener Evaluador actual', 'Pasar a Evaluador nuevo y calibrar']);
       expect(text()).toContain(
-        'el curso sigue corrigiendo con claude-sonnet-5-5 hasta que actives la calibración nueva',
+        'el curso sigue corrigiendo con Evaluador actual hasta que actives la calibración nueva',
       );
     });
 
@@ -91,7 +91,7 @@ describe('EvaluatorChangeNoticeComponent', () => {
     render({ canDecide: true, busy: 'SWITCH' });
     expect(buttons().every(button => button.disabled())).toBe(true);
     expect(buttonHosts()[1].textContent?.trim()).toBe('Guardando…');
-    expect(buttonHosts()[0].textContent?.trim()).toBe('Mantener claude-sonnet-5-5');
+    expect(buttonHosts()[0].textContent?.trim()).toBe('Mantener Evaluador actual');
   });
 
   it('shows a refused decision as an error next to the notice', () => {
@@ -106,7 +106,7 @@ describe('EvaluatorChangeNoticeComponent', () => {
   it('only informs a read-only teacher: no buttons', () => {
     render({ canDecide: false });
     expect(buttons()).toHaveLength(0);
-    expect(text()).toContain('Tu curso sigue con claude-sonnet-5-5.');
+    expect(text()).toContain('Tu curso sigue con:');
     expect(text()).toContain('Solo un profesor que puede editar el curso elige');
   });
 });

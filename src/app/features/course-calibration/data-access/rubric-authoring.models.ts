@@ -23,8 +23,8 @@ export const AUTHORING_LIMITS = {
   descriptionMax: 1000,
   descriptionMin: 15,
   minCases: 3,
-  maxCases: 5,
-  defaultCases: 3,
+  maxCases: 12,
+  defaultCases: 6,
   userPromptMax: 4000,
   levelTextMax: 1000,
   minMessages: 2,
@@ -94,6 +94,7 @@ export interface RubricBundleError {
   /** A `RubricBundleErrorCode`; a newer server may send others, read as "not valid". */
   code: string;
   message: string;
+  params?: { criterion?: string; missing?: Partial<Record<'LOW' | 'MEDIUM' | 'HIGH', number>> };
 }
 
 /** `RubricPromptPreview`. */

@@ -29,6 +29,7 @@ import {
   explainBundleIssue,
   summarizeBundle,
 } from '../../data-access/bundle-issue-explain';
+import { describeBundleErrors } from '../../data-access/bundle-errors';
 import { describeIssuePlace } from '../../data-access/bundle-issue-place';
 import { CALIBRATION_SCOPE, PlatformFlow } from '../../data-access/authoring-scope';
 import { failureAnswer } from '../../data-access/calibration.models';
@@ -64,6 +65,14 @@ type Problem = 'read' | 'notJson' | 'zip' | 'check' | 'create' | 'conflict' | 'f
  * checked) and, when it is valid, creates the draft and goes to review it. A failed request is told
  * here, in a banner, once; creating a draft twice is never possible (one key per attempt).
  */
+/** Whether an issue is the gap of levels of a criterion, which the teacher reads in words. */
+function isCoverageIssue(issue: BundleIssue): boolean {
+  return (
+    (issue.code === 'LEVELS_MISSING' || issue.code === 'LEVELS_INCOMPLETE') &&
+    issue.params?.missing !== undefined
+  );
+}
+
 @Component({
   selector: 'app-bundle-loader',
   imports: [
@@ -361,7 +370,17 @@ export class BundleLoaderComponent {
         items: [],
         technical: [],
       };
-      group.items.push({ title: t(explained.title), fix: t(explained.fix) });
+      const coverage = isCoverageIssue(issue)
+        ? describeBundleErrors({ ...issue, code: issue.code ?? '' }, criteria)
+        : [];
+      group.items.push(
+        coverage.length > 0
+          ? {
+              title: coverage.map(problem => t(problem.what)).join(' · '),
+              fix: t({ key: 'calibrationCopilot.coverage.fix' }),
+            }
+          : { title: t(explained.title), fix: t(explained.fix) },
+      );
       group.technical.push({ path: this.technicalPlace(issue.path), message: issue.message });
       groups.set(explained.group.id, group);
     }

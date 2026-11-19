@@ -27,6 +27,10 @@ interface ScoreRow {
   rehearsal: number | null;
   doubtful: boolean;
   justification: string;
+  teamOutcome: string | null;
+  teamFinal: number | null;
+  teamChosen: string | null;
+  teamRule: string | null;
 }
 
 /**
@@ -68,6 +72,14 @@ export class ReviewCaseCardComponent {
       rehearsal: item.rehearsal_scores?.[dimension.key] ?? null,
       doubtful: doubtful.includes(dimension.key),
       justification: item.score_justifications?.[dimension.key] ?? '',
+      teamOutcome:
+        item.rehearsal_team?.dimensions.find(row => row.key === dimension.key)?.outcome ?? null,
+      teamFinal:
+        item.rehearsal_team?.dimensions.find(row => row.key === dimension.key)?.final ?? null,
+      teamChosen:
+        item.rehearsal_team?.dimensions.find(row => row.key === dimension.key)?.chosen ?? null,
+      teamRule:
+        item.rehearsal_team?.dimensions.find(row => row.key === dimension.key)?.rule ?? null,
     }));
   });
 
