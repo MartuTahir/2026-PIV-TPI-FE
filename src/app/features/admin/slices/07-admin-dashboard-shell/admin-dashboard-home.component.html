@@ -121,7 +121,13 @@
                   @if (canManageWhitelist()) {
                     <li class="attention-row">
                       <div class="attention-copy">
-                        <span class="attention-title">
+                        <span
+                          class="attention-title"
+                          [class.attention-ok]="pendingRequestsCount() === 0"
+                        >
+                          @if (pendingRequestsCount() === 0) {
+                            <generic-icon name="check" [size]="16" aria-hidden="true" />
+                          }
                           {{ pendingRequestsCount() }}
                           {{ 'admin.backoffice.home.attention.rows.requests' | t }}
                         </span>
