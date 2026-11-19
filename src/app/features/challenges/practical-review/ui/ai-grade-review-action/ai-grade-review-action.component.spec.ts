@@ -124,6 +124,13 @@ describe('AiGradeReviewActionComponent', () => {
     expect(text).toContain('62 / 100');
   });
 
+  it('says the grade has no course calibration behind it, only when it has none', async () => {
+    await setup(evaluation({ uncalibrated: true }));
+    expect(textOf(fixture)).toContain('sin una calibración del curso que la respalde');
+    await setup();
+    expect(textOf(fixture)).not.toContain('sin una calibración del curso que la respalde');
+  });
+
   it('shows what each member of the team quoted and how the arbiter settled it', async () => {
     const base = evaluation();
     await setup(

@@ -213,6 +213,9 @@
                   @for (item of group.items; track $index) {
                     <li>
                       <span>{{ item.title }}</span>
+                      @if (item.fix) {
+                        <span>{{ item.fix }}</span>
+                      }
                     </li>
                   }
                 </ul>

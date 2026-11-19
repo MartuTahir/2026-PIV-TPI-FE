@@ -21,6 +21,11 @@
         <generic-badge tone="gold">{{ 'practicalReview.aiGradeReview.badge' | t }}</generic-badge>
       </header>
       <p class="lead">{{ 'practicalReview.aiGradeReview.lead' | t }}</p>
+      @if (uncalibrated()) {
+        <generic-callout tone="info" density="compact" role="status">
+          {{ 'practicalReview.aiGradeReview.uncalibrated' | t }}
+        </generic-callout>
+      }
       @if (dueText(); as due) {
         <p class="muted">{{ due }}</p>
       }

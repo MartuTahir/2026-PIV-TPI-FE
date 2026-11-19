@@ -227,6 +227,11 @@ const LEVEL_TONES: Readonly<Record<ReviewLevel, 'neutral' | 'gold' | 'danger'>> 
                     {{ 'courses.reviewQueue.aiDoubt.badge' | t }}
                   </generic-badge>
                 }
+                @if (row['uncalibrated']) {
+                  <generic-badge tone="neutral">
+                    {{ 'courses.reviewQueue.uncalibrated.badge' | t }}
+                  </generic-badge>
+                }
               </ng-template>
               <ng-template genericTableCell="level" let-row>
                 <generic-badge [tone]="tone(row['level'])">
@@ -306,6 +311,8 @@ export class CohortReviewQueuePageComponent {
 
   /** The attempts whose AI grade is held under review, by attempt id: read next to the board, for the whole course. */
   readonly aiDoubts = signal<ReadonlyMap<string, AiDoubt>>(new Map());
+  /** Attempts whose grade has no course calibration behind it. */
+  readonly uncalibrated = signal<ReadonlySet<string>>(new Set());
   /** The held grades could not be read: the list is still shown, without the mark. */
   readonly doubtsFailed = signal(false);
   private doubtReading?: Subscription;
@@ -439,6 +446,7 @@ export class CohortReviewQueuePageComponent {
       correction: this.correctionText(row.correctionStatus),
       correctionCode: row.correctionStatus ?? null,
       aiDoubt: this.isDoubtful(row),
+      uncalibrated: this.isUncalibrated(row),
       level: reviewRank(reviewLevel(row, this.isDoubtful(row))),
       signals: row.priorityCount,
       similarity: row.maxSimilarity === null ? null : similarityPercent(row.maxSimilarity),
@@ -540,19 +548,30 @@ export class CohortReviewQueuePageComponent {
   private readDoubts(cohort: string): void {
     this.doubtReading?.unsubscribe();
     this.aiDoubts.set(new Map());
+    this.uncalibrated.set(new Set());
     this.doubtsFailed.set(false);
     this.doubtReading = this.review.doubts(cohort).subscribe({
       next: evaluations => {
         const held = new Map<string, AiDoubt>();
+        const without = new Set<string>();
         for (const evaluation of evaluations) {
           if (evaluation.ai_doubt && isUnderReview(evaluation.ai_doubt)) {
             held.set(evaluation.attempt_id, evaluation.ai_doubt);
           }
+          if (evaluation.uncalibrated === true) without.add(evaluation.attempt_id);
         }
-        if (this.cohortId() === cohort) this.aiDoubts.set(held);
+        if (this.cohortId() === cohort) {
+          this.aiDoubts.set(held);
+          this.uncalibrated.set(without);
+        }
       },
       error: () => this.doubtsFailed.set(true),
     });
+  }
+
+  /** Whether the AI grade of the attempt of a row was given without a course calibration. */
+  isUncalibrated(row: CourseIntegrityRow): boolean {
+    return this.uncalibrated().has(row.attemptId);
   }
 
   /** Whether the AI grade of the attempt of a row is held under review. */

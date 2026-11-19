@@ -79,7 +79,11 @@ describe('LlmFunctionsPanelComponent', () => {
   let providers: Record<string, ReturnType<typeof vi.fn>>;
   let models: Record<string, ReturnType<typeof vi.fn>>;
   let byokApi: Record<string, ReturnType<typeof vi.fn>>;
-  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let toast: {
+    success: ReturnType<typeof vi.fn>;
+    warning: ReturnType<typeof vi.fn>;
+    error: ReturnType<typeof vi.fn>;
+  };
   let logger: { warn: ReturnType<typeof vi.fn> };
   let resources: Record<string, FakeHttpResource<unknown>>;
   let canWriteCatalog = true;
@@ -213,7 +217,7 @@ describe('LlmFunctionsPanelComponent', () => {
         ),
       ),
     };
-    toast = { success: vi.fn(), error: vi.fn() };
+    toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
     logger = { warn: vi.fn() };
     TestBed.configureTestingModule({
       imports: [LlmFunctionsPanelComponent],
@@ -919,6 +923,28 @@ describe('LlmFunctionsPanelComponent', () => {
       const keys = panel.functions().map(fn => fn.key);
       expect(keys).not.toContain('AUTHORING');
       expect(keys).not.toContain('PRACTICAL_GRADER');
+    });
+
+    it('savingWithTheSameFamilyWarning_showsReadableNoticeWithoutTheCode', () => {
+      render(COURSE, [GROQ_CARD], { assignments: [assignment('AUTHORING')] });
+      models['saveForCourse'].mockReturnValueOnce(
+        of({ warning: { code: 'EVALUATOR_B_SAME_FAMILY', message: 'x' } }),
+      );
+
+      panel.save('AUTHORING', { principal: 'p1|llama-3.3-70b-versatile', backups: [] });
+
+      expect(toast.warning).toHaveBeenCalledTimes(1);
+      const [title, body] = (toast.warning.mock.calls[0] ?? []) as string[];
+      expect(title).toBe('El segundo evaluador es de la misma familia de modelos');
+      expect(`${title} ${body}`).not.toContain('EVALUATOR_B_SAME_FAMILY');
+    });
+
+    it('savingWithoutWarning_showsNoWarningNotice', () => {
+      render(COURSE, [GROQ_CARD], { assignments: [assignment('AUTHORING')] });
+
+      panel.save('AUTHORING', { principal: 'p1|llama-3.3-70b-versatile', backups: [] });
+
+      expect(toast.warning).not.toHaveBeenCalled();
     });
 
     it('savingAuthoring_goesThroughTheCourseEndpointWithoutBackups', () => {

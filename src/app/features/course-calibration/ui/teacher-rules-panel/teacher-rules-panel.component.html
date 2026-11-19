@@ -87,6 +87,11 @@
               }
             </span>
           </p>
+          @if (rule.without_effect_on_new_cases === true) {
+            <generic-callout tone="warning" density="compact" role="status">
+              {{ 'calibrationFlow.teacherRules.withoutEffect' | t }}
+            </generic-callout>
+          }
           @if (canWrite() && rule.state === 'PROPOSED') {
             @if (rule.conflicts.length) {
               <generic-callout

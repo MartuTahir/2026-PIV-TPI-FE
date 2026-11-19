@@ -1418,7 +1418,8 @@
           "integer": "The grade must be a whole number.",
           "range": "The grade goes from 0 to 100."
         }
-      }
+      },
+      "uncalibrated": "This grade was given without a course calibration behind it. Review it more carefully."
     },
     "reviewQueueLink": "See in the review queue",
     "sql": {
@@ -17603,7 +17604,9 @@
           "candidateDropped": "Candidate dropped",
           "reset": "{{ name }} is back to the organization settings",
           "courseConfigurationFailed": "We couldn't configure the model for this course. Check that the credentials are still valid.",
-          "assignmentFailed": "The model assignment for the selected function could not be updated. Try the operation again."
+          "assignmentFailed": "The model assignment for the selected function could not be updated. Try the operation again.",
+          "sameFamilyTitle": "The second evaluator is from the same model family",
+          "sameFamilyBody": "It was saved, but two models from the same family tend to make the same mistakes. Choosing one from another family gives the team a real second opinion."
         },
         "assignedByMe": "Assigned by you on {{ date }}",
         "assignedByOther": "Assigned by another teacher on {{ date }}",
@@ -26251,7 +26254,10 @@
         "submitted": "Submitted",
         "inProgress": "In progress"
       },
-      "truncated": "The list was cut at {{ count }} attempts: the most that is read per challenge was reached and there may be more."
+      "truncated": "The list was cut at {{ count }} attempts: the most that is read per challenge was reached and there may be more.",
+      "uncalibrated": {
+        "badge": "Not calibrated"
+      }
     },
     "editedChallenge": {
       "title": "The challenge changed",
@@ -42264,7 +42270,8 @@
           "conflict": "The rule changed while you were looking at it. Reload the list.",
           "unavailable": "The rule could not be retired. Try again."
         }
-      }
+      },
+      "withoutEffect": "This rule did not change the grades. When the grades were measured without the cases the new rules came from, it did not bring them closer to the reference. You decide whether to keep it."
     },
     "routes": {
       "create": "Create rubric",

@@ -76,7 +76,8 @@ describe('CopilotSkillsTaskComponent', () => {
       const rows = [...root(fixture).querySelectorAll('.items:not(.catalog) .item')];
       expect(rows).toHaveLength(2);
       expect(textOf(rows[0])).toContain('Rigor');
-      expect(textOf(rows[0])).toContain('rigor');
+      // The key of the catalog is an identifier: the teacher reads only the name.
+      expect(textOf(rows[0])).not.toContain('rigor');
       expect(textOf(rows[1])).toContain('calibrationCopilot.edit.skillsInline');
       expect(textOf(rows[1])).toContain('calibrationCopilot.edit.skillsChars');
       expect(rows[0]?.querySelector('[role="alert"]')).toBeNull();

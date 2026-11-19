@@ -18,6 +18,8 @@ export interface TeacherRule {
   readonly proposed_by: 'SYSTEM';
   readonly approved_by?: string | null;
   readonly entered_version?: number | null;
+  /** Only present, and `true`, when the rule did not bring the grades closer on new cases. */
+  readonly without_effect_on_new_cases?: boolean | null;
   readonly conflicts: readonly TeacherRuleConflict[];
 }
 

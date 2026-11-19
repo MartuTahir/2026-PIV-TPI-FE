@@ -57,6 +57,8 @@ export interface AiEvaluationSummary {
   readonly state: string;
   readonly score?: number | null;
   readonly ai_doubt?: AiDoubt | null;
+  /** Only present, and `true`, when the grade has no course calibration behind it. */
+  readonly uncalibrated?: boolean | null;
 }
 
 /** A page of the evaluations of a course. */
@@ -84,6 +86,8 @@ export interface AiAttemptEvaluation {
   readonly score?: number | null;
   readonly dimensions: readonly AiEvaluationDimensionDetail[];
   readonly ai_doubt?: AiDoubt | null;
+  /** Only present, and `true`, when the grade has no course calibration behind it. */
+  readonly uncalibrated?: boolean | null;
 }
 
 /** The two answers of a teacher to a held grade. */

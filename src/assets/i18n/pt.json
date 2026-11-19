@@ -1418,7 +1418,8 @@
           "integer": "A nota deve ser um número inteiro.",
           "range": "A nota vai de 0 a 100."
         }
-      }
+      },
+      "uncalibrated": "Esta nota foi dada sem uma calibração do curso que a respalde. Revise com mais cuidado."
     },
     "reviewQueueLink": "Ver na fila de revisão",
     "sql": {
@@ -17603,7 +17604,9 @@
           "candidateDropped": "Candidato descartado",
           "reset": "{{ name }} retorna às configurações da organização",
           "courseConfigurationFailed": "Não foi possível configurar o modelo neste curso. Verifique se as credenciais ainda são válidas.",
-          "assignmentFailed": "Não foi possível atualizar o mapeamento do modelo para o recurso selecionado. Tente novamente a operação."
+          "assignmentFailed": "Não foi possível atualizar o mapeamento do modelo para o recurso selecionado. Tente novamente a operação.",
+          "sameFamilyTitle": "O segundo avaliador é da mesma família de modelos",
+          "sameFamilyBody": "Foi salvo, mas dois modelos da mesma família tendem a cometer os mesmos erros. Convém escolher um de outra família para que a equipe traga uma segunda opinião."
         },
         "assignedByMe": "Atribuído por você em {{ date }}",
         "assignedByOther": "Atribuído por outro docente em {{ date }}",
@@ -26192,7 +26195,10 @@
         "submitted": "Entregue",
         "inProgress": "Em andamento"
       },
-      "truncated": "A lista foi cortada em {{ count }} tentativas: o máximo lido por desafio foi atingido e pode haver mais."
+      "truncated": "A lista foi cortada em {{ count }} tentativas: o máximo lido por desafio foi atingido e pode haver mais.",
+      "uncalibrated": {
+        "badge": "Sem calibração"
+      }
     },
     "editedChallenge": {
       "title": "O desafio mudou",
@@ -42307,7 +42313,8 @@
           "conflict": "A regra mudou enquanto você a olhava. Recarregue a lista.",
           "unavailable": "Não foi possível retirar a regra. Tente de novo."
         }
-      }
+      },
+      "withoutEffect": "Esta regra não mudou as notas. Ao medir as notas sem os casos dos quais nasceram as regras novas, ela não as aproximou das de referência. Você decide se a mantém."
     },
     "routes": {
       "create": "Criar rubrica",

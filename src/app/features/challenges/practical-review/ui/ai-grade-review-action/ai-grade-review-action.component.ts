@@ -124,6 +124,7 @@ export class AiGradeReviewActionComponent {
     return value?.attempt_id === this.attemptId() ? value : null;
   });
   readonly doubt = computed(() => this.evaluation()?.ai_doubt ?? null);
+  readonly uncalibrated = computed(() => this.evaluation()?.uncalibrated === true);
   readonly held = computed(() => isUnderReview(this.doubt()));
 
   /** The answer this component gave, which stays on screen after the evaluation says it is no longer held. */

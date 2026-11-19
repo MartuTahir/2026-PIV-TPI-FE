@@ -417,6 +417,26 @@ describe('CohortReviewQueuePageComponent', () => {
     expect(text()).toContain('La IA dudó con esta nota');
   });
 
+  it('marks the grades given without a course calibration with a readable badge', async () => {
+    held = (): Observable<AiEvaluationSummary[]> =>
+      of([{ ...heldGrade('a-1'), uncalibrated: true }, heldGrade('a-2')]);
+    await choose('ch-1');
+    http
+      .expectOne(candidate => candidate.url === endpoint)
+      .flush(board([row('a-1', 'zoe', 0, null), row('a-2', 'ana', 0, null)]));
+    await settle();
+
+    const page = fixture.componentInstance;
+    expect([...page.uncalibrated()]).toEqual(['a-1']);
+    const marked = new Map<unknown, unknown>(
+      page.tableRows().map(item => [item['id'], item['uncalibrated']]),
+    );
+    expect([...marked.values()].sort()).toEqual([false, true]);
+    expect(marked.get('a-1')).toBe(true);
+    expect(text()).toContain('Sin calibrar');
+    expect(text()).not.toContain('uncalibrated');
+  });
+
   it('lists the held grades first among the grave ones and filters by them', async () => {
     held = () => of([heldGrade('a-2')]);
     await choose('ch-1');

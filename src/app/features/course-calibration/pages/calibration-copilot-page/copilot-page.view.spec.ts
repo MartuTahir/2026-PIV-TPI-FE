@@ -115,7 +115,7 @@ describe('copilot page view builders', () => {
 
     it('covers every code the contract lists', () => {
       const codes: CopilotErrorCode[] = [...COPILOT_ERROR_CODES];
-      expect(codes.length).toBe(14);
+      expect(codes.length).toBe(15);
     });
   });
 

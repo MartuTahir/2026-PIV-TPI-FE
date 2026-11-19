@@ -93,6 +93,7 @@ import {
   FUNCTIONS,
   FunctionPolicy,
   FunctionSpec,
+  hasSameFamilyWarning,
   LlmFunction,
   MAX_MODELS_PER_PROVIDER,
   ModelChoice,
@@ -1063,10 +1064,16 @@ export class LlmFunctionsPanelComponent {
           switchMap(([principal, ...backups]) => this.persist(fn, principal, backups)),
         );
     saved.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
+      next: result => {
         this.localSavedDrafts.update(current => ({ ...current, [fn]: draft }));
         this.setBusy(fn, false);
         this.toast.success(this.savedTitle(fn), this.savedBody(fn));
+        if (hasSameFamilyWarning(result)) {
+          this.toast.warning(
+            this.i18n.t('admin.llm.functions.toast.sameFamilyTitle'),
+            this.i18n.t('admin.llm.functions.toast.sameFamilyBody'),
+          );
+        }
         this.reload(fn);
       },
       error: (failure: unknown) => {

@@ -119,6 +119,15 @@ describe('TeacherRulesPanelComponent', () => {
     expect(text).toContain('Sin versión');
   });
 
+  it('warns that a rule did not change the grades, only on the rule that says so', async () => {
+    await setup(() =>
+      of(list([rule(), rule({ id: 'r2', without_effect_on_new_cases: true, criterion: 'Otra.' })])),
+    );
+    const text = textOf(fixture);
+    expect(text.match(/Esta regla no cambió las notas/g)).toHaveLength(1);
+    expect(text).not.toContain('without_effect');
+  });
+
   it('says there are no rules yet', async () => {
     await setup(() => of(list([])));
     expect(textOf(fixture)).toContain('Todavía no aprobaste ninguna regla');

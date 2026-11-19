@@ -446,9 +446,9 @@ describe('LaunchCalibrationPageComponent', () => {
     });
     expect(page.modelId()).toBe('d1');
     expect(page.models.options().map(option => option.label)).toEqual([
-      'anthropic · claude-a — asignado al curso',
-      'openai · gpt-b — en uso en tu organización',
-      'groq · llama — candidato',
+      'Evaluador 1 — asignado al curso',
+      'Evaluador 2 — en uso en tu organización',
+      'Evaluador 3 — candidato',
     ]);
     expect(page.models.defaultMissing()).toBe(false);
     expect(page.models.manageLink()).toEqual(['/courses', 'c1', 'ai-consumption', 'models']);
