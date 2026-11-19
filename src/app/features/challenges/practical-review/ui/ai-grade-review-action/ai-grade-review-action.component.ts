@@ -19,7 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../core/format';
-import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe, translateOr } from '../../../../../core/i18n';
 import { failureAnswer } from '../../../../course-calibration/data-access/calibration.models';
 import { IdempotencyKeys } from '../../../../course-calibration/data-access/course-calibration-api';
 import {
@@ -226,11 +226,24 @@ export class AiGradeReviewActionComponent {
       : this.i18n.t(`practicalReview.aiGradeReview.errors.score.${row.problem}`);
   }
 
-  /** The words of a decision of the arbiter; one this screen does not know is shown as it came. */
+  /** The words of a decision of the arbiter; one this screen does not know reads as unspecified. */
   decisionText(decision: string | null): string {
     if (!decision) return '';
-    const key = `practicalReview.aiGradeReview.team.decisions.${decision}`;
-    return this.i18n.has(key) ? this.i18n.t(key) : decision;
+    return translateOr(
+      this.i18n,
+      `practicalReview.aiGradeReview.team.decisions.${decision}`,
+      'common.unknownValue',
+    );
+  }
+
+  /** The words of the level a member chose (`low`, `medium`, `high`); another reads as unspecified. */
+  levelText(level: string | null): string {
+    if (!level) return '';
+    return translateOr(
+      this.i18n,
+      `practicalReview.aiGradeReview.team.levels.${level.toLowerCase()}`,
+      'common.unknownValue',
+    );
   }
 
   setScore(key: string, text: string): void {

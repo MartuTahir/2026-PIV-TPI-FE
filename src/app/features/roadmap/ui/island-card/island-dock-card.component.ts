@@ -1,10 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { isContentStretch } from '../../domain/world-gen/from-nodes';
 import type { Section } from '../../domain/world-gen/world-types';
+import { IslandDockEnterComponent } from './island-dock-enter.component';
+import { IslandDockDecorComponent } from './island-dock-decor.component';
+import { IslandDockProgressComponent } from './island-dock-progress.component';
 import { islandImage, islandLook, islandMotion } from './island-look';
 
 /**
@@ -14,7 +17,13 @@ import { islandImage, islandLook, islandMotion } from './island-look';
  */
 @Component({
   selector: 'app-island-dock-card',
-  imports: [GenericButtonStyle, GenericIcon, TPipe],
+  imports: [
+    GenericIcon,
+    IslandDockDecorComponent,
+    IslandDockEnterComponent,
+    IslandDockProgressComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside
@@ -25,30 +34,11 @@ import { islandImage, islandLook, islandMotion } from './island-look';
       [style]="look()"
       [attr.data-biome]="section().biome ?? 'meadow'"
     >
-      <!-- The slab of stone: a layer of its own, so its shadow is not painted again with every move
-           of the things that animate over it. -->
-      <span class="island-slab" aria-hidden="true"></span>
-      <!-- What the biome makes of the slab: an effect that moves over it, and a fringe on its edge. -->
-      <span class="island-fx" aria-hidden="true"></span>
-      <span class="island-fringe" aria-hidden="true"></span>
-      <!-- Drawings of the biome over the face: cobwebs and bats in the cemetery. -->
-      <span class="island-trim" aria-hidden="true"></span>
-      @if (complete()) {
-        <!-- A finished island: a shine runs over its gold rim from time to time. -->
-        <span class="island-gold" aria-hidden="true"></span>
-      }
-      <!-- The weather of the biome: snow, embers, petals, stars... drifting over the stone. -->
-      <span class="island-motes" aria-hidden="true" [class.falling]="falling()">
-        @for (mote of motes; track mote) {
-          <i [style.--i]="mote"></i>
-        }
-      </span>
-      @if (lockedMessage()) {
-        <!-- Fog veil of a unit the student cannot enter yet: a token-built layer, never plain
-             opacity, so it disappears the moment the unit unlocks. -->
-        <span class="island-fog" aria-hidden="true"></span>
-      }
-      <span class="island-flora" aria-hidden="true"></span>
+      <app-island-dock-decor
+        [complete]="complete()"
+        [locked]="!!lockedMessage()"
+        [falling]="falling()"
+      />
       @if (orderLabel(); as label) {
         <!-- The place on the route, on a ribbon over the top edge: "Unit 3 of 5" -->
         <span class="island-ribbon">{{ label }}</span>
@@ -86,29 +76,13 @@ import { islandImage, islandLook, islandMotion } from './island-look';
           </div>
           @if (showStars()) {
             <!-- The stars are the progress of the student: contents read plus challenges passed. -->
-            <div
-              class="island-progress"
-              role="progressbar"
-              aria-valuemin="0"
-              [attr.aria-valuemax]="starsTotal()"
-              [attr.aria-valuenow]="starsDone()"
-              [attr.aria-label]="
-                'islandCard.stars' | t: { visited: starsDone(), total: starsTotal() }
-              "
-            >
-              <!-- The star rides the end of the filled part of the bar, where the student has got to. -->
-              <span class="island-track" [style.--p]="percent()">
-                <span class="island-bar" aria-hidden="true" [style.--n]="segments()">
-                  <span class="island-bar-fill" [style.width.%]="percent()"></span>
-                </span>
-                <span class="island-star-badge" aria-hidden="true">
-                  <img class="island-star-icon" src="assets/roadmap/ui/star.svg" alt="" />
-                </span>
-              </span>
-              <span class="island-stars">
-                {{ 'islandCard.stars' | t: { visited: starsDone(), total: starsTotal() } }}
-              </span>
-            </div>
+            <app-island-dock-progress
+              [done]="starsDone()"
+              [total]="starsTotal()"
+              [percent]="percent()"
+              [notches]="segments()"
+              [complete]="complete()"
+            />
           }
           @if (!lockedMessage()) {
             <div class="island-stats">
@@ -168,20 +142,12 @@ import { islandImage, islandLook, islandMotion } from './island-look';
           }
         </div>
 
-        <button
-          genericButton
-          variant="primary"
-          class="island-enter"
-          type="button"
-          [disabled]="!!lockedMessage()"
-          (click)="enter.emit()"
-        >
-          @if (lockedMessage()) {
-            <span>{{ 'islandCard.locked' | t }}</span>
-          } @else {
-            <span>{{ complete() ? ('islandCard.review' | t) : label() }}</span>
-          }
-        </button>
+        <app-island-dock-enter
+          [locked]="!!lockedMessage()"
+          [complete]="complete()"
+          [label]="label()"
+          (enter)="enter.emit()"
+        />
       </div>
     </aside>
   `,
@@ -215,8 +181,6 @@ export class IslandDockCardComponent {
   protected readonly look = computed(() => islandLook(this.section().biome, this.complete()));
   /** Whether the specks of the weather fall (snow, petals) or rise (embers, sparks). */
   protected readonly falling = computed(() => islandMotion(this.section().biome) === 'fall');
-  /** The specks of the weather. */
-  protected readonly motes = Array.from({ length: 14 }, (_, index) => index);
   /** The image of the biome, in the emblem. */
   protected readonly image = computed(() => islandImage(this.section().biome));
   readonly label = input('');

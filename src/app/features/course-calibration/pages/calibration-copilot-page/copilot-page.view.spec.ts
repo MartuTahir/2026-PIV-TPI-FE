@@ -31,13 +31,37 @@ import {
 const translate = (key: string): string => key;
 const SKILLS: SkillsSource = {
   catalog: [
-    { skill_key: 'rigor', name: 'Rigor', description: 'Exige evidencia', is_active: false },
-    { skill_key: 'tono', name: 'Tono', description: 'Cuida el tono', is_active: false },
+    {
+      skill_key: 'rigor',
+      skill_version_id: 'v-rigor',
+      name: 'Rigor',
+      description: 'Exige evidencia',
+      is_active: false,
+    },
+    {
+      skill_key: 'tono',
+      skill_version_id: 'v-tono',
+      name: 'Tono',
+      description: 'Cuida el tono',
+      is_active: false,
+    },
   ],
   catalogState: 'ready',
   courseSkills: [
-    { skill_key: 'rigor', name: 'Rigor', description: 'Exige evidencia', is_active: true },
-    { skill_key: 'tono', name: 'Tono', description: 'Cuida el tono', is_active: false },
+    {
+      skill_key: 'rigor',
+      skill_version_id: 'v-rigor',
+      name: 'Rigor',
+      description: 'Exige evidencia',
+      is_active: true,
+    },
+    {
+      skill_key: 'tono',
+      skill_version_id: 'v-tono',
+      name: 'Tono',
+      description: 'Cuida el tono',
+      is_active: false,
+    },
   ],
   courseState: 'ready',
   problems: [],

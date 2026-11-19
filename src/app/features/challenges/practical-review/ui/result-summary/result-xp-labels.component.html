@@ -1,0 +1,27 @@
+<div class="xp-journey-labels">
+  @for (segment of segments(); track segment.id) {
+    <span
+      class="xp-journey-label"
+      aria-hidden="true"
+      [style.left.%]="segment.center"
+      [style.animation-delay.ms]="segment.delay"
+    >
+      {{ segment.label }} · +{{ segment.xpText }}
+      {{ 'practicalReview.resultSummary.xpUnit' | t }}
+    </span>
+  }
+  @if (active(); as label) {
+    <div
+      class="xp-active-label"
+      aria-live="polite"
+      [style.--xp-label-left.%]="activePosition()"
+      [style.--segment-color]="label.color"
+    >
+      <span class="xp-active-name">{{ label.name }}</span>
+      <strong class="xp-active-value" [style.color]="label.color">
+        {{ label.xp }} {{ 'practicalReview.resultSummary.xpUnit' | t }}
+      </strong>
+      <span class="xp-active-detail">{{ label.detail }}</span>
+    </div>
+  }
+</div>

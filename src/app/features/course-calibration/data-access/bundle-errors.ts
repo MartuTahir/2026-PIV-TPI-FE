@@ -98,7 +98,7 @@ export function describeBundleError(
     return {
       step: 'levels',
       index,
-      where: { key: `${P}.whereLevel`, params: { criterion: nameOf(index), level: level[2] } },
+      where: { key: `${P}.whereLevel.${level[2]}`, params: { criterion: nameOf(index) } },
       what: whatOf(error, field === 'reference_score' ? 'score' : field),
     };
   }

@@ -304,7 +304,7 @@ function happyRoute(request: HttpRequest<unknown>): Reply {
     return ok({ data: { id: path.split('/')[3] } });
   }
   if (request.method === 'PUT' && path.endsWith('/agent')) return ok({ enabled: true });
-  if (request.method === 'PUT' && path.endsWith('/evaluator-skills')) return ok([]);
+  if (request.method === 'PUT' && path.endsWith('/evaluator-skill-attachments')) return ok([]);
   return refused(404, { code: 'UNEXPECTED' });
 }
 

@@ -87,6 +87,9 @@ import {
   ScoreEditsFailure,
 } from '../../ui/run-detail-drawer/run-detail-drawer.component';
 
+/** What a criterion reads when the rubric has no name for it: its key is an identifier. */
+const UNNAMED_CRITERION = 'calibrationFlow.criteria.unnamed';
+
 /** @returns the run that stands for a start: a passed one, else the first */
 function leadRun(group: ScopeGroup): HistoryRun | null {
   return group.runs.find(run => run.state === 'PASSED') ?? group.runs[0] ?? null;
@@ -535,7 +538,7 @@ export class LaunchCalibrationPageComponent {
           maxError: run.max_individual_error ?? null,
           byCriterion: byCriterion.map(item => ({
             ...item,
-            name: labels.get(item.key) ?? item.key,
+            name: labels.get(item.key) ?? this.i18n.t(UNNAMED_CRITERION),
           })),
           effect: effectViewOf(numbers?.effect),
           team: teamAttemptOf(
@@ -545,7 +548,7 @@ export class LaunchCalibrationPageComponent {
               this.i18n.t('calibrationFlow.cases.caseNumber', {
                 n: caseOrder.indexOf(caseId) + 1 || '?',
               }),
-            key => labels.get(key) ?? key,
+            key => labels.get(key) ?? this.i18n.t(UNNAMED_CRITERION),
           ),
           rows: metrics.map(metric => {
             const key = metric.dimension ?? metric.subcriterion_id ?? '';
@@ -554,7 +557,7 @@ export class LaunchCalibrationPageComponent {
               caseLabel: this.i18n.t('calibrationFlow.cases.caseNumber', {
                 n: caseOrder.indexOf(metric.case_id) + 1 || '?',
               }),
-              criterion: labels.get(key) ?? key,
+              criterion: labels.get(key) ?? this.i18n.t(UNNAMED_CRITERION),
               teacher: metric.human_score,
               evaluator: metric.model_score,
               error: metric.absolute_error,
@@ -747,7 +750,7 @@ export class LaunchCalibrationPageComponent {
             n: caseOrder.indexOf(metric.case_id) + 1 || '?',
           }),
           dimension: key,
-          criterion: labels.get(key) ?? key,
+          criterion: labels.get(key) ?? this.i18n.t(UNNAMED_CRITERION),
           evaluator: metric.model_score,
           original: metric.human_score,
         };

@@ -45,9 +45,6 @@
   "src/app/features/auth/ui/auth-stage/auth-stage.css": {
     "color": 2
   },
-  "src/app/features/challenges/pages/challenge-student-attempts-page/challenge-student-attempts-page.component.css": {
-    "unknown-token": 4
-  },
   "src/app/features/challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component.css": {
     "font-size": 4
   },
@@ -85,7 +82,9 @@
     "font-size": 1
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-finish-sign.component.css": {
-    "color": 3,
+    "color": 3
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-finish-sign.scenes.css": {
     "font-size": 1
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-hud.component.css": {
@@ -99,7 +98,9 @@
     "font-size": 5
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-walkway.component.css": {
-    "color": 6,
+    "color": 6
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-walkway.dialog-pirate-snow-cemetery.css": {
     "font-size": 2
   },
   "src/app/features/challenges/theoretical-challenges/ui/rosco-creator/rosco-creator.component.css": {

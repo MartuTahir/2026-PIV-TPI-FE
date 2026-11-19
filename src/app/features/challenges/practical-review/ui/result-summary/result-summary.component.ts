@@ -35,6 +35,12 @@ import {
 import { breakdownRowName, criterionIdName, rowNamers } from '../../data-access/breakdown-row-name';
 import { experienceBreakdownLines } from '../../../data-access/experience-breakdown-lines';
 import { breakdownColor } from '../result-breakdown/breakdown-colors';
+import {
+  BarSegmentView,
+  ResultCriteriaBarComponent,
+  SegmentView,
+} from './result-criteria-bar.component';
+import { ResultXpLabelsComponent } from './result-xp-labels.component';
 
 /** Prefix of every text of the summary. */
 const KEY = 'practicalReview.resultSummary';
@@ -55,17 +61,6 @@ interface CheckView {
   readonly value: string | null;
   /** The reason that decided a failed verdict, set apart from the others. */
   readonly decisive: boolean;
-}
-
-/** One segment of the bar: what an evaluation added, in its own colour. */
-interface SegmentView {
-  readonly id: string;
-  readonly label: string;
-  readonly width: number;
-  readonly color: string;
-  readonly pending: boolean;
-  readonly failed: boolean;
-  readonly title: string;
 }
 
 /** One base-XP contribution, shown as a segment before modifiers are applied. */
@@ -110,6 +105,8 @@ const STATUS_TONES: Readonly<Record<CheckStatus, 'success' | 'danger' | 'warning
     GenericButtonStyle,
     GenericItemIcon,
     GenericStatusIcon,
+    ResultCriteriaBarComponent,
+    ResultXpLabelsComponent,
     TPipe,
   ],
   templateUrl: './result-summary.component.html',
@@ -713,6 +710,11 @@ export class ResultSummaryComponent {
       ];
     });
   });
+
+  /** The segments with what a screen reader says on each one. */
+  readonly barSegments = computed<BarSegmentView[]>(() =>
+    this.segments().map(segment => ({ ...segment, ariaLabel: this.barSegmentAriaLabel(segment) })),
+  );
 
   readonly thresholdLabel = computed(() => {
     this.i18n.lang();

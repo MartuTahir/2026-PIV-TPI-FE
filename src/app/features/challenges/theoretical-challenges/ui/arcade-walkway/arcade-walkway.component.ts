@@ -431,7 +431,15 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     TPipe,
   ],
   templateUrl: './arcade-walkway.component.html',
-  styleUrl: './arcade-walkway.component.css',
+  styleUrls: [
+    './arcade-space-panel.css',
+    './arcade-meadow-panel.css',
+    './arcade-walkway.component.css',
+    './arcade-walkway.dialog-desert-cyberpunk.css',
+    './arcade-walkway.dialog-pirate-snow-cemetery.css',
+    './arcade-walkway.dialog-japan.css',
+    './arcade-walkway.dialog-japan-compact.css',
+  ],
   host: { '(document:keydown)': 'onDocumentKeyDown($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

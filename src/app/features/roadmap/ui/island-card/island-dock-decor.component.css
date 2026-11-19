@@ -1,0 +1,268 @@
+:host {
+  display: contents;
+}
+
+.island-slab {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 16px 16px color-mix(in srgb, black 55%, transparent))
+    drop-shadow(0 0 12px var(--glow));
+  pointer-events: none;
+}
+
+.island-slab::before,
+.island-slab::after {
+  content: '';
+  position: absolute;
+  clip-path: var(--jag);
+  pointer-events: none;
+}
+
+.island-slab::before {
+  inset: 0;
+  background: var(--rim);
+}
+
+/* The face: the material the biome cuts the slab from. */
+.island-slab::after {
+  inset: 5px;
+  background: var(--face);
+}
+
+/* Fog veil over a unit that cannot be entered yet: built from tokens, never plain opacity, so
+   the card stays readable and the veil goes away when the unit unlocks. */
+.island-fog {
+  position: absolute;
+  z-index: 1;
+  inset: 5px;
+  clip-path: var(--jag);
+  background:
+    repeating-linear-gradient(
+      115deg,
+      color-mix(in srgb, white 14%, transparent) 0 12px,
+      transparent 12px 26px
+    ),
+    color-mix(in srgb, var(--ink) 38%, transparent);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+
+/* The weather of the biome drifts over the stone, cut with the outline of the slab. */
+.island-motes {
+  position: absolute;
+  inset: 5px;
+  z-index: 1;
+  overflow: hidden;
+  clip-path: var(--jag);
+  pointer-events: none;
+}
+
+.island-motes i {
+  position: absolute;
+  bottom: -0.4rem;
+  left: calc(4% + var(--i) * 6.7%);
+  width: 0.34rem;
+  height: 0.34rem;
+  border-radius: 50%;
+  background: var(--mote);
+  box-shadow: 0 0 6px var(--mote);
+  opacity: 0;
+}
+
+.island-motes i:nth-child(3n) {
+  width: 0.22rem;
+  height: 0.22rem;
+  background: var(--mote-2);
+  box-shadow: 0 0 5px var(--mote-2);
+}
+
+.island-motes i:nth-child(4n) {
+  width: 0.46rem;
+  height: 0.46rem;
+}
+
+.island-motes.falling i {
+  top: -0.4rem;
+  bottom: auto;
+}
+
+/* The ornament of the biome grows over the top right corner, away from the emblem, and sways a little. */
+.island-flora {
+  top: -1.1rem;
+  right: -1.2rem;
+  z-index: 1;
+  width: 6.4rem;
+  height: 5rem;
+  background: var(--flora) center / contain no-repeat;
+  scale: -1 1;
+  pointer-events: none;
+}
+
+@keyframes island-drift-up {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(0.6rem, -9rem);
+  }
+}
+
+@keyframes island-drift-down {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-0.8rem, 9rem);
+  }
+}
+
+@media (width < 640px) {
+  .island-flora {
+    width: 4.8rem;
+    height: 3.8rem;
+  }
+}
+
+/* Life: the halo breathes, the model floats, the ornament sways, the bar and the button shine. */
+@media (prefers-reduced-motion: no-preference) {
+  .island-gold {
+    animation: island-gold-shine 3.4s ease-in-out infinite;
+  }
+
+  .island-motes i {
+    animation: island-drift-up calc(3.2s + (var(--i) % 4) * 0.7s) ease-out calc(var(--i) * 0.28s)
+      infinite;
+  }
+
+  .island-motes.falling i {
+    animation-name: island-drift-down;
+  }
+
+  .island-flora {
+    animation: island-sway 5.5s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes island-sway {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(-2.4deg);
+  }
+}
+
+/* The effect of the biome moves over the face: lava that beats, ice that glints, stars... */
+.island-fx {
+  position: absolute;
+  inset: 5px;
+  z-index: 1;
+  clip-path: var(--jag);
+  background: var(--fx);
+  opacity: var(--fx-opacity, 1);
+  pointer-events: none;
+}
+
+/* A finished island: the shine that runs over its gold rim. */
+.island-gold {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  clip-path: var(--jag);
+  background: linear-gradient(
+      100deg,
+      transparent 42%,
+      color-mix(in srgb, white 65%, transparent) 50%,
+      transparent 58%
+    ) -80%
+    0 / 60% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* Drawings of the biome over the face (cobwebs, bats...): none in most of them. */
+.island-trim {
+  position: absolute;
+  inset: 5px;
+  z-index: 1;
+  clip-path: var(--jag);
+  background: var(--trim, none);
+  pointer-events: none;
+}
+
+/* The fringe of the biome on the top edge: grass, snow and icicles, drips of lava... */
+.island-fringe {
+  position: absolute;
+  top: var(--fringe-top);
+  right: 5px;
+  left: 5px;
+  z-index: 2;
+  height: var(--fringe-h);
+  background: var(--fringe) repeat-x 0 0 / var(--fringe-w) 100%;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .island-fx {
+    animation: var(--fx-anim) 3.6s ease-in-out infinite;
+  }
+}
+
+@keyframes island-gold-shine {
+  0%,
+  45% {
+    background-position: -80% 0;
+  }
+
+  100% {
+    background-position: 180% 0;
+  }
+}
+
+@keyframes island-fx-pulse {
+  50% {
+    opacity: calc(var(--fx-opacity, 1) * 0.5);
+  }
+}
+
+@keyframes island-fx-twinkle {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes island-fx-glint {
+  to {
+    background-position: 36px 0;
+  }
+}
+
+@keyframes island-fx-scan {
+  to {
+    background-position: 0 4px;
+  }
+}
+
+@keyframes island-fx-mist {
+  from {
+    background-position: 0% 100%;
+  }
+
+  to {
+    background-position: 200% 100%;
+  }
+}

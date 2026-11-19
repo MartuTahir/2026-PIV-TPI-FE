@@ -1326,18 +1326,23 @@
       "repetition": "Repetição {{ number }}",
       "team": {
         "title": "O que disse a equipe avaliadora",
-        "a": "Avaliador A",
-        "b": "Avaliador B",
+        "a": "Avaliador principal",
+        "b": "Segundo avaliador",
         "arbiter": "Árbitro",
         "level": "Nível: {{ level }}",
         "noQuote": "Sem citação do aluno",
         "differ": "Divergem",
-        "rule": "Regra: {{ rule }}",
+        "rule": "Resolveu aplicando uma regra da rubrica.",
         "reason": "Motivo: {{ reason }}",
         "decisions": {
-          "A": "Ficou com A",
-          "B": "Ficou com B",
+          "A": "Ficou com o avaliador principal",
+          "B": "Ficou com o segundo avaliador",
           "DOUBT": "Declarou dúvida"
+        },
+        "levels": {
+          "low": "Baixo",
+          "medium": "Médio",
+          "high": "Alto"
         }
       },
       "confirmAction": "Confirmar a nota da IA",
@@ -17653,6 +17658,22 @@
         "CALIBRATION_COPILOT": {
           "name": "Copiloto de calibração",
           "description": "Assistente que guia o docente para montar a calibração do avaliador."
+        },
+        "unknownName": "Função de IA",
+        "EVALUATOR_B": {
+          "name": "Segundo avaliador"
+        },
+        "EVALUATOR_ARBITER": {
+          "name": "Árbitro"
+        },
+        "SOCIAL_MODERATION": {
+          "name": "Moderação social"
+        },
+        "SOCIAL_MODERATION_QUEUE": {
+          "name": "Fila de moderação social"
+        },
+        "SOCIAL_MODERATION_BATCH": {
+          "name": "Moderação social em lote"
         }
       },
       "team": {
@@ -18049,7 +18070,8 @@
           "count": "{{ count }} selecionados",
           "clear": "Limpar seleção"
         },
-        "customizeOne": "Personalizar"
+        "customizeOne": "Personalizar",
+        "unnamedCourse": "Curso sem nome"
       },
       "baseGuide": {
         "title": "Guia base do avaliador",
@@ -34095,7 +34117,8 @@
       "nextMonth": "Mês seguinte",
       "invalid": "Digite uma data real no formato dd/mm/aaaa.",
       "outOfRange": "Escolha uma data dentro do intervalo permitido."
-    }
+    },
+    "unknownValue": "Não especificado"
   },
   "groupProgress": {
     "title": "Progresso por comissão",
@@ -42402,7 +42425,7 @@
     },
     "team": {
       "title": "O que cada avaliador escolheu",
-      "incomplete": "Equipe incompleta: a calibração rodou só com o avaliador A. Você pode ativá-la mesmo assim; para incluir o segundo avaliador e o árbitro, atribua-os nos modelos do curso e recalibre.",
+      "incomplete": "Equipe incompleta: a calibração rodou só com o avaliador principal. Você pode ativá-la mesmo assim; para incluir o segundo avaliador e o árbitro, atribua-os nos modelos do curso e recalibre.",
       "doubtSummary": "{{ n }} caso(s) ficaram em dúvida: a equipe não conseguiu decidir o nível. Uma dúvida não conta como acerto; revise-a com a conversa.",
       "doubt": "Dúvida",
       "teacher": "Seu nível",
@@ -42413,19 +42436,19 @@
         "high": "Alto"
       },
       "member": {
-        "a": "Avaliador A",
-        "b": "Avaliador B",
+        "a": "Avaliador principal",
+        "b": "Segundo avaliador",
         "arbiter": "Árbitro"
       },
       "resolution": {
-        "AGREED": "A e B escolheram o mesmo nível.",
-        "ARBITER_A": "A e B divergiram; o árbitro deu razão ao avaliador A.",
-        "ARBITER_B": "A e B divergiram; o árbitro deu razão ao avaliador B.",
-        "DOUBT": "A e B divergiram e o árbitro não conseguiu resolver: fica em dúvida."
+        "AGREED": "Os dois avaliadores escolheram o mesmo nível.",
+        "ARBITER_A": "Os avaliadores divergiram; o árbitro deu razão ao avaliador principal.",
+        "ARBITER_B": "Os avaliadores divergiram; o árbitro deu razão ao segundo avaliador.",
+        "DOUBT": "Os avaliadores divergiram e o árbitro não conseguiu resolver: fica em dúvida."
       },
-      "arbiterChose": "Deu razão a {{ side }}.",
-      "arbiterChoseByRule": "Deu razão a {{ side }}, pela regra «{{ rule }}».",
-      "byRule": "pela regra «{{ rule }}»",
+      "arbiterChose": "Ficou com: {{ side }}.",
+      "arbiterChoseByRule": "Ficou com: {{ side }}, por uma regra da rubrica.",
+      "byRule": "por uma regra da rubrica",
       "arbiterDoubt": "Não conseguiu resolver."
     },
     "teacherRules": {
@@ -42886,7 +42909,11 @@
       "justificationPlaceholder": "Por que esta pontuação (opcional)"
     },
     "problems": {
-      "whereLevel": "{{ criterion }} · {{ level }}",
+      "whereLevel": {
+        "low": "{{ criterion }} · nível baixo",
+        "medium": "{{ criterion }} · nível médio",
+        "high": "{{ criterion }} · nível alto"
+      },
       "whereCriterion": "{{ criterion }}",
       "whereCase": "Caso {{ n }}",
       "whereCaseCriterion": "Caso {{ n }} · {{ criterion }}",

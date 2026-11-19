@@ -21,9 +21,6 @@
             : 'calibrationFlow.teacherRules.errors.retire.' + problem.kind
           ) | t
         }}
-        @if (problem.detail) {
-          <span class="detail">{{ problem.detail }}</span>
-        }
       </generic-callout>
     </div>
   }
@@ -42,9 +39,6 @@
             : 'calibrationFlow.teacherRules.errors.load.' + problem.kind
           ) | t
         }}
-        @if (problem.detail) {
-          <span class="detail">{{ problem.detail }}</span>
-        }
       </generic-callout>
     </div>
     <generic-button variant="secondary" size="sm" (click)="retry()">
@@ -68,7 +62,7 @@
                     : 'neutral'
               "
             >
-              {{ 'calibrationFlow.teacherRules.state.' + rule.state | t }}
+              {{ 'calibrationFlow.teacherRules.state.' + rule.state | tOr: 'common.unknownValue' }}
             </generic-badge>
             <span>
               {{ 'calibrationFlow.teacherRules.criterionOf' | t }}:

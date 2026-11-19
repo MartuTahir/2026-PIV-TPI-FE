@@ -139,8 +139,8 @@ describe('AiGradeReviewActionComponent', () => {
           ...base.ai_doubt!,
           team: {
             clarity: {
-              a: { level: 'MEDIO', score: 50, quote: 'Pedí aclarar el paso 2' },
-              b: { level: 'ALTO', score: 75, quote: 'Reformulé el error con mis palabras' },
+              a: { level: 'medium', score: 50, quote: 'Pedí aclarar el paso 2' },
+              b: { level: 'high', score: 75, quote: 'Reformulé el error con mis palabras' },
               arbiter: {
                 decision: 'DOUBT',
                 rule: 'Ante la duda, el nivel inferior',
@@ -148,8 +148,8 @@ describe('AiGradeReviewActionComponent', () => {
               },
             },
             autonomy: {
-              a: { level: 'ALTO', score: 80, quote: null },
-              b: { level: 'ALTO', score: 78, quote: 'Probé antes de preguntar' },
+              a: { level: 'high', score: 80, quote: null },
+              b: { level: 'high', score: 78, quote: 'Probé antes de preguntar' },
             },
           },
         },
@@ -157,21 +157,26 @@ describe('AiGradeReviewActionComponent', () => {
     );
     const text = textOf(fixture);
     expect(component.team().map(item => item.key)).toEqual(['clarity', 'autonomy']);
-    expect(text).toContain('Evaluador A');
-    expect(text).toContain('Evaluador B');
+    expect(text).toContain('Evaluador principal');
+    expect(text).toContain('Segundo evaluador');
+    expect(text).toContain('Nivel: Medio');
+    expect(text).not.toMatch(/Nivel: (low|medium|high)/);
     expect(text).toContain('Pedí aclarar el paso 2');
     expect(text).toContain('Reformulé el error con mis palabras');
     expect(text).toContain('Sin cita del alumno');
     expect(text).toContain('Árbitro');
     expect(text).toContain('Declaró duda');
-    expect(text).toContain('Regla: Ante la duda, el nivel inferior');
+    expect(text).toContain('Resolvió aplicando una regla de la rúbrica.');
+    expect(text).not.toContain('Ante la duda, el nivel inferior');
     expect(text).toContain('Motivo: Ambas citas valen');
   });
 
-  it('keeps an arbiter decision it does not know as it came', async () => {
+  it('reads an arbiter decision it does not know as unspecified, never as it came', async () => {
     await setup();
-    expect(component.decisionText('MAYBE')).toBe('MAYBE');
-    expect(component.decisionText('A')).toBe('Se quedó con A');
+    expect(component.decisionText('MAYBE')).toBe('Sin especificar');
+    expect(component.decisionText('A')).toBe('Se quedó con el evaluador principal');
+    expect(component.levelText('SOMETHING')).toBe('Sin especificar');
+    expect(component.levelText('HIGH')).toBe('Alto');
     expect(component.decisionText(null)).toBe('');
   });
 

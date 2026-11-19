@@ -106,10 +106,10 @@ describe('TeacherRuleProposalComponent', () => {
     expect(button('Rechazar')).toBeTruthy();
   });
 
-  it('says why the proposal failed, with the detail of the problem, and asks again on retry', async () => {
+  it('says why the proposal failed without showing the detail of the problem, and asks again on retry', async () => {
     await setup(() => throwError(() => problem(409, 'Presupuesto completo')));
     expect(textOf(fixture)).toContain('ya tiene una regla propuesta');
-    expect(textOf(fixture)).toContain('Presupuesto completo');
+    expect(textOf(fixture)).not.toContain('Presupuesto completo');
     propose.mockImplementation(() => of(rule()));
     button('Reintentar').click();
     await settle();
@@ -229,7 +229,7 @@ describe('TeacherRuleProposalComponent', () => {
     button('Aprobar regla').click();
     await settle();
     expect(textOf(fixture)).toContain('Revisá el texto de la regla');
-    expect(textOf(fixture)).toContain('Criterio inválido');
+    expect(textOf(fixture)).not.toContain('Criterio inválido');
     expect(decided).toEqual([]);
     expect(component.sending()).toBe(false);
     expect(button('Aprobar regla')).toBeTruthy();

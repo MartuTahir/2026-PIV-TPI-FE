@@ -95,7 +95,8 @@
                     @if (member.level) {
                       <span>
                         {{
-                          'practicalReview.aiGradeReview.team.level' | t: { level: member.level }
+                          'practicalReview.aiGradeReview.team.level'
+                            | t: { level: levelText(member.level) }
                         }}
                       </span>
                     }
@@ -117,7 +118,8 @@
                     @if (member.level) {
                       <span>
                         {{
-                          'practicalReview.aiGradeReview.team.level' | t: { level: member.level }
+                          'practicalReview.aiGradeReview.team.level'
+                            | t: { level: levelText(member.level) }
                         }}
                       </span>
                     }
@@ -139,9 +141,7 @@
                   <strong>{{ 'practicalReview.aiGradeReview.team.arbiter' | t }}</strong>
                   <span>{{ decisionText(arbiter.decision) }}</span>
                   @if (arbiter.rule) {
-                    <p>
-                      {{ 'practicalReview.aiGradeReview.team.rule' | t: { rule: arbiter.rule } }}
-                    </p>
+                    <p>{{ 'practicalReview.aiGradeReview.team.rule' | t }}</p>
                   }
                   @if (arbiter.reason) {
                     <p>

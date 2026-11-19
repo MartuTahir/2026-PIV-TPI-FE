@@ -1,0 +1,122 @@
+:host {
+  display: block;
+  grid-row: 2;
+}
+
+.xp-journey-labels {
+  grid-row: 2;
+  position: relative;
+  height: 2.5rem;
+  overflow: visible;
+}
+
+.xp-journey-label {
+  position: absolute;
+  bottom: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%) translateY(var(--space-1));
+  animation: xp-criterion-label 900ms ease both;
+}
+
+.xp-active-label {
+  position: absolute;
+  z-index: 2;
+  bottom: 0;
+  left: clamp(8%, var(--xp-label-left), 92%);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  width: max-content;
+  max-width: min(18rem, 100%);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--segment-color);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+  text-align: center;
+  transform: translateX(-50%);
+  animation: xp-label-in 180ms ease-out both;
+  pointer-events: none;
+}
+
+.xp-active-label::after {
+  position: absolute;
+  inset-block-end: -0.35rem;
+  inset-inline-start: 50%;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-inline-end: 1px solid var(--segment-color);
+  border-block-end: 1px solid var(--segment-color);
+  background: var(--tpi-surface);
+  content: '';
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.xp-active-name,
+.xp-active-detail {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xp-active-value {
+  color: var(--accent-gold-fill);
+  font-size: var(--fs-body);
+}
+
+@keyframes xp-label-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(var(--space-1));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+@keyframes xp-criterion-label {
+  0%,
+  8% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(var(--space-1));
+  }
+
+  18%,
+  82% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(calc(-1 * var(--space-1)));
+  }
+}
+
+@media (width <= 48rem) {
+  .xp-journey-label {
+    max-width: 70%;
+  }
+
+  .xp-active-label {
+    left: 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xp-journey-label {
+    animation: none;
+    opacity: 0;
+  }
+}
