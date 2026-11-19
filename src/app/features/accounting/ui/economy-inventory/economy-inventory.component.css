@@ -201,6 +201,14 @@
     contain: size;
     overflow: hidden;
   }
+
+  /* The list clips what overflows it, and the scope ring of a card (2px plus its soft halo) sticks
+     out of the card. So the list has room for the halo on every side, handed back with a negative
+     margin so the cards stay where the design puts them. The page size already discounts padding. */
+  .inventory:not(.menu-layout) .pool {
+    padding: var(--space-3);
+    margin: calc(-1 * var(--space-3));
+  }
 }
 
 /* Under 900px the panel goes under the list, across the whole width and without the rule. */
