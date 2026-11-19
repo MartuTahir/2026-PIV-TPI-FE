@@ -57,24 +57,30 @@ offers first, as the client ordering did.
 
 - Pages `chest-publish-manage-page` / `chest-edit-manage-page`: `offersResource` → `offerPicker(
 courseId, 'CHEST_PRIZE', CHEST_PRIZE_PAGE_SIZE)`. The editor no longer waits for the catalog; a 403
-  of the picker still turns the page into the forbidden state; the conflict reload calls
-  `picker.reload()`.
-- `ChestEditorComponent`: input `catalog` → `prizePicker: OfferPicker`. A `knownOffers` map
-  (`linkedSignal` reset when `courseId` changes) accumulates every offer of every page answered, so
-  `offerInfos`, `prizeValues`, `soldOutOfferIds` and `prizeItems` resolve a chosen prize even when it
-  is not on the visible page. `pickerOffers` maps only the current page.
+  of the picker still turns the page into the forbidden state; the edit page's load error is the
+  chest's only (its retry reloads the chest), the prizes step shows and retries the offers' own.
+- `ChestEditorComponent`: input `catalog` → `prizePicker: OfferPicker`. `pickedOffers`
+  (`linkedSignal` reset when `courseId` changes) keeps each offer as it was when `toggleOffer`
+  picked it from the visible page; `knownOffers` = picked ones refreshed by the visible page, and
+  feeds `offerInfos`, `prizeValues` and `soldOutOfferIds`, so a chosen prize resolves even when it
+  is not on the visible page. A snapshot at pick time, not every page answered: the lazy
+  `lastLoaded` could skip a page nobody read. `pickerOffers` maps only the current page.
 - `ChestStepPrizesComponent`: search, type and page bind to the picker signals; `filtered`, `total`
   and the client `slice` go away; `generic-pagination` uses `picker.total()`. States:
-  - loading without a previous page → skeleton cards with the grid size (cards keep equal size);
+  - loading without a previous page → 6 skeleton cards in the grid cells (equal size);
   - error → danger callout with retry (`picker.reload()`);
-  - `total === 0` with no term and no type → today's "no eligible offers" empty state + create link;
+  - `total === 0`, no term, no type and no request running → the "no eligible offers" empty state +
+    create link (not while loading: right after "clear filters" the old total is still 0);
   - `total === 0` with a term or a type → today's filtered empty state + "clear filters".
   - A fixed hint under the toolbar (new key `marketplace.chests.prizeOffers.excludedHint`, es/en/pt):
-    duration boosts and incomplete offers cannot be prizes, so they are not listed.
+    incomplete offers, and duration boosts while `market.offers.ttl-boost.enabled` is off, are not
+    listed (PR 413 lists TTL boosts while the flag is on, its default). `noEligible` no longer says
+    "no time boosts".
 - `chest-prize-offers.ts`: `chestPrizeEligibility`, `hasDeliveryConfiguration`, `PRIZE_ITEM_TYPES`
-  and the `blockedReason` of `ChestOfferOption` are removed; `toChestOfferOptions` becomes a plain
-  mapper (state + sold out). `savedChestPrizeBlock`, `ChestPrizeBlock` (`TTL_BOOST`) and its key stay
-  for saved copies (DEC-032); the `INCOMPLETE` key and the `hasEligible` callout go if unused.
+  and the `blockedReason` of `ChestOfferOption` are removed; `toChestOfferOptions` becomes the plain
+  mapper `toChestOfferOption` (state + sold out). `savedChestPrizeBlock`, `ChestPrizeBlock`
+  (`TTL_BOOST` only) and its key stay for saved copies (DEC-032); the `INCOMPLETE`,
+  `editor.prizes.blocked` and `keptCopy` keys, `keptOfferIds` and the `hasEligible` callout go.
 - AI credits offers returned by the server render as any other card under "Todos"; the type filter
   keeps `LIFE`, `SHIELD`, `BOOST_XP`, `BOOST_COINS`.
 

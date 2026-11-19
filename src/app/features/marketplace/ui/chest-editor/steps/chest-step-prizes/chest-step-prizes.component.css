@@ -148,6 +148,20 @@ generic-offer-card {
   overflow-wrap: anywhere;
 }
 
+/* While the first page of a search loads, each placeholder takes the cell of the card it stands
+   for, so the grid keeps its size when the cards arrive. */
+.offer-placeholder generic-skeleton {
+  display: block;
+  height: 100%;
+}
+
+/* The server lists only the offers that can be a prize; this says why some are missing. */
+.excluded-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 /* A picked offer: a frame of the primary colour around the card, not only a colour change, so the
    choice also reads without colour (the button says "Quitar"). */
 .offer.is-selected {

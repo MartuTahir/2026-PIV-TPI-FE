@@ -49,8 +49,15 @@ and `total_elements` as they come, without filtering or slicing offers in the br
 #### Scenario: Excluded offers are explained
 
 - WHEN the prizes step shows offers
-- THEN a fixed hint says that duration boosts and incomplete offers cannot be prizes
+- THEN a fixed hint says that only the offers a chest can give are listed
 - AND no card is shown disabled for those reasons
+
+#### Scenario: First page still loading
+
+- GIVEN the first page of the grid has not arrived
+- WHEN the prizes step shows
+- THEN six placeholder cards of equal size fill the grid
+- AND the "no eligible offers" empty state is not shown
 
 #### Scenario: AI credits offer returned by the server
 
@@ -60,9 +67,9 @@ and `total_elements` as they come, without filtering or slicing offers in the br
 
 ### Requirement: Chosen chest prizes survive paging
 
-The chest editor MUST keep the name, icon, coin price and sold-out flag of every offer it has
-received, so a chosen prize keeps its data, suggested rarity and warnings when it is not on the
-visible page. Prizes of a saved chest MUST keep being shown and judged by their frozen copy.
+The chest editor MUST keep the name, icon, coin price and sold-out flag of every offer picked as a
+prize, as it was when picked, so a chosen prize keeps its data, suggested rarity and warnings when
+it is not on the visible page. Prizes of a saved chest MUST keep being shown and judged by their frozen copy.
 
 #### Scenario: Prize picked on another page
 

@@ -5,7 +5,7 @@ phases:
   specs: done
   design: done
   tasks: done
-  apply: in-progress # T01-T02 done
+  apply: in-progress # T01-T03 done
   verify: pending
   archive: pending
 mode: interactive

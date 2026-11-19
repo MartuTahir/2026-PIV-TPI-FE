@@ -35,10 +35,10 @@ the two contracts these screens need.
 - **F1** `CatalogManageService`: `purpose` in `ManageCatalogQuery` and a resource for one offer by id.
   Edit offer reads that resource; 404 shows the existing "offer not found" state.
 - **F2** Chest prize grid: server search, type filter and paging (`purpose=CHEST_PRIZE`, size 6).
-  The editor remembers every offer it has seen, so chosen prizes keep their name, icon, price and
+  The editor remembers every offer it picked, so chosen prizes keep their name, icon, price and
   sold-out flag after the grid moves to another page. Blocked cards disappear; a fixed hint explains
-  that duration boosts and incomplete offers cannot be prizes. Saved prizes keep being judged by
-  their frozen copy (DEC-032).
+  that only the offers a chest can give are listed. Saved prizes keep being judged by their frozen
+  copy (DEC-032).
 - **F3** Goal reward picker: `generic-search-field` with server `q` (debounced) plus a
   `generic-select` with the first 20 matches (`purpose=GOAL_REWARD`), a "refine the search" note
   when there are more, and the chosen reward always listed. The stored reward is read with the GET by

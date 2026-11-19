@@ -36,20 +36,31 @@ Result: `offer-picker.spec.ts` 8 tests, 0 failures. The kept page relies on `las
 
 ## 3. T03 — Chest prize grid on the server (F2)
 
-- [ ] 3.1 Chest publish and edit pages: `offersResource` → `offerPicker(…, 'CHEST_PRIZE', 6)`;
-      forbidden on 403; conflict reload calls `picker.reload()`; editor no longer waits on the catalog
-- [ ] 3.2 `ChestEditorComponent`: `catalog` → `prizePicker`; `knownOffers` cache feeding
-      `offerInfos`, `prizeValues`, `soldOutOfferIds`, `prizeItems`
-- [ ] 3.3 `ChestStepPrizesComponent`: search, type and page bound to the picker; client
+- [x] 3.1 Chest publish and edit pages: `offersResource` → `offerPicker(…, 'CHEST_PRIZE', 6)`;
+      forbidden on 403; the edit page's load error is the chest's only; editor no longer waits on
+      the catalog
+- [x] 3.2 `ChestEditorComponent`: `catalog` → `prizePicker`; `pickedOffers` snapshot + `knownOffers`
+      feeding `offerInfos`, `prizeValues`, `soldOutOfferIds`, `prizeItems`
+- [x] 3.3 `ChestStepPrizesComponent`: search, type and page bound to the picker; client
       filter/slice removed; skeleton, error with retry, empty and filtered-empty states; fixed
-      `excludedHint` (es/en/pt); cards of equal size checked in the browser
-- [ ] 3.4 `chest-prize-offers.ts`: remove the browser prize rule and `blockedReason` of picker
-      options; keep `savedChestPrizeBlock` (TTL copies); remove unused keys (`INCOMPLETE`, callout)
-- [ ] 3.5 Specs: chest pages, `chest-editor` (prize from another page, sold-out warning, saved TTL
-      copy), `chest-step-prizes` (+ `.coins`), `chest-prize-offers`
+      `excludedHint` and `loading` (es/en/pt); cards of equal size checked in the browser
+- [x] 3.4 `chest-prize-offers.ts`: remove the browser prize rule and `blockedReason` of picker
+      options; keep `savedChestPrizeBlock` (TTL copies); remove unused keys (`INCOMPLETE`,
+      `editor.prizes.blocked`, `keptCopy`); `noEligible` reworded
+- [x] 3.5 Specs: chest pages, `chest-editor` (prize from another page, sold-out warning, saved TTL
+      copy), `chest-step-prizes`, `chest-prize-offers`, `chest-editor-prizes`; double
+      `offer-picker.testing.ts`
 
 Done when: the chest pages request one page of 6 with `purpose=CHEST_PRIZE` and the spec scenarios
 of both chest requirements pass.
+
+Result: 13 spec files, 138 tests, 0 failures; `check:fast` green. Browser (front of the worktree
+against the platform, backend without PR 413, so `purpose` is ignored there): one request
+`?purpose=CHEST_PRIZE&page=0&size=6`; cards 262.7×252.4 all equal; 6 placeholders 262.7×160 while
+the first page loads (response delayed by hand); `q=escudo` sent to the server; a prize picked
+before the search stays in the preview with its value. No course has more than 6 offers, so the
+pager was checked only in specs. Found on the way, not ours: the data step loses the chest name when
+the price is typed right after it with no change detection in between (automation only).
 
 ## 4. T04 — Goal reward picker on the server (F3)
 
