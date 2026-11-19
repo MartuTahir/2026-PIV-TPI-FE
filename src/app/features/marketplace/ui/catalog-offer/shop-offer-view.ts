@@ -6,7 +6,7 @@ import {
   isMarketplaceOfferAvailable,
 } from '../../data-access/marketplace.models';
 import { itemIconOf } from '../../data-access/item-icon';
-import { CatalogOfferView, TYPE_KINDS, TYPE_TONES } from './catalog-offer-view';
+import { CatalogOfferView, TYPE_KINDS, TYPE_TONES, aiCreditsStock } from './catalog-offer-view';
 import { formatPublicationExpiry } from '../../data-access/offer-detail.models';
 import { describeItemType } from '../../data-access/offer-effect.text';
 
@@ -26,15 +26,12 @@ function stockOf(
   offer: MarketplaceOffer,
   soldOut: boolean,
 ): { text: string; urgent: boolean } {
+  if (offer.itemType === 'AI_CREDITS') {
+    // Stock is unlimited in Mercado: the packages LLM still holds are what the student can buy.
+    return aiCreditsStock(i18n, offer.configuration?.packagesAvailable);
+  }
   if (soldOut) {
-    return {
-      text: i18n.t(
-        isAiCreditsPoolEmpty(offer)
-          ? 'marketplace.shop.aiCreditsSoldOut'
-          : 'marketplace.shop.soldOut',
-      ),
-      urgent: true,
-    };
+    return { text: i18n.t('marketplace.shop.soldOut'), urgent: true };
   }
   if (!offer.limitedStock) {
     return { text: i18n.t('marketplace.shop.stockUnlimited'), urgent: false };
