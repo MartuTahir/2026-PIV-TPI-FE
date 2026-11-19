@@ -166,6 +166,12 @@
   width: 100%;
 }
 
+/* Whichever way of grading is chosen, it takes the primary color (not one each). */
+:host-context(.add-write) .mode-group ::ng-deep .tpi-seg button[aria-pressed='true'] {
+  background: var(--accent-primary-fill);
+  color: var(--on-accent-primary);
+}
+
 :host-context(.add-write) .rule-row,
 :host-context(.add-write) .grading-checks {
   display: contents;

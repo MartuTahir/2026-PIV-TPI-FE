@@ -255,6 +255,10 @@ button.add-row.tone-gold.tpi-btn-ghost:hover {
   font-weight: 600;
 }
 
+:host-context(.add-write) .legend-text {
+  flex-direction: row;
+}
+
 :host-context(.add-write) .answer-section .legend-text::after {
   margin-inline-start: 0.25em;
   color: var(--tpi-danger);
