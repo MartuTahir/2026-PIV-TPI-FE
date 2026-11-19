@@ -5320,7 +5320,7 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     page.publishVisible.set(false);
   });
 
-  it('lays out one card, with the exam switch out of the prerequisites', () => {
+  it('lays out one card, with the exam switch at the foot of the prerequisites (Figma 2.7b)', () => {
     page.form.title.set('Recursión');
     page.form.type.set('THEORETICAL');
     page.next();
@@ -5338,8 +5338,8 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
       host.querySelectorAll<HTMLElement & { label?: string }>('generic-switch'),
     ).find(element => element.label === 'Modo examen');
     expect(exam).toBeDefined();
-    expect(disclosure!.contains(exam!)).toBe(false);
-
+    expect(exam!.closest('.cn-prereq-foot')).not.toBeNull();
+    expect(host.querySelector('.cn-course-checks generic-switch')).toBeNull();
     page.setPrerequisitesOn('some');
     fixture.detectChanges();
     expect(box!.hasAttribute('inert')).toBe(false);

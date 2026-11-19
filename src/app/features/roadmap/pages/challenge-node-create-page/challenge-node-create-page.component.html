@@ -710,13 +710,6 @@
                           [checked]="publishVisible()"
                           (checkedChange)="setPublishVisible($event)"
                         />
-                        <!-- Out of the prerequisites, so an exam can go with them or without them. -->
-                        <generic-switch
-                          [label]="'challengeNodeCreate.course.examMode' | t"
-                          [checked]="examOn()"
-                          [disabled]="saving() || !examAvailable()"
-                          (checkedChange)="setExamMode($event)"
-                        />
                       </div>
                     </div>
                     @if (examTimeMissing()) {
@@ -749,12 +742,29 @@
                               [selected]="prerequisiteIds()"
                               (toggled)="togglePrerequisite($event)"
                             />
+                            <!-- Figma 2.7b: «Tiene que completar Todos | Alguno» on the left,
+                                 «Modo examen» on the right. -->
                             <div class="cn-prereq-foot">
-                              <generic-segmented
-                                [label]="'challengeNodeCreate.courseStep.modeLabel' | t"
-                                [options]="modeOptions()"
-                                [value]="prerequisiteMode()"
-                                (valueChange)="setPrerequisiteMode($event)"
+                              <div class="cn-prereq-mode">
+                                <!-- Visual only: the group is named by its own label. -->
+                                <span class="cn-prereq-mode-label" aria-hidden="true">
+                                  {{ 'challengeNodeCreate.courseStep.modeLabel' | t }}
+                                </span>
+                                <generic-segmented
+                                  class="cn-prereq-mode-options"
+                                  fullWidth
+                                  [label]="'challengeNodeCreate.courseStep.modeLabel' | t"
+                                  [options]="modeOptions()"
+                                  [value]="prerequisiteMode()"
+                                  (valueChange)="setPrerequisiteMode($event)"
+                                />
+                              </div>
+                              <generic-switch
+                                class="cn-exam-switch"
+                                [label]="'challengeNodeCreate.course.examMode' | t"
+                                [checked]="examOn()"
+                                [disabled]="saving() || !examAvailable()"
+                                (checkedChange)="setExamMode($event)"
                               />
                             </div>
                           </div>
@@ -1999,6 +2009,7 @@
   [options]="iconOptions()"
   [value]="iconKey()"
   (chosen)="setIconKey($event)"
+  (previewed)="setIconKey($event)"
 />
 <app-existing-challenge-drawer
   [(open)]="existingDrawerOpen"
@@ -2010,7 +2021,6 @@
   (retry)="pool.reload()"
 />
 
-  (previewed)="setIconKey($event)"
 @if (recoveryRegenerateOpen()) {
   <generic-modal
     size="sm"

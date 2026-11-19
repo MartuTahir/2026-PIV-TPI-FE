@@ -1063,6 +1063,24 @@ app-challenge-node-create-page {
     width: auto;
   }
 
+  /* «Tiene que completar» beside two equal buttons, about 16rem in all (Figma 2.7b). */
+  .cn-prereq-mode {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .cn-prereq-mode-label {
+    color: var(--tpi-text-secondary);
+    font-size: var(--fs-small);
+  }
+
+  .cn-prereq-mode-options {
+    width: 16rem;
+    max-width: 100%;
+  }
+
   /* Figma 2.7a: dates, prerequisite and the checks in one row, the prerequisites folded below. */
   .cn-course-step {
     display: grid;
