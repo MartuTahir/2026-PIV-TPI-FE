@@ -474,7 +474,7 @@
                   {{ 'myQuiz.draw.each' | t }}
                   <span class="draw-stepper">
                     <generic-button
-                      variant="ghost"
+                      variant="secondary"
                       size="sm"
                       [disabled]="drawLess() === null"
                       [ariaLabel]="'myQuiz.draw.fewer' | t"
@@ -484,7 +484,7 @@
                     </generic-button>
                     <output class="draw-count" aria-live="polite">{{ drawAmount() }}</output>
                     <generic-button
-                      variant="ghost"
+                      variant="secondary"
                       size="sm"
                       [disabled]="drawMore() === null"
                       [ariaLabel]="'myQuiz.draw.more' | t"
@@ -493,31 +493,11 @@
                       +
                     </generic-button>
                   </span>
-                  {{ 'myQuiz.draw.of' | t: { total: selected().length } }}
-                  <generic-tooltip
-                    [text]="
-                      (drawAmount() === selected().length
-                        ? 'myQuiz.draw.helpAll'
-                        : 'myQuiz.draw.helpSplit'
-                      ) | t
-                    "
-                    position="top"
-                  >
-                    <button
-                      genericButton
-                      variant="quiet"
-                      size="sm"
-                      iconOnly
-                      type="button"
-                      class="help-dot"
-                      [attr.aria-label]="'myQuiz.draw.helpLabel' | t"
-                    >
-                      ?
-                    </button>
-                  </generic-tooltip>
-                </span>
-                <span class="draw-share">
-                  {{ 'myQuiz.draw.share' | t: { points: drawShareLabel() } }}
+                  <!-- Figma 2.8f: the total and what each question is worth, in one quiet line. -->
+                  <span class="draw-share">
+                    {{ 'myQuiz.draw.of' | t: { total: selected().length } }} ·
+                    {{ 'myQuiz.draw.share' | t: { points: drawShareLabel() } }}
+                  </span>
                 </span>
               </div>
             }
