@@ -107,3 +107,26 @@ app-count-field .notice {
   font-size: var(--fs-small);
   color: var(--tpi-danger);
 }
+
+/* «Agregar preguntas» panel: the description of a type is an info icon next to its name, not a line. */
+app-count-field .name-row {
+  display: contents;
+}
+
+app-count-field .hint-info {
+  display: none;
+}
+
+.add-ai app-count-field .name-row {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.add-ai app-count-field .hint-info {
+  display: inline-flex;
+}
+
+.add-ai app-count-field .hint {
+  display: none;
+}
