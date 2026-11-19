@@ -4579,7 +4579,10 @@
         "messagesHint": "Tutor {{ tutor }} · Consulta {{ ask }} · Agente {{ agent }}",
         "steps": "Passos",
         "tokens": "Tokens",
-        "tokensHint": "Entrada {{ prompt }} · Saída {{ completion }}"
+        "tokensHint": "Entrada {{ prompt }} · Saída {{ completion }}",
+        "budgetTurns": "Turnos usados / permitidos",
+        "budgetSteps": "Passos usados",
+        "budgetOf": "/ {{ max }}"
       },
       "indicators": {
         "asksSolution": "Pedidos da solução",
@@ -38305,6 +38308,43 @@
       "loadNotFoundBody": "O desafio não existe ou não está mais disponível. Volte à lista de desafios e abra-o de novo."
     },
     "contextNote": "O limite vale para qualquer chave que pague o turno: a da plataforma ou a do aluno, se o curso admitir chaves de alunos."
+  },
+  "assistantUsageBudget": {
+    "title": "Orçamento de turnos do assistente",
+    "intro": "Quantas perguntas (turnos) o aluno pode fazer ao assistente de IA em cada tentativa deste desafio. Escolha \"Sem limite\" ou um valor próprio.",
+    "scopeNote": "É contado por tentativa completa: o modo Consulta (Ask) e o modo Agente somam no mesmo orçamento. Um turno é uma pergunta do aluno. Não vale para o tutor socrático: só contam os modos Consulta (Ask) e Agente. Os passos (idas e voltas do assistente com o modelo) são registrados como métrica e não são limitados, porque quantos passos um turno precisa depende do modelo. Só vale para as tentativas abertas depois de salvar: as que já estão abertas mantêm o seu.",
+    "readOnly": "Você pode ver este orçamento, mas não tem permissão para alterá-lo.",
+    "costNote": "\"Sem limite\" não significa custo ilimitado: os limites da plataforma por turno (tokens e tempo) continuam valendo. Se também não houver limite de tokens por tentativa, o gasto só é limitado pela cota do provedor de IA.",
+    "mode": {
+      "unlimited": "Sem limite",
+      "custom": "Personalizado"
+    },
+    "unlimitedHint": "Sem limite de turnos em cada tentativa.",
+    "customLabel": "Valor personalizado",
+    "turns": {
+      "label": "Turnos por tentativa",
+      "hint": "Número inteiro entre 1 e 200.",
+      "unit": "turnos"
+    },
+    "save": "Salvar orçamento",
+    "saving": "Salvando…",
+    "retry": "Tentar novamente",
+    "saved": "Orçamento do assistente salvo. Vale para as tentativas novas.",
+    "errors": {
+      "required": "Informe um valor ou escolha \"Sem limite\".",
+      "notInteger": "Informe um número inteiro.",
+      "tooSmall": "O mínimo é 1.",
+      "tooLarge": "O máximo é 200 turnos.",
+      "load": "Não conseguimos ler o orçamento do assistente",
+      "loadBody": "Tente novamente em alguns segundos.",
+      "save": "Não conseguimos salvar o orçamento do assistente.",
+      "forbidden": "Você não tem permissão para alterar o orçamento deste desafio.",
+      "notFound": "Não encontramos este desafio.",
+      "loadForbidden": "Você não tem permissão para ver o orçamento deste desafio",
+      "loadForbiddenBody": "Ler o orçamento exige a permissão da rubrica do desafio. Peça a um administrador que a conceda.",
+      "loadNotFound": "Não encontramos o orçamento deste desafio",
+      "loadNotFoundBody": "O desafio não existe ou não está mais disponível. Volte à lista de desafios e abra-o de novo."
+    }
   },
   "challengeRubricPage": {
     "title": "Rúbrica do corretor",
