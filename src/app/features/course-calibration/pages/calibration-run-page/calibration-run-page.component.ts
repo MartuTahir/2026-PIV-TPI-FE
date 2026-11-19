@@ -34,6 +34,7 @@ import {
   caseDimensionKeys,
   GoldenSetCase,
   isFinalRun,
+  isNotFound,
   nextPollDelay,
   runTone,
 } from '../../data-access/calibration.models';
@@ -49,6 +50,7 @@ import {
   ScoreDifference,
   unstableCaseIds,
 } from '../../data-access/calibration-corrections-api';
+import { CourseChallengesCalibrationService } from '../../data-access/course-challenges-api';
 import {
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
@@ -60,6 +62,9 @@ import {
 } from '../../data-access/course-calibration-api';
 import { ReviewDimension } from '../../ui/review-case-card/review-case-card.component';
 import { RunCaseCardComponent } from '../../ui/run-case-card/run-case-card.component';
+
+/** What is known of an approved run: whether it rules the course, a challenge, or nothing yet. */
+type PassedStatus = 'platform' | 'active' | 'challenge' | 'pending' | 'unknown' | 'checking';
 
 /**
  * Follow-up of one calibration run (`/courses/:cohortId/ai-consumption/calibration/runs/:runId`):
@@ -105,6 +110,7 @@ export class CalibrationRunPageComponent {
   private readonly runsApi = inject(CourseCalibrationRunsService);
   private readonly goldenSetsApi = inject(CourseGoldenSetsService);
   private readonly rubricsApi = inject(CourseRubricsService);
+  private readonly challengesApi = inject(CourseChallengesCalibrationService);
   /** One key per correction: a retry after a lost answer replays it instead of repeating it. */
   private readonly keys = new IdempotencyKeys();
   private readonly calibration = inject(CALIBRATION_SCOPE, { optional: true });
@@ -168,6 +174,50 @@ export class CalibrationRunPageComponent {
     return !!run && isFinalRun(run.state);
   });
   readonly passed = computed(() => this.current()?.state === 'PASSED');
+  /**
+   * Where an approved course run stands. The run itself does not say whether it was activated, so
+   * the page reads what the course (`/active-calibration`) and its challenges say about it.
+   */
+  private readonly activeCalibration = this.runsApi.activeResource(
+    () => (this.passed() && !this.platform() ? this.courseId() : undefined),
+    QUIET_WIRE,
+  );
+  private readonly challengeCalibrations = this.challengesApi.challengesResource(() =>
+    this.passed() && !this.platform() ? this.courseId() : undefined,
+  );
+  private readonly challengeTitles = this.challengesApi.titlesResource(() =>
+    this.passed() && !this.platform() ? this.courseId() : undefined,
+  );
+
+  /** The challenge this approved run governs on its own (not the course's calibration), if any. */
+  readonly governedChallenge = computed(() =>
+    this.challengeCalibrations
+      .value()
+      ?.challenges.find(
+        item => item.calibration_run_id === this.runId() && item.governing !== 'INHERITS',
+      ),
+  );
+
+  /** What the "approved" callout says: from the real state, never assumed. */
+  readonly passedStatus = computed<PassedStatus>(() => {
+    if (this.platform()) return 'platform';
+    if (this.activeCalibration.value()?.calibration_run_id === this.runId()) return 'active';
+    if (this.governedChallenge()) return 'challenge';
+    if (this.activeCalibration.isLoading() || this.challengeCalibrations.isLoading()) {
+      return 'checking';
+    }
+    // A course without an active calibration answers 404: that is "not active", not a failure.
+    const activeError = this.activeCalibration.error();
+    const unreadable =
+      (!!activeError && !isNotFound(activeError)) || !!this.challengeCalibrations.error();
+    return unreadable ? 'unknown' : 'pending';
+  });
+  /** The name of the challenge it governs, when Roadmap gives it. */
+  readonly governedChallengeName = computed(() => {
+    const id = this.governedChallenge()?.challenge_id;
+    return (id ? this.challengeTitles.value()?.get(id) : undefined) ?? '';
+  });
+
   /** A run that ended without becoming the calibration: it did not pass, failed, expired or stopped. */
   readonly notPassed = computed(() => this.finished() && !this.passed());
 

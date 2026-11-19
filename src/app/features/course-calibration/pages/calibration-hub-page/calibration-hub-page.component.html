@@ -198,6 +198,14 @@
       }
     </ul>
 
+    @if (!scope.platform) {
+      <app-course-challenges-section
+        [courseId]="id"
+        [hubLink]="scope.hubLink()"
+        [canAuthor]="canAuthor()"
+      />
+    }
+
     <generic-disclosure
       class="published"
       flush

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseAiHeaderComponent } from '../../../courses/ui/course-ai-header/course-ai-header.component';
 import {
@@ -17,11 +18,13 @@ import {
   CalibrationScope,
   CalibrationState,
 } from '../../data-access/authoring-scope';
+import { pendingJobStorage, readPendingJob, savePendingJob } from '../../data-access/pending-job';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CourseCalibrationRunsService } from '../../data-access/course-calibration-api';
 import { TeacherRulesPanelComponent } from '../../ui/teacher-rules-panel/teacher-rules-panel.component';
 import { VerificationCandidatesPanelComponent } from '../../ui/verification-candidates-panel/verification-candidates-panel.component';
 import { BundleLoaderComponent } from '../../ui/bundle-loader/bundle-loader.component';
+import { CourseChallengesSectionComponent } from '../../ui/course-challenges-section/course-challenges-section.component';
 import { AuthoringStartModalComponent } from '../../ui/authoring-start-modal/authoring-start-modal.component';
 import { CalibrationHubPageComponent } from './calibration-hub-page.component';
 
@@ -123,7 +126,7 @@ describe('CalibrationHubPageComponent', () => {
   let toast: { success: Mock; error: Mock };
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-  const create = (options: ScopeOptions = {}): void => {
+  const create = (options: ScopeOptions = {}, beforeRender?: () => void): void => {
     scope = fakeScope(options);
     toast = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
@@ -158,9 +161,30 @@ describe('CalibrationHubPageComponent', () => {
       },
       add: { imports: [HeaderStub, RulesStub, CandidatesStub] },
     });
+    beforeRender?.();
     fixture = TestBed.createComponent(CalibrationHubPageComponent);
     fixture.detectChanges();
   };
+
+  /** Leaves a request of the organization AI running in this browser, for the scope id. */
+  const leavePending = (scopeId: string) => (): void => {
+    savePendingJob(
+      scopeId,
+      {
+        kind: 'proposal',
+        id: 'p1',
+        rubricName: 'Entrega TP1',
+        caseCount: 3,
+        userPrompt: '',
+        criteria: [],
+        templateId: '',
+        startedAt: 1,
+      },
+      pendingJobStorage(TestBed.inject(OrganizationScopedStorageService)),
+    );
+  };
+  const pendingKept = (scopeId: string): boolean =>
+    !!readPendingJob(scopeId, pendingJobStorage(TestBed.inject(OrganizationScopedStorageService)));
 
   beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
@@ -232,7 +256,7 @@ describe('CalibrationHubPageComponent', () => {
     );
     expect(titles).toEqual([
       'Armar a mano',
-      'Con IA de la organización',
+      'Calibrar con el asistente de la plataforma',
       'Con IA externa',
       'Lanzar calibración',
     ]);
@@ -240,6 +264,26 @@ describe('CalibrationHubPageComponent', () => {
     expect(actions.map(action => action.disabled)).toEqual([false, false, false, false]);
     expect(host().textContent).not.toContain('Todavía no disponible');
     expect(host().textContent).not.toMatch(/golden set|preset/i);
+  });
+
+  it('opens the assistant from its card, without asking where to start', () => {
+    create();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    host().querySelectorAll<HTMLButtonElement>('.option-action')[1].click();
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith([
+      '/courses',
+      'c1',
+      'ai-consumption',
+      'calibration',
+      'assistant',
+    ]);
+    expect(fixture.componentInstance.startOpen()).toBe(false);
+  });
+
+  it('keeps the old AI of the organization off the course hub', () => {
+    create();
+    expect(host().textContent).not.toContain('Con IA de la organización');
   });
 
   it('asks where to start and then opens the creation flow of that mode', () => {
@@ -292,6 +336,31 @@ describe('CalibrationHubPageComponent', () => {
     expect(host().textContent).toContain('Necesitás permiso de escritura en el curso.');
     expect(host().querySelectorAll('.option .unavailable').length).toBe(0);
     expect(host().textContent).toContain('Solo lectura');
+  });
+
+  describe('course challenges', () => {
+    const section = (): CourseChallengesSectionComponent | undefined =>
+      fixture.debugElement.query(By.directive(CourseChallengesSectionComponent))
+        ?.componentInstance as CourseChallengesSectionComponent | undefined;
+
+    it('shows the section of the challenges of the course, in the scope of the hub', () => {
+      create();
+      expect(section()?.courseId()).toBe('c1');
+      expect(section()?.hubLink()).toEqual(['/courses', 'c1', 'ai-consumption', 'calibration']);
+      expect(section()?.canAuthor()).toBe(true);
+      expect(host().textContent).toContain('Desafíos del curso');
+    });
+
+    it('tells the section when the teacher cannot author', () => {
+      create({ canAuthor: false, readOnly: true });
+      expect(section()?.canAuthor()).toBe(false);
+    });
+
+    it('is not on the platform hub, which has no challenges', () => {
+      create({ platform: true });
+      expect(section()).toBeUndefined();
+      expect(host().textContent).not.toContain('Desafíos del curso');
+    });
   });
 
   it('remembers the list or cards view', () => {
@@ -371,6 +440,24 @@ describe('CalibrationHubPageComponent', () => {
     });
   });
 
+  describe('a request left by the organization AI', () => {
+    it('is no longer offered to resume in a course, and is forgotten', () => {
+      create({}, leavePending('c1'));
+      expect(host().textContent).not.toContain('Retomar');
+      expect(host().textContent).not.toContain('Tenés una propuesta en curso');
+      expect(fixture.componentInstance.pending()).toBeNull();
+      expect(pendingKept('c1')).toBe(false);
+    });
+
+    it('is still offered to resume on the platform, which keeps that flow', () => {
+      create({ platform: true }, leavePending('platform'));
+      expect(host().textContent).toContain('Tenés una propuesta en curso');
+      expect(host().textContent).toContain('Entrega TP1');
+      expect(host().textContent).toContain('Retomar');
+      expect(pendingKept('platform')).toBe(true);
+    });
+  });
+
   describe('for the platform', () => {
     it('shows the same hub without the course header, with the evaluator in use', () => {
       create({ platform: true, state: 'active' });
@@ -378,6 +465,20 @@ describe('CalibrationHubPageComponent', () => {
       expect(host().querySelector('h1')?.textContent).toContain('Calibración');
       expect(host().textContent).toContain('Evaluador en uso:');
       expect(host().textContent).toContain('openai · gpt-b');
+    });
+
+    it('keeps the AI of the organization and has no assistant card', () => {
+      create({ platform: true });
+      const titles = [...host().querySelectorAll('.option-title')].map(item =>
+        item.textContent?.trim(),
+      );
+      expect(titles).toEqual([
+        'Armar a mano',
+        'Con IA de la organización',
+        'Con IA externa',
+        'Lanzar calibración',
+      ]);
+      expect(host().textContent).not.toContain('asistente de la plataforma');
     });
 
     it('opens the platform launch screen', () => {

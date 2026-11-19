@@ -899,7 +899,21 @@
       "PASS_NOT_FOUND": "This pass does not belong to this class.",
       "PAIRING_CODE_INVALID": "The code expired or was already used. Ask the professor for a new one.",
       "SCANNER_NOT_ENABLED": "This phone is not enabled to scan passes.",
-      "SCANNER_NOT_FOUND": "That phone is no longer enabled."
+      "SCANNER_NOT_FOUND": "That phone is no longer enabled.",
+      "COPILOT_VALIDATION": "I could not understand that request. Check the text (up to 2000 characters) and try again.",
+      "COPILOT_AI_DISABLED": "AI is turned off for this course, so the assistant cannot help. You can keep working with the manual method.",
+      "COPILOT_SESSION_NOT_FOUND": "We could not find this conversation. Start a new one.",
+      "COPILOT_TURN_NOT_FOUND": "We could not find that answer. Refresh the page.",
+      "COPILOT_REVISION_CONFLICT": "This conversation was updated in another tab. We reloaded it and your text is still here.",
+      "COPILOT_TURN_IN_PROGRESS": "I am still answering your previous message. Wait a moment.",
+      "COPILOT_STAGE_INCOMPLETE": "This step must be finished before you go on.",
+      "COPILOT_SESSION_EXPIRED": "This conversation has expired. Start a new one or use the manual method.",
+      "COPILOT_TURN_LIMIT_REACHED": "This conversation has reached its message limit. You can hand over what you have or use the manual method.",
+      "COPILOT_QUOTA_EXCEEDED": "This course has run out of AI credit. You can keep working with the manual method.",
+      "COPILOT_PROVIDER_UNAVAILABLE": "I could not answer right now. Your work is saved.",
+      "COPILOT_INVALID_RESPONSE": "I did not understand the answer. Could you say it another way?",
+      "CHALLENGE_RUBRIC_NOT_INHERITABLE": "This challenge cannot inherit the course rubric because the course has no active calibration. Choose its own rubric or calibrate the course first.",
+      "RUBRIC_BUNDLE_INVALID": "The calibration did not pass validation. Review what you built and try again."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -14417,7 +14431,8 @@
         "assistant": "Code agent",
         "platform": "Platform",
         "unattributed": "No feature reported",
-        "unknown": "Other domain"
+        "unknown": "Other domain",
+        "calibrationCopilot": "Calibration copilot"
       },
       "summary": {
         "title": "Month summary",
@@ -17629,6 +17644,10 @@
           "save": "Save list",
           "saved": "List saved",
           "saveFailed": "The list could not be saved"
+        },
+        "CALIBRATION_COPILOT": {
+          "name": "Calibration copilot",
+          "description": "Assistant that guides the teacher to build the calibration of the evaluator."
         }
       },
       "policy": {
@@ -25245,7 +25264,9 @@
           "CALIBRATION_EXECUTION_FAILED": "The run could not be completed.",
           "QUOTA_EXCEEDED": "The evaluator's quota for today ran out.",
           "EVALUATOR_UNAVAILABLE": "The evaluator was not available.",
-          "generic": "The run could not be completed."
+          "generic": "The run could not be completed.",
+          "PROVIDER_TIMEOUT": "The provider took too long to answer. Try again in a few minutes.",
+          "CALIBRATION_TIME_BUDGET_EXCEEDED": "The calibration exceeded the maximum time because the provider answered slowly. Try again in a few minutes."
         }
       },
       "errors": {
@@ -42329,6 +42350,12 @@
           "description": "You calibrate a rubric that is ready.",
           "cta": "Open",
           "action": "Open: launch calibration"
+        },
+        "copilot": {
+          "title": "Calibrate with the platform assistant",
+          "description": "Chat with an assistant that builds the levels and the cases with you; then you review them.",
+          "cta": "Start",
+          "action": "Start: calibrate with the platform assistant"
         }
       },
       "lastRun": "Latest test:",
@@ -43265,7 +43292,14 @@
         "EXPIRED": "Expired"
       },
       "passedTitle": "Calibration passed",
-      "passed": "Active: the evaluator already uses this calibration.",
+      "passed": {
+        "active": "Active: the evaluator already uses this calibration.",
+        "challengeNamed": "It rules the challenge “{{name}}”: the evaluator uses this calibration only in that challenge.",
+        "challenge": "It rules one challenge of this course: the evaluator uses this calibration only in that challenge.",
+        "pending": "It is not active yet: the evaluator does not use it until you activate it.",
+        "unknown": "We could not check whether it is active. Try again in a few moments.",
+        "platform": "The template calibration passed."
+      },
       "notPassedTitle": "The calibration did not become active",
       "expired": "The calibration expired before it was activated.",
       "cancelled": "The calibration was cancelled.",
@@ -43357,6 +43391,31 @@
       },
       "arbiterChose": "Sided with {{ side }}, by the rule:",
       "arbiterDoubt": "Could not settle it."
+    },
+    "challenges": {
+      "title": "Course challenges",
+      "intro": "Each challenge is graded with the course calibration unless it has its own. Calibrate one challenge with the assistant without touching the others.",
+      "unnamed": "Unnamed challenge",
+      "loading": "Loading the course challenges…",
+      "governing": {
+        "INHERITS": "Uses the course calibration",
+        "OWN": "Has its own calibration",
+        "FROZEN": "Frozen since the first attempt (it does not change even if you recalibrate)"
+      },
+      "frozenNote": "A new calibration is saved, but it does not replace the one that already graded the students.",
+      "frozenAt": "Frozen on {{ date }}",
+      "sessionActive": "Conversation in progress",
+      "newerTitle": "The course rubric is newer than this challenge's",
+      "newerBody": "Nothing changes by itself. If you want this challenge to use the new rubric, recalibrate it with the assistant.",
+      "action": "Calibrate with the assistant",
+      "continue": "Continue with the assistant",
+      "actionLabel": "Calibrate the challenge {name} with the assistant",
+      "continueLabel": "Continue with the assistant on the challenge {name}",
+      "emptyTitle": "This course has no challenges yet",
+      "emptyBody": "Once the course has published challenges, you can calibrate them one by one from here.",
+      "errorTitle": "We could not load the course challenges",
+      "errorBody": "Try again in a few seconds.",
+      "retry": "Retry"
     }
   },
   "contentNodeCreate": {
@@ -45517,6 +45576,257 @@
         "title": "Any questions left?",
         "body": "Click this icon to ask the assistant how to use the platform. You also have the Help center in the menu. You know the basics now!"
       }
+    }
+  },
+  "calibrationCopilot": {
+    "title": "Calibration assistant",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "turnCounter": "Message {{ n }} of {{ max }}",
+    "nearLimit": "{{ left }} messages left in this conversation.",
+    "thinking": "Thinking…",
+    "phases": {
+      "readingContext": "Reading the course program",
+      "drafting": "Drafting the proposal",
+      "validating": "Checking that it is valid",
+      "generatingCase": "Writing conversation {{ current }} of {{ total }}",
+      "rehearsingCase": "Rehearsing conversation {{ current }} of {{ total }}"
+    },
+    "stages": {
+      "scope": "Scope",
+      "focus": "Focus",
+      "criteria": "Criteria",
+      "skills": "Skills",
+      "cases": "Conversations",
+      "rehearsal": "Rehearsal",
+      "summary": "Summary",
+      "done": "Done",
+      "abandoned": "Abandoned"
+    },
+    "phaseGroups": {
+      "define": "What you evaluate",
+      "trials": "Practice conversations",
+      "review": "Final review"
+    },
+    "checklist": {
+      "SCOPE_SET": "You chose what to calibrate",
+      "DIMENSIONS_COUNT": "You defined the criteria to evaluate",
+      "WEIGHTS_SUM_100": "Weights add up to 100",
+      "CRITERIA_ALL": "Each criterion has its description",
+      "LEVELS_ALL": "Each criterion has its three grades: low, medium and high",
+      "SKILLS_DECIDED": "You decided whether the evaluator uses skills",
+      "CASES_COUNT": "You wrote the practice conversations",
+      "CASE_NOTES_CONFIRMED": "You confirmed the notes of each conversation",
+      "REHEARSAL_DONE": "You rehearsed the conversations",
+      "SUMMARY_APPROVED": "You approved the summary"
+    },
+    "caseStatus": {
+      "toReview": "To review",
+      "confirmed": "Confirmed"
+    },
+    "rehearsal": {
+      "none": "Not rehearsed",
+      "done": "Rehearsed",
+      "stale": "Rehearsal out of date",
+      "skipped": "Rehearsal skipped",
+      "doubtful": "{{ gap }} points or more away from the target: {{ names }}"
+    },
+    "notices": {
+      "network": "There is no connection to the server. Your text is still in the message box.",
+      "stillThinking": "I'm still thinking. You can wait or ask again.",
+      "unexpected": "Something did not go as expected. Try again in a moment."
+    },
+    "actions": {
+      "send": "Send",
+      "retry": "Retry",
+      "reload": "Refresh",
+      "continue": "Continue",
+      "back": "Back",
+      "abandon": "Start over",
+      "handoff": "Go to final review"
+    },
+    "stageIncompleteHint": "This step is not complete yet",
+    "description": "Build the calibration with the assistant, task by task",
+    "tabs": {
+      "label": "View",
+      "guide": "Guide",
+      "assistant": "Assistant"
+    },
+    "phase": {
+      "label": "Phases",
+      "progress": "{{ done }} of {{ total }}",
+      "complete": "✓ Complete"
+    },
+    "taskState": {
+      "done": "Done",
+      "current": "You are here",
+      "pending": "Pending",
+      "inProgress": "In progress"
+    },
+    "taskLead": {
+      "scope": "We define what to calibrate: the whole course or one challenge.",
+      "focus": "We choose 3 to 5 aspects and how much each one weighs.",
+      "criteria": "For each dimension, one sentence that says what good looks like.",
+      "skills": "Own guidelines the evaluator will follow in this course.",
+      "cases": "From 3 to 5 trial conversations, with notes you confirm.",
+      "rehearsal": "We compare your score with the real evaluator's.",
+      "summary": "Last review before calibrating."
+    },
+    "taskTip": {
+      "scope": "If there is already an active calibration, we only ask what changes.",
+      "focus": "You can edit names and weights directly, or ask the assistant for a change.",
+      "criteria": "If a criterion does not convince you, edit it or ask the assistant to rewrite it.",
+      "skills": "A skill changes the real grade of the students.",
+      "cases": "If you have a real conversation, paste it and I will use it.",
+      "rehearsal": "A difference can reveal an ambiguous criterion.",
+      "summary": "If something falls short later, you fix a note without starting over."
+    },
+    "done": {
+      "scopeCourse": "Whole course",
+      "scopeChallenge": "One challenge",
+      "scopeChallengeOwn": "A challenge · own rubric",
+      "scopeChallengeInherit": "A challenge · course rubric",
+      "dimensions": "{{ count }} dimensions · weights {{ weights }}",
+      "criteria": "{{ count }} criteria written",
+      "cases": "{{ count }} conversations · {{ confirmed }} with confirmed notes",
+      "skillsUse": "{{ count }} skills chosen",
+      "skillsSkip": "No skills",
+      "rehearsal": "{{ done }} of {{ total }} rehearsed",
+      "skillsInherit": "The course skills"
+    },
+    "weights": {
+      "ok": "{{ sum }} of 100 ✓",
+      "missing": "{{ sum }} of 100 · {{ missing }} missing",
+      "extra": "{{ sum }} of 100 · {{ extra }} over",
+      "hint": "Weights must add up to 100"
+    },
+    "edit": {
+      "edit": "Edit",
+      "askChange": "Ask for a change",
+      "save": "Save",
+      "cancel": "Cancel",
+      "name": "Name",
+      "weight": "Weight",
+      "criterion": "Criterion",
+      "noteFor": "Notes for {{ name }}",
+      "editedByYou": "Edited by you",
+      "changedByAssistant": "Changed by the assistant",
+      "invalidWeight": "The weight must be between 1 and 100",
+      "emptyName": "The name cannot be empty",
+      "emptyCriterion": "The criterion cannot be empty",
+      "emptyLevel": "What it looks like and the example can't be empty",
+      "tooLong": "Each text must be 1000 characters or fewer",
+      "invalidScore": "Each score must be between 0 and 100",
+      "confirmNotes": "Confirm notes",
+      "generate": "Generate conversations",
+      "generateHint": "I build conversations with mixed levels per dimension.",
+      "rehearse": "Rehearse",
+      "rehearseAll": "Rehearse the conversations",
+      "skipRehearsal": "Skip rehearsal",
+      "teacherScore": "You: {{ score }}",
+      "evaluatorScore": "Evaluator: {{ score }}",
+      "noRehearsal": "Not rehearsed",
+      "skillsQuestion": "Does the evaluator follow a guideline from your course? Pick skills from the catalog or write your own.",
+      "skillsSkip": "Continue without skills",
+      "toReview": "To review",
+      "confirmed": "Confirmed",
+      "caseName": "Conversation {{ n }}",
+      "skillsInherited": "Inherited from the course",
+      "skillsInheritedHint": "This challenge uses the skills of the course. If you pick others, they replace them: they are not combined.",
+      "skillsInheritedError": "We could not read the skills of the course.",
+      "skillsInheritedEmpty": "The course has no active skills.",
+      "skillsRetry": "Try again",
+      "skillsChange": "Change",
+      "skillsChosen": "Chosen skills",
+      "skillsNoneChosen": "The evaluator will continue without skills.",
+      "skillsNoneYet": "You have not chosen any yet.",
+      "skillsInline": "Your own",
+      "skillsChars": "{{ count }} of {{ max }} characters",
+      "skillsRemove": "Remove",
+      "skillsTotal": "Total of your own skills: {{ count }} of {{ max }} characters",
+      "skillsCatalog": "Catalog skills",
+      "skillsCatalogError": "We could not read the skills catalog.",
+      "skillsCatalogEmpty": "The catalog has no skills available.",
+      "skillsInlineTitle": "Write your own skill",
+      "skillsInlineName": "Skill name",
+      "skillsInlineText": "Content in Markdown",
+      "skillsInlineAdd": "Add your own skill",
+      "skillsEmptyName": "Write a name for the skill.",
+      "skillsNameTooLong": "The name is too long (up to 120 characters).",
+      "skillsEmptyText": "Write the content of the skill.",
+      "skillsTextTooLong": "The skill is over 4000 characters.",
+      "skillsTotalTooLong": "Your own skills add up to more than 12000 characters. Shorten one or remove another.",
+      "skillsInherit": "Inherit the course skills",
+      "skillsProblem": {
+        "SKILL_UNKNOWN": "That skill is not in the catalog.",
+        "SKILL_KEY_UNAVAILABLE": "That skill is no longer available to you. Pick another from the catalog.",
+        "SKILL_CONTENT_REJECTED": "The content of the skill is not valid. Check it and try again.",
+        "SKILL_NOT_SELECTED": "That skill is no longer chosen."
+      }
+    },
+    "levels": {
+      "low": "Low grade",
+      "medium": "Medium grade",
+      "high": "High grade",
+      "pending": "Pending",
+      "behavior": "What it looks like",
+      "example": "Example",
+      "exampleLabel": "Example",
+      "askLabel": "{{ level }} of {{ name }}"
+    },
+    "focus": {
+      "label": "Change request about: {{ label }}",
+      "remove": "Remove topic",
+      "placeholder": "Tell me what you want to change…"
+    },
+    "chat": {
+      "author": "Assistant",
+      "placeholder": "Write what you want to evaluate…",
+      "emptyTitle": "No messages yet",
+      "emptyBody": "The assistant asks the first question when you open the calibration.",
+      "legend": "It proposes in the guide; you confirm what stays.",
+      "counter": "Message {{ n }} of {{ max }}",
+      "failure": "I could not answer now. Your work is saved.",
+      "retry": "Retry",
+      "otherMethod": "Continue with the other method",
+      "conflict": "It was updated in another tab. We reloaded the state; your text is still in the box.",
+      "reload": "Reload"
+    },
+    "page": {
+      "loading": "Loading the conversation…",
+      "emptyTitle": "No open conversation",
+      "emptyBody": "Open the calibration to start.",
+      "blocked": "This conversation cannot continue. You can continue with the other method."
+    },
+    "map": {
+      "open": "See the whole journey",
+      "title": "Calibration journey",
+      "go": "Go to {{ task }}",
+      "close": "Close"
+    },
+    "summary": {
+      "sentence": "You will calibrate with {{ cases }} conversations and {{ notes }} notes you reviewed.",
+      "dimensions": "Dimensions",
+      "criteria": "Criteria",
+      "cases": "Conversations",
+      "approve": "Approve summary",
+      "approved": "Summary approved",
+      "handoffHint": "Once the summary is approved, go to the final review.",
+      "doubtful": "These conversations rehearsed {{ gap }} points or more away from the target; review them before the handoff: {{ names }}.",
+      "challengeRules": "If you approve, this calibration rules this challenge from the next attempt.",
+      "challengeFrozen": "This challenge already has graded students: the new calibration is saved, but it does not replace the one that graded them."
+    },
+    "live": {
+      "reply": "Assistant reply"
+    },
+    "scope": {
+      "question": "Which rubric grades this challenge?",
+      "label": "Challenge rubric",
+      "inherit": "Use the course rubric",
+      "own": "Build its own rubric",
+      "inheritUnavailable": "The course has no active calibration yet, so there is no rubric to inherit. Build its own or calibrate the course first.",
+      "inheritHint": "The challenge is graded with the dimensions of the active calibration of the course. We only build its trial conversations.",
+      "ownHint": "We define the criteria of this challenge in the next steps."
     }
   }
 }

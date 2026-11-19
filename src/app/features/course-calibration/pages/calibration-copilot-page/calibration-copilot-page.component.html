@@ -1,0 +1,115 @@
+<div class="copilot">
+  <header class="head">
+    <div class="titles">
+      <h1>{{ pageTitle() }}</h1>
+      <p class="sub">{{ pageDescription() }}</p>
+    </div>
+    <div class="tools">
+      <p class="save" role="status">
+        <span class="dot" [class.is-busy]="saveBusy()" aria-hidden="true"></span>
+        <span>{{ saveLabel() }}</span>
+      </p>
+      <button
+        genericButton
+        variant="secondary"
+        size="sm"
+        type="button"
+        [attr.aria-expanded]="journeyOpen()"
+        (click)="journeyOpen.set(true)"
+      >
+        {{ 'calibrationCopilot.map.open' | t }}
+      </button>
+    </div>
+  </header>
+
+  @if (session()) {
+    <app-copilot-phase-bar [phases]="phases()" (phaseSelect)="selectPhase($event)" />
+  }
+
+  <generic-segmented
+    class="tabs"
+    [label]="tabLabel()"
+    [options]="tabOptions()"
+    [value]="tab()"
+    (valueChange)="setTab($event)"
+  />
+
+  <div class="layout" [attr.data-tab]="tab()">
+    <section
+      class="guide-col"
+      [attr.aria-label]="'calibrationCopilot.tabs.guide' | t"
+      [attr.aria-busy]="loading()"
+    >
+      @if (loading()) {
+        <generic-skeleton [lines]="4" />
+      } @else if (!session()) {
+        <generic-empty-state
+          [title]="'calibrationCopilot.page.emptyTitle' | t"
+          [description]="'calibrationCopilot.page.emptyBody' | t"
+        />
+      } @else if (inSummary()) {
+        <app-copilot-summary
+          [dimensions]="summaryDimensions()"
+          [criteriaCount]="dimensions().length"
+          [caseCount]="cases().length"
+          [notesReviewed]="reviewedNotes()"
+          [doubtfulCases]="doubtfulCases()"
+          [challenge]="summaryChallenge()"
+          [frozen]="summaryFrozen()"
+          [approved]="session()?.summary_approved ?? false"
+          [canApprove]="!store.hasPendingTurn()"
+          [canBack]="canBack()"
+          (approve)="approve()"
+          (handoff)="handoff()"
+          (back)="back()"
+        />
+      } @else {
+        <app-copilot-task-list
+          [tasks]="guideTasks()"
+          [summaries]="summaries()"
+          [checklist]="checklist()"
+          [items]="items()"
+          [complete]="complete()"
+          [canBack]="canBack()"
+          [missingKey]="missingKey()"
+          (back)="back()"
+          (next)="next()"
+          (itemEvent)="onItem($event)"
+        />
+      }
+    </section>
+
+    <section class="assistant-col" [attr.aria-label]="'calibrationCopilot.tabs.assistant' | t">
+      <app-copilot-assistant-panel
+        [target]="target()"
+        [messages]="messages()"
+        [pending]="store.optimisticText()"
+        [sending]="store.hasPendingTurn()"
+        [draft]="store.composer()"
+        (draftChange)="store.composer.set($event)"
+        [failure]="failure()"
+        [quickOptions]="quickOptions()"
+        [focusLabel]="focus()?.label ?? null"
+        [counter]="counter()"
+        [nearLimit]="nearLimit()"
+        [progress]="progress()"
+        [canSend]="canSend()"
+        (send)="send()"
+        (chip)="chip($event)"
+        (unfocus)="unfocus()"
+        (retry)="retry()"
+        (otherMethod)="otherMethod()"
+        (reload)="reload()"
+      />
+    </section>
+  </div>
+
+  <p class="visually-hidden" aria-live="polite">{{ lastAnswer() }}</p>
+
+  <app-copilot-journey-map
+    [open]="journeyOpen()"
+    [tasks]="tasks()"
+    (goTo)="goToStage($event)"
+    (closed)="journeyOpen.set(false)"
+  />
+</div>

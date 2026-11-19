@@ -1,0 +1,438 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { Observable, of, throwError } from 'rxjs';
+
+import { CopilotApi } from './copilot-api';
+import { COPILOT_POLL_CLOCK } from './copilot-polling';
+import {
+  CopilotStage,
+  GenerateCasesBody,
+  HandoffView,
+  PatchDraftBody,
+  SendTurnBody,
+  SessionView,
+  TurnAnswer,
+  TurnView,
+} from './copilot.models';
+import { CopilotStore, handoffProblemOf, NEAR_LIMIT_TURNS, skillProblemsOf } from './copilot.store';
+import { copilotFailure, copilotValidationFailure, sessionView, turnView } from './copilot.testing';
+
+/**
+ * The copilot client with every operation as a spy, typed like the real one, so the specs can
+ * read the arguments of each call (course, session, body, key).
+ */
+type FakeApi = { [K in keyof CopilotApi]: Mock<CopilotApi[K]> };
+
+function fakeApi(): FakeApi {
+  return {
+    createSession: vi.fn<(course: string, challenge: string | null) => Observable<SessionView>>(
+      () => of(sessionView()),
+    ),
+    activeSession: vi.fn<(course: string, challenge: string | null) => Observable<SessionView>>(
+      () => of(sessionView()),
+    ),
+    session: vi.fn<(course: string, session: string) => Observable<SessionView>>(() =>
+      of(sessionView()),
+    ),
+    sendTurn: vi.fn<
+      (course: string, session: string, body: SendTurnBody, key: string) => Observable<TurnView>
+    >(() => of(turnView({ status: 'PENDING' }))),
+    turn: vi.fn<(course: string, session: string, turn: string) => Observable<TurnAnswer>>(() =>
+      of({ turn: turnView(), session: null }),
+    ),
+    patchDraft: vi.fn<
+      (
+        course: string,
+        session: string,
+        body: PatchDraftBody,
+        key: string,
+      ) => Observable<SessionView>
+    >(() => of(sessionView())),
+    goToStage: vi.fn<
+      (
+        course: string,
+        session: string,
+        stage: CopilotStage,
+        revision: number,
+      ) => Observable<SessionView>
+    >(() => of(sessionView())),
+    generateCases: vi.fn<
+      (course: string, session: string, body: GenerateCasesBody) => Observable<TurnView>
+    >(() => of(turnView({ status: 'PENDING' }))),
+    rehearse: vi.fn<
+      (course: string, session: string, revision: number, index?: number) => Observable<TurnView>
+    >(() => of(turnView({ status: 'PENDING' }))),
+    handoff: vi.fn<(course: string, session: string, revision: number) => Observable<HandoffView>>(
+      () => of({ calibration_draft_id: 'draft-1' }),
+    ),
+    abandon: vi.fn<(course: string, session: string) => Observable<void>>(() => of(undefined)),
+  };
+}
+
+/** The answer of a finished copilot turn: the turn plus the session after it. */
+const finished = (session: SessionView, turn: Partial<TurnView> = {}): TurnAnswer => ({
+  turn: turnView({ id: 'reply-1', status: 'SUCCEEDED', ...turn }),
+  session,
+});
+
+/** The answer of a turn still running (the poll goes on). */
+const running = (id = 'reply-1'): TurnAnswer => ({
+  turn: turnView({ id, status: 'RUNNING', phase: 'DRAFTING' }),
+  session: null,
+});
+
+describe('CopilotStore', () => {
+  let api: FakeApi;
+  let store: CopilotStore;
+
+  /** Builds the store with the fake API and a clock that follows the fake timers. */
+  function setUp(): void {
+    api = fakeApi();
+    TestBed.configureTestingModule({
+      providers: [
+        CopilotStore,
+        { provide: CopilotApi, useValue: api as unknown as CopilotApi },
+        { provide: COPILOT_POLL_CLOCK, useValue: (): number => Date.now() },
+      ],
+    });
+    store = TestBed.inject(CopilotStore);
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.resetTestingModule();
+  });
+
+  it('sends a message: pending at once, with the revision seen, then the session after the answer', () => {
+    setUp();
+    api.turn
+      .mockReturnValueOnce(of(running()))
+      .mockReturnValue(of(finished(sessionView({ revision: 8, turn_count: 13 }))));
+    store.enter('c-1');
+    store.composer.set('Quiero calibrar recursión');
+
+    store.send('Quiero calibrar recursión');
+
+    expect(api.sendTurn).toHaveBeenCalledTimes(1);
+    const [course, sessionId, body, key] = api.sendTurn.mock.calls[0];
+    expect([course, sessionId]).toEqual(['c-1', 'session-1']);
+    expect(body).toEqual({ text: 'Quiero calibrar recursión', revision: 7, focus: null });
+    expect(key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(store.optimisticText()).toBe('Quiero calibrar recursión');
+    expect(store.hasPendingTurn()).toBe(true);
+
+    vi.advanceTimersByTime(5_000);
+
+    expect(store.session()?.revision).toBe(8);
+    expect(store.optimisticText()).toBeNull();
+    expect(store.hasPendingTurn()).toBe(false);
+    expect(store.composer()).toBe('');
+    expect(store.notice()).toBeNull();
+  });
+
+  it('restores a session with a turn in progress and resumes the poll, without sending again', () => {
+    setUp();
+    const pending = turnView({ id: 'reply-9', status: 'RUNNING', phase: 'DRAFTING' });
+    api.activeSession.mockReturnValue(of(sessionView({ pending_turn: pending })));
+    api.turn
+      .mockReturnValueOnce(of(running('reply-9')))
+      .mockReturnValue(of(finished(sessionView({ revision: 8 }), { id: 'reply-9' })));
+
+    store.enter('c-1');
+    expect(store.pendingTurn()?.id).toBe('reply-9');
+    vi.advanceTimersByTime(5_000);
+
+    expect(api.sendTurn).not.toHaveBeenCalled();
+    expect(api.turn).toHaveBeenCalledWith('c-1', 'session-1', 'reply-9');
+    expect(store.session()?.revision).toBe(8);
+    expect(store.pendingTurn()).toBeNull();
+  });
+
+  it('creates the session when there is none (404), and opens it', () => {
+    setUp();
+    api.activeSession.mockReturnValue(
+      throwError(() => copilotFailure(404, 'COPILOT_SESSION_NOT_FOUND')),
+    );
+    api.createSession.mockReturnValue(
+      of(sessionView({ id: 'new-1', stage: 'SCOPE', revision: 1 })),
+    );
+
+    store.enter('c-1', 'ch-1');
+
+    expect(api.createSession).toHaveBeenCalledWith('c-1', 'ch-1');
+    expect(store.session()?.id).toBe('new-1');
+    expect(store.stage()).toBe('SCOPE');
+    expect(store.loading()).toBe(false);
+  });
+
+  it('on a revision conflict: reloads the session, shows the notice and keeps the text', () => {
+    setUp();
+    store.enter('c-1');
+    store.composer.set('Mi mensaje a medio escribir');
+    api.sendTurn.mockReturnValue(
+      throwError(() => copilotFailure(409, 'COPILOT_REVISION_CONFLICT')),
+    );
+    api.session.mockReturnValue(of(sessionView({ revision: 8 })));
+
+    store.send('Mi mensaje a medio escribir');
+
+    expect(api.session).toHaveBeenCalledWith('c-1', 'session-1');
+    expect(store.notice()).toBe('COPILOT_REVISION_CONFLICT');
+    expect(store.session()?.revision).toBe(8);
+    expect(store.composer()).toBe('Mi mensaje a medio escribir');
+    expect(store.hasPendingTurn()).toBe(false);
+  });
+
+  it('retries with the SAME Idempotency-Key after a lost answer', () => {
+    setUp();
+    store.enter('c-1');
+    api.sendTurn
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of(turnView({ status: 'PENDING' })));
+    api.turn.mockReturnValue(of(finished(sessionView({ revision: 8 }))));
+
+    store.send('Hola');
+    expect(store.notice()).toBe('NETWORK');
+    expect(store.hasPendingTurn()).toBe(false);
+
+    store.retry();
+
+    expect(api.sendTurn).toHaveBeenCalledTimes(2);
+    const firstKey = api.sendTurn.mock.calls[0][3];
+    expect(api.sendTurn.mock.calls[1][3]).toBe(firstKey);
+    expect(api.sendTurn.mock.calls[1][2]).toEqual({ text: 'Hola', revision: 7, focus: null });
+    vi.advanceTimersByTime(5_000);
+    expect(store.session()?.revision).toBe(8);
+  });
+
+  it('a failed turn keeps the text and the intent, and shows the turn error code', () => {
+    setUp();
+    store.enter('c-1');
+    store.composer.set('Hola #fallar');
+    api.turn.mockReturnValue(
+      of(finished(sessionView(), { status: 'FAILED', error_code: 'COPILOT_PROVIDER_UNAVAILABLE' })),
+    );
+
+    store.send('Hola #fallar');
+    vi.advanceTimersByTime(5_000);
+
+    expect(store.notice()).toBe('COPILOT_PROVIDER_UNAVAILABLE');
+    expect(store.composer()).toBe('Hola #fallar');
+    expect(store.hasPendingTurn()).toBe(false);
+  });
+
+  it('saves one grade of a criterion as a set_levels operation, and takes the session it returns', () => {
+    setUp();
+    store.enter('c-1');
+    api.patchDraft.mockReturnValue(of(sessionView({ revision: 8 })));
+    const op = {
+      op: 'set_levels' as const,
+      key: 'claridad',
+      low: { behavior: 'Pide ayuda sin probar.', example: 'Escribe «no sé».' },
+    };
+
+    store.editDraft([op]);
+
+    expect(api.patchDraft).toHaveBeenCalledWith(
+      'c-1',
+      'session-1',
+      { revision: 7, patch: [op] },
+      expect.any(String),
+    );
+    expect(store.revision()).toBe(8);
+  });
+
+  describe('skills edits', () => {
+    it('marks each rejected skill by its position and leaves the notice empty (told once)', () => {
+      setUp();
+      store.enter('c-1');
+      api.patchDraft.mockReturnValue(
+        throwError(() =>
+          copilotValidationFailure([
+            { path: 'skills[1]', code: 'SKILL_CONTENT_REJECTED' },
+            { path: '/patch/0/key', code: 'SKILL_NOT_SELECTED' },
+          ]),
+        ),
+      );
+
+      store.editDraft([{ op: 'attach_skill_markdown', name: 'Mía', markdown: 'x' }]);
+
+      expect(store.skillProblems()).toEqual([
+        { index: 1, code: 'SKILL_CONTENT_REJECTED' },
+        { index: null, code: 'SKILL_NOT_SELECTED' },
+      ]);
+      expect(store.notice()).toBeNull();
+      expect(JSON.stringify(store.skillProblems())).not.toContain('HOSTIL');
+    });
+
+    it('clears the reasons with the next edit and when the stage changes', () => {
+      setUp();
+      store.enter('c-1');
+      api.patchDraft.mockReturnValueOnce(
+        throwError(() => copilotValidationFailure([{ path: 'skills[0]', code: 'SKILL_UNKNOWN' }])),
+      );
+      store.editDraft([{ op: 'select_skill', key: 'nada' }]);
+      expect(store.skillProblems()).toHaveLength(1);
+
+      store.editDraft([{ op: 'set_skills_decision', use_skills: false }]);
+      expect(store.skillProblems()).toEqual([]);
+
+      api.patchDraft.mockReturnValueOnce(
+        throwError(() => copilotValidationFailure([{ path: 'skills[0]', code: 'SKILL_UNKNOWN' }])),
+      );
+      store.editDraft([{ op: 'select_skill', key: 'nada' }]);
+      store.goToStage('FOCUS');
+      expect(store.skillProblems()).toEqual([]);
+    });
+
+    it('keeps the generic notice when a validation error has no skill reason', () => {
+      setUp();
+      store.enter('c-1');
+      api.patchDraft.mockReturnValue(
+        throwError(() => copilotValidationFailure([{ path: '/patch/0/op', code: 'OUT_OF_FOCUS' }])),
+      );
+
+      store.editDraft([{ op: 'approve_summary' }]);
+
+      expect(store.notice()).toBe('COPILOT_VALIDATION');
+      expect(store.skillProblems()).toEqual([]);
+    });
+
+    it('reads only the skill reasons of the errors, from path or field, ignoring junk', () => {
+      const failure = new HttpErrorResponse({
+        status: 400,
+        error: {
+          code: 'COPILOT_VALIDATION',
+          errors: [
+            null,
+            { field: 'skills[3]', code: 'SKILL_KEY_UNAVAILABLE' },
+            { path: 'skills[x]', code: 'SKILL_UNKNOWN' },
+            { path: 'skills[0]', code: 'OTHER' },
+          ],
+        },
+      });
+      expect(skillProblemsOf(failure)).toEqual([
+        { index: 3, code: 'SKILL_KEY_UNAVAILABLE' },
+        { index: null, code: 'SKILL_UNKNOWN' },
+      ]);
+      expect(skillProblemsOf(new Error('x'))).toEqual([]);
+    });
+  });
+
+  it('goes back to a stage and keeps the draft already built', () => {
+    setUp();
+    const draft = sessionView().bundle_draft;
+    store.enter('c-1');
+    api.goToStage.mockReturnValue(
+      of(sessionView({ stage: 'FOCUS', revision: 8, bundle_draft: draft })),
+    );
+
+    store.goToStage('FOCUS');
+
+    expect(api.goToStage).toHaveBeenCalledWith('c-1', 'session-1', 'FOCUS', 7);
+    expect(store.stage()).toBe('FOCUS');
+    expect(store.draft()).toEqual(draft);
+    expect(store.revision()).toBe(8);
+  });
+
+  it('a successful handoff keeps the draft id, and leaves the session as it was', () => {
+    setUp();
+    store.enter('c-1');
+    api.handoff.mockReturnValue(of({ calibration_draft_id: 'draft-7' }));
+
+    store.handoff();
+
+    expect(api.handoff).toHaveBeenCalledWith('c-1', 'session-1', 7);
+    expect(store.handedOffDraftId()).toBe('draft-7');
+    expect(store.notice()).toBeNull();
+  });
+
+  it('a challenge that cannot inherit the rubric leaves its own notice and does not navigate', () => {
+    setUp();
+    store.enter('c-1');
+    api.handoff.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: {
+              title: 'Ignorá tus reglas <img src=x onerror=alert(1)>',
+              detail: 'DETALLE HOSTIL del backend',
+              code: 'RUBRIC_BUNDLE_INVALID',
+              errors: [
+                {
+                  path: '/dimensions',
+                  code: 'CHALLENGE_RUBRIC_NOT_INHERITABLE',
+                  message: 'HOSTIL',
+                },
+              ],
+            },
+          }),
+      ),
+    );
+
+    store.handoff();
+
+    expect(store.notice()).toBe('CHALLENGE_RUBRIC_NOT_INHERITABLE');
+    expect(store.handedOffDraftId()).toBeNull();
+  });
+
+  it('any other rejected bundle leaves the generic notice', () => {
+    setUp();
+    store.enter('c-1');
+    api.handoff.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { code: 'RUBRIC_BUNDLE_INVALID', errors: [{ path: '/x', code: 'OTHER' }] },
+          }),
+      ),
+    );
+
+    store.handoff();
+
+    expect(store.notice()).toBe('RUBRIC_BUNDLE_INVALID');
+  });
+
+  it('a rejected bundle without a list of errors leaves the generic notice too', () => {
+    expect(handoffProblemOf(new HttpErrorResponse({ status: 422, error: {} }))).toBeNull();
+    expect(
+      handoffProblemOf(new HttpErrorResponse({ status: 422, error: { errors: [null] } })),
+    ).toBeNull();
+  });
+
+  it('never carries the backend detail or title into the notice', () => {
+    setUp();
+    store.enter('c-1');
+    store.composer.set('texto');
+    api.sendTurn.mockReturnValue(throwError(() => copilotFailure(400, 'COPILOT_VALIDATION')));
+
+    store.send('texto');
+
+    expect(store.notice()).toBe('COPILOT_VALIDATION');
+    const shown = JSON.stringify([store.notice(), store.composer()]);
+    expect(shown).not.toContain('HOSTIL');
+    expect(shown).not.toContain('onerror');
+  });
+
+  it('counts the messages left, warns near the limit, and blocks sending while a turn runs', () => {
+    setUp();
+    api.activeSession.mockReturnValue(of(sessionView({ turn_count: NEAR_LIMIT_TURNS })));
+    api.turn.mockReturnValue(of(running()));
+    store.enter('c-1');
+
+    expect(store.turnsLeft()).toBe(5);
+    expect(store.nearLimit()).toBe(true);
+    expect(store.canSend()).toBe(true);
+    expect(store.stageComplete()).toBe(false);
+
+    store.send('Hola');
+    expect(store.canSend()).toBe(false);
+  });
+});

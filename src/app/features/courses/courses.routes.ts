@@ -6,6 +6,7 @@ import { PermissionsService } from '../../core/services/permissions.service';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
 
+import { retiredAiAuthoringGuard } from '../course-calibration/data-access/retired-ai-authoring.guard';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
@@ -1035,11 +1036,13 @@ export const COURSES_ROUTES: Routes = [
                 },
               },
               {
-                // Creating a rubric with the platform AI or another AI (`?mode=ai|external`).
+                // Creating a rubric by hand or with another AI (`?mode=manual|external|scores`). The
+                // organization AI is only the platform's now: the assistant replaced it in a course.
                 path: 'create',
                 providers: [courseAuthoringScope()],
                 title: titleOf('calibrationFlow.routes.create'),
                 canActivate: [
+                  retiredAiAuthoringGuard,
                   cohortCapabilityGuard('createCourseRubric', 'ai-consumption/calibration'),
                 ],
                 // Leaving in the middle asks first, from any link or the Back button.
@@ -1067,6 +1070,25 @@ export const COURSES_ROUTES: Routes = [
                 data: {
                   title: 'calibrationFlow.routes.review',
                   description: 'calibrationFlow.routes.reviewDescription',
+                },
+              },
+              {
+                // The calibration copilot: the assistant guides the teacher through the stages. The
+                // progress lives on the server, so leaving needs no confirmation.
+                path: 'assistant',
+                // The scope gives the page the hub address, to leave for the review of the draft.
+                providers: [courseCalibrationScope()],
+                title: titleOf('calibrationCopilot.title'),
+                canActivate: [
+                  cohortCapabilityGuard('createCourseRubric', 'ai-consumption/calibration'),
+                ],
+                loadComponent: () =>
+                  import('../course-calibration/pages/calibration-copilot-page/calibration-copilot-page.component').then(
+                    m => m.CalibrationCopilotPageComponent,
+                  ),
+                data: {
+                  title: 'calibrationCopilot.title',
+                  description: 'calibrationCopilot.description',
                 },
               },
               {
@@ -1102,7 +1124,6 @@ export const COURSES_ROUTES: Routes = [
               {
                 path: 'runs/:runId',
                 title: titleOf('courses.routes.calibrationRun.title'),
-                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import('../course-calibration/pages/calibration-run-page/calibration-run-page.component').then(
                     m => m.CalibrationRunPageComponent,

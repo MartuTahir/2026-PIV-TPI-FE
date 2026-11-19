@@ -10,7 +10,8 @@ import {
   fakeResource,
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { CalibrationRun } from '../../data-access/calibration.models';
+import { ActiveCalibration, CalibrationRun } from '../../data-access/calibration.models';
+import { CourseChallengeCalibrations } from '../../data-access/course-challenges.models';
 import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
@@ -18,6 +19,7 @@ import {
   CourseRubricsService,
   QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
+import { CourseChallengesCalibrationService } from '../../data-access/course-challenges-api';
 import { CalibrationRunPageComponent } from './calibration-run-page.component';
 
 const BASE: CalibrationRun = {
@@ -32,8 +34,12 @@ describe('CalibrationRunPageComponent', () => {
   let fixture: ComponentFixture<CalibrationRunPageComponent>;
   let runResource: FakeResource<CalibrationRun | undefined>;
   let readOptions: unknown;
+  let active: FakeResource<ActiveCalibration | undefined>;
+  let challenges: FakeResource<CourseChallengeCalibrations | undefined>;
 
   function render(run: CalibrationRun | undefined, draft?: string): HTMLElement {
+    active = fakeResource<ActiveCalibration | undefined>(undefined);
+    challenges = fakeResource<CourseChallengeCalibrations | undefined>({ challenges: [] });
     runResource = fakeResource<CalibrationRun | undefined>(run);
     TestBed.configureTestingModule({
       imports: [CalibrationRunPageComponent],
@@ -59,7 +65,17 @@ describe('CalibrationRunPageComponent', () => {
         },
         {
           provide: CourseCalibrationRunsService,
-          useValue: { metricsResource: () => fakeResource(undefined) },
+          useValue: {
+            metricsResource: () => fakeResource(undefined),
+            activeResource: () => active,
+          },
+        },
+        {
+          provide: CourseChallengesCalibrationService,
+          useValue: {
+            challengesResource: () => challenges,
+            titlesResource: () => fakeResource(new Map([['ch-1', 'Lista enlazada']])),
+          },
         },
         {
           provide: CohortContextFacade,
@@ -96,12 +112,64 @@ describe('CalibrationRunPageComponent', () => {
     expect(runResource.reload).toHaveBeenCalledTimes(1);
   });
 
-  it('says a passed run is already active and offers no way back', () => {
-    const element = render({ ...BASE, state: 'PASSED', progress: 100, mae_final: 3 });
-    expect(element.textContent).toContain('calibrationFlow.run.passed');
+  const PASSED: CalibrationRun = { ...BASE, state: 'PASSED', progress: 100, mae_final: 3 };
+
+  function renderPassed(): HTMLElement {
+    return render(PASSED);
+  }
+
+  it('says a passed run is active only when it is the active calibration of the course', () => {
+    const element = render(PASSED);
+    active.value.set({ course_id: 'c1', calibration_run_id: 'run-1', activated_at: 'x' });
+    fixture.detectChanges();
+    expect(element.textContent).toContain('calibrationFlow.run.passed.active');
     expect(element.textContent).not.toContain('calibrationFlow.run.notPassedTitle');
     expect(element.querySelector('.actions a')).toBeNull();
     expect(runResource.reload).not.toHaveBeenCalled();
+  });
+
+  it('says an approved run that was not activated is not active yet', () => {
+    const element = renderPassed();
+    active.value.set({ course_id: 'c1', calibration_run_id: 'other', activated_at: 'x' });
+    fixture.detectChanges();
+    expect(element.textContent).toContain('calibrationFlow.run.passed.pending');
+    expect(element.textContent).not.toContain('calibrationFlow.run.passed.active');
+  });
+
+  it('treats a course without an active calibration (404) as not active, not as a failure', () => {
+    const element = renderPassed();
+    active.error.set(new HttpErrorResponse({ status: 404 }));
+    fixture.detectChanges();
+    expect(element.textContent).toContain('calibrationFlow.run.passed.pending');
+  });
+
+  it('says which challenge an approved run rules', () => {
+    const element = renderPassed();
+    challenges.value.set({
+      challenges: [
+        {
+          challenge_id: 'ch-1',
+          governing: 'OWN',
+          calibration_run_id: 'run-1',
+          course_calibration_newer: false,
+          copilot_session_active: false,
+        },
+      ],
+    });
+    fixture.detectChanges();
+    expect(element.textContent).toContain('calibrationFlow.run.passed.challengeNamed');
+    expect(element.textContent).not.toContain('calibrationFlow.run.passed.active');
+  });
+
+  it('does not claim anything while it checks, and admits when it cannot check', () => {
+    const element = renderPassed();
+    active.isLoading.set(true);
+    fixture.detectChanges();
+    expect(element.textContent).not.toContain('calibrationFlow.run.passed.');
+    active.isLoading.set(false);
+    active.error.set(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+    expect(element.textContent).toContain('calibrationFlow.run.passed.unknown');
   });
 
   it('gives the reason the backend sent and goes back to the review of the draft', () => {

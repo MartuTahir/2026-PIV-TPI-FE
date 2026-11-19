@@ -19,6 +19,7 @@ import {
   CapabilityLoadState,
   UserCapabilitiesService,
 } from '../../core/services/user-capabilities.service';
+import { retiredAiAuthoringGuard } from '../course-calibration/data-access/retired-ai-authoring.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
@@ -768,18 +769,29 @@ describe('COURSES_ROUTES', () => {
     expect((group?.children ?? []).map(child => child.path).filter(path => path !== '')).toEqual([
       'create',
       'review/:draftId',
+      'assistant',
       'launch',
       'history',
       'runs/:runId',
     ]);
   });
 
-  it('gives the hub and the launch the course calibration scope, shared with the admin', () => {
+  it('guards the copilot with the rubric capability, and leaves without asking (the progress is on the server)', () => {
+    const calibration = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption/calibration',
+    )!;
+    const assistant = calibration.children![0].children!.find(route => route.path === 'assistant');
+    expect(assistant?.canActivate?.length).toBe(1);
+    expect(assistant?.canDeactivate).toBeUndefined();
+    expect(assistant?.loadComponent).toBeDefined();
+  });
+
+  it('gives the hub, the copilot and the launch the course calibration scope, shared with the admin', () => {
     const calibration = (routeAt(':cohortId').children ?? []).find(
       child => child.path === 'ai-consumption/calibration',
     )!;
     const routes = calibration.children![0].children!;
-    for (const path of ['', 'launch']) {
+    for (const path of ['', 'assistant', 'launch']) {
       const providers = (routes.find(route => route.path === path)?.providers ?? []).flat(2) as {
         provide?: unknown;
       }[];
@@ -795,6 +807,7 @@ describe('COURSES_ROUTES', () => {
     const cases: [string[], string][] = [
       [[''], 'CalibrationHubPageComponent'],
       [['create'], 'AuthoringFlowPageComponent'],
+      [['assistant'], 'CalibrationCopilotPageComponent'],
       [['launch'], 'LaunchCalibrationPageComponent'],
       [['history'], 'CalibrationHistoryPageComponent'],
       [['runs/:runId'], 'CalibrationRunPageComponent'],
@@ -822,11 +835,16 @@ describe('COURSES_ROUTES', () => {
       group?.children?.find(child => child.path === path);
 
     // Creating a rubric asks before leaving it unfinished; launching asks before dropping the
-    // scores modified in the run drawer and not launched yet.
+    // scores modified in the run drawer and not launched yet; the follow-up of a run holds none.
     expect(at('create')?.canDeactivate).toEqual([unsavedChangesGuard]);
-    expect(at('create')?.canActivate?.length).toBe(1);
+    // `create` sends the retired organization-AI mode to the assistant, then checks the capability.
+    expect(at('create')?.canActivate?.length).toBe(2);
+    expect(at('create')?.canActivate?.[0]).toBe(retiredAiAuthoringGuard);
     expect(at('launch')?.canDeactivate).toEqual([unsavedChangesGuard]);
-    expect(at('runs/:runId')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    // The follow-up of a run has nothing to lose: every correction is saved when it is made, and
+    // the page has no `canLeave` for the guard to ask (the guard failed every way out of it).
+    expect(at('runs/:runId')?.loadComponent).toBeDefined();
+    expect(at('runs/:runId')?.canDeactivate).toBeUndefined();
     // The lists have nothing to lose.
     expect(at('history')?.loadComponent).toBeDefined();
     expect(at('history')?.canDeactivate).toBeUndefined();

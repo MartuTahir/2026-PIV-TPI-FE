@@ -43,6 +43,8 @@ const SKILLS = [
       'Considerá si el estudiante prueba casos borde y elige nombres claros. Es un criterio menor.',
   },
 ];
+/** The keys of the catalog, for the copilot mock to validate `select_skill` against. */
+export const CATALOG_SKILL_KEYS = SKILLS.map(skill => skill.skill_key);
 const LIMIT_TOKENS = 8192;
 
 /** About four characters per token, like llm-service when it has no exact tokenizer. */

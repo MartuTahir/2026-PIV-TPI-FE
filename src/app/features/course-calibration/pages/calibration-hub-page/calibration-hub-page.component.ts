@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -30,10 +37,11 @@ import { TeacherRulesPanelComponent } from '../../ui/teacher-rules-panel/teacher
 import { VerificationCandidatesPanelComponent } from '../../ui/verification-candidates-panel/verification-candidates-panel.component';
 import { EvaluatorChangeNoticeHostComponent } from '../evaluator-change-notice-host/evaluator-change-notice-host.component';
 import { BundleLoaderComponent } from '../../ui/bundle-loader/bundle-loader.component';
+import { CourseChallengesSectionComponent } from '../../ui/course-challenges-section/course-challenges-section.component';
 import { AuthoringMode } from '../../data-access/authoring-flow.store';
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
-import { pendingJobStorage, readPendingJob } from '../../data-access/pending-job';
+import { clearPendingJob, pendingJobStorage, readPendingJob } from '../../data-access/pending-job';
 import { CourseCalibrationRunsService, QUIET_WIRE } from '../../data-access/course-calibration-api';
 import { RubricRetirement } from '../../data-access/rubric-retirement';
 import { CALIBRATION_HELP } from '../../help-topics';
@@ -45,7 +53,7 @@ import {
 
 /** One of the four ways in, as a card or a row. */
 interface HubOption {
-  id: 'manual' | AuthoringMode | 'launch';
+  id: 'manual' | AuthoringMode | 'copilot' | 'launch';
   icon: GenericIconName;
   /** Why it cannot be used now, as an i18n key; empty when it can. */
   unavailable: string;
@@ -67,6 +75,7 @@ export type HubStatus =
     AuthoringStartModalComponent,
     BundleLoaderComponent,
     CourseAiSectionNavComponent,
+    CourseChallengesSectionComponent,
     EvaluatorChangeNoticeHostComponent,
     CourseAiHeaderComponent,
     GenericBadge,
@@ -145,11 +154,22 @@ export class CalibrationHubPageComponent {
       }));
   });
 
-  /** A platform AI request left running in this browser, to resume it. */
+  /**
+   * An organization AI request left running in this browser, to resume it. Only the platform keeps
+   * that flow: in a course the assistant replaced it, so nothing is offered to resume.
+   */
   readonly pending = computed(() => {
     const id = this.scopeId();
-    return id ? readPendingJob(id, this.storage) : null;
+    return id && this.scope.platform ? readPendingJob(id, this.storage) : null;
   });
+
+  constructor() {
+    // A request the old course flow left in this browser can no longer be resumed: forget it.
+    effect(() => {
+      const id = this.scopeId();
+      if (id && !this.scope.platform) clearPendingJob(id, this.storage);
+    });
+  }
 
   readonly view = signal<ViewMode>(this.savedView());
   /** Said once above the options, not on each card, when the person cannot author. */
@@ -168,7 +188,10 @@ export class CalibrationHubPageComponent {
         icon: 'edit',
         unavailable: AUTHORING_SERVER_SUPPORT.manual ? author : 'calibrationFlow.common.notYet',
       },
-      { id: 'ai', icon: 'bot', unavailable: author },
+      // The assistant is only for a course: the platform keeps the AI of the organization.
+      this.scope.platform
+        ? { id: 'ai', icon: 'bot', unavailable: author }
+        : { id: 'copilot', icon: 'bot', unavailable: author },
       { id: 'external', icon: 'link', unavailable: author },
       // The launch screen is also the history: it stays open to whoever can only read.
       { id: 'launch', icon: 'play', unavailable: '' },
@@ -198,6 +221,10 @@ export class CalibrationHubPageComponent {
     if (option.unavailable) return;
     if (option.id === 'launch') {
       void this.router.navigate(this.scope.launchLink());
+      return;
+    }
+    if (option.id === 'copilot') {
+      void this.router.navigate([...this.scope.hubLink(), 'assistant']);
       return;
     }
     this.startMode.set(option.id);
