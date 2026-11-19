@@ -860,6 +860,7 @@
       "COURSE_IMPORT_ROADMAP_UNPLACED": "El desafío no quedó ubicado en el roadmap. Ubicalo desde el editor del roadmap del curso.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "El repositorio del práctico no se pudo generar. Escribí sus tests y su starter en el editor de plantillas.",
       "COURSE_IMPORT_PRACTICAL_NOT_READY": "El repositorio del desafío práctico todavía se está preparando. Tocá «Reintentar» en unos minutos para publicarlo y habilitar su nodo.",
+      "COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY": "El desafío todavía se está preparando; probá publicarlo de nuevo en unos minutos.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "No se pudo crear el repositorio del desafío práctico. Reintentá; si sigue fallando, revisalo desde el editor del desafío.",
       "COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING": "Abrí el editor del práctico, guardá la plantilla y publicalo.",
       "COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE": "Al práctico le falta contenido para publicarse (por ejemplo, los tests). Completalo en el editor y publicalo.",

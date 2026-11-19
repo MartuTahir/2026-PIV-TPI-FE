@@ -1103,7 +1103,14 @@ export class CourseImportOrchestrator {
       return this.settle(ctx, spec, 'pending', gitMissing);
     }
     if (error instanceof CoursePublishNotReadyError) {
-      return this.settle(ctx, spec, 'pending', 'COURSE_IMPORT_PRACTICAL_NOT_READY');
+      return this.settle(
+        ctx,
+        spec,
+        'pending',
+        error.baselinePending
+          ? 'COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY'
+          : 'COURSE_IMPORT_PRACTICAL_NOT_READY',
+      );
     }
     if (error instanceof CoursePublishRefusedError) {
       // Waiting will not fix it: the step stays pending for the teacher, with its specific text.

@@ -1251,6 +1251,79 @@ describe('CourseImportOrchestrator', () => {
       expect(lastOf(states).phase).toBe('completed');
     });
 
+    it('keeps asking while a bug-fix baseline is still running, then publishes', () => {
+      let freezes = 0;
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return ++freezes < 2
+            ? refused(409, { status: 'REJECTED', diagnostics: ['BASELINE_NOT_READY'] })
+            : ok({ status: 'FROZEN' });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(freezes).toBe(2);
+      expect(bodyOf(stepPath('publish:p1'))).toMatchObject({ status: 'COMPLETED' });
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('leaves a bug-fix practical whose baseline never finishes PENDING, with the baseline text', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return refused(409, { status: 'REJECTED', diagnostics: ['BASELINE_NOT_READY'] });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      // It kept asking the Motor while it waited: more than one freeze.
+      expect(
+        log.filter(entry => entry.line.endsWith('/ch-p1/publication/freeze')).length,
+      ).toBeGreaterThan(1);
+      expect(log.some(entry => entry.line.endsWith('/ch-p1/estado'))).toBe(false);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({
+        service: 'engine',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY',
+      });
+      expect(statusOf(lastOf(states), 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY',
+      });
+      expect(lastOf(states).phase).toBe('incomplete');
+    });
+
+    it('stops at once when the baseline is pending together with another diagnostic', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return refused(409, {
+            status: 'REJECTED',
+            diagnostics: ['BASELINE_NOT_READY', 'TEMPLATE_VERSION_PENDING'],
+          });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.filter(entry => entry.line.endsWith('/ch-p1/publication/freeze'))).toHaveLength(1);
+      expect(log.some(entry => entry.line.endsWith('/ch-p1/estado'))).toBe(false);
+      expect(statusOf(lastOf(states), 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING',
+      });
+      expect(lastOf(states).phase).toBe('incomplete');
+    });
+
     it('retries a retryable FAILED provisioning once, then publishes when it is READY', () => {
       let reads = 0;
       const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));

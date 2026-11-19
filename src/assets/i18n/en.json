@@ -860,6 +860,7 @@
       "COURSE_IMPORT_ROADMAP_UNPLACED": "The challenge was not placed in the roadmap. Place it from the course roadmap editor.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "The practical's repository could not be generated. Write its tests and starter in the template editor.",
       "COURSE_IMPORT_PRACTICAL_NOT_READY": "The practical challenge's repository is still being prepared. Press “Retry” in a few minutes to publish it and enable its node.",
+      "COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY": "The challenge is still being prepared. Try publishing it again in a few minutes.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "The practical challenge's repository could not be created. Retry; if it keeps failing, check it from the challenge editor.",
       "COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING": "Open the practical challenge editor, save the template and publish it.",
       "COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE": "The practical challenge is missing content to be published (for example, its tests). Complete it in the editor and publish it.",

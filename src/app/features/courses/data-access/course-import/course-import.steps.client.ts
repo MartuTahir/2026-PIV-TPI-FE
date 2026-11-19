@@ -103,9 +103,13 @@ export interface CourseImportNodeEnvelope {
  * A practical challenge the Motor refuses to publish yet: its publication freeze was rejected, or the
  * status change was answered with a client error, because its template or hidden tests are missing or
  * its provisioning did not finish. It is work for the professor, not a failure of the import.
+ * `baselinePending` tells that the wait is for the bug-fix or refactoring baseline run, not the template.
  */
 export class CoursePublishNotReadyError extends Error {
-  constructor(readonly reason: unknown) {
+  constructor(
+    readonly reason: unknown,
+    readonly baselinePending = false,
+  ) {
     super('The challenge is not ready to be published');
     this.name = 'CoursePublishNotReadyError';
   }
@@ -140,6 +144,18 @@ const NOT_A_CONTENT_REFUSAL: ReadonlySet<number> = new Set([401, 403, 429]);
 
 /** Freeze diagnostic of a template whose provisioning has not finished: waiting can fix it. */
 const TEMPLATE_NOT_PROVISIONED = 'TEMPLATE_NOT_PROVISIONED';
+
+/**
+ * Freeze diagnostic of a bug-fix or refactoring practical whose baseline run is still pending right
+ * after it turned READY: waiting can fix it.
+ */
+const BASELINE_NOT_READY = 'BASELINE_NOT_READY';
+
+/** Freeze diagnostics that waiting can fix. A freeze with any other diagnostic is not transient. */
+const WAITING_DIAGNOSTICS: ReadonlySet<string> = new Set([
+  TEMPLATE_NOT_PROVISIONED,
+  BASELINE_NOT_READY,
+]);
 
 /** Code a freeze refusal carries when it has no diagnostic of its own. */
 const PUBLICATION_FREEZE_REJECTED = 'PUBLICATION_FREEZE_REJECTED';
@@ -369,28 +385,35 @@ export class CourseImportStepsClient {
       );
   }
 
-  /** Publishes a practical, asking again while its template is not provisioned, up to the deadline. */
+  /**
+   * Publishes a practical, asking again while its template or its baseline is not ready, up to the
+   * deadline. At the deadline the last wait is reported, so a baseline still running keeps its own text.
+   */
   private publishPractical(challengeId: string, type: ChallengeType): Observable<void> {
-    return defer(() => this.publishOnce(challengeId, type)).pipe(
-      retry({
-        delay: (error: unknown, count: number) =>
-          error instanceof CoursePublishNotReadyError
-            ? timer(
-                backoff(
-                  COURSE_IMPORT_PUBLISH_RETRY_INITIAL_MS,
-                  COURSE_IMPORT_PUBLISH_RETRY_MAX_MS,
-                  count - 1,
-                ),
-              )
+    return defer(() => {
+      let lastWait: CoursePublishNotReadyError | null = null;
+      return this.publishOnce(challengeId, type).pipe(
+        retry({
+          delay: (error: unknown, count: number) => {
+            if (!(error instanceof CoursePublishNotReadyError)) return throwError(() => error);
+            lastWait = error;
+            return timer(
+              backoff(
+                COURSE_IMPORT_PUBLISH_RETRY_INITIAL_MS,
+                COURSE_IMPORT_PUBLISH_RETRY_MAX_MS,
+                count - 1,
+              ),
+            );
+          },
+        }),
+        timeout({ first: COURSE_IMPORT_PRACTICAL_PUBLISH_TIMEOUT_MS }),
+        catchError((error: unknown) =>
+          error instanceof TimeoutError
+            ? throwError(() => lastWait ?? new CoursePublishNotReadyError(error))
             : throwError(() => error),
-      }),
-      timeout({ first: COURSE_IMPORT_PRACTICAL_PUBLISH_TIMEOUT_MS }),
-      catchError((error: unknown) =>
-        error instanceof TimeoutError
-          ? throwError(() => new CoursePublishNotReadyError(error))
-          : throwError(() => error),
-      ),
-    );
+        ),
+      );
+    });
   }
 
   /**
@@ -463,17 +486,25 @@ export class CourseImportStepsClient {
 
 /**
  * Classifies a refused publication of a practical. Waiting fixes a repository that is not READY yet
- * (a 409 `challenge-provisioning`) and a template that is not provisioned yet (the freeze diagnostic
- * TEMPLATE_NOT_PROVISIONED): those are `CoursePublishNotReadyError`. Any other refusal of the content
- * or the template is `CoursePublishRefusedError`, which only the teacher can fix. Identity, pace and
- * network or server failures are not refusals of the content: `null`, so they keep their own handling.
+ * (a 409 `challenge-provisioning`) and a freeze whose diagnostics are all waiting ones: a template not
+ * provisioned yet (TEMPLATE_NOT_PROVISIONED) or a bug-fix/refactoring baseline still running
+ * (BASELINE_NOT_READY). Those are `CoursePublishNotReadyError`. Any other refusal of the content or the
+ * template, including a freeze that mixes a waiting diagnostic with another one, is
+ * `CoursePublishRefusedError`, which only the teacher can fix. Identity, pace and network or server
+ * failures are not refusals of the content: `null`, so they keep their own handling.
  */
 function practicalRefusalOf(error: unknown): Error | null {
   if (isChallengeProvisioningConflict(error)) return new CoursePublishNotReadyError(error);
   if (error instanceof PublicationFreezeRejectedError) {
-    return error.diagnostics.includes(TEMPLATE_NOT_PROVISIONED)
-      ? new CoursePublishNotReadyError(error)
-      : new CoursePublishRefusedError(error.diagnostics[0] ?? PUBLICATION_FREEZE_REJECTED);
+    const { diagnostics } = error;
+    const waitingOnly =
+      diagnostics.length > 0 &&
+      diagnostics.every(diagnostic => WAITING_DIAGNOSTICS.has(diagnostic));
+    if (waitingOnly) {
+      return new CoursePublishNotReadyError(error, diagnostics.includes(BASELINE_NOT_READY));
+    }
+    const other = diagnostics.find(diagnostic => !WAITING_DIAGNOSTICS.has(diagnostic));
+    return new CoursePublishRefusedError(other ?? diagnostics[0] ?? PUBLICATION_FREEZE_REJECTED);
   }
   const status = errorStatus(error);
   if (status < 400 || status >= 500 || NOT_A_CONTENT_REFUSAL.has(status)) return null;
