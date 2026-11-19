@@ -33,7 +33,9 @@ const OPAQUE_STORAGE_SHIM = `(() => {
  */
 export function interactiveHtmlDocument(source: string): string {
   const parsed = new DOMParser().parseFromString(source, 'text/html');
-  parsed.querySelectorAll('base, meta[http-equiv="refresh" i]').forEach(node => node.remove());
+  parsed
+    .querySelectorAll('base, iframe, meta[http-equiv="refresh" i]')
+    .forEach(node => node.remove());
   parsed
     .querySelectorAll('meta[http-equiv="content-security-policy" i]')
     .forEach(node => node.remove());
