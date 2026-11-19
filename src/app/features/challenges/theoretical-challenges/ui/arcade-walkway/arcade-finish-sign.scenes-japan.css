@@ -1,0 +1,53 @@
+:host(.finish-sign.art[data-scene='JAPAN'])
+  :is(.finish-score, .finish-grade, .finish-reward, .finish-items) {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+:host(.finish-sign.art[data-scene='JAPAN']) .finish-score {
+  font-size: var(--fs-h2);
+}
+
+:host(.finish-sign.art[data-scene='JAPAN']) .finish-actions {
+  position: absolute;
+  inset: 87% 20% 5%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 33%;
+  align-items: stretch;
+  margin: 0;
+}
+
+:host(.finish-sign.art[data-scene='JAPAN']) .themed-action {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.25rem;
+  font-family: var(--font-retro, monospace);
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--sign-accent-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:host(.finish-sign.art[data-scene='JAPAN']) .themed-action:focus-visible {
+  outline: 2px solid var(--sign-accent-ink);
+  outline-offset: -4px;
+}
+
+.items-status,
+.items-hint {
+  font-size: var(--fs-small);
+  opacity: 0.85;
+}

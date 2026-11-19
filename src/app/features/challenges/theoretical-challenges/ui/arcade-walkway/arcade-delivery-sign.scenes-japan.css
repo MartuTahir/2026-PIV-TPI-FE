@@ -1,0 +1,25 @@
+:host(.art[data-scene='JAPAN']) .sign-actions > .sign-button:not(:disabled):focus-visible {
+  outline: 2px solid var(--sign-accent-ink);
+  outline-offset: -4px;
+}
+
+:host(.art[data-scene='JAPAN']) .sign-actions:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+  left: 38.5%;
+  right: 38.5%;
+  z-index: 1;
+  border-image: var(--sign-art-board) 770 748 216 380 fill / 0 stretch;
+}
+
+/* Reuse the plain wood band to erase both painted slots before drawing one central slot. */
+:host(.art.sent[data-scene='JAPAN'])::after {
+  content: '';
+  position: absolute;
+  display: block;
+  inset: 70% 25% 19%;
+  width: auto;
+  height: auto;
+  border-image: var(--sign-art-board) 740 300 326 300 fill / 0 stretch;
+  background: none;
+  pointer-events: none;
+}

@@ -42,7 +42,13 @@ const COUNT_TICK_MS = 50;
     ArcadeSpaceFrameComponent,
   ],
   templateUrl: './arcade-finish-sign.component.html',
-  styleUrl: './arcade-finish-sign.component.css',
+  styleUrls: [
+    './arcade-space-panel.css',
+    './arcade-meadow-panel.css',
+    './arcade-finish-sign.component.css',
+    './arcade-finish-sign.scenes.css',
+    './arcade-finish-sign.scenes-japan.css',
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ArcadeFinishSignComponent {
