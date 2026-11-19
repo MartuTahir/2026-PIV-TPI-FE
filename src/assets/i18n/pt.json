@@ -43551,7 +43551,17 @@
       "meta": "{{ type }} · {{ difficulty }} · {{ xp }} XP",
       "metaNoXp": "{{ type }} · {{ difficulty }}",
       "empty": "Você ainda não tem desafios para reutilizar.",
-      "confirm": "Usar este desafio"
+      "confirm": "Usar este desafio",
+      "pagination": {
+        "noun": "desafios",
+        "showing": "Mostrando",
+        "of": "de",
+        "pageSize": "Por página",
+        "nav": "Paginação de desafios existentes",
+        "previous": "Página anterior",
+        "next": "Próxima página",
+        "page": "Página"
+      }
     }
   },
   "gitLocalClone": {
