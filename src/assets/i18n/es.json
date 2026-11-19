@@ -8912,6 +8912,7 @@
       "countOne": "1 oferta",
       "countMany": "{{ count }} ofertas",
       "loadCatalogFallback": "No pudimos cargar el catálogo del curso.",
+      "loadOfferFallback": "No pudimos leer la oferta del catálogo del curso.",
       "toggleFallback": "No pudimos actualizar la oferta.",
       "backInStore": "\"{{ name }}\" vuelve a estar en la tienda.",
       "removedFromStore": "\"{{ name }}\" se sacó de la tienda. Los que ya la compraron la conservan.",
@@ -9627,6 +9628,13 @@
           "fromTemplate": "Desde plantilla base",
           "noEligibleOffers": "No hay ofertas de escudos o boosts por intentos disponibles en la vitrina.",
           "selectOffer": "Seleccionar oferta de vitrina",
+          "offerSearchLabel": "Buscar oferta de vitrina",
+          "offerSearchPlaceholder": "Buscar por nombre",
+          "offerSearchClear": "Limpiar búsqueda",
+          "offerRefine": "Se muestran {{ shown }} de {{ total }} ofertas. Refiná la búsqueda para encontrar la que querés.",
+          "offerNoMatch": "Ninguna oferta coincide con la búsqueda.",
+          "offersLoading": "Cargando las ofertas de la vitrina…",
+          "offersLoadFailed": "No pudimos cargar las ofertas de la vitrina",
           "offerStatus": {
             "INACTIVE": "pausada",
             "EXPIRED": "vencida",
@@ -10446,12 +10454,13 @@
           "EXPIRED": "vencida"
         },
         "blocked": {
-          "TTL_BOOST": "boost por tiempo",
-          "INCOMPLETE": "configuración incompleta"
+          "TTL_BOOST": "boost por tiempo"
         },
-        "noEligible": "Ninguna oferta del curso se puede dar como premio: los cofres entregan escudos, vidas y boosts por intentos, no boosts por tiempo.",
+        "noEligible": "Ninguna oferta del curso se puede dar como premio todavía. Creá una oferta de escudo, vida o boost para usarla en el cofre.",
         "createOffer": "Crear una oferta",
-        "loadFailedTitle": "No se pudieron cargar las ofertas del curso"
+        "loadFailedTitle": "No se pudieron cargar las ofertas del curso",
+        "excludedHint": "Solo aparecen las ofertas que el cofre puede entregar. Las que tienen la configuración incompleta no se listan, ni los boosts por tiempo mientras estén deshabilitados.",
+        "loading": "Cargando las ofertas del curso…"
       },
       "errors": {
         "limitReached": "Alcanzaste el límite de compras para este cofre en este período.",
@@ -10777,9 +10786,7 @@
           "addAria": "Agregar {{ name }} a los premios",
           "removeAria": "Quitar {{ name }} de los premios",
           "suggested": "Rareza sugerida: {{ rarity }}",
-          "blocked": "No se puede elegir: {{ reason }}.",
           "repeated": "Está {{ count }} veces en el cofre.",
-          "keptCopy": "Está en el cofre con su copia guardada. Si lo quitás, no lo vas a poder volver a elegir.",
           "emptyTitle": "El curso no tiene ofertas para dar como premio",
           "coins": {
             "title": "Monedas",

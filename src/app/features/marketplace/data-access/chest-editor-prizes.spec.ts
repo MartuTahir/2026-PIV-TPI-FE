@@ -20,7 +20,6 @@ describe('chestEditorPrizeItems (US-14145, #14154)', () => {
     name: `Oferta ${overrides.id}`,
     itemType: 'SHIELD',
     icon: { shape: 2, variant: 'azure' },
-    blockedReason: null,
     ...overrides,
   });
   const saved = (
@@ -62,7 +61,7 @@ describe('chestEditorPrizeItems (US-14145, #14154)', () => {
     const [item] = chestEditorPrizeItems(
       [prize(1, 5)],
       [saved({ sourceOfferId: 5, name: 'Vida (copia)', iconShape: 3, iconVariant: 'emerald' })],
-      [offer({ id: 5, name: 'Escudo editado', blockedReason: 'INCOMPLETE' })],
+      [offer({ id: 5, name: 'Escudo editado', itemType: 'BOOST_XP' })],
       i18n,
     );
 

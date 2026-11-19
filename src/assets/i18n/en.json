@@ -8912,6 +8912,7 @@
       "countOne": "1 offer",
       "countMany": "{{ count }} offers",
       "loadCatalogFallback": "We could not load the course catalog.",
+      "loadOfferFallback": "We could not read the offer from the course catalog.",
       "toggleFallback": "We could not update the offer.",
       "backInStore": "\"{{ name }}\" is back in the shop.",
       "removedFromStore": "\"{{ name }}\" was taken off the shop. Those who already bought it keep it.",
@@ -9627,6 +9628,13 @@
           "fromTemplate": "From base template",
           "noEligibleOffers": "No shield or attempt-based boost offers available in the showcase.",
           "selectOffer": "Select showcase offer",
+          "offerSearchLabel": "Search showcase offers",
+          "offerSearchPlaceholder": "Search by name",
+          "offerSearchClear": "Clear search",
+          "offerRefine": "Showing {{ shown }} of {{ total }} offers. Refine the search to find the one you want.",
+          "offerNoMatch": "No offer matches the search.",
+          "offersLoading": "Loading the showcase offers…",
+          "offersLoadFailed": "We could not load the showcase offers",
           "offerStatus": {
             "INACTIVE": "paused",
             "EXPIRED": "expired",
@@ -10446,12 +10454,13 @@
           "EXPIRED": "expired"
         },
         "blocked": {
-          "TTL_BOOST": "boost by duration",
-          "INCOMPLETE": "incomplete configuration"
+          "TTL_BOOST": "boost by duration"
         },
-        "noEligible": "No course offer can be a prize: chests give shields, lives and attempt-based boosts, not boosts by duration.",
+        "noEligible": "No course offer can be a prize yet. Create a shield, life or boost offer to use it in the chest.",
         "createOffer": "Create an offer",
-        "loadFailedTitle": "The course offers could not be loaded"
+        "loadFailedTitle": "The course offers could not be loaded",
+        "excludedHint": "Only the offers a chest can give are listed. Offers with an incomplete configuration are left out, and so are boosts by duration while they are disabled.",
+        "loading": "Loading the course offers…"
       },
       "errors": {
         "limitReached": "You have reached the purchase limit for this chest in this period.",
@@ -10777,9 +10786,7 @@
           "addAria": "Add {{ name }} to the prizes",
           "removeAria": "Remove {{ name }} from the prizes",
           "suggested": "Suggested rarity: {{ rarity }}",
-          "blocked": "Cannot be picked: {{ reason }}.",
           "repeated": "It is {{ count }} times in the chest.",
-          "keptCopy": "It is in the chest with its saved copy. If you remove it, you will not be able to pick it again.",
           "emptyTitle": "The course has no offers to give as a prize",
           "coins": {
             "title": "Coins",

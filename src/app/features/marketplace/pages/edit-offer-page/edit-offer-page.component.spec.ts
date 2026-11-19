@@ -2,8 +2,12 @@ import { SystemSettingsService } from '../../../../core/config/system-settings';
 import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
@@ -23,7 +27,6 @@ import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
-import { catalogPage } from '../../data-access/catalog-page.testing';
 import { EditOfferPageComponent } from './edit-offer-page.component';
 
 /** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
@@ -63,18 +66,22 @@ const RAW_OFFER = {
 };
 
 class CatalogManageServiceStub {
-  readonly catalogValue = signal<unknown[] | undefined>([RAW_OFFER]);
-  readonly catalogError = signal<unknown>(undefined);
+  readonly offerValue = signal<unknown>(RAW_OFFER);
+  readonly offerError = signal<unknown>(undefined);
   updateResult: Observable<unknown> = throwError(() => new Error('not set'));
   updateCalls = 0;
 
-  catalogResource(_courseId?: () => string | undefined): HttpResourceRef<unknown[] | undefined> {
+  /** Idle (no value) while the page has no valid offer id, like the real resource. */
+  catalogOfferResource(
+    _courseId: () => string | undefined,
+    offerId: () => number | undefined,
+  ): HttpResourceRef<unknown> {
     return {
-      value: this.catalogValue,
+      value: computed(() => (offerId() === undefined ? undefined : this.offerValue())),
       isLoading: signal(false),
-      error: this.catalogError,
+      error: this.offerError,
       reload: () => true,
-    } as unknown as HttpResourceRef<unknown[] | undefined>;
+    } as unknown as HttpResourceRef<unknown>;
   }
 
   update(): Observable<unknown> {
@@ -182,16 +189,33 @@ describe('EditOfferPageComponent', () => {
     expect(text()).not.toContain('undefined');
   });
 
-  it('shows the problem detail when the catalog cannot be loaded', () => {
+  it('shows the problem detail when the offer cannot be loaded', () => {
     // A 403 gets its own forbidden state instead (professor-catalog-entry ext. 1),
     // so this exercises the generic callout with a different status.
-    service.catalogError.set(
+    service.offerError.set(
       apiError('service-unavailable', 503, 'La tienda no está disponible en este momento.'),
     );
     fixture.detectChanges();
 
     expect(text()).toContain('No pudimos cargar la oferta');
     expect(text()).toContain('La tienda no está disponible en este momento.');
+  });
+
+  it('says the offer does not exist, with no retry, when tpi-market answers 404', () => {
+    service.offerError.set(apiError('catalog-offer-not-found', 404, 'La oferta 7 no existe.'));
+    fixture.detectChanges();
+
+    expect(text()).toContain('No encontramos la oferta');
+    expect(text()).not.toContain('No pudimos cargar la oferta');
+    expect(text()).not.toContain('La oferta 7 no existe.');
+  });
+
+  it('opens a paused offer in the form', () => {
+    service.offerValue.set({ ...RAW_OFFER, active: false, publicationRemainingMinutes: 30 });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.offer()?.active).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).not.toBeNull();
   });
 
   describe('browser prompt and history while leaving (US-11556)', () => {
@@ -358,6 +382,13 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
     return textOf(fixture);
   }
 
+  /** The GET of one offer by id; the PATCH of a save goes to the same URL. */
+  function getOffer(id = 7, course = 'C1'): TestRequest {
+    return http.expectOne(
+      r => r.method === 'GET' && r.url === `/api/market/courses/${course}/catalog/manage/${id}`,
+    );
+  }
+
   async function renderAs(role: Role): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [EditOfferPageComponent],
@@ -395,15 +426,13 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
     http.expectNone(() => true);
   });
 
-  it('shows the forbidden state instead of the generic callout when the catalog answers 403', async () => {
+  it('shows the forbidden state instead of the generic callout when the offer answers 403', async () => {
     await renderAs('PROFESSOR');
 
-    http
-      .expectOne(`${CATALOG_URL}?page=0&size=100`)
-      .flush(
-        { status: 403, detail: 'No estás asignado a esta cohorte.' },
-        { status: 403, statusText: 'Forbidden' },
-      );
+    getOffer().flush(
+      { status: 403, detail: 'No estás asignado a esta cohorte.' },
+      { status: 403, statusText: 'Forbidden' },
+    );
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -411,10 +440,49 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
     expect(text()).not.toContain('No pudimos cargar la oferta');
   });
 
-  it('loads the catalog for a GESTOR', async () => {
+  it('reads only the offer of the route, never the whole catalog', async () => {
+    await renderAs('PROFESSOR');
+
+    getOffer().flush(RAW_OFFER);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    http.expectNone(r => r.url.startsWith(`${CATALOG_URL}?`));
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).not.toBeNull();
+  });
+
+  it('makes no request for an id that cannot be an offer', async () => {
+    await renderAs('PROFESSOR');
+    getOffer().flush(RAW_OFFER);
+    await fixture.whenStable();
+
+    fixture.componentRef.setInput('offerId', 'abc');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    http.expectNone(() => true);
+    expect(text()).toContain('No encontramos la oferta');
+  });
+
+  it('says the offer does not exist when tpi-market answers 404', async () => {
+    await renderAs('PROFESSOR');
+
+    getOffer().flush(
+      { status: 404, detail: 'La oferta 7 no existe.' },
+      { status: 404, statusText: 'Not Found' },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(text()).toContain('No encontramos la oferta');
+    expect(text()).not.toContain('No pudimos cargar la oferta');
+  });
+
+  it('loads the offer for a GESTOR', async () => {
     await renderAs('GESTOR');
 
-    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(catalogPage([RAW_OFFER]));
+    getOffer().flush(RAW_OFFER);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -424,7 +492,7 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
   it('shows the forbidden state when the update submission answers 403', async () => {
     await renderAs('PROFESSOR');
 
-    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(catalogPage([RAW_OFFER]));
+    getOffer().flush(RAW_OFFER);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -444,7 +512,7 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
   it('resets the forbidden state when the route navigates to a different offer', async () => {
     await renderAs('PROFESSOR');
 
-    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(catalogPage([RAW_OFFER]));
+    getOffer().flush(RAW_OFFER);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -459,9 +527,11 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
 
     expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
 
-    // The catalog resource is keyed only by `courseId()`, not `offerId()`, so no new
-    // request is made here — this navigation alone must reset the forbidden state.
+    // The navigation alone resets the forbidden state; the new offer is then read by id.
     fixture.componentRef.setInput('offerId', '9');
+    fixture.detectChanges();
+    getOffer(9).flush({ ...RAW_OFFER, id: 9 });
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
@@ -470,7 +540,7 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
   it('resets the forbidden state when the route navigates to a different course', async () => {
     await renderAs('PROFESSOR');
 
-    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(catalogPage([RAW_OFFER]));
+    getOffer().flush(RAW_OFFER);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -487,9 +557,7 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
 
     fixture.componentRef.setInput('courseId', 'c-2');
     fixture.detectChanges();
-    http
-      .expectOne('/api/market/courses/c-2/catalog/manage?page=0&size=100')
-      .flush(catalogPage([RAW_OFFER]));
+    getOffer(7, 'c-2').flush(RAW_OFFER);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -642,7 +710,7 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
   });
 
   it('says so when the offer is not in the catalog', () => {
-    service.catalogValue.set([]);
+    service.offerError.set(apiError('catalog-offer-not-found', 404, 'No existe.'));
     fixture.detectChanges();
 
     expect(text()).toContain('No encontramos la oferta');
