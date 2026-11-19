@@ -45,3 +45,28 @@ export interface TeacherRuleDecisionResponse {
   readonly version: number;
   readonly recalibration_required: boolean;
 }
+
+/** Longest criterion the server accepts. */
+export const RULE_MAX_LENGTH = 300;
+
+export type CriterionProblem = 'required' | 'tooLong' | 'code';
+
+/** What marks a text as code: a fence, a backtick, braces, a statement end or an arrow. */
+const CODE_MARKS =
+  /```|`|[{}]|=>|<\/?[a-z][^>]*>|\w\s*\([^)]*\)\s*\{|\w\([^)]*\);\s*$|\bSELECT\b.+\bFROM\b/i;
+
+/**
+ * @param text the criterion typed by the teacher
+ * @returns what is wrong with it, or null: a rule is a sentence of up to 300 characters with no code
+ */
+export function criterionProblem(text: string): CriterionProblem | null {
+  const trimmed = text.trim();
+  if (trimmed === '') return 'required';
+  if (trimmed.length > RULE_MAX_LENGTH) return 'tooLong';
+  return CODE_MARKS.test(trimmed) ? 'code' : null;
+}
+
+/** @param id a UUID @returns its first eight characters, enough to tell two cases apart */
+export function shortId(id: string): string {
+  return id.slice(0, 8);
+}
