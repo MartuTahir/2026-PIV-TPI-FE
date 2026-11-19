@@ -142,7 +142,7 @@
                   }
                   <li class="attention-row">
                     <div class="attention-copy">
-                      <span class="attention-title">
+                      <span class="attention-title" [class.attention-ok]="activeAlertCount() === 0">
                         @if (activeAlertCount() === 0) {
                           <generic-icon name="check" [size]="16" aria-hidden="true" />
                         }
@@ -166,7 +166,12 @@
                   @if (canReadSourcesFreshness()) {
                     <li class="attention-row">
                       <div class="attention-copy">
-                        <span class="attention-title">
+                        <span
+                          class="attention-title"
+                          [class.attention-ok]="
+                            sourcesState() === 'ready' && sourcesNeedingAttention() === 0
+                          "
+                        >
                           @if (sourcesState() === 'ready' && sourcesNeedingAttention() === 0) {
                             <generic-icon name="check" [size]="16" aria-hidden="true" />
                           }
@@ -191,7 +196,7 @@
                   @if (canViewAiConsumption()) {
                     <li class="attention-row">
                       <div class="attention-copy">
-                        <span class="attention-title">
+                        <span class="attention-title" [class.attention-ok]="aiCreditsVerifiedOk()">
                           @if (aiCreditsVerifiedOk()) {
                             <generic-icon name="check" [size]="16" aria-hidden="true" />
                           }

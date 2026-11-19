@@ -620,3 +620,10 @@ section[aria-labelledby='fresh-title'] > ul > li {
   text-align: left;
   gap: var(--space-3);
 }
+
+.attention-ok {
+  color: var(--tpi-success);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
