@@ -46,20 +46,6 @@ export interface TeacherRuleDecisionResponse {
   readonly recalibration_required: boolean;
 }
 
-/** A resolved case that may be used to check a calibration. */
-export interface VerificationCandidate {
-  readonly attempt_id: string;
-  /** `INVALID` when the source transcript is missing. */
-  readonly state: 'CANDIDATE' | 'INVALID';
-  readonly resolved_at: string;
-}
-
-export interface VerificationCandidateList {
-  readonly items: readonly VerificationCandidate[];
-  readonly missing_transcripts: number;
-  readonly overflow: number;
-}
-
 /** Longest criterion the server accepts. */
 export const RULE_MAX_LENGTH = 300;
 

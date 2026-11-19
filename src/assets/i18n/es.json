@@ -42266,27 +42266,6 @@
         }
       }
     },
-    "candidates": {
-      "title": "Casos de prueba candidatos",
-      "intro": "Notas en duda que ya resolviste. Sirven para comprobar que una calibración nueva sigue respondiendo como vos. Entran hasta 12.",
-      "empty": "Todavía no hay casos resueltos para usar.",
-      "retry": "Reintentar",
-      "case": "Caso {{ id }}",
-      "resolved": "Resuelto el {{ date }}",
-      "state": {
-        "CANDIDATE": "Válido",
-        "INVALID": "No sirve: falta la transcripción"
-      },
-      "missing": "{{ count }} caso(s) no se pueden usar porque falta la transcripción de la conversación.",
-      "overflow": "Hay {{ count }} caso(s) más de los 12 que entran: se usan los más recientes.",
-      "errors": {
-        "validation": "No pudimos leer los casos.",
-        "forbidden": "No tenés permiso para ver los casos de este curso.",
-        "notFound": "No se encontró el curso.",
-        "conflict": "No pudimos leer los casos ahora.",
-        "unavailable": "No se pudieron cargar los casos. Probá de nuevo."
-      }
-    },
     "routes": {
       "create": "Crear rúbrica",
       "createDescription": "Criterios, niveles y casos de prueba de una rúbrica nueva, antes de calibrar.",

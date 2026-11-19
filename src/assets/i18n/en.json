@@ -42266,27 +42266,6 @@
         }
       }
     },
-    "candidates": {
-      "title": "Candidate test cases",
-      "intro": "Doubtful grades you already resolved. They check that a new calibration still answers like you. Up to 12 fit.",
-      "empty": "There are no resolved cases to use yet.",
-      "retry": "Try again",
-      "case": "Case {{ id }}",
-      "resolved": "Resolved on {{ date }}",
-      "state": {
-        "CANDIDATE": "Valid",
-        "INVALID": "Not usable: transcript missing"
-      },
-      "missing": "{{ count }} case(s) cannot be used because the conversation transcript is missing.",
-      "overflow": "There are {{ count }} more case(s) than the 12 that fit: the most recent ones are used.",
-      "errors": {
-        "validation": "We could not read the cases.",
-        "forbidden": "You do not have permission to see the cases of this course.",
-        "notFound": "The course was not found.",
-        "conflict": "We could not read the cases right now.",
-        "unavailable": "The cases could not be loaded. Try again."
-      }
-    },
     "routes": {
       "create": "Create rubric",
       "createDescription": "Criteria, levels and test cases of a new rubric, before calibrating.",
