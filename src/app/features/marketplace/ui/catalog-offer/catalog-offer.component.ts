@@ -91,7 +91,12 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
           </generic-button>
         } @else if (soldOut()) {
           <generic-button variant="ghost" size="sm" [disabled]="true">
-            {{ 'marketplace.shop.soldOut' | t }}
+            {{
+              (offer().kind === 'ai-token'
+                ? 'marketplace.shop.aiCreditsSoldOut'
+                : 'marketplace.shop.soldOut'
+              ) | t
+            }}
           </generic-button>
         } @else if (unavailable()) {
           <generic-button variant="ghost" size="sm" [disabled]="true">
@@ -117,7 +122,19 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
           </generic-button>
         }
       } @else if (!readOnly()) {
-        @if (canToggle()) {
+        @if (offer().awaitingPool) {
+          <generic-button
+            variant="primary"
+            size="sm"
+            [disabled]="busy()"
+            [ariaLabel]="finishLabel()"
+            (click)="finishPublish.emit(offer().id)"
+          >
+            {{
+              (busy() ? 'marketplace.shop.finishingPublish' : 'marketplace.shop.finishPublish') | t
+            }}
+          </generic-button>
+        } @else if (canToggle()) {
           <generic-button
             variant="ghost"
             size="sm"
@@ -295,6 +312,9 @@ export class CatalogOfferComponent {
     this.toggleActive.emit(this.offer().id);
   }
 
+  /** An AI credits offer paused without its quota: the professor wants to finish publishing it. */
+  readonly finishPublish = output<number>();
+
   /** Open the offer in the editor. */
   readonly edit = output<number>();
 
@@ -321,6 +341,11 @@ export class CatalogOfferComponent {
       this.offer().state === 'ACTIVE' ? 'marketplace.shop.pause' : 'marketplace.shop.activate',
     );
     return this.i18n.t('marketplace.shop.toggleAria', { action, name: this.offer().name });
+  });
+  /** Names the "finish publishing" button after its offer, so every card's button is distinct. */
+  protected readonly finishLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('marketplace.shop.finishPublishAria', { name: this.offer().name });
   });
   /**
    * Names the buy button after its offer and, while disabled for lack of coins,
