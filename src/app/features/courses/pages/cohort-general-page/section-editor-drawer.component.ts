@@ -27,8 +27,6 @@ import {
   GenericInput,
   GenericSelect,
   GenericSelectOption,
-  GenericTabs,
-  type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -92,9 +90,6 @@ import {
 } from '../../../roadmap/ui/requirements-rule-panel/requirements-rule-panel.component';
 import { BIOME_LABEL, SELECTABLE_BIOMES } from '../../../roadmap/ui/labels';
 
-/** Tabs of the section drawer. */
-type SectionTab = 'identity' | 'rules';
-
 /**
  * Editor of a Courses section from the course content page: its settings, its map biome, the
  * group/date visibility filter and the unlock rules of the roadmap unit, in the same drawer the
@@ -110,7 +105,6 @@ type SectionTab = 'identity' | 'rules';
     GenericDrawer,
     GenericInput,
     GenericSelect,
-    GenericTabs,
     OverlayFocusDirective,
     PrerequisitePickerComponent,
     RequirementsRulePanelComponent,
@@ -161,7 +155,6 @@ export class SectionEditorDrawerComponent implements OnInit {
 
   private readonly settingsEditor = viewChild<SectionSettingsEditorComponent>('sectionSettings');
 
-  readonly activeTab = signal<SectionTab>('identity');
   readonly saving = signal(false);
   readonly saveError = signal('');
   readonly visibilityError = signal('');
@@ -180,14 +173,6 @@ export class SectionEditorDrawerComponent implements OnInit {
       value,
       label: this.i18n.t(BIOME_LABEL[value].label),
     }));
-  });
-
-  readonly tabs = computed<GenericTabItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'identity', label: this.i18n.t('sectionDrawer.tabs.identity') },
-      { id: 'rules', label: this.i18n.t('sectionDrawer.tabs.rules') },
-    ];
   });
 
   // --- Visibility (group / date) -------------------------------------------------------------

@@ -23090,6 +23090,14 @@
       "saveErrorTitle": "Couldn't save the section",
       "identification": "Identification",
       "identificationHint": "Main information shown in the course content.",
+      "dataGroup": "Details",
+      "nameLabel": "Name",
+      "descriptionLabel": "Description (optional)",
+      "accessGroup": "Visibility and access",
+      "visibilityLabel": "Visibility",
+      "visibilityVisible": "Visible",
+      "visibilityHidden": "Hidden",
+      "moreOptions": "More options",
       "summary": "Summary",
       "summaryHelp": "Short text shown in the section header.",
       "descriptionSection": "Description",
@@ -41267,14 +41275,9 @@
     }
   },
   "sectionDrawer": {
-    "title": "Edit {{ name }}",
-    "subtitle": "Adjust the identity, the map and the unit rules.",
+    "title": "Edit section",
     "save": "Save changes",
     "saving": "Saving…",
-    "tabs": {
-      "identity": "Identity",
-      "rules": "Rules"
-    },
     "map": {
       "title": "Map",
       "biome": "Biome",
@@ -41288,7 +41291,7 @@
       "groupsLegend": "Groups that see the section"
     },
     "rules": {
-      "title": "Unit rules",
+      "title": "Prerequisites (optional)",
       "intro": "Choose which units must be completed before entering this one.",
       "noUnit": "This section is not synced with the map yet. Sync it to edit its rules.",
       "empty": "There are no other units to choose from yet.",

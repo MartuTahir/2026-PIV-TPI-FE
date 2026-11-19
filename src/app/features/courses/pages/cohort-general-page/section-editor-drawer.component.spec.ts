@@ -181,7 +181,6 @@ describe('SectionEditorDrawerComponent', () => {
     fixture = TestBed.createComponent(SectionEditorDrawerComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('section', mockSection);
-    component.activeTab.set('rules');
     fixture.detectChanges();
     const panel = fixture.nativeElement as HTMLElement;
     const input = panel.querySelector('.xp-field');
@@ -339,7 +338,6 @@ describe('SectionEditorDrawerComponent', () => {
     fixture = TestBed.createComponent(SectionEditorDrawerComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('section', mockSection);
-    component.activeTab.set('rules');
     component.selecting.set(true);
     fixture.detectChanges();
 
@@ -400,10 +398,13 @@ describe('SectionEditorDrawerComponent', () => {
     expect(patchSectionSettings).not.toHaveBeenCalled();
   });
 
-  it('updates tab selection', () => {
-    expect(component.activeTab()).toBe('identity');
-    component.activeTab.set('rules');
-    expect(component.activeTab()).toBe('rules');
+  it('shows the data and access groups in one scroll, without tabs', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('[role="tablist"]')).toBeNull();
+    expect(
+      Array.from(host.querySelectorAll('h3.group-title')).map(h => h.textContent?.trim()),
+    ).toEqual(['Datos', 'Visibilidad y acceso', 'Más opciones']);
   });
 
   it('shows group choices only when the selected roadmap has at least two groups', () => {

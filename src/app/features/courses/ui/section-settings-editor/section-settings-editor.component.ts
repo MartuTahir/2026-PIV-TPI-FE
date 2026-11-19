@@ -133,14 +133,15 @@ export interface TinyMceEditorConfig {
           </generic-callout>
         }
 
-        <generic-disclosure
-          [title]="'courses.sectionEditor.identification' | t"
-          [summary]="'courses.sectionEditor.identificationHint' | t"
-          [open]="true"
-        >
-          <div class="group-content">
+        @if (embedded()) {
+          <!-- In the drawer: flat groups, as in the design; the host fills the access group. -->
+          <section class="group" aria-labelledby="section-data-title">
+            <h3 id="section-data-title" class="group-title">
+              {{ 'courses.sectionEditor.dataGroup' | t }}
+            </h3>
             <generic-input
-              [label]="'courses.sectionForm.title' | t"
+              [label]="'courses.sectionEditor.nameLabel' | t"
+              [required]="true"
               [value]="title()"
               [maxlength]="titleMaxLength"
               [hint]="titleHint()"
@@ -148,24 +149,10 @@ export interface TinyMceEditorConfig {
               [disabled]="saving()"
               (valueChange)="updateTitle($event)"
             />
-            <generic-switch
-              [label]="'courses.sectionForm.visible' | t"
-              [disabled]="saving()"
-              [checked]="isVisible()"
-              (checkedChange)="isVisible.set($event)"
-            />
-          </div>
-        </generic-disclosure>
-
-        <generic-disclosure
-          [title]="'courses.sectionEditor.descriptionSection' | t"
-          [summary]="'courses.sectionEditor.descriptionSectionHint' | t"
-        >
-          <div class="group-content">
             <generic-textarea
-              [label]="'courses.sectionEditor.summary' | t"
+              [label]="'courses.sectionEditor.descriptionLabel' | t"
               [hint]="'courses.sectionEditor.summaryHelp' | t"
-              [rows]="3"
+              [rows]="5"
               [showCount]="true"
               [maxLength]="descriptionMaxLength"
               [disabled]="saving()"
@@ -173,8 +160,67 @@ export interface TinyMceEditorConfig {
               [error]="descriptionError()"
               (valueChange)="setDescription($event)"
             />
-          </div>
-        </generic-disclosure>
+          </section>
+
+          <section class="group" aria-labelledby="section-access-title">
+            <h3 id="section-access-title" class="group-title">
+              {{ 'courses.sectionEditor.accessGroup' | t }}
+            </h3>
+            <generic-select
+              [label]="'courses.sectionEditor.visibilityLabel' | t"
+              [options]="visibilityOptions()"
+              [value]="isVisible() ? 'visible' : 'hidden'"
+              [disabled]="saving()"
+              (valueChange)="isVisible.set($event === 'visible')"
+            />
+            <ng-content />
+          </section>
+
+          <h3 class="group-title">{{ 'courses.sectionEditor.moreOptions' | t }}</h3>
+        } @else {
+          <generic-disclosure
+            [title]="'courses.sectionEditor.identification' | t"
+            [summary]="'courses.sectionEditor.identificationHint' | t"
+            [open]="true"
+          >
+            <div class="group-content">
+              <generic-input
+                [label]="'courses.sectionForm.title' | t"
+                [value]="title()"
+                [maxlength]="titleMaxLength"
+                [hint]="titleHint()"
+                [error]="titleError()"
+                [disabled]="saving()"
+                (valueChange)="updateTitle($event)"
+              />
+              <generic-switch
+                [label]="'courses.sectionForm.visible' | t"
+                [disabled]="saving()"
+                [checked]="isVisible()"
+                (checkedChange)="isVisible.set($event)"
+              />
+            </div>
+          </generic-disclosure>
+
+          <generic-disclosure
+            [title]="'courses.sectionEditor.descriptionSection' | t"
+            [summary]="'courses.sectionEditor.descriptionSectionHint' | t"
+          >
+            <div class="group-content">
+              <generic-textarea
+                [label]="'courses.sectionEditor.summary' | t"
+                [hint]="'courses.sectionEditor.summaryHelp' | t"
+                [rows]="3"
+                [showCount]="true"
+                [maxLength]="descriptionMaxLength"
+                [disabled]="saving()"
+                [value]="description()"
+                [error]="descriptionError()"
+                (valueChange)="setDescription($event)"
+              />
+            </div>
+          </generic-disclosure>
+        }
 
         <generic-disclosure
           [title]="'courses.sectionEditor.contentSection' | t"
@@ -406,6 +452,16 @@ export interface TinyMceEditorConfig {
       display: grid;
       gap: 1rem;
     }
+    .group {
+      display: grid;
+      gap: 1rem;
+    }
+    .group-title {
+      margin: 0;
+      color: var(--tpi-text);
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
     .switch-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -554,6 +610,13 @@ export class SectionSettingsEditorComponent {
       label: this.i18n.t(`courses.sectionEditor.moreItems.${key}`),
       disabled: true,
     }));
+  });
+  readonly visibilityOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'visible', label: this.i18n.t('courses.sectionEditor.visibilityVisible') },
+      { value: 'hidden', label: this.i18n.t('courses.sectionEditor.visibilityHidden') },
+    ];
   });
   readonly formatOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();

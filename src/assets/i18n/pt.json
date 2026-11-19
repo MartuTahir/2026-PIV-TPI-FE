@@ -23090,6 +23090,14 @@
       "saveErrorTitle": "Não foi possível salvar a seção",
       "identification": "Identificação",
       "identificationHint": "Principais informações exibidas no conteúdo do curso.",
+      "dataGroup": "Dados",
+      "nameLabel": "Nome",
+      "descriptionLabel": "Descrição (opcional)",
+      "accessGroup": "Visibilidade e acesso",
+      "visibilityLabel": "Visibilidade",
+      "visibilityVisible": "Visível",
+      "visibilityHidden": "Oculta",
+      "moreOptions": "Mais opções",
       "summary": "Resumo",
       "summaryHelp": "Texto curto exibido no cabeçalho da seção.",
       "descriptionSection": "Descripción",
@@ -40288,14 +40296,9 @@
     }
   },
   "sectionDrawer": {
-    "title": "Editar {{ name }}",
-    "subtitle": "Ajustá la identidad, el mapa y las reglas de la unidad.",
+    "title": "Editar seção",
     "save": "Guardar cambios",
     "saving": "Guardando…",
-    "tabs": {
-      "identity": "Identidad",
-      "rules": "Reglas"
-    },
     "map": {
       "title": "Mapa",
       "biome": "Bioma",
@@ -40309,7 +40312,7 @@
       "groupsLegend": "Grupos que veem a seção"
     },
     "rules": {
-      "title": "Reglas de la unidad",
+      "title": "Pré-requisitos (opcional)",
       "intro": "Elegí qué unidades tienen que completarse antes de entrar a esta.",
       "noUnit": "Esta sección todavía no está sincronizada con el mapa. Sincronizala para editar sus reglas.",
       "empty": "Ainda não há outras unidades para escolher.",

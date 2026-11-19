@@ -71,6 +71,23 @@ describe('SectionSettingsEditorComponent', () => {
     return button;
   }
 
+  it('inside a drawer groups the form as Datos and Visibilidad y acceso, with a visibility select', () => {
+    fixture.componentRef.setInput('embedded', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    const headings = Array.from(host.querySelectorAll('h3.group-title')).map(h =>
+      h.textContent?.trim(),
+    );
+    expect(headings).toEqual(['Datos', 'Visibilidad y acceso', 'Más opciones']);
+    expect(host.textContent).toContain('Visibilidad');
+    expect(host.textContent).not.toContain('Visible para estudiantes');
+
+    fixture.componentInstance.isVisible.set(false);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.collect()?.isVisible).toBe(false);
+  });
+
   it('emits core data and the complete typed settings document', () => {
     const component = fixture.componentInstance;
     const saved = vi.fn<(value: SectionEditorValue) => void>();
