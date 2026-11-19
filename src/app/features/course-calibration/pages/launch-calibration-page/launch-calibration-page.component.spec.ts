@@ -789,6 +789,35 @@ describe('LaunchCalibrationPageComponent', () => {
       expect(metrics).toHaveBeenCalledTimes(1);
     });
 
+    it('leaves the effect out of the detail when the run did not measure it', () => {
+      create();
+      open();
+      expect(page.detail()?.runs?.[0].effect).toBeNull();
+    });
+
+    it('hands the effect of the package to the detail of the run', () => {
+      create();
+      metrics.mockImplementation(() =>
+        of({
+          run_id: 'a',
+          metrics: [],
+          effect: {
+            with: { distance: 3, level_agreement: 0.75 },
+            without: { distance: 8.5 },
+            difference: -5.5,
+            verdict: 'ACERCA',
+          },
+        }),
+      );
+      open();
+
+      const effect = page.detail()?.runs?.[0].effect;
+      expect(effect?.verdict).toBe('ACERCA');
+      expect(effect?.warns).toBe(false);
+      expect(effect?.gain).toBe(5.5);
+      expect(effect?.withoutPackage.agreementPercent).toBeNull();
+    });
+
     it('does not ask again on its own after a failure, only on retry', () => {
       create();
       metrics.mockImplementation(() => throwError(() => new HttpErrorResponse({ status: 500 })));

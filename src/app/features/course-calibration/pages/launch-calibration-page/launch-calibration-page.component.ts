@@ -40,6 +40,7 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CourseAiSectionNavComponent } from '../../../courses/ui/course-ai-section-nav/course-ai-section-nav.component';
+import { effectViewOf } from '../../data-access/calibration-effect-view';
 import { teamAttemptOf } from '../../data-access/calibration-team-view';
 import { CALIBRATION_SCOPE, RunNumbers, ScopeGroup } from '../../data-access/authoring-scope';
 import {
@@ -536,6 +537,7 @@ export class LaunchCalibrationPageComponent {
             ...item,
             name: labels.get(item.key) ?? item.key,
           })),
+          effect: effectViewOf(numbers?.effect),
           team: teamAttemptOf(
             metrics,
             numbers?.team,

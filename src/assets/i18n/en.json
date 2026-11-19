@@ -42844,6 +42844,21 @@
         }
       }
     },
+    "effect": {
+      "title": "What your package changes",
+      "caption": "Distance to your scores with and without the package",
+      "with": "With your package",
+      "without": "Without your package",
+      "distance": "Distance to your scores",
+      "agreement": "Same level as you",
+      "verdict": {
+        "ACERCA": "Your package brings the evaluator closer to your scores: the distance drops by {{ gain }}.",
+        "SIN_EFECTO": "Your package is not changing the evaluator: with and without it, it is just as far from your scores.",
+        "ALEJA": "Your package moves the evaluator away from your scores: the distance grows by {{ gain }}."
+      },
+      "notBlocking": "You can still activate the calibration. For the package to change anything, review the instructions, skills and rules, and recalibrate.",
+      "hint": "The same cases were evaluated twice, with the same team: once with your instructions, skills and rules, and once with only the rubric and its anchors."
+    },
     "team": {
       "title": "What each evaluator chose",
       "incomplete": "Incomplete team: the calibration ran with evaluator A only. You can still activate it; to add the second evaluator and the arbiter, assign them in the course models and recalibrate.",
