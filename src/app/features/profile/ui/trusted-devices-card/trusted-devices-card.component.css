@@ -1,4 +1,18 @@
-/* The list takes the content column; the bulk action sits at its top right. */
+/* With devices the title goes on top with the bulk action, and the list takes the whole width. */
+.srow.stacked {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.srow.stacked > .srow-body {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.srow.stacked > .srow-actions {
+  grid-column: 2;
+  grid-row: 1;
+}
+
 .srow-body.body {
   display: flex;
   flex-direction: column;
@@ -6,8 +20,17 @@
   gap: var(--space-2);
 }
 
-.revoke-all {
-  align-self: flex-end;
+/* Empty: the title and its hint, like the other rows of the tab. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.empty-hint {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 .loading {
