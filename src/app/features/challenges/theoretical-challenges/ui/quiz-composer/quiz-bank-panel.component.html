@@ -182,7 +182,7 @@
   }
 </div>
 
-<footer class="panel-foot">
+<footer class="panel-foot" [class.is-picker]="picker()">
   @if (!picker()) {
     @if (canAddAll()) {
       <generic-button

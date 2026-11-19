@@ -169,6 +169,13 @@
   order: -1;
 }
 
+/* In the panel, the page you are on takes the primary color (the kit draws it in another one). */
+.panel-foot.is-picker generic-pagination ::ng-deep .tpi-num[aria-current='page'] {
+  border-color: var(--accent-primary-fill);
+  background: var(--accent-primary-fill);
+  color: var(--on-accent-primary);
+}
+
 /* The main action goes in the bottom right corner; "Volver al cuestionario" sits to its left. */
 .panel-foot .add-checked-button {
   margin-left: auto;
