@@ -143,6 +143,10 @@
                 {{ 'practicalReview.retry' | t }}
               </generic-button>
             </generic-callout>
+          } @else if (ruleGraded()) {
+            <p role="status" data-testid="rule-graded-breakdown">
+              {{ 'practicalReview.breakdown.ruleGraded' | t }}
+            </p>
           } @else {
             <p role="status">{{ 'practicalReview.breakdown.unavailable' | t }}</p>
           }

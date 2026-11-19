@@ -813,6 +813,7 @@
         [experienceBreakdown]="current()?.experienceBreakdown ?? null"
         [breakdownLoading]="breakdownLoading() || correctionLoading()"
         [breakdownFailed]="breakdownFailed() || !!correctionFailure()"
+        [ruleGraded]="ruleGraded()"
         [labelsLoading]="llmCriteria.isLoading()"
         [labelsFailed]="!!llmCriteria.error()"
         [animationActive]="activeTab() === 'review' && view() === 'ready'"

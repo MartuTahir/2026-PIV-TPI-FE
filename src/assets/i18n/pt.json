@@ -1551,6 +1551,7 @@
       "loading": "Carregando os detalhes…",
       "failed": "Não foi possível carregar os detalhes",
       "failedBody": "Tente novamente para consultar os critérios e resultados disponíveis.",
+      "ruleGraded": "Este desafio é corrigido com o gabarito fixado pelo professor, sem um corretor técnico: não há detalhamento por critérios. O resultado de cada item está no detalhe da tentativa.",
       "unavailable": "Os detalhes não estão disponíveis: nenhum resultado por critério ou dimensão foi informado.",
       "labelsFailed": "Não foi possível carregar os nomes da rubrica fixada. Tente novamente.",
       "partialScore": "{{ score }} de 100",

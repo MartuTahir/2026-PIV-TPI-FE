@@ -129,6 +129,7 @@ export class ResultOutcomeComponent {
   });
   readonly breakdownLoading = input(false);
   readonly breakdownFailed = input(false);
+  readonly ruleGraded = input(false);
   readonly labelsLoading = input(false);
   readonly labelsFailed = input(false);
   /** Reproduces the bar animation when the review tab comes into view. */

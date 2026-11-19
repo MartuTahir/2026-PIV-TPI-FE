@@ -3141,6 +3141,45 @@ describe('PracticalReviewPageComponent', () => {
       expectNoGitReads();
     });
 
+    it('does not call the missing engine correction of an inline answer a failed breakdown', async () => {
+      await openInlineDelivery('CODE_COMPLETION');
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(completionReview);
+      await tick();
+      fixture.componentInstance.selectTab('review');
+      await tick();
+
+      expect(fixture.componentInstance.ruleGraded()).toBe(true);
+      expect(text()).not.toContain('practicalReview.breakdown.failed');
+      expect(text()).toContain('practicalReview.breakdown.ruleGraded');
+    });
+
+    it('reads the result of an SQL attempt for the teacher instead of a failed breakdown', async () => {
+      challengeBody = { id: 'c1', language: 'SQL', type: 'SQL_QUERY' };
+      await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+      http
+        .expectOne(REVIEW('a1'))
+        .flush(review(DELIVERED, { feedback_state: 'NO_HISTORICAL_REFERENCE', correction: null }));
+      await answerTeacherReads();
+      await tick();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      http.expectOne(PRACTICAL('a1', 'inline/result')).flush({
+        attempt_id: 'a1',
+        status: 'GRADED',
+        quality: 100,
+        items: [{ item_id: 'dataset-1', correct: true, feedback: 'Same rows as the key.' }],
+      });
+      http
+        .match(req => req.url === TEACHER_REVIEWS || req.url.endsWith('/grade-adjustments'))
+        .forEach(req => req.flush({ published: [], draft: null, adjustments: [] }));
+      await tick();
+
+      expect(fixture.componentInstance.ruleGraded()).toBe(true);
+      expect(fixture.componentInstance.inlineResult()?.quality).toBe(100);
+      expect(text()).not.toContain('practicalReview.breakdown.failed');
+    });
+
     it('lets the teacher adjust the grade of an inline answer, with no code review round', async () => {
       const grades = '/api/practical-challenge/assessment/attempts/a1/grade-adjustments';
       await openInlineDelivery('BUG_HUNTING');
