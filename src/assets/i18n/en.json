@@ -1704,7 +1704,10 @@
       "metadataFailedBody": "The submission is retrieved separately. Retry to load the challenge details and identify the correct submission viewer.",
       "submittedAt": "Submitted on",
       "elapsed": "Time between attempt creation and submission",
-      "version": "Submitted version"
+      "version": "Submitted version",
+      "copyVersion": "Copy the submitted version",
+      "copiedVersion": "Version copied",
+      "copyVersionError": "The version could not be copied"
     },
     "code": {
       "disclosure": "View the code you submitted",
@@ -1755,12 +1758,15 @@
       "review": {
         "label": "Review of the submission",
         "pending": "Pending",
-        "publishCommentsOne": "Publish 1 comment",
-        "publishCommentsMany": "Publish {{ count }} comments",
-        "publish": "Publish review",
-        "publishTitle": "Publish review",
-        "publishConfirm": "{{ count }} comments will be published. Once published they can't be edited.",
-        "publishConfirmEmpty": "The review will be published without comments. Once published it can't be edited.",
+        "tray": {
+          "pendingOne": "1 unpublished comment",
+          "pendingMany": "{{ count }} unpublished comments",
+          "title": "Unpublished comments ({{ count }})",
+          "minimize": "Minimize",
+          "region": "Unpublished comments",
+          "publishing": "Publishing…",
+          "publish": "Publish comments"
+        },
         "summaryLabel": "Summary (optional)",
         "summaryHint": "A general message for the whole review.",
         "commentLine": "Comment on line {{ line }}",
@@ -2281,6 +2287,7 @@
         "criteria": "Criteria",
         "boosts": "Boosts",
         "adjustments": "Adjustments",
+        "penalties": "Penalties",
         "total": "Total: {{ value }} XP",
         "totalOfMax": "Total: {{ value }} of {{ max }} XP",
         "aria": "Reward: {{ parts }}",
@@ -2288,6 +2295,7 @@
         "miniAria": "Attempt criteria. {{ parts }}",
         "goToCriterion": "Go to criterion {{ name }} ({{ xp }} XP)",
         "goToBoost": "Go to boost {{ name }} (+{{ xp }} XP)",
+        "goToAdjustments": "Go to the adjustments: {{ name }} ({{ xp }} XP)",
         "detailUnavailable": "Detail unavailable"
       }
     },

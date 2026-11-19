@@ -18,6 +18,7 @@ import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-te
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { MeResponse } from '../../../../../core/models/auth.model';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
 import {
@@ -1672,6 +1673,11 @@ describe('PracticalReviewPageComponent', () => {
 
     expect(text()).toContain('practicalReview.delivery.version');
     expect(text()).toContain('bbbbbbb');
+    const copy = (fixture.nativeElement as HTMLElement).querySelector(
+      '.delivery generic-copy-button',
+    );
+    expect(copy).not.toBeNull();
+    expect(fixture.componentInstance.fullSha()).toBe('b'.repeat(40));
     http.expectNone(req => /\/submission\/(diff|files)$/.test(req.url));
   });
 
@@ -2304,8 +2310,7 @@ describe('PracticalReviewPageComponent', () => {
       ).toHaveLength(1);
       expect(fixture.componentInstance.reviewReady()).toBe(false);
       expect(bar().canPublish()).toBe(false);
-      bar().openPublish();
-      expect(bar().publishOpen()).toBe(false);
+      bar().publish();
       fixture.componentInstance.publishReview({ summary: null });
       http.expectNone(PUBLISH);
 
@@ -2317,6 +2322,9 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.reviewReady()).toBe(true);
       expect(bar().draftCount()).toBe(1);
       expect(bar().canPublish()).toBe(true);
+      // The tray floats on its own, outside the tabs, with the count of comments waiting.
+      const pill = (fixture.nativeElement as HTMLElement).querySelector('app-review-bar .pill');
+      expect(pill?.textContent).toContain('practicalReview.code.review.tray.pendingOne');
     });
 
     it('does not read the grade revisions in student mode', async () => {
@@ -4935,6 +4943,8 @@ describe('PracticalReviewPageComponent', () => {
           ],
         ]),
       );
+      const toastService = TestBed.inject(ToastService);
+      const warning = vi.spyOn(toastService, 'show');
       page.publishRectification({
         adjustment: {
           reason: 'Motivo preservado',
@@ -4961,9 +4971,15 @@ describe('PracticalReviewPageComponent', () => {
       expect(page.rectificationReset()).toBe(0);
       expect(page.rectificationError()?.kind).toBe('staleRevision');
       expect(page.rectificationError()?.params?.['current_revision']).toBe(2);
+      fixture.detectChanges();
+      expect(warning).toHaveBeenCalledTimes(1);
+      expect(warning.mock.calls[0][0]).toBe('warning');
+      expect(warning.mock.calls[0][2]).toBe(page.rectificationErrorMessage());
+      // It closes by itself: the shared toast has a positive auto-dismiss delay.
+      expect(toastService.toasts().at(-1)?.duration).toBeGreaterThan(0);
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('[data-testid="rectification-error"]'),
-      ).not.toBeNull();
+      ).toBeNull();
 
       // Re-reads Motor and history without auto-resubmitting POST
       http.expectOne(REVIEW('a1')).flush(
@@ -6591,6 +6607,7 @@ describe('PracticalReviewPageComponent', () => {
         const host = fixture.nativeElement as HTMLElement;
         page.criteriaEditingDisabled.set(true);
         expect(page.expectedResultRevision()).toBeNull();
+        const errorToast = vi.spyOn(TestBed.inject(ToastService), 'show');
 
         page.publishRectification({
           adjustment: null,
@@ -6611,7 +6628,10 @@ describe('PracticalReviewPageComponent', () => {
         expect(page.gradePublishOutcome()).toBe('failed');
         expect(page.rectificationReset()).toBe(0);
         expect(page.canRetryGradePublication()).toBe(true);
-        expect(host.querySelector('[data-testid="rectification-error"]')).not.toBeNull();
+        expect(errorToast).toHaveBeenCalledTimes(1);
+        expect(errorToast.mock.calls[0][0]).toBe('error');
+        expect(errorToast.mock.calls[0][2]).toBe(page.rectificationErrorMessage());
+        expect(host.querySelector('[data-testid="rectification-error"]')).toBeNull();
         http.expectNone(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'));
 
         page.retryGradePublication();

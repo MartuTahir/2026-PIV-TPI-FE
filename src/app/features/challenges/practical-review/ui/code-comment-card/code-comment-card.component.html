@@ -8,12 +8,10 @@
   (click)="activate.emit()"
 >
   <generic-icon class="file-icon" name="terminal" [size]="19" aria-hidden="true" />
-  <span class="info">
-    <span class="title-row">
-      <span class="file">{{ fileName() }}</span>
-      <span class="meta">
-        · {{ 'practicalReview.resultBreakdown.codeLinks.lineLabel' | t: { line: line() } }}
-      </span>
+  <span class="title-row">
+    <span class="file">{{ fileName() }}</span>
+    <span class="meta">
+      · {{ 'practicalReview.resultBreakdown.codeLinks.lineLabel' | t: { line: line() } }}
     </span>
     <span class="hint">{{ 'practicalReview.resultBreakdown.codeLinks.cardHint' | t }}</span>
   </span>

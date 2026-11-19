@@ -26,6 +26,7 @@ import {
   GenericStatusIcon,
   GenericButtonStyle,
   GenericCallout,
+  GenericCopyButton,
   GenericDisclosure,
   GenericItemIcon,
   GenericIcon,
@@ -55,6 +56,7 @@ import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-co
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { HelpHintBesideTitleDirective } from '../../../../../core/ui/help-hint/help-hint-beside-title.directive';
@@ -310,6 +312,7 @@ function isGlobalGrade(change: GradeChannelChange): change is GradeChange {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCopyButton,
     GenericCard,
     GenericDisclosure,
     GenericItemIcon,
@@ -360,6 +363,7 @@ export class PracticalReviewPageComponent {
   readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
   private readonly session = inject(TokenStoreService);
+  private readonly toast = inject(ToastService);
   private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
 
   private readonly params = toSignal(this.route.paramMap, {
@@ -2150,6 +2154,26 @@ export class PracticalReviewPageComponent {
     );
   });
 
+  /** The last rectification error already told, so a re-render does not toast it twice. */
+  private toastedRectificationError: ReviewError | null = null;
+
+  /** A failed rectification is told once, in a toast, instead of a callout that never leaves. */
+  private readonly rectificationErrorToast = effect(() => {
+    const error = this.rectificationError();
+    if (!error) {
+      this.toastedRectificationError = null;
+      return;
+    }
+    if (!this.isTeacher || error.kind === 'criteriaDisabled') return;
+    if (this.rectificationOutcomeNotice() !== null) return;
+    const message = this.rectificationErrorMessage();
+    if (message === null || this.toastedRectificationError === error) return;
+    this.toastedRectificationError = error;
+    const title = untracked(() => this.i18n.t('practicalReview.rectification.error.title'));
+    // The default duration closes it by itself (6 s); an error toast would stay 8 s.
+    this.toast.show(error.kind === 'staleRevision' ? 'warning' : 'error', title, message);
+  });
+
   readonly rectificationOutcomeNotice = computed<{
     readonly tone: 'warning' | 'danger';
     readonly title: string;
@@ -2386,6 +2410,18 @@ export class PracticalReviewPageComponent {
     return status === 0 || (status !== null && status >= 500) ? 'retry' : 'conflict';
   });
   /** An SQL attempt answered in Git that froze without a commit has no query to show, not an error. */
+  /** The teacher reads the code of a Git delivery: the tray of draft comments floats over the page. */
+  readonly reviewTrayVisible = computed(
+    () =>
+      this.isTeacher &&
+      this.codeOpen() &&
+      !this.inlineDelivery() &&
+      !this.sqlModePending() &&
+      this.sqlModeFailure() === null &&
+      !this.sqlInlineDelivery() &&
+      !this.sqlGitWithoutDelivery(),
+  );
+
   readonly sqlGitWithoutDelivery = computed(() => {
     if (!this.isSqlReview() || !this.sqlGitDelivery()) return false;
     const data = this.submissionData();
@@ -2948,6 +2984,8 @@ export class PracticalReviewPageComponent {
   // ---- delivery and code ----
   readonly deliveredAt = computed(() => this.formatDate(this.submissionData()?.submittedAt));
   readonly headerSubmittedAt = computed(() => this.formatDate(this.current()?.submittedAt));
+  /** The whole commit, for the copy button: the short one is only what the teacher reads. */
+  readonly fullSha = computed(() => this.submissionData()?.submittedSha ?? null);
   readonly shortSha = computed(() => this.submissionData()?.submittedSha?.slice(0, 7) ?? null);
   readonly elapsed = computed(() => {
     const ms = this.submissionData()?.elapsedToSubmissionMs;

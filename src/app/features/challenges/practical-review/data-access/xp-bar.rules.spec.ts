@@ -235,12 +235,12 @@ describe('buildOutcomeXpBar', () => {
     expect(model.segments.every(segment => !segment.striped && segment.xp > 0)).toBe(true);
     expect(model.groups).toEqual([
       { key: 'criteria', label: 'Criterios', xp: 267, xpText: '267' },
-      { key: 'adjustments', label: 'Ajustes', xp: -3, xpText: '−3' },
+      { key: 'adjustments', label: 'Penalizaciones', xp: -3, xpText: '−3' },
     ]);
     // The bar grows to everything earned (267) and the penalty takes its 3 XP back from the end.
     expect(model.fillPercent).toBeCloseTo(100, 5);
-    expect(model.penalty).toEqual({ xp: 3, name: 'Ajustes', xpText: '−3' });
-    expect(model.ariaLabel).toContain('Ajustes: −3 XP');
+    expect(model.penalty).toEqual({ xp: 3, name: 'Penalizaciones', xpText: '−3' });
+    expect(model.ariaLabel).toContain('Penalizaciones: −3 XP');
     expect(model.ariaLabel).toContain('264 de 267 XP');
   });
 

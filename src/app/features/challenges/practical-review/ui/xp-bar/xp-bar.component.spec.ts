@@ -469,16 +469,16 @@ describe('XpBarComponent', () => {
     const fixture = render({
       segments: sampleSegments,
       fillPercent: 100,
-      penalty: { xp: 38, name: 'Ajustes', xpText: '−38' },
+      penalty: { xp: 38, name: 'Penalizaciones', xpText: '−38' },
     });
     const host = fixture.nativeElement as HTMLElement;
     const penalty = host.querySelector<HTMLElement>('.segment.is-penalty');
     expect(penalty).not.toBeNull();
-    expect(penalty?.tagName).toBe('SPAN');
+    expect(penalty?.tagName).toBe('BUTTON');
     expect(penalty?.style.width).toBe('20%');
     const chips = host.querySelectorAll('.legend .chip');
     expect(chips).toHaveLength(3);
-    expect(chips[2].textContent).toContain('Ajustes');
+    expect(chips[2].textContent).toContain('Penalizaciones');
     expect(chips[2].textContent).toContain('−38 XP');
     expect(chips[2].textContent).not.toContain('+');
 
@@ -487,7 +487,23 @@ describe('XpBarComponent', () => {
     penalty?.dispatchEvent(new MouseEvent('mouseenter'));
     fixture.detectChanges();
     expect(host.querySelector('[data-testid="bar-active"]')?.textContent).toContain('−38 XP');
-    host.querySelector<HTMLElement>('[data-testid="bar-active"] .bar-active-static')?.click();
-    expect(emitted).toEqual([]);
+    penalty?.click();
+    expect(emitted).toEqual([{ id: '__penalty', kind: 'adjustments' }]);
+  });
+
+  it('ends the earned segments at the net total and leaves the removed part as a ghost', () => {
+    const fixture = render({
+      segments: sampleSegments,
+      fillPercent: 100,
+      penalty: { xp: 38, name: 'Penalizaciones', xpText: '−38' },
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    const fill = host.querySelector<HTMLElement>('.bar-fill');
+
+    expect(host.querySelectorAll('.bar-earned .segment')).toHaveLength(2);
+    expect(host.querySelector('.bar-earned .is-penalty')).toBeNull();
+    expect(Number(fill?.style.getPropertyValue('--penalty-share'))).toBeCloseTo(0.2, 5);
+    expect(Number(fill?.style.getPropertyValue('--penalty-reveal'))).toBe(1);
+    expect(host.querySelector('.bar-fill > .segment.is-penalty')).not.toBeNull();
   });
 });

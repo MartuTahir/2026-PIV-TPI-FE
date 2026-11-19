@@ -116,6 +116,12 @@ describe('ResultOutcomeComponent', () => {
     expect(labels[0]).toContain('reintentos: vida perdida en un intento anterior');
     expect(labels[0]).toContain('15');
     expect(labels[1]).toContain('recuperaciones');
+    const icons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '[data-testid="adjustment-list"] .adjustment-icon',
+      ),
+    ).map(icon => icon.getAttribute('data-icon'));
+    expect(icons).toEqual(['heart-empty', 'arrow-down']);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('#outcome-boosts-panel generic-card'),
     ).not.toBeNull();
@@ -418,7 +424,7 @@ describe('ResultOutcomeComponent', () => {
     expect(component.barGroups().map(g => `${g.label}:${g.xpText}`)).toEqual([
       'Criterios:60',
       'Boosts:+30',
-      'Ajustes:−15',
+      'Penalizaciones:−15',
     ]);
     expect(component.rewardFormula()).toBe(
       '60 XP de criterios + 30 XP de ítems − 15 XP de ajustes = 75 XP',
@@ -812,6 +818,32 @@ describe('ResultOutcomeComponent', () => {
     const coinsBoostText = host.querySelector('.boost-list')?.textContent ?? '';
     expect(coinsBoostText).toContain('Boost de monedas');
     expect(coinsBoostText).toContain('+1.340 monedas');
+  });
+
+  it('takes the penalty segment of the bar to the list of modifiers', () => {
+    const fixture = render({
+      experience: 264,
+      maxExperience: 267,
+      experienceBreakdown: {
+        totalAwarded: 264,
+        rows: [
+          { rowId: 'dimension-CORRECTNESS', xpAwarded: 200 },
+          { rowId: 'dimension-STYLE', xpAwarded: 67 },
+        ],
+        modifiers: [
+          { type: 'RETRY_PENALTY', bonusXp: -3, occurrences: 1, penaltyPercent: 1, capped: false },
+        ],
+      },
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    const list = host.querySelector<HTMLElement>('[data-testid="adjustment-list"]');
+    expect(list).not.toBeNull();
+    const focus = vi.spyOn(list!, 'focus');
+
+    fixture.componentInstance.onSegmentActivated({ id: '__penalty', kind: 'adjustments' });
+    fixture.detectChanges();
+
+    expect(focus).toHaveBeenCalled();
   });
 
   it('shows a zero-effect ITEM_XP_BOOST on PASSED with consumed detail, no +0 XP badge, and counts it as active', () => {

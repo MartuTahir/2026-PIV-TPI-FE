@@ -1704,7 +1704,10 @@
       "metadataFailedBody": "La entrega se recupera por separado. Reintentá para cargar los detalles del desafío y mostrar el visor correspondiente.",
       "submittedAt": "Entregado el",
       "elapsed": "Tiempo entre creación del intento y entrega",
-      "version": "Versión entregada"
+      "version": "Versión entregada",
+      "copyVersion": "Copiar la versión entregada",
+      "copiedVersion": "Versión copiada",
+      "copyVersionError": "No se pudo copiar la versión"
     },
     "code": {
       "disclosure": "Ver el código que entregaste",
@@ -1755,12 +1758,15 @@
       "review": {
         "label": "Revisión de la entrega",
         "pending": "Pendiente",
-        "publishCommentsOne": "Publicar 1 comentario",
-        "publishCommentsMany": "Publicar {{ count }} comentarios",
-        "publish": "Publicar revisión",
-        "publishTitle": "Publicar revisión",
-        "publishConfirm": "Se publican {{ count }} comentarios. Después de publicarlos ya no se pueden editar.",
-        "publishConfirmEmpty": "La revisión se publica sin comentarios. Después de publicarla ya no se puede editar.",
+        "tray": {
+          "pendingOne": "1 comentario sin publicar",
+          "pendingMany": "{{ count }} comentarios sin publicar",
+          "title": "Comentarios sin publicar ({{ count }})",
+          "minimize": "Minimizar",
+          "region": "Comentarios sin publicar",
+          "publishing": "Publicando…",
+          "publish": "Publicar comentarios"
+        },
         "summaryLabel": "Resumen (opcional)",
         "summaryHint": "Un mensaje general para toda la revisión.",
         "commentLine": "Comentar la línea {{ line }}",
@@ -2281,6 +2287,7 @@
         "criteria": "Criterios",
         "boosts": "Boosts",
         "adjustments": "Ajustes",
+        "penalties": "Penalizaciones",
         "total": "Total: {{ value }} XP",
         "totalOfMax": "Total: {{ value }} de {{ max }} XP",
         "aria": "Recompensa: {{ parts }}",
@@ -2288,6 +2295,7 @@
         "miniAria": "Criterios del intento. {{ parts }}",
         "goToCriterion": "Ir al criterio {{ name }} ({{ xp }} XP)",
         "goToBoost": "Ir al boost {{ name }} (+{{ xp }} XP)",
+        "goToAdjustments": "Ir a los ajustes: {{ name }} ({{ xp }} XP)",
         "detailUnavailable": "Sin detalle disponible"
       }
     },

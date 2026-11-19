@@ -24,8 +24,6 @@ import {
   GradingFeedbackCommentInput,
   GradingFeedbackDraft,
   GradingFeedbackEdit,
-  Regrade,
-  RegradeList,
   ReviewAction,
   ReviewError,
   ReviewFailureKind,
@@ -191,29 +189,6 @@ export class CodeReviewService {
           { context: inlineErrors() },
         ),
     });
-  }
-
-  /**
-   * Re-corrections of the attempt, newest first (teacher only). Not toasted: with the feature off
-   * the routes answer 404, and the screen simply offers no result.
-   */
-  regrades(attemptId: () => string | undefined): ResourceRef<RegradeList | undefined> {
-    return rxResource({
-      params: attemptId,
-      stream: ({ params }) =>
-        this.http.get<RegradeList>(this.regradesBase(params), { context: inlineErrors() }),
-    });
-  }
-
-  /** Re-grades the attempt with the suggestions of a published round; `PENDING` when it is async. */
-  requestRegrade(attemptId: string, codeReviewId: string): Observable<Regrade> {
-    return this.http
-      .post<Regrade, { codeReviewId: string }>(
-        this.regradesBase(attemptId),
-        { codeReviewId },
-        { context: inlineErrors() },
-      )
-      .pipe(catchError(error => throwError(() => toReviewError('regrade', error))));
   }
 
   /**
@@ -392,10 +367,6 @@ export class CodeReviewService {
 
   private adjustmentsBase(attemptId: string): string {
     return `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encode(attemptId)}/grade-adjustments`;
-  }
-
-  private regradesBase(attemptId: string): string {
-    return `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encode(attemptId)}/regrades`;
   }
 
   private base(attemptId: string): string {

@@ -330,6 +330,14 @@
   color: var(--tpi-danger);
 }
 
+.adjustment-icon {
+  flex-shrink: 0;
+}
+
+.adjustment-icon.is-danger {
+  color: var(--tpi-danger);
+}
+
 .formula {
   margin: 0;
   padding-top: var(--space-2);

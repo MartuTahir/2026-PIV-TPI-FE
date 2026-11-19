@@ -614,7 +614,15 @@
           @if (isTeacher && shortSha(); as sha) {
             <div>
               <dt>{{ 'practicalReview.delivery.version' | t }}</dt>
-              <dd class="mono">{{ sha }}</dd>
+              <dd class="version">
+                <span class="mono">{{ sha }}</span>
+                <generic-copy-button
+                  [value]="fullSha() ?? sha"
+                  [label]="'practicalReview.delivery.copyVersion' | t"
+                  [copiedLabel]="'practicalReview.delivery.copiedVersion' | t"
+                  [errorLabel]="'practicalReview.delivery.copyVersionError' | t"
+                />
+              </dd>
             </div>
           }
         </dl>
@@ -736,18 +744,7 @@
           [reviewError]="reviewError()"
           (commentSave)="saveComment($event)"
           (commentDelete)="deleteComment($event)"
-        >
-          @if (isTeacher) {
-            <app-review-bar
-              codeToolbarEnd
-              [draftCount]="reviewList()?.draft?.comments?.length ?? 0"
-              [reviewBusy]="reviewBusy()"
-              [reviewReady]="reviewReady()"
-              [reviewError]="reviewError()"
-              (reviewPublish)="publishReview($event)"
-            />
-          }
-        </app-submission-code-viewer>
+        />
       }
     </section>
   </ng-template>
@@ -834,17 +831,6 @@
             </generic-button>
           }
         </generic-callout>
-      } @else if (isTeacher && rectificationErrorMessage(); as errorMessage) {
-        @if (rectificationError()?.kind !== 'criteriaDisabled') {
-          <generic-callout
-            class="rectification-callout"
-            [tone]="rectificationError()?.kind === 'staleRevision' ? 'warning' : 'danger'"
-            [title]="'practicalReview.rectification.error.title' | t"
-            data-testid="rectification-error"
-          >
-            {{ errorMessage }}
-          </generic-callout>
-        }
       }
       <!-- One card: the verdict, how the reward was computed, and the criteria/boosts breakdown. -->
       <app-result-outcome
@@ -898,6 +884,7 @@
             [summary]="true"
             [inline]="true"
             [inlineBalance]="true"
+            [balanceWithoutMax]="true"
             [courseId]="current()?.courseId ?? null"
             [staffView]="isTeacher"
             [studentId]="current()?.studentId ?? null"
@@ -1023,4 +1010,16 @@
       <p class="muted">{{ 'practicalReview.tabs.noRun' | t }}</p>
     }
   </ng-template>
+  @if (reviewTrayVisible()) {
+    <!-- Outside the tabs, so the tray floats over every one of them. -->
+    <app-review-bar
+      [draftCount]="reviewList()?.draft?.comments?.length ?? 0"
+      [drafts]="reviewList()?.draft?.comments ?? []"
+      [reviewBusy]="reviewBusy()"
+      [reviewReady]="reviewReady()"
+      [reviewError]="reviewError()"
+      (reviewPublish)="publishReview($event)"
+      (commentOpen)="openCodeComment($event)"
+    />
+  }
 </main>

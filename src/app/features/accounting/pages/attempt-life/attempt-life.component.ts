@@ -44,7 +44,9 @@ interface OutcomeQuery {
           <strong class="life-inline-value">
             {{
               inlineBalance()
-                ? currentLives()
+                ? balanceWithoutMax()
+                  ? currentLivesOnly()
+                  : currentLives()
                 : outcome === 'lost'
                   ? summaryLostValue()
                   : outcome === 'kept'
@@ -157,6 +159,8 @@ export class AttemptLifeComponent {
   readonly inline = input(false);
   /** With `summary` and `inline`, shows the current course balance and the outcome instead of the delta. */
   readonly inlineBalance = input(false);
+  /** With inlineBalance, shows only the current lives, without "/ max". */
+  readonly balanceWithoutMax = input(false);
   /** Retained for template compatibility; never used to infer life confirmation. */
   readonly startedAt = input<string | null>(null);
   /** Retained for template compatibility; never used to infer life confirmation. */
@@ -190,9 +194,16 @@ export class AttemptLifeComponent {
   private readonly activeAccount = computed(() =>
     this.staffView() ? this.studentAccount : this.account,
   );
-  protected readonly currentLives = computed(() => {
+  private readonly resolvedAccount = computed(() => {
     const resource = this.activeAccount();
-    const account = this.accountNow() ?? (resource.hasValue() ? resource.value() : null);
+    return this.accountNow() ?? (resource.hasValue() ? resource.value() : null);
+  });
+  protected readonly currentLivesOnly = computed(() => {
+    const account = this.resolvedAccount();
+    return account?.currentLives == null ? '—' : String(account.currentLives);
+  });
+  protected readonly currentLives = computed(() => {
+    const account = this.resolvedAccount();
     if (account?.currentLives == null) return '—';
     return account.maxLives == null
       ? `${account.currentLives}`

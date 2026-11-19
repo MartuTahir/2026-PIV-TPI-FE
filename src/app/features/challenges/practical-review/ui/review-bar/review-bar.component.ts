@@ -1,6 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -8,72 +11,100 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericIcon,
+  GenericIconButton,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
-import { PublishRequest, ReviewError } from '../../data-access/code-review.models';
+import {
+  PublishRequest,
+  PublishedCodeComment,
+  ReviewError,
+} from '../../data-access/code-review.models';
+
+/** A draft comment as the tray lists it. */
+export type ReviewTrayComment = Pick<
+  PublishedCodeComment,
+  'commentId' | 'path' | 'startLine' | 'endLine' | 'body'
+>;
 
 /**
- * Publication of the inline code comments: a small button, shown while the teacher's draft holds
- * comments, that opens the confirmation with an optional summary. The grade lives in the result
- * card.
+ * Floating tray, anchored to the bottom-right of the viewport, to publish the inline code comments:
+ * a pill with how many are waiting, which opens a panel that lists them, takes an optional summary
+ * and publishes. The panel itself is the confirmation step. The grade lives in the result card.
  */
 @Component({
   selector: 'app-review-bar',
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
-    GenericModal,
+    GenericIcon,
+    GenericIconButton,
     GenericTextarea,
-    OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './review-bar.component.html',
   styleUrl: './review-bar.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(keydown.escape)': 'onEscape()' },
 })
 export class ReviewBarComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
 
   readonly draftCount = input(0);
-  /** A review request is in flight; the bar actions and modals wait for it. */
+  /** The draft comments, to list them and reveal each one in the code. */
+  readonly drafts = input<readonly ReviewTrayComment[]>([]);
+  /** A review request is in flight; the tray actions wait for it. */
   readonly reviewBusy = input(false);
   /**
    * The draft of the teacher was read and is current. Until then the draft may hold comments the
-   * bar does not know about yet, and publishing would send them out under an "empty review" notice.
+   * tray does not know about yet, and publishing would send them out under an "empty review" notice.
    */
   readonly reviewReady = input(false);
   /** Failure of the last review request, if any; the page clears it when a request starts. */
   readonly reviewError = input<ReviewError | null>(null);
   /** Publication of the draft with its optional summary. */
   readonly reviewPublish = output<PublishRequest>();
-  readonly publishOpen = signal(false);
+  /** A listed comment was picked: the page shows it in the code. */
+  readonly commentOpen = output<{ readonly path: string; readonly line: number }>();
+
+  readonly open = signal(false);
   readonly publishSummary = signal('');
-  /** The publication is in flight, so the outcome closes its modal. */
+  /** The publication is in flight, so its outcome settles the panel. */
   private publishing = false;
 
-  /**
-   * Comments are optional: a review can be published with only a summary or with nothing. It
-   * still waits for the draft to be read, so the modal states what is really published.
-   */
-  readonly canPublish = computed(() => this.reviewReady() && !this.reviewBusy());
-  readonly publishNotice = computed<string | null>(() => {
-    const error = this.reviewError();
-    return error?.action === 'publish' ? this.errorKey(error) : null;
-  });
-  /** Callout of the bar: deletions and a publication whose modal is closed. */
-  readonly barNotice = computed<string | null>(() => {
-    const error = this.reviewError();
-    if (!error) return null;
-    const publishClosed = error.action === 'publish' && !this.publishOpen();
-    return error.action === 'delete' || publishClosed ? this.errorKey(error) : null;
-  });
+  private readonly pill = viewChild<ElementRef<HTMLButtonElement>>('pill');
+  private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
-  /** Settles the publication when its request ends: closes the modal, or keeps it on error. */
+  readonly canPublish = computed(() => this.reviewReady() && !this.reviewBusy());
+  /** Failure of a publication or a deletion, told in the panel. */
+  readonly notice = computed<string | null>(() => {
+    const error = this.reviewError();
+    return error && (error.action === 'publish' || error.action === 'delete')
+      ? this.errorKey(error)
+      : null;
+  });
+  readonly visible = computed(() => this.draftCount() > 0 || this.notice() !== null);
+
+  /** The drafts in reading order: by file, then by line. */
+  readonly sortedDrafts = computed(() =>
+    [...this.drafts()].sort(
+      (a, b) => a.path.localeCompare(b.path) || a.startLine - b.startLine || a.endLine - b.endLine,
+    ),
+  );
+
+  /** Settles the publication when its request ends: clears the summary and folds the panel. */
   private readonly settle = effect(() => {
     const busy = this.reviewBusy();
     const error = this.reviewError();
@@ -81,37 +112,65 @@ export class ReviewBarComponent {
       if (busy || !this.publishing) return;
       this.publishing = false;
       if (error === null) {
-        this.publishOpen.set(false);
+        this.open.set(false);
         this.publishSummary.set('');
       }
     });
   });
 
-  openPublish(): void {
-    if (!this.canPublish()) return;
-    this.publishOpen.set(true);
+  /** Label of the pill: how many draft comments wait to be published. */
+  readonly pendingLabel = computed(() => {
+    this.i18n.lang();
+    const count = this.draftCount();
+    return this.i18n.t(
+      count === 1
+        ? 'practicalReview.code.review.tray.pendingOne'
+        : 'practicalReview.code.review.tray.pendingMany',
+      { count },
+    );
+  });
+
+  toggle(): void {
+    if (this.open()) {
+      this.collapse(false);
+      return;
+    }
+    this.open.set(true);
+    afterNextRender(() => this.title()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  /** Cancel of the modal: the summary typed so far is kept. */
-  cancelPublish(): void {
-    this.publishOpen.set(false);
+  /** Folds the panel; Esc also takes the focus back to the pill. */
+  collapse(focusPill = true): void {
+    this.open.set(false);
+    if (focusPill) {
+      afterNextRender(() => this.pill()?.nativeElement.focus(), { injector: this.injector });
+    }
   }
 
-  confirmPublish(): void {
+  /** Esc folds the open panel and gives the focus back to the pill. */
+  onEscape(): void {
+    if (this.open()) this.collapse();
+  }
+
+  /** "File.java · L12–14", like the inline-comment picker. */
+  location(comment: ReviewTrayComment): string {
+    const file = comment.path.split('/').pop() ?? comment.path;
+    const lines =
+      comment.endLine > comment.startLine
+        ? `L${comment.startLine}–${comment.endLine}`
+        : `L${comment.startLine}`;
+    return `${file} · ${lines}`;
+  }
+
+  openComment(comment: ReviewTrayComment): void {
+    this.commentOpen.emit({ path: comment.path, line: comment.startLine });
+  }
+
+  publish(): void {
     if (!this.canPublish()) return;
     this.publishing = true;
     const summary = this.publishSummary().trim();
     this.reviewPublish.emit({ summary: summary === '' ? null : summary });
-  }
-
-  /** Label of the button: how many draft comments it publishes. */
-  publishLabel(count: number): string {
-    return this.i18n.t(
-      count === 1
-        ? 'practicalReview.code.review.publishCommentsOne'
-        : 'practicalReview.code.review.publishCommentsMany',
-      { count },
-    );
   }
 
   /** Translation of a failed review request, by its kind and, for a conflict, its action. */

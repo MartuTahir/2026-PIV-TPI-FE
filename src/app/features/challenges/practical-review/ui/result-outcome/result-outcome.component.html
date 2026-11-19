@@ -368,9 +368,17 @@
                 </ul>
               }
               @if (adjustmentLines().length > 0) {
-                <ul class="boost-list" data-testid="adjustment-list">
+                <ul #adjustmentList class="boost-list" tabindex="-1" data-testid="adjustment-list">
                   @for (adjustment of adjustmentLines(); track adjustment.id) {
                     <li class="boost">
+                      <generic-icon
+                        class="adjustment-icon"
+                        [class.is-danger]="adjustment.xp < 0"
+                        [attr.data-icon]="adjustment.icon"
+                        [name]="adjustment.icon"
+                        [size]="24"
+                        aria-hidden="true"
+                      />
                       <span class="boost-copy">
                         <span class="boost-name">{{ adjustment.label }}</span>
                       </span>

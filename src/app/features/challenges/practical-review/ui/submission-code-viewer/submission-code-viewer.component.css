@@ -11,11 +11,6 @@
   gap: var(--space-3);
 }
 
-.toolbar-end {
-  display: flex;
-  margin-inline-start: auto;
-}
-
 .summary {
   display: flex;
   flex-wrap: wrap;

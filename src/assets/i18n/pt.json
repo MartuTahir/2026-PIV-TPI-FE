@@ -1704,7 +1704,10 @@
       "metadataFailedBody": "A entrega é recuperada separadamente. Tente novamente para carregar os detalhes do desafio e exibir o visualizador correspondente.",
       "submittedAt": "Entregue em",
       "elapsed": "Tempo entre a criação e a entrega da tentativa",
-      "version": "Versão entregue"
+      "version": "Versão entregue",
+      "copyVersion": "Copiar a versão entregue",
+      "copiedVersion": "Versão copiada",
+      "copyVersionError": "Não foi possível copiar a versão"
     },
     "code": {
       "disclosure": "Ver o código que você entregou",
@@ -1755,12 +1758,15 @@
       "review": {
         "label": "Revisão da entrega",
         "pending": "Pendente",
-        "publishCommentsOne": "Publicar 1 comentário",
-        "publishCommentsMany": "Publicar {{ count }} comentários",
-        "publish": "Publicar revisão",
-        "publishTitle": "Publicar revisão",
-        "publishConfirm": "Serão publicados {{ count }} comentários. Depois de publicados, não poderão mais ser editados.",
-        "publishConfirmEmpty": "A revisão será publicada sem comentários. Depois de publicada, não poderá mais ser editada.",
+        "tray": {
+          "pendingOne": "1 comentário não publicado",
+          "pendingMany": "{{ count }} comentários não publicados",
+          "title": "Comentários não publicados ({{ count }})",
+          "minimize": "Minimizar",
+          "region": "Comentários não publicados",
+          "publishing": "Publicando…",
+          "publish": "Publicar comentários"
+        },
         "summaryLabel": "Resumo (opcional)",
         "summaryHint": "Uma mensagem geral para toda a revisão.",
         "commentLine": "Comentar a linha {{ line }}",
@@ -2281,6 +2287,7 @@
         "criteria": "Critérios",
         "boosts": "Boosts",
         "adjustments": "Ajustes",
+        "penalties": "Penalidades",
         "total": "Total: {{ value }} XP",
         "totalOfMax": "Total: {{ value }} de {{ max }} XP",
         "aria": "Recompensa: {{ parts }}",
@@ -2288,6 +2295,7 @@
         "miniAria": "Critérios da tentativa. {{ parts }}",
         "goToCriterion": "Ir para o critério {{ name }} ({{ xp }} XP)",
         "goToBoost": "Ir para o boost {{ name }} (+{{ xp }} XP)",
+        "goToAdjustments": "Ir para os ajustes: {{ name }} ({{ xp }} XP)",
         "detailUnavailable": "Sem detalhe disponível"
       }
     },

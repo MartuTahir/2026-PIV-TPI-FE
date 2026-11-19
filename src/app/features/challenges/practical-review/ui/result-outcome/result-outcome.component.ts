@@ -72,8 +72,12 @@ const INITIAL_OPEN: Readonly<Record<'passed' | 'failed', { criteria: boolean; bo
   };
 
 /** One signed adjustment or bonus modifier from the backend ledger. */
+/** Symbol of a modifier line: its kind, or the direction of its XP. */
+type AdjustmentIcon = 'undo' | 'heart-empty' | 'arrow-down' | 'trending-up';
+
 interface AdjustmentView {
   readonly id: string;
+  readonly icon: AdjustmentIcon;
   readonly label: string;
   readonly xp: number;
   readonly xpText: string;
@@ -219,6 +223,8 @@ export class ResultOutcomeComponent {
 
   private readonly criteriaSection = viewChild<ElementRef<HTMLElement>>('criteriaSection');
   private readonly boostItems = viewChildren<ElementRef<HTMLLIElement>>('boostItem');
+  private readonly adjustmentList = viewChild<ElementRef<HTMLElement>>('adjustmentList');
+  private readonly adjustmentsRequest = signal<number | null>(null);
   private pendingEditFocus = false;
   private pendingFinalFocus = false;
   private pendingRowFocus = false;
@@ -303,12 +309,24 @@ export class ResultOutcomeComponent {
     item.focus?.({ preventScroll: true });
   });
 
+  private readonly scrollToAdjustmentsEffect = afterRenderEffect(() => {
+    if (this.adjustmentsRequest() === null) return;
+    const list = this.adjustmentList()?.nativeElement;
+    if (!list) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    list.scrollIntoView?.({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    list.focus?.({ preventScroll: true });
+  });
+
   private readonly attemptResetEffect = effect(() => {
     this.animationKey();
     this.selectedCriterionId.set(null);
     this.markedCriterionId.set(null);
     this.activeBoostId.set(null);
     this.activeBoostRequest.set(null);
+    this.adjustmentsRequest.set(null);
     this.focusRowRequest.set(null);
   });
 
@@ -588,6 +606,7 @@ export class ResultOutcomeComponent {
     this.i18n.lang();
     return this.otherModifiers().map((modifier, index) => ({
       id: `${modifier.type}-${index}`,
+      icon: this.modifierIcon(modifier),
       label: this.modifierLabel(modifier),
       xp: modifier.bonusXp,
       xpText: this.signedXp(modifier.bonusXp),
@@ -672,6 +691,15 @@ export class ResultOutcomeComponent {
   });
 
   onSegmentActivated(target: XpBarTarget): void {
+    if (target.kind === 'adjustments') {
+      this.boostsOpen.set(true);
+      this.selectedCriterionId.set(null);
+      this.markedCriterionId.set(null);
+      this.activeBoostId.set(null);
+      this.activeBoostRequest.set(null);
+      this.adjustmentsRequest.set(++this.focusSeq);
+      return;
+    }
     if (target.kind === 'boost') {
       this.boostsOpen.set(true);
       this.selectedCriterionId.set(null);
@@ -683,6 +711,7 @@ export class ResultOutcomeComponent {
     this.criteriaOpen.set(true);
     this.activeBoostId.set(null);
     this.activeBoostRequest.set(null);
+    this.adjustmentsRequest.set(null);
     this.selectedCriterionId.set(null);
     this.markedCriterionId.set(target.id);
     this.focusRowRequest.set({ id: target.id, seq: ++this.focusSeq });
@@ -691,6 +720,12 @@ export class ResultOutcomeComponent {
   onCriterionToggled(rowId: string | null): void {
     this.selectedCriterionId.set(rowId);
     this.markedCriterionId.set(rowId);
+  }
+
+  private modifierIcon(modifier: ExperienceModifier): AdjustmentIcon {
+    if (modifier.type === 'RETRY_PENALTY') return 'undo';
+    if (modifier.type === 'LIFE_LOSS_PENALTY') return 'heart-empty';
+    return modifier.bonusXp < 0 ? 'arrow-down' : 'trending-up';
   }
 
   private modifierLabel(modifier: ExperienceModifier): string {

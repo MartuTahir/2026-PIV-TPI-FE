@@ -64,7 +64,7 @@ export interface XpBarGroup {
 /** Event emitted when the user activates a segment or its floating active label. */
 export interface XpBarTarget {
   readonly id: string;
-  readonly kind: 'criterion' | 'boost';
+  readonly kind: 'criterion' | 'boost' | 'adjustments';
 }
 
 /**
@@ -255,7 +255,10 @@ export class XpBarComponent {
         // the leading edge of the bar; a hover or a focus sees the finished segment.
         const manual = this.hoveredId() !== null || this.focusedId() !== null;
         const drawn = manual ? 1 : (this.reveals()[segments.indexOf(segment)] ?? 1);
-        return ((before + (value * drawn) / 2) / total) * 100 * fillScale;
+        // The penalty cuts the end of the bar, so a segment it reaches centres on what is left.
+        const cut = (this.penalty()?.xp ?? 0) * (manual ? 1 : this.penaltyReveal());
+        const visibleEnd = Math.max(before, Math.min(before + value * drawn, total - cut));
+        return ((before + visibleEnd) / 2 / total) * 100 * fillScale;
       }
       before += value;
     }
@@ -318,13 +321,29 @@ export class XpBarComponent {
     });
   });
 
+  penaltyAria(): string {
+    const segment = this.penaltySegment();
+    return segment ? this.segmentAria(segment) : '';
+  }
+
+  activatePenalty(): void {
+    const segment = this.penaltySegment();
+    if (segment) this.activateSegment(segment);
+  }
+
   segmentAria(segment: XpBarSegment): string {
     return `${segment.name}: ${segment.striped ? '+' : ''}${segment.xpText} XP`;
   }
 
   actionAria(segment: XpBarSegment): string {
     this.i18n.lang();
-    return this.i18n.t(segment.striped ? `${KEY}.goToBoost` : `${KEY}.goToCriterion`, {
+    const key =
+      segment.id === PENALTY_ID
+        ? 'goToAdjustments'
+        : segment.striped
+          ? 'goToBoost'
+          : 'goToCriterion';
+    return this.i18n.t(`${KEY}.${key}`, {
       name: segment.name,
       xp: segment.xpText,
     });
@@ -351,10 +370,10 @@ export class XpBarComponent {
   }
 
   activateSegment(segment: XpBarSegment): void {
-    if (!this.interactive() || segment.id === PENALTY_ID) return;
+    if (!this.interactive()) return;
     this.segmentActivated.emit({
       id: segment.id,
-      kind: segment.striped ? 'boost' : 'criterion',
+      kind: segment.id === PENALTY_ID ? 'adjustments' : segment.striped ? 'boost' : 'criterion',
     });
   }
 }

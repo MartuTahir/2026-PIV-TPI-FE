@@ -260,6 +260,8 @@ export function buildOutcomeXpBar(params: {
     !hasNegativeRow &&
     Math.abs(criteriaXp + boostsSum + adjustmentsSum - awardedExperience) <= 0.015;
 
+  // Negative adjustments are penalties; a positive adjustment keeps the neutral name.
+  const adjustmentsName = t(i18n, adjustmentsSum < 0 ? 'bar.penalties' : 'bar.adjustments');
   const namers = rowNamers(i18n);
   const segments: XpBarSegment[] = [];
   if (passed && exactBarMatch) {
@@ -313,7 +315,7 @@ export function buildOutcomeXpBar(params: {
     if (adjustmentsSum !== 0) {
       groups.push({
         key: 'adjustments',
-        label: t(i18n, 'bar.adjustments'),
+        label: adjustmentsName,
         xp: adjustmentsSum,
         xpText: formatSignedOutcomeXp(regional, adjustmentsSum),
       });
@@ -328,7 +330,7 @@ export function buildOutcomeXpBar(params: {
     segments.length > 0 && adjustmentsSum < 0
       ? {
           xp: Math.abs(adjustmentsSum),
-          name: t(i18n, 'bar.adjustments'),
+          name: adjustmentsName,
           xpText: formatSignedOutcomeXp(regional, adjustmentsSum),
         }
       : null;
@@ -348,9 +350,7 @@ export function buildOutcomeXpBar(params: {
     segment => `${segment.name}: ${segment.striped ? '+' : ''}${segment.xpText} XP`,
   );
   if (segments.length > 0 && adjustmentsSum !== 0) {
-    parts.push(
-      `${t(i18n, 'bar.adjustments')}: ${formatSignedOutcomeXp(regional, adjustmentsSum)} XP`,
-    );
+    parts.push(`${adjustmentsName}: ${formatSignedOutcomeXp(regional, adjustmentsSum)} XP`);
   }
   if (awardedExperience !== null) {
     parts.push(
