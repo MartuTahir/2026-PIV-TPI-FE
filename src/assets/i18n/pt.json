@@ -43421,6 +43421,7 @@
     },
     "newCases": {
       "title": "Casos de teste novos",
+      "updateTemplate": "Atualizar o texto para copiar",
       "intro": "Casos novos para «{{ name }}». A rubrica não muda.",
       "count": "Quantos casos?",
       "whoLabel": "Quem monta as conversas?",
