@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
-import { GOAL_SETTLING_POLL_MS } from '../../data-access/goal-live-refresh';
+import { GOAL_DETAIL_POLL_MS, GOAL_SETTLING_POLL_MS } from '../../data-access/goal-live-refresh';
 import {
   GoalContributionResponse,
   GoalContributorsSummary,
@@ -771,6 +771,18 @@ describe('GoalDetailStudentPageComponent', () => {
       vi.useRealTimers();
     });
 
+    it('polls an OPEN goal every 5000 ms', () => {
+      show({ status: 'DRAFT' });
+      show({ status: 'OPEN' });
+      reload.mockClear();
+
+      vi.advanceTimersByTime(GOAL_SETTLING_POLL_MS);
+      expect(reload).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(GOAL_DETAIL_POLL_MS - GOAL_SETTLING_POLL_MS);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
     it('polls the goal every 2000 ms while in settlement status', () => {
       show({ status: 'SETTLING' });
       reload.mockClear();
@@ -780,6 +792,22 @@ describe('GoalDetailStudentPageComponent', () => {
 
       vi.advanceTimersByTime(GOAL_SETTLING_POLL_MS);
       expect(reload).toHaveBeenCalledTimes(2);
+    });
+
+    it('switches to 2000 ms polling when transitioning from OPEN to SETTLING', () => {
+      show({ status: 'OPEN' });
+      reload.mockClear();
+
+      // In OPEN, nothing happens at 2000 ms
+      vi.advanceTimersByTime(GOAL_SETTLING_POLL_MS);
+      expect(reload).not.toHaveBeenCalled();
+
+      // Transition to SETTLING
+      show({ status: 'SETTLING' });
+      reload.mockClear();
+
+      vi.advanceTimersByTime(GOAL_SETTLING_POLL_MS);
+      expect(reload).toHaveBeenCalledTimes(1);
     });
 
     it('skips a poll tick while a reload is in flight', () => {
@@ -793,14 +821,6 @@ describe('GoalDetailStudentPageComponent', () => {
       loading.set(false);
       vi.advanceTimersByTime(GOAL_SETTLING_POLL_MS);
       expect(reload).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not poll while the goal is OPEN', () => {
-      show({ status: 'OPEN' });
-      reload.mockClear();
-
-      vi.advanceTimersByTime(GOAL_SETTLING_POLL_MS * 3);
-      expect(reload).not.toHaveBeenCalled();
     });
 
     it('stops polling once the goal reaches a terminal status (FUNDED)', () => {

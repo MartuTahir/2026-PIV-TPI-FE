@@ -459,9 +459,10 @@ export class AuctionDetailStudentPageComponent {
     () => new Set([...this.detailFlash.active(), ...this.rankFlash.active()]),
   );
 
-  private readonly pollIntervalMs = computed(() =>
-    auctionDetailPollInterval(this.auction()?.status),
-  );
+  private readonly pollIntervalMs = computed(() => {
+    const a = this.auction();
+    return auctionDetailPollInterval(a?.status, a?.endsAt, this.now());
+  });
 
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), 1000);

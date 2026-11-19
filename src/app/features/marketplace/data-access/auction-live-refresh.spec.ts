@@ -37,16 +37,16 @@ describe('auction-live-refresh', () => {
 
   describe('auctionIsSettling', () => {
     it.each<string>([
-      'CLOSING',
       'EVALUATING_WINNER',
       'CREDITING_ITEM',
       'CONFIRMING_LEDGER',
       'RELEASING_LOSERS',
-    ])('is true for settling/closing status %s', status => {
+    ])('is true for settling status %s', status => {
       expect(auctionIsSettling(status)).toBe(true);
     });
 
-    it.each<AuctionStatus>([
+    it.each<string>([
+      'CLOSING',
       'DRAFT',
       'SCHEDULED',
       'OPEN',
@@ -66,7 +66,6 @@ describe('auction-live-refresh', () => {
 
   describe('auctionDetailPollInterval', () => {
     it.each<string>([
-      'CLOSING',
       'EVALUATING_WINNER',
       'CREDITING_ITEM',
       'CONFIRMING_LEDGER',
@@ -76,17 +75,41 @@ describe('auction-live-refresh', () => {
       expect(auctionDetailPollInterval(status)).toBe(1_500);
     });
 
-    it.each<AuctionStatus>([
-      'OPEN',
+    it('uses 1500 ms for an OPEN auction whose end time has passed', () => {
+      const endsAt = '2026-11-18T10:00:00Z';
+      const pastEnd = Date.parse('2026-11-18T10:00:01Z');
+      const exactEnd = Date.parse('2026-11-18T10:00:00Z');
+
+      expect(auctionDetailPollInterval('OPEN', endsAt, pastEnd)).toBe(AUCTION_SETTLING_POLL_MS);
+      expect(auctionDetailPollInterval('OPEN', endsAt, exactEnd)).toBe(AUCTION_SETTLING_POLL_MS);
+    });
+
+    it('keeps 5000 ms for an OPEN auction whose end time is in the future', () => {
+      const endsAt = '2026-11-18T10:00:00Z';
+      const beforeEnd = Date.parse('2026-11-18T09:59:59Z');
+
+      expect(auctionDetailPollInterval('OPEN', endsAt, beforeEnd)).toBe(AUCTION_DETAIL_POLL_MS);
+    });
+
+    it('keeps 5000 ms for an OPEN auction without an end time or clock', () => {
+      expect(auctionDetailPollInterval('OPEN')).toBe(AUCTION_DETAIL_POLL_MS);
+      expect(auctionDetailPollInterval('OPEN', null, Date.now())).toBe(AUCTION_DETAIL_POLL_MS);
+    });
+
+    it.each<string>([
+      'CLOSING',
       'SCHEDULED',
       'DRAFT',
       'CLOSED',
       'CANCELLED',
       'MARKED_DESERTED',
       'FAILED_SETTLEMENT',
-    ])('keeps 5000 ms for status %s', status => {
+    ])('keeps 5000 ms for non-settling status %s even if end time is in the past', status => {
+      const endsAt = '2026-11-18T10:00:00Z';
+      const pastEnd = Date.parse('2026-11-18T10:00:01Z');
+
+      expect(auctionDetailPollInterval(status, endsAt, pastEnd)).toBe(AUCTION_DETAIL_POLL_MS);
       expect(auctionDetailPollInterval(status)).toBe(AUCTION_DETAIL_POLL_MS);
-      expect(auctionDetailPollInterval(status)).toBe(5_000);
     });
 
     it('defaults to 5000 ms for nullish values', () => {

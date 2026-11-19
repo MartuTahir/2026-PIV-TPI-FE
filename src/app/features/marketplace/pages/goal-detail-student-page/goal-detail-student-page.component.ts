@@ -38,11 +38,7 @@ import { goalRemainingMs } from '../../data-access/goal-deadline';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { GoalStudentView } from '../../data-access/course-goals-student.models';
 import { GoalStatus } from '../../data-access/course-goals-manage.models';
-import {
-  GOAL_SETTLING_POLL_MS,
-  goalIsSettling,
-  goalIsTerminal,
-} from '../../data-access/goal-live-refresh';
+import { goalDetailPollInterval, goalIsTerminal } from '../../data-access/goal-live-refresh';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
@@ -388,7 +384,7 @@ export class GoalDetailStudentPageComponent {
     isLoading: () => this.goalResource.isLoading(),
   };
 
-  private readonly isSettling = computed(() => goalIsSettling(this.goal()?.status));
+  private readonly pollIntervalMs = computed(() => goalDetailPollInterval(this.goal()?.status));
 
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
@@ -400,18 +396,19 @@ export class GoalDetailStudentPageComponent {
       if (loaded) this.lastGoal.set(loaded);
     });
 
-    // While the goal is in a settlement status (SETTLING / FORFEITING), reload every 2000 ms
-    // until it reaches a terminal status (FUNDED/COMPLETED / FAILED / CANCELLED).
-    // This applies to every viewer, not only the last contributor.
+    // Reload OPEN goals every 5000 ms (DEFAULT_POLL_MS) so any viewer sees the goal advance to
+    // settlement, and reload SETTLING/FORFEITING goals every 2000 ms until reaching terminal status
+    // (FUNDED / FAILED / CANCELLED). Stops polling when terminal or destroyed.
     effect(onCleanup => {
-      if (!this.isSettling()) return;
+      const intervalMs = this.pollIntervalMs();
+      if (!intervalMs) return;
 
       const stop = pollEvery(
         () => {
           this.goalResource.reload();
         },
         {
-          intervalMs: GOAL_SETTLING_POLL_MS,
+          intervalMs,
           isBusy: () => this.goalResource.isLoading() || goalIsTerminal(this.goal()?.status),
           injector: this.injector,
         },

@@ -1362,6 +1362,21 @@ describe('AuctionDetailStudentPageComponent', () => {
       expect(auctionResource.reload).toHaveBeenCalledTimes(1);
     });
 
+    it('refreshes every 1500 ms when OPEN but end time has passed', () => {
+      openPolling('auc-1');
+      auctionResource.reload.mockClear();
+
+      auctionResource.value.set({
+        ...auctions[0],
+        status: 'OPEN',
+        endsAt: new Date(Date.now() - 1000).toISOString(),
+      });
+      fixture.detectChanges();
+
+      vi.advanceTimersByTime(AUCTION_SETTLING_POLL_MS);
+      expect(auctionResource.reload).toHaveBeenCalledTimes(1);
+    });
+
     it('triggers immediate balance refresh when an auction reaches a terminal state', () => {
       openPolling('auc-1');
       fixture.detectChanges();

@@ -554,26 +554,45 @@ describe('AuctionDetailManagePageComponent', () => {
 
   it('polls every 1500 ms while in settlement status, and keeps 5000 ms when open', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const futureOpen = { ...OPEN_DETAIL, ends_at: new Date(Date.now() + 86_400_000).toISOString() };
     try {
       await render();
-      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      http.expectOne(DETAIL_URL).flush(futureOpen);
       await settle();
 
-      // In OPEN status, 1500 ms does not trigger reload; 5000 ms does.
+      // In OPEN status with future end, 1500 ms does not trigger reload; 5000 ms does.
       vi.advanceTimersByTime(AUCTION_SETTLING_POLL_MS);
       TestBed.tick();
       http.expectNone(DETAIL_URL);
 
       vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS - AUCTION_SETTLING_POLL_MS);
       TestBed.tick();
-      http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'EVALUATING_WINNER' });
+      http.expectOne(DETAIL_URL).flush({ ...futureOpen, status: 'EVALUATING_WINNER' });
       http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
       await settle();
 
       // Now in EVALUATING_WINNER: polls every 1500 ms
       vi.advanceTimersByTime(AUCTION_SETTLING_POLL_MS);
       TestBed.tick();
-      http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'EVALUATING_WINNER' });
+      http.expectOne(DETAIL_URL).flush({ ...futureOpen, status: 'EVALUATING_WINNER' });
+      http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
+      await settle();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('polls every 1500 ms when OPEN but end time has passed', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const pastOpen = { ...OPEN_DETAIL, ends_at: new Date(Date.now() - 1000).toISOString() };
+    try {
+      await render();
+      http.expectOne(DETAIL_URL).flush(pastOpen);
+      await settle();
+
+      vi.advanceTimersByTime(AUCTION_SETTLING_POLL_MS);
+      TestBed.tick();
+      http.expectOne(DETAIL_URL).flush(pastOpen);
       http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
       await settle();
     } finally {

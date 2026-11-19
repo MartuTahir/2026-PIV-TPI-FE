@@ -1,5 +1,6 @@
 import { DEFAULT_POLL_MS } from '../../../core/utils/poll-every';
 import { AuctionStatus } from './auction-manage.models';
+import { parseMarketDateTime } from './offer-publication';
 
 /**
  * How often an auction detail (student or staff) reads the auction, its ranking and its bids
@@ -37,7 +38,6 @@ const SETTLED_AUCTION_STATUSES: ReadonlySet<AuctionStatus> = new Set<AuctionStat
  * While in one of these statuses, the detail refreshes every {@link AUCTION_SETTLING_POLL_MS}.
  */
 const SETTLING_AUCTION_STATUSES: ReadonlySet<string> = new Set([
-  'CLOSING',
   'EVALUATING_WINNER',
   'CREDITING_ITEM',
   'CONFIRMING_LEDGER',
@@ -56,8 +56,22 @@ export function auctionIsSettling(status: string | null | undefined): boolean {
 
 /**
  * Interval at which an auction detail should poll:
- * {@link AUCTION_SETTLING_POLL_MS} while settling/closing, {@link AUCTION_DETAIL_POLL_MS} otherwise.
+ * {@link AUCTION_SETTLING_POLL_MS} while settling or when an OPEN auction has passed its end time;
+ * {@link AUCTION_DETAIL_POLL_MS} otherwise.
  */
-export function auctionDetailPollInterval(status: string | null | undefined): number {
-  return auctionIsSettling(status) ? AUCTION_SETTLING_POLL_MS : AUCTION_DETAIL_POLL_MS;
+export function auctionDetailPollInterval(
+  status: string | null | undefined,
+  endsAt?: string | null,
+  now?: number,
+): number {
+  if (auctionIsSettling(status)) {
+    return AUCTION_SETTLING_POLL_MS;
+  }
+  if (status === 'OPEN' && endsAt && now !== undefined) {
+    const end = parseMarketDateTime(endsAt)?.getTime() ?? Number.NaN;
+    if (Number.isFinite(end) && end <= now) {
+      return AUCTION_SETTLING_POLL_MS;
+    }
+  }
+  return AUCTION_DETAIL_POLL_MS;
 }

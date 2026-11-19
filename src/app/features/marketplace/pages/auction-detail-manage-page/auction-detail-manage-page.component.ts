@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   Injector,
   computed,
   effect,
@@ -632,11 +633,20 @@ export class AuctionDetailManagePageComponent {
     },
   });
 
-  private readonly pollIntervalMs = computed(() =>
-    auctionDetailPollInterval(this.auction()?.status),
-  );
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Clock of the page: ticks once a second so overdue detection and countdowns update. */
+  protected readonly now = signal(Date.now());
+
+  private readonly pollIntervalMs = computed(() => {
+    const a = this.auction();
+    return auctionDetailPollInterval(a?.status, a?.endsAt, this.now());
+  });
 
   constructor() {
+    const timer = setInterval(() => this.now.set(Date.now()), 1000);
+    this.destroyRef.onDestroy(() => clearInterval(timer));
+
     // The background read landed (or failed): the next reload is someone else's and locks again.
     effect(() => {
       if (!this.detail.isLoading()) untracked(() => this.backgroundRead.set(false));
