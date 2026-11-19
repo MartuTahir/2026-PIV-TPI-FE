@@ -63,8 +63,14 @@
         }
       </div>
 
-      <section sectionExtra class="block">
-        <h3 class="block-title">{{ 'sectionDrawer.map.title' | t }}</h3>
+      <!-- Same head as the accordions beside it, so the titles line up; nothing to fold. -->
+      <generic-disclosure
+        sectionExtra
+        flush
+        density="compact"
+        [collapsible]="false"
+        [title]="'sectionDrawer.map.title' | t"
+      >
         <generic-select
           [label]="'sectionDrawer.map.biome' | t"
           [hint]="'sectionDrawer.map.biomeHint' | t"
@@ -73,7 +79,7 @@
           [disabled]="!unit() || saving()"
           (valueChange)="setBiome($event)"
         />
-      </section>
+      </generic-disclosure>
     </app-section-settings-editor>
 
     @if (activeTab() === 'rules') {

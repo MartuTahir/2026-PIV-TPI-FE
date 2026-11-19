@@ -429,6 +429,12 @@ export interface TinyMceEditorConfig {
       border-radius: 0;
       background: none;
     }
+    .settings-editor.embedded .inherit-row {
+      justify-items: end;
+    }
+    .settings-editor.embedded .inherit-row .field-help {
+      text-align: right;
+    }
     .settings-editor.is-empty {
       display: none;
     }
