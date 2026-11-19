@@ -68,8 +68,13 @@ describe('AiCreditsPublishService', () => {
 
   afterEach(() => http.verify());
 
-  const listPools = (): TestRequest =>
-    http.expectOne(request => request.method === 'GET' && request.url === POOLS);
+  const listPools = (offset = 0): TestRequest =>
+    http.expectOne(
+      request =>
+        request.method === 'GET' &&
+        request.url === POOLS &&
+        request.params.get('offset') === String(offset),
+    );
   const provision = (): TestRequest =>
     http.expectOne(request => request.method === 'POST' && request.url === POOLS);
   const activate = (): TestRequest =>
@@ -197,7 +202,7 @@ describe('AiCreditsPublishService', () => {
       expect((provision().request.body as Record<string, unknown>)['offer_id']).toBe('123');
     });
 
-    it('reserves with a new Idempotency-Key each time, never reusing one', () => {
+    it('maintains a stable Idempotency-Key across retries of the same offer until activated', () => {
       const keys: string[] = [];
       for (let attempt = 0; attempt < 2; attempt++) {
         run(service.resume(COURSE, plan));
@@ -211,8 +216,67 @@ describe('AiCreditsPublishService', () => {
       }
 
       expect(keys[0]).not.toBe('');
-      expect(keys[1]).not.toBe('');
-      expect(keys[0]).not.toBe(keys[1]);
+      expect(keys[1]).toBe(keys[0]);
+    });
+
+    it('walks multiple pages and skips reservation when the quota is outside the first page', () => {
+      run(service.resume(COURSE, plan));
+
+      // Page 1: 200 items (not containing offer 123), total = 205
+      const dummyItems = Array.from({ length: 200 }, (_, i) => ({
+        capacityPoolId: `pool-${i}`,
+        offerId: `other-${i}`,
+      }));
+      listPools(0).flush({ items: dummyItems, total: 205, limit: 200, offset: 0 });
+
+      // Page 2: offset = 200, containing offer 123
+      listPools(200).flush({
+        items: [{ capacityPoolId: 'pool-found', offerId: '123' }],
+        total: 205,
+        limit: 200,
+        offset: 200,
+      });
+
+      // Skips provision (no POST) and activates directly
+      http.expectNone(request => request.method === 'POST');
+      activate().flush(rawOffer(true));
+
+      expect(done?.id).toBe(123);
+      expect(done?.active).toBe(true);
+    });
+
+    it('recovers without duplicating quota when a previous reservation response was lost', () => {
+      // First attempt: client provisions quota, but response is lost
+      run(service.publish(COURSE, REQUEST, 40));
+      http.expectOne({ method: 'POST', url: MANAGE }).flush(rawOffer(false), {
+        status: 201,
+        statusText: 'Created',
+      });
+      listPools().flush({ items: [], total: 0, limit: 200, offset: 0 });
+
+      const firstProvision = provision();
+      const firstKey = firstProvision.request.headers.get('Idempotency-Key');
+      firstProvision.error(new ProgressEvent('error'));
+
+      expect(failed).toBeInstanceOf(AiCreditsPublishError);
+      expect((failed as AiCreditsPublishError).stage).toBe('reserve');
+
+      // Retry: quota was actually created on LLM before the response was lost
+      failed = undefined;
+      run(service.resume(COURSE, plan));
+
+      listPools().flush({
+        items: [{ capacityPoolId: 'pool-recovered', offerId: '123' }],
+        total: 1,
+        limit: 200,
+        offset: 0,
+      });
+
+      http.expectNone(request => request.method === 'POST');
+      activate().flush(rawOffer(true));
+
+      expect(done?.active).toBe(true);
+      expect(firstKey).toBeTruthy();
     });
 
     it('asks for the packages when a quota has to be reserved and they are not known', () => {

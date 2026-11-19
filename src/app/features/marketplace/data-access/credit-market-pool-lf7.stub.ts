@@ -30,7 +30,7 @@ export interface MarketPoolListPage {
 }
 
 /** Quotas read in one go: the contract maximum, far above the quotas a course holds. */
-const POOLS_PAGE_LIMIT = '200';
+const POOLS_PAGE_LIMIT = 200;
 
 /**
  * TEMPORARY stub until G03 LF7 lands in shared/ai-credits; swap import and delete.
@@ -46,33 +46,41 @@ export class CreditMarketPoolLf7Stub {
 
   /**
    * `POST /llm/v2/credits/courses/{cohort}/market/pools`: reserves the quota of a Market offer.
-   * Every call carries a fresh `Idempotency-Key`: a key is never reused with another body.
+   * A stable `Idempotency-Key` can be given across retries so a lost response or repeated call
+   * never reserves duplicate quota.
    * @param cohortId the course
    * @param offerId id of the Market offer, sent as the decimal string llm-service expects
    * @param packageCredits credits of one package
    * @param packages how many packages the quota holds
+   * @param idempotencyKey stable key for retries; when omitted, a fresh UUID is generated
    */
   provisionMarketPool(
     cohortId: string,
     offerId: string,
     packageCredits: number,
     packages: number,
+    idempotencyKey?: string,
   ): Observable<ProvisionedMarketPool> {
     return this.http.post<ProvisionedMarketPool>(
       poolsPath(cohortId),
       { offerId, packageCredits, packages },
-      { headers: { 'Idempotency-Key': generateUuidV4() }, context: quiet() },
+      { headers: { 'Idempotency-Key': idempotencyKey ?? generateUuidV4() }, context: quiet() },
     );
   }
 
   /**
-   * `GET /llm/v2/credits/courses/{cohort}/market/pools`: the quotas of the course.
-   * ponytail: only the first 200 quotas are read; walk the pages if a course ever holds more.
+   * `GET /llm/v2/credits/courses/{cohort}/market/pools`: one page of the quotas of the course.
    * @param cohortId the course
+   * @param offset offset into the collection
+   * @param limit page size, defaults to 200
    */
-  marketPools(cohortId: string): Observable<MarketPoolListPage> {
+  marketPools(
+    cohortId: string,
+    offset = 0,
+    limit = POOLS_PAGE_LIMIT,
+  ): Observable<MarketPoolListPage> {
     return this.http.get<MarketPoolListPage>(poolsPath(cohortId), {
-      params: { limit: POOLS_PAGE_LIMIT, offset: '0' },
+      params: { limit: String(limit), offset: String(offset) },
       context: quiet(),
     });
   }

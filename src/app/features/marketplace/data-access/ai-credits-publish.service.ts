@@ -1,9 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
+import { Observable, catchError, of, switchMap, tap, throwError } from 'rxjs';
 
 import { I18nPort } from '../../../core/i18n';
 import { errorCode, errorStatus } from '../../../core/http/user-error-message';
+import { generateUuidV4 } from '../../../core/utils/secure-random-uuid';
 import { CatalogOfferPublishRequest, CourseCatalogManageOffer } from './catalog-manage.models';
 import { CatalogManageService } from './catalog-manage.service';
 import { CreditMarketPoolLf7Stub } from './credit-market-pool-lf7.stub';
@@ -41,6 +42,7 @@ export class AiCreditsPackagesNeeded extends Error {
 }
 
 const PACKAGES_KEY_PREFIX = 'tpi.market.ai-credits-packages';
+const IDEMPOTENCY_KEY_PREFIX = 'tpi.market.ai-credits-reserve-key';
 
 /**
  * Publishes an AI credits package (guide MK2b): the offer is created paused, LLM reserves its quota
@@ -51,6 +53,7 @@ const PACKAGES_KEY_PREFIX = 'tpi.market.ai-credits-packages';
 export class AiCreditsPublishService {
   private readonly manage = inject(CatalogManageService);
   private readonly pools = inject(CreditMarketPoolLf7Stub);
+  private readonly inMemoryKeys = new Map<string, string>();
 
   /**
    * Runs the three steps.
@@ -81,9 +84,10 @@ export class AiCreditsPublishService {
   }
 
   /**
-   * Finishes a paused offer. It first asks LLM for the quotas of the course: one already holding
-   * the offer skips the reservation, so a retry (or a reload in the middle) never reserves twice.
-   * Otherwise it reserves with a new `Idempotency-Key`. Then it activates the offer.
+   * Finishes a paused offer. It first asks LLM for the quotas of the course across all pages:
+   * one already holding the offer skips the reservation, so a retry (or a reload in the middle)
+   * never reserves twice. Otherwise it reserves with a stable `Idempotency-Key` across retries.
+   * Then it activates the offer.
    * @param courseId the course
    * @param plan the paused offer and the quota it reserves
    * @returns the activated offer
@@ -107,14 +111,19 @@ export class AiCreditsPublishService {
     plan: AiCreditsPublishPlan,
   ): Observable<CourseCatalogManageOffer> {
     const offerId = String(plan.offerId);
-    return this.pools.marketPools(courseId).pipe(
-      map(page => page.items.some(pool => pool.offerId === offerId)),
+    return this.hasPool(courseId, offerId).pipe(
       switchMap(exists =>
         exists
           ? of(undefined)
           : plan.packages === undefined
             ? throwError(() => new AiCreditsPackagesNeeded())
-            : this.pools.provisionMarketPool(courseId, offerId, plan.packageCredits, plan.packages),
+            : this.pools.provisionMarketPool(
+                courseId,
+                offerId,
+                plan.packageCredits,
+                plan.packages,
+                this.reserveKey(courseId, plan.offerId),
+              ),
       ),
       catchError((error: unknown) =>
         throwError(() => new AiCreditsPublishError('reserve', error, plan.offerId)),
@@ -132,8 +141,50 @@ export class AiCreditsPublishService {
     );
   }
 
+  /**
+   * Checks whether LLM already holds a quota for the offer, walking all pages of marketPools
+   * if needed so an offer outside the first page is never reserved again.
+   */
+  private hasPool(courseId: string, offerId: string): Observable<boolean> {
+    const limit = 200;
+    const fetchAt = (offset: number): Observable<boolean> =>
+      this.pools.marketPools(courseId, offset, limit).pipe(
+        switchMap(page => {
+          if (page.items.some(pool => pool.offerId === offerId)) {
+            return of(true);
+          }
+          const nextOffset = offset + page.items.length;
+          if (nextOffset < page.total && page.items.length > 0) {
+            return fetchAt(nextOffset);
+          }
+          return of(false);
+        }),
+      );
+    return fetchAt(0);
+  }
+
   private key(courseId: string, offerId: number): string {
     return `${PACKAGES_KEY_PREFIX}.${courseId}.${offerId}`;
+  }
+
+  private reserveKey(courseId: string, offerId: number): string {
+    const storageKey = `${IDEMPOTENCY_KEY_PREFIX}.${courseId}.${offerId}`;
+    try {
+      const stored = localStorage.getItem(storageKey);
+      if (stored) {
+        return stored;
+      }
+      const fresh = generateUuidV4();
+      localStorage.setItem(storageKey, fresh);
+      return fresh;
+    } catch {
+      let inMemory = this.inMemoryKeys.get(storageKey);
+      if (!inMemory) {
+        inMemory = generateUuidV4();
+        this.inMemoryKeys.set(storageKey, inMemory);
+      }
+      return inMemory;
+    }
   }
 
   private remember(courseId: string, offerId: number, packages: number): void {
@@ -145,11 +196,14 @@ export class AiCreditsPublishService {
   }
 
   private forget(courseId: string, offerId: number): void {
+    const storageKey = `${IDEMPOTENCY_KEY_PREFIX}.${courseId}.${offerId}`;
     try {
       localStorage.removeItem(this.key(courseId, offerId));
+      localStorage.removeItem(storageKey);
     } catch {
       // Nothing to clean if storage is blocked.
     }
+    this.inMemoryKeys.delete(storageKey);
   }
 }
 
