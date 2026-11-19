@@ -124,6 +124,11 @@
   font-weight: 600;
 }
 
+/* Under the statement the points sit at the right of the card, next to the actions, not at its left. */
+:host(.is-menu) .points {
+  justify-content: flex-end;
+}
+
 .meta-line,
 .points-caption {
   color: var(--tpi-text-secondary);
