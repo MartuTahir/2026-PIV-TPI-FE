@@ -5882,14 +5882,11 @@
     "backTo": "Back to {{ target }}",
     "coursePill": {
       "statusSubtitle": "Your status in this course",
-      "levelLabel": "Level {{ level }}",
-      "xpProgress": "{{ current }} / {{ total }} XP",
       "lives": "Lives",
       "coins": "Coins",
       "aiCredits": "AI credits",
       "adventureMode": "Adventure Mode",
       "myBadges": "My badges",
-      "backpack": "Backpack",
       "showAgent": "Show assistant",
       "menuAria": "Course status for {{ name }}"
     },

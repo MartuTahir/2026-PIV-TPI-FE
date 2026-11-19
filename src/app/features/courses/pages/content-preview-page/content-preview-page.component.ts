@@ -260,7 +260,7 @@ export class ContentPreviewPageComponent {
 
   constructor() {
     inject(BreadcrumbService).bindParentCrumb(() => {
-      const title = this.sectionTitle()?.trim();
+      const title = this.sectionTitle()?.trim().slice(0, 80);
       if (!title) return null;
       const returnPath = safeReturnUrl(this.returnUrl() ?? null)?.split(/[?#]/)[0];
       return { label: title, path: returnPath ?? undefined };

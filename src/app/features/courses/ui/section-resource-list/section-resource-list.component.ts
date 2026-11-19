@@ -263,12 +263,19 @@ export interface ResourceEntry {
       padding: 0;
       list-style: none;
     }
+    li.dep-focus,
     li[data-jump='true'] {
       border-radius: var(--radius-control);
       background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
     }
+    li.dep-prerequisite,
     li:not(.resource-blocked):hover {
+      border-radius: var(--radius-control);
       background: var(--bg-surface-alt);
+    }
+    /* The rest only fades when there is a dependency to point at. */
+    ul:has(.dep-prerequisite) li.dep-dimmed {
+      opacity: 0.7;
     }
     li {
       display: grid;

@@ -14,7 +14,6 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Title } from '@angular/platform-browser';
 
 import {
   GenericButton,
@@ -294,11 +293,6 @@ export class AccountingPageComponent {
   constructor() {
     // Billetera is a global section: the course is in the switcher, not in the trail.
     inject(BreadcrumbService).bindPageCrumbs(() => [{ label: this.section().label }]);
-    const title = inject(Title);
-    effect(() => {
-      const label = this.section().label;
-      if (label) title.setTitle(label);
-    });
     // The screen never shows the request id: it goes to the logs, where support finds the case.
     // The effects run after construction, once the errors below are defined.
     effect(() => this.logLoadError('courses', this.coursesError()));

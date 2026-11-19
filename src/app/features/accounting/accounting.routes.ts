@@ -1,5 +1,12 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router, Routes, UrlMatchResult, UrlSegment } from '@angular/router';
+import {
+  CanActivateFn,
+  ResolveFn,
+  Router,
+  Routes,
+  UrlMatchResult,
+  UrlSegment,
+} from '@angular/router';
 
 import {
   organizationPathPrefix,
@@ -62,6 +69,17 @@ export const COURSE_INVENTORY_ROUTES: Routes = [
   { matcher: courseInventoryMatcher, canActivate: [toGlobalInventory], children: [] },
 ];
 
+const accountingTitle: ResolveFn<string> = route => {
+  switch (route.paramMap.get('view')) {
+    case 'movements':
+      return 'accounting.page.movements';
+    case 'inventory':
+      return 'accounting.page.inventory';
+    default:
+      return 'accounting.page.wallet';
+  }
+};
+
 /**
  * `/accounting` is the wallet of Economía, `/accounting/movements` the full list of its movements
  * (`?scope=auctions` for the auctions only) and `/accounting/inventory` its inventory.
@@ -69,6 +87,7 @@ export const COURSE_INVENTORY_ROUTES: Routes = [
 export const ACCOUNTING_ROUTES: Routes = [
   {
     matcher: accountingViewMatcher,
+    title: accountingTitle,
     loadComponent: () =>
       import('./pages/accounting-page/accounting-page.component').then(
         m => m.AccountingPageComponent,

@@ -74,10 +74,7 @@ for (const path of await collect(SRC_ROOT)) {
   const relPath = relative(SRC_ROOT, path).replaceAll('\\', '/');
   if (relPath.endsWith('.spec.ts')) continue;
 
-  if (
-    KIT_BACK_LINK.test(source) &&
-    relPath !== 'core/layout/main-layout/main-layout.component.ts'
-  ) {
+  if (KIT_BACK_LINK.test(source)) {
     kitBackLinks.push(path);
   }
   if (source.includes(HAND_DRAWN_ARROW) && !ALLOWED_ARROW.some(name => path.endsWith(name))) {
@@ -85,7 +82,11 @@ for (const path of await collect(SRC_ROOT)) {
   }
   if (APP_BACK_LINK.test(source)) {
     // The roadmap keeps its own visual language and is outside the migration (SPEC §7).
-    if (relPath.startsWith('core/layout/page/') || relPath.startsWith('features/roadmap/')) {
+    if (
+      relPath.startsWith('core/layout/page/') ||
+      relPath.startsWith('core/layout/main-layout/') ||
+      relPath.startsWith('features/roadmap/')
+    ) {
       // Allowed: <app-back-link> is encapsulated inside <app-page>
     } else if (UNMIGRATED_APP_BACK_LINKS.has(relPath)) {
       seenAppBackLinks.add(relPath);

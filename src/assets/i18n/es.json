@@ -5882,14 +5882,11 @@
     "backTo": "Volver a {{ target }}",
     "coursePill": {
       "statusSubtitle": "Tu estado en este curso",
-      "levelLabel": "Nivel {{ level }}",
-      "xpProgress": "{{ current }} / {{ total }} XP",
       "lives": "Vidas",
       "coins": "Monedas",
       "aiCredits": "Créditos de IA",
       "adventureMode": "Modo Aventura",
       "myBadges": "Mis insignias",
-      "backpack": "Mochila",
       "showAgent": "Mostrar asistente",
       "menuAria": "Estado del curso {{ name }}"
     },

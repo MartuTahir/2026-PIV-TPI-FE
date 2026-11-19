@@ -8,9 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import { filter, map } from 'rxjs';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericButtonStyle,
@@ -23,6 +21,7 @@ import {
 import { RegionalFormatService } from '../../format';
 import { valueOr } from '../../http';
 import { I18nPort, TPipe } from '../../i18n';
+import { injectCurrentUrl } from '../navigation/navigation';
 import {
   scopeOrganizationPath,
   stripOrganizationRoutePrefix,
@@ -35,7 +34,7 @@ import { AgentChatBubbleService } from '../../../features/courses/ui/course-agen
 
 /**
  * Student course pill in the global topbar: shows level, course name, lives and coins, and opens
- * a dropdown with XP progress, stats, and quick course links (Adventure Mode, badges, backpack).
+ * a dropdown with XP progress, stats, and quick course links (Adventure Mode, badges).
  */
 @Component({
   selector: 'app-course-pill-menu',
@@ -61,7 +60,6 @@ export class CoursePillMenuComponent {
   readonly routePrefix = input('');
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly router = inject(Router);
   private readonly facade = inject(CohortContextFacade);
   private readonly accounting = inject(AccountingService);
   private readonly courseAccountingService = inject(CourseAccountingService);
@@ -72,13 +70,7 @@ export class CoursePillMenuComponent {
   private readonly pillHost = viewChild<ElementRef<HTMLElement>>('pillHost');
   protected readonly menuOpen = signal(false);
 
-  private readonly currentUrl = toSignal(
-    this.router.events.pipe(
-      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      map(event => event.urlAfterRedirects),
-    ),
-    { initialValue: this.router.url },
-  );
+  private readonly currentUrl = injectCurrentUrl();
 
   /** Active student cohort when the current route is inside that course's shell (excluding global sections like Tienda). */
   protected readonly activeCohort = computed(() => {

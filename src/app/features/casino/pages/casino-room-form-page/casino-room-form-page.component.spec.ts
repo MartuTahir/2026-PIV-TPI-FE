@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import { CasinoRoomFormPageComponent } from './casino-room-form-page.component';
 
 const BASE = '/api/market/courses/COURSE_1/casino/manage';
@@ -70,6 +71,10 @@ describe('CasinoRoomFormPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         { provide: PermissionsService, useValue: { can: (): boolean => staff } },
+        {
+          provide: CoursesService,
+          useValue: { getMyActiveCohortsResource: (): object => ({ value: () => undefined }) },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);

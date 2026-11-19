@@ -12,13 +12,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Params, Router, RouterLink, RouterOutlet } from '@angular/router';
 
 import { filter, fromEvent, skip } from 'rxjs';
 
 import {
   GenericAppShell,
-  GenericBackLink,
   GenericCallout,
   GenericShellItem,
   GenericShellItemIcon,
@@ -29,6 +28,7 @@ import { environment } from '../../../../environments/environment';
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { signOutLoginPath } from '../../auth/auth-navigation.util';
 import { AuthService } from '../../auth/auth.service';
+import { BackLinkComponent } from '../../../shared/ui/back-link/back-link.component';
 import { safeReturnUrl } from '../../utils/safe-return-url';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { valueOr } from '../../http';
@@ -83,8 +83,8 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
   imports: [
     RouterLink,
     RouterOutlet,
+    BackLinkComponent,
     GenericAppShell,
-    GenericBackLink,
     GenericShellItemIcon,
     GenericCallout,
     TPipe,
@@ -181,11 +181,12 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
           }
           <main id="main" class="content" tabindex="-1" #main>
             @if (backOrigin(); as origin) {
-              <generic-back-link
+              <app-back-link
                 class="shell-back-link"
-                [link]="origin.path"
+                [to]="origin.path"
+                [queryParams]="origin.queryParams"
+                [fragment]="origin.fragment"
                 [label]="origin.fullLabel"
-                (click)="onBackOrigin($event, origin.url)"
               />
             }
             <router-outlet />
@@ -403,6 +404,12 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
         margin-inline: 0;
       }
 
+      /* Avoid duplicate back links when the active page already renders its own. */
+      .content:has(router-outlet ~ * app-back-link, router-outlet ~ * generic-back-link)
+        .shell-back-link {
+        display: none;
+      }
+
       /* Challenge authoring uses the available viewport instead of the shell's reading width. */
       .content:has(app-challenge-create-page) {
         max-width: none;
@@ -552,7 +559,7 @@ export class MainLayoutComponent {
         `^/courses/[^/]+/(general|progress(?:/(?:attempts|attendance(?:/ranking)?|wellbeing))?|ranking|community|market(?:/${marketTab})?|inventory(?:/equipment)?|notebook|my-ai-credits|dashboard|teacher-panel|participants|attendance|grades|review-queue|ai-consumption(?:/[^/]+)?)/?$`,
       ).test(cleanPath) ||
       new RegExp(`^/marketplace(?:/${marketTab})?/?$`).test(cleanPath) ||
-      /^\/(accounting|casino)(?:\/[^/]+)?\/?$/.test(cleanPath) ||
+      /^\/accounting(?:\/[^/]+)?\/?$/.test(cleanPath) ||
       /^\/help\/?$/.test(cleanPath)
     );
   }
@@ -568,6 +575,21 @@ export class MainLayoutComponent {
     return name;
   }
 
+  private toBackOrigin(
+    fullLabel: string,
+    url: string,
+  ): { fullLabel: string; path: string; queryParams: Params | null; fragment?: string } {
+    const tree = this.router.parseUrl(url);
+    const [path] = url.split(/[?#]/, 1);
+    const hasQuery = Object.keys(tree.queryParams).length > 0;
+    return {
+      fullLabel,
+      path,
+      queryParams: hasQuery ? tree.queryParams : null,
+      fragment: tree.fragment ?? undefined,
+    };
+  }
+
   /** Previous route (or role home on top-level sidebar sections/tabs), shown across levels. */
   protected readonly backOrigin = computed(() => {
     const trail = this.breadcrumb.trail();
@@ -577,11 +599,7 @@ export class MainLayoutComponent {
     const params = new URLSearchParams(rawQuery.split('#', 1)[0]);
     if (currentClean === '/help' && params.has('article')) {
       const helpUrl = scopeOrganizationPath(this.organizationRoutePrefix(), '/help');
-      return {
-        fullLabel: this.i18n.t('helpCenter.back'),
-        url: helpUrl,
-        path: helpUrl,
-      };
+      return this.toBackOrigin(this.i18n.t('helpCenter.back'), helpUrl);
     }
     const gameRoomDetailMatch = /^\/game-rooms\/([^/]+)\/rooms(?:\/|$)/.exec(currentClean);
     if (gameRoomDetailMatch) {
@@ -589,38 +607,22 @@ export class MainLayoutComponent {
         this.organizationRoutePrefix(),
         `/game-rooms/${gameRoomDetailMatch[1]}`,
       );
-      return {
-        fullLabel: this.i18n.t('casino.detail.back'),
-        url: roomsUrl,
-        path: roomsUrl,
-      };
+      return this.toBackOrigin(this.i18n.t('casino.detail.back'), roomsUrl);
     }
     if (/^\/game-rooms\/[^/]+\/?$/.test(currentClean)) {
       const gameRoomsUrl = scopeOrganizationPath(this.organizationRoutePrefix(), '/game-rooms');
-      return {
-        fullLabel: this.i18n.t('casino.rooms.backToLobby'),
-        url: gameRoomsUrl,
-        path: gameRoomsUrl,
-      };
+      return this.toBackOrigin(this.i18n.t('casino.rooms.backToLobby'), gameRoomsUrl);
     }
     if (this.goesBackToHome(currentClean, trail.length)) {
       const home = this.homePath();
-      return {
-        fullLabel: this.i18n.t('courses.layout.backToHome'),
-        url: home,
-        path: home,
-      };
+      return this.toBackOrigin(this.i18n.t('courses.layout.backToHome'), home);
     }
     const isCourseRoadmap = /^\/roadmap\/(?:badges|play|student\/play)(?:\/|$)/.test(currentClean);
     if (trail.length <= 1 && !isCourseRoadmap) return null;
-    const sectionTitle = params.get('sectionTitle')?.trim();
+    const sectionTitle = params.get('sectionTitle')?.trim().slice(0, 80);
     const returnUrl = safeReturnUrl(params.get('returnUrl')?.trim() ?? null);
     if (sectionTitle && returnUrl) {
-      return {
-        fullLabel: this.i18n.t('navbar.backTo', { target: sectionTitle }),
-        url: returnUrl,
-        path: returnUrl.split(/[?#]/, 1)[0],
-      };
+      return this.toBackOrigin(this.i18n.t('navbar.backTo', { target: sectionTitle }), returnUrl);
     }
     const history = this.navHistory();
     if (history.length > 0) {
@@ -636,11 +638,7 @@ export class MainLayoutComponent {
       } else if (isCourseRoadmap && courseTarget) {
         fullLabel = this.i18n.t('navbar.backTo', { target: courseTarget });
       }
-      return {
-        fullLabel,
-        url: prev.url,
-        path: prev.url.split(/[?#]/, 1)[0],
-      };
+      return this.toBackOrigin(fullLabel, prev.url);
     }
     const roadmapCourseId = /^\/roadmap\/(?:badges|play)\/([^/]+)/.exec(currentClean)?.[1];
     if (roadmapCourseId) {
@@ -649,13 +647,12 @@ export class MainLayoutComponent {
         `/courses/${roadmapCourseId}`,
       );
       const courseTarget = this.courseNameFor(roadmapCourseId);
-      return {
-        fullLabel: courseTarget
+      return this.toBackOrigin(
+        courseTarget
           ? this.i18n.t('navbar.backTo', { target: courseTarget })
           : this.i18n.t('courses.preview.back'),
-        url: courseUrl,
-        path: courseUrl,
-      };
+        courseUrl,
+      );
     }
     const prefix = this.organizationRoutePrefix();
     for (let i = trail.length - 2; i >= 0; i--) {
@@ -667,24 +664,11 @@ export class MainLayoutComponent {
         const fullLabel = /^\/courses\/[^/]+\/general\/?$/.test(cleanCrumb)
           ? this.i18n.t('courses.preview.back')
           : this.i18n.t('navbar.backTo', { target: crumb.label });
-        return {
-          fullLabel,
-          url: scoped,
-          path: scoped.split(/[?#]/, 1)[0],
-        };
+        return this.toBackOrigin(fullLabel, scoped);
       }
     }
     return null;
   });
-
-  protected onBackOrigin(event: Event, url: string): void {
-    const mouse = event as MouseEvent;
-    if (mouse.ctrlKey || mouse.metaKey || mouse.shiftKey || mouse.altKey || mouse.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    void this.router.navigateByUrl(url);
-  }
   protected readonly showOrganizationSessionNotice = computed(
     () =>
       this.router.parseUrl(this.currentUrl()).queryParams['notice'] ===
@@ -821,6 +805,19 @@ export class MainLayoutComponent {
   constructor() {
     let lastUrl = this.router.url;
     let lastLabel = this.currentRouteLabel();
+    let activeLang = this.i18n.lang();
+    // Keep lastLabel fresh as async crumbs load and discard stale-language history on switch.
+    effect(() => {
+      const lang = this.i18n.lang();
+      const resolved = this.currentRouteLabel();
+      untracked(() => {
+        if (lang !== activeLang) {
+          activeLang = lang;
+          this.navHistory.set([]);
+        }
+        if (resolved) lastLabel = resolved;
+      });
+    });
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),

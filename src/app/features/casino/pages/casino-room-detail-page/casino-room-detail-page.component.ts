@@ -17,11 +17,9 @@ import {
 
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
-import { CoursesService } from '../../../courses/data-access/courses.service';
+import { bindCasinoCourseCrumb } from '../../data-access/casino-course-crumb';
 import { casinoErrorText } from '../../data-access/casino-errors';
 import { roomDetailGroups } from '../../data-access/casino-room-display';
 import { CasinoService } from '../../data-access/casino.service';
@@ -182,16 +180,11 @@ export class CasinoRoomDetailPageComponent {
   protected readonly backLink = computed(
     () => `/game-rooms/${encodeURIComponent(this.courseId())}`,
   );
-  private readonly cohorts = inject(CoursesService).getMyActiveCohortsResource(() => true);
 
   constructor() {
-    inject(BreadcrumbService).bindPageCrumbs(() => {
-      const cohort = this.cohorts.value()?.content.find(item => item.id === this.courseId());
+    bindCasinoCourseCrumb(this.courseId, () => {
       const roomName = this.room()?.name;
-      return [
-        ...(cohort ? [{ label: cohortDisplayName(cohort), path: this.backLink() }] : []),
-        ...(roomName ? [{ label: roomName }] : []),
-      ];
+      return roomName ? { label: roomName } : null;
     });
   }
 
