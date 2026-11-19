@@ -29,6 +29,7 @@ import { CourseEvaluatorSkillsService } from '../../data-access/evaluator-skills
 import {
   CASES_COMPONENT,
   ContextEstimate,
+  EvaluatorSkill,
   SKILL_COMPONENT_PREFIX,
   skillSelectionKey,
 } from '../../data-access/evaluator-skills.models';
@@ -90,6 +91,10 @@ export class CalibrationContextPanelComponent {
           .map(skill => skill.skill_key),
       ),
   );
+  /** The skills that are checked, each with the version it would run. */
+  private readonly selectedSkills = computed(() =>
+    this.sortedSkills().filter(skill => this.selected().has(skill.skill_key)),
+  );
   /** What the teacher has checked; it starts as what the course saved. */
   readonly selected = linkedSignal<ReadonlySet<string>>(() => this.savedKeys());
   readonly dirty = computed(
@@ -115,7 +120,7 @@ export class CalibrationContextPanelComponent {
     effect(onCleanup => {
       const courseId = this.courseId();
       const goldenSetId = this.goldenSetId();
-      const keys = [...this.selected()].sort();
+      const chosen = this.selectedSkills();
       this.attempt();
       if (!goldenSetId || !this.skills.value()) {
         untracked(() => this.estimateState.set({ status: 'idle' }));
@@ -124,7 +129,7 @@ export class CalibrationContextPanelComponent {
       untracked(() => this.estimateState.set({ status: 'loading' }));
       let request: Subscription | undefined;
       const timer = setTimeout(() => {
-        request = this.estimateOf(courseId, goldenSetId, keys).subscribe({
+        request = this.estimateOf(courseId, goldenSetId, chosen).subscribe({
           next: estimate => this.estimateState.set({ status: 'ready', estimate }),
           error: () => this.estimateState.set({ status: 'error' }),
         });
@@ -163,7 +168,7 @@ export class CalibrationContextPanelComponent {
     this.saving.set(true);
     this.saveError.set(null);
     this.skillsApi
-      .saveCourseSkills(this.courseId(), [...this.selected()].sort())
+      .saveCourseSkills(this.courseId(), this.selectedSkills())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -173,15 +178,16 @@ export class CalibrationContextPanelComponent {
         },
         error: (failure: unknown) => {
           this.saving.set(false);
-          const code = failureAnswer(failure)?.body?.['code'];
+          const status = failureAnswer(failure)?.status;
+          const gone = status === 404 || status === 409;
           this.saveError.set(
             this.i18n.t(
-              code === 'UNKNOWN_SKILL_KEY'
+              gone
                 ? 'courses.calibration.context.skills.unknown'
                 : 'courses.calibration.errors.generic',
             ),
           );
-          if (code === 'UNKNOWN_SKILL_KEY') {
+          if (gone) {
             this.skills.reload();
           }
         },
@@ -199,14 +205,14 @@ export class CalibrationContextPanelComponent {
   private estimateOf(
     courseId: string,
     goldenSetId: string,
-    skillKeys: readonly string[],
+    chosen: readonly EvaluatorSkill[],
   ): Observable<ContextEstimate> {
     const cases = this.cached(this.caseTexts, `${courseId}|${goldenSetId}`, () =>
       this.goldenSetsApi.detail(courseId, goldenSetId).pipe(map(casesText)),
     );
-    const skills = skillKeys.map(key =>
-      this.cached(this.skillTexts, key, () =>
-        this.skillsApi.content(key).pipe(map(content => content.system_instruction ?? '')),
+    const skills = chosen.map(skill =>
+      this.cached(this.skillTexts, skill.skill_version_id, () =>
+        this.skillsApi.content(skill).pipe(map(content => content.system_instruction ?? '')),
       ),
     );
     return forkJoin([cases, ...skills]).pipe(
@@ -214,7 +220,10 @@ export class CalibrationContextPanelComponent {
         this.skillsApi.estimate({
           [CASES_COMPONENT]: casesText,
           ...Object.fromEntries(
-            skillKeys.map((key, i) => [`${SKILL_COMPONENT_PREFIX}${key}`, skillTexts[i]]),
+            chosen.map((skill, i) => [
+              `${SKILL_COMPONENT_PREFIX}${skill.skill_key}`,
+              skillTexts[i],
+            ]),
           ),
         }),
       ),

@@ -21,6 +21,7 @@ import {
 
 const skill = (key: string, name: string, active: boolean): EvaluatorSkill => ({
   skill_key: key,
+  skill_version_id: `version-${key}`,
   name,
   description: `Descripción de ${name}`,
   is_active: active,
@@ -73,8 +74,13 @@ describe('CalibrationContextPanelComponent', () => {
     api = {
       courseSkillsResource: vi.fn(() => skills),
       saveCourseSkills: vi.fn(() => of([])),
-      content: vi.fn((key: string) =>
-        of({ skill_key: key, name: key, system_instruction: `texto ${key}`, version: 1 }),
+      content: vi.fn((chosen: EvaluatorSkill) =>
+        of({
+          skill_key: chosen.skill_key,
+          name: chosen.name,
+          system_instruction: `texto ${chosen.skill_key}`,
+          version: 1,
+        }),
       ),
       estimate: vi.fn(() => of(ESTIMATE)),
     };
@@ -158,7 +164,10 @@ describe('CalibrationContextPanelComponent', () => {
     settle();
 
     expect(detail).toHaveBeenCalledTimes(1);
-    expect(api.content.mock.calls.map(call => call[0] as string)).toEqual(['rigor', 'ayuda']);
+    expect(api.content.mock.calls.map(call => (call[0] as EvaluatorSkill).skill_key)).toEqual([
+      'rigor',
+      'ayuda',
+    ]);
     expect(api.estimate).toHaveBeenLastCalledWith(
       expect.objectContaining({ skill_ayuda: 'texto ayuda', skill_rigor: 'texto rigor' }),
     );
@@ -185,25 +194,25 @@ describe('CalibrationContextPanelComponent', () => {
     expect(api.estimate).not.toHaveBeenCalled();
   });
 
-  it('savesTheSelectionSortedAndReloadsTheCourseSkills', () => {
+  it('savesTheSelectedSkillsWithTheirVersionsAndReloadsTheCourseSkills', () => {
     render();
     component.toggle('ayuda', true);
 
     component.save();
 
-    expect(api.saveCourseSkills).toHaveBeenCalledWith('c1', ['ayuda', 'rigor']);
+    const [courseId, saved] = api.saveCourseSkills.mock.calls[0] as [string, EvaluatorSkill[]];
+    expect(courseId).toBe('c1');
+    expect(saved.map(item => item.skill_version_id)).toEqual(['version-ayuda', 'version-rigor']);
     expect(toast.success).toHaveBeenCalledWith('courses.calibration.context.skills.saved');
     expect(skills.reload).toHaveBeenCalled();
     expect(component.saving()).toBe(false);
   });
 
-  it('explainsASkillThatNoLongerExists', () => {
+  it.each([404, 409])('explainsASkillVersionThatIsGoneOrCannotBeUsed (%i)', status => {
     render();
     component.toggle('ayuda', true);
     api.saveCourseSkills.mockReturnValueOnce(
-      throwError(
-        () => new HttpErrorResponse({ status: 422, error: { code: 'UNKNOWN_SKILL_KEY' } }),
-      ),
+      throwError(() => new HttpErrorResponse({ status, error: { code: 'ANY' } })),
     );
 
     component.save();

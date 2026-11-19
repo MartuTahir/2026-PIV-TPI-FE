@@ -14,8 +14,20 @@ import { sessionView, turnView } from '../../data-access/copilot/copilot.testing
 import { CalibrationCopilotPageComponent } from './calibration-copilot-page.component';
 
 const CATALOG: EvaluatorSkill[] = [
-  { skill_key: 'tono', name: 'Tono', description: 'Cuida el tono', is_active: false },
-  { skill_key: 'rigor', name: 'Rigor', description: 'Exige evidencia', is_active: true },
+  {
+    skill_key: 'tono',
+    skill_version_id: 'v-tono',
+    name: 'Tono',
+    description: 'Cuida el tono',
+    is_active: false,
+  },
+  {
+    skill_key: 'rigor',
+    skill_version_id: 'v-rigor',
+    name: 'Rigor',
+    description: 'Exige evidencia',
+    is_active: true,
+  },
 ];
 
 /** A read of the skills service as the page uses it, with the value the test wants and a spy. */

@@ -118,8 +118,20 @@ describe('CalibrationReviewPageComponent', () => {
           useValue: {
             catalogResource: () =>
               fakeResource<EvaluatorSkill[] | undefined>([
-                { skill_key: 'b-skill', name: 'Beta', description: 'b', is_active: true },
-                { skill_key: 'a-skill', name: 'Alfa', description: 'a', is_active: true },
+                {
+                  skill_key: 'b-skill',
+                  skill_version_id: 'v-b',
+                  name: 'Beta',
+                  description: 'b',
+                  is_active: true,
+                },
+                {
+                  skill_key: 'a-skill',
+                  skill_version_id: 'v-a',
+                  name: 'Alfa',
+                  description: 'a',
+                  is_active: true,
+                },
               ]),
           },
         },
