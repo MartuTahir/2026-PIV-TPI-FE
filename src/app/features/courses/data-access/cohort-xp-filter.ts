@@ -139,10 +139,11 @@ export function getQueryRangeForSelection(
     };
   }
 
-  // Year unit: target is the selected year (e.g. '2026')
-  const selectedYear = Number(target) || currY;
-  const from = `${selectedYear}-01-01`;
-  const to = selectedYear === currY ? todayStr : `${selectedYear}-12-31`;
+  // Year unit: target is the count of years (1..12) or an explicit 4-digit year
+  const num = Number(target) || 1;
+  const startYear = num > 1900 ? num : currY - (num - 1);
+  const from = `${startYear}-01-01`;
+  const to = num > 1900 && num !== currY ? `${num}-12-31` : todayStr;
   return { from, to };
 }
 
