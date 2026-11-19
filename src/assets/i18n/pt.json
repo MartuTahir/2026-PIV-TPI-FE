@@ -36187,7 +36187,13 @@
   },
   "courseSwitcher": {
     "label": "Curso",
-    "otherCourses": "Outros cursos"
+    "otherCourses": "Outros cursos",
+    "pill": {
+      "level": "Nível",
+      "lives": "Vidas: {{ count }}",
+      "coins": "Moedas: {{ count }}",
+      "switchCourse": "Trocar de curso"
+    }
   },
   "userMiniProfile": {
     "open": "Ver mini perfil de {{ name }}",
