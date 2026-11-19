@@ -16237,7 +16237,7 @@
             "aiCredits": "{{ course }} no tiene presupuesto de créditos de IA",
             "aiCreditsAllOk": "Todos los cursos tienen presupuesto de créditos de IA asignado",
             "aiCreditsSelectCourse": "Elegí un curso para ver su presupuesto de créditos de IA",
-            "aiCreditsCourseOk": "{{ course }} tiene presupuesto de créditos de IA asignado"
+            "aiCreditsCourseOk": "Presupuesto de créditos de IA disponible en {{ course }}"
           },
           "subtitles": {
             "requests": "Revisá y aprobá las solicitudes de ingreso al sistema",

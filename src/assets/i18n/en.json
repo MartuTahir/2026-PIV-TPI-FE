@@ -16237,7 +16237,7 @@
             "aiCredits": "{{ course }} has no AI credits budget",
             "aiCreditsAllOk": "All courses have an AI credits budget assigned",
             "aiCreditsSelectCourse": "Select a course to view its AI credits budget",
-            "aiCreditsCourseOk": "{{ course }} has an AI credits budget assigned"
+            "aiCreditsCourseOk": "AI credits budget available in {{ course }}"
           },
           "subtitles": {
             "requests": "Review and approve system access requests",
