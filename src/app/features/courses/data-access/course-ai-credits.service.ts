@@ -21,6 +21,7 @@ import type {
   ProfessorCreditStudent,
   ProfessorCreditStudentPage,
   ProfessorCreditHistory,
+  ProfessorCreditMovement,
 } from './course-ai-credit.models';
 
 /**
@@ -132,6 +133,25 @@ export class CourseAiCreditsService {
             ...(q.from ? { from: q.from } : {}),
             ...(q.to ? { to: q.to } : {}),
           },
+          q.cohortId,
+          abortSignal,
+        ),
+    });
+  }
+  /**
+   * The whole movement history of one student for the teaching team
+   * (`GET …/ai-consumption/credits/history?student_id=`, MOVEMENTS), read like the student's own:
+   * 100 at a time up to `CREDIT_HISTORY_MAX_PAGES`, so the detail pages it with a real total.
+   */
+  studentFullHistoryResource(
+    query: () => CourseCreditStudentQuery | undefined,
+  ): ResourceRef<CreditHistoryWindow<ProfessorCreditMovement> | undefined> {
+    return resource({
+      params: query,
+      loader: ({ params: q, abortSignal }) =>
+        this.allHistoryPages<ProfessorCreditHistory>(
+          this.base(q.cohortId) + '/history',
+          { ...this.dates(q), view: 'MOVEMENTS', student_id: q.studentId },
           q.cohortId,
           abortSignal,
         ),
