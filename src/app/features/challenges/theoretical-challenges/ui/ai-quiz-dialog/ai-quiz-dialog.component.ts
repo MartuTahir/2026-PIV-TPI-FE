@@ -170,6 +170,7 @@ interface StepLine {
             <app-generation-request-form
               [(value)]="form"
               [material]="documents()"
+              [collapsibleSections]="embedded()"
               [errors]="visibleErrors()"
               (submitted)="submit()"
             />

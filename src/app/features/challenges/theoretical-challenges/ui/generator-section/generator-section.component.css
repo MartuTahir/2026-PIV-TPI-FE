@@ -49,3 +49,9 @@
   margin: 0;
   color: var(--tpi-text-secondary);
 }
+
+/* Folded: the body is a grid like the section, under the disclosure's header. */
+.body {
+  display: grid;
+  gap: var(--space-3);
+}
