@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { signal } from '@angular/core';
 import { defer, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,11 +15,18 @@ import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SectionResponse,
 } from '../../data-access/section.models';
+import { SectionSettingsEditorComponent } from '../../ui/section-settings-editor/section-settings-editor.component';
 import { SectionEditorDrawerComponent } from './section-editor-drawer.component';
 
 describe('SectionEditorDrawerComponent', () => {
   let fixture: ComponentFixture<SectionEditorDrawerComponent>;
   let component: SectionEditorDrawerComponent;
+
+  /** The settings form inside the drawer, to type into and read from. */
+  function editor(): SectionSettingsEditorComponent {
+    const found = fixture.debugElement.query(By.directive(SectionSettingsEditorComponent));
+    return found.componentInstance as SectionSettingsEditorComponent;
+  }
 
   const mockSection: SectionResponse = {
     id: 'section-1',
@@ -417,12 +425,45 @@ describe('SectionEditorDrawerComponent', () => {
     fixture = TestBed.createComponent(SectionEditorDrawerComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('section', mockSection);
-    fixture.detectChanges();
-    component.setRuleMinXp('-5');
+    try {
+      fixture.detectChanges();
+      component.setRuleMinXp('-5');
+      component.activeTab.set('content');
+      component.save();
+      expect(component.activeTab()).toBe('rules');
+    } finally {
+      roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
+    }
+  });
+
+  it('goes to General when the name is empty', () => {
+    editor().title.set('');
     component.activeTab.set('content');
+    fixture.detectChanges();
+
     component.save();
-    expect(component.activeTab()).toBe('rules');
-    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
+
+    expect(component.activeTab()).toBe('general');
+  });
+
+  it('keeps what was typed while the person moves between tabs', () => {
+    editor().title.set('Unidad nueva');
+    for (const tab of ['rules', 'content', 'general'] as const) {
+      component.activeTab.set(tab);
+      fixture.detectChanges();
+    }
+
+    expect(editor().title()).toBe('Unidad nueva');
+    expect(editor().collect()?.title).toBe('Unidad nueva');
+  });
+
+  it('gives every tab a panel with the id its tab points to', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    for (const tab of component.tabs()) {
+      const panel = host.querySelector('#section-drawer-panel-' + tab.id);
+      expect(panel?.getAttribute('role')).toBe('tabpanel');
+      expect(panel?.getAttribute('aria-labelledby')).toBe('section-drawer-tab-' + tab.id);
+    }
   });
 
   it('shows group choices only when the selected roadmap has at least two groups', () => {

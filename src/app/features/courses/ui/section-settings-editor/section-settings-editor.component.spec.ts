@@ -88,6 +88,41 @@ describe('SectionSettingsEditorComponent', () => {
     expect(fixture.componentInstance.collect()?.isVisible).toBe(false);
   });
 
+  it('builds the content part only once it is shown, and keeps it after', () => {
+    // Its own editor: the shared one was already drawn with every part.
+    const own = TestBed.createComponent(SectionSettingsEditorComponent);
+    own.componentRef.setInput('section', section);
+    own.componentRef.setInput('embedded', true);
+    own.componentRef.setInput('parts', 'general');
+    own.detectChanges();
+    const host = own.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-disclosure')).toBeNull();
+
+    own.componentRef.setInput('parts', 'content');
+    own.detectChanges();
+    expect(host.querySelector('.part:not([hidden]) generic-disclosure')).not.toBeNull();
+
+    own.componentRef.setInput('parts', 'general');
+    own.detectChanges();
+    expect(host.querySelectorAll('.part[hidden] generic-disclosure').length).toBeGreaterThan(0);
+  });
+
+  it('uses one id per editor for the group headings', () => {
+    fixture.componentRef.setInput('embedded', true);
+    fixture.detectChanges();
+    const other = TestBed.createComponent(SectionSettingsEditorComponent);
+    other.componentRef.setInput('section', section);
+    other.componentRef.setInput('embedded', true);
+    other.detectChanges();
+
+    const ids = [fixture, other].flatMap(f =>
+      Array.from((f.nativeElement as HTMLElement).querySelectorAll('h3.group-title')).map(
+        h => h.id,
+      ),
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it('emits core data and the complete typed settings document', () => {
     const component = fixture.componentInstance;
     const saved = vi.fn<(value: SectionEditorValue) => void>();

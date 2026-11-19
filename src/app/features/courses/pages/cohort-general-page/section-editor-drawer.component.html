@@ -9,16 +9,12 @@
   <generic-tabs idPrefix="section-drawer" [tabs]="tabs()" [(activeId)]="activeTab" />
 
   <!-- The form keeps every part in the DOM and shows the one of the tab, so nothing typed is lost. -->
-  <div
-    class="editor-panel"
-    role="tabpanel"
-    [attr.id]="'section-drawer-panel-' + activeTab()"
-    [attr.aria-labelledby]="'section-drawer-tab-' + activeTab()"
-  >
+  <div class="editor-panel">
     <app-section-settings-editor
       #sectionSettings
       [section]="effectiveSection()"
       [embedded]="true"
+      panelPrefix="section-drawer"
       [parts]="editorPart()"
       [saving]="saving()"
       [subsectionCount]="subsections().length"
@@ -82,75 +78,82 @@
       </generic-disclosure>
     </app-section-settings-editor>
 
-    @if (activeTab() === 'rules') {
-      <section class="block">
-        <h3 class="block-title">{{ 'sectionDrawer.rules.title' | t }}</h3>
-        @if (!unit()) {
-          <generic-callout tone="info">{{ 'sectionDrawer.rules.noUnit' | t }}</generic-callout>
-        } @else {
-          <p class="field-help">{{ 'sectionDrawer.rules.intro' | t }}</p>
-          @if (ruleOptions().elements.length === 0) {
-            <generic-callout tone="info">{{ 'sectionDrawer.rules.empty' | t }}</generic-callout>
-          }
-
-          <generic-input
-            class="xp-field"
-            type="number"
-            [stepper]="false"
-            inputmode="numeric"
-            [min]="0"
-            [label]="'graphEditor.unlock.xpAria' | t"
-            [placeholder]="'graphEditor.unlock.xpPlaceholder' | t"
-            [hint]="'requirementsPicker.xpHint' | t"
-            [error]="invalidRuleMinXp() ? ('requirementsPicker.xpInvalid' | t) : ''"
-            [value]="ruleMinXpText()"
-            [disabled]="saving()"
-            (valueChange)="setRuleMinXp($event)"
-          />
-          <div class="rule-actions">
-            @if (selecting()) {
-              <generic-button variant="ghost" size="sm" (click)="cancelRuleSelection()">
-                {{ 'entityEditor.rulesPicker.cancelSelection' | t }}
-              </generic-button>
+    <div
+      role="tabpanel"
+      id="section-drawer-panel-rules"
+      aria-labelledby="section-drawer-tab-rules"
+      [hidden]="activeTab() !== 'rules'"
+    >
+      @if (activeTab() === 'rules') {
+        <section class="block">
+          <h3 class="block-title">{{ 'sectionDrawer.rules.title' | t }}</h3>
+          @if (!unit()) {
+            <generic-callout tone="info">{{ 'sectionDrawer.rules.noUnit' | t }}</generic-callout>
+          } @else {
+            <p class="field-help">{{ 'sectionDrawer.rules.intro' | t }}</p>
+            @if (ruleOptions().elements.length === 0) {
+              <generic-callout tone="info">{{ 'sectionDrawer.rules.empty' | t }}</generic-callout>
             }
-            <generic-button
-              size="sm"
-              [variant]="selecting() ? 'secondary' : 'primary'"
-              (click)="toggleRuleSelection()"
-            >
-              {{
-                (selecting()
-                  ? 'entityEditor.rulesPicker.finishSelection'
-                  : 'entityEditor.rulesPicker.startSelection'
-                ) | t
-              }}
-            </generic-button>
-          </div>
 
-          <app-prerequisite-picker
-            [label]="'entityEditor.rulesPicker.unitsLabel' | t"
-            [sections]="ruleOptions().sections"
-            [selected]="ruleLeafIds()"
-            [selecting]="selecting()"
-            (toggled)="toggleRuleLeaf($event)"
-            (cleared)="cancelRuleSelection()"
-          />
+            <generic-input
+              class="xp-field"
+              type="number"
+              [stepper]="false"
+              inputmode="numeric"
+              [min]="0"
+              [label]="'graphEditor.unlock.xpAria' | t"
+              [placeholder]="'graphEditor.unlock.xpPlaceholder' | t"
+              [hint]="'requirementsPicker.xpHint' | t"
+              [error]="invalidRuleMinXp() ? ('requirementsPicker.xpInvalid' | t) : ''"
+              [value]="ruleMinXpText()"
+              [disabled]="saving()"
+              (valueChange)="setRuleMinXp($event)"
+            />
+            <div class="rule-actions">
+              @if (selecting()) {
+                <generic-button variant="ghost" size="sm" (click)="cancelRuleSelection()">
+                  {{ 'entityEditor.rulesPicker.cancelSelection' | t }}
+                </generic-button>
+              }
+              <generic-button
+                size="sm"
+                [variant]="selecting() ? 'secondary' : 'primary'"
+                (click)="toggleRuleSelection()"
+              >
+                {{
+                  (selecting()
+                    ? 'entityEditor.rulesPicker.finishSelection'
+                    : 'entityEditor.rulesPicker.startSelection'
+                  ) | t
+                }}
+              </generic-button>
+            </div>
 
-          <app-requirements-rule-panel
-            class="rule-panel"
-            [rows]="ruleRows()"
-            [marked]="ruleMarked()"
-            [mode]="ruleMode()"
-            [editing]="selecting()"
-            [summary]="ruleSummary()"
-            (mark)="markRuleOperand($event)"
-            (group)="groupRuleOperands($event)"
-            (remove)="removeRuleOperand($event)"
-            (modeChange)="setRuleMode($event)"
-          />
-        }
-      </section>
-    }
+            <app-prerequisite-picker
+              [label]="'entityEditor.rulesPicker.unitsLabel' | t"
+              [sections]="ruleOptions().sections"
+              [selected]="ruleLeafIds()"
+              [selecting]="selecting()"
+              (toggled)="toggleRuleLeaf($event)"
+              (cleared)="cancelRuleSelection()"
+            />
+
+            <app-requirements-rule-panel
+              class="rule-panel"
+              [rows]="ruleRows()"
+              [marked]="ruleMarked()"
+              [mode]="ruleMode()"
+              [editing]="selecting()"
+              [summary]="ruleSummary()"
+              (mark)="markRuleOperand($event)"
+              (group)="groupRuleOperands($event)"
+              (remove)="removeRuleOperand($event)"
+              (modeChange)="setRuleMode($event)"
+            />
+          }
+        </section>
+      }
+    </div>
   </div>
 
   <div footer class="dialog-actions">
